@@ -11,7 +11,7 @@ Write SQL, explore data and change it safely, on macOS, Windows and Linux.
 ![Status: MVP](https://img.shields.io/badge/status-MVP-6e7781)
 ![Java 25](https://img.shields.io/badge/Java-25-6e7781)
 
-[Features](#what-you-can-do) · [Databases](#databases) · [Get started](#get-started) · [User manual](docs/MANUALE_en.md) · [Contributing](#contributing)
+[Features](#what-you-can-do) · [Databases](#databases) · [Download](#download) · [User manual](docs/MANUALE_en.md) · [Contributing](#contributing)
 
 <a href="docs/assets/deer-client.mp4"><img src="docs/assets/deer-client.gif" width="100%" alt="Deer Client in use: a query typed with completion, run, then a question to the AI assistant and its query run from the editor"></a>
 
@@ -24,7 +24,7 @@ Deer Client is an open source desktop app for people who work with databases eve
 It keeps you in control. You can review the SQL of your changes before saving them, production connections look different from the others, passwords live in your system's keychain, and there is no telemetry.
 
 > [!NOTE]
-> There is no public release yet: for now you [build it from source](#get-started). It has been verified by hand on macOS (Apple silicon) and Windows x64. Linux packages have been tried only in containers, not yet on a real desktop.
+> The first preview, 0.1.0, is ready to [download](#download). It has been verified by hand on macOS (Apple silicon) and Windows x64. On the other systems the packages have only been installed or opened automatically, not used on a real desktop.
 
 ## What you can do
 
@@ -99,7 +99,22 @@ Import and export, SSH tunnels, transactions, backup, user administration, a sch
 
 What each one supports, and what has not been tested, is in [PLATFORM-COMPATIBILITY.md](PLATFORM-COMPATIBILITY.md).
 
-## Get started
+## Download
+
+Java is included: there is nothing else to install. All the files are on the [0.1.0 release page](https://github.com/DeerHQ/deer-client/releases/tag/v0.1.0).
+
+| System | Installer | Portable |
+| --- | --- | --- |
+| **macOS**, Apple silicon | [`.dmg`](https://github.com/DeerHQ/deer-client/releases/download/v0.1.0/deer-client-0.1.0-macos-arm64.dmg) | [`.zip`](https://github.com/DeerHQ/deer-client/releases/download/v0.1.0/deer-client-0.1.0-macos-arm64-portable.zip) |
+| **macOS**, Intel | [`.dmg`](https://github.com/DeerHQ/deer-client/releases/download/v0.1.0/deer-client-0.1.0-macos-x64.dmg) | [`.zip`](https://github.com/DeerHQ/deer-client/releases/download/v0.1.0/deer-client-0.1.0-macos-x64-portable.zip) |
+| **Windows** x64 | [`.msi`](https://github.com/DeerHQ/deer-client/releases/download/v0.1.0/deer-client-0.1.0-windows-x64.msi) | [`.zip`](https://github.com/DeerHQ/deer-client/releases/download/v0.1.0/deer-client-0.1.0-windows-x64-portable.zip) |
+| **Linux** x64 | [`.deb`](https://github.com/DeerHQ/deer-client/releases/download/v0.1.0/deer-client-0.1.0-linux-x64.deb) or [`.rpm`](https://github.com/DeerHQ/deer-client/releases/download/v0.1.0/deer-client-0.1.0-linux-x64.rpm) | [`.zip`](https://github.com/DeerHQ/deer-client/releases/download/v0.1.0/deer-client-0.1.0-linux-x64-portable.zip) |
+
+The packages are not signed yet, so macOS and Windows may warn you or block the app the first time. Check your file against [`SHA256SUMS`](https://github.com/DeerHQ/deer-client/releases/download/v0.1.0/SHA256SUMS), then allow it: on macOS in System Settings › Privacy & Security. Linux needs GTK 3, and the `.deb` targets Ubuntu 24.04 or later.
+
+To look around without a database of your own, choose **Try the sample database** on the start page.
+
+## Build from source
 
 You need a **JDK 25**, for example [Temurin](https://adoptium.net) or Homebrew's `openjdk@25`. If Gradle does not find it, set `JAVA_HOME`.
 
@@ -109,15 +124,13 @@ cd deer-client
 ./gradlew :app-desktop:run
 ```
 
-To look around without a database of your own, choose **Try the sample database** on the start page.
-
 To build an installer for the system you are on:
 
 ```sh
 ./gradlew :app-desktop:jpackageInstaller
 ```
 
-The result is in `app-desktop/build/package/`. Packages are not signed yet, so macOS and Windows show a warning the first time. More in [BUILD.md](BUILD.md) and [INSTALLATION.md](INSTALLATION.md).
+The result is in `app-desktop/build/package/`. More in [BUILD.md](BUILD.md) and [INSTALLATION.md](INSTALLATION.md).
 
 ## Documentation
 
