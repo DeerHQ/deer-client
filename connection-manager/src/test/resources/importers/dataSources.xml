@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project version="4">
+  <component name="DataSourceManagerImpl" format="xml" multifile-model="true">
+    <data-source source="LOCAL" name="Magazzino" uuid="11111111-aaaa-bbbb-cccc-000000000001">
+      <driver-ref>alfa</driver-ref>
+      <synchronize>true</synchronize>
+      <jdbc-driver>esempio.alfa.Driver</jdbc-driver>
+      <jdbc-url>jdbc:alfa://[::1]:6001/magazzino?ssl=false</jdbc-url>
+      <driver-properties>
+        <property name="applicationName" value="prova" />
+        <property name="password" value="non-reale" />
+      </driver-properties>
+      <working-dir>$ProjectFileDir$</working-dir>
+    </data-source>
+    <data-source source="LOCAL" name="Locale su file" uuid="11111111-aaaa-bbbb-cccc-000000000002">
+      <driver-ref>beta.variante</driver-ref>
+      <jdbc-url>jdbc:beta:/dati/locale.db</jdbc-url>
+    </data-source>
+    <data-source source="LOCAL" name="Senza driver noto" uuid="11111111-aaaa-bbbb-cccc-000000000003">
+      <driver-ref>ignoto</driver-ref>
+    </data-source>
+  </component>
+</project>

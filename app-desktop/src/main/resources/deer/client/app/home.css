@@ -1,0 +1,207 @@
+/*
+ * Deer Client: pagina iniziale, stati vuoti e righe del navigator. Solo forme e spaziature: i colori sono le
+ * variabili -dc-* di light.css e dark.css.
+ *
+ * Classi da usare nel codice:
+ *   .empty-state (EmptyState)   icona in un cerchio, titolo, una riga, pulsanti
+ *   .kbd                        un tasto disegnato (⌘↵, Ctrl+Invio)
+ *   .home-page, .home-card      la pagina iniziale e le sue schede
+ */
+
+/* ============================================================= tasti */
+.kbd {
+    -fx-background-color: -dc-border-strong, -dc-bg;
+    -fx-background-insets: 0, 1 1 2 1;
+    -fx-background-radius: 5, 4;
+    -fx-padding: 1 6 2 6;
+    -fx-font-size: 11.5px;
+    -fx-text-fill: -dc-text;
+}
+
+/* ======================================================= stati vuoti */
+.empty-state {
+    -fx-padding: 28 24 28 24;
+    -fx-spacing: 8;
+}
+.empty-state.compact {
+    -fx-padding: 16 12 16 12;
+    -fx-spacing: 6;
+}
+.empty-state .empty-state-icon {
+    -fx-background-color: -dc-accent-soft;
+    -fx-background-radius: 999;
+    -dc-icon-color: -dc-accent;
+}
+.empty-state.compact .empty-state-icon {
+    -fx-scale-x: 0.84;
+    -fx-scale-y: 0.84;
+}
+.empty-state .empty-state-icon .icon { -dc-icon-color: -dc-link; }
+.empty-state .empty-state-title {
+    -fx-font-size: 14px;
+    -fx-font-weight: bold;
+    -fx-text-fill: -dc-text;
+}
+.empty-state.compact .empty-state-title { -fx-font-size: 13px; }
+.empty-state .empty-state-text {
+    -fx-text-fill: -dc-muted;
+    -fx-font-size: 12px;
+}
+.empty-state .empty-state-actions { -fx-padding: 6 0 0 0; }
+.empty-state .empty-state-keys { -fx-padding: 2 0 0 0; }
+
+/* Dentro il segnaposto di tabelle ed elenchi il titolo resta del colore del testo. */
+.placeholder .empty-state .empty-state-title, .empty-state .empty-state-title { -fx-text-fill: -dc-text; }
+.placeholder .empty-state .empty-state-text { -fx-text-fill: -dc-muted; }
+
+/* Il navigator senza connessioni. */
+.navigator-empty { -fx-padding: 28 14 20 14; }
+
+/* ===================================================== pagina iniziale */
+.home-page, .home-page > .viewport {
+    -fx-background-color: -dc-canvas;
+    -fx-background-insets: 0;
+}
+.home-page .home-background { -fx-background-color: -dc-canvas; }
+.home-page .home-content { -fx-padding: 34 32 40 32; }
+.home-header { -fx-padding: 0 4 2 4; }
+.home-brand {
+    -fx-text-fill: -dc-link;
+    -fx-font-size: 12px;
+    -fx-font-weight: bold;
+}
+.home-greeting {
+    -fx-text-fill: -dc-text;
+    -fx-font-size: 26px;
+    -fx-font-weight: bold;
+}
+.home-subtitle {
+    -fx-text-fill: -dc-muted;
+    -fx-font-size: 13.5px;
+}
+
+/* Le schede: bianche (o scure) su uno sfondo appena più scuro, con un'ombra leggera. */
+.home-card {
+    -fx-background-color: -dc-border, -dc-bg;
+    -fx-background-insets: 0, 1;
+    -fx-background-radius: 12, 11;
+    -fx-padding: 16 16 16 16;
+    -fx-effect: dropshadow(gaussian, -dc-shadow, 10, 0, 0, 2);
+}
+.home-card-head { -fx-padding: 0 0 2 2; }
+.home-card-title {
+    -fx-font-size: 13.5px;
+    -fx-font-weight: bold;
+    -fx-text-fill: -dc-text;
+}
+.home-muted { -fx-text-fill: -dc-muted; -fx-font-size: 12px; }
+.home-small { -fx-font-size: 11.5px; }
+.home-connected { -fx-text-fill: -dc-green; }
+
+/* Una connessione recente: una tessera cliccabile. */
+.button.home-conn {
+    -fx-background-color: -dc-border, -dc-surface;
+    -fx-background-insets: 0, 1;
+    -fx-background-radius: 9, 8;
+    -fx-padding: 10 12 10 10;
+    -fx-alignment: center-left;
+}
+.button.home-conn:hover {
+    -fx-background-color: -dc-border-strong, -dc-surface, -dc-hover;
+    -fx-background-insets: 0, 1, 1;
+    -fx-background-radius: 9, 8, 8;
+}
+.button.home-conn:armed {
+    -fx-background-color: -dc-border-strong, -dc-surface, -dc-pressed;
+    -fx-background-insets: 0, 1, 1;
+    -fx-background-radius: 9, 8, 8;
+}
+.button.home-conn:focus-visible {
+    -fx-background-color: -dc-focus, -dc-surface;
+    -fx-background-insets: 0, 2;
+    -fx-background-radius: 9, 7;
+}
+.home-conn .home-conn-name {
+    -fx-font-weight: bold;
+    -fx-text-fill: -dc-text;
+}
+.home-conn .home-env { -fx-font-size: 10px; -fx-padding: 0 7 0 7; }
+
+/* L'icona del motore, in un quadrato col colore del motore. */
+.home-engine {
+    -fx-background-radius: 8;
+    -dc-icon-color: -dc-on-color;
+}
+.home-engine .icon { -dc-icon-color: -dc-on-color; }
+.home-engine-0 { -fx-background-color: -dc-blue; }
+.home-engine-1 { -fx-background-color: -dc-teal; }
+.home-engine-2 { -fx-background-color: -dc-purple; }
+.home-engine-3 { -fx-background-color: -dc-green; }
+.home-engine-4 { -fx-background-color: -dc-cyan; }
+.home-engine-5 { -fx-background-color: -dc-red; }
+
+/* Azioni rapide, script e preferite: righe piatte che si accendono al passaggio. */
+.button.home-action {
+    -fx-background-color: transparent;
+    -fx-background-insets: 0;
+    -fx-background-radius: 7;
+    -fx-padding: 7 10 7 8;
+    -fx-graphic-text-gap: 10;
+}
+.button.home-action:hover { -fx-background-color: -dc-hover; }
+.button.home-action:armed { -fx-background-color: -dc-pressed; }
+.button.home-action:focus-visible {
+    -fx-background-color: -dc-focus, -dc-bg;
+    -fx-background-insets: 0, 2;
+    -fx-background-radius: 7, 5;
+}
+.home-item .home-item-name { -fx-text-fill: -dc-text; }
+.home-missing .home-item-name { -fx-text-fill: -dc-muted; -fx-strikethrough: true; }
+
+.home-keys .home-key-label { -fx-text-fill: -dc-text; -fx-font-size: 12.5px; }
+
+/* Il suggerimento del giorno: una fascia sottile sopra le schede. */
+.home-tip {
+    -fx-background-color: -dc-accent-soft;
+    -fx-background-radius: 10;
+    -fx-padding: 9 10 9 14;
+}
+.home-tip .icon { -dc-icon-color: -dc-link; }
+.home-tip .home-tip-title { -fx-font-weight: bold; -fx-text-fill: -dc-text; }
+.home-tip .home-tip-text { -fx-text-fill: -dc-text; }
+.button.home-link {
+    -fx-background-color: transparent;
+    -fx-padding: 3 8 3 8;
+    -fx-background-radius: 6;
+}
+.button.home-link .text, .button.home-link .button-text { -fx-fill: -dc-link; -fx-text-fill: -dc-link; }
+.button.home-link:hover { -fx-background-color: -dc-hover; }
+.button.home-link:focus-visible {
+    -fx-background-color: -dc-focus, -dc-accent-soft;
+    -fx-background-insets: 0, 2;
+}
+
+/* ===================================================== righe del navigator */
+.nav-node .nav-env-chip {
+    -fx-font-size: 9.5px;
+    -fx-font-weight: bold;
+    -fx-padding: 0 5 0 5;
+    -fx-border-radius: 999;
+    -fx-background-radius: 999;
+    -fx-border-width: 1;
+}
+.nav-folder .nav-count, .nav-node .nav-count {
+    -fx-text-fill: -dc-muted;
+    -fx-font-weight: normal;
+    -fx-font-size: 11px;
+    -fx-background-color: -dc-surface-alt;
+    -fx-background-radius: 999;
+    -fx-padding: 0 6 0 6;
+}
+/* Il pulsante che ferma l'apertura non alza la riga. */
+.nav-node .button.nav-cancel-connect {
+    -fx-padding: 0 2 0 2;
+    -fx-min-height: 17;
+    -fx-pref-height: 17;
+    -fx-max-height: 17;
+}

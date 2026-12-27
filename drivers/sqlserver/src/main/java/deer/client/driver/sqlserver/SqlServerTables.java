@@ -1,0 +1,213 @@
+package deer.client.driver.sqlserver;
+
+import deer.client.db.ColumnDef;
+import deer.client.db.DatabasePlugin;
+import deer.client.db.DdlWriter;
+import deer.client.db.MetaNode;
+import deer.client.db.TableInfo;
+import java.sql.Connection;
+import java.sql.PreparedStatement;
+import java.sql.ResultSet;
+import java.sql.SQLException;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+
+/**
+ * Il {@code CREATE TABLE} di una tabella di SQL Server. Il driver dà il tipo senza {@code (max)},
+ * senza la precisione delle ore, senza la formula di una colonna calcolata e senza i due numeri di
+ * {@code IDENTITY}: qui si leggono dalle viste {@code sys}. Ciò che non si sa scrivere sta in un commento.
+ */
+final class SqlServerTables {
+    private SqlServerTables() {}
+
+    /**
+     * Il tipo di una colonna con la dimensione, solo dove SQL Server la accetta. Una scala 0 di un'ora
+     * vuol dire «non detta»: il DDL di una tabella che c'è la legge da {@code sys.columns}.
+     */
+    static String typeOf(ColumnDef c) {
+        String type = c.typeName();
+        int hole = type.indexOf("()");
+        if (hole < 0 && type.contains("(")) {
+            return type;
+        }
+        int space = type.indexOf(' ');
+        int end = hole >= 0 ? hole : space < 0 ? type.length() : space;
+        String size = switch (type.substring(0, end).toLowerCase(Locale.ROOT)) {
+            case "char", "binary", "nchar" -> c.size() <= 0 ? "" : "(" + c.size() + ")";
+            case "varchar", "varbinary" -> length(c.size(), 8000);
+            case "nvarchar" -> length(c.size(), 4000);
+            case "decimal", "numeric" -> c.size() <= 0 || c.size() > 38 ? ""
+                    : "(" + c.size() + (c.scale() > 0 ? "," + c.scale() : "") + ")";
+            case "time", "datetime2", "datetimeoffset" -> c.scale() <= 0 || c.scale() >= 7 ? ""
+                    : "(" + c.scale() + ")";
+            default -> "";
+        };
+        return type.substring(0, end) + size + type.substring(hole >= 0 ? hole + 2 : end);
+    }
+
+    private static String length(int size, int limit) {
+        return size <= 0 ? "" : size > limit ? "(max)" : "(" + size + ")";
+    }
+
+    /** La definizione di una colonna: nome, tipo o formula, {@code DEFAULT} e {@code NOT NULL}. */
+    static String definition(ColumnDef c, DatabasePlugin plugin) {
+        if (c.generated() && !c.generation().isEmpty()) {
+            return plugin.quoteIdentifier(c.name()) + " " + c.generation();
+        }
+        return DdlWriter.columnDefinition(new ColumnDef(c.name(), typeOf(c), c.jdbcType(), 0, 0, c.nullable(),
+                c.defaultValue(), c.autoIncrement(), c.comment(), c.ordinal()), plugin);
+    }
+
+    /** Il DDL della tabella, con le colonne come le descrive {@code sys.columns}. */
+    static String ddl(SqlServerPlugin plugin, Connection connection, MetaNode table) throws SQLException {
+        String database = table.catalog() == null || table.catalog().isEmpty() ? ""
+                : plugin.quoteIdentifier(table.catalog()) + ".";
+        String object = database + (table.schema() == null || table.schema().isEmpty()
+                ? database.isEmpty() ? "" : "." : plugin.quoteIdentifier(table.schema()) + ".")
+                + plugin.quoteIdentifier(table.name());
+        TableInfo info = plugin.tableInfo(connection, table);
+        List<String> left = new ArrayList<>();
+        Map<String, Written> written = columns(plugin, connection, database + "sys", object, left);
+        List<ColumnDef> columns = info.columns().stream().map(c -> {
+            Written w = written.get(c.name());
+            return w == null ? c : new ColumnDef(c.name(), w.type(), c.jdbcType(), 0, 0, c.nullable(),
+                    w.formula().isEmpty() ? c.defaultValue() : null, c.autoIncrement(), c.comment(), c.ordinal(),
+                    !w.formula().isEmpty(), w.formula());
+        }).toList();
+        tableProperties(connection, database + "sys", object, left);
+        String create = plugin.createTableSql(new TableInfo(info.table(), columns, info.primaryKey(),
+                info.foreignKeys(), info.indexes(), info.comment()));
+        return left.isEmpty() ? create : DdlWriter.notRebuilt(table, left) + create;
+    }
+
+    /**
+     * Come si scrive una colonna.
+     *
+     * @param type il tipo intero, con {@code COLLATE} e {@code IDENTITY}
+     * @param formula {@code AS (…)} di una colonna calcolata, vuota per le altre
+     */
+    private record Written(String type, String formula) {}
+
+    private static Map<String, Written> columns(SqlServerPlugin plugin, Connection connection, String sys,
+            String object, List<String> left) throws SQLException {
+        // c.*: le colonne della vista cambiano con la versione, e un nome che non c'è farebbe fallire tutto.
+        String sql = "SELECT c.*, t.name AS type_name, t.is_user_defined AS own_type, ts.name AS type_schema, "
+                + "CAST(i.seed_value AS varchar(40)) AS seed, CAST(i.increment_value AS varchar(40)) AS step, "
+                + "p.definition AS formula, p.is_persisted AS persisted, "
+                + "CASE WHEN c.collation_name <> CAST(DATABASEPROPERTYEX(COALESCE(PARSENAME(?, 3), DB_NAME()), "
+                + "'Collation') AS nvarchar(128)) THEN c.collation_name END AS own_collation "
+                + "FROM " + sys + ".columns c JOIN " + sys + ".types t ON t.user_type_id = c.user_type_id "
+                + "JOIN " + sys + ".schemas ts ON ts.schema_id = t.schema_id "
+                + "LEFT JOIN " + sys + ".identity_columns i ON i.object_id = c.object_id AND i.column_id = c.column_id "
+                + "LEFT JOIN " + sys + ".computed_columns p ON p.object_id = c.object_id AND p.column_id = c.column_id "
+                + "WHERE c.object_id = OBJECT_ID(?) ORDER BY c.column_id";
+        Map<String, Written> out = new HashMap<>();
+        try (PreparedStatement ps = connection.prepareStatement(sql)) {
+            ps.setString(1, object);
+            ps.setString(2, object);
+            try (ResultSet rs = ps.executeQuery()) {
+                while (rs.next()) {
+                    String name = rs.getString("name");
+                    String formula = rs.getString("formula");
+                    boolean persisted = rs.getBoolean("persisted");
+                    if (rs.getBoolean("is_computed") && formula == null) {
+                        // Senza il permesso di vedere la definizione la formula non c'è.
+                        left.add(plugin.quoteIdentifier(name) + " AS (…)");
+                    }
+                    out.put(name, new Written(type(plugin, rs), formula == null ? "" : "AS " + formula
+                            + (persisted ? " PERSISTED" + (rs.getBoolean("is_nullable") ? "" : " NOT NULL") : "")));
+                    left.addAll(columnProperties(plugin.quoteIdentifier(name), rs));
+                }
+            }
+        }
+        return out;
+    }
+
+    private static String type(SqlServerPlugin plugin, ResultSet rs) throws SQLException {
+        String type = rs.getString("type_name");
+        int length = rs.getInt("max_length");
+        String text;
+        if (rs.getBoolean("own_type")) {
+            text = plugin.quoteIdentifier(rs.getString("type_schema")) + "." + plugin.quoteIdentifier(type);
+        } else {
+            text = switch (type) {
+                case "varchar", "char", "varbinary", "binary" -> type + (length < 0 ? "(max)" : "(" + length + ")");
+                case "nvarchar", "nchar" -> type + (length < 0 ? "(max)" : "(" + length / 2 + ")");
+                case "decimal", "numeric" -> type + "(" + rs.getInt("precision") + "," + rs.getInt("scale") + ")";
+                case "time", "datetime2", "datetimeoffset" -> type + "(" + rs.getInt("scale") + ")";
+                default -> type;
+            };
+            String collation = rs.getString("own_collation");
+            text += collation == null ? "" : " COLLATE " + collation;
+        }
+        if (rs.getBoolean("is_identity")) {
+            text += " IDENTITY(" + rs.getString("seed") + "," + rs.getString("step") + ")";
+        }
+        return text + (rs.getBoolean("is_sparse") ? " SPARSE" : "") + (rs.getBoolean("is_rowguidcol") ? " ROWGUIDCOL" : "");
+    }
+
+    private static List<String> columnProperties(String column, ResultSet rs) throws SQLException {
+        List<String> out = new ArrayList<>();
+        if (flag(rs, "is_masked")) {
+            out.add(column + " MASKED");
+        }
+        if (flag(rs, "encryption_type")) {
+            out.add(column + " ENCRYPTED");
+        }
+        if (flag(rs, "generated_always_type")) {
+            out.add(column + " GENERATED ALWAYS");
+        }
+        if (flag(rs, "is_column_set")) {
+            out.add(column + " COLUMN_SET");
+        }
+        if (flag(rs, "is_filestream")) {
+            out.add(column + " FILESTREAM");
+        }
+        if (flag(rs, "xml_collection_id")) {
+            out.add(column + " XML SCHEMA COLLECTION");
+        }
+        return out;
+    }
+
+    /** I vincoli {@code CHECK} e le opzioni della tabella. */
+    private static void tableProperties(Connection connection, String sys, String object, List<String> left)
+            throws SQLException {
+        try (PreparedStatement ps = connection.prepareStatement("SELECT name, definition FROM " + sys
+                + ".check_constraints WHERE parent_object_id = OBJECT_ID(?) ORDER BY name")) {
+            ps.setString(1, object);
+            try (ResultSet rs = ps.executeQuery()) {
+                while (rs.next()) {
+                    left.add("CHECK " + rs.getString(1)
+                            + (rs.getString(2) == null ? "" : " " + rs.getString(2).replaceAll("\\s+", " ")));
+                }
+            }
+        }
+        try (PreparedStatement ps = connection.prepareStatement("SELECT * FROM " + sys
+                + ".tables WHERE object_id = OBJECT_ID(?)")) {
+            ps.setString(1, object);
+            try (ResultSet rs = ps.executeQuery()) {
+                if (rs.next()) {
+                    if (flag(rs, "temporal_type")) {
+                        left.add("SYSTEM_VERSIONING");
+                    }
+                    if (flag(rs, "is_memory_optimized")) {
+                        left.add("MEMORY_OPTIMIZED");
+                    }
+                }
+            }
+        }
+    }
+
+    /** Vero se la colonna della vista c'è, in questa versione di SQL Server, e non è zero né nulla. */
+    private static boolean flag(ResultSet rs, String column) throws SQLException {
+        for (int i = 1; i <= rs.getMetaData().getColumnCount(); i++) {
+            if (rs.getMetaData().getColumnLabel(i).equalsIgnoreCase(column)) {
+                return rs.getInt(i) != 0;
+            }
+        }
+        return false;
+    }
+}

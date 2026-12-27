@@ -1,0 +1,71 @@
+package deer.client.driver.live;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assumptions.assumeTrue;
+
+import deer.client.db.ExecutionResult;
+import deer.client.engine.DataSearch;
+import deer.client.engine.DatabaseSession;
+import deer.client.engine.ExecutionOptions;
+import java.util.List;
+import java.util.stream.Collectors;
+import org.junit.jupiter.api.Tag;
+import org.junit.jupiter.api.Test;
+
+/** La ricerca nei dati sulle colonne che non sono testo, sul motore vero. */
+@Tag(LiveEngine.TAG)
+class LiveDataSearchTest {
+    private static final String TABLE = "dc_ricerca";
+
+    private static List<DataSearch.Hit> search(LiveEngine engine, DatabaseSession s, String text, int limit) {
+        return new DataSearch(s).run(engine.catalog(), engine.schema(), text, limit, hit -> {}).join().stream()
+                .filter(h -> h.table().name().equalsIgnoreCase(TABLE)).toList();
+    }
+
+    private static ExecutionResult run(DatabaseSession s, String sql) {
+        return s.execute(sql, ExecutionOptions.DEFAULT.confirm()).join();
+    }
+
+    @Test
+    void ogni_colonna_non_testuale_si_cerca_come_testo() throws Exception {
+        LiveEngine engine = LiveEngine.require();
+        List<LiveEngine.SearchColumn> columns = engine.searchColumns();
+        assumeTrue(!columns.isEmpty(), "nessuna colonna non testuale dichiarata per questo motore");
+        // Senza auto-commit un errore in una tabella non deve far fallire la ricerca nelle altre.
+        for (boolean auto : new boolean[] {true, false}) {
+            try (DatabaseSession s = engine.open(engine.profile(auto))) {
+                LiveEngine.attempt(s, "DROP TABLE \"" + TABLE + "\"");
+                LiveEngine.attempt(s, "DROP TYPE dc_umore");
+                columns.stream().filter(c -> c.setup() != null).forEach(c -> run(s, c.setup()));
+                run(s, "CREATE TABLE \"" + TABLE + "\" (\"id\" INTEGER PRIMARY KEY, \"testo\" VARCHAR(50), "
+                        + columns.stream().map(c -> "\"" + c.name() + "\" " + c.type())
+                                .collect(Collectors.joining(", ")) + ", \"dati\" "
+                        + (engine.id().equals("postgresql") ? "BYTEA" : "BLOB") + ")");
+                String values = columns.stream().map(LiveEngine.SearchColumn::literal)
+                        .collect(Collectors.joining(", "));
+                for (int id = 1; id <= 3; id++) {
+                    run(s, "INSERT INTO \"" + TABLE + "\" VALUES (" + id + ", 'Ada', " + values + ", NULL)");
+                }
+                s.commit().join();
+                for (LiveEngine.SearchColumn c : columns) {
+                    List<DataSearch.Hit> hits = search(engine, s, c.text(), 10);
+                    assertEquals(1, hits.size(), c + ": " + hits);
+                    assertEquals("", hits.getFirst().error(), c.toString());
+                    assertEquals(3, hits.getFirst().rows(), c.toString());
+                    assertFalse(hits.getFirst().more(), c.toString());
+                    var opened = (ExecutionResult.Rows) run(s, hits.getFirst().query());
+                    assertEquals(3, opened.rows().size(), "la query da aprire: " + hits.getFirst().query());
+                }
+                DataSearch.Hit limited = search(engine, s, "ada", 2).getFirst();
+                assertEquals(2, limited.rows());
+                assertTrue(limited.more(), "il limite ha fermato il conteggio");
+                assertFalse(search(engine, s, "ada", 3).getFirst().more(), "tre righe su tre: non ce ne sono altre");
+                run(s, "DROP TABLE \"" + TABLE + "\"");
+                LiveEngine.attempt(s, "DROP TYPE dc_umore");
+                s.commit().join();
+            }
+        }
+    }
+}

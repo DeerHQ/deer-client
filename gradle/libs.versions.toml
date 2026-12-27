@@ -1,0 +1,51 @@
+# Una sola versione per ogni libreria. Licenze e motivazioni: LICENSE-AUDIT.md.
+[versions]
+javafx = "25.0.5"
+richtextfx = "0.11.7"
+jackson = "2.23.0"
+sqlite-jdbc = "3.55.0.0"
+postgresql = "42.7.15"
+h2 = "2.5.252"
+duckdb = "2.0.1.0"
+slf4j = "2.0.20"
+logback = "1.6.8"
+jna = "5.19.1"
+junit = "6.1.3"
+# Tunnel SSH delle connessioni (Apache-2.0).
+sshd = "2.20.1"
+# Plugin esterni da una cartella, firmati (Apache-2.0; porta java-semver, MIT).
+pf4j = "3.16.1"
+# Grammatiche SQL per dialetto (BSD-3-Clause): lo strumento solo in build, il runtime nel pacchetto.
+antlr = "4.13.2"
+# Motori non SQL (ADR 0026): MongoDB Java Driver (Apache-2.0) e Jedis (MIT).
+mongodb = "5.17.0"
+jedis = "8.1.0"
+# Le pagine dei PDF nel pannello «Valore» (Apache-2.0, ADR 0033).
+pdfbox = "3.0.8"
+
+[libraries]
+richtextfx = { module = "org.fxmisc.richtext:richtextfx", version.ref = "richtextfx" }
+jackson-databind = { module = "com.fasterxml.jackson.core:jackson-databind", version.ref = "jackson" }
+jackson-jsr310 = { module = "com.fasterxml.jackson.datatype:jackson-datatype-jsr310", version.ref = "jackson" }
+jackson-toml = { module = "com.fasterxml.jackson.dataformat:jackson-dataformat-toml", version.ref = "jackson" }
+sqlite-jdbc = { module = "org.xerial:sqlite-jdbc", version.ref = "sqlite-jdbc" }
+postgresql = { module = "org.postgresql:postgresql", version.ref = "postgresql" }
+h2 = { module = "com.h2database:h2", version.ref = "h2" }
+# DuckDB si scarica col consenso (DuckDbPlugin): qui solo per i test.
+duckdb-jdbc = { module = "org.duckdb:duckdb_jdbc", version.ref = "duckdb" }
+slf4j-api = { module = "org.slf4j:slf4j-api", version.ref = "slf4j" }
+logback-classic = { module = "ch.qos.logback:logback-classic", version.ref = "logback" }
+jna = { module = "net.java.dev.jna:jna", version.ref = "jna" }
+sshd-core = { module = "org.apache.sshd:sshd-core", version.ref = "sshd" }
+pf4j = { module = "org.pf4j:pf4j", version.ref = "pf4j" }
+antlr-tool = { module = "org.antlr:antlr4", version.ref = "antlr" }
+antlr-runtime = { module = "org.antlr:antlr4-runtime", version.ref = "antlr" }
+mongodb-driver-sync = { module = "org.mongodb:mongodb-driver-sync", version.ref = "mongodb" }
+jedis = { module = "redis.clients:jedis", version.ref = "jedis" }
+pdfbox = { module = "org.apache.pdfbox:pdfbox", version.ref = "pdfbox" }
+junit-bom = { module = "org.junit:junit-bom", version.ref = "junit" }
+junit-jupiter = { module = "org.junit.jupiter:junit-jupiter" }
+junit-launcher = { module = "org.junit.platform:junit-platform-launcher" }
+
+[plugins]
+cyclonedx = { id = "org.cyclonedx.bom", version = "3.6.1" }

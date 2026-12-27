@@ -1,0 +1,12 @@
+<!--
+  Il database delle prove si butta alla fine: i metadati non aspettano il disco (scripts/live-engine.sh).
+  Di serie ogni CREATE TABLE lo aspetta due volte, e le 10.000 tabelle di LiveCatalogScaleTest, su un disco
+  che ci mette 30 ms, non entrano nei dieci minuti di una prova.
+-->
+<clickhouse>
+    <profiles>
+        <default>
+            <fsync_metadata>0</fsync_metadata>
+        </default>
+    </profiles>
+</clickhouse>

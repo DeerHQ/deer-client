@@ -1,0 +1,455 @@
+package deer.client.app.automation;
+
+import deer.client.app.shell.ScriptFiles;
+import deer.client.analysis.composite.CompositeTask;
+import deer.client.analysis.dashboard.ReadOnlySql;
+import deer.client.analysis.quality.QualityRuleSet;
+import deer.client.analysis.quality.QualityRun;
+import deer.client.analysis.quality.QualityRunner;
+import deer.client.app.ExplanationTexts;
+import deer.client.app.Fx;
+import deer.client.app.I18n;
+import deer.client.app.tools.SavedTasks;
+import deer.client.app.tools.TransferJobs;
+import deer.client.app.transfer.ComputedLookup;
+import deer.client.core.ConnectionProfile;
+import deer.client.db.ColumnInfo;
+import deer.client.db.RowSink;
+import deer.client.engine.DatabaseSession;
+import deer.client.engine.ExecutionOptions;
+import deer.client.engine.ScriptRunner;
+import deer.client.sql.SqlClassifier;
+import deer.client.sql.SqlFlavor;
+import deer.client.sql.StatementKind;
+import deer.client.transfer.ExportFormat;
+import deer.client.transfer.ExportOptions;
+import deer.client.transfer.Exporters;
+import deer.client.transfer.ReplacingWriter;
+import deer.client.transfer.RowWriter;
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.List;
+import java.util.Locale;
+import java.util.Optional;
+import java.util.concurrent.CompletionException;
+import java.util.concurrent.atomic.AtomicLong;
+import java.util.function.Consumer;
+import java.util.function.Function;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
+/**
+ * Esegue attività senza interfaccia, per il pianificatore e per la CLI:
+ * le attività salvate (export e copia), gli script con le protezioni di
+ * {@link WriteGuard}, l'export del risultato di una query e i passi delle
+ * attività composte. Ogni metodo blocca il thread di chi chiama.
+ */
+public final class TaskEngine {
+    private static final Logger LOG = LoggerFactory.getLogger(TaskEngine.class);
+
+    /** Chi apre le connessioni: dall'applicazione o, nella CLI, dall'archivio delle credenziali. */
+    @FunctionalInterface
+    public interface SessionOpener {
+        DatabaseSession open(ConnectionProfile profile) throws Exception;
+    }
+
+    private final Function<String, Optional<ConnectionProfile>> profiles;
+    private final SessionOpener opener;
+    private final SavedTasks savedTasks;
+    private final ExecutionOptions exec;
+    private final boolean accepted;
+
+    /**
+     * @param profiles le connessioni per id
+     * @param accepted vero se l'utente ha accettato scritture in UAT/PROD e istruzioni distruttive
+     */
+    public TaskEngine(Function<String, Optional<ConnectionProfile>> profiles, SessionOpener opener,
+            SavedTasks savedTasks, int fetchSize, int pageSize, boolean accepted) {
+        this.profiles = profiles;
+        this.opener = opener;
+        this.savedTasks = savedTasks;
+        this.exec = new ExecutionOptions(fetchSize, pageSize, accepted);
+        this.accepted = accepted;
+    }
+
+    /** La connessione con quell'id. */
+    public ConnectionProfile profile(String id) throws IOException {
+        return profiles.apply(id).orElseThrow(() -> new MissingException(I18n.t("task.connectionNotFound", id)));
+    }
+
+    /** Esegue un'attività salvata. */
+    public String runSaved(SavedTasks.Task task, Consumer<String> log) throws Exception {
+        ConnectionProfile source = profile(task.sourceProfileId());
+        DatabaseSession target = null;
+        if (task.kind() == SavedTasks.Kind.COPY) {
+            ConnectionProfile dest = profile(task.targetProfileId());
+            if (deer.client.core.ReadOnlyMode.isOn()) {
+                throw new RefusedException(I18n.t("task.copy.readOnlyMode", I18n.t("readonly.status"), dest.name()));
+            }
+            if (dest.readOnly()) {
+                throw new RefusedException(I18n.t("task.copy.targetReadOnly", dest.name()));
+            }
+            if (dest.environment().isProtected() && !accepted) {
+                throw new RefusedException(I18n.t("task.copy.protected", dest.name(), dest.environment()));
+            }
+            target = opener.open(dest);
+        }
+        if (task.kind() == SavedTasks.Kind.EXPORT) {
+            Files.createDirectories(Path.of(task.folder()));
+        }
+        DatabaseSession s = opener.open(source);
+        log.accept(task.kind() == SavedTasks.Kind.EXPORT
+                ? I18n.t("task.log.export", task.name(), source.name())
+                : I18n.t("task.log.copy", task.name(), source.name()));
+        TransferJobs jobs = new TransferJobs();
+        boolean ok = false;
+        try {
+            String summary = SavedTasks.run(task, s, target, jobs, exec, table -> log.accept(I18n.t("task.log.table", table)))
+                    .join();
+            // Con il commit manuale la copia resta in sospeso: la connessione è dell'attività e si chiude.
+            if (target != null && target != s) {
+                commit(target);
+            }
+            commit(s);
+            ok = true;
+            log.accept(summary);
+            return summary;
+        } catch (CompletionException e) {
+            throw unwrap(e);
+        } finally {
+            if (!ok) {
+                undo(s);
+                if (target != null && target != s) {
+                    undo(target);
+                }
+            }
+        }
+    }
+
+    /** L'attività salvata con quel nome. */
+    public SavedTasks.Task saved(String name) throws IOException {
+        return savedTasks.all().stream().filter(t -> t.name().equals(name)).findFirst()
+                .orElseThrow(() -> new MissingException(I18n.t("task.savedNotFound", name)));
+    }
+
+    /**
+     * Com'è finito uno script.
+     *
+     * @param failed quante istruzioni sono fallite, export compreso
+     * @param changes che cosa resta delle modifiche, se qualcosa è fallito
+     */
+    public record ScriptResult(int failed, ScriptChanges.State changes) {
+        static final ScriptResult OK = new ScriptResult(0, ScriptChanges.State.NONE);
+    }
+
+    /**
+     * Esegue uno script, un'istruzione dopo l'altra: con il commit manuale lo
+     * conferma se finisce bene e lo annulla al primo errore. La connessione
+     * dev'essere di chi esegue lo script, perché anche ciò che ci era in
+     * sospeso segue la stessa sorte.
+     *
+     * @param export se non è {@code null}, il risultato dell'ultima istruzione che restituisce righe va in questo
+     *     file, che cambia solo se tutto lo script riesce
+     */
+    public ScriptResult runScript(ConnectionProfile profile, String script, Path export, Consumer<String> log)
+            throws Exception {
+        SqlFlavor flavor = flavorOf.apply(profile);
+        List<String> statements = ScriptRunner.statements(script, flavor);
+        Optional<String> refusal = WriteGuard.refusal(profile, statements, flavor, accepted);
+        if (refusal.isPresent()) {
+            throw new RefusedException(refusal.get());
+        }
+        if (statements.isEmpty()) {
+            if (export != null) {
+                // Con un «riuscito» il file di un'altra volta passerebbe per quello di adesso.
+                throw new IOException(I18n.t("task.script.noRows"));
+            }
+            log.accept(I18n.t("task.script.empty"));
+            return ScriptResult.OK;
+        }
+        int query = export == null ? statements.size() : lastQuery(statements);
+        if (query < 0) {
+            throw new IOException(I18n.t("task.script.noRows"));
+        }
+        if (export != null) {
+            // Prima di qualunque scrittura: uno script che non si può esportare non comincia.
+            requireRead(statements.get(query), flavor);
+        }
+        DatabaseSession s = opener.open(profile);
+        if (export != null && s.isAutoCommit() && ScriptChanges.leavesOpen(statements.subList(0, query), flavor)) {
+            // L'export legge in una transazione sua, e la sua fine confermerebbe quella dello script.
+            throw new RefusedException(I18n.t("task.script.exportInTransaction", profile.name()));
+        }
+        ScriptChanges changes = new ScriptChanges(flavor, s.plugin().transactionalDdl());
+        ReplacingWriter writer = null;
+        boolean ok = false;
+        try {
+            if (!runPart(s, statements, 0, query, changes, log)) {
+                return new ScriptResult(1, changes.state());
+            }
+            if (export != null) {
+                String at = "[" + (query + 1) + "/" + statements.size() + "] ";
+                long rows;
+                try {
+                    writer = openExport(s, statements.get(query), export);
+                    rows = stream(s, statements.get(query), writer);
+                    writer.seal();
+                } catch (Exception e) {
+                    log.accept(at + I18n.t("task.step.error", Fx.message(e)));
+                    return new ScriptResult(1, changes.state());
+                }
+                if (!runPart(s, statements, query + 1, statements.size(), changes, log)) {
+                    return new ScriptResult(1, changes.state());
+                }
+                commit(s);
+                ok = true;
+                writer.complete();
+                try {
+                    writer.close();
+                } catch (IOException e) {
+                    log.accept(at + I18n.t("task.step.error", Fx.message(e)));
+                    return new ScriptResult(1, changes.state() == ScriptChanges.State.NONE ? ScriptChanges.State.NONE
+                            : ScriptChanges.State.MAYBE_SAVED);
+                }
+                log.accept(I18n.t("task.exported", String.valueOf(rows), export));
+            } else {
+                commit(s);
+                ok = true;
+            }
+            return ScriptResult.OK;
+        } finally {
+            if (writer != null) {
+                // Se non è già chiuso, qualcosa è fallito: il file di prima resta com'era.
+                writer.close();
+            }
+            if (!ok) {
+                undo(s);
+                if (s.isAutoCommit() && ScriptChanges.leavesOpen(statements, flavor)) {
+                    // Un BEGIN dello script: il driver, in auto-commit, non sa che c'è una transazione da chiudere.
+                    s.execute("ROLLBACK", exec).exceptionally(e -> null).join();
+                }
+            }
+        }
+    }
+
+    private static int lastQuery(List<String> statements) {
+        for (int i = statements.size() - 1; i >= 0; i--) {
+            if (SqlClassifier.classify(statements.get(i)) == StatementKind.QUERY) {
+                return i;
+            }
+        }
+        return -1;
+    }
+
+    /** Le istruzioni da {@code from} a {@code to}, escluso; falso se una è fallita, e le altre non partono. */
+    private boolean runPart(DatabaseSession s, List<String> statements, int from, int to, ScriptChanges changes,
+            Consumer<String> log) throws Exception {
+        if (from == to) {
+            return true;
+        }
+        try {
+            return new ScriptRunner(s).run(statements.subList(from, to), true, exec, step -> {
+                changes.after(step.sql(), step.ok(), s.transactionPending());
+                log.accept(stepLine(step, from + step.index(), statements.size()));
+            }).join().failed() == 0;
+        } catch (CompletionException e) {
+            throw unwrap(e);
+        }
+    }
+
+    /** La riga del registro per un'istruzione dello script. */
+    private static String stepLine(ScriptRunner.Step step, int index, int total) {
+        String at = "[" + index + "/" + total + "] ";
+        String millis = String.valueOf(step.elapsed().toMillis());
+        if (!step.ok()) {
+            return at + I18n.t("task.step.error",
+                    step.reason() == null ? step.error() : ExplanationTexts.text(step.reason()));
+        }
+        return at + (step.count() >= 0 ? I18n.t("task.step.okRows", String.valueOf(step.count()), millis)
+                : I18n.t("task.step.ok", millis));
+    }
+
+    /**
+     * Senza auto-commit conferma. Anche dopo le sole letture: la transazione
+     * finisce, e il passo dopo ne comincia una nuova.
+     */
+    private static void commit(DatabaseSession s) throws Exception {
+        if (!s.isAutoCommit()) {
+            try {
+                s.commit().join();
+            } catch (CompletionException e) {
+                throw unwrap(e);
+            }
+        }
+    }
+
+    /**
+     * Dopo un errore annulla ciò che è in sospeso, o chiude la transazione
+     * fallita anche se era una semplice lettura: alcuni motori rifiutano tutto
+     * fino al rollback.
+     */
+    private static void undo(DatabaseSession s) {
+        try {
+            (s.transactionPending() ? s.rollback() : s.clearFailure()).join();
+        } catch (CompletionException e) {
+            LOG.warn("Rollback su {} non riuscito: {}", s.profile().name(), Fx.message(e));
+        }
+    }
+
+    /**
+     * Esporta il risultato di una query in un file, con il formato
+     * dall'estensione. Se non riesce, il file di prima resta com'era.
+     */
+    private long exportQuery(DatabaseSession s, String sql, Path file) throws Exception {
+        requireRead(sql, s.plugin().flavor());
+        boolean ok = false;
+        try (ReplacingWriter writer = openExport(s, sql, file)) {
+            long rows = stream(s, sql, writer);
+            writer.seal();
+            commit(s);
+            ok = true;
+            writer.complete();
+            return rows;
+        } finally {
+            if (!ok) {
+                undo(s);
+            }
+        }
+    }
+
+    private static ReplacingWriter openExport(DatabaseSession s, String sql, Path file) throws IOException {
+        ExportFormat format = formatOf(file);
+        Path parent = file.toAbsolutePath().getParent();
+        if (parent != null) {
+            Files.createDirectories(parent);
+        }
+        ExportOptions base = ExportOptions.defaults().withQuoteIdentifier(s.plugin()::quoteIdentifier)
+                .withCaseSensitiveNames(s.plugin().namesDifferByCase())
+                .withColumnLiteral(s.plugin()::columnLiteral)
+                .withBinaryLiteral(b -> s.plugin().valueLiteral(b, java.sql.Types.VARBINARY))
+                .withLongBinaries(s.plugin().longBinaries())
+                .withBooleanLiteral(b -> s.plugin().valueLiteral(b, java.sql.Types.BOOLEAN));
+        ExportOptions options = ComputedLookup.exclude(base, format, s, null, sql);
+        return ReplacingWriter.open(file, part -> Exporters.open(format, part, options));
+    }
+
+    /** Scrive tutte le righe della query; il file lo chiude chi l'ha aperto. */
+    private long stream(DatabaseSession s, String sql, RowWriter writer) throws Exception {
+        AtomicLong rows = new AtomicLong();
+        try {
+            s.stream(sql, exec.withWholeValues(true), new RowSink() {
+                @Override
+                public void start(List<ColumnInfo> columns) throws IOException {
+                    writer.start(columns);
+                }
+
+                @Override
+                public void row(List<Object> values) throws IOException {
+                    writer.row(values);
+                    rows.incrementAndGet();
+                }
+
+                @Override
+                public void end() throws IOException {
+                    writer.end();
+                }
+            }).join();
+        } catch (CompletionException e) {
+            throw unwrap(e);
+        }
+        return rows.get();
+    }
+
+    /**
+     * Esegue un insieme di regole di qualità sulla sua connessione. Legge
+     * soltanto, sulla connessione dei metadati: non tocca le transazioni
+     * dell'editor e non ha bisogno di conferme, in nessun ambiente.
+     *
+     * @throws Exception se la connessione manca o non si apre; una regola che fallisce è nell'esito
+     */
+    public QualityRun runQuality(QualityRuleSet set, String trigger) throws Exception {
+        DatabaseSession s = opener.open(profile(set.connectionId()));
+        return new QualityRunner((sql, max) -> s.metadata().query(sql, max).join(), s.plugin()::quoteIdentifier,
+                s.plugin().flavor(), java.time.Clock.systemDefaultZone(), AutomationTexts.quality()).run(set, trigger);
+    }
+
+    /** Come {@link ReadOnlySql#require}, con il motivo nella lingua. */
+    private static void requireRead(String sql, SqlFlavor flavor) {
+        ReadOnlySql.problem(sql, flavor).ifPresent(p -> {
+            throw new IllegalArgumentException(AutomationTexts.refusal(p));
+        });
+    }
+
+    /** Il formato dall'estensione del file; CSV se non si riconosce. */
+    public static ExportFormat formatOf(Path file) {
+        String name = file.getFileName().toString().toLowerCase(Locale.ROOT);
+        for (ExportFormat f : ExportFormat.values()) {
+            if (name.endsWith("." + f.extension())) {
+                return f;
+            }
+        }
+        return ExportFormat.CSV;
+    }
+
+    /** Esegue un passo di un'attività composta; le attese le fa il {@code CompositeRunner}. */
+    public void execute(CompositeTask.Step step, Consumer<String> log) throws Exception {
+        switch (step.kind()) {
+            case SCRIPT -> {
+                ConnectionProfile p = profile(step.connectionId());
+                String script = ScriptFiles.read(Path.of(step.file()));
+                int failed = runScript(p, script, null, log).failed();
+                if (failed > 0) {
+                    throw new IOException(I18n.t("task.statementsFailed", String.valueOf(failed)));
+                }
+            }
+            case EXPORT, TRANSFER -> {
+                SavedTasks.Task t = saved(step.taskName());
+                SavedTasks.Kind wanted = step.kind() == CompositeTask.Kind.EXPORT ? SavedTasks.Kind.EXPORT
+                        : SavedTasks.Kind.COPY;
+                if (t.kind() != wanted) {
+                    throw new IOException(wanted == SavedTasks.Kind.EXPORT ? I18n.t("task.notExport", t.name())
+                            : I18n.t("task.notCopy", t.name()));
+                }
+                runSaved(t, log);
+            }
+            case QUERY_EXPORT -> {
+                ConnectionProfile p = profile(step.connectionId());
+                long rows = exportQuery(opener.open(p), step.sql(), Path.of(step.file()));
+                log.accept(I18n.t("task.exported", String.valueOf(rows), step.file()));
+            }
+            case WAIT -> Thread.sleep(step.seconds() * 1000L);
+        }
+    }
+
+    private Function<ConnectionProfile, SqlFlavor> flavorOf = p -> SqlFlavor.STANDARD;
+
+    /** Chi dà il dialetto di una connessione, per dividere gli script prima di aprirla. */
+    public TaskEngine withFlavors(Function<ConnectionProfile, SqlFlavor> flavors) {
+        this.flavorOf = flavors;
+        return this;
+    }
+
+    private static Exception unwrap(CompletionException e) {
+        Throwable c = e.getCause() == null ? e : e.getCause();
+        return c instanceof Exception ex ? ex : new IOException(c);
+    }
+
+    /** Un passo dell'attività fa riferimento a una risorsa che non esiste più. */
+    public static final class MissingException extends IOException {
+        private static final long serialVersionUID = 1L;
+
+        MissingException(String message) {
+            super(message);
+        }
+    }
+
+    /** Lo script è stato rifiutato dalle protezioni. */
+    public static final class RefusedException extends Exception {
+        private static final long serialVersionUID = 1L;
+
+        public RefusedException(String message) {
+            super(message);
+        }
+    }
+}

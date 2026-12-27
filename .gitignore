@@ -1,0 +1,16 @@
+.gradle/
+build/
+.kotlin/
+buildSrc/.gradle/
+buildSrc/build/
+out/
+.idea/
+*.iml
+.vscode/
+.DS_Store
+# Driver scaricati e dati locali di prova: mai nel repository.
+.deer-client-portable/
+*.db-journal
+*.log
+*.part
+__pycache__/

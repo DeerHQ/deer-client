@@ -1,0 +1,70 @@
+/* Stile del blocco objects: usa solo le variabili -dc-* di light.css e dark.css. */
+
+/* Navigator: barra in alto, etichetta del filtro, segnalibri. */
+.navigator-top {
+    -fx-padding: 2 8 6 8;
+    -fx-spacing: 4;
+}
+.navigator-top .toggle-button,
+.navigator-top .button {
+    -fx-padding: 4 6 4 6;
+}
+.nav-filter-badge {
+    -fx-text-fill: -dc-amber-text;
+    -fx-border-color: -dc-amber;
+    -fx-border-radius: 3;
+    -fx-padding: 0 3 0 3;
+    -fx-font-size: 0.8em;
+}
+.nav-bookmarks .label {
+    -fx-font-weight: bold;
+}
+/* La matita delle note sugli oggetti (deer-client.notes.json). */
+.nav-note-mark .icon {
+    -dc-icon-color: -dc-blue;
+}
+.nav-note-mark {
+    -fx-padding: 0 0 0 2;
+}
+
+/* Finestre delle azioni: modulo, anteprima SQL, avvisi. */
+.object-action {
+    -fx-padding: 4 0 0 0;
+}
+.object-form-label,
+.object-form-title {
+    -fx-text-fill: -dc-muted;
+}
+.object-warning {
+    -fx-text-fill: -dc-red;
+}
+/* L'errore di un'azione, nella sua finestra. */
+.dialog-error {
+    -fx-border-color: -dc-red;
+}
+.object-sql-preview {
+    -fx-background-color: -dc-editor-bg;
+    -fx-border-color: -dc-border;
+}
+
+/* Pagine dell'editor degli oggetti. */
+.object-page-message {
+    -fx-text-fill: -dc-muted;
+}
+.object-stat-value {
+    -fx-text-fill: -dc-text;
+    -fx-font-weight: bold;
+}
+
+/* Note del diagramma ER. */
+.er-note-box {
+    -fx-fill: -dc-surface-alt;
+    -fx-stroke: -dc-gold;
+    -fx-stroke-width: 1.2;
+}
+.er-note-text {
+    -fx-fill: -dc-text;
+}
+
+/* L'errore della condizione scritta, sotto la barra dei dati. */
+.filter-error { -fx-text-fill: -dc-deleted-text; }

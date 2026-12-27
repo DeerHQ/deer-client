@@ -1,0 +1,2412 @@
+# Manuale di Deer Client
+
+Questa guida è per chi usa Deer Client. Dice come si fa ogni cosa, un passo
+alla volta. I nomi di menu, pulsanti e campi sono quelli dell'interfaccia in
+italiano. Un percorso come **Strumenti › Backup…** è una voce di
+menu. Le scorciatoie sono scritte prima per macOS, poi per Windows e Linux.
+
+Gli esempi usano il database di prova `negozio`, con le tabelle `clienti` e
+`ordini`: lo crea [negozio.sql](negozio.sql).
+
+## Indice
+
+1. [Primo avvio](#1-primo-avvio)
+2. [Connessioni](#2-connessioni)
+3. [Navigator e oggetti](#3-navigator-e-oggetti)
+4. [Editor SQL](#4-editor-sql)
+5. [Risultati e dati](#5-risultati-e-dati)
+6. [Transazioni](#6-transazioni)
+7. [Strumenti](#7-strumenti)
+8. [Assistente AI](#8-assistente-ai)
+9. [Plugin esterni e aggiornamenti](#9-plugin-esterni-e-aggiornamenti)
+10. [Sicurezza e privacy](#10-sicurezza-e-privacy)
+11. [Scorciatoie](#11-scorciatoie)
+12. [Problemi comuni](#12-problemi-comuni)
+
+## 1. Primo avvio
+
+### Installare
+
+I pacchetti includono il runtime Java: non serve installare altro. I passi
+per ogni sistema sono in [INSTALLATION.md](../INSTALLATION.md). I pacchetti
+oggi non sono firmati: al primo avvio il sistema avvisa, e la stessa pagina
+dice come proseguire. Le piattaforme provate davvero sono in
+[PLATFORM-COMPATIBILITY.md](../PLATFORM-COMPATIBILITY.md).
+
+### L'introduzione
+
+Al primo avvio, quando non c'è ancora nessuna connessione, si apre
+l'introduzione: brevi scene animate che mostrano i comandi principali, con le
+scorciatoie in uso su questo computer. Va avanti da sola: «Pausa» la ferma,
+«Avanti» e «Indietro» la sfogliano, «Salta» o `Esc` la chiudono. Se il
+sistema chiede meno animazioni, o con un lettore di schermo acceso, le scene
+sono ferme e si va avanti a mano. I dati che si vedono sono finti: nessun
+database viene toccato. Si riapre da **Aiuto › Introduzione animata**.
+
+### La finestra
+
+![La finestra con navigator, editor e risultati](assets/editor-light.png)
+
+- **I menu**: File, Modifica, Naviga, Editor SQL, Preferiti, Database,
+  Strumenti, Finestra, Aiuto. Gli strumenti sono nel menu **Strumenti**.
+- **La barra degli strumenti**: «Connessione», «Editor SQL», apri, salva,
+  salva tutto, «Cronologia», transazioni in sospeso, «Comandi», tema e
+  preferenze.
+- **Il pannello di sinistra**, con due schede: «Database» (il navigator)
+  e «Script».
+- **Le schede al centro**: editor SQL, pagine degli oggetti, diagrammi. Si
+  riordinano trascinandole. Se due pagine di
+  oggetti hanno lo stesso nome, il titolo dice anche la connessione o lo
+  schema.
+- **La barra di stato**: dice quale archivio delle credenziali è in uso e,
+  mentre una connessione si apre, mostra il suo nome con «Annulla».
+
+Il menu **Finestra** mostra o nasconde «Pannello di sinistra» (Cmd+B,
+Ctrl+B), «Barra degli strumenti» e «Barra di stato». «Ripristina la
+disposizione» rimette tutto com'era. Alla chiusura il client ricorda le
+schede aperte, il loro testo e la disposizione.
+
+Per trovare un comando premi Cmd+Maiusc+P (Ctrl+Maiusc+P), o «Comandi»:
+scrivi una parte del nome e premi Invio. **Aiuto › Scorciatoie da tastiera**
+elenca le scorciatoie; **Aiuto › Suggerimenti** dà alcuni consigli.
+
+### Aiuto in linea e giri guidati
+
+Questo manuale è anche dentro l'app: **Aiuto › Manuale** (F1). Non serve la
+rete.
+
+- A sinistra c'è l'indice. Il campo «Cerca nel manuale» trova le sezioni
+  che contengono tutte le parole scritte, senza badare ad accenti e
+  maiuscole; Invio apre il primo risultato.
+- F1, o il pulsante «?» in un dialogo o in una finestra, apre la sezione di
+  quello che stai facendo. Nella finestra principale la sezione dipende dal
+  pannello col fuoco: navigator, editor, risultati. Il «?»
+  della barra di stato fa lo stesso.
+- «Indietro» e «Avanti» ripercorrono le sezioni lette; un collegamento a
+  un'altra pagina del progetto si apre nel browser.
+- Navigator, Script e pannello AI hanno il loro «?» in cima.
+- In un blocco di codice «Copia» mette il testo negli appunti. Nella
+  sezione di una funzione che ha un giro guidato, sotto il titolo, «Avvia il
+  giro guidato» lo fa partire. Se hai aperto l'aiuto da un dialogo, il giro
+  scelto parte quando chiudi il dialogo.
+- Il manuale è nelle sei lingue dell'interfaccia. Una sezione non ancora
+  tradotta si legge in italiano, e l'aiuto lo dice in cima alla pagina.
+
+**Aiuto › Giri guidati** mostra, sull'interfaccia vera, le parti di una
+funzione grande, un passo alla volta: il giro iniziale, le dashboard
+personali, il confronto dei dati e il costruttore di
+query. Avanti, Indietro, Salta; Esc esce. Il giro delle dashboard e quello
+del confronto aprono la loro finestra sulla connessione selezionata.
+
+### Tema e lingua
+
+- **Tema**: scegli «Tema chiaro» o «Tema scuro» nel menu **Finestra › Tema**, o
+  premi il pulsante del tema nella barra degli strumenti.
+- **Lingua**: apri **Modifica › Preferenze…** (Cmd+, o Ctrl+,). Nella sezione
+  «Generale» scegli «Lingua del sistema», «Italiano» o «English». La lingua
+  cambia al prossimo avvio.
+- **Font**: nella sezione «Editor» delle preferenze scegli font e dimensione
+  dell'editor e della griglia. Vuoto o 0 è il valore del tema.
+
+![Le preferenze](assets/preferences-light.png)
+
+### Dove stanno i dati
+
+Deer Client tiene tre cartelle: configurazione, dati e log. Il percorso
+dipende dal sistema: la tabella è in
+[ARCHITECTURE.md](../ARCHITECTURE.md#dove-stanno-i-dati). La cartella in uso
+si legge in **Preferenze › Avanzate**, alla riga «Configurazione», e in
+**Aiuto › Informazioni su Deer Client**. Le password non stanno lì: vedi
+[Password](#password-e-archivio-del-sistema).
+
+### Modalità portatile
+
+In modalità portatile configurazione, cronologia e log stanno in una sola
+cartella accanto all'applicazione.
+
+1. Scarica lo zip portatile ed estrailo.
+2. Avvia l'applicazione da lì: accanto c'è la cartella
+   `deer-client-portable`.
+
+Si attiva anche con la variabile d'ambiente `DEER_CLIENT_HOME`, che indica
+la cartella da usare. Le preferenze mostrano allora «modalità portatile».
+
+Se sposti o copi la cartella, le connessioni ai file di database che stanno
+dentro, come «Esempio — negozio», aprono quelli della cartella nuova. I file
+scelti fuori dalla cartella restano dove sono.
+
+Limite: le password restano nell'archivio del sistema, non nella cartella.
+Su un altro computer il client le chiede di nuovo.
+
+## 2. Connessioni
+
+### Creare una connessione
+
+1. Scegli **File › Nuova connessione…** (Cmd+Maiusc+N, Ctrl+Maiusc+N), o il
+   pulsante «Connessione».
+2. Nella scheda «Principale» scegli il tipo nel campo «Database» e scrivi
+   un «Nome», per esempio `negozio`.
+3. Riempi i campi del database, che cambiano con il tipo.
+4. Scrivi «Utente» e «Password».
+5. Premi «Prova la connessione»: compare ✓ con la versione del server,
+   oppure ✗ con l'errore.
+6. Conferma. La connessione compare nel navigator: un doppio clic la apre.
+   La riga mostra la sigla del motore, il nome, l'ambiente e l'host o il
+   file; se il pannello è stretto, l'host si accorcia con i puntini e il
+   nome resta intero.
+
+| Database | Campi |
+| --- | --- |
+| Su file, come SQLite | «File», da scegliere con «Sfoglia…». Senza utente né password. |
+| PostgreSQL, MySQL, MariaDB, SQL Server | «Server», «Porta», «Database». |
+| Oracle | «Server», «Porta», «Service name / SID». Spunta «Usa il SID al posto del service name» se indichi un SID. |
+| JDBC generico | L'URL si scrive a mano: vedi [sotto](#jdbc-generico). |
+
+Sotto «Avanzate» ci sono «URL JDBC» e «Proprietà JDBC». L'URL vuoto si
+costruisce dai campi; serve per i casi particolari, come TNS e wallet
+Oracle. Le proprietà sono una per riga, `chiave=valore`.
+
+Nel navigator il tasto destro su una connessione offre «Modifica…»,
+«Duplica…» ed «Elimina…». Eliminare toglie anche la password salvata. Il
+database non viene toccato.
+
+Limite: un URL che contiene una password è rifiutato. La password va nel
+suo campo.
+
+### Driver scaricati col consenso
+
+I driver di SQLite, PostgreSQL e H2 sono inclusi. Quelli di Oracle, MySQL,
+MariaDB, SQL Server e DuckDB no: nell'elenco hanno la dicitura «driver da
+scaricare». La prima volta che provi o apri una connessione così:
+
+1. Il client mostra coordinate su Maven Central, licenza e dimensione del
+   driver, e chiede se scaricarlo.
+2. Se accetti lo scarica e lo verifica con SHA-256 prima dell'uso.
+3. Se rifiuti la connessione non si apre.
+
+Per gestire i driver apri **Strumenti › Gestione driver…**, o
+«Gestisci i driver scaricati…» nella scheda «Driver» della connessione.
+L'elenco dice versione, licenza, stato e file. «Elimina» toglie il file: le
+connessioni che lo usano lo scaricheranno di nuovo. «Scarica di nuovo» lo
+riprende, con la stessa richiesta di consenso. Il file di prima resta
+finché la nuova copia non è scaricata e verificata: se il download fallisce
+il driver continua a funzionare. I driver inclusi non
+compaiono qui.
+
+Limite: Oracle, MySQL, MariaDB e SQL Server non sono ancora stati provati
+contro un server vero. Lo stato di ogni database è in
+[PLATFORM-COMPATIBILITY.md](../PLATFORM-COMPATIBILITY.md).
+
+### JDBC generico
+
+Per un database che Deer Client non conosce puoi usare il suo driver JDBC.
+
+1. Nel campo «Database» scegli «JDBC generico».
+2. Nella scheda «Driver» premi «Aggiungi JAR» e scegli i file del driver.
+3. Scrivi la «Classe del driver», per esempio `com.example.jdbc.Driver`.
+4. Nella scheda «Principale» apri «Avanzate» e scrivi l'«URL JDBC».
+
+Servono tutti e tre: almeno un JAR, la classe e l'URL. Un driver aggiunto
+così esegue codice sul tuo computer: usa solo file di cui ti fidi.
+
+### Ambienti: DEV, TEST, UAT, PROD
+
+Ogni connessione ha un «Ambiente», con un colore. Lo vedi sul pallino della
+connessione nel navigator e sull'etichetta nella barra dell'editor.
+
+| Ambiente | Protetto | Che cosa cambia |
+| --- | --- | --- |
+| DEV, TEST | no | Nulla. |
+| UAT, PROD | sì | Ogni istruzione che modifica chiede conferma. |
+
+Negli ambienti protetti la conferma vale ovunque si modifichi: editor,
+salvataggio di una griglia, importazione, copia di tabelle.
+
+In ogni ambiente, anche DEV, chiedono conferma le istruzioni che possono
+cancellare: `DROP`, `TRUNCATE`, `ALTER … DROP`, e `DELETE` o `UPDATE` senza
+`WHERE`.
+
+### Sola lettura
+
+Spunta «Sola lettura» nella scheda «Principale». Il client rifiuta ogni
+istruzione che modifica, prima di mandarla al database. In più:
+- le finestre che creano, rinominano o eliminano oggetti mostrano l'SQL ma
+  non lo eseguono: lo puoi aprire nell'editor;
+- i risultati non si modificano;
+- il piano con `ANALYZE` di un'istruzione che modifica è rifiutato.
+
+### «Solo lettura» per tutte le connessioni
+
+Quando mostri lo schermo o stai imparando, accendi **Solo lettura** con il
+lucchetto nella barra di stato, o da **Database › Solo lettura**, o dalla
+tavolozza dei comandi. Vale per tutte le connessioni insieme, anche quelle
+già aperte, e resta acceso al prossimo avvio finché non lo spegni. Il
+pulsante acceso ha il colore ambra di UAT.
+
+Con l'interruttore acceso nessuna azione che scrive arriva a un database:
+- le istruzioni dell'editor che modificano (anche `SELECT … INTO` ed
+  `EXPLAIN ANALYZE` di una modifica), gli script da file e la prova senza
+  salvare; per prudenza anche ciò che il client non riconosce come lettura,
+  come `SET` o un blocco procedurale;
+- la modifica delle celle, l'aggiunta e l'eliminazione di righe e il
+  salvataggio della griglia;
+- creare, modificare, rinominare ed eliminare oggetti, il progettista di
+  tabelle e il salvataggio del sorgente di viste e procedure;
+- importazione, copia di tabelle, trasferimento dei dati, tabelle
+  incollate, dati di prova, copie nel database federato e ripristino;
+- le azioni di amministrazione e l'interruzione o la chiusura di una
+  sessione del server;
+- le attività pianificate e la riga di comando, che leggono lo stesso
+  interruttore dalla cartella di configurazione.
+
+Le letture continuano: query, export, piani senza `ANALYZE`, l'assistente AI
+(i suoi strumenti leggono soltanto) e il server MCP, che accetta solo
+letture comunque. Ogni azione fermata mostra un avviso che dice che cosa non
+è partito, perché, e dove si spegne l'interruttore; l'avviso resta nel
+centro notifiche. Commit e rollback restano possibili, così le modifiche
+fatte prima di accendere non restano appese.
+
+**Con la modalità presentazione.** Se **Database › Solo lettura insieme alla
+modalità presentazione** è spuntata (lo è all'inizio), accendere la
+presentazione accende anche «Solo lettura»; spegnerla lo rispegne, a meno
+che l'avessi acceso tu.
+
+Il controllo è nel client: una funzione con effetti chiamata da una
+`SELECT` non si riconosce dal testo. Per una garanzia anche sul server usa
+la sola lettura della connessione o un utente senza permessi di scrittura.
+
+### Password e archivio del sistema
+
+Le password non si scrivono mai in chiaro su disco. Stanno nell'archivio
+delle credenziali del sistema: Portachiavi su macOS, Secret Service su
+Linux, Gestione credenziali su Windows.
+
+Per salvare la password scrivila nella scheda «Principale» e spunta «Salva
+la password nell'archivio del sistema». Senza la spunta il client la chiede
+alla prima apertura e la tiene in memoria fino alla chiusura.
+
+Limite: su Linux serve `secret-tool`. Senza, le password restano solo in
+memoria e il client le chiede a ogni avvio
+([INSTALLATION.md](../INSTALLATION.md)).
+
+### Tunnel SSH, proxy e SSL
+
+![La scheda SSH della connessione](assets/connection-ssh-light.png)
+
+Per un tunnel SSH:
+
+1. Nella scheda «SSH» spunta «Collegati attraverso un tunnel SSH».
+2. Scrivi «Server», «Porta» e «Utente» del server SSH.
+3. Scegli l'«Autenticazione»: «Password», «Chiave privata» (con il file e,
+   se serve, la «Passphrase della chiave») o «Agente SSH».
+4. Per non riscrivere il segreto spunta «Salva il segreto SSH nel portachiavi
+   del sistema». Altrimenti il client lo chiede a ogni apertura.
+
+Da sapere:
+- server e porta della scheda «Principale» sono quelli visti dal server SSH;
+- l'impronta del server SSH si accetta la prima volta e si controlla nelle
+  successive;
+- l'agente SSH richiede la variabile `SSH_AUTH_SOCK`;
+- un database su file non passa da un tunnel SSH né da un proxy.
+
+Per un proxy apri la scheda «Proxy» e spunta «Collegati attraverso un
+proxy». Alla voce «Proxy» scegli «SOCKS 5» o «HTTP CONNECT», poi scrivi
+l'indirizzo e la «Porta». «Utente» e «Password» servono solo se il proxy li
+chiede. Per non riscrivere la password spunta «Salva la password del proxy
+nel portachiavi del sistema». Con il tunnel SSH, il proxy serve a
+raggiungere il primo server SSH: il primo dei «Jump host», se ce ne sono,
+altrimenti il server del tunnel.
+
+Per usare lo stesso tunnel e lo stesso proxy in più connessioni, nella
+scheda «SSH» premi «Gestisci…» e crea un profilo, poi sceglilo in «Profilo
+di rete»: vale al posto di SSH e proxy della connessione.
+
+Per SSL apri la scheda «SSL», scegli la «Modalità» e, se servono,
+«Certificato della CA», «Certificato del client» e «Chiave del client».
+Limite: le impostazioni diventano proprietà del driver, e ogni database
+accetta i file in formati suoi. Per MySQL e SQL Server certificati e chiavi
+vanno in un keystore.
+
+La scheda «Avvio» ha le altre scelte: «Query di avvio», catalogo e schema
+predefiniti, «Keep-alive», «Riconnetti da sola se la connessione cade».
+
+### Tempo d'apertura e annullare un'apertura
+
+Il client aspetta che il server risponda per un tempo massimo: di norma 20
+secondi. Per cambiarlo:
+- per tutte le connessioni, **Preferenze › Avanzate**, «Tempo d'apertura
+  (secondi)»;
+- per una sola, scheda «Avvio», «Tempo d'apertura». 0 usa il valore delle
+  preferenze.
+
+Per annullare un'apertura in corso:
+- premi «Annulla» nella barra di stato;
+- oppure seleziona la connessione nel navigator e premi Esc;
+- oppure tasto destro sulla connessione, «Annulla la connessione».
+
+Annullare chiude anche ciò che si era aperto a metà, come il tunnel SSH. La
+connessione resta pronta per riprovare.
+
+Se sul server sta girando una query d'avvio, il client chiede prima di
+annullarla, e la aspetta al massimo per 5 secondi. Lo stesso succede allo
+scadere del tempo d'apertura, anche quando la connessione si riapre da sola o
+ne apre una per i metadati. Le query d'avvio che cambiano solo righe
+(`INSERT`, `UPDATE`, `DELETE`, `MERGE`, una per riga) stanno in una
+transazione, confermata solo se l'apertura riesce: vale per PostgreSQL,
+CockroachDB, MySQL, MariaDB, SQL Server, Oracle, SQLite, H2 e DuckDB, non per
+una connessione in sola lettura. Prima di loro possono stare istruzioni come
+`SET`. Con altre istruzioni nell'elenco, o se il server non ammette quelle
+modifiche in una transazione, ognuna si esegue come è scritta. Quando il client
+non può sapere se i dati sono cambiati, lo dice: **controlla il database prima
+di riprovare**. In quel caso l'apertura resta nella barra finché la query non è
+ferma, e il keep-alive non riapre la connessione da solo: la riapre
+l'istruzione che esegui dopo l'avviso.
+
+### Una connessione per editor
+
+Di norma gli editor di una connessione condividono la stessa sessione, e
+quindi la stessa transazione. Il navigator usa una connessione sua: non
+aspetta una query lunga.
+
+Per dare a ogni editor la sua connessione, con la sua transazione:
+- per una connessione, scheda «Avvio», «Connessione degli editor», «Una per
+  editor, con la sua transazione»;
+- per tutte quelle che non scelgono da sé, **Preferenze › Avanzate**, «Una
+  connessione per ogni editor SQL».
+
+Da sapere:
+- ogni editor costa una connessione in più sul server, e un tunnel in più;
+- due editor possono bloccarsi a vicenda, come due client diversi;
+- chiudere la scheda chiude la sua connessione; se ha modifiche non
+  confermate il client chiede che cosa farne.
+
+Le ragioni sono nell'[ADR 0007](adr/0007-una-connessione-per-profilo.md).
+
+### Cartelle, importazione ed esportazione
+
+Scrivi un nome nel campo «Cartella» della connessione: il navigator
+raggruppa le connessioni per cartella. Il tasto destro su una cartella offre
+«Nuova connessione in questa cartella…».
+
+- **File › Connessioni › Esporta connessioni…** scrive un file JSON, senza password.
+- **File › Connessioni › Importa connessioni…** lo legge. Non sovrascrive mai: una
+  connessione già presente arriva come copia. Le password le chiede la prima
+  connessione.
+
+### Lo stesso profilo su più computer
+
+**File › Profilo e sincronizzazione…** porta da un computer all'altro
+connessioni, preferenze, scorciatoie, barra degli strumenti, snippet, query
+preferite, dashboard, workspace e chiavi virtuali. Le password no: restano
+nell'archivio del sistema di ogni computer. Restano su ogni computer anche
+la dimensione della finestra, i file recenti e i percorsi locali.
+
+- **Esporta** scrive un file. Con «Cifra con una passphrase» il file si apre
+  solo con quella passphrase (almeno 8 caratteri): se la dimentichi non si
+  legge più.
+- **Importa** legge un file e mostra, per categoria, quanti elementi sono
+  nuovi, cambiati o uguali, e l'elenco di ciò che cambia. Scegli le
+  categorie e premi «Importa». Non toglie mai niente. Una connessione con
+  comandi, URL scritto a mano, query d'avvio o proprietà del driver arriva
+  senza quei campi, a meno che tu non spunti «Tieni anche quei campi». Alla
+  fine la finestra elenca le connessioni che chiederanno la password.
+  Se l’importazione sostituisce il workspace aperto, il client chiede
+  conferma prima di passare a quello predefinito. Annulla per conservare
+  le schede aperte e salvare gli script che vuoi tenere. Dopo l’importazione
+  puoi riaprire il workspace dal menu e ritrovare gli script importati.
+- **Cartella sincronizzata**: scegli una cartella che Git, Syncthing o una
+  cartella di rete tengono allineata tra i tuoi computer, dai un nome a
+  questo computer e premi «Salva e sincronizza». Ogni computer scrive solo
+  il suo file (`deer-client-<id>.json`) e legge quelli degli altri. Ciò che
+  è cambiato altrove arriva; se un elemento è cambiato da tutte e due le
+  parti vince la modifica più recente e l'altra versione resta nell'elenco
+  dei conflitti, con «Tieni la versione di qui» e «Prendi l'altra
+  versione». Un elemento tolto su un altro computer qui non sparisce:
+  compare nell'elenco e lo togli tu. Con «Cifra i file della cartella» la
+  passphrase resta nell'archivio del sistema; con «Sincronizza all'avvio e
+  ogni 5 minuti» lo fa da solo e avvisa dei conflitti nuovi. Lingua e tema
+  presi da un altro computer valgono dal prossimo avvio.
+
+Le scelte sono nell'[ADR 0021](adr/0021-profilo-e-cartella-sincronizzata.md).
+
+### MongoDB e Redis
+
+**File › Connessioni › Nuova connessione NoSQL…** crea una connessione a MongoDB o a
+Redis. Si compilano server, porta, database (per Redis il numero, di solito
+0), utente e password, oppure un indirizzo `mongodb://`, `mongodb+srv://`,
+`redis://` o `rediss://` **senza password**: la password va nel suo campo e
+finisce nell'archivio del sistema. Le proprietà del driver (per esempio
+`authSource=admin`) si scrivono una per riga; una proprietà che si chiama
+come un segreto è rifiutata. «Cifratura» sceglie il TLS: senza verifica,
+con il certificato verificato da una CA (file PEM) o con anche il nome del
+server; certificato e chiave del client sono file PEM, la chiave in PKCS#8
+senza password.
+La porta proposta è quella del motore scelto (27017 per MongoDB, 6379 per
+Redis): cambiando motore cambia, se non l'hai scritta a mano.
+
+La connessione compare nel navigator con le altre; il doppio clic apre lo
+spazio di lavoro.
+
+- **MongoDB:** a sinistra database e collezioni con il numero di documenti.
+  La pagina Documenti mostra la griglia (un campo di primo livello per
+  colonna, i documenti annidati come JSON) e l'albero del documento scelto;
+  sopra ci sono filtro, proiezione, ordinamento e limite (100 di serie;
+  i comandi dell'editor senza limite si fermano a 1000 documenti). La pagina Comandi esegue `db.<collezione>.find(…)`,
+  `aggregate([…])`, `countDocuments(…)`, le scritture e gli indici. La
+  pagina Indici li elenca, li crea e li toglie (non `_id_`). Importa ed
+  esporta leggono e scrivono JSON: un array, oppure un documento per riga
+  (`.jsonl`, `.ndjson`). «Modifica…» e «Cancella» agiscono sulla collezione da
+  cui viene il documento in griglia; con una proiezione «Modifica…» rilegge
+  prima il documento intero. I risultati calcolati da un'aggregazione, o senza
+  `_id`, si possono solo leggere.
+- **Redis:** il modello delle chiavi (`utente:*`) si cerca con `SCAN`, a
+  pagine di circa 500 chiavi; «Continua» chiede le altre, e sopra c'è quante sono
+  nel database. Una chiave si apre nell'editor del suo tipo (stringa, hash,
+  lista, insieme, insieme ordinato, flusso), con la scadenza, la rinomina
+  (non sovrascrive mai) e la cancellazione. La Console esegue un comando
+  alla volta; i comandi che bloccano o cambiano la connessione (`SUBSCRIBE`,
+  `MULTI`, `AUTH`…) non si eseguono da qui.
+
+Ogni scrittura si mostra prima col comando che verrà eseguito e si
+conferma. `FLUSHALL`, `FLUSHDB`, `CONFIG`, `SHUTDOWN` e simili chiedono una
+seconda conferma in cui si riscrive il nome del comando. Con la sola
+lettura del profilo o della policy le scritture non partono.
+
+Limiti di oggi: tunnel SSH e proxy non valgono per queste connessioni; i
+plugin esterni firmati non possono aggiungere motori non SQL; con Redis
+senza utente la password va salvata nel profilo (non viene chiesta);
+`SET` conserva la scadenza con `KEEPTTL`, che chiede Redis 6 o più.
+
+Le funzioni SQL (editor, confronti, export e copia, dashboard, strumenti,
+assistente, riga di comando) non elencano queste connessioni. Se la
+connessione in uso, nel navigator o nella scheda davanti, è NoSQL e scegli una
+funzione SQL dal menu, un messaggio spiega che la funzione vale solo per i database SQL.
+
+## 3. Navigator e oggetti
+
+### Sfogliare e filtrare
+
+1. Apri la scheda «Database» e fai doppio clic su una connessione.
+2. Apri gli schemi, poi le cartelle: «Tabelle», «Viste», «Procedure e
+   funzioni» e, dove il database le ha, «Viste materializzate», «Sequenze»,
+   «Trigger», «Sinonimi», «Package».
+3. Sotto una tabella trovi «Colonne», «Chiave primaria», «Chiavi esterne» e
+   «Indici».
+
+Il contenuto si legge quando apri un nodo; «Aggiorna» lo rilegge. Un doppio
+clic su una tabella o una vista apre i suoi dati. Per vedere gli oggetti di
+sistema spunta **Finestra › Mostra oggetti di sistema**. Anche F5 rilegge il
+nodo scelto nel navigator.
+
+Ciò che è stato letto resta in memoria, condiviso da navigator,
+completamento e ricerca, e si rilegge dal database dopo 10 minuti: così si
+vedono anche le modifiche fatte da altri client. Per cambiare il tempo
+scegli **Preferenze › Avanzate**, «Metadati in memoria (minuti)», da 0 a
+1440; 0 vuol dire che non scadono mai da soli. La scelta vale subito, anche
+per ciò che è già in memoria. «Aggiorna» e un DDL eseguito da Deer Client
+rileggono comunque.
+
+I filtri sono due:
+- il campo «Filtra connessioni», in cima, restringe l'elenco per nome della
+  connessione o della cartella;
+- «Filtra schemi e tabelle…», dal tasto destro sulla connessione, nasconde
+  schemi e tabelle. Riempi «Includi schemi», «Escludi schemi», «Includi
+  tabelle», «Escludi tabelle».
+
+Nei pattern `*` vale qualunque testo e `?` un carattere. Più pattern si
+separano con virgole, per esempio `vendite*, hr`. Maiuscole e minuscole non
+contano. «Includi» vuoto mostra tutto; «Escludi» vince sempre. Una
+connessione filtrata ha l'etichetta «filtro».
+
+Altri aiuti: «Aggiungi ai segnalibri» mette un oggetto in cima al
+navigator; il pulsante «Collega con l'editor» mostra nell'albero l'oggetto
+della scheda attiva.
+
+Con più tabelle selezionate (Cmd+clic, Ctrl+clic), «Genera SQL › SELECT con
+JOIN» le unisce lungo le chiavi esterne. Due chiavi della stessa tabella verso
+la stessa tabella sono due ruoli: la tabella puntata compare due volte, con due
+alias. Gli altri vincoli non usati e i gruppi di tabelle non collegati fra loro
+(`CROSS JOIN`) sono indicati da un commento.
+
+### Le pagine di un oggetto
+
+Tasto destro su un oggetto, poi «Apri», «Apri i dati» o «Mostra DDL». Si
+apre una scheda con le pagine in basso. Per una tabella:
+
+| Pagina | Che cosa mostra |
+| --- | --- |
+| «Proprietà» | Colonne, tipi, default, commenti. |
+| «Chiavi», «Indici» | Chiave primaria, chiavi esterne, indici. |
+| «Riferimenti» | Le tabelle che puntano a questa. |
+| «Trigger» | I trigger della tabella. |
+| «Dipendenze» | Che cosa usa e da che cosa è usata. |
+| «Permessi» | I permessi descritti dal driver. |
+| «Statistiche» | Righe e spazio occupato. |
+| «Diagramma» | La tabella e le sue vicine. |
+| «DDL» | L'istruzione che la crea, con «Copia» e «Apri nell'editor SQL». |
+| «Dati» | Le righe: vedi [Risultati e dati](#5-risultati-e-dati). |
+
+![La pagina Riferimenti della tabella clienti](assets/references-light.png)
+
+Una vista ha «Proprietà», «Dipendenze», «Permessi», «Statistiche»,
+«Sorgente» e «Dati». Procedure e funzioni hanno «Sorgente» e «Dipendenze».
+Il sorgente si modifica: cambia il testo, premi «Salva», leggi l'anteprima
+e premi «Esegui».
+
+Su Oracle lo spazio delle tabelle di un altro schema richiede la lettura di
+`DBA_SEGMENTS`.
+
+Limite: non tutti i database descrivono trigger, dipendenze o permessi. In
+quel caso la pagina lo dice.
+Con MariaDB le dipendenze si ricavano dal testo delle viste: senza il permesso
+`SHOW VIEW` su una vista, i suoi legami non compaiono.
+
+### Creare, modificare ed eliminare oggetti
+
+Ogni operazione mostra l'SQL prima di eseguirlo, in una finestra con
+l'«Anteprima SQL» e i pulsanti «Esegui» e «Apri nell'editor SQL».
+L'anteprima vale come conferma: «Esegui» ne chiede un'altra solo per ciò che
+elimina e negli ambienti protetti. Se c'è un errore la finestra resta aperta
+con ciò che hai scritto, e il messaggio dice se una parte delle istruzioni è
+già stata eseguita. Se è riuscita si chiude, e l'esito compare in un avviso.
+Mentre lavora, «Annulla» la ferma e «Continua in background» nasconde la
+finestra, che torna solo se c'è un errore.
+
+- **Creare**: tasto destro su una connessione o uno schema, «Crea», poi
+  «Crea schema…», «Crea vista…» o «Crea sequenza…». Su una tabella c'è
+  «Crea indice…».
+- **Rinominare, svuotare, eliminare**: tasto destro sull'oggetto,
+  «Rinomina…», «Svuota…» o «Elimina…». Per eliminare puoi spuntare «Elimina
+  anche gli oggetti che dipendono da questi (CASCADE)». Vale anche per più
+  oggetti selezionati. Una colonna di una tabella si elimina senza CASCADE;
+  quelle di una vista no. Dopo la modifica l'albero resta aperto dov'era.
+- **Tabelle**: «Nuova tabella…» su uno schema, o «Modifica struttura…» su
+  una tabella. Nelle schede «Colonne», «Indici» e «Chiavi esterne» definisci
+  la tabella; la scheda «SQL» mostra lo script nel dialetto del database.
+  Premi «Applica» e conferma. Dopo «Applica» la scheda continua sulla
+  tabella che c'è ora, anche nuova o con un altro nome, e lo script riparte
+  vuoto. Se uno script si ferma a metà, resta da applicare solo ciò che
+  manca.
+
+Eliminare non si annulla. Svuotare cancella tutte le righe e, su molti
+database, non si torna indietro.
+
+Limiti:
+- le istruzioni che cambiano una struttura si eseguono una alla volta. Se
+  una fallisce le precedenti sono già eseguite: il messaggio dice quale;
+- l'ordine delle colonne esistenti non cambia;
+- dove un database non sa fare una modifica, lo script porta un commento che
+  lo dice.
+
+### Il diagramma ER
+
+![Un diagramma ER](assets/er-light.png)
+
+1. Tasto destro su uno schema, «Diagramma ER».
+2. Trascina le tabelle per disporle. Un doppio clic su una tabella la apre.
+3. Usa la barra: «Riduci», «Ingrandisci», «Adatta», «Riordina», «Nota» e
+   «Cerca tabella…». Da lontano, dove il testo non si leggerebbe, al posto
+   delle colonne ci sono delle barre: ingrandisci per leggerle.
+4. Per esportare premi «PNG…», «SVG…» o «PDF…» e scegli il file.
+
+Le tabelle spostate a mano e le note si salvano per schema. «Disposizione
+automatica» dimentica le posizioni salvate e tiene le note.
+
+### Confrontare due schemi
+
+1. Scegli **Strumenti › Confronta schemi**, o «Confronta con…» dal tasto
+   destro su uno schema.
+2. Scegli connessione e schema di «Sorgente» e «Destinazione», anche di
+   connessioni diverse. La pagina propone lo schema corrente; il pulsante
+   accanto rilegge gli schemi, se ne hai creato uno fuori dall'app.
+3. Scegli le opzioni: «Ignora maiuscole», «Ignora i commenti», «Confronta
+   gli indici», «Solo differenze», «Togli le tabelle in più».
+4. Premi «Confronta».
+
+L'esito è un albero di tabelle aggiunte, tolte, cambiate e uguali. Accanto
+vedi il DDL della tabella nei due schemi e lo «Script di migrazione
+(destinazione → sorgente)». Lo script non si esegue da solo: aprilo
+nell'editor e rivedilo.
+
+Sopra lo script c'è scritto quale database cambia: connessione, database e
+schema della destinazione confrontata. «Apri nell'editor SQL» lo apre lì, e
+mai su un'altra connessione. Se cambi una connessione, uno schema o
+un'opzione l'esito si toglie: premi di nuovo «Confronta».
+
+In PostgreSQL ereditarietà (`INHERITS`), partizioni e tabelle `UNLOGGED` contano:
+due tabelle che le hanno diverse risultano cambiate, alla voce `STRUCTURE`. Lo
+script però non le scrive: un commento dice per quali tabelle farlo a mano.
+
+In PostgreSQL due colonne `serial` o identity sono uguali anche se le
+sequenze hanno nomi diversi, e una tabella nuova riceve una sequenza sua. Un
+predefinito che usa una sequenza condivisa resta una differenza.
+
+In PostgreSQL una colonna calcolata (`GENERATED ALWAYS AS`) resta calcolata
+anche nello script, e non è uguale a una colonna normale con lo stesso
+valore predefinito. Dove il database non sa cambiarla lasciandola al suo
+posto, lo script la toglie e la rifà, con la chiave e gli indici che la
+usano: un commento lo dice, perché i suoi vincoli `CHECK` e i suoi permessi
+vanno rimessi a mano. Una colonna normale che diventa calcolata perde i
+valori scritti a mano; una calcolata che diventa normale tiene i suoi, anche
+se era virtuale. Negli altri motori la differenza si vede, ma la formula la
+scrivi tu: lo script dice dove.
+
+In una chiave primaria composta conta anche l'ordine delle colonne: il
+`CREATE TABLE` la scrive com'è nella sorgente, e una chiave con le stesse
+colonne in un altro ordine risulta cambiata e lo script la rifà. Dove il
+database non sa cambiarla, lo dice in un commento.
+
+Con «Togli le tabelle in più» lo script toglie prima le tabelle che puntano e
+poi quelle puntate. Se le chiavi esterne fanno un giro, un commento lo dice e
+i vincoli si tolgono prima dei `DROP`; se una tabella che resta punta a una da
+togliere e lo script non può togliere il vincolo, un commento lo segnala.
+
+In SQLite e DuckDB una chiave esterna si dichiara solo creando la tabella: per
+una tabella nuova lo script la scrive dentro il `CREATE TABLE`, con le tabelle
+puntate create prima. Il commento che chiede di ricostruire la tabella resta
+per le tabelle che esistono già e, in DuckDB, per le chiavi che così non si
+possono scrivere (un ciclo, colonne puntate che non sono la chiave primaria, o
+una regola che il motore rifiuta).
+
+Con «Confronta gli indici» conta anche ciò che un indice ha oltre alle
+colonne: la condizione `WHERE`, le espressioni, l'ordine, le colonne
+incluse. Lo script lo riscrive com'è. Se la destinazione è un altro motore e
+non sa scriverlo, lo script lo dice in un commento e lascia l'indice che
+c'è.
+
+### Progettare un modello prima del database
+
+Il progettista disegna entità e relazioni prima che il database esista, e
+salva il disegno in un file `.deermodel` da tenere in Git accanto al codice.
+
+1. Scegli **Strumenti › Progetta un modello…**.
+2. «Entità» aggiunge un'entità: nome, descrizione, attributi con un tipo
+   astratto (`integer`, `bigint`, `decimal(p,s)`, `double`, `text(n)`,
+   `boolean`, `date`, `time`, `timestamp`, `uuid`, `json`, `binary`),
+   obbligatorio, chiave, predefinito; sotto, vincoli di unicità e indici.
+   Un doppio clic su un'entità la modifica.
+3. «Relazione» lega una figlia a un padre: cardinalità `1:N`, `1:1` o `N:M`,
+   attributi della chiave esterna (quelli che mancano si creano col tipo del
+   padre), regola in cancellazione. Una `N:M` diventa una tabella di
+   collegamento con le chiavi primarie delle due entità. «Relazioni…» le
+   elenca per modificarle o toglierle.
+4. «Annulla» e «Ripeti» (Ctrl+Z, Ctrl+Maiusc+Z) valgono per entità,
+   relazioni e note; spostare le entità non conta come modifica da annullare.
+5. «Salva» (Ctrl+S) scrive il file. Il JSON è canonico: entità e relazioni
+   in ordine di nome, due salvataggi dello stesso modello danno gli stessi
+   byte.
+
+«DDL…» mostra il DDL per il motore scelto, con i tipi di quel motore (per
+esempio `uuid` diventa `UUID` su PostgreSQL e `CHAR(36)` su SQLite). Si
+copia o si salva in un `.sql`. Per applicarlo scegli connessione e schema e
+premi «Esegui…»: lo script passa dalla finestra delle azioni SQL e si esegue
+solo dopo la conferma.
+
+Un motore può non avere tutto ciò che il modello chiede: Trino, per esempio,
+non ha chiavi, indici né valori predefiniti. In quel caso un avviso sopra lo
+script dice quante parti si perdono, lo script le elenca sopra la loro
+tabella e contiene solo istruzioni che il motore ha. «Esegui…» chiede prima
+se va bene crearle senza, tabella per tabella; con «Annulla» non si esegue
+niente. Se accettare `NOT NULL`, i commenti e alcuni tipi lo decide invece
+il connettore del catalogo di Trino, e si scopre solo eseguendo.
+
+«Confronta…» confronta il modello con uno schema: le tabelle da creare,
+quelle solo nel database e le differenze di colonne, chiavi e indici, con lo
+script che allinea il database al modello. Anche lo script si esegue solo
+dopo la conferma, sulla connessione e sullo schema confrontati; dopo
+l'esecuzione il confronto si ripete. Se cambi connessione, schema, opzioni o
+modello lo script si toglie: premi di nuovo «Confronta».
+
+«Dal database…» ricava il modello da uno schema che esiste: le tabelle
+diventano entità, le chiavi esterne relazioni, gli indici unici vincoli di
+unicità. I tipi che non hanno un tipo astratto diventano `text` e sono
+elencati in un avviso.
+
+Un indice con una condizione, o un indice unico su un'espressione, non entra
+nel modello: l'avviso lo elenca, e «Confronta…» non lo tocca.
+
+La barra del diagramma esporta anche in «PDF…», vettoriale, oltre a PNG,
+SVG e GraphML.
+
+### Cercare oggetti e dati
+
+Per un oggetto, per nome:
+
+1. Scegli **Naviga › Cerca nel database…** (Cmd+Maiusc+D, Ctrl+Maiusc+D).
+2. Scrivi il nome, con `*` e `?` se servono.
+3. Spunta che cosa cercare: «Tabelle», «Viste», «Colonne», «Procedure e
+   funzioni». In «Dove:» scegli «Connessioni aperte» o «Tutte le
+   connessioni».
+4. Premi «Cerca». Un doppio clic apre l'oggetto.
+
+Mentre la ricerca è in corso puoi cambiare il nome o le opzioni e premere
+Invio, o «Cerca»: la ricerca di prima si ferma e parte la nuova, e nella
+lista restano solo i risultati nuovi. Con lo stesso nome e le stesse opzioni
+il pulsante diventa «Annulla» e ferma la ricerca senza ripartire.
+
+Per un testo dentro i dati:
+
+1. Scegli **Naviga › Cerca nei dati…**.
+2. Scegli lo «Schema», scrivi il testo e le «Righe per tabella».
+3. Premi «Cerca», poi «Apri la query» sulla tabella trovata.
+
+Limite: la ricerca nei dati legge molte tabelle e può durare a lungo.
+«Annulla» la ferma.
+
+La finestra parte dallo schema scelto nel navigator. Numeri, date, enum e
+JSON si cercano come testo, nella forma che dà il database; le colonne binarie
+non si cercano. «100+» vuol dire che il conteggio si è fermato al limite.
+
+Su SQL Server, se un blocco impedisce la lettura, la ricerca salta la tabella
+e mostra l’errore nella sua riga. I risultati sono parziali. Riprova quando
+la transazione che blocca la lettura è terminata.
+
+### Note sugli oggetti
+
+Una nota spiega a che cosa serve un oggetto, da dove vengono i dati, che
+cosa non fare. Si scrive in Markdown.
+
+1. Tasto destro sulla connessione (la nota del database), su uno schema, una
+   tabella, una vista o una colonna, poi **Nota…**.
+2. Scrivi la nota e premi «Salva». «Elimina la nota» la toglie.
+   Se intanto la nota è cambiata nel file, per esempio dopo un `git pull`, il
+   client mostra la versione nuova e chiede prima di sostituirla.
+
+Dove si salva:
+- se la connessione viene da un progetto condiviso (**File › Connessioni › Apri un
+  progetto condiviso…**), nel file `deer-client.notes.json` della cartella del
+  progetto, accanto a `deer-client.project.json`. Fai commit del file: chi
+  apre lo stesso progetto vede le stesse note, e dopo un `git pull` le note
+  nuove compaiono da sole;
+- altrimenti in `notes.json`, nella cartella della configurazione, solo per
+  te. La finestra dice quale dei due.
+
+Dove si vede:
+- nel navigator, una matita accanto al nome; il testo nel suggerimento;
+- nel completamento dell'editor, la prima riga accanto alla tabella o alla
+  colonna, tutta la nota nel suggerimento;
+- nella documentazione dello schema (**Strumenti ›
+  Documentazione del database…**), sotto il titolo, sotto ogni tabella e
+  in una colonna «Nota»;
+- nel contesto dell'assistente AI, come commento sopra la tabella o la
+  colonna. La nota di una colonna mascherata non parte.
+
+Dove il database ha i commenti (PostgreSQL, Oracle, H2 e altri), «Scrivi
+anche come COMMENT…» salva la nota e propone l'istruzione che la scrive
+come commento dell'oggetto, senza i segni del Markdown. L'istruzione si
+vede prima e parte solo con «Esegui». SQLite e SQL Server non
+hanno commenti; MySQL e MariaDB li hanno sulle tabelle ma non sulle colonne
+senza riscriverne la definizione, e lì la proposta non c'è.
+
+## 4. Editor SQL
+
+### Aprire un editor
+
+- **File › Nuovo script SQL** (Cmd+T, Ctrl+T) crea un file `.sql` nella
+  cartella degli script. Se resta vuoto, alla chiusura il file si toglie.
+- Uno script aperto che rinomini dal pannello Script (anche rinominando la sua
+  cartella) resta nella stessa scheda, col nome nuovo. Se lo elimini, la scheda
+  tiene il testo ma non ha più un file.
+- **File › Nuova console SQL** (Cmd+Alt+T, Ctrl+Alt+T) apre un editor usa e
+  getta: non chiede di salvare e non torna al prossimo avvio.
+- Tasto destro su una connessione, «Nuovo editor SQL».
+
+In cima all'editor scegli la connessione nel campo «Connessione…». Accanto
+vedi l'ambiente e il campo «Schema»: lo schema degli oggetti nominati senza
+schema.
+
+### Eseguire un'istruzione o uno script
+
+| Per | Fai |
+| --- | --- |
+| Eseguire l'istruzione sotto il cursore, o la selezione | «Esegui», o Cmd+Invio (Ctrl+Invio) |
+| Eseguire tutto lo script | Cmd+Maiusc+Invio (Ctrl+Maiusc+Invio) |
+| Eseguire in una scheda di risultati nuova | Cmd+Alt+Invio (Ctrl+Alt+Invio) |
+| Eseguire dalla posizione alla fine | Alt+Maiusc+Invio |
+| Eseguire lo script con ogni risultato in una scheda | Cmd+Alt+Maiusc+Invio (Ctrl+Alt+Maiusc+Invio) |
+| Fermare la query in corso | Il pulsante di stop, o **Editor SQL › Annulla la query** |
+
+Se cinque secondi dopo l'annullamento l'istruzione gira ancora (il driver o il
+server non lo ascoltano), accanto al pulsante di stop compare «Chiudi la
+connessione…». Dopo una conferma chiude la connessione dell'editor e la
+riapre: l'istruzione si interrompe e non viene ripetuta, e le modifiche non
+confermate della transazione aperta vanno perse.
+
+Le stesse voci sono nel menu **Editor SQL** e nel tasto destro
+dell'editor. Sotto l'editor ci sono tre schede: «Risultati», «Output» (una
+riga per istruzione, con esito, righe e durata) e «Piano».
+
+Lo script si divide in istruzioni tenendo conto dei blocchi PL/SQL, del
+terminatore `/` e dei dollar quote di PostgreSQL. Si ferma alla prima
+istruzione che fallisce.
+
+Uno script con più query dà più schede: «Risultato 1», «Risultato 2» e così
+via. Cmd+Alt+Destra (Ctrl+Alt+Destra) passa alla successiva. Cmd+Maiusc+R
+(Ctrl+Maiusc+R) mostra o nasconde i risultati; Cmd+Maiusc+M (Ctrl+Maiusc+M)
+li massimizza.
+
+Per dare un nome a un risultato scrivi `-- @name` e il nome in un commento
+subito sopra la query, senza righe vuote in mezzo:
+
+```sql
+-- @name Clienti attivi
+SELECT * FROM clienti;
+
+-- @name Ordini di dicembre
+SELECT * FROM ordini;
+```
+
+Le schede si chiamano «Clienti attivi» e «Ordini di dicembre». Il nome vale solo
+per la query che segue; se è lungo, sulla scheda si accorcia e nel
+suggerimento si legge intero. Per gli altri client è un commento qualsiasi.
+
+**Editor SQL › Esegui › Conta le righe della query** dice quante righe darebbe la
+query, senza leggerle.
+
+### Parametri e variabili
+
+Una query può avere parametri: `:nome`, `?` e `${nome}`.
+
+```sql
+SELECT * FROM ordini WHERE cliente_id = :cliente AND importo > ?;
+```
+
+Quando la esegui si apre la finestra «Parametri». Per ogni parametro scegli
+il tipo e scrivi il valore:
+- «Testo» va tra apici, con gli apici raddoppiati;
+- «Numero» si controlla;
+- «NULL»;
+- «Espressione» si inserisce così com'è.
+
+Premi «Esegui». «Esegui senza sostituire» manda la query com'è scritta. I
+valori restano in memoria per la volta successiva.
+
+Una variabile si definisce nello script, con una riga che gestisce il
+client. Vive nella scheda, e il suo nome non distingue maiuscole e
+minuscole:
+
+```sql
+@set cliente = 2
+SELECT * FROM ordini WHERE cliente_id = ${cliente};
+```
+
+Limite: parametri e variabili si sostituiscono nel testo prima
+dell'esecuzione. Non sono parametri del driver.
+
+Fra le righe `@set`, `@include` e `@export` possono stare righe vuote e
+commenti, di riga o di blocco.
+
+In uno script, `@include altro.sql` esegue un altro file al suo posto e
+`@export ordini.csv` scrive nel file il risultato dell'istruzione seguente.
+Un percorso relativo parte dalla cartella del file che contiene il comando,
+anche quando quel file è incluso da un altro.
+
+### Completamento
+
+![Il completamento delle colonne](assets/completion-light.png)
+
+Premi Ctrl+Spazio, su ogni sistema. Su e giù scelgono, Invio o Tab
+inseriscono, Esc chiude. Il completamento propone schemi, tabelle, colonne
+con il tipo, parole chiave e `JOIN` dalle chiavi esterne.
+
+Si apre anche da solo mentre scrivi: subito dopo un punto, dalla terza
+lettera di un nome e, dove va il nome di una tabella (dopo `FROM`, `JOIN`,
+`INSERT INTO`, `UPDATE`), dalla prima. È acceso in partenza: per spegnerlo
+togli la spunta a «Apri il completamento mentre scrivi» in
+**Preferenze › Editor**.
+
+Il mouse su una tabella ne mostra le colonne. Cmd+clic (Ctrl+clic) la apre.
+
+### Formattare
+
+Premi «Formatta», o Cmd+Maiusc+F (Ctrl+Maiusc+F). Le scelte sono in
+**Preferenze › Formattazione SQL**: «Parole chiave in maiuscolo» e «Rientro
+(spazi)», con un'anteprima.
+Le righe dei comandi `@set`, `@include` e `@export` restano come sono
+scritte.
+
+Cmd+/ (Ctrl+/) commenta o scommenta le righe; Cmd+Alt+/ (Ctrl+Alt+/) lo fa
+a blocco. «Maiuscolo» e «Minuscolo» sono nel tasto destro.
+
+Limite: la scelta delle virgole «a inizio riga» si ricorda, ma il formatter
+non la usa ancora.
+
+### Piano di esecuzione
+
+![Il piano di esecuzione](assets/plan-light.png)
+
+1. Metti il cursore sull'istruzione.
+2. Premi «Piano», o Cmd+E (Ctrl+E).
+3. La scheda «Piano» mostra un albero con «Operazione», «Costo», «Righe
+   stimate», «Righe effettive» e «Dettagli», e sotto il testo.
+
+**Editor SQL › Piano con esecuzione (ANALYZE)** (Cmd+Maiusc+E,
+Ctrl+Maiusc+E) misura davvero. Il client avvisa e chiede conferma, perché:
+- esegue davvero l'istruzione;
+- se l'istruzione modifica dati, le modifiche vengono annullate alla fine;
+- ciò che non è transazionale, come una sequenza, non si annulla.
+
+L'albero c'è quando il database dà un piano strutturato. Altrimenti resta
+il testo.
+
+### Consigli per una query
+
+Il consigliere legge il piano e dice in parole semplici perché una query è
+lenta e che cosa fare. Oggi legge i piani di PostgreSQL.
+
+1. Metti il cursore sull'istruzione.
+2. Scegli **Editor SQL › Consigli per questa query…**, o la stessa voce nel
+   menu del tasto destro. Si apre anche da **Query lente**, con «Consigli».
+3. La finestra legge il piano senza eseguire la query e mostra una scheda
+   per problema:
+   - **Tabella letta per intero**: una tabella grande letta tutta per
+     tenerne poche righe;
+   - **Stima sbagliata**: il database si aspettava un numero di righe molto
+     diverso da quello vero;
+   - **Ordinamento su disco**: la memoria non è bastata;
+   - **Join che ripassa le stesse righe**: un join annidato senza un indice
+     sulla colonna del join.
+
+Dove un indice aiuterebbe, la scheda ne mostra l'istruzione e una stima. Se
+nel database è installata l'estensione `hypopg`, l'indice viene provato
+senza crearlo: la scheda dice di quanto scende il costo stimato e quanto
+occuperebbe l'indice, oppure che il database non lo userebbe. Senza
+`hypopg` la stima viene dalle righe lette e tenute.
+
+Le stime sbagliate e gli ordinamenti su disco si vedono solo misurando:
+«Misura eseguendo la query» la esegue davvero, dopo una conferma, e vale
+solo per le query che leggono.
+
+Una riscrittura, per esempio `NOT IN` con una sottoquery che diventa
+`NOT EXISTS`, compare come differenza. «Proponi nell'editor» la porta
+sull'istruzione: entra nel testo solo se la accetti con Tab. Leggi
+l'avvertenza sui `NULL` prima di accettarla.
+
+Il consigliere non esegue mai una proposta. «Apri nell'editor» apre
+l'istruzione in un editor, e la esegui tu. Da ogni scheda si passa
+all'**Analisi degli indici** della tabella.
+
+L'analisi propone di togliere un indice solo quando un altro fa di sicuro la
+stessa cosa: stesse colonne, stessa condizione `WHERE`, stesse opzioni. Due
+indici unici con condizioni diverse restano tutti e due. Se il database non
+dice abbastanza di un indice, l'analisi non lo propone.
+
+Un indice «Mai usato» non ha letture registrate, ma se è l'ultimo che regge una
+chiave esterna l'analisi non lo propone: servirebbe di nuovo subito dopo.
+
+### Errori
+
+![Un errore segnato nell'editor](assets/error-light.png)
+
+Quando un'istruzione fallisce:
+- l'istruzione è sottolineata, e la posizione dell'errore è segnata se il
+  database la dice;
+- il margine segna la riga;
+- la scheda «Output» mostra il messaggio del database, dopo ✗.
+
+### Simulazione
+
+Con la Simulazione accesa, ciò che esegui nell'editor non arriva al database: le risposte le dà un mondo simulato, con righe finte ma coerenti che un modello AI su questo computer inventa dal solo schema delle tabelle. Serve a provare query su un database di produzione senza vedere i dati, per demo e formazione, per scrivere query prima che ci siano i dati e per condividere schermate.
+
+- Si accende per connessione con «Simulazione» nella barra dell'editor, o da Database › Simulazione › Simulazione della connessione; vale per tutte le schede della connessione e non si accende mai da sola.
+- La scheda ha il segno SIM e una striscia viola, sopra l'editor c'è il banner, e risultati, cronologia, esportazioni e copie sono segnati «simulato».
+- `INSERT`, `UPDATE`, `DELETE` e il DDL cambiano solo il mondo simulato, e la `SELECT` dopo lo vede; «Azzera simulazione» riparte da capo, «Spegni» torna al database vero.
+- Al modello arrivano lo schema e le righe già simulate, mai un dato del database, e il modello gira su questo computer.
+- Se non hai scelto altro, le righe le inventa il modello interno, Deer AI SQL, lo stesso di «Correggi». La prima volta l'app chiede se scaricarlo; con un no la simulazione resta accesa e il banner offre «Scarica modello». Il banner dice anche quando il modello si scarica o si accende, con «Annulla».
+- Il modello interno è addestrato per l'SQL, non per inventare dati: le righe possono essere poco realistiche. Chiavi e riferimenti tra tabelle li assegna l'app, e una tabella con molte colonne riceve meno righe.
+- In «Impostazioni…» scegli tra il modello interno e un servizio tuo su questo computer (con Ollama `http://localhost:11434/v1`) con il suo modello, le righe per tabella e il seme. Un servizio già configurato resta quello.
+
+I numeri di una tabella sono stimati: la simulazione legge dal catalogo le righe che la tabella ha davvero (per SQLite serve `ANALYZE` sul database, fuori dalla simulazione) e porta a quella scala `COUNT(*)` su una tabella, con o senza `WHERE`, e le righe toccate da `UPDATE` e `DELETE`. La griglia e l'Output mostrano «≈ stimate» accanto al numero del campione, e l'Output dice una volta per tabella da quale statistica viene la stima. Join, `GROUP BY`, somme e altre aggregazioni restano del campione, e il testo lo dice; senza statistiche (motore che non le dà, tabella mai analizzata) tutti i numeri sono del campione. Un `INSERT` conta una riga per volta, e «Azzera simulazione» riparte da capo.
+
+Una query che il mondo simulato non sa eseguire, perché usa una funzione del solo motore vero, la risolve il modello con le righe simulate: l'output lo dice, e i conti possono essere meno precisi. Una risposta del modello che non rispetta lo schema si riprova una volta, poi compare un errore: mai dati incoerenti.
+
+### Trovare e sostituire
+
+1. Premi Cmd+F (Ctrl+F) per trovare, Cmd+Alt+F (Ctrl+Alt+F) per sostituire.
+2. Scrivi il testo. Le opzioni sono «Maiuscole/minuscole», «Parola intera»
+   ed «Espressione regolare».
+3. Invio va al successivo, Maiusc+Invio al precedente. Valgono anche F3 e
+   Maiusc+F3.
+4. «Sostituisci» cambia il risultato corrente, «Sostituisci tutto» tutti.
+5. Esc chiude la barra.
+
+Cmd+L (Ctrl+L) va a una riga. Cmd+Alt+O (Ctrl+Alt+O) mostra la «Struttura
+dello script»: l'elenco delle istruzioni. Un clic porta all'istruzione.
+
+### Modelli
+
+Un modello è un'abbreviazione che si espande: scrivi `sel` e premi Tab. I
+predefiniti sono `sel`, `selw`, `selc`, `dist`, `ord`, `cnt`, `ins`, `upd`,
+`del`, `join`, `ljoin`, `grp`, `cte`, `case`, `exists` e `in`.
+
+Per gestirli scegli **Editor SQL › Modelli SQL…**. Ogni modello ha
+«Abbreviazione», «Descrizione» e «Testo». Nel testo valgono `${table}`,
+`${column}` e `${cursor}`, dove va il cursore; `$$` scrive `$`. Premi
+«Salva». «Ripristina i predefiniti» rimette quelli iniziali.
+
+### Cronologia, script e file
+
+**Cronologia.** Ogni query eseguita finisce nella cronologia. Scegli
+**Database › Cronologia query…** (Cmd+Maiusc+H, Ctrl+Maiusc+H), filtra con
+«Cerca nel testo delle query» e fai doppio clic per riportare la query
+nell'editor. «Svuota» la elimina tutta, e non si annulla.
+**Database › Log delle query** (Cmd+Maiusc+L, Ctrl+Maiusc+L) mostra le
+query di questa sessione di lavoro, con durata e righe. Ogni istruzione sta su
+una riga; il suggerimento la mostra com'è scritta, fino a 2.000 caratteri.
+
+**Script.** La scheda «Script» del pannello di sinistra elenca i file
+`.sql` della cartella degli script. Un doppio clic apre un file. I pulsanti
+creano uno script o una cartella. Il tasto destro offre «Rinomina…» ed
+«Elimina», che sposta il file nel cestino. La cartella si sceglie in
+**Preferenze › Script**: vuota, è la cartella `scripts` nei dati
+dell'applicazione.
+
+**File.** **File › Apri file SQL…** (Cmd+O, Ctrl+O) apre un file;
+**File › File recenti** elenca gli ultimi dieci. Si salva con «Salva»
+(Cmd+S, Ctrl+S), «Salva con nome…» e «Salva tutto». Una scheda con
+modifiche non salvate ha un pallino nel titolo, e chiudendola chiede «Salva»,
+«Non salvare» o «Annulla». Chiudendo più schede insieme, con «Chiudi tutte le
+schede» o chiudendo una finestra in più, la domanda è una sola, con l'elenco.
+«Salva» su uno script senza file chiede dove; se rinunci, o se la scrittura non
+riesce, la scheda resta aperta. Le console non chiedono. Uscendo, script e
+notebook della finestra principale non chiedono: tornano alla riapertura.
+Il pallino resta finché il file non è scritto. Se chiudi l'applicazione mentre
+una scrittura non finisce, dopo qualche secondo dice quali file sono e chiede
+se uscire lo stesso: uscendo possono restare incompleti. Le schede della
+finestra principale tornano con il loro testo, da salvare, alla riapertura.
+Tornano anche notebook e tabelle, nello stesso ordine; una tabella legge i dati
+quando la scegli e la sua connessione è aperta.
+
+Per il salvataggio automatico scrivi i secondi in **Preferenze › Editor**,
+«Salvataggio automatico (secondi)». 0 non salva mai da solo. Vale per gli
+script aperti che hanno un file e modifiche: una scheda senza modifiche non si
+scrive, né da sola né con «Salva tutto».
+
+**File cambiati da fuori.** La scheda ricorda com'era il file quando lo ha letto
+o salvato, anche dopo la riapertura dell'applicazione. Se un altro programma o
+un'altra scheda lo ha cambiato, cancellato o spostato, il salvataggio
+automatico non lo tocca, e sopra l'editor compare un avviso. «Salva» e «Salva
+tutto» chiedono se sovrascriverlo, o ricrearlo; con «Annulla» il file resta
+com'è e le modifiche restano nella scheda. Un file riscritto con lo stesso
+contenuto non conta. Se il file non si riesce a leggere per controllarlo, il
+salvataggio automatico non lo scrive e l'avviso lo dice. Se il file non si può
+scrivere, un avviso solo ne dice il motivo e il salvataggio automatico riprova
+da sé. La scheda non rilegge il file da sola: per tenere tutti e
+due i testi usa «Salva con nome…» con un altro file.
+
+### Notebook SQL
+
+Un notebook mette in un file solo query, testo e grafici: utile per un
+report che si rifà ogni mese o per passare un'indagine a un collega.
+
+**Creare e aprire.** **File › Nuovo notebook SQL** apre un notebook in una
+scheda, con una cella di testo e una cella SQL sulla connessione scelta nel
+navigator. **File › Apri notebook…** apre un file `.deernb`; si trovano
+anche nella pagina iniziale e nei file recenti. Il pulsante «Salva il
+notebook» salva; «Altro › Salva con nome…» sceglie un altro file.
+
+I notebook della finestra principale tornano alla riapertura, anche quelli mai
+salvati e anche dopo una chiusura improvvisa: uscendo non si chiede di
+salvarli. Le modifiche tornano da salvare, senza i risultati delle celle che
+non sono nel file.
+
+**Celle.** «Aggiungi» mette una cella sotto quella scelta:
+- **Cella SQL**: l'editor con evidenziazione e completamento (Ctrl+Spazio).
+  Ogni cella sceglie la sua connessione e ha un nome (`q1`, `top`…).
+  «Esegui» o Ctrl+Invio esegue la cella; il risultato resta sotto.
+- **Cella di testo**: Markdown (titoli con `#`, **grassetto**, *corsivo*,
+  `codice`, elenchi, citazioni, blocchi ```` ``` ````, collegamenti
+  `https://`). «Modifica» passa al testo, un doppio clic pure; si legge
+  com'è disegnato.
+- **Cella grafico**: in «Dati da» scegli una cella SQL; tipo, asse X,
+  valori e funzione sono quelli del pannello «Grafico» della griglia.
+
+Le frecce spostano una cella, il cestino la elimina.
+
+**Eseguire.** «Esegui tutto» esegue le celle SQL dall'alto; «Esegui da qui»
+parte dalla cella scelta; il quadrato ferma. Al primo errore ci si ferma,
+salvo «Continua dopo un errore». Un'istruzione che modifica il database si
+mostra in una finestra e si esegue solo se confermi. Aprire un notebook non
+esegue niente: vedi i risultati salvati, con la loro data.
+
+**Variabili.** `${top.nome}` in una cella diventa il valore della colonna
+`nome` nella prima riga della cella `top`, già come letterale SQL: un
+numero com'è, un testo tra apici. Scrivi quindi `WHERE nome = ${top.nome}`,
+senza apici. Per i testi oltre 2.000 caratteri il file conserva solo
+un'anteprima che termina con «…». Dopo la riapertura, se il valore è
+mascherato o abbreviato, riesegui prima la cella `top`.
+
+**Che cosa resta nel file.** Il file è JSON leggibile, con i campi sempre
+nello stesso ordine: va bene sotto Git. Per ogni cella SQL ci sono la data,
+le righe lette e le prime righe del risultato; «Righe salvate» dice quante
+(0 per salvare solo data e conteggio). I valori delle colonne segnate in
+«Dati sensibili» della connessione si salvano come `•••`. Le password non
+ci sono mai: la connessione è un riferimento al profilo, che su un'altra
+macchina si ritrova per nome.
+Il limite riguarda solo il file: dopo un'esecuzione griglia e grafici usano
+tutte le righe lette (al massimo 1000 per cella), e alla riapertura mostrano
+quelle salvate.
+
+**Esportare.** «Esporta › HTML» scrive un file solo, con lo stile e i
+grafici dentro; «Esporta › PDF» un PDF A4. Nel PDF i caratteri che non sono
+dell'alfabeto latino diventano `?`.
+
+## 5. Risultati e dati
+
+Le righe si vedono nella scheda «Risultati» di un editor e nella pagina
+«Dati» di una tabella. La griglia è la stessa: cambia dove si ordinano e si
+filtrano le righe.
+
+![La griglia dei dati](assets/grid-light.png)
+
+### Pagine
+
+Le righe arrivano a pagine: di norma 200.
+- «Carica altre righe» legge la pagina successiva.
+- «Carica tutte» le legge tutte, una pagina dopo l'altra. Se sono già molte
+  chiede conferma. «Interrompi» si ferma.
+
+Il riepilogo sotto la griglia dice quante righe sono caricate e se ce ne
+sono altre. Le dimensioni sono in **Preferenze › Risultati**: «Righe per
+pagina» e «Righe per viaggio (fetch size)».
+
+Nella stessa pagina scegli come le celle mostrano le date, con «Formato delle
+date» e «Formato di data e ora», e quanto testo, con «Caratteri massimi per
+cella». Cambia solo ciò che si vede: il pannello «Valore», la copia, i filtri,
+le modifiche e gli export usano il valore intero, com'è stato letto. Se il
+valore ha lo scostamento dal fuso e il formato non lo scrive, resta in fondo.
+
+Mentre scorri, quando arrivi a circa tre quarti delle righe caricate la
+pagina successiva si legge da sola, in anticipo, una alla volta. Non
+succede se le righe sono ordinate o filtrate nella griglia. La prima pagina
+arriva con un solo viaggio al server; continuando a scorrere il client
+chiede più righe per viaggio, e «Righe per viaggio» ne alza il tetto.
+
+Quando le righe caricate superano la «Memoria massima per risultato (MB)»
+(di norma 256 MB stimati; 0 toglie il limite) il caricamento automatico si
+ferma, il riepilogo lo dice e il pulsante diventa «Carica comunque»: legge
+la pagina successiva e alza il limite per quel risultato.
+
+Nella pagina «Dati», con un ordine scelto, o su una vista o una tabella senza
+chiave primaria, la griglia si ferma a 5.000 righe. Se ce ne sono altre il
+riepilogo lo dice, e «Rileggi senza limite» rilegge i dati dall'inizio: poi
+«Carica tutte» arriva fino all'ultima riga.
+
+Limite: se esegui un'altra istruzione sulla stessa connessione, il cursore
+del risultato di prima si chiude. Per caricare altre righe riesegui la
+query.
+
+### Ordinare e filtrare
+
+Nella pagina «Dati» ordine e filtro si fanno **sul server**:
+
+1. Scrivi una condizione nel campo `WHERE` e un ordine in `ORDER BY`.
+2. Premi «Applica», o Invio. Il pulsante con la X toglie filtro e ordine.
+3. In alternativa clicca l'intestazione di una colonna. Maiusc+clic
+   aggiunge un ordine secondario.
+
+Per filtrare da una cella: tasto destro, «Filtra», poi la condizione. Le
+condizioni sono `=`, `<>`, `>`, `<`, `>=`, `<=`, `IS NULL`, `IS NOT NULL`,
+`LIKE` e `IN` con i valori selezionati. La condizione si aggiunge con
+`AND` a ciò che c'è nel campo `WHERE` (che va tra parentesi se contiene un
+`OR`) e i dati si rileggono. «Rimuovi filtro» toglie le condizioni scelte
+dalle celle; ciò che hai scritto a mano resta. Se una condizione è sbagliata
+restano le righe di prima e l'errore compare sotto il campo.
+
+![Il filtro da una cella](assets/filter-light.png)
+
+Nella scheda «Risultati» di un editor ordine e filtro valgono **solo sulle
+righe già caricate**: il clic sull'intestazione, il menu «Filtra» e il campo
+«Filtra righe caricate». Per ordinare o filtrare tutte le righe cambia la
+query.
+
+### Rileggere i dati
+
+F5, la voce «Aggiorna i dati» del menu «Database» o il pulsante con lo
+stesso nome nella barra della pagina «Dati» rileggono le righe. Restano il
+filtro, l'ordine, le colonne e la cella scelta; se quella riga non c'è più,
+nessuna cella resta scelta. Con modifiche non salvate il client chiede prima.
+Mentre un salvataggio è in corso le modifiche non si scartano: chiudere,
+riordinare o rileggere aspetta il suo esito.
+
+Dopo «Importa CSV…» e «Dati di prova» la pagina «Dati» aperta su quella
+tabella si rilegge da sola, se non ha modifiche in sospeso.
+
+In un editor SQL F5 riesegue la query del risultato mostrato. Un'istruzione
+che scrive non si ripete mai così: eseguila di nuovo dall'editor.
+
+### Modificare le righe
+
+Nella pagina «Dati» di una tabella:
+
+1. Modifica una cella. «Aggiungi riga», «Duplica riga» ed «Elimina riga»
+   lavorano sulle righe. Il tasto destro offre «Imposta NULL», «Imposta
+   DEFAULT» e «Incolla righe».
+   Tab conferma la cella e apre la successiva, Maiusc+Tab la precedente; a
+   fine riga si passa alla riga dopo. In una riga nuova le colonne che riempie
+   il database (chiavi automatiche, colonne calcolate) mostrano `[DEFAULT]`:
+   lasciale così, e il valore lo dà il database.
+   «Duplica riga» copia ogni valore com'è, anche i NULL e i testi lunghi; se un
+   valore non si può leggere intero, chiede prima di lasciarlo al predefinito.
+   Nelle colonne di testo un `[NULL]` o un `[DEFAULT]` scritto a mano è un testo:
+   per la parola del database usa il tasto destro.
+   Nell'elenco di un array, per cambiare un elemento NULL in un testo vuoto scrivi
+   un testo qualsiasi, conferma con Invio, poi riaprilo e svuotalo.
+2. Premi «Mostra SQL» per vedere le istruzioni che il salvataggio eseguirà.
+3. Premi «Salva». «Annulla modifiche» scarta tutto, e Ctrl+Z riporta le
+   modifiche scartate. I due pulsanti sono accesi solo con modifiche da
+   salvare.
+
+Un salvataggio riuscito si dice con un avviso in basso a destra, che sparisce
+da solo. Un errore resta in una finestra.
+
+Come funziona il salvataggio:
+- tutte le modifiche vanno in una sola transazione, se il database le ha;
+- ogni `UPDATE` e ogni `DELETE` deve toccare esattamente una riga. Se non è
+  così, nessuna modifica è applicata e il messaggio dice quale;
+- negli ambienti protetti chiede conferma;
+- in commit manuale la transazione resta aperta: conferma con Commit o
+  annulla con Rollback, in alto a destra nella scheda.
+
+Limite: una tabella senza chiave, o con una chiave che ammette doppioni come
+quella di ClickHouse, mostra «Nessuna chiave: si possono solo aggiungere righe».
+
+### Quando un risultato SQL è modificabile
+
+Il risultato di un editor si modifica come la pagina «Dati» solo se:
+- la connessione non è in sola lettura;
+- la query legge una sola tabella, senza join, raggruppamenti, unioni o
+  `DISTINCT`;
+- la tabella ha una chiave primaria che identifica una sola riga (quella di
+  ClickHouse è l'ordinamento e ammette doppioni: lì la griglia aggiunge
+  righe nella pagina «Dati», ma non le modifica né le elimina);
+- tutte le colonne della chiave sono nel risultato.
+
+```sql
+SELECT id, nome FROM clienti WHERE id < 100;                                   -- sì
+SELECT c.nome, o.importo FROM clienti c JOIN ordini o ON o.cliente_id = c.id;  -- no
+```
+
+Quando non si può, la griglia resta in sola lettura e dice perché.
+
+La tabella è quella che la sessione ha letto in quel momento: un nome senza schema
+segue il `search_path` (o lo schema attivo), e un nome senza virgolette si legge
+come lo legge il database. Se non si sa di certo, il risultato resta in sola lettura.
+
+### Valore, record, calcoli e gruppi
+
+I pulsanti sopra la griglia aprono i pannelli:
+
+| Pulsante | Che cosa fa |
+| --- | --- |
+| «Valore» | Mostra il valore della cella come testo, JSON, XML, esadecimale, immagine (PNG, JPEG, GIF, BMP) o pagine di un PDF. Se la griglia è modificabile, «Applica» scrive il valore cambiato e «Imposta NULL» lo azzera. |
+| «Record» | Mostra la riga selezionata in verticale, con un filtro sulle colonne. |
+| «Calcola» | Conteggio, distinti, NULL, somma, media, minimo e massimo delle celle selezionate. |
+| «Raggruppa» | Conteggio e somme per gruppo, su una o più colonne. |
+| «Testo» | Il risultato come testo a colonne. |
+| «Colonne» | Nome, tipo e proprietà delle colonne del risultato. |
+
+Un clic su un BLOB, un CLOB o un testo caricato solo in parte apre «Valore»
+da solo. Se chiudi il pannello, i clic non lo riaprono fino al prossimo avvio:
+usa il pulsante o Maiusc+Invio. «Anteprima con un clic su BLOB e CLOB», nel menu
+«Vista» della griglia, riaccende il clic, o lo spegne anche per gli avvii
+dopo.
+
+Un PDF si riconosce dal contenuto, non dal nome della colonna. Si vede una
+pagina per volta: avanti e indietro, ingrandimento, «Adatta alla larghezza».
+Con il fuoco sulla pagina valgono anche Pagina su, Pagina giù, `+`, `-` e `0`.
+
+Per un valore binario il tasto destro offre «Carica da file…» e «Salva su
+file…».
+
+In una colonna di testo il file di «Carica da file…» deve essere in UTF-8
+valido: altrimenti non si carica e la cella resta com'era.
+
+Limiti:
+- calcoli e gruppi valgono sulle righe caricate, non su tutte quelle della
+  query;
+- un testo lungo si vede una parte per volta, con «Parte precedente» e
+  «Parte successiva»; «Applica» e «Salva su file…» prendono il testo intero.
+  Con emoji, segni combinanti o scritture da destra a sinistra le parti sono
+  più piccole, e le righe molto lunghe vanno a capo solo per la
+  visualizzazione: gli a capo aggiunti non entrano nel valore né nella copia;
+- oltre due milioni di caratteri il testo si mostra troncato e in sola lettura;
+- un file più grande di 16 MB non si carica nella griglia;
+- un PDF o un'immagine si disegnano fino a 32 MB, e solo se il valore è intero.
+  Un valore oltre 64 KB si rilegge dalla sua riga: serve una chiave, e in un
+  risultato SQL una sola tabella con la chiave tra le colonne;
+- di un PDF protetto da password o rovinato si vede l'esadecimale. Un PDF senza
+  i suoi caratteri si disegna con caratteri simili; le immagini JPEG 2000 e
+  JBIG2 e le sfumature a maglia dentro un PDF non si vedono.
+
+### Colori, colonne e aggiornamento
+
+Dal menu «Vista» della griglia:
+- «Colonne…» sceglie le colonne visibili; «Numeri di riga» li mostra;
+- «Colori per valore…» colora le celle che corrispondono a una regola. Le
+  regole valgono in ordine: conta la prima che corrisponde;
+- «Aggiornamento automatico» rilegge i dati ogni 5, 10, 30 o 60 secondi,
+  nella pagina «Dati».
+
+Limite: le regole di colore restano finché la vista è aperta. Non si
+salvano.
+
+Con il tasto destro su una riga, «Vai alla riga puntata» e «Righe che
+puntano qui» seguono le chiavi esterne. «Genera SQL» scrive `SELECT`,
+`INSERT`, `UPDATE` o `DELETE` per le righe selezionate.
+
+Le colonne calcolate dal database con una formula non accettano un valore:
+«Genera SQL», «Copia come `INSERT`» e gli export in `INSERT` non le scrivono. Se il
+risultato viene da più tabelle, o Deer Client non sa da quale, le colonne ci sono
+tutte e un commento all'inizio lo dice: togli tu quelle calcolate.
+
+Una chiave `GENERATED ALWAYS AS IDENTITY` resta invece negli `INSERT`, con il suo numero:
+in PostgreSQL, CockroachDB e H2 l'istruzione ha `OVERRIDING SYSTEM VALUE`, in SQL Server
+sta tra `SET IDENTITY_INSERT … ON` e `OFF`. Oracle non ha un modo di scriverla, e un
+commento lo dice. Gli `UPDATE` non la cambiano.
+
+Nei modelli del navigator («Genera SQL» sul nome di una tabella), `INSERT`, `UPDATE`
+e `MERGE / UPSERT` non scrivono le colonne calcolate né quelle con un valore che assegna
+solo il server, identity comprese; in `MERGE / UPSERT` la chiave resta, perché serve a
+trovare la riga.
+
+### Copiare
+
+- Cmd+C (Ctrl+C) copia le celle selezionate, separate da tabulazioni.
+- «Copia con intestazione» aggiunge i nomi delle colonne.
+- «Copia come» offre JSON, Markdown e `INSERT`.
+- «Copia avanzata…» lascia scegliere separatore, virgolette, fine riga e
+  testo per NULL.
+
+### Esportare
+
+Dal pulsante «Esporta» della griglia:
+- «Righe caricate» scrive le righe che vedi, nel formato scelto dal sottomenu;
+- «Tutte le righe» riesegue la query e scrive tutto su disco, con
+  avanzamento e «Annulla».
+
+I formati sono CSV, TSV, JSON, JSON Lines, Excel (XLSX), SQL `INSERT`,
+Markdown, HTML, XML e testo a colonne fisse.
+
+I valori escono interi, anche testi, JSON e XML molto lunghi. I binari escono negli `INSERT` con il letterale del database
+(`'\x…'` per PostgreSQL, `X'…'` per SQLite e MySQL, `0x…` per SQL Server),
+negli altri formati come `0x` seguito da tutte le cifre esadecimali, che
+l'importazione rilegge.
+Date e ore con il fuso escono con lo scostamento, come
+`2024-10-27 02:30:00.0+02:00`, lo stesso che mostra la griglia.
+In Parquet, che le tiene senza fuso, vanno in UTC.
+
+Si esporta anche da **Editor SQL › Esegui › Esporta dalla query…**, senza caricare
+prima le righe, e da «Esporta dati» nel tasto destro di una tabella. Per
+più tabelle vedi [Strumenti](#copiare-ed-esportare-tabelle).
+
+A fine esportazione «Apri il file» apre il file con la sua applicazione e
+«Apri la cartella» la cartella che lo contiene.
+
+Le finestre per scegliere un file o una cartella partono dall'ultima usata per
+lo stesso tipo di operazione (esportazioni, importazioni, script, altro). Un tipo
+mai usato parte dall'ultima cartella di tutti, così la prima importazione riparte
+da dove hai appena esportato; senza scelte precedenti si parte da Documenti.
+Quella di un documento già salvato parte dalla sua.
+
+Limiti:
+- se di un valore è caricata solo l'anteprima, «Righe caricate come …», «Copia» e
+  «Copia come» non scrivono niente e lo dicono: usa «Tutte le righe come …». Di
+  un testo la griglia carica i primi 65.536 caratteri;
+- una cella di Excel non contiene un testo di più di 32.767 caratteri, né un
+  binario di più di 16.382 byte: l'export si ferma e lo dice;
+- un file XML, DbUnit o HTML non contiene i caratteri di controllo, come il NUL:
+  l'export si ferma e dice la colonna. CSV, JSON ed Excel li tengono;
+- un export annullato lascia un file incompleto: il messaggio dice quale. Un
+  file che c'era già con quel nome resta com'era finché il nuovo non è completo;
+- i file Excel sono XLSX standard, ma non sono ancora stati aperti in Excel.
+
+### Importare un file
+
+1. Tasto destro su una tabella, «Importa CSV…». La voce è anche nel menu
+   «Altro» della pagina «Dati».
+2. Scegli il file: CSV, Excel o JSON. Guarda l'anteprima.
+3. Abbina a ogni colonna della tabella la colonna del file che la riempie.
+4. Scegli «Valori vuoti come NULL» e «Togli gli spazi ai bordi».
+5. Premi «Importa».
+
+Le righe si inseriscono in una transazione. Quelle che non
+si convertono si scartano e si elencano alla fine.
+
+Un binario si scrive in esadecimale, `0x…` o `\x…`. Per una colonna array di
+PostgreSQL va bene sia `{a,"b,c"}` sia un array JSON, `["a","b,c"]`.
+
+## 6. Transazioni
+
+### Commit automatico o manuale
+
+Con il **commit automatico** ogni istruzione è confermata subito. Con il
+**commit manuale** le modifiche restano in una transazione finché non premi
+Commit o Rollback.
+
+- La modalità iniziale è la casella «Auto-commit» nella scheda «Principale»
+  della connessione.
+- Mentre lavori la cambi con «Auto-commit» nella barra dell'editor. Se lo
+  riaccendi con una transazione aperta, il client chiede prima Commit o
+  Rollback.
+
+### L'indicatore, Commit e Rollback
+
+Nella barra dell'editor, a destra:
+- «Auto-commit» è premuto quando il commit è automatico;
+- «transazione aperta» compare quando ci sono modifiche non confermate. Lo
+  ripete la barra di stato, per la scheda attiva;
+- «Commit» e «Rollback» sono attivi in commit manuale.
+
+Si conferma o si annulla anche da **Database › Commit** e
+**Database › Rollback**, che agiscono sulla connessione della scheda attiva.
+In un editor l'esito compare nella scheda «Output».
+
+In commit manuale la scheda di una tabella, o di un altro oggetto, ha gli
+stessi comandi in alto a destra: «transazione aperta», «Commit» e «Rollback».
+Prima chiede conferma, perché la transazione può contenere anche modifiche
+fatte da altre schede della stessa connessione. Dopo un rollback la pagina
+«Dati» rilegge le righe.
+
+Su PostgreSQL e CockroachDB, quando un'istruzione della transazione fallisce il
+server rifiuta tutte le altre: serve un Rollback, e il messaggio lo dice. Se premi
+lo stesso Commit il server annulla la transazione, e il client dice che le
+modifiche non ci sono.
+
+Dopo certi errori SQLite annulla da solo tutta la transazione, non solo
+l'istruzione: per esempio quando fermi una scrittura o il disco è pieno. Il
+messaggio d'errore lo dice, e «transazione aperta» scompare. Fermare una
+lettura non cambia nulla.
+
+Oracle, H2, MySQL e MariaDB confermano da soli la transazione quando eseguono
+un'istruzione di schema, come `CREATE`, `DROP` o `GRANT`, anche se poi fallisce. Con modifiche in
+sospeso il client chiede prima. Dopo, «transazione aperta» scompare e un Rollback
+non annulla più quelle modifiche.
+
+### Modalità smart
+
+In modalità smart il commit resta automatico finché non modifichi qualcosa.
+Alla prima modifica si apre una transazione. Dopo Commit o Rollback il
+commit torna automatico.
+
+Si attiva nella scheda «Avvio» della connessione: «Modalità smart: commit
+automatico finché non si modifica qualcosa». In questa modalità il passaggio
+a mano tra automatico e manuale non è disponibile nella finestra della
+transazione.
+
+### Isolamento e istruzioni della transazione
+
+![La finestra della transazione](assets/transaction-light.png)
+
+Seleziona la connessione e scegli
+**Database › Transazione e isolamento…**. La finestra mostra:
+- su quale sessione agisce: quella dell'editor attivo, se ha una connessione
+  sua, o quella condivisa della connessione;
+- la modalità («Modalità smart», «Commit automatico» o «Commit manuale») e
+  quante istruzioni ha la transazione aperta. Su PostgreSQL e CockroachDB dice
+  anche se è aperta senza modifiche o se è fallita;
+- «Isolamento della sessione»: scegli il livello e premi «Applica»;
+- «Istruzioni della transazione aperta», con «Copia le istruzioni»;
+- «Passa a commit manuale» o «Passa a commit automatico», «Commit» e
+  «Rollback».
+
+Con modifiche in sospeso «Passa a commit automatico» chiede prima Commit,
+Rollback o Annulla, come «Auto-commit» nella barra dell'editor.
+
+I livelli sono `DEFAULT`, `READ_UNCOMMITTED`, `READ_COMMITTED`,
+`REPEATABLE_READ` e `SERIALIZABLE`. `DEFAULT` lascia quello del driver. Per
+averne uno a ogni apertura sceglilo nel campo «Isolamento» della scheda
+«Avvio».
+
+Limite: con una transazione aperta il livello non si cambia. Prima conferma
+o annulla.
+
+### Transazioni in sospeso
+
+Scegli **Database › Transazioni in sospeso…**, o il pulsante nella barra
+degli strumenti. L'elenco mostra ogni connessione con modifiche non
+confermate, comprese quelle proprie degli editor. Per ogni riga premi
+«Commit» o «Rollback», e conferma.
+
+Su PostgreSQL e CockroachDB l'elenco ha anche le transazioni senza modifiche,
+che possono bloccare altri utenti, per esempio dopo un `SELECT … FOR UPDATE`,
+e quelle fallite, che si chiudono solo con «Rollback».
+
+### Che cosa succede alla chiusura
+
+Il client non chiude mai una connessione con modifiche non confermate senza
+chiedere. Mostra «Transazione aperta» con tre scelte: Commit, Rollback,
+Annulla. Succede quando:
+- chiudi Deer Client;
+- disconnetti una connessione, o scegli **Database › Disconnetti tutto**;
+- chiudi un editor che ha una connessione sua, o gli cambi connessione.
+
+Con «Annulla» l'operazione si ferma e tutto resta aperto.
+
+Da sapere: se la connessione cade con una transazione aperta e il client la
+riapre, le modifiche non confermate sono perse. Il client lo dice e non
+esegue l'istruzione.
+
+## 7. Strumenti
+
+Gli strumenti sono in **Strumenti**. Lavorano sulla connessione
+selezionata nel navigator, o su quella dell'editor attivo. Le operazioni
+lunghe compaiono in **Finestra › Attività in background**, da cui si
+annullano.
+
+### Copiare ed esportare tabelle
+
+![La copia di tabelle](assets/transfer-light.png)
+
+Per copiare tabelle in un altro database:
+
+1. Scegli **Strumenti › Copia tabelle tra database…**.
+2. Scegli lo «Schema d'origine» e spunta le tabelle.
+3. Scegli la «Connessione di destinazione» e, se serve, «Catalogo di
+   destinazione» e «Schema di destinazione». Vuoto è lo schema predefinito.
+4. Scegli le «Righe per blocco» e se lasciare «Crea le tabelle che
+   mancano».
+5. Premi «Colonne» per vedere che cosa farà: quali tabelle crea e quali
+   colonne non copia.
+6. Premi «Copia».
+
+Le tabelle create hanno i tipi del motore di destinazione, con la precisione
+d'origine dove il motore ci arriva. Se un valore non ci sta com'è, per
+esempio un decimale con troppe cifre, la copia te lo dice prima di scriverlo:
+con «OK» viene troncato, arrotondato o convertito, con «Annulla» le righe di
+quella tabella non si copiano. In una tabella che esiste già valgono i suoi
+tipi, senza domande, tranne per date e ore con più di nove decimali di
+secondo che non ci stanno: la copia chiede, e con «OK» li tronca. Lo stesso vale per «Copia tabella in…» del navigator.
+
+Se la destinazione è in commit manuale, alla fine la transazione resta
+aperta: fai commit per confermare.
+
+Per esportare più tabelle scegli **Strumenti › Esporta più
+tabelle…**. Scegli «Schema», «Formato» e «Cartella», spunta le tabelle e
+premi «Esporta». Il client scrive un file per tabella. «Schema» parte da
+quello corrente della connessione, come nella «Documentazione del database».
+Se nella cartella ci sono già file con quei nomi, il client li elenca prima di
+scrivere: puoi sostituirli, usare altri nomi o annullare. Un'attività salvata li
+sostituisce senza chiedere.
+
+### Copia anonimizzata per lo sviluppo
+
+Per avere in sviluppo una parte del database di produzione senza i dati
+personali:
+
+1. Nel navigator, fai clic destro su una tabella e scegli
+   **Copia anonimizzata…**.
+2. Scrivi il «Filtro (WHERE)», per esempio `citta = 'Milano'`, e il numero
+   di «Righe di partenza» (0 = tutte).
+3. Spunta «Anche le righe figlie» se vuoi anche le righe che puntano a
+   quelle scelte (gli ordini di un cliente), con i «Livelli» e il limite di
+   «Righe figlie per relazione». Le righe puntate (il cliente di un ordine)
+   ci sono sempre: senza, la copia non sarebbe coerente. Valgono anche le
+   chiavi esterne virtuali dichiarate nella griglia.
+4. Premi «Anteprima». Il client legge l'origine, solo con `SELECT`, e
+   mostra le tabelle con le righe e perché ci sono, e le colonne con il
+   valore che avranno nella copia.
+5. Controlla le colonne. Le sensibili (quelle delle regole di
+   mascheramento, quelle dal nome come email, telefono, IBAN, codice
+   fiscale, data di nascita, e i nomi di persona) diventano valori finti
+   nello stesso formato. Puoi cambiare la scelta per ogni colonna; «In
+   chiaro (scelta esplicita)» copia il valore vero ed è l'unico modo di
+   farlo.
+6. Scegli la destinazione: «Un'altra connessione» (con lo schema) o «Un file
+   locale» con il formato e il file.
+7. Premi «Copia…». La conferma mostra le colonne mascherate, quelle in
+   chiaro per tua scelta e il SQL che verrà eseguito. Il pulsante
+   predefinito è «Annulla»; «Scrivi» copia.
+
+Alla fine il «Resoconto» dice quante righe sono andate in ogni tabella e
+quali colonne sono state mascherate.
+
+Che cosa resta coerente:
+
+- Lo stesso valore dà lo stesso falso in tutte le tabelle della stessa
+  copia: un'email usata come chiave, anche virtuale, trova ancora la sua
+  riga. Se mascheri una chiave primaria, le chiavi esterne che la puntano
+  si mascherano allo stesso modo.
+- Nessun valore finto è uno dei valori originali copiati. Le email
+  sono su `example.com`, `example.org` o `example.net`; gli IBAN hanno le
+  cifre di controllo giuste; le date si spostano fino a un anno, avanti o
+  indietro.
+- I falsi vengono da un segreto creato per quella copia e mai salvato:
+  rifare la copia dà valori diversi, e dalla copia non si torna ai valori
+  veri.
+
+Che cosa non si può fare:
+
+- Scrivere nella connessione d'origine o in una connessione in sola
+  lettura: non compaiono tra le destinazioni.
+- Un file locale, se la policy dell'amministratore vieta l'export.
+- Un sottoinsieme oltre «Righe in tutto, al massimo»: la lettura si ferma e
+  dice di restringere il filtro o il limite delle figlie.
+
+### Attività salvate
+
+Una copia o un export di più tabelle si può salvare e ripetere.
+
+1. Nella finestra della copia o dell'export premi «Salva come attività…» e
+   dai un nome.
+2. Per ripeterla scegli **Strumenti › Attività salvate…**,
+   seleziona l'attività e premi «Esegui».
+
+Le attività si salvano senza password. Se una loro connessione non esiste
+più, il client lo dice.
+
+La finestra «Attività» aperta si aggiorna quando salvi un'attività. Se quella
+scelta è cambiata o non c'è più quando premi «Esegui» o «Elimina», il client
+lo dice e non esegue né elimina nulla.
+
+### Eseguire uno script da file
+
+1. Scegli **Strumenti › Esegui script da file…** e il «File».
+2. Scegli se lasciare «Fermati al primo errore».
+3. Premi «Esegui» e conferma: il client dice quante istruzioni eseguirà.
+
+Alla fine vedi quante istruzioni sono state eseguite e quante con errore.
+
+### Backup e ripristino
+
+Backup e ripristino usano gli strumenti del database, che devono essere
+installati sul tuo computer.
+
+| Database | Backup | Ripristino |
+| --- | --- | --- |
+| PostgreSQL | `pg_dump` | `psql` o `pg_restore` |
+| MySQL | `mysqldump` | `mysql` |
+| MariaDB | `mariadb-dump` o `mysqldump` | `mariadb` o `mysql` |
+
+Su PostgreSQL lo strumento del ripristino si sceglie dal contenuto del file,
+non dall'estensione: `pg_restore` per i formati `custom` e `tar` di
+`pg_dump`, `psql` per i file SQL. Entrambi si fermano al primo errore.
+
+I comandi di **Strumenti** agiscono sull'ultimo posto usato: la
+connessione della scheda davanti, se lavori lì, o quella scelta nel navigator,
+se l'ultima cosa che hai toccato è il navigator. La riga «Connessione» della
+finestra dice quale.
+
+1. Scegli **Strumenti › Backup…**, o «Ripristino…».
+2. La riga «Programma» dice quale strumento si userà. Se non è nel `PATH`,
+   indica la «Cartella degli strumenti».
+3. Scegli il «File».
+4. Premi «Fai il backup», o «Ripristina» e conferma.
+
+L'uscita dello strumento compare nella finestra. La password gli passa
+nell'ambiente, non negli argomenti. Un ripristino può sovrascrivere i dati
+esistenti.
+
+Se la connessione è aperta e la password è ancora in memoria, non viene
+chiesta di nuovo. Altrimenti la finestra che la chiede dice perché.
+
+Limite: per gli altri database il client dice che non c'è uno strumento
+nativo per questa operazione.
+
+### Sessioni, lock e dashboard
+
+- **Sessioni**: scegli **Strumenti › Monitoraggio › Sessioni del server**. «Aggiorna»
+  rilegge; «Ogni … secondi» lo fa da solo. Su una sessione, «Annulla query»
+  o «Termina sessione». Terminare una sessione le fa perdere le modifiche
+  non confermate.
+- **Lock**: scegli **Strumenti › Monitoraggio › Monitor dei lock…**. Puoi
+  spuntare «Aggiorna ogni 5 secondi».
+- **Dashboard**: **Strumenti › Monitoraggio › Dashboard del server…** mostra
+  nel tempo «Sessioni attive», «Transazioni al secondo» e «Letture al
+  secondo».
+
+Limite: non tutti i database offrono sessioni, lock o statistiche. In quel
+caso il client lo dice.
+
+### Controlli di qualità dei dati
+
+Le regole dicono che cosa deve essere vero nei dati; il client le controlla
+quando lo chiedi o a orari fissi e ti avvisa quando una non vale più.
+
+1. Scegli **Strumenti › Qualità dei dati…**.
+2. «Nuovo insieme…»: dai un nome e scegli la connessione da controllare.
+3. «Aggiungi…» per ogni regola. Scegli il «Controllo» e riempi i campi che
+   restano attivi:
+
+   | Controllo | Che cosa deve essere vero |
+   | --- | --- |
+   | Non nullo | la colonna non ha valori nulli |
+   | Unico | la colonna non ha valori ripetuti (i nulli non contano) |
+   | Intervallo | i numeri stanno tra «Minimo» e «Massimo», estremi inclusi; ne basta uno |
+   | Espressione regolare | ogni valore non nullo corrisponde per intero all'espressione (sintassi di Java) |
+   | Chiave esterna | ogni valore non nullo esiste nella colonna riferita: nessuna chiave orfana |
+   | Freschezza | il valore più recente della colonna di data ha al più N ore |
+   | Query personalizzata | una query scritta da te che deve dare zero righe |
+
+4. «Esegui ora» controlla subito. La colonna «Ultimo esito» dice, regola per
+   regola, «A posto», «Violata» con il numero di violazioni, o «Errore». Resta «—» finché la
+   regola com'è adesso non è stata controllata su quella connessione.
+5. «Pianifica…» sceglie quando rieseguirle: ogni giorno, in certi giorni,
+   ogni N minuti o con un'espressione cron. La pianificazione compare anche
+   in **Strumenti › Pianificatore…**, dove «Job del sistema…» la
+   registra nel sistema perché giri ad applicazione chiusa.
+
+Quando una regola è violata o non si può controllare arriva una notifica in
+basso a destra, che resta nel centro notifiche (la campanella). La scheda
+«Storia» tiene gli ultimi 300 controlli con l'esito di ogni regola.
+
+**Solo letture.** Le regole non scrivono mai: una query personalizzata che
+non è una lettura singola (`UPDATE`, `DELETE`, due istruzioni, `SELECT …
+INTO`, `FOR UPDATE`) non si salva e non parte. I controlli usano una
+connessione separata da quella dell'editor e non toccano le tue transazioni.
+Nella storia e nelle notifiche vanno i conteggi, mai i valori letti.
+
+**Condividere le regole.** Ogni insieme è un file `<nome>.quality.json`,
+pensato per Git: una regola cambiata è un diff di poche righe. In basso nella
+finestra, «Cartella…» sceglie dove stanno i file, per esempio una cartella
+del repository del progetto. Se `deer-client.project.json` contiene
+`"quality": "<cartella>"`, aprendo il progetto il client chiede se usarla.
+«Importa…» ed «Esporta…» copiano un insieme da o verso un file. Le regole
+indicano la connessione per id: con le connessioni del file di progetto
+l'id è lo stesso per tutti.
+
+Dalla riga di comando: `deer-client --cli run --quality <insieme>` esce con
+0 se tutte le regole sono a posto e con 1 altrimenti (vedi [CLI.md](CLI.md)).
+
+Limiti: una regola con espressione regolare controlla al più 100 000 valori
+diversi e lo dice nell'esito; la freschezza vuole una colonna che il driver
+restituisce come data ISO, data e ora o secondi dal 1970, e senza fuso usa
+quello del computer; rinominare un insieme richiede di ripianificarlo. Le
+ragioni sono nell'[ADR 0017](adr/0017-regole-di-qualita-dei-dati.md).
+
+### Lineage delle colonne
+
+«Da dove viene questo numero?» e «che cosa si rompe se cambio questa
+colonna?»: nel navigator, tasto destro su una colonna, **Analisi › Lineage
+della colonna** (su una tabella o una vista, **Lineage delle colonne**).
+
+- Al centro c'è la colonna scelta. A sinistra le colonne da cui prende il
+  valore, attraverso tutte le viste che stanno in mezzo, fino alle tabelle;
+  a destra le colonne che lo prendono da lei e le procedure, i trigger e gli
+  script che la leggono.
+- Una linea tratteggiata è una condizione (`WHERE`, `JOIN`, `GROUP BY`):
+  quella colonna decide quali righe ci sono, non il valore. «Mostra anche le
+  condizioni» le nasconde.
+- Un clic su una colonna la mette al centro; un doppio clic apre la vista o
+  la procedura in cui il passaggio è scritto. Il campo «Cerca una colonna»
+  restringe l'elenco.
+
+Lo stesso lineage si apre dall'**analisi d'impatto** di una colonna
+(pulsante «Lineage della colonna…»), che ora elenca anche le colonne
+derivate più viste più in là, e dal **progettista di tabelle** (pulsante
+«Lineage» sulla colonna scelta).
+
+Il client legge il sorgente di viste, procedure, funzioni, trigger e
+package dello schema e i file `.sql` della cartella degli script. Limiti:
+l'SQL dinamico (`EXECUTE`) non si legge; nelle procedure si seguono le
+variabili riempite con `SELECT … INTO`, con un'assegnazione o con un
+cursore, non i record e le collezioni; PostgreSQL, Oracle e SQLite hanno
+la loro grammatica, gli altri database si leggono con la più vicina. Se
+un testo ha errori di sintassi la finestra lo dice: lì il lineage può
+essere incompleto.
+
+### Costruttore di query
+
+Scegli **Strumenti › Costruttore di query**: si apre una scheda
+sulla connessione selezionata.
+
+1. Trascina una tabella dall'elenco «Tabelle e viste» (o dal navigator) sul
+   disegno, oppure fai doppio clic sul suo nome. «Filtra le tabelle»
+   restringe l'elenco.
+2. Le tabelle unite da una chiave esterna si collegano da sole. Per un
+   altro join trascina una colonna su una colonna di un'altra tabella; un
+   clic destro sulla linea cambia il tipo del join o lo toglie.
+3. Spunta le colonne da leggere. Nessuna colonna spuntata vuol dire tutte
+   (`*`).
+4. Sotto, nelle schede «Colonne», «Condizioni» e «Ordinamento e limite»,
+   scegli aggregazioni ed etichette, le condizioni del `WHERE`,
+   l'ordinamento, `DISTINCT` e il limite.
+
+L'SQL si scrive mentre disegni, con le virgolette e il limite del
+database. «Apri nell'editor SQL» lo porta in un editor: il costruttore non
+esegue niente. «Da SQL…» fa il contrario: incolli una `SELECT` e, se il
+costruttore la sa disegnare, torna nel disegno; altrimenti resta in sola
+lettura e la finestra dice perché (per esempio `UNION`, sottoquery o
+`HAVING`).
+
+Finché non scrivi il valore, una condizione su una colonna che non è di testo non entra nell'SQL.
+
+### Confrontare i dati di due tabelle
+
+Scegli **Strumenti › Confronto dei dati…**.
+
+1. In «Sinistra (il riferimento)» e in «Destra (da allineare)» scegli la
+   connessione e una tabella, oppure scrivi una query. Le due parti
+   possono stare su connessioni diverse.
+2. «Colonne chiave» viene dalla chiave primaria della tabella di sinistra;
+   puoi cambiarle, separate da virgole. Una tabella senza chiave primaria
+   le chiede.
+3. Premi «Confronta». Le due parti si leggono a pezzi, ordinate per
+   chiave; «Ferma» interrompe.
+
+Si confrontano le colonne che le due parti hanno in comune, con lo stesso
+nome a meno delle maiuscole. Se una parte ne ha altre, accanto all'esito si
+legge quante e quali non sono state confrontate, per ogni lato; se in comune
+c'è solo la chiave, si confronta solo la presenza delle righe. Lo stesso
+avviso è nello script di allineamento e nel rapporto HTML.
+
+Alla fine la finestra dice quante righe sono solo a sinistra, solo a
+destra, diverse e uguali, e la griglia mostra le differenze con le celle
+cambiate evidenziate. «Script di allineamento…» prepara l'SQL che rende la
+destra uguale alla sinistra e lo mostra prima di eseguirlo: si esegue solo
+se confermi. «Rapporto HTML…» salva il confronto in un file.
+
+Le colonne calcolate dal database si confrontano, ma lo script non le scrive
+e le elenca in testa. Se una riga è diversa solo lì, nessuno script la può
+rendere uguale, e la finestra lo dice prima di mostrarlo.
+
+### Eseguire una query su più connessioni
+
+**Editor SQL › Esegui › Esegui su più connessioni…**, anche dal tasto destro
+nell'editor, lancia la stessa query su più istanze, per esempio DEV, TEST e
+PROD, e confronta i risultati. Vale per la query sotto il cursore, o per quella
+selezionata.
+
+1. Spunta le connessioni, da due a dieci. L'elenco ha quelle dello stesso
+   motore dell'editor.
+2. Scegli il «Riferimento», con cui si confrontano le altre: all'inizio è la
+   connessione dell'editor.
+3. Premi «Esegui su tutte». Ogni connessione va per conto suo: una lenta o in
+   errore non ferma le altre. «Ferma tutte» e «Ferma questa» interrompono.
+
+Per ogni connessione il riepilogo dice esito, tempo, righe e confronto; le righe
+lette sono in una scheda con il suo nome. Il confronto non guarda l'ordine delle
+righe, e dice a parte le colonne che ha una connessione sola. Per vedere quali
+righe cambiano scegli una connessione e premi «Differenze…»: si apre il
+confronto dei dati, che chiede le colonne chiave.
+
+Da sapere:
+- si eseguono solo letture: ciò che modifica, o che il client non riconosce come
+  lettura, non parte su nessuna connessione;
+- dove il motore lo permette, come in PostgreSQL, la connessione è in sola
+  lettura mentre la query gira: una funzione che scrive dà un errore. Altrove una
+  funzione chiamata dalla query può comunque lasciare effetti;
+- si leggono al massimo le «Righe per connessione» (10.000 all'inizio). Se ce ne
+  sono altre, il riepilogo dice che il confronto vale per la parte letta;
+- i tempi comprendono la rete, ma non l'apertura della connessione: non sono un
+  benchmark;
+- la query usa una connessione a parte: non tocca la transazione aperta in un
+  editor, e non ne vede le modifiche non confermate;
+- i parametri si chiedono una volta e valgono per tutte; lo schema scelto
+  nell'editor si usa su tutte.
+
+### Dashboard personali
+
+Scegli **Strumenti › Monitoraggio › Dashboard personali…**, o nel navigator,
+tasto destro su una connessione, **Analisi › Dashboard personali**. Una
+dashboard è una griglia di tessere; ogni tessera ha la sua query di sola
+lettura e la mostra come numero, indicatore, barre, linea nel tempo, torta
+o tabella.
+
+- «Nuova…» crea una dashboard; «Modelli» ne prepara una con le statistiche
+  del server o delle tabelle.
+- Accendi «Modifica» per cambiare la disposizione: «Aggiungi tessera…»,
+  trascina il titolo di una tessera per spostarla e l'angolo in basso a
+  destra per ridimensionarla. Da tastiera: Alt+frecce sposta,
+  Maiuscole+frecce ridimensiona, Invio modifica, Canc toglie.
+- Una tessera accetta una sola `SELECT`: niente scritture, niente
+  `SELECT … INTO`, niente `FOR UPDATE`. Il client lo controlla prima di
+  salvarla. Ogni tessera si aggiorna col suo intervallo, o con «Aggiorna».
+- «Salva» tiene la dashboard nella cartella della configurazione;
+  «Esporta…» e «Importa…» la passano come file JSON.
+
+### Mappa, percorsi, impatto e crescita
+
+Nel navigator, tasto destro su una connessione, uno schema o una tabella,
+menu **Analisi**:
+
+- **Mappa del database**: un rettangolo per tabella, grande quanto le sue
+  righe, colorato secondo quante chiavi esterne la toccano. Un clic apre la
+  tabella.
+- **Come collego A a B?**: i percorsi più corti tra due tabelle attraverso
+  le chiavi esterne, vere e virtuali, e la `SELECT` con le `JOIN` del
+  percorso scelto, da aprire in un editor. Aperta da una connessione MySQL o
+  MariaDB vede tutti i suoi database: le tabelle hanno il nome del database
+  davanti, e due omonime restano distinte. Lo stesso vale per la mappa.
+- **Analisi d'impatto**: che cosa usa una tabella o una colonna: viste,
+  procedure, chiavi esterne, indici, script e modelli SQL.
+- **Crescita**: righe e dimensione delle tabelle nel tempo. La
+  registrazione è spenta finché non la accendi per la connessione, e i dati
+  restano sul computer.
+
+## 8. Assistente AI
+
+L'assistente genera una query da una richiesta in linguaggio naturale, e
+spiega una query. È spento finché non scegli un provider.
+
+### Configurare provider e chiave
+
+1. Apri **Preferenze › Assistente AI**.
+2. Scegli il «Provider»: «Anthropic», oppure «Compatibile con OpenAI (anche
+   server locale)». «Nessuno (assistente spento)» lo spegne.
+3. Scrivi il «Modello» e, per un servizio compatibile con OpenAI,
+   l'«Indirizzo del servizio».
+4. Incolla la «Chiave API» e premi «Salva chiave».
+
+La chiave va nell'archivio delle credenziali del sistema, mai su disco in
+chiaro. «Cancella chiave» la toglie.
+
+Limite: un indirizzo `http://` in chiaro con una chiave è rifiutato, salvo
+verso il tuo stesso computer.
+
+### Generare e spiegare
+
+Per generare una query:
+
+1. In un editor scegli **Editor SQL › Assistente AI…** (Cmd+Maiusc+I,
+   Ctrl+Maiusc+I).
+2. Descrivi la query che ti serve.
+3. In «Tabelle da descrivere» spunta le tabelle utili. All'apertura nessuna
+   è spuntata.
+4. Leggi il «Testo esatto che verrà inviato al provider».
+5. Premi «Genera SQL».
+
+La query entra nell'editor al cursore, dopo un commento che la segnala.
+
+Resta un'istruzione a sé: a quella prima si aggiunge il `;` se manca.
+
+Per spiegare una query selezionala nell'editor, apri l'assistente e premi
+«Spiega query». La spiegazione compare in «Risposta». «Annulla» ferma una
+richiesta in corso.
+
+### Che cosa parte e che cosa non parte mai
+
+Parte solo ciò che vedi nell'anteprima:
+- le istruzioni per il modello;
+- la tua richiesta, o la query da spiegare;
+- il nome del dialetto SQL;
+- delle sole tabelle spuntate: nomi, tipi, nullabilità e chiavi;
+- le note che hai scritto su quelle tabelle e sulle loro colonne
+  ([Note sugli oggetti](#note-sugli-oggetti)), tranne quelle delle colonne
+  mascherate.
+
+Non partono mai:
+- commenti, valori predefiniti e statistiche delle tabelle;
+- le tabelle che non hai spuntato;
+- le password dei database;
+- righe di dati, se non lo chiedi.
+
+Per mandare righe di dati spunta «Includi alcune righe di esempio delle
+tabelle scelte». Sono dati reali, al massimo cinque righe per tabella. La
+casella vale per una richiesta: si spegne dopo ogni invio. Senza una
+connessione nell'editor non si mandano metadati.
+
+### Nulla si esegue da solo
+
+Una query generata non si esegue mai da sola. La esegui tu, dopo averla
+letta. Negli ambienti protetti l'esecuzione chiede comunque conferma.
+
+Le ragioni sono nell'[ADR 0009](adr/0009-assistente-ai.md). Che cosa fa il
+provider con ciò che riceve lo decide la sua informativa:
+[PRIVACY.md](../PRIVACY.md).
+
+### Provider e variabili d'ambiente
+
+In **Preferenze › Assistente AI** il «Provider» ha questi preset:
+
+| Preset | Indirizzo predefinito | Chiave | Variabile della chiave |
+| --- | --- | --- | --- |
+| Deer AI SQL | sul computer: lo sceglie Deer Client | no | — |
+| Anthropic | `https://api.anthropic.com/v1` | sì | `ANTHROPIC_API_KEY` |
+| OpenAI | `https://api.openai.com/v1` | sì | `OPENAI_API_KEY` |
+| Ollama | `http://localhost:11434/v1` | no | — |
+| LM Studio | `http://localhost:1234/v1` | no | — |
+| OpenRouter | `https://openrouter.ai/api/v1` | sì | `OPENROUTER_API_KEY` |
+| Azure OpenAI | l'indirizzo del deployment, più «api-version» | sì | `AZURE_OPENAI_API_KEY` |
+| Mistral | `https://api.mistral.ai/v1` | sì | `MISTRAL_API_KEY` |
+| Groq | `https://api.groq.com/openai/v1` | sì | `GROQ_API_KEY` |
+| Google Gemini (API nativa) | `https://generativelanguage.googleapis.com/v1beta` | sì | `GEMINI_API_KEY` |
+| Compatibile con OpenAI | l'indirizzo che scrivi | facoltativa | — |
+
+**Deer AI SQL** è il modello di Deer Client, `deer-ai-sql-1`: scrive, corregge
+e spiega SQL per PostgreSQL, SQLite, MySQL e MariaDB e gira su questo
+computer, quindi richieste e schema non escono. Sceglilo e premi **Scarica
+modello**: Deer Client mostra che cosa scarica (il modello, 3,4 GB, licenza
+Apache 2.0, e il motore llama.cpp, licenza MIT), controlla ogni file con la
+sua impronta SHA-256 e lo accende alla prima richiesta, solo su `127.0.0.1`.
+Servono circa 4 GB di memoria libera. Il motore c'è per macOS su Apple
+Silicon, Windows e Linux (x64 e ARM64); non per i Mac Intel. Un
+`llama-server` già installato si usa con la variabile
+`DEER_CLIENT_LLAMA_SERVER`. Per usarlo, nell'editor SQL premi **AI** accanto a Esegui, nella barra vedi su quale **Database** risponde, e lo cambi lì; poi scrivi la domanda (per esempio «quanti ordini ha fatto ogni cliente») e premi Invio: la query entra nell'editor e non parte da sola. Le tabelle le sceglie Deer Client; con **Avanzate…** le scegli tu. **Correggi** verifica la query sotto il cursore chiedendo il piano, senza eseguirla; se il database la rifiuta, l'AI la corregge, Deer Client la riverifica e la mette al suo posto (⌘Z per tornare indietro). Scrivere «correggi» nella barra fa lo stesso.
+
+«Aggiorna elenco» chiede i modelli al servizio, se lo permette. «Legge
+immagini» e «Uso di strumenti» dicono che cosa sa fare il modello scelto.
+GitHub Copilot non c'è: il suo accesso passa da un OAuth che non è nostro.
+
+Provider e chiave possono venire dall'ambiente, per esempio in un'installazione
+gestita: `DEER_AI_PROVIDER` (l'identificatore del preset: `anthropic`, `openai`,
+`deer-ai`, `ollama`, `lmstudio`, `openrouter`, `azure-openai`, `mistral`, `groq`, `gemini`,
+`openai-compatible`), `DEER_AI_MODEL`, `DEER_AI_BASE_URL`, `DEER_AI_API_VERSION`
+e `DEER_AI_API_KEY`, oppure la variabile del preset della tabella. Il provider
+scelto nelle preferenze vale prima dell'ambiente; una chiave salvata
+nell'archivio delle credenziali vale prima della variabile.
+
+### Il pannello AI
+
+**Editor SQL › Pannello AI** (Cmd+Alt+I, Ctrl+Alt+I) apre a destra degli
+editor una conversazione per connessione. «⧉» lo sposta in una finestra sua
+e lo riattacca.
+
+- Trascina nel pannello tabelle e viste dal navigator: della tabella parte la
+  struttura (nomi, tipi, nullabilità, chiavi), mai righe. Trascina un file di
+  testo (fino a 1 MB) per metterlo nel contesto. Ogni elemento è
+  un'etichetta con «×» per toglierlo.
+- «Immagine…» allega un'immagine al prossimo messaggio, se il modello legge
+  le immagini (fino a 5 MB).
+- La risposta arriva a pezzi; «Stop» la ferma e tiene il testo arrivato.
+- Se la risposta non arriva (un errore, o «Stop» prima di qualunque testo), la
+  domanda torna nel campo, con le sue immagini, solo nella conversazione da cui
+  è partita; non si rimanda da sola. Se nel campo c'è già altro, aspetta che si
+  liberi.
+- Un blocco SQL della risposta ha «Inserisci nell'editor» e «Copia». Non c'è
+  «Esegui»: la query entra nell'editor con un commento, e la esegui tu.
+  Il commento indica il modello che ha prodotto la risposta, anche se
+  poi cambi modello. Se il modello è sconosciuto, il commento omette il nome.
+- «Che cosa parte» mostra il testo esatto della prossima richiesta; le righe
+  lunghissime vanno a capo solo a video.
+- «Prompt salvati» mette nel campo un prompt delle preferenze, con
+  `{selection}`, `{table}` e `{dialect}` riempiti. Non lo manda.
+
+Se il modello usa strumenti e in **Preferenze › Assistente AI** è spuntato
+l'uso degli strumenti, il modello può chiedere la struttura di una tabella,
+alcune righe di esempio (al massimo cinque) o proporre una query. Ogni
+richiesta compare nella conversazione con «Consenti» e «Rifiuta»: senza il
+tuo clic non parte nulla, e le righe partono solo con il clic su quella
+richiesta. Una query proposta non si esegue.
+
+Le conversazioni stanno in memoria. Con «Salva le conversazioni su questo
+computer» si salvano nella cartella dei dati, in `ai-chats/`, senza le
+immagini; togliendo la spunta si cancellano.
+
+### `-- @ai` nell'editor
+
+Scrivi una riga `-- @ai elenca i clienti di Londra` e, col cursore su quella
+riga, premi Cmd+Alt+K (Ctrl+Alt+K). La query proposta compare sotto la riga
+come suggerimento: Tab la accetta, Esc la rifiuta. Parte la richiesta, il
+dialetto e il contesto del pannello AI per quella connessione. Niente viene
+eseguito.
+
+### Correggi con l'AI
+
+Quando un'istruzione fallisce, sopra l'editor compare «Correggi con l'AI». La
+finestra mostra che cosa parte: l'istruzione, il messaggio d'errore e la
+struttura delle tabelle che l'istruzione nomina. Dopo «Invia», «Mostra
+nell'editor» presenta la correzione come differenza sull'istruzione: Tab la
+accetta, Esc la rifiuta. Se invece la simulazione non parte perché è da
+impostare, per esempio senza un modello scelto, al suo posto c'è
+«Impostazioni…».
+
+### Descrivi con l'AI
+
+Nel menu di una tabella, vista, procedura o funzione del navigator,
+«Descrivi con l'AI» manda il DDL e i riferimenti dell'oggetto, senza righe.
+Se il database ha i commenti, «Salva come COMMENT…» propone l'istruzione con
+la prima frase della risposta; la vedi e la confermi come ogni modifica.
+
+### Server MCP per gli agenti
+
+**Preferenze › Server MCP** accende un server [MCP](https://modelcontextprotocol.io)
+su `127.0.0.1`, spento finché non lo accendi. Un agente come Claude Code può:
+
+- elencare le connessioni (solo i nomi), gli schemi, le tabelle e le viste;
+- leggere la struttura di una tabella o di una vista;
+- eseguire una query in sola lettura: solo `SELECT`, `WITH` ed `EXPLAIN`
+  (non `EXPLAIN ANALYZE`); il resto è rifiutato prima di arrivare al
+  database, e la query gira sulla connessione dei metadati, in sola lettura.
+
+Ogni query chiede conferma in Deer Client. «Consenti sempre per questa
+connessione» evita la domanda, ma non vale mai sulle connessioni UAT e PROD.
+Ogni richiesta finisce nella cronologia delle query.
+
+Il server vuole un token, che sta nell'archivio delle credenziali: «Copia
+token» lo mette negli appunti, «Nuovo token» lo cambia. Per registrarlo in
+Claude Code, con Deer Client aperto e il server acceso:
+
+```sh
+export DEER_MCP_TOKEN=...   # il token copiato
+claude mcp add --transport http deer-client http://127.0.0.1:7471/mcp \
+  --header "Authorization: Bearer ${DEER_MCP_TOKEN}"
+```
+
+Oppure con il lanciatore stdio, che legge porta e token da solo (il token
+dall'archivio delle credenziali o da `DEER_MCP_TOKEN`):
+
+```sh
+claude mcp add deer-client -- /percorso/di/deer-client --mcp-stdio
+```
+
+Le ragioni sono nell'[ADR 0013](adr/0013-pannello-ai-provider-e-mcp.md).
+
+## 9. Plugin esterni e aggiornamenti
+
+### Plugin esterni
+
+Un plugin esterno aggiunge uno o più database senza cambiare
+l'applicazione. Un plugin fidato esegue codice con i tuoi stessi permessi.
+Per questo Deer Client lo carica solo se:
+
+1. è un file `.jar` o `.zip` nella cartella dei plugin;
+2. è firmato per intero, da un solo firmatario;
+3. tu ti fidi dell'impronta di quel firmatario;
+4. dichiara di accettare questa versione di Deer Client;
+5. non lo hai disattivato.
+
+Altrimenti compare come bloccato, con il motivo, e il suo codice non si
+esegue. Per installarne uno:
+
+1. Apri **Strumenti › Plugin…**.
+2. Premi «Apri cartella» e copia lì il file.
+3. Riavvia Deer Client. Il plugin è bloccato: «firmatario non fidato».
+4. Confronta l'impronta mostrata con quella pubblicata dall'autore, in un
+   canale diverso da quello del file.
+5. Seleziona il plugin, premi «Fidati del firmatario…» e conferma.
+6. Riavvia Deer Client.
+
+Dalla stessa finestra: «Revoca fiducia…» e «Attiva o disattiva». Da sapere:
+- le modifiche valgono dal prossimo avvio;
+- fidarsi di un firmatario vale per tutti i suoi plugin;
+- conta l'impronta, non la scadenza del certificato;
+- una connessione il cui plugin è disattivato o manca conserva il suo driver:
+  «Modifica…» lo dice, e lo cambia solo se ne scegli un altro.
+
+Come si scrive e si firma un plugin è in [PLUGINS.md](PLUGINS.md).
+
+### Aggiornamenti
+
+Gli aggiornamenti sono spenti, a meno che la build sia stata configurata con
+un indirizzo e una chiave pubblica. Una build normale dice «Aggiornamenti
+non configurati in questa build.» e non usa la rete.
+
+In una build configurata:
+
+1. Scegli **Aiuto › Cerca aggiornamenti…**.
+2. Se c'è una versione nuova, leggi le note di rilascio.
+3. Premi «Scarica e verifica», poi «Installa…», e conferma.
+
+Con l'app installata si apre l'installer verificato: chiudi Deer Client
+prima di completare. Con l'app portatile la versione nuova si scompatta in
+una cartella nuova, e l'app in uso resta com'è. Per tenere le impostazioni
+copia la cartella `deer-client-portable` in quella nuova.
+
+Nulla si installa da solo. Il controllo automatico avviene al massimo una
+volta al giorno, e si spegne in **Preferenze › Avanzate**, alla riga
+«Aggiornamenti». Come il client verifica un aggiornamento è in
+[SECURITY.md](../SECURITY.md) e nell'
+[ADR 0010](adr/0010-aggiornamenti-firmati.md).
+
+## 10. Sicurezza e privacy
+
+Qui c'è ciò che serve a chi usa il client. Il dettaglio è in
+[SECURITY.md](../SECURITY.md) e [PRIVACY.md](../PRIVACY.md).
+
+### Dove stanno i segreti
+
+| Segreto | Dove |
+| --- | --- |
+| Password di una connessione | Archivio del sistema, se spunti la casella. Altrimenti in memoria. |
+| Password o passphrase SSH | Archivio del sistema, se lo chiedi. Altrimenti chiesta a ogni apertura. |
+| Chiave API dell'assistente AI | Archivio del sistema. |
+
+Nessuno di questi finisce nei file di configurazione, nei log, negli export
+o nei messaggi d'errore. Senza un archivio del sistema le password restano
+in memoria per la sessione. Non c'è un file cifrato di ripiego: vedi l'
+[ADR 0002](adr/0002-credenziali-nell-archivio-del-sistema.md).
+
+### Che cosa si scrive su disco
+
+- le connessioni, senza password;
+- la cronologia delle query: testo SQL, durata, esito;
+- la sessione, con il testo degli editor e dei notebook aperti e i nomi degli
+  oggetti aperti;
+- le preferenze, i driver scaricati e i log. I log non contengono password
+  né il testo dei risultati.
+
+Attenzione:
+- cronologia e sessione contengono il testo delle tue query. Se una query
+  contiene un dato riservato, quel dato è sul disco. La cronologia si
+  cancella con «Svuota»;
+- un file esportato contiene i dati che esporti. Proteggilo come i dati.
+
+Deer Client non ha telemetria e non contatta servizi propri. Si collega solo
+a ciò che chiedi: i tuoi database, Maven Central per un driver che accetti
+di scaricare, il provider AI che configuri.
+
+### Protezioni contro gli errori
+
+- `DROP`, `TRUNCATE`, e `DELETE` o `UPDATE` senza `WHERE` chiedono sempre
+  conferma, e la domanda nomina connessione, ambiente e database.
+- Negli ambienti UAT e PROD ogni modifica chiede conferma.
+- Una connessione in sola lettura rifiuta le modifiche.
+- Ogni modifica della struttura e ogni salvataggio dei dati mostra prima
+  l'SQL.
+- Una query generata dall'assistente non si esegue da sola.
+
+Queste protezioni riducono gli errori. Non sostituiscono i permessi del
+database: per impedire davvero una modifica usa un utente che non la può
+fare.
+
+### Pacchetti non firmati
+
+I pacchetti oggi non hanno la firma del sistema: Gatekeeper su macOS e
+SmartScreen su Windows avvisano al primo avvio. Chi scarica un pacchetto a
+mano si affida all'HTTPS. Nessun audit esterno è stato fatto. Per segnalare
+una vulnerabilità non aprire una issue pubblica: segui
+[SECURITY.md](../SECURITY.md).
+
+## 11. Scorciatoie
+
+L'elenco, con una ricerca, è anche in **Aiuto › Scorciatoie da tastiera**.
+Su macOS «Alt» è il tasto Opzione.
+
+| Menu | Comando | macOS | Windows e Linux |
+| --- | --- | --- | --- |
+| File | Nuova connessione… | Cmd+Maiusc+N | Ctrl+Maiusc+N |
+| File | Nuovo script SQL | Cmd+T | Ctrl+T |
+| File | Nuova console SQL | Cmd+Alt+T | Ctrl+Alt+T |
+| File | Apri file SQL… | Cmd+O | Ctrl+O |
+| File | Salva | Cmd+S | Ctrl+S |
+| File | Salva con nome… | Cmd+Maiusc+S | Ctrl+Maiusc+S |
+| File | Salva tutto | Cmd+Alt+S | Ctrl+Alt+S |
+| File | Chiudi la scheda | Cmd+W | Ctrl+W |
+| File | Chiudi tutte le schede | Cmd+Maiusc+W | Ctrl+Maiusc+W |
+| File | Esci | Cmd+Q | Alt+F4 |
+| Modifica | Annulla | Cmd+Z | Ctrl+Z |
+| Modifica | Ripeti | Cmd+Maiusc+Z | Ctrl+Y |
+| Modifica | Taglia | Cmd+X | Ctrl+X |
+| Modifica | Copia | Cmd+C | Ctrl+C |
+| Modifica | Incolla | Cmd+V | Ctrl+V |
+| Modifica | Seleziona tutto | Cmd+A | Ctrl+A |
+| Modifica | Trova | Cmd+F | Ctrl+F |
+| Modifica | Sostituisci | Cmd+Alt+F | Ctrl+Alt+F |
+| Modifica | Formatta SQL | Cmd+Maiusc+F | Ctrl+Maiusc+F |
+| Modifica | Commenta/scommenta | Cmd+/ | Ctrl+/ |
+| Modifica | Completa | Ctrl+Spazio | Ctrl+Spazio |
+| Modifica | Command palette… | Cmd+Maiusc+P | Ctrl+Maiusc+P |
+| Modifica | Preferenze… | Cmd+, | Ctrl+, |
+| Modifica | Trova successivo | F3 | F3 |
+| Modifica | Trova precedente | Maiusc+F3 | Maiusc+F3 |
+| Modifica | Commenta/scommenta a blocco | Cmd+Alt+/ | Ctrl+Alt+/ |
+| Naviga | Scheda precedente | Cmd+Maiusc+[ | Ctrl+PagSu |
+| Naviga | Scheda successiva | Cmd+Maiusc+] | Ctrl+PagGiù |
+| Naviga | Indietro | Cmd+[ | Alt+Sinistra |
+| Naviga | Avanti | Cmd+] | Alt+Destra |
+| Naviga | Cerca nel database… | Cmd+Maiusc+D | Ctrl+Maiusc+D |
+| Naviga | Vai alla riga… | Cmd+L | Ctrl+L |
+| Editor SQL | Esegui l'istruzione corrente | Cmd+Invio | Ctrl+Invio |
+| Editor SQL | Esegui lo script | Cmd+Maiusc+Invio | Ctrl+Maiusc+Invio |
+| Editor SQL | Piano di esecuzione | Cmd+E | Ctrl+E |
+| Editor SQL | Piano con esecuzione (ANALYZE) | Cmd+Maiusc+E | Ctrl+Maiusc+E |
+| Editor SQL | Assistente AI… | Cmd+Maiusc+I | Ctrl+Maiusc+I |
+| Editor SQL › Esegui | Esegui in una scheda nuova | Cmd+Alt+Invio | Ctrl+Alt+Invio |
+| Editor SQL › Esegui | Esegui lo script in schede separate | Cmd+Alt+Maiusc+Invio | Ctrl+Alt+Maiusc+Invio |
+| Editor SQL › Esegui | Esegui dalla posizione alla fine | Alt+Maiusc+Invio | Alt+Maiusc+Invio |
+| Editor SQL › Esegui | Conta le righe della query | Cmd+Alt+Maiusc+C | Ctrl+Alt+Maiusc+C |
+| Editor SQL › Vista | Mostra/nascondi i risultati | Cmd+Maiusc+R | Ctrl+Maiusc+R |
+| Editor SQL › Vista | Massimizza/ripristina i risultati | Cmd+Maiusc+M | Ctrl+Maiusc+M |
+| Editor SQL › Vista | Scheda dei risultati successiva | Cmd+Alt+Destra | Ctrl+Alt+Destra |
+| Editor SQL › Vista | Struttura dello script | Cmd+Alt+O | Ctrl+Alt+O |
+| Database | Cronologia query… | Cmd+Maiusc+H | Ctrl+Maiusc+H |
+| Database | Log delle query | Cmd+Maiusc+L | Ctrl+Maiusc+L |
+| Database | Aggiorna i dati | F5 | F5 |
+| Finestra | Pannello di sinistra | Cmd+B | Ctrl+B |
+| Finestra | Schermo intero | Ctrl+Cmd+F | F11 |
+| Aiuto | Scorciatoie da tastiera | Cmd+Maiusc+/ | Ctrl+Maiusc+/ |
+| Aiuto | Manuale | F1 | F1 |
+| Ovunque | Vai all'oggetto… | Cmd+Maiusc+O | Ctrl+Maiusc+O |
+| Ovunque | Scheda successiva | Ctrl+Tab | Ctrl+Tab |
+| Ovunque | Scheda precedente | Ctrl+Maiusc+Tab | Ctrl+Maiusc+Tab |
+
+Tasti che non sono nei menu:
+
+| Dove | Tasto | Che cosa fa |
+| --- | --- | --- |
+| Editor | Tab | Espande un modello, o rientra. |
+| Editor | Cmd+clic, Ctrl+clic | Apre la tabella sotto il mouse. |
+| Editor | Cmd+Maiusc+U, Ctrl+Maiusc+U (Linux: Ctrl+Alt+U) | Maiuscolo. |
+| Completamento | Su, Giù, Invio o Tab, Esc | Sceglie, inserisce, chiude. |
+| Barra di ricerca | Invio, Maiusc+Invio, Esc | Successivo, precedente, chiude. |
+| Griglia | Cmd+C, Ctrl+C | Copia le celle selezionate. |
+| Griglia | Maiusc+Invio | Apre o chiude il pannello «Valore». |
+| Griglia modificabile | Cmd+V, Ctrl+V | Incolla righe. |
+| Navigator | Doppio clic | Apre la connessione, o i dati di una tabella. |
+| Navigator | Esc | Annulla la connessione che si sta aprendo. |
+| Pannello Script | Invio, F2, Canc | Apre, rinomina, elimina. |
+
+## 12. Problemi comuni
+
+### «Il driver di … non è disponibile»
+
+Il driver non è incluso e non è stato scaricato: hai rifiutato il download,
+o il download è fallito. Controlla che il computer raggiunga Maven Central.
+Poi apri **Strumenti › Gestione driver…**, seleziona il driver e
+premi «Scarica di nuovo». Un file che non corrisponde alla sua impronta è
+rifiutato: riprova il download.
+
+### DuckDB non si apre su un Mac con processore Intel
+
+Il messaggio è «Il driver DuckDB … non contiene la libreria nativa per
+questo sistema (macos_amd64)». Il driver che il client usa non ha più la
+libreria per macOS su Intel. Non c'è una soluzione nel client: usa un Mac
+con Apple silicon, Windows o Linux.
+
+### La password è sbagliata
+
+L'apertura fallisce con «Connessione a «negozio» non riuscita» e il
+messaggio del database.
+
+1. Tasto destro sulla connessione, «Modifica…».
+2. Riscrivi la password e premi «Prova la connessione».
+3. Conferma: la password nuova sostituisce quella salvata.
+
+Se il client chiede la password a ogni avvio, la connessione non la salva,
+oppure manca l'archivio del sistema: vedi
+[Password](#password-e-archivio-del-sistema).
+
+### «Il server non ha risposto entro … secondi»
+
+Il server non ha risposto nel tempo d'apertura. Controlla server, porta e
+rete, e il tunnel SSH o il proxy se li usi. Se il server è solo lento alza
+il «Tempo d'apertura»: vedi
+[sopra](#tempo-dapertura-e-annullare-unapertura).
+
+### «La connessione … è in sola lettura: l'istruzione non è stata eseguita»
+
+La connessione ha la spunta «Sola lettura» e l'istruzione modifica
+qualcosa. Per modificare davvero: «Modifica…», togli la spunta, conferma e
+riapri la connessione.
+
+### Il risultato non si modifica
+
+La griglia dice perché: la connessione è in sola lettura; il risultato «non
+viene da una sola tabella»; la tabella «non ha una chiave primaria che identifichi una sola riga»; oppure
+«mancano tra le colonne le colonne chiave», da aggiungere alla `SELECT`. In
+alternativa apri la tabella dal navigator e modifica la pagina «Dati».
+
+### Il salvataggio dice che una modifica «ha toccato … righe invece di una»
+
+Un `UPDATE` o un `DELETE` del salvataggio non ha trovato esattamente una
+riga: di solito è stata cambiata o cancellata da altri. Dove il database ha le
+transazioni il salvataggio si annulla per intero. Rileggi i dati prima di
+riprovare.
+
+### «Nessun agente SSH in esecuzione»
+
+Hai scelto «Agente SSH», ma la variabile `SSH_AUTH_SOCK` non è impostata per
+Deer Client. Avvia l'agente e Deer Client dalla stessa sessione, oppure
+scegli «Chiave privata».
+
+### Il backup non parte, o esce con un codice d'errore
+
+«pg_dump non si trova né nella cartella scelta né nel PATH»: lo strumento
+non è installato, o è altrove. Indica la «Cartella degli strumenti».
+
+«Lo strumento è uscito con il codice …»: lo strumento è partito ed è
+fallito. Leggi la sua uscita nella finestra. Un caso frequente con
+PostgreSQL: un `pg_dump` più vecchio del server rifiuta di fare il backup.
+Installa un `pg_dump` della versione del server, o più nuovo, e indica la
+sua cartella.

@@ -1,0 +1,292 @@
+/*
+ * Deer Client: stile dei widget (package deer.client.app.widgets).
+ * Usa solo i colori -dc-* definiti in light.css e dark.css, così funziona
+ * con entrambi i temi. Le famiglie dei font (monospace compreso) le assegna
+ * deer.client.app.ui.Fonts; i font dei box del diagramma ER si impostano nel
+ * codice (servono a misurare il testo): qui solo colori e tratti.
+ */
+
+/* ---------------------------------------------------------------- Trova e sostituisci */
+.find-replace-bar {
+    -fx-padding: 6 8 6 8;
+    -fx-background-color: -dc-surface;
+    -fx-border-color: -dc-border;
+    -fx-border-width: 0 0 1 0;
+}
+.find-replace-bar .find-option {
+    -fx-padding: 2 6 2 6;
+    -fx-font-size: 11px;
+}
+.find-replace-bar .find-count {
+    -fx-text-fill: -dc-muted;
+    -fx-padding: 0 4 0 4;
+}
+.find-replace-bar .find-count:error {
+    -fx-text-fill: -dc-parameter;
+}
+.find-replace-bar .text-field:error {
+    -fx-text-box-border: -dc-parameter;
+    -fx-focus-color: -dc-parameter;
+}
+
+/* ---------------------------------------------------------------- Completamento */
+.completion-list {
+    -fx-background-color: -dc-popup-border, -dc-popup;
+    -fx-background-insets: 0, 1;
+    -fx-background-radius: 8, 7;
+    -fx-padding: 4;
+    -fx-effect: dropshadow(gaussian, -dc-shadow, 14, 0, 0, 4);
+}
+.completion-list .list-cell {
+    -fx-padding: 1 8 1 4;
+    -fx-background-color: transparent;
+    -fx-background-radius: 4;
+}
+.completion-list .list-cell:filled:selected {
+    -fx-background-color: -dc-selection;
+}
+.completion-list .list-cell:filled:hover {
+    -fx-background-color: derive(-dc-selection, -8%);
+}
+.completion-list .list-cell:filled:selected:hover {
+    -fx-background-color: -dc-selection;
+}
+.completion-label {
+    -fx-text-fill: -dc-text;
+    -fx-font-size: 12px;
+}
+.completion-detail {
+    -fx-text-fill: -dc-muted;
+    -fx-font-size: 11px;
+}
+.completion-kind {
+    -fx-background-color: -dc-muted;
+    -fx-background-radius: 4;
+    -fx-text-fill: -dc-on-color;
+    -fx-font-size: 10px;
+    -fx-font-weight: bold;
+    -fx-padding: 0 3 0 3;
+}
+.completion-kind-table { -fx-background-color: -dc-blue; }
+.completion-kind-view { -fx-background-color: -dc-purple; }
+.completion-kind-column { -fx-background-color: -dc-teal; }
+.completion-kind-keyword { -fx-background-color: -dc-orange-text; }
+.completion-kind-function { -fx-background-color: -dc-amber-text; }
+.completion-kind-schema { -fx-background-color: -dc-cyan; }
+.completion-kind-snippet { -fx-background-color: -dc-green; }
+.completion-list .scroll-bar:vertical {
+    -fx-pref-width: 10;
+}
+
+/* ---------------------------------------------------------------- Visualizzatore di valori */
+.value-viewer {
+    -fx-background-color: -dc-bg;
+}
+.value-viewer .value-header,
+.value-viewer .value-footer {
+    -fx-padding: 5 8 5 8;
+    -fx-background-color: -dc-surface;
+}
+.value-viewer .value-header {
+    -fx-border-color: -dc-border;
+    -fx-border-width: 0 0 1 0;
+}
+.value-viewer .value-footer {
+    -fx-border-color: -dc-border;
+    -fx-border-width: 1 0 0 0;
+}
+.value-viewer .value-title {
+    -fx-font-weight: bold;
+    -fx-text-fill: -dc-text;
+}
+.value-viewer .value-type,
+.value-viewer .value-info {
+    -fx-text-fill: -dc-muted;
+}
+.value-viewer .value-problem {
+    -fx-text-fill: -dc-parameter;
+}
+.value-viewer .value-mode {
+    -fx-padding: 2 8 2 8;
+    -fx-font-size: 12px;
+    -fx-background-radius: 0;
+}
+.value-viewer .value-modes > .value-mode:first-child {
+    -fx-background-radius: 6 0 0 6, 5 0 0 5;
+}
+.value-viewer .value-modes > .value-mode:last-child {
+    -fx-background-radius: 0 6 6 0, 0 5 5 0;
+}
+.value-viewer .value-text:focused {
+    -fx-background-color: -dc-focus, -dc-editor-bg;
+    -fx-background-insets: 0, 1;
+    -fx-background-radius: 0;
+    -fx-padding: 1;
+}
+.value-viewer .value-text {
+    -fx-background-color: -dc-editor-bg;
+    -fx-background-insets: 0;
+    -fx-background-radius: 0;
+    -fx-padding: 1;
+}
+.value-viewer .value-text .content {
+    -fx-background-color: -dc-editor-bg;
+    -fx-background-radius: 0;
+}
+.value-viewer .value-text {
+    -fx-font-size: 12px;
+}
+.value-viewer .value-image,
+.value-viewer .value-image > .viewport,
+.value-viewer .value-image-holder {
+    -fx-background-color: -dc-gutter-bg;
+}
+.value-viewer .value-image-holder {
+    -fx-padding: 8;
+}
+.value-viewer .pdf-preview > .value-image {
+    -fx-padding: 1;
+}
+.value-viewer .pdf-preview > .value-image:focused {
+    -fx-background-color: -dc-focus, -dc-gutter-bg;
+    -fx-background-insets: 0, 1;
+}
+
+/* ---------------------------------------------------------------- Vista record */
+.record-view .record-toolbar {
+    -fx-padding: 5 8 5 8;
+    -fx-background-color: -dc-surface;
+    -fx-border-color: -dc-border;
+    -fx-border-width: 0 0 1 0;
+}
+.record-view .record-position {
+    -fx-text-fill: -dc-muted;
+    -fx-padding: 0 4 0 4;
+}
+.record-view .record-name {
+    -fx-font-weight: bold;
+}
+.record-view .record-type {
+    -fx-text-fill: -dc-muted;
+    -fx-font-size: 11px;
+}
+.record-view .table-row-cell:selected .record-type {
+    -fx-text-fill: -fx-selection-bar-text;
+}
+.record-view .record-null {
+    -fx-text-fill: -dc-muted;
+    -fx-font-style: italic;
+}
+
+/* ---------------------------------------------------------------- Diagramma ER */
+.er-diagram {
+    -fx-background-color: -dc-canvas;
+}
+.er-diagram:focused {
+    -fx-background-color: -dc-canvas;
+    -fx-border-color: -dc-focus;
+    -fx-border-width: 2;
+}
+/* La nota scelta dalla tastiera (tasto N). */
+.er-note-selected .er-note-box {
+    -fx-stroke: -dc-focus;
+    -fx-stroke-width: 2.5;
+}
+.er-toolbar .er-zoom-label,
+.er-toolbar .er-search-info {
+    -fx-text-fill: -dc-muted;
+}
+.er-table-body {
+    -fx-fill: -dc-editor-bg;
+}
+.er-table-header {
+    -fx-fill: -dc-er-header;
+}
+.er-table-separator {
+    -fx-stroke: -dc-border;
+}
+.er-table-border {
+    -fx-fill: transparent;
+    -fx-stroke: -dc-border;
+    -fx-stroke-width: 1;
+}
+.er-table-border.er-table-related {
+    -fx-stroke: -dc-purple;
+    -fx-stroke-width: 1.5;
+}
+.er-table-border.er-table-selected {
+    -fx-stroke: -dc-accent;
+    -fx-stroke-width: 2.5;
+}
+.er-table-title,
+.er-column,
+.er-column-required {
+    -fx-fill: -dc-text;
+}
+/* Le colonne viste da lontano, dove il testo non si legge. */
+.er-table-trace {
+    -fx-fill: -dc-muted;
+    -fx-opacity: 0.35;
+}
+.er-type {
+    -fx-fill: -dc-muted;
+}
+.er-pk {
+    -fx-fill: -dc-gold;
+}
+.er-fk {
+    -fx-fill: -dc-teal;
+}
+.er-link-line {
+    -fx-fill: transparent;
+    -fx-stroke: -dc-muted;
+    -fx-stroke-width: 1.3;
+}
+.er-link-mark {
+    -fx-stroke: -dc-muted;
+    -fx-stroke-width: 1.3;
+}
+.er-link-circle {
+    -fx-fill: -dc-canvas;
+    -fx-stroke: -dc-muted;
+    -fx-stroke-width: 1.3;
+}
+.er-link-active .er-link-line,
+.er-link-active .er-link-mark,
+.er-link-active .er-link-circle {
+    -fx-stroke: -dc-accent;
+    -fx-stroke-width: 2.2;
+}
+/* Notazione IDEF1X: il pallino pieno del lato figlio e la linea tratteggiata delle relazioni non identificanti. */
+.er-link-dot {
+    -fx-fill: -dc-muted;
+    -fx-stroke: -dc-muted;
+}
+.er-link-active .er-link-dot {
+    -fx-fill: -dc-accent;
+    -fx-stroke: -dc-accent;
+}
+.er-link-dashed {
+    -fx-stroke-dash-array: 6 4;
+}
+/* Le tabelle e le relazioni aggiunte nella modalità di modifica, non ancora nel database. */
+.er-pending-hint {
+    -fx-text-fill: -dc-link;
+}
+
+/* Confronto dei dati */
+.data-compare-changed { -fx-background-color: -dc-changed; -fx-font-weight: bold; }
+.data-compare-notes { -fx-text-fill: -dc-amber-text; }
+.data-compare-added { -fx-background-color: -dc-row-new; }
+.data-compare-removed { -fx-background-color: -dc-row-deleted; }
+
+/* Costruttore di query */
+.query-builder-canvas { -fx-background-color: -fx-control-inner-background; }
+.query-table { -fx-background-color: -fx-control-inner-background; -fx-border-color: -dc-border-strong; -fx-border-radius: 4;
+    -fx-background-radius: 4; -fx-padding: 0 6 6 6; -fx-effect: dropshadow(gaussian, -dc-shadow, 6, 0, 0, 2); }
+.query-table-title { -fx-font-weight: bold; -fx-padding: 4 0 4 0; }
+.query-table-close { -fx-padding: 0 4 0 4; -fx-background-color: transparent; }
+.query-join { -fx-stroke: -dc-blue; }
+.query-join-left, .query-join-right, .query-join-full { -fx-stroke-dash-array: 6 4; }
+.query-join-label { -fx-background-color: -fx-control-inner-background; -fx-border-color: -dc-blue;
+    -fx-border-radius: 3; -fx-padding: 0 3 0 3; -fx-font-size: 10px; }

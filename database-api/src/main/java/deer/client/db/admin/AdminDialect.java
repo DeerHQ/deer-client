@@ -1,0 +1,233 @@
+package deer.client.db.admin;
+
+import deer.client.db.MetaNode;
+import deer.client.db.ObjectFolder;
+import java.sql.Connection;
+import java.sql.SQLException;
+import java.util.List;
+import java.util.Optional;
+import java.util.Set;
+
+/**
+ * L'amministrazione di un motore: utenti e ruoli, privilegi, manutenzione,
+ * partizioni, oggetti e viste del server, indici inutilizzati e query lente.
+ * Un plugin lo restituisce da {@link deer.client.db.DatabasePlugin#admin()};
+ * ogni metodo ha un predefinito vuoto, così un motore dichiara solo ciò che
+ * sa fare. L'interfaccia non nomina mai un motore: chiede qui l'SQL e lo
+ * mostra prima di eseguirlo.
+ *
+ * <p>I metodi che scrivono SQL non lo eseguono. Quelli che leggono ricevono
+ * una connessione aperta e non la chiudono.
+ */
+public interface AdminDialect {
+
+    /** Il dialetto di un motore senza amministrazione. */
+    AdminDialect NONE = new AdminDialect() {};
+
+    // ------------------------------------------------------------------ utenti e ruoli
+
+    /** Vero se il motore ha utenti e ruoli che si gestiscono da qui. */
+    default boolean supportsRoles() {
+        return false;
+    }
+
+    /** Che cosa l'editor di utenti e ruoli può chiedere. */
+    default RoleFeatures roleFeatures() {
+        return RoleFeatures.NONE;
+    }
+
+    /** Le opzioni che si accendono e si spengono, nell'ordine in cui mostrarle. */
+    default List<RoleOption> roleOptions() {
+        return List.of();
+    }
+
+    /**
+     * Gli utenti e i ruoli del server, in ordine di nome. Un motore che non
+     * li ha restituisce una lista vuota.
+     *
+     * @throws SQLException se il catalogo non si legge, per esempio per i permessi
+     */
+    default List<RoleInfo> roles(Connection connection) throws SQLException {
+        return List.of();
+    }
+
+    /**
+     * Crea un utente o un ruolo. La password, se c'è, compare solo in
+     * {@link AdminStatement#sql()}.
+     *
+     * @throws IllegalArgumentException se la richiesta non è valida (nome vuoto, data sbagliata)
+     */
+    default List<AdminStatement> createRole(RoleSpec spec) {
+        throw new UnsupportedOperationException("Utenti e ruoli non si creano da qui per questo database.");
+    }
+
+    /**
+     * Le istruzioni che portano un utente o un ruolo da {@code current} a
+     * {@code wanted}; vuota se non cambia nulla.
+     */
+    default List<AdminStatement> alterRole(RoleInfo current, RoleSpec wanted) {
+        throw new UnsupportedOperationException("Utenti e ruoli non si modificano da qui per questo database.");
+    }
+
+    /** Toglie un utente o un ruolo. */
+    default List<AdminStatement> dropRole(RoleInfo role) {
+        throw new UnsupportedOperationException("Utenti e ruoli non si tolgono da qui per questo database.");
+    }
+
+    // ------------------------------------------------------------------ privilegi
+
+    /** I privilegi su una tabella, colonne della matrice dei privilegi; vuota se non si concedono da qui. */
+    default List<String> tablePrivileges() {
+        return List.of();
+    }
+
+    /**
+     * I privilegi diretti di un utente o di un ruolo sulle tabelle e viste di
+     * uno schema (o di un catalogo, nei motori senza schemi).
+     *
+     * @param catalog il catalogo, o {@code null}
+     * @param schema lo schema, o {@code null}
+     */
+    default List<ObjectPrivilege> privilegesOf(Connection connection, String catalog, String schema, RoleInfo role)
+            throws SQLException {
+        return List.of();
+    }
+
+    /** Concede un privilegio su una tabella o vista. */
+    default AdminStatement grant(MetaNode object, String privilege, RoleInfo grantee) {
+        throw new UnsupportedOperationException("I privilegi non si concedono da qui per questo database.");
+    }
+
+    /** Revoca un privilegio su una tabella o vista. */
+    default AdminStatement revoke(MetaNode object, String privilege, RoleInfo grantee) {
+        throw new UnsupportedOperationException("I privilegi non si revocano da qui per questo database.");
+    }
+
+    // ------------------------------------------------------------------ manutenzione
+
+    /** Le operazioni di manutenzione per un tipo di oggetto. */
+    default List<MaintenanceTask> maintenanceTasks(MaintenanceScope scope) {
+        return List.of();
+    }
+
+    /**
+     * Le istruzioni di un'operazione di manutenzione.
+     *
+     * @param task un'operazione di {@link #maintenanceTasks}
+     * @param options le varianti accese, tra quelle di {@link MaintenanceTask#options()}
+     * @param target la tabella o l'indice, o {@code null} per il database intero
+     * @throws IllegalArgumentException se l'operazione non vale per quell'oggetto
+     */
+    default List<String> maintenanceSql(MaintenanceTask task, Set<String> options, MetaNode target) {
+        throw new IllegalArgumentException("Operazione di manutenzione sconosciuta: " + task.id());
+    }
+
+    // ------------------------------------------------------------------ partizioni
+
+    /** Come si leggono le partizioni, vuoto se il motore non le mostra. */
+    default Optional<PartitionSupport> partitions() {
+        return Optional.empty();
+    }
+
+    /**
+     * Crea una partizione della tabella.
+     *
+     * @param bounds i limiti nella sintassi del motore, come in {@link PartitionSupport#boundsHint()}
+     */
+    default String createPartitionSql(MetaNode table, String name, String bounds) {
+        throw new UnsupportedOperationException("Le partizioni non si creano da qui per questo database.");
+    }
+
+    /** Aggancia una tabella esistente come partizione. */
+    default String attachPartitionSql(MetaNode table, MetaNode partition, String bounds) {
+        throw new UnsupportedOperationException("Le partizioni non si agganciano da qui per questo database.");
+    }
+
+    /** Stacca una partizione, che resta come tabella a sé. */
+    default String detachPartitionSql(MetaNode table, MetaNode partition) {
+        throw new UnsupportedOperationException("Le partizioni non si staccano da qui per questo database.");
+    }
+
+    /** Toglie una partizione con i suoi dati. */
+    default String dropPartitionSql(MetaNode table, MetaNode partition) {
+        throw new UnsupportedOperationException("Le partizioni non si tolgono da qui per questo database.");
+    }
+
+    // ------------------------------------------------------------------ oggetti e viste del server
+
+    /**
+     * Cartelle di oggetti del server, sotto la connessione e non sotto uno
+     * schema: trigger di evento, job. La query non ha parametri.
+     */
+    default List<ObjectFolder> serverFolders() {
+        return List.of();
+    }
+
+    /**
+     * Il DDL di un oggetto di una cartella del server o di uno dei tipi di
+     * oggetto dell'amministrazione ({@code TYPE}, {@code JOB}, {@code DB_LINK},
+     * {@code QUEUE}, {@code PARTITION}).
+     *
+     * @return il DDL, vuoto se il dialetto non lo sa scrivere
+     */
+    default Optional<String> ddl(Connection connection, MetaNode node) throws SQLException {
+        return Optional.empty();
+    }
+
+    /** Gli elenchi del server: estensioni, pubblicazioni, tablespace, privilegi predefiniti. */
+    default List<ServerView> serverViews() {
+        return List.of();
+    }
+
+    /** Installa un'estensione, nello schema dato se non è vuoto. */
+    default String createExtensionSql(String name, String schema) {
+        throw new UnsupportedOperationException("Le estensioni non si installano da qui per questo database.");
+    }
+
+    /** Toglie un'estensione. */
+    default String dropExtensionSql(String name, boolean cascade) {
+        throw new UnsupportedOperationException("Le estensioni non si tolgono da qui per questo database.");
+    }
+
+    /**
+     * Crea una pubblicazione della replica logica.
+     *
+     * @param tables le tabelle qualificate ({@code schema.tabella}); vuota per tutte
+     */
+    default String createPublicationSql(String name, List<String> tables) {
+        throw new UnsupportedOperationException("Le pubblicazioni non si creano da qui per questo database.");
+    }
+
+    /**
+     * Crea una sottoscrizione. La stringa di connessione può contenere una
+     * password: compare solo in {@link AdminStatement#sql()}.
+     */
+    default AdminStatement createSubscription(String name, String connection, List<String> publications) {
+        throw new UnsupportedOperationException("Le sottoscrizioni non si creano da qui per questo database.");
+    }
+
+    /** Toglie una pubblicazione o una sottoscrizione, secondo l'elenco da cui viene. */
+    default String dropReplicationSql(String viewId, String name) {
+        throw new UnsupportedOperationException("Non si toglie da qui per questo database.");
+    }
+
+    // ------------------------------------------------------------------ indici e query
+
+    /** Gli indici mai usati secondo le statistiche, vuoto se il motore non le tiene. */
+    default Optional<UnusedIndexes> unusedIndexes() {
+        return Optional.empty();
+    }
+
+    /** Le query più costose, vuoto se il motore non ne tiene le statistiche. */
+    default Optional<SlowQueries> slowQueries() {
+        return Optional.empty();
+    }
+
+    /**
+     * Come si legge il piano di una query per il consigliere, vuoto se il
+     * plugin non lo dà in una forma che il consigliere sa leggere.
+     */
+    default Optional<deer.client.db.advisor.QueryPlans> queryPlans() {
+        return Optional.empty();
+    }
+}

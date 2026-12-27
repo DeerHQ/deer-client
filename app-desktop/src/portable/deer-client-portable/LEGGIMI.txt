@@ -1,0 +1,4 @@
+Questa cartella attiva la modalità portatile di Deer Client.
+Configurazione, cronologia e driver scaricati restano qui dentro.
+Le password non vengono mai scritte qui: restano nell'archivio credenziali
+del sistema operativo, oppure solo in memoria fino alla chiusura.

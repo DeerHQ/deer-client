@@ -1,0 +1,15 @@
+Format: https://www.debian.org/doc/packaging-manuals/copyright-format/1.0/
+Upstream-Name: Deer Client
+
+Files: *
+Copyright: 2026 the Deer Client authors
+License: Apache-2.0
+Comment: The package bundles a Java runtime and third-party libraries under
+ their own licenses. See the "legal" folder next to the application jars and
+ the "legal" folder of the bundled runtime.
+
+License: Apache-2.0
+ Licensed under the Apache License, Version 2.0. You may obtain a copy at
+ https://www.apache.org/licenses/LICENSE-2.0
+ .
+ On Debian systems the full text is in /usr/share/common-licenses/Apache-2.0.

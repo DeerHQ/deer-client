@@ -1,0 +1,52 @@
+{
+  "folders": { "Lavoro": {}, "Lavoro/Clienti": { "parent": "Lavoro" } },
+  "connections": {
+    "alfa-jdbc-1": {
+      "provider": "alfa",
+      "driver": "alfa-jdbc",
+      "name": "Ordini sviluppo",
+      "save-password": true,
+      "folder": "Lavoro/Clienti",
+      "configuration": {
+        "host": "db.esempio.test",
+        "port": "6000",
+        "database": "ordini",
+        "url": "jdbc:alfa://db.esempio.test:6000/ordini",
+        "configurationType": "MANUAL",
+        "type": "dev",
+        "user": "lettore",
+        "provider-properties": { "@dbeaver-show-non-default-db@": "true" },
+        "properties": { "connectTimeout": "20", "sslpassword": "non-reale" },
+        "handlers": {
+          "ssh_tunnel": {
+            "type": "TUNNEL",
+            "enabled": true,
+            "save-password": false,
+            "user": "ponte",
+            "properties": { "host": "salto.esempio.test", "port": 2222, "authType": "PUBLIC_KEY", "keyPath": "/chiavi/id_esempio" }
+          },
+          "socks_proxy": { "type": "PROXY", "enabled": true, "properties": { "socks-host": "x" } }
+        }
+      }
+    },
+    "beta-1": {
+      "provider": "generic",
+      "driver": "beta_jdbc",
+      "name": "File locale",
+      "configuration": { "url": "jdbc:beta:/dati/locale.db", "configurationType": "URL" }
+    },
+    "solo-url": {
+      "provider": "sconosciuto",
+      "driver": "boh",
+      "name": "Con password nell'URL",
+      "configuration": { "url": "jdbc:gamma://h.esempio.test:7/x?password=finta", "configurationType": "URL" }
+    },
+    "rete": {
+      "provider": "alfa",
+      "name": "Tunnel di primo livello",
+      "configuration": { "host": "h2.esempio.test", "port": 6000 },
+      "network-handlers": [ { "id": "ssh_tunnel", "enabled": "true", "properties": { "host": "s.esempio.test", "user": "u", "authType": "AGENT" } } ]
+    },
+    "non-un-oggetto": 42
+  }
+}

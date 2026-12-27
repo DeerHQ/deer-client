@@ -1,0 +1,39 @@
+#!/bin/sh
+# postinst del pacchetto deb di Deer Client. jpackage lo usa al posto del suo
+# (--resource-dir) e sostituisce le parole in maiuscolo con i suoi comandi.
+#
+# Quello di jpackage fa fallire tutta l'installazione se xdg-desktop-menu non
+# riesce a installare la voce di menu. Succede su un sistema senza ambiente
+# desktop (un server, un container, una distribuzione ridotta), dove manca
+# /usr/share/desktop-directories: «No writable system menu directory found».
+# Qui la cartella si crea, e se la voce di menu non si installa lo stesso il
+# pacchetto resta installato e lo dice.
+
+set -e
+
+package_type=deb
+LAUNCHER_AS_SERVICE_SCRIPTS
+
+install_menu_entry ()
+{
+  mkdir -p /usr/share/desktop-directories
+DESKTOP_COMMANDS_INSTALL
+}
+
+case "$1" in
+    configure)
+        # Dentro «||» la shell non applica «set -e» alla funzione.
+        install_menu_entry || echo "deer-client: voce di menu non installata; il programma è in /opt/deer-client/bin/deer-client" >&2
+LAUNCHER_AS_SERVICE_COMMANDS_INSTALL
+    ;;
+
+    abort-upgrade|abort-remove|abort-deconfigure)
+    ;;
+
+    *)
+        echo "postinst chiamato con un argomento sconosciuto: $1" >&2
+        exit 1
+    ;;
+esac
+
+exit 0

@@ -1,0 +1,26 @@
+[
+  {
+    "Plan": {
+      "Node Type": "Seq Scan",
+      "Parallel Aware": false,
+      "Async Capable": false,
+      "Relation Name": "mov",
+      "Schema": "prova",
+      "Alias": "mov",
+      "Startup Cost": 0.0,
+      "Total Cost": 5970.0,
+      "Plan Rows": 1,
+      "Plan Width": 68,
+      "Output": [
+        "id",
+        "cliente_id",
+        "stato",
+        "creato",
+        "nota",
+        "gruppo",
+        "sottogruppo"
+      ],
+      "Filter": "((mov.creato > '2024-06-01'::date) AND (mov.cliente_id = 42) AND ((mov.stato)::text = 'aperto'::text))"
+    }
+  }
+]

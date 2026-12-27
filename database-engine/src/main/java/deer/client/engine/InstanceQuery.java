@@ -1,0 +1,231 @@
+package deer.client.engine;
+
+import deer.client.core.Explanation;
+import deer.client.engine.trace.TraceMasking;
+import deer.client.db.ColumnInfo;
+import deer.client.db.DatabaseException;
+import deer.client.db.ExplainedDatabaseException;
+import deer.client.sql.SqlClassifier;
+import deer.client.sql.SqlWrites;
+import deer.client.sql.StatementKind;
+import java.sql.Connection;
+import java.sql.ResultSet;
+import java.sql.SQLException;
+import java.sql.Statement;
+import java.time.Duration;
+import java.util.ArrayList;
+import java.util.BitSet;
+import java.util.Collections;
+import java.util.List;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CompletionException;
+
+/**
+ * Una query lanciata su una delle istanze scelte, quando la stessa query va su
+ * più connessioni insieme. Ogni istanza ha il suo oggetto: chi le lancia
+ * non le aspetta tutte, e ne può fermare una sola.
+ *
+ * <p>Legge sulla connessione laterale della sessione ({@link SideConnection}):
+ * la transazione aperta in un editor non si tocca e non si vede. Accetta solo
+ * letture ({@link #accepts}), le esegue con la connessione in sola lettura dove il
+ * driver lo sa fare, e alla fine annulla comunque la transazione in cui ha letto,
+ * dove il motore ne ha una. Il rollback da solo non basta: una funzione chiamata
+ * dalla query può muovere una sequenza, che non torna indietro.
+ */
+public final class InstanceQuery {
+    private static final int FETCH = 1_000;
+
+    /**
+     * Ciò che un'istanza ha restituito.
+     *
+     * @param columns le colonne
+     * @param rows le righe lette, con i valori della griglia
+     * @param more vero se il risultato ne aveva altre, oltre a quelle chieste
+     * @param elapsed dall'invio della query all'ultima riga letta, rete compresa; l'apertura della connessione no
+     */
+    public record Rows(List<ColumnInfo> columns, List<List<Object>> rows, boolean more, Duration elapsed) {
+        /** Copia le colonne; le righe, che possono essere molte, si danno in sola lettura. */
+        public Rows {
+            columns = List.copyOf(columns);
+            rows = Collections.unmodifiableList(rows);
+        }
+    }
+
+    private final String sql;
+    private final String schemaSql;
+    private final int maxRows;
+    private final CompletableFuture<Rows> out = new CompletableFuture<>();
+    private Statement running;
+    private boolean cancelled;
+
+    /**
+     * @param sql una sola istruzione, che legge
+     * @param schemaSql il comando che sceglie lo schema prima di leggere, o {@code null} per quello della connessione
+     * @param maxRows le righe da leggere al massimo
+     */
+    public InstanceQuery(String sql, String schemaSql, int maxRows) {
+        this.sql = sql;
+        this.schemaSql = schemaSql;
+        this.maxRows = Math.max(1, maxRows);
+    }
+
+    /** Vero se l'istruzione è riconosciuta come lettura: nel dubbio è falso. */
+    public static boolean accepts(String sql) {
+        return sql != null && !sql.isBlank() && SqlClassifier.classify(sql) == StatementKind.QUERY
+                && !SqlWrites.writes(sql);
+    }
+
+    /** Lancia la query, una volta sola per oggetto; un'istruzione che non è una lettura non parte. */
+    public CompletableFuture<Rows> run(DatabaseSession session) {
+        if (!accepts(sql)) {
+            out.completeExceptionally(new ExplainedDatabaseException(Explanation.of(EngineProblem.COMPARE_ONLY_READS,
+                    TraceMasking.carriesSecret(sql) ? "•••" : sql)));
+            return out;
+        }
+        Thread.ofVirtual().name("query-istanza").start(() -> {
+            Rows rows;
+            try (SideConnection.Lease lease = session.leaseSideConnection()) {
+                boolean restricted = false;
+                try {
+                    // Prima dello schema: con l'auto-commit spento quel comando apre già la transazione.
+                    restricted = restrict(lease.connection());
+                    lease.useSchema(session.plugin(), schemaSql);
+                    rows = read(session, lease.connection());
+                } catch (SQLException | RuntimeException e) {
+                    lease.failed(e);
+                    throw e;
+                } finally {
+                    if (isCancelled()) {
+                        // L'annullamento può arrivare al server in ritardo: non deve colpire chi la userebbe dopo.
+                        lease.discard();
+                    } else if (restricted && !release(lease.connection())) {
+                        // Chi la prendesse dopo, come una copia, si troverebbe una sola lettura che non ha chiesto.
+                        lease.discard();
+                    }
+                }
+            } catch (SQLException e) {
+                out.completeExceptionally(new CompletionException(DatabaseException.of(e)));
+                return;
+            } catch (DatabaseException | RuntimeException e) {
+                out.completeExceptionally(new CompletionException(e));
+                return;
+            }
+            out.complete(rows);
+        });
+        return out;
+    }
+
+    /** Ferma questa istanza: chi aspetta lo sa subito, anche se il server ci mette di più. */
+    public void cancel() {
+        Statement st;
+        synchronized (this) {
+            cancelled = true;
+            st = running;
+        }
+        out.completeExceptionally(new ExplainedDatabaseException(Explanation.of(EngineProblem.COMPARE_CANCELLED)));
+        if (st != null) {
+            Thread.ofVirtual().name("query-istanza-annulla").start(() -> {
+                try {
+                    st.cancel();
+                } catch (SQLException | RuntimeException ignored) {
+                    // Il driver non sa annullare: la lettura si ferma alla prossima riga.
+                }
+            });
+        }
+    }
+
+    /**
+     * Chiede al driver la sola lettura: PostgreSQL e MySQL rifiutano allora ciò che una funzione scrive.
+     *
+     * @return vero se l'ha accesa questa lettura; falso se c'era già, per il profilo, o se il driver non la sa fare
+     */
+    private static boolean restrict(Connection c) {
+        try {
+            if (c.isReadOnly()) {
+                return false;
+            }
+            c.setReadOnly(true);
+            return true;
+        } catch (SQLException | RuntimeException e) {
+            // SQLite non la cambia a connessione aperta: resta il rollback.
+            return false;
+        }
+    }
+
+    /** Toglie la sola lettura di {@link #restrict}; falso se non ci riesce. */
+    private static boolean release(Connection c) {
+        try {
+            c.setReadOnly(false);
+            return true;
+        } catch (SQLException | RuntimeException e) {
+            return false;
+        }
+    }
+
+    private synchronized boolean isCancelled() {
+        return cancelled;
+    }
+
+    /** Registra l'istruzione da annullare, o fallisce se l'annullamento è già arrivato. */
+    private synchronized void started(Statement st) throws DatabaseException {
+        if (cancelled) {
+            throw new ExplainedDatabaseException(Explanation.of(EngineProblem.COMPARE_CANCELLED));
+        }
+        running = st;
+    }
+
+    private Rows read(DatabaseSession session, Connection c) throws SQLException, DatabaseException {
+        boolean auto = SideConnection.beginRead(c);
+        try (Statement st = c.createStatement()) {
+            started(st);
+            int fetch = session.plugin().fetchStrategy().streamFetchSize(FETCH);
+            st.setFetchSize(fetch);
+            if (fetch != 0) {
+                // Dove il plugin non vuole letture a blocchi nemmeno il limite va bene: in CockroachDB lascia un
+                // portale a metà, e la transazione non accetta altro («multiple active portals»).
+                limit(st);
+            }
+            long start = System.nanoTime();
+            try (ResultSet rs = st.executeQuery(sql)) {
+                List<ColumnInfo> columns = DatabaseSession.columns(rs.getMetaData(), session.plugin());
+                List<List<Object>> rows = new ArrayList<>();
+                BitSet noLocalTime = new BitSet();
+                boolean more = false;
+                while (rs.next()) {
+                    if (isCancelled()) {
+                        throw new ExplainedDatabaseException(Explanation.of(EngineProblem.COMPARE_CANCELLED));
+                    }
+                    if (rows.size() == maxRows) {
+                        more = true;
+                        break;
+                    }
+                    List<Object> row = new ArrayList<>(columns.size());
+                    for (int i = 0; i < columns.size(); i++) {
+                        row.add(ValueFormatter.read(rs, i + 1,
+                                ServerTemporal.readType(columns.get(i), session.plugin()), false, noLocalTime,
+                                session.plugin()));
+                    }
+                    rows.add(row);
+                }
+                return new Rows(columns, rows, more, Duration.ofNanos(System.nanoTime() - start));
+            }
+        } finally {
+            synchronized (this) {
+                running = null;
+            }
+            if (auto) {
+                c.rollback();
+                c.setAutoCommit(true);
+            }
+        }
+    }
+
+    /** Una riga più del limite, per sapere se ce ne sono altre: un driver che tiene tutto in memoria legge solo quelle. */
+    private void limit(Statement st) {
+        try {
+            st.setMaxRows(maxRows == Integer.MAX_VALUE ? 0 : maxRows + 1);
+        } catch (SQLException | RuntimeException e) {
+            // Il driver non lo sa fare: ci si ferma comunque al limite, leggendo.
+        }
+    }
+}

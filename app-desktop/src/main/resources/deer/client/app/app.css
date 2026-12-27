@@ -1,0 +1,1040 @@
+/*
+ * Deer Client: stile comune. I colori stanno in light.css e dark.css (variabili
+ * -dc-*), le famiglie dei font le sceglie deer.client.app.ui.Fonts a ogni
+ * avvio. Qui forme, spaziature e stati.
+ *
+ * Classi da usare nel codice:
+ *   .icon, .icon-<nome>     icone di deer.client.app.ui.Icons (colore: -dc-icon-color)
+ *   .icon-button            pulsante di sola icona (Icons.only)
+ *   .accent                 pulsante principale, pieno del colore d'accento
+ *   .run-button             pulsante «Esegui», verde
+ *   .muted                  testo secondario
+ *   .mono                   testo in monospace
+ *   .toolbar-label          etichetta piccola in una barra (WHERE, ORDER BY…)
+ *   .pane-header            intestazione di un pannello o di un editor
+ *   .main-toolbar, .editor-toolbar, .results-bar, .edit-bar   barre
+ *   .editor-tabs, .side-tabs, .results-tabs, .page-tabs       gruppi di schede
+ *   .environment-badge      pillola dell'ambiente (colore inline dal profilo)
+ *   .env-chip, .env-chip-<ambiente>   etichetta dell'ambiente nei colori del tema
+ *   .env-protected, .env-prod, .env-uat   contenuto di un editor su un ambiente protetto
+ *   .toolbar-primary        pulsante in evidenza nella barra principale
+ *   .search-pill, .keycap   la pillola «Cerca ovunque» e il tasto disegnato
+ *   .dialog-header, .dialog-title, .dialog-subtitle   intestazione dei dialoghi
+ *   .form-card, .card-pane  sezioni di un modulo come schede
+ *
+ * Spaziature: multipli di 4 (4, 8, 12, 16). Raggi: 6 per i controlli piccoli,
+ * 7 per pulsanti e campi, 8 per popup, schede e riquadri.
+ *   .cell-null, .cell-number, .cell-changed, .row-new, .row-deleted   griglia
+ *   :null-value, :bool-true, :bool-false, :long-value, :number-value, :binary-value,
+ *   :mono-value, :date-value   celle dei risultati, pseudo-classi (grid.css)
+ */
+
+/* ===================================================================== base */
+.root {
+    -fx-font-size: 13px;
+    -fx-background-color: -dc-surface;
+    -dc-icon-color: -dc-icon;
+}
+.label { -fx-text-fill: -dc-text; }
+.muted, .label.muted { -fx-text-fill: -dc-muted; }
+.mono { -fx-font-size: 12px; }
+.separator:horizontal .line { -fx-border-color: -dc-border transparent transparent transparent; -fx-border-width: 1 0 0 0; }
+.separator:vertical .line { -fx-border-color: transparent transparent transparent -dc-border; -fx-border-width: 0 0 0 1; }
+
+/* ==================================================================== icone */
+.icon .icon-stroke {
+    -fx-fill: transparent;
+    -fx-stroke: -dc-icon-color;
+    -fx-stroke-width: 1.5;
+    -fx-stroke-line-cap: round;
+    -fx-stroke-line-join: round;
+}
+.icon .icon-fill { -fx-fill: -dc-icon-color; }
+.icon .icon-fill.icon-stroke { -fx-stroke-width: 1.5; }
+.icon .icon-tint { -fx-fill: -dc-icon-color; -fx-opacity: 0.28; -fx-stroke: transparent; }
+
+.icon-run, .icon-run-script, .icon-commit, .icon-add-row, .icon-check { -dc-icon-color: -dc-green; }
+.icon-stop, .icon-delete-row, .icon-trash { -dc-icon-color: -dc-red; }
+.icon-rollback, .icon-undo, .icon-function { -dc-icon-color: -dc-orange; }
+.icon-table, .icon-database, .icon-sql-editor, .icon-er, .icon-new-connection { -dc-icon-color: -dc-blue; }
+.icon-view { -dc-icon-color: -dc-purple; }
+.icon-primary-key, .icon-trigger { -dc-icon-color: -dc-gold; }
+.icon-foreign-key, .icon-index { -dc-icon-color: -dc-teal; }
+.icon-sequence, .icon-schema, .icon-auto-commit { -dc-icon-color: -dc-cyan; }
+.icon-folder, .icon-package { -dc-icon-color: -dc-amber; }
+.icon-column, .icon-synonym, .icon-other { -dc-icon-color: -dc-muted; }
+/* Sui pulsanti pieni l'icona prende il colore del testo. */
+.button:default .icon, .button.accent .icon { -dc-icon-color: white; }
+.run-button .icon { -dc-icon-color: -dc-on-color; }
+.menu-item:focused .icon { -dc-icon-color: -dc-accent-text; }
+
+/* =================================================================== pulsanti */
+.button, .toggle-button, .menu-button, .split-menu-button {
+    -fx-background-color: -dc-border-strong, -dc-control;
+    -fx-background-insets: 0, 1;
+    -fx-background-radius: 7, 6;
+    -fx-padding: 5 12 5 12;
+    -fx-text-fill: -dc-text;
+    -fx-graphic-text-gap: 6;
+    -fx-cursor: default;
+}
+.button:hover, .toggle-button:hover, .menu-button:hover {
+    -fx-background-color: -dc-border-strong, -dc-control, -dc-hover;
+    -fx-background-insets: 0, 1, 1;
+    -fx-background-radius: 7, 6, 6;
+}
+.button:armed, .toggle-button:armed, .menu-button:showing {
+    -fx-background-color: -dc-border-strong, -dc-control, -dc-pressed;
+    -fx-background-insets: 0, 1, 1;
+    -fx-background-radius: 7, 6, 6;
+}
+.button:focus-visible, .toggle-button:focus-visible, .menu-button:focus-visible {
+    -fx-background-color: -dc-focus-ring, -dc-focus, -dc-control;
+    -fx-background-insets: -2, 0, 1;
+    -fx-background-radius: 9, 7, 6;
+}
+.toggle-button:selected {
+    -fx-background-color: -dc-accent, -dc-accent-soft;
+    -fx-background-insets: 0, 1;
+    -fx-background-radius: 7, 6;
+    -fx-text-fill: -dc-text;
+}
+.button:disabled, .toggle-button:disabled, .menu-button:disabled { -fx-opacity: 0.45; }
+
+/* Il pulsante principale: OK dei dialoghi e .accent. */
+.button:default, .button.accent {
+    -fx-background-color: -dc-accent;
+    -fx-background-insets: 0;
+    -fx-background-radius: 7;
+    -fx-text-fill: -dc-accent-text;
+    -fx-font-weight: bold;
+    -fx-effect: dropshadow(gaussian, -dc-shadow-soft, 3, 0, 0, 1);
+    -dc-icon-color: -dc-accent-text;
+}
+.button .button-text { -fx-text-fill: -dc-text; }
+.button:default .button-text, .button.accent .button-text { -fx-text-fill: -dc-accent-text; }
+.button:default:hover, .button.accent:hover { -fx-background-color: -dc-accent-hover; }
+.button:default:armed, .button.accent:armed { -fx-background-color: -dc-accent-pressed; }
+/* Sul pulsante pieno il fuoco è un anello staccato dal pulsante, non un alone. */
+.button:default:focus-visible, .button.accent:focus-visible {
+    -fx-background-color: -dc-accent;
+    -fx-background-insets: 0;
+    -fx-background-radius: 7;
+    -fx-border-color: -dc-focus;
+    -fx-border-width: 2;
+    -fx-border-insets: -3.5;
+    -fx-border-radius: 10;
+}
+
+.menu-button > .label { -fx-text-fill: -dc-text; -fx-padding: 0; }
+.menu-button > .arrow-button { -fx-padding: 0 0 0 6; -fx-background-color: transparent; }
+.menu-button > .arrow-button > .arrow {
+    -fx-background-color: -dc-muted;
+    -fx-shape: "M0 0 L4 4 L8 0 L7 -0.0 L4 3 L1 0 Z";
+    -fx-padding: 2.5 4 2.5 4;
+}
+
+/* Nelle barre i pulsanti sono piatti: lo sfondo compare al passaggio. */
+.tool-bar .button, .tool-bar .toggle-button, .tool-bar .menu-button,
+.flat-buttons .button, .flat-buttons .toggle-button, .flat-buttons .menu-button {
+    -fx-background-color: transparent;
+    -fx-background-insets: 0;
+    -fx-background-radius: 6;
+    -fx-padding: 4 8 4 8;
+}
+.tool-bar .button:hover, .tool-bar .toggle-button:hover, .tool-bar .menu-button:hover,
+.flat-buttons .button:hover, .flat-buttons .toggle-button:hover, .flat-buttons .menu-button:hover {
+    -fx-background-color: -dc-hover;
+}
+.tool-bar .button:armed, .tool-bar .toggle-button:armed, .tool-bar .menu-button:showing,
+.flat-buttons .button:armed, .flat-buttons .toggle-button:armed, .flat-buttons .menu-button:showing {
+    -fx-background-color: -dc-pressed;
+}
+.tool-bar .button:focus-visible, .tool-bar .toggle-button:focus-visible, .tool-bar .menu-button:focus-visible,
+.flat-buttons .button:focus-visible, .flat-buttons .toggle-button:focus-visible, .flat-buttons .menu-button:focus-visible {
+    /* Un anello appena fuori dal pulsante: il bordo con rientro negativo non sposta nulla. */
+    -fx-border-color: -dc-focus;
+    -fx-border-width: 1.5;
+    -fx-border-insets: -1;
+    -fx-border-radius: 7;
+}
+.tool-bar .toggle-button:selected, .flat-buttons .toggle-button:selected {
+    -fx-background-color: -dc-accent-soft;
+    -fx-text-fill: -dc-text;
+}
+.tool-bar .toggle-button:selected:hover, .flat-buttons .toggle-button:selected:hover {
+    -fx-background-color: -dc-accent-soft, -dc-hover;
+}
+.tool-bar .button.accent, .flat-buttons .button.accent {
+    -fx-background-color: -dc-accent;
+    -fx-padding: 4 10 4 10;
+}
+.tool-bar .button.accent:hover, .flat-buttons .button.accent:hover { -fx-background-color: -dc-accent-hover; }
+.tool-bar .button.accent:armed, .flat-buttons .button.accent:armed { -fx-background-color: -dc-accent-pressed; }
+
+.icon-button, .tool-bar .icon-button, .flat-buttons .icon-button { -fx-padding: 5; }
+
+/* «Esegui»: il verde dell'azione principale dell'editor. */
+.run-button, .tool-bar .run-button {
+    -fx-background-color: -dc-green;
+    -fx-background-radius: 6;
+    -fx-text-fill: -dc-on-color;
+    -fx-font-weight: bold;
+    -fx-padding: 4 12 4 9;
+    -dc-icon-color: -dc-on-color;
+}
+/* Il velo del passaggio è quello del tema: nel chiaro scurisce, nello scuro schiarisce, e il testo stacca di più. */
+.run-button:hover, .tool-bar .run-button:hover { -fx-background-color: -dc-green, -dc-hover; }
+.run-button:armed, .tool-bar .run-button:armed { -fx-background-color: -dc-green, -dc-pressed; }
+.run-button:focus-visible, .tool-bar .run-button:focus-visible {
+    -fx-background-color: -dc-green;
+    -fx-background-insets: 0;
+    -fx-background-radius: 6;
+    -fx-border-color: -dc-focus;
+    -fx-border-width: 2;
+    -fx-border-insets: -3.5;
+    -fx-border-radius: 9;
+}
+
+/* ==================================================================== barre */
+.tool-bar {
+    -fx-background-color: -dc-surface;
+    -fx-background-insets: 0;
+    -fx-border-color: -dc-border;
+    -fx-border-width: 0 0 1 0;
+    -fx-padding: 4 8 4 8;
+    -fx-spacing: 2;
+}
+.tool-bar .separator { -fx-padding: 4 6 4 6; }
+.tool-bar .separator:vertical .line { -fx-border-color: transparent transparent transparent -dc-border; }
+.tool-bar > .tool-bar-overflow-button > .arrow { -fx-background-color: -dc-muted; }
+.toolbar-label { -fx-text-fill: -dc-muted; -fx-font-size: 11px; -fx-font-weight: bold; -fx-padding: 0 2 0 6; }
+
+.main-toolbar {
+    -fx-padding: 6 12 6 12;
+    -fx-spacing: 4;
+    -fx-background-color: -dc-chrome;
+    -fx-border-color: -dc-border;
+}
+.main-toolbar .button, .main-toolbar .toggle-button { -fx-padding: 5 10 5 8; -fx-background-radius: 7; }
+.main-toolbar .icon-button { -fx-padding: 6; }
+/* Le due azioni da cui si comincia: tinte d'accento, il testo in grassetto. */
+.main-toolbar .button.toolbar-primary {
+    -fx-background-color: -dc-accent-soft;
+    -fx-text-fill: -dc-text;
+    -fx-font-weight: bold;
+    -fx-padding: 5 12 5 10;
+    -dc-icon-color: -dc-accent;
+}
+.main-toolbar .button.toolbar-primary:hover { -fx-background-color: -dc-accent-soft, -dc-hover; }
+.main-toolbar .button.toolbar-primary:armed { -fx-background-color: -dc-accent-soft, -dc-pressed; }
+.main-toolbar .button.toolbar-primary .icon { -dc-icon-color: -dc-accent; }
+.main-toolbar .button.toolbar-primary .icon-sql-editor, .main-toolbar .button.toolbar-primary .icon-new-connection {
+    -dc-icon-color: -dc-accent;
+}
+
+/* «Cerca ovunque» al centro della barra: un campo finto che apre la ricerca. */
+.main-toolbar .button.search-pill {
+    -fx-background-color: -dc-border, -dc-input-bg;
+    -fx-background-insets: 0, 1;
+    -fx-background-radius: 8, 7;
+    -fx-padding: 5 6 5 10;
+    -fx-cursor: hand;
+}
+.main-toolbar .button.search-pill:hover { -fx-background-color: -dc-border-strong, -dc-input-bg; }
+.main-toolbar .button.search-pill:armed { -fx-background-color: -dc-border-strong, -dc-input-bg, -dc-pressed; -fx-background-insets: 0, 1, 1; }
+.main-toolbar .button.search-pill:focus-visible {
+    -fx-background-color: -dc-focus-ring, -dc-focus, -dc-input-bg;
+    -fx-background-insets: -2, 0, 1;
+    -fx-background-radius: 10, 8, 7;
+    -fx-border-color: transparent;
+}
+.search-pill .search-pill-text { -fx-text-fill: -dc-muted; }
+.keycap {
+    -fx-text-fill: -dc-muted;
+    -fx-font-size: 11px;
+    -fx-padding: 0 6 0 6;
+    -fx-background-color: -dc-border, -dc-surface-alt;
+    -fx-background-insets: 0, 1;
+    -fx-background-radius: 5, 4;
+}
+.app-title { -fx-font-size: 15px; -fx-font-weight: bold; -fx-text-fill: -dc-text; -fx-padding: 0 12 0 2; }
+.app-title .icon { -dc-icon-color: -dc-purple; }
+
+.editor-toolbar { -fx-background-color: -dc-bg; -fx-padding: 5 8 5 8; }
+.results-bar {
+    -fx-background-color: -dc-surface;
+    -fx-border-color: -dc-border;
+    -fx-border-width: 1 0 0 0;
+    -fx-padding: 3 8 3 8;
+}
+.results-bar .label { -fx-text-fill: -dc-muted; -fx-font-size: 12px; }
+.edit-bar { -fx-background-color: -dc-surface; }
+.data-bar { -fx-background-color: -dc-bg; -fx-padding: 6 8 6 8; }
+
+.pane-header {
+    -fx-background-color: -dc-bg;
+    -fx-border-color: -dc-border;
+    -fx-border-width: 0 0 1 0;
+    -fx-padding: 12 16 12 16;
+    -fx-font-size: 15px;
+    -fx-font-weight: bold;
+    -fx-graphic-text-gap: 8;
+}
+.object-header { -fx-spacing: 10; -fx-alignment: center-left; }
+.object-header .object-title { -fx-font-size: 15px; -fx-font-weight: bold; -fx-graphic-text-gap: 8; }
+.object-header .muted { -fx-font-size: 12px; -fx-font-weight: normal; }
+.object-header .button { -fx-font-size: 13px; -fx-font-weight: normal; }
+
+.status-bar {
+    -fx-padding: 3 12 3 12;
+    -fx-spacing: 8;
+    -fx-background-color: -dc-chrome;
+    -fx-border-color: -dc-border;
+    -fx-border-width: 1 0 0 0;
+    -fx-alignment: center-left;
+    -fx-min-height: 28;
+}
+.status-bar .label { -fx-text-fill: -dc-muted; -fx-font-size: 12px; -fx-graphic-text-gap: 6; }
+.status-bar .separator:vertical { -fx-padding: 5 2 5 2; }
+.status-bar .separator:vertical .line { -fx-border-color: transparent transparent transparent -dc-border; }
+.status-bar .button, .status-bar .toggle-button {
+    -fx-background-color: transparent;
+    -fx-background-radius: 6;
+    -fx-padding: 3 6 3 6;
+    -fx-font-size: 12px;
+}
+.status-bar .button:hover, .status-bar .toggle-button:hover { -fx-background-color: -dc-hover; }
+.status-bar .button:armed, .status-bar .toggle-button:armed { -fx-background-color: -dc-pressed; }
+.status-bar .toggle-button:selected { -fx-background-color: -dc-accent-soft; -dc-icon-color: -dc-accent; }
+/* «Solo lettura» acceso: nei colori di UAT, perché si veda anche di sfuggita. */
+.status-bar .toggle-button.read-only-toggle:selected {
+    -fx-background-color: -dc-uat-soft; -fx-text-fill: -dc-uat-text; -dc-icon-color: -dc-uat-text;
+}
+.status-bar .icon-button { -fx-padding: 4 6 4 6; }
+/* La connessione dell'editor attivo: pallino di stato e nome in una pillola. */
+.status-bar .label.connection-pill {
+    -fx-text-fill: -dc-text;
+    -fx-background-color: -dc-border, -dc-raised;
+    -fx-background-insets: 0, 1;
+    -fx-background-radius: 999;
+    -fx-padding: 1 10 1 8;
+    -fx-graphic-text-gap: 6;
+}
+.status-dot { -fx-fill: transparent; -fx-stroke: -dc-muted; -fx-stroke-width: 1.4; }
+.status-dot.status-dot-on { -fx-fill: -dc-green; -fx-stroke: -dc-green; }
+/* La campanella delle notifiche e il numero delle non lette. */
+.notification-count {
+    -fx-background-color: -dc-red;
+    -fx-background-radius: 999;
+    -fx-text-fill: -dc-on-color;
+    -fx-font-size: 9.5px;
+    -fx-font-weight: bold;
+    -fx-padding: 0 4 0 4;
+    -fx-min-width: 15;
+    -fx-alignment: center;
+}
+.status-bar .label.notification-count { -fx-text-fill: -dc-on-color; -fx-font-size: 9.5px; }
+/* I messaggi della barra di stato prendono il fuoco con F6 e con Tab. */
+.status-message:focused {
+    -fx-border-color: -dc-focus;
+    -fx-border-width: 1.5;
+    -fx-border-insets: -3 -5 -3 -5;
+    -fx-border-radius: 5;
+}
+
+/* =============================================================== badge e stati */
+.environment-badge {
+    -fx-text-fill: white;
+    -fx-padding: 1 8 1 8;
+    -fx-background-radius: 999;
+    -fx-font-weight: bold;
+    -fx-font-size: 10.5px;
+}
+/* L'etichetta dell'ambiente nei colori del tema: nella scheda e nella barra di stato. */
+.env-chip, .status-bar .label.env-chip {
+    -fx-font-size: 10px;
+    -fx-font-weight: bold;
+    -fx-padding: 0 6 0 6;
+    -fx-background-radius: 999;
+    -fx-border-radius: 999;
+    -fx-border-width: 1;
+    -fx-text-fill: -dc-muted;
+    -fx-border-color: -dc-border-strong;
+}
+.env-chip.env-chip-prod, .status-bar .label.env-chip.env-chip-prod {
+    -fx-text-fill: -dc-prod-text; -fx-background-color: -dc-prod-soft; -fx-border-color: -dc-prod;
+}
+.env-chip.env-chip-uat, .status-bar .label.env-chip.env-chip-uat {
+    -fx-text-fill: -dc-uat-text; -fx-background-color: -dc-uat-soft; -fx-border-color: -dc-uat;
+}
+.env-chip.env-chip-dev, .status-bar .label.env-chip.env-chip-dev { -fx-text-fill: -dc-green; -fx-border-color: -dc-green; }
+/* Un editor su un ambiente protetto: una striscia del colore dell'ambiente sopra tutto l'editor. */
+.env-protected { -fx-border-color: -dc-prod; -fx-border-width: 3 0 0 0; }
+.env-protected.env-uat { -fx-border-color: -dc-uat; }
+.env-protected.env-prod .editor-toolbar { -fx-background-color: -dc-prod-soft; }
+.env-protected.env-uat .editor-toolbar { -fx-background-color: -dc-uat-soft; }
+.tx-state { -fx-text-fill: -dc-orange-text; -fx-font-weight: bold; -fx-font-size: 12px; -fx-padding: 0 6 0 6; }
+.nav-error { -fx-text-fill: -dc-red; }
+.nav-message { -fx-text-fill: -dc-muted; -fx-font-style: italic; }
+
+/* ================================================================ campi e combo */
+.text-field, .password-field, .combo-box-base, .date-picker > .text-field {
+    -fx-background-color: -dc-border-strong, -dc-input-bg;
+    -fx-background-insets: 0, 1;
+    -fx-background-radius: 7, 6;
+    -fx-padding: 5 8 5 8;
+    -fx-text-fill: -dc-text;
+    -fx-prompt-text-fill: -dc-muted;
+    -fx-highlight-fill: -dc-selection;
+    -fx-highlight-text-fill: -dc-text;
+}
+.text-field:focused, .password-field:focused, .combo-box-base:focused {
+    -fx-background-color: -dc-focus-ring, -dc-focus, -dc-input-bg;
+    -fx-background-insets: -2, 0, 1;
+    -fx-background-radius: 9, 7, 6;
+    -fx-prompt-text-fill: -dc-muted;
+}
+.combo-box-base { -fx-padding: 0; }
+.combo-box-base:hover { -fx-background-color: -dc-border-strong, -dc-input-bg, -dc-hover; -fx-background-insets: 0, 1, 1; -fx-background-radius: 7, 6, 6; }
+.combo-box-base:focused:hover { -fx-background-color: -dc-focus-ring, -dc-focus, -dc-input-bg; }
+.combo-box > .list-cell { -fx-text-fill: -dc-text; -fx-padding: 4 4 4 8; -fx-background-color: transparent; }
+.combo-box-base > .arrow-button { -fx-background-color: transparent; -fx-padding: 0 8 0 4; }
+.combo-box-base > .arrow-button > .arrow {
+    -fx-background-color: -dc-muted;
+    -fx-shape: "M0 0 L4 4 L8 0 L7 0 L4 3 L1 0 Z";
+    -fx-padding: 2.5 4 2.5 4;
+}
+.combo-box-popup > .list-view {
+    -fx-background-color: -dc-popup-border, -dc-popup;
+    -fx-background-insets: 0, 1;
+    -fx-background-radius: 8, 7;
+    -fx-padding: 4;
+    -fx-effect: dropshadow(gaussian, -dc-shadow, 18, 0, 0, 6);
+}
+.combo-box-popup > .list-view > .virtual-flow > .clipped-container > .sheet > .list-cell {
+    -fx-background-color: transparent;
+    -fx-background-radius: 5;
+    -fx-padding: 5 8 5 8;
+    -fx-text-fill: -dc-text;
+}
+.combo-box-popup > .list-view > .virtual-flow > .clipped-container > .sheet > .list-cell:filled:hover,
+.combo-box-popup > .list-view > .virtual-flow > .clipped-container > .sheet > .list-cell:filled:selected {
+    -fx-background-color: -dc-accent;
+    -fx-text-fill: -dc-accent-text;
+}
+
+.text-area {
+    -fx-background-color: -dc-border-strong, -dc-input-bg;
+    -fx-background-insets: 0, 1;
+    -fx-background-radius: 6, 5;
+    -fx-text-fill: -dc-text;
+    -fx-highlight-fill: -dc-selection;
+    -fx-highlight-text-fill: -dc-text;
+    -fx-prompt-text-fill: -dc-muted;
+}
+.text-area:focused {
+    -fx-background-color: -dc-focus-ring, -dc-focus, -dc-input-bg;
+    -fx-background-insets: -2, 0, 1;
+    -fx-background-radius: 8, 6, 5;
+}
+.text-area .content { -fx-background-color: -dc-input-bg; -fx-background-radius: 5; -fx-padding: 6 8 6 8; }
+
+/* Output, piano e simili: occupano il pannello, senza cornice. */
+.text-area.output, .text-area.output:focused {
+    -fx-background-color: -dc-editor-bg;
+    -fx-background-insets: 0;
+    -fx-background-radius: 0;
+    -fx-font-size: 12px;
+    -fx-padding: 1;
+}
+.text-area.output:focused { -fx-background-color: -dc-focus, -dc-editor-bg; -fx-background-insets: 0, 1; }
+.text-area.output .content { -fx-background-color: -dc-editor-bg; -fx-background-radius: 0; -fx-padding: 8 12 8 12; }
+
+.spinner {
+    -fx-background-color: -dc-border-strong, -dc-input-bg;
+    -fx-background-insets: 0, 1;
+    -fx-background-radius: 6, 5;
+}
+.spinner:focused, .spinner:contains-focus {
+    -fx-background-color: -dc-focus-ring, -dc-focus, -dc-input-bg;
+    -fx-background-insets: -2, 0, 1;
+    -fx-background-radius: 8, 6, 5;
+}
+/* Anche l'anello di un'attesa senza percentuale si chiama «spinner»: non è un campo, non ha riquadro. */
+.progress-indicator > .spinner { -fx-background-color: transparent; }
+.spinner > .text-field, .spinner > .text-field:focused { -fx-background-color: transparent; -fx-background-insets: 0; }
+.spinner > .increment-arrow-button, .spinner > .decrement-arrow-button {
+    -fx-background-color: transparent;
+    -fx-padding: 3 7 3 7;
+}
+.spinner > .increment-arrow-button:hover, .spinner > .decrement-arrow-button:hover { -fx-background-color: -dc-hover; }
+.spinner > .increment-arrow-button > .increment-arrow,
+.spinner > .decrement-arrow-button > .decrement-arrow { -fx-background-color: -dc-muted; }
+
+.check-box > .box, .radio-button > .radio {
+    -fx-background-color: -dc-border-strong, -dc-input-bg;
+    -fx-background-insets: 0, 1;
+    -fx-background-radius: 4, 3;
+    -fx-padding: 3;
+}
+.radio-button > .radio { -fx-background-radius: 999, 999; }
+.check-box:focus-visible > .box, .radio-button:focus-visible > .radio {
+    -fx-background-color: -dc-focus-ring, -dc-focus, -dc-input-bg;
+    -fx-background-insets: -2, 0, 1;
+}
+.check-box:selected > .box, .radio-button:selected > .radio { -fx-background-color: -dc-accent; -fx-background-insets: 0; }
+.check-box:selected > .box > .mark { -fx-background-color: white; }
+.radio-button:selected > .radio > .dot { -fx-background-color: white; }
+.check-box > .box > .mark { -fx-background-color: transparent; }
+.check-box, .radio-button { -fx-text-fill: -dc-text; }
+
+/* ============================================================== menu e popup */
+.context-menu {
+    -fx-background-color: -dc-popup-border, -dc-popup;
+    -fx-background-insets: 0, 1;
+    -fx-background-radius: 8, 7;
+    -fx-padding: 4;
+    -fx-effect: dropshadow(gaussian, -dc-shadow, 20, 0, 0, 6);
+}
+.menu-item { -fx-background-radius: 5; -fx-padding: 5 14 5 10; }
+.menu-item > .label { -fx-text-fill: -dc-text; }
+.menu-item .accelerator-text { -fx-text-fill: -dc-muted; }
+.menu-item:focused { -fx-background-color: -dc-accent; }
+.menu-item:focused > .label, .menu-item:focused .accelerator-text { -fx-text-fill: -dc-accent-text; }
+.menu-item:disabled > .label { -fx-text-fill: -dc-faint; }
+.menu > .right-container > .arrow { -fx-background-color: -dc-muted; }
+.menu:focused > .right-container > .arrow { -fx-background-color: -dc-accent-text; }
+.context-menu .separator:horizontal .line { -fx-border-color: -dc-border transparent transparent transparent; }
+.context-menu .separator { -fx-padding: 3 6 3 6; }
+.menu-bar { -fx-background-color: -dc-chrome; -fx-padding: 0 4 0 4; }
+.menu-bar > .container > .menu-button { -fx-background-color: transparent; -fx-padding: 4 8 4 8; }
+.menu-bar > .container > .menu-button:hover, .menu-bar > .container > .menu-button:showing {
+    -fx-background-color: -dc-hover;
+    -fx-background-radius: 4;
+}
+.menu-bar > .container > .menu-button > .label { -fx-text-fill: -dc-text; }
+
+.tooltip {
+    -fx-background-color: -dc-tooltip-bg;
+    -fx-background-radius: 7;
+    -fx-text-fill: -dc-tooltip-text;
+    -fx-font-size: 12px;
+    -fx-padding: 6 10 6 10;
+    -fx-effect: dropshadow(gaussian, -dc-shadow, 12, 0, 0, 3);
+}
+
+/* =================================================================== schede */
+.tab-pane > .tab-header-area {
+    -fx-padding: 0;
+}
+.tab-pane > .tab-header-area > .tab-header-background {
+    -fx-background-color: -dc-border, -dc-surface;
+    -fx-background-insets: 0, 0 0 1 0;
+}
+.tab-pane > .tab-header-area > .headers-region > .tab {
+    -fx-background-color: transparent;
+    -fx-background-insets: 0;
+    -fx-background-radius: 0;
+    -fx-border-color: transparent;
+    -fx-border-width: 0 0 2 0;
+    -fx-padding: 6 10 4 12;
+}
+.tab-pane > .tab-header-area > .headers-region > .tab:hover { -fx-background-color: -dc-hover; }
+.tab-pane > .tab-header-area > .headers-region > .tab:selected {
+    -fx-background-color: -dc-bg;
+    -fx-border-color: transparent transparent -dc-accent transparent;
+}
+.tab-pane > .tab-header-area > .headers-region > .tab > .tab-container > .tab-label {
+    -fx-text-fill: -dc-muted;
+    -fx-graphic-text-gap: 6;
+}
+.tab-pane > .tab-header-area > .headers-region > .tab:selected > .tab-container > .tab-label { -fx-text-fill: -dc-text; }
+/* Sotto il mouse la scheda ha il velo del passaggio: il testo attenuato non staccherebbe abbastanza. */
+.tab-pane > .tab-header-area > .headers-region > .tab:hover > .tab-container > .tab-label { -fx-text-fill: -dc-text; }
+.tab-pane:focused > .tab-header-area > .headers-region > .tab:selected .focus-indicator {
+    -fx-border-color: transparent;
+    -fx-border-width: 0;
+}
+/* Con la tastiera la scheda scelta mostra dove sta il fuoco: le frecce cambiano scheda. */
+.tab-pane:focus-visible > .tab-header-area > .headers-region > .tab:selected .focus-indicator {
+    -fx-border-color: -dc-focus;
+    -fx-border-width: 1.5;
+    -fx-border-insets: 3 2 3 2;
+    -fx-border-radius: 4;
+}
+.tab-pane > .tab-header-area > .headers-region > .tab > .tab-container > .tab-close-button {
+    -fx-background-color: -dc-muted;
+    -fx-padding: 0.28em;
+    -fx-opacity: 0;
+}
+.tab-pane > .tab-header-area > .headers-region > .tab:selected > .tab-container > .tab-close-button,
+.tab-pane > .tab-header-area > .headers-region > .tab:hover > .tab-container > .tab-close-button { -fx-opacity: 1; }
+.tab-pane > .tab-header-area > .headers-region > .tab > .tab-container > .tab-close-button:hover {
+    -fx-background-color: -dc-text;
+}
+.tab-pane > .tab-header-area > .control-buttons-tab > .container > .tab-down-button {
+    -fx-background-color: transparent;
+    -fx-padding: 4 6 4 6;
+}
+.tab-pane > .tab-header-area > .control-buttons-tab > .container > .tab-down-button > .arrow { -fx-background-color: -dc-muted; }
+.tab-pane > .tab-content-area { -fx-background-color: -dc-bg; -fx-padding: 0; }
+
+/*
+ * Le schede dell'editor: sulla cornice, quella scelta è rialzata sul colore
+ * dell'editor con una linea d'accento sopra; la linea prende il colore
+ * dell'ambiente su PROD e UAT. La × compare al passaggio e sulla scheda scelta.
+ */
+/* Le schede entrano ed escono subito: un editor prende il posto della sua scheda in attesa senza che si veda. */
+.editor-tabs { -fx-open-tab-animation: none; -fx-close-tab-animation: none; }
+.editor-tabs > .tab-header-area { -fx-padding: 4 6 0 6; }
+.editor-tabs > .tab-header-area > .tab-header-background {
+    -fx-background-color: -dc-border, -dc-chrome;
+    -fx-background-insets: 0, 0 0 1 0;
+}
+.editor-tabs > .tab-header-area > .headers-region > .tab {
+    -fx-padding: 7 8 7 12;
+    -fx-background-insets: 0 1 1 0;
+    -fx-background-radius: 7 7 0 0;
+    -fx-border-width: 2 0 0 0;
+    -fx-border-insets: 0 1 0 0;
+    -fx-border-radius: 7 7 0 0;
+    -fx-border-color: transparent;
+}
+.editor-tabs > .tab-header-area > .headers-region > .tab:selected {
+    -fx-background-color: -dc-bg;
+    -fx-background-insets: 0 1 0 0;
+    -fx-border-color: -dc-accent transparent transparent transparent;
+    -fx-effect: dropshadow(gaussian, -dc-shadow-soft, 4, 0, 0, -1);
+}
+.editor-tabs > .tab-header-area > .headers-region > .tab.tab-env-prod:selected {
+    -fx-border-color: -dc-prod transparent transparent transparent;
+}
+.editor-tabs > .tab-header-area > .headers-region > .tab.tab-env-uat:selected {
+    -fx-border-color: -dc-uat transparent transparent transparent;
+}
+.editor-tabs > .tab-header-area > .headers-region > .tab > .tab-container > .tab-label { -fx-padding: 0 6 0 0; }
+.editor-tabs > .tab-header-area > .headers-region > .tab:selected > .tab-container > .tab-label { -fx-font-weight: bold; }
+.editor-tabs > .tab-header-area > .headers-region > .tab > .tab-container > .tab-close-button { -fx-padding: 0.3em; }
+.tab-env-dot { -fx-stroke: transparent; }
+.tab-marks .env-chip { -fx-font-size: 9.5px; -fx-padding: 0 5 0 5; }
+
+/* Le linguette del pannello laterale: un selettore a segmenti, quello scelto rialzato. */
+.side-tabs > .tab-header-area > .tab-header-background { -fx-background-color: -dc-surface; }
+.side-tabs > .tab-header-area { -fx-padding: 8 8 6 8; }
+.side-tabs > .tab-header-area > .headers-region {
+    -fx-background-color: -dc-border, -dc-surface-alt;
+    -fx-background-insets: 0, 1;
+    -fx-background-radius: 8, 7;
+    -fx-padding: 2;
+}
+.side-tabs > .tab-header-area > .headers-region > .tab {
+    -fx-padding: 4 10 4 8;
+    -fx-background-insets: 1;
+    -fx-background-radius: 6;
+    -fx-border-width: 0;
+    -fx-border-color: transparent;
+}
+.side-tabs.side-tabs-compact > .tab-header-area > .headers-region > .tab { -fx-padding: 4 6 4 5; }
+.side-tabs > .tab-header-area > .headers-region > .tab:hover { -fx-background-color: -dc-hover; }
+.side-tabs > .tab-header-area > .headers-region > .tab:selected {
+    -fx-background-color: -dc-raised;
+    -fx-border-color: transparent;
+    -fx-effect: dropshadow(gaussian, -dc-shadow-soft, 3, 0, 0, 1);
+}
+.side-tabs > .tab-header-area > .headers-region > .tab > .tab-container > .tab-label { -fx-font-weight: bold; -fx-font-size: 12px; }
+.side-tabs > .tab-content-area { -fx-background-color: -dc-surface; }
+
+/* Risultati, Output, Piano e le pagine dell'editor degli oggetti: compatte. */
+.results-tabs > .tab-header-area > .headers-region > .tab,
+.page-tabs > .tab-header-area > .headers-region > .tab { -fx-padding: 4 10 3 10; }
+.results-tabs > .tab-header-area > .headers-region > .tab > .tab-container > .tab-label,
+.page-tabs > .tab-header-area > .headers-region > .tab > .tab-container > .tab-label { -fx-font-size: 12px; }
+.page-tabs > .tab-header-area > .tab-header-background { -fx-background-color: -dc-border, -dc-surface; }
+
+/* ================================================================ split pane */
+.split-pane { -fx-background-color: transparent; -fx-background-insets: 0; -fx-padding: 0; }
+.split-pane > .split-pane-divider {
+    -fx-background-color: transparent, -dc-border;
+    -fx-padding: 0 1.5 0 1.5;
+}
+.split-pane:horizontal > .split-pane-divider { -fx-background-insets: 0, 0 1 0 1; }
+.split-pane:vertical > .split-pane-divider { -fx-padding: 1.5 0 1.5 0; -fx-background-insets: 0, 1 0 1 0; }
+
+/* ================================================================= scrollbar */
+.scroll-bar { -fx-background-color: transparent; -fx-background-insets: 0; -fx-padding: 0; }
+.scroll-bar:vertical { -fx-pref-width: 10; -fx-padding: 2 2 2 2; }
+.scroll-bar:horizontal { -fx-pref-height: 10; -fx-padding: 2 2 2 2; }
+.scroll-bar > .thumb {
+    -fx-background-color: -dc-scroll-thumb;
+    -fx-background-insets: 0;
+    -fx-background-radius: 999;
+}
+.scroll-bar > .thumb:hover, .scroll-bar > .thumb:pressed { -fx-background-color: -dc-scroll-thumb-hover; }
+.scroll-bar > .track, .scroll-bar > .track-background { -fx-background-color: transparent; -fx-border-color: transparent; }
+.scroll-bar > .increment-button, .scroll-bar > .decrement-button {
+    -fx-background-color: transparent;
+    -fx-padding: 0;
+}
+.scroll-bar > .increment-button > .increment-arrow, .scroll-bar > .decrement-button > .decrement-arrow {
+    -fx-shape: " ";
+    -fx-padding: 0;
+}
+.scroll-pane { -fx-background-color: transparent; -fx-background-insets: 0; -fx-padding: 0; }
+.scroll-pane > .viewport { -fx-background-color: transparent; }
+.scroll-pane > .corner, .table-view > .corner, .list-view > .corner, .tree-view > .corner { -fx-background-color: transparent; }
+
+/* ===================================================================== tabelle */
+.table-view {
+    -fx-background-color: -dc-bg;
+    -fx-background-insets: 0;
+    /* Un pixel attorno alla griglia: lì compare il segno del fuoco. */
+    -fx-padding: 1;
+    -fx-table-cell-border-color: -dc-grid-line;
+}
+.table-view:focused { -fx-background-color: -dc-focus, -dc-bg; -fx-background-insets: 0, 1; }
+.table-view > .column-header-background {
+    -fx-background-color: -dc-border, -dc-header-bg;
+    -fx-background-insets: 0, 0 0 1 0;
+}
+.table-view .column-header, .table-view .filler, .table-view > .column-header-background > .show-hide-columns-button {
+    -fx-background-color: transparent;
+    -fx-background-insets: 0;
+    -fx-border-color: transparent -dc-border -dc-border transparent;
+    -fx-border-width: 0 1 1 0;
+    -fx-size: 28;
+}
+.table-view .filler { -fx-border-color: transparent transparent -dc-border transparent; }
+.table-view .column-header > .label {
+    -fx-padding: 0 8 0 8;
+    -fx-alignment: center-left;
+}
+.table-view .column-header .label { -fx-text-fill: -dc-text; -fx-font-weight: bold; -fx-font-size: 12px; }
+.table-view .column-header .arrow { -fx-background-color: -dc-muted; }
+.table-view .column-drag-header { -fx-background-color: -dc-accent-soft; }
+.table-view .column-overlay { -fx-background-color: -dc-accent; -fx-opacity: 0.15; }
+.table-view .placeholder .label { -fx-text-fill: -dc-muted; }
+
+/* Le tabelle ad albero (il piano di esecuzione) come le tabelle normali, nei due temi. */
+.tree-table-view {
+    -fx-background-color: -dc-bg;
+    -fx-background-insets: 0;
+    -fx-padding: 0;
+    -fx-table-cell-border-color: -dc-grid-line;
+}
+.tree-table-view > .column-header-background {
+    -fx-background-color: -dc-border, -dc-header-bg;
+    -fx-background-insets: 0, 0 0 1 0;
+}
+.tree-table-view .column-header, .tree-table-view .filler {
+    -fx-background-color: transparent;
+    -fx-border-color: transparent -dc-border -dc-border transparent;
+    -fx-border-width: 0 1 1 0;
+    -fx-size: 28;
+}
+.tree-table-view .column-header .label { -fx-text-fill: -dc-text; -fx-font-weight: bold; -fx-font-size: 12px; }
+.tree-table-row-cell { -fx-background-color: -fx-background; -fx-background-insets: 0; }
+.tree-table-row-cell:odd { -fx-background: -dc-row-alt; }
+.tree-table-row-cell:even { -fx-background: -dc-bg; }
+/* La riga scelta, dopo le alternate che altrimenti vincono su quella di Modena. */
+.tree-table-view .tree-table-row-cell:filled:selected { -fx-background: -dc-selection-dim; }
+.tree-table-view:focused .tree-table-row-cell:filled:selected { -fx-background: -dc-selection; }
+.tree-table-view .tree-table-cell { -fx-text-fill: -dc-text; -fx-padding: 0 8 0 8; }
+.tree-table-view .tree-disclosure-node > .arrow { -fx-background-color: -dc-muted; }
+
+.table-row-cell {
+    -fx-background-color: -fx-background;
+    -fx-background-insets: 0;
+    -fx-cell-size: 24px;
+}
+.table-row-cell:odd { -fx-background: -dc-row-alt; }
+.table-row-cell:even { -fx-background: -dc-bg; }
+/* Lo stesso per le tabelle: senza queste due regole la scelta cambiava solo i divisori. */
+.table-view .table-row-cell:filled:selected { -fx-background: -dc-selection-dim; }
+.table-view:focused .table-row-cell:filled:selected { -fx-background: -dc-selection; }
+.table-view .table-cell { -fx-padding: 0 8 0 8; -fx-cell-size: 24px; -fx-text-fill: -dc-text; }
+.table-view .table-row-cell:selected .table-cell { -fx-text-fill: -dc-text; }
+
+/* Valori particolari della griglia dei risultati. */
+.table-cell.cell-null { -fx-text-fill: -dc-null; -fx-font-style: italic; }
+/* Sulla selezione il grigio del NULL non si leggerebbe: resta il corsivo. */
+.table-cell.cell-null:selected, .table-row-cell:selected .table-cell.cell-null { -fx-text-fill: -dc-text; }
+/* Lo stesso sugli sfondi colorati: riga nuova e regole di colore. */
+.table-row-cell.row-new .table-cell.cell-null,
+.table-view .table-cell.cell-null.cell-rule-green, .table-view .table-cell.cell-null.cell-rule-red,
+.table-view .table-cell.cell-null.cell-rule-yellow, .table-view .table-cell.cell-null.cell-rule-blue,
+.table-view .table-cell.cell-null.cell-rule-purple, .table-view .table-cell.cell-null.cell-rule-gray {
+    -fx-text-fill: -dc-text;
+}
+/* Il testo attenuato dentro una riga scelta: sul colore della selezione prende il colore del testo. */
+.list-view .list-cell:filled:selected .muted, .tree-view .tree-cell:filled:selected .muted,
+.table-view .table-row-cell:selected .muted,
+.list-view .list-cell:filled:selected .completion-detail, .list-view .list-cell:filled:hover .completion-detail,
+.list-view .list-cell:filled:selected .task-detail,
+.tree-view .tree-cell:filled:selected .nav-detail, .tree-view .tree-cell:filled:selected .nav-message,
+.tree-view .tree-cell:filled:selected .nav-folder .label, .tree-view .tree-cell:filled:selected .scripts-folder,
+.tree-view .tree-cell:filled:selected .nav-filter-badge,
+.table-view .table-row-cell:selected .record-null,
+.schema-compare .tree-view .tree-cell.diff-same:filled:selected,
+.schema-compare .tree-view .tree-cell.diff-added:filled:selected,
+.schema-compare .tree-view .tree-cell.diff-removed:filled:selected,
+.schema-compare .tree-view .tree-cell.diff-changed:filled:selected {
+    -fx-text-fill: -dc-text;
+}
+/* Negli alberi, che stanno sul colore dei pannelli, anche il velo del passaggio del mouse toglie
+   contrasto al testo attenuato o colorato: sotto il mouse prende il colore del testo. Il tipo di
+   differenza resta nel segno davanti al nome, l'errore nel testo. */
+.tree-view .tree-cell:filled:hover .muted, .tree-view .tree-cell:filled:hover .nav-detail,
+.tree-view .tree-cell.nav-message:filled:hover, .tree-view .tree-cell.nav-error:filled:hover,
+.tree-view .tree-cell:filled:hover .nav-folder .label, .tree-view .tree-cell:filled:hover .scripts-folder,
+.tree-view .tree-cell:filled:hover .nav-filter-badge,
+.schema-compare .tree-view .tree-cell.diff-same:filled:hover,
+.schema-compare .tree-view .tree-cell.diff-added:filled:hover,
+.schema-compare .tree-view .tree-cell.diff-removed:filled:hover,
+.schema-compare .tree-view .tree-cell.diff-changed:filled:hover {
+    -fx-text-fill: -dc-text;
+}
+.table-cell.cell-number, .table-row-cell .table-cell:number-value { -fx-alignment: center-right; -fx-font-size: 12px; }
+.table-view .table-cell.cell-changed { -fx-background-color: -dc-changed; -fx-text-fill: -dc-text; }
+.table-row-cell.row-new, .table-row-cell.row-new:odd { -fx-background: -dc-row-new; }
+.table-row-cell.row-deleted, .table-row-cell.row-deleted:odd { -fx-background: -dc-row-deleted; }
+.table-row-cell.row-deleted .table-cell { -fx-text-fill: -dc-deleted-text; }
+.table-row-cell.row-deleted .text { -fx-strikethrough: true; }
+.table-row-cell .table-cell .text-field {
+    -fx-background-color: -dc-accent, -dc-input-bg;
+    -fx-background-insets: 0, 1.5;
+    -fx-background-radius: 3;
+    -fx-padding: 0 6 0 6;
+}
+
+/* ============================================================== liste e alberi */
+.list-view {
+    -fx-background-color: -dc-border, -dc-bg;
+    -fx-background-insets: 0, 1;
+    -fx-background-radius: 6, 5;
+    -fx-padding: 1;
+}
+.list-view:focused { -fx-background-color: -dc-focus, -dc-bg; }
+.list-cell { -fx-padding: 5 8 5 8; -fx-text-fill: -dc-text; -fx-background-color: -dc-bg; }
+.list-cell:odd { -fx-background-color: -dc-bg; }
+.list-cell:filled:hover { -fx-background-color: -dc-hover; }
+.list-view .list-cell:filled:selected { -fx-background-color: -dc-selection-dim; -fx-text-fill: -dc-text; }
+.list-view:focused .list-cell:filled:selected { -fx-background-color: -dc-selection; }
+
+.tree-view {
+    -fx-background-color: -dc-surface;
+    -fx-background-insets: 0;
+    -fx-padding: 2 1 2 1;
+}
+.tree-view:focused { -fx-background-color: -dc-focus, -dc-surface; -fx-background-insets: 0, 1; }
+.tree-cell {
+    -fx-background-color: transparent;
+    -fx-text-fill: -dc-text;
+    -fx-padding: 5 8 5 2;
+    -fx-graphic-text-gap: 6;
+    -fx-indent: 14;
+    -fx-background-insets: 0 4 0 4;
+    -fx-background-radius: 6;
+}
+.tree-cell:filled:hover { -fx-background-color: -dc-hover; }
+.tree-view .tree-cell:filled:selected { -fx-background-color: -dc-selection-dim; -fx-text-fill: -dc-text; }
+.tree-view:focused .tree-cell:filled:selected { -fx-background-color: -dc-selection; }
+.tree-cell > .tree-disclosure-node { -fx-padding: 0 6 0 6; }
+.tree-cell > .tree-disclosure-node > .arrow {
+    -fx-background-color: -dc-muted;
+    -fx-shape: "M0 0 L4 4 L0 8 L0 7 L3 4 L0 1 Z";
+    -fx-padding: 4 2.5 4 2.5;
+}
+
+/* Navigator: il filtro sembra staccato dal bordo, le righe hanno icone e dettagli. */
+.navigator { -fx-background-color: -dc-surface; }
+.navigator > .text-field {
+    -fx-background-color: -dc-border-strong, -dc-input-bg;
+    -fx-background-insets: 8 8 6 8, 9 9 7 9;
+    -fx-background-radius: 6, 5;
+    -fx-padding: 12 16 10 16;
+}
+.navigator > .text-field:focused {
+    -fx-background-color: -dc-focus-ring, -dc-focus, -dc-input-bg;
+    -fx-background-insets: 6 6 4 6, 8 8 6 8, 9 9 7 9;
+    -fx-background-radius: 8, 6, 5;
+}
+.nav-node { -fx-spacing: 6; -fx-alignment: center-left; }
+.nav-node .label { -fx-text-fill: -dc-text; }
+.nav-node .nav-detail { -fx-text-fill: -dc-muted; -fx-font-size: 12px; }
+.nav-folder .label { -fx-font-weight: bold; -fx-text-fill: -dc-muted; -fx-font-size: 12px; }
+.nav-env-dot { -fx-stroke: -dc-surface; -fx-stroke-width: 1.5; }
+/* La sigla del motore di una connessione, nel colore del suo ambiente. */
+.nav-engine-mark {
+    -fx-font-size: 9.5px;
+    -fx-font-weight: bold;
+    -fx-alignment: center;
+    -fx-min-width: 20;
+    -fx-pref-width: 20;
+    -fx-pref-height: 17;
+    -fx-padding: 0;
+    -fx-border-width: 1.2;
+    -fx-border-radius: 5;
+    -fx-background-radius: 5;
+    -fx-background-color: -dc-bg;
+}
+
+/* ============================================================ editor SQL */
+.sql-editor {
+    -fx-font-size: 13px;
+    -fx-background-color: -dc-editor-bg;
+    -fx-highlight-fill: -dc-selection;
+}
+.sql-editor .text { -fx-fill: -dc-text; }
+.sql-editor .lineno {
+    -fx-background-color: -dc-editor-bg;
+    -fx-text-fill: -dc-lineno;
+    -fx-padding: 0 12 0 10;
+    -fx-font-size: 12px;
+}
+.sql-editor .caret { -fx-stroke: -dc-accent; -fx-stroke-width: 1.5; }
+.sql-editor .selection { -fx-fill: -dc-selection; }
+.sql-editor .paragraph-box:has-caret { -fx-background-color: -dc-current-line; }
+.sql-keyword { -fx-fill: -dc-keyword; -fx-font-weight: bold; }
+.sql-string { -fx-fill: -dc-string; }
+.sql-number { -fx-fill: -dc-number; }
+.sql-comment { -fx-fill: -dc-comment; -fx-font-style: italic; }
+.sql-quoted { -fx-fill: -dc-quoted; }
+.sql-parameter { -fx-fill: -dc-parameter; -fx-font-weight: bold; }
+.sql-terminator, .sql-operator { -fx-fill: -dc-muted; }
+.virtualized-scroll-pane { -fx-background-color: -dc-editor-bg; }
+
+/* ================================================================ pannelli */
+.titled-pane > .title {
+    -fx-background-color: -dc-border, -dc-surface;
+    -fx-background-insets: 0, 0 0 1 0;
+    -fx-background-radius: 0;
+    -fx-padding: 8 10 8 10;
+}
+.titled-pane > .title > .text { -fx-fill: -dc-text; }
+.titled-pane > .title > .label { -fx-font-weight: bold; -fx-graphic-text-gap: 6; -fx-text-fill: -dc-text; }
+.titled-pane > .title > .arrow-button > .arrow { -fx-background-color: -dc-muted; }
+.titled-pane > .title:focused { -fx-background-color: -dc-border, -dc-surface; }
+.titled-pane:focus-visible > .title { -fx-background-color: -dc-focus, -dc-surface; -fx-background-insets: 0, 1.5; }
+.titled-pane > *.content {
+    -fx-background-color: -dc-surface;
+    -fx-border-color: transparent;
+    -fx-padding: 10 12 12 12;
+}
+.titled-pane .label { -fx-text-fill: -dc-text; }
+
+/* ============================================================ dialoghi */
+.dialog-pane { -fx-background-color: -dc-bg; -fx-padding: 0; }
+.dialog-pane > .header-panel {
+    -fx-background-color: -dc-border, -dc-surface;
+    -fx-background-insets: 0, 0 0 1 0;
+    -fx-padding: 16 20 16 20;
+}
+.dialog-pane > .header-panel .label { -fx-font-size: 16px; -fx-font-weight: bold; -fx-text-fill: -dc-text; }
+.dialog-pane > .content { -fx-padding: 16 20 16 20; }
+.dialog-pane > .content.label { -fx-text-fill: -dc-text; -fx-line-spacing: 2; }
+.dialog-pane > .button-bar {
+    -fx-background-color: -dc-border, -dc-surface;
+    -fx-background-insets: 0, 1 0 0 0;
+}
+.dialog-pane > .button-bar > .container { -fx-padding: 12 20 12 20; }
+.dialog-pane > .button-bar .button { -fx-min-width: 84; }
+/* L'icona dell'intestazione in un riquadro tinto d'accento. */
+.dialog-pane:header .header-panel .graphic-container {
+    -fx-padding: 8;
+    -fx-background-color: -dc-accent-soft;
+    -fx-background-radius: 8;
+    -dc-icon-color: -dc-accent;
+}
+/* L'intestazione con icona, titolo e sottotitolo (deer.client.app.ui.DialogHeader). */
+.dialog-pane > .dialog-header {
+    -fx-background-color: -dc-border, -dc-surface;
+    -fx-background-insets: 0, 0 0 1 0;
+    -fx-padding: 16 20 16 20;
+}
+.dialog-header-icon {
+    -fx-background-color: -dc-accent-soft;
+    -fx-background-radius: 9;
+    -fx-padding: 9;
+    -dc-icon-color: -dc-accent;
+}
+.dialog-header-icon .icon { -dc-icon-color: -dc-accent; }
+.dialog-header .dialog-title { -fx-font-size: 16px; -fx-font-weight: bold; -fx-text-fill: -dc-text; }
+.dialog-header .dialog-subtitle { -fx-font-size: 12.5px; -fx-text-fill: -dc-muted; }
+
+/* Le sezioni di un modulo come schede: bordo leggero, angoli tondi, aria dentro. */
+.form-card {
+    -fx-background-color: -dc-border, -dc-surface;
+    -fx-background-insets: 0, 1;
+    -fx-background-radius: 8, 7;
+    -fx-padding: 14 16 14 16;
+}
+.titled-pane.card-pane > .title {
+    -fx-background-color: -dc-border, -dc-surface;
+    -fx-background-insets: 0, 1;
+    -fx-background-radius: 8, 7;
+    -fx-padding: 9 12 9 12;
+}
+.titled-pane.card-pane:expanded > .title { -fx-background-radius: 8 8 0 0, 7 7 0 0; }
+.titled-pane.card-pane:focus-visible > .title { -fx-background-color: -dc-focus, -dc-surface; -fx-background-insets: 0, 1.5; }
+.titled-pane.card-pane > *.content {
+    -fx-background-color: -dc-border, -dc-surface;
+    -fx-background-insets: 0, 0 1 1 1;
+    -fx-background-radius: 0 0 8 8, 0 0 7 7;
+    -fx-padding: 12 16 14 16;
+}
+.connection-dialog .connection-tabs > .tab-header-area > .tab-header-background { -fx-background-color: -dc-border, -dc-bg; }
+.connection-dialog .connection-tabs > .tab-content-area,
+.connection-dialog .connection-tabs .scroll-pane > .viewport { -fx-background-color: -dc-bg; }
+.dialog-pane > .expandable-content { -fx-padding: 0 16 8 16; }
+.dialog-pane .details-button { -fx-text-fill: -dc-link; }
+
+.palette-root { -fx-background-color: -dc-bg; -fx-padding: 10; -fx-spacing: 8; }
+.palette-root .text-field { -fx-font-size: 14px; -fx-padding: 8 10 8 10; }
+.palette-root .list-view { -fx-background-color: transparent; -fx-padding: 0; }
+.palette-root .list-cell { -fx-background-radius: 6; -fx-padding: 6 10 6 10; }
+.palette-root .list-view .list-cell:filled:selected,
+.palette-root .list-view:focused .list-cell:filled:selected { -fx-background-color: -dc-accent; -fx-text-fill: -dc-accent-text; }
+
+.form-grid { -fx-hgap: 12; -fx-vgap: 8; }
+.form-grid > .label { -fx-text-fill: -dc-muted; }
+.form-grid > .label.notify-warning { -fx-text-fill: -dc-amber-text; }
+
+.progress-bar > .bar { -fx-background-color: -dc-accent; -fx-background-insets: 0; -fx-background-radius: 999; }
+.progress-bar > .track { -fx-background-color: -dc-surface-alt; -fx-background-radius: 999; }
+.progress-indicator > .determinate-indicator > .indicator { -fx-background-color: -dc-surface-alt, -dc-accent; }
+
+/* Consigliere delle query: una scheda per problema. */
+.advisor-card { -fx-padding: 8 10 8 10; -fx-border-color: -dc-border; -fx-border-radius: 6; -fx-background-radius: 6; }
+.advisor-title { -fx-font-weight: bold; }
+
+/* Simulazione: banner sopra l'editor, striscia e segno della scheda, segno dei risultati. */
+.simulation-on { -fx-border-color: -dc-purple; -fx-border-width: 3 0 0 0; }
+.simulation-banner {
+    -fx-padding: 4 8 4 8;
+    -fx-border-color: -dc-purple;
+    -fx-border-width: 0 0 2 0;
+}
+.simulation-banner-text { -fx-font-weight: bold; -fx-text-fill: -dc-text; }
+.simulation-banner-count { -fx-text-fill: -dc-muted; }
+.external-change-banner {
+    -fx-padding: 4 8 4 8;
+    -fx-border-color: -dc-orange;
+    -fx-border-width: 0 0 2 0;
+}
+.external-change-banner .label { -fx-font-weight: bold; -fx-text-fill: -dc-text; }
+.simulation-toggle:selected { -fx-border-color: -dc-purple; -fx-font-weight: bold; }
+.simulation-chip, .simulated-chip {
+    -fx-padding: 0 5 0 5;
+    -fx-background-radius: 999;
+    -fx-border-radius: 999;
+    -fx-border-width: 1;
+    -fx-border-color: -dc-purple;
+    -fx-text-fill: -dc-text;
+    -fx-font-weight: bold;
+    -fx-font-size: 10px;
+}
+.editor-tabs > .tab-header-area > .headers-region > .tab.tab-simulation,
+.editor-tabs > .tab-header-area > .headers-region > .tab.tab-simulation:selected {
+    -fx-border-color: -dc-purple transparent transparent transparent;
+}

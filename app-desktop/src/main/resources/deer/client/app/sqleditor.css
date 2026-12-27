@@ -1,0 +1,252 @@
+/* Stile del blocco sqleditor: usa solo le variabili -dc-* di light.css e dark.css. */
+
+/* Parentesi corrispondenti al cursore. */
+.sql-bracket {
+    -rtfx-background-color: -dc-selection-dim;
+    -rtfx-border-stroke-color: -dc-accent;
+    -rtfx-border-stroke-width: 1;
+    -fx-font-weight: bold;
+}
+.sql-bracket-unmatched {
+    -rtfx-background-color: -dc-selection-dim;
+    -rtfx-border-stroke-color: -dc-red;
+    -rtfx-border-stroke-width: 1;
+}
+
+/* Errore dell'ultima esecuzione: istruzione sottolineata, punto indicato dal driver evidenziato. */
+.sql-error {
+    -rtfx-underline-color: -dc-red;
+    -rtfx-underline-width: 1.5;
+    -rtfx-underline-dash-array: 3 2;
+}
+.sql-error-at {
+    -rtfx-background-color: -dc-row-deleted;
+    -rtfx-underline-width: 2;
+}
+
+/* Margine: numeri di riga e segno dell'errore. */
+.sql-editor .sql-gutter { -fx-background-color: -dc-editor-bg; }
+.sql-editor .sql-gutter .lineno { -fx-padding: 0 2 0 10; }
+.sql-gutter-mark {
+    -fx-min-width: 14;
+    -fx-pref-width: 14;
+    -fx-alignment: center;
+    -fx-font-size: 11px;
+    -fx-font-weight: bold;
+    -fx-padding: 0 6 0 0;
+}
+.sql-gutter-error {
+    -fx-text-fill: -dc-surface;
+    -fx-background-color: -dc-red;
+    -fx-background-radius: 7;
+    -fx-background-insets: 1 5 1 0;
+    -fx-cursor: hand;
+}
+
+/* Suggerimento al passaggio su una tabella. */
+.sql-hover {
+    -fx-background-color: -dc-popup;
+    -fx-border-color: -dc-popup-border;
+    -fx-border-radius: 6;
+    -fx-background-radius: 6;
+    -fx-padding: 8 10 8 10;
+    -fx-effect: dropshadow(gaussian, -dc-shadow, 12, 0, 0, 3);
+}
+.sql-hover .label { -fx-text-fill: -dc-text; -fx-font-size: 12px; }
+.sql-hover .sql-hover-title { -fx-font-weight: bold; -fx-padding: 0 0 4 0; }
+.sql-hover .sql-hover-column { -fx-min-width: 120; }
+.sql-hover .sql-hover-type { -fx-text-fill: -dc-muted; }
+.sql-hover .sql-hover-hint { -fx-text-fill: -dc-muted; -fx-font-size: 11px; -fx-padding: 4 0 0 0; }
+.sql-hover .sql-hover-error { -fx-text-fill: -dc-red; -fx-padding: 0 0 4 0; }
+
+/* Struttura dello script. */
+.sql-outline { -fx-background-color: -dc-surface; -fx-border-width: 0; }
+.sql-outline .list-cell { -fx-padding: 3 8 3 8; }
+.sql-outline-kind {
+    -fx-font-size: 10px;
+    -fx-font-weight: bold;
+    -fx-text-fill: -dc-text;
+    -fx-background-color: -dc-accent-soft;
+    -fx-background-radius: 3;
+    -fx-padding: 1 4 1 4;
+}
+.sql-outline-text { -fx-text-fill: -dc-text; -fx-font-size: 12px; }
+
+/* Schema attivo e conteggio nella barra. */
+.sql-schema-box { -fx-font-size: 12px; }
+.sql-status { -fx-text-fill: -dc-muted; -fx-font-size: 12px; -fx-padding: 0 8 0 0; }
+
+/* Piano di esecuzione ad albero. */
+.sql-plan-tree { -fx-font-size: 12px; }
+
+/* Proposte di JOIN nell'autocompletamento. */
+.completion-kind-join { -fx-background-color: -dc-teal; }
+
+/* ---------------------------------------------------------------- scrittura */
+
+/* Problemi trovati mentre si scrive: sottolineatura ondulata. */
+.sql-diag-error {
+    -rtfx-underline-color: -dc-red;
+    -rtfx-underline-width: 1.4;
+    -rtfx-underline-wave-radius: 2;
+}
+.sql-diag-warning {
+    -rtfx-underline-color: -dc-amber;
+    -rtfx-underline-width: 1.4;
+    -rtfx-underline-wave-radius: 2;
+}
+.sql-diag-info {
+    -rtfx-underline-color: -dc-blue;
+    -rtfx-underline-width: 1;
+    -rtfx-underline-dash-array: 2 2;
+}
+.sql-hover .sql-hover-error { -fx-text-fill: -dc-red; }
+.sql-hover .sql-hover-warning { -fx-text-fill: -dc-amber-text; }
+.sql-hover .sql-hover-info { -fx-text-fill: -dc-link; }
+.sql-hover .sql-hover-variable { -fx-text-fill: -dc-parameter; -fx-padding: 0 0 4 0; }
+
+/*
+ * «▶ Esegui · Spiega · ultimo» in fondo alla prima riga dell'istruzione col
+ * cursore o sotto il mouse: un suggerimento in linea, non una riga in più.
+ */
+.sql-lens {
+    -fx-alignment: center-left;
+    -fx-spacing: 1;
+    -fx-padding: 0 6 0 4;
+    -fx-background-color: transparent;
+    -fx-background-radius: 4;
+}
+/* Quando la riga è lunga il suggerimento le passa sopra: allora ha uno sfondo. */
+.sql-lens.sql-lens-over {
+    -fx-background-color: -dc-border, -dc-surface;
+    -fx-background-insets: 0, 1;
+    -fx-background-radius: 5, 4;
+    -fx-effect: dropshadow(gaussian, -dc-shadow, 6, 0, 0, 1);
+}
+.sql-lens .hyperlink {
+    -fx-font-size: 11px;
+    -fx-padding: 0 3 0 3;
+    -fx-text-fill: -dc-muted;
+    -fx-border-width: 0;
+    -fx-background-radius: 3;
+}
+.sql-lens .hyperlink:hover { -fx-text-fill: -dc-link; -fx-background-color: -dc-hover; -fx-underline: false; }
+.sql-lens .hyperlink.sql-lens-run { -fx-text-fill: -dc-link; }
+.sql-lens .sql-lens-info { -fx-font-size: 11px; -fx-text-fill: -dc-muted; -fx-font-style: italic; }
+
+/* La barra sotto l'editor: problemi, riga dei comandi Vim, cursori, zoom, modo Vim. */
+.sql-writing-bar {
+    -fx-padding: 1 8 1 8;
+    -fx-background-color: -dc-surface-alt;
+    -fx-border-color: -dc-border transparent transparent transparent;
+    -fx-min-height: 20;
+}
+.sql-writing-bar .label { -fx-font-size: 11px; -fx-text-fill: -dc-muted; }
+.sql-writing-problems { -fx-cursor: hand; }
+.sql-writing-zoom { -fx-cursor: hand; }
+.vim-mode { -fx-font-weight: bold; -fx-text-fill: -dc-link; }
+.vim-command-box { -fx-alignment: center-left; }
+.vim-command { -fx-font-family: monospace; -fx-font-size: 11px; -fx-padding: 0 4 0 4; }
+.sql-editor.vim-normal .caret { -fx-stroke-width: 7; -fx-opacity: 0.55; }
+.sql-editor .sql-extra-caret { -fx-stroke: -dc-accent; -fx-stroke-width: 1.5; }
+
+/* Il confronto affiancato. */
+.sql-diff .diff-deleted { -fx-background-color: -dc-row-deleted; }
+.sql-diff .diff-inserted { -fx-background-color: -dc-row-new; }
+.sql-diff .diff-changed { -fx-background-color: -dc-changed; }
+.sql-diff .diff-filler { -fx-background-color: -dc-surface-alt; }
+
+/* Il piano come testo. */
+.sql-plan-text { -fx-font-family: monospace; -fx-font-size: 12px; -fx-background-color: -dc-editor-bg; }
+.sql-plan-text .text { -fx-fill: -dc-text; }
+.sql-plan-text .plan-scan-full { -fx-fill: -dc-red; -fx-font-weight: bold; }
+.sql-plan-text .plan-scan-index { -fx-fill: -dc-green; -fx-font-weight: bold; }
+.sql-plan-text .plan-join { -fx-fill: -dc-purple; -fx-font-weight: bold; }
+.sql-plan-text .plan-op { -fx-fill: -dc-blue; }
+.sql-plan-text .plan-cost { -fx-fill: -dc-gold; }
+.sql-plan-text .plan-rows { -fx-fill: -dc-teal; }
+.sql-plan-text .plan-time { -fx-fill: -dc-orange-text; }
+.sql-plan-nodes .list-cell.plan-scan-full { -fx-text-fill: -dc-red; }
+.sql-plan-nodes .list-cell.plan-scan-index { -fx-text-fill: -dc-green; }
+.sql-plan-nodes .list-cell.plan-join { -fx-text-fill: -dc-purple; }
+
+/* Le schede degli editor su più righe o in un elenco. */
+.editor-tabs-hidden-header > .tab-header-area {
+    visibility: hidden;
+    -fx-pref-height: 0;
+    -fx-min-height: 0;
+    -fx-max-height: 0;
+    -fx-padding: 0;
+}
+.editor-tabs-flow { -fx-padding: 3 4 3 4; -fx-background-color: -dc-surface; }
+.editor-tab-chip {
+    -fx-padding: 2 4 2 8;
+    -fx-background-color: -dc-surface-alt;
+    -fx-background-radius: 4;
+    -fx-cursor: hand;
+}
+.editor-tab-chip:hover { -fx-background-color: -dc-hover; }
+.editor-tab-chip.selected { -fx-background-color: -dc-accent-soft; }
+.editor-tab-chip .label { -fx-font-size: 12px; }
+.editor-tab-chip-close { -fx-padding: 0 4 0 4; -fx-background-color: transparent; -fx-font-size: 11px; }
+.editor-tabs-list { -fx-background-color: -dc-surface; }
+
+/* ================================================================ aspetto dell'editor */
+
+/* Righe più ariose e un margine fra i numeri e il testo. */
+.sql-editor .paragraph-box { -fx-padding: 2 0 2 0; }
+.sql-editor .paragraph-text { -fx-padding: 0 0 0 8; }
+
+/* Margine attenuato; il numero della riga col cursore in evidenza. */
+.sql-editor .sql-gutter .lineno { -fx-padding: 0 4 0 14; -fx-text-fill: -dc-lineno; }
+.sql-editor .paragraph-box:has-caret .sql-gutter .lineno { -fx-text-fill: -dc-text; -fx-font-weight: bold; }
+.sql-editor .paragraph-box:has-caret { -fx-background-color: -dc-current-line; }
+.sql-editor .paragraph-box:has-caret > .sql-gutter,
+.sql-editor .paragraph-box:has-caret .sql-gutter .lineno { -fx-background-color: -dc-current-line; }
+
+/* La barra dell'editor: «Esegui» pieno d'accento, la connessione come pillola col pallino dell'ambiente. */
+.editor-toolbar {
+    -fx-padding: 5 8 5 8;
+    -fx-spacing: 3;
+    -fx-border-color: -dc-border;
+    -fx-border-width: 0 0 1 0;
+}
+.editor-toolbar .button.run-button.accent {
+    -fx-background-color: -dc-accent;
+    -fx-text-fill: -dc-accent-text;
+    -dc-icon-color: -dc-accent-text;
+    -fx-font-weight: bold;
+    -fx-padding: 4 12 4 9;
+}
+.editor-toolbar .button.run-button.accent:hover { -fx-background-color: -dc-accent-hover; }
+.editor-toolbar .button.run-button.accent:armed { -fx-background-color: -dc-accent-pressed; }
+.editor-toolbar .button.run-button.accent .icon { -dc-icon-color: -dc-accent-text; }
+.editor-toolbar .connection-picker {
+    -fx-background-color: -dc-border, -dc-surface-alt;
+    -fx-background-insets: 0, 1;
+    -fx-background-radius: 999, 999;
+}
+.editor-toolbar .connection-picker:hover { -fx-background-color: -dc-border-strong, -dc-surface-alt, -dc-hover; -fx-background-insets: 0, 1, 1; -fx-background-radius: 999; }
+.editor-toolbar .connection-picker:focused { -fx-background-color: -dc-focus-ring, -dc-focus, -dc-surface-alt; -fx-background-insets: -2, 0, 1; -fx-background-radius: 999; }
+.editor-toolbar .connection-picker > .list-cell { -fx-padding: 3 4 3 12; -fx-graphic-text-gap: 8; -fx-font-weight: bold; }
+.connection-env-dot { -fx-stroke: -dc-bg; -fx-stroke-width: 1; }
+
+/* Il posto dei risultati prima che entrino: lo sfondo delle loro schede. */
+.results-holder { -fx-background-color: -dc-bg; }
+
+/* La maniglia fra editor e risultati: una banda che si vede, con un segno al centro da prendere. */
+.sql-results-split > .split-pane-divider {
+    -fx-background-color: -dc-border, -dc-surface;
+    -fx-background-insets: 0, 1 0 1 0;
+    -fx-padding: 4 0 4 0;
+    -fx-cursor: v-resize;
+}
+.sql-results-split > .split-pane-divider > .vertical-grabber {
+    -fx-background-color: -dc-border-strong;
+    -fx-background-insets: 0;
+    -fx-background-radius: 2;
+    -fx-padding: 1.5 18 1.5 18;
+    -fx-shape: null;
+}
+.sql-results-split > .split-pane-divider:hover { -fx-background-color: -dc-border, -dc-surface-alt; }
+.sql-results-split > .split-pane-divider:hover > .vertical-grabber { -fx-background-color: -dc-accent; }

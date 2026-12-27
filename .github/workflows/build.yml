@@ -1,0 +1,51 @@
+# Compila, prova e apre la finestra con una query su Linux. Parte dalle pull
+# request e a mano; non pubblica niente e non usa segreti.
+name: build
+
+on:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  linux:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v5
+
+      # Xvfb e le librerie di JavaFX (senza libXtst la finestra non si apre),
+      # più gli strumenti dei pacchetti e delle prove dei repository Linux.
+      - name: Pacchetti di sistema
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -yq xvfb xauth fontconfig fonts-dejavu-core binutils \
+            libgtk-3-0 libxtst6 libgl1 libxxf86vm1 \
+            fakeroot dpkg gnupg gpgv apt-utils rpm createrepo-c
+
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: "25"
+          cache: gradle
+
+      - name: Compila e prova
+        run: ./gradlew build
+
+      # uiSmokeBatch avvia da sé xvfb-run e scripts/finestre-rapide.sh; con
+      # l'elenco vuoto prova solo la query.
+      - name: Finestra vera con una query
+        env:
+          SCENARI: "[]"
+        run: ./gradlew :app-desktop:uiSmokeBatch
+
+      - name: Prove degli script
+        env:
+          DEER_REQUIRE_REPO_TOOLS: "1"
+        run: python3 -I -m unittest discover -s scripts -p 'test_*.py'

@@ -1,0 +1,325 @@
+package deer.client.app.help;
+
+import static java.util.Map.entry;
+
+import deer.client.app.I18n;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.Set;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+import javafx.scene.Node;
+import javafx.scene.Parent;
+import javafx.scene.Scene;
+import javafx.scene.control.Alert;
+import javafx.scene.control.DialogPane;
+import javafx.scene.control.Tab;
+import javafx.scene.control.TabPane;
+import javafx.stage.Stage;
+import javafx.stage.Window;
+
+/**
+ * Quale sezione del manuale apre F1 o «?»: dal nodo col fuoco, risalendo,
+ * il primo argomento dato con {@link #tag(Node, HelpTopic)} o legato alla
+ * classe del pannello; poi quello dato alla finestra; poi quello del titolo
+ * della finestra, confrontato con i testi di {@link #TITLES}; per un avviso
+ * d'errore, i problemi comuni. Così ogni dialogo trova la sua pagina senza
+ * che il dialogo cambi.
+ */
+public final class HelpContext {
+    private static final Object KEY = HelpTopic.class;
+
+    /**
+     * I titoli delle finestre (chiavi dei testi) e la sezione che aprono.
+     * {@code HelpTopicTest} controlla che ogni titolo scritto nel codice sia
+     * qui o in {@link #NO_TOPIC}.
+     */
+    static final Map<String, HelpTopic> TITLES = Map.ofEntries(
+            entry("palette.title", HelpTopic.WINDOW),
+            entry("simulation.settings.title", HelpTopic.SIMULATION),
+            entry("menu.simulation", HelpTopic.SIMULATION),
+            entry("simulation.reset", HelpTopic.SIMULATION),
+            entry("profile.title", HelpTopic.PROFILE_SYNC),
+            entry("nosql.conn.title", HelpTopic.NOSQL),
+            entry("nosql.confirm.dangerTitle", HelpTopic.NOSQL),
+            entry("nosql.doc.createIndex", HelpTopic.NOSQL),
+            entry("nosql.kv.newKey", HelpTopic.NOSQL),
+            entry("model.title", HelpTopic.MODEL),
+            entry("model.ddl.title", HelpTopic.MODEL),
+            entry("model.ddl.runTitle", HelpTopic.MODEL),
+            entry("model.compare.title", HelpTopic.MODEL),
+            entry("notes.title", HelpTopic.NOTES),
+            entry("notes.commentTitle", HelpTopic.NOTES),
+            entry("notebook.close.title", HelpTopic.NOTEBOOK),
+            entry("anonymize.title", HelpTopic.ANONYMIZE),
+            entry("anonymize.confirm.title", HelpTopic.ANONYMIZE),
+            entry("quality.title", HelpTopic.QUALITY),
+            entry("advisor.title", HelpTopic.ADVISOR),
+            entry("quality.set.new", HelpTopic.QUALITY),
+            entry("conn.title", HelpTopic.NEW_CONNECTION),
+            entry("conn.driverChooser.title", HelpTopic.NEW_CONNECTION),
+            entry("conn.cmd.confirmTitle", HelpTopic.NEW_CONNECTION),
+            entry("discovery.title", HelpTopic.NEW_CONNECTION),
+            entry("driver.downloading", HelpTopic.DRIVERS),
+            entry("driver.title", HelpTopic.DRIVERS),
+            entry("tools.drivers.title", HelpTopic.DRIVERS),
+            entry("password.title", HelpTopic.PASSWORDS),
+            entry("conn.expired.title", HelpTopic.PASSWORDS),
+            entry("mp.title", HelpTopic.SECRETS),
+            entry("mp.unlock.title", HelpTopic.SECRETS),
+            entry("conn.jump.title", HelpTopic.NETWORK),
+            entry("net.title", HelpTopic.NETWORK),
+            entry("ssh.hostKey.title", HelpTopic.NETWORK),
+            entry("project.title", HelpTopic.FOLDERS),
+            entry("conn.import.title", HelpTopic.FOLDERS),
+            entry("importTool.title", HelpTopic.FOLDERS),
+            entry("found.passwords.title", HelpTopic.FOLDERS),
+            entry("prefs.title", HelpTopic.THEME_LANGUAGE),
+            entry("toolbar.title", HelpTopic.WINDOW),
+            entry("props.title", HelpTopic.WINDOW),
+            entry("tasks.title", HelpTopic.WINDOW),
+            entry("tips.title", HelpTopic.HELP),
+            entry("help.title", HelpTopic.HELP),
+            entry("firstrun.title", HelpTopic.START),
+            entry("intro.title", HelpTopic.START),
+            entry("objects.filterTitle", HelpTopic.NAVIGATOR),
+            entry("objects.sourceTitle", HelpTopic.OBJECT_EDIT),
+            entry("grid.vkey.title", HelpTopic.OBJECT_PAGES),
+            entry("er.edit.relationTitle", HelpTopic.ER_DIAGRAM),
+            entry("er.edit.ddlTitle", HelpTopic.ER_DIAGRAM),
+            entry("features.search.title", HelpTopic.SEARCH),
+            entry("tools.search.title", HelpTopic.SEARCH),
+            entry("everywhere.title", HelpTopic.SEARCH),
+            entry("history.title", HelpTopic.HISTORY),
+            entry("editor.unsaved.title", HelpTopic.HISTORY),
+            entry("favorites.title", HelpTopic.HISTORY),
+            entry("favorites.edit.title", HelpTopic.HISTORY),
+            entry("writing.diff.title", HelpTopic.HISTORY),
+            entry("searchFiles.title", HelpTopic.HISTORY),
+            entry("git.commit", HelpTopic.HISTORY),
+            entry("params.title", HelpTopic.PARAMETERS),
+            entry("exec.repeat.title", HelpTopic.RUN),
+            entry("exec.plan.compareTitle", HelpTopic.PLAN),
+            entry("sqleditor.goToLine", HelpTopic.FIND_REPLACE),
+            entry("features.templates.title", HelpTopic.TEMPLATES),
+            entry("grid.bulk.title", HelpTopic.EDIT_ROWS),
+            entry("grid.type.editList", HelpTopic.EDIT_ROWS),
+            entry("grid.type.editInterval", HelpTopic.EDIT_ROWS),
+            entry("data.showSql", HelpTopic.EDIT_ROWS),
+            entry("grid.compare.keysTitle", HelpTopic.VALUES),
+            entry("grid.dict.title", HelpTopic.VALUES),
+            entry("grid.profile.title", HelpTopic.VALUES),
+            entry("grid.format.title", HelpTopic.COLORS),
+            entry("results.exportMenu", HelpTopic.EXPORT),
+            entry("sqleditor.exportFromQuery", HelpTopic.EXPORT),
+            entry("parquet.title", HelpTopic.EXPORT),
+            entry("import.title", HelpTopic.IMPORT),
+            entry("paste.title", HelpTopic.IMPORT),
+            entry("paste.map.title", HelpTopic.IMPORT),
+            entry("federation.new", HelpTopic.IMPORT),
+            entry("federation.import", HelpTopic.IMPORT),
+            entry("federation.copies", HelpTopic.IMPORT),
+            entry("tx.pending.title", HelpTopic.PENDING_TRANSACTIONS),
+            entry("pending.title", HelpTopic.PENDING_TRANSACTIONS),
+            entry("tools.tx.title", HelpTopic.TRANSACTIONS),
+            entry("tools.copy.title", HelpTopic.COPY_TABLES),
+            entry("copyTable.title", HelpTopic.COPY_TABLES),
+            entry("tools.tasks.title", HelpTopic.SAVED_TASKS),
+            entry("sched.title", HelpTopic.SAVED_TASKS),
+            entry("sched.new", HelpTopic.SAVED_TASKS),
+            entry("sched.edit", HelpTopic.SAVED_TASKS),
+            entry("comp.new", HelpTopic.SAVED_TASKS),
+            entry("comp.edit", HelpTopic.SAVED_TASKS),
+            entry("comp.step", HelpTopic.SAVED_TASKS),
+            entry("osjob.title", HelpTopic.SAVED_TASKS),
+            entry("tools.script.title", HelpTopic.SCRIPT_FILE),
+            entry("tools.backup.title", HelpTopic.BACKUP),
+            entry("tools.restore.title", HelpTopic.BACKUP),
+            entry("tools.locks.title", HelpTopic.SESSIONS),
+            entry("tools.dashboard.title", HelpTopic.SESSIONS),
+            entry("admin.window.title", HelpTopic.SESSIONS),
+            entry("admin.maintenance.title", HelpTopic.SESSIONS),
+            entry("admin.repl.dropTitle", HelpTopic.SESSIONS),
+            entry("admin.indexes.runTitle", HelpTopic.SESSIONS),
+            entry("trace.title", HelpTopic.SESSIONS),
+            entry("lineage.title", HelpTopic.LINEAGE),
+            entry("map.title", HelpTopic.ANALYSIS),
+            entry("join.title", HelpTopic.ANALYSIS),
+            entry("impact.titleTable", HelpTopic.ANALYSIS),
+            entry("impact.titleColumn", HelpTopic.ANALYSIS),
+            entry("growth.title", HelpTopic.ANALYSIS),
+            entry("growth.pick", HelpTopic.ANALYSIS),
+            entry("builder.fromSql", HelpTopic.QUERY_BUILDER),
+            entry("datacompare.title", HelpTopic.DATA_COMPARE),
+            entry("multi.title", HelpTopic.MULTI_RUN),
+            entry("datacompare.scriptTitle", HelpTopic.DATA_COMPARE),
+            entry("dash.title", HelpTopic.DASHBOARDS),
+            entry("dash.new", HelpTopic.DASHBOARDS),
+            entry("dash.tile.new", HelpTopic.DASHBOARDS),
+            entry("dash.tile.edit", HelpTopic.DASHBOARDS),
+            entry("compare.migration", HelpTopic.SCHEMA_COMPARE),
+            entry("mock.title", HelpTopic.TOOLS),
+            entry("mock.script", HelpTopic.TOOLS),
+            entry("doc.title", HelpTopic.TOOLS),
+            entry("ai.title", HelpTopic.AI_GENERATE),
+            entry("ai.chat.title", HelpTopic.AI_PANEL),
+            entry("ai.describe.commentTitle", HelpTopic.AI_DESCRIBE),
+            entry("mcp.confirm.title", HelpTopic.MCP),
+            entry("masking.title", HelpTopic.SECURITY),
+            entry("masking.exportTitle", HelpTopic.SECURITY),
+            entry("tools.plugins.title", HelpTopic.PLUGINS),
+            entry("updates.title", HelpTopic.UPDATES),
+            entry("shortcuts.title", HelpTopic.SHORTCUTS),
+            entry("shortcuts.change", HelpTopic.SHORTCUTS),
+            entry("errorlog.title", HelpTopic.TROUBLESHOOTING),
+            entry("app.unexpected", HelpTopic.TROUBLESHOOTING));
+
+    /** Titoli di finestre del sistema (scelta di file e cartelle), dove F1 non arriva. */
+    static final Set<String> NO_TOPIC = Set.of("ai.chat.attachImage", "ai.chat.attachFile", "grid.chart.png",
+            "grid.pivot.csv", "grid.value.saveFile", "grid.value.loadFile", "diag.saveTitle", "diag.perfSaveTitle",
+            "discovery.chooseFolder",
+            "datafiles.openFiles", "datafiles.openFolder", "widgets.er.exportTitle",
+            // Scelte di file e titoli troppo generici («File», «Rinomina…»), che
+            // altrimenti porterebbero all'argomento sbagliato in altre finestre.
+            "anonymize.target.path", "model.ddl.saveSql", "notebook.open", "notebook.save", "nosql.kv.rename", "quality.folder.choose",
+            "model.compare.apply");
+
+    /** I pannelli della finestra principale e le schede, per classe. */
+    private static final Map<Class<?>, HelpTopic> PANELS = Map.ofEntries(
+            entry(deer.client.app.navigator.NavigatorPane.class, HelpTopic.NAVIGATOR),
+            entry(deer.client.app.shell.ScriptsPane.class, HelpTopic.HISTORY),
+            entry(deer.client.app.shell.HomePage.class, HelpTopic.WINDOW),
+            entry(deer.client.app.editor.ResultsView.class, HelpTopic.RESULTS),
+            entry(deer.client.app.editor.ServerOutputPanel.class, HelpTopic.RUN),
+            entry(deer.client.app.grid.ChartPanel.class, HelpTopic.VALUES),
+            entry(deer.client.app.grid.PivotPanel.class, HelpTopic.VALUES),
+            entry(deer.client.app.editor.SqlEditorTab.class, HelpTopic.RUN),
+            entry(deer.client.app.objects.ObjectEditorTab.class, HelpTopic.OBJECT_PAGES),
+            entry(deer.client.app.objects.ErDiagramTab.class, HelpTopic.ER_DIAGRAM),
+            entry(deer.client.app.widgets.ErDiagramPane.class, HelpTopic.ER_DIAGRAM),
+            entry(deer.client.app.features.QueryBuilderView.class, HelpTopic.QUERY_BUILDER),
+            entry(deer.client.app.features.SchemaCompareView.class, HelpTopic.SCHEMA_COMPARE),
+            entry(deer.client.app.features.SessionManagerView.class, HelpTopic.SESSIONS),
+            entry(deer.client.app.features.QueryLogView.class, HelpTopic.HISTORY),
+            entry(deer.client.app.ai.AiChatPanel.class, HelpTopic.AI_PANEL));
+
+    private HelpContext() {}
+
+    /** Lega un nodo (un pannello, una finestra intera tramite la sua radice) a un argomento. */
+    public static <T extends Node> T tag(T node, HelpTopic topic) {
+        node.getProperties().put(KEY, topic);
+        return node;
+    }
+
+    /** Lega una finestra a un argomento: vale quando il fuoco non ne indica uno più preciso. */
+    public static void tag(Window window, HelpTopic topic) {
+        window.getProperties().put(KEY, topic);
+    }
+
+    /** L'argomento di un nodo, risalendo i genitori; vuoto se nessuno ne ha uno. */
+    public static Optional<HelpTopic> of(Node start) {
+        for (Node n = start; n != null; n = n.getParent()) {
+            if (n.getProperties().get(KEY) instanceof HelpTopic t) {
+                return Optional.of(t);
+            }
+            HelpTopic byClass = PANELS.get(n.getClass());
+            if (byClass != null) {
+                return Optional.of(byClass);
+            }
+            if (n instanceof TabPane tabs) {
+                Tab tab = tabs.getSelectionModel().getSelectedItem();
+                if (tab != null && tab.getContent() != null && isInside(start, tab.getContent())) {
+                    HelpTopic t = tab.getProperties().get(KEY) instanceof HelpTopic x ? x : PANELS.get(tab.getClass());
+                    if (t != null) {
+                        return Optional.of(t);
+                    }
+                }
+            }
+        }
+        return Optional.empty();
+    }
+
+    private static boolean isInside(Node node, Node container) {
+        for (Node n = node; n != null; n = n.getParent()) {
+            if (n == container) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * L'argomento di una finestra, col fuoco dove si trova ora.
+     *
+     * @return l'argomento, o vuoto se la finestra non ne ha uno
+     */
+    public static Optional<HelpTopic> of(Window window) {
+        if (window == null) {
+            return Optional.empty();
+        }
+        Scene scene = window.getScene();
+        if (scene != null) {
+            Optional<HelpTopic> t = of(scene.getFocusOwner());
+            if (t.isPresent()) {
+                return t;
+            }
+            Parent root = scene.getRoot();
+            if (root != null && root.getProperties().get(KEY) instanceof HelpTopic x) {
+                return Optional.of(x);
+            }
+        }
+        if (window.getProperties().get(KEY) instanceof HelpTopic x) {
+            return Optional.of(x);
+        }
+        if (window instanceof Stage stage && stage.getTitle() != null) {
+            Optional<HelpTopic> t = byTitle(stage.getTitle());
+            if (t.isPresent()) {
+                return t;
+            }
+        }
+        return isError(window) ? Optional.of(HelpTopic.TROUBLESHOOTING) : Optional.empty();
+    }
+
+    /** L'argomento del titolo di una finestra, nella lingua dell'interfaccia. */
+    public static Optional<HelpTopic> byTitle(String title) {
+        String t = title.strip();
+        HelpTopic best = null;
+        int bestLength = -1;
+        for (Map.Entry<String, HelpTopic> e : TITLES.entrySet()) {
+            String pattern = I18n.t(e.getKey());
+            if (pattern.equals(e.getKey())) {
+                continue;
+            }
+            int literal = pattern.replaceAll("\\{\\d+}", "").length();
+            if (literal > bestLength && regex(pattern).matcher(t).matches()) {
+                best = e.getValue();
+                bestLength = literal;
+            }
+        }
+        return Optional.ofNullable(best);
+    }
+
+    /** Il testo di un titolo come espressione: i segnaposto {0}, {1} valgono qualunque testo. */
+    static Pattern regex(String pattern) {
+        List<String> parts = new ArrayList<>();
+        Matcher m = Pattern.compile("\\{\\d+}").matcher(pattern);
+        int last = 0;
+        while (m.find()) {
+            parts.add(Pattern.quote(pattern.substring(last, m.start())));
+            parts.add(".*");
+            last = m.end();
+        }
+        parts.add(Pattern.quote(pattern.substring(last)));
+        // Alcune finestre aggiungono « — Deer Client» o simili dopo il titolo.
+        return Pattern.compile(String.join("", parts) + "(\\s+[—·-].*)?", Pattern.DOTALL);
+    }
+
+    /** Vero per un avviso d'errore: lì l'aiuto porta ai problemi comuni. */
+    static boolean isError(Window window) {
+        return window != null && window.getScene() != null && window.getScene().getRoot() instanceof DialogPane pane
+                && pane.getStyleClass().contains("alert")
+                && pane.getStyleClass().contains(Alert.AlertType.ERROR.name().toLowerCase(java.util.Locale.ROOT));
+    }
+}

@@ -1,0 +1,11 @@
+/*
+ * Deer Client: modalità presentazione. Caratteri un po' più grandi
+ * ovunque, per chi guarda da lontano uno schermo condiviso o proiettato.
+ */
+.root {
+    -fx-font-size: 15px;
+}
+
+.code-area, .sql-editor .code-area, .table-view, .tree-view, .list-view {
+    -fx-font-size: 15px;
+}

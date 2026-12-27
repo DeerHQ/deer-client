@@ -1,0 +1,3 @@
+<?xml version="1.0"?>
+<!DOCTYPE project [ <!ENTITY rubato SYSTEM "file:///etc/hosts"> ]>
+<project><component name="DataSourceManagerImpl"><data-source name="&rubato;" uuid="x"><driver-ref>alfa</driver-ref><jdbc-url>jdbc:alfa://h/d</jdbc-url></data-source></component></project>

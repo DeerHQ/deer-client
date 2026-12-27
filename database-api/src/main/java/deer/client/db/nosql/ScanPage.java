@@ -1,0 +1,17 @@
+package deer.client.db.nosql;
+
+import java.util.List;
+
+/**
+ * Una pagina della scansione incrementale delle chiavi: mai l'elenco intero
+ * in un colpo solo, che bloccherebbe il server su un database grande.
+ *
+ * @param keys le chiavi di questa pagina (il motore può ripeterne qualcuna tra pagine)
+ * @param cursor il cursore per la pagina dopo
+ * @param done vero se la scansione è finita
+ */
+public record ScanPage(List<String> keys, String cursor, boolean done) {
+    public ScanPage {
+        keys = List.copyOf(keys);
+    }
+}

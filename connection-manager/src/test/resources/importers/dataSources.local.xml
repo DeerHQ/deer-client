@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project version="4">
+  <component name="dataSourceStorageLocal" created-in="DB-000">
+    <data-source name="Magazzino" uuid="11111111-aaaa-bbbb-cccc-000000000001">
+      <database-info product="" version="" />
+      <secret-storage>master_key</secret-storage>
+      <user-name>magazziniere</user-name>
+      <ssh-properties>
+        <enabled>true</enabled>
+        <proxy-host>salto.esempio.test</proxy-host>
+        <port>22</port>
+        <user>ponte</user>
+        <auth-type>KEY_PAIR</auth-type>
+        <key-file>/chiavi/id_esempio</key-file>
+      </ssh-properties>
+    </data-source>
+  </component>
+</project>

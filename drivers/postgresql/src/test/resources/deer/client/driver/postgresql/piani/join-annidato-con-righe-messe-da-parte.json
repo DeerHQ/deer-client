@@ -1,0 +1,90 @@
+[
+  {
+    "Plan": {
+      "Node Type": "Nested Loop",
+      "Parallel Aware": false,
+      "Async Capable": false,
+      "Join Type": "Inner",
+      "Startup Cost": 0.0,
+      "Total Cost": 17887.72,
+      "Plan Rows": 43,
+      "Plan Width": 77,
+      "Output": [
+        "m.id",
+        "m.cliente_id",
+        "m.stato",
+        "m.creato",
+        "m.nota",
+        "m.gruppo",
+        "m.sottogruppo",
+        "c.id",
+        "c.nome"
+      ],
+      "Inner Unique": false,
+      "Join Filter": "(m.cliente_id = c.id)",
+      "Plans": [
+        {
+          "Node Type": "Seq Scan",
+          "Parent Relationship": "Outer",
+          "Parallel Aware": false,
+          "Async Capable": false,
+          "Relation Name": "cli",
+          "Schema": "prova",
+          "Alias": "c",
+          "Startup Cost": 0.0,
+          "Total Cost": 47.0,
+          "Plan Rows": 3000,
+          "Plan Width": 9,
+          "Output": [
+            "c.id",
+            "c.nome"
+          ]
+        },
+        {
+          "Node Type": "Materialize",
+          "Parent Relationship": "Inner",
+          "Parallel Aware": false,
+          "Async Capable": false,
+          "Startup Cost": 0.0,
+          "Total Cost": 4971.43,
+          "Plan Rows": 286,
+          "Plan Width": 68,
+          "Output": [
+            "m.id",
+            "m.cliente_id",
+            "m.stato",
+            "m.creato",
+            "m.nota",
+            "m.gruppo",
+            "m.sottogruppo"
+          ],
+          "Plans": [
+            {
+              "Node Type": "Seq Scan",
+              "Parent Relationship": "Outer",
+              "Parallel Aware": false,
+              "Async Capable": false,
+              "Relation Name": "mov",
+              "Schema": "prova",
+              "Alias": "m",
+              "Startup Cost": 0.0,
+              "Total Cost": 4970.0,
+              "Plan Rows": 286,
+              "Plan Width": 68,
+              "Output": [
+                "m.id",
+                "m.cliente_id",
+                "m.stato",
+                "m.creato",
+                "m.nota",
+                "m.gruppo",
+                "m.sottogruppo"
+              ],
+              "Filter": "(m.creato = '2024-02-02'::date)"
+            }
+          ]
+        }
+      ]
+    }
+  }
+]

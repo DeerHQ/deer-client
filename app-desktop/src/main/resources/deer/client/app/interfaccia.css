@@ -1,0 +1,197 @@
+/*
+ * Deer Client: la finestra principale e i suoi strumenti (blocco «interfaccia»):
+ * anteprima del tema, ricerca nelle preferenze, barra personalizzabile,
+ * scorciatoie modificabili, ricerca ovunque, registro degli errori, giro guidato.
+ */
+
+/* Un controllo delle preferenze che corrisponde alla ricerca. */
+.prefs-match {
+    -fx-background-color: -dc-accent-soft, transparent;
+    -fx-background-radius: 4;
+    -fx-border-color: -dc-focus;
+    -fx-border-radius: 4;
+}
+
+.prefs-search {
+    -fx-pref-width: 260;
+}
+
+/* L'anteprima del tema: una finestra in miniatura con i colori scelti. */
+.theme-preview {
+    -fx-background-color: -dc-bg;
+    -fx-border-color: -dc-border;
+    -fx-border-radius: 6;
+    -fx-background-radius: 6;
+    -fx-padding: 8;
+}
+
+.theme-preview .theme-preview-bar {
+    -fx-background-color: -dc-surface;
+    -fx-padding: 4 6;
+    -fx-background-radius: 4;
+}
+
+.theme-preview .label {
+    -fx-text-fill: -dc-text;
+}
+
+.theme-preview .theme-preview-muted {
+    -fx-text-fill: -dc-muted;
+}
+
+.theme-preview .theme-preview-accent {
+    -fx-background-color: -dc-accent;
+    -fx-text-fill: -dc-accent-text;
+    -fx-padding: 2 8;
+    -fx-background-radius: 4;
+}
+
+/* Le scorciatoie cambiate dall'utente. */
+.shortcuts-table .shortcut-custom .table-cell {
+    -fx-font-weight: bold;
+}
+
+.shortcut-capture {
+    -fx-font-size: 1.4em;
+    -fx-padding: 10;
+    -fx-border-color: -dc-focus;
+    -fx-border-radius: 6;
+    -fx-min-width: 380;
+    -fx-alignment: center;
+}
+
+.shortcuts-actions {
+    -fx-padding: 8;
+}
+
+/* La ricerca ovunque. */
+.search-everywhere {
+    -fx-background-color: -dc-popup;
+    -fx-border-color: -dc-popup-border;
+    -fx-border-radius: 10;
+    -fx-background-radius: 10;
+    -fx-padding: 10;
+    -fx-effect: dropshadow(gaussian, -dc-shadow, 24, 0, 0, 8);
+}
+
+.search-everywhere .search-group {
+    -fx-text-fill: -dc-muted;
+    -fx-font-weight: bold;
+    -fx-font-size: 0.85em;
+}
+
+.search-everywhere .search-detail {
+    -fx-text-fill: -dc-muted;
+}
+
+/* Il registro degli errori. */
+.error-log .log-error {
+    -fx-text-fill: -dc-red;
+}
+
+.error-log .log-warn {
+    -fx-text-fill: -dc-amber-text;
+}
+
+/* Il giro guidato: il riquadro attorno alla zona e il fumetto. */
+.tour-highlight {
+    -fx-stroke: -dc-focus;
+    -fx-stroke-width: 3;
+    -fx-fill: transparent;
+    -fx-arc-width: 10;
+    -fx-arc-height: 10;
+}
+
+.tour-callout {
+    -fx-background-color: -dc-surface;
+    -fx-border-color: -dc-focus;
+    -fx-border-width: 2;
+    -fx-border-radius: 8;
+    -fx-background-radius: 8;
+    -fx-padding: 12;
+    -fx-effect: dropshadow(gaussian, -dc-shadow, 20, 0, 0, 6);
+}
+
+.tour-callout .tour-title {
+    -fx-font-weight: bold;
+    -fx-font-size: 1.1em;
+}
+
+.tour-callout .tour-step {
+    -fx-text-fill: -dc-muted;
+}
+
+/* Il risultato salvato di una sessione precedente. */
+.status-presentation {
+    -fx-text-fill: -dc-accent-text;
+    -fx-background-color: -dc-accent;
+    -fx-background-radius: 4;
+    -fx-padding: 0 6;
+}
+
+/* L'introduzione animata. L'arancio è quello del logo. */
+.intro-window { -fx-background-color: -dc-bg; -fx-padding: 20; }
+.intro-scroll, .intro-scroll > .viewport { -fx-background-color: transparent; -fx-background-insets: 0; -fx-padding: 0; }
+.intro-hero {
+    -fx-background-color: -dc-canvas;
+    -fx-background-radius: 14;
+    -fx-border-color: -dc-border;
+    -fx-border-radius: 14;
+}
+.intro-title { -fx-font-size: 24px; -fx-font-weight: bold; }
+.intro-text { -fx-font-size: 14px; -fx-text-fill: -dc-muted; }
+.intro-ink { -fx-fill: -dc-text; }
+.intro-orange { -fx-fill: #ff6600; }
+.intro-eye { -fx-fill: #2f2f2d; }
+.intro-glow { -fx-fill: radial-gradient(center 50% 50%, radius 50%, rgba(255, 102, 0, 0.20), rgba(255, 102, 0, 0)); }
+.intro-bar { -fx-background-color: -dc-border-strong; -fx-background-radius: 2; -fx-min-height: 4; -fx-max-height: 4; }
+.intro-bar-fill { -fx-background-color: #ff6600; -fx-background-radius: 2; -fx-min-height: 4; }
+.intro-card {
+    -fx-background-color: -dc-bg;
+    -fx-background-radius: 10;
+    -fx-border-color: -dc-border;
+    -fx-border-radius: 10;
+    -fx-padding: 4 1 4 1;
+    -fx-effect: dropshadow(gaussian, -dc-shadow-soft, 18, 0, 0, 5);
+}
+.intro-card.intro-answer { -fx-padding: 14 16 12 0; }
+.intro-sql { -fx-font-size: 15px; -fx-text-fill: -dc-text; -fx-padding: 0 16 0 16; }
+.intro-query { -fx-font-size: 18px; -fx-padding: 0 18 0 18; }
+.intro-row { -fx-padding: 0 10 0 10; -fx-min-height: 40; -fx-alignment: center-left; }
+.intro-head { -fx-border-color: transparent transparent -dc-border transparent; }
+.intro-head .label { -fx-font-weight: bold; -fx-text-fill: -dc-muted; }
+.intro-cell { -fx-font-size: 14px; -fx-padding: 5 8 5 8; -fx-background-radius: 5; }
+.intro-selected { -fx-background-color: -dc-accent-soft; }
+.intro-changed { -fx-background-color: -dc-changed; }
+.intro-saved { -fx-background-color: -dc-row-new; }
+.intro-bubble { -fx-background-color: -dc-accent-soft; -fx-background-radius: 16 16 16 4; -fx-padding: 0 18 0 18; }
+.intro-bubble .label { -fx-font-size: 16px; }
+.intro-note { -fx-text-fill: -dc-orange-text; -fx-font-weight: bold; -fx-padding: 0 16 0 16; }
+.intro-tile {
+    -fx-background-color: -dc-bg;
+    -fx-background-radius: 10;
+    -fx-border-color: -dc-border;
+    -fx-border-radius: 10;
+    -fx-padding: 0 16 0 16;
+}
+.intro-tile > .label { -fx-font-size: 14px; }
+.intro-key, .intro-key-big {
+    -fx-background-color: -dc-border-strong, -dc-raised;
+    -fx-background-insets: 0, 1 1 3 1;
+    -fx-background-radius: 6, 5;
+    -fx-padding: 3 8 5 8;
+    -fx-font-size: 13px;
+    -fx-alignment: center;
+    -fx-text-fill: -dc-text;
+}
+.intro-key-big {
+    -fx-background-insets: 0, 1 1 5 1;
+    -fx-background-radius: 10, 9;
+    -fx-min-width: 52;
+    -fx-padding: 9 14 13 14;
+    -fx-font-size: 20px;
+}
+.intro-words:focus-visible { -fx-background-color: -dc-accent-soft; -fx-background-radius: 8; }
+.intro-button, .intro-button-accent { -fx-background-radius: 8; -fx-padding: 10 20 10 20; -fx-font-size: 15px; -fx-font-weight: bold; }
+.intro-button { -fx-background-color: -dc-border-strong, -dc-raised; -fx-background-insets: 0, 1; }
+.intro-button-accent { -fx-background-color: -dc-accent; -fx-text-fill: -dc-accent-text; }

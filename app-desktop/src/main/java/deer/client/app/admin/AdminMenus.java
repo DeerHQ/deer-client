@@ -1,0 +1,167 @@
+package deer.client.app.admin;
+
+import deer.client.app.AppContext;
+import deer.client.app.I18n;
+import deer.client.core.ConnectionProfile;
+import deer.client.db.DatabasePlugin;
+import deer.client.db.MetaKind;
+import deer.client.db.MetaNode;
+import deer.client.db.admin.AdminDialect;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Optional;
+import java.util.function.Consumer;
+import javafx.scene.control.Menu;
+import javafx.scene.control.MenuItem;
+
+/**
+ * Le voci di amministrazione del navigator: il sottomenu «Amministrazione»
+ * della connessione e le voci dei nodi (utenti e ruoli, schemi, tabelle,
+ * indici, partizioni). Le voci che cambiano qualcosa non compaiono sulle
+ * connessioni in sola lettura; tutte passano dall'anteprima di
+ * {@link AdminRunDialog}.
+ */
+public final class AdminMenus {
+    private AdminMenus() {}
+
+    /** Il sottomenu della connessione, se il driver si conosce. */
+    public static Optional<Menu> connectionMenu(AppContext app, ConnectionProfile p, Consumer<String> editor,
+            Runnable changed) {
+        Optional<DatabasePlugin> plugin = RoleEditor.plugin(app, p);
+        if (plugin.isEmpty()) {
+            return Optional.empty();
+        }
+        AdminDialect admin = plugin.get().admin();
+        Menu menu = new Menu(I18n.t("admin.menu"));
+        if (admin.supportsRoles()) {
+            menu.getItems().add(item(I18n.t("admin.menu.roles"),
+                    () -> AdminWindow.show(app, p, AdminWindow.Section.ROLES, editor, changed)));
+            if (!p.readOnly()) {
+                menu.getItems().add(item(I18n.t("admin.menu.newRole"),
+                        () -> RoleEditor.edit(app, p, null, editor, changed)));
+                menu.getItems().add(item(I18n.t("admin.menu.grants"),
+                        () -> PrivilegeMatrix.show(app, p, null, null, editor)));
+            }
+        }
+        if (!p.readOnly() && MaintenanceDialog.available(plugin.get(), null)) {
+            menu.getItems().add(item(I18n.t("admin.menu.maintenance"),
+                    () -> MaintenanceDialog.show(app, p, null, editor)));
+        }
+        if (!admin.serverViews().isEmpty()) {
+            menu.getItems().add(item(I18n.t("admin.menu.server"),
+                    () -> AdminWindow.show(app, p, AdminWindow.Section.SERVER, editor, changed)));
+        }
+        menu.getItems().add(item(I18n.t("admin.menu.indexes"),
+                () -> AdminWindow.show(app, p, AdminWindow.Section.INDEXES, editor, changed)));
+        if (admin.slowQueries().isPresent()) {
+            menu.getItems().add(item(I18n.t("admin.menu.slowQueries"),
+                    () -> AdminWindow.show(app, p, AdminWindow.Section.SLOW_QUERIES, editor, changed)));
+        }
+        return Optional.of(menu);
+    }
+
+    /** Le voci di amministrazione di un nodo; vuote se non ne ha. */
+    public static List<MenuItem> nodeItems(AppContext app, ConnectionProfile p, MetaNode n, Consumer<String> editor,
+            Runnable changed) {
+        List<MenuItem> out = new ArrayList<>();
+        Optional<DatabasePlugin> plugin = RoleEditor.plugin(app, p);
+        if (plugin.isEmpty()) {
+            return out;
+        }
+        AdminDialect admin = plugin.get().admin();
+        boolean writable = !p.readOnly();
+        switch (n.kind()) {
+            case FOLDER -> {
+                if (n.folderOf() == MetaKind.ROLE) {
+                    out.add(item(I18n.t("admin.menu.roles"),
+                            () -> AdminWindow.show(app, p, AdminWindow.Section.ROLES, editor, changed)));
+                    if (writable) {
+                        out.add(item(I18n.t("admin.menu.newRole"),
+                                () -> RoleEditor.edit(app, p, null, editor, changed)));
+                    }
+                } else if (n.folderOf() == MetaKind.PARTITION && writable && n.table() != null) {
+                    admin.partitions().ifPresent(s -> {
+                        MetaNode table = PartitionActions.parent(n);
+                        if (s.canCreate()) {
+                            out.add(item(I18n.t("admin.menu.newPartition"),
+                                    () -> PartitionActions.create(app, p, table, editor, changed)));
+                        }
+                        if (s.canAttach()) {
+                            out.add(item(I18n.t("admin.menu.attachPartition"),
+                                    () -> PartitionActions.attach(app, p, table, editor, changed)));
+                        }
+                    });
+                }
+            }
+            case ROLE -> {
+                if (writable) {
+                    out.add(item(I18n.t("admin.roles.edit"), () -> RoleEditor.edit(app, p, n.name(), editor,
+                            changed)));
+                    out.add(item(I18n.t("admin.roles.grants"),
+                            () -> PrivilegeMatrix.show(app, p, n.name(), null, editor)));
+                    out.add(item(I18n.t("admin.roles.drop"), () -> RoleEditor.drop(app, p, n.name(), editor,
+                            changed)));
+                }
+            }
+            case PARTITION -> {
+                if (writable) {
+                    admin.partitions().ifPresent(s -> {
+                        if (s.canAttach()) {
+                            out.add(item(I18n.t("admin.menu.detachPartition"),
+                                    () -> PartitionActions.detach(app, p, n, editor, changed)));
+                        }
+                        if (s.canDrop()) {
+                            out.add(item(I18n.t("admin.menu.dropPartition"),
+                                    () -> PartitionActions.drop(app, p, n, editor, changed)));
+                        }
+                    });
+                }
+            }
+            case SCHEMA, CATALOG, TABLE, INDEX -> {
+                if (writable && MaintenanceDialog.available(plugin.get(), n)) {
+                    out.add(item(I18n.t("admin.menu.maintenance"), () -> MaintenanceDialog.show(app, p, n, editor)));
+                }
+                if (n.kind() != MetaKind.INDEX && n.kind() != MetaKind.TABLE) {
+                    if (writable && admin.supportsRoles()) {
+                        String container = n.kind() == MetaKind.SCHEMA ? n.schema() : n.name();
+                        out.add(item(I18n.t("admin.menu.grants"),
+                                () -> PrivilegeMatrix.show(app, p, null, container, editor)));
+                    }
+                }
+                if (n.kind() != MetaKind.INDEX) {
+                    String container = switch (n.kind()) {
+                        case SCHEMA -> n.schema();
+                        case CATALOG -> n.name();
+                        default -> n.schema() != null ? n.schema() : n.catalog();
+                    };
+                    MetaNode only = n.kind() == MetaKind.TABLE ? n : null;
+                    out.add(item(I18n.t("admin.menu.indexes"), () -> AdminWindow.show(app, p,
+                            AdminWindow.Section.INDEXES, editor, changed).selectIndexTarget(container, only)));
+                }
+            }
+            default -> {
+                // Nessuna voce.
+            }
+        }
+        return out;
+    }
+
+    /**
+     * Il doppio clic: un utente o un ruolo apre il suo editor. Vero se il
+     * nodo era di amministrazione.
+     */
+    public static boolean open(AppContext app, ConnectionProfile p, MetaNode n, Consumer<String> editor,
+            Runnable changed) {
+        if (n.kind() == MetaKind.ROLE && !p.readOnly()) {
+            RoleEditor.edit(app, p, n.name(), editor, changed);
+            return true;
+        }
+        return false;
+    }
+
+    private static MenuItem item(String text, Runnable action) {
+        MenuItem item = new MenuItem(text);
+        item.setOnAction(e -> action.run());
+        return item;
+    }
+}

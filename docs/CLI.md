@@ -1,0 +1,147 @@
+# La riga di comando
+
+Deer Client ha una riga di comando per eseguire attività e script senza
+interfaccia: per i job pianificati del sistema operativo, per uno script di
+manutenzione, per un'integrazione continua. Usa la stessa configurazione e lo
+stesso archivio delle credenziali dell'applicazione: le connessioni, le
+attività salvate e quelle composte sono le stesse che vedi nel pianificatore.
+
+## Come si avvia
+
+Con l'applicazione installata, si passa `--cli` come primo argomento al suo
+lanciatore:
+
+```text
+deer-client --cli list connections
+```
+
+Dai sorgenti, con la JVM e il class path dell'applicazione:
+
+```text
+java -cp <class path di app-desktop> deer.client.app.Launcher --cli list tasks
+```
+
+Il dialogo «Job del sistema» del pianificatore mostra il comando esatto per
+l'installazione che stai usando.
+
+## Comandi
+
+```text
+run --task <nome> [--yes-i-know]
+run --quality <insieme>
+run --connection <nome> --script <file.sql> [--export <file>] [--yes-i-know]
+list connections|tasks
+help
+```
+
+- `run --task` esegue un'attività salvata (export o copia di tabelle) o
+  un'attività composta, cercata per nome. Le composte eseguono i passi in
+  ordine; un passo che fallisce ferma tutto, se non è segnato «continua se
+  fallisce». L'esecuzione finisce nella storia del pianificatore, con avvio
+  `cli`.
+- `run --quality` esegue un insieme di regole di qualità dei dati, cercato
+  per nome nella cartella delle regole scelta nell'applicazione. Legge
+  soltanto, quindi non vuole `--yes-i-know` in nessun ambiente. Su stdout va
+  una riga per regola (`OK`, `VIOLATED` o `ERROR`, il nome, che cosa ha
+  trovato); l'esecuzione finisce nella storia dei controlli, con avvio `cli`.
+  Esce con 1 se una regola è violata o non si può controllare: va bene come
+  passo di una pipeline.
+- `run --connection --script` esegue uno script su una connessione (per nome
+  o per id). Con `--export` il risultato dell'ultima query va nel file; il
+  formato viene dall'estensione: csv, tsv, json, jsonl, xlsx, sql, md, html,
+  xml, txt. Per l'export si accetta solo una query di sola lettura. Le
+  istruzioni dopo la query si eseguono comunque, nell'ordine dello script, e
+  il file di prima si sostituisce solo se riescono tutte. Uno script senza una
+  query da esportare, anche vuoto o di soli commenti, è fallito e lascia il file
+  com'era. Con il commit
+  manuale lo script si conferma alla fine e si annulla al primo errore; con
+  l'auto-commit ogni istruzione resta salvata, e un export dentro una
+  transazione aperta con `BEGIN` è rifiutato. Dopo un errore il messaggio
+  dice se le modifiche sono state annullate o se alcune possono essere già
+  salvate.
+- `list connections` elenca le connessioni (nome, motore, ambiente, sola
+  lettura); `list tasks` le attività salvate e composte e gli insiemi di
+  regole di qualità.
+
+## Protezioni
+
+La riga di comando non chiede conferme, quindi è più prudente
+dell'interfaccia:
+
+- su una connessione **in sola lettura** non si scrive mai, nemmeno con
+  `--yes-i-know`;
+- con l'interruttore **«Solo lettura»** dell'applicazione acceso (il file
+  `read-only.json` nella cartella di configurazione) nessuno script che
+  scrive e nessuna copia partono, nemmeno con `--yes-i-know`: il comando
+  esce con 3 e dice perché;
+- su **UAT e PROD**, e con istruzioni **distruttive** (DROP, TRUNCATE,
+  DELETE o UPDATE senza WHERE…) in qualunque ambiente, si scrive solo con
+  `--yes-i-know`; senza, il comando si ferma prima di eseguire qualunque
+  istruzione dello script;
+- valgono la policy dell'amministratore e le approvazioni dei comandi delle
+  connessioni, come nell'applicazione.
+
+## Credenziali
+
+La CLI legge password e segreti solo dall'archivio delle credenziali del
+sistema, dove li ha salvati l'applicazione. Non li accetta mai negli
+argomenti e non li scrive nei log. Se una password non è salvata, o se
+l'archivio è protetto dalla password principale (che la CLI non chiede), il
+comando esce con il codice 4 e lo dice: salva la password nell'applicazione,
+o usa una connessione che non la richiede. Il driver del database deve essere
+già scaricato dall'applicazione: la CLI non scarica niente.
+
+## Uscita
+
+I messaggi e i log vanno su stderr; su stdout vanno solo gli elenchi di
+`list` e l'aiuto. Codici d'uscita:
+
+| Codice | Significato |
+| --- | --- |
+| 0 | riuscito |
+| 1 | fallito: un'istruzione, un passo o un export non è riuscito, o una regola di qualità è violata |
+| 2 | argomenti sbagliati |
+| 3 | rifiutato dalle protezioni (sola lettura, UAT/PROD o istruzioni distruttive senza `--yes-i-know`) |
+| 4 | connessione, attività, insieme di regole, driver o credenziali non trovati |
+
+## Lingua
+
+La riga di comando scrive sempre in italiano: non legge la lingua scelta
+nell'applicazione né quella del computer. Aiuto, elenchi e messaggi suoi sono
+scritti nel codice (`app-desktop`, pacchetto `deer.client.app.cli`). I
+messaggi che divide con la finestra (rifiuti delle protezioni, registro delle
+attività) stanno nelle chiavi di `messages.properties`, e la CLI prende quelli
+italiani.
+
+È una scelta del proprietario, non un lavoro a metà:
+uno script che legge i messaggi non deve dipendere dal computer su cui gira né
+dalla lingua scelta nella finestra. Per questo un testo nuovo della CLI si
+scrive in italiano nel codice, senza chiavi da tradurre.
+
+## Job del sistema operativo
+
+Dal pianificatore, «Job del sistema…» prepara la registrazione di una
+pianificazione nel sistema, così gira anche ad applicazione chiusa:
+
+- **macOS**: un LaunchAgent in `~/Library/LaunchAgents/deer.client.job.<id>.plist`
+  (`StartCalendarInterval` o `StartInterval`), registrato con
+  `launchctl load -w`;
+- **Windows**: un file XML dell'Utilità di pianificazione nella cartella di
+  configurazione, registrato con `schtasks /Create /TN "Deer Client\<nome>" /XML <file> /F`;
+- **Linux**: un servizio e un timer systemd dell'utente in
+  `~/.config/systemd/user` (`systemctl --user enable --now`), oppure la riga
+  equivalente per `crontab -e`.
+
+Con il cron `0 8 */2 * *` il job parte alle 8 nei giorni dispari del mese.
+Con `0 8 */2 * MON` deve essere anche lunedì. Il timer systemd tiene conto
+di entrambi i vincoli. Per Windows e macOS il dialogo avvisa che questa
+combinazione non è traducibile e impedisce di scrivere o registrare il job.
+
+Il dialogo mostra i file e i comandi esatti. I file si scrivono solo dopo la
+conferma; registrare il job è un secondo passo, con un'altra conferma, che
+puoi anche fare a mano con i comandi mostrati. Nei file c'è solo il comando
+`--cli run --task <nome>` (con `--yes-i-know` se la pianificazione permette
+le scritture protette): nessun segreto. Se l'applicazione usa una cartella
+dati scelta con `DEER_CLIENT_HOME`, avviata dai sorgenti la si passa al job
+come `-Ddeerclient.home`; con il lanciatore installato il job usa la cartella
+predefinita.

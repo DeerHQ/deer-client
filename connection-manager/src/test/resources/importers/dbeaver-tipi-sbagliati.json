@@ -1,0 +1,5 @@
+{ "connections": {
+  "a": { "provider": ["x"], "name": {"no": 1}, "configuration": { "host": 12, "port": "molte", "database": null, "properties": "no", "handlers": [1, "x", null] } },
+  "b": { "configuration": "stringa" },
+  "c": {}
+} }

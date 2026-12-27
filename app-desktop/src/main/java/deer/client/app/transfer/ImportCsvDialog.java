@@ -1,0 +1,504 @@
+package deer.client.app.transfer;
+
+import deer.client.app.AppContext;
+import deer.client.app.ExplanationTexts;
+import deer.client.app.Fx;
+import deer.client.app.I18n;
+import deer.client.app.save.FileTurns;
+import deer.client.app.shell.BackgroundTasks;
+import deer.client.app.shell.FileDialogs;
+import deer.client.app.ui.A11y;
+import deer.client.app.ui.JavaFxTexts;
+import deer.client.core.ConnectionProfile;
+import deer.client.db.ArrayBinding;
+import deer.client.db.ColumnDef;
+import deer.client.db.DatabasePlugin;
+import deer.client.db.MetaNode;
+import deer.client.db.TableInfo;
+import deer.client.engine.ConfirmationRequiredException;
+import deer.client.engine.DatabaseSession;
+import deer.client.engine.ExecutionOptions;
+import deer.client.transfer.ConversionError;
+import deer.client.transfer.ConvertedRows;
+import deer.client.transfer.CsvImportPlan;
+import deer.client.transfer.CsvReader;
+import deer.client.transfer.JsonRecordReader;
+import deer.client.transfer.RecordReader;
+import deer.client.transfer.XlsxReader;
+import deer.client.transfer.XmlRecordReader;
+import deer.client.transfer.JdbcRecordReader;
+import deer.client.db.DataFileEngine;
+import java.sql.Connection;
+import java.sql.SQLException;
+import java.util.Optional;
+import javafx.scene.control.ChoiceDialog;
+import deer.client.transfer.ImportOptions;
+import deer.client.transfer.ImportType;
+import java.io.File;
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Path;
+import java.sql.Types;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.concurrent.CompletableFuture;
+import java.util.function.Consumer;
+import javafx.beans.property.ReadOnlyStringWrapper;
+import javafx.collections.FXCollections;
+import javafx.geometry.Insets;
+import javafx.scene.control.ButtonBar;
+import javafx.scene.control.ButtonType;
+import javafx.scene.control.CheckBox;
+import javafx.scene.control.ComboBox;
+import javafx.scene.control.Dialog;
+import javafx.scene.control.Label;
+import javafx.scene.control.ScrollPane;
+import javafx.scene.control.TableColumn;
+import javafx.scene.control.TableView;
+import javafx.scene.layout.GridPane;
+import javafx.scene.layout.HBox;
+import javafx.scene.layout.VBox;
+import javafx.stage.FileChooser;
+
+/**
+ * Importa un file CSV, Excel (XLSX, primo foglio), JSON (array di oggetti),
+ * XML (un elemento ripetuto per riga, attributi e figli come colonne) o
+ * Parquet (letto dal motore locale) in una tabella esistente: anteprima delle prime righe,
+ * colonne del file abbinate a quelle della tabella per nome (modificabili),
+ * conversione secondo il tipo di ogni colonna, inserimento a blocchi in una
+ * transazione. Le righe che non si convertono si scartano e si contano, con
+ * il numero di riga del file.
+ */
+public final class ImportCsvDialog {
+    private static final int PREVIEW_ROWS = 20;
+    private static final String NONE = "—";
+
+    private ImportCsvDialog() {}
+
+    /**
+     * Una voce dei menu delle colonne: vale la posizione, non il nome, perché
+     * un file può avere due colonne con lo stesso nome.
+     *
+     * @param index la colonna del file, o -1 per «nessuna colonna»
+     */
+    record FileColumn(int index, String label) {
+        @Override
+        public String toString() {
+            return label;
+        }
+    }
+
+    /** Le voci dei menu: «nessuna colonna», poi le colonne del file; i nomi che non bastano hanno la posizione. */
+    static List<FileColumn> fileColumns(List<String> header) {
+        List<FileColumn> out = new ArrayList<>();
+        out.add(new FileColumn(-1, NONE));
+        for (int i = 0; i < header.size(); i++) {
+            String name = header.get(i) == null ? "" : header.get(i);
+            boolean clear = !name.isBlank() && !name.strip().equals(NONE) && !repeated(header, name);
+            out.add(new FileColumn(i, clear ? name : I18n.t("import.columnAt", name, i + 1).strip()));
+        }
+        return out;
+    }
+
+    /** Vero se più colonne si leggono uguali: gli spazi ai bordi non si vedono. */
+    private static boolean repeated(List<String> header, String name) {
+        return header.stream().filter(h -> h != null && h.strip().equals(name.strip())).count() > 1;
+    }
+
+    /** I nomi che nel file compaiono più di una volta. */
+    static List<String> repeatedNames(List<String> header) {
+        return header.stream().filter(h -> h != null && !h.isBlank() && repeated(header, h)).map(String::strip)
+                .distinct().toList();
+    }
+
+    public static void show(AppContext app, ConnectionProfile profile, MetaNode table) {
+        if (deer.client.app.readonly.ReadOnlyNotice.blocked("import")) {
+            return;
+        }
+        FileChooser chooser = new FileChooser();
+        chooser.setTitle(I18n.t("import.title", table.qualifiedName()));
+        chooser.getExtensionFilters().addAll(new FileChooser.ExtensionFilter(I18n.t("import.allFormats"), "*.csv", "*.tsv",
+                "*.txt", "*.xlsx", "*.json", "*.xml", "*.parquet"), new FileChooser.ExtensionFilter("CSV", "*.csv", "*.tsv",
+                "*.txt"), new FileChooser.ExtensionFilter("Excel", "*.xlsx"), new FileChooser.ExtensionFilter("JSON",
+                "*.json"), new FileChooser.ExtensionFilter("XML", "*.xml"),
+                new FileChooser.ExtensionFilter("Apache Parquet", "*.parquet"),
+                new FileChooser.ExtensionFilter("*", "*.*"));
+        File chosen = FileDialogs.open(FileDialogs.Kind.IMPORT, chooser, Fx.owner());
+        if (chosen == null) {
+            return;
+        }
+        importFile(app, profile, table, chosen.toPath());
+    }
+
+    /**
+     * Importa un file già scelto: lo legge in background, poi mostra
+     * l'anteprima e le colonne da abbinare.
+     */
+    public static void importFile(AppContext app, ConnectionProfile profile, MetaNode table, Path file) {
+        switch (kindOf(file)) {
+            case "parquet" -> LocalEngine.whenReady(app, engine -> preview(app, profile, table, file, null));
+            case "xml" -> read(app, table, file, () -> { }, () -> XmlRecordReader.candidates(file), candidates ->
+                    chooseXmlRow(candidates, table).ifPresent(row -> preview(app, profile, table, file, row)));
+            default -> preview(app, profile, table, file, null);
+        }
+    }
+
+    /**
+     * Un passo sul file in background, tra le attività; l'esito arriva sul thread JavaFX, un errore si mostra.
+     *
+     * @param cancel {@code null} se l'utente non lo può annullare: ciò che il passo apre va chiuso
+     */
+    private static <T> void read(AppContext app, MetaNode table, Path file, Runnable cancel, FileTurns.Step<T> step,
+            Consumer<T> then) {
+        String title = I18n.t("import.title", table.qualifiedName());
+        Fx.on(app.fileWork().run(title, file, cancel, step), then, e -> Fx.error(title, e));
+    }
+
+    /**
+     * L'inizio del file.
+     *
+     * @param header i nomi delle colonne, {@code null} se il file è vuoto
+     * @param rows le prime righe
+     * @param delimiter il separatore, o {@link #NOT_CSV}
+     * @param options le scelte con cui si apre la finestra
+     */
+    private record Preview(List<String> header, List<List<String>> rows, char delimiter, ImportOptions options) {}
+
+    private static Preview readPreview(AppContext app, Path file, String xmlRow) throws IOException {
+        try (RecordReader reader = open(app, file, null, xmlRow)) {
+            List<String> header = reader.next();
+            char delimiter = reader instanceof CsvReader csv ? csv.delimiter() : NOT_CSV;
+            List<List<String>> rows = new ArrayList<>();
+            List<String> row;
+            while (rows.size() < PREVIEW_ROWS && (row = reader.next()) != null) {
+                rows.add(row);
+            }
+            return new Preview(header, rows, delimiter, ImportOptions.proposedFor(reader));
+        }
+    }
+
+    private static void preview(AppContext app, ConnectionProfile profile, MetaNode table, Path file, String xmlRow) {
+        read(app, table, file, () -> { }, () -> readPreview(app, file, xmlRow), start -> {
+            if (start.header() == null || start.header().isEmpty()) {
+                Fx.error(I18n.t("import.title", table.qualifiedName()), I18n.t("import.empty"));
+                return;
+            }
+            Fx.on(app.sessions().connect(profile).thenCompose(s -> {
+                try {
+                    return s.metadata().tableInfo(table);
+                } catch (deer.client.db.DatabaseException e) {
+                    return CompletableFuture.failedFuture(e);
+                }
+            }), info -> dialog(app, profile, table, info, file, start.delimiter(), xmlRow, start.header(),
+                    start.rows(), start.options()), e -> Fx.error(I18n.t("import.title", table.qualifiedName()), e));
+        });
+    }
+
+    private static void dialog(AppContext app, ConnectionProfile profile, MetaNode table, TableInfo info, Path file,
+            char delimiter, String xmlRow, List<String> header, List<List<String>> preview,
+            ImportOptions start) {
+        DatabasePlugin plugin = app.plugins().byId(profile.driverId()).orElseThrow();
+        List<String> targets = info.columns().stream().map(ColumnDef::name).toList();
+        CsvImportPlan proposed = CsvImportPlan.propose(header, targets);
+        Dialog<ButtonType> dialog = new Dialog<>();
+        dialog.initOwner(Fx.owner());
+        dialog.setTitle(I18n.t("import.title", table.qualifiedName()));
+        dialog.setHeaderText(I18n.t("import.header", file.getFileName(), delimiter == NOT_CSV
+                ? formatName(file) : delimiterName(delimiter)));
+        dialog.setResizable(true);
+        ButtonType importButton = new ButtonType(I18n.t("import.run"), ButtonBar.ButtonData.OK_DONE);
+        dialog.getDialogPane().getButtonTypes().addAll(importButton, ButtonType.CANCEL);
+
+        TableView<List<String>> previewTable = A11y.name(
+                JavaFxTexts.placeholder(new TableView<>(FXCollections.observableArrayList(preview))),
+                I18n.t("access.csvPreview"));
+        List<FileColumn> choices = fileColumns(header);
+        for (int i = 0; i < header.size(); i++) {
+            int index = i;
+            TableColumn<List<String>, String> col = new TableColumn<>(choices.get(i + 1).label());
+            col.setCellValueFactory(cd -> new ReadOnlyStringWrapper(index < cd.getValue().size()
+                    ? cd.getValue().get(index) : ""));
+            col.setSortable(false);
+            previewTable.getColumns().add(col);
+        }
+        previewTable.setPrefHeight(180);
+
+        GridPane mapping = new GridPane();
+        mapping.setHgap(10);
+        mapping.setVgap(4);
+        mapping.setPadding(new Insets(6));
+        List<ComboBox<FileColumn>> combos = new ArrayList<>();
+        mapping.addRow(0, bold(I18n.t("import.tableColumn")), bold(I18n.t("import.fileColumn")));
+        for (int t = 0; t < targets.size(); t++) {
+            ColumnDef c = info.columns().get(t);
+            ComboBox<FileColumn> combo = new ComboBox<>(FXCollections.observableArrayList(choices));
+            combo.setValue(choices.get(proposed.sourceOf(t) + 1));
+            combos.add(combo);
+            Label name = new Label(c.name() + "  · " + c.typeName() + (c.nullable() ? "" : " NOT NULL"));
+            mapping.addRow(t + 1, name, combo);
+        }
+        ScrollPane mappingScroll = new ScrollPane(mapping);
+        mappingScroll.setFitToWidth(true);
+        mappingScroll.setPrefHeight(220);
+
+        CheckBox emptyAsNull = new CheckBox(I18n.t("import.emptyAsNull"));
+        emptyAsNull.setSelected(start.emptyAsNull());
+        CheckBox trim = new CheckBox(I18n.t("import.trim"));
+        trim.setSelected(start.trimText());
+        Label note = new Label(I18n.t("import.note")
+                + (delimiter == NOT_CSV ? "" : "\n" + I18n.t("import.csvNulls")));
+        note.setWrapText(true);
+        note.getStyleClass().add("muted");
+        VBox content = new VBox(8, new Label(I18n.t("import.preview", preview.size())), previewTable,
+                new Label(I18n.t("import.mapping")), mappingScroll, new HBox(16, emptyAsNull, trim), note);
+        content.setPrefWidth(720);
+        List<String> repeated = repeatedNames(header);
+        if (!repeated.isEmpty()) {
+            Label ambiguous = new Label(I18n.t("import.repeated", String.join(", ", repeated)));
+            ambiguous.setWrapText(true);
+            content.getChildren().addFirst(ambiguous);
+        }
+        dialog.getDialogPane().setContent(content);
+        dialog.getDialogPane().lookupButton(importButton).addEventFilter(javafx.event.ActionEvent.ACTION, e -> {
+            // Una colonna del file va in una sola colonna della tabella: l'altra resterebbe vuota senza dirlo.
+            java.util.Set<Integer> used = new java.util.HashSet<>();
+            combos.stream().map(ComboBox::getValue).filter(c -> c != null && c.index() >= 0 && !used.add(c.index()))
+                    .findFirst().ifPresent(c -> {
+                        e.consume();
+                        Fx.error(dialog.getTitle(), I18n.t("import.usedTwice", c.label()));
+                    });
+        });
+        if (dialog.showAndWait().orElse(ButtonType.CANCEL) != importButton) {
+            return;
+        }
+        CsvImportPlan plan = proposed;
+        for (int t = 0; t < targets.size(); t++) {
+            FileColumn chosen = combos.get(t).getValue();
+            plan = plan.withSource(t, chosen == null ? -1 : chosen.index());
+        }
+        if (plan.mappedTargets().isEmpty()) {
+            Fx.error(I18n.t("import.title", table.qualifiedName()), I18n.t("import.noMapping"));
+            return;
+        }
+        List<ImportType> types = info.columns().stream().map(c -> typeOf(c, plugin)).toList();
+        ImportOptions options = new ImportOptions(emptyAsNull.isSelected(), trim.isSelected());
+        run(app, profile, table, file, delimiter, xmlRow, plan, types, options, false);
+    }
+
+    private static void run(AppContext app, ConnectionProfile profile, MetaNode table, Path file, char delimiter,
+            String xmlRow, CsvImportPlan plan, List<ImportType> types, ImportOptions options, boolean confirmed) {
+        read(app, table, file, null, () -> openRows(app, file, delimiter, xmlRow), reader -> insert(app, profile, table,
+                file, delimiter, xmlRow, plan, types, options, confirmed, reader));
+    }
+
+    /** Il lettore del file dopo l'intestazione. */
+    private static RecordReader openRows(AppContext app, Path file, char delimiter, String xmlRow) throws IOException {
+        RecordReader reader = open(app, file, delimiter == NOT_CSV ? null : delimiter, xmlRow);
+        try {
+            reader.next();
+            return reader;
+        } catch (IOException | RuntimeException e) {
+            closeQuietly(reader);
+            throw e;
+        }
+    }
+
+    private static void insert(AppContext app, ConnectionProfile profile, MetaNode table, Path file, char delimiter,
+            String xmlRow, CsvImportPlan plan, List<ImportType> types, ImportOptions options, boolean confirmed,
+            RecordReader reader) {
+        ConvertedRows rows = plan.convert(reader, types, options);
+        ExecutionOptions exec = new ExecutionOptions(app.settings().fetchSize(), app.settings().pageSize(), confirmed);
+        BackgroundTasks.Task task = app.tasks().start(I18n.t("import.title", table.qualifiedName()), null);
+        CompletableFuture<Long> inserted = app.sessions().connect(profile)
+                .thenCompose((DatabaseSession s) -> s.insertBatch(table, rows.columns(), rows, 500, exec))
+                .whenCompleteAsync((n, e) -> closeQuietly(reader), app.background());
+        Fx.on(inserted, n -> {
+            task.done("");
+            // Prima dell'esito: la griglia aperta sulla tabella mostra già le righe nuove.
+            deer.client.app.grid.TableChanges.changed(profile.id(), table);
+            StringBuilder sb = new StringBuilder(I18n.t("import.done", n, table.qualifiedName()));
+            if (rows.rejectedRows() > 0) {
+                sb.append("\n\n").append(I18n.t("import.rejected", rows.rejectedRows()));
+                for (ConversionError err : rows.errors().stream().limit(10).toList()) {
+                    sb.append("\n· ").append(I18n.t("import.errorLine", err.line(), err.column(), err.value(),
+                            ExplanationTexts.text(err.reason())));
+                }
+            }
+            if (rows.rejectedRows() > 0) {
+                Fx.error(I18n.t("import.title", table.qualifiedName()), sb.toString());
+            } else {
+                Fx.info(I18n.t("import.title", table.qualifiedName()), sb.toString());
+            }
+        }, e -> {
+            if (e instanceof ConfirmationRequiredException c && !confirmed) {
+                // Non è un errore: con il sì dell'utente l'import ricomincia.
+                task.done("");
+                if (Fx.confirm(I18n.t("editor.confirm.title"), Fx.message(c))) {
+                    run(app, profile, table, file, delimiter, xmlRow, plan, types, options, true);
+                }
+                return;
+            }
+            task.failed(e);
+            Fx.error(I18n.t("import.title", table.qualifiedName()), e);
+        });
+    }
+
+    /** Il tipo in cui convertire il testo del file, secondo la colonna di destinazione. */
+    static ImportType typeOf(ColumnDef c, DatabasePlugin plugin) {
+        return switch (c.jdbcType()) {
+            case Types.TINYINT, Types.SMALLINT, Types.INTEGER, Types.BIGINT -> ImportType.INTEGER;
+            case Types.DECIMAL, Types.NUMERIC, Types.REAL, Types.FLOAT, Types.DOUBLE -> ImportType.DECIMAL;
+            case Types.BOOLEAN, Types.BIT -> ImportType.BOOLEAN;
+            case Types.DATE -> plugin.storesTemporalAsText() ? ImportType.TEXT : ImportType.DATE;
+            case Types.TIMESTAMP, Types.TIMESTAMP_WITH_TIMEZONE -> plugin.storesTemporalAsText() ? ImportType.TEXT
+                    : ImportType.TIMESTAMP;
+            // «_elemento» è il nome che PostgreSQL dà ai suoi array; altrove le graffe servono se le leggiamo noi.
+            case Types.ARRAY -> postgresArray(c.typeName()) || plugin.arrayBinding(c) != ArrayBinding.TEXT
+                    ? ImportType.ARRAY : ImportType.TEXT;
+            default -> ImportType.TEXT;
+        };
+    }
+
+    /** Fuori dallo schema corrente il nome ha davanti lo schema, tra virgolette: {@code "altro"."_umore"}. */
+    private static boolean postgresArray(String type) {
+        if (type == null) {
+            return false;
+        }
+        int dot = type.lastIndexOf("\".\"");
+        String name = dot < 0 ? type : type.substring(dot + 2);
+        return name.startsWith("_") || name.startsWith("\"_");
+    }
+
+    private static Label bold(String text) {
+        Label l = new Label(text);
+        l.setStyle("-fx-font-weight: bold;");
+        return l;
+    }
+
+    private static String delimiterName(char d) {
+        return switch (d) {
+            case '\t' -> "TAB";
+            case ' ' -> I18n.t("import.space");
+            default -> String.valueOf(d);
+        };
+    }
+
+    /** Il separatore che indica un file che non è CSV. */
+    private static final char NOT_CSV = '\0';
+
+    /** Il tipo di file secondo l'estensione: «xlsx», «json», «xml», «parquet» o «csv». */
+    static String kindOf(Path file) {
+        String name = file.getFileName().toString().toLowerCase(java.util.Locale.ROOT);
+        return name.endsWith(".xlsx") ? "xlsx" : name.endsWith(".json") ? "json" : name.endsWith(".xml") ? "xml"
+                : name.endsWith(".parquet") ? "parquet" : "csv";
+    }
+
+    private static String formatName(Path file) {
+        return switch (kindOf(file)) {
+            case "xlsx" -> "Excel (XLSX)";
+            case "xml" -> "XML";
+            case "parquet" -> "Apache Parquet";
+            default -> "JSON";
+        };
+    }
+
+    /**
+     * Quale elemento XML fa da riga: il più ripetuto, o quello che sceglie
+     * l'utente se ce n'è più d'uno.
+     */
+    private static Optional<String> chooseXmlRow(List<XmlRecordReader.Candidate> candidates, MetaNode table) {
+        if (candidates.isEmpty()) {
+            Fx.error(I18n.t("import.title", table.qualifiedName()), I18n.t("import.empty"));
+            return Optional.empty();
+        }
+        if (candidates.size() == 1) {
+            return Optional.of(candidates.getFirst().name());
+        }
+        List<String> labels = candidates.stream().map(c -> I18n.t("import.xmlCandidate", c.name(), c.count()))
+                .toList();
+        ChoiceDialog<String> choice = new ChoiceDialog<>(labels.getFirst(), labels);
+        choice.initOwner(Fx.owner());
+        choice.setTitle(I18n.t("import.title", table.qualifiedName()));
+        choice.setHeaderText(I18n.t("import.xmlRow"));
+        return choice.showAndWait().map(l -> candidates.get(labels.indexOf(l)).name());
+    }
+
+    /** Apre il lettore adatto all'estensione del file. */
+    static RecordReader open(AppContext app, Path file, Character delimiter, String xmlRow) throws IOException {
+        return switch (kindOf(file)) {
+            case "xlsx" -> XlsxReader.open(file);
+            case "json" -> JsonRecordReader.open(file);
+            case "xml" -> xmlRow == null ? XmlRecordReader.open(file) : XmlRecordReader.open(file, xmlRow);
+            case "parquet" -> EngineFileReader.open(app, file, DataFileEngine.Format.PARQUET);
+            default -> CsvReader.open(file, StandardCharsets.UTF_8, delimiter);
+        };
+    }
+
+    /**
+     * Un file letto dal motore locale (Parquet), con un database d'appoggio
+     * temporaneo che si toglie alla chiusura.
+     */
+    static final class EngineFileReader implements RecordReader {
+        private final Connection connection;
+        private final JdbcRecordReader reader;
+        private final Path staging;
+
+        private EngineFileReader(Connection connection, JdbcRecordReader reader, Path staging) {
+            this.connection = connection;
+            this.reader = reader;
+            this.staging = staging;
+        }
+
+        static EngineFileReader open(AppContext app, Path file, DataFileEngine.Format format) throws IOException {
+            LocalEngine.Engine engine = LocalEngine.find(app).orElseThrow(() -> new IOException(
+                    LocalEngine.unavailable(app).orElse("")));
+            Path staging = LocalEngine.temporaryDatabase(app);
+            Connection c = null;
+            try {
+                c = LocalEngine.open(app, engine, LocalEngine.profile(engine, "import", "import", staging));
+                return new EngineFileReader(c, new JdbcRecordReader(c.createStatement(), "SELECT * FROM "
+                        + engine.files().scan(file.toAbsolutePath(), format)), staging);
+            } catch (SQLException | deer.client.db.DatabaseException e) {
+                if (c != null) {
+                    try {
+                        c.close();
+                    } catch (SQLException ignored) {
+                        // L'errore vero è quello della lettura.
+                    }
+                }
+                LocalEngine.deleteQuietly(staging);
+                throw new IOException(Fx.message(e), e);
+            }
+        }
+
+        @Override
+        public List<String> next() throws IOException {
+            return reader.next();
+        }
+
+        @Override
+        public long lineNumber() {
+            return reader.lineNumber();
+        }
+
+        @Override
+        public void close() throws IOException {
+            try {
+                reader.close();
+                connection.close();
+            } catch (SQLException e) {
+                throw new IOException(Fx.message(e), e);
+            } finally {
+                LocalEngine.deleteQuietly(staging);
+            }
+        }
+    }
+
+    private static void closeQuietly(RecordReader reader) {
+        try {
+            reader.close();
+        } catch (IOException ignored) {
+            // Il file era solo in lettura.
+        }
+    }
+}

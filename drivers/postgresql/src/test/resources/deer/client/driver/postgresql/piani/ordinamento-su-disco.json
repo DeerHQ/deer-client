@@ -1,0 +1,83 @@
+[
+  {
+    "Plan": {
+      "Node Type": "Sort",
+      "Parallel Aware": false,
+      "Async Capable": false,
+      "Startup Cost": 14985.14,
+      "Total Cost": 15109.58,
+      "Plan Rows": 49774,
+      "Plan Width": 68,
+      "Actual Startup Time": 50.674,
+      "Actual Total Time": 59.125,
+      "Actual Rows": 50000,
+      "Actual Loops": 1,
+      "Output": [
+        "id",
+        "cliente_id",
+        "stato",
+        "creato",
+        "nota",
+        "gruppo",
+        "sottogruppo"
+      ],
+      "Sort Key": [
+        "m.creato DESC",
+        "m.id DESC"
+      ],
+      "Sort Method": "external merge",
+      "Sort Space Used": 4072,
+      "Sort Space Type": "Disk",
+      "Shared Hit Blocks": 2476,
+      "Shared Read Blocks": 0,
+      "Shared Dirtied Blocks": 0,
+      "Shared Written Blocks": 0,
+      "Local Hit Blocks": 0,
+      "Local Read Blocks": 0,
+      "Local Dirtied Blocks": 0,
+      "Local Written Blocks": 0,
+      "Temp Read Blocks": 1514,
+      "Temp Written Blocks": 1631,
+      "Plans": [
+        {
+          "Node Type": "Seq Scan",
+          "Parent Relationship": "Outer",
+          "Parallel Aware": false,
+          "Async Capable": false,
+          "Relation Name": "mov",
+          "Schema": "prova",
+          "Alias": "m",
+          "Startup Cost": 0.0,
+          "Total Cost": 4970.0,
+          "Plan Rows": 49774,
+          "Plan Width": 68,
+          "Actual Startup Time": 0.018,
+          "Actual Total Time": 21.503,
+          "Actual Rows": 50000,
+          "Actual Loops": 1,
+          "Output": [
+            "id",
+            "cliente_id",
+            "stato",
+            "creato",
+            "nota",
+            "gruppo",
+            "sottogruppo"
+          ],
+          "Filter": "(m.cliente_id < 5000)",
+          "Rows Removed by Filter": 150000,
+          "Shared Hit Blocks": 2470,
+          "Shared Read Blocks": 0,
+          "Shared Dirtied Blocks": 0,
+          "Shared Written Blocks": 0,
+          "Local Hit Blocks": 0,
+          "Local Read Blocks": 0,
+          "Local Dirtied Blocks": 0,
+          "Local Written Blocks": 0,
+          "Temp Read Blocks": 0,
+          "Temp Written Blocks": 0
+        }
+      ]
+    }
+  }
+]

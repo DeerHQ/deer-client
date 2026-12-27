@@ -1,0 +1,131 @@
+package deer.client.app;
+
+import java.io.IOException;
+import javafx.application.Application;
+import javafx.application.Platform;
+import javafx.stage.Stage;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
+/** L'applicazione JavaFX. */
+public final class DeerClientApp extends Application {
+    private static final Logger LOG = LoggerFactory.getLogger(DeerClientApp.class);
+    /**
+     * Con questa proprietà a {@code true} l'app si chiude da sola appena la
+     * prima finestra è disegnata, dopo aver scritto {@link #FIRST_FRAME} sullo
+     * standard output: serve alle prove e alle misure dell'avvio (task
+     * {@code cdsCheck} e {@code aotCache}).
+     */
+    static final String AOT_TRAINING = "deerclient.aot.addestramento";
+    /** La riga che segna la prima finestra disegnata, nella corsa di addestramento. */
+    static final String FIRST_FRAME = "Deer Client: prima finestra disegnata";
+
+    private AppContext app;
+    /** Perché i servizi non si sono preparati: lo dice {@link #start}, che può aprire una finestra. */
+    private IOException startFailure;
+
+    /**
+     * Gira fuori dal thread JavaFX, prima di {@link #start}: qui si aspettano i
+     * file che servono alla finestra, e il thread JavaFX non li aspetta.
+     */
+    @Override
+    public void init() {
+        // I servizi si stanno ancora preparando su un altro thread: intanto il thread JavaFX carica ciò
+        // che la finestra userà comunque, e che non dipende da loro.
+        Platform.runLater(() -> {
+            StartupTrace.mark("toolkit");
+            warmUp();
+        });
+        try {
+            app = prepare();
+        } catch (IOException e) {
+            startFailure = e;
+        }
+    }
+
+    /** I servizi pronti per la finestra: i file che le servono sono già letti. Non va sul thread JavaFX. */
+    static AppContext prepare() throws IOException {
+        AppContext ready = EarlyContext.take();
+        MainWindowExtras.preload(ready);
+        I18n.init(ready.settings().language());
+        // I commenti del SQL generato dai moduli nella lingua dell'interfaccia; la riga di comando resta in italiano.
+        deer.client.db.SqlComment.setWords(ExplanationTexts::text);
+        // Pianificatore e crescita. La traccia JDBC l'ha già installata AppContext.
+        deer.client.app.automation.Automation.start(ready);
+        return ready;
+    }
+
+    @Override
+    public void start(Stage stage) {
+        if (startFailure != null) {
+            LOG.error("Avvio non riuscito", startFailure);
+            I18n.init("");
+            deer.client.app.ui.JavaFxTexts.install();
+            Fx.error("Deer Client", I18n.t("app.startFailed", Fx.message(startFailure)));
+            Platform.exit();
+            return;
+        }
+        FramePacing.install();
+        // Il cane da guardia del thread JavaFX, solo se chiesto (deerclient.fxwatchdog o deerclient.perf).
+        PerfFrames.startWatchdog(false);
+        Thread.setDefaultUncaughtExceptionHandler((t, e) -> {
+            LOG.error("Errore non gestito nel thread {}", t.getName(), e);
+            // Una finestra con i dettagli e «Salva rapporto»: nulla viene inviato.
+            Fx.later(() -> deer.client.app.shell.CrashDialog.show(app, e));
+        });
+        MainWindow window = new MainWindow(app, stage);
+        StartupTrace.mark("finestra");
+        Fx.setOwner(stage);
+        stage.getIcons().setAll(deer.client.app.ui.AppIcons.all());
+        stage.setScene(window.scene());
+        deer.client.app.shell.WindowFit.toScreen(stage);
+        stage.setMaximized(app.settings().maximized());
+        stage.setOnCloseRequest(e -> {
+            if (!window.close()) {
+                e.consume();
+            }
+        });
+        stage.show();
+        deer.client.app.shell.GraphicsStatus.warnIfSoftware();
+        if (Boolean.getBoolean(AOT_TRAINING)) {
+            // L'addestramento dell'archivio AOT misura solo l'avvio: alla prima finestra disegnata esce.
+            exitAfterFirstFrame(stage);
+            return;
+        }
+        StartupTrace.shown(stage.getScene());
+        window.restoreWorkspace();
+        // Le cartelle delle finestre di scelta si controllano a finestra disegnata: l'avvio non le aspetta.
+        Fx.afterFrame(() -> deer.client.app.shell.FileDialogs.refresh());
+        // Solo se la build ha un feed, l'utente non l'ha spento e non è già stato fatto oggi.
+        deer.client.app.tools.UpdateDialog.checkAtStartup(app);
+    }
+
+    /** Il font predefinito, lo stile dei controlli e il primo suggerimento: li paga una volta il primo che li usa. */
+    private static void warmUp() {
+        javafx.scene.text.Font.getDefault();
+        new javafx.scene.control.Button().setTooltip(new javafx.scene.control.Tooltip());
+    }
+
+    @Override
+    public void stop() {
+        deer.client.app.automation.Automation.stop();
+        if (app != null) {
+            app.close();
+        }
+        if (Boolean.getBoolean(AOT_TRAINING)) {
+            // L'archivio si scrive all'uscita della JVM: nessun thread rimasto deve tenerla in vita.
+            System.exit(0);
+        }
+    }
+
+    private static void exitAfterFirstFrame(Stage stage) {
+        Runnable[] listener = new Runnable[1];
+        listener[0] = () -> {
+            stage.getScene().removePostLayoutPulseListener(listener[0]);
+            System.out.println(FIRST_FRAME);
+            System.out.flush();
+            Platform.runLater(Platform::exit);
+        };
+        stage.getScene().addPostLayoutPulseListener(listener[0]);
+    }
+}

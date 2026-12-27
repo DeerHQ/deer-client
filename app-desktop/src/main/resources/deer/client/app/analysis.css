@@ -1,0 +1,55 @@
+/* Analisi e automazione: dashboard, mappa del database, crescita, pianificazione, notifiche. */
+.notification-button { -fx-padding: 0 6 0 6; -fx-background-color: transparent; }
+.notification-button.notification-unread { -fx-text-fill: -dc-accent; -fx-font-weight: bold; }
+.notification-center {
+    -fx-background-color: -dc-popup;
+    -fx-border-color: -dc-popup-border;
+    -fx-background-radius: 6;
+    -fx-border-radius: 6;
+    -fx-effect: dropshadow(gaussian, -dc-shadow, 12, 0.2, 0, 2);
+}
+.notification-center .notify-head { -fx-font-weight: bold; }
+.notify-warning { -fx-text-fill: -dc-amber-text; }
+.notify-error { -fx-text-fill: -dc-deleted-text; }
+.notify-ok { -fx-text-fill: -dc-green; }
+
+.dashboard-grid { -fx-background-color: -dc-canvas; }
+.dashboard-tile {
+    -fx-background-color: -dc-bg;
+    -fx-border-color: -dc-border;
+    -fx-background-radius: 6;
+    -fx-border-radius: 6;
+    -fx-padding: 8;
+}
+.dashboard-tile.tile-selected { -fx-border-color: -dc-accent; -fx-border-width: 2; }
+.dashboard-tile .tile-title { -fx-font-weight: bold; -fx-cursor: move; }
+.dashboard-tile .tile-number { -fx-font-size: 28px; -fx-font-weight: bold; }
+.dashboard-tile .tile-error { -fx-text-fill: -dc-deleted-text; }
+.dashboard-tile .tile-resize { -fx-cursor: se-resize; -fx-background-color: -dc-border-strong; }
+.gauge-track { -fx-fill: -dc-surface-alt; }
+.gauge-bar { -fx-fill: -dc-accent; }
+
+.map-cell { -fx-stroke: -dc-bg; -fx-stroke-width: 1; }
+.map-cell-label { -fx-font-size: 11px; }
+.map-legend .label { -fx-font-size: 11px; }
+
+.trace-error { -fx-text-fill: -dc-deleted-text; }
+.impact-probable { -fx-text-fill: -dc-amber-text; }
+
+.lineage-canvas { -fx-background-color: -dc-canvas; }
+.lineage-node {
+    -fx-background-color: -dc-bg;
+    -fx-border-color: -dc-border-strong;
+    -fx-background-radius: 6;
+    -fx-border-radius: 6;
+    -fx-alignment: center-left;
+    -fx-padding: 0 8 0 8;
+    -fx-text-overrun: leading-ellipsis;
+}
+.lineage-node:hover { -fx-background-color: -dc-accent-soft; }
+.lineage-node:focused { -fx-border-color: -dc-focus; -fx-border-width: 2; }
+.lineage-node.lineage-root { -fx-background-color: -dc-accent; -fx-text-fill: -dc-accent-text; -fx-font-weight: bold; }
+.lineage-node.lineage-condition { -fx-border-style: dashed; -fx-text-fill: -dc-muted; }
+.lineage-node.lineage-object { -fx-background-color: -dc-surface-alt; -fx-font-style: italic; }
+.lineage-link { -fx-stroke: -dc-border-strong; -fx-stroke-width: 1.4; }
+.lineage-link.lineage-link-condition { -fx-stroke: -dc-faint; }

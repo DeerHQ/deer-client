@@ -1,0 +1,2 @@
+deer.client.driver.postgresql.PostgresPlugin
+deer.client.driver.postgresql.CockroachPlugin

@@ -1,0 +1,182 @@
+/*
+ * L'aiuto in linea: la finestra del manuale (deer.client.app.help.HelpWindow),
+ * le pagine disegnate da MarkdownView e il pulsante «?». Solo colori del tema.
+ */
+
+.help-window .split-pane {
+    -fx-background-color: -dc-bg;
+}
+
+.help-sidebar {
+    -fx-background-color: -dc-surface;
+}
+
+.help-bar {
+    -fx-background-color: -dc-chrome;
+    -fx-border-color: transparent transparent -dc-border transparent;
+}
+
+.help-where {
+    -fx-text-fill: -dc-text;
+    -fx-font-weight: bold;
+}
+
+.help-note {
+    -fx-background-color: -dc-accent-soft;
+    -fx-text-fill: -dc-text;
+    -fx-padding: 8 12;
+}
+
+.help-scroll, .help-scroll > .viewport {
+    -fx-background-color: -dc-bg;
+}
+
+.help-page {
+    -fx-background-color: -dc-bg;
+}
+
+.help-toc-chapter {
+    -fx-font-weight: bold;
+}
+
+/* Il testo. */
+.help-text {
+    -fx-fill: -dc-text;
+}
+
+.help-strong {
+    -fx-font-weight: bold;
+}
+
+.help-em {
+    -fx-font-style: italic;
+}
+
+.help-code {
+    -fx-fill: -dc-purple;
+}
+
+.help-link {
+    -fx-text-fill: -dc-link;
+    -fx-padding: 0;
+    -fx-border-width: 0;
+}
+
+.help-link.help-code {
+    -fx-text-fill: -dc-link;
+}
+
+.help-paragraph, .help-item, .help-td, .help-th {
+    -fx-line-spacing: 2;
+}
+
+.help-h1 .help-text, .help-h1 .help-link { -fx-font-size: 24px; -fx-font-weight: bold; }
+.help-h2 .help-text, .help-h2 .help-link { -fx-font-size: 20px; -fx-font-weight: bold; }
+.help-h3 .help-text, .help-h3 .help-link { -fx-font-size: 16px; -fx-font-weight: bold; }
+.help-h4 .help-text, .help-h5 .help-text, .help-h6 .help-text { -fx-font-weight: bold; }
+
+.help-h2 {
+    -fx-padding: 12 0 2 0;
+    -fx-border-color: transparent transparent -dc-border transparent;
+}
+
+.help-h3 {
+    -fx-padding: 10 0 0 0;
+}
+
+.help-bullet {
+    -fx-text-fill: -dc-muted;
+}
+
+/* I blocchi. */
+.help-code-block {
+    -fx-background-color: -dc-surface-alt;
+    -fx-background-radius: 6;
+    -fx-border-color: -dc-border;
+    -fx-border-radius: 6;
+    -fx-padding: 8 12;
+}
+
+.help-code-block-text {
+    -fx-fill: -dc-text;
+}
+
+.help-table {
+    -fx-border-color: -dc-border;
+}
+
+.help-table-header {
+    -fx-background-color: -dc-header-bg;
+    -fx-border-color: -dc-border;
+    -fx-border-width: 0 1 1 0;
+    -fx-padding: 4 8;
+}
+
+.help-table-cell, .help-table-cell-alt {
+    -fx-background-color: -dc-bg;
+    -fx-border-color: -dc-border;
+    -fx-border-width: 0 1 1 0;
+    -fx-padding: 4 8;
+}
+
+.help-table-cell-alt {
+    -fx-background-color: -dc-row-alt;
+}
+
+.help-th .help-text {
+    -fx-font-weight: bold;
+}
+
+.help-image {
+    -fx-border-color: -dc-border;
+    -fx-padding: 1;
+}
+
+.help-quote {
+    -fx-border-color: transparent transparent transparent -dc-border-strong;
+    -fx-border-width: 0 0 0 3;
+}
+
+.help-rule {
+    -fx-background-color: -dc-border;
+    -fx-min-height: 1;
+    -fx-max-height: 1;
+}
+
+/* I risultati della ricerca. */
+.help-hit-snippet {
+    -fx-fill: -dc-muted;
+}
+
+.list-cell:filled:selected .help-hit-snippet,
+.list-cell:filled:selected .help-text {
+    -fx-fill: -dc-text;
+}
+
+/* Il pulsante «?». */
+.button.help-button {
+    -fx-font-weight: bold;
+    -fx-min-width: 28;
+}
+
+.button.help-context-button {
+    -fx-background-color: transparent;
+    -fx-text-fill: -dc-muted;
+    -fx-padding: 0 6;
+    -fx-min-width: 0;
+}
+
+.button.help-context-button:hover {
+    -fx-text-fill: -dc-text;
+    -fx-background-color: -dc-hover;
+}
+
+/* «Copia» su un blocco di codice e «Avvia il giro guidato» sotto un titolo. */
+.button.help-copy-button {
+    -fx-font-size: 0.85em;
+    -fx-padding: 2 8;
+}
+
+.button.help-tour-button {
+    -fx-font-weight: bold;
+}

@@ -1,0 +1,318 @@
+/* Stile del blocco grid: usa solo le variabili -dc-* di light.css e dark.css. */
+
+/* Pannelli laterali della griglia: Colonne e Raggruppa. */
+.grid-side-panel {
+    -fx-background-color: -dc-surface;
+    -fx-border-color: -dc-border;
+    -fx-border-width: 0 0 0 1;
+}
+.grid-side-panel > .grid-panel-title,
+.grid-side-panel .grid-panel-title {
+    -fx-text-fill: -dc-text;
+    -fx-font-weight: bold;
+    -fx-padding: 6 8 6 8;
+}
+.grid-side-panel .grid-panel-header { -fx-padding: 0 8 0 0; }
+.grid-side-panel .table-view { -fx-border-color: -dc-border; -fx-border-width: 1 0 0 0; }
+
+/* Colonna dei numeri di riga. */
+.table-view .row-number-column .table-cell,
+.table-view .table-cell.row-number-column {
+    -fx-text-fill: -dc-muted;
+    -fx-alignment: center-right;
+    -fx-background-color: -dc-header-bg;
+    -fx-font-size: 11px;
+}
+
+/* Valore DEFAULT in attesa di salvataggio. */
+.table-view .table-cell.cell-default { -fx-text-fill: -dc-purple; -fx-font-style: italic; }
+/* NULL e DEFAULT negli elenchi di valori: una parola, non un dato con lo stesso testo. */
+.list-cell.value-word { -fx-font-style: italic; }
+/* Sugli sfondi colorati della cella modificata e della riga nuova il viola non arriva a 4,5:1: resta il corsivo. */
+.table-view .table-cell.cell-default.cell-changed,
+.table-view .table-row-cell.row-new .table-cell.cell-default { -fx-text-fill: -dc-text; }
+
+/* Regole di colore: sfondi del tema, leggibili in chiaro e in scuro. */
+.table-view .table-cell.cell-rule-green, .list-cell.cell-rule-green { -fx-background-color: -dc-row-new; }
+.table-view .table-cell.cell-rule-red, .list-cell.cell-rule-red { -fx-background-color: -dc-row-deleted; }
+.table-view .table-cell.cell-rule-yellow, .list-cell.cell-rule-yellow { -fx-background-color: -dc-changed; }
+.table-view .table-cell.cell-rule-blue, .list-cell.cell-rule-blue { -fx-background-color: -dc-accent-soft; }
+.table-view .table-cell.cell-rule-purple, .list-cell.cell-rule-purple { -fx-background-color: -dc-selection-dim; }
+.table-view .table-cell.cell-rule-gray, .list-cell.cell-rule-gray { -fx-background-color: -dc-surface-alt; }
+.table-view .table-cell.cell-rule-green:selected, .table-view .table-cell.cell-rule-red:selected,
+.table-view .table-cell.cell-rule-yellow:selected, .table-view .table-cell.cell-rule-blue:selected,
+.table-view .table-cell.cell-rule-purple:selected, .table-view .table-cell.cell-rule-gray:selected {
+    -fx-background-color: -dc-selection;
+}
+
+/* Analisi dei risultati: grafico, pivot, mappa, profilo, formattazione condizionale. */
+.pivot-panel .table-row-cell.pivot-total .table-cell { -fx-font-weight: bold; }
+.chart-panel .chart, .column-profile .chart { -fx-padding: 6; }
+.geo-panel .text-area, .json-tree .value-problem { -fx-font-size: 0.95em; }
+.json-tree .json-type { -fx-text-fill: -dc-muted; -fx-font-size: 0.85em; -fx-padding: 0 0 0 8; }
+.json-tree-tools { -fx-padding: 4 6 4 6; }
+.table-view .table-cell .cell-format-icon { -fx-translate-x: -2; }
+
+/* Anteprima HTML come testo */
+.html-preview-text {
+    -fx-padding: 8;
+}
+.html-run {
+    -fx-fill: -dc-text;
+    -fx-font-size: 13px;
+}
+.html-bold {
+    -fx-font-weight: bold;
+}
+.html-italic {
+    -fx-font-style: italic;
+}
+.html-mono {
+    -fx-font-family: monospace;
+}
+.html-h1 { -fx-font-size: 22px; -fx-font-weight: bold; }
+.html-h2 { -fx-font-size: 19px; -fx-font-weight: bold; }
+.html-h3 { -fx-font-size: 16px; -fx-font-weight: bold; }
+.html-h4, .html-h5, .html-h6 { -fx-font-size: 14px; -fx-font-weight: bold; }
+
+/* ------------------------------------------------------------------ griglia: funzioni in più */
+
+/* Filtro rapido che evidenzia, trova e sostituisci. */
+.table-view .table-cell.cell-quick-match { -fx-background-color: -dc-accent-soft; }
+.table-view .table-cell.cell-find-match { -fx-background-color: -dc-changed; }
+.table-view .table-cell.cell-find-current {
+    -fx-background-color: -dc-changed;
+    -fx-text-fill: -dc-text;
+    -fx-border-color: -dc-gold;
+}
+.grid-find-bar {
+    -fx-padding: 4 8 4 8;
+    -fx-background-color: -dc-surface;
+    -fx-border-color: -dc-border;
+    -fx-border-width: 0 0 1 0;
+}
+.grid-find-bar .muted:error {
+    -fx-text-fill: -dc-parameter;
+}
+
+/* Colonne bloccate: sfondo pieno, sopra le altre mentre la griglia scorre. */
+.table-view .table-cell.cell-frozen {
+    -fx-background-color: -dc-bg;
+    -fx-border-color: transparent -dc-border-strong transparent transparent;
+    -fx-border-width: 0 1 0 0;
+}
+.table-view .table-row-cell:odd .table-cell.cell-frozen { -fx-background-color: -dc-row-alt; }
+.table-view .table-cell.cell-frozen:selected,
+.table-view .table-row-cell:selected .table-cell.cell-frozen { -fx-background-color: -dc-selection; }
+.table-view .table-cell.cell-frozen.cell-changed { -fx-background-color: -dc-changed; }
+.table-view .column-header.cell-frozen { -fx-background-color: -dc-header-bg; }
+.table-view .row-number-column .table-cell.cell-frozen { -fx-background-color: -dc-header-bg; }
+
+/* Dizionari: la descrizione accanto all'identificatore. */
+.table-view .table-cell.cell-described { -fx-text-fill: -dc-link; }
+.table-view .table-cell.cell-described:selected { -fx-text-fill: -dc-text; }
+
+/* Editor dei tipi speciali. */
+.text-field.value-invalid, .label.value-invalid {
+    -fx-border-color: -dc-red;
+    -fx-text-fill: -dc-red;
+}
+.cell-editor-button { -fx-padding: 0 4 0 4; -fx-font-size: 11px; }
+.value-type-tools { -fx-padding: 2 0 2 0; }
+
+/* Filtro predefinito della scheda Dati. */
+.default-filter-marker {
+    -fx-text-fill: -dc-muted;
+    -fx-font-size: 11px;
+    -fx-padding: 2 6 2 6;
+    -fx-background-color: -dc-surface-alt;
+    -fx-background-radius: 8;
+}
+.default-filter-marker.default-filter-active {
+    -fx-text-fill: -dc-text;
+    -fx-background-color: -dc-accent-soft;
+}
+.completion-kind-history { -fx-text-fill: -dc-muted; }
+
+/* Pannello Riferimenti e confronto. */
+.references-panel .titled-pane.refs-empty > .title { -fx-opacity: 0.65; }
+.references-panel .titled-pane.refs-some > .title > .text { -fx-font-weight: bold; }
+.compare-view .table-cell.compare-diff { -fx-background-color: -dc-changed; -fx-text-fill: -dc-text; }
+
+/* ================================================== aspetto della griglia dei risultati */
+/*
+ * Colori ricavati dai token del tema, solo per la griglia: il passaggio del
+ * mouse sulla riga e il bordo della cella col fuoco.
+ */
+.results {
+    -dc-grid-row-hover: -dc-hover;
+    -dc-grid-cell-focus: -dc-accent;
+}
+
+/* Righe: il passaggio del mouse si vede, la cella col fuoco ha un bordo d'accento. */
+.results .table-row-cell:filled:hover { -fx-background-color: -fx-background, -dc-grid-row-hover; }
+.results .table-view:focused .table-row-cell .table-cell:selected:focused {
+    -fx-background-color: -dc-grid-cell-focus, -dc-selection;
+    -fx-background-insets: 0, 1;
+}
+.results .table-view .table-row-cell .table-cell:selected { -fx-text-fill: -dc-text; }
+
+/* Intestazioni: il nome in grassetto, sotto il tipo piccolo e attenuato, con la chiave. */
+.results .table-view .column-header .column-header-name {
+    -fx-font-weight: bold;
+    -fx-font-size: 12px;
+    -fx-text-fill: -dc-text;
+    -fx-padding: 0;
+}
+.results .table-view .column-header .column-header-type {
+    -fx-font-weight: normal;
+    -fx-font-size: 10.5px;
+    -fx-text-fill: -dc-muted;
+    -fx-padding: 0;
+}
+.results .table-view .column-header > .label { -fx-padding: 3 8 3 8; }
+.results .table-view .column-header .arrow { -fx-background-color: -dc-accent; }
+.results .table-view .column-header .sort-order { -fx-text-fill: -dc-link; -fx-font-size: 10px; }
+.results .table-view .column-header .column-header-type .icon-primary-key { -dc-icon-color: -dc-gold; }
+.results .table-view .column-header .column-header-type .icon-foreign-key { -dc-icon-color: -dc-teal; }
+
+/* Il numero di riga: attenuato, piccolo, su fondo d'intestazione. */
+.results .table-view .row-number-column .table-cell,
+.results .table-view .table-cell.row-number-column {
+    -fx-text-fill: -dc-muted;
+    -fx-font-size: 10.5px;
+    -fx-padding: 0 8 0 4;
+}
+.results .table-view .row-number-column .table-cell:selected { -fx-text-fill: -dc-text; }
+
+/* Celle secondo il tipo. Il NULL è una pillola discreta. */
+.results .table-cell .cell-null-pill {
+    -fx-text-fill: -dc-null;
+    -fx-font-size: 9.5px;
+    -fx-font-style: italic;
+    -fx-font-weight: bold;
+    -fx-background-color: -dc-surface-alt;
+    -fx-background-radius: 999;
+    -fx-border-color: -dc-border;
+    -fx-border-radius: 999;
+    -fx-padding: 0 6 0 6;
+}
+.results .table-cell:selected .cell-null-pill { -fx-text-fill: -dc-text; -fx-background-color: -dc-bg; }
+.results .table-row-cell .table-cell:number-value .cell-null-pill { -fx-translate-x: 0; }
+/* Vero e falso sono pseudo-classi (:bool-true, :bool-false), come :null-value e :long-value,
+   :number-value e :binary-value: cambiano da una riga all'altra o da un risultato all'altro, e una
+   pseudo-classe cambia senza rifare gli stili della cella. «.table-row-cell» nel selettore tiene la specificità che avevano come classi. */
+.results .table-view .table-row-cell .table-cell:bool-true { -fx-text-fill: -dc-green; }
+.results .table-view .table-row-cell .table-cell:bool-false { -fx-text-fill: -dc-muted; }
+.results .table-view .table-row-cell .table-cell:binary-value { -fx-text-fill: -dc-muted; -fx-font-style: italic; }
+.results .table-view .table-row-cell .table-cell:bool-true:selected,
+.results .table-view .table-row-cell .table-cell:bool-false:selected,
+.results .table-view .table-row-cell .table-cell:binary-value:selected { -fx-text-fill: -dc-text; }
+.results .table-cell .cell-time { -fx-text-fill: -dc-muted; -fx-font-size: 11.5px; }
+.results .table-cell:selected .cell-time { -fx-text-fill: -dc-text; }
+/* «⤢» su un valore lungo: compare al passaggio sulla riga o sulla cella scelta. */
+.results .table-cell .cell-expand {
+    -fx-text-fill: -dc-link;
+    -fx-font-size: 12px;
+    -fx-padding: 0 1 0 4;
+    -fx-cursor: hand;
+    -fx-opacity: 0;
+}
+.results .table-row-cell:hover .cell-expand,
+.results .table-cell:selected .cell-expand { -fx-opacity: 1; }
+
+/* ------------------------------------------------------------------- barre */
+/* In alto: azioni sui dati a sinistra, filtro, pannelli e «Vista» a destra. */
+.results .results-toolbar.results-bar {
+    -fx-background-color: -dc-bg;
+    -fx-border-color: -dc-border;
+    -fx-border-width: 0 0 1 0;
+    -fx-padding: 3 6 3 6;
+    -fx-spacing: 2;
+}
+.results .results-toolbar .text-field { -fx-pref-height: 26; }
+.results .results-toolbar .separator { -fx-padding: 0 4 0 4; }
+.results .results-toolbar .results-key-hint { -fx-font-size: 11px; -fx-padding: 0 4 0 6; }
+.results .results-toolbar .results-view-menu { -fx-padding: 4 8 4 8; }
+.menu-section > .label, .menu-section .menu-section-title {
+    -fx-text-fill: -dc-muted;
+    -fx-font-size: 10px;
+    -fx-font-weight: bold;
+}
+
+/* In basso: il conteggio in evidenza, tempo e il resto attenuati, «Carica altre» a destra. */
+.results .results-status {
+    -fx-background-color: -dc-surface;
+    -fx-border-color: -dc-border;
+    -fx-border-width: 1 0 0 0;
+    -fx-padding: 2 10 2 10;
+    -fx-min-height: 28;
+}
+.results .results-status .results-stat {
+    -fx-text-fill: -dc-text;
+    -fx-font-weight: bold;
+    -fx-font-size: 12px;
+}
+.results .results-status .results-stat-detail { -fx-text-fill: -dc-muted; -fx-font-size: 12px; }
+.results .results-status .button { -fx-padding: 2 8 2 8; -fx-font-size: 12px; }
+
+/* --------------------------------------------------------- cassetto a destra */
+.results-drawer {
+    -fx-background-color: -dc-surface;
+    -fx-border-color: -dc-border;
+    -fx-border-width: 0 0 0 0;
+}
+.results-drawer > .drawer-header {
+    -fx-padding: 5 6 5 8;
+    -fx-background-color: -dc-surface;
+    -fx-border-color: -dc-border;
+    -fx-border-width: 0 0 1 0;
+}
+.results-drawer .drawer-segments {
+    -fx-background-color: -dc-surface-alt, -dc-surface-alt;
+    -fx-background-radius: 7;
+    -fx-border-color: -dc-border;
+    -fx-border-radius: 7;
+    -fx-padding: 2;
+    -fx-spacing: 1;
+}
+.results-drawer .drawer-segments > .toggle-button.drawer-segment {
+    -fx-background-color: transparent;
+    -fx-background-insets: 0;
+    -fx-background-radius: 5;
+    -fx-padding: 3 6 3 6;
+}
+.results-drawer .drawer-segments > .toggle-button.drawer-segment:hover { -fx-background-color: -dc-hover; }
+.results-drawer .drawer-segments > .toggle-button.drawer-segment:selected {
+    -fx-background-color: -dc-border, -dc-bg;
+    -fx-background-insets: 0, 1;
+    -fx-background-radius: 5, 4;
+    -fx-effect: dropshadow(gaussian, -dc-shadow, 3, 0, 0, 1);
+}
+.results-drawer .drawer-segments > .toggle-button.drawer-segment:selected .icon { -dc-icon-color: -dc-accent; }
+.results-drawer .drawer-title {
+    -fx-text-fill: -dc-text;
+    -fx-font-weight: bold;
+    -fx-font-size: 12px;
+    -fx-padding: 0 0 0 4;
+}
+.results-drawer .drawer-close { -fx-background-color: transparent; -fx-padding: 4; }
+.results-drawer .drawer-close:hover { -fx-background-color: -dc-hover; }
+/* Dentro il cassetto i pannelli non disegnano un secondo bordo a sinistra. */
+.results-drawer .grid-side-panel { -fx-border-width: 0; }
+
+/* Il divisore fra griglia e cassetto: una maniglia che si vede e si prende. */
+.results .results-body > .split-pane-divider {
+    -fx-background-color: -dc-border;
+    -fx-padding: 0 2 0 2;
+    -fx-background-insets: 0 2 0 1;
+}
+.results .results-body > .split-pane-divider > .horizontal-grabber {
+    -fx-background-color: -dc-border-strong;
+    -fx-background-radius: 2;
+    -fx-padding: 14 1 14 1;
+    -fx-shape: null;
+}
+.results .results-body > .split-pane-divider:hover { -fx-background-color: -dc-accent; }
+.results-drawer > .drawer-body { -fx-background-color: -dc-surface; }
+.results .table-view .column-header .column-header-box { -fx-padding: 0; }

@@ -1,0 +1,230 @@
+package deer.client.driver.postgresql;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assumptions.assumeTrue;
+
+import deer.client.core.ConnectionProfile;
+import deer.client.core.Secret;
+import deer.client.db.DatabasePlugin;
+import deer.client.db.ExecutionResult;
+import deer.client.db.advisor.AdvisorReport;
+import deer.client.db.advisor.HypotheticalPlan;
+import deer.client.db.advisor.PlanStep;
+import deer.client.db.advisor.QueryAdvice;
+import deer.client.engine.DatabaseSession;
+import deer.client.engine.ExecutionOptions;
+import java.net.URI;
+import java.nio.file.Path;
+import java.util.List;
+import java.util.concurrent.CompletionException;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+
+/**
+ * Il consigliere su un PostgreSQL vero, con una query lenta nota: una
+ * tabella di 100 000 movimenti senza indice sul cliente, letta tutta per
+ * trovare i cinque movimenti di un cliente. Gira solo con
+ * {@code DEER_CLIENT_TEST_PG}, come {@link PostgresIntegrationTest}; lavora in
+ * uno schema suo, che toglie alla fine.
+ *
+ * <p>La prova ipotetica gira solo se il server ha l'estensione
+ * {@code hypopg} disponibile: il test la accende e alla fine la toglie.
+ */
+class PostgresConsigliereIntegrationTest {
+    private static final String SCHEMA = "consigliere_prova";
+    private static final String SLOW = "SELECT * FROM " + SCHEMA + ".movimenti WHERE cliente_id = 4242";
+    private final DatabasePlugin plugin = new PostgresPlugin();
+
+    private static ConnectionProfile profile() {
+        URI u = PostgresIntegrationTest.server();
+        return PostgresIntegrationTest.profile(u.getHost(), u.getPort(), u.getPath().substring(1), u.getUserInfo(),
+                true);
+    }
+
+    private static void run(DatabaseSession s, String sql) {
+        s.execute(sql, ExecutionOptions.DEFAULT.confirm()).join();
+    }
+
+    private static long number(DatabaseSession s, String sql) {
+        var rows = (ExecutionResult.Rows) s.execute(sql, ExecutionOptions.DEFAULT.confirm()).join();
+        return ((Number) rows.rows().getFirst().getFirst()).longValue();
+    }
+
+    private static void prepare(DatabaseSession s) {
+        run(s, "DROP SCHEMA IF EXISTS " + SCHEMA + " CASCADE");
+        run(s, "CREATE SCHEMA " + SCHEMA);
+        run(s, "CREATE TABLE " + SCHEMA + ".movimenti (id integer PRIMARY KEY, cliente_id integer NOT NULL, "
+                + "importo numeric(12,2), nota text)");
+        run(s, "INSERT INTO " + SCHEMA + ".movimenti SELECT i, i % 20000, i / 7.0, repeat('x', 60) "
+                + "FROM generate_series(1, 100000) i");
+        run(s, "CREATE TABLE " + SCHEMA + ".clienti (id integer PRIMARY KEY, nome text)");
+        run(s, "INSERT INTO " + SCHEMA + ".clienti SELECT i, 'cliente ' || i FROM generate_series(0, 19999) i");
+        run(s, "ANALYZE " + SCHEMA + ".movimenti");
+        run(s, "ANALYZE " + SCHEMA + ".clienti");
+    }
+
+    private AdvisorReport advise(DatabaseSession s, String sql, boolean measure) throws Exception {
+        return s.metadata().read(conn -> AdvisorReport.of(conn, plugin, sql, measure)).join();
+    }
+
+    private static boolean usesIndex(PlanStep step, String index) {
+        return step.index().equals(index) || step.children().stream().anyMatch(c -> usesIndex(c, index));
+    }
+
+    @Test
+    void perLaQueryLentaProponeLIndiceGiustoEConLIndiceIlPianoMigliora(@TempDir Path dir) throws Exception {
+        try (Secret pw = PostgresIntegrationTest.password();
+                DatabaseSession s = PostgresIntegrationTest.open(profile(), pw, dir)) {
+            prepare(s);
+            try {
+                AdvisorReport before = advise(s, SLOW, false);
+                assertFalse(before.measured());
+                assertEquals(1, before.findings().size(), before.findings().toString());
+                QueryAdvice a = before.findings().getFirst().advice();
+                assertEquals(QueryAdvice.Kind.FULL_SCAN, a.kind());
+                assertEquals("movimenti", a.table().name());
+                assertEquals(100_000, a.tableRows());
+                assertEquals(List.of("cliente_id"), a.columns());
+                assertEquals("CREATE INDEX \"movimenti_cliente_id_idx\" ON \"" + SCHEMA
+                        + "\".\"movimenti\" (\"cliente_id\");", a.script());
+
+                // Il consigliere propone e basta: l'indice lo crea chi legge, qui il test.
+                assertEquals(0, number(s, "SELECT count(*) FROM pg_indexes WHERE schemaname = '" + SCHEMA
+                        + "' AND indexname = 'movimenti_cliente_id_idx'"));
+                run(s, a.script());
+
+                AdvisorReport after = advise(s, SLOW, false);
+                assertTrue(after.findings().isEmpty(), after.findings().toString());
+                assertTrue(usesIndex(after.plan(), "movimenti_cliente_id_idx"), after.plan().toString());
+                assertTrue(after.plan().cost() < before.plan().cost() / 10,
+                        before.plan().cost() + " -> " + after.plan().cost());
+            } finally {
+                run(s, "DROP SCHEMA IF EXISTS " + SCHEMA + " CASCADE");
+            }
+        }
+    }
+
+    @Test
+    void misurareEsegueLaQueryENonLasciaModificheNeTransazioniAperte(@TempDir Path dir) throws Exception {
+        try (Secret pw = PostgresIntegrationTest.password();
+                DatabaseSession s = PostgresIntegrationTest.open(profile(), pw, dir)) {
+            prepare(s);
+            try {
+                AdvisorReport measured = advise(s, SLOW, true);
+                assertTrue(measured.measured());
+                QueryAdvice a = measured.findings().getFirst().advice();
+                assertEquals(QueryAdvice.Kind.FULL_SCAN, a.kind());
+                assertEquals(5, a.rowsOut());
+                assertEquals(99_995, measured.plan().removedRows() * Math.max(measured.plan().loops(), 1)
+                        + sumRemoved(measured.plan().children()));
+
+                // Una modifica misurata viene annullata, se la connessione dei metadati la lascia passare.
+                String delete = "DELETE FROM " + SCHEMA + ".movimenti WHERE cliente_id = 4242";
+                try {
+                    advise(s, delete, true);
+                } catch (CompletionException readOnly) {
+                    assertTrue(readOnly.getCause().getMessage().toLowerCase().contains("read-only"),
+                            readOnly.getCause().getMessage());
+                }
+                assertEquals(100_000, number(s, "SELECT count(*) FROM " + SCHEMA + ".movimenti"));
+
+                // Dopo un errore la connessione resta buona.
+                assertThrows(CompletionException.class, () -> advise(s, "SELECT * FROM " + SCHEMA + ".non_esiste",
+                        false));
+                assertEquals(1, advise(s, SLOW, false).findings().size());
+            } finally {
+                run(s, "DROP SCHEMA IF EXISTS " + SCHEMA + " CASCADE");
+            }
+        }
+    }
+
+    private static double sumRemoved(List<PlanStep> steps) {
+        double sum = 0;
+        for (PlanStep c : steps) {
+            sum += Math.max(c.removedRows(), 0) * Math.max(c.loops(), 1) + sumRemoved(c.children());
+        }
+        return sum;
+    }
+
+    @Test
+    void unaQueryConISegnapostoDelleStatisticheSiSpiegaSenzaValori(@TempDir Path dir) throws Exception {
+        try (Secret pw = PostgresIntegrationTest.password();
+                DatabaseSession s = PostgresIntegrationTest.open(profile(), pw, dir)) {
+            prepare(s);
+            try {
+                String sql = "SELECT * FROM " + SCHEMA + ".movimenti WHERE cliente_id = $1";
+                AdvisorReport r = advise(s, sql, false);
+                assertEquals(List.of("cliente_id"), r.findings().getFirst().advice().columns());
+                assertEquals(1, advise(s, sql + " AND importo > $2 AND nota = $3", false).findings().size());
+                // L'istruzione preparata per leggere il piano non resta nella connessione.
+                assertEquals(0L, s.metadata().read(conn -> {
+                    try (var st = conn.createStatement();
+                            var rs = st.executeQuery("SELECT count(*) FROM pg_prepared_statements "
+                                    + "WHERE name LIKE 'deer_client%'")) {
+                        rs.next();
+                        return rs.getLong(1);
+                    }
+                }).join());
+                CompletionException e = assertThrows(CompletionException.class, () -> advise(s, sql, true));
+                assertTrue(e.getCause().getMessage().contains("segnaposto"), e.getCause().getMessage());
+            } finally {
+                run(s, "DROP SCHEMA IF EXISTS " + SCHEMA + " CASCADE");
+            }
+        }
+    }
+
+    @Test
+    void conHypopgLIndiceSiProvaSenzaCrearlo(@TempDir Path dir) throws Exception {
+        try (Secret pw = PostgresIntegrationTest.password();
+                DatabaseSession s = PostgresIntegrationTest.open(profile(), pw, dir)) {
+            boolean installed = number(s, "SELECT count(*) FROM pg_extension WHERE extname = 'hypopg'") > 0;
+            if (!installed) {
+                // Senza l'estensione il consiglio c'è lo stesso, senza la prova.
+                prepare(s);
+                try {
+                    AdvisorReport r = advise(s, SLOW, false);
+                    assertTrue(r.findings().getFirst().advice().createsIndex());
+                    assertFalse(r.hypotheticalTried());
+                    assertEquals("", r.hypotheticalProblem());
+                } finally {
+                    run(s, "DROP SCHEMA IF EXISTS " + SCHEMA + " CASCADE");
+                }
+            }
+            assumeTrue(number(s, "SELECT count(*) FROM pg_available_extensions WHERE name = 'hypopg'") > 0,
+                    "hypopg non è disponibile su questo server");
+            prepare(s);
+            try {
+                if (!installed) {
+                    run(s, "CREATE EXTENSION hypopg");
+                }
+                AdvisorReport r = advise(s, SLOW, false);
+                assertTrue(r.hypotheticalTried(), r.hypotheticalProblem());
+                HypotheticalPlan trial = r.findings().getFirst().hypothetical().orElseThrow();
+                assertTrue(trial.used(), trial.plan().toString());
+                assertTrue(trial.plan().cost() < r.plan().cost() / 10, r.plan().cost() + " -> " + trial.plan().cost());
+                assertTrue(trial.indexBytes() > 0);
+
+                // Nulla è stato creato, né per davvero né per finta.
+                assertEquals(0, number(s, "SELECT count(*) FROM pg_indexes WHERE schemaname = '" + SCHEMA
+                        + "' AND indexname = 'movimenti_cliente_id_idx'"));
+                long left = s.metadata().read(conn -> {
+                    try (var st = conn.createStatement();
+                            var rs = st.executeQuery("SELECT count(*) FROM hypopg_list_indexes")) {
+                        rs.next();
+                        return rs.getLong(1);
+                    }
+                }).join();
+                assertEquals(0, left);
+                assertEquals(r.plan().cost(), advise(s, SLOW, false).plan().cost());
+            } finally {
+                if (!installed) {
+                    run(s, "DROP EXTENSION IF EXISTS hypopg");
+                }
+                run(s, "DROP SCHEMA IF EXISTS " + SCHEMA + " CASCADE");
+            }
+        }
+    }
+}

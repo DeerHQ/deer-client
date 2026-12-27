@@ -1,0 +1,31 @@
+/*
+ * Deer Client: pannello AI, proposte nell'editor, finestre delle richieste.
+ * Solo regole: i colori sono le variabili di light.css e dark.css.
+ */
+.ai-chat { -fx-background-color: -dc-surface; -fx-padding: 6; }
+.ai-chat .ai-title { -fx-font-weight: bold; }
+.ai-messages { -fx-background-color: -dc-bg; -fx-padding: 8; }
+.ai-msg { -fx-padding: 6 8 6 8; -fx-background-radius: 6; -fx-border-radius: 6; }
+.ai-msg-user { -fx-background-color: -dc-accent-soft; }
+.ai-msg-assistant { -fx-background-color: -dc-surface-alt; }
+.ai-msg-error { -fx-background-color: -dc-row-deleted; }
+.ai-msg .ai-role { -fx-text-fill: -dc-muted; -fx-font-size: 0.85em; }
+.ai-code { -fx-font-family: monospace; }
+.ai-tool { -fx-border-color: -dc-amber; -fx-border-width: 1; -fx-border-radius: 6; -fx-padding: 6;
+    -fx-background-color: -dc-bg; }
+.ai-chip { -fx-background-color: -dc-bg; -fx-border-color: -dc-border-strong; -fx-border-radius: 10;
+    -fx-background-radius: 10; -fx-padding: 1 2 1 8; }
+.ai-chip .button { -fx-padding: 0 4 0 4; -fx-background-color: transparent; }
+.ai-chips { -fx-padding: 2 0 4 0; }
+.ai-drop-target { -fx-border-color: -dc-accent; -fx-border-width: 2; }
+.ai-suggestion { -fx-background-color: -dc-popup; -fx-border-color: -dc-accent; -fx-border-width: 1;
+    -fx-padding: 6; -fx-effect: dropshadow(gaussian, -dc-shadow, 10, 0, 0, 3); }
+.ai-diff-line { -fx-font-family: monospace; -fx-padding: 0 6 0 6; }
+.ai-diff-added { -fx-background-color: -dc-row-new; -fx-text-fill: -dc-green; }
+.ai-diff-removed { -fx-background-color: -dc-row-deleted; -fx-text-fill: -dc-deleted-text; }
+.ai-diff-same { -fx-text-fill: -dc-muted; }
+.ai-ghost { -fx-text-fill: -dc-muted; -fx-font-style: italic; }
+.ai-fix-bar { -fx-background-color: -dc-row-deleted; -fx-padding: 4 8 4 8; -fx-spacing: 8; }
+.ai-ask-bar { -fx-background-color: -dc-accent-soft; -fx-padding: 6 8 6 8; -fx-spacing: 6; }
+.ai-ask-row { -fx-spacing: 8; }
+.ai-ask-status { -fx-text-fill: -dc-muted; }

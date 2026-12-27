@@ -1,0 +1,391 @@
+package deer.client.driver.oracle;
+
+import deer.client.db.DbText;
+import deer.client.core.ExplainedArgumentException;
+import deer.client.core.Explanation;
+import deer.client.db.DbProblem;
+import deer.client.db.MetaKind;
+import deer.client.db.MetaNode;
+import deer.client.db.admin.AdminDialect;
+import deer.client.db.admin.AdminStatement;
+import deer.client.db.admin.MaintenanceScope;
+import deer.client.db.admin.MaintenanceTask;
+import deer.client.db.admin.ObjectPrivilege;
+import deer.client.db.admin.PartitionSupport;
+import deer.client.db.admin.RoleFeatures;
+import deer.client.db.admin.RoleInfo;
+import deer.client.db.admin.RoleOption;
+import deer.client.db.admin.RoleSpec;
+import deer.client.db.admin.SlowQueries;
+import java.sql.CallableStatement;
+import java.sql.Connection;
+import java.sql.PreparedStatement;
+import java.sql.ResultSet;
+import java.sql.SQLException;
+import java.util.ArrayList;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Optional;
+import java.util.Set;
+
+/**
+ * L'amministrazione di Oracle, l'essenziale: utenti e ruoli (da
+ * {@code DBA_USERS} se chi legge può, altrimenti da {@code ALL_USERS}),
+ * privilegi da {@code ALL_TAB_PRIVS}, {@code DBMS_STATS} e
+ * {@code ALTER INDEX … REBUILD}, partizioni da {@code ALL_TAB_PARTITIONS},
+ * il DDL di job, database link e code, query lente da {@code V$SQL}.
+ */
+final class OracleAdmin implements AdminDialect {
+    private final OraclePlugin plugin;
+
+    OracleAdmin(OraclePlugin plugin) {
+        this.plugin = plugin;
+    }
+
+    private String q(String identifier) {
+        return plugin.quoteIdentifier(identifier);
+    }
+
+    // ------------------------------------------------------------------ utenti e ruoli
+
+    @Override
+    public boolean supportsRoles() {
+        return true;
+    }
+
+    @Override
+    public RoleFeatures roleFeatures() {
+        return new RoleFeatures(true, false, false, false, true, true,
+                OracleText.ROLE_NOTE.text());
+    }
+
+    @Override
+    public List<RoleOption> roleOptions() {
+        return List.of(
+                new RoleOption("ACCOUNT LOCK", DbText.ACCOUNT_LOCKED.text(), OracleText.ACCOUNT_LOCKED_HELP.text()),
+                new RoleOption("PASSWORD EXPIRE", DbText.PASSWORD_EXPIRED.text(), DbText.PASSWORD_EXPIRED_HELP.text()));
+    }
+
+    @Override
+    public List<RoleInfo> roles(Connection connection) throws SQLException {
+        List<RoleInfo> out = new ArrayList<>();
+        boolean dba = true;
+        try (var st = connection.createStatement(); ResultSet rs = st.executeQuery("SELECT username, account_status "
+                + "FROM dba_users WHERE oracle_maintained = 'N' ORDER BY 1")) {
+            while (rs.next()) {
+                String status = rs.getString(2) == null ? "" : rs.getString(2);
+                Set<String> options = new LinkedHashSet<>();
+                if (status.contains("LOCKED")) {
+                    options.add("ACCOUNT LOCK");
+                }
+                if (status.contains("EXPIRED")) {
+                    options.add("PASSWORD EXPIRE");
+                }
+                out.add(new RoleInfo(rs.getString(1), "", true, options, "", -1, List.of()));
+            }
+        } catch (SQLException e) {
+            // Senza i permessi di DBA si vedono solo i nomi degli utenti.
+            dba = false;
+            try (var st = connection.createStatement(); ResultSet rs = st.executeQuery("SELECT username FROM all_users "
+                    + "WHERE oracle_maintained = 'N' ORDER BY 1")) {
+                while (rs.next()) {
+                    out.add(new RoleInfo(rs.getString(1), "", true, Set.of(), "", -1, List.of()));
+                }
+            }
+        }
+        if (dba) {
+            try (var st = connection.createStatement(); ResultSet rs = st.executeQuery(
+                    "SELECT role FROM dba_roles WHERE oracle_maintained = 'N' ORDER BY 1")) {
+                while (rs.next()) {
+                    out.add(new RoleInfo(rs.getString(1), "", false, Set.of(), "", -1, List.of()));
+                }
+            }
+            List<RoleInfo> withRoles = new ArrayList<>();
+            try (PreparedStatement ps = connection.prepareStatement(
+                    "SELECT granted_role FROM dba_role_privs WHERE grantee = ? ORDER BY 1")) {
+                for (RoleInfo r : out) {
+                    ps.setString(1, r.name());
+                    List<String> roles = new ArrayList<>();
+                    try (ResultSet rs = ps.executeQuery()) {
+                        while (rs.next()) {
+                            roles.add(rs.getString(1));
+                        }
+                    }
+                    withRoles.add(new RoleInfo(r.name(), "", r.canLogin(), r.options(), "", -1, roles));
+                }
+            }
+            out = withRoles;
+        }
+        out.sort(java.util.Comparator.comparing(RoleInfo::name));
+        return out;
+    }
+
+    @Override
+    public List<AdminStatement> createRole(RoleSpec spec) {
+        check(spec);
+        List<AdminStatement> out = new ArrayList<>();
+        if (spec.canLogin()) {
+            StringBuilder tail = new StringBuilder();
+            if (spec.options().contains("PASSWORD EXPIRE")) {
+                tail.append(" PASSWORD EXPIRE");
+            }
+            if (spec.options().contains("ACCOUNT LOCK")) {
+                tail.append(" ACCOUNT LOCK");
+            }
+            if (spec.hasPassword()) {
+                out.add(withPassword("CREATE USER " + q(spec.name()) + " IDENTIFIED BY ", tail + ";", spec));
+            } else {
+                out.add(AdminStatement.of("CREATE USER " + q(spec.name()) + " NO AUTHENTICATION" + tail + ";"));
+            }
+            out.add(AdminStatement.of("GRANT CREATE SESSION TO " + q(spec.name()) + ";"));
+        } else {
+            out.add(AdminStatement.of("CREATE ROLE " + q(spec.name()) + ";"));
+        }
+        for (String r : spec.memberOf()) {
+            out.add(AdminStatement.of("GRANT " + q(r) + " TO " + q(spec.name()) + ";"));
+        }
+        return out;
+    }
+
+    @Override
+    public List<AdminStatement> alterRole(RoleInfo current, RoleSpec wanted) {
+        check(wanted);
+        if (!wanted.name().equals(current.name())) {
+            throw new ExplainedArgumentException(Explanation.of(OracleProblem.NO_RENAME));
+        }
+        List<AdminStatement> out = new ArrayList<>();
+        String who = q(current.name());
+        if (current.canLogin()) {
+            List<String> parts = new ArrayList<>();
+            if (wanted.options().contains("PASSWORD EXPIRE") && !current.options().contains("PASSWORD EXPIRE")) {
+                parts.add("PASSWORD EXPIRE");
+            }
+            boolean lock = wanted.options().contains("ACCOUNT LOCK");
+            if (lock != current.options().contains("ACCOUNT LOCK")) {
+                parts.add(lock ? "ACCOUNT LOCK" : "ACCOUNT UNLOCK");
+            }
+            String tail = (parts.isEmpty() ? "" : " " + String.join(" ", parts)) + ";";
+            if (wanted.hasPassword()) {
+                out.add(withPassword("ALTER USER " + who + " IDENTIFIED BY ", tail, wanted));
+            } else if (!parts.isEmpty()) {
+                out.add(AdminStatement.of("ALTER USER " + who + tail));
+            }
+        }
+        for (String r : wanted.memberOf()) {
+            if (!current.memberOf().contains(r)) {
+                out.add(AdminStatement.of("GRANT " + q(r) + " TO " + who + ";"));
+            }
+        }
+        for (String r : current.memberOf()) {
+            if (!wanted.memberOf().contains(r)) {
+                out.add(AdminStatement.of("REVOKE " + q(r) + " FROM " + who + ";"));
+            }
+        }
+        return out;
+    }
+
+    @Override
+    public List<AdminStatement> dropRole(RoleInfo role) {
+        return List.of(AdminStatement.of((role.canLogin() ? "DROP USER " : "DROP ROLE ") + q(role.name()) + ";"));
+    }
+
+    /** La password tra virgolette doppie, come vuole Oracle: non può contenerne. */
+    private AdminStatement withPassword(String head, String tail, RoleSpec spec) {
+        char[] pw = spec.password().chars();
+        try {
+            String clear = new String(pw);
+            if (clear.indexOf('"') >= 0) {
+                throw new ExplainedArgumentException(Explanation.of(OracleProblem.QUOTE_IN_PASSWORD));
+            }
+            String literal = "\"" + clear + "\"";
+            return new AdminStatement(head + literal + tail, head + "\"" + AdminStatement.MASK + "\"" + tail,
+                    List.of(literal, clear));
+        } finally {
+            java.util.Arrays.fill(pw, '\0');
+        }
+    }
+
+    private static void check(RoleSpec spec) {
+        if (spec.name().isEmpty()) {
+            throw new ExplainedArgumentException(Explanation.of(DbProblem.NAME_REQUIRED));
+        }
+    }
+
+    // ------------------------------------------------------------------ privilegi
+
+    @Override
+    public List<String> tablePrivileges() {
+        return List.of("SELECT", "INSERT", "UPDATE", "DELETE", "ALTER", "INDEX", "REFERENCES");
+    }
+
+    @Override
+    public List<ObjectPrivilege> privilegesOf(Connection connection, String catalog, String schema, RoleInfo role)
+            throws SQLException {
+        List<ObjectPrivilege> out = new ArrayList<>();
+        try (PreparedStatement ps = connection.prepareStatement("SELECT table_name, privilege FROM all_tab_privs "
+                + "WHERE table_schema = ? AND grantee = ? ORDER BY 1, 2")) {
+            ps.setString(1, schema);
+            ps.setString(2, role.name());
+            try (ResultSet rs = ps.executeQuery()) {
+                while (rs.next()) {
+                    out.add(new ObjectPrivilege(rs.getString(1), rs.getString(2)));
+                }
+            }
+        }
+        return out;
+    }
+
+    @Override
+    public AdminStatement grant(MetaNode object, String privilege, RoleInfo grantee) {
+        return AdminStatement.of("GRANT " + privilege(privilege) + " ON " + plugin.qualified(object) + " TO "
+                + q(grantee.name()) + ";");
+    }
+
+    @Override
+    public AdminStatement revoke(MetaNode object, String privilege, RoleInfo grantee) {
+        return AdminStatement.of("REVOKE " + privilege(privilege) + " ON " + plugin.qualified(object) + " FROM "
+                + q(grantee.name()) + ";");
+    }
+
+    private String privilege(String p) {
+        if (!tablePrivileges().contains(p)) {
+            throw new ExplainedArgumentException(Explanation.of(DbProblem.UNKNOWN_PRIVILEGE, p));
+        }
+        return p;
+    }
+
+    // ------------------------------------------------------------------ manutenzione
+
+    @Override
+    public List<MaintenanceTask> maintenanceTasks(MaintenanceScope scope) {
+        List<MaintenanceTask> all = List.of(
+                new MaintenanceTask("gather", "DBMS_STATS.GATHER_*_STATS",
+                        OracleText.GATHER.text(),
+                        List.of("CASCADE"),
+                        Set.of(MaintenanceScope.TABLE, MaintenanceScope.SCHEMA, MaintenanceScope.DATABASE)),
+                new MaintenanceTask("rebuild", "ALTER INDEX … REBUILD",
+                        OracleText.REBUILD.text(),
+                        List.of("ONLINE"), Set.of(MaintenanceScope.INDEX)));
+        return all.stream().filter(t -> t.scopes().contains(scope)).toList();
+    }
+
+    @Override
+    public List<String> maintenanceSql(MaintenanceTask task, Set<String> options, MetaNode target) {
+        return switch (task.id()) {
+            case "gather" -> {
+                String cascade = options.contains("CASCADE") ? ", cascade => TRUE" : "";
+                if (target == null) {
+                    yield List.of("BEGIN\n  DBMS_STATS.GATHER_DATABASE_STATS(" + cascade.replaceFirst("^, ", "")
+                            + ");\nEND;");
+                }
+                // I nomi tra virgolette dentro il letterale: senza, DBMS_STATS li porta in maiuscolo e
+                // non trova una tabella dal nome minuscolo (ORA-20000).
+                yield List.of("BEGIN\n  DBMS_STATS.GATHER_TABLE_STATS(ownname => " + plugin.stringLiteral(
+                        plugin.quoteIdentifier(target.schema())) + ", tabname => " + plugin.stringLiteral(
+                        plugin.quoteIdentifier(target.name())) + cascade + ");\nEND;");
+            }
+            case "rebuild" -> {
+                if (target == null || target.kind() != MetaKind.INDEX) {
+                    throw new ExplainedArgumentException(Explanation.of(OracleProblem.INDEX_REQUIRED));
+                }
+                MetaNode index = new MetaNode(MetaKind.INDEX, target.name(), target.catalog(), target.schema(), null,
+                        null, "", true);
+                yield List.of("ALTER INDEX " + plugin.qualified(index) + " REBUILD"
+                        + (options.contains("ONLINE") ? " ONLINE" : "") + ";");
+            }
+            default -> AdminDialect.super.maintenanceSql(task, options, target);
+        };
+    }
+
+    // ------------------------------------------------------------------ partizioni e oggetti
+
+    /** {@code HIGH_VALUE} è un {@code LONG}, che non si concatena: si mostrano posizione e righe. */
+    @Override
+    public Optional<PartitionSupport> partitions() {
+        return Optional.of(new PartitionSupport(
+                "SELECT 1 FROM all_part_tables WHERE owner = ? AND table_name = ?",
+                "SELECT partition_name, 'posizione ' || partition_position || ' · ~' || NVL(num_rows, 0) || ' righe' "
+                        + "FROM all_tab_partitions WHERE table_owner = ? AND table_name = ? ORDER BY partition_position",
+                "VALUES LESS THAN (DATE '2027-01-01')", true, false, true));
+    }
+
+    @Override
+    public String createPartitionSql(MetaNode table, String name, String bounds) {
+        String b = bounds == null ? "" : bounds.strip();
+        if (b.isEmpty()) {
+            throw new ExplainedArgumentException(Explanation.of(DbProblem.BOUNDS_REQUIRED,
+                    "VALUES LESS THAN (DATE '2027-01-01')"));
+        }
+        return "ALTER TABLE " + plugin.qualified(table) + " ADD PARTITION " + q(name) + " " + b + ";";
+    }
+
+    @Override
+    public String dropPartitionSql(MetaNode table, MetaNode partition) {
+        return "ALTER TABLE " + plugin.qualified(table) + " DROP PARTITION " + q(partition.name()) + ";";
+    }
+
+    /** Job e database link da {@code DBMS_METADATA}; una coda con i suoi dati principali. */
+    @Override
+    public Optional<String> ddl(Connection connection, MetaNode node) throws SQLException {
+        String type = switch (node.kind()) {
+            case JOB -> "PROCOBJ";
+            case DB_LINK -> "DB_LINK";
+            case PARTITION -> "TABLE";
+            default -> null;
+        };
+        if (node.kind() == MetaKind.QUEUE) {
+            return Optional.of(queueDdl(connection, node));
+        }
+        if (type == null) {
+            return Optional.empty();
+        }
+        try (CallableStatement cs = connection.prepareCall("BEGIN DBMS_METADATA.SET_TRANSFORM_PARAM("
+                + "DBMS_METADATA.SESSION_TRANSFORM, 'SQLTERMINATOR', TRUE); END;")) {
+            cs.execute();
+        }
+        try (PreparedStatement ps = connection.prepareStatement("SELECT DBMS_METADATA.GET_DDL(?, ?, ?) FROM DUAL")) {
+            ps.setString(1, type);
+            ps.setString(2, node.kind() == MetaKind.PARTITION ? node.table() : node.name());
+            ps.setString(3, node.schema());
+            try (ResultSet rs = ps.executeQuery()) {
+                if (rs.next() && rs.getString(1) != null) {
+                    return Optional.of(rs.getString(1).strip() + "\n");
+                }
+            }
+        }
+        return Optional.empty();
+    }
+
+    private String queueDdl(Connection c, MetaNode node) throws SQLException {
+        try (PreparedStatement ps = c.prepareStatement("SELECT queue_table, queue_type, max_retries, retry_delay, "
+                + "enqueue_enabled, dequeue_enabled, user_comment FROM all_queues WHERE owner = ? AND name = ?")) {
+            ps.setString(1, node.schema());
+            ps.setString(2, node.name());
+            try (ResultSet rs = ps.executeQuery()) {
+                if (!rs.next()) {
+                    return deer.client.db.DdlWriter.unavailable(node);
+                }
+                return "BEGIN\n  DBMS_AQADM.CREATE_QUEUE(queue_name => " + plugin.stringLiteral(node.schema() + "."
+                        + node.name()) + ", queue_table => " + plugin.stringLiteral(node.schema() + "."
+                        + rs.getString(1)) + ", max_retries => " + rs.getInt(3) + ", retry_delay => " + rs.getInt(4)
+                        + (rs.getString(7) == null ? "" : ", comment => " + plugin.stringLiteral(rs.getString(7)))
+                        + ");\nEND;\n/\n" + deer.client.db.SqlComment.of(OracleNote.QUEUE, rs.getString(2),
+                                rs.getString(5).strip(), rs.getString(6).strip()) + "\n";
+            }
+        }
+    }
+
+    // ------------------------------------------------------------------ query
+
+    @Override
+    public Optional<SlowQueries> slowQueries() {
+        return Optional.of(new SlowQueries(
+                "SELECT sql_fulltext, executions, ROUND(elapsed_time / 1000, 2), "
+                        + "ROUND(elapsed_time / 1000 / NULLIF(executions, 0), 2), rows_processed FROM v$sql "
+                        + "WHERE executions > 0 ORDER BY elapsed_time DESC FETCH FIRST 200 ROWS ONLY",
+                "",
+                DbText.NONE.text(),
+                OracleText.SLOW_HOWTO.text(),
+                OracleText.SLOW_PERMISSION.text()));
+    }
+}

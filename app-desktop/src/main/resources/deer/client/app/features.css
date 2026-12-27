@@ -1,0 +1,150 @@
+/*
+ * Deer Client: stile dei componenti del package deer.client.app.features
+ * (progettista di tabelle, confronto di schemi, ricerca, modelli SQL,
+ * pannello Calcola, risultato come testo, log delle query, sessioni).
+ * Usa solo i colori -dc-* di light.css e dark.css (gli stessi nomi nei due temi),
+ * così vale per entrambi.
+ */
+
+/* ---------------------------------------------------------------- Comuni */
+.feature-header {
+    -fx-background-color: -dc-surface;
+    -fx-border-color: -dc-border;
+    -fx-border-width: 0 0 1 0;
+}
+.feature-toolbar {
+    -fx-background-color: -dc-surface;
+    -fx-border-color: -dc-border;
+    -fx-border-width: 0 0 1 0;
+}
+.feature-bar {
+    -fx-background-color: -dc-surface;
+    -fx-border-color: -dc-border;
+    -fx-border-width: 1 0 0 0;
+}
+.feature-title {
+    -fx-text-fill: -dc-text;
+    -fx-font-size: 14px;
+    -fx-font-weight: bold;
+}
+.feature-subtitle {
+    -fx-text-fill: -dc-text;
+    -fx-font-weight: bold;
+}
+.feature-problems {
+    -fx-text-fill: -dc-red;
+}
+.feature-code,
+.feature-code .content,
+.feature-code-label {
+    -fx-font-family: "Monospaced";
+}
+.feature-code {
+    -fx-font-size: 12px;
+}
+.feature-code-label {
+    -fx-padding: 4;
+    -fx-background-color: -dc-surface-alt;
+    -fx-background-radius: 3;
+}
+.button.danger {
+    -fx-text-fill: -dc-red;
+}
+/* Sotto il mouse e premuto il rosso non arriva a 4,5:1 sul velo: il testo torna quello dei pulsanti. */
+.button.danger:hover, .button.danger:armed {
+    -fx-text-fill: -dc-text;
+}
+.button.danger:disabled {
+    -fx-text-fill: -dc-faint;
+}
+
+/* ---------------------------------------------------------------- Progettista di tabelle */
+.table-designer .table-view .designer-check {
+    -fx-alignment: center;
+}
+.table-designer .designer-columns .table-cell {
+    -fx-font-family: "Monospaced";
+}
+
+/* ---------------------------------------------------------------- Confronto di schemi */
+.schema-compare .tree-cell {
+    -fx-font-family: "Monospaced";
+}
+.schema-compare .tree-cell.diff-added {
+    -fx-text-fill: -dc-green;
+}
+.schema-compare .tree-cell.diff-removed {
+    -fx-text-fill: -dc-red;
+}
+.schema-compare .tree-cell.diff-changed {
+    -fx-text-fill: -dc-orange-text;
+}
+.schema-compare .tree-cell.diff-same {
+    -fx-text-fill: -dc-muted;
+}
+.schema-compare .tree-view .tree-cell:filled:selected {
+    -fx-font-weight: bold;
+}
+
+/* ---------------------------------------------------------------- Ricerca nel database */
+.database-search .table-view .table-cell {
+    -fx-padding: 1 6 1 6;
+}
+
+/* ---------------------------------------------------------------- Modelli SQL */
+.sql-templates .list-cell {
+    -fx-font-family: "Monospaced";
+}
+
+/* ---------------------------------------------------------------- Calcola */
+.aggregate-panel {
+    -fx-background-color: -dc-surface;
+    -fx-border-color: -dc-border;
+    -fx-border-width: 0 0 0 1;
+}
+.aggregate-panel .aggregate-name {
+    -fx-text-fill: -dc-muted;
+}
+.aggregate-panel .aggregate-value {
+    -fx-text-fill: -dc-text;
+    -fx-font-family: "Monospaced";
+    -fx-alignment: center-right;
+}
+.aggregate-panel .aggregate-value.muted {
+    -fx-text-fill: -dc-muted;
+}
+/* Le statistiche prendono il fuoco con Tab: il segno è quello dei messaggi della barra di stato. */
+.aggregate-panel .aggregate-grid:focused {
+    -fx-border-color: -dc-focus;
+    -fx-border-width: 1.5;
+    -fx-border-insets: -3 -5 -3 -5;
+    -fx-border-radius: 5;
+}
+
+/* ---------------------------------------------------------------- Risultato come testo */
+.text-results .text-results-area {
+    -fx-font-family: "Monospaced";
+    -fx-font-size: 12px;
+}
+/* Senza margine sopra e sotto: la riga e' alta quanto il testo. */
+.text-results .text-results-area .list-cell {
+    -fx-padding: 0 8 0 8;
+}
+
+/* ---------------------------------------------------------------- Log delle query */
+.query-log .log-ok {
+    -fx-text-fill: -dc-green;
+    -fx-alignment: center;
+}
+.query-log .log-error {
+    -fx-text-fill: -dc-red;
+    -fx-alignment: center;
+}
+.query-log .table-row-cell .log-sql {
+    -fx-font-family: "Monospaced";
+}
+
+/* ---------------------------------------------------------------- Sessioni */
+.session-manager .table-view .table-cell {
+    -fx-font-family: "Monospaced";
+}

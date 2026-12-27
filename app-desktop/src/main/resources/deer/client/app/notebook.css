@@ -1,0 +1,65 @@
+/* Notebook SQL: celle SQL, di testo e di grafico. Solo variabili -dc-* del tema. */
+.notebook { -fx-background-color: -dc-canvas; }
+.notebook .nb-scroll, .notebook .nb-scroll > .viewport { -fx-background-color: -dc-canvas; }
+.notebook .nb-page { -fx-padding: 16 24 24 24; }
+.notebook .nb-title {
+    -fx-font-size: 20px;
+    -fx-font-weight: bold;
+    -fx-background-color: transparent;
+    -fx-border-color: transparent transparent -dc-border transparent;
+    -fx-text-fill: -dc-text;
+    -fx-prompt-text-fill: -dc-muted;
+}
+.notebook .nb-title:focused { -fx-border-color: transparent transparent -dc-focus transparent; }
+.notebook .nb-status { -fx-padding: 4 10 4 10; -fx-background-color: -dc-chrome; }
+
+.nb-cell {
+    -fx-background-color: -dc-bg;
+    -fx-border-color: -dc-border;
+    -fx-border-radius: 8;
+    -fx-background-radius: 8;
+    -fx-padding: 8 10 10 10;
+}
+.nb-cell.nb-selected { -fx-border-color: -dc-accent; -fx-border-width: 1.5; }
+.nb-cell-header { -fx-padding: 0 0 2 0; }
+.nb-kind {
+    -fx-text-fill: -dc-muted;
+    -fx-font-size: 11px;
+    -fx-font-weight: bold;
+    -fx-padding: 1 6 1 6;
+    -fx-background-color: -dc-surface-alt;
+    -fx-background-radius: 4;
+}
+.nb-cell .nb-tool { -fx-padding: 2 6 2 6; }
+.nb-cell .nb-invalid { -fx-border-color: -dc-deleted-text; }
+.nb-sql .sql-editor {
+    -fx-border-color: -dc-border;
+    -fx-border-radius: 4;
+}
+.nb-summary { -fx-font-size: 12px; }
+.nb-summary.nb-outdated { -fx-text-fill: -dc-amber-text; }
+.nb-error-text { -fx-text-fill: -dc-deleted-text; }
+.nb-markdown-body { -fx-padding: 2 4 2 4; }
+
+/* Markdown disegnato (MarkdownNodes). */
+.md-text { -fx-fill: -dc-text; -fx-font-size: 13px; }
+.md-h1 .md-text { -fx-font-size: 22px; -fx-font-weight: bold; }
+.md-h2 .md-text { -fx-font-size: 18px; -fx-font-weight: bold; }
+.md-h3 .md-text { -fx-font-size: 15px; -fx-font-weight: bold; }
+.md-h4 .md-text, .md-h5 .md-text, .md-h6 .md-text { -fx-font-size: 13px; -fx-font-weight: bold; }
+.md-text.md-bold { -fx-font-weight: bold; }
+.md-text.md-italic { -fx-font-style: italic; }
+.md-text.md-code { -fx-font-family: monospace; -fx-fill: -dc-keyword; }
+.md-quote { -fx-border-color: transparent transparent transparent -dc-border-strong; -fx-border-width: 0 0 0 3; -fx-padding: 0 0 0 10; }
+.md-quote .md-text { -fx-fill: -dc-muted; }
+.md-code-block {
+    -fx-background-color: -dc-surface;
+    -fx-border-color: -dc-border;
+    -fx-border-radius: 4;
+    -fx-background-radius: 4;
+    -fx-padding: 6 8 6 8;
+    -fx-font-family: monospace;
+    -fx-text-fill: -dc-text;
+}
+.md-list-mark { -fx-text-fill: -dc-muted; }
+.md-link { -fx-text-fill: -dc-link; -fx-padding: 0; }

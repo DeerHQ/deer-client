@@ -1,0 +1,10 @@
+# I punti dell'app che oggi accedono a un file dal thread JavaFX: le
+# prove dell'interfaccia falliscono per ogni punto che qui non c'è.
+# Una riga per punto: le operazioni che la prova stampa, separate da virgole e
+# senza spazi, il punto e la sua issue:
+#
+#   <operazione>[,<operazione>...] <classe#metodo> #<issue>
+#
+# Un punto corretto si toglie nella stessa pull request. Qui non stanno né
+# percorsi né contenuti. L'elenco si riempie solo con ciò che una corsa ha
+# stampato.

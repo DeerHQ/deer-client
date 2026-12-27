@@ -1,0 +1,36 @@
+/* Stile dell'esecuzione nell'editor SQL: usa solo le variabili -dc-* di light.css e dark.css. */
+
+.server-output-list .list-cell { -fx-font-family: monospace; -fx-padding: 1 6 1 6; }
+.server-output-list .list-cell.server-notice { -fx-text-fill: -dc-link; }
+.server-output-list .list-cell.server-warning { -fx-text-fill: -dc-red; }
+
+.script-summary .summary-error { -fx-text-fill: -dc-red; -fx-font-weight: bold; }
+.script-summary .summary-ok { -fx-text-fill: -dc-green; }
+.script-summary .summary-skipped { -fx-text-fill: -dc-muted; }
+.script-summary-header { -fx-padding: 6 8 6 8; -fx-font-weight: bold; }
+
+.stacked-results { -fx-background-color: -dc-bg; }
+.stacked-results .stacked-section { -fx-padding: 6 8 10 8; -fx-border-color: transparent transparent -dc-border transparent; }
+.stacked-results .stacked-title { -fx-font-weight: bold; }
+.stacked-results .stacked-meta { -fx-text-fill: -dc-muted; }
+.stacked-results .stacked-error { -fx-text-fill: -dc-red; }
+
+.detached-placeholder { -fx-padding: 24; -fx-spacing: 10; -fx-alignment: center; }
+
+.exec-toast {
+    -fx-background-color: -dc-tooltip-bg;
+    -fx-background-radius: 6;
+    -fx-padding: 10 14 10 14;
+    -fx-effect: dropshadow(gaussian, -dc-shadow, 12, 0.2, 0, 2);
+}
+.exec-toast .label { -fx-text-fill: -dc-tooltip-text; }
+.exec-toast .exec-toast-title { -fx-font-weight: bold; }
+
+.plan-compare .plan-higher { -fx-background-color: -dc-row-deleted; }
+.plan-compare .plan-lower { -fx-background-color: -dc-row-new; }
+.plan-compare .plan-different { -fx-background-color: -dc-changed; }
+.plan-compare .plan-added { -fx-background-color: -dc-row-new; -fx-font-style: italic; }
+.plan-compare .plan-removed { -fx-background-color: -dc-row-deleted; -fx-font-style: italic; }
+
+.dry-run-dialog .dry-run-count { -fx-font-size: 1.2em; -fx-font-weight: bold; }
+.repeat-dialog .repeat-stats { -fx-font-family: monospace; }

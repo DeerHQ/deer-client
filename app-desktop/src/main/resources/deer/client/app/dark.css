@@ -1,0 +1,117 @@
+/*
+ * Deer Client: tema scuro. Solo colori: le regole stanno in app.css e
+ * widgets.css e usano queste variabili. Le stesse chiavi stanno in light.css.
+ */
+.root {
+    /* Superfici: contenuto, pannelli e barre, sfondo alternativo. */
+    -dc-bg: #1e1f24;
+    -dc-surface: #1a1b1f;
+    -dc-surface-alt: #222328;
+    -dc-canvas: #141518;
+    -dc-hover: rgba(255, 255, 255, 0.06);
+    -dc-pressed: rgba(255, 255, 255, 0.11);
+    -dc-border: #2d2f36;
+    -dc-border-strong: #70737d;
+    /* La cornice della finestra (barra degli strumenti, schede, barra di stato)
+       e ciò che sta sopra una superficie: la scheda scelta, il segmento acceso. */
+    -dc-chrome: #141518;
+    -dc-raised: #2a2b32;
+    -dc-shadow-soft: rgba(0, 0, 0, 0.35);
+
+    /* Testo. */
+    -dc-text: #e4e5e9;
+    -dc-muted: #9c9ea8;
+    /* Solo per ciò che è disattivato: non arriva al contrasto del testo. */
+    -dc-faint: #5c5f68;
+    -dc-null: #9c9ea8;
+
+    /* Accento, fuoco e selezione. */
+    -dc-accent: #4263eb;
+    -dc-accent-hover: #3d5fe0;
+    -dc-accent-pressed: #3451c7;
+    -dc-accent-text: #ffffff;
+    /* Il segno del fuoco da tastiera, i collegamenti, il testo sopra i colori pieni. */
+    -dc-focus: #7b96ff;
+    -dc-link: #8ea4ff;
+    -dc-on-color: #1e1f24;
+    -dc-accent-soft: #262c48;
+    -dc-focus-ring: rgba(123, 150, 255, 0.42);
+    -dc-selection: #2c3766;
+    -dc-selection-dim: #2e3038;
+
+    /* Controlli. */
+    -dc-control: #272830;
+    -dc-input-bg: #18191d;
+    -dc-popup: #25262d;
+    -dc-popup-border: #3a3c45;
+    -dc-tooltip-bg: #373941;
+    -dc-tooltip-text: #e4e5e9;
+    -dc-scroll-thumb: rgba(255, 255, 255, 0.34);
+    -dc-scroll-thumb-hover: rgba(255, 255, 255, 0.48);
+    -dc-shadow: rgba(0, 0, 0, 0.55);
+
+    /* Griglie. */
+    -dc-row-alt: #212228;
+    -dc-grid-line: #2a2c33;
+    -dc-header-bg: #1a1b1f;
+    -dc-changed: #4b3f17;
+    -dc-row-new: #1d3423;
+    -dc-row-deleted: #3d2326;
+    -dc-deleted-text: #f07a7d;
+
+    /* Colori semantici per icone, badge e diagramma. */
+    -dc-icon: #a6a9b3;
+    -dc-green: #5fb865;
+    -dc-red: #ef7176;
+    -dc-blue: #5d9bf9;
+    -dc-purple: #b38cf2;
+    -dc-gold: #e3b341;
+    -dc-orange: #ec955c;
+    -dc-teal: #3dbdb1;
+    -dc-cyan: #4eb6dc;
+    -dc-amber: #d9a646;
+    /* Arancio e ambra usati come testo: qui gli stessi delle icone. */
+    -dc-orange-text: #ec955c;
+    -dc-amber-text: #d9a646;
+
+    /* Ambienti protetti: la striscia sull'editor, il segno nella scheda e nella barra di stato. */
+    -dc-prod: #f0625d;
+    -dc-uat: #e8a73a;
+    -dc-prod-soft: #3a2124;
+    -dc-uat-soft: #3a2e1a;
+    -dc-prod-text: #ff8a85;
+    -dc-uat-text: #f0b85a;
+
+    /* Editor SQL (anche widgets.css usa -dc-editor-bg e -dc-gutter-bg). */
+    -dc-editor-bg: #1e1f24;
+    -dc-gutter-bg: #1e1f24;
+    -dc-lineno: #91959d;
+    -dc-current-line: #24262d;
+    -dc-er-header: #2c3a55;
+    -dc-keyword: #cf8e6d;
+    -dc-string: #6aab73;
+    -dc-number: #2aacb8;
+    -dc-comment: #8d9096;
+    -dc-quoted: #c77dbb;
+    -dc-parameter: #f2777a;
+
+    /* Modena, per i controlli che non ridisegniamo. */
+    -fx-base: #272830;
+    -fx-background: #1a1b1f;
+    -fx-control-inner-background: #1e1f24;
+    -fx-control-inner-background-alt: #212228;
+    -fx-accent: #4263eb;
+    -fx-focus-color: #7b96ff;
+    -fx-faint-focus-color: rgba(123, 150, 255, 0.20);
+    -fx-selection-bar: #2c3766;
+    -fx-selection-bar-non-focused: #2e3038;
+    -fx-selection-bar-text: #e4e5e9;
+    -fx-table-cell-border-color: #2a2c33;
+    -fx-box-border: #2d2f36;
+    -fx-text-box-border: #70737d;
+    -fx-text-base-color: #e4e5e9;
+    -fx-dark-text-color: #1e1f24;
+    -fx-mid-text-color: #b4b8bf;
+    -fx-light-text-color: #e4e5e9;
+    -fx-mark-color: #c9ccd2;
+}

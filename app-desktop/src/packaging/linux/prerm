@@ -1,0 +1,43 @@
+#!/bin/sh
+# prerm del pacchetto deb di Deer Client. jpackage lo usa al posto del suo
+# (--resource-dir) e sostituisce le parole in maiuscolo con i suoi comandi.
+#
+# Come per postinst: se xdg-desktop-menu non riesce a togliere la voce di menu
+# (per esempio perché manca /usr/share/desktop-directories) la disinstallazione
+# va avanti lo stesso, e la voce si toglie a mano. Con lo script di jpackage il
+# pacchetto non si toglieva più.
+
+set -e
+
+package_type=deb
+COMMON_SCRIPTS
+DESKTOP_SCRIPTS
+LAUNCHER_AS_SERVICE_SCRIPTS
+
+remove_menu_entry ()
+{
+DESKTOP_COMMANDS_UNINSTALL
+}
+
+case "$1" in
+    remove|upgrade|deconfigure)
+        # Dentro «||» la shell non applica «set -e» alla funzione.
+        if ! remove_menu_entry; then
+            # Senza xdg-desktop-menu la voce si toglie a mano, da dove la mette.
+            for dir in /usr/local/share/applications /usr/share/applications; do
+                rm -f "$dir/APPLICATION_PACKAGE-APPLICATION_PACKAGE.desktop"
+            done
+        fi
+LAUNCHER_AS_SERVICE_COMMANDS_UNINSTALL
+    ;;
+
+    failed-upgrade)
+    ;;
+
+    *)
+        echo "prerm chiamato con un argomento sconosciuto: $1" >&2
+        exit 1
+    ;;
+esac
+
+exit 0

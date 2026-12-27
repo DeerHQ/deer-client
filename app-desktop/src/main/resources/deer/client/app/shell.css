@@ -1,0 +1,65 @@
+/* Stile del blocco shell: usa solo le variabili -dc-* di light.css e dark.css. */
+
+/* ------------------------------------------------------------ icone */
+.icon-pending { -dc-icon-color: -dc-orange; }
+.icon-tasks { -dc-icon-color: -dc-blue; }
+.icon-save-all { -dc-icon-color: -dc-icon; }
+
+/* ------------------------------------------- attività in background */
+.tasks-status { -fx-cursor: hand; }
+.tasks-status .progress-indicator { -fx-progress-color: -dc-accent; }
+.main-toolbar .tasks-button.tasks-active { -fx-text-fill: -dc-link; -fx-font-weight: bold; }
+/* L'icona usa il colore dei collegamenti: nel tema scuro l'accento non stacca 3:1 sotto il velo del passaggio. */
+.main-toolbar .tasks-button.tasks-active .icon { -dc-icon-color: -dc-link; }
+/* Sotto il mouse il colore dei collegamenti non arriva a 4,5:1 sul velo: resta il grassetto. */
+.main-toolbar .tasks-button.tasks-active:hover, .main-toolbar .tasks-button.tasks-active:armed { -fx-text-fill: -dc-text; }
+.tasks-window { -fx-background-color: -dc-bg; }
+.tasks-list { -fx-background-color: transparent; }
+.task-row { -fx-padding: 4 2 4 2; }
+.task-title { -fx-text-fill: -dc-text; -fx-font-weight: bold; }
+.task-detail { -fx-text-fill: -dc-muted; -fx-font-size: 12px; }
+.task-detail.task-failed { -fx-text-fill: -dc-red; }
+.task-detail.task-done { -fx-text-fill: -dc-green; }
+
+/* ---------------------------------------------- palette e scorciatoie */
+.palette-key { -fx-text-fill: -dc-muted; -fx-font-size: 12px; }
+.palette-root .list-cell:filled:selected .palette-key { -fx-text-fill: -dc-accent-text; }
+/* Il nome del comando è un'etichetta dentro la riga: sulla riga scelta, piena, prende il colore del testo sull'accento. */
+.palette-root .list-cell:filled:selected .label { -fx-text-fill: -dc-accent-text; }
+.shortcuts-window { -fx-background-color: -dc-bg; }
+.shortcuts-top { -fx-padding: 10; }
+.shortcuts-top .text-field { -fx-font-size: 14px; -fx-padding: 7 10 7 10; }
+
+/* ------------------------------------------------------- preferenze */
+.prefs-page { -fx-padding: 14 12 12 12; }
+.prefs-hint { -fx-text-fill: -dc-muted; -fx-font-size: 12px; }
+.prefs-pages { -fx-background-color: -dc-surface; }
+/* Larga quanto il nome più lungo, in tutte le lingue, con la sua icona. */
+.prefs-sections { -fx-pref-width: 210; -fx-min-width: 210; }
+
+/* ---------------------------------------------------------- script */
+.scripts-pane { -fx-background-color: -dc-surface; }
+.scripts-toolbar { -fx-padding: 3 6 3 8; }
+.scripts-folder { -fx-text-fill: -dc-muted; -fx-font-size: 12px; -fx-font-weight: bold; }
+.scripts-pane > .label.nav-message { -fx-padding: 12; }
+
+/* ----------------------------------------------------- suggerimenti */
+.tip-text { -fx-text-fill: -dc-text; -fx-font-size: 14px; -fx-line-spacing: 3; }
+
+/* Stato Git degli script. */
+.git-mark {
+    -fx-font-size: 10px;
+    -fx-font-weight: bold;
+}
+.git-mark.git-modified {
+    -fx-text-fill: -dc-amber-text;
+}
+.git-mark.git-added {
+    -fx-text-fill: -dc-green;
+}
+.git-mark.git-untracked {
+    -fx-text-fill: -dc-muted;
+}
+.git-mark.git-deleted {
+    -fx-text-fill: -dc-red;
+}

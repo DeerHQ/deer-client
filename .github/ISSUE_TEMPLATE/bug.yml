@@ -1,0 +1,43 @@
+name: Bug
+description: Qualcosa non funziona / Something does not work
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Scrivi in italiano o in inglese. **Togli password, indirizzi di server e dati veri** da testo, log e immagini.
+        Write in Italian or English. **Remove passwords, server addresses and real data** from text, logs and images.
+  - type: textarea
+    id: steps
+    attributes:
+      label: Come si riproduce / How to reproduce
+      placeholder: |
+        1.
+        2.
+        3.
+    validations:
+      required: true
+  - type: textarea
+    id: result
+    attributes:
+      label: Che cosa succede e che cosa ti aspettavi / What happens and what you expected
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Versione di Deer Client / Deer Client version
+    validations:
+      required: true
+  - type: input
+    id: system
+    attributes:
+      label: Sistema operativo e processore / Operating system and CPU
+      placeholder: Windows 11 x64
+    validations:
+      required: true
+  - type: input
+    id: database
+    attributes:
+      label: Database e versione, se c'entra / Database and version, if relevant
+      placeholder: PostgreSQL 17

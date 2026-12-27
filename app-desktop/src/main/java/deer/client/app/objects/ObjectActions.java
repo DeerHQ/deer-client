@@ -1,0 +1,332 @@
+package deer.client.app.objects;
+
+import deer.client.app.AppContext;
+import deer.client.app.Fx;
+import deer.client.app.I18n;
+import deer.client.app.save.WriteBehind;
+import deer.client.core.ConnectionProfile;
+import deer.client.db.DatabaseException;
+import deer.client.db.DatabasePlugin;
+import deer.client.db.IndexDef;
+import deer.client.db.MetaKind;
+import deer.client.db.MetaNode;
+import deer.client.db.TableInfo;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.concurrent.CompletableFuture;
+import java.util.function.Consumer;
+import javafx.beans.Observable;
+import javafx.scene.control.ButtonType;
+import javafx.scene.control.CheckBox;
+import javafx.scene.control.Dialog;
+import javafx.scene.control.Label;
+import javafx.scene.control.ScrollPane;
+import javafx.scene.control.TextArea;
+import javafx.scene.control.TextField;
+import javafx.scene.layout.GridPane;
+import javafx.scene.layout.Priority;
+import javafx.scene.layout.VBox;
+
+/**
+ * Le azioni del navigator che cambiano il database: crea schema, vista,
+ * indice e sequenza; rinomina, elimina e svuota. Ognuna apre una
+ * {@link SqlActionDialog} con l'anteprima dell'SQL nel dialetto del plugin.
+ * Qui c'è anche la finestra dei filtri di una connessione.
+ */
+public final class ObjectActions {
+    private ObjectActions() {}
+
+    /** Il plugin del profilo. */
+    static DatabasePlugin plugin(AppContext app, ConnectionProfile profile) {
+        return app.plugins().byId(profile.driverId()).orElseThrow(() -> new IllegalStateException(
+                I18n.t("objects.noPlugin", profile.driverId())));
+    }
+
+    /** Lo schema in cui creare: lo schema se c'è, altrimenti il catalogo (il database fa da schema). */
+    static String container(String catalog, String schema) {
+        return schema != null && !schema.isEmpty() ? schema : catalog;
+    }
+
+    // ------------------------------------------------------------- crea
+
+    /** Crea uno schema (un database, per i motori in cui il database fa da schema). */
+    public static void createSchema(AppContext app, ConnectionProfile profile, Consumer<String> openInEditor,
+            Runnable done) {
+        DatabasePlugin plugin = plugin(app, profile);
+        TextField name = new TextField();
+        name.setPromptText(I18n.t("objects.name"));
+        GridPane form = form();
+        row(form, 0, I18n.t("objects.name"), name);
+        SqlActionDialog.show(app, profile, new SqlActionDialog.Request(I18n.t("objects.createSchema"),
+                I18n.t("objects.createSchemaHeader", profile.name()), form,
+                () -> name.getText().isBlank() ? "" : plugin.createSchemaSql(name.getText().strip()),
+                List.of(name.textProperty())), openInEditor, done);
+    }
+
+    /** Crea una vista nello schema, dalla query scritta. */
+    public static void createView(AppContext app, ConnectionProfile profile, String catalog, String schema,
+            Consumer<String> openInEditor, Runnable done) {
+        DatabasePlugin plugin = plugin(app, profile);
+        TextField name = new TextField();
+        TextArea query = new TextArea("SELECT ");
+        query.getStyleClass().add("mono");
+        query.setPrefRowCount(6);
+        GridPane form = form();
+        row(form, 0, I18n.t("objects.name"), name);
+        row(form, 1, I18n.t("objects.query"), query);
+        String in = container(catalog, schema);
+        SqlActionDialog.show(app, profile, new SqlActionDialog.Request(I18n.t("objects.createView"),
+                I18n.t("objects.createIn", in == null ? profile.name() : in), form,
+                () -> name.getText().isBlank() ? "" : plugin.createViewSql(in, name.getText().strip(),
+                        query.getText()), List.of(name.textProperty(), query.textProperty())), openInEditor, done);
+    }
+
+    /** Crea una sequenza nello schema. */
+    public static void createSequence(AppContext app, ConnectionProfile profile, String catalog, String schema,
+            Consumer<String> openInEditor, Runnable done) {
+        DatabasePlugin plugin = plugin(app, profile);
+        TextField name = new TextField();
+        TextField start = new TextField("1");
+        TextField step = new TextField("1");
+        GridPane form = form();
+        row(form, 0, I18n.t("objects.name"), name);
+        row(form, 1, I18n.t("objects.sequenceStart"), start);
+        row(form, 2, I18n.t("objects.sequenceStep"), step);
+        String in = container(catalog, schema);
+        SqlActionDialog.show(app, profile, new SqlActionDialog.Request(I18n.t("objects.createSequence"),
+                I18n.t("objects.createIn", in == null ? profile.name() : in), form, () -> {
+                    if (name.getText().isBlank()) {
+                        return "";
+                    }
+                    return plugin.createSequenceSql(in, name.getText().strip(), number(start.getText(), 1),
+                            number(step.getText(), 1));
+                }, List.of(name.textProperty(), start.textProperty(), step.textProperty())), openInEditor, done);
+    }
+
+    /** Crea un indice sulla tabella: legge le colonne e le propone da scegliere. */
+    public static void createIndex(AppContext app, ConnectionProfile profile, MetaNode table,
+            Consumer<String> openInEditor, Runnable done) {
+        Fx.on(tableInfo(app, profile, table), info -> createIndex(app, profile, info, openInEditor, done),
+                e -> Fx.error(I18n.t("objects.createIndex"), e));
+    }
+
+    private static void createIndex(AppContext app, ConnectionProfile profile, TableInfo info,
+            Consumer<String> openInEditor, Runnable done) {
+        DatabasePlugin plugin = plugin(app, profile);
+        TextField name = new TextField();
+        CheckBox unique = new CheckBox(I18n.t("objects.unique"));
+        List<CheckBox> columns = new ArrayList<>();
+        List<String> chosen = new ArrayList<>();
+        VBox columnBox = new VBox(4);
+        String[] proposed = {""};
+        for (var c : info.columns()) {
+            CheckBox box = new CheckBox(c.name());
+            box.setMnemonicParsing(false);
+            box.selectedProperty().addListener((o, a, b) -> {
+                if (b) {
+                    chosen.add(c.name());
+                } else {
+                    chosen.remove(c.name());
+                }
+                // Il nome proposto segue le colonne finché l'utente non lo cambia a mano.
+                if (name.getText().isBlank() || name.getText().equals(proposed[0])) {
+                    proposed[0] = chosen.isEmpty() ? "" : info.table().name() + "_" + String.join("_", chosen);
+                    name.setText(proposed[0]);
+                }
+            });
+            columns.add(box);
+            columnBox.getChildren().add(box);
+        }
+        ScrollPane scroll = new ScrollPane(columnBox);
+        scroll.setPrefViewportHeight(Math.min(160, 24.0 * Math.max(1, columns.size())));
+        scroll.setFitToWidth(true);
+        GridPane form = form();
+        row(form, 0, I18n.t("objects.name"), name);
+        row(form, 1, "", unique);
+        row(form, 2, I18n.t("object.columns"), scroll);
+        List<Observable> deps = new ArrayList<>(List.of(name.textProperty(), unique.selectedProperty()));
+        columns.forEach(c -> deps.add(c.selectedProperty()));
+        SqlActionDialog.show(app, profile, new SqlActionDialog.Request(I18n.t("objects.createIndex"),
+                I18n.t("objects.createIndexHeader", info.table().qualifiedName()), form, () -> {
+                    if (name.getText().isBlank() || chosen.isEmpty()) {
+                        return "";
+                    }
+                    return plugin.createIndexSql(info.table(), new IndexDef(name.getText().strip(),
+                            unique.isSelected(), chosen));
+                }, deps), openInEditor, done);
+    }
+
+    // ---------------------------------------------- rinomina, elimina, svuota
+
+    /** Rinomina l'oggetto. */
+    public static void rename(AppContext app, ConnectionProfile profile, MetaNode node, Consumer<String> openInEditor,
+            Runnable done) {
+        DatabasePlugin plugin = plugin(app, profile);
+        TextField name = new TextField(node.name());
+        GridPane form = form();
+        row(form, 0, I18n.t("objects.newName"), name);
+        SqlActionDialog.show(app, profile, new SqlActionDialog.Request(I18n.t("objects.rename"),
+                I18n.t("objects.renameHeader", node.qualifiedName()), form,
+                () -> name.getText().isBlank() || name.getText().strip().equals(node.name()) ? ""
+                        : plugin.renameSql(node, name.getText().strip()), List.of(name.textProperty())),
+                openInEditor, done);
+    }
+
+    /** Elimina gli oggetti, con {@code CASCADE} facoltativo se il dialetto lo ha. */
+    public static void drop(AppContext app, ConnectionProfile profile, List<MetaNode> nodes,
+            Consumer<String> openInEditor, Runnable done) {
+        DatabasePlugin plugin = plugin(app, profile);
+        CheckBox cascade = new CheckBox(I18n.t("objects.cascade"));
+        Label warning = new Label(I18n.t("objects.dropWarning"));
+        warning.getStyleClass().add("object-warning");
+        warning.setWrapText(true);
+        VBox form = new VBox(8, warning);
+        if (plugin.supportsDropCascade() && nodes.stream().anyMatch(n -> n.kind() != MetaKind.COLUMN)) {
+            form.getChildren().add(cascade);
+        }
+        SqlActionDialog.show(app, profile, new SqlActionDialog.Request(I18n.t("objects.drop"),
+                I18n.t("objects.dropHeader", nodes.size() == 1 ? shownName(nodes.getFirst())
+                        : I18n.t("objects.count", nodes.size())), form,
+                () -> String.join("\n", nodes.stream().map(n -> dropSql(plugin, n, cascade.isSelected())).toList()),
+                List.of(cascade.selectedProperty())), openInEditor, done);
+    }
+
+    /** Il nome da mostrare: una colonna ha davanti la sua tabella. */
+    private static String shownName(MetaNode node) {
+        return node.kind() == MetaKind.COLUMN && node.table() != null ? tableOf(node).qualifiedName() + "."
+                + node.name() : node.qualifiedName();
+    }
+
+    private static MetaNode tableOf(MetaNode column) {
+        return new MetaNode(MetaKind.TABLE, column.table(), column.catalog(), column.schema(), null, null, "", false);
+    }
+
+    /** L'istruzione che elimina l'oggetto: una colonna si toglie dalla sua tabella. */
+    static String dropSql(DatabasePlugin plugin, MetaNode node, boolean cascade) {
+        return node.kind() == MetaKind.COLUMN && node.table() != null
+                ? plugin.dropColumnSql(tableOf(node), node.name()) : plugin.dropSql(node, cascade);
+    }
+
+    /** Svuota le tabelle. */
+    public static void truncate(AppContext app, ConnectionProfile profile, List<MetaNode> tables,
+            Consumer<String> openInEditor, Runnable done) {
+        DatabasePlugin plugin = plugin(app, profile);
+        Label warning = new Label(I18n.t("objects.truncateWarning"));
+        warning.getStyleClass().add("object-warning");
+        warning.setWrapText(true);
+        SqlActionDialog.show(app, profile, new SqlActionDialog.Request(I18n.t("objects.truncate"),
+                I18n.t("objects.truncateHeader", tables.size() == 1 ? tables.getFirst().qualifiedName()
+                        : I18n.t("objects.count", tables.size())), new VBox(warning),
+                () -> String.join("\n", tables.stream().map(plugin::truncateSql).toList()), List.of()),
+                openInEditor, done);
+    }
+
+    // ------------------------------------------------------------ filtri
+
+    /**
+     * Modifica il filtro di schemi e tabelle della connessione e lo salva.
+     *
+     * @param done chiamato dopo il salvataggio, per ricaricare l'albero
+     */
+    public static void editFilter(NavigatorStore store, WriteBehind writes, ConnectionProfile profile,
+            Runnable done) {
+        ConnectionFilter current = store.filter(profile.id());
+        TextField inSchemas = new TextField(current.includeSchemas());
+        TextField outSchemas = new TextField(current.excludeSchemas());
+        TextField inTables = new TextField(current.includeTables());
+        TextField outTables = new TextField(current.excludeTables());
+        for (TextField f : List.of(inSchemas, outSchemas, inTables, outTables)) {
+            f.setPromptText(I18n.t("objects.filterPrompt"));
+            f.setPrefColumnCount(28);
+        }
+        GridPane form = form();
+        row(form, 0, I18n.t("objects.filterIncludeSchemas"), inSchemas);
+        row(form, 1, I18n.t("objects.filterExcludeSchemas"), outSchemas);
+        row(form, 2, I18n.t("objects.filterIncludeTables"), inTables);
+        row(form, 3, I18n.t("objects.filterExcludeTables"), outTables);
+        Label help = new Label(I18n.t("objects.filterHelp"));
+        help.getStyleClass().add("muted");
+        help.setWrapText(true);
+        // Senza, la finestra si allarga quanto il testo su una riga sola e OK esce dallo schermo.
+        help.setPrefWidth(480);
+        Dialog<ButtonType> dialog = new Dialog<>();
+        dialog.initOwner(Fx.owner());
+        dialog.setTitle(I18n.t("objects.filterTitle"));
+        dialog.setHeaderText(I18n.t("objects.filterHeader", profile.name()));
+        dialog.getDialogPane().setContent(new VBox(10, form, help));
+        ButtonType clear = new ButtonType(I18n.t("objects.filterClear"), javafx.scene.control.ButtonBar.ButtonData.LEFT);
+        dialog.getDialogPane().getButtonTypes().addAll(clear, ButtonType.OK, ButtonType.CANCEL);
+        dialog.showAndWait().ifPresent(b -> {
+            ConnectionFilter filter;
+            if (b == clear) {
+                filter = ConnectionFilter.NONE;
+            } else if (b == ButtonType.OK) {
+                filter = new ConnectionFilter(inSchemas.getText(), outSchemas.getText(), inTables.getText(),
+                        outTables.getText());
+            } else {
+                return;
+            }
+            // Il filtro vale subito; il file si scrive fuori dal thread JavaFX.
+            Fx.on(store.setFilterLater(writes, profile.id(), filter), x -> { },
+                    e -> Fx.error(I18n.t("objects.filterTitle"), e));
+            done.run();
+        });
+    }
+
+    // ------------------------------------------------------------ aiuti
+
+    /** Le informazioni di una tabella dalla connessione dei metadati. */
+    static CompletableFuture<TableInfo> tableInfo(AppContext app, ConnectionProfile profile, MetaNode table) {
+        return app.sessions().connect(profile).thenCompose(s -> {
+            try {
+                return s.metadata().tableInfo(table);
+            } catch (DatabaseException e) {
+                return CompletableFuture.failedFuture(e);
+            }
+        });
+    }
+
+    private static long number(String text, long fallback) {
+        try {
+            return Long.parseLong(text.strip());
+        } catch (NumberFormatException e) {
+            return fallback;
+        }
+    }
+
+    private static GridPane form() {
+        GridPane grid = new GridPane();
+        grid.setHgap(10);
+        grid.setVgap(8);
+        grid.getStyleClass().add("object-form");
+        return grid;
+    }
+
+    private static void row(GridPane grid, int row, String label, javafx.scene.Node field) {
+        Label l = new Label(label);
+        l.getStyleClass().add("object-form-label");
+        grid.add(l, 0, row);
+        grid.add(field, 1, row);
+        GridPane.setHgrow(field, Priority.ALWAYS);
+    }
+
+    /** Vero se il tipo di oggetto si può rinominare dal navigator. */
+    public static boolean renamable(MetaKind kind) {
+        return switch (kind) {
+            case TABLE, VIEW, MATERIALIZED_VIEW, INDEX, SEQUENCE, SCHEMA, COLUMN, PROCEDURE, FUNCTION -> true;
+            default -> false;
+        };
+    }
+
+    /** Vero se il tipo di oggetto si può eliminare dal navigator. */
+    public static boolean droppable(MetaKind kind) {
+        return !DatabasePlugin.objectKeyword(kind).isEmpty() && kind != MetaKind.CATALOG
+                && kind != MetaKind.SYSTEM_TABLE;
+    }
+
+    /** Vero anche per la colonna di una tabella; quelle di una vista non si eliminano da sole. */
+    public static boolean droppable(MetaNode node, MetaNode owner) {
+        return droppable(node.kind()) || node.kind() == MetaKind.COLUMN && node.table() != null
+                && owner.kind() == MetaKind.TABLE;
+    }
+}

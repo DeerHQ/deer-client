@@ -1,0 +1,32 @@
+package deer.client.driver.oracle;
+
+import deer.client.core.Explanation;
+
+/** Gli errori di Oracle; quelli di un tnsnames.ora sono in {@link TnsProblem}. */
+enum OracleProblem implements Explanation.Code {
+    NO_RENAME("Oracle non rinomina utenti e ruoli: creane uno nuovo."),
+    QUOTE_IN_PASSWORD("Una password di Oracle non può contenere le virgolette doppie."),
+    LONG_BINARY("Un binario di {0} byte non sta in un letterale di Oracle, che si ferma a 2000."),
+    INDEX_REQUIRED("ALTER INDEX … REBUILD vuole un indice."),
+    BAD_SESSION_ID("Identificatore di sessione Oracle non valido: {0} (atteso sid,serial#)"),
+    SOURCE_NO_ORIGINAL("Non riesco a leggere la definizione attuale di «{0}» (permessi?): senza una copia da "
+            + "rimettere non la tolgo."),
+    SOURCE_OTHER("Il testo deve cominciare con CREATE MATERIALIZED VIEW {0}: non tocco nulla. Per una vista nuova "
+            + "apri il testo nell'editor SQL.");
+
+    private final String italian;
+
+    OracleProblem(String italian) {
+        this.italian = italian;
+    }
+
+    @Override
+    public String italian() {
+        return italian;
+    }
+
+    @Override
+    public String group() {
+        return "oracle";
+    }
+}

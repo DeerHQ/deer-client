@@ -1,0 +1,3877 @@
+package deer.client.app.editor;
+
+import deer.client.app.ExplanationTexts;
+import deer.client.app.AppContext;
+import deer.client.app.Fx;
+import deer.client.app.I18n;
+import deer.client.app.UnsavedTabs;
+import deer.client.app.PerfFrames;
+import deer.client.app.PluginNames;
+import deer.client.app.objects.SqlActionDialog;
+import deer.client.app.shell.FileDialogs;
+import deer.client.app.sqleditor.BlockComment;
+import deer.client.app.sqleditor.BracketMatcher;
+import deer.client.app.sqleditor.CountQuery;
+import deer.client.app.sqleditor.ErrorLocator;
+import deer.client.app.sqleditor.IdentifierAt;
+import deer.client.app.sqleditor.MultiEdit;
+import deer.client.app.sqleditor.PlanTree;
+import deer.client.app.sqleditor.ScriptOutline;
+import deer.client.app.sqleditor.ScriptFormatter;
+import deer.client.app.sqleditor.ScriptVariables;
+import deer.client.app.transfer.ExportTask;
+import deer.client.app.ui.A11y;
+import deer.client.app.ui.Icon;
+import deer.client.app.ui.Icons;
+import deer.client.app.ui.JavaFxTexts;
+import deer.client.app.ui.KeyText;
+import deer.client.app.ui.LateNodes;
+import deer.client.app.ui.PlainCodeArea;
+import deer.client.app.widgets.CompletionItem;
+import deer.client.app.widgets.CompletionPopup;
+import deer.client.app.widgets.FindReplaceBar;
+import deer.client.core.ConnectionProfile;
+import deer.client.core.perf.PerfTrace;
+import deer.client.core.perf.Phase;
+import deer.client.db.ColumnInfo;
+import deer.client.db.DatabaseException;
+import deer.client.db.DatabasePlugin;
+import deer.client.db.ExecutionResult;
+import deer.client.db.MetaKind;
+import deer.client.db.MetaNode;
+import deer.client.engine.ConfirmationRequiredException;
+import deer.client.engine.DataChange;
+import deer.client.engine.DatabaseSession;
+import deer.client.engine.ExecutionOptions;
+import deer.client.sql.ScriptModel;
+import deer.client.sql.SqlFlavor;
+import deer.client.sql.SqlScriptSplitter;
+import deer.client.sql.SqlStatement;
+import deer.client.sql.StatementKind;
+import deer.client.sqltools.ColumnRef;
+import deer.client.sqltools.Completion;
+import deer.client.sqltools.ParamValue;
+import deer.client.sqltools.SqlCompleter;
+import deer.client.sqltools.SqlFormatter;
+import deer.client.sqltools.TableRef;
+import deer.client.transfer.ExportFormat;
+import java.io.IOException;
+import java.nio.file.Path;
+import java.time.Duration;
+import java.time.LocalTime;
+import java.time.format.DateTimeFormatter;
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.HashMap;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Objects;
+import java.util.Optional;
+import java.util.concurrent.CompletableFuture;
+import java.util.function.BiConsumer;
+import java.util.function.IntFunction;
+import javafx.application.Platform;
+import javafx.animation.KeyFrame;
+import javafx.animation.Timeline;
+import javafx.beans.property.BooleanProperty;
+import javafx.beans.property.ReadOnlyStringWrapper;
+import javafx.beans.property.SimpleBooleanProperty;
+import javafx.collections.FXCollections;
+import javafx.geometry.Orientation;
+import javafx.geometry.Point2D;
+import javafx.geometry.Pos;
+import javafx.scene.Node;
+import javafx.scene.control.Button;
+import javafx.scene.control.ChoiceDialog;
+import javafx.scene.control.ComboBox;
+import javafx.scene.control.ContextMenu;
+import javafx.scene.control.IndexRange;
+import javafx.scene.control.Label;
+import javafx.scene.control.ListCell;
+import javafx.scene.control.ListView;
+import javafx.scene.control.Menu;
+import javafx.scene.control.MenuItem;
+import javafx.scene.control.SeparatorMenuItem;
+import javafx.scene.control.SplitPane;
+import javafx.scene.control.Tab;
+import javafx.scene.control.TabPane;
+import javafx.scene.control.TextArea;
+import javafx.scene.control.TextInputDialog;
+import javafx.scene.control.ToggleButton;
+import javafx.scene.control.ToolBar;
+import javafx.scene.control.Tooltip;
+import javafx.scene.control.TreeItem;
+import javafx.scene.control.TreeTableColumn;
+import javafx.scene.control.TreeTableView;
+import javafx.scene.input.KeyCode;
+import javafx.scene.input.KeyCombination;
+import javafx.scene.input.KeyEvent;
+import javafx.scene.input.MouseButton;
+import javafx.scene.input.MouseEvent;
+import javafx.scene.layout.BorderPane;
+import javafx.scene.layout.HBox;
+import javafx.scene.layout.Priority;
+import javafx.scene.layout.Region;
+import javafx.scene.layout.StackPane;
+import javafx.scene.layout.VBox;
+import javafx.stage.FileChooser;
+import javafx.stage.Popup;
+import javafx.util.StringConverter;
+import org.fxmisc.flowless.VirtualizedScrollPane;
+import org.fxmisc.richtext.CharacterHit;
+import org.fxmisc.richtext.CodeArea;
+import org.fxmisc.richtext.LineNumberFactory;
+import org.fxmisc.richtext.event.MouseOverTextEvent;
+import org.fxmisc.richtext.model.StyleSpans;
+import org.fxmisc.richtext.model.StyleSpansBuilder;
+import org.fxmisc.richtext.model.TwoDimensional;
+
+/**
+ * Un editor SQL legato a una connessione: testo con evidenziazione, numeri
+ * di riga e parentesi corrispondenti, autocompletamento dai metadati (anche
+ * dei JOIN dalle chiavi esterne), formattazione, trova e sostituisci,
+ * esecuzione dell'istruzione corrente, della selezione, dello script o dal
+ * cursore in poi, con un risultato per istruzione, parametri e variabili
+ * ({@code @set}), piano di esecuzione come testo e come albero, conteggio
+ * delle righe, export, schema attivo, struttura dello script, errore
+ * evidenziato sull'istruzione, salvataggio automatico, output e controllo della
+ * transazione. Ogni query gira sul thread della sessione: l'interfaccia non si
+ * blocca mai.
+ */
+public final class SqlEditorTab extends Tab implements UnsavedTabs.Item, deer.client.app.SessionManager.EditorOwner {
+    private static final DateTimeFormatter TIME = DateTimeFormatter.ofPattern("HH:mm:ss");
+    private static final String BRACKET = "sql-bracket";
+    private static final String BRACKET_BAD = "sql-bracket-unmatched";
+    private static final int HOVER_MAX_COLUMNS = 40;
+    /** Ogni quanto si aggiorna ciò che si vede di uno script in corso. */
+    private static final int PROGRESS_MILLIS = 100;
+    /** Caratteri di Output che si tengono: oltre, escono le righe più vecchie. */
+    private static final int MAX_OUTPUT = 1_000_000;
+
+    /** Dove va il risultato di un'esecuzione. */
+    private enum Target {
+        /** Il primo risultato nella scheda fissa, gli altri in schede che la prossima esecuzione toglie. */
+        REPLACE,
+        /** Ogni risultato in una scheda nuova, che resta. */
+        NEW_TAB
+    }
+
+    /** Un'istruzione da eseguire, con i valori delle variabili che usa. */
+    private record Prepared(SqlStatement statement, ScriptParameters.Statement parameters,
+            deer.client.app.sqleditor.ScriptCommands.ExportTarget export) {}
+
+    private final AppContext app;
+    private final PlainCodeArea area = new PlainCodeArea();
+    private final CodeArea code = A11y.name(deer.client.app.QuietCaret.install(area), I18n.t("access.sqlCode"));
+    private final FindReplaceBar findBar = new FindReplaceBar(code);
+    /** L'assistente nell'editor: {@code -- @ai} e «Correggi con l'AI». */
+    private deer.client.app.ai.EditorAi ai;
+    private final CompletionPopup completion = new CompletionPopup(code);
+    private final ComboBox<ConnectionProfile> connection = new ComboBox<>();
+    private final ComboBox<String> schemaBox = new ComboBox<>();
+    /** La griglia principale, costruita dopo che la scheda è a schermo o al primo che la chiede. */
+    private final deer.client.app.ui.Lazy<ResultsView> results = new deer.client.app.ui.Lazy<>(this::buildResults);
+    private final java.util.function.Consumer<String> sessionsListener = id -> refreshState();
+    /** La transazione cambiata da questa scheda o da un'altra della stessa connessione. */
+    private final java.util.function.BiConsumer<DatabaseSession, DatabaseSession.TransactionChange>
+            transactionListener = (session, change) -> {
+                if (openSession().filter(s -> s == session).isPresent()) {
+                    refreshTransaction();
+                }
+            };
+    private final TextArea output = Fx.noIdleCaret(A11y.name(new TextArea(), I18n.t("access.editorOutput")));
+    private int outputLength;
+    /** Righe di Output non ancora scritte. TextArea a ogni aggiunta rimisura tutto il testo: più è lungo, più di rado. */
+    private final StringBuilder outputWaiting = new StringBuilder();
+    private final deer.client.app.ui.Paced outputPace = new deer.client.app.ui.Paced(this::writeOutput,
+            () -> Math.max(PROGRESS_MILLIS, outputLength / 300.0));
+    /**
+     * Ciò che si vede di uno script in corso: l'esito e lo stato della transazione. A ogni
+     * istruzione costava più dell'istruzione, e in uno script di migliaia non lo segue nessuno.
+     */
+    private final deer.client.app.ui.Paced progress = new deer.client.app.ui.Paced(this::showProgress,
+            () -> PROGRESS_MILLIS);
+    private String progressMessage;
+    private Runnable progressError;
+    private boolean progressState;
+    private final PlanTextView plan = new PlanTextView();
+    private final TreeTableView<PlanTree.Node> planTree = A11y.name(
+            JavaFxTexts.placeholder(new TreeTableView<>()), I18n.t("access.planTree"));
+    private final TabPane bottom = new TabPane();
+    /** Il posto dei risultati: c'è dal primo fotogramma, {@link #bottom} ci entra dopo ({@link #mountLater}). */
+    private final StackPane resultsHolder = new StackPane();
+    /** Vero quando la griglia principale è nella sua scheda. */
+    private boolean gridMounted;
+    /** Vero mentre un passo di {@link #mountStep} aspetta il suo fotogramma. */
+    private boolean mounting;
+    private final Tab resultsTab;
+    private final Tab outputTab;
+    private final Tab planTab;
+    private final List<Tab> extraResults = new ArrayList<>();
+    private final Label environment = new Label();
+    private final Label txState = new Label();
+    private final Label status = new Label();
+    /** Oltre questa lunghezza l'editor non colora e lo schema non elenca le istruzioni. */
+    public static final int LARGE_TEXT = 2_000_000;
+    /** Detto all'utente quando lo script è troppo lungo per colori e schema. */
+    private final Label largeNote = new Label();
+    private final Button run = new Button();
+    // Accanto a Esegui: apre l'assistente AI su questo editor.
+    private final Button aiButton = new Button();
+    private final Button runScript = new Button();
+    private final Button cancel = new Button();
+    /**
+     * Dopo quanto tempo dall'«Annulla», se l'istruzione gira ancora, l'editor
+     * offre di chiudere la connessione. Gli annullamenti misurati sui
+     * motori veri finiscono in meno di un secondo: oltre questo tempo il
+     * driver o il server non stanno ascoltando.
+     */
+    static final java.time.Duration FORCE_CLOSE_AFTER = java.time.Duration.ofMillis(
+            Long.getLong("deer.client.forceCloseAfterMs", 5000));
+    /** Compare solo quando l'annullamento non è bastato. */
+    private final Button forceClose = new Button();
+    private final javafx.animation.PauseTransition forceCloseOffer = new javafx.animation.PauseTransition(
+            javafx.util.Duration.millis(FORCE_CLOSE_AFTER.toMillis()));
+    private final Button explain = new Button();
+    private final Button format = new Button();
+    private final Button commit = new Button("Commit");
+    private final Button rollback = new Button("Rollback");
+    private final ToggleButton autoCommit = new ToggleButton("Auto-commit");
+    private final ToggleButton outlineToggle = new ToggleButton();
+    private final javafx.beans.property.ReadOnlyBooleanWrapper running =
+            new javafx.beans.property.ReadOnlyBooleanWrapper(false);
+    private final BorderPane root = new BorderPane();
+    /** La simulazione della connessione: interruttore, banner ed esecuzione nel mondo simulato. */
+    private deer.client.app.simulation.EditorSimulation simulation;
+    private final SplitPane split = new SplitPane();
+    private final SplitPane editorSplit = new SplitPane();
+    private final ListView<ScriptOutline.Entry> outline = A11y.name(new ListView<>(), I18n.t("access.outline"));
+    private final Map<String, ParametersDialog.Remembered> parameterMemory = new HashMap<>();
+    private final ScriptVariables variables = new ScriptVariables();
+    private final Popup hover = new Popup();
+    private SqlCompleter completer = new SqlCompleter();
+    private String completerDialect;
+    private CatalogCache catalog;
+    /** Vero dopo un DDL in una transazione non ancora confermata o annullata. */
+    private volatile boolean ddlInTransaction;
+    private boolean schemaChoicesRequested;
+    private boolean updatingSchemaBox;
+    private String activeSchema;
+    private ResultsView lastShown;
+    /** Il file della scheda e le scritture chieste, che girano fuori dal thread JavaFX. */
+    private final ScriptSaving saving;
+    /** «Il file è cambiato da fuori», sopra l'editor: non interrompe chi scrive. */
+    private final Label externalText = new Label();
+    private final HBox externalBanner = new HBox(10);
+    /** Vero se l'avviso dice che il file è cambiato da fuori: dopo una rinomina vale ancora. */
+    private boolean externalChanged;
+    /** Fra le proprietà di una console: non ha un file e chiudendola non si chiede di salvarla. */
+    public static final String CONSOLE = "deer.console";
+    /** In coda al titolo di una scheda con modifiche non salvate. */
+    public static final String UNSAVED_MARK = " •";
+    private String baseTitle;
+    private boolean closed;
+    private boolean dirty;
+    private java.util.function.Function<FileChooser, java.io.File> saveDialog =
+            chooser -> FileDialogs.save(FileDialogs.Kind.SCRIPT, chooser, Fx.owner());
+    /** Il testo lungo che sta ancora entrando nell'area, a pezzi; {@code null} se è tutto dentro. */
+    private ProgressiveLoad load;
+    /** Gli a capo del testo aperto, se l'editor non li conserva da sé; altrimenti {@code null}. */
+    private LineEndings endings;
+    /** Gli a capo prima e dopo ogni incolla: annulla e ripeti li ritrovano. */
+    private final EndingsHistory pastes = new EndingsHistory();
+    private volatile boolean scriptCancelled;
+    /** La lettura di un {@code @include} o l'apertura di un {@code @export} che l'esecuzione aspetta. */
+    private java.util.concurrent.CompletableFuture<?> preparing;
+    /** Dice al passo che apre il file di un {@code @export}, ancora in coda, di non toccarlo. */
+    private java.util.concurrent.atomic.AtomicBoolean exportAbandoned;
+    /** L'esecuzione in corso nel registro delle fasi (PerfTrace); 0 se il registro è spento. */
+    private long perfId;
+    private int resultCounter;
+    private double savedDivider = 0.55;
+    private boolean resultsHidden;
+    private boolean resultsMaximized;
+    private BiConsumer<ConnectionProfile, MetaNode> onOpenObject;
+    private BiConsumer<ConnectionProfile, String> onOpenSql;
+    private deer.client.app.admin.QueryAdvisorPane advisor;
+    private deer.client.app.ai.AiSuggestion rewriteSuggestion;
+    // L'errore dell'ultima esecuzione: intervallo dell'istruzione, punto indicato dal driver, riga e messaggio.
+    private int errorStart = -1;
+    private int errorEnd = -1;
+    private int errorAt = -1;
+    private int errorAtEnd = -1;
+    private int errorLine = -1;
+    private String errorMessage;
+    private List<Integer> bracketMarks = List.of();
+    private EditorHighlighter highlighter;
+    /** Vero mentre si rimette il profilo di prima perché l'utente ha annullato il cambio. */
+    private boolean switchingBack;
+    /** Le funzioni dell'esecuzione in più: output del server, protezioni, layout dei risultati. */
+    private final ExecutionExtras extras;
+    /** La scrittura: analisi, linter, variabili, snippet, più cursori, Vim, zoom, riga sopra le istruzioni. */
+    private final EditorWriting writing;
+    /** Le istruzioni del testo, divise una volta per versione e condivise. */
+    private final EditorScript script;
+
+    public SqlEditorTab(AppContext app, String title, ConnectionProfile profile, String text, Path file) {
+        this.app = app;
+        this.baseTitle = title;
+        this.saving = new ScriptSaving(app.writes(), javafx.application.Platform::runLater, app.background(),
+                savingView(), file, text);
+        setText(title);
+        script = new EditorScript(code, this::flavor, app.background());
+        writing = new EditorWriting(this, app, code);
+        writing.configure(completion);
+        buildEditor(text == null ? "" : text);
+        simulation = new deer.client.app.simulation.EditorSimulation(app, this::profile, this::simulationChanged);
+        buildToolbar();
+        output.setEditable(false);
+        output.getStyleClass().add("output");
+        plan.setEditable(false);
+        plan.getStyleClass().add("output");
+        buildPlanTree();
+        SplitPane planSplit = new SplitPane(planTree, plan);
+        planSplit.setOrientation(Orientation.VERTICAL);
+        planSplit.setDividerPositions(0.62);
+        resultsTab = new Tab(I18n.t("editor.results"));
+        outputTab = new Tab(I18n.t("editor.output"), output);
+        planTab = new Tab(I18n.t("editor.plan"), planSplit);
+        resultsTab.setClosable(false);
+        outputTab.setClosable(false);
+        planTab.setClosable(true);
+        resultsTab.setGraphic(Icons.get(Icon.TABLE));
+        outputTab.setGraphic(Icons.get(Icon.PALETTE));
+        planTab.setGraphic(Icons.get(Icon.PLAN));
+        bottom.getStyleClass().add("results-tabs");
+        A11y.name(bottom, I18n.t("access.resultTabs"));
+        bottom.getTabs().addAll(resultsTab, outputTab);
+        BorderPane editorPane = new BorderPane(new VirtualizedScrollPane<>(code));
+        ai = new deer.client.app.ai.EditorAi(app, this);
+        VBox bars = new VBox();
+        LateNodes.add(bars.getChildren(), buildExternalBanner(), simulation.banner(), findBar, ai.askBar(), ai.bar());
+        editorPane.setTop(bars);
+        writing.install(editorPane, bottom);
+        buildOutline();
+        editorSplit.getItems().add(editorPane);
+        editorSplit.getStyleClass().add("sql-editor-split");
+        resultsHolder.getStyleClass().add("results-holder");
+        split.getItems().addAll(editorSplit, resultsHolder);
+        split.setOrientation(Orientation.VERTICAL);
+        split.getStyleClass().add("sql-results-split");
+        split.setDividerPositions(savedDivider);
+        extras = new ExecutionExtras(app, extrasHost(), this, bottom, outputTab, split);
+        LateNodes.untilSelected(outputTab);
+        root.setCenter(split);
+        setContent(root);
+        if (root.getTop() instanceof VBox top && top.getChildren().getFirst() instanceof ToolBar bar) {
+            bar.getItems().add(bar.getItems().indexOf(outlineToggle) + 1, extras.toolbarMenu());
+        }
+        if (code.getContextMenu() != null) {
+            code.getContextMenu().getItems().add(3, extras.contextMenu());
+            code.getContextMenu().getItems().addAll(new SeparatorMenuItem());
+            code.getContextMenu().getItems().addAll(writing.menuItems());
+        }
+        connection.setItems(FXCollections.observableArrayList(app.sqlConnections()));
+        if (profile != null) {
+            connection.getSelectionModel().select(profile);
+        }
+        connection.valueProperty().addListener((o, a, b) -> {
+            if (switchingBack) {
+                return;
+            }
+            // La connessione propria dell'editor resta al profilo di prima: si chiude, chiedendo della transazione.
+            if (a != null && !app.sessions().releaseEditor(this)) {
+                switchingBack = true;
+                connection.setValue(a);
+                switchingBack = false;
+                return;
+            }
+            resetSchemaChoices();
+            refreshState();
+        });
+        app.sessions().addListener(sessionsListener);
+        app.sessions().addTransactionListener(transactionListener);
+        setOnCloseRequest(e -> {
+            if (asksBeforeClosing() && !UnsavedTabs.confirm(List.of(this))) {
+                e.consume();
+                return;
+            }
+            if (!app.sessions().releaseEditor(this)) {
+                e.consume();
+            }
+        });
+        // Chiusa senza passare dalla richiesta (per esempio «Chiudi tutti»): la connessione propria si chiude.
+        setOnClosed(e -> {
+            closed = true;
+            stopLoading();
+            // I risultati non si mostrano più: le pagine in arrivo si buttano e i cursori si chiudono.
+            releaseResults();
+            app.sessions().releaseEditor(this);
+            // Un'esecuzione che aspetta ancora un file non parte in una scheda chiusa.
+            if (preparing != null) {
+                cancel();
+            }
+            // L'elenco di chi ascolta le sessioni vive quanto l'app: una scheda chiusa ne esce.
+            app.sessions().removeListener(sessionsListener);
+            app.sessions().removeTransactionListener(transactionListener);
+            // L'area di testo ferma le sue animazioni (il cursore che lampeggia): se la scheda si
+            // chiude con la sua finestra il cursore non perde il fuoco, e l'animazione terrebbe
+            // vive scheda e finestra, con sessanta ridisegni al secondo.
+            code.dispose();
+        });
+        selectedProperty().addListener((o, was, now) -> {
+            if (now) {
+                mountLater();
+                results.ifBuilt(ResultsView::resumePreparation);
+            }
+        });
+        // La preparazione della griglia si ferma anche quando sotto l'editor si guarda altro, o quando i
+        // risultati si nascondono: riprende appena la griglia si rivede.
+        resultsTab.selectedProperty().addListener((o, was, now) -> {
+            if (now) {
+                results.ifBuilt(ResultsView::resumePreparation);
+            }
+        });
+        resultsHolder.sceneProperty().addListener((o, was, now) -> {
+            if (now != null) {
+                results.ifBuilt(ResultsView::resumePreparation);
+            }
+        });
+        A11y.form(root);
+        buildAutoSave();
+        selectedProperty().addListener((o, was, selected) -> {
+            if (selected) {
+                syncSchema();
+            }
+        });
+        refreshState();
+    }
+
+    private ResultsView buildResults() {
+        ResultsView view = new ResultsView();
+        addExports(view);
+        view.setMaskingProfile(() -> profile().orElse(null));
+        view.setEmptyActions(shortcut("Enter"), () -> runCurrent(), () -> explain(false));
+        // Il primo risultato della scheda trova la griglia già preparata, a scheda ferma.
+        view.prepareWhenIdle(this::settling);
+        return view;
+    }
+
+    /**
+     * Comincia a mettere a posto la zona dei risultati, un passo per fotogramma: tutta insieme
+     * al resto della scheda sarebbe un blocco solo. Una scheda mai scelta non la costruisce.
+     */
+    private void mountLater() {
+        if (!mounting && !gridMounted) {
+            mounting = true;
+            Fx.rightAfterFrame(this::mountStep);
+        }
+    }
+
+    private void mountStep() {
+        mounting = false;
+        if (closed || gridMounted || !isSelected()) {
+            // Se la scheda torna davanti si riprende da qui.
+            return;
+        }
+        if (!results.isBuilt()) {
+            results.get();
+        } else if (resultsHolder.getChildren().isEmpty()) {
+            mountTabs();
+        } else {
+            mountGrid();
+        }
+        mountLater();
+    }
+
+    private void mountTabs() {
+        if (resultsHolder.getChildren().isEmpty()) {
+            // I controlli senza nome lo prendono adesso: A11y.form guarda solo ciò che c'è.
+            A11y.form(bottom);
+            resultsHolder.getChildren().add(bottom);
+        }
+    }
+
+    private void mountGrid() {
+        if (!gridMounted) {
+            gridMounted = true;
+            A11y.form(results.get());
+            resultsTab.setContent(results.get());
+        }
+    }
+
+    /** Tutto ciò che manca della zona dei risultati, adesso: per chi la usa prima che i passi siano finiti. */
+    private void mountResults() {
+        mountTabs();
+        mountGrid();
+    }
+
+    /** Vero se {@code view} è la griglia principale, e non quella di una scheda in più. */
+    private boolean isMain(ResultsView view) {
+        return results.isBuilt() && view == results.get();
+    }
+
+    /** Lascia i cursori di tutti i risultati della scheda. */
+    private void releaseResults() {
+        results.ifBuilt(ResultsView::release);
+        for (Tab tab : bottom.getTabs()) {
+            if (tab.getContent() instanceof ResultsView view) {
+                view.release();
+            }
+        }
+    }
+
+    /** Le funzioni dell'esecuzione dell'editor: output del server, protezioni, prova, piani. */
+    public ExecutionExtras execution() {
+        return extras;
+    }
+
+    /** @return vero mentre l'editor esegue */
+    public boolean isRunning() {
+        return running.get();
+    }
+
+    /** Vero mentre l'editor esegue: torna falso quando l'ultimo risultato è mostrato o l'esecuzione è finita. */
+    public javafx.beans.property.ReadOnlyBooleanProperty runningProperty() {
+        return running.getReadOnlyProperty();
+    }
+
+    /** Ciò che le funzioni dell'esecuzione chiedono all'editor. */
+    private ExecutionExtras.Host extrasHost() {
+        return new ExecutionExtras.Host() {
+            @Override
+            public Optional<ConnectionProfile> profile() {
+                return SqlEditorTab.this.profile();
+            }
+
+            @Override
+            public Optional<DatabasePlugin> plugin() {
+                return SqlEditorTab.this.plugin();
+            }
+
+            @Override
+            public CompletableFuture<DatabaseSession> session() {
+                return SqlEditorTab.this.session();
+            }
+
+            @Override
+            public Optional<List<String>> preparedCurrent() {
+                Optional<List<SqlStatement>> statements = current();
+                if (statements.isEmpty() || statements.get().isEmpty()) {
+                    return Optional.empty();
+                }
+                List<Prepared> prepared = prepare(asWritten(statements.get()));
+                return prepared.isEmpty() ? Optional.empty() : withParameters(prepared);
+            }
+
+            @Override
+            public ExecutionOptions options(boolean confirmed) {
+                return SqlEditorTab.this.options(confirmed);
+            }
+
+            @Override
+            public void goTo(int position) {
+                SqlEditorTab.this.goTo(position);
+            }
+
+            @Override
+            public void log(String line) {
+                SqlEditorTab.this.log(line);
+            }
+
+            @Override
+            public void refresh() {
+                refreshState();
+            }
+
+            @Override
+            public void needResults() {
+                mountResults();
+            }
+        };
+    }
+
+    /** La zona dei risultati, per il giro di F6; fuori dalla scena quando è nascosta. */
+    public javafx.scene.Node resultsRegion() {
+        return resultsHolder;
+    }
+
+    /** Dove mettere il fuoco entrando nei risultati: la griglia, o il testo della scheda scelta. */
+    public javafx.scene.Node resultsFocus() {
+        if (!gridMounted) {
+            mountResults();
+            // Senza skin il contenuto di una scheda non è ancora nella scena, e non prende il fuoco.
+            resultsHolder.applyCss();
+        }
+        Tab t = bottom.getSelectionModel().getSelectedItem();
+        return t == null ? null : deer.client.app.ui.A11y.mainFocusable(t.getContent());
+    }
+
+    public CodeArea code() {
+        return code;
+    }
+
+    public Optional<ConnectionProfile> profile() {
+        return Optional.ofNullable(connection.getValue());
+    }
+
+    /**
+     * La connessione aperta che l'editor usa: la sua, se il profilo vuole una
+     * connessione per editor, o quella condivisa del profilo.
+     */
+    public Optional<DatabaseSession> openSession() {
+        return profile().flatMap(p -> app.sessions().editorSession(this, p));
+    }
+
+    /** La griglia principale dei risultati: per salvare e ripristinare l'ultimo risultato. */
+    public ResultsView mainResults() {
+        mountResults();
+        return results.get();
+    }
+
+    /** Vero se la griglia principale c'è già: chi vuole solo guardarla non la costruisce. */
+    public boolean hasMainResults() {
+        return results.isBuilt();
+    }
+
+    @Override
+    public String editorTitle() {
+        return baseTitle;
+    }
+
+    public Path file() {
+        return saving.file();
+    }
+
+    /** Il file su cui si sta salvando: quello di un «Salva con nome» in corso, o quello della scheda. */
+    public Path destination() {
+        return saving.destination();
+    }
+
+    /**
+     * Vero se il testo della scheda può non essere nel file di {@link #destination()}: ci sono
+     * modifiche, o un «Salva con nome» è ancora in corso.
+     */
+    public boolean unsaved() {
+        return dirty || !Objects.equals(saving.file(), saving.destination());
+    }
+
+    @Override
+    public String closingName() {
+        Path target = saving.destination();
+        return target == null ? baseTitle : target.getFileName().toString();
+    }
+
+    @Override
+    public boolean asksBeforeClosing() {
+        // Anche un primo salvataggio ancora in scrittura: finché non è finito, il file non c'è. Senza file
+        // si chiede solo se c'è un testo da perdere.
+        return dirty && (saving.destination() != null
+                || !getProperties().containsKey(CONSOLE) && !text().isBlank());
+    }
+
+    @Override
+    public boolean saveBeforeClosing() {
+        if (saving.destination() == null && getTabPane() != null) {
+            // Si vede di quale scheda il selettore chiede il file.
+            getTabPane().getSelectionModel().select(this);
+        }
+        javafx.stage.Window window = getTabPane() == null || getTabPane().getScene() == null ? null
+                : getTabPane().getScene().getWindow();
+        return UnsavedTabs.written(window, save(false), closingName()) && !unsaved();
+    }
+
+    /** Segna la scheda da salvare: il suo testo viene da una sessione, o da un salvataggio non ancora finito. */
+    public void markUnsaved() {
+        markDirty();
+    }
+
+    /** Aggiorna l'elenco delle connessioni dopo una modifica nel navigator. */
+    public void reloadConnections() {
+        ConnectionProfile current = connection.getValue();
+        connection.setItems(FXCollections.observableArrayList(app.sqlConnections()));
+        if (current != null) {
+            app.connections().byId(current.id()).ifPresent(p -> connection.getSelectionModel().select(p));
+        }
+        catalog = null;
+        resetSchemaChoices();
+    }
+
+    /**
+     * Che cosa fare con Shortcut+clic su una tabella, o con «Apri
+     * dichiarazione»: di solito aprire l'editor dell'oggetto.
+     *
+     * @param handler riceve la connessione e il nodo della tabella; {@code null} per nessuna azione
+     */
+    public void setOnOpenObject(BiConsumer<ConnectionProfile, MetaNode> handler) {
+        this.onOpenObject = handler;
+    }
+
+    /**
+     * Chi apre un testo in un editor nuovo della stessa connessione, per le
+     * istruzioni proposte dal consigliere.
+     *
+     * @param handler riceve la connessione e il testo; {@code null} per inserirlo in questo editor
+     */
+    public void setOnOpenSql(BiConsumer<ConnectionProfile, String> handler) {
+        this.onOpenSql = handler;
+    }
+
+    // ------------------------------------------------------------ costruzione
+
+    private void buildEditor(String text) {
+        code.getStyleClass().add("sql-editor");
+        code.setAccessibleHelp(I18n.t("access.sqlCodeHelp"));
+        code.setParagraphGraphicFactory(gutter());
+        // Come replaceText, senza l'espressione che divide le righe: su 1 MB pesa.
+        // Un testo lungo entra a pezzi, uno o più per fotogramma, senza un blocco unico.
+        load = ProgressiveLoad.start(code, text, app.background(), this::loaded);
+        endings = LineEndings.of(text);
+        area.setPaster(this::paste);
+        area.setCopier(this::selectionAsWritten);
+        if (load != null) {
+            code.setEditable(false);
+            // L'annullamento unirebbe i pezzi in una modifica sola, sempre più lunga a ogni aggiunta.
+            code.setUndoManager(org.fxmisc.richtext.util.UndoUtils.noOpUndoManager());
+        }
+        highlighter = new EditorHighlighter(code, app.background(), () -> updateBrackets(true));
+        code.multiPlainChanges().successionEnds(Duration.ofMillis(120)).subscribe(ignore -> highlight());
+        code.multiPlainChanges().successionEnds(Duration.ofMillis(400)).subscribe(ignore -> refreshOutline());
+        area.setHistoryStep(this::stepHistory);
+        // Non textProperty(): costruirebbe la stringa intera a ogni tasto.
+        code.plainTextChanges().subscribe(c -> {
+            if (load != null && load.appending()) {
+                return;
+            }
+            if (load != null) {
+                // Un'altra modifica mentre il testo entra: il resto si aggiunge subito.
+                javafx.application.Platform.runLater(this::finishLoading);
+            }
+            bracketEdits++;
+            markDirty();
+            clearError();
+        });
+        code.caretPositionProperty().addListener((o, a, b) -> updateBrackets(false));
+        highlight();
+        completion.setProvider(this::completions);
+        // Una parola che è l'abbreviazione di un modello vince sul completamento aperto.
+        completion.setTabFirst(this::expandTemplate);
+        completion.setPending(() -> catalog != null && catalog.pending());
+        completion.setAwaitingTables(() -> catalog != null && catalog.awaitingTables());
+        completion.setAutoActivation(app.settings().editor().autoCompletion(), Duration.ofMillis(250));
+        completion.setFirstCharPosition(
+                caret -> deer.client.sqltools.TablePosition.matches(script.modelIfCheap(), caret));
+        code.addEventFilter(KeyEvent.KEY_PRESSED, e -> {
+            if (completion.isShowing() || e.isConsumed()) {
+                return;
+            }
+            if (match("Shortcut+Alt+Shift+Enter", e)) {
+                runScriptInSeparateTabs();
+            } else if (match("Shortcut+Alt+Enter", e)) {
+                runInNewTab();
+            } else if (match("Alt+Shift+Enter", e)) {
+                runFromCursor();
+            } else if (match("Shortcut+Shift+Enter", e)) {
+                runScript();
+            } else if (match("Shortcut+Enter", e)) {
+                runCurrent();
+            } else if (match("Ctrl+Space", e)) {
+                completion.show();
+            } else if (match("Shortcut+Shift+F", e)) {
+                formatSql();
+            } else if (match("Shortcut+Alt+F", e)) {
+                findBar.showReplace();
+            } else if (match("Shortcut+F", e)) {
+                findBar.showFind();
+            } else if (match("Shift+F3", e)) {
+                findPrevious();
+            } else if (match("F3", e)) {
+                findNext();
+            } else if (match("Shortcut+L", e)) {
+                goToLine();
+            } else if (match("Shortcut+Shift+E", e)) {
+                explain(true);
+            } else if (match("Shortcut+E", e)) {
+                explain(false);
+            } else if (match("Shortcut+Alt+Slash", e)) {
+                toggleBlockComment();
+            } else if (match("Shortcut+Slash", e)) {
+                toggleComment();
+            } else if (match(upperCaseKeys(app.platform().os()), e)) {
+                changeCase(true);
+            } else if (match("Shortcut+Shift+Y", e)) {
+                changeCase(false);
+            } else if (match("Shortcut+Alt+Shift+C", e)) {
+                countRows();
+            } else if (match("Shortcut+Shift+R", e)) {
+                toggleResults();
+            } else if (match("Shortcut+Shift+M", e)) {
+                maximizeResults();
+            } else if (match("Shortcut+Alt+Right", e)) {
+                nextResultTab();
+            } else if (match("Shortcut+Alt+O", e)) {
+                toggleOutline();
+            } else if (e.getCode() == KeyCode.TAB && !e.isShiftDown() && !e.isShortcutDown()) {
+                if (!expandTemplate()) {
+                    code.replaceSelection("    ");
+                }
+            } else {
+                return;
+            }
+            e.consume();
+        });
+        code.setContextMenu(editorMenu());
+        // Il menu dell'editor dalla tastiera: si apre al cursore.
+        A11y.contextMenuKey(code, at -> {
+            javafx.geometry.Point2D caret = code.getCaretBounds()
+                    .map(b -> new javafx.geometry.Point2D(b.getMinX(), b.getMaxY())).orElse(at);
+            code.getContextMenu().show(code, caret.getX(), caret.getY());
+        });
+        // Suggerimento su una tabella e Shortcut+clic per aprirla.
+        code.setMouseOverTextDelay(Duration.ofMillis(600));
+        code.addEventHandler(MouseOverTextEvent.MOUSE_OVER_TEXT_BEGIN,
+                e -> showHover(e.getCharacterIndex(), e.getScreenPosition()));
+        code.addEventHandler(MouseOverTextEvent.MOUSE_OVER_TEXT_END, e -> hover.hide());
+        code.addEventFilter(MouseEvent.MOUSE_PRESSED, e -> {
+            if (e.getButton() == MouseButton.PRIMARY && e.isShortcutDown()) {
+                CharacterHit hit = code.hit(e.getX(), e.getY());
+                int index = hit.getCharacterIndex().orElse(hit.getInsertionIndex());
+                if (openObjectAt(index)) {
+                    e.consume();
+                }
+            }
+        });
+        hover.setAutoHide(true);
+        // Il clic che chiude il suggerimento deve arrivare all'editor: è quello che apre la tabella.
+        hover.setConsumeAutoHidingEvents(false);
+    }
+
+    /** Su Linux Ctrl+Maiusc+U è di GTK (scrive un carattere Unicode): lì «Maiuscolo» è Ctrl+Alt+U. */
+    static String upperCaseKeys(deer.client.platform.OperatingSystem os) {
+        return os == deer.client.platform.OperatingSystem.LINUX ? "Shortcut+Alt+U" : "Shortcut+Shift+U";
+    }
+
+    /** Vero se l'elenco del completamento è aperto; per le prove. */
+    boolean completionShowing() {
+        return completion.isShowing();
+    }
+
+    private static boolean match(String combination, KeyEvent e) {
+        // Le scorciatoie cambiate dall'utente valgono anche qui (shell.Keymap).
+        return deer.client.app.shell.Keymap.matches(combination, e);
+    }
+
+    private ContextMenu editorMenu() {
+        Menu runMenu = new Menu(I18n.t("sqleditor.menu.run"), null,
+                item("sqleditor.runSelection", null, this::runSelection),
+                item("sqleditor.runInNewTab", "Shortcut+Alt+Enter", this::runInNewTab),
+                item("sqleditor.runFromCursor", "Alt+Shift+Enter", this::runFromCursor),
+                item("sqleditor.runScriptInSeparateTabs", "Shortcut+Alt+Shift+Enter", this::runScriptInSeparateTabs),
+                item("sqleditor.runOnConnections", null, this::runOnConnections),
+                new SeparatorMenuItem(),
+                item("sqleditor.countRows", "Shortcut+Alt+Shift+C", this::countRows),
+                item("sqleditor.exportFromQuery", null, this::exportFromQuery));
+        Menu viewMenu = new Menu(I18n.t("sqleditor.menu.view"), null,
+                item("sqleditor.toggleResults", "Shortcut+Shift+R", this::toggleResults),
+                item("sqleditor.maximizeResults", "Shortcut+Shift+M", this::maximizeResults),
+                item("sqleditor.nextResultTab", "Shortcut+Alt+Right", this::nextResultTab),
+                item("sqleditor.toggleOutline", "Shortcut+Alt+O", this::toggleOutline));
+        return new ContextMenu(
+                item("editor.run", "Shortcut+Enter", this::runCurrent),
+                item("editor.runScript", "Shortcut+Shift+Enter", this::runScript),
+                runMenu,
+                item("editor.explain", "Shortcut+E", () -> explain(false)),
+                item("editor.explainAnalyze", "Shortcut+Shift+E", () -> explain(true)),
+                item("editor.advise", null, this::advise),
+                new SeparatorMenuItem(),
+                item("sqleditor.undo", "Shortcut+Z", this::undo),
+                item("sqleditor.redo", "Shortcut+Shift+Z", this::redo),
+                new SeparatorMenuItem(),
+                item("editor.complete", "Ctrl+Space", completion::show),
+                item("editor.format", "Shortcut+Shift+F", this::formatSql),
+                item("editor.toggleComment", "Shortcut+Slash", this::toggleComment),
+                item("sqleditor.toggleBlockComment", "Shortcut+Alt+Slash", this::toggleBlockComment),
+                item("editor.upper", upperCaseKeys(app.platform().os()), () -> changeCase(true)),
+                item("editor.lower", "Shortcut+Shift+Y", () -> changeCase(false)),
+                new SeparatorMenuItem(),
+                item("editor.find", "Shortcut+F", findBar::showFind),
+                item("editor.replace", "Shortcut+Alt+F", findBar::showReplace),
+                item("sqleditor.findNext", "F3", this::findNext),
+                item("sqleditor.findPrevious", "Shift+F3", this::findPrevious),
+                item("sqleditor.goToLine", "Shortcut+L", this::goToLine),
+                item("sqleditor.openDeclaration", null, this::openDeclaration),
+                deer.client.app.tools.AdminGuard.block(item("ai.menu", "Shortcut+Shift+I", this::openAiAssistant),
+                        deer.client.app.tools.AdminGuard.aiForbidden()),
+                deer.client.app.tools.AdminGuard.block(item("ai.inline.menu", "Shortcut+Alt+K", () -> ai.inline()),
+                        deer.client.app.tools.AdminGuard.aiForbidden()),
+                viewMenu,
+                new SeparatorMenuItem(),
+                item("editor.cut", "Shortcut+X", code::cut),
+                item("editor.copy", "Shortcut+C", code::copy),
+                item("editor.paste", "Shortcut+V", code::paste),
+                item("editor.selectAll", "Shortcut+A", code::selectAll));
+    }
+
+    private static MenuItem item(String key, String accelerator, Runnable action) {
+        MenuItem item = new MenuItem(I18n.t(key));
+        if (accelerator != null) {
+            item.setAccelerator(deer.client.app.shell.Keymap.effectiveForDefault(accelerator));
+        }
+        item.setOnAction(e -> action.run());
+        return item;
+    }
+
+    private void buildToolbar() {
+        connection.setPromptText(I18n.t("editor.chooseConnection"));
+        connection.setCellFactory(l -> profileCell());
+        connection.setButtonCell(pickedCell());
+        connection.setPrefWidth(210);
+        connection.getStyleClass().add("connection-picker");
+        schemaBox.setPromptText(I18n.t("sqleditor.schema.prompt"));
+        schemaBox.setTooltip(new Tooltip(I18n.t("sqleditor.schema.tooltip")));
+        schemaBox.getStyleClass().add("sql-schema-box");
+        schemaBox.setPrefWidth(150);
+        schemaBox.setVisible(false);
+        schemaBox.setManaged(false);
+        schemaBox.setOnShowing(e -> requestSchemaChoices());
+        schemaBox.valueProperty().addListener((o, a, b) -> {
+            if (!updatingSchemaBox && b != null && !b.equals(activeSchema)) {
+                setActiveSchema(b);
+            }
+        });
+        run.setText(I18n.t("editor.runButton"));
+        Icons.with(run, Icon.RUN).getStyleClass().addAll("run-button", "accent");
+        run.setTooltip(new Tooltip(I18n.t("editor.run") + " (" + shortcut("Enter") + ")"));
+        Icons.only(runScript, Icon.RUN_SCRIPT, I18n.t("editor.runScript") + " (" + shortcut("Shift+Enter") + ")");
+        Icons.only(cancel, Icon.STOP, I18n.t("editor.cancel"));
+        explain.setText(I18n.t("editor.planButton"));
+        Icons.with(explain, Icon.PLAN);
+        explain.setTooltip(new Tooltip(I18n.t("editor.explain") + " (" + shortcut("E") + ")"));
+        format.setText(I18n.t("editor.formatButton"));
+        Icons.only(format, Icon.FORMAT, I18n.t("editor.format") + " (" + shortcut("Shift+F") + ")");
+        Icons.only(outlineToggle, Icon.LAYOUT, I18n.t("sqleditor.toggleOutline") + " (" + shortcut("Alt+O") + ")");
+        Icons.with(autoCommit, Icon.AUTO_COMMIT);
+        Icons.with(commit, Icon.COMMIT);
+        Icons.with(rollback, Icon.ROLLBACK);
+        aiButton.setText(I18n.t("editor.aiButton"));
+        Icons.with(aiButton, Icon.SPARKLE).getStyleClass().add("ai-button");
+        aiButton.setTooltip(new Tooltip(I18n.t("ai.title") + " (" + KeyText.of(
+                KeyCombination.keyCombination("Shortcut+Shift+I")) + ")"));
+        aiButton.setOnAction(e -> ai.ask());
+        // La policy che vieta l'assistente lo toglie anche da qui.
+        aiButton.setVisible(!deer.client.app.tools.AdminGuard.aiForbidden());
+        aiButton.setManaged(aiButton.isVisible());
+        run.setOnAction(e -> runCurrent());
+        runScript.setOnAction(e -> runScript());
+        cancel.setOnAction(e -> cancel());
+        forceClose.setText(I18n.t("editor.forceClose"));
+        forceClose.setTooltip(new Tooltip(I18n.t("editor.forceClose.help")));
+        forceClose.getStyleClass().add("danger");
+        forceClose.setId("force-close");
+        forceClose.setVisible(false);
+        forceClose.setManaged(false);
+        forceClose.setOnAction(e -> forceClose());
+        forceCloseOffer.setOnFinished(e -> offerForceClose());
+        running.addListener((o, was, now) -> {
+            GridWarmup.running(this, now);
+            if (!now) {
+                withdrawForceClose();
+            }
+        });
+        explain.setOnAction(e -> explain(false));
+        format.setOnAction(e -> formatSql());
+        outlineToggle.setOnAction(e -> setOutlineVisible(outlineToggle.isSelected()));
+        commit.setOnAction(e -> transaction(true));
+        rollback.setOnAction(e -> transaction(false));
+        autoCommit.setOnAction(e -> toggleAutoCommit());
+        run.disableProperty().bind(running);
+        runScript.disableProperty().bind(running);
+        explain.disableProperty().bind(running);
+        cancel.disableProperty().bind(running.not());
+        environment.getStyleClass().add("environment-badge");
+        txState.getStyleClass().add("tx-state");
+        status.getStyleClass().add("sql-status");
+        largeNote.getStyleClass().add("sql-status");
+        largeNote.setText(I18n.t("sqleditor.large"));
+        largeNote.setTooltip(new Tooltip(I18n.t("sqleditor.large.help")));
+        Region spacer = new Region();
+        HBox.setHgrow(spacer, Priority.ALWAYS);
+        ToolBar bar = new ToolBar();
+        LateNodes.add(bar.getItems(), connection, environment, schemaBox, new javafx.scene.control.Separator(), run,
+                runScript, cancel, forceClose, aiButton, new javafx.scene.control.Separator(), explain, format,
+                outlineToggle, simulation.toggle(), spacer,
+                largeNote, status, txState, autoCommit, commit, rollback);
+        bar.getStyleClass().add("editor-toolbar");
+        root.setTop(new VBox(bar));
+    }
+
+    private static String shortcut(String key) {
+        return KeyText.of(KeyCombination.keyCombination("Shortcut+" + key));
+    }
+
+    /**
+     * La connessione scelta, nella pillola della barra: un pallino del colore
+     * dell'ambiente al posto dell'icona del database.
+     */
+    private ListCell<ConnectionProfile> pickedCell() {
+        return new ListCell<>() {
+            @Override
+            protected void updateItem(ConnectionProfile p, boolean empty) {
+                super.updateItem(p, empty);
+                setText(empty || p == null ? null : p.name());
+                if (empty || p == null) {
+                    setGraphic(null);
+                    return;
+                }
+                javafx.scene.shape.Circle dot = new javafx.scene.shape.Circle(4);
+                dot.getStyleClass().add("connection-env-dot");
+                dot.setStyle("-fx-fill: " + deer.client.app.ui.Contrast.onSurface(p.environment().color()) + ";");
+                setGraphic(dot);
+            }
+        };
+    }
+
+    private ListCell<ConnectionProfile> profileCell() {
+        return new ListCell<>() {
+            @Override
+            protected void updateItem(ConnectionProfile p, boolean empty) {
+                super.updateItem(p, empty);
+                setText(empty || p == null ? null : p.name());
+                setGraphic(empty || p == null ? null : Icons.get(Icon.DATABASE));
+            }
+        };
+    }
+
+    private void buildPlanTree() {
+        planTree.getStyleClass().add("sql-plan-tree");
+        planTree.setShowRoot(false);
+        planTree.setColumnResizePolicy(TreeTableView.CONSTRAINED_RESIZE_POLICY_FLEX_LAST_COLUMN);
+        planTree.getColumns().add(planColumn("sqleditor.plan.operation", PlanTree.Node::operation, 360));
+        planTree.getColumns().add(planColumn("sqleditor.plan.cost", PlanTree.Node::cost, 90));
+        planTree.getColumns().add(planColumn("sqleditor.plan.rows", PlanTree.Node::rows, 90));
+        planTree.getColumns().add(planColumn("sqleditor.plan.actualRows", PlanTree.Node::actualRows, 90));
+        planTree.getColumns().add(planColumn("sqleditor.plan.details", n -> String.join("; ", n.details()), 260));
+    }
+
+    private static TreeTableColumn<PlanTree.Node, String> planColumn(String key,
+            java.util.function.Function<PlanTree.Node, String> value, double width) {
+        TreeTableColumn<PlanTree.Node, String> c = new TreeTableColumn<>(I18n.t(key));
+        c.setPrefWidth(width);
+        c.setCellValueFactory(f -> new ReadOnlyStringWrapper(
+                f.getValue() == null || f.getValue().getValue() == null ? "" : value.apply(f.getValue().getValue())));
+        return c;
+    }
+
+    private void buildOutline() {
+        outline.getStyleClass().add("sql-outline");
+        outline.setPlaceholder(new Label(I18n.t("sqleditor.outline.empty")));
+        outline.setCellFactory(l -> new OutlineCell());
+        outline.setOnMouseClicked(e -> {
+            ScriptOutline.Entry entry = outline.getSelectionModel().getSelectedItem();
+            if (entry != null && e.getButton() == MouseButton.PRIMARY) {
+                goTo(entry.start());
+            }
+        });
+        outline.setOnKeyPressed(e -> {
+            ScriptOutline.Entry entry = outline.getSelectionModel().getSelectedItem();
+            if (entry != null && e.getCode() == KeyCode.ENTER) {
+                goTo(entry.start());
+            }
+        });
+    }
+
+    /** Una riga della struttura: il tipo dell'istruzione in un riquadro e la prima riga del testo. */
+    private static final class OutlineCell extends ListCell<ScriptOutline.Entry> {
+        {
+            // La riga è fatta di icone ed etichette: il lettore di schermo ne legge i testi.
+            deer.client.app.ui.A11y.readGraphic(this);
+        }
+
+        private final Label kind = new Label();
+        private final Label text = new Label();
+        private final HBox box = new HBox(6, kind, text);
+
+        OutlineCell() {
+            kind.getStyleClass().add("sql-outline-kind");
+            text.getStyleClass().add("sql-outline-text");
+            box.setAlignment(Pos.CENTER_LEFT);
+        }
+
+        @Override
+        protected void updateItem(ScriptOutline.Entry entry, boolean empty) {
+            super.updateItem(entry, empty);
+            setText(null);
+            if (empty || entry == null) {
+                setGraphic(null);
+                setTooltip(null);
+                return;
+            }
+            kind.setText(entry.kind());
+            text.setText(entry.label());
+            setTooltip(new Tooltip(I18n.t("sqleditor.outline.line", entry.line() + 1)));
+            setGraphic(box);
+        }
+    }
+
+    private void buildAutoSave() {
+        tabPaneProperty().addListener((o, a, b) -> {
+            if (b == null) {
+                hover.hide();
+            }
+        });
+    }
+
+    // ------------------------------------------------------------ stato
+
+    /**
+     * Ricolora l'editor: solo il tratto cambiato, e su un testo lungo con il
+     * calcolo in background e l'applicazione a pezzi ({@link EditorHighlighter}).
+     */
+    private void highlight() {
+        boolean large = code.getLength() > LARGE_TEXT;
+        largeNote.setVisible(large);
+        largeNote.setManaged(large);
+        if (highlighter == null || large) {
+            return;
+        }
+        SqlFlavor flavor = flavor();
+        int eStart = errorStart;
+        int eEnd = errorEnd;
+        int eAt = errorAt;
+        int eAtEnd = errorAtEnd;
+        List<deer.client.sqltools.check.Diagnostic> diagnostics = writing == null ? List.of() : writing.diagnostics();
+        highlighter.refresh(text -> styles(text, flavor, eStart, eEnd, eAt, eAtEnd, diagnostics));
+    }
+
+    /** Gli stili di un testo: token, errore dell'ultima esecuzione e problemi dell'analisi. Funzione pura. */
+    static StyleSpans<Collection<String>> styles(String text, SqlFlavor flavor, int errorStart, int errorEnd,
+            int errorAt, int errorAtEnd, List<deer.client.sqltools.check.Diagnostic> diagnostics) {
+        StyleSpans<Collection<String>> spans = SqlHighlighter.highlight(text, flavor);
+        if (errorStart >= 0 && errorEnd <= text.length() && errorStart < errorEnd) {
+            spans = spans.overlay(errorSpans(text.length(), errorStart, errorEnd, errorAt, errorAtEnd), (a, b) -> {
+                if (b.isEmpty()) {
+                    return a;
+                }
+                List<String> merged = new ArrayList<>(a);
+                merged.addAll(b);
+                return merged;
+            });
+        }
+        return EditorWriting.overlay(spans, text.length(), diagnostics);
+    }
+
+    /** Gli stili dell'errore: l'istruzione sottolineata e il punto indicato dal driver evidenziato. */
+    private static StyleSpans<Collection<String>> errorSpans(int length, int errorStart, int errorEnd, int errorAt,
+            int errorAtEnd) {
+        StyleSpansBuilder<Collection<String>> b = new StyleSpansBuilder<>();
+        b.add(List.of(), errorStart);
+        boolean point = errorAt >= errorStart && errorAtEnd <= errorEnd && errorAt < errorAtEnd;
+        if (point) {
+            b.add(List.of("sql-error"), errorAt - errorStart);
+            b.add(List.of("sql-error", "sql-error-at"), errorAtEnd - errorAt);
+            b.add(List.of("sql-error"), errorEnd - errorAtEnd);
+        } else {
+            b.add(List.of("sql-error"), errorEnd - errorStart);
+        }
+        b.add(List.of(), length - errorEnd);
+        return b.create();
+    }
+
+    /**
+     * Evidenzia la parentesi accanto al cursore e la sua compagna. A ogni
+     * movimento del cursore guarda solo i due caratteri accanto: se una
+     * parentesi c'è, cerca la compagna dentro la sua istruzione, che viene
+     * dal modello condiviso. Prima rileggeva tutto il testo a ogni tasto.
+     *
+     * @param settled vero dopo la colorazione, quando la scrittura è in pausa: il modello delle
+     *     istruzioni si può aggiornare. Mentre si scrive in un testo lungo non si aggiorna, e la
+     *     parentesi si evidenzia alla pausa
+     */
+    private void updateBrackets(boolean settled) {
+        int length = code.getLength();
+        for (int pos : bracketMarks) {
+            if (pos < length) {
+                List<String> styles = new ArrayList<>(code.getStyleOfChar(pos));
+                boolean removed = styles.remove(BRACKET);
+                removed |= styles.remove(BRACKET_BAD);
+                if (removed) {
+                    code.setStyle(pos, pos + 1, styles);
+                }
+            }
+        }
+        bracketMarks = List.of();
+        if (length > LARGE_TEXT) {
+            return;
+        }
+        int caret = code.getCaretPosition();
+        String near = code.getText(Math.max(0, caret - 1), Math.min(length, caret + 1));
+        if (near.chars().noneMatch(c -> BracketMatcher.isBracket((char) c))) {
+            return;
+        }
+        if (script.current() || length <= EditorScript.SYNC_LIMIT) {
+            markBrackets(script.model());
+        } else if (settled) {
+            long edits = bracketEdits;
+            script.request(model -> {
+                if (edits == bracketEdits && bracketMarks.isEmpty()) {
+                    markBrackets(model);
+                }
+            });
+        }
+    }
+
+    /** Cresce a ogni modifica del testo: un modello arrivato tardi non segna parentesi vecchie. */
+    private long bracketEdits;
+
+    private void markBrackets(ScriptModel model) {
+        int length = code.getLength();
+        int caret = code.getCaretPosition();
+        String text = model.text();
+        if (text.length() != length) {
+            return;
+        }
+        Optional<BracketMatcher.Pair> pair = Optional.empty();
+        for (int pos = caret - 1; pos <= caret && pair.isEmpty(); pos++) {
+            if (pos < 0 || pos >= length || !BracketMatcher.isBracket(text.charAt(pos))) {
+                continue;
+            }
+            Optional<SqlStatement> around = model.covering(pos);
+            if (around.isPresent()) {
+                pair = BracketMatcher.in(text, around.get().start(), around.get().end(), caret, model.flavor());
+            }
+        }
+        if (pair.isEmpty()) {
+            return;
+        }
+        String style = pair.get().matched() ? BRACKET : BRACKET_BAD;
+        List<Integer> marks = new ArrayList<>();
+        for (int pos : new int[] {pair.get().open(), pair.get().close()}) {
+            if (pos >= 0 && pos < length) {
+                List<String> styles = new ArrayList<>(code.getStyleOfChar(pos));
+                styles.add(style);
+                code.setStyle(pos, pos + 1, styles);
+                marks.add(pos);
+            }
+        }
+        bracketMarks = List.copyOf(marks);
+    }
+
+    /** I numeri di riga con, accanto, il segno dell'errore sulla riga che l'ha dato. */
+    private IntFunction<Node> gutter() {
+        IntFunction<Node> numbers = LineNumberFactory.get(code);
+        return line -> {
+            Node number = numbers.apply(line);
+            Label mark = new Label();
+            mark.getStyleClass().add("sql-gutter-mark");
+            if (line == errorLine && errorMessage != null) {
+                mark.setText("!");
+                mark.getStyleClass().add("sql-gutter-error");
+                Tooltip tip = new Tooltip(errorMessage);
+                tip.setWrapText(true);
+                tip.setMaxWidth(600);
+                mark.setTooltip(tip);
+            }
+            HBox box = new HBox(number, mark);
+            box.setAlignment(Pos.CENTER_LEFT);
+            box.getStyleClass().add("sql-gutter");
+            return box;
+        };
+    }
+
+    private void markError(SqlStatement statement, String executed, String message) {
+        int length = code.getLength();
+        errorStart = Math.min(statement.start(), length);
+        errorEnd = Math.min(Math.max(statement.end(), errorStart), length);
+        errorAt = -1;
+        errorAtEnd = -1;
+        errorMessage = message;
+        if (executed.equals(statement.text())) {
+            ErrorLocator.locate(message, executed).ifPresent(at -> {
+                errorAt = Math.min(errorStart + LineEndings.editorOffset(executed, at.offset()), errorEnd);
+                errorAtEnd = Math.min(errorAt + at.length(), errorEnd);
+            });
+        }
+        errorLine = code.offsetToPosition(errorAt >= 0 ? errorAt : errorStart, TwoDimensional.Bias.Forward)
+                .getMajor();
+        code.setParagraphGraphicFactory(gutter());
+        highlight();
+        if (ai != null) {
+            // La barra AI lavora sul testo dell'editor, che ha i soli \n.
+            String shown = statement.text().replace("\r\n", "\n").replace('\r', '\n');
+            ai.statementFailed(shown, statement.start(), statement.end(), message);
+        }
+    }
+
+    private void clearError() {
+        if (ai != null) {
+            ai.clear();
+        }
+        if (errorStart < 0 && errorMessage == null) {
+            return;
+        }
+        errorStart = -1;
+        errorEnd = -1;
+        errorAt = -1;
+        errorAtEnd = -1;
+        errorLine = -1;
+        errorMessage = null;
+        code.setParagraphGraphicFactory(gutter());
+        // Gli stili si rifanno con l'evidenziazione che segue ogni modifica.
+    }
+
+    /** Il messaggio dell'errore mostrato nell'editor, se l'ultima esecuzione è fallita e il testo non è cambiato. */
+    public Optional<String> errorMessage() {
+        return Optional.ofNullable(errorMessage);
+    }
+
+    SqlFlavor flavor() {
+        return plugin().map(DatabasePlugin::flavor).orElse(SqlFlavor.STANDARD);
+    }
+
+    Optional<DatabasePlugin> plugin() {
+        return profile().flatMap(p -> app.plugins().byId(p.driverId()));
+    }
+
+    /** Vero mentre il testo entra o si colora: il thread JavaFX ha già il suo lavoro. */
+    private boolean settling() {
+        return load != null || code.getLength() <= LARGE_TEXT && !highlighter.idle();
+    }
+
+    /** Il testo è tutto nell'area: si torna a scrivere, e l'annullamento parte da qui. */
+    private void loaded() {
+        load = null;
+        code.setEditable(true);
+        writing.restartUndo();
+    }
+
+    /**
+     * Se un testo lungo sta ancora entrando nell'editor, lo aggiunge tutto
+     * subito: prima di eseguirlo, salvarlo o leggerlo intero.
+     */
+    public void finishLoading() {
+        if (load != null) {
+            load.finish();
+        }
+    }
+
+    /** Il resto del testo lungo non entra più: l'editor riceve un altro testo, o si chiude. */
+    private void stopLoading() {
+        if (load != null) {
+            load.stop();
+            loaded();
+        }
+    }
+
+    /** @return vero mentre un testo lungo entra nell'editor a pezzi */
+    public boolean loading() {
+        return load != null;
+    }
+
+    /** @return il testo dell'editor, anche la parte che non è ancora entrata, con gli a capo con cui è arrivato */
+    public String text() {
+        if (load != null) {
+            return load.text();
+        }
+        return endings == null ? code.getText() : endings.restore(code.getText());
+    }
+
+    /**
+     * Ogni «Incolla» dell'editor: al posto della selezione, o di quelle di tutti i cursori. Il frammento
+     * tiene i suoi a capo.
+     */
+    private void paste(String clip) {
+        // Un tasto appena scritto in un segnaposto: prima dell'incolla le sue ripetizioni sono a posto.
+        writing.mirrorNow();
+        MultiCaret multi = writing.multiCaret();
+        if (multi.active()) {
+            List<String> inserts = MultiEdit.pasted(clip, multi.count());
+            paste(clip, MultiEdit.apply(code.getText(), multi.ranges(), MultiEdit.Op.TYPE, inserts).changes(),
+                    // Nell'area un a capo è un carattere solo: con «\r\n» i cursori finirebbero più avanti.
+                    () -> multi.apply(MultiEdit.Op.TYPE,
+                            inserts.stream().map(s -> s.replaceAll("\r\n?", "\n")).toList()));
+        } else {
+            IndexRange selection = code.getSelection();
+            paste(clip, List.of(new MultiEdit.Change(selection.getStart(), selection.getEnd(), clip)),
+                    () -> code.replaceSelection(clip));
+        }
+    }
+
+    /** @param changes ciò che {@code edit} cambia nell'area, dalla fine all'inizio */
+    private void paste(String clip, List<MultiEdit.Change> changes, Runnable edit) {
+        if (endings == null && clip.indexOf('\r') < 0) {
+            edit.run();
+            return;
+        }
+        // Prima dell'incolla, con le posizioni di adesso: su una ripetizione vale ciò che si incolla lì.
+        boolean inPlaceholder = writing.inPlaceholder(changes);
+        changeEndings(pastes.paste(code.getUndoManager(), writing::markStep, endings, code::getText, changes, after -> {
+            edit.run();
+            // In un segnaposto ripetuto anche le ripetizioni: lo stato da ricordare è quello a cui «Ripeti» torna.
+            List<MultiEdit.Change> repeats = inPlaceholder ? writing.repeats(after) : List.of();
+            writing.mirrorNow();
+            return repeats;
+        }));
+    }
+
+    /** Annullando o ripetendo un incolla tornano anche gli a capo di allora. */
+    private void stepHistory(boolean redo, Runnable step) {
+        changeEndings(pastes.step(code.getUndoManager(), redo, endings, code::getText, step));
+    }
+
+    private void changeEndings(LineEndings now) {
+        if (now != endings) {
+            endings = now;
+            // Anche se cambiano solo gli a capo, che l'area non mostra.
+            markDirty();
+        }
+    }
+
+    /** La selezione con i suoi a capo, per gli appunti; {@code null} se sono quelli che l'area conserva. */
+    private String selectionAsWritten() {
+        IndexRange selection = code.getSelection();
+        if (endings == null || selection.getLength() == 0) {
+            return null;
+        }
+        return LineEndings.part(endings.restore(code.getText()), selection.getStart(), selection.getEnd());
+    }
+
+    /** Le istruzioni come vanno eseguite: con gli a capo del testo aperto, anche fra apici. */
+    List<SqlStatement> asWritten(List<SqlStatement> statements) {
+        return endings == null ? statements : endings.restore(statements, code.getText());
+    }
+
+    private void markDirty() {
+        if (!dirty) {
+            dirty = true;
+            setText(baseTitle + UNSAVED_MARK);
+        }
+    }
+
+    private void refreshState() {
+        Optional<ConnectionProfile> p = profile();
+        environment.setText(p.map(x -> x.environment().name()).orElse(""));
+        // Sul colore dell'ambiente il testo è bianco, o scuro dove il bianco non si leggerebbe.
+        environment.setStyle(p.map(x -> "-fx-background-color: " + x.environment().color() + "; -fx-text-fill: "
+                + deer.client.app.ui.Contrast.textOn(x.environment().color()) + ";").orElse(""));
+        environment.setAccessibleText(p.map(x -> I18n.t("access.environment", x.environment().name())).orElse(null));
+        environment.setVisible(p.isPresent());
+        Optional<DatabaseSession> session = openSession();
+        refreshTransaction();
+        root.getStyleClass().removeAll("env-protected");
+        if (p.map(x -> x.environment().isProtected()).orElse(false)) {
+            root.getStyleClass().add("env-protected");
+        }
+        simulation.refresh();
+        if (catalog != null && (p.isEmpty() || !catalog.profile().id().equals(p.get().id()))) {
+            catalog = null;
+        }
+        if (catalog != null && session.isEmpty()) {
+            catalog = null;
+            resetSchemaChoices();
+        }
+        if (session.isPresent()) {
+            // Con la connessione aperta il catalogo comincia a caricare: completamento,
+            // suggerimenti e JOIN rispondono già alla prima richiesta.
+            CatalogCache c = catalog();
+            if (c != null) {
+                c.prime();
+            }
+            requestSchemaChoices();
+        }
+        syncSchema();
+        highlight();
+    }
+
+    /** Commit, Rollback, «Auto-commit» e la transazione aperta, come stanno adesso nella connessione. */
+    private void refreshTransaction() {
+        Optional<DatabaseSession> session = openSession();
+        boolean manual = session.isPresent() && !session.get().isAutoCommit();
+        commit.setDisable(!manual);
+        rollback.setDisable(!manual);
+        autoCommit.setDisable(session.isEmpty());
+        autoCommit.setSelected(session.isEmpty() ? profile().map(ConnectionProfile::autoCommit).orElse(true)
+                : !manual);
+        boolean pending = session.map(DatabaseSession::transactionPending).orElse(false);
+        txState.setText(pending ? I18n.t("tx.open") : "");
+    }
+
+    // ------------------------------------------------------- autocompletamento
+
+    /** @return la scrittura dell'editor: analisi, variabili, snippet, più cursori, Vim, zoom */
+    EditorWriting writing() {
+        return writing;
+    }
+
+    /** @return il piano come testo evidenziato */
+    PlanTextView planView() {
+        return plan;
+    }
+
+    /** Rifà l'evidenziazione: l'analisi ha trovato problemi nuovi. */
+    void rehighlight() {
+        highlight();
+    }
+
+    /** Aggiorna la struttura, se si vede. */
+    void refreshOutlineNow() {
+        refreshOutline();
+    }
+
+    CatalogCache catalog() {
+        Optional<ConnectionProfile> p = profile();
+        if (p.isEmpty()) {
+            return null;
+        }
+        if (catalog == null) {
+            catalog = new CatalogCache(app, p.get(), this::catalogLoaded, this::catalogFailed);
+            if (activeSchema != null) {
+                catalog.setPreferredSchema(activeSchema);
+            }
+        }
+        return catalog;
+    }
+
+    /** Il catalogo ha caricato altro: analisi di nuovo, ed elenco delle proposte se era stato chiesto prima. */
+    private void catalogLoaded() {
+        writing.catalogLoaded();
+        Platform.runLater(completion::reload);
+    }
+
+    /** Una lettura è fallita: analisi di nuovo, ed elenco con ciò che c'è. */
+    private void catalogFailed() {
+        writing.catalogLoaded();
+        // Subito e non con runLater: qui dentro il catalogo non riavvia la lettura.
+        completion.reload();
+    }
+
+    private List<CompletionItem> completions(int caret) {
+        List<CompletionItem> variablesFound = writing.variableCompletions(caret);
+        if (!variablesFound.isEmpty()) {
+            return variablesFound;
+        }
+        CatalogCache c = catalog();
+        String dialect = plugin().map(DatabasePlugin::id).orElse(null);
+        if (dialect == null ? completerDialect != null : !dialect.equals(completerDialect)) {
+            completer = new SqlCompleter(ExplanationTexts.texts(
+                    plugin().map(DatabasePlugin::sqlFunctions).orElse(java.util.Map.of())));
+            completerDialect = dialect;
+        }
+        List<Completion> found = completer.complete(code.getText(), caret, flavor(),
+                c == null ? deer.client.sqltools.CatalogView.EMPTY : c);
+        List<CompletionItem> out = new ArrayList<>(Math.min(found.size(), 200));
+        for (Completion x : found) {
+            if (out.size() >= 200) {
+                break;
+            }
+            out.add(new CompletionItem(x.label(), x.insertText(), x.kind().name().toLowerCase(Locale.ROOT),
+                    x.detail() == null ? "" : x.detail(), x.replaceStart(), x.replaceEnd(), x.note()));
+        }
+        return out;
+    }
+
+    /**
+     * Se prima del cursore c'è l'abbreviazione di un modello SQL ({@code sel},
+     * {@code ins}…), la sostituisce con il testo del modello e mette il cursore
+     * dove il modello dice. Si usa con Tab.
+     */
+    public boolean expandTemplate() {
+        return writing.expandSnippet();
+    }
+
+    /** Apre il popup dei completamenti, come Ctrl+Spazio. */
+    public void complete() {
+        completion.show();
+    }
+
+    // ------------------------------------------------------------ schema attivo
+
+    private void resetSchemaChoices() {
+        schemaChoicesRequested = false;
+        activeSchema = null;
+        updatingSchemaBox = true;
+        try {
+            schemaBox.getItems().clear();
+            schemaBox.setValue(null);
+        } finally {
+            updatingSchemaBox = false;
+        }
+        schemaBox.setVisible(false);
+        schemaBox.setManaged(false);
+    }
+
+    /** Carica gli schemi della connessione per il selettore, se la connessione è aperta. */
+    private void requestSchemaChoices() {
+        CatalogCache c = catalog();
+        if (schemaChoicesRequested || c == null) {
+            return;
+        }
+        schemaChoicesRequested = true;
+        Fx.on(c.schemaChoices(), names -> {
+            if (catalog != c) {
+                return;
+            }
+            updatingSchemaBox = true;
+            try {
+                schemaBox.getItems().setAll(names);
+                schemaBox.setValue(activeSchema);
+            } finally {
+                updatingSchemaBox = false;
+            }
+            schemaBox.setVisible(!names.isEmpty());
+            schemaBox.setManaged(!names.isEmpty());
+        }, e -> schemaChoicesRequested = false);
+    }
+
+    /** Lo schema scelto come attivo in questo editor, se l'utente ne ha scelto uno. */
+    public Optional<String> activeSchema() {
+        return Optional.ofNullable(activeSchema);
+    }
+
+    /**
+     * Rende {@code schema} lo schema attivo: esegue sulla sessione il comando
+     * del dialetto ({@code SET search_path}, {@code USE}...) e lo usa come
+     * predefinito per il completamento. Se il dialetto non ha un comando
+     * cambia solo il completamento.
+     *
+     * @param schema il nome dello schema, come nel selettore
+     */
+    public void setActiveSchema(String schema) {
+        if (schema == null || schema.isBlank() || profile().isEmpty()) {
+            return;
+        }
+        Optional<String> sql = plugin().flatMap(p -> p.setSchemaSql(schema));
+        if (sql.isEmpty()) {
+            applyActiveSchema(schema);
+            log("✓ " + I18n.t("sqleditor.schema.completionOnly", schema));
+            return;
+        }
+        String statement = sql.get();
+        Fx.on(session().thenCompose(s -> s.execute(statement, options(true))), r -> {
+            applyActiveSchema(schema);
+            log("✓ " + statement);
+            refreshState();
+        }, e -> {
+            log("✗ " + statement + "\n   " + Fx.message(e));
+            bottom.getSelectionModel().select(outputTab);
+            updatingSchemaBox = true;
+            try {
+                schemaBox.setValue(activeSchema);
+            } finally {
+                updatingSchemaBox = false;
+            }
+        });
+    }
+
+    /**
+     * Allinea il selettore allo schema che la sessione ha davvero: con la connessione condivisa lo cambia
+     * anche un'altra scheda, e lo cambia un «SET search_path» o un «USE» scritto a mano.
+     */
+    private void syncSchema() {
+        Optional<String> moved = openSession().flatMap(DatabaseSession::movedSchema);
+        if (moved.isEmpty() || moved.get().equals(activeSchema == null ? "" : activeSchema)) {
+            return;
+        }
+        if (!moved.get().isEmpty()) {
+            applyActiveSchema(moved.get());
+            return;
+        }
+        activeSchema = null;
+        if (catalog != null) {
+            catalog.setPreferredSchema(null);
+        }
+        updatingSchemaBox = true;
+        try {
+            schemaBox.setValue(null);
+        } finally {
+            updatingSchemaBox = false;
+        }
+    }
+
+    private void applyActiveSchema(String schema) {
+        activeSchema = schema;
+        CatalogCache c = catalog();
+        if (c != null) {
+            c.setPreferredSchema(schema);
+        }
+        updatingSchemaBox = true;
+        try {
+            if (!schemaBox.getItems().contains(schema)) {
+                schemaBox.getItems().add(schema);
+            }
+            schemaBox.setValue(schema);
+        } finally {
+            updatingSchemaBox = false;
+        }
+        schemaBox.setVisible(true);
+        schemaBox.setManaged(true);
+    }
+
+    // ------------------------------------------------------------ testo
+
+    /** Annulla l'ultima modifica del testo. */
+    public void undo() {
+        code.undo();
+    }
+
+    /** Ripete la modifica annullata. */
+    public void redo() {
+        code.redo();
+    }
+
+    /** Chiede un numero di riga e ci porta il cursore (Shortcut+L). */
+    public void goToLine() {
+        int lines = code.getParagraphs().size();
+        TextInputDialog dialog = new TextInputDialog(Integer.toString(code.getCurrentParagraph() + 1));
+        dialog.initOwner(Fx.owner());
+        dialog.setTitle(I18n.t("sqleditor.goToLine"));
+        dialog.setHeaderText(I18n.t("sqleditor.goToLine.header", lines));
+        dialog.showAndWait().ifPresent(answer -> {
+            try {
+                goToLine(Integer.parseInt(answer.strip()));
+            } catch (NumberFormatException e) {
+                Fx.error(I18n.t("sqleditor.goToLine"), I18n.t("sqleditor.goToLine.invalid", answer));
+            }
+        });
+    }
+
+    /**
+     * Porta il cursore all'inizio di una riga.
+     *
+     * @param line la riga, da 1; fuori dal testo va alla prima o all'ultima
+     */
+    public void goToLine(int line) {
+        int target = Math.max(0, Math.min(line - 1, code.getParagraphs().size() - 1));
+        code.moveTo(target, 0);
+        code.requestFollowCaret();
+        code.requestFocus();
+    }
+
+    private void goTo(int position) {
+        code.moveTo(Math.min(position, code.getLength()));
+        code.requestFollowCaret();
+        code.requestFocus();
+    }
+
+    /** Va alla corrispondenza successiva dell'ultima ricerca (F3). */
+    public void findNext() {
+        findBar.findNext();
+    }
+
+    /** Va alla corrispondenza precedente dell'ultima ricerca (Shift+F3). */
+    public void findPrevious() {
+        findBar.findPrevious();
+    }
+
+    /** Formatta la selezione, o tutto il testo se non c'è selezione. */
+    public void formatSql() {
+        finishLoading();
+        boolean selection = !code.getSelectedText().isBlank();
+        String source = selection ? code.getSelectedText() : code.getText();
+        int from = selection ? code.getSelection().getStart() : 0;
+        String formatted;
+        try {
+            formatted = ScriptFormatter.format(code.getText(), from, from + source.length(), flavor(),
+                    new SqlFormatter(app.settings().format().options()));
+        } catch (RuntimeException e) {
+            log("✗ " + I18n.t("editor.format") + ": " + Fx.message(e));
+            return;
+        }
+        if (formatted.equals(source)) {
+            return;
+        }
+        int caret = from + FormattedCaret.map(source, code.getCaretPosition() - from, formatted);
+        if (selection) {
+            // Il testo formattato resta selezionato, con il cursore dallo stesso lato.
+            int anchor = from + FormattedCaret.map(source, code.getAnchor() - from, formatted);
+            code.replaceSelection(formatted);
+            code.selectRange(anchor, caret);
+        } else {
+            code.replaceText(formatted);
+            code.moveTo(caret);
+        }
+        code.requestFollowCaret();
+        // Subito, senza aspettare la pausa della scrittura: le istruzioni hanno cambiato riga.
+        writing.lens().refresh();
+    }
+
+    /** Commenta o scommenta con {@code --} le righe selezionate o quella del cursore. */
+    public void toggleComment() {
+        int start = code.getSelection().getStart();
+        int end = code.getSelection().getEnd();
+        String text = code.getText();
+        int lineStart = text.lastIndexOf('\n', Math.max(0, start - 1)) + 1;
+        if (start == 0) {
+            lineStart = 0;
+        }
+        int lineEnd = text.indexOf('\n', end > start && end > 0 && text.charAt(end - 1) == '\n' ? end - 1 : end);
+        if (lineEnd < 0) {
+            lineEnd = text.length();
+        }
+        String[] lines = text.substring(lineStart, lineEnd).split("\n", -1);
+        boolean allCommented = true;
+        for (String l : lines) {
+            if (!l.isBlank() && !l.stripLeading().startsWith("--")) {
+                allCommented = false;
+            }
+        }
+        StringBuilder sb = new StringBuilder();
+        for (int i = 0; i < lines.length; i++) {
+            String l = lines[i];
+            if (allCommented) {
+                int at = l.indexOf("--");
+                if (at >= 0) {
+                    String rest = l.substring(at + 2);
+                    l = l.substring(0, at) + (rest.startsWith(" ") ? rest.substring(1) : rest);
+                }
+            } else if (!l.isBlank()) {
+                l = "-- " + l;
+            }
+            sb.append(i > 0 ? "\n" : "").append(l);
+        }
+        code.replaceText(lineStart, lineEnd, sb.toString());
+        code.selectRange(lineStart, lineStart + sb.length());
+    }
+
+    /**
+     * Mette un commento a blocco attorno alla selezione (o alla riga del
+     * cursore), o lo toglie se c'è già (Shortcut+Shift+/).
+     */
+    public void toggleBlockComment() {
+        BlockComment.Edit edit = BlockComment.toggle(code.getText(), code.getSelection().getStart(),
+                code.getSelection().getEnd());
+        code.replaceText(edit.start(), edit.end(), edit.replacement());
+        code.selectRange(edit.selectionStart(), edit.selectionEnd());
+    }
+
+    private void changeCase(boolean upper) {
+        String s = code.getSelectedText();
+        if (s.isEmpty()) {
+            return;
+        }
+        int start = code.getSelection().getStart();
+        String changed = upper ? s.toUpperCase(Locale.ROOT) : s.toLowerCase(Locale.ROOT);
+        code.replaceSelection(changed);
+        code.selectRange(start, start + changed.length());
+    }
+
+    public void showFind() {
+        findBar.showFind();
+    }
+
+    public void showReplace() {
+        findBar.showReplace();
+    }
+
+    // ------------------------------------------------------------ tabelle nel testo
+
+    /** La tabella nominata alla posizione, se il catalogo la conosce. */
+    private Optional<TableRef> tableAt(int index) {
+        CatalogCache c = catalog();
+        if (c == null) {
+            return Optional.empty();
+        }
+        return IdentifierAt.at(code.getText(), index, flavor()).flatMap(n -> c.find(n.schema(), n.name()));
+    }
+
+    private void showHover(int index, Point2D screen) {
+        hover.hide();
+        VBox box = new VBox(2);
+        box.getStyleClass().add("sql-hover");
+        if (errorMessage != null && index >= errorStart && index < errorEnd) {
+            Label error = new Label(errorMessage);
+            error.getStyleClass().add("sql-hover-error");
+            error.setWrapText(true);
+            error.setMaxWidth(520);
+            box.getChildren().add(error);
+        }
+        box.getChildren().addAll(writing.hover(index));
+        Optional<TableRef> table = tableAt(index);
+        if (table.isPresent()) {
+            TableRef t = table.get();
+            Label title = new Label((t.schema() == null ? "" : t.schema() + ".") + t.name() + " · "
+                    + (t.kind() == TableRef.Kind.VIEW ? I18n.t("sqleditor.hover.view") : I18n.t("sqleditor.hover.table")));
+            title.getStyleClass().add("sql-hover-title");
+            box.getChildren().add(title);
+            List<ColumnRef> columns = catalog().columns(t);
+            for (int i = 0; i < Math.min(columns.size(), HOVER_MAX_COLUMNS); i++) {
+                ColumnRef col = columns.get(i);
+                Label name = new Label(col.name());
+                name.getStyleClass().add("sql-hover-column");
+                Label type = new Label(col.type());
+                type.getStyleClass().add("sql-hover-type");
+                box.getChildren().add(new HBox(10, name, type));
+            }
+            if (columns.size() > HOVER_MAX_COLUMNS) {
+                box.getChildren().add(new Label(I18n.t("sqleditor.hover.more", columns.size() - HOVER_MAX_COLUMNS)));
+            }
+            if (onOpenObject != null) {
+                Label hint = new Label(I18n.t("sqleditor.hover.open"));
+                hint.getStyleClass().add("sql-hover-hint");
+                box.getChildren().add(hint);
+            }
+        }
+        if (box.getChildren().isEmpty() || getTabPane() == null || getTabPane().getScene() == null) {
+            return;
+        }
+        hover.getContent().setAll(box);
+        hover.show(getTabPane().getScene().getWindow(), screen.getX() + 8, screen.getY() + 12);
+    }
+
+    /** Apre l'oggetto nominato alla posizione del cursore, come Shortcut+clic. */
+    public void openDeclaration() {
+        int caret = code.getCaretPosition();
+        if (!openObjectAt(caret) && caret > 0) {
+            openObjectAt(caret - 1);
+        }
+    }
+
+    private boolean openObjectAt(int index) {
+        if (onOpenObject == null || profile().isEmpty()) {
+            return false;
+        }
+        Optional<MetaNode> node = tableAt(index).flatMap(t -> catalog().node(t));
+        if (node.isEmpty()) {
+            return false;
+        }
+        hover.hide();
+        onOpenObject.accept(profile().get(), node.get());
+        return true;
+    }
+
+    // ------------------------------------------------------------ struttura
+
+    /** Mostra o nasconde la struttura dello script a destra dell'editor (Shortcut+Alt+O). */
+    public void toggleOutline() {
+        setOutlineVisible(!isOutlineVisible());
+    }
+
+    /** Vero se la struttura dello script è visibile. */
+    public boolean isOutlineVisible() {
+        return editorSplit.getItems().contains(outline);
+    }
+
+    private void setOutlineVisible(boolean visible) {
+        outlineToggle.setSelected(visible);
+        if (visible == isOutlineVisible()) {
+            return;
+        }
+        if (visible) {
+            editorSplit.getItems().add(outline);
+            editorSplit.setDividerPositions(0.76);
+            refreshOutline();
+        } else {
+            editorSplit.getItems().remove(outline);
+        }
+    }
+
+    private void refreshOutline() {
+        if (!isOutlineVisible()) {
+            return;
+        }
+        long gen = ++outlineGeneration;
+        List<ScriptOutline.Entry> entries = new ArrayList<>(writing.outlineVariables());
+        if (code.getLength() > LARGE_TEXT) {
+            outline.getItems().setAll(entries);
+            return;
+        }
+        script.request(model -> {
+            if (gen != outlineGeneration) {
+                return;
+            }
+            String text = model.text();
+            List<SqlStatement> statements = model.statements();
+            if (text.length() <= EditorHighlighter.SYNC_LIMIT) {
+                entries.addAll(ScriptOutline.of(text, statements, model.flavor()));
+                outline.getItems().setAll(entries);
+                return;
+            }
+            // Su un testo lungo lo schema si calcola in background: le istruzioni sono già divise.
+            try {
+                app.background().execute(() -> {
+                    List<ScriptOutline.Entry> found = ScriptOutline.of(text, statements, model.flavor());
+                    javafx.application.Platform.runLater(() -> {
+                        if (gen == outlineGeneration) {
+                            entries.addAll(found);
+                            outline.getItems().setAll(entries);
+                        }
+                    });
+                });
+            } catch (java.util.concurrent.RejectedExecutionException e) {
+                // L'applicazione si sta chiudendo.
+            }
+        });
+    }
+
+    private long outlineGeneration;
+
+    // ------------------------------------------------------------ pannello dei risultati
+
+    /** Nasconde o mostra il pannello dei risultati (Shortcut+Shift+R). */
+    public void toggleResults() {
+        if (resultsMaximized) {
+            maximizeResults();
+        }
+        if (resultsHidden) {
+            split.getItems().add(resultsHolder);
+            split.setDividerPositions(savedDivider);
+            resultsHidden = false;
+        } else {
+            savedDivider = split.getDividerPositions().length > 0 ? split.getDividerPositions()[0] : savedDivider;
+            split.getItems().remove(resultsHolder);
+            resultsHidden = true;
+            code.requestFocus();
+        }
+    }
+
+    /** Porta i risultati a tutta la scheda, o li rimette sotto l'editor (Shortcut+Shift+M). */
+    public void maximizeResults() {
+        if (resultsMaximized) {
+            root.setCenter(split);
+            split.getItems().add(resultsHolder);
+            split.setDividerPositions(savedDivider);
+            resultsMaximized = false;
+            code.requestFocus();
+            return;
+        }
+        if (resultsHidden) {
+            resultsHidden = false;
+        } else {
+            savedDivider = split.getDividerPositions().length > 0 ? split.getDividerPositions()[0] : savedDivider;
+            split.getItems().remove(resultsHolder);
+        }
+        mountResults();
+        root.setCenter(resultsHolder);
+        resultsMaximized = true;
+    }
+
+    /** Vero se il pannello dei risultati è visibile. */
+    public boolean isResultsVisible() {
+        return !resultsHidden;
+    }
+
+    /** Vero se i risultati occupano tutta la scheda. */
+    public boolean isResultsMaximized() {
+        return resultsMaximized;
+    }
+
+    /** Passa alla scheda successiva del pannello dei risultati, ricominciando dalla prima. */
+    public void nextResultTab() {
+        if (resultsHidden) {
+            toggleResults();
+        }
+        mountResults();
+        int count = bottom.getTabs().size();
+        if (count > 0) {
+            bottom.getSelectionModel().select((bottom.getSelectionModel().getSelectedIndex() + 1) % count);
+        }
+    }
+
+    // ------------------------------------------------------------ esecuzione
+
+    private CompletableFuture<DatabaseSession> session() {
+        ConnectionProfile p = connection.getValue();
+        if (p == null) {
+            return CompletableFuture.failedFuture(new DatabaseException(I18n.t("editor.noConnection")));
+        }
+        return app.sessions().connectEditor(this, p);
+    }
+
+    /** Esegue la selezione, o l'istruzione sotto il cursore. */
+    public void runCurrent() {
+        if (!mayRun()) {
+            return;
+        }
+        current().ifPresent(statements -> execute(statements, Target.REPLACE));
+    }
+
+    /** Esegue solo il testo selezionato; senza selezione lo dice nell'output. */
+    public void runSelection() {
+        if (code.getSelectedText().isBlank()) {
+            log("⊘ " + I18n.t("sqleditor.noSelection"));
+            bottom.getSelectionModel().select(outputTab);
+            return;
+        }
+        runCurrent();
+    }
+
+    /** Esegue l'istruzione corrente (o la selezione) mettendo il risultato in una scheda nuova. */
+    public void runInNewTab() {
+        if (!mayRun()) {
+            return;
+        }
+        current().ifPresent(statements -> execute(statements, Target.NEW_TAB));
+    }
+
+    /** Esegue tutto lo script con ogni risultato in una scheda nuova, senza togliere quelle di prima. */
+    public void runScriptInSeparateTabs() {
+        if (!mayRun()) {
+            return;
+        }
+        List<SqlStatement> statements = script.model().statements();
+        if (!statements.isEmpty()) {
+            execute(statements, Target.NEW_TAB);
+        }
+    }
+
+    /** Esegue dall'istruzione del cursore fino alla fine dello script. */
+    public void runFromCursor() {
+        if (!mayRun()) {
+            return;
+        }
+        ScriptModel model = script.model();
+        Optional<SqlStatement> at = model.statementAt(code.getCaretPosition());
+        if (at.isEmpty()) {
+            return;
+        }
+        List<SqlStatement> statements = model.statements().stream().filter(s -> s.start() >= at.get().start())
+                .toList();
+        if (!statements.isEmpty()) {
+            execute(statements, Target.REPLACE);
+        }
+    }
+
+    /** Le istruzioni della selezione, o quella sotto il cursore. */
+    private Optional<List<SqlStatement>> current() {
+        String selected = code.getSelectedText();
+        if (!selected.isBlank()) {
+            List<SqlStatement> statements = new SqlScriptSplitter(flavor()).split(selected);
+            int offset = code.getSelection().getStart();
+            if (statements.size() > 1) {
+                return Optional.of(statements.stream().map(s -> new SqlStatement(s.text(), s.start() + offset,
+                        s.end() + offset)).toList());
+            }
+            int lead = selected.length() - selected.stripLeading().length();
+            String body = selected.strip();
+            return Optional.of(List.of(new SqlStatement(body, offset + lead, offset + lead + body.length())));
+        }
+        return script.model().statementAt(code.getCaretPosition()).map(List::of);
+    }
+
+    public void runScript() {
+        if (!mayRun()) {
+            return;
+        }
+        List<SqlStatement> statements = script.model().statements();
+        if (!statements.isEmpty()) {
+            execute(statements, Target.REPLACE);
+        }
+    }
+
+    public void cancel() {
+        scriptCancelled = true;
+        if (preparing != null) {
+            // Si aspetta un file e non il database: si smette di aspettarlo, senza toccare la connessione.
+            log(I18n.t("editor.cancelRequested"));
+            if (exportAbandoned != null) {
+                exportAbandoned.set(true);
+            }
+            preparing.cancel(false);
+            return;
+        }
+        simulation.cancel();
+        if (profile().map(p -> app.sessions().cancelConnect(this, p)).orElse(false)) {
+            log(I18n.t("connect.cancelled"));
+        }
+        openSession().ifPresent(DatabaseSession::cancel);
+        log(I18n.t("editor.cancelRequested"));
+        if (running.get() && !forceClose.isVisible()) {
+            forceCloseOffer.playFromStart();
+        }
+    }
+
+    /**
+     * L'annullamento non è bastato: l'istruzione gira ancora dopo
+     * {@link #FORCE_CLOSE_AFTER}. Mostra il pulsante che chiude la connessione
+     * e lo dice nell'output. Non chiude nulla da sé.
+     */
+    void offerForceClose() {
+        if (!running.get() || forceClose.isVisible() || openSession().isEmpty()) {
+            return;
+        }
+        forceClose.setManaged(true);
+        forceClose.setVisible(true);
+        log(I18n.t("editor.forceClose.offer", I18n.t("editor.forceClose")));
+    }
+
+    private void withdrawForceClose() {
+        forceCloseOffer.stop();
+        forceClose.setVisible(false);
+        forceClose.setManaged(false);
+    }
+
+    /** Il pulsante della chiusura forzata, per le prove. */
+    Button lookupForceClose() {
+        return forceClose;
+    }
+
+    /** Il testo della scheda Output, per le prove. */
+    public String outputText() {
+        outputPace.now();
+        return output.getText();
+    }
+
+    /** Vero mentre l'editor offre di chiudere la connessione. */
+    boolean offersForceClose() {
+        return forceClose.isVisible();
+    }
+
+    /**
+     * Chiude di forza la connessione dell'editor, dopo una conferma che dice
+     * che cosa si perde. La sessione la riapre da sé e l'istruzione interrotta
+     * non si ripete ({@link DatabaseSession#forceClose()}).
+     */
+    private void forceClose() {
+        Optional<DatabaseSession> open = openSession();
+        if (open.isEmpty() || !running.get()) {
+            withdrawForceClose();
+            return;
+        }
+        DatabaseSession s = open.get();
+        boolean shared = !app.sessions().perEditor(s.profile());
+        String message = I18n.t("editor.forceClose.confirm", s.profile().name())
+                + (s.transactionPending() ? "\n\n" + I18n.t("editor.forceClose.pending") : "")
+                + (shared ? "\n\n" + I18n.t("editor.forceClose.shared") : "");
+        if (!Fx.confirm(I18n.t("editor.forceClose.title"), message)) {
+            return;
+        }
+        if (!running.get()) {
+            // Mentre la conferma era aperta l'istruzione è finita: non c'è più nulla da interrompere.
+            return;
+        }
+        withdrawForceClose();
+        log(I18n.t("editor.forceClose.requested"));
+        s.forceClose();
+    }
+
+    // ------------------------------------------------------------ variabili
+
+    /** Le variabili della scheda, definite con {@code @set}: nome e valore, in ordine di nome. */
+    public Map<String, String> variables() {
+        return variables.asMap();
+    }
+
+    /** Toglie tutte le variabili della scheda. */
+    public void clearVariables() {
+        variables.clear();
+    }
+
+    /**
+     * Esegue i comandi del client ({@code @set}) e restituisce le istruzioni
+     * per il database, ognuna con i valori delle variabili definite fin lì.
+     * Con un comando non valido non ne restituisce nessuna, a meno di «Continua in caso di
+     * errore»: le istruzioni dopo userebbero il valore vecchio, o scriverebbero senza
+     * l'estrazione che doveva precederle.
+     */
+    private List<Prepared> prepare(List<SqlStatement> statements) {
+        List<Prepared> out = new ArrayList<>();
+        ScriptParameters parameters = new ScriptParameters(flavor());
+        deer.client.app.sqleditor.ScriptCommands.ExportTarget export = null;
+        boolean invalid = false;
+        for (ScriptVariables.Item item : ScriptVariables.items(statements, flavor())) {
+            switch (item) {
+                case ScriptVariables.Command c when deer.client.app.sqleditor.ScriptCommands.isExport(c.text()) -> {
+                    // Se questo non è valido, quello di prima non deve prendere l'istruzione che segue.
+                    export = null;
+                    try {
+                        export = deer.client.app.sqleditor.ScriptCommands.exportTarget(c, scriptFolder());
+                        log("✓ @export → " + export.file());
+                    } catch (deer.client.app.sqleditor.ScriptCommands.CommandException e) {
+                        log("✗ " + Fx.message(e));
+                        invalid = true;
+                    }
+                }
+                case ScriptVariables.Command c when deer.client.app.sqleditor.ScriptCommands.isInclude(c.text()) -> {
+                    log("✗ " + I18n.t("exec.include.notHere", c.text()));
+                    invalid = true;
+                }
+                case ScriptVariables.Command c when !ScriptVariables.isSet(c.text()) -> {
+                    log("✗ " + I18n.t("sqleditor.vars.unknownCommand", c.text()));
+                    invalid = true;
+                }
+                case ScriptVariables.Command c -> {
+                    var set = variables.apply(c.text());
+                    log(set.map(v -> "✓ @set " + v.name() + " = " + v.value())
+                            .orElseGet(() -> "✗ " + I18n.t("sqleditor.vars.invalid", c.text())));
+                    invalid |= set.isEmpty();
+                }
+                case ScriptVariables.Sql s -> {
+                    out.add(new Prepared(s.statement(), parameters.prepare(s.statement().text(), variables), export));
+                    export = null;
+                }
+            }
+        }
+        if (invalid && !extras.continueOnError()) {
+            log("⊘ " + I18n.t("exec.cmd.stopped", I18n.t("exec.option.continueOnError")));
+            bottom.getSelectionModel().select(outputTab);
+            return List.of();
+        }
+        if (export != null) {
+            log("✗ " + I18n.t("exec.export.noStatement", export.file()));
+        }
+        return out;
+    }
+
+    /** Il testo da eseguire, con variabili e parametri sostituiti; vuoto se l'utente annulla. */
+    private Optional<List<String>> withParameters(List<Prepared> statements) {
+        LinkedHashSet<String> names = new LinkedHashSet<>();
+        for (Prepared s : statements) {
+            names.addAll(s.parameters().names());
+        }
+        Map<String, ParamValue> asked = Map.of();
+        if (!names.isEmpty()) {
+            Optional<ParametersDialog.Answer> answer = ParametersDialog.ask(List.copyOf(names), parameterMemory);
+            if (answer.isEmpty()) {
+                return Optional.empty();
+            }
+            if (answer.get() instanceof ParametersDialog.Answer.Values(Map<String, ParamValue> values)) {
+                asked = values;
+            }
+        }
+        List<String> out = new ArrayList<>();
+        try {
+            for (Prepared s : statements) {
+                out.add(s.parameters().substitute(asked));
+            }
+        } catch (RuntimeException e) {
+            Fx.error(I18n.t("params.title"), e);
+            return Optional.empty();
+        }
+        return Optional.of(out);
+    }
+
+    /** L'istruzione corrente pronta da eseguire, con variabili e parametri; vuota se non c'è o se si annulla. */
+    private Optional<String> currentPrepared() {
+        Optional<List<SqlStatement>> statements = current();
+        if (statements.isEmpty() || statements.get().isEmpty()) {
+            return Optional.empty();
+        }
+        List<Prepared> prepared = prepare(asWritten(statements.get()));
+        if (prepared.isEmpty()) {
+            return Optional.empty();
+        }
+        return withParameters(List.of(prepared.getFirst())).map(List::getFirst);
+    }
+
+    /** La cartella dello script, da cui partono i percorsi relativi di {@code @include} e {@code @export}. */
+    private Path scriptFolder() {
+        Path file = saving.file();
+        return file == null ? null : file.toAbsolutePath().getParent();
+    }
+
+    /** Comincia nel registro delle fasi l'esecuzione chiesta dall'utente. */
+    private void startTrace() {
+        perfId = PerfTrace.begin(PerfTrace.Source.EDITOR);
+    }
+
+    private void execute(List<SqlStatement> chosen, Target target) {
+        // I nomi dei risultati (-- @name) si leggono adesso, con il testo da cui vengono le istruzioni.
+        List<SqlStatement> requested = asWritten(
+                deer.client.app.sqleditor.ResultNames.attach(chosen, code.getText()));
+        if (deer.client.app.sqleditor.ScriptCommands.hasIncludes(requested, flavor())) {
+            executeAfterIncludes(requested, target);
+        } else {
+            executeStatements(requested, target);
+        }
+    }
+
+    /**
+     * Comincia un'esecuzione chiesta dall'utente, se si può: le scorciatoie rispettano lo stesso blocco dei
+     * pulsanti. Accodata, la seconda istruzione partirebbe da sola dopo «Annulla» sulla prima.
+     */
+    private boolean mayRun() {
+        finishLoading();
+        if (busy()) {
+            return false;
+        }
+        startTrace();
+        return true;
+    }
+
+    /** Vero se la scheda esegue già, o ne legge i file: lo dice nell'output. */
+    private boolean busy() {
+        if (!running.get() && preparing == null) {
+            return false;
+        }
+        log("⊘ " + I18n.t("editor.prepare.busy"));
+        bottom.getSelectionModel().select(outputTab);
+        return true;
+    }
+
+    /**
+     * Gli {@code @include} si leggono fuori dal thread JavaFX; le
+     * istruzioni, quelle chieste adesso, partono dopo, una volta sola. Se intanto
+     * cambia dove andrebbero (connessione, schema, simulazione) non parte niente.
+     */
+    private void executeAfterIncludes(List<SqlStatement> requested, Target target) {
+        RunContext asked = runContext();
+        running.set(true);
+        scriptCancelled = false;
+        var reading = ScriptPreparation.include(app.writes(), app.background(), requested, saving.file(), flavor());
+        preparing = reading;
+        // La scheda non resta in memoria ad aspettare un disco lento.
+        Fx.onWhileAlive(reading, this, (tab, statements) -> {
+            tab.preparing = null;
+            tab.running.set(false);
+            if (tab.closed) {
+                return;
+            }
+            if (tab.scriptCancelled) {
+                // «Annulla» a lettura appena finita, prima che il risultato arrivasse qui.
+                tab.log("⊘ " + I18n.t("editor.notExecuted") + ": " + firstLine(requested.getFirst().text()));
+                tab.bottom.getSelectionModel().select(tab.outputTab);
+                return;
+            }
+            if (!asked.equals(tab.runContext())) {
+                tab.log("⊘ " + I18n.t("editor.prepare.changed"));
+                tab.bottom.getSelectionModel().select(tab.outputTab);
+                return;
+            }
+            tab.executeStatements(statements, target);
+        }, (tab, e) -> {
+            tab.preparing = null;
+            tab.running.set(false);
+            if (!(e instanceof java.util.concurrent.CancellationException)) {
+                tab.log("✗ " + Fx.message(e));
+                tab.bottom.getSelectionModel().select(tab.outputTab);
+            }
+        });
+    }
+
+    /** Dove andrebbe un'esecuzione chiesta adesso. */
+    private record RunContext(Optional<String> profile, Optional<String> schema, boolean simulated) {}
+
+    private RunContext runContext() {
+        return new RunContext(profile().map(ConnectionProfile::id), activeSchema(), simulation.active());
+    }
+
+    private void executeStatements(List<SqlStatement> statements, Target target) {
+        PerfTrace.mark(perfId, Phase.SPLIT);
+        List<Prepared> prepared = prepare(statements);
+        if (prepared.isEmpty()) {
+            bottom.getSelectionModel().select(outputTab);
+            return;
+        }
+        Optional<List<String>> texts = withParameters(prepared);
+        if (texts.isEmpty()) {
+            return;
+        }
+        PerfTrace.mark(perfId, Phase.VARIABLES);
+        running.set(true);
+        scriptCancelled = false;
+        if (errorMessage != null) {
+            clearError();
+            highlight();
+        }
+        if (target == Target.REPLACE) {
+            // Tolte dal codice, le schede non passano da setOnClosed.
+            for (Tab tab : extraResults) {
+                if (tab.getContent() instanceof ResultsView view) {
+                    view.release();
+                }
+            }
+            bottom.getTabs().removeAll(extraResults);
+            extraResults.clear();
+        }
+        extras.scriptStarted(prepared.size());
+        List<String> sqlTexts = new ArrayList<>(texts.get());
+        if (simulation.active()) {
+            // In simulazione la sessione non si chiede nemmeno: tutto va al mondo simulato.
+            runSimulated(prepared, sqlTexts, 0, 0, target);
+            return;
+        }
+        Fx.on(session(), s -> {
+            PerfTrace.mark(perfId, Phase.SESSION_READY);
+            runNext(s, prepared, sqlTexts, 0, 0, false, target);
+        }, e -> {
+            running.set(false);
+            log("✗ " + Fx.message(e));
+            bottom.getSelectionModel().select(outputTab);
+        });
+    }
+
+    /**
+     * L'istruzione dopo di uno script riparte dalla coda dell'interfaccia. Chiamata da qui resterebbe sopra a questa:
+     * con un database svelto il risultato è già pronto quando lo si aspetta, e dopo qualche migliaio di istruzioni lo
+     * stack finiva e lo script restava fermo, senza un errore.
+     */
+    private static void then(int next, int size, Runnable statement) {
+        if (next < size) {
+            Platform.runLater(statement);
+        } else {
+            statement.run();
+        }
+    }
+
+    private void runNext(DatabaseSession session, List<Prepared> statements, List<String> texts, int index,
+            int shown, boolean confirmed, Target target) {
+        if (index >= statements.size() || scriptCancelled) {
+            runFinished(scriptCancelled);
+            return;
+        }
+        if (confirmed) {
+            runChecked(session, statements, texts, index, shown, true, target);
+            return;
+        }
+        if (index > 0) {
+            // Ogni istruzione di uno script è un'esecuzione a sé nel registro delle fasi.
+            startTrace();
+        }
+        // Prima di eseguire: le stime di righe toccate e di tabelle grandi, che possono chiedere conferma.
+        Fx.on(extras.beforeStatement(session, texts.get(index)), checked -> {
+            if (checked.isEmpty()) {
+                log("⊘ " + I18n.t("editor.notExecuted") + ": " + firstLine(texts.get(index)));
+                extras.statementSkipped(statements.get(index).statement(), texts.get(index),
+                        I18n.t("editor.notExecuted"));
+                runFinished(true);
+                return;
+            }
+            texts.set(index, checked.get());
+            runChecked(session, statements, texts, index, shown, false, target);
+        }, e -> runChecked(session, statements, texts, index, shown, false, target));
+    }
+
+    private void runChecked(DatabaseSession session, List<Prepared> statements, List<String> texts, int index,
+            int shown, boolean confirmed, Target target) {
+        Prepared prepared = statements.get(index);
+        SqlStatement statement = prepared.statement();
+        String sql = texts.get(index);
+        if (!confirmed && session.commitsPending(sql)) {
+            // Dice anche la connessione e l'ambiente: vale pure come conferma di un'istruzione che elimina.
+            ask(SqlActionDialog.confirmRun(app, session.profile()) + "\n\n" + I18n.t("editor.commitsPending"),
+                    session, statements, texts, index, shown, target);
+            return;
+        }
+        long trace = perfId;
+        PerfTrace.mark(trace, Phase.SAFETY);
+        PerfTrace.describe(trace, sql);
+        ExecutionOptions options = extras.decorate(options(confirmed)).withTrace(trace)
+                .withDeferredOrigin(deferOrigin()).withLocateTable(true);
+        long start = System.nanoTime();
+        if (lastShown != null && index > 0) {
+            lastShown.detachCursor();
+        }
+        if (prepared.export() != null) {
+            var export = prepared.export();
+            // Il file si apre fuori dal thread JavaFX: l'istruzione parte dopo, le altre dopo di lei.
+            var abandoned = new java.util.concurrent.atomic.AtomicBoolean();
+            var opened = extras.openExport(session, sql, export, abandoned);
+            var waiting = opened.thenApply(writer -> writer);
+            preparing = waiting;
+            exportAbandoned = abandoned;
+            Fx.on(waiting, writer -> {
+                preparing = null;
+                exportAbandoned = null;
+                if (writer == null || scriptCancelled) {
+                    // «Annulla» a file appena aperto, prima che arrivasse qui.
+                    skipExport(opened, statement, sql);
+                    return;
+                }
+                Fx.on(ExecutionExtras.export(session, sql, writer, options), n -> {
+                    long ms = (System.nanoTime() - start) / 1_000_000;
+                    record(session, sql, ms, true, null, n);
+                    log("✓ " + firstLine(sql) + " — " + I18n.t("exec.export.done", n, export.file()) + " · " + ms
+                            + " ms");
+                    extras.exportDone(statement, sql, n, ms, export.file().toString());
+                    then(index + 1, statements.size(),
+                            () -> runNext(session, statements, texts, index + 1, shown, false, target));
+                }, error -> failed(session, statements, texts, index, shown, target, start, error));
+            }, error -> {
+                preparing = null;
+                exportAbandoned = null;
+                if (error instanceof java.util.concurrent.CancellationException) {
+                    // Annullato mentre il file si apriva: l'istruzione non parte.
+                    skipExport(opened, statement, sql);
+                    return;
+                }
+                failed(session, statements, texts, index, shown, target, start, error);
+            });
+            return;
+        }
+        boolean pending = session.transactionPending();
+        var execution = extras.needsSafetyNet(sql) ? extras.executeWithSafetyNet(session, sql, options)
+                : session.execute(sql, options);
+        Fx.on(execution, result -> {
+            PerfTrace.mark(trace, Phase.FX_RETURN);
+            long ms = (System.nanoTime() - start) / 1_000_000;
+            record(session, sql, ms, true, null, switch (result) {
+                case ExecutionResult.Rows r -> r.rows().size();
+                case ExecutionResult.Update u -> u.count();
+            });
+            extras.statementDone(statement, sql, result, ms);
+            boolean rows = result instanceof ExecutionResult.Rows;
+            // Un lotto di SQL Server può dare più risultati: prima i conteggi, così resta in vista la griglia.
+            List<ExecutionResult> others = result.following();
+            others.stream().filter(ExecutionResult.Update.class::isInstance)
+                    .forEach(r -> report(session, r, shown, target, null));
+            report(session, result, shown, target, statement.resultName());
+            if (pending && !session.transactionPending() && result.kind() != StatementKind.TRANSACTION) {
+                // Un DDL o una procedura: il motore ha confermato da solo.
+                log("⚠ " + I18n.t("editor.implicitCommit"));
+            }
+            int next = shown + (rows ? 1 : 0);
+            for (ExecutionResult other : others) {
+                if (other instanceof ExecutionResult.Rows) {
+                    report(session, other, next++, target, null);
+                }
+            }
+            int after = next;
+            then(index + 1, statements.size(), () -> runNext(session, statements, texts, index + 1, after, false,
+                    target));
+        }, error -> {
+            if (error instanceof ConfirmationRequiredException confirm) {
+                ask(Fx.message(confirm), session, statements, texts, index, shown, target);
+                return;
+            }
+            failed(session, statements, texts, index, shown, target, start, error);
+        });
+    }
+
+    /** Chiede conferma per l'istruzione: con un sì si esegue, con un no lo script si ferma lì. */
+    private void ask(String question, DatabaseSession session, List<Prepared> statements, List<String> texts,
+            int index, int shown, Target target) {
+        String sql = texts.get(index);
+        progress.now();
+        if (Fx.confirm(I18n.t("editor.confirm.title"), question + "\n\n" + sql)) {
+            runNext(session, statements, texts, index, shown, true, target);
+        } else {
+            log("⊘ " + I18n.t("editor.notExecuted") + ": " + firstLine(sql));
+            extras.statementSkipped(statements.get(index).statement(), sql, I18n.t("editor.notExecuted"));
+            runFinished(true);
+        }
+    }
+
+    /** L'istruzione di un {@code @export} annullato: non parte, e il file scelto resta com'era. */
+    private void skipExport(java.util.concurrent.CompletableFuture<deer.client.transfer.ReplacingWriter> opened,
+            SqlStatement statement, String sql) {
+        opened.thenAcceptAsync(writer -> {
+            if (writer == null) {
+                return;
+            }
+            try {
+                writer.close();
+            } catch (java.io.IOException ignored) {
+                // Non ci è stato scritto niente.
+            }
+        }, app.background());
+        log("⊘ " + I18n.t("editor.notExecuted") + ": " + firstLine(sql));
+        extras.statementSkipped(statement, sql, I18n.t("editor.notExecuted"));
+        runFinished(true);
+    }
+
+    /** Vero mentre l'esecuzione aspetta un file di {@code @include} o {@code @export}: per le prove. */
+    public boolean preparingFile() {
+        return preparing != null;
+    }
+
+    /** La simulazione si è accesa o spenta: colore, segno nel titolo e banner della scheda. */
+    private void simulationChanged() {
+        boolean on = simulation != null && simulation.active();
+        root.getStyleClass().remove("simulation-on");
+        if (on) {
+            root.getStyleClass().add("simulation-on");
+        }
+        EditorTabMarks.apply(this, root, profile());
+    }
+
+    /** La simulazione della scheda, per le prove. */
+    public deer.client.app.simulation.EditorSimulation simulation() {
+        return simulation;
+    }
+
+    /**
+     * Esegue le istruzioni nel mondo simulato, una dopo l'altra, senza la
+     * sessione del database: nessuna istruzione arriva al server. I risultati
+     * vanno nella stessa griglia, segnati come simulati; la cronologia li
+     * scrive con {@code -- [simulato]} davanti.
+     */
+    private void runSimulated(List<Prepared> statements, List<String> texts, int index, int shown, Target target) {
+        if (index >= statements.size() || scriptCancelled) {
+            runFinished(scriptCancelled);
+            return;
+        }
+        Prepared prepared = statements.get(index);
+        SqlStatement statement = prepared.statement();
+        String sql = texts.get(index);
+        if (prepared.export() != null) {
+            log("⊘ " + I18n.t("simulation.noExport") + ": " + firstLine(sql));
+            runFinished(true);
+            return;
+        }
+        ConnectionProfile p = profile().orElse(null);
+        long start = System.nanoTime();
+        Fx.on(deer.client.app.simulation.Simulations.simulate(app, p, activeSchema().orElse(null), sql), simulated -> {
+            ExecutionResult result = simulated.result();
+            deer.client.simulation.RowScale scale = simulated.scale();
+            long ms = (System.nanoTime() - start) / 1_000_000;
+            long n = switch (result) {
+                case ExecutionResult.Rows r -> r.rows().size();
+                case ExecutionResult.Update u -> u.count();
+            };
+            recordSimulated(p, sql, ms, true, null, n);
+            simulated.notes().forEach(w -> log("⚠ " + deer.client.app.ExplanationTexts.text(w)));
+            String prefix = I18n.t("simulation.logPrefix") + " ";
+            boolean rows = result instanceof ExecutionResult.Rows;
+            switch (result) {
+                case ExecutionResult.Rows r -> {
+                    ResultsView view = resultView(shown, target, sql, statement.resultName());
+                    view.setUserData(sql);
+                    plugin().ifPresent(view::setDialect);
+                    view.show(r, () -> { });
+                    view.setSimulated(true);
+                    // Sotto la griglia: il conteggio è una stima scalata, o i numeri sono del campione.
+                    String note = scale.estimated() ? I18n.t("simulation.estimate.count", scale.estimatedCount(),
+                            scale.sampleCount()) : scale.kind() == deer.client.simulation.RowScale.Kind.SAMPLE
+                                    ? I18n.t("simulation.estimate.sampleShort") : null;
+                    view.setSimulationNote(note);
+                    lastShown = view;
+                    log("✓ " + prefix + firstLine(sql) + " — " + I18n.t("results.rows", r.rows().size())
+                            + (r.hasMore() ? "+" : "") + (scale.estimated() ? " · " + note : "") + " · " + ms
+                            + " ms");
+                    logScale(p, scale);
+                    simulation.executed(scale.estimated() ? note : I18n.t("results.rows", r.rows().size()));
+                    bottom.getSelectionModel().select(isMain(view) ? resultsTab : bottom.getTabs().get(
+                            bottom.getTabs().indexOf(outputTab) - 1));
+                }
+                case ExecutionResult.Update u -> {
+                    String count = scale.estimated() ? I18n.t("simulation.estimate.modified", u.count(),
+                            scale.sampleCount()) : u.count() >= 0 ? I18n.t("editor.updated", u.count())
+                                    : I18n.t("editor.done");
+                    log("✓ " + prefix + firstLine(sql) + " — " + count + " · " + ms + " ms");
+                    logScale(p, scale);
+                    if (shown == 0 && target == Target.REPLACE) {
+                        nameResults(null, null);
+                        mainResults().showMessage(prefix + count);
+                    }
+                    bottom.getSelectionModel().select(outputTab);
+                }
+            }
+            then(index + 1, statements.size(),
+                    () -> runSimulated(statements, texts, index + 1, shown + (rows ? 1 : 0), target));
+        }, error -> {
+            long ms = (System.nanoTime() - start) / 1_000_000;
+            String message = Fx.message(error);
+            recordSimulated(p, sql, ms, false, message, -1);
+            log("✗ " + firstLine(sql) + "\n   " + message);
+            markError(statement, sql, message);
+            if (needsSimulationSetup(error)) {
+                ai.setupNeeded(message, () -> deer.client.app.simulation.SimulationDialog.show(app));
+            }
+            if (extras.continueOnError() && index + 1 < statements.size() && !scriptCancelled) {
+                then(index + 1, statements.size(),
+                        () -> runSimulated(statements, texts, index + 1, shown, target));
+                return;
+            }
+            bottom.getSelectionModel().select(outputTab);
+            runFinished(false);
+        });
+    }
+
+    private static boolean needsSimulationSetup(Throwable error) {
+        for (Throwable e = error; e != null; e = e.getCause()) {
+            if (e instanceof deer.client.simulation.SimulationException s) {
+                return s.needsSetup();
+            }
+        }
+        return false;
+    }
+
+    /**
+     * Scrive nell'Output come leggere i numeri di un risultato simulato: da quale statistica viene una stima,
+     * o che i numeri sono del campione. Una volta sola per tabella, finché la simulazione non si
+     * azzera: la riga col numero stimato resta a ogni istruzione.
+     */
+    private void logScale(ConnectionProfile p, deer.client.simulation.RowScale scale) {
+        String key = scale.kind() + ":" + scale.table();
+        if (scale.kind() == deer.client.simulation.RowScale.Kind.NONE
+                || !deer.client.app.simulation.Simulations.announce(p, key)) {
+            return;
+        }
+        switch (scale.kind()) {
+            case ESTIMATED -> log("ℹ " + I18n.t("simulation.estimate.source", scale.table(), scale.catalogRows()));
+            case SAMPLE -> log("ℹ " + I18n.t("simulation.estimate.sample"));
+            case NO_STATISTICS -> log("ℹ " + I18n.t("simulation.estimate.none"));
+            case NONE -> { }
+        }
+    }
+
+    /** Come {@link #record}, per un'istruzione simulata: il testo porta il segno, così non passa per vera. */
+    private void recordSimulated(ConnectionProfile p, String sql, long ms, boolean ok, String message, long rows) {
+        if (p == null) {
+            return;
+        }
+        String marked = deer.client.app.simulation.Simulations.HISTORY_MARK + "\n" + sql;
+        java.time.Instant now = java.time.Instant.now();
+        java.time.Duration took = java.time.Duration.ofMillis(ms);
+        app.queryExecuted(ok ? deer.client.app.features.QueryLogEntry.ok(now, p.name(), marked, took, rows)
+                : deer.client.app.features.QueryLogEntry.failed(now, p.name(), marked, took, message));
+        app.history().ifPresent(h -> app.background().execute(() -> {
+            try {
+                h.add(p.id(), p.name(), marked, ms, ok, message, rows);
+            } catch (java.sql.SQLException e) {
+                org.slf4j.LoggerFactory.getLogger(SqlEditorTab.class).warn("Cronologia: {}", e.getMessage());
+            }
+        }));
+    }
+
+    /** Un'istruzione è fallita: si ferma lo script, o con «continua in caso di errore» si va avanti. */
+    private void failed(DatabaseSession session, List<Prepared> statements, List<String> texts, int index,
+            int shown, Target target, long start, Throwable error) {
+        SqlStatement statement = statements.get(index).statement();
+        String sql = texts.get(index);
+        long ms = (System.nanoTime() - start) / 1_000_000;
+        deer.client.app.readonly.ReadOnlyNotice.noticeIf(error);
+        record(session, sql, ms, false, Fx.message(error), -1);
+        log("✗ " + firstLine(sql) + "\n   " + Fx.message(error));
+        extras.statementFailed(statement, sql, Fx.message(error), ms);
+        progressError = () -> markError(statement, sql, Fx.message(error));
+        progress.request();
+        if (extras.continueOnError() && index + 1 < statements.size() && !scriptCancelled) {
+            then(index + 1, statements.size(),
+                    () -> runNext(session, statements, texts, index + 1, shown, false, target));
+            return;
+        }
+        bottom.getSelectionModel().select(outputTab);
+        runFinished(false);
+    }
+
+    /** Fine dell'esecuzione, riuscita, fermata o fallita. */
+    private void runFinished(boolean cancelled) {
+        running.set(false);
+        progressState = false;
+        progress.now();
+        outputPace.now();
+        refreshState();
+        extras.scriptFinished(cancelled);
+    }
+
+    private ExecutionOptions options(boolean confirmed) {
+        return new ExecutionOptions(app.settings().fetchSize(), app.settings().pageSize(), confirmed);
+    }
+
+    /**
+     * Vero se la prima pagina può arrivare prima del nome completo del tipo e
+     * della tabella d'origine delle colonne. Non quando una regola di
+     * mascheramento nomina una tabella: allora la tabella serve prima di
+     * mostrare un valore. E solo per i risultati che vanno in una griglia
+     * che sa completare le colonne dopo ({@link ResultsView#show}): la
+     * pagina dei risultati impilati le tiene come arrivano.
+     */
+    private boolean deferOrigin() {
+        return !extras.stackedOn() && !deer.client.app.privacy.Masking.needsSourceTable(profile().orElse(null));
+    }
+
+    /** Il titolo della scheda fissa: il nome che lo script dà al risultato, o «Risultati». */
+    private void nameResults(String name, String sql) {
+        resultsTab.setText(name == null ? I18n.t("editor.results") : shortLabel(name));
+        resultsTab.setTooltip(name == null ? null : resultTooltip(name, sql));
+    }
+
+    /** Il suggerimento di una scheda: il nome intero, se c'è, e la query. */
+    private static Tooltip resultTooltip(String name, String sql) {
+        return new Tooltip(name == null ? firstLine(sql) : name + "\n" + firstLine(sql));
+    }
+
+    /** Dove mostrare il risultato numero {@code shown} di questa esecuzione, con il nome che gli dà lo script. */
+    private ResultsView resultView(int shown, Target target, String sql, String name) {
+        if (shown == 0 && target == Target.REPLACE) {
+            nameResults(name, sql);
+            return mainResults();
+        }
+        mountTabs();
+        ResultsView view = new ResultsView();
+        view.setMaskingProfile(() -> profile().orElse(null));
+        String title = name != null ? shortLabel(name) : target == Target.NEW_TAB
+                ? I18n.t("sqleditor.resultTab", ++resultCounter, shortLabel(sql))
+                : I18n.t("editor.resultN", shown + 1);
+        Tab tab = new Tab(title, view);
+        tab.setTooltip(resultTooltip(name, sql));
+        tab.setGraphic(Icons.get(Icon.TABLE));
+        // Chiusa la scheda nessuno legge più il risultato: il suo cursore terrebbe un lock sul file SQLite.
+        tab.setOnClosed(e -> {
+            extraResults.remove(tab);
+            view.release();
+        });
+        if (target == Target.REPLACE) {
+            extraResults.add(tab);
+        }
+        bottom.getTabs().add(bottom.getTabs().indexOf(outputTab), tab);
+        addExports(view);
+        return view;
+    }
+
+    private static String shortLabel(String sql) {
+        String s = firstLine(sql);
+        return s.length() > 24 ? s.substring(0, 23) + "…" : s;
+    }
+
+    private void report(DatabaseSession session, ExecutionResult result, int shown, Target target, String name) {
+        result.warnings().forEach(w -> log("⚠ " + w));
+        mountTabs();
+        if (extras.showStacked(result, name)) {
+            if (result instanceof ExecutionResult.Rows rows) {
+                // La pagina impilata mostra solo le prime righe: le altre non le chiede nessuno.
+                session.releaseCursor(rows.cursor());
+            }
+            log("✓ " + firstLine(result.sql()) + " · " + result.elapsed().toMillis() + " ms");
+            refreshState();
+            PerfFrames.afterShow(perfId, bottom);
+            return;
+        }
+        switch (result) {
+            case ExecutionResult.Rows rows -> {
+                // L'esito di un'istruzione di prima non deve arrivare sopra queste righe.
+                progress.now();
+                ResultsView view = resultView(shown, target, rows.sql(), name);
+                showRows(view, session, rows);
+                if (rows.hasMore() && rows.cursor() == 0) {
+                    // Un risultato di un lotto: il server è già passato al successivo.
+                    view.detachCursor();
+                }
+                PerfFrames.afterShow(perfId, view);
+                lastShown = view;
+                log("✓ " + firstLine(rows.sql()) + " — " + I18n.t("results.rows", rows.rows().size())
+                        + (rows.hasMore() ? "+" : "") + " · " + rows.elapsed().toMillis() + " ms");
+                bottom.getSelectionModel().select(isMain(view) ? resultsTab : bottom.getTabs().get(
+                        bottom.getTabs().indexOf(outputTab) - 1));
+            }
+            case ExecutionResult.Update update -> {
+                String count = update.count() >= 0 ? I18n.t("editor.updated", update.count()) : I18n.t("editor.done");
+                log("✓ " + firstLine(update.sql()) + " — " + count + " · " + update.elapsed().toMillis() + " ms");
+                if (shown == 0 && target == Target.REPLACE) {
+                    progressMessage = count;
+                }
+                bottom.getSelectionModel().select(outputTab);
+                PerfFrames.afterShow(perfId, bottom);
+            }
+        }
+        progressState = true;
+        progress.request();
+    }
+
+    private void showRows(ResultsView view, DatabaseSession session, ExecutionResult.Rows rows) {
+        view.setSimulated(false);
+        view.setUserData(rows.sql());
+        view.setDialect(session.plugin());
+        view.show(rows, deer.client.app.grid.ResultPager.cursor(session, rows.cursor()),
+                e -> log("✗ " + Fx.message(e)));
+        view.setServerSource(deer.client.app.grid.ServerSource.of(rows.sql(), session, options(false)));
+        editResults(view, rows, session);
+    }
+
+    /**
+     * Riesegue la query del risultato mostrato e ne rilegge le righe lì dove
+     * sono: colonne, scorrimento e cella scelta restano, come nella
+     * pagina Dati di una tabella. Vale solo per una query che non scrive: con
+     * F5 non si ripete per sbaglio un {@code INSERT … RETURNING}.
+     */
+    public void refreshResult() {
+        if (running.get()) {
+            return;
+        }
+        Tab shown = shownResult();
+        if (shown == null || !(shown.getContent() instanceof ResultsView view) || view.isSimulated()
+                || !(view.getUserData() instanceof String sql) || deer.client.sql.SqlWrites.writes(sql)) {
+            status.setText(I18n.t("sqleditor.refresh.notQuery"));
+            return;
+        }
+        if (!view.mayDiscard()) {
+            return;
+        }
+        bottom.getSelectionModel().select(shown);
+        view.clearChanges();
+        List<String> key = view.keyColumns();
+        ResultsView.Position before = view.position(key);
+        view.reading(I18n.t("nav.loading"));
+        running.set(true);
+        long start = System.nanoTime();
+        ExecutionOptions options = options(false).withDeferredOrigin(deferOrigin()).withLocateTable(true);
+        Fx.on(session().thenCompose(s -> s.execute(sql, options).handle((r, e) -> new Reread(s, r, e))), done -> {
+            running.set(false);
+            long ms = (System.nanoTime() - start) / 1_000_000;
+            if (done.error() != null || !(done.result() instanceof ExecutionResult.Rows rows)) {
+                String message = done.error() == null ? "" : Fx.message(done.error());
+                record(done.session(), sql, ms, done.error() == null, message, -1);
+                view.readingDropped();
+                rereadFailed(sql, message);
+                return;
+            }
+            record(done.session(), sql, ms, true, null, rows.rows().size());
+            log("✓ " + firstLine(sql) + " — " + I18n.t("results.count", rows.rows().size())
+                    + (rows.hasMore() ? "+" : "") + " · " + rows.elapsed().toMillis() + " ms");
+            if (view.changing()) {
+                // Intanto l'utente ha cominciato a modificare le righe di prima: le nuove non arrivano sopra.
+                done.session().releaseCursor(rows.cursor());
+                view.readingDropped();
+            } else {
+                showRows(view, done.session(), rows);
+                view.goBackTo(before, key);
+            }
+            refreshState();
+        }, e -> {
+            running.set(false);
+            view.readingDropped();
+            rereadFailed(sql, Fx.message(e));
+        });
+    }
+
+    private record Reread(DatabaseSession session, ExecutionResult result, Throwable error) {}
+
+    private void rereadFailed(String sql, String message) {
+        log("✗ " + firstLine(sql) + "\n   " + message);
+        bottom.getSelectionModel().select(outputTab);
+        refreshState();
+    }
+
+    /** La scheda del risultato scelta sotto l'editor, o quella dell'ultimo mostrato; {@code null} se non c'è. */
+    private Tab shownResult() {
+        Tab chosen = bottom.getSelectionModel().getSelectedItem();
+        if (chosen != null && chosen.getContent() instanceof ResultsView) {
+            return chosen;
+        }
+        return lastShown == null ? null : bottom.getTabs().stream().filter(t -> t.getContent() == lastShown)
+                .findFirst().orElse(null);
+    }
+
+    /**
+     * Rende modificabile il risultato se viene da una sola tabella con la
+     * chiave primaria tra le colonne; altrimenti resta in sola lettura e il
+     * suggerimento della griglia dice perché.
+     */
+    private void editResults(ResultsView view, ExecutionResult.Rows rows, DatabaseSession session) {
+        Optional<ConnectionProfile> p = profile();
+        Optional<DatabasePlugin> plugin = plugin();
+        if (p.isEmpty() || plugin.isEmpty()) {
+            return;
+        }
+        new ResultEditing(app, p.get(), plugin.get(), this::openSession, catalog(), this::insert)
+                .attach(view, rows, session);
+    }
+
+    /** Esporta tutte le righe dell'ultima query mostrata, rieseguendola in streaming sulla sessione dell'editor. */
+    private void exportAll(ExportFormat format) {
+        String query = queryToRepeat();
+        if (query == null || profile().isEmpty()) {
+            return;
+        }
+        ExportTask.exportQuery(app, profile().get(), this::session, query, format, "risultato", null,
+                this::refreshState);
+    }
+
+    /**
+     * L'ultima query mostrata, da rieseguire per un export; {@code null} se non c'è o non va ripetuta. Un
+     * {@code INSERT … RETURNING} scriverebbe una seconda volta: si ripete solo se l'utente lo conferma.
+     */
+    private String queryToRepeat() {
+        String query = lastQuery();
+        if (query == null || busy()) {
+            return null;
+        }
+        if (deer.client.sql.SqlWrites.writes(query, flavor()) && !Fx.confirm(I18n.t("results.exportAll"),
+                I18n.t("sqleditor.export.writes") + "\n\n" + firstLine(query))) {
+            return null;
+        }
+        return query;
+    }
+
+    /** L'ultima query mostrata, o quella della scheda di risultati scelta; {@code null} se non c'è. */
+    private String lastQuery() {
+        Object sql = lastShown == null ? null : lastShown.getUserData();
+        for (Tab t : bottom.getTabs()) {
+            if (t.isSelected() && t.getContent() instanceof ResultsView v && v.getUserData() instanceof String s) {
+                sql = s;
+            }
+        }
+        return sql instanceof String query ? query : null;
+    }
+
+    /** Le voci del menu «Esporta» di una griglia: righe caricate, tutte le righe e, con il motore locale, Parquet. */
+    private void addExports(ResultsView view) {
+        view.setFileWork(app.fileWork());
+        view.setExportLoaded(f -> deer.client.app.transfer.ExportTask.exportLoaded(app, view, f));
+        view.setSqlPlugin(() -> profile().flatMap(p -> app.plugins().byId(p.driverId())).orElse(null));
+        view.setExportAll(f -> exportAll(f));
+        view.setExtraExports(() -> deer.client.app.transfer.ParquetExport.menuItems(app, view,
+                profile().orElse(null), this::session, this::queryToRepeat, this::refreshState));
+    }
+
+    /**
+     * Esporta tutte le righe dell'istruzione corrente, senza mostrarle prima:
+     * chiede il formato e il file e la esegue in streaming, nella transazione dell'editor.
+     */
+    public void exportFromQuery() {
+        if (profile().isEmpty()) {
+            log("✗ " + I18n.t("editor.noConnection"));
+            bottom.getSelectionModel().select(outputTab);
+            return;
+        }
+        if (busy()) {
+            return;
+        }
+        Optional<String> sql = currentPrepared();
+        if (sql.isEmpty()) {
+            return;
+        }
+        ChoiceDialog<ExportFormat> dialog = new ChoiceDialog<>(ExportFormat.CSV, ExportFormat.values());
+        dialog.initOwner(Fx.owner());
+        dialog.setTitle(I18n.t("sqleditor.exportFromQuery"));
+        dialog.setHeaderText(I18n.t("sqleditor.export.format"));
+        // La finestra mostra il nome leggibile del formato.
+        if (dialog.getDialogPane().lookup(".combo-box") instanceof ComboBox<?> box) {
+            @SuppressWarnings("unchecked")
+            ComboBox<ExportFormat> formats = (ComboBox<ExportFormat>) box;
+            formats.setConverter(new StringConverter<>() {
+                @Override
+                public String toString(ExportFormat f) {
+                    return f == null ? "" : f.displayName();
+                }
+
+                @Override
+                public ExportFormat fromString(String s) {
+                    return null;
+                }
+            });
+        }
+        dialog.showAndWait().ifPresent(f -> ExportTask.exportQuery(app, profile().get(), this::session, sql.get(), f,
+                "query", null, this::refreshState));
+    }
+
+    /**
+     * Apre la finestra che lancia l'istruzione corrente su più connessioni insieme e confronta i risultati.
+     * Solo letture: ciò che modifica, o non si riconosce, si rifiuta qui.
+     */
+    public void runOnConnections() {
+        Optional<ConnectionProfile> p = profile();
+        if (p.isEmpty()) {
+            refuse(I18n.t("editor.noConnection"));
+            return;
+        }
+        Optional<List<SqlStatement>> statements = current();
+        if (statements.isEmpty() || statements.get().isEmpty()) {
+            return;
+        }
+        if (statements.get().size() > 1) {
+            refuse(I18n.t("multi.oneQuery"));
+            return;
+        }
+        // Prima dei parametri: non si chiedono valori per un'istruzione che non partirà.
+        if (!deer.client.engine.InstanceQuery.accepts(statements.get().getFirst().text())) {
+            refuse(I18n.t("multi.onlyReads"));
+            return;
+        }
+        currentPrepared().ifPresent(sql -> {
+            // Un parametro può contenere SQL: si ricontrolla ciò che parte davvero.
+            if (!deer.client.engine.InstanceQuery.accepts(sql)
+                    || new SqlScriptSplitter(flavor()).split(sql).size() != 1) {
+                refuse(I18n.t("multi.onlyReads"));
+                return;
+            }
+            deer.client.app.tools.MultiRunWindow.show(app, p.get(), sql, activeSchema, (target, text) -> {
+                if (onOpenSql != null) {
+                    onOpenSql.accept(target, text);
+                }
+            });
+        });
+    }
+
+    private void refuse(String why) {
+        log("⊘ " + why);
+        bottom.getSelectionModel().select(outputTab);
+    }
+
+    /** Conta le righe dell'istruzione corrente con {@code SELECT COUNT(*) FROM (...)} e mostra il numero. */
+    public void countRows() {
+        if (busy()) {
+            return;
+        }
+        Optional<String> sql = currentPrepared();
+        if (sql.isEmpty()) {
+            return;
+        }
+        Optional<String> count = CountQuery.wrap(sql.get());
+        if (count.isEmpty()) {
+            log("⊘ " + I18n.t("sqleditor.count.notQuery"));
+            bottom.getSelectionModel().select(outputTab);
+            return;
+        }
+        running.set(true);
+        status.setText(I18n.t("sqleditor.count.running"));
+        Fx.on(session().thenCompose(s -> s.execute(count.get(), options(false))), result -> {
+            running.set(false);
+            String n = result instanceof ExecutionResult.Rows r && !r.rows().isEmpty() && !r.rows().getFirst().isEmpty()
+                    ? String.valueOf(r.rows().getFirst().getFirst()) : "?";
+            status.setText(I18n.t("sqleditor.count.result", n));
+            status.setTooltip(new Tooltip(firstLine(sql.get())));
+            log("✓ " + I18n.t("sqleditor.count.result", n) + " — " + firstLine(sql.get()));
+            refreshState();
+        }, e -> {
+            running.set(false);
+            status.setText("");
+            log("✗ " + I18n.t("sqleditor.countRows") + ": " + Fx.message(e));
+            bottom.getSelectionModel().select(outputTab);
+            refreshState();
+        });
+    }
+
+    /** Vero se la barra dice che lo script è troppo lungo per colori e schema. */
+    public boolean largeNoteShown() {
+        return largeNote.isVisible();
+    }
+
+    /** @return le istruzioni del testo, divise una volta per versione */
+    EditorScript script() {
+        return script;
+    }
+
+    /**
+     * L'istruzione al cursore, o quella appena prima, dal modello condiviso.
+     *
+     * @return l'istruzione, vuota se prima del cursore non ce ne sono
+     */
+    public Optional<SqlStatement> statementAtCaret() {
+        return script.model().statementAt(code.getCaretPosition());
+    }
+
+    /** @return le posizioni delle parentesi evidenziate accanto al cursore: per le prove */
+    public List<Integer> bracketMarks() {
+        return bracketMarks;
+    }
+
+    /** @return le istruzioni rilette dall'ultimo aggiornamento del modello, -1 se non c'è: per le prove */
+    public int scriptReread() {
+        return script.lastReread();
+    }
+
+    /** @return una riga con lo stato del modello delle istruzioni, per le prove */
+    public String scriptReport() {
+        return "modello_calcoli=" + script.builds() + " ultime_rilette=" + script.lastReread();
+    }
+
+    /** Vero se i problemi mostrati sono quelli del testo di adesso e nessuna analisi sta girando: serve alle prove. */
+    public boolean analysisIdle() {
+        return writing.analysisIdle();
+    }
+
+    /** Le istruzioni rilette dalla grammatica nell'ultima analisi mostrata, -1 se non si è analizzato: serve alle prove. */
+    public int analysisParsed() {
+        return writing.analysisParsed();
+    }
+
+    /** Le istruzioni rilette dal linter nell'ultima analisi mostrata, -1 se non si è analizzato: serve alle prove. */
+    public int analysisLinted() {
+        return writing.analysisLinted();
+    }
+
+    /** Le istruzioni rilette per le variabili nell'ultima analisi mostrata, -1 se non si è analizzato: serve alle prove. */
+    public int analysisTracked() {
+        return writing.analysisTracked();
+    }
+
+    /** I tempi dell'ultima analisi mostrata, in una riga: serve alle prove. */
+    public String analysisReport() {
+        return writing.analysisReport();
+    }
+
+    /** Il testo mostrato accanto alla barra dopo «Conta righe», vuoto se non si è contato. */
+    public String statusText() {
+        return status.getText();
+    }
+
+    /** Il piano di esecuzione dell'istruzione corrente; con {@code analyze} la esegue davvero (e annulla). */
+    public void explain(boolean analyze) {
+        if (busy()) {
+            return;
+        }
+        Optional<List<SqlStatement>> statements = current();
+        if (statements.isEmpty() || statements.get().isEmpty()) {
+            return;
+        }
+        if (analyze && !Fx.confirm(I18n.t("editor.explainAnalyze"), I18n.t("editor.explainAnalyzeWarning"))) {
+            return;
+        }
+        Optional<String> prepared = currentPrepared();
+        if (prepared.isEmpty()) {
+            return;
+        }
+        String sql = prepared.get();
+        running.set(true);
+        Fx.on(session().thenCompose(s -> s.explain(sql, analyze, options(analyze))), rows -> {
+            running.set(false);
+            plan.setText(PlanText.render(rows));
+            extras.planShown(sql, showPlanTree(rows));
+            if (!bottom.getTabs().contains(planTab)) {
+                bottom.getTabs().add(planTab);
+            }
+            bottom.getSelectionModel().select(planTab);
+            log("✓ " + I18n.t(analyze ? "editor.explainAnalyze" : "editor.explain") + ": " + firstLine(sql));
+            refreshState();
+        }, e -> {
+            running.set(false);
+            log("✗ " + I18n.t("editor.explain") + ": " + Fx.message(e));
+            bottom.getSelectionModel().select(outputTab);
+            refreshState();
+        });
+    }
+
+    /**
+     * Apre il consigliere sull'istruzione corrente: legge il piano senza
+     * eseguirla, dice che cosa la rende lenta e propone indici e riscritture.
+     * Le proposte non si eseguono mai da sole: un indice si apre in un
+     * editor, una riscrittura compare qui come differenza da accettare.
+     *
+     * @return il consigliere aperto, vuoto se non c'è un'istruzione, una
+     *     connessione o un motore di cui il consigliere legga i piani
+     */
+    public Optional<deer.client.app.admin.QueryAdvisorPane> advise() {
+        Optional<List<SqlStatement>> statements = current();
+        Optional<ConnectionProfile> p = profile();
+        Optional<DatabasePlugin> plugin = plugin();
+        if (statements.isEmpty() || statements.get().isEmpty()) {
+            return Optional.empty();
+        }
+        if (p.isEmpty() || plugin.isEmpty()) {
+            log("✗ " + I18n.t("advisor.title") + ": " + I18n.t("editor.noConnection"));
+            bottom.getSelectionModel().select(outputTab);
+            return Optional.empty();
+        }
+        if (plugin.get().admin().queryPlans().isEmpty()) {
+            log("✗ " + I18n.t("advisor.title") + ": " + I18n.t("advisor.unsupported", PluginNames.of(plugin.get())));
+            bottom.getSelectionModel().select(outputTab);
+            return Optional.empty();
+        }
+        Optional<String> prepared = currentPrepared();
+        if (prepared.isEmpty()) {
+            return Optional.empty();
+        }
+        SqlStatement statement = statements.get().getFirst();
+        ConnectionProfile profile = p.get();
+        advisor = deer.client.app.admin.QueryAdvisorPane.show(app, profile, plugin.get(), prepared.get(),
+                statement.text(), sql -> {
+                    if (onOpenSql != null) {
+                        onOpenSql.accept(profile, sql);
+                    } else {
+                        insert("\n" + sql);
+                    }
+                }, rewrite -> proposeRewrite(statement, rewrite));
+        return Optional.of(advisor);
+    }
+
+    /**
+     * Mostra una riscrittura del consigliere come differenza sull'istruzione:
+     * entra nel testo solo se l'utente la accetta, e non viene eseguita.
+     *
+     * @return la proposta mostrata
+     */
+    public deer.client.app.ai.AiSuggestion proposeRewrite(SqlStatement statement,
+            deer.client.sqltools.rewrite.Rewrite rewrite) {
+        ai.dismiss();
+        if (rewriteSuggestion != null && rewriteSuggestion.isShowing()) {
+            rewriteSuggestion.reject();
+        }
+        String after = rewrite.apply(statement.text());
+        deer.client.app.ai.AiSuggestion s = new deer.client.app.ai.AiSuggestion(code,
+                I18n.t("advisor.rewrite.heading"), "");
+        rewriteSuggestion = s;
+        s.show(statement.start());
+        s.ready(statement.text(), after, () -> {
+            int end = Math.min(statement.end(), code.getLength());
+            // La proposta si ritira a ogni modifica del testo: qui l'istruzione è ancora quella.
+            if (statement.start() <= end && code.getText(statement.start(), end).equals(statement.text())) {
+                code.replaceText(statement.start(), end, after);
+            }
+        });
+        // La proposta parte dal consigliere, un'altra finestra: Tab e Esc devono arrivare qui.
+        if (code.getScene() != null && code.getScene().getWindow() instanceof javafx.stage.Stage window) {
+            window.toFront();
+            window.requestFocus();
+        }
+        code.requestFocus();
+        return s;
+    }
+
+    private List<PlanTree.Node> showPlanTree(ExecutionResult.Rows rows) {
+        List<PlanTree.Node> nodes = PlanTree.parse(rows.columns().stream().map(ColumnInfo::label).toList(),
+                rows.rows());
+        TreeItem<PlanTree.Node> rootItem = new TreeItem<>();
+        for (PlanTree.Node n : nodes) {
+            rootItem.getChildren().add(treeItem(n));
+        }
+        planTree.setRoot(rootItem);
+        // Le colonne che nessuna operazione riempie (SQLite non dà costi) si nascondono.
+        List<java.util.function.Predicate<PlanTree.Node>> filled = List.of(n -> true, n -> !n.cost().isEmpty(),
+                n -> !n.rows().isEmpty(), n -> !n.actualRows().isEmpty(), n -> !n.details().isEmpty());
+        for (int i = 0; i < planTree.getColumns().size(); i++) {
+            planTree.getColumns().get(i).setVisible(anyNode(nodes, filled.get(i)));
+        }
+        return nodes;
+    }
+
+    private static boolean anyNode(List<PlanTree.Node> nodes, java.util.function.Predicate<PlanTree.Node> test) {
+        for (PlanTree.Node n : nodes) {
+            if (test.test(n) || anyNode(n.children(), test)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static TreeItem<PlanTree.Node> treeItem(PlanTree.Node node) {
+        TreeItem<PlanTree.Node> item = new TreeItem<>(node);
+        item.setExpanded(true);
+        for (PlanTree.Node child : node.children()) {
+            item.getChildren().add(treeItem(child));
+        }
+        return item;
+    }
+
+    private void record(DatabaseSession session, String sql, long ms, boolean ok, String message, long rows) {
+        if (ok && DataChange.changesSchema(sql, flavor())) {
+            schemaChanged(session);
+        }
+        java.time.Instant now = java.time.Instant.now();
+        java.time.Duration took = java.time.Duration.ofMillis(ms);
+        String name = session.profile().name();
+        app.queryExecuted(ok ? deer.client.app.features.QueryLogEntry.ok(now, name, sql, took, rows)
+                : deer.client.app.features.QueryLogEntry.failed(now, name, sql, took, message));
+        String id = session.profile().id();
+        // La cronologia scrive una voce alla volta: chi aspetta il disco non tiene in memoria la scheda
+        // chiusa, né la sua sessione.
+        java.lang.ref.WeakReference<EditorWriting> editor = new java.lang.ref.WeakReference<>(writing);
+        app.history().ifPresent(h -> app.background().execute(() -> {
+            try {
+                h.add(id, name, sql, ms, ok, message, rows);
+                EditorWriting open = editor.get();
+                if (open != null) {
+                    open.executed(sql);
+                }
+            } catch (java.sql.SQLException e) {
+                org.slf4j.LoggerFactory.getLogger(SqlEditorTab.class).warn("Cronologia: {}", e.getMessage());
+            }
+        }));
+    }
+
+    /**
+     * Un DDL eseguito da questa scheda: il modello degli schemi condiviso del
+     * profilo si svuota, così completamento e analisi di tutte le schede
+     * vedono le tabelle nuove. Dentro una transazione aperta la connessione
+     * dei metadati vede il DDL solo dopo il commit: si svuota di nuovo allora.
+     */
+    private void schemaChanged(DatabaseSession session) {
+        app.sessions().metadataCache(session.profile().id()).invalidate();
+        if (session.transactionPending()) {
+            ddlInTransaction = true;
+        }
+    }
+
+    void transaction(boolean doCommit) {
+        Fx.on(session().thenCompose(s -> doCommit ? s.commit() : s.rollback()), v -> {
+            if (ddlInTransaction) {
+                ddlInTransaction = false;
+                profile().ifPresent(p -> app.sessions().metadataCache(p.id()).invalidate());
+            }
+            log(doCommit ? "✓ COMMIT" : "↺ ROLLBACK");
+            refreshState();
+        }, e -> {
+            log("✗ " + (doCommit ? "COMMIT" : "ROLLBACK") + " · " + Fx.message(e));
+            refreshState();
+            Fx.error(I18n.t("tx.error"), e);
+        });
+    }
+
+    private void toggleAutoCommit() {
+        boolean wanted = autoCommit.isSelected();
+        Optional<DatabaseSession> open = openSession();
+        if (open.isEmpty()) {
+            refreshState();
+            return;
+        }
+        var change = deer.client.app.AutoCommitSwitch.change(app, open.get(), wanted);
+        // Fino alla risposta il pulsante dice com'è la sessione, non com'è stato chiesto.
+        refreshState();
+        Fx.on(change, changed -> {
+            if (changed) {
+                log("Auto-commit " + (wanted ? "ON" : "OFF"));
+            }
+            refreshState();
+        }, e -> {
+            refreshState();
+            Fx.error(I18n.t("tx.error"), e);
+        });
+    }
+
+    private void log(String line) {
+        outputWaiting.append(LocalTime.now().format(TIME)).append("  ").append(line).append('\n');
+        outputPace.request();
+    }
+
+    private void writeOutput() {
+        String text = outputWaiting.toString();
+        outputWaiting.setLength(0);
+        if (outputLength + text.length() > MAX_OUTPUT) {
+            // Come lo scorrimento di un terminale: restano le righe più recenti.
+            String all = output.getText() + text;
+            int from = all.indexOf('\n', all.length() - MAX_OUTPUT / 2) + 1;
+            text = I18n.t("editor.outputTrimmed") + "\n" + all.substring(from);
+            output.clear();
+            outputLength = 0;
+        }
+        output.appendText(text);
+        outputLength += text.length();
+    }
+
+    /** Mostra a che punto è lo script, con ciò che è cambiato dall'ultima volta. */
+    private void showProgress() {
+        Runnable error = progressError;
+        progressError = null;
+        if (error != null) {
+            error.run();
+        }
+        String message = progressMessage;
+        progressMessage = null;
+        if (message != null) {
+            nameResults(null, null);
+            mainResults().showMessage(message);
+        }
+        if (progressState) {
+            progressState = false;
+            refreshState();
+        }
+    }
+
+    private static String firstLine(String sql) {
+        return deer.client.app.ui.OneLine.of(sql, 101);
+    }
+
+    // ------------------------------------------------------------ file
+
+    /**
+     * Salva lo script: il testo si legge adesso, il file si scrive fuori dal
+     * thread JavaFX. La scheda cambia quando la scrittura finisce.
+     *
+     * @param as vero per chiedere un altro file
+     * @return vero se il file è stato scritto; falso se l'utente ha rinunciato o la scrittura è fallita
+     */
+    public CompletableFuture<Boolean> save(boolean as) {
+        Path target = saving.destination();
+        if (target != null && !as) {
+            return saving.save(target);
+        }
+        FileChooser chooser = new FileChooser();
+        chooser.getExtensionFilters().add(new FileChooser.ExtensionFilter("SQL", "*.sql"));
+        chooser.setInitialFileName(baseTitle.endsWith(".sql") ? baseTitle : baseTitle + ".sql");
+        java.io.File chosen = saveDialog.apply(chooser);
+        return chosen == null ? CompletableFuture.completedFuture(false) : saveTo(chosen.toPath());
+    }
+
+    /** Per le prove, che non hanno il selettore dei file: {@code answer} dà il file scelto, o {@code null}. */
+    public void setSaveDialog(java.util.function.Function<FileChooser, java.io.File> answer) {
+        saveDialog = answer;
+    }
+
+    /** Come «Salva con nome» dopo la scelta del file: per le prove, che non hanno il selettore dei file. */
+    public CompletableFuture<Boolean> saveTo(Path target) {
+        return saving.saveAs(target);
+    }
+
+    /**
+     * «Salva tutto» e il salvataggio automatico della finestra: scrive il file
+     * solo se la scheda ha modifiche e il file non ha già il suo testo.
+     * Il file si legge e si scrive fuori dal thread JavaFX.
+     *
+     * @param explicit vero se l'ha chiesto l'utente: la scrittura non si toglie dalla coda
+     * @return vero se il file è stato scritto
+     */
+    public CompletableFuture<Boolean> saveIfChanged(boolean explicit) {
+        return unsaved() ? saving.saveIfChanged(explicit) : CompletableFuture.completedFuture(false);
+    }
+
+    /**
+     * La scheda di uno script nuovo prende il file vuoto creato per lei. Ciò che
+     * l'utente ha già scritto resta da salvare.
+     *
+     * @return falso se la scheda ha già un file: quello nuovo non serve
+     */
+    public boolean adoptNewFile(Path created) {
+        if (!saving.adopt(created)) {
+            return false;
+        }
+        baseTitle = created.getFileName().toString();
+        setText(dirty ? baseTitle + UNSAVED_MARK : baseTitle);
+        return true;
+    }
+
+    /**
+     * Il file della scheda, o una cartella che lo contiene, è stato rinominato o eliminato. Dopo
+     * un'eliminazione la scheda tiene titolo e testo, senza file e da salvare.
+     *
+     * @param to il percorso nuovo, o {@code null} se è stato eliminato
+     * @return vero se il file della scheda stava lì
+     */
+    public boolean fileRelocated(Path from, Path to) {
+        if (!saving.relocate(from, to)) {
+            return false;
+        }
+        boolean changed = externalChanged && saving.file() != null;
+        showExternalChange(null);
+        if (saving.file() == null) {
+            markDirty();
+        } else {
+            baseTitle = saving.file().getFileName().toString();
+            setText(dirty ? baseTitle + UNSAVED_MARK : baseTitle);
+        }
+        if (changed) {
+            showExternalChange(I18n.t("save.external.changed", baseTitle));
+            externalChanged = true;
+        }
+        return true;
+    }
+
+    /** L'impronta del file di {@link #destination()}, per la sessione. */
+    public String fileStamp() {
+        return saving.stamp();
+    }
+
+    /**
+     * La scheda viene da una sessione: da allora il file può essere cambiato.
+     *
+     * @param stamp {@link #fileStamp()} di allora, o vuoto
+     * @param unsaved vero se il testo non era nel file
+     * @param text il testo della sessione
+     */
+    public void restoreFile(String stamp, boolean unsaved, String text) {
+        saving.restore(stamp, unsaved, text);
+        if (unsaved) {
+            markUnsaved();
+        }
+    }
+
+    private HBox buildExternalBanner() {
+        externalText.setWrapText(true);
+        externalText.setMinWidth(0);
+        externalText.setMinHeight(Region.USE_PREF_SIZE);
+        HBox.setHgrow(externalText, Priority.ALWAYS);
+        externalText.setMaxWidth(Double.MAX_VALUE);
+        Button saveNow = new Button(I18n.t("menu.save"));
+        saveNow.setMinWidth(Region.USE_PREF_SIZE);
+        saveNow.setOnAction(e -> save(false));
+        externalBanner.getChildren().setAll(externalText, saveNow);
+        externalBanner.setAlignment(javafx.geometry.Pos.CENTER_LEFT);
+        externalBanner.getStyleClass().add("external-change-banner");
+        externalBanner.setId("external-change-banner");
+        showExternalChange(null);
+        return externalBanner;
+    }
+
+    private void showExternalChange(String message) {
+        externalChanged = false;
+        externalText.setText(message);
+        externalBanner.setVisible(message != null);
+        externalBanner.setManaged(message != null);
+    }
+
+    /** Gli script ancora da scrivere. */
+    public static List<Path> unfinishedScripts(deer.client.app.save.WriteBehind writes) {
+        return writes.unfinished(ScriptSaving.Script.class);
+    }
+
+    /** Toglie il salvataggio automatico in attesa per il file della scheda. */
+    public void cancelAutoSave() {
+        saving.cancelAutomatic();
+    }
+
+    /** Il testo che una scrittura in corso o in attesa sta mettendo nel file, se c'è. */
+    public static Optional<String> pendingText(deer.client.app.save.WriteBehind writes, Path file) {
+        return writes.pending(file, ScriptSaving.Script.class).map(ScriptSaving.Script::text);
+    }
+
+    /** Applica subito gli esiti dei salvataggi già finiti: prima di leggere lo stato della scheda. */
+    public void settleSaves() {
+        saving.settle();
+    }
+
+    /** La causa di una scrittura fallita: il messaggio di un errore sui file spesso è solo il percorso. */
+    private static String writeError(Throwable error) {
+        if (error instanceof java.nio.file.AccessDeniedException) {
+            return I18n.t("save.external.denied");
+        }
+        if (error instanceof java.nio.file.FileSystemException f && f.getReason() != null) {
+            return f.getReason();
+        }
+        return Fx.message(error);
+    }
+
+    private ScriptSaving.View savingView() {
+        return new ScriptSaving.View() {
+            @Override
+            public String text() {
+                // Con modifiche, il testo che sta ancora entrando entra tutto; senza, è già intero in text().
+                if (dirty) {
+                    finishLoading();
+                }
+                return SqlEditorTab.this.text();
+            }
+
+            @Override
+            public void saved(Path file, boolean upToDate) {
+                baseTitle = file.getFileName().toString();
+                dirty = !upToDate;
+                setText(upToDate ? baseTitle : baseTitle + UNSAVED_MARK);
+                showExternalChange(null);
+            }
+
+            @Override
+            public void changedOutside(Path target, boolean missing, boolean news, boolean asks) {
+                markDirty();
+                String message = I18n.t(missing ? "save.external.missing" : "save.external.changed",
+                        target.getFileName());
+                showExternalChange(message);
+                externalChanged = !missing;
+                if (news) {
+                    log("✗ " + message);
+                    // In una scheda chiusa non c'è più dove leggerlo; se segue la domanda, lo dice lei.
+                    if (closed && !asks) {
+                        Fx.error(I18n.t("save.external.title"), message);
+                    }
+                }
+            }
+
+            @Override
+            public void unreadable(Path target, Throwable error, boolean news) {
+                String message = I18n.t("save.external.unreadable", target.getFileName());
+                showExternalChange(message);
+                if (news) {
+                    log("✗ " + message + " " + Fx.message(error));
+                    if (closed) {
+                        Fx.error(I18n.t("save.external.title"), message);
+                    }
+                }
+            }
+
+            @Override
+            public void unwritten(Path target, Throwable error, boolean news) {
+                markDirty();
+                String message = I18n.t("save.external.unwritable", target, writeError(error));
+                showExternalChange(message);
+                if (news) {
+                    log("✗ " + message);
+                    if (closed) {
+                        Fx.error(I18n.t("editor.saveFailed"), message);
+                    }
+                }
+            }
+
+            @Override
+            public boolean overwrite(Path target, boolean missing) {
+                return Fx.confirm(I18n.t("save.external.title"), I18n.t(
+                        missing ? "save.external.recreate" : "save.external.overwrite", target.toString()));
+            }
+
+            @Override
+            public void failed(Path target, Throwable error) {
+                Fx.error(I18n.t("editor.saveFailed"), error);
+            }
+        };
+    }
+
+    public String title() {
+        return baseTitle;
+    }
+
+    /** Inserisce il testo al cursore, per la cronologia e il navigator. */
+    public void insert(String text) {
+        code.insertText(code.getCaretPosition(), text);
+        code.requestFocus();
+    }
+
+    /**
+     * Mette una query proposta come istruzione a sé, senza eseguirla: vedi
+     * {@link deer.client.sql.StatementInsertion}.
+     */
+    public void insertStatement(String query) {
+        deer.client.app.ai.GeneratedSql.insert(code, code.getCaretPosition(), query, flavor());
+        code.requestFocus();
+    }
+
+    /**
+     * Un editor senza connessione prende l'unica possibile: quella aperta se
+     * ce n'è una sola, o l'unica configurata. Vero se ora ha una connessione.
+     */
+    public boolean adoptOnlyConnection() {
+        if (connection.getValue() != null) {
+            return true;
+        }
+        List<ConnectionProfile> all = connection.getItems();
+        List<ConnectionProfile> open = all.stream().filter(p -> app.sessions().isOpen(p.id())).toList();
+        List<ConnectionProfile> only = open.size() == 1 ? open : all.size() == 1 ? all : List.of();
+        if (only.isEmpty()) {
+            return false;
+        }
+        connection.getSelectionModel().select(only.getFirst());
+        return connection.getValue() != null;
+    }
+
+    /** L'istruzione selezionata o sotto il cursore (la prima, se sono più d'una). */
+    public Optional<SqlStatement> selectedStatement() {
+        return current().filter(l -> !l.isEmpty()).map(List::getFirst);
+    }
+
+    /**
+     * Verifica un'istruzione chiedendo il piano, senza eseguirla: vuoto se il
+     * database la accetta, altrimenti il suo messaggio d'errore.
+     */
+    public CompletableFuture<Optional<String>> validate(String sql) {
+        return session().thenCompose(s -> s.explain(sql, false, options(false)))
+                .handle((rows, e) -> e == null ? Optional.<String>empty() : Optional.of(Fx.message(Fx.unwrap(e))));
+    }
+
+    /** La connessione dell'editor, per chi la mostra anche altrove (la barra AI). */
+    public javafx.beans.property.ObjectProperty<ConnectionProfile> connectionProperty() {
+        return connection.valueProperty();
+    }
+
+    /** Le connessioni che l'editor può usare. */
+    public javafx.beans.property.ObjectProperty<javafx.collections.ObservableList<ConnectionProfile>>
+            connectionChoices() {
+        return connection.itemsProperty();
+    }
+
+    /**
+     * Apre l'assistente AI su questo editor: con una selezione parte dalla
+     * spiegazione, altrimenti dalla generazione. Una query generata entra al
+     * cursore e non si esegue mai da sola.
+     */
+    public void openAiAssistant() {
+        deer.client.app.ai.AiAssistantDialog.show(app, profile().orElse(null),
+                new deer.client.app.ai.AiAssistantDialog.Target() {
+                    @Override
+                    public String selectionOrStatement() {
+                        return current().map(list -> String.join(";\n", list.stream().map(SqlStatement::text)
+                                .toList())).orElse("");
+                    }
+
+                    @Override
+                    public void insertStatement(String query) {
+                        SqlEditorTab.this.insertStatement(query);
+                    }
+                }, !code.getSelectedText().isBlank());
+    }
+
+    /** La riscrittura proposta dal consigliere aperta o l'ultima, per le prove. */
+    public Optional<deer.client.app.ai.AiSuggestion> rewriteSuggestion() {
+        return Optional.ofNullable(rewriteSuggestion);
+    }
+
+    /** L'assistente nell'editor: {@code -- @ai} e «Correggi con l'AI». */
+    public deer.client.app.ai.EditorAi ai() {
+        return ai;
+    }
+
+    /** Sostituisce il testo ed esegue: per «apri i dati» dal navigator. */
+    public void runText(String sql) {
+        stopLoading();
+        code.replaceText(sql);
+        code.moveTo(0);
+        runScript();
+    }
+}

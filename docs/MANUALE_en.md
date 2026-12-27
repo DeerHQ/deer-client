@@ -1,0 +1,2603 @@
+<a id="manuale-di-deer-client"></a>
+
+# Deer Client manual
+
+This guide is for people who use Deer Client. It explains how to do each
+thing, one step at a time. The names of menus, buttons and fields are those
+of the English interface. A path such as **Tools › Backup…** is a
+menu item. Shortcuts are given for macOS first, then for Windows and Linux.
+
+The examples use the `negozio` sample database, with the `clienti` and
+`ordini` tables: [negozio.sql](negozio.sql) creates it.
+
+<a id="indice"></a>
+
+## Contents
+
+1. [First start](#1-primo-avvio)
+2. [Connections](#2-connessioni)
+3. [Navigator and objects](#3-navigator-e-oggetti)
+4. [SQL editor](#4-editor-sql)
+5. [Results and data](#5-risultati-e-dati)
+6. [Transactions](#6-transazioni)
+7. [Tools](#7-strumenti)
+8. [AI assistant](#8-assistente-ai)
+9. [External plugins and updates](#9-plugin-esterni-e-aggiornamenti)
+10. [Security and privacy](#10-sicurezza-e-privacy)
+11. [Shortcuts](#11-scorciatoie)
+12. [Common problems](#12-problemi-comuni)
+
+<a id="1-primo-avvio"></a>
+
+## 1. First start
+
+<a id="installare"></a>
+
+### Installing
+
+The packages include the Java runtime: you don't need to install anything
+else. The steps for each system are in [INSTALLATION.md](../INSTALLATION.md).
+The packages are not signed yet: on first start the system shows a warning,
+and the same page explains how to proceed. The platforms that have actually
+been tested are in [PLATFORM-COMPATIBILITY.md](../PLATFORM-COMPATIBILITY.md).
+
+<a id="lintroduzione"></a>
+
+### The introduction
+
+On first start, when there are no connections yet, the introduction opens:
+short animated scenes that show the main commands, with the shortcuts in use
+on this computer. It moves on by itself: «Pause» stops it, «Next» and «Back»
+browse it, «Skip» or `Esc` close it. If the system asks for less motion, or
+with a screen reader on, the scenes are still and you move on by hand. The
+data shown is made up: no database is touched. To open it again, use
+**Help › Animated introduction**.
+
+<a id="la-finestra"></a>
+
+### The window
+
+![The window with the navigator, the editor and the results](assets/editor-light.png)
+
+- **The menus**: File, Edit, Navigate, SQL Editor, Favorites, Database, Tools,
+  Window, Help. The tools are in the **Tools** menu.
+- **The toolbar**: «Connection», «SQL editor», open, save, save all,
+  «History», pending transactions, «Commands», theme and preferences.
+- **The side panel**, with two tabs: «Databases» (the navigator)
+  and «Scripts».
+- **The tabs in the middle**: SQL editors, object pages, diagrams. Drag them
+  to reorder them. When two object
+  pages have the same name, the title also says the connection or the schema.
+- **The status bar**: it says which credential store is in use and, while a
+  connection is opening, shows its name with «Cancel».
+
+The **Window** menu shows or hides «Side panel» (Cmd+B, Ctrl+B), «Toolbar»
+and «Status bar». «Reset layout» puts everything back as it was. When it
+closes, the client remembers the open tabs, their text and the layout.
+
+To find a command press Cmd+Shift+P (Ctrl+Shift+P), or «Commands»: type part
+of the name and press Enter. **Help › Keyboard shortcuts** lists the
+shortcuts; **Help › Tips** gives some advice.
+
+<a id="aiuto-in-linea-e-giri-guidati"></a>
+
+### In-app help and guided tours
+
+This manual is also inside the app: **Help › Manual** (F1). You don't need
+the network.
+
+- On the left is the table of contents. The «Search the manual» field finds
+  the sections that contain all the words you type, ignoring accents and
+  case; Enter opens the first result.
+- F1, or the «?» button in a dialog or a window, opens the section about
+  what you are doing. In the main window the section depends on the panel
+  that has the focus: navigator, editor, results. The «?» on
+  the status bar does the same.
+- «Back» and «Forward» retrace the sections you have read; a link to
+  another page of the project opens in the browser.
+- The navigator, Scripts and the AI panel each have their
+  own «?» at the top.
+- In a code block, «Copy» puts the text on the clipboard. In the section
+  about a feature that has a guided tour, «Start the guided tour», below the
+  title, starts it. If you opened the help from a dialog, the tour you pick
+  starts when you close the dialog.
+- The manual is in the six languages of the interface. A section that has
+  not been translated yet is shown in Italian, and the help says so at the
+  top of the page.
+
+**Help › Guided tours** shows, on the real interface, the parts of a large
+feature, one step at a time: the first tour, custom dashboards, data
+comparison and the query builder. Next, Back, Skip; Esc
+exits. The dashboards tour and the comparison tour open their window on the
+selected connection.
+
+<a id="tema-e-lingua"></a>
+
+### Theme and language
+
+- **Theme**: choose «Light theme» or «Dark theme» in the **Window › Theme** menu, or
+  press the theme button on the toolbar.
+- **Language**: open **Edit › Preferences…** (Cmd+, or Ctrl+,). In the
+  «General» section choose «System language», «Italiano» or «English». The
+  language changes at the next start.
+- **Font**: in the «Editor» section of the preferences choose the font and size
+  of the editor and of the grid. Empty or 0 means the theme's value.
+
+![The preferences](assets/preferences-light.png)
+
+<a id="dove-stanno-i-dati"></a>
+
+### Where the data lives
+
+Deer Client keeps three folders: configuration, data and logs. The path
+depends on the system: the table is in
+[ARCHITECTURE.md](../ARCHITECTURE.md#dove-stanno-i-dati). You can read the
+folder in use in **Preferences › Advanced**, on the «Configuration» row, and
+in **Help › About Deer Client**. Passwords are not kept there: see
+[Passwords](#password-e-archivio-del-sistema).
+
+<a id="modalità-portatile"></a>
+
+### Portable mode
+
+In portable mode the configuration, the history and the logs live in a
+single folder next to the application.
+
+1. Download the portable zip and extract it.
+2. Start the application from there: the `deer-client-portable` folder is
+   next to it.
+
+You can also turn it on with the `DEER_CLIENT_HOME` environment variable,
+which names the folder to use. The preferences then show «portable mode».
+
+If you move or copy the folder, the connections to database files inside it,
+such as «Sample — shop», open the files of the new folder. Files chosen
+outside the folder stay where they are.
+
+Limit: passwords stay in the system store, not in the folder. On another
+computer the client asks for them again.
+
+<a id="2-connessioni"></a>
+
+## 2. Connections
+
+<a id="creare-una-connessione"></a>
+
+### Creating a connection
+
+1. Choose **File › New connection…** (Cmd+Shift+N, Ctrl+Shift+N), or the
+   «Connection» button.
+2. In the «Main» tab choose the type in the «Database» field and enter a
+   «Name», for example `negozio`.
+3. Fill in the database fields, which change with the type.
+4. Enter «User» and «Password».
+5. Press «Test connection»: you see ✓ with the server version, or ✗ with
+   the error.
+6. Confirm. The connection appears in the navigator: a double-click opens it.
+   The row shows the engine's short name, the name, the environment and the
+   host or the file; if the panel is narrow, the host is shortened with an
+   ellipsis and the name stays whole.
+
+| Database | Fields |
+| --- | --- |
+| File-based, such as SQLite | «File», which you choose with «Browse…». No user or password. |
+| PostgreSQL, MySQL, MariaDB, SQL Server | «Host», «Port», «Database». |
+| Oracle | «Host», «Port», «Service name / SID». Tick «Use SID instead of service name» if you enter a SID. |
+| Generic JDBC | You write the URL by hand: see [below](#jdbc-generico). |
+
+Under «Advanced» you find «JDBC URL» and «JDBC properties». An empty URL is
+built from the fields; you need it for special cases, such as Oracle TNS and
+wallets. The properties go one per line, `key=value`.
+
+In the navigator, a right-click on a connection offers «Edit…»,
+«Duplicate…» and «Delete…». Deleting also removes the saved password. The
+database is not touched.
+
+Limit: a URL that contains a password is refused. The password goes in its
+own field.
+
+<a id="driver-scaricati-col-consenso"></a>
+
+### Drivers downloaded with your consent
+
+The SQLite, PostgreSQL and H2 drivers are included. Those for Oracle, MySQL,
+MariaDB, SQL Server and DuckDB are not: in the list they are marked «driver
+to download». The first time you test or open such a connection:
+
+1. The client shows the driver's Maven Central coordinates, license and
+   size, and asks whether to download it.
+2. If you accept, it downloads it and checks it with SHA-256 before use.
+3. If you refuse, the connection does not open.
+
+To manage the drivers open **Tools › Driver manager…**, or
+«Manage downloaded drivers…» in the «Driver» tab of the connection. The
+list shows version, license, status and file. «Delete» removes the file: the
+connections that use it will download it again. «Download again» fetches it
+again, with the same request for consent. The previous file stays until the
+new copy has been downloaded and verified: if the download fails, the driver
+keeps working. The included drivers are not
+listed here.
+
+Limit: Oracle, MySQL, MariaDB and SQL Server have not yet been tested
+against a real server. The status of each database is in
+[PLATFORM-COMPATIBILITY.md](../PLATFORM-COMPATIBILITY.md).
+
+<a id="jdbc-generico"></a>
+
+### Generic JDBC
+
+For a database that Deer Client does not know, you can use its JDBC driver.
+
+1. In the «Database» field choose «Generic JDBC».
+2. In the «Driver» tab press «Add JAR» and choose the driver files.
+3. Enter the «Driver class», for example `com.example.jdbc.Driver`.
+4. In the «Main» tab open «Advanced» and enter the «JDBC URL».
+
+You need all three: at least one JAR, the class and the URL. A driver added
+this way runs code on your computer: use only files you trust.
+
+<a id="ambienti-dev-test-uat-prod"></a>
+
+### Environments: DEV, TEST, UAT, PROD
+
+Every connection has an «Environment», with a color. You see it on the
+connection's dot in the navigator and on the label in the editor bar.
+
+| Environment | Protected | What changes |
+| --- | --- | --- |
+| DEV, TEST | no | Nothing. |
+| UAT, PROD | yes | Every statement that changes something asks for confirmation. |
+
+In protected environments the confirmation applies wherever you change
+something: the editor, saving a grid, an import, a table copy.
+
+In every environment, DEV included, statements that can delete ask for
+confirmation: `DROP`, `TRUNCATE`, `ALTER … DROP`, and `DELETE` or `UPDATE`
+without `WHERE`.
+
+<a id="sola-lettura"></a>
+
+### Read-only
+
+Tick «Read-only» in the «Main» tab. The client refuses every statement that
+changes something, before sending it to the database. In addition:
+- the windows that create, rename or drop objects show the SQL but do not
+  run it: you can open it in the editor;
+- results cannot be edited;
+- a plan with `ANALYZE` for a statement that changes something is refused.
+
+<a id="solo-lettura-per-tutte-le-connessioni"></a>
+
+### «Read-only» for all connections
+
+When you are sharing your screen or learning, turn on **Read-only** with
+the padlock on the status bar, or from **Database › Read-only**, or from the
+command palette. It applies to all connections at once, including those
+already open, and stays on at the next start until you turn it off. When it
+is on, the button has the amber colour of UAT.
+
+With the switch on, no action that writes reaches a database:
+- the editor statements that make changes (including `SELECT … INTO` and
+  `EXPLAIN ANALYZE` of a change), scripts from a file and the trial run
+  without saving; to be safe, also whatever the client does not recognize
+  as a read, such as `SET` or a procedural block;
+- editing cells, adding and deleting rows, and saving the grid;
+- creating, editing, renaming and dropping objects, the table designer and
+  saving the source of views and procedures;
+- import, table copy, data transfer, pasted tables, test data, copies into
+  the federated database and restore;
+- the administration actions and cancelling or terminating a server
+  session;
+- scheduled tasks and the command line, which read the same switch from
+  the configuration folder.
+
+Reads carry on: queries, exports, plans without `ANALYZE`, the AI assistant
+(its tools only read) and the MCP server, which accepts only reads anyway.
+Every action that is stopped shows a notice saying what did not run, why,
+and where to turn the switch off; the notice stays in the notification
+center. Commit and rollback remain possible, so the changes made before you
+turned it on are not left hanging.
+
+**With presentation mode.** If **Database › Read-only together with
+presentation mode** is ticked (it is at the start), turning on presentation
+mode also turns on «Read-only»; turning it off turns it off again, unless
+you had turned it on yourself.
+
+The check is in the client: a function with side effects called from a
+`SELECT` cannot be recognized from the text. For a guarantee on the server
+too, use the connection's read-only setting or a user without write
+permissions.
+
+<a id="password-e-archivio-del-sistema"></a>
+
+### Passwords and the system store
+
+Passwords are never written to disk in clear text. They live in the system
+credential store: Keychain on macOS, Secret Service on Linux, Credential
+Manager on Windows.
+
+To save the password, enter it in the «Main» tab and tick «Save password in
+the system credential store». Without the tick, the client asks for it the
+first time the connection opens and keeps it in memory until it closes.
+
+Limit: on Linux you need `secret-tool`. Without it, passwords stay in memory
+only and the client asks for them at every start
+([INSTALLATION.md](../INSTALLATION.md)).
+
+<a id="tunnel-ssh-proxy-e-ssl"></a>
+
+### SSH tunnel, proxy and SSL
+
+![The SSH tab of the connection](assets/connection-ssh-light.png)
+
+For an SSH tunnel:
+
+1. In the «SSH» tab tick «Connect through an SSH tunnel».
+2. Enter the «Host», «Port» and «User» of the SSH server.
+3. Choose the «Authentication»: «Password», «Private key» (with the file
+   and, if needed, the «Key passphrase») or «SSH agent».
+4. To avoid retyping the secret, tick «Save the SSH secret in the system
+   keychain». Otherwise the client asks for it every time it opens.
+
+Good to know:
+- the host and port in the «Main» tab are those seen from the SSH server;
+- the SSH server's fingerprint is accepted the first time and checked on
+  later connections;
+- the SSH agent requires the `SSH_AUTH_SOCK` variable;
+- a file-based database does not go through an SSH tunnel or a proxy.
+
+For a proxy open the «Proxy» tab and tick «Connect through a proxy». Next to
+«Proxy» choose «SOCKS 5» or «HTTP CONNECT», then enter the address and the
+«Port». «User» and «Password» are only needed if the proxy asks for them. To
+avoid retyping the password, tick «Save the proxy password in the system
+keychain». With an SSH tunnel, the proxy is used to reach the first SSH
+server: the first of the «Jump hosts», if there are any, otherwise the tunnel's
+server.
+
+To use the same tunnel and the same proxy in several connections, press
+«Manage…» in the «SSH» tab and create a profile, then choose it in «Network
+profile»: it replaces the connection's own SSH and proxy.
+
+For SSL open the «SSL» tab, choose the «Mode» and, if needed, «CA
+certificate», «Client certificate» and «Client key». Limit: the settings
+become driver properties, and each database accepts files in its own
+formats. For MySQL and SQL Server, certificates and keys go in a keystore.
+
+The «Startup» tab has the other options: «Startup queries», default catalog
+and schema, «Keep-alive», «Reconnect automatically if the connection drops».
+
+<a id="tempo-dapertura-e-annullare-unapertura"></a>
+
+### Connect timeout and cancelling a connection attempt
+
+The client waits for the server to answer for a maximum time: 20 seconds by
+default. To change it:
+- for all connections, **Preferences › Advanced**, «Connect timeout
+  (seconds)»;
+- for a single one, «Startup» tab, «Connect timeout». 0 uses the value from
+  the preferences.
+
+To cancel a connection that is opening:
+- press «Cancel» in the status bar;
+- or select the connection in the navigator and press Esc;
+- or right-click the connection, «Cancel connection».
+
+Cancelling also closes whatever was half open, such as the SSH tunnel. The
+connection stays ready for another try.
+
+If a startup query is running on the server, the client first asks to cancel
+it, and waits for it for at most 5 seconds. The same happens when the opening
+time runs out, also when the connection reopens by itself or opens another one
+for the metadata. Startup queries that only change rows (`INSERT`, `UPDATE`,
+`DELETE`, `MERGE`, one per line) run in a transaction, committed only if the
+opening succeeds: this applies to PostgreSQL, CockroachDB, MySQL, MariaDB,
+SQL Server, Oracle, SQLite, H2 and DuckDB, not to a read-only connection.
+Statements such as `SET` can come before them. With other statements in the
+list, or if the server does not allow those changes in a transaction, each one
+runs as written. When the client cannot know whether the data changed, it says
+so: **check the database before trying again**. In that case the opening stays
+in the status bar until the query has stopped, and the keep-alive does not
+reopen the connection by itself: the statement you run after the warning does.
+
+<a id="una-connessione-per-editor"></a>
+
+### One connection per editor
+
+By default the editors of a connection share the same session, and so the
+same transaction. The navigator uses a connection of its own: it does not
+wait for a long query.
+
+To give each editor its own connection, with its own transaction:
+- for one connection, «Startup» tab, «Editor connections», «One per editor,
+  with its own transaction»;
+- for all those that do not choose for themselves, **Preferences ›
+  Advanced**, «One connection per SQL editor».
+
+Good to know:
+- each editor costs one more connection on the server, and one more tunnel;
+- two editors can block each other, like two different clients;
+- closing the tab closes its connection; if it has uncommitted changes the
+  client asks what to do with them.
+
+The reasons are in [ADR 0007](adr/0007-una-connessione-per-profilo.md).
+
+<a id="cartelle-importazione-ed-esportazione"></a>
+
+### Folders, import and export
+
+Enter a name in the connection's «Folder» field: the navigator groups
+connections by folder. A right-click on a folder offers «New connection in
+this folder…».
+
+- **File › Connections › Export connections…** writes a JSON file, without passwords.
+- **File › Connections › Import connections…** reads it. It never overwrites: a
+  connection that already exists arrives as a copy. The passwords are asked
+  for the first time each one connects.
+
+<a id="lo-stesso-profilo-su-più-computer"></a>
+
+### The same profile on several computers
+
+**File › Profile and sync…** carries connections, preferences, shortcuts,
+the toolbar, snippets, favorite queries, dashboards, workspaces and virtual
+keys from one computer to another. Not the passwords: they stay in the
+system store of each computer. The window size, the recent files and the
+local paths also stay on each computer.
+
+- **Export** writes a file. With «Encrypt with a passphrase» the file opens
+  only with that passphrase (at least 8 characters): if you forget it, the
+  file can no longer be read.
+- **Import** reads a file and shows, per category, how many items are new,
+  changed or the same, and the list of what changes. Choose the categories
+  and press «Import». It never removes anything. A connection with
+  commands, a hand-written URL, startup queries or driver properties
+  arrives without those fields, unless you tick «Keep those fields too». At
+  the end the window lists the connections that will ask for the password.
+- **Sync folder**: choose a folder that Git, Syncthing or a network share
+  keeps aligned between your computers, give this computer a name and press
+  «Save and sync». Each computer writes only its own file
+  (`deer-client-<id>.json`) and reads those of the others. What changed
+  elsewhere arrives; if an item changed on both sides the most recent
+  change wins and the other version stays in the list of conflicts, with
+  «Keep this computer's version» and «Take the other version». An item
+  removed on another computer does not disappear here: it appears in the
+  list and you remove it yourself. With «Encrypt the folder's files» the
+  passphrase stays in the system store; with «Sync at startup and every 5
+  minutes» it syncs by itself and warns you of new conflicts. Language and
+  theme taken from another computer apply from the next start.
+
+The choices are in [ADR 0021](adr/0021-profilo-e-cartella-sincronizzata.md).
+
+<a id="mongodb-e-redis"></a>
+
+### MongoDB and Redis
+
+**File › Connections › New NoSQL connection…** creates a connection to MongoDB or to
+Redis. You fill in host, port, database (for Redis the number, usually 0),
+user and password, or an address `mongodb://`, `mongodb+srv://`, `redis://`
+or `rediss://` **without a password**: the password goes in its own field
+and ends up in the system store. The driver properties (for example
+`authSource=admin`) go one per line; a property named like a secret is
+refused. «Encryption» chooses the TLS: without verification, with the
+certificate verified by a CA (PEM file) or with the server name too; the
+client certificate and key are PEM files, the key in PKCS#8 without a
+password.
+The suggested port is the one of the chosen engine (27017 for MongoDB, 6379
+for Redis): it follows the engine unless you typed it yourself.
+
+The connection appears in the navigator with the others; a double-click
+opens the workspace.
+
+- **MongoDB:** on the left, databases and collections with the number of
+  documents. The Documents page shows the grid (one top-level field per
+  column, nested documents as JSON) and the tree of the selected document;
+  above are filter, projection, sort and limit (100 by default; editor
+  commands without a limit stop at 1000 documents). The Commands page runs
+  `db.<collezione>.find(…)`, `aggregate([…])`, `countDocuments(…)`, writes
+  and indexes. The Indexes page lists them, creates them and drops them
+  (not `_id_`). Import and export read and write JSON: an array, or one
+  document per line (`.jsonl`, `.ndjson`).
+- **Redis:** the key pattern (`utente:*`) is searched with `SCAN`, in pages
+  of about 500 keys; «Continue» asks for the rest, and above you see how
+  many there are in the database. A key opens in the editor for its type
+  (string, hash, list, set, sorted set, stream), with expiry, renaming
+  (which never overwrites) and deletion. The Console runs one command at a
+  time; commands that block or change the connection (`SUBSCRIBE`, `MULTI`,
+  `AUTH`…) cannot be run from here.
+
+Every write is first shown with the command that will be run, and you
+confirm it. `FLUSHALL`, `FLUSHDB`, `CONFIG`, `SHUTDOWN` and the like ask
+for a second confirmation in which you retype the name of the command. With
+the read-only setting of the profile or of the policy, writes do not run.
+
+Limits today: SSH tunnels and proxies do not apply to these connections;
+signed external plugins cannot add non-SQL engines; with Redis without a
+user the password must be saved in the profile (it is not asked for); `SET`
+keeps the expiry with `KEEPTTL`, which requires Redis 6 or later.
+
+The SQL features (editor, comparisons, export and copy, dashboards, tools,
+assistant, command line) do not list these connections. If the
+connection in use, in the navigator or in the tab in front, is NoSQL and you choose an SQL feature from
+the menu, a message explains that the feature applies only to SQL
+databases.
+
+<a id="3-navigator-e-oggetti"></a>
+
+## 3. Navigator and objects
+
+<a id="sfogliare-e-filtrare"></a>
+
+### Browsing and filtering
+
+1. Open the «Databases» tab and double-click a connection.
+2. Open the schemas, then the folders: «Tables», «Views», «Procedures and
+   functions» and, where the database has them, «Materialized views»,
+   «Sequences», «Triggers», «Synonyms», «Packages».
+3. Under a table you find «Columns», «Primary key», «Foreign keys» and
+   «Indexes».
+
+The content is read when you open a node; «Refresh» reads it again. A
+double-click on a table or a view opens its data. To see system objects tick
+**Window › Show system objects**. F5 too reads again the node selected in the
+navigator.
+
+What has been read stays in memory, shared by the navigator, completion and
+search, and is read again from the database after 10 minutes, so changes
+made by other clients show up too. To change the time choose **Preferences ›
+Advanced**, «Metadata kept in memory (minutes)», from 0 to 1440; 0 means it
+never expires by itself. The choice applies at once, also to what is already
+in memory. «Refresh» and DDL run from Deer Client read again anyway.
+
+There are two filters:
+- the «Filter connections» field, at the top, narrows the list by
+  connection or folder name;
+- «Filter schemas and tables…», from a right-click on the connection, hides
+  schemas and tables. Fill in «Include schemas», «Exclude schemas», «Include
+  tables», «Exclude tables».
+
+In the patterns `*` matches any text and `?` one character. Separate several
+patterns with commas, for example `vendite*, hr`. Case does not matter. An
+empty «Include» shows everything; «Exclude» always wins. A filtered
+connection has the «filter» label.
+
+Other aids: «Add to bookmarks» puts an object at the top of the navigator;
+the «Link with editor» button shows the object of the active tab in the
+tree.
+
+With several tables selected (Cmd+click, Ctrl+click), «Generate SQL › SELECT with
+JOIN» joins them along their foreign keys. Two keys from the same table to the
+same table are two roles: the referenced table appears twice, with two aliases.
+The other keys left unused and the groups of tables not linked to each other
+(`CROSS JOIN`) are pointed out by a comment.
+
+<a id="le-pagine-di-un-oggetto"></a>
+
+### The pages of an object
+
+Right-click an object, then «Open», «Open data» or «Show DDL». A tab opens
+with the pages at the bottom. For a table:
+
+| Page | What it shows |
+| --- | --- |
+| «Properties» | Columns, types, defaults, comments. |
+| «Keys», «Indexes» | Primary key, foreign keys, indexes. |
+| «References» | The tables that point to this one. |
+| «Triggers» | The table's triggers. |
+| «Dependencies» | What it uses and what uses it. |
+| «Privileges» | The privileges described by the driver. |
+| «Statistics» | Rows and space used. |
+| «Diagram» | The table and its neighbors. |
+| «DDL» | The statement that creates it, with «Copy» and «Open in SQL editor». |
+| «Data» | The rows: see [Results and data](#5-risultati-e-dati). |
+
+![The References page of the clienti table](assets/references-light.png)
+
+A view has «Properties», «Dependencies», «Privileges», «Statistics»,
+«Source» and «Data». Procedures and functions have «Source» and
+«Dependencies». The source can be edited: change the text, press «Save»,
+read the preview and press «Run».
+
+On Oracle, the size of tables in another schema requires read access to
+`DBA_SEGMENTS`.
+
+Limit: not every database describes triggers, dependencies or privileges.
+In that case the page says so.
+With MariaDB, dependencies are derived from the text of the views: without the
+`SHOW VIEW` privilege on a view, its links do not appear.
+
+<a id="creare-modificare-ed-eliminare-oggetti"></a>
+
+### Creating, changing and dropping objects
+
+Every operation shows the SQL before running it, in a window with the «SQL
+preview» and the «Run» and «Open in SQL editor» buttons.
+The preview counts as the confirmation: «Run» asks for another one only for
+what deletes and in protected environments. If there is an error the window
+stays open with what you typed, and the message says whether some of the
+statements have already run. If it succeeds it closes, and the outcome
+appears in a notice. While it works, «Cancel» stops it and «Continue in
+background» hides the window, which comes back only if there is an error.
+
+- **Creating**: right-click a connection or a schema, «Create», then
+  «Create schema…», «Create view…» or «Create sequence…». On a table there
+  is «Create index…».
+- **Renaming, truncating, dropping**: right-click the object, «Rename…»,
+  «Truncate…» or «Drop…». When dropping you can tick «Also drop dependent
+  objects (CASCADE)». This also works for several selected objects.
+  A table's column is dropped without CASCADE; a view's columns cannot be
+  dropped. After the change the tree stays open where it was.
+- **Tables**: «New table…» on a schema, or «Edit structure…» on a table. In
+  the «Columns», «Indexes» and «Foreign keys» tabs you define the table; the
+  «SQL» tab shows the script in the database's dialect. Press «Apply» and
+  confirm. After «Apply» the tab goes on with the table as it is now, even
+  if it is new or has another name, and the script starts empty again. If a
+  script stops halfway, only what is missing remains to be applied.
+
+Dropping cannot be undone. Truncating deletes all the rows and, on many
+databases, cannot be undone.
+
+Limits:
+- the statements that change a structure run one at a time. If one fails,
+  the previous ones have already run: the message says which one;
+- the order of existing columns does not change;
+- where a database cannot make a change, the script carries a comment that
+  says so.
+
+<a id="il-diagramma-er"></a>
+
+### The ER diagram
+
+![An ER diagram](assets/er-light.png)
+
+1. Right-click a schema, «ER diagram».
+2. Drag the tables to arrange them. A double-click on a table opens it.
+3. Use the bar: «Zoom out», «Zoom in», «Fit», «Rearrange», «Note» and «Find
+   table…».
+4. To export press «PNG…», «SVG…» or «PDF…» and choose the file.
+
+Tables moved by hand and notes are saved per schema. «Automatic layout»
+forgets the saved positions and keeps the notes.
+
+<a id="confrontare-due-schemi"></a>
+
+### Comparing two schemas
+
+1. Choose **Tools › Compare schemas**, or «Compare with…» from a
+   right-click on a schema.
+2. Choose the connection and schema for «Source» and «Target», even from
+   different connections. The page suggests the current schema; the button
+   next to it reads the schemas again, if you created one outside the app.
+3. Choose the options: «Ignore case», «Ignore comments», «Compare indexes»,
+   «Differences only», «Drop extra tables».
+4. Press «Compare».
+
+The outcome is a tree of added, removed, changed and identical tables. Next
+to it you see the table's DDL in the two schemas and the «Migration script
+(target → source)». The script does not run by itself: open it in the editor
+and review it.
+
+Above the script you read which database it changes: the connection, database
+and schema of the target that was compared. «Open in SQL editor» opens it
+there, never on another connection. If you change a connection, a schema or an
+option the outcome is removed: press «Compare» again.
+
+In PostgreSQL, inheritance (`INHERITS`), partitions and `UNLOGGED` tables count:
+tables that differ in them show as changed, under `STRUCTURE`. The script does
+not write them: a comment says for which tables to do it by hand.
+
+In PostgreSQL two `serial` or identity columns are equal even if their
+sequences have different names, and a new table gets its own sequence. A
+default that uses a shared sequence is still a difference.
+
+In PostgreSQL a computed column (`GENERATED ALWAYS AS`) stays computed in
+the script too, and it is not equal to a plain column with the same default
+value. Where the database cannot change it in place, the script drops it and
+adds it again, with the key and the indexes that use it: a comment says so,
+because its `CHECK` constraints and its permissions must be restored by
+hand. A plain column that becomes computed loses the values written by hand;
+a computed one that becomes plain keeps its own, even if it was virtual. On
+the other engines the difference shows, but you write the formula: the
+script says where.
+
+In a composite primary key the order of the columns counts too: `CREATE TABLE`
+writes it as in the source, and a key with the same columns in another order
+shows as changed and the script rebuilds it. Where the database cannot change
+it, a comment says so.
+
+With «Drop extra tables» the script drops the referencing tables first and the
+referenced ones after. If foreign keys form a cycle, a comment says so and the
+constraints are dropped before the `DROP TABLE`s; if a table that stays points
+to one being dropped and the script cannot drop the constraint, a comment warns.
+
+In SQLite and DuckDB a foreign key can only be declared when the table is
+created: for a new table the script writes it inside `CREATE TABLE`, creating the
+referenced tables first. The comment asking you to rebuild the table remains for
+tables that already exist and, in DuckDB, for keys that cannot be written this
+way (a cycle, referenced columns that are not the primary key, or a rule the
+engine rejects).
+
+With «Compare indexes», what an index has beyond its columns counts too: the
+`WHERE` condition, expressions, order, included columns. The script writes
+it back as it is. If the target is another engine and cannot write it, the
+script says so in a comment and keeps the index that is there.
+
+<a id="progettare-un-modello-prima-del-database"></a>
+
+### Designing a model before the database
+
+The designer draws entities and relationships before the database exists,
+and saves the drawing in a `.deermodel` file to keep in Git next to the
+code.
+
+1. Choose **Tools › Design a model…**.
+2. «Entity» adds an entity: name, description, attributes with an abstract
+   type (`integer`, `bigint`, `decimal(p,s)`, `double`, `text(n)`,
+   `boolean`, `date`, `time`, `timestamp`, `uuid`, `json`, `binary`),
+   required, key, default; below, unique constraints and indexes. A
+   double-click on an entity edits it.
+3. «Relationship» ties a child to a parent: cardinality `1:N`, `1:1` or
+   `N:M`, foreign key attributes (the missing ones are created with the
+   parent's type), rule on delete. An `N:M` becomes a link table with the
+   primary keys of the two entities. «Relationships…» lists them so you can
+   edit or remove them.
+4. «Undo» and «Redo» (Ctrl+Z, Ctrl+Shift+Z) apply to entities,
+   relationships and notes; moving entities does not count as a change to
+   undo.
+5. «Save» (Ctrl+S) writes the file. The JSON is canonical: entities and
+   relationships in name order, and two saves of the same model give the
+   same bytes.
+
+«DDL…» shows the DDL for the chosen engine, with that engine's types (for
+example `uuid` becomes `UUID` on PostgreSQL and `CHAR(36)` on SQLite). You
+copy it or save it to a `.sql` file. To apply it choose connection and
+schema and press «Run…»: the script goes through the SQL actions window and
+runs only after you confirm.
+
+An engine may not have everything the model asks for: Trino, for example,
+has no keys, indexes or default values. In that case a notice above the
+script says how many parts are lost, the script lists them above their table
+and contains only statements the engine has. «Run…» first asks whether
+creating the tables without them is fine, table by table; with «Cancel»
+nothing runs. Whether `NOT NULL`, comments and some types are accepted
+depends instead on the connector of the Trino catalog, and shows only when
+the script runs.
+
+«Compare…» compares the model with a schema: the tables to create, those
+only in the database and the differences in columns, keys and indexes, with
+the script that aligns the database to the model. This script too runs only
+after you confirm, on the connection and schema that were compared; after it
+runs, the comparison is repeated. If you change connection, schema, options or
+model the script is removed: press «Compare» again.
+
+«From database…» derives the model from an existing schema: tables become
+entities, foreign keys relationships, unique indexes unique constraints.
+Types that have no abstract type become `text` and are listed in a warning.
+
+An index with a condition, or a unique index on an expression, is not
+included in the model: the warning lists it, and «Compare…» leaves it alone.
+
+The diagram bar also exports to «PDF…», as vectors, in addition to PNG, SVG
+and GraphML.
+
+<a id="cercare-oggetti-e-dati"></a>
+
+### Searching objects and data
+
+For an object, by name:
+
+1. Choose **Navigate › Search database…** (Cmd+Shift+D, Ctrl+Shift+D).
+2. Type the name, with `*` and `?` if needed.
+3. Tick what to search for: «Tables», «Views», «Columns», «Procedures and
+   functions». In «Where:» choose «Open connections» or «All
+   connections».
+4. Press «Search». A double-click opens the object.
+
+While a search is running you can change the name or the options and press
+Enter, or «Search»: the previous search stops and the new one starts, and
+only the new results stay in the list. With the same name and options the
+button becomes «Cancel» and stops the search without starting again.
+
+For a text inside the data:
+
+1. Choose **Navigate › Search data…**.
+2. Choose the «Schema», type the text and the «Rows per table».
+3. Press «Search», then «Open query» on the table that was found.
+
+Limit: the data search reads many tables and can take a long time. «Cancel»
+stops it.
+
+The window starts from the schema selected in the navigator. Numbers, dates,
+enums and JSON are searched as text, in the form the database gives them; binary
+columns are not searched. «100+» means the count stopped at the limit.
+
+On SQL Server, if a lock prevents a read, the search skips the table and
+shows the error in its row. The results are incomplete. Try again once the
+blocking transaction ends.
+
+<a id="note-sugli-oggetti"></a>
+
+### Notes on objects
+
+A note explains what an object is for, where the data comes from, what not
+to do. You write it in Markdown.
+
+1. Right-click the connection (the database note), a schema, a table, a
+   view or a column, then **Note…**.
+2. Write the note and press «Save». «Delete the note» removes it.
+   If the note has changed in the file in the meantime, for example after a
+   `git pull`, the client shows the new version and asks before replacing it.
+
+Where it is saved:
+- if the connection comes from a shared project (**File › Connections › Open a shared
+  project…**), in the `deer-client.notes.json` file of the project folder,
+  next to `deer-client.project.json`. Commit the file: whoever opens the
+  same project sees the same notes, and after a `git pull` the new notes
+  appear by themselves;
+- otherwise in `notes.json`, in the configuration folder, for you only.
+  The window says which of the two.
+
+Where you see it:
+- in the navigator, a pencil next to the name; the text in the tooltip;
+- in the editor's completion, the first line next to the table or the
+  column, the whole note in the tooltip;
+- in the schema documentation (**Tools › Database
+  documentation…**), under the title, under each table and in a «Note»
+  column;
+- in the AI assistant's context, as a comment above the table or the
+  column. The note of a masked column is not sent.
+
+Where the database has comments (PostgreSQL, Oracle, H2 and others), «Also
+write as COMMENT…» saves the note and proposes the statement that writes it
+as the object's comment, without the Markdown marks. You see the statement
+first and it runs only with «Run». SQLite and SQL
+Server have no comments; MySQL and MariaDB have them on tables but not on
+columns without rewriting their definition, and there the proposal is not
+offered.
+
+<a id="4-editor-sql"></a>
+
+## 4. SQL editor
+
+<a id="aprire-un-editor"></a>
+
+### Opening an editor
+
+- **File › New SQL script** (Cmd+T, Ctrl+T) creates a `.sql` file in the
+  scripts folder. If it stays empty, the file is removed when you close it.
+- An open script that you rename from the Scripts panel (also by renaming its
+  folder) stays in the same tab, under the new name. If you delete it, the tab
+  keeps the text but no longer has a file.
+- **File › New SQL console** (Cmd+Alt+T, Ctrl+Alt+T) opens a throwaway
+  editor: it does not ask to save and does not come back at the next start.
+- Right-click a connection, «New SQL editor».
+
+At the top of the editor choose the connection in the «Connection…» field.
+Next to it you see the environment and the «Schema» field: the schema for
+objects named without a schema.
+
+<a id="eseguire-unistruzione-o-uno-script"></a>
+
+### Running a statement or a script
+
+| To | Do |
+| --- | --- |
+| Run the statement under the cursor, or the selection | «Run», or Cmd+Enter (Ctrl+Enter) |
+| Run the whole script | Cmd+Shift+Enter (Ctrl+Shift+Enter) |
+| Run in a new results tab | Cmd+Alt+Enter (Ctrl+Alt+Enter) |
+| Run from the cursor to the end | Alt+Shift+Enter |
+| Run the script with each result in its own tab | Cmd+Alt+Shift+Enter (Ctrl+Alt+Shift+Enter) |
+| Stop the running query | The stop button, or **SQL Editor › Cancel query** |
+
+If the statement is still running five seconds after the cancel request (the
+driver or the server is not listening to it), "Close connection…" appears next
+to the stop button. After a confirmation it closes the editor's connection and
+reopens it: the statement is interrupted and is not run again, and the
+uncommitted changes of the open transaction are lost.
+
+The same items are in the **SQL Editor** menu and in the editor's
+right-click menu. Below the editor there are three tabs: «Results», «Output»
+(one line per statement, with outcome, rows and duration) and «Plan».
+
+The script is split into statements taking into account PL/SQL blocks, the
+`/` terminator and PostgreSQL dollar quotes. It stops at the first statement
+that fails.
+
+A script with several queries gives several tabs: «Result 1», «Result 2» and
+so on. Cmd+Alt+Right (Ctrl+Alt+Right) moves to the next one. Cmd+Shift+R
+(Ctrl+Shift+R) shows or hides the results; Cmd+Shift+M (Ctrl+Shift+M)
+maximizes them.
+
+To name a result, write `-- @name` and the name in a comment right above the
+query, with no blank lines in between:
+
+```sql
+-- @name Active customers
+SELECT * FROM clienti;
+
+-- @name December orders
+SELECT * FROM ordini;
+```
+
+The tabs are called «Active customers» and «December orders». The name applies
+only to the query that follows; a long one is shortened on the tab and shown in
+full in the tooltip. To other clients it is an ordinary comment.
+
+**SQL Editor › Run › Count query rows** tells you how many rows the query would
+return, without reading them.
+
+<a id="parametri-e-variabili"></a>
+
+### Parameters and variables
+
+A query can have parameters: `:nome`, `?` and `${nome}`.
+
+```sql
+SELECT * FROM ordini WHERE cliente_id = :cliente AND importo > ?;
+```
+
+When you run it the «Parameters» window opens. For each parameter choose the
+type and enter the value:
+- «Text» goes between quotes, with quotes doubled;
+- «Number» is checked;
+- «NULL»;
+- «Expression» is inserted as it is.
+
+Press «Run». «Run without substituting» sends the query as written. The
+values stay in memory for next time.
+
+A variable is defined in the script, with a line that the client handles. It
+lives in the tab, and its name is not case-sensitive:
+
+```sql
+@set cliente = 2
+SELECT * FROM ordini WHERE cliente_id = ${cliente};
+```
+
+Limit: parameters and variables are substituted in the text before the
+query runs. They are not driver parameters.
+
+Blank lines and comments, line or block, can sit between the `@set`,
+`@include` and `@export` lines.
+
+In a script, `@include other.sql` runs another file in its place and
+`@export ordini.csv` writes the result of the next statement to the file.
+A relative path starts from the folder of the file that contains the command,
+even when that file is included by another one.
+
+<a id="completamento"></a>
+
+### Completion
+
+![Column completion](assets/completion-light.png)
+
+Press Ctrl+Space, on every system. Up and Down choose, Enter or Tab insert,
+Esc closes. Completion offers schemas, tables, columns with their type,
+keywords and `JOIN`s from the foreign keys.
+
+It also opens by itself while you type: right after a dot, from the third
+letter of a name and, where a table name goes (after `FROM`, `JOIN`,
+`INSERT INTO`, `UPDATE`), from the first. It is on by default: to turn it off
+untick «Open completion while typing» in
+**Preferences › Editor**.
+
+Hovering over a table shows its columns. Cmd+click (Ctrl+click) opens it.
+
+<a id="formattare"></a>
+
+### Formatting
+
+Press «Format», or Cmd+Shift+F (Ctrl+Shift+F). The options are in
+**Preferences › SQL formatting**: «Uppercase keywords» and «Indent
+(spaces)», with a preview.
+The lines of the `@set`, `@include` and `@export` commands stay as written.
+
+Cmd+/ (Ctrl+/) comments or uncomments the lines; Cmd+Alt+/ (Ctrl+Alt+/) does
+it as a block. «Upper case» and «Lower case» are in the right-click menu.
+
+Limit: the «at line start» comma option is remembered, but the formatter
+does not use it yet.
+
+<a id="piano-di-esecuzione"></a>
+
+### Execution plan
+
+![The execution plan](assets/plan-light.png)
+
+1. Put the cursor on the statement.
+2. Press «Plan», or Cmd+E (Ctrl+E).
+3. The «Plan» tab shows a tree with «Operation», «Cost», «Estimated rows»,
+   «Actual rows» and «Details», and the text below.
+
+**SQL Editor › Plan with execution (ANALYZE)** (Cmd+Shift+E,
+Ctrl+Shift+E) takes real measurements. The client warns you and asks for
+confirmation, because:
+- it really runs the statement;
+- if the statement changes data, the changes are rolled back at the end;
+- anything that is not transactional, such as a sequence, is not undone.
+
+You get the tree when the database gives a structured plan. Otherwise only
+the text is shown.
+
+<a id="consigli-per-una-query"></a>
+
+### Advice for a query
+
+The advisor reads the plan and says in plain words why a query is slow and
+what to do. Today it reads PostgreSQL plans.
+
+1. Put the cursor on the statement.
+2. Choose **SQL Editor › Advice for this query…**, or the same item in the
+   right-click menu. It also opens from **Slow queries**, with «Advice».
+3. The window reads the plan without running the query and shows one card
+   per problem:
+   - **Table read in full**: a large table read in full to keep only a few
+     rows;
+   - **Wrong estimate**: the database expected a number of rows very
+     different from the real one;
+   - **Sort on disk**: the memory was not enough;
+   - **Join going over the same rows**: a nested join without an index on
+     the join column.
+
+Where an index would help, the card shows its statement and an estimate. If
+the `hypopg` extension is installed in the database, the index is tried
+without creating it: the card says by how much the estimated cost drops and
+how much space the index would take, or that the database would not use it.
+Without `hypopg` the estimate comes from the rows read and kept.
+
+Wrong estimates and sorts on disk can only be seen by measuring: «Measure
+by running the query» really runs it, after a confirmation, and applies
+only to queries that read.
+
+A rewrite, for example `NOT IN` with a subquery that becomes `NOT EXISTS`,
+appears as a diff. «Propose in the editor» brings it onto the statement: it
+enters the text only if you accept it with Tab. Read the warning about
+`NULL` before you accept it.
+
+The advisor never runs a proposal. «Open in the editor» opens the statement
+in an editor, and you run it yourself. From each card you can go to the
+**Index analysis** of the table.
+
+The analysis proposes dropping an index only when another one certainly does
+the same thing: same columns, same `WHERE` condition, same options. Two
+unique indexes with different conditions both stay. If the database does not
+say enough about an index, the analysis does not propose it.
+
+A «Never used» index has no recorded reads, but if it is the last one
+supporting a foreign key the analysis does not propose it: it would be needed
+again right away.
+
+<a id="errori"></a>
+
+### Errors
+
+![An error marked in the editor](assets/error-light.png)
+
+When a statement fails:
+- the statement is underlined, and the position of the error is marked if
+  the database reports it;
+- the margin marks the line;
+- the «Output» tab shows the database's message, after ✗.
+
+<a id="simulazione"></a>
+
+### Simulation
+
+With Simulation on, what you run in the editor does not reach the database: a simulated world answers, with fake but coherent rows that an AI model on this computer invents from the table schema alone. Use it to try queries on a production database without seeing its data, for demos and training, to write queries before there is data, and to share screenshots.
+
+- Turn it on per connection with "Simulation" in the editor toolbar, or from Database › Simulation › Connection simulation; it applies to every tab of the connection and never turns on by itself.
+- The tab shows the SIM mark and a purple stripe, the banner sits above the editor, and results, history, exports and copies are marked "simulated".
+- `INSERT`, `UPDATE`, `DELETE` and DDL only change the simulated world, and the next `SELECT` sees it; "Reset simulation" starts over, "Turn off" goes back to the real database.
+- The model receives the schema and the rows already simulated, never data from the database, and it runs on this computer.
+- Unless you chose otherwise, the rows come from the built-in model, Deer AI SQL, the same one "Fix" uses. The first time, the app asks whether to download it; if you say no, the simulation stays on and the banner offers "Download model". The banner also shows when the model is downloading or starting, with "Cancel".
+- The built-in model is trained for SQL, not to invent data: rows may not look very realistic. The app assigns keys and references between tables, and a table with many columns gets fewer rows.
+- In "Settings…" choose between the built-in model and a service of yours on this computer (with Ollama `http://localhost:11434/v1`) with its model, the rows per table and the seed. A service you already set up stays in use.
+
+Numbers for a table are estimates: the simulation reads from the catalog how many rows the table really has (for SQLite, run `ANALYZE` on the database, outside the simulation) and brings `COUNT(*)` on a single table, with or without `WHERE`, and the rows affected by `UPDATE` and `DELETE`, to that scale. The grid and the Output show "≈ estimated" next to the sample number, and the Output says once per table which statistic the estimate comes from. Joins, `GROUP BY`, sums and other aggregates stay at sample scale, and the text says so; without statistics (an engine that gives none, a table never analyzed) every number is the sample's. An `INSERT` counts one row at a time, and "Reset simulation" starts over.
+
+A query the simulated world cannot run, because it uses a function of the real engine only, is answered by the model from the simulated rows: the output says so, and totals may be less precise. A model answer that does not respect the schema is retried once, then an error appears: never incoherent data.
+
+<a id="trovare-e-sostituire"></a>
+
+### Find and replace
+
+1. Press Cmd+F (Ctrl+F) to find, Cmd+Alt+F (Ctrl+Alt+F) to replace.
+2. Type the text. The options are «Match case», «Whole word» and «Regular
+   expression».
+3. Enter goes to the next match, Shift+Enter to the previous one. F3 and
+   Shift+F3 work too.
+4. «Replace» changes the current match, «Replace all» all of them.
+5. Esc closes the bar.
+
+Cmd+L (Ctrl+L) goes to a line. Cmd+Alt+O (Ctrl+Alt+O) shows the «Script
+outline»: the list of statements. A click takes you to the statement.
+
+<a id="modelli"></a>
+
+### Templates
+
+A template is an abbreviation that expands: type `sel` and press Tab. The
+defaults are `sel`, `selw`, `selc`, `dist`, `ord`, `cnt`, `ins`, `upd`,
+`del`, `join`, `ljoin`, `grp`, `cte`, `case`, `exists` and `in`.
+
+To manage them choose **SQL Editor › SQL templates…**. Each template has
+«Abbreviation», «Description» and «Text». In the text you can use
+`${table}`, `${column}` and `${cursor}`, where the cursor goes; `$$` writes
+`$`. Press «Save». «Restore defaults» brings back the initial ones.
+
+<a id="cronologia-script-e-file"></a>
+
+### History, scripts and files
+
+**History.** Every query you run goes into the history. Choose
+**Database › Query history…** (Cmd+Shift+H, Ctrl+Shift+H), filter with
+«Search query text» and double-click to bring the query back into the
+editor. «Clear» deletes all of it, and cannot be undone.
+**Database › Query log** (Cmd+Shift+L, Ctrl+Shift+L) shows the queries of
+this work session, with duration and rows. Each statement is on one
+line; the tooltip shows it as written, up to 2,000 characters.
+
+**Scripts.** The «Scripts» tab of the side panel lists the `.sql` files in
+the scripts folder. A double-click opens a file. The buttons create a script
+or a folder. The right-click menu offers «Rename…» and «Delete», which moves
+the file to the trash. You choose the folder in
+**Preferences › Scripts**: when empty, it is the `scripts` folder in the
+application data.
+
+**Files.** **File › Open SQL file…** (Cmd+O, Ctrl+O) opens a file;
+**File › Recent files** lists the last ten. You save with «Save» (Cmd+S,
+Ctrl+S), «Save as…» and «Save all». A tab with unsaved changes has a dot in
+its title, and closing it asks «Save», «Don't save» or «Cancel». When you close
+several tabs at once, with «Close all tabs» or by closing an additional window,
+there is a single question, with the list. «Save» on a script without a file
+asks where; if you give up, or if writing fails, the tab stays open. Consoles
+do not ask. When you quit, the scripts of the main window do not ask: they come
+back when you reopen the application.
+The dot stays until the file has been written. If you close the application
+while a write does not finish, after a few seconds it names the files and asks
+whether to quit anyway: quitting may leave them incomplete. The tabs of the
+main window come back with their text, still to be saved, when you reopen it.
+
+For autosave, enter the seconds in **Preferences › Editor**, «Autosave
+(seconds)». 0 never saves by itself. It applies to open scripts that have a
+file and changes: a tab without changes is not written, neither by itself nor by
+«Save all».
+
+**Files changed outside.** The tab remembers what the file was like when it read
+or saved it, also after you reopen the application. If another program or another
+tab has changed, deleted or moved it, autosave leaves it alone, and a notice
+appears above the editor. «Save» and «Save all» ask whether to overwrite it, or
+recreate it; with «Cancel» the file stays as it is and your changes stay in the
+tab. A file rewritten with the same content does not count. If the file cannot be read to check it, autosave does not
+write it and the notice says so. If the file cannot be
+written, a single notice gives the reason and autosave keeps trying. The tab does not read
+the file again by itself: to keep both texts use «Save as…» with another file.
+
+<a id="notebook-sql"></a>
+
+### SQL notebooks
+
+A notebook puts queries, text and charts in a single file: useful for a
+report you redo every month or for handing an investigation to a colleague.
+
+**Creating and opening.** **File › New SQL notebook** opens a notebook in a
+tab, with a text cell and an SQL cell on the connection selected in the
+navigator. **File › Open notebook…** opens a `.deernb` file; you also find
+them on the start page and in the recent files. The «Save notebook» button
+saves; «More › Save as…» chooses another file.
+
+Notebooks in the main window come back when you reopen the application, even
+those never saved and even after a sudden shutdown: quitting does not ask you
+to save them. Changes come back still to be saved, without the cell results
+that are not in the file.
+
+**Cells.** «Add» puts a cell below the selected one:
+- **SQL cell**: the editor with highlighting and completion (Ctrl+Space).
+  Each cell chooses its own connection and has a name (`q1`, `top`…).
+  «Run» or Ctrl+Enter runs the cell; the result stays below it.
+- **Text cell**: Markdown (headings with `#`, **bold**, *italic*, `code`,
+  lists, quotes, ```` ``` ```` blocks, `https://` links). «Edit» switches
+  to the text, and so does a double-click; you read it as it is rendered.
+- **Chart cell**: in «Data from» choose an SQL cell; type, X axis, values
+  and function are those of the grid's «Chart» panel.
+
+The arrows move a cell, the bin deletes it.
+
+**Running.** «Run all» runs the SQL cells from the top; «Run from here»
+starts from the selected cell; the square stops. It stops at the first
+error, unless «Continue after an error» is on. A statement that changes the
+database is shown in a window and runs only if you confirm. Opening a
+notebook runs nothing: you see the saved results, with their date.
+
+**Variables.** `${top.nome}` in a cell becomes the value of the `nome`
+column in the first row of the `top` cell, already as an SQL literal: a
+number as it is, a text in quotes. So write `WHERE nome = ${top.nome}`,
+without quotes. For text longer than 2,000 characters, the file stores
+only a preview ending in “…”. After reopening the notebook, run the
+`top` cell again before using a masked or shortened value.
+
+**What stays in the file.** The file is readable JSON, with the fields
+always in the same order: it works well under Git. For each SQL cell there
+are the date, the rows read and the first rows of the result; «Saved rows»
+says how many (0 to save only date and count). The values of the columns
+marked in the connection's «Sensitive data» are saved as `•••`. Passwords
+are never there: the connection is a reference to the profile, which on
+another machine is found by name.
+The limit applies only to the file: after a run, grid and charts use all the
+rows read (at most 1000 per cell); on reopening they show the saved ones.
+
+**Exporting.** «Export › HTML» writes a single file, with the style and the
+charts inside; «Export › PDF» an A4 PDF. In the PDF the characters that are
+not in the Latin alphabet become `?`.
+
+<a id="5-risultati-e-dati"></a>
+
+## 5. Results and data
+
+You see rows in the «Results» tab of an editor and in the «Data» page of a
+table. The grid is the same: what changes is where the rows are sorted and
+filtered.
+
+![The data grid](assets/grid-light.png)
+
+<a id="pagine"></a>
+
+### Pages
+
+Rows arrive in pages: 200 by default.
+- «Load more rows» reads the next page.
+- «Load all» reads them all, one page after another. If there are already
+  many, it asks for confirmation. «Stop» stops it.
+
+The summary below the grid says how many rows are loaded and whether there
+are more. The sizes are in **Preferences › Results**: «Rows per page» and
+«Rows per round trip (fetch size)».
+
+On the same page you choose how cells show dates, with «Date format» and
+«Date and time format», and how much text, with «Maximum characters per
+cell». Only what you see changes: the «Value» panel, copying, filters, edits
+and exports use the whole value, as it was read. If the value has a time zone
+offset and the format does not write it, the offset stays at the end.
+
+As you scroll, when you reach about three quarters of the loaded rows the
+next page is read ahead on its own, one at a time. This does not happen
+while the rows are sorted or filtered in the grid. The first page arrives
+in a single round trip; as you keep scrolling the client asks for more rows
+per round trip, and «Rows per round trip» raises that ceiling.
+
+When the loaded rows exceed the «Maximum memory per result (MB)» (256
+estimated MB by default; 0 removes the limit) automatic loading stops, the
+summary says so and the button becomes «Load anyway»: it reads the next
+page and raises the limit for that result.
+
+In the «Data» page, with a chosen order, or on a view or a table without a
+primary key, the grid stops at 5,000 rows. If there are more, the summary
+says so, and «Read again without limit» reads the data from the start: then
+«Load all» goes to the last row.
+
+Limit: if you run another statement on the same connection, the cursor of
+the earlier result closes. To load more rows, run the query again.
+
+<a id="ordinare-e-filtrare"></a>
+
+### Sorting and filtering
+
+In the «Data» page sorting and filtering happen **on the server**:
+
+1. Enter a condition in the `WHERE` field and an order in `ORDER BY`.
+2. Press «Apply», or Enter. The X button removes the filter and the order.
+3. Alternatively, click a column header. Shift+click adds a secondary
+   order.
+
+To filter from a cell: right-click, «Filter», then the condition. The
+conditions are `=`, `<>`, `>`, `<`, `>=`, `<=`, `IS NULL`, `IS NOT NULL`,
+`LIKE` and `IN` with the selected values. The condition is added with
+`AND` to what is in the `WHERE` field (which goes in parentheses if it has an
+`OR`) and the data is read again. «Remove filter» removes the conditions
+chosen from the cells; what you typed stays. If a condition is wrong the
+previous rows stay and the error appears below the field.
+
+![Filtering from a cell](assets/filter-light.png)
+
+In the «Results» tab of an editor sorting and filtering apply **only to the
+rows already loaded**: the click on the header, the «Filter» menu and the
+«Filter loaded rows» field. To sort or filter all the rows, change the
+query.
+
+<a id="rileggere-i-dati"></a>
+
+### Refreshing the data
+
+F5, «Refresh data» in the «Database» menu or the button with the same name
+in the bar of the «Data» page read the rows again. The filter, the order, the
+columns and the selected cell stay; if that row is gone, no cell is selected.
+With unsaved changes the client asks first.
+While a save is in progress the changes cannot be discarded: closing,
+sorting or reading again has to wait for its outcome.
+
+After «Import CSV…» and «Test data» the «Data» page open on that table
+refreshes by itself, if it has no pending changes.
+
+In an SQL editor F5 runs the query of the result shown again. A statement
+that writes is never repeated this way: run it again from the editor.
+
+<a id="modificare-le-righe"></a>
+
+### Editing rows
+
+In the «Data» page of a table:
+
+1. Edit a cell. «Add row», «Duplicate row» and «Delete row» work on the
+   rows. The right-click menu offers «Set NULL», «Set DEFAULT» and «Paste
+   rows».
+   Tab confirms the cell and opens the next one, Shift+Tab the previous one;
+   at the end of a row it moves to the next row. In a new row the columns that
+   the database fills in (automatic keys, computed columns) show `[DEFAULT]`:
+   leave them as they are and the database provides the value.
+   «Duplicate row» copies every value as it is, NULLs and long texts included; if
+   a value cannot be read in full, it asks before leaving it to the default.
+   In text columns a `[NULL]` or `[DEFAULT]` typed by hand is text: for the
+   database keyword use the right-click menu.
+   In an array's list, to turn a NULL element into an empty text type any text,
+   press Enter, then open it again and clear it.
+2. Press «Show SQL» to see the statements that saving will run.
+3. Press «Save». «Revert» discards everything, and Ctrl+Z brings the
+   discarded changes back. The two buttons are enabled only when there are
+   changes to save.
+
+A successful save is reported by a notice at the bottom right, which goes away
+by itself. An error stays in a window.
+
+How saving works:
+- all the changes go into a single transaction, if the database has them;
+- every `UPDATE` and every `DELETE` must touch exactly one row. If it does
+  not, no change is applied and the message says which one;
+- in protected environments it asks for confirmation;
+- in manual commit the transaction stays open: confirm with Commit or undo
+  with Rollback, at the top right of the tab.
+
+Limit: a table without a key, or with a key that allows duplicates like the one
+in ClickHouse, shows «No key: rows can only be added».
+
+<a id="quando-un-risultato-sql-è-modificabile"></a>
+
+### When an SQL result is editable
+
+An editor's result can be edited like the «Data» page only if:
+- the connection is not read-only;
+- the query reads a single table, without joins, grouping, unions or
+  `DISTINCT`;
+- the table has a primary key that identifies a single row (in ClickHouse it
+  is the sorting key and allows duplicates: there the grid adds rows in the
+  «Data» page, but does not change or delete them);
+- all the key columns are in the result.
+
+```sql
+SELECT id, nome FROM clienti WHERE id < 100;                                   -- yes
+SELECT c.nome, o.importo FROM clienti c JOIN ordini o ON o.cliente_id = c.id;  -- no
+```
+
+When it cannot be edited, the grid stays read-only and says why.
+
+The table is the one the session read at that moment: a name without a schema follows
+the `search_path` (or the active schema), and an unquoted name is read the way the
+database reads it. If it is not certain, the result stays read-only.
+
+<a id="valore-record-calcoli-e-gruppi"></a>
+
+### Value, record, calculations and groups
+
+The buttons above the grid open the panels:
+
+| Button | What it does |
+| --- | --- |
+| «Value» | Shows the cell's value as text, JSON, XML, hexadecimal, image (PNG, JPEG, GIF, BMP) or PDF pages. If the grid is editable, «Apply» writes the changed value and «Set NULL» clears it. |
+| «Record» | Shows the selected row vertically, with a filter on the columns. |
+| «Calculate» | Count, distinct, NULL, sum, average, minimum and maximum of the selected cells. |
+| «Group» | Count and sums per group, on one or more columns. |
+| «Text» | The result as columned text. |
+| «Columns» | Name, type and properties of the result's columns. |
+
+A click on a BLOB, a CLOB or a text that is only partly loaded opens «Value» by
+itself. If you close the panel, clicks do not reopen it until the next start:
+use the button or Shift+Enter. «Preview BLOBs and CLOBs with a click», in the
+grid's «View» menu, turns the click back on, or turns it off for good.
+
+A PDF is recognised by its content, not by the column name. You see one page at
+a time: forward and back, zoom, «Fit to width». With the focus on the page, Page
+Up, Page Down, `+`, `-` and `0` also work.
+
+For a binary value the right-click menu offers «Load from file…» and «Save
+to file…».
+
+For a text column the file given to «Load from file…» must be valid UTF-8:
+otherwise it is not loaded and the cell stays as it was.
+
+Limits:
+- calculations and groups apply to the loaded rows, not to all the rows of
+  the query;
+- a long text is shown one part at a time, with «Previous part» and «Next
+  part»; «Apply» and «Save to file…» take the whole text. With emoji, combining
+  marks or right-to-left scripts the parts are smaller, and very long lines are
+  broken for display only: the added breaks go neither into the value nor into
+  the copy;
+- beyond two million characters the text is shown truncated and read-only;
+- a file larger than 16 MB is not loaded into the grid;
+- a PDF or an image is drawn up to 32 MB, and only if the value is whole. A value
+  over 64 KB is read again from its row: it takes a key and, in an SQL result, a
+  single table with the key among the columns;
+- a password-protected or damaged PDF is shown as hex. A PDF without its own
+  fonts is drawn with similar ones; JPEG 2000 and JBIG2 images and mesh
+  gradients inside a PDF are not shown.
+
+<a id="colori-colonne-e-aggiornamento"></a>
+
+### Colors, columns and refresh
+
+From the grid's «View» menu:
+- «Columns…» chooses the visible columns; «Row numbers» shows them;
+- «Color by value…» colors the cells that match a rule. The rules apply in
+  order: the first one that matches counts;
+- «Auto refresh» reads the data again every 5, 10, 30 or 60 seconds, in the
+  «Data» page.
+
+Limit: the color rules last as long as the view is open. They are not
+saved.
+
+With a right-click on a row, «Go to referenced row» and «Rows referencing
+this» follow the foreign keys. «Generate SQL» writes `SELECT`, `INSERT`,
+`UPDATE` or `DELETE` for the selected rows.
+
+Columns the database computes from a formula do not accept a value:
+«Generate SQL», «Copy as `INSERT`» and `INSERT` exports leave them out. If the
+result comes from several tables, or Deer Client does not know which one, all the
+columns are there and a comment at the top says so: remove the computed ones.
+
+A `GENERATED ALWAYS AS IDENTITY` key stays in the `INSERT` instead, with its number: in
+PostgreSQL, CockroachDB and H2 the statement has `OVERRIDING SYSTEM VALUE`, in SQL Server
+it sits between `SET IDENTITY_INSERT … ON` and `OFF`. Oracle has no way to write it, and a
+comment says so. `UPDATE` statements do not change it.
+
+In the navigator templates («Generate SQL» on a table name), `INSERT`, `UPDATE` and
+`MERGE / UPSERT` write neither computed columns nor those whose value only the server
+assigns, identity included; in `MERGE / UPSERT` the key stays, because it finds the row.
+
+<a id="copiare"></a>
+
+### Copying
+
+- Cmd+C (Ctrl+C) copies the selected cells, separated by tabs.
+- «Copy with header» adds the column names.
+- «Copy as» offers JSON, Markdown and `INSERT`.
+- «Advanced copy…» lets you choose the separator, quotes, line ending and
+  text for NULL.
+
+<a id="esportare"></a>
+
+### Exporting
+
+From the grid's «Export» button:
+- «Loaded rows» writes the rows you see, in the format chosen from the submenu;
+- «All rows» runs the query again and writes everything to disk, with
+  progress and «Cancel».
+
+The formats are CSV, TSV, JSON, JSON Lines, Excel (XLSX), SQL `INSERT`,
+Markdown, HTML, XML and fixed-width text.
+
+Values are exported whole, including very long text, JSON and XML.
+Binary values are written whole: in `INSERT` statements as the database's
+literal (`'\x…'` for PostgreSQL, `X'…'` for SQLite and MySQL, `0x…` for SQL
+Server), in the other formats as `0x` followed by all the hexadecimal digits,
+which the import reads back.
+Dates and times with a time zone are written with their offset, such as
+`2024-10-27 02:30:00.0+02:00`, the same as in the grid.
+In Parquet, which keeps them without a zone, they are in UTC.
+
+You can also export from **SQL Editor › Run › Export from query…**, without
+loading the rows first, and from «Export data» in a table's right-click
+menu. For several tables see [Tools](#copiare-ed-esportare-tabelle).
+
+When an export finishes, «Open file» opens the file with its application and
+«Open folder» the folder that contains it.
+
+The windows for choosing a file or a folder start from the last one used for
+the same kind of operation (exports, imports, scripts, other). A kind never used
+starts from the last folder used by any of them, so your first import starts
+where you have just exported; with no earlier choice they start from Documents.
+The one for an already saved document starts from its folder.
+
+Limits:
+- if only the preview of a value is loaded, «Loaded rows as …», «Copy» and
+  «Copy as» write nothing and say so: use «All rows as …». For a text the grid
+  loads the first 65,536 characters;
+- an Excel cell cannot hold a text of more than 32,767 characters, nor a binary
+  value of more than 16,382 bytes: the export stops and says so;
+- an XML, DbUnit or HTML file cannot hold control characters, such as NUL: the
+  export stops and names the column. CSV, JSON and Excel keep them;
+- a cancelled export leaves an incomplete file: the message says which one. A
+  file that already had that name stays as it was until the new one is complete;
+- the Excel files are standard XLSX, but have not yet been opened in Excel.
+
+<a id="importare-un-file"></a>
+
+### Importing a file
+
+1. Right-click a table, «Import CSV…». The item is also in the «More» menu
+   of the «Data» page.
+2. Choose the file: CSV, Excel or JSON. Look at the preview.
+3. Match each table column with the file column that fills it.
+4. Choose «Empty values as NULL» and «Trim spaces».
+5. Press «Import».
+
+The rows are inserted in one transaction. Those that
+cannot be converted are skipped and listed at the end.
+
+Binary values are written in hexadecimal, `0x…` or `\x…`. A PostgreSQL array
+column accepts both `{a,"b,c"}` and a JSON array, `["a","b,c"]`.
+
+<a id="6-transazioni"></a>
+
+## 6. Transactions
+
+<a id="commit-automatico-o-manuale"></a>
+
+### Auto-commit or manual commit
+
+With **auto-commit** every statement is committed at once. With **manual
+commit** the changes stay in a transaction until you press Commit or
+Rollback.
+
+- The initial mode is the «Auto-commit» checkbox in the «Main» tab of the
+  connection.
+- While you work you change it with «Auto-commit» in the editor bar. If you
+  turn it back on with an open transaction, the client first asks for Commit
+  or Rollback.
+
+<a id="lindicatore-commit-e-rollback"></a>
+
+### The indicator, Commit and Rollback
+
+In the editor bar, on the right:
+- «Auto-commit» is pressed when commit is automatic;
+- «open transaction» appears when there are uncommitted changes. The status
+  bar repeats it, for the active tab;
+- «Commit» and «Rollback» are enabled in manual commit.
+
+You can also commit or roll back from **Database › Commit** and
+**Database › Rollback**, which act on the connection of the active tab.
+In an editor the outcome appears in the «Output» tab.
+
+In manual commit the tab of a table, or of another object, has the same
+commands at the top right: «open transaction», «Commit» and «Rollback». It
+asks for confirmation first, because the transaction may also contain changes
+made from other tabs on the same connection. After a rollback the «Data» page
+reads the rows again.
+
+On PostgreSQL and CockroachDB, when a statement in the transaction fails the
+server refuses all the others: a Rollback is needed, and the message says so. If
+you press Commit anyway, the server rolls back the transaction and the client
+tells you that the changes were not saved.
+
+After some errors SQLite rolls back the whole transaction by itself, not just
+the statement: for example when you stop a write or the disk is full. The
+error message says so, and «open transaction» disappears. Stopping a read
+changes nothing.
+
+Oracle, H2, MySQL and MariaDB commit the transaction by themselves when they run a
+schema statement, such as `CREATE`, `DROP` or `GRANT`, even if it then fails. With pending
+changes the client asks first. Afterwards the open transaction indicator disappears
+and a Rollback no longer undoes those changes.
+
+<a id="modalità-smart"></a>
+
+### Smart mode
+
+In smart mode commit stays automatic until you change something. At the
+first change a transaction opens. After Commit or Rollback commit goes back
+to automatic.
+
+You turn it on in the «Startup» tab of the connection: «Smart mode:
+auto-commit until something is modified». In this mode, switching by hand
+between automatic and manual is not available in the transaction
+window.
+
+<a id="isolamento-e-istruzioni-della-transazione"></a>
+
+### Isolation and the transaction's statements
+
+![The transaction window](assets/transaction-light.png)
+
+Select the connection and choose
+**Database › Transaction and isolation…**. The window shows:
+- which session it acts on: the one of the active editor, if it has its own
+  connection, or the shared session of the connection;
+- the mode («Smart mode», «Auto-commit» or «Manual commit») and how many
+  statements the open transaction has. On PostgreSQL and CockroachDB it also
+  says whether it is open with no changes or has failed;
+- «Session isolation»: choose the level and press «Apply»;
+- «Statements of the open transaction», with «Copy statements»;
+- «Switch to manual commit» or «Switch to auto-commit», «Commit» and
+  «Rollback».
+
+With pending changes, «Switch to auto-commit» first asks for Commit, Rollback
+or Cancel, like «Auto-commit» in the editor toolbar.
+
+The levels are `DEFAULT`, `READ_UNCOMMITTED`, `READ_COMMITTED`,
+`REPEATABLE_READ` and `SERIALIZABLE`. `DEFAULT` leaves the driver's own. To
+have one every time the connection opens, choose it in the «Isolation» field
+of the «Startup» tab.
+
+Limit: the level cannot be changed with an open transaction. Commit or roll
+back first.
+
+<a id="transazioni-in-sospeso"></a>
+
+### Pending transactions
+
+Choose **Database › Pending transactions…**, or the button on the toolbar.
+The list shows every connection with uncommitted changes, including the
+editors' own connections. For each row press «Commit» or «Rollback», and
+confirm.
+
+On PostgreSQL and CockroachDB the list also has transactions with no changes,
+which may block other users, for example after a `SELECT … FOR UPDATE`, and
+failed ones, which can only be closed with «Rollback».
+
+<a id="che-cosa-succede-alla-chiusura"></a>
+
+### What happens on closing
+
+The client never closes a connection with uncommitted changes without
+asking. It shows «Open transaction» with three choices: Commit, Rollback,
+Cancel. This happens when:
+- you close Deer Client;
+- you disconnect a connection, or choose **Database › Disconnect all**;
+- you close an editor that has its own connection, or change its connection.
+
+With «Cancel» the operation stops and everything stays open.
+
+Good to know: if the connection drops with an open transaction and the
+client reopens it, the uncommitted changes are lost. The client says so and
+does not run the statement.
+
+<a id="7-strumenti"></a>
+
+## 7. Tools
+
+The tools are in **Tools**. They work on the connection selected
+in the navigator, or on that of the active editor. Long operations appear in
+**Window › Background tasks**, where you can cancel
+them.
+
+<a id="copiare-ed-esportare-tabelle"></a>
+
+### Copying and exporting tables
+
+![The table copy](assets/transfer-light.png)
+
+To copy tables to another database:
+
+1. Choose **Tools › Copy tables between databases…**.
+2. Choose the «Source schema» and tick the tables.
+3. Choose the «Target connection» and, if needed, «Target catalog» and
+   «Target schema». Empty means the default schema.
+4. Choose the «Rows per batch» and whether to leave «Create missing tables»
+   ticked.
+5. Press «Columns» to see what it will do: which tables it creates and which
+   columns it does not copy.
+6. Press «Copy».
+
+The tables it creates use the types of the target engine, with the source
+precision where the engine reaches it. If a value does not fit as it is, for
+example a decimal with too many digits, the copy tells you before writing it:
+with «OK» it is truncated, rounded or converted, with «Cancel» the rows of that
+table are not copied. A table that already exists keeps its own types, with
+no questions, except for dates and times with more than nine decimals of a
+second that do not fit: the copy asks, and with «OK» truncates them. The same goes for «Copy table to…» in the navigator.
+
+If the target is in manual commit, the transaction stays open at the end:
+commit to confirm.
+
+To export several tables choose **Tools › Export several
+tables…**. Choose «Schema», «Format» and «Folder», tick the tables and press
+«Export». The client writes one file per table. «Schema» starts from the
+current one of the connection, as in «Database documentation».
+If the folder already has files with those names, the client lists them before
+writing: you can replace them, use other names or cancel. A saved task replaces them
+without asking.
+
+<a id="copia-anonimizzata-per-lo-sviluppo"></a>
+
+### Anonymized copy for development
+
+To have part of the production database in development without the
+personal data:
+
+1. In the navigator, right-click a table and choose
+   **Anonymized copy…**.
+2. Enter the «Filter (WHERE)», for example `citta = 'Milano'`, and the
+   number of «Starting rows» (0 = all).
+3. Tick «Include child rows» if you also want the rows that point to the
+   chosen ones (a customer's orders), with the «Levels» and the limit of
+   «Child rows per relation». The rows pointed to (the customer of an
+   order) are always there: without them the copy would not be consistent.
+   The virtual foreign keys declared in the grid count too.
+4. Press «Preview». The client reads the source, with `SELECT` only, and
+   shows the tables with their rows and why they are there, and the columns
+   with the value they will have in the copy.
+5. Check the columns. The sensitive ones (those in the masking rules, those
+   with a name such as email, phone, IBAN, tax code, date of birth, and
+   people's names) become fake values in the same format. You can change
+   the choice for each column; «In clear (explicit choice)» copies the real
+   value and is the only way to do so.
+6. Choose the target: «Another connection» (with the schema) or «A local file» with
+   the format and the file.
+7. Press «Copy…». The confirmation shows the masked columns, those in clear
+   by your choice and the SQL that will be executed. The default button is
+   «Cancel»; «Write» copies.
+
+At the end the «Report» says how many rows went into each table and which
+columns were masked.
+
+What stays consistent:
+
+- The same value gives the same fake in all the tables of the same copy: an
+  email used as a key, even a virtual one, still finds its row. If you mask
+  a primary key, the foreign keys that point to it are masked in the same
+  way.
+- No fake value is one of the original values copied. Emails are on
+  `example.com`, `example.org` or `example.net`; IBANs have the right check
+  digits; dates shift by up to a year, forwards or backwards.
+- The fakes come from a secret created for that copy and never saved:
+  redoing the copy gives different values, and from the copy you cannot get
+  back to the real values.
+
+What you cannot do:
+
+- Write to the source connection or to a read-only connection: they do not
+  appear among the targets.
+- A local file, if the administrator's policy forbids export.
+- A subset beyond «Total rows, at most»: the reading stops and tells you to
+  narrow the filter or the child limit.
+
+<a id="attività-salvate"></a>
+
+### Saved tasks
+
+A copy or an export of several tables can be saved and repeated.
+
+1. In the copy or export window press «Save as task…» and give it a
+   name.
+2. To repeat it choose **Tools › Saved tasks…**, select the task
+   and press «Run».
+
+Tasks are saved without passwords. If one of their connections no longer
+exists, the client says so.
+
+An open «Tasks» window updates when you save a task. If the selected one has
+changed or no longer exists when you press «Run» or «Delete», the client says
+so and neither runs nor deletes anything.
+
+<a id="eseguire-uno-script-da-file"></a>
+
+### Running a script from a file
+
+1. Choose **Tools › Run script from file…** and the «File».
+2. Choose whether to leave «Stop at the first error» ticked.
+3. Press «Run» and confirm: the client says how many statements it will run.
+
+At the end you see how many statements ran and how many failed.
+
+<a id="backup-e-ripristino"></a>
+
+### Backup and restore
+
+Backup and restore use the database's own tools, which must be installed on
+your computer.
+
+| Database | Backup | Restore |
+| --- | --- | --- |
+| PostgreSQL | `pg_dump` | `psql` or `pg_restore` |
+| MySQL | `mysqldump` | `mysql` |
+| MariaDB | `mariadb-dump` or `mysqldump` | `mariadb` or `mysql` |
+
+On PostgreSQL the restore tool is chosen from the content of the file, not
+from its extension: `pg_restore` for the `custom` and `tar` formats of
+`pg_dump`, `psql` for SQL files. Both stop at the first error.
+
+The commands in **Tools** act on the place you used last: the
+connection of the tab in front, if you are working there, or the one selected in
+the navigator, if the navigator is the last thing you touched. The «Connection»
+row of the window says which one.
+
+1. Choose **Tools › Backup…**, or «Restore…».
+2. The «Program» row says which tool will be used. If it is not in the
+   `PATH`, set the «Tools folder».
+3. Choose the «File».
+4. Press «Back up», or «Restore» and confirm.
+
+The tool's output appears in the window. The password is passed to it in the
+environment, not in the arguments. A restore can overwrite existing
+data.
+
+If the connection is open and the password is still in memory, you are not asked
+for it again. Otherwise the window that asks for it says why.
+
+Limit: for the other databases the client says there is no native tool for
+this operation.
+
+<a id="sessioni-lock-e-dashboard"></a>
+
+### Sessions, locks and dashboard
+
+- **Sessions**: choose **Tools › Monitoring › Server sessions**. «Refresh» reads them
+  again; «Every … seconds» does it automatically. On a session, «Cancel
+  query» or «Terminate session». Terminating a session makes it lose its
+  uncommitted changes.
+- **Locks**: choose **Tools › Monitoring › Lock monitor…**. You can tick
+  «Refresh every 5 seconds».
+- **Dashboard**: **Tools › Monitoring › Server dashboard…** shows «Active
+  sessions», «Transactions per second» and «Reads per second» over
+  time.
+
+Limit: not every database offers sessions, locks or statistics. In that case
+the client says so.
+
+<a id="controlli-di-qualità-dei-dati"></a>
+
+### Data quality checks
+
+Rules say what must be true in the data; the client checks them when you
+ask or at fixed times and warns you when one no longer holds.
+
+1. Choose **Tools › Data quality…**.
+2. «New set…»: give it a name and choose the connection to check.
+3. «Add…» for each rule. Choose the «Check» and fill in the fields that
+   stay enabled:
+
+   | Check | What must be true |
+   | --- | --- |
+   | Not null | the column has no null values |
+   | Unique | the column has no repeated values (nulls do not count) |
+   | Range | the numbers lie between «Minimum» and «Maximum», bounds included; one of the two is enough |
+   | Regular expression | every non-null value matches the expression in full (Java syntax) |
+   | Foreign key | every non-null value exists in the referenced column: no orphan keys |
+   | Freshness | the most recent value of the date column is at most N hours old |
+   | Custom query | a query written by you that must return zero rows |
+
+4. «Run now» checks at once. The «Last outcome» column says, rule by rule,
+   «Passing», «Violated» with the number of violations, or «Error».
+5. «Schedule…» chooses when to run them again: every day, on certain days,
+   every N minutes or with a cron expression. The schedule also appears in
+   **Tools › Scheduler…**, where «System job…» registers it with
+   the system so that it runs with the application closed.
+
+When a rule is violated or cannot be checked, a notification arrives at the
+bottom right and stays in the notification center (the bell). The «History»
+tab keeps the last 300 checks with the outcome of each rule.
+
+**Reads only.** Rules never write: a custom query that is not a single read
+(`UPDATE`, `DELETE`, two statements, `SELECT … INTO`, `FOR UPDATE`) is not
+saved and does not run. The checks use a connection separate from the
+editor's and do not touch your transactions. Counts go into the history and
+the notifications, never the values read.
+
+**Sharing the rules.** Each set is a `<nome>.quality.json` file, designed
+for Git: a changed rule is a diff of a few lines. At the bottom of the
+window, «Folder…» chooses where the files live, for example a folder of the
+project's repository. If `deer-client.project.json` contains
+`"quality": "<cartella>"`, when you open the project the client asks
+whether to use it. «Import…» and «Export…» copy a set from or to a file.
+Rules name the connection by id: with the connections of the project file
+the id is the same for everyone.
+
+From the command line: `deer-client --cli run --quality <insieme>` exits
+with 0 if all the rules pass and with 1 otherwise (see [CLI.md](CLI.md)).
+
+Limits: a rule with a regular expression checks at most 100 000 distinct
+values and says so in the outcome; freshness needs a column that the driver
+returns as an ISO date, a date and time or seconds since 1970, and without
+a time zone it uses the computer's; renaming a set requires scheduling it
+again. The reasons are in
+[ADR 0017](adr/0017-regole-di-qualita-dei-dati.md).
+
+<a id="lineage-delle-colonne"></a>
+
+### Column lineage
+
+«Where does this number come from?» and «what breaks if I change this
+column?»: in the navigator, right-click a column, **Analysis › Column
+lineage** (on a table or a view, **Column lineage** too).
+
+- The chosen column is in the middle. On the left are the columns it takes
+  its value from, through all the views in between, down to the tables; on
+  the right the columns that take their value from it and the procedures,
+  triggers and scripts that read it.
+- A dashed line is a condition (`WHERE`, `JOIN`, `GROUP BY`): that column
+  decides which rows exist, not the value. «Show conditions too» hides
+  them.
+- A click on a column puts it in the middle; a double-click opens the view
+  or the procedure where the step is written. The «Find a column» field
+  narrows the list.
+
+The same lineage opens from the **impact analysis** of a column («Column
+lineage…» button), which now also lists the columns derived several views
+further on, and from the **table designer** («Lineage» button on the
+selected column).
+
+The client reads the source of the views, procedures, functions, triggers
+and packages of the schema and the `.sql` files in the scripts folder.
+Limits: dynamic SQL (`EXECUTE`) is not read; in procedures it follows the
+variables filled with `SELECT … INTO`, with an assignment or with a
+cursor, not records and collections; PostgreSQL, Oracle and SQLite have
+their own grammar, the other databases are read with the closest one. If
+a text has syntax errors the window says so: there the lineage may be
+incomplete.
+
+<a id="costruttore-di-query"></a>
+
+### Query builder
+
+Choose **Tools › Query builder**: a tab opens on the selected
+connection.
+
+1. Drag a table from the «Tables and views» list (or from the navigator)
+   onto the canvas, or double-click its name. «Filter the tables» narrows
+   the list.
+2. Tables joined by a foreign key are linked by themselves. For another
+   join drag a column onto a column of another table; a right-click on the
+   line changes the type of the join or removes it.
+3. Tick the columns to read. No column ticked means all of them (`*`).
+4. Below, in the «Columns», «Conditions» and «Sort and limit» tabs, choose
+   aggregations and labels, the `WHERE` conditions, the sort order,
+   `DISTINCT` and the limit.
+
+The SQL is written as you draw, with the quoting and the limit of the
+database. «Open in SQL editor» brings it into an editor: the builder runs
+nothing. «From SQL…» does the opposite: you paste a `SELECT` and, if the
+builder can draw it, it goes back onto the canvas; otherwise it stays
+read-only and the window says why (for example `UNION`, subqueries or
+`HAVING`).
+
+Until you type the value, a condition on a non-text column is left out of the SQL.
+
+<a id="confrontare-i-dati-di-due-tabelle"></a>
+
+### Comparing the data of two tables
+
+Choose **Tools › Data comparison…**.
+
+1. In «Left (the reference)» and in «Right (to align)» choose the
+   connection and a table, or write a query. The two sides can be on
+   different connections.
+2. «Key columns» comes from the primary key of the left table; you can
+   change them, separated by commas. A table without a primary key asks
+   for them.
+3. Press «Compare». The two sides are read in chunks, sorted by key;
+   «Stop» interrupts.
+
+The columns that the two sides have in common are compared, with the same
+name regardless of case. If one side has others, next to the outcome you read
+how many and which were not compared, for each side; if the key is the only
+common column, only the presence of rows is compared. The same notice is in
+the sync script and in the HTML report.
+
+At the end the window says how many rows are only on the left, only on the
+right, different and equal, and the grid shows the differences with the
+changed cells highlighted. «Sync script…» prepares the SQL that makes the
+right side equal to the left and shows it before running it: it runs only
+if you confirm. «HTML report…» saves the comparison to a file.
+
+Columns computed by the database are compared, but the script does not write
+them and lists them at the top. If a row differs only there, no script can
+make it equal, and the window says so before showing it.
+
+<a id="eseguire-una-query-su-più-connessioni"></a>
+### Running a query on several connections
+
+**SQL Editor › Run › Run on several connections…**, also on the right-click menu of the editor, runs the same
+query on several instances, for example DEV, TEST and PROD, and compares the
+results. It applies to the query under the cursor, or to the selected one.
+
+1. Tick the connections, from two to ten. The list has those for the same
+   engine as the editor.
+2. Choose the «Reference» the others are compared with: at first it is the
+   editor's connection.
+3. Press «Run on all». Each connection runs on its own: a slow or failing one
+   does not stop the others. «Stop all» and «Stop this one» interrupt.
+
+For each connection the summary shows outcome, time, rows and comparison; the
+rows that were read are in a tab with its name. The comparison ignores the order
+of the rows, and lists separately the columns that only one connection has. To
+see which rows change, select a connection and press «Differences…»: the data
+comparison opens and asks for the key columns.
+
+Good to know:
+- only reads run: anything that changes data, or that the client does not
+  recognise as a read, is not sent to any connection;
+- where the engine allows it, as in PostgreSQL, the connection is read-only while
+  the query runs: a function that writes gives an error. Elsewhere a function
+  called by the query can still leave effects;
+- at most «Rows per connection» rows are read (10,000 at first). If there are
+  more, the summary says that the comparison covers the part that was read;
+- times include the network, but not opening the connection: they are not a
+  benchmark;
+- the query uses a separate connection: it does not touch the transaction open
+  in an editor, and does not see its uncommitted changes;
+- parameters are asked once and apply to all; the schema chosen in the editor is
+  used on all of them.
+
+<a id="dashboard-personali"></a>
+
+### Custom dashboards
+
+Choose **Tools › Monitoring › Custom dashboards…**, or in the navigator,
+right-click a connection, **Analysis › Custom dashboards**. A dashboard is
+a grid of tiles; each tile has its own read-only query and shows it as a
+number, gauge, bars, line over time, pie or table.
+
+- «New…» creates a dashboard; «Templates» prepares one with the statistics
+  of the server or of the tables.
+- Turn on «Edit» to change the layout: «Add tile…», drag the title of a
+  tile to move it and its bottom-right corner to resize it. From the
+  keyboard: Alt+arrows moves, Shift+arrows resizes, Enter edits, Delete
+  removes.
+- A tile accepts a single `SELECT`: no writes, no `SELECT … INTO`, no
+  `FOR UPDATE`. The client checks this before saving it. Each tile
+  refreshes on its own interval, or with «Refresh».
+- «Save» keeps the dashboard in the configuration folder; «Export…» and
+  «Import…» pass it around as a JSON file.
+
+<a id="mappa-percorsi-impatto-e-crescita"></a>
+
+### Map, paths, impact and growth
+
+In the navigator, right-click a connection, a schema or a table,
+**Analysis** menu:
+
+- **Database map**: one rectangle per table, as large as its rows, colored
+  by how many foreign keys touch it. A click opens the table.
+- **How do I join A to B?**: the shortest paths between two tables through
+  the foreign keys, real and virtual, and the `SELECT` with the `JOIN`s of
+  the chosen path, to open in an editor. Opened from a MySQL or MariaDB
+  connection it sees all its databases: tables carry the database name in
+  front, and two with the same name stay distinct. The map does the same.
+- **Impact analysis**: what uses a table or a column: views, procedures,
+  foreign keys, indexes, scripts and SQL templates.
+- **Growth**: rows and size of the tables over time. Recording is off until
+  you turn it on for the connection, and the data stays on the computer.
+
+<a id="8-assistente-ai"></a>
+
+## 8. AI assistant
+
+The assistant generates a query from a request in natural language, and
+explains a query. It is off until you choose a provider.
+
+<a id="configurare-provider-e-chiave"></a>
+
+### Setting up provider and key
+
+1. Open **Preferences › AI assistant**.
+2. Choose the «Provider»: «Anthropic», or «OpenAI-compatible (local servers
+   too)». «None (assistant off)» turns it off.
+3. Enter the «Model» and, for an OpenAI-compatible service, the «Service
+   URL».
+4. Paste the «API key» and press «Save key».
+
+The key goes in the system credential store, never on disk in clear
+text. «Clear key» removes it.
+
+Limit: a plain `http://` address with a key is refused, except to your own
+computer.
+
+<a id="generare-e-spiegare"></a>
+
+### Generating and explaining
+
+To generate a query:
+
+1. In an editor choose **SQL Editor › AI assistant…** (Cmd+Shift+I,
+   Ctrl+Shift+I).
+2. Describe the query you need.
+3. In «Tables to describe» tick the useful tables. When it opens, none is
+   ticked.
+4. Read the «Exact text that will be sent to the provider».
+5. Press «Generate SQL».
+
+The query enters the editor at the cursor, after a comment that flags it.
+
+It stays a statement of its own: the previous one gets the `;` if it lacks it.
+
+To explain a query, select it in the editor, open the assistant and press
+«Explain query». The explanation appears in «Answer». «Cancel» stops a
+request in progress.
+
+<a id="che-cosa-parte-e-che-cosa-non-parte-mai"></a>
+
+### What is sent and what is never sent
+
+Only what you see in the preview is sent:
+- the instructions for the model;
+- your request, or the query to explain;
+- the name of the SQL dialect;
+- for the ticked tables only: names, types, nullability and keys;
+- the notes you wrote on those tables and on their columns
+  ([Notes on objects](#note-sugli-oggetti)), except those of masked
+  columns.
+
+These are never sent:
+- comments, default values and statistics of the tables;
+- the tables you did not tick;
+- database passwords;
+- rows of data, unless you ask.
+
+To send rows of data tick «Include a few sample rows from the selected
+tables». They are real data, at most five rows per table. The checkbox
+applies to one request: it turns off after each send. Without a connection
+in the editor no metadata is sent.
+
+<a id="nulla-si-esegue-da-solo"></a>
+
+### Nothing runs by itself
+
+A generated query never runs by itself. You run it, after reading it. In
+protected environments running it still asks for confirmation.
+
+The reasons are in [ADR 0009](adr/0009-assistente-ai.md). What the provider
+does with what it receives is decided by its own policy:
+[PRIVACY.md](../PRIVACY.md).
+
+<a id="provider-e-variabili-dambiente"></a>
+
+### Providers and environment variables
+
+In **Preferences › AI assistant** the «Provider» has these presets:
+
+| Preset | Default address | Key | Key variable |
+| --- | --- | --- | --- |
+| Deer AI SQL | on this computer: Deer Client picks it | no | — |
+| Anthropic | `https://api.anthropic.com/v1` | yes | `ANTHROPIC_API_KEY` |
+| OpenAI | `https://api.openai.com/v1` | yes | `OPENAI_API_KEY` |
+| Ollama | `http://localhost:11434/v1` | no | — |
+| LM Studio | `http://localhost:1234/v1` | no | — |
+| OpenRouter | `https://openrouter.ai/api/v1` | yes | `OPENROUTER_API_KEY` |
+| Azure OpenAI | the deployment's address, plus «api-version» | yes | `AZURE_OPENAI_API_KEY` |
+| Mistral | `https://api.mistral.ai/v1` | yes | `MISTRAL_API_KEY` |
+| Groq | `https://api.groq.com/openai/v1` | yes | `GROQ_API_KEY` |
+| Google Gemini (native API) | `https://generativelanguage.googleapis.com/v1beta` | yes | `GEMINI_API_KEY` |
+| OpenAI-compatible | the address you enter | optional | — |
+
+**Deer AI SQL** is Deer Client's own model, `deer-ai-sql-1`: it writes, fixes
+and explains SQL for PostgreSQL, SQLite, MySQL and MariaDB and runs on this
+computer, so requests and schema never leave it. Choose it and press
+**Download model**: Deer Client shows what it downloads (the model, 3.4 GB,
+Apache 2.0 license, and the llama.cpp engine, MIT license), checks each file
+against its SHA-256 fingerprint and starts it with the first request, on
+`127.0.0.1` only. It needs about 4 GB of free memory. The engine exists for
+macOS on Apple Silicon, Windows and Linux (x64 and ARM64); not for Intel Macs.
+A `llama-server` you already have is used through the
+`DEER_CLIENT_LLAMA_SERVER` variable. To use it, press **AI** next to Run in the SQL editor, the bar shows which **Database** it answers about, and you change it there; then type the question (for example «how many orders each customer placed») and press Enter: the query goes into the editor and does not run by itself. Deer Client picks the tables; with **Advanced…** you pick them. **Fix** checks the query at the cursor by asking for its plan, without running it; if the database rejects it, the AI fixes it, Deer Client checks it again and puts it in place (Undo to go back). Typing «fix» in the bar does the same.
+
+«Refresh list» asks the service for its models, if it allows that. «Reads
+images» and «Tool use» say what the chosen model can do.
+GitHub Copilot is not there: access to it goes through an OAuth that is not ours.
+
+Provider and key can come from the environment, for example in a managed
+installation: `DEER_AI_PROVIDER` (the preset's identifier: `anthropic`, `openai`,
+`deer-ai`, `ollama`, `lmstudio`, `openrouter`, `azure-openai`, `mistral`, `groq`, `gemini`,
+`openai-compatible`), `DEER_AI_MODEL`, `DEER_AI_BASE_URL`, `DEER_AI_API_VERSION`
+and `DEER_AI_API_KEY`, or the preset's variable from the table. The provider
+chosen in the preferences takes precedence over the environment; a key saved
+in the credential store takes precedence over the variable.
+
+<a id="il-pannello-ai"></a>
+
+### The AI panel
+
+**SQL Editor › AI panel** (Cmd+Alt+I, Ctrl+Alt+I) opens a conversation per
+connection to the right of the editors. «⧉» moves it to a window of its own
+and docks it back.
+
+- Drag tables and views from the navigator into the panel: for a table, its
+  structure is sent (names, types, nullability, keys), never rows. Drag a
+  text file (up to 1 MB) to put it in the context. Each item is a label with
+  «×» to remove it.
+- «Image…» attaches an image to the next message, if the model reads
+  images (up to 5 MB).
+- The answer arrives in pieces; «Stop» stops it and keeps the text received.
+- If no answer arrives (an error, or «Stop» before any text), the question goes
+  back into the field, with its images, only in the conversation it was sent
+  from; it is not sent again by itself. If the field already holds something
+  else, it waits until the field is free.
+- An SQL block in the answer has «Insert into editor» and «Copy». There is
+  no «Run»: the query enters the editor with a comment, and you run it.
+  The comment names the model that produced the answer, even if you
+  switch models later. If the model is unknown, the comment omits its name.
+- «What is sent» shows the exact text of the next request; very long lines
+  are broken on screen only.
+- «Saved prompts» puts a prompt from the preferences in the field, with
+  `{selection}`, `{table}` and `{dialect}` filled in. It does not send it.
+
+If the model uses tools and tool use is ticked in **Preferences › AI
+assistant**, the model can ask for the structure of a table, a few sample
+rows (at most five) or propose a query. Each request appears in the
+conversation with «Allow» and «Deny»: without your click nothing is sent,
+and rows are sent only with the click on that request. A proposed query is
+not run.
+
+Conversations are kept in memory. With «Save conversations on this
+computer» they are saved in the data folder, in `ai-chats/`, without the
+images; unticking it deletes them.
+
+<a id="---ai-nelleditor"></a>
+
+### `-- @ai` in the editor
+
+Write a line `-- @ai elenca i clienti di Londra` and, with the cursor on
+that line, press Cmd+Alt+K (Ctrl+Alt+K). The proposed query appears below
+the line as a suggestion: Tab accepts it, Esc rejects it. What is sent is
+the request, the dialect and the AI panel's context for that connection.
+Nothing is run.
+
+<a id="correggi-con-lai"></a>
+
+### Fix with AI
+
+When a statement fails, «Fix with AI» appears above the editor. The window
+shows what is sent: the statement, the error message and the structure of the
+tables the statement names. After «Send», «Show in editor» presents the fix
+as a difference on the statement: Tab accepts it, Esc rejects it. If instead
+the simulation cannot start until it is set up, for example with no model
+chosen, «Settings…» takes its place.
+
+<a id="descrivi-con-lai"></a>
+
+### Describe with AI
+
+In the menu of a table, view, procedure or function in the navigator,
+«Describe with AI» sends the object's DDL and references, without rows. If
+the database has comments, «Save as COMMENT…» proposes the statement with
+the first sentence of the answer; you see it and confirm it like any change.
+
+<a id="server-mcp-per-gli-agenti"></a>
+
+### MCP server for agents
+
+**Preferences › MCP server** turns on an [MCP](https://modelcontextprotocol.io) server
+on `127.0.0.1`, off until you turn it on. An agent such as Claude Code can:
+
+- list the connections (names only), the schemas, the tables and the views;
+- read the structure of a table or view;
+- run a read-only query: only `SELECT`, `WITH` and `EXPLAIN` (not
+  `EXPLAIN ANALYZE`); everything else is refused before it reaches the
+  database, and the query runs on the metadata connection, read-only.
+
+Every query asks for confirmation in Deer Client. «Always allow for this
+connection» avoids the question, but never applies to UAT and PROD
+connections. Every request goes into the query history.
+
+The server requires a token, which lives in the credential store: «Copy
+token» puts it on the clipboard, «New token» changes it. To register it in
+Claude Code, with Deer Client open and the server on:
+
+```sh
+export DEER_MCP_TOKEN=...   # the token you copied
+claude mcp add --transport http deer-client http://127.0.0.1:7471/mcp \
+  --header "Authorization: Bearer ${DEER_MCP_TOKEN}"
+```
+
+Or with the stdio launcher, which reads the port and the token by itself
+(the token from the credential store or from `DEER_MCP_TOKEN`):
+
+```sh
+claude mcp add deer-client -- /percorso/di/deer-client --mcp-stdio
+```
+
+The reasons are in [ADR 0013](adr/0013-pannello-ai-provider-e-mcp.md).
+
+<a id="9-plugin-esterni-e-aggiornamenti"></a>
+
+## 9. External plugins and updates
+
+<a id="plugin-esterni"></a>
+
+### External plugins
+
+An external plugin adds one or more databases without changing the
+application. A trusted plugin runs code with the same permissions you have.
+That is why Deer Client loads it only if:
+
+1. it is a `.jar` or `.zip` file in the plugins folder;
+2. it is signed in full, by a single signer;
+3. you trust that signer's fingerprint;
+4. it declares that it accepts this version of Deer Client;
+5. you have not disabled it.
+
+Otherwise it appears as blocked, with the reason, and its code does not
+run. To install one:
+
+1. Open **Tools › Plugins…**.
+2. Press «Open folder» and copy the file there.
+3. Restart Deer Client. The plugin is blocked: «untrusted signer».
+4. Compare the fingerprint shown with the one published by the author, on a
+   channel other than the one the file came from.
+5. Select the plugin, press «Trust signer…» and confirm.
+6. Restart Deer Client.
+
+From the same window: «Revoke trust…» and «Enable or disable». Good to know:
+- changes take effect from the next start;
+- trusting a signer applies to all of its plugins;
+- what counts is the fingerprint, not the certificate's expiry date;
+- a connection whose plugin is disabled or missing keeps its driver: «Edit…»
+  says so, and changes it only if you choose another one.
+
+How to write and sign a plugin is in [PLUGINS.md](PLUGINS.md).
+
+<a id="aggiornamenti"></a>
+
+### Updates
+
+Updates are off, unless the build was configured with an address and a
+public key. A normal build says «Updates are not configured in this build.»
+and does not use the network.
+
+In a configured build:
+
+1. Choose **Help › Check for updates…**.
+2. If there is a new version, read the release notes.
+3. Press «Download and verify», then «Install…», and confirm.
+
+With the installed app the verified installer opens: close Deer Client
+before completing it. With the portable app the new version is unpacked into
+a new folder, and the app in use stays as it is. To keep your settings, copy
+the `deer-client-portable` folder into the new one.
+
+Nothing is installed by itself. The automatic check happens at most once a
+day, and you turn it off in **Preferences › Advanced**, on the «Updates»
+row. How the client verifies an update is in
+[SECURITY.md](../SECURITY.md) and in
+[ADR 0010](adr/0010-aggiornamenti-firmati.md).
+
+<a id="10-sicurezza-e-privacy"></a>
+
+## 10. Security and privacy
+
+Here is what someone who uses the client needs. The details are in
+[SECURITY.md](../SECURITY.md) and [PRIVACY.md](../PRIVACY.md).
+
+<a id="dove-stanno-i-segreti"></a>
+
+### Where the secrets live
+
+| Secret | Where |
+| --- | --- |
+| Password of a connection | System store, if you tick the checkbox. Otherwise in memory. |
+| SSH password or passphrase | System store, if you ask for it. Otherwise asked every time the connection opens. |
+| API key of the AI assistant | System store. |
+
+None of these ends up in configuration files, logs, exports or error
+messages. Without a system store, passwords stay in memory for the
+session. There is no encrypted fallback file: see
+[ADR 0002](adr/0002-credenziali-nell-archivio-del-sistema.md).
+
+<a id="che-cosa-si-scrive-su-disco"></a>
+
+### What is written to disk
+
+- the connections, without passwords;
+- the query history: SQL text, duration, outcome;
+- the session, with the text of the open editors and notebooks and the names
+  of the open objects;
+- the preferences, the downloaded drivers and the logs. The logs do not
+  contain passwords or the text of results.
+
+Be careful:
+- the history and the session contain the text of your queries. If a query
+  contains confidential data, that data is on disk. You delete the history
+  with «Clear»;
+- an exported file contains the data you export. Protect it as you protect
+  the data.
+
+Deer Client has no telemetry and does not contact services of its own. It
+connects only to what you ask for: your databases, Maven Central for a
+driver you agree to download, the AI provider you configure.
+
+<a id="protezioni-contro-gli-errori"></a>
+
+### Protections against mistakes
+
+- `DROP`, `TRUNCATE`, and `DELETE` or `UPDATE` without `WHERE` always ask
+  for confirmation, and the question names connection, environment and database.
+- In UAT and PROD environments every change asks for confirmation.
+- A read-only connection refuses changes.
+- Every structure change and every data save shows the SQL
+  first.
+- A query generated by the assistant does not run by itself.
+
+These protections reduce mistakes. They do not replace database
+permissions: to really prevent a change, use a user that cannot make
+it.
+
+<a id="pacchetti-non-firmati"></a>
+
+### Unsigned packages
+
+The packages do not have a system signature yet: Gatekeeper on macOS and
+SmartScreen on Windows warn you on first start. If you download a package by
+hand, you rely on HTTPS. No external audit has been done. To report
+a vulnerability do not open a public issue: follow
+[SECURITY.md](../SECURITY.md).
+
+<a id="11-scorciatoie"></a>
+
+## 11. Shortcuts
+
+The list, with a search, is also in **Help › Keyboard shortcuts**.
+On macOS «Alt» is the Option key.
+
+| Menu | Command | macOS | Windows and Linux |
+| --- | --- | --- | --- |
+| File | New connection… | Cmd+Shift+N | Ctrl+Shift+N |
+| File | New SQL script | Cmd+T | Ctrl+T |
+| File | New SQL console | Cmd+Alt+T | Ctrl+Alt+T |
+| File | Open SQL file… | Cmd+O | Ctrl+O |
+| File | Save | Cmd+S | Ctrl+S |
+| File | Save as… | Cmd+Shift+S | Ctrl+Shift+S |
+| File | Save all | Cmd+Alt+S | Ctrl+Alt+S |
+| File | Close tab | Cmd+W | Ctrl+W |
+| File | Close all tabs | Cmd+Shift+W | Ctrl+Shift+W |
+| File | Quit | Cmd+Q | Alt+F4 |
+| Edit | Undo | Cmd+Z | Ctrl+Z |
+| Edit | Redo | Cmd+Shift+Z | Ctrl+Y |
+| Edit | Cut | Cmd+X | Ctrl+X |
+| Edit | Copy | Cmd+C | Ctrl+C |
+| Edit | Paste | Cmd+V | Ctrl+V |
+| Edit | Select all | Cmd+A | Ctrl+A |
+| Edit | Find | Cmd+F | Ctrl+F |
+| Edit | Replace | Cmd+Alt+F | Ctrl+Alt+F |
+| Edit | Format SQL | Cmd+Shift+F | Ctrl+Shift+F |
+| Edit | Toggle comment | Cmd+/ | Ctrl+/ |
+| Edit | Complete | Ctrl+Space | Ctrl+Space |
+| Edit | Command palette… | Cmd+Shift+P | Ctrl+Shift+P |
+| Edit | Preferences… | Cmd+, | Ctrl+, |
+| Edit | Find next | F3 | F3 |
+| Edit | Find previous | Shift+F3 | Shift+F3 |
+| Edit | Toggle block comment | Cmd+Alt+/ | Ctrl+Alt+/ |
+| Navigate | Previous tab | Cmd+Shift+[ | Ctrl+Page Up |
+| Navigate | Next tab | Cmd+Shift+] | Ctrl+Page Down |
+| Navigate | Back | Cmd+[ | Alt+Left |
+| Navigate | Forward | Cmd+] | Alt+Right |
+| Navigate | Search database… | Cmd+Shift+D | Ctrl+Shift+D |
+| Navigate | Go to line… | Cmd+L | Ctrl+L |
+| SQL Editor | Run current statement | Cmd+Enter | Ctrl+Enter |
+| SQL Editor | Run script | Cmd+Shift+Enter | Ctrl+Shift+Enter |
+| SQL Editor | Execution plan | Cmd+E | Ctrl+E |
+| SQL Editor | Plan with execution (ANALYZE) | Cmd+Shift+E | Ctrl+Shift+E |
+| SQL Editor | AI assistant… | Cmd+Shift+I | Ctrl+Shift+I |
+| SQL Editor › Run | Run in new tab | Cmd+Alt+Enter | Ctrl+Alt+Enter |
+| SQL Editor › Run | Run script in separate tabs | Cmd+Alt+Shift+Enter | Ctrl+Alt+Shift+Enter |
+| SQL Editor › Run | Run from cursor to end | Alt+Shift+Enter | Alt+Shift+Enter |
+| SQL Editor › Run | Count query rows | Cmd+Alt+Shift+C | Ctrl+Alt+Shift+C |
+| SQL Editor › View | Show/hide results | Cmd+Shift+R | Ctrl+Shift+R |
+| SQL Editor › View | Maximize/restore results | Cmd+Shift+M | Ctrl+Shift+M |
+| SQL Editor › View | Next results tab | Cmd+Alt+Right | Ctrl+Alt+Right |
+| SQL Editor › View | Script outline | Cmd+Alt+O | Ctrl+Alt+O |
+| Database | Query history… | Cmd+Shift+H | Ctrl+Shift+H |
+| Database | Query log | Cmd+Shift+L | Ctrl+Shift+L |
+| Database | Refresh data | F5 | F5 |
+| Window | Side panel | Cmd+B | Ctrl+B |
+| Window | Full screen | Ctrl+Cmd+F | F11 |
+| Help | Keyboard shortcuts | Cmd+Shift+/ | Ctrl+Shift+/ |
+| Help | Manual | F1 | F1 |
+| Everywhere | Go to object… | Cmd+Shift+O | Ctrl+Shift+O |
+| Everywhere | Next tab | Ctrl+Tab | Ctrl+Tab |
+| Everywhere | Previous tab | Ctrl+Shift+Tab | Ctrl+Shift+Tab |
+
+Keys that are not in the menus:
+
+| Where | Key | What it does |
+| --- | --- | --- |
+| Editor | Tab | Expands a template, or indents. |
+| Editor | Cmd+click, Ctrl+click | Opens the table under the mouse. |
+| Editor | Cmd+Shift+U, Ctrl+Shift+U (Linux: Ctrl+Alt+U) | Upper case. |
+| Completion | Up, Down, Enter or Tab, Esc | Chooses, inserts, closes. |
+| Find bar | Enter, Shift+Enter, Esc | Next, previous, closes. |
+| Grid | Cmd+C, Ctrl+C | Copies the selected cells. |
+| Grid | Shift+Enter | Opens or closes the «Value» panel. |
+| Editable grid | Cmd+V, Ctrl+V | Pastes rows. |
+| Navigator | Double-click | Opens the connection, or a table's data. |
+| Navigator | Esc | Cancels the connection that is opening. |
+| Scripts panel | Enter, F2, Delete | Opens, renames, deletes. |
+
+<a id="12-problemi-comuni"></a>
+
+## 12. Common problems
+
+<a id="il-driver-di--non-è-disponibile"></a>
+
+### «The … driver is not available»
+
+The driver is not included and has not been downloaded: you refused the
+download, or the download failed. Check that the computer can reach Maven
+Central. Then open **Tools › Driver manager…**, select the driver
+and press «Download again». A file that does not match its fingerprint is
+refused: try the download again.
+
+<a id="duckdb-non-si-apre-su-un-mac-con-processore-intel"></a>
+
+### DuckDB does not open on a Mac with an Intel processor
+
+The message is «The DuckDB driver … does not contain the native library for
+this system (macos_amd64)». The driver the client uses no longer has the
+library for macOS on Intel. There is no fix in the client: use a Mac
+with Apple silicon, Windows or Linux.
+
+<a id="la-password-è-sbagliata"></a>
+
+### The password is wrong
+
+Opening fails with «Could not connect to "negozio"» and the database's
+message.
+
+1. Right-click the connection, «Edit…».
+2. Retype the password and press «Test connection».
+3. Confirm: the new password replaces the saved one.
+
+If the client asks for the password at every start, the connection does not
+save it, or the system store is missing: see
+[Passwords](#password-e-archivio-del-sistema).
+
+<a id="il-server-non-ha-risposto-entro--secondi"></a>
+
+### «The server did not answer within … seconds»
+
+The server did not answer within the connect timeout. Check host, port and
+network, and the SSH tunnel or the proxy if you use them. If the server is
+just slow, raise the «Connect timeout»: see
+[above](#tempo-dapertura-e-annullare-unapertura).
+
+<a id="la-connessione--è-in-sola-lettura-listruzione-non-è-stata-eseguita"></a>
+
+### «The connection … is read-only: the statement was not run»
+
+The connection has the «Read-only» tick and the statement changes
+something. To really make the change: «Edit…», remove the tick, confirm and
+reopen the connection.
+
+<a id="il-risultato-non-si-modifica"></a>
+
+### The result cannot be edited
+
+The grid says why: the connection is read-only; the result «does not come
+from a single table»; the table «has no primary key that uniquely identifies a row»; or «key columns …
+missing from the result», to be added to the `SELECT`. Alternatively, open
+the table from the navigator and edit the «Data» page.
+
+<a id="il-salvataggio-dice-che-una-modifica-ha-toccato--righe-invece-di-una"></a>
+
+### Saving says that a change «touched … rows instead of one»
+
+An `UPDATE` or a `DELETE` in the save did not find exactly one row: usually
+someone else changed or deleted it. Where the database has
+transactions, the whole save is rolled back. Read the data again before
+retrying.
+
+<a id="nessun-agente-ssh-in-esecuzione"></a>
+
+### «No SSH agent running»
+
+You chose «SSH agent», but the `SSH_AUTH_SOCK` variable is not set for Deer
+Client. Start the agent and Deer Client from the same session, or choose
+«Private key».
+
+<a id="il-backup-non-parte-o-esce-con-un-codice-derrore"></a>
+
+### The backup does not start, or exits with an error code
+
+«pg_dump was found neither in the chosen folder nor in PATH»: the tool is
+not installed, or is somewhere else. Set the «Tools folder».
+
+«The tool exited with code …»: the tool started and failed. Read its output
+in the window. A common case with PostgreSQL: a `pg_dump` older than the
+server refuses to make the backup. Install a `pg_dump` of the server's
+version, or newer, and set its folder.

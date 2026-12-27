@@ -1,0 +1,66 @@
+package deer.client.driver.postgresql;
+
+import deer.client.core.Explanation;
+
+/** I testi che il driver PostgreSQL dà all'interfaccia. */
+enum PgText implements Explanation.Code {
+    ROLE_NOTE("La password diventa un verificatore SCRAM-SHA-256 calcolato sul client: il server non la "
+            + "riceve in chiaro."),
+    SUPERUSER("Superutente"),
+    SUPERUSER_HELP("Supera ogni controllo dei permessi"),
+    CREATEDB("Crea database"),
+    CREATEDB_HELP("Può creare database"),
+    CREATEROLE("Crea ruoli"),
+    CREATEROLE_HELP("Può creare, modificare e togliere ruoli"),
+    INHERIT("Eredita i privilegi"),
+    INHERIT_HELP("Ha i privilegi dei ruoli di cui è membro"),
+    REPLICATION("Replica"),
+    REPLICATION_HELP("Può avviare la replica in streaming e i backup"),
+    BYPASSRLS("Ignora la sicurezza di riga"),
+    BYPASSRLS_HELP("Non è soggetto alle policy di riga"),
+    VACUUM("Recupera lo spazio delle righe morte. FULL riscrive la tabella e la blocca finché non "
+            + "finisce; ANALYZE aggiorna anche le statistiche."),
+    ANALYZE("Aggiorna le statistiche che il pianificatore usa per scegliere i piani."),
+    REINDEX("Ricostruisce gli indici. Senza CONCURRENTLY blocca le scritture sulla tabella."),
+    CLUSTER("Riordina la tabella secondo l'indice scelto con CLUSTER in precedenza. Blocca la tabella."),
+    EXTENSIONS("Estensioni"),
+    PUBLICATIONS("Pubblicazioni"),
+    PUBLICATIONS_HELP("Le pubblicazioni servono alla replica logica: il server vuole wal_level = logical."),
+    SUBSCRIPTIONS("Sottoscrizioni"),
+    SUBSCRIPTIONS_HELP("Leggere le sottoscrizioni può richiedere un superutente o il ruolo pg_read_all_settings."),
+    TABLESPACES("Tablespace"),
+    DEFAULT_PRIVILEGES("Privilegi predefiniti"),
+    DEFAULT_PRIVILEGES_HELP("Si cambiano con ALTER DEFAULT PRIVILEGES."),
+    UNUSED_INDEXES_HELP("Da pg_stat_user_indexes: le letture contano dall'ultimo azzeramento delle statistiche "
+            + "(pg_stat_reset) e solo su questo server, non sulle repliche. Gli indici unici e quelli "
+            + "delle chiavi primarie non si propongono."),
+    STATEMENTS_MISSING("L'estensione pg_stat_statements non è installata in questo database."),
+    STATEMENTS_HOWTO("Per accenderla: aggiungi pg_stat_statements a shared_preload_libraries in "
+            + "postgresql.conf, riavvia il server, poi esegui CREATE EXTENSION pg_stat_statements; in "
+            + "questo database. Servono PostgreSQL 13 o successivo per i tempi di esecuzione."),
+    STATEMENTS_PERMISSION("Per vedere le query di tutti gli utenti serve il ruolo pg_read_all_stats."),
+    PG_DUMP("pg_dump: copia SQL del database"),
+    PSQL("psql: esegue il file SQL nel database"),
+    PG_RESTORE("pg_restore: ripristina l'archivio nel database");
+
+    private final String italian;
+
+    PgText(String italian) {
+        this.italian = italian;
+    }
+
+    /** Il motivo da dare all'interfaccia. */
+    Explanation text() {
+        return Explanation.of(this);
+    }
+
+    @Override
+    public String italian() {
+        return italian;
+    }
+
+    @Override
+    public String group() {
+        return "postgresAdmin";
+    }
+}

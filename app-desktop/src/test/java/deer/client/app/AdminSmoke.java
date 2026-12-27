@@ -1,0 +1,382 @@
+package deer.client.app;
+
+import deer.client.app.admin.AdminRunDialog;
+import deer.client.app.admin.AdminWindow;
+import deer.client.app.admin.MaintenanceDialog;
+import deer.client.app.admin.MetadataRefreshNotice;
+import deer.client.app.features.QueryLogEntry;
+import deer.client.app.navigator.NavValue;
+import deer.client.core.ConnectionOptions;
+import deer.client.core.ConnectionProfile;
+import deer.client.core.Environment;
+import deer.client.db.MetaKind;
+import deer.client.db.MetaNode;
+import deer.client.db.admin.IndexFinding;
+import deer.client.db.admin.MaintenanceTask;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.sql.Connection;
+import java.sql.DriverManager;
+import java.sql.Statement;
+import java.time.Duration;
+import java.time.Instant;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+import java.util.function.BooleanSupplier;
+import java.util.function.Consumer;
+import javafx.animation.PauseTransition;
+import javafx.scene.Node;
+import javafx.scene.control.ComboBox;
+import javafx.scene.control.Label;
+import javafx.scene.control.TreeItem;
+import javafx.scene.control.TreeView;
+import javafx.stage.Stage;
+
+/**
+ * Il modo «admin» di {@link UiSmoke}: sulla base SQLite di prova apre la
+ * finestra di amministrazione, analizza gli indici di una copia con un indice
+ * doppio e una chiave esterna senza indice, esegue la manutenzione del
+ * database (integrity_check) e di una tabella, controlla i conteggi delle
+ * cartelle del navigator, l'avviso «Aggiorna i metadati» dopo un DDL e il
+ * consigliere delle query (schede, indice proposto, riscrittura nell'editor).
+ * Utenti, privilegi e partizioni non si provano qui: SQLite non li ha (li
+ * prova il test di integrazione PostgreSQL).
+ */
+final class AdminSmoke {
+    private final Stage stage;
+    private final AppContext app;
+    private final MainWindow window;
+    private final ConnectionProfile profile;
+    private final String base;
+    private final List<String> failures = new ArrayList<>();
+    private ConnectionProfile copy;
+
+    AdminSmoke(Stage stage, AppContext app, MainWindow window, ConnectionProfile profile, String png) {
+        this.stage = stage;
+        this.app = app;
+        this.window = window;
+        this.profile = profile;
+        this.base = png.endsWith(".png") ? png.substring(0, png.length() - 4) : png;
+    }
+
+    void run() {
+        try {
+            String home = System.getenv("DEER_CLIENT_HOME");
+            Path work = home == null ? Files.createTempDirectory("deer-admin")
+                    : Files.createDirectories(Path.of(home, "admin"));
+            copy = copyDatabase(work.resolve("admin.db"));
+        } catch (Exception e) {
+            fail("preparazione: " + e);
+            end();
+            return;
+        }
+        indexes();
+    }
+
+    /** Una base con un indice doppio e una chiave esterna senza indice. */
+    private static ConnectionProfile copyDatabase(Path db) throws Exception {
+        Files.deleteIfExists(db);
+        try (Connection c = DriverManager.getConnection("jdbc:sqlite:" + db); Statement st = c.createStatement()) {
+            st.execute("CREATE TABLE clienti (id INTEGER PRIMARY KEY, nome TEXT NOT NULL)");
+            st.execute("CREATE TABLE ordini (id INTEGER PRIMARY KEY, cliente_id INTEGER REFERENCES clienti (id),"
+                    + " data TEXT, importo REAL)");
+            st.execute("CREATE INDEX ordini_data ON ordini (data)");
+            st.execute("CREATE INDEX ordini_data_bis ON ordini (data)");
+            // Stessa colonna, condizioni opposte: non sono doppi.
+            st.execute("CREATE UNIQUE INDEX clienti_primi ON clienti (nome) WHERE id <= 100");
+            st.execute("CREATE UNIQUE INDEX clienti_altri ON clienti (nome) WHERE id > 100");
+            st.execute("INSERT INTO clienti VALUES (1, 'Ada'), (2, 'Grace')");
+            st.execute("INSERT INTO ordini VALUES (1, 1, '2026-01-01', 10), (2, 2, '2026-02-01', 20)");
+        }
+        return new ConnectionProfile("smoke-sqlite-admin", "Negozio admin (SQLite)", "sqlite", "", 0, db.toString(),
+                "", "", Map.of(), Environment.DEV, "Prove", false, true, false, ConnectionOptions.DEFAULTS);
+    }
+
+    private Consumer<String> editor(ConnectionProfile p) {
+        return sql -> window.openEditor(p, sql, false);
+    }
+
+    // ------------------------------------------------------------------ indici
+
+    private void indexes() {
+        AdminWindow w = AdminWindow.show(app, copy, AdminWindow.Section.INDEXES, editor(copy), null);
+        List<String> titles = w.tabTitles();
+        check(titles.size() == 1, "su SQLite c'è solo l'analisi degli indici: " + titles);
+        waitFor(() -> w.indexes().ready(), 50, () -> w.indexes().analyze().whenComplete((found, err) ->
+                javafx.application.Platform.runLater(() -> {
+                    if (err != null) {
+                        fail("analisi degli indici: " + err);
+                    } else {
+                        check(found.stream().anyMatch(f -> f.kind() == IndexFinding.Kind.DUPLICATE),
+                                "indice doppio non trovato: " + found);
+                        check(found.stream().anyMatch(f -> f.kind() == IndexFinding.Kind.FOREIGN_KEY_WITHOUT_INDEX
+                                && f.script().startsWith("CREATE INDEX")), "chiave esterna senza indice: " + found);
+                        check(found.stream().map(IndexFinding::script).filter(q -> q.startsWith("DROP")).toList()
+                                .equals(List.of("DROP INDEX \"ordini_data_bis\";")), "indici da togliere: " + found);
+                        System.out.println("SMOKE admin indici: " + found.size() + " problemi, "
+                                + found.stream().map(f -> f.kind() + " " + f.index()).toList());
+                    }
+                    later(0.3, () -> {
+                        UiSmoke.snapshot(w.stage(), base + "-admin-indici.png");
+                        w.stage().close();
+                        maintenance();
+                    });
+                })));
+    }
+
+    // ------------------------------------------------------------------ manutenzione
+
+    private void maintenance() {
+        AdminRunDialog d = MaintenanceDialog.show(app, copy, null, editor(copy));
+        if (d == null) {
+            fail("manutenzione non aperta");
+            end();
+            return;
+        }
+        @SuppressWarnings("unchecked")
+        ComboBox<MaintenanceTask> task = (ComboBox<MaintenanceTask>) d.stage().getScene().getRoot()
+                .lookup(".combo-box");
+        task.getItems().stream().filter(t -> t.id().equals("integrity")).findFirst().ifPresent(task::setValue);
+        d.refresh();
+        check(d.previewText().contains("PRAGMA integrity_check"), "anteprima: " + d.previewText());
+        d.runConfirmed();
+        waitFor(() -> d.finished().isDone(), 100, () -> later(0.3, () -> {
+            check(!d.finished().isCompletedExceptionally(), "manutenzione fallita: " + d.outputText());
+            check(d.outputText().lines().anyMatch(l -> l.strip().equals("ok")), "integrity_check: " + d.outputText());
+            System.out.println("SMOKE admin manutenzione: " + d.outputText().lines().toList());
+            UiSmoke.snapshot(d.stage(), base + "-admin-manutenzione.png");
+            d.stage().close();
+            MetaNode table = new MetaNode(MetaKind.TABLE, "ordini", null, null, null, null, "", false);
+            AdminRunDialog t = MaintenanceDialog.show(app, copy, table, editor(copy));
+            check(t.previewText().contains("ordini"), "manutenzione della tabella: " + t.previewText());
+            t.runConfirmed();
+            waitFor(() -> t.finished().isDone(), 100, () -> {
+                check(!t.finished().isCompletedExceptionally(), "manutenzione della tabella: " + t.outputText());
+                t.stage().close();
+                navigator();
+            });
+        }));
+    }
+
+    // ------------------------------------------------------------------ navigator
+
+    @SuppressWarnings("unchecked")
+    private void navigator() {
+        TreeView<NavValue> tree = (TreeView<NavValue>) stage.getScene().getRoot().lookup(".tree-view");
+        TreeItem<NavValue> conn = find(tree.getRoot(), v -> v instanceof NavValue.Connection c
+                && c.profile().id().equals(profile.id()));
+        if (conn == null) {
+            fail("connessione di prova non trovata nel navigator");
+            end();
+            return;
+        }
+        conn.setExpanded(true);
+        waitFor(() -> folder(conn) != null, 100, () -> {
+            TreeItem<NavValue> tables = folder(conn);
+            if (tables == null) {
+                fail("cartella Tabelle non letta");
+                end();
+                return;
+            }
+            tables.setExpanded(true);
+            waitFor(() -> labels().stream().anyMatch(l -> l.matches(".+ \\(\\d+\\)")), 100, () -> {
+                List<String> counted = labels().stream().filter(l -> l.matches(".+ \\(\\d+\\)")).toList();
+                check(!counted.isEmpty(), "nessuna cartella con il conteggio");
+                System.out.println("SMOKE admin conteggi: " + counted);
+                UiSmoke.snapshot(stage, base + "-admin-navigator.png");
+                notice();
+            });
+        });
+    }
+
+    private void notice() {
+        int before = MetadataRefreshNotice.offeredCount();
+        // Ciò che un editor comunica dopo un'istruzione riuscita: l'avviso deve arrivare da sé.
+        app.queryExecuted(QueryLogEntry.ok(Instant.now(), profile.name(), "CREATE TABLE smoke_admin (x INTEGER)",
+                Duration.ofMillis(3), 0));
+        app.queryExecuted(QueryLogEntry.ok(Instant.now(), profile.name(), "SELECT 1", Duration.ofMillis(1), 1));
+        waitFor(() -> MetadataRefreshNotice.offeredCount() > before, 50, () -> {
+            check(MetadataRefreshNotice.offeredCount() == before + 1, "avvisi proposti: "
+                    + (MetadataRefreshNotice.offeredCount() - before) + " invece di 1");
+            later(0.3, () -> {
+                UiSmoke.snapshot(stage, base + "-admin-avviso.png");
+                check(MetadataRefreshNotice.acceptPending(), "l'avviso non aveva un aggiornamento");
+                advisor();
+            });
+        });
+    }
+
+    // ------------------------------------------------------------------ consigliere
+
+    /**
+     * Il consigliere delle query: su SQLite, di cui non legge i piani, lo
+     * dice e non apre nulla; con un'analisi già fatta mostra il problema in
+     * parole semplici, l'indice proposto e la stima; una riscrittura arriva
+     * nell'editor come differenza e cambia il testo solo se accettata.
+     */
+    private void advisor() {
+        String sql = "SELECT * FROM clienti WHERE id NOT IN (SELECT cliente_id FROM ordini)";
+        window.openEditor(copy, sql, false);
+        deer.client.app.editor.SqlEditorTab tab = window.currentEditor().orElse(null);
+        if (tab == null) {
+            fail("consigliere: editor non aperto");
+            end();
+            return;
+        }
+        tab.code().moveTo(5);
+        check(tab.advise().isEmpty(), "il consigliere si è aperto su SQLite, di cui non legge i piani");
+
+        deer.client.db.DatabasePlugin pg = app.plugins().byId("postgresql").orElseThrow();
+        MetaNode ordini = new MetaNode(MetaKind.TABLE, "ordini", null, "public", null, null, "", false);
+        var scan = new deer.client.db.advisor.PlanStep(deer.client.db.advisor.PlanStep.Kind.FULL_SCAN, "Seq Scan",
+                "public", "ordini", "ordini", "", "(ordini.cliente_id = 42)", List.of(), "", List.of(), List.of(),
+                5970, 12, -1, 1, -1, -1, false, -1, List.of());
+        var advice = new deer.client.db.advisor.QueryAdvice(deer.client.db.advisor.QueryAdvice.Kind.FULL_SCAN, scan,
+                ordini, 200_000, 200_000, 12, List.of("cliente_id"), "ordini_cliente_id_idx", "",
+                pg.createIndexSql(ordini, new deer.client.db.IndexDef("ordini_cliente_id_idx", false,
+                        List.of("cliente_id"))), true);
+        var trial = new deer.client.db.advisor.HypotheticalPlan(deer.client.db.advisor.PlanStep.of(
+                deer.client.db.advisor.PlanStep.Kind.INDEX_SCAN, "Index Scan", 8.5, 12, List.of()), true,
+                2_400_000);
+        var report = new deer.client.db.advisor.AdvisorReport(sql, scan, List.of(
+                new deer.client.db.advisor.AdvisorReport.Finding(advice, java.util.Optional.of(trial))), "");
+        List<String> opened = new ArrayList<>();
+        var statement = new deer.client.sql.SqlStatement(sql, 0, sql.length());
+        var pane = deer.client.app.admin.QueryAdvisorPane.open(app, copy, pg, sql, sql, opened::add,
+                w -> tab.proposeRewrite(statement, w));
+        pane.show(report);
+        String texts = String.join("\n", pane.shownTexts());
+        check(texts.contains("Tabella letta per intero · ordini") || texts.contains("Table read in full · ordini"),
+                "consigliere, titolo del problema: " + texts);
+        check(texts.contains("200.000") || texts.contains("200,000"), "consigliere, righe lette: " + texts);
+        check(texts.contains("CREATE INDEX \"ordini_cliente_id_idx\" ON \"public\".\"ordini\" (\"cliente_id\");"),
+                "consigliere, indice proposto: " + texts);
+        check(texts.contains("5.970") || texts.contains("5,970"), "consigliere, stima con la prova: " + texts);
+        check(texts.contains("2 MB"), "consigliere, dimensione dell'indice: " + texts);
+        check(pane.rewrites().size() == 1, "consigliere, riscritture: " + pane.rewrites());
+        check(texts.contains("+ SELECT * FROM clienti WHERE NOT EXISTS (SELECT 1 FROM ordini "
+                + "WHERE ordini.cliente_id = clienti.id)"), "consigliere, differenza: " + texts);
+        System.out.println("SMOKE admin consigliere: " + pane.shownTexts());
+        later(0.4, () -> {
+            UiSmoke.snapshot(pane.stage(), base + "-admin-consigliere.png");
+            if (!pane.rewrites().isEmpty()) {
+                pane.propose(pane.rewrites().getFirst());
+            }
+            later(0.4, () -> {
+                var suggestion = tab.rewriteSuggestion().orElse(null);
+                check(suggestion != null && suggestion.isReady(), "la riscrittura non è arrivata nell'editor");
+                check(!pane.stage().isShowing(), "la finestra del consigliere copre la proposta");
+                check(tab.code().getText().equals(sql), "la riscrittura è entrata nel testo senza essere accettata");
+                UiSmoke.snapshot(stage, base + "-admin-riscrittura.png");
+                if (suggestion != null) {
+                    suggestion.accept();
+                }
+                check(tab.code().getText().contains("WHERE NOT EXISTS (SELECT 1 FROM ordini"),
+                        "riscrittura accettata: " + tab.code().getText());
+                check(opened.isEmpty(), "il consigliere ha aperto un editor da solo: " + opened);
+                realAdvisor();
+            });
+        });
+    }
+
+    /**
+     * Con {@code DEER_CLIENT_TEST_PG} il consigliere legge un piano vero
+     * dalla connessione dei metadati; senza, il passo si salta.
+     */
+    private void realAdvisor() {
+        String url = System.getenv("DEER_CLIENT_TEST_PG");
+        if (url == null || url.isBlank()) {
+            end();
+            return;
+        }
+        java.net.URI u = java.net.URI.create(url);
+        ConnectionProfile pg = new ConnectionProfile("smoke-pg-consigliere", "Negozio (PostgreSQL)", "postgresql",
+                u.getHost(), u.getPort(), u.getPath().substring(1), u.getUserInfo(), "", Map.of(), Environment.DEV,
+                "Prove", false, true, true, ConnectionOptions.DEFAULTS);
+        try (deer.client.core.Secret pw = deer.client.core.Secret.of(
+                System.getenv().getOrDefault("DEER_CLIENT_TEST_PG_PASSWORD", ""))) {
+            app.credentials().remember(pg, pw);
+        } catch (Exception e) {
+            fail("consigliere su PostgreSQL, password: " + e);
+            end();
+            return;
+        }
+        String sql = "SELECT * FROM ordini WHERE cliente_id = 1 ORDER BY creato";
+        var pane = deer.client.app.admin.QueryAdvisorPane.show(app, pg,
+                app.plugins().byId("postgresql").orElseThrow(), sql, sql, editor(pg), null);
+        waitFor(() -> pane.lastAnalysis().isDone(), 150, () -> later(0.3, () -> {
+            check(!pane.lastAnalysis().isCompletedExceptionally(), "consigliere su PostgreSQL: " + pane.statusText());
+            System.out.println("SMOKE admin consigliere su PostgreSQL: " + pane.statusText().strip() + " "
+                    + pane.shownTexts());
+            UiSmoke.snapshot(pane.stage(), base + "-admin-consigliere-pg.png");
+            pane.stage().close();
+            end();
+        }));
+    }
+
+    private static TreeItem<NavValue> folder(TreeItem<NavValue> conn) {
+        return find(conn, v -> v instanceof NavValue.Meta m && m.node().kind() == MetaKind.FOLDER
+                && m.node().folderOf() == MetaKind.TABLE);
+    }
+
+    private static TreeItem<NavValue> find(TreeItem<NavValue> from, java.util.function.Predicate<NavValue> p) {
+        for (TreeItem<NavValue> child : from.getChildren()) {
+            if (child.getValue() != null && p.test(child.getValue())) {
+                return child;
+            }
+            TreeItem<NavValue> found = find(child, p);
+            if (found != null) {
+                return found;
+            }
+        }
+        return null;
+    }
+
+    private List<String> labels() {
+        List<String> out = new ArrayList<>();
+        for (Node n : stage.getScene().getRoot().lookupAll(".nav-node")) {
+            for (Node c : ((javafx.scene.layout.HBox) n).getChildren()) {
+                if (c instanceof Label l && !l.getStyleClass().contains("nav-detail")) {
+                    out.add(l.getText());
+                }
+            }
+        }
+        return out;
+    }
+
+    // ------------------------------------------------------------------ attrezzi
+
+    private void check(boolean ok, String what) {
+        if (!ok) {
+            fail(what);
+        }
+    }
+
+    private void fail(String what) {
+        failures.add(what);
+        System.out.println("SMOKE admin problema: " + what);
+    }
+
+    private void waitFor(BooleanSupplier condition, int tries, Runnable then) {
+        if (condition.getAsBoolean()) {
+            then.run();
+        } else if (tries <= 0) {
+            fail("attesa scaduta");
+            then.run();
+        } else {
+            later(0.1, () -> waitFor(condition, tries - 1, then));
+        }
+    }
+
+    private static void later(double seconds, Runnable r) {
+        PauseTransition p = new PauseTransition(javafx.util.Duration.seconds(seconds));
+        p.setOnFinished(e -> r.run());
+        p.play();
+    }
+
+    private void end() {
+        System.out.println("SMOKE admin: problemi=" + failures);
+        UiSmoke.finishSmoke(app, window, failures.isEmpty());
+    }
+}

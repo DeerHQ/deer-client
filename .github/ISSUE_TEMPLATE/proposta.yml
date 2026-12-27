@@ -1,0 +1,21 @@
+name: Proposta / Feature request
+description: Una funzione nuova o un miglioramento / A new feature or an improvement
+labels: [enhancement]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: Quale problema risolve / Which problem it solves
+      description: Italiano o inglese. / Italian or English.
+    validations:
+      required: true
+  - type: textarea
+    id: idea
+    attributes:
+      label: Come lo immagini / What you have in mind
+  - type: checkboxes
+    id: help
+    attributes:
+      label: Aiuto / Help
+      options:
+        - label: Vorrei lavorarci io / I would like to work on it

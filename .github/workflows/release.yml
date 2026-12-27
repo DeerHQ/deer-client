@@ -1,0 +1,188 @@
+# Costruisce i pacchetti di un rilascio, ognuno sul suo sistema, e li mette in una
+# release in BOZZA con le impronte. Parte solo a mano e non pubblica: la bozza la
+# controlla e la pubblica una persona, dalla pagina delle release.
+name: release
+
+on:
+  workflow_dispatch:
+    inputs:
+      versione:
+        description: "La versione, senza la v (per esempio 0.1.0)"
+        type: string
+        required: true
+      sistemi:
+        description: "I sistemi da costruire, separati da spazi"
+        type: string
+        default: "macos-arm64 macos-x64 windows-x64 linux-x64 linux-arm64"
+
+# I job Linux x64 girano sul runner della variabile RUNNER_LINUX_X64 (JSON), se c'è.
+permissions:
+  contents: read
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+env:
+  VERSIONE: ${{ inputs.versione }}
+  GH_REPO: ${{ github.repository }}
+
+jobs:
+  bozza:
+    runs-on: ${{ fromJSON(vars.RUNNER_LINUX_X64 || '"ubuntu-24.04"') }}
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    outputs:
+      include: ${{ steps.sistemi.outputs.include }}
+    steps:
+      - uses: actions/checkout@v5
+      - id: sistemi
+        name: Quali sistemi
+        env:
+          SISTEMI: ${{ inputs.sistemi }}
+          LINUX_X64: ${{ vars.RUNNER_LINUX_X64 || '"ubuntu-24.04"' }}
+        run: |
+          python3 -I - >> "$GITHUB_OUTPUT" <<'FINE'
+          import json, os
+          tutti = {
+              "macos-arm64": ("macos-15", "dmg"),
+              "macos-x64": ("macos-15-intel", "dmg"),
+              "windows-x64": ("windows-2025", "msi"),
+              "linux-x64": (json.loads(os.environ["LINUX_X64"]), "deb rpm"),
+              "linux-arm64": ("ubuntu-24.04-arm", "deb rpm"),
+          }
+          scelti = os.environ["SISTEMI"].split()
+          if not scelti or not set(scelti) <= set(tutti):
+              raise SystemExit(f"Sistemi ammessi: {' '.join(tutti)}")
+          print("include=" + json.dumps([
+              {"name": n, "os": tutti[n][0], "installer": tutti[n][1]} for n in scelti]))
+          FINE
+
+      # Una release già pubblicata non si tocca; una bozza si riusa.
+      - name: Prepara la bozza
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if ! [[ "$VERSIONE" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::Versione non valida: serve X.Y.Z"
+            exit 1
+          fi
+          stato=$(gh release list --limit 100 --json tagName,isDraft \
+            --jq ".[] | select(.tagName == \"v$VERSIONE\") | .isDraft")
+          if [ "$stato" = false ]; then
+            echo "::error::La release v$VERSIONE è già pubblicata"
+            exit 1
+          fi
+          if [ -z "$stato" ]; then
+            gh release create "v$VERSIONE" --draft --prerelease --target "$GITHUB_SHA" \
+              --title "Deer Client $VERSIONE" --notes-file .github/release-notes.md
+          else
+            gh release edit "v$VERSIONE" --target "$GITHUB_SHA" --notes-file .github/release-notes.md
+          fi
+
+  prove:
+    needs: bozza
+    runs-on: ${{ fromJSON(vars.RUNNER_LINUX_X64 || '"ubuntu-24.04"') }}
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v5
+      - name: Pacchetti di sistema
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -yq xvfb xauth fontconfig fonts-dejavu-core libgtk-3-0 libxtst6 libgl1 libxxf86vm1
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: "25"
+      - name: Compila e prova
+        run: ./gradlew build
+
+  pacchetti:
+    name: ${{ matrix.name }}
+    needs: bozza
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    permissions:
+      contents: write
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJSON(needs.bozza.outputs.include) }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Pacchetti di sistema (Linux)
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -yq xvfb xauth fontconfig fonts-dejavu-core binutils \
+            libgtk-3-0 libxtst6 libgl1 libxxf86vm1 fakeroot dpkg rpm
+
+      - name: Strumenti per il .msi (Windows)
+        if: runner.os == 'Windows'
+        run: |
+          dotnet tool install --global wix --version 5.0.2
+          wix extension add --global WixToolset.Util.wixext/5.0.2 WixToolset.UI.wixext/5.0.2
+
+      # Senza cache: ciò che si pubblica riparte da zero.
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: "25"
+
+      - name: Costruisce i pacchetti
+        env:
+          INSTALLER: ${{ matrix.installer }}
+        run: |
+          mkdir -p uscita
+          ./gradlew -PdeerClientVersion="$VERSIONE" :app-desktop:portableArchive
+          cp app-desktop/build/package/portable/* uscita/
+          for tipo in $INSTALLER; do
+            ./gradlew -PdeerClientVersion="$VERSIONE" :app-desktop:jpackageInstaller -PinstallerType="$tipo"
+            cp app-desktop/build/package/installer/*."$tipo" uscita/
+          done
+          ls -l uscita
+
+      # L'app-image si apre davvero, più volte, con il launcher dei pacchetti.
+      - name: Apre l'app (macOS)
+        if: runner.os == 'macOS'
+        run: ./gradlew -PdeerClientVersion="$VERSIONE" :app-desktop:cdsCheck
+
+      - name: Installa il .deb e apre l'app (Linux)
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get install -yq ./uscita/*.deb
+          xvfb-run -a python3 -I scripts/app_installata.py --app /opt/deer-client
+
+      - name: Installa il .msi, apre l'app e la toglie (Windows)
+        if: runner.os == 'Windows'
+        run: |
+          PY=$(command -v python3 || command -v python)
+          "$PY" -I scripts/app_installata.py app-desktop/build/package/installer
+
+      - name: Carica nella bozza
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release upload "v$VERSIONE" uscita/* --clobber
+
+  impronte:
+    needs: [prove, pacchetti]
+    runs-on: ${{ fromJSON(vars.RUNNER_LINUX_X64 || '"ubuntu-24.04"') }}
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    steps:
+      - name: SHA256SUMS
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release download "v$VERSIONE" --dir file
+          cd file
+          rm -f SHA256SUMS
+          sha256sum -- * > SHA256SUMS
+          cat SHA256SUMS
+          gh release upload "v$VERSIONE" SHA256SUMS --clobber
