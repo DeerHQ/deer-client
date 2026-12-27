@@ -1,5 +1,8 @@
 First preview of **Deer Client**, a desktop client for the databases you work with. Java is included: there is nothing else to install.
 
+> [!IMPORTANT]
+> **This is an MVP, not a finished product.** We are sharing it early so that people can help us test it. Expect bugs, use it on test databases, not in production, and [tell us what you find](https://github.com/DeerHQ/deer-client/issues).
+
 ## Which file do I need?
 
 | System | Installer | Portable (no installation) |
@@ -23,6 +26,11 @@ These packages are **not signed** with an Apple or Microsoft certificate, so the
 - This is a preview: keep a backup of the data you work on.
 - DuckDB is not available on Intel Macs.
 - What has been tried on each system is in `PLATFORM-COMPATIBILITY.md`.
+
+## Known issues
+
+- **Blank lines end a statement.** In `DELETE FROM orders`, a blank line, then `WHERE id = 1`, the editor sees two statements, and the first one has no `WHERE`. The app asks for confirmation before it runs a `DELETE` or `UPDATE` without `WHERE`: read it, and do not leave blank lines inside a statement.
+- **MySQL and MariaDB triggers and procedures that contain `END IF`** are cut at that point, so they cannot be created from the editor.
 
 ## Disclaimer
 

@@ -23,6 +23,9 @@ Deer Client is an open source desktop app for people who work with databases eve
 
 It keeps you in control. You can review the SQL of your changes before saving them, production connections look different from the others, passwords live in your system's keychain, and there is no telemetry.
 
+> [!IMPORTANT]
+> **Deer Client is an MVP, not a finished product.** We are sharing it early so that people can help us test it. Expect bugs and missing pieces, and use it on test databases, not in production. See the [known issues](#known-issues), and [tell us what you find](https://github.com/DeerHQ/deer-client/issues).
+
 > [!NOTE]
 > The first preview, 0.1.0, is ready to [download](#download). It has been verified by hand on macOS (Apple silicon) and Windows x64. On the other systems the packages have only been installed or opened automatically, not used on a real desktop.
 
@@ -146,6 +149,13 @@ Most documents other than the manual are in Italian.
 ## Contributing
 
 Issues and pull requests are welcome. [CONTRIBUTING.md](CONTRIBUTING.md) explains how to pick an issue and what to run before you open a pull request; the [development guide](docs/DEVELOPMENT.md) explains how the project is built. Please report security problems privately, as described in [SECURITY.md](SECURITY.md).
+
+## Known issues
+
+- **Blank lines end a statement.** In `DELETE FROM orders`, a blank line, then `WHERE id = 1`, the editor sees two statements, and the first one has no `WHERE`. The app asks for confirmation before it runs a `DELETE` or `UPDATE` without `WHERE`: read it, and do not leave blank lines inside a statement.
+- **MySQL and MariaDB triggers and procedures that contain `END IF`** are cut at that point, so they cannot be created from the editor.
+
+Found something else? [Open an issue](https://github.com/DeerHQ/deer-client/issues) with your system, your database and the steps to repeat it. Leave out passwords and real data. For a security problem, follow [SECURITY.md](SECURITY.md) instead.
 
 ## Disclaimer
 
