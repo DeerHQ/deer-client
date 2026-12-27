@@ -147,6 +147,12 @@ Most documents other than the manual are in Italian.
 
 Issues and pull requests are welcome. [CONTRIBUTING.md](CONTRIBUTING.md) explains how to pick an issue and what to run before you open a pull request; the [development guide](docs/DEVELOPMENT.md) explains how the project is built. Please report security problems privately, as described in [SECURITY.md](SECURITY.md).
 
+## Disclaimer
+
+Deer Client can change and delete data in the databases you connect to. **Keep a backup, and check every statement before you run it**, above all on production systems and when it was written by the AI assistant.
+
+The software is provided "as is", without warranties of any kind. To the extent permitted by applicable law, its authors and contributors are not liable for any damage arising from its use, including lost or corrupted data. The full terms are in sections 7 and 8 of the [Apache License 2.0](LICENSE).
+
 ## License
 
 [Apache License 2.0](LICENSE). Third-party components keep their own licenses, listed in [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md). The project's names are covered by the [trademark policy](TRADEMARK_POLICY.md).

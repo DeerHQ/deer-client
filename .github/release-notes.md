@@ -23,3 +23,9 @@ These packages are **not signed** with an Apple or Microsoft certificate, so the
 - This is a preview: keep a backup of the data you work on.
 - DuckDB is not available on Intel Macs.
 - What has been tried on each system is in `PLATFORM-COMPATIBILITY.md`.
+
+## Disclaimer
+
+Deer Client can change and delete data in the databases you connect to. **Keep a backup, and check every statement before you run it**, above all on production systems and when it was written by the AI assistant.
+
+The software is provided "as is", without warranties of any kind. To the extent permitted by applicable law, its authors and contributors are not liable for any damage arising from its use, including lost or corrupted data. The full terms are in sections 7 and 8 of the [Apache License 2.0](https://github.com/DeerHQ/deer-client/blob/main/LICENSE).
