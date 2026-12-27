@@ -15,7 +15,8 @@ on:
         type: string
         default: "macos-arm64 macos-x64 windows-x64 linux-x64 linux-arm64"
 
-# I job Linux x64 girano sul runner della variabile RUNNER_LINUX_X64 (JSON), se c'è.
+# Solo runner di GitHub: il codice di una pull request non deve mai girare su
+# macchine nostre.
 permissions:
   contents: read
 
@@ -29,7 +30,7 @@ env:
 
 jobs:
   bozza:
-    runs-on: ${{ fromJSON(vars.RUNNER_LINUX_X64 || '"ubuntu-24.04"') }}
+    runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions:
       contents: write
@@ -41,7 +42,6 @@ jobs:
         name: Quali sistemi
         env:
           SISTEMI: ${{ inputs.sistemi }}
-          LINUX_X64: ${{ vars.RUNNER_LINUX_X64 || '"ubuntu-24.04"' }}
         run: |
           python3 -I - >> "$GITHUB_OUTPUT" <<'FINE'
           import json, os
@@ -49,7 +49,7 @@ jobs:
               "macos-arm64": ("macos-15", "dmg"),
               "macos-x64": ("macos-15-intel", "dmg"),
               "windows-x64": ("windows-2025", "msi"),
-              "linux-x64": (json.loads(os.environ["LINUX_X64"]), "deb rpm"),
+              "linux-x64": ("ubuntu-24.04", "deb rpm"),
               "linux-arm64": ("ubuntu-24.04-arm", "deb rpm"),
           }
           scelti = os.environ["SISTEMI"].split()
@@ -83,7 +83,7 @@ jobs:
 
   prove:
     needs: bozza
-    runs-on: ${{ fromJSON(vars.RUNNER_LINUX_X64 || '"ubuntu-24.04"') }}
+    runs-on: ubuntu-24.04
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v5
@@ -171,7 +171,7 @@ jobs:
 
   impronte:
     needs: [prove, pacchetti]
-    runs-on: ${{ fromJSON(vars.RUNNER_LINUX_X64 || '"ubuntu-24.04"') }}
+    runs-on: ubuntu-24.04
     timeout-minutes: 15
     permissions:
       contents: write

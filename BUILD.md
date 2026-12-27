@@ -246,6 +246,23 @@ e mette i file, con `SHA256SUMS`, in una release **in bozza**. Non pubblica: la
 bozza si controlla e si pubblica dalla pagina delle release. I pacchetti non sono
 firmati con certificati Apple o Microsoft.
 
+### Quando il repository diventa pubblico
+
+I workflow usano solo i runner di GitHub e il repository non ha accesso ad altre
+macchine: non collegare runner propri, perché una pull request può cambiare
+anche i workflow. GitHub non permette di accendere prima le due protezioni che
+seguono, quindi vanno accese **subito dopo** il passaggio a pubblico:
+
+```sh
+# main: solo pull request, controllo «linux» verde, niente force push
+gh api -X POST repos/DeerHQ/deer-client/rulesets --input .github/ruleset-main.json
+# la CI di chi contribuisce da fuori parte solo dopo il sì di un maintainer
+gh api -X PUT repos/DeerHQ/deer-client/actions/permissions/fork-pr-contributor-approval \
+  -f approval_policy=all_external_contributors
+```
+
+Da quel momento anche i maintainer passano da una pull request.
+
 ## Repository Linux
 
 `scripts/repo_linux.py` crea da una cartella di `.deb` e `.rpm` già costruiti
