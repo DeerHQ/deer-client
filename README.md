@@ -152,7 +152,7 @@ Issues and pull requests are welcome. [CONTRIBUTING.md](CONTRIBUTING.md) explain
 
 ## Known issues
 
-- **Blank lines end a statement.** In `DELETE FROM orders`, a blank line, then `WHERE id = 1`, the editor sees two statements, and the first one has no `WHERE`. The app asks for confirmation before it runs a `DELETE` or `UPDATE` without `WHERE`: read it, and do not leave blank lines inside a statement.
+- **Blank lines end a statement (version 0.1.0).** In `DELETE FROM orders`, a blank line, then `WHERE id = 1`, version 0.1.0 sees two statements, and the first one has no `WHERE`. The app asks for confirmation before it runs a `DELETE` or `UPDATE` without `WHERE`: read it, and do not leave blank lines inside a statement. This is already fixed in the code and will be in the next version.
 - **MySQL and MariaDB triggers and procedures that contain `END IF`** are cut at that point, so they cannot be created from the editor.
 
 Found something else? [Open an issue](https://github.com/DeerHQ/deer-client/issues) with your system, your database and the steps to repeat it. Leave out passwords and real data. For a security problem, follow [SECURITY.md](SECURITY.md) instead.

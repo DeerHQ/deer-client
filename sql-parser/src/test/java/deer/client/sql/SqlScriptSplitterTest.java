@@ -36,9 +36,150 @@ class SqlScriptSplitterTest {
                 split(SqlFlavor.SQLITE, "BEGIN IMMEDIATE TRANSACTION;\nDELETE FROM t WHERE a = 1;\nCOMMIT;"));
     }
 
+    private static final List<SqlFlavor> FLAVORS = List.of(SqlFlavor.STANDARD, SqlFlavor.POSTGRESQL,
+            SqlFlavor.ORACLE, SqlFlavor.SQLITE, SqlFlavor.MYSQL, SqlFlavor.SQLSERVER);
+
     @Test
-    void unaRigaVuotaChiudeLIstruzione() {
-        assertEquals(List.of("SELECT 1", "SELECT 2"), split(SqlFlavor.STANDARD, "SELECT 1\n\nSELECT 2"));
+    void unaRigaVuotaChiudeLIstruzioneSeDopoNeCominciaUnAltra() {
+        for (SqlFlavor flavor : FLAVORS) {
+            for (List<String> two : List.of(
+                    List.of("SELECT 1", "SELECT 2"),
+                    List.of("SELECT * FROM t", "DELETE FROM t WHERE id = 1"),
+                    List.of("DELETE FROM t WHERE id = 1", "UPDATE t SET a = 1 WHERE id = 2"),
+                    List.of("UPDATE t SET a = 1", "SET x = 2"),
+                    List.of("INSERT INTO t VALUES (1)", "SELECT * FROM t"),
+                    List.of("INSERT INTO t SELECT * FROM u", "SELECT * FROM t"),
+                    List.of("WITH a AS (SELECT 1) SELECT * FROM a", "SELECT 2"),
+                    List.of("SELECT 1", "WITH a AS (SELECT 1) SELECT * FROM a"),
+                    List.of("SELECT 1", "WITH a (n) AS (SELECT 1) SELECT * FROM a"),
+                    List.of("CREATE TABLE t (id int)", "CREATE INDEX i ON t (id)"),
+                    List.of("CREATE TABLE t (id int)", "INSERT INTO t VALUES (1)"),
+                    List.of("ALTER TABLE t ADD c int", "DROP TABLE u"),
+                    List.of("GRANT SELECT ON t TO u", "REVOKE SELECT ON t FROM v"),
+                    List.of("SELECT * FROM", "SELECT 2"),
+                    List.of("SELECT", "SELECT 2"),
+                    List.of("DELETE FROM t", "COMMIT"))) {
+                assertEquals(two, split(flavor, String.join("\n\n", two)), flavor.name());
+                assertEquals(two, split(flavor, String.join("\r\n \t\r\n", two) + "\n\n;"), flavor.name());
+                assertEquals(two, split(flavor, two.get(0) + "\n\n-- nota\n\n" + two.get(1)), flavor.name());
+            }
+            assertEquals(List.of("SELECT 1"), split(flavor, "SELECT 1\n\n-- fine\n"), flavor.name());
+        }
+    }
+
+    @Test
+    void unaRigaVuotaDentroUnIstruzioneNonLaSpezza() {
+        for (SqlFlavor flavor : FLAVORS) {
+            for (String one : List.of(
+                    "DELETE FROM ordini\n\nWHERE id = 1",
+                    "DELETE FROM ordini\n\n-- solo i vecchi\n\nWHERE id = 1",
+                    "UPDATE t\n\nSET a = 1\n\nWHERE id = 1",
+                    "SELECT a,\n\nb\n\nFROM t\n\nJOIN u ON t.id = u.id\n\nWHERE a = 1\n\nAND b = 2\n\nORDER BY a\n\nDESC",
+                    "SELECT a,\n\nreplace(b, 'x', 'y'),\n\ncomment, c FROM t",
+                    "SELECT 1\n\nUNION ALL\n\nSELECT 2\n\nEXCEPT\n\nSELECT 3",
+                    "SELECT * FROM t WHERE id IN (\n\nSELECT id FROM u\n\n)",
+                    "SELECT * FROM t ORDER BY a OFFSET 5 ROWS\n\nFETCH NEXT 5 ROWS ONLY",
+                    "SELECT * FROM t FOR\n\nUPDATE",
+                    "INSERT INTO t (a)\n\nSELECT a FROM u",
+                    "INSERT INTO t (a)\n\nVALUES (1)",
+                    "INSERT INTO t\n\nWITH x AS (SELECT 1)\n\nSELECT * FROM x",
+                    "INSERT INTO t VALUES (1) ON CONFLICT (a) DO\n\nUPDATE\n\nSET a = 2",
+                    "INSERT INTO t VALUES (1) ON DUPLICATE KEY\n\nUPDATE a = 2",
+                    "WITH x AS (SELECT 1)\n\n, y AS (SELECT 2)\n\nDELETE FROM t\n\nWHERE id IN (SELECT * FROM x)",
+                    "EXPLAIN\n\nDELETE FROM t",
+                    "EXPLAIN ANALYZE VERBOSE\n\nDELETE FROM t WHERE id = 1",
+                    "CREATE TABLE t AS\n\nSELECT 1",
+                    "CREATE VIEW v AS SELECT a FROM t\n\nWITH CHECK OPTION",
+                    "ALTER TABLE t\n\nDROP COLUMN a,\n\nDROP COLUMN b",
+                    "ALTER TABLE t ALTER COLUMN a\n\nSET NOT NULL",
+                    "SELECT a,\n\nsystem FROM t WHERE\n\nopen IS NULL AND NOT\n\nlock",
+                    "CREATE VIEW v AS\nWITH x AS (SELECT 1)\n\nSELECT * FROM x",
+                    "ALTER TABLE t ADD FOREIGN KEY (a) REFERENCES u (a) ON\n\nDELETE\n\nSET NULL",
+                    "GRANT SELECT,\n\nINSERT\n\nON t TO u",
+                    "MERGE INTO t USING u ON (t.id = u.id) WHEN MATCHED THEN\n\nUPDATE\n\nSET a = 1\n\n"
+                            + "WHEN NOT MATCHED THEN\n\nINSERT (a)\n\nVALUES (1)")) {
+                assertEquals(List.of(one), split(flavor, one), flavor.name());
+                assertEquals(List.of(one, "SELECT 9"), split(flavor, one + "\n\nSELECT 9"), flavor.name());
+                assertEquals(List.of("SELECT 0", one), split(flavor, "SELECT 0\n\n" + one + "\n\n"), flavor.name());
+            }
+        }
+    }
+
+    @Test
+    void unaRigaVuotaNonSpezzaLeFormeDiUnSoloDatabase() {
+        assertWhole(SqlFlavor.ORACLE, "MERGE INTO t USING s ON (t.id = s.id) WHEN MATCHED THEN UPDATE SET t.a = s.a"
+                + "\n\nDELETE WHERE s.flag = 1");
+        assertWhole(SqlFlavor.ORACLE, "INSERT ALL\n INTO a VALUES (x)\n\nINTO b VALUES (x)\n\nSELECT x FROM s");
+        assertWhole(SqlFlavor.MYSQL, "LOAD DATA INFILE 'f' INTO TABLE t (@a, b)\n\nSET a = UPPER(@a)");
+        assertWhole(SqlFlavor.MYSQL, "CREATE EVENT e ON SCHEDULE EVERY 1 DAY COMMENT 'x'\n\nDO DELETE FROM t");
+        assertWhole(SqlFlavor.MYSQL, "CREATE TABLE t (a int) ORDER BY a TTL d + INTERVAL 1 DAY"
+                + "\n\nDELETE SETTINGS index_granularity = 1");
+        assertWhole(SqlFlavor.POSTGRESQL, "ALTER DEFAULT PRIVILEGES IN SCHEMA s\n\nGRANT SELECT\n\nON TABLES TO r");
+        assertWhole(SqlFlavor.POSTGRESQL, "CREATE RULE r AS ON UPDATE TO t\n\nDO ALSO\n\nNOTIFY x");
+        assertWhole(SqlFlavor.POSTGRESQL, "INSERT INTO t (a) OVERRIDING SYSTEM VALUE\n\nVALUES (1)");
+        assertEquals(List.of("CREATE TABLE t (a int)", "DO $$ BEGIN NULL; END $$"),
+                split(SqlFlavor.POSTGRESQL, "CREATE TABLE t (a int)\n\nDO $$ BEGIN NULL; END $$"));
+    }
+
+    private static void assertWhole(SqlFlavor flavor, String one) {
+        assertEquals(List.of(one, "SELECT 9"), split(flavor, one + "\n\nSELECT 9"), flavor.name());
+    }
+
+    /** Senza punto e virgola SQL Server esegue tutto ciò che riceve: unire due istruzioni le fa partire insieme. */
+    @Test
+    void inSqlServerLaRigaVuotaTieneSeparateLeIstruzioniComplete() {
+        for (String first : List.of("SET NOCOUNT ON", "SET XACT_ABORT ON", "SET IDENTITY_INSERT t ON",
+                "ALTER DATABASE d SET ANSI_NULLS ON", "ALTER SEQUENCE s RESTART", "ALTER SCHEMA s TRANSFER dbo.t",
+                "ALTER AUTHORIZATION ON t TO u", "ALTER TABLE t DISABLE TRIGGER ALL", "UPDATE STATISTICS t",
+                "SELECT a, count(*) FROM t GROUP BY ALL a", "SELECT @on", "SELECT * FROM t", "EXEC p", "EXEC p @a = 1",
+                "IF @open = 1 DELETE FROM t WHERE id = 1", "INSERT INTO t DEFAULT VALUES", "TRUNCATE TABLE t",
+                "CREATE TABLE t (a int)", "MERGE INTO t USING u ON t.a = u.a WHEN MATCHED THEN DELETE")) {
+            for (String second : List.of("DELETE FROM t", "UPDATE t SET a = 1", "TRUNCATE TABLE t", "DROP TABLE t",
+                    "WITH c AS (SELECT 1 a) DELETE FROM c", "SET NOCOUNT ON", "SELECT 2", "EXEC p", "COMMIT",
+                    "IF 1 = 1 DELETE FROM t")) {
+                assertEquals(List.of(first, second), split(SqlFlavor.SQLSERVER, first + "\n\n" + second));
+            }
+        }
+    }
+
+    @Test
+    void inSqlServerUnaQueryTraParentesiDopoUnComandoStaASe() {
+        assertEquals(List.of("COMMIT", "(SELECT 1)"), split(SqlFlavor.SQLSERVER, "COMMIT\n\n(SELECT 1)"));
+        assertWhole(SqlFlavor.SQLSERVER, "INSERT INTO t\n\n(SELECT a FROM u)");
+        assertWhole(SqlFlavor.SQLSERVER, "DELETE FROM t WHERE id IN\n\n(SELECT a FROM u)");
+    }
+
+    @Test
+    void unDeleteConLaRigaVuotaPrimaDelWhereNonRisultaSenzaWhere() {
+        List<String> statements = split(SqlFlavor.POSTGRESQL, "DELETE FROM ordini\n\nWHERE id = 1");
+        assertEquals(1, statements.size());
+        assertEquals(StatementKind.DML, SqlClassifier.classify(statements.getFirst(), SqlFlavor.POSTGRESQL));
+    }
+
+    @Test
+    void inSqlServerLaRigaVuotaNonStaccaIlComandoDalSuoIf() {
+        for (String one : List.of("IF EXISTS (SELECT 1 FROM t)\n\nDELETE FROM t",
+                "IF @open = 1\n\nDELETE FROM t",
+                "IF @x = @start AND kill = 2\n\nTRUNCATE TABLE t",
+                "WHILE @close < 10\n\nDELETE TOP (1) FROM t",
+                "IF OBJECT_ID('t') IS NOT NULL\n\nDROP TABLE t",
+                "IF @@ROWCOUNT = 0\n\nPRINT 'a'\n\nELSE\n\nDELETE FROM t",
+                "DROP TABLE\n\nIF EXISTS t")) {
+            assertEquals(List.of(one, "SELECT 1"), split(SqlFlavor.SQLSERVER, one + "\n\nSELECT 1"));
+        }
+        assertEquals(List.of("SET IDENTITY_INSERT t ON", "INSERT INTO t (id) VALUES (1)", "EXEC p"),
+                split(SqlFlavor.SQLSERVER, "SET IDENTITY_INSERT t ON\n\nINSERT INTO t (id) VALUES (1)\n\nEXEC p"));
+        assertEquals(List.of("SELECT 1", "IF 1 = 1 DELETE FROM t"),
+                split(SqlFlavor.SQLSERVER, "SELECT 1\n\nIF 1 = 1 DELETE FROM t"));
+    }
+
+    @Test
+    void unaRigaVuotaStaccaSempreIComandiDelClient() {
+        assertEquals(List.of("@set a = 1", "SELECT 1", "@export f.csv\nDELETE FROM t\n\nWHERE id = 1", "SELECT 2"),
+                split(SqlFlavor.SQLITE, "@set a = 1\n\nSELECT 1\n\n@export f.csv\nDELETE FROM t\n\nWHERE id = 1"
+                        + "\n\nSELECT 2"));
+        assertEquals(List.of("SELECT * FROM t WHERE a =\n\n@p"),
+                split(SqlFlavor.SQLSERVER, "SELECT * FROM t WHERE a =\n\n@p"));
     }
 
     @Test

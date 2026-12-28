@@ -9,9 +9,10 @@ import java.util.Optional;
  * Divide uno script in istruzioni. Il punto e virgola chiude un'istruzione,
  * tranne dentro un blocco procedurale ({@code BEGIN ... END}, i corpi di
  * {@code CREATE FUNCTION/PROCEDURE/PACKAGE/TRIGGER}), che nel dialetto Oracle
- * si chiude con una riga che contiene solo {@code /}. Una riga vuota chiude
- * comunque un'istruzione non procedurale, come fanno i client più diffusi
- * quando si esegue «l'istruzione corrente».
+ * si chiude con una riga che contiene solo {@code /}. Fuori da
+ * un blocco la chiude anche una riga vuota, ma solo se dopo comincia un'altra
+ * istruzione ({@link BlankLine}): una riga vuota prima del {@code WHERE} non
+ * la spezza.
  *
  * <p>Nel dialetto a lotti di SQL Server una riga con il solo {@code GO} divide sempre, e un
  * {@code DECLARE} resta insieme alle istruzioni fino all'ultima che usa le sue variabili
@@ -115,14 +116,18 @@ public final class SqlScriptSplitter {
         boolean procedural = false;
         int depth = 0;
         List<String> head = new ArrayList<>(6);
+        BlankLine blank = new BlankLine(flavor, lexer, script);
         while (t.next()) {
             TokenType type = t.type();
             if (type == TokenType.WHITESPACE) {
-                if (start >= 0 && !procedural && blankLines(script, t.start(), t.end()) >= 1) {
+                if (start >= 0 && !procedural && blankLines(script, t.start(), t.end()) >= 1
+                        && blank.closes(t.end())) {
                     sink.statement(start, last);
                     start = -1;
                     head.clear();
                     depth = 0;
+                } else if (start >= 0) {
+                    blank.space(t.start(), t.end());
                 }
                 continue;
             }
@@ -157,8 +162,10 @@ public final class SqlScriptSplitter {
                     return;
                 }
                 start = t.start();
+                blank.reset();
             }
             last = t.end();
+            blank.token(type, t.start(), t.end());
             if (type == TokenType.KEYWORD || type == TokenType.IDENTIFIER) {
                 int length = t.end() - t.start();
                 if (head.size() >= 6 && (length < 3 || length > 5)) {

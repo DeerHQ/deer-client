@@ -934,6 +934,10 @@ se nombran sin esquema.
 | Ejecutar el script con cada resultado en una pestaña | Cmd+Alt+Mayús+Intro (Ctrl+Alt+Mayús+Intro) |
 | Detener la consulta en curso | El botón de detener, o **Editor SQL › Cancelar consulta** |
 
+Las sentencias se separan con punto y coma. También sirve una línea en blanco,
+si después empieza otra sentencia: una línea en blanco antes de `WHERE` no
+parte un `DELETE`.
+
 Si cinco segundos después de la cancelación la sentencia sigue en ejecución (el
 controlador o el servidor no la atienden), junto al botón de detener aparece
 «Cerrar la conexión…». Tras una confirmación cierra la conexión del editor y la

@@ -978,6 +978,10 @@ ohne Schema genannt werden.
 | Das Skript mit jedem Ergebnis in einem eigenen Tab auszuführen | Cmd+Alt+Umschalt+Eingabe (Strg+Alt+Umschalt+Eingabe) |
 | Die laufende Abfrage anzuhalten | Die Stopp-Schaltfläche oder **SQL-Editor › Abfrage abbrechen** |
 
+Anweisungen werden durch ein Semikolon getrennt. Auch eine Leerzeile genügt,
+wenn danach eine andere Anweisung beginnt: Eine Leerzeile vor `WHERE` teilt
+ein `DELETE` nicht.
+
 Läuft die Anweisung fünf Sekunden nach dem Abbruch immer noch (der Treiber
 oder der Server reagiert nicht darauf), erscheint neben der Stopp-Schaltfläche
 „Verbindung schließen…“. Nach einer Bestätigung wird die Verbindung des Editors

@@ -903,6 +903,10 @@ esquema.
 | Executar o script com cada resultado em uma aba | Cmd+Alt+Shift+Enter (Ctrl+Alt+Shift+Enter) |
 | Interromper a consulta em execução | O botão de parar, ou **Editor SQL › Cancelar consulta** |
 
+As instruções são separadas por ponto e vírgula. Uma linha em branco também
+serve, se depois começar outra instrução: uma linha em branco antes de `WHERE`
+não divide um `DELETE`.
+
 Se cinco segundos depois do cancelamento a instrução ainda estiver em execução
 (o driver ou o servidor não o atendem), ao lado do botão de parar aparece
 "Fechar a conexão…". Depois de uma confirmação, a conexão do editor é fechada e

@@ -888,6 +888,10 @@ objects named without a schema.
 | Run the script with each result in its own tab | Cmd+Alt+Shift+Enter (Ctrl+Alt+Shift+Enter) |
 | Stop the running query | The stop button, or **SQL Editor › Cancel query** |
 
+Statements are separated by a semicolon. A blank line works too, if another
+statement starts after it: a blank line before `WHERE` does not split a
+`DELETE`.
+
 If the statement is still running five seconds after the cancel request (the
 driver or the server is not listening to it), "Close connection…" appears next
 to the stop button. After a confirmation it closes the editor's connection and

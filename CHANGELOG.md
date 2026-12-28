@@ -3,7 +3,15 @@
 Il formato segue [Keep a Changelog](https://keepachangelog.com/it/1.1.0/);
 le versioni seguono il versionamento semantico.
 
-## [Non rilasciato] - 0.1.0
+## [Non rilasciato]
+
+### Corretto
+
+- Una riga vuota dentro un'istruzione non la spezza più: `DELETE FROM ordini`, una riga vuota e
+  `WHERE id = 1` sono un'istruzione sola. Due istruzioni separate da una riga vuota restano due,
+  anche senza il punto e virgola.
+
+## [0.1.0] - 2026-12-27
 
 ### Prima versione
 

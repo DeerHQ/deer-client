@@ -19,6 +19,11 @@ class ScriptModelTest {
         "INSERT INTO log (quando, testo) VALUES (1, 'x;y');\n",
         "SELECT a FROM t\n\nSELECT b FROM u;\n",
         "SELECT a FROM t\n \t\n",
+        "DELETE FROM t\n\nWHERE id = 1\n\n",
+        "UPDATE t\n\nSET a = 1\n\n-- nota\n\nWHERE id = 2\n\n",
+        "INSERT INTO t\n\nWITH x AS (SELECT 1)\n\nSELECT * FROM x\n\n",
+        "EXPLAIN\n\n",
+        "@export f.csv\n",
         "-- nota; con punto e virgola\n",
         "/* blocco; /* annidato */ ancora */ SELECT 'it''s' AS s FROM dual;\n",
         "CREATE FUNCTION f(p int) RETURNS int AS $$ SELECT q FROM t WHERE q = p; SELECT zz FROM u $$ LANGUAGE sql;\n",
@@ -52,7 +57,8 @@ class ScriptModelTest {
     private static final String[] PIECES = {";", "\n", "\n\n", "'", "$$", "/*", "*/", "-- x\n", " x", "(", ")", ",",
         " FROM t", "SELECT ", "\n/\n", "/", " / ", "BEGIN", "BEGIN ", " END", "END;", "CASE ", "\"", "$f$", "$", "`",
         "[", "]", "q'[", "]'", ":", "TRANSACTION", " WORK", "DECLARE ", "CREATE FUNCTION ", "CREATE ", " ", "\t",
-        "\r\n", "--", "-", "*", "E'", "x$"};
+        "\r\n", "--", "-", "*", "E'", "x$", "\n\nWITH ",
+        "\n\nSET ", " AS ", "\n\nDELETE ", "\n\n@set ", " UNION"};
 
     private static String script(Random r, int statements) {
         StringBuilder sb = new StringBuilder();

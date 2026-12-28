@@ -29,7 +29,6 @@ These packages are **not signed** with an Apple or Microsoft certificate, so the
 
 ## Known issues
 
-- **Blank lines end a statement.** In `DELETE FROM orders`, a blank line, then `WHERE id = 1`, the editor sees two statements, and the first one has no `WHERE`. The app asks for confirmation before it runs a `DELETE` or `UPDATE` without `WHERE`: read it, and do not leave blank lines inside a statement.
 - **MySQL and MariaDB triggers and procedures that contain `END IF`** are cut at that point, so they cannot be created from the editor.
 
 ## Disclaimer

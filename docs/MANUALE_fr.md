@@ -971,6 +971,10 @@ objets nommés sans schéma.
 | Exécuter le script avec chaque résultat dans un onglet | Cmd+Alt+Maj+Entrée (Ctrl+Alt+Maj+Entrée) |
 | Arrêter la requête en cours | Le bouton d'arrêt, ou **Éditeur SQL › Annuler la requête** |
 
+Les instructions sont séparées par un point-virgule. Une ligne vide suffit
+aussi, si une autre instruction commence après : une ligne vide avant `WHERE`
+ne coupe pas un `DELETE`.
+
 Si, cinq secondes après l'annulation, l'instruction s'exécute encore (le pilote
 ou le serveur n'en tient pas compte), « Fermer la connexion… » apparaît à côté
 du bouton d'arrêt. Après une confirmation, la connexion de l'éditeur est fermée

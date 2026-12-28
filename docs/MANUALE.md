@@ -826,6 +826,10 @@ schema.
 | Eseguire lo script con ogni risultato in una scheda | Cmd+Alt+Maiusc+Invio (Ctrl+Alt+Maiusc+Invio) |
 | Fermare la query in corso | Il pulsante di stop, o **Editor SQL › Annulla la query** |
 
+Le istruzioni si separano con il punto e virgola. Vale anche una riga vuota,
+se dopo comincia un'altra istruzione: una riga vuota prima del `WHERE` non
+spezza un `DELETE`.
+
 Se cinque secondi dopo l'annullamento l'istruzione gira ancora (il driver o il
 server non lo ascoltano), accanto al pulsante di stop compare «Chiudi la
 connessione…». Dopo una conferma chiude la connessione dell'editor e la
