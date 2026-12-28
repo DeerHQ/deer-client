@@ -1,4 +1,9 @@
-First preview of **Deer Client**, a desktop client for the databases you work with. Java is included: there is nothing else to install.
+Preview of **Deer Client**, a desktop client for the databases you work with. Java is included: there is nothing else to install.
+
+## What changed in 0.1.1
+
+- **A blank line inside a statement no longer splits it.** `DELETE FROM orders`, a blank line, then `WHERE id = 1` is now one statement. In 0.1.0 it was two, and the first one had no `WHERE`: if you use 0.1.0, please update.
+- Two statements separated by a blank line are still two, even without a semicolon.
 
 > [!IMPORTANT]
 > **This is an MVP, not a finished product.** We are sharing it early so that people can help us test it. Expect bugs, use it on test databases, not in production, and [tell us what you find](https://github.com/DeerHQ/deer-client/issues).
