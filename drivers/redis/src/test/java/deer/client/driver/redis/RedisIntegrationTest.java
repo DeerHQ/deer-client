@@ -11,13 +11,20 @@ import deer.client.db.nosql.KeyType;
 import deer.client.db.nosql.KeyValue;
 import deer.client.db.nosql.KeyValueStore;
 import deer.client.db.nosql.ScanPage;
+import java.nio.charset.StandardCharsets;
+import java.util.Arrays;
 import java.util.HashSet;
+import java.util.HexFormat;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
+import redis.clients.jedis.CommandArguments;
+import redis.clients.jedis.Connection;
+import redis.clients.jedis.HostAndPort;
+import redis.clients.jedis.Protocol;
 
 /**
  * Su un Redis vero, usa e getta: gira solo con {@code DEER_TEST_REDIS_URL}
@@ -94,6 +101,86 @@ class RedisIntegrationTest {
                     }
                     cursor = page.cursor();
                 } while (!page.done());
+            }
+        }
+    }
+
+    @Test
+    void distingueINomiBinariDaiNomiTestuali() throws Exception {
+        ConnectionProfile profile = RedisPluginTest.profile("", 0, "", System.getenv("DEER_TEST_REDIS_URL"));
+        RedisPlugin.Target target = RedisPlugin.target(profile);
+        String pw = System.getenv("DEER_TEST_REDIS_PASSWORD");
+        String key = "deer-test:" + UUID.randomUUID();
+        byte[] binaryField = {(byte) 0xff};
+        String textField = "\ufffd";
+        String keyPrefix = key + ":k:";
+        String textKey = keyPrefix + textField;
+        byte[] prefix = keyPrefix.getBytes(StandardCharsets.UTF_8);
+        byte[] binaryKey = Arrays.copyOf(prefix, prefix.length + 1);
+        binaryKey[prefix.length] = binaryField[0];
+        try (Secret secret = Secret.of(pw == null ? "" : pw);
+                Connection raw = new Connection(new HostAndPort(target.host(), target.port()),
+                        RedisPlugin.config(target, secret, 5_000));
+                KeyValueStore store = (KeyValueStore) new RedisPlugin().open(profile, secret)) {
+            try {
+                store.apply(new KeyEdit.HashPut(key, textField, "testuale"));
+                raw.executeCommand(new CommandArguments(Protocol.Command.HSET).add(key).add(binaryField).add("binario"));
+                KeyValue.Hash hash = (KeyValue.Hash) store.read(key, 10);
+                assertEquals(2, hash.total());
+                assertEquals("testuale", hash.fields().get(textField));
+                assertEquals(Map.of("ff", "binario"), hash.binaryFields());
+                assertTrue(hash.lossy().isEmpty());
+
+                store.apply(new KeyEdit.SetText(textKey, "testuale"));
+                raw.executeCommand(new CommandArguments(Protocol.Command.SET).add(binaryKey).add("binario"));
+                Set<String> textKeys = new HashSet<>();
+                Set<String> binaryKeys = new HashSet<>();
+                String cursor = "";
+                ScanPage page;
+                do {
+                    page = store.scan(keyPrefix + "*", cursor, 100);
+                    textKeys.addAll(page.keys());
+                    binaryKeys.addAll(page.binaryKeys());
+                    cursor = page.cursor();
+                } while (!page.done());
+                assertEquals(Set.of(textKey), textKeys);
+                assertEquals(Set.of(HexFormat.of().formatHex(binaryKey)), binaryKeys);
+
+                store.apply(new KeyEdit.HashRemove(key, textField));
+                KeyValue.Hash remaining = (KeyValue.Hash) store.read(key, 10);
+                assertTrue(remaining.fields().isEmpty());
+                assertEquals(Map.of("ff", "binario"), remaining.binaryFields());
+            } finally {
+                store.apply(new KeyEdit.Delete(key));
+                store.apply(new KeyEdit.Delete(textKey));
+                raw.executeCommand(new CommandArguments(Protocol.Command.DEL).add(binaryKey));
+            }
+        }
+    }
+
+    /** Un campo con byte non testuali si riconosce, letto intero o a scansione. */
+    @Test
+    void unCampoHashBinarioSiRiconosceSuUnServerVero() throws Exception {
+        ConnectionProfile profile = RedisPluginTest.profile("", 0, "", System.getenv("DEER_TEST_REDIS_URL"));
+        RedisPlugin.Target target = RedisPlugin.target(profile);
+        String pw = System.getenv("DEER_TEST_REDIS_PASSWORD");
+        String key = "deer-test:" + UUID.randomUUID();
+        try (Secret secret = Secret.of(pw == null ? "" : pw);
+                Connection raw = new Connection(new HostAndPort(target.host(), target.port()),
+                        RedisPlugin.config(target, secret, 5_000));
+                KeyValueStore s = (KeyValueStore) new RedisPlugin().open(profile, secret)) {
+            try {
+                raw.executeCommand(new CommandArguments(Protocol.Command.HSET).add(key).add("foto")
+                        .add(new byte[] {65, (byte) 0xff, 66}));
+                s.apply(new KeyEdit.HashPut(key, "nome", "Zoë"));
+                KeyValue.Hash h = (KeyValue.Hash) s.read(key, 100);
+                assertEquals(Set.of("foto"), h.lossy());
+                assertEquals("Zoë", h.fields().get("nome"));
+                s.apply(new KeyEdit.HashPut(key, "altro", "x"));
+                KeyValue.Hash scanned = (KeyValue.Hash) s.read(key, 2);
+                assertEquals(scanned.fields().containsKey("foto"), scanned.lossy().contains("foto"));
+            } finally {
+                s.apply(new KeyEdit.Delete(key));
             }
         }
     }

@@ -35,6 +35,11 @@ public interface DdlDialect {
     /** {@code DROP TABLE}. */
     List<String> dropTable(TableRef table);
 
+    /** Vero se {@code DROP TABLE} può applicare alle tabelle collegate le azioni {@code ON DELETE}. */
+    default boolean dropTableAppliesDeleteActions() {
+        return false;
+    }
+
     /** Rinomina la tabella, nello stesso schema. */
     List<String> renameTable(TableRef table, String newName);
 
@@ -59,6 +64,11 @@ public interface DdlDialect {
 
     /** Toglie la chiave primaria. */
     List<String> dropPrimaryKey(TableRef table);
+
+    /** Toglie la chiave primaria con il nome del vincolo, se noto. */
+    default List<String> dropPrimaryKey(TableRef table, String constraintName) {
+        return dropPrimaryKey(table);
+    }
 
     /**
      * Vero se le istruzioni fanno generare al database il valore di {@code after}, o smettere di farlo, come dice

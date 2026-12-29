@@ -133,7 +133,7 @@ public final class JoinPathDialog {
             }
         });
         paths.getSelectionModel().selectedItemProperty().addListener((o, a, p) -> sql.setText(p == null ? ""
-                : JoinSql.select(p, k -> session.plugin().qualified(k.node()), session.plugin()::quoteIdentifier)));
+                : JoinSql.select(p, session.plugin())));
         sql.setEditable(false);
         sql.getStyleClass().add("code-area");
         sql.setPrefRowCount(10);

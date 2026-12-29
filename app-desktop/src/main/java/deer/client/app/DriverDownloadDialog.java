@@ -3,6 +3,7 @@ package deer.client.app;
 import deer.client.app.ui.ActiveWindow;
 import deer.client.db.DatabasePlugin;
 import deer.client.db.MavenArtifact;
+import java.text.NumberFormat;
 import java.util.concurrent.atomic.AtomicReference;
 import javafx.concurrent.Task;
 import javafx.scene.control.Alert;
@@ -20,10 +21,16 @@ import javafx.stage.Stage;
 public final class DriverDownloadDialog {
     private DriverDownloadDialog() {}
 
+    /** Il testo del consenso, usato anche per scaricare di nuovo dalla gestione driver. */
+    public static String consentText(DatabasePlugin plugin, MavenArtifact artifact) {
+        NumberFormat sizeFormat = NumberFormat.getNumberInstance(I18n.locale());
+        sizeFormat.setMaximumFractionDigits(1);
+        return I18n.t("driver.consent", PluginNames.of(plugin), artifact.coordinates(), artifact.license(),
+                artifact.licenseUrl(), sizeFormat.format(artifact.size() / (1024.0 * 1024)));
+    }
+
     public static boolean run(AppContext app, DatabasePlugin plugin, MavenArtifact artifact) {
-        String text = I18n.t("driver.consent", PluginNames.of(plugin), artifact.coordinates(), artifact.license(),
-                artifact.licenseUrl(), artifact.size() / (1024 * 1024));
-        if (!Fx.confirm(I18n.t("driver.title", PluginNames.of(plugin)), text)) {
+        if (!Fx.confirm(I18n.t("driver.title", PluginNames.of(plugin)), consentText(plugin, artifact))) {
             return false;
         }
         ProgressBar bar = new ProgressBar(0);

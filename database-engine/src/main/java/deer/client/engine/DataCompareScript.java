@@ -7,9 +7,11 @@ import deer.client.db.MetaNode;
 import deer.client.db.SqlComment;
 import deer.client.db.TableInfo;
 import deer.client.engine.DataCompare.Difference;
+import java.math.BigDecimal;
 import java.sql.Types;
 import java.time.temporal.Temporal;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
@@ -61,18 +63,21 @@ public final class DataCompareScript {
         List<String> inserts = new ArrayList<>();
         String name = target.qualified(info.table());
         List<String> cols = result.rightColumns();
-        List<Integer> types = result.rightTypes();
+        // Con tipi dinamici il metadato JDBC può descrivere solo la prima riga del risultato.
+        List<Integer> types = target.columnTypesBind() ? result.rightTypes()
+                : Collections.nCopies(cols.size(), Types.OTHER);
+        List<ColumnDef> columns = cols.stream().map(c -> info.column(c).orElse(null)).toList();
         Set<Integer> computed = computed(result, info);
         List<Integer> written = IntStream.range(0, cols.size()).filter(i -> !computed.contains(i)).boxed().toList();
         String insert = "INSERT INTO " + name + " (" + String.join(", ", written.stream()
                 .map(i -> target.quoteIdentifier(cols.get(i))).toList()) + ")" + target.explicitValuesClause(
                         written.stream().flatMap(i -> info.column(cols.get(i)).stream()).toList()) + " VALUES (";
-        for (Difference d : fitted(result, target, info)) {
+        for (Difference d : fitted(result, target, columns)) {
             LongBinaries.Statement binaries = new LongBinaries.Statement(target.longBinaries(),
                     b -> target.valueLiteral(b, Types.VARBINARY));
             switch (d.kind()) {
                 case ONLY_RIGHT -> deletes.add(form.apply(binaries,
-                        "DELETE FROM " + name + " WHERE " + where(result, d.right(), target)));
+                        "DELETE FROM " + name + " WHERE " + where(result, d.right(), types, target)));
                 case DIFFERENT -> {
                     List<String> set = new ArrayList<>();
                     for (int i : d.changed()) {
@@ -80,17 +85,17 @@ public final class DataCompareScript {
                             continue;
                         }
                         set.add(target.quoteIdentifier(cols.get(i)) + " = "
-                                + literal(d.left().get(i), types.get(i), target, binaries));
+                                + literal(d.left().get(i), types.get(i), columns.get(i), target, binaries));
                     }
                     if (!set.isEmpty()) {
                         updates.add(form.apply(binaries, "UPDATE " + name + " SET " + String.join(", ", set)
-                                + " WHERE " + where(result, d.right(), target)));
+                                + " WHERE " + where(result, d.right(), types, target)));
                     }
                 }
                 case ONLY_LEFT -> {
                     List<String> values = new ArrayList<>();
                     for (int i : written) {
-                        values.add(literal(d.left().get(i), types.get(i), target, binaries));
+                        values.add(literal(d.left().get(i), types.get(i), columns.get(i), target, binaries));
                     }
                     inserts.add(form.apply(binaries, insert + String.join(", ", values) + ")"));
                 }
@@ -106,8 +111,7 @@ public final class DataCompareScript {
      * Le differenze con date e ore nella forma delle colonne di destra: uno scostamento dal fuso in una colonna che
      * non lo tiene sarebbe un errore, o un'altra ora.
      */
-    private static List<Difference> fitted(DataCompare.Result result, DatabasePlugin target, TableInfo info) {
-        List<ColumnDef> columns = result.rightColumns().stream().map(c -> info.column(c).orElse(null)).toList();
+    private static List<Difference> fitted(DataCompare.Result result, DatabasePlugin target, List<ColumnDef> columns) {
         return result.differences().stream().map(d -> new Difference(d.kind(), d.key(),
                 fitted(d.left(), columns, target), fitted(d.right(), columns, target), d.changed())).toList();
     }
@@ -230,17 +234,28 @@ public final class DataCompareScript {
         return sb.toString();
     }
 
-    private static String literal(Object value, int jdbcType, DatabasePlugin target, LongBinaries.Statement binaries) {
+    private static String literal(Object value, int jdbcType, ColumnDef column, DatabasePlugin target,
+            LongBinaries.Statement binaries) {
+        // Il tipo JDBC BIT può indicare sia un booleano sia una stringa di bit.
+        boolean logical = jdbcType == Types.BOOLEAN || jdbcType == Types.BIT && column != null
+                && ("bool".equalsIgnoreCase(column.typeName()) || "boolean".equalsIgnoreCase(column.typeName()));
+        if (logical && value instanceof Number && !target.typesValues() && !target.booleanIsInteger()) {
+            BigDecimal number = DataCompare.number(value);
+            if (number != null && (number.signum() == 0 || number.compareTo(BigDecimal.ONE) == 0)) {
+                value = number.signum() != 0;
+            }
+        }
         return value instanceof byte[] b && target.longBinaries().tooLong(b) ? binaries.literal(b)
                 : target.shownLiteral(value, jdbcType);
     }
 
-    private static String where(DataCompare.Result result, List<Object> row, DatabasePlugin target) {
+    private static String where(DataCompare.Result result, List<Object> row, List<Integer> types,
+            DatabasePlugin target) {
         List<String> parts = new ArrayList<>();
         for (int k : result.keyColumns()) {
             Object v = row.get(k);
             String col = target.quoteIdentifier(result.rightColumns().get(k));
-            parts.add(v == null ? col + " IS NULL" : col + " = " + target.shownLiteral(v, result.rightTypes().get(k)));
+            parts.add(v == null ? col + " IS NULL" : col + " = " + target.shownLiteral(v, types.get(k)));
         }
         return String.join(" AND ", parts);
     }

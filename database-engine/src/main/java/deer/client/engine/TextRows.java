@@ -8,10 +8,17 @@ import java.util.List;
  *
  * @param columns nomi delle colonne
  * @param rows righe, un valore per colonna; {@code null} per NULL
+ * @param types il tipo JDBC di ogni colonna, da {@link java.sql.Types}; vuoto se non si sa
  */
-public record TextRows(List<String> columns, List<List<String>> rows) {
+public record TextRows(List<String> columns, List<List<String>> rows, List<Integer> types) {
     public TextRows {
         columns = List.copyOf(columns);
         rows = List.copyOf(rows);
+        types = List.copyOf(types);
+    }
+
+    /** Righe di cui non si sa il tipo delle colonne. */
+    public TextRows(List<String> columns, List<List<String>> rows) {
+        this(columns, rows, List.of());
     }
 }

@@ -30,6 +30,7 @@ public interface KeySource {
      */
     static KeySource of(DatabaseSession session, List<VirtualKey> virtualKeys) {
         List<VirtualKey> keys = List.copyOf(virtualKeys);
+        boolean caseSensitive = session.plugin().namesDifferByCase();
         Map<TableId, TableInfo> tables = new HashMap<>();
         Map<TableId, List<ReferenceDef>> refs = new HashMap<>();
         return new KeySource() {
@@ -37,7 +38,8 @@ public interface KeySource {
             public synchronized TableInfo table(TableId id) throws DatabaseException {
                 TableInfo known = tables.get(id);
                 if (known == null) {
-                    known = VirtualKeyStore.withVirtualKeys(join(session.metadata().tableInfo(id.node())), keys);
+                    known = VirtualKeyStore.withVirtualKeys(join(session.metadata().tableInfo(id.node())),
+                            keys, caseSensitive);
                     tables.put(id, known);
                 }
                 return known;
@@ -48,7 +50,7 @@ public interface KeySource {
                 List<ReferenceDef> known = refs.get(id);
                 if (known == null) {
                     known = VirtualKeyStore.withVirtualReferences(join(session.metadata().references(id.node())),
-                            id.schema(), id.name(), keys);
+                            id.schema(), id.name(), keys, caseSensitive);
                     refs.put(id, known);
                 }
                 return known;

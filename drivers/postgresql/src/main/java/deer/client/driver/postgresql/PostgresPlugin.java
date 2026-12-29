@@ -4,18 +4,26 @@ import deer.client.db.ControlCharacters;
 import deer.client.db.DbText;
 import deer.client.db.SqlFunctionText;
 import deer.client.core.ConnectionProfile;
+import deer.client.core.Explanation;
 import deer.client.db.ColumnDef;
 import deer.client.db.DatabasePlugin;
 import deer.client.db.DdlWriter;
+import deer.client.db.DependencyDef;
 import deer.client.db.DriverSource;
+import deer.client.db.GrantDef;
 import deer.client.db.IndexDef;
 import deer.client.db.IndexRows;
 import deer.client.db.JdbcMetadata;
+import deer.client.db.JdbcObjects;
 import deer.client.db.MetaKind;
 import deer.client.db.MetaNode;
 import deer.client.db.ObjectFolder;
+import deer.client.db.SqlComment;
 import deer.client.db.TableInfo;
+import deer.client.db.ViewColumnUsage;
 import deer.client.sql.SqlFlavor;
+import deer.client.sql.SqlLexer;
+import deer.client.sql.TokenType;
 import java.io.IOException;
 import java.io.InputStream;
 import java.net.URLEncoder;
@@ -34,12 +42,21 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 /**
  * PostgreSQL, e i motori che ne parlano il protocollo. Non è {@code final}: {@link CockroachPlugin} ne eredita il
  * driver e il dialetto e cambia ciò che in CockroachDB è diverso.
  */
 public class PostgresPlugin implements DatabasePlugin {
+    private static final Pattern NUMERIC_TYPE = Pattern.compile(
+            "(?i)(?:numeric|decimal|dec)(?:\\s*\\(\\s*(\\d{1,4})\\s*(?:,\\s*([+-]?\\d{1,4})\\s*)?\\))?");
+    private static final Pattern BIT_TYPE = Pattern.compile("(?i)(?:bit(?:\\s+varying)?|varbit)(?:\\s*\\(\\d+\\))?");
+    private static final Pattern DUMP_VERSION_DETAIL = Pattern.compile(
+            "^pg_dump(?:\\.exe)?: (?:detail: )?server version: "
+                    + "(?<server>(?<serverMajor>\\d{1,3})(?:\\.\\d+)*)(?:\\s[^;]*)?; "
+                    + "pg_dump version: (?<tool>(?<toolMajor>\\d{1,3})(?:\\.\\d+)*)(?:\\s.*)?$");
 
     @Override
     public boolean startupDmlInTransaction() {
@@ -134,6 +151,27 @@ public class PostgresPlugin implements DatabasePlugin {
         return new DriverSource.Bundled("org.postgresql.Driver");
     }
 
+    /** pgJDBC usa {@code ??} per un punto interrogativo SQL fuori da stringhe, identificatori e commenti. */
+    @Override
+    public String escapeJdbcOperators(String sql) {
+        if (sql.indexOf('?') < 0) {
+            return sql;
+        }
+        var tokens = new SqlLexer(flavor()).cursor(sql, 0);
+        StringBuilder escaped = new StringBuilder(sql.length());
+        int copied = 0;
+        while (tokens.next()) {
+            int start = tokens.start();
+            if (start >= copied && tokens.type() == TokenType.PARAMETER && sql.charAt(start) == '?') {
+                int end = tokens.end();
+                escaped.append(sql, copied, end).append('?');
+                // Un filtro già scritto per pgJDBC può contenere la coppia di escape.
+                copied = end < sql.length() && sql.charAt(end) == '?' ? end + 1 : end;
+            }
+        }
+        return escaped.append(sql, copied, sql.length()).toString();
+    }
+
     @Override
     public java.util.Properties connectionProperties(deer.client.core.ConnectionProfile profile, char[] password) {
         java.util.Properties props = DatabasePlugin.super.connectionProperties(profile, password);
@@ -187,9 +225,9 @@ public class PostgresPlugin implements DatabasePlugin {
 
     @Override
     public boolean isSystemSchema(String schema) {
-        String s = schema.toLowerCase(Locale.ROOT);
-        return s.equals("information_schema") || s.equals("pg_catalog") || s.startsWith("pg_toast")
-                || s.startsWith("pg_temp");
+        // I metadati restituiscono il nome effettivo, anche per gli schemi creati tra virgolette.
+        return schema.equals("information_schema") || schema.equals("pg_catalog") || schema.startsWith("pg_toast")
+                || schema.startsWith("pg_temp");
     }
 
     @Override
@@ -197,17 +235,87 @@ public class PostgresPlugin implements DatabasePlugin {
         return List.of(
                 new ObjectFolder(MetaKind.MATERIALIZED_VIEW, DbText.MATERIALIZED_VIEWS.text(),
                         "SELECT matviewname, '' FROM pg_matviews WHERE schemaname = ? ORDER BY 1"),
-                new ObjectFolder(MetaKind.SEQUENCE, DbText.SEQUENCES.text(),
-                        "SELECT sequence_name, data_type FROM information_schema.sequences WHERE sequence_schema = ? ORDER BY 1"),
+                new ObjectFolder(MetaKind.SEQUENCE, DbText.SEQUENCES.text(), """
+                        SELECT c.relname, pg_catalog.format_type(s.seqtypid, NULL)
+                        FROM pg_catalog.pg_sequence s
+                        JOIN pg_catalog.pg_class c ON c.oid = s.seqrelid
+                        JOIN pg_catalog.pg_namespace n ON n.oid = c.relnamespace
+                        WHERE n.nspname = ?
+                          AND NOT pg_catalog.pg_is_other_temp_schema(n.oid)
+                          AND CASE WHEN c.relkind = 'S' THEN
+                                pg_catalog.pg_has_role(c.relowner, 'USAGE')
+                                OR pg_catalog.has_sequence_privilege(c.oid, 'SELECT, UPDATE, USAGE')
+                              ELSE FALSE END
+                        ORDER BY 1
+                        """),
                 new ObjectFolder(MetaKind.TRIGGER, DbText.TRIGGERS.text(),
                         "SELECT DISTINCT trigger_name, event_object_table FROM information_schema.triggers "
                                 + "WHERE trigger_schema = ? ORDER BY 1"),
                 new ObjectFolder(MetaKind.TYPE, DbText.TYPES.text(), PostgresTypes.FOLDER_SQL));
     }
 
+    /** pgJDBC usa nome e OID per {@code SPECIFIC_NAME}, distinto per ogni sovraccarico. */
+    @Override
+    public Map<String, String> functionSignatures(Connection connection, String schema) throws SQLException {
+        if (!id().equals("postgresql")) {
+            return Map.of();
+        }
+        Map<String, String> signatures = new HashMap<>();
+        try (PreparedStatement ps = connection.prepareStatement("""
+                SELECT p.proname || '_' || p.oid, pg_catalog.pg_get_function_identity_arguments(p.oid)
+                FROM pg_catalog.pg_proc p JOIN pg_catalog.pg_namespace n ON n.oid = p.pronamespace
+                WHERE n.nspname = COALESCE(?, n.nspname)
+                """)) {
+            ps.setString(1, schema);
+            try (ResultSet rs = ps.executeQuery()) {
+                while (rs.next()) {
+                    signatures.put(rs.getString(1), "(" + rs.getString(2) + ")");
+                }
+            }
+        } catch (SQLException e) {
+            if (UNDEFINED_FUNCTION.equals(e.getSQLState()) || "42P01".equals(e.getSQLState())) {
+                return Map.of();
+            }
+            throw e;
+        }
+        return signatures;
+    }
+
     @Override
     public List<IndexDef> indexes(Connection connection, MetaNode table) throws SQLException {
         return IndexRows.read(connection, table, () -> PostgresIndexes.read(this, connection, table));
+    }
+
+    /** Da PostgreSQL 17 il catalogo riconosce MAINTAIN, che pgjdbc legge come UNKNOWN. */
+    @Override
+    public List<GrantDef> grants(Connection connection, MetaNode table) throws SQLException {
+        if (!id().equals("postgresql") || connection.getMetaData().getDatabaseMajorVersion() < 17) {
+            return DatabasePlugin.super.grants(connection, table);
+        }
+        try (PreparedStatement ps = connection.prepareStatement("""
+                SELECT CASE WHEN a.grantee = 0 THEN 'PUBLIC' ELSE pg_catalog.pg_get_userbyid(a.grantee) END,
+                       a.privilege_type, pg_catalog.pg_get_userbyid(a.grantor),
+                       a.is_grantable OR a.grantee = c.relowner
+                FROM pg_catalog.pg_class c
+                JOIN pg_catalog.pg_namespace n ON n.oid = c.relnamespace
+                CROSS JOIN LATERAL pg_catalog.aclexplode(
+                    COALESCE(c.relacl, pg_catalog.acldefault('r', c.relowner))) a
+                WHERE pg_catalog.current_database() = COALESCE(?, pg_catalog.current_database())
+                  AND n.nspname = COALESCE(?, n.nspname) AND c.relname = ?
+                  AND c.relkind IN ('r', 'p', 'v', 'm', 'f')
+                ORDER BY n.nspname, a.privilege_type, 1, 3
+                """)) {
+            ps.setString(1, table.catalog());
+            ps.setString(2, table.schema());
+            ps.setString(3, table.name());
+            List<GrantDef> grants = new ArrayList<>();
+            try (ResultSet rs = ps.executeQuery()) {
+                while (rs.next()) {
+                    grants.add(new GrantDef(rs.getString(1), rs.getString(2), rs.getString(3), rs.getBoolean(4)));
+                }
+            }
+            return List.copyOf(grants);
+        }
     }
 
     /**
@@ -231,6 +339,15 @@ public class PostgresPlugin implements DatabasePlugin {
         }
         MetaNode on = new MetaNode(MetaKind.TABLE, table, node.catalog(), node.schema(), null, null, "", false);
         return "DROP TRIGGER " + quoteIdentifier(node.name()) + " ON " + qualified(on) + end;
+    }
+
+    /** Le tabelle collegate da chiavi esterne vanno elencate nella stessa istruzione. */
+    @Override
+    public String truncateTablesSql(List<MetaNode> tables) {
+        if (tables.size() < 2 || !id().equals("postgresql")) {
+            return DatabasePlugin.super.truncateTablesSql(tables);
+        }
+        return "TRUNCATE TABLE " + String.join(", ", tables.stream().map(this::qualified).toList()) + ";";
     }
 
     /** Ruoli, privilegi, manutenzione, partizioni, estensioni, replica logica e statistiche. */
@@ -296,6 +413,21 @@ public class PostgresPlugin implements DatabasePlugin {
                 column.defaultValue(), column.autoIncrement(), column.comment(), column.ordinal());
     }
 
+    /** Fissa la scala negativa nel tipo SQL prima che passi per il progettista o per il DDL generico. */
+    static ColumnDef numericTypeForDdl(ColumnDef column) {
+        if (!column.typeName().equalsIgnoreCase("numeric") || column.size() <= 0 || column.size() > 1000) {
+            return column;
+        }
+        int scale = signedScale(column).scale();
+        if (scale >= 0) {
+            return column;
+        }
+        String type = "numeric(" + column.size() + "," + scale + ")";
+        return new ColumnDef(column.name(), type, column.jdbcType(), column.size(), scale, column.nullable(),
+                column.defaultValue(), column.autoIncrement(), column.comment(), column.ordinal(), column.generated(),
+                column.generation());
+    }
+
     @Override
     public boolean exactTemporalText() {
         return true;
@@ -305,6 +437,11 @@ public class PostgresPlugin implements DatabasePlugin {
     @Override
     public List<TableInfo> comparableTables(Connection connection, List<TableInfo> tables) throws SQLException {
         return PostgresGeneration.read(connection, tables);
+    }
+
+    @Override
+    public boolean modelsColumnGeneration() {
+        return true;
     }
 
     @Override
@@ -357,16 +494,29 @@ public class PostgresPlugin implements DatabasePlugin {
 
     @Override
     public String alterColumnSql(MetaNode table, ColumnDef before, ColumnDef after) {
-        ColumnDef current = before;
-        ColumnDef wanted = after;
+        ColumnDef current = numericTypeForDdl(before);
+        ColumnDef wanted = numericTypeForDdl(after);
         if (!after.autoIncrement() || PostgresGeneration.becomesIdentity(after)) {
-            current = PostgresGeneration.withAutoIncrement(before);
-            wanted = PostgresGeneration.withoutSequence(before, PostgresGeneration.withAutoIncrement(after));
+            wanted = PostgresGeneration.withoutSequence(current, PostgresGeneration.withAutoIncrement(wanted));
+            current = PostgresGeneration.withAutoIncrement(current);
         }
-        return current.generation().isEmpty() && wanted.generation().isEmpty() && !writesComputed(current)
+        String sql = current.generation().isEmpty() && wanted.generation().isEmpty() && !writesComputed(current)
                 && !writesComputed(wanted)
                 ? DatabasePlugin.super.alterColumnSql(table, current, wanted)
                 : PostgresGeneration.alterColumn(this, table, current, wanted);
+        return !sql.isBlank() && reducesNumericScale(current, wanted)
+                ? SqlComment.of(PgProblem.NUMERIC_SCALE_REDUCTION, wanted.name()) + "\n" + sql : sql;
+    }
+
+    private static boolean reducesNumericScale(ColumnDef current, ColumnDef wanted) {
+        Matcher from = NUMERIC_TYPE.matcher(DdlWriter.typeOf(current).strip());
+        Matcher to = NUMERIC_TYPE.matcher(DdlWriter.typeOf(wanted).strip());
+        return from.matches() && to.matches() && to.group(1) != null
+                && (from.group(1) == null || declaredScale(from) > declaredScale(to));
+    }
+
+    private static int declaredScale(Matcher numeric) {
+        return numeric.group(2) == null ? 0 : Integer.parseInt(numeric.group(2));
     }
 
     /** L'{@code alterColumnSql} predefinito, senza guardare come si genera il valore. */
@@ -403,7 +553,7 @@ public class PostgresPlugin implements DatabasePlugin {
                             + "WHERE n.nspname = ? AND p.proname = ? AND p.prokind <> 'a' ORDER BY p.oid",
                     "\n\n", schema, node.name());
             case TRIGGER -> joined(connection,
-                    "SELECT pg_get_triggerdef(t.oid, true) || ';' FROM pg_trigger t "
+                    "SELECT pg_get_triggerdef(t.oid, true) || ';'" + triggerState("'O'") + " FROM pg_trigger t "
                             + "JOIN pg_class c ON c.oid = t.tgrelid JOIN pg_namespace n ON n.oid = c.relnamespace "
                             + "WHERE n.nspname = ? AND t.tgname = ? AND NOT t.tgisinternal "
                             + "AND c.relname = coalesce(?, c.relname) ORDER BY c.relname",
@@ -416,6 +566,18 @@ public class PostgresPlugin implements DatabasePlugin {
             default -> "";
         };
         return ddl.isBlank() ? DdlWriter.unavailable(node) : ddl.strip() + "\n";
+    }
+
+    /**
+     * L'istruzione che rimette lo stato di un trigger, da accodare a {@code pg_get_triggerdef}, che non lo dice: senza,
+     * un trigger disattivato si ricrea attivo. Vuota se lo stato è {@code born}, quello con cui nasce. Le
+     * tabelle si chiamano {@code t} (pg_trigger), {@code c} (pg_class) e {@code n} (pg_namespace).
+     */
+    private static String triggerState(String born) {
+        return " || CASE WHEN t.tgenabled = " + born + " THEN '' ELSE E'\\nALTER TABLE ' || quote_ident(n.nspname) || '.' "
+                + "|| quote_ident(c.relname) || CASE t.tgenabled WHEN 'D' THEN ' DISABLE' "
+                + "WHEN 'R' THEN ' ENABLE REPLICA' WHEN 'A' THEN ' ENABLE ALWAYS' ELSE ' ENABLE' END "
+                + "|| ' TRIGGER ' || quote_ident(t.tgname) || ';' END";
     }
 
     /**
@@ -695,15 +857,25 @@ public class PostgresPlugin implements DatabasePlugin {
                 }
             }
         }
-        try (PreparedStatement ps = c.prepareStatement("SELECT conname, pg_get_constraintdef(oid, true) "
-                + "FROM pg_constraint WHERE conrelid = ?::oid AND contype IN ('p', 'u', 'c', 'f', 'x') "
+        // Una chiave esterna autoreferenziale aspetta l'indice unico se questo nasce fuori dal CREATE TABLE.
+        List<String> afterIndexes = new ArrayList<>();
+        String needsIndex = postgres ? "f.contype = 'f' AND f.confrelid = f.conrelid AND f.conindid <> 0 "
+                + "AND NOT EXISTS (SELECT 1 FROM pg_constraint k WHERE k.conindid = f.conindid "
+                + "AND k.conrelid = f.conrelid AND k.contype IN ('p', 'u', 'x'))" : "false";
+        try (PreparedStatement ps = c.prepareStatement("SELECT conname, pg_get_constraintdef(oid, true), "
+                + needsIndex + " FROM pg_constraint f WHERE conrelid = ?::oid AND contype IN ('p', 'u', 'c', 'f', 'x') "
                 + (postgres ? "AND conislocal AND conparentid = 0 " : "")
                 + "ORDER BY CASE contype WHEN 'p' THEN 0 WHEN 'u' THEN 1 WHEN 'c' THEN 2 WHEN 'f' THEN 3 ELSE 4 END, "
                 + "conname")) {
             ps.setLong(1, oid);
             try (ResultSet rs = ps.executeQuery()) {
                 while (rs.next()) {
-                    lines.add("    CONSTRAINT " + quoteIdentifier(rs.getString(1)) + " " + rs.getString(2));
+                    String definition = "CONSTRAINT " + quoteIdentifier(rs.getString(1)) + " " + rs.getString(2);
+                    if (rs.getBoolean(3)) {
+                        afterIndexes.add("ALTER TABLE " + table + " ADD " + definition + ";");
+                    } else {
+                        lines.add("    " + definition);
+                    }
                 }
             }
         }
@@ -743,11 +915,22 @@ public class PostgresPlugin implements DatabasePlugin {
                 + (postgres ? "AND NOT EXISTS (SELECT 1 FROM pg_inherits h WHERE h.inhrelid = i.indexrelid) " : "")
                 + "ORDER BY i.indexrelid", oid);
         appendBlock(sb, indexes);
+        appendBlock(sb, afterIndexes);
         // to_jsonb: tgparentid non c'è in tutte le versioni.
-        appendBlock(sb, list(c, "SELECT pg_get_triggerdef(t.oid, true) || ';' FROM pg_trigger t "
+        appendBlock(sb, list(c, "SELECT pg_get_triggerdef(t.oid, true) || ';'" + triggerState("'O'")
+                + " FROM pg_trigger t JOIN pg_class c ON c.oid = t.tgrelid JOIN pg_namespace n ON n.oid = c.relnamespace "
                 + "WHERE t.tgrelid = ?::oid AND NOT t.tgisinternal "
                 + (postgres ? "AND coalesce(to_jsonb(t) ->> 'tgparentid', '0') = '0' " : "")
                 + "ORDER BY t.tgname", oid));
+        if (partition) {
+            // I trigger della tabella partizionata tornano da soli, con lo stato di lassù: qui può essere un altro.
+            appendBlock(sb, list(c, "SELECT ltrim(" + triggerState("p.tgenabled").substring(" || ".length())
+                    + ", E'\\n') FROM pg_trigger t JOIN pg_class c ON c.oid = t.tgrelid "
+                    + "JOIN pg_namespace n ON n.oid = c.relnamespace "
+                    + "JOIN pg_trigger p ON p.oid = (to_jsonb(t) ->> 'tgparentid')::oid "
+                    + "WHERE t.tgrelid = ?::oid AND NOT t.tgisinternal AND t.tgenabled <> p.tgenabled "
+                    + "ORDER BY t.tgname", oid));
+        }
         List<String> allComments = new ArrayList<>();
         if (tableComment != null) {
             allComments.add("COMMENT ON TABLE " + table + " IS " + DdlWriter.literal(tableComment) + ";");
@@ -910,13 +1093,27 @@ public class PostgresPlugin implements DatabasePlugin {
                 "timestamptz", "interval", "jsonb", "json", "uuid", "bytea", "inet", "text[]");
     }
 
-    /** {@code ALTER COLUMN c TYPE t USING c::t}, così anche i cambi che chiedono una conversione esplicita. */
+    private static final java.util.regex.Pattern VARCHAR_WITH_LENGTH = java.util.regex.Pattern.compile(
+            "(?i)(?:pg_catalog\\s*\\.\\s*)?(?:varchar|character\\s+varying)\\s*\\(\\s*(\\d+)\\s*\\)");
+
+    /** Il cast esplicito a VARCHAR con limite tronca il testo: la lunghezza va controllata dall'assegnazione. */
     @Override
     public String alterColumnTypeSql(MetaNode table, ColumnDef column) {
         String c = quoteIdentifier(column.name());
         String type = DdlWriter.typeOf(column);
-        return "ALTER TABLE " + qualified(table) + " ALTER COLUMN " + c + " TYPE " + type + " USING " + c + "::"
-                + type + ";";
+        // Il cast a bit(n) o varbit(n) può troncare o aggiungere bit. La conversione a varbit conserva
+        // il valore e lascia che PostgreSQL verifichi la lunghezza durante l'assegnazione alla colonna.
+        String conversion = c + "::" + (BIT_TYPE.matcher(type).matches() ? "varbit" : type);
+        var length = VARCHAR_WITH_LENGTH.matcher(type.strip());
+        if (length.matches()) {
+            String value = c + "::varchar";
+            // L'assegnazione accorcia comunque gli spazi finali. Con un carattere non bianco in coda,
+            // anche quei valori troppo lunghi producono l'errore di lunghezza prima di riscrivere la riga.
+            conversion = "CASE WHEN pg_catalog.char_length(" + value + ") > " + length.group(1)
+                    + " THEN " + value + " || '!' ELSE " + value + " END";
+        }
+        return "ALTER TABLE " + qualified(table) + " ALTER COLUMN " + c + " TYPE " + type + " USING "
+                + conversion + ";";
     }
 
     /**
@@ -925,7 +1122,7 @@ public class PostgresPlugin implements DatabasePlugin {
      */
     @Override
     public String dropPrimaryKeySql(MetaNode table, String constraintName) {
-        String name = constraintName == null || constraintName.isBlank() ? table.name() + "_pkey" : constraintName;
+        String name = constraintName == null || constraintName.isEmpty() ? table.name() + "_pkey" : constraintName;
         return "ALTER TABLE " + qualified(table) + " DROP CONSTRAINT " + quoteIdentifier(name) + ";";
     }
 
@@ -937,27 +1134,75 @@ public class PostgresPlugin implements DatabasePlugin {
         return Optional.of(DEPENDENCIES_QUERY);
     }
 
+    @Override
+    public List<DependencyDef> dependenciesOf(Connection connection, MetaNode node) throws SQLException {
+        if (!id().equals("postgresql")) {
+            return DatabasePlugin.super.dependenciesOf(connection, node);
+        }
+        return switch (node.kind()) {
+            case FUNCTION -> JdbcObjects.dependencies(connection, FUNCTION_DEPENDENCIES_QUERY, node);
+            case PROCEDURE -> List.of();
+            default -> DatabasePlugin.super.dependenciesOf(connection, node);
+        };
+    }
+
     /**
      * Dal catalogo: una vista, anche materializzata, dipende dagli oggetti attraverso la sua regola in
      * {@code pg_rewrite}. {@code INFORMATION_SCHEMA.VIEW_TABLE_USAGE} le viste materializzate non le elenca.
      */
-    private static final String DEPENDENCIES_LINKS = "FROM pg_catalog.pg_depend p "
+    private static final String DEPENDENCY_VIEWS = "FROM pg_catalog.pg_depend p "
             + "JOIN pg_catalog.pg_rewrite r ON r.oid = p.objid "
-            + "JOIN pg_catalog.pg_class v ON v.oid = r.ev_class "
-            + "JOIN pg_catalog.pg_namespace vn ON vn.oid = v.relnamespace "
-            + "JOIN pg_catalog.pg_class d ON d.oid = p.refobjid "
-            + "JOIN pg_catalog.pg_namespace dn ON dn.oid = d.relnamespace "
-            + "WHERE p.classid = 'pg_catalog.pg_rewrite'::pg_catalog.regclass "
-            + "AND p.refclassid = 'pg_catalog.pg_class'::pg_catalog.regclass "
-            + "AND v.relkind IN ('v', 'm') AND v.oid <> d.oid ";
+            + "AND p.classid = 'pg_catalog.pg_rewrite'::pg_catalog.regclass "
+            + "JOIN pg_catalog.pg_class v ON v.oid = r.ev_class AND v.relkind IN ('v', 'm') "
+            + "JOIN pg_catalog.pg_namespace vn ON vn.oid = v.relnamespace ";
 
-    private static final String DEPENDENCIES_QUERY = "SELECT DISTINCT vn.nspname, v.relname, "
-            + "CASE v.relkind WHEN 'm' THEN 'MATERIALIZED VIEW' ELSE 'VIEW' END, 'USED_BY' " + DEPENDENCIES_LINKS
-            + "AND dn.nspname = ? AND d.relname = ? "
+    private static final String RELATION_LINKS = DEPENDENCY_VIEWS
+            + "JOIN pg_catalog.pg_class d ON d.oid = p.refobjid "
+            + "JOIN pg_catalog.pg_namespace dn ON dn.oid = d.relnamespace ";
+
+    private static final String RELATION_FILTER = "WHERE p.refclassid = 'pg_catalog.pg_class'::pg_catalog.regclass "
+            + "AND v.oid <> d.oid ";
+
+    private static final String FUNCTION_LINKS = DEPENDENCY_VIEWS
+            + "JOIN pg_catalog.pg_proc f ON f.oid = p.refobjid "
+            + "AND p.refclassid = 'pg_catalog.pg_proc'::pg_catalog.regclass "
+            + "JOIN pg_catalog.pg_namespace fn ON fn.oid = f.pronamespace ";
+
+    private static final String DEPENDENT_VIEWS = "SELECT DISTINCT vn.nspname, v.relname, "
+            + "CASE v.relkind WHEN 'm' THEN 'MATERIALIZED VIEW' ELSE 'VIEW' END, 'USED_BY' ";
+
+    private static final String FUNCTION_DEPENDENCIES_QUERY = DEPENDENT_VIEWS + FUNCTION_LINKS
+            + "WHERE fn.nspname = ? AND f.proname = ? ORDER BY 4, 1, 2";
+
+    private static final String DEPENDENCIES_QUERY = DEPENDENT_VIEWS + RELATION_LINKS
+            + RELATION_FILTER + "AND dn.nspname = ? AND d.relname = ? "
             + "UNION ALL SELECT DISTINCT dn.nspname, d.relname, CASE d.relkind WHEN 'v' THEN 'VIEW' "
             + "WHEN 'm' THEN 'MATERIALIZED VIEW' WHEN 'f' THEN 'FOREIGN TABLE' WHEN 'S' THEN 'SEQUENCE' "
-            + "ELSE 'TABLE' END, 'USES' " + DEPENDENCIES_LINKS
-            + "AND vn.nspname = ? AND v.relname = ? ORDER BY 4, 1, 2";
+            + "ELSE 'TABLE' END, 'USES' " + RELATION_LINKS
+            + RELATION_FILTER + "AND vn.nspname = ? AND v.relname = ? "
+            + "UNION ALL SELECT DISTINCT fn.nspname, f.proname, 'FUNCTION', 'USES' " + FUNCTION_LINKS
+            + "WHERE vn.nspname = ? AND v.relname = ? ORDER BY 4, 1, 2";
+
+    @Override
+    public List<ViewColumnUsage> viewColumnUsage(Connection connection, String schema) throws SQLException {
+        if (!PostgresGeneration.supported(connection)) {
+            return List.of();
+        }
+        List<ViewColumnUsage> usages = new ArrayList<>();
+        try (PreparedStatement ps = connection.prepareStatement("SELECT DISTINCT d.relname, a.attname, "
+                + "vn.nspname, v.relname " + RELATION_LINKS
+                + "JOIN pg_catalog.pg_attribute a ON a.attrelid = d.oid AND a.attnum = p.refobjsubid "
+                + RELATION_FILTER + "AND dn.nspname = COALESCE(?, current_schema()) "
+                + "AND a.attnum > 0 AND NOT a.attisdropped ORDER BY 1, 2, 3, 4")) {
+            ps.setString(1, schema);
+            try (ResultSet rs = ps.executeQuery()) {
+                while (rs.next()) {
+                    usages.add(new ViewColumnUsage(rs.getString(1), rs.getString(2), rs.getString(3), rs.getString(4)));
+                }
+            }
+        }
+        return List.copyOf(usages);
+    }
 
     /** In ordine decrescente questo motore mette i {@code NULL} per primi. */
     @Override
@@ -996,8 +1241,18 @@ public class PostgresPlugin implements DatabasePlugin {
 
     /** {@code INSERT ... ON CONFLICT DO UPDATE}, che vale anche prima di PostgreSQL 15. */
     @Override
+    public boolean mergeRequiresUniqueKey() {
+        return true;
+    }
+
+    @Override
     public String mergeSql(MetaNode table, List<String> columns, List<String> key, List<String> values) {
         return onConflictUpsertSql(table, columns, key, values);
+    }
+
+    @Override
+    public boolean supportsComputedUpsertKey() {
+        return true;
     }
 
     /** PostgreSQL cerca gli oggetti senza schema nel {@code search_path}. */
@@ -1061,15 +1316,28 @@ public class PostgresPlugin implements DatabasePlugin {
     /** {@code pg_dump} in formato SQL semplice, password in {@code PGPASSWORD}. */
     @Override
     public Optional<deer.client.db.NativeTool> backupTool() {
+        // La diagnostica del programma ha un formato stabile con i messaggi in inglese.
         return Optional.of(new deer.client.db.NativeTool("pg_dump", List.of("--host={host}", "--port={port}",
                 "--username={user}", "--no-password", "--format=plain", "--file={file}", "--dbname={database}"),
-                "PGPASSWORD", PgText.PG_DUMP.text()));
+                "PGPASSWORD", PgText.PG_DUMP.text(), List.of(),
+                Map.of("LC_MESSAGES", "C", "LANGUAGE", "C")));
     }
 
-    /** {@code psql} che esegue il file SQL e si ferma al primo errore, password in {@code PGPASSWORD}. */
+    @Override
+    public Optional<Explanation> backupToolProblem(String line) {
+        var versions = DUMP_VERSION_DETAIL.matcher(line);
+        if (!versions.matches()
+                || Integer.parseInt(versions.group("toolMajor")) >= Integer.parseInt(versions.group("serverMajor"))) {
+            return Optional.empty();
+        }
+        return Optional.of(Explanation.of(PgText.PG_DUMP_TOO_OLD, versions.group("tool"), versions.group("server"),
+                versions.group("serverMajor")));
+    }
+
+    /** {@code psql} senza file di avvio, con arresto al primo errore e password in {@code PGPASSWORD}. */
     @Override
     public Optional<deer.client.db.NativeTool> restoreTool() {
-        return Optional.of(new deer.client.db.NativeTool("psql", List.of("--host={host}", "--port={port}",
+        return Optional.of(new deer.client.db.NativeTool("psql", List.of("--no-psqlrc", "--host={host}", "--port={port}",
                 "--username={user}", "--no-password", "--set=ON_ERROR_STOP=1", "--file={file}",
                 "--dbname={database}"), "PGPASSWORD", PgText.PSQL.text()));
     }
@@ -1270,6 +1538,16 @@ public class PostgresPlugin implements DatabasePlugin {
         return DatabasePlugin.super.valueKind(jdbcType, typeName);
     }
 
+    /** pgJDBC rappresenta entrambi gli intervalli infiniti come zero. Il testo del server conserva il segno. */
+    @Override
+    public boolean readsAsText(ResultSet row, int column, Object value) throws SQLException {
+        if (!"org.postgresql.util.PGInterval".equals(value.getClass().getName())) {
+            return false;
+        }
+        String text = row.getString(column);
+        return "infinity".equals(text) || "-infinity".equals(text);
+    }
+
     /** Gli elementi di un {@code box[]} sono divisi da {@code ;}: le virgole sono delle coordinate. */
     @Override
     public char arrayDelimiter(String typeName) {
@@ -1414,6 +1692,38 @@ public class PostgresPlugin implements DatabasePlugin {
         return state instanceof Enum<?> e && !e.name().equals("IDLE");
     }
 
+    @Override
+    public boolean queryMayHaveWritten(Connection connection) throws SQLException {
+        if (!id().equals("postgresql") || connection.isReadOnly()
+                || !insideTransaction(connection) || transactionFailed(connection)) {
+            return false;
+        }
+        // Anche SELECT FOR UPDATE prende un XID. Una scrittura lascia inoltre
+        // un lock di relazione più forte di RowShare. Il savepoint protegge
+        // il lavoro dell'utente se il controllo fallisce.
+        var checkpoint = connection.setSavepoint();
+        try (var statement = connection.createStatement();
+                var result = statement.executeQuery("""
+                        SELECT CASE WHEN pg_catalog.txid_current_if_assigned() IS NULL THEN false
+                            ELSE EXISTS (
+                                SELECT 1 FROM pg_catalog.pg_locks
+                                WHERE pid = pg_catalog.pg_backend_pid() AND granted
+                                    AND locktype = 'relation'
+                                    AND mode NOT IN ('AccessShareLock', 'RowShareLock')
+                            ) END
+                        """)) {
+            return result.next() && result.getBoolean(1);
+        } catch (SQLException e) {
+            connection.rollback(checkpoint);
+            if (UNDEFINED_FUNCTION.equals(e.getSQLState()) || "42P01".equals(e.getSQLState())) {
+                return false;
+            }
+            throw e;
+        } finally {
+            connection.releaseSavepoint(checkpoint);
+        }
+    }
+
     /** pgjdbc apre la transazione alla prima istruzione solo se il server è ancora fuori. */
     @Override
     public void adoptTransaction(java.sql.Connection connection) throws java.sql.SQLException {
@@ -1435,6 +1745,24 @@ public class PostgresPlugin implements DatabasePlugin {
     @Override
     public boolean refusedInFailedTransaction(java.sql.SQLException error) {
         return IN_FAILED_TRANSACTION.equals(error.getSQLState());
+    }
+
+    @Override
+    public boolean checksQueryChanges() {
+        return id().equals("postgresql");
+    }
+
+    @Override
+    public Optional<Boolean> uncommittedChanges(java.sql.Connection connection) throws java.sql.SQLException {
+        if (!checksQueryChanges()) {
+            return Optional.empty();
+        }
+        // Una scrittura assegna un ID alla transazione. Anche un lock di riga può assegnarlo:
+        // in quel caso conservare la transazione è più prudente che confermarla.
+        try (var statement = connection.createStatement();
+                var result = statement.executeQuery("SELECT pg_catalog.pg_current_xact_id_if_assigned() IS NOT NULL")) {
+            return result.next() ? Optional.of(result.getBoolean(1)) : Optional.empty();
+        }
     }
 
     /**

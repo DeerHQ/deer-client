@@ -543,7 +543,9 @@ ouvre l'espace de travail.
   `db.<collezione>.find(…)`, `aggregate([…])`, `countDocuments(…)`, les
   écritures et les index. La page Index les liste, les crée et les supprime
   (pas `_id_`). Importer et exporter lisent et écrivent du JSON : un tableau,
-  ou bien un document par ligne (`.jsonl`, `.ndjson`).
+  ou bien un document par ligne (`.jsonl`, `.ndjson`). Si la grille s'est
+  arrêtée à la limite, l'export demande s'il faut écrire tous les documents du
+  filtre ou seulement ceux de la limite.
 - **Redis :** le motif des clés (`utente:*`) se recherche avec `SCAN`, par
   pages d'environ 500 clés ; « Continuer » demande les suivantes, et au-dessus
   figure leur nombre dans la base de données. Une clé s'ouvre dans l'éditeur
@@ -885,7 +887,7 @@ longtemps. « Annuler » l'arrête.
 
 La fenêtre part du schéma choisi dans le navigateur. Les nombres, les dates, les
 enum et le JSON sont recherchés comme du texte, sous la forme que donne la base ;
-les colonnes binaires ne sont pas recherchées. « 100+ » signifie que le comptage
+les colonnes binaires ne sont pas recherchées. Le texte est pris à la lettre, `%` et `_` compris. « 100+ » signifie que le comptage
 s'est arrêté à la limite.
 
 Sur SQL Server, si un verrou empêche la lecture, la recherche ignore la table
@@ -1044,6 +1046,12 @@ des minuscules :
 SELECT * FROM ordini WHERE cliente_id = ${cliente};
 ```
 
+La valeur d'un `@set` peut utiliser les variables définies avant, même dans un
+texte entre apostrophes : après `@set anno = 2026`,
+`@set inizio = '${anno}-01-01'` vaut `'2026-01-01'`. Dans une instruction, au
+contraire, ce qui est entre apostrophes reste tel quel : utilisez `${inizio}`
+sans apostrophes. Dans un `@set`, un nom pas encore défini reste tel quel.
+
 Limite : les paramètres et les variables sont substitués dans le texte avant
 l'exécution. Ce ne sont pas des paramètres du pilote.
 
@@ -1110,6 +1118,9 @@ mesure réellement. Le client avertit et demande une confirmation, car :
 - si l'instruction modifie des données, les modifications sont annulées à la
   fin ;
 - ce qui n'est pas transactionnel, comme une séquence, ne s'annule pas.
+
+Avec SQLite et les autres moteurs qui fournissent uniquement un plan estimé,
+la commande affiche un avis dans « Sortie ». Utilisez « Plan » pour le consulter.
 
 L'arborescence existe lorsque la base de données fournit un plan structuré.
 Sinon, il reste le texte.
@@ -1328,7 +1339,8 @@ rien : vous voyez les résultats enregistrés, avec leur date.
 **Variables.** `${top.nome}` dans une cellule devient la valeur de la colonne
 `nome` dans la première ligne de la cellule `top`, déjà sous forme de littéral
 SQL : un nombre tel quel, un texte entre apostrophes. Écrivez donc
-`WHERE nome = ${top.nome}`, sans apostrophes. Au-delà de 2 000 caractères,
+`WHERE nome = ${top.nome}`, sans apostrophes : dans un texte ou un nom entre
+guillemets, ou dans un commentaire, `${…}` reste tel quel. Au-delà de 2 000 caractères,
 le fichier ne conserve qu'un aperçu du texte qui se termine par « … ».
 Après la réouverture, réexécutez la cellule `top` avant d'utiliser une
 valeur masquée ou abrégée.
@@ -1471,6 +1483,10 @@ Dans la page « Données » d'une table :
    base de données, utilisez le clic droit.
    Dans la liste d'un tableau, pour changer un élément NULL en texte vide,
    saisissez un texte quelconque, appuyez sur Entrée, puis rouvrez-le et videz-le.
+   Si les lignes collées ont plus de champs que la grille n'a de colonnes, le
+   client demande où va chacun : choisissez ceux à garder, ou annulez.
+   Si la première ligne ne ressemble qu'en partie aux noms des colonnes, il
+   demande si c'est un en-tête ou une donnée.
 2. Appuyez sur « Afficher le SQL » pour voir les instructions que
    l'enregistrement exécutera.
 3. Appuyez sur « Enregistrer ». « Rétablir » abandonne tout, et Ctrl+Z ramène
@@ -1483,6 +1499,9 @@ tout seul. Une erreur reste dans une fenêtre.
 Comment fonctionne l'enregistrement :
 - toutes les modifications vont dans une seule transaction, si la base de données
   en a ;
+- avant d'écrire, il relit les lignes à modifier. Si l'une a changé depuis que
+  vous l'avez lue, ou si sa clé est maintenant celle d'une autre ligne, il dit
+  quelle valeur est différente et demande avant de l'écraser ;
 - chaque `UPDATE` et chaque `DELETE` doit toucher exactement une ligne. Si
   ce n'est pas le cas, aucune modification n'est appliquée et le message
   indique laquelle ;
@@ -1683,9 +1702,15 @@ Limites :
 
 Les lignes sont insérées dans une transaction. Celles dont
 la conversion échoue sont ignorées et listées à la fin.
+Le résumé compte les lignes que la base de données dit avoir insérées et indique
+à part celles qu'elle a ignorées sans erreur, par exemple avec `ON CONFLICT IGNORE`.
 
 Une valeur binaire s'écrit en hexadécimal, `0x…` ou `\x…`. Une colonne tableau
 de PostgreSQL accepte `{a,"b,c"}` comme un tableau JSON, `["a","b,c"]`.
+
+Un CSV est lu en UTF-8, ou dans l'encodage que déclare son BOM. Si le fichier
+n'est pas en UTF-8, le client demande avant l'aperçu avec quel encodage le lire
+et montre ce que donnerait un morceau du texte.
 
 <a id="6-transazioni"></a>
 
@@ -1995,7 +2020,8 @@ dernier. La ligne « Connexion » de la fenêtre indique laquelle.
 
 La sortie de l'outil apparaît dans la fenêtre. Le mot de passe lui est
 transmis dans l'environnement, pas dans les arguments. Une restauration peut
-écraser les données existantes.
+écraser les données existantes. Si le fichier de la sauvegarde
+existe déjà, le client demande avant de le remplacer.
 
 Si la connexion est ouverte et que le mot de passe est encore en mémoire, il
 n'est pas redemandé. Sinon, la fenêtre qui le demande indique pourquoi.
@@ -2295,7 +2321,14 @@ votre propre ordinateur.
 
 ### Générer et expliquer
 
-Pour générer une requête :
+Dans la barre **IA** de l’éditeur, saisissez une question et cliquez sur
+« Demander ». La barre sélectionne automatiquement les tables à décrire
+et affiche la question et le schéma dans l’aperçu. Cliquez sur « Envoyer »
+pour envoyer le texte au fournisseur. La barre envoie la structure des
+tables et leurs notes sans lignes de données.
+
+« Avancé… » ouvre une demande distincte. Pour générer une requête dans
+la fenêtre avancée :
 
 1. Dans un éditeur, choisissez **Éditeur SQL › Assistant IA…** (Cmd+Maj+I,
    Ctrl+Maj+I).
@@ -2318,7 +2351,7 @@ dans « Réponse ». « Annuler » arrête une demande en cours.
 
 ### Ce qui est envoyé et ce qui ne l'est jamais
 
-Seul ce que vous voyez dans l'aperçu est envoyé :
+Dans la fenêtre avancée, seul le contenu de l’aperçu est envoyé :
 - les instructions pour le modèle ;
 - votre demande, ou la requête à expliquer ;
 - le nom du dialecte SQL ;
@@ -2329,7 +2362,6 @@ Seul ce que vous voyez dans l'aperçu est envoyé :
 
 Ne sont jamais envoyés :
 - les commentaires, les valeurs par défaut et les statistiques des tables ;
-- les tables que vous n'avez pas cochées ;
 - les mots de passe des bases de données ;
 - des lignes de données, sauf si vous le demandez.
 

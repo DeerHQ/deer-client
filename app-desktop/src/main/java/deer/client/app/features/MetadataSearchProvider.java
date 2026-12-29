@@ -76,7 +76,7 @@ public final class MetadataSearchProvider implements SearchProvider {
 
             @Override
             public List<TableInfo> schemaModel(String catalog, String schema) {
-                return CatalogWalk.await(cache.schemaModel(md, catalog, schema), cancelled);
+                return CatalogWalk.await(cache.schemaModelWithViews(md, catalog, schema, null), cancelled);
             }
         };
     }

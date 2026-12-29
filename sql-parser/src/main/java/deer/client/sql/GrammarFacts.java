@@ -15,7 +15,6 @@ import java.util.function.BooleanSupplier;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import org.antlr.v4.runtime.BaseErrorListener;
-import org.antlr.v4.runtime.CharStreams;
 import org.antlr.v4.runtime.CommonTokenStream;
 import org.antlr.v4.runtime.Lexer;
 import org.antlr.v4.runtime.Parser;
@@ -68,6 +67,11 @@ final class GrammarFacts {
          * @param top vero per un'istruzione dello script, falso per un'istruzione di un corpo tra dollari
          */
         void accept(String text, int offset, Set<String> outerLocals, boolean top);
+
+        /** Come sopra; {@code always} è falso se l'istruzione sta in un ramo o in un ciclo del corpo. */
+        default void accept(String text, int offset, Set<String> outerLocals, boolean top, boolean always) {
+            accept(text, offset, outerLocals, top);
+        }
     }
 
     ScriptFacts collect(String script) {
@@ -123,7 +127,7 @@ final class GrammarFacts {
 
     private ParserRuleContext parse(String text, int offset, List<SqlSyntaxError> errors, BooleanSupplier cancelled,
             int every) {
-        Lexer lexer = analyzer.grammar.lexer().apply(CharStreams.fromString(text));
+        Lexer lexer = analyzer.grammar.lexer().apply(AntlrSqlAnalyzer.characters(text));
         lexer.removeErrorListeners();
         Parser parser = analyzer.grammar.parser().apply(new CommonTokenStream(lexer));
         parser.removeErrorListeners();
@@ -429,6 +433,8 @@ final class GrammarFacts {
         locals.addAll(PLPGSQL_SPECIAL);
         // Le istruzioni: dopo un inizio di blocco o un punto e virgola, fino al punto e virgola
         // (o al LOOP di un FOR ... IN SELECT).
+        boolean handlers = handlers(tokens);
+        int branches = 0;
         deer.client.sql.Token previous = null;
         for (int i = 0; i < tokens.size(); i++) {
             deer.client.sql.Token t = tokens.get(i);
@@ -436,6 +442,7 @@ final class GrammarFacts {
             String before = previous == null ? ";" : previous.type() == TokenType.SEMICOLON ? ";"
                     : previous.text().toUpperCase(Locale.ROOT);
             previous = t;
+            branches += branch(word, before);
             boolean forQuery = before.equals("IN") && word.equals("SELECT");
             if (!BODY_STARTERS.contains(word) || !(before.equals(";") || BODY_LEADERS.contains(before) || forQuery)) {
                 continue;
@@ -461,11 +468,33 @@ final class GrammarFacts {
                 // PERFORM è una SELECT che scarta il risultato: stessa lunghezza, stesse posizioni.
                 piece = "SELECT " + piece.substring("PERFORM".length());
             }
-            sink.accept(piece, bodyStart + t.start(), locals, false);
+            sink.accept(piece, bodyStart + t.start(), locals, false, branches == 0 && !handlers);
             if (j < tokens.size()) {
                 previous = tokens.get(j);
+                if (forQuery && previous.text().equalsIgnoreCase("LOOP")) {
+                    branches++;
+                }
             }
             i = j;
         }
+    }
+
+    /** +1 se la parola apre un ramo o un ciclo PL/pgSQL, -1 se lo chiude, 0 altrimenti. */
+    private static int branch(String word, String before) {
+        return switch (word) {
+            case "LOOP" -> before.equals("END") ? -1 : 1;
+            case "IF", "CASE" -> before.equals("END") ? -1 : before.equals(";") || BODY_LEADERS.contains(before) ? 1 : 0;
+            default -> 0;
+        };
+    }
+
+    /** Vero se il corpo gestisce le eccezioni: un'istruzione può non essere arrivata in fondo. */
+    private static boolean handlers(List<deer.client.sql.Token> tokens) {
+        for (int i = 1; i < tokens.size(); i++) {
+            if (tokens.get(i).text().equalsIgnoreCase("WHEN") && tokens.get(i - 1).text().equalsIgnoreCase("EXCEPTION")) {
+                return true;
+            }
+        }
+        return false;
     }
 }

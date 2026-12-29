@@ -171,7 +171,7 @@ public final class BackgroundTasksWindow {
             bar.setVisible(t.state() == BackgroundTasks.State.RUNNING);
             bar.setManaged(t.state() == BackgroundTasks.State.RUNNING);
             String state = switch (t.state()) {
-                case RUNNING -> I18n.t("tasks.stateRunning");
+                case RUNNING -> I18n.t(t.cancellationRequested() ? "editor.cancelRequested" : "tasks.stateRunning");
                 case DONE -> I18n.t("tasks.stateDone");
                 case FAILED -> I18n.t("tasks.stateFailed");
                 case CANCELLED -> I18n.t("tasks.stateCancelled");

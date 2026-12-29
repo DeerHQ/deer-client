@@ -59,4 +59,32 @@ class HtmlTablesTest {
         assertEquals(List.of("2", ""), back.get(2));
         assertEquals(List.of("3", "x\ny"), back.get(3));
     }
+
+    @Test
+    void unaCellaUnitaInVerticaleTieneLeAltreNellaLoroColonna() {
+        assertEquals(List.of(List.of("zona", "codice", "importo"), List.of("Nord", "101", "35"),
+                List.of("", "102", "47"), List.of("Sud", "103", "59")), HtmlTables.parse("""
+                <table>
+                <tr><th>zona</th><th>codice</th><th>importo</th></tr>
+                <tr><td rowspan="2">Nord</td><td>101</td><td>35</td></tr>
+                <tr><td>102</td><td>47</td></tr>
+                <tr><td>Sud</td><td>103</td><td>59</td></tr>
+                </table>"""));
+    }
+
+    @Test
+    void leCelleUniteNelleDueDirezioniOccupanoTutteLeLoroColonne() {
+        assertEquals(List.of(List.of("a", "b", "", "c"), List.of("d", "", "", "e"), List.of("f", "", "", "g"),
+                List.of("h", "i")), HtmlTables.parse("""
+                <table><tr><td>a</td><td rowspan=3 colspan=2>b</td><td>c</td></tr>
+                <tr><td>d</td><td>e</td></tr><tr><td>f</td><td>g</td></tr><tr><td>h</td><td>i</td></tr></table>"""));
+    }
+
+    @Test
+    void unaCellaUnitaNonPassaDalGruppoDiRigheAQuelloDopo() {
+        assertEquals(List.of(List.of("x", "y"), List.of("", "z"), List.of("1", "2"), List.of("3", "4")),
+                HtmlTables.parse("""
+                <table><thead><tr><th rowspan="0">x</th><th>y</th></tr><tr><th>z</th></tr></thead>
+                <tbody><tr><td rowspan="1">1</td><td>2</td></tr><tr><td>3</td><td>4</td></tr></tbody></table>"""));
+    }
 }

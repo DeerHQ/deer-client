@@ -40,6 +40,8 @@ L'interfaccia sta in `app-desktop` (`deer.client.app.ai`). Regole:
    questo computer.
 5. **Chiamate in background, con tempi massimi** (10 s per connettersi,
    90 s per la risposta) **e annullabili** dalla finestra o dalle attività.
+   Quando la risposta arriva a pezzi, i 90 s valgono tra un pezzo e l'altro:
+   una risposta lunga che continua ad arrivare non si interrompe.
 6. **Il nucleo non nomina un motore.** Il nome del dialetto lo dà il plugin
    con `DatabasePlugin.sqlDialectName()` (predefinito: il nome del database).
 7. Modello Anthropic predefinito `claude-sonnet-5-5`, modificabile nelle

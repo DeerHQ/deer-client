@@ -170,6 +170,25 @@ public final class VirtualKeyStore {
         return true;
     }
 
+    /**
+     * Porta chiavi virtuali e dizionari sui nomi nuovi, senza scrivere il file.
+     *
+     * @return falso se la rinomina non ne riguarda nessuno
+     */
+    public boolean renameInMemory(String profileId, ObjectRename rename) {
+        synchronized (this) {
+            Entry e = entry(profileId);
+            Entry now = new Entry(e.keys().stream().map(rename::apply).distinct().toList(),
+                    rename.apply(e.dictionaries()));
+            if (now.equals(e)) {
+                return false;
+            }
+            connections.put(profileId, now);
+        }
+        notifyListeners();
+        return true;
+    }
+
     /** Scrive il file con ciò che c'è in memoria adesso. */
     public void save() throws IOException {
         synchronized (writing) {
@@ -247,35 +266,36 @@ public final class VirtualKeyStore {
     // ------------------------------------------------------------- unione al catalogo
 
     /** La tabella con, in più, le chiavi virtuali che partono da lei. */
-    public static TableInfo withVirtualKeys(TableInfo info, List<VirtualKey> keys) {
+    public static TableInfo withVirtualKeys(TableInfo info, List<VirtualKey> keys, boolean caseSensitive) {
         List<ForeignKeyDef> fks = new ArrayList<>(info.foreignKeys());
         for (VirtualKey k : keys) {
-            if (k.from(info.table().schema(), info.table().name())) {
+            if (k.from(info.table().schema(), info.table().name(), caseSensitive)) {
                 fks.add(k.toForeignKey());
             }
         }
         return fks.size() == info.foreignKeys().size() ? info : new TableInfo(info.table(), info.columns(),
-                info.primaryKey(), fks, info.indexes(), info.comment(), info.binaryTextOrder());
+                info.primaryKey(), fks, info.indexes(), info.comment(), info.binaryTextOrder(),
+                info.primaryKeyName());
     }
 
     /** Le tabelle con, in più, le loro chiavi virtuali. */
-    public static List<TableInfo> withVirtualKeys(List<TableInfo> infos, List<VirtualKey> keys) {
+    public static List<TableInfo> withVirtualKeys(List<TableInfo> infos, List<VirtualKey> keys, boolean caseSensitive) {
         if (keys.isEmpty()) {
             return infos;
         }
         List<TableInfo> out = new ArrayList<>(infos.size());
         for (TableInfo t : infos) {
-            out.add(withVirtualKeys(t, keys));
+            out.add(withVirtualKeys(t, keys, caseSensitive));
         }
         return out;
     }
 
     /** I riferimenti in entrata con, in più, le chiavi virtuali che puntano alla tabella. */
     public static List<ReferenceDef> withVirtualReferences(List<ReferenceDef> references, String schema, String table,
-            List<VirtualKey> keys) {
+            List<VirtualKey> keys, boolean caseSensitive) {
         List<ReferenceDef> out = new ArrayList<>(references);
         for (VirtualKey k : keys) {
-            if (k.to(schema, table)) {
+            if (k.to(schema, table, caseSensitive)) {
                 out.add(new ReferenceDef(k.schema(), k.table(), k.toForeignKey()));
             }
         }

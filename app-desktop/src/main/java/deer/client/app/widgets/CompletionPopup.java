@@ -478,7 +478,11 @@ public final class CompletionPopup {
                     return;
                 }
                 if (plain && !e.isShiftDown()) {
-                    CompletionItem item = list.getSelectionModel().getSelectedItem();
+                    // La conferma può arrivare prima dell'aggiornamento accodato dalla digitazione.
+                    if (refreshQueued) {
+                        refresh();
+                    }
+                    CompletionItem item = isShowing() ? list.getSelectionModel().getSelectedItem() : null;
                     if (item != null) {
                         insert(item);
                         e.consume();

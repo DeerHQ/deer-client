@@ -23,7 +23,7 @@ public record CopyOptions(String delimiter, boolean header, Quoting quoting, cha
         NEVER,
         /** Solo se contiene il separatore, le virgolette o un a capo. */
         WHEN_NEEDED,
-        /** Sempre, tranne i {@code NULL}. */
+        /** Sempre per i valori, solo se serve per il testo dei {@code NULL}. */
         ALWAYS
     }
 
@@ -45,26 +45,27 @@ public record CopyOptions(String delimiter, boolean header, Quoting quoting, cha
         StringBuilder sb = new StringBuilder();
         if (header) {
             for (int i = 0; i < headers.size(); i++) {
-                sb.append(i > 0 ? delimiter : "").append(field(headers.get(i)));
+                sb.append(i > 0 ? delimiter : "").append(field(headers.get(i), false));
             }
             sb.append(lineSeparator);
         }
         for (List<?> row : rows) {
             for (int i = 0; i < row.size(); i++) {
                 Object v = row.get(i);
-                sb.append(i > 0 ? delimiter : "").append(v == null ? nullText : field(GridValues.text(v)));
+                String text = v == null ? nullText : GridValues.text(v);
+                sb.append(i > 0 ? delimiter : "").append(field(text, v == null));
             }
             sb.append(lineSeparator);
         }
         return sb.toString();
     }
 
-    private String field(String text) {
+    private String field(String text, boolean nullField) {
         String q = String.valueOf(quote);
         return switch (quoting) {
             case NEVER -> text.replace(delimiter, " ").replace("\r\n", " ").replace('\n', ' ').replace('\r', ' ');
-            case ALWAYS -> q + text.replace(q, q + q) + q;
-            case WHEN_NEEDED -> text.contains(delimiter) || text.contains(q) || text.indexOf('\n') >= 0
+            case ALWAYS, WHEN_NEEDED -> (quoting == Quoting.ALWAYS && !nullField)
+                    || text.contains(delimiter) || text.contains(q) || text.indexOf('\n') >= 0
                     || text.indexOf('\r') >= 0 ? q + text.replace(q, q + q) + q : text;
         };
     }

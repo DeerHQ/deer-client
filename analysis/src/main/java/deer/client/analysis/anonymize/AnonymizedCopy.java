@@ -15,10 +15,12 @@ import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
 import java.util.NoSuchElementException;
+import java.util.Set;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionException;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.function.Predicate;
+import java.util.stream.Collectors;
 
 /**
  * Scrive il sottoinsieme nella destinazione con le colonne sensibili
@@ -56,6 +58,9 @@ public final class AnonymizedCopy {
      * @param written le righe scritte
      */
     public record TableReport(Step step, long written) {}
+
+    /** Le scelte di mascheramento sulle colonne che entrano nella copia. */
+    public record ColumnDecisions(List<MaskPlan.Decision> masked, List<MaskPlan.Decision> clear) {}
 
     /**
      * Il resoconto della copia.
@@ -140,6 +145,15 @@ public final class AnonymizedCopy {
         return out;
     }
 
+    /** Le decisioni sulle colonne da scrivere, per la conferma e il resoconto della copia. */
+    public ColumnDecisions columnDecisions(List<Step> steps) {
+        Set<MaskPlan.ColumnId> columns = steps.stream().filter(s -> s.rows() > 0)
+                .flatMap(s -> s.columns().stream().map(c -> new MaskPlan.ColumnId(s.source(), c)))
+                .collect(Collectors.toSet());
+        return new ColumnDecisions(masks.masked().stream().filter(d -> columns.contains(d.column())).toList(),
+                masks.explicitClear().stream().filter(d -> columns.contains(d.column())).toList());
+    }
+
     /** La tabella di destinazione se c'è, con le sue colonne; {@code null} se manca. */
     private static TableInfo existing(DatabaseSession target, MetaNode node) {
         try {
@@ -173,7 +187,7 @@ public final class AnonymizedCopy {
     public Report write(DatabaseSession target, List<Step> steps, Anonymizer anonymizer, ExecutionOptions options,
             Predicate<DatabaseException> changes) throws DatabaseException {
         this.target = target;
-        registerOriginals(anonymizer);
+        registerOriginals(anonymizer, steps);
         List<TableReport> out = new ArrayList<>();
         for (Step step : steps) {
             if (cancelled) {
@@ -186,21 +200,31 @@ public final class AnonymizedCopy {
                 out.add(new TableReport(step, 0));
                 continue;
             }
-            long n = join(target.insertBatch(step.target(), step.targetColumns(), rows(step, anonymizer), BATCH,
+            long n = join(target.insertCopiedBatch(step.target(), step.targetColumns(), rows(step, anonymizer), BATCH,
                     options, TableCopy.onlyDecimals(changes)));
             out.add(new TableReport(step, n));
         }
-        return new Report(out, masks.masked(), masks.explicitClear(), target.transactionPending());
+        ColumnDecisions decisions = columnDecisions(out.stream().filter(t -> t.written() > 0)
+                .map(TableReport::step).toList());
+        return new Report(out, decisions.masked(), decisions.clear(), target.transactionPending());
     }
 
     /** I valori d'origine delle colonne mascherate: nessun valore finto sarà uno di loro. */
-    private void registerOriginals(Anonymizer anonymizer) {
+    private void registerOriginals(Anonymizer anonymizer, List<Step> steps) {
+        Set<MaskPlan.ColumnId> writtenColumns = steps.stream().filter(s -> s.rows() > 0)
+                .flatMap(s -> s.columns().stream().map(c -> new MaskPlan.ColumnId(s.source(), c)))
+                .collect(Collectors.toSet());
         for (MaskPlan.Decision d : masks.masked()) {
             TableInfo info = subset.plan().tables().get(d.column().table());
             int i = indexOf(info, d.column().column());
+            int emailLimit = d.strategy() == MaskStrategy.EMAIL && writtenColumns.contains(d.column())
+                    ? masks.textLimit(d.column()) : 0;
             List<Object> values = new ArrayList<>();
             for (List<Object> row : subset.rows(d.column().table())) {
                 values.add(row.get(i));
+                if (emailLimit > 0) {
+                    anonymizer.limitEmail(subset.maskInput(row, i), emailLimit);
+                }
             }
             for (MaskStrategy s : EnumSet.of(d.strategy(), MaskStrategy.TEXT, MaskStrategy.NUMBER)) {
                 anonymizer.avoid(s, values);

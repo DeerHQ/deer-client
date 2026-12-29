@@ -50,6 +50,11 @@ public final class CockroachPlugin extends PostgresPlugin {
         return "CockroachDB";
     }
 
+    @Override
+    public boolean modelsColumnGeneration() {
+        return false;
+    }
+
     /** A differenza di PostgreSQL, in ordine crescente i {@code NULL} vengono per primi. */
     @Override
     public boolean ascendingNullsLast() {
@@ -228,7 +233,8 @@ public final class CockroachPlugin extends PostgresPlugin {
         List<String> primaryKey = hiddenKey ? List.of() : t.primaryKey();
         List<deer.client.db.IndexDef> indexes = t.indexes().stream()
                 .filter(i -> i.columns().isEmpty() || !hidden.containsAll(i.columns())).toList();
-        return new TableInfo(t.table(), columns, primaryKey, t.foreignKeys(), indexes, t.comment());
+        return new TableInfo(t.table(), columns, primaryKey, t.foreignKeys(), indexes, t.comment(),
+                t.binaryTextOrder(), hiddenKey ? "" : t.primaryKeyName());
     }
 
     private static TableInfo withoutHiddenColumns(Connection connection, TableInfo t) throws SQLException {

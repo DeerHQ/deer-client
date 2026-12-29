@@ -19,9 +19,17 @@ import java.util.Optional;
  *        lo dice un plugin che lo ha controllato su quella connessione
  *        ({@link DatabasePlugin#sessionTableInfo}, Oracle con
  *        {@code NLS_SORT} {@code BINARY}). Falso se non si sa
+ * @param primaryKeyName nome del vincolo di chiave primaria, vuoto se non si sa
  */
 public record TableInfo(MetaNode table, List<ColumnDef> columns, List<String> primaryKey,
-        List<ForeignKeyDef> foreignKeys, List<IndexDef> indexes, String comment, boolean binaryTextOrder) {
+        List<ForeignKeyDef> foreignKeys, List<IndexDef> indexes, String comment, boolean binaryTextOrder,
+        String primaryKeyName) {
+
+    /** Una tabella di cui non si conosce il nome della chiave primaria. */
+    public TableInfo(MetaNode table, List<ColumnDef> columns, List<String> primaryKey,
+            List<ForeignKeyDef> foreignKeys, List<IndexDef> indexes, String comment, boolean binaryTextOrder) {
+        this(table, columns, primaryKey, foreignKeys, indexes, comment, binaryTextOrder, "");
+    }
 
     /** Una tabella di cui non si sa come la sessione ordina il testo. */
     public TableInfo(MetaNode table, List<ColumnDef> columns, List<String> primaryKey,
@@ -36,11 +44,12 @@ public record TableInfo(MetaNode table, List<ColumnDef> columns, List<String> pr
         foreignKeys = List.copyOf(foreignKeys);
         indexes = List.copyOf(indexes);
         comment = comment == null ? "" : comment;
+        primaryKeyName = primaryKeyName == null ? "" : primaryKeyName;
     }
 
     /** La stessa tabella, con l'ordine del testo della sessione. */
     public TableInfo withBinaryTextOrder(boolean binary) {
-        return new TableInfo(table, columns, primaryKey, foreignKeys, indexes, comment, binary);
+        return new TableInfo(table, columns, primaryKey, foreignKeys, indexes, comment, binary, primaryKeyName);
     }
 
     /** La colonna con questo nome esatto, se c'è. */

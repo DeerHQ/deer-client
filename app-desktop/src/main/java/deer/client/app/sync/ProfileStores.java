@@ -11,11 +11,10 @@ import deer.client.app.WorkspaceState;
 import deer.client.app.automation.AutomationTexts;
 import deer.client.app.features.SqlTemplates;
 import deer.client.app.shell.Workspaces;
+import deer.client.connections.PortablePaths;
 import deer.client.core.ClearSecrets;
 import deer.client.core.ConnectionProfile;
 import java.io.IOException;
-import java.net.URLDecoder;
-import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
@@ -40,7 +39,11 @@ import java.util.stream.Stream;
 public final class ProfileStores {
 
     /** Le cartelle di configurazione e dei dati di un'installazione. */
-    public record Dirs(Path config, Path data) {}
+    public record Dirs(Path config, Path data, boolean portable) {
+        public Dirs(Path config, Path data) {
+            this(config, data, false);
+        }
+    }
 
     /** Una categoria su disco. */
     public interface Store {
@@ -143,11 +146,15 @@ public final class ProfileStores {
         @Override
         public Map<String, ProfileItem> read(Dirs dirs) throws IOException {
             boolean exists = Files.isRegularFile(path(dirs));
-            ArrayNode list = list(ProfileJson.readObject(path(dirs)), exists);
+            ObjectNode root = ProfileJson.readObject(path(dirs));
+            Path home = portableHome(dirs);
+            String previousHome = root.path("home").asText(null);
+            ArrayNode list = list(root, exists);
             long when = modified(path(dirs));
             Map<String, ProfileItem> out = new LinkedHashMap<>();
             for (JsonNode n : list) {
                 String k = key.apply(n);
+                moveDatabase(n, previousHome, home);
                 JsonNode v = clean.apply(n);
                 if (!k.isBlank() && v != null) {
                     out.put(k, new ProfileItem(category, k, label.apply(n), v, when));
@@ -163,6 +170,8 @@ public final class ProfileStores {
             if (!root.has("format")) {
                 root.put("format", 1);
             }
+            Path home = portableHome(dirs);
+            String previousHome = root.path("home").asText(null);
             ArrayNode list = list(root, exists);
             List<String> problems = new ArrayList<>();
             Map<String, JsonNode> pending = new LinkedHashMap<>(upserts);
@@ -173,6 +182,7 @@ public final class ProfileStores {
                     continue;
                 }
                 JsonNode replacement = pending.remove(k);
+                moveDatabase(n, previousHome, home);
                 next.add(replacement == null ? n : cleaned(k, replacement, problems, n));
             }
             pending.forEach((k, v) -> {
@@ -182,8 +192,23 @@ public final class ProfileStores {
                 }
             });
             root.set(field, next);
+            // Solo i percorsi già nel file vengono dalla cartella precedente.
+            if (home != null) {
+                root.put("home", home.toString());
+            }
             ProfileJson.write(path(dirs), root);
             return problems;
+        }
+
+        private Path portableHome(Dirs dirs) {
+            return category == ProfileCategory.CONNECTIONS && dirs.portable() ? dirs.data().getParent() : null;
+        }
+
+        private static void moveDatabase(JsonNode value, String before, Path home) {
+            if (home != null && value instanceof ObjectNode connection && connection.path("database").isTextual()) {
+                String database = connection.path("database").asText();
+                connection.put("database", PortablePaths.movedDatabase(database, before, home));
+            }
         }
 
         private JsonNode cleaned(String k, JsonNode v, List<String> problems, JsonNode fallback) {
@@ -379,10 +404,13 @@ public final class ProfileStores {
             }
             for (Path f : files) {
                 String n = f.getFileName().toString();
-                String name = URLDecoder.decode(n.substring(0, n.length() - 5), StandardCharsets.UTF_8);
+                String name = Workspaces.nameOf(n).filter(Workspaces::valid).orElse(null);
+                if (name == null) {
+                    continue;
+                }
                 try {
                     JsonNode v = ProfileJson.read(f).orElse(null);
-                    if (v != null && Workspaces.valid(name)) {
+                    if (v != null) {
                         out.put(name, new ProfileItem(category(), name, name, v, modified(f)));
                     }
                 } catch (IOException e) {

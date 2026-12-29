@@ -12,8 +12,11 @@ import deer.client.app.AppContext;
 import deer.client.app.Fx;
 import deer.client.app.I18n;
 import deer.client.app.PluginNames;
+import deer.client.app.help.HelpContext;
+import deer.client.app.help.HelpTopic;
 import deer.client.app.notes.ObjectNotes;
 import deer.client.app.ui.A11y;
+import deer.client.app.ui.WholeButtons;
 import deer.client.core.ConnectionProfile;
 import deer.client.core.Secret;
 import deer.client.db.DatabaseException;
@@ -34,6 +37,7 @@ import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionException;
 import java.util.concurrent.atomic.AtomicReference;
 import javafx.geometry.Insets;
+import javafx.geometry.Pos;
 import javafx.scene.Scene;
 import javafx.scene.control.Button;
 import javafx.scene.control.CheckBox;
@@ -50,7 +54,6 @@ import javafx.scene.control.cell.CheckBoxTreeCell;
 import javafx.scene.layout.BorderPane;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
-import javafx.scene.layout.Region;
 import javafx.scene.layout.VBox;
 import javafx.stage.Stage;
 
@@ -221,13 +224,13 @@ public final class AiAssistantDialog {
         send.setOnAction(e -> send());
         cancel.setDisable(true);
         cancel.setOnAction(e -> cancelRequest());
-        Region spacer = new Region();
-        HBox.setHgrow(spacer, Priority.ALWAYS);
         status.setWrapText(true);
-        HBox actions = new HBox(8, progress, status, spacer, cancel, send);
-        actions.setAlignment(javafx.geometry.Pos.CENTER_LEFT);
+        status.managedProperty().bind(status.textProperty().isNotEmpty());
+        progress.managedProperty().bind(progress.visibleProperty());
+        var actions = WholeButtons.row(progress, cancel, send);
+        actions.setAlignment(Pos.CENTER_RIGHT);
         VBox center = new VBox(6, new HBox(12, generateMode, explainMode), input, includeRows, previewTitle,
-                preview, actions);
+                preview, status, actions);
         VBox.setVgrow(preview, Priority.ALWAYS);
         center.setPadding(new Insets(0, 4, 0, 4));
 
@@ -255,6 +258,7 @@ public final class AiAssistantDialog {
         }
         stage.setScene(scene);
         stage.setTitle(I18n.t("ai.title") + (profile == null ? "" : " · " + profile.name()));
+        HelpContext.tag(stage, HelpTopic.AI_GENERATE);
         stage.setOnHidden(e -> cancelRequest());
         stage.show();
         checkConfig();

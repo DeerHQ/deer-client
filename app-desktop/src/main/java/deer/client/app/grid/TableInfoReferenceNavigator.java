@@ -103,13 +103,17 @@ public final class TableInfoReferenceNavigator implements ReferenceNavigator {
 
     /**
      * La condizione sulla tabella d'arrivo: ogni colonna d'arrivo uguale al
-     * valore corrispondente della riga, {@code IS NULL} per un valore nullo.
+     * valore corrispondente della riga. Se un valore è {@code NULL}, la
+     * condizione è sempre falsa perché la chiave non collega alcuna riga.
      *
      * @throws IllegalArgumentException se i valori non sono quanti le colonne o non si scrivono come letterale
      */
     public String where(Reference reference, List<Object> values) {
         if (values.size() != reference.targetColumns().size()) {
             throw new IllegalArgumentException("servono " + reference.targetColumns().size() + " valori");
+        }
+        if (values.stream().anyMatch(v -> v == null)) {
+            return "1 = 0";
         }
         Optional<TableInfo> target = find(reference.targetSchema(), reference.targetTable());
         List<String> parts = new ArrayList<>();

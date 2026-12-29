@@ -58,6 +58,20 @@ class SqlLinterTest {
     }
 
     @Test
+    void updateEDeleteSenzaWhereDentroLeCte() {
+        String sql = """
+                WITH rimossi(id) AS NOT MATERIALIZED (DELETE FROM ordini RETURNING id),
+                     aggiornati AS (UPDATE clienti SET citta = 'X' RETURNING id),
+                     filtrati AS (DELETE FROM clienti WHERE id = 1 RETURNING id)
+                SELECT id FROM rimossi WHERE id = 2;
+                """;
+        var diagnostics = lint(sql);
+        assertEquals("missing-where,missing-where", rules(diagnostics));
+        assertEquals(List.of("DELETE FROM ordini", "UPDATE clienti"),
+                diagnostics.stream().map(d -> sql.substring(d.start(), d.end())).toList());
+    }
+
+    @Test
     void updateSenzaWhereDentroUnBloccoProcedurale() {
         String sql = "BEGIN\n  UPDATE clienti SET citta = 'X';\n  DELETE FROM ordini WHERE id = 1;\nEND;\n/";
         assertEquals("missing-where", rules(lint(sql, EnumSet.allOf(Rule.class), SqlFlavor.ORACLE)));
@@ -69,6 +83,15 @@ class SqlLinterTest {
         assertEquals("", rules(lint("SELECT c.nome FROM clienti c CROSS JOIN ordini o")));
         assertEquals("", rules(lint("SELECT c.nome FROM clienti c NATURAL JOIN ordini o")));
         assertEquals("", rules(lint("SELECT c.nome FROM clienti c JOIN ordini o USING (id)")));
+    }
+
+    @Test
+    void naturalJoinNonHaBisognoDiUnaCondizione() {
+        for (String type : List.of("", "INNER ", "LEFT ", "LEFT OUTER ", "RIGHT OUTER ", "FULL OUTER ")) {
+            assertEquals(List.of(), lint("SELECT a.id FROM a NATURAL " + type + "JOIN b"), type);
+        }
+        assertEquals(1, lint("SELECT a.id FROM a LEFT OUTER JOIN b").size());
+        assertEquals(1, lint("SELECT a.id FROM a NATURAL LEFT OUTER JOIN b LEFT OUTER JOIN c").size());
     }
 
     @Test
@@ -111,6 +134,20 @@ class SqlLinterTest {
     void orderByPerPosizione() {
         assertEquals("order-by-ordinal,order-by-ordinal", rules(lint("SELECT nome, citta FROM clienti ORDER BY 2, 1 DESC")));
         assertEquals("", rules(lint("SELECT nome FROM clienti ORDER BY nome LIMIT 10")));
+    }
+
+    @Test
+    void orderByConUnaCostanteNonEUnaPosizione() {
+        for (String sql : List.of("SELECT 1 AS id ORDER BY 1.5", "SELECT row_number() OVER (ORDER BY 1)",
+                "SELECT row_number() OVER (PARTITION BY a ORDER BY 1) FROM t",
+                "SELECT string_agg(a, ',' ORDER BY 1) FROM t", "SELECT rank() OVER w FROM t WINDOW w AS (ORDER BY 1)")) {
+            assertEquals(List.of(), lint(sql), sql);
+        }
+        for (String sql : List.of("SELECT a FROM (SELECT a FROM t ORDER BY 1) x",
+                "SELECT a FROM ((SELECT a FROM t) UNION (SELECT a FROM u) ORDER BY 1) x",
+                "SELECT row_number() OVER (ORDER BY 1) FROM t ORDER BY 1")) {
+            assertEquals(1, lint(sql).size(), sql);
+        }
     }
 
     @Test

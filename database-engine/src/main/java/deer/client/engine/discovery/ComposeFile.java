@@ -14,7 +14,8 @@ import java.util.regex.Pattern;
  * forme YAML più rare (ancore, blocchi multiriga) si ignorano.
  */
 final class ComposeFile {
-    private static final Pattern KEY = Pattern.compile("^([A-Za-z0-9_.-]+):\\s*(.*)$");
+    private static final Pattern KEY = Pattern.compile(
+            "^([\"']?)(?<name>[A-Za-z0-9_.-]+)\\1\\s*:\\s*(?<value>.*)$");
     private static final Pattern SHORT_PORT = Pattern.compile("^(?:(.+):)?(\\d+):(\\d+)(?:/(tcp|udp))?$");
     private static final Pattern PAIR = Pattern.compile(
             "^(?:-\\s*)?[\"']?([A-Za-z_][A-Za-z0-9_]*)[\"']?\\s*(?:=|:(?=\\s|$))\\s*(.*)$");
@@ -84,14 +85,14 @@ final class ComposeFile {
                 continue;
             }
             Matcher key = KEY.matcher(content);
-            if (serviceIndent < 0 && key.matches() && key.group(2).isEmpty()) {
+            if (serviceIndent < 0 && key.matches() && key.group("value").isEmpty()) {
                 serviceIndent = indent;
             }
             if (indent == serviceIndent) {
                 if (name != null) {
                     services.add(new Service(name, image, ports));
                 }
-                name = key.matches() ? key.group(1) : null;
+                name = key.matches() ? key.group("name") : null;
                 image = "";
                 ports = new ArrayList<>();
                 portsIndent = -1;
@@ -110,8 +111,8 @@ final class ComposeFile {
                         longTarget = 0;
                         longPublished = 0;
                     }
-                    String v = DatabaseUrls.unquote(kv.group(2).strip());
-                    switch (kv.group(1)) {
+                    String v = DatabaseUrls.unquote(kv.group("value").strip());
+                    switch (kv.group("name")) {
                         case "target" -> longTarget = number(v);
                         case "published" -> longPublished = number(v);
                         case "host_ip" -> longHost = v;
@@ -122,10 +123,10 @@ final class ComposeFile {
                 }
                 continue;
             }
-            if (key.matches() && key.group(1).equals("image")) {
-                image = DatabaseUrls.unquote(key.group(2).strip());
-            } else if (key.matches() && key.group(1).equals("ports")) {
-                String inline = key.group(2).strip();
+            if (key.matches() && key.group("name").equals("image")) {
+                image = DatabaseUrls.unquote(key.group("value").strip());
+            } else if (key.matches() && key.group("name").equals("ports")) {
+                String inline = key.group("value").strip();
                 if (inline.startsWith("[") && inline.endsWith("]")) {
                     for (String item : inline.substring(1, inline.length() - 1).split(",")) {
                         addShort(ports, DatabaseUrls.unquote(item.strip()));

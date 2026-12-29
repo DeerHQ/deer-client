@@ -18,7 +18,7 @@ class LiveConformanceTest extends PluginConformanceTest {
     /** Gli oggetti che le prove creano, nell'ordine in cui si possono togliere. */
     private static final List<String> CLEANUP = List.of("DROP VIEW \"grandi\"", "DROP TABLE \"ordini\"",
             "DROP TABLE \"prodotti\"", "DROP TABLE \"clienti\"", "DROP TABLE \"note\"", "DROP TABLE \"scarti\"",
-            "DROP TABLE \"etichette\"", "DROP TABLE \"indici\"", "DROP TABLE \"indici_bis\"");
+            "DROP TABLE \"etichette\"", "DROP TABLE \"indici\"", "DROP TABLE \"indici_bis\"", "DROP TABLE \"vincoli\"");
 
     /** Le tabelle con un nome che un modello JDBC leggerebbe a modo suo: le virgolette le mette il plugin. */
     private static final List<String> LITERAL = List.of("lista_a", "lista1a", "lista%a", "lista[1]a", "lista\\_a");

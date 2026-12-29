@@ -223,7 +223,13 @@ public final class ModelDdlWindow {
         if (p == null || plugin == null || target.schema.getValue() == null) {
             return;
         }
-        Optional<String> rejection = rejection(ModelSchema.rejected(model.get(), plugin), plugin);
+        Optional<String> rejection;
+        try {
+            rejection = rejection(ModelSchema.rejected(model.get(), plugin), plugin);
+        } catch (IllegalArgumentException e) {
+            Fx.error(I18n.t("model.ddl.runTitle"), e);
+            return;
+        }
         if (rejection.isPresent()) {
             Fx.error(I18n.t("model.ddl.runTitle"), rejection.get());
             return;

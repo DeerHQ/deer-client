@@ -39,6 +39,16 @@ dialectTableSuffix
 
 dialectLiteral
     : Q_STRING
+    | INTERVAL STRING intervalField (TO intervalField)?
+    ;
+
+// DAY, SECOND(3), DAY(2), SECOND(2, 3)...
+intervalField
+    : identifier (LPAREN NUMBER (COMMA NUMBER)? RPAREN)?
+    ;
+
+dialectIdentifier
+    : INTERVAL
     ;
 
 returningClause

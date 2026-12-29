@@ -1,6 +1,7 @@
 package deer.client.app.tools;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -79,6 +80,17 @@ class BackupFileTest {
         BackupFile.Result failed = write(target, tool("a metà", 1));
         assertEquals("Lo strumento è uscito con il codice 1. Il file di prima è rimasto com'era: " + target,
                 BackupDialog.outcome(failed, false));
+        assertEquals("buona", Files.readString(target));
+        assertEquals(List.of("copia.sql"), files());
+    }
+
+    @Test
+    void ilFileTemporaneoVuotoNonSostituisceLaCopiaDiPrima() throws Exception {
+        Path target = Files.writeString(dir.resolve("copia.sql"), "buona");
+        BackupFile.Result result = write(target, tool("", 0));
+        assertFalse(result.ok());
+        assertEquals(BackupFile.Left.PREVIOUS, result.left());
+        assertEquals(I18n.t("tools.backup.empty"), result.error().getMessage());
         assertEquals("buona", Files.readString(target));
         assertEquals(List.of("copia.sql"), files());
     }

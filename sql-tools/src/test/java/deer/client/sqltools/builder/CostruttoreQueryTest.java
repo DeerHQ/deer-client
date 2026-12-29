@@ -37,7 +37,7 @@ class CostruttoreQueryTest {
     void ilJoinEIlGroupByNasconoDalDisegno() {
         QueryModel m = clientiOrdini()
                 .withColumns(List.of(Column.of("c", "nome"), new Column("o", "importo", Aggregate.SUM, "totale"),
-                        new Column("o", "*", Aggregate.COUNT, "ordini")))
+                        new Column("o", "*", Aggregate.COUNT_ROWS, "ordini")))
                 .withConditions(List.of(new Condition("c", "citta", Operator.EQ, "L'Aquila", false),
                         new Condition("o", "importo", Operator.GT, "10", false)))
                 .withOrderBy(List.of(new Order("o", "importo", Aggregate.SUM, true)))
@@ -153,6 +153,16 @@ class CostruttoreQueryTest {
             assertEquals(20, back.limit());
             assertTrue(back.distinct());
             assertEquals(List.of("clienti", "ordini"), back.tables().stream().map(Table::name).toList());
+        }
+    }
+
+    @Test
+    void iLatiDiUnUguaglianzaRestanoComeSonoScritti() {
+        for (String join : List.of("INNER JOIN", "LEFT JOIN", "RIGHT JOIN", "FULL OUTER JOIN")) {
+            String sql = again("SELECT c.codice FROM clienti c " + join
+                    + " ordini o ON o.codice = c.codice AND c.anno = o.anno", SqlFlavor.POSTGRESQL);
+            assertTrue(sql.contains(join + " \"ordini\" o ON o.\"codice\" = c.\"codice\" AND c.\"anno\" = o.\"anno\""),
+                    sql);
         }
     }
 
@@ -289,5 +299,25 @@ class CostruttoreQueryTest {
                 .orElseThrow(), QueryDialect.standard()));
         assertTrue(CatalogNames.resolve(m.replaceTable(m.tables().getFirst()
                 .withColumns(List.of("ID", "NOME", "nome"))), SqlFlavor.STANDARD).isEmpty());
+    }
+
+    @Test
+    void unCrossJoinCheIlDisegnoSposterebbeSiRifiuta() {
+        String on = " ON n.id = v.negozio AND m.id = v.mese";
+        for (String sql : List.of("SELECT n.id, m.id FROM negozi n CROSS JOIN mesi m LEFT JOIN vendite v" + on,
+                "SELECT n.id, m.id FROM negozi n CROSS JOIN mesi m FULL JOIN vendite v ON n.id = v.negozio",
+                "SELECT * FROM negozi n CROSS JOIN mesi m JOIN vendite v" + on)) {
+            assertEquals(QueryParser.Problem.CROSS_JOIN, QueryParser.parse(sql, SqlFlavor.POSTGRESQL).problem(), sql);
+        }
+    }
+
+    @Test
+    void unCrossJoinCheRestaAlSuoPostoSiRiapre() {
+        for (String sql : List.of("SELECT n.id, m.id FROM negozi n CROSS JOIN mesi m",
+                "SELECT * FROM negozi n CROSS JOIN mesi m LEFT JOIN vendite v ON m.id = v.mese",
+                "SELECT n.id FROM negozi n LEFT JOIN vendite v ON n.id = v.negozio CROSS JOIN mesi m",
+                "SELECT n.id FROM negozi n CROSS JOIN mesi m JOIN vendite v ON n.id = v.negozio")) {
+            assertTrue(QueryParser.parse(sql, SqlFlavor.SQLITE).model().isPresent(), sql);
+        }
     }
 }

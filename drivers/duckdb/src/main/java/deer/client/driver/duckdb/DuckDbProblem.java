@@ -9,6 +9,7 @@ enum DuckDbProblem implements Explanation.Code {
             + "rete: si convertono con il lettore XLSX"),
     MEMBER_NOT_KNOWN("Il testo non dice di che tipo è il valore della colonna «{0}» ({1}): scrivilo con "
             + "un'istruzione SQL"),
+    ENUM_READ("Il driver DuckDB non riesce a leggere il testo del valore ENUM"),
     NO_APPENDER("Il driver DuckDB non ha l'appender: connessione di un altro driver?"),
     APPENDER_NOT_ACCESSIBLE("L'appender di DuckDB non è accessibile"),
     OTHER_APPENDER("Questa versione del driver DuckDB ha un appender diverso"),

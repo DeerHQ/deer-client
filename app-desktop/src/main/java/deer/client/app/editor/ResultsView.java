@@ -16,7 +16,9 @@ import deer.client.app.grid.Reference;
 import deer.client.app.grid.ReferenceNavigator;
 import deer.client.app.grid.SqlGenerator;
 import deer.client.app.grid.SqlLiterals;
+import deer.client.app.grid.WhereConditions;
 import deer.client.app.shell.FileDialogs;
+import deer.client.app.simulation.Simulations;
 import deer.client.app.transfer.ComputedLookup;
 import deer.client.app.ui.A11y;
 import deer.client.app.ui.Icon;
@@ -30,18 +32,23 @@ import deer.client.db.ColumnDef;
 import deer.client.db.ColumnInfo;
 import deer.client.db.DatabasePlugin;
 import deer.client.db.ExecutionResult;
+import deer.client.db.MetaNode;
+import deer.client.engine.CopiedValue;
 import deer.client.engine.DataEditor;
 import deer.client.engine.RowChange;
 import deer.client.engine.ValueFormatter;
+import deer.client.sql.SqlFlavor;
 import deer.client.transfer.ComputedColumns;
 import deer.client.transfer.ExportFormat;
 import deer.client.transfer.ExportOptions;
 import deer.client.transfer.Exporters;
 import deer.client.transfer.RowWriter;
 import java.io.IOException;
+import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.BitSet;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -50,14 +57,18 @@ import java.util.IdentityHashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.CompletableFuture;
 import java.util.function.BiFunction;
 import java.util.function.BooleanSupplier;
+import java.util.function.Supplier;
 import java.util.function.Consumer;
 import java.util.function.UnaryOperator;
 import javafx.application.Platform;
+import javafx.beans.InvalidationListener;
+import javafx.beans.WeakInvalidationListener;
 import javafx.beans.property.BooleanProperty;
 import javafx.beans.property.ReadOnlyBooleanWrapper;
 import javafx.beans.property.ReadOnlyObjectWrapper;
@@ -170,10 +181,12 @@ public final class ResultsView extends BorderPane {
     private final Lazy<ColumnMetadataPanel> metaPanel = new Lazy<>(this::makeMetaPanel);
     private final Lazy<GroupingPanel> groupPanel = new Lazy<>(GroupingPanel::new);
     private final deer.client.app.grid.AnalysisPanels analysis = new deer.client.app.grid.AnalysisPanels();
-    private final deer.client.app.grid.ConditionalFormats formats = new deer.client.app.grid.ConditionalFormats();
+    private final deer.client.app.grid.ConditionalFormats formats =
+            new deer.client.app.grid.ConditionalFormats(this::plain);
     private final CheckMenuItem headerTypes = new CheckMenuItem();
     private deer.client.app.grid.ServerSource serverSource;
     private final Lazy<ValueViewer> valueViewer = new Lazy<>(this::makeValueViewer);
+    private Cell shownValueCell = new Cell(null, -1);
     /** I LOB e i testi interi letti su richiesta in questo risultato, per non rileggerli tornando sulla cella. */
     private final RecentValues<Cell> lobValues = new RecentValues<>();
     private final Set<Cell> lobLoading = new HashSet<>();
@@ -219,6 +232,15 @@ public final class ResultsView extends BorderPane {
     private boolean loadingAll;
     private boolean confirmedAll;
     private long lastMillis = -1;
+    private final InvalidationListener simulationPaging = ignored -> {
+        if (pager != null) {
+            if (pagingBlockedBySimulation()) {
+                loadingAll = false;
+            }
+            updateMoreButtons();
+            refreshSummary();
+        }
+    };
 
     // ------------------------------------------------- filtri, SQL, riferimenti
     private Consumer<String> onFilter;
@@ -226,17 +248,22 @@ public final class ResultsView extends BorderPane {
     private java.util.function.Supplier<String> writtenFilter;
     private UnaryOperator<String> quoter = SqlLiterals.STANDARD_QUOTER;
     private SqlLiterals.Dialect literals = SqlLiterals.Dialect.STANDARD;
+    private SqlFlavor filterFlavor = SqlFlavor.STANDARD;
     /** Come le stringhe di {@link #literals}, ma sa il tipo della colonna; lo dà {@link #setDialect}. */
     private BiFunction<String, ColumnInfo, String> columnLiteral = (text, column) -> literals.strings().apply(text,
             column.jdbcType());
     private java.util.function.Supplier<DatabasePlugin> sqlPlugin;
     private final List<CellFilter> cellFilters = new ArrayList<>();
     private String sqlTable;
+    /** La tabella delle righe, per gli export; {@code null} per il risultato di una query. */
+    private MetaNode exportTable;
     private ComputedColumns computedColumns = ComputedLookup.unknown();
     private ReferenceNavigator references;
     private Map<String, ColumnDef> definitions = Map.of();
     private List<ColorRule> colorRules = List.of();
-    private final Set<String> hiddenColumns = new HashSet<>();
+    private List<ColorRule.Column> colorColumns = List.of();
+    private List<ColumnOccurrence> columnOccurrences = List.of();
+    private final Set<ColumnOccurrence> hiddenColumns = new HashSet<>();
     private CopyOptions copyOptions = CopyOptions.defaults();
 
     // ------------------------------------------------ ordinamento sul server
@@ -246,6 +273,7 @@ public final class ResultsView extends BorderPane {
 
     // ----------------------------------------------------------- modifica
     private Editing editing;
+    private boolean acceptsDefaultInUpdate = true;
     private final Map<List<Object>, Map<Integer, Object>> edits = new IdentityHashMap<>();
     private final Set<List<Object>> inserted = Collections.newSetFromMap(new IdentityHashMap<>());
     private final Set<List<Object>> deleted = Collections.newSetFromMap(new IdentityHashMap<>());
@@ -262,17 +290,18 @@ public final class ResultsView extends BorderPane {
      * @param automaticColumns indici delle colonne che in una riga nuova riempie il database: valgono
      *     {@code DEFAULT} finché non si scrivono
      * @param keyColumns nomi delle colonne chiave (vuoto: solo inserimenti)
-     * @param onSave salva le modifiche
+     * @param onSave salva le modifiche e restituisce l'esito
      * @param onShowSql mostra l'SQL delle modifiche
      * @param twins indice → le altre colonne del risultato che mostrano la stessa colonna della tabella
+     * @param defaultColumns indici delle colonne con un predefinito dichiarato nel catalogo
      */
     public record Editing(Set<Integer> editableColumns, Set<Integer> automaticColumns, List<String> keyColumns,
-            Runnable onSave, Runnable onShowSql, Map<Integer, List<Integer>> twins) {
+            Supplier<CompletableFuture<Boolean>> onSave, Runnable onShowSql, Map<Integer, List<Integer>> twins, Set<Integer> defaultColumns) {
 
-        /** Quando ogni colonna del risultato è una colonna diversa della tabella. */
+        /** Quando non ci sono alias o predefiniti dichiarati da mostrare. */
         public Editing(Set<Integer> editableColumns, Set<Integer> automaticColumns, List<String> keyColumns,
-                Runnable onSave, Runnable onShowSql) {
-            this(editableColumns, automaticColumns, keyColumns, onSave, onShowSql, Map.of());
+                Supplier<CompletableFuture<Boolean>> onSave, Runnable onShowSql) {
+            this(editableColumns, automaticColumns, keyColumns, onSave, onShowSql, Map.of(), Set.of());
         }
     }
 
@@ -355,6 +384,7 @@ public final class ResultsView extends BorderPane {
                 }
             }
         });
+        deer.client.app.shell.EditActions.setCopyAction(table, () -> copySelection(false));
         table.addEventHandler(KeyEvent.KEY_PRESSED, e -> {
             if (KeyCombination.keyCombination("Shortcut+C").match(e)) {
                 copySelection(false);
@@ -524,6 +554,7 @@ public final class ResultsView extends BorderPane {
         top.getChildren().add(toolbar);
         setTop(top);
         features.install();
+        Simulations.changes().addListener(new WeakInvalidationListener(simulationPaging));
     }
 
     // ----------------------------------------------------------- risultati
@@ -724,13 +755,12 @@ public final class ResultsView extends BorderPane {
     private void prepareStep(GridPreparation.Step step) {
         ExecutionResult.Rows result = GridWarmup.result(step.rows(), step.to(), 0);
         String text = summary.getText();
-        Set<String> hidden = Set.copyOf(hiddenColumns);
+        Set<ColumnOccurrence> hidden = Set.copyOf(hiddenColumns);
         preparing = true;
         try {
             hiddenColumns.clear();
-            for (int i = 0; i < step.from(); i++) {
-                hiddenColumns.add(result.columns().get(i).label());
-            }
+            List<String> labels = result.columns().stream().map(ColumnInfo::label).toList();
+            hiddenColumns.addAll(ColumnOccurrence.forLabels(labels.subList(0, step.from())));
             show(result, () -> { });
             applyCss();
             layout();
@@ -768,7 +798,6 @@ public final class ResultsView extends BorderPane {
             return;
         }
         driverHoldsAll = source.wholeResultInDriver();
-        refreshSummary();
         pageRows = Math.max(1, result.rows().size());
         deer.client.app.grid.ResultPager[] self = new deer.client.app.grid.ResultPager[1];
         self[0] = new deer.client.app.grid.ResultPager(source, Fx::later, page -> {
@@ -793,6 +822,8 @@ public final class ResultsView extends BorderPane {
             onError.accept(e);
         });
         pager = self[0];
+        updateMoreButtons();
+        refreshSummary();
         source.wholeResultLater().thenRun(() -> Fx.later(() -> {
             if (pager == self[0]) {
                 driverHoldsAll = true;
@@ -839,6 +870,9 @@ public final class ResultsView extends BorderPane {
 
     /** «Carica altre righe» o, oltre il limite di memoria, «Carica comunque». */
     private void loadNext() {
+        if (pagingBlockedBySimulation()) {
+            return;
+        }
         if (capped()) {
             readWithoutCap.run();
             return;
@@ -871,6 +905,7 @@ public final class ResultsView extends BorderPane {
      */
     private boolean canPrefetch() {
         return pager != null && !pager.inFlight() && hasMore && !loadingAll && !memory.exceeded()
+                && !pagingBlockedBySimulation()
                 && sorted.size() == rows.size() && (onServerSort != null || table.getSortOrder().isEmpty());
     }
 
@@ -915,6 +950,8 @@ public final class ResultsView extends BorderPane {
         this.columns = complete ? result.columns() : new ArrayList<>(result.columns());
         List<String> labels = columns.stream().map(ColumnInfo::label).toList();
         if (!labels.equals(before)) {
+            updateColorColumns(labels);
+            columnOccurrences = ColumnOccurrence.forLabels(labels);
             primaryKeys = Set.of();
             foreignKeys = Set.of();
         }
@@ -932,7 +969,7 @@ public final class ResultsView extends BorderPane {
                 // La stessa query rieseguita: le colonne restano, con larghezze e ordine scelti.
                 for (TableColumn<List<Object>, ?> c : table.getColumns()) {
                     if (c.getUserData() instanceof Integer i) {
-                        c.setVisible(!hiddenColumns.contains(columns.get(i).label()) && !features.hidesEmpty(i));
+                        c.setVisible(!isHiddenByUser(i) && !features.hidesEmpty(i));
                     }
                 }
                 if (!previous.equals(columns)) {
@@ -1009,6 +1046,9 @@ public final class ResultsView extends BorderPane {
                 for (int i = 0; i < full.size(); i++) {
                     shown.set(i, full.get(i));
                 }
+                if (!colorRules.isEmpty()) {
+                    updateColorColumns(shown.stream().map(ColumnInfo::label).toList());
+                }
                 refreshHeaders();
                 metaPanel.ifBuilt(m -> m.setColumns(columns, definitions));
             }
@@ -1044,6 +1084,9 @@ public final class ResultsView extends BorderPane {
         } finally {
             appendedShownFrom = -1;
             appendedShownAt = null;
+        }
+        if (recordToggle.isSelected()) {
+            refreshRecordPosition(recordView.get());
         }
         if (loadingAll) {
             Platform.runLater(this::continueLoadAll);
@@ -1129,6 +1172,8 @@ public final class ResultsView extends BorderPane {
         }
         rows.clear();
         columns = List.of();
+        colorColumns = List.of();
+        columnOccurrences = List.of();
         summary.setText(message);
         summaryDetail.setText("");
         summaryDetail.setTooltip(null);
@@ -1183,14 +1228,14 @@ public final class ResultsView extends BorderPane {
     /** La cella col fuoco: colonna e valore (già mascherato), per il pannello «Proprietà». */
     public java.util.Optional<java.util.Map.Entry<ColumnInfo, Object>> focusedCell() {
         var cell = table.getFocusModel().getFocusedCell();
-        if (cell == null || cell.getRow() < 0 || cell.getRow() >= table.getItems().size() || cell.getColumn() < 0
-                || cell.getColumn() >= columns.size()) {
+        if (cell == null || cell.getRow() < 0 || cell.getRow() >= table.getItems().size()
+                || cell.getTableColumn() == null || !(cell.getTableColumn().getUserData() instanceof Integer column)
+                || column < 0 || column >= columns.size()) {
             return java.util.Optional.empty();
         }
         List<Object> row = table.getItems().get(cell.getRow());
-        Object value = cell.getColumn() < row.size() ? row.get(cell.getColumn()) : null;
-        return java.util.Optional.of(new java.util.AbstractMap.SimpleImmutableEntry<>(columns.get(cell.getColumn()),
-                value));
+        Object value = column < row.size() ? row.get(column) : null;
+        return java.util.Optional.of(new java.util.AbstractMap.SimpleImmutableEntry<>(columns.get(column), value));
     }
 
     /** Vero se la griglia mostra un risultato salvato in una sessione precedente. */
@@ -1267,9 +1312,14 @@ public final class ResultsView extends BorderPane {
         return !hasMore && !capped();
     }
 
+    private boolean pagingBlockedBySimulation() {
+        return pager != null && pager.blockedBySimulation();
+    }
+
     private void updateMoreButtons() {
         boolean capped = capped();
-        more.setDisable(complete() || loadingAll);
+        boolean paused = pagingBlockedBySimulation();
+        more.setDisable(complete() || loadingAll || paused);
         // Al limite di memoria il pulsante dice che cosa fa adesso: carica lo stesso, e alza il limite.
         boolean over = hasMore && memory.exceeded();
         String label = I18n.t(capped ? "results.cap.lift" : over ? "results.memory.loadAnyway" : "results.more");
@@ -1279,7 +1329,7 @@ public final class ResultsView extends BorderPane {
         more.setTooltip(capped ? new Tooltip(I18n.t("results.cap.liftTip", rowCap.limit()))
                 : over ? new Tooltip(I18n.t("results.memory.loadAnywayTip", memory.megabytes(),
                         memory.limitMegabytes())) : null);
-        moreAll.setDisable(!hasMore && !loadingAll);
+        moreAll.setDisable(paused || (!hasMore && !loadingAll));
         moreAll.setText(loadingAll ? I18n.t("grid.loadAllStop") : I18n.t("grid.loadAll"));
         // Senza altre righe da leggere i due pulsanti non servono: la barra resta al conteggio.
         boolean shown = hasMore || loadingAll;
@@ -1299,7 +1349,7 @@ public final class ResultsView extends BorderPane {
             refreshSummary();
             return;
         }
-        if (!hasMore) {
+        if (!hasMore || pagingBlockedBySimulation()) {
             return;
         }
         if (loadMore == cursorClosed) {
@@ -1330,7 +1380,7 @@ public final class ResultsView extends BorderPane {
     }
 
     private void continueLoadAll() {
-        if (!loadingAll || !hasMore) {
+        if (!loadingAll || !hasMore || pagingBlockedBySimulation()) {
             loadingAll = false;
             updateMoreButtons();
             return;
@@ -1376,7 +1426,8 @@ public final class ResultsView extends BorderPane {
             detail.append(" · ").append(lastMillis).append(" ms");
         }
         if (hasMore) {
-            detail.append(" · ").append(I18n.t("results.moreAvailable"));
+            detail.append(" · ").append(I18n.t(pagingBlockedBySimulation()
+                    ? "simulation.realPagingPaused" : "results.moreAvailable"));
         }
         if (capped()) {
             detail.append(" · ").append(I18n.t("results.cap.reached", rowCap.limit()));
@@ -1422,10 +1473,14 @@ public final class ResultsView extends BorderPane {
         if (shown.size() != columns.size() + offset || (offset == 1) != (shown.getFirst() == rowNumberColumn)) {
             return false;
         }
-        for (int i = 0; i < columns.size(); i++) {
-            if (!(shown.get(i + offset).getUserData() instanceof Integer index) || index != i) {
+        // Il blocco e il trascinamento cambiano l'ordine visivo, gli indici dei dati restano quelli della query.
+        boolean[] seen = new boolean[columns.size()];
+        for (int i = offset; i < shown.size(); i++) {
+            if (!(shown.get(i).getUserData() instanceof Integer index) || index < 0 || index >= seen.length
+                    || seen[index]) {
                 return false;
             }
+            seen[index] = true;
         }
         return true;
     }
@@ -1491,7 +1546,7 @@ public final class ResultsView extends BorderPane {
             col.setPrefWidth(width);
         }
         col.setSortType(TableColumn.SortType.ASCENDING);
-        col.setVisible(!hiddenColumns.contains(info.label()) && !features.hidesEmpty(index));
+        col.setVisible(!isHiddenByUser(index) && !features.hidesEmpty(index));
         if (col.getGraphic() instanceof Label header) {
             header.setText(info.label());
             if (header.getProperties().get(HEADER_NAME) instanceof Label name) {
@@ -1519,7 +1574,7 @@ public final class ResultsView extends BorderPane {
             return cell;
         });
         col.setOnEditCommit(ev -> undoable(() -> setEdit(ev.getRowValue(), index, ev.getNewValue())));
-        col.setVisible(!hiddenColumns.contains(info.label()) && !features.hidesEmpty(index));
+        col.setVisible(!isHiddenByUser(index) && !features.hidesEmpty(index));
         col.setText(null);
         col.setGraphic(header(info));
         return col;
@@ -1697,11 +1752,14 @@ public final class ResultsView extends BorderPane {
         textToggle.setSelected(on);
     }
 
-    /** Il valore mostrato: quello modificato, se c'è, altrimenti quello letto. */
+    /** Il valore mostrato: la modifica, il predefinito di una cella nuova omessa, o il valore letto. */
     private Object displayed(List<Object> row, int index) {
         Map<Integer, Object> e = edits.get(row);
         if (e != null && e.containsKey(index)) {
             return e.get(index) == null ? null : new Edited(e.get(index));
+        }
+        if (editing != null && editing.defaultColumns().contains(index) && inserted.contains(row)) {
+            return new Edited(DataEditor.DEFAULT_MARKER);
         }
         return index < row.size() ? row.get(index) : null;
     }
@@ -1974,8 +2032,8 @@ public final class ResultsView extends BorderPane {
             List<Object> row = getTableRow() == null ? null : getTableRow().getItem();
             if (row != null && !edits.isEmpty() && edits.containsKey(row) && edits.get(row).containsKey(index)) {
                 wanted |= C_CHANGED;
-            } else if (!colorRules.isEmpty() && index < columns.size()) {
-                ColorRule.Color color = ColorRule.colorFor(colorRules, columns.get(index).label(),
+            } else if (index < colorColumns.size()) {
+                ColorRule.Color color = ColorRule.colorFor(colorRules, colorColumns.get(index),
                         value instanceof Edited ed ? ed.text() : value);
                 if (color != null) {
                     wanted |= 1 << (C_RULE_SHIFT + color.ordinal());
@@ -2136,8 +2194,10 @@ public final class ResultsView extends BorderPane {
                 if (inserted.contains(r)) {
                     return true;
                 }
+                // Come il filtro rapido, si guarda ciò che la cella mostra: anche una modifica in sospeso.
+                List<Object> shown = local.isEmpty() || !edits.containsKey(r) ? r : plainRow(r);
                 for (CellFilter f : local) {
-                    if (!f.test(r)) {
+                    if (!f.test(shown)) {
                         return false;
                     }
                 }
@@ -2274,6 +2334,13 @@ public final class ResultsView extends BorderPane {
     /** {@link #shownEpoch} dell'ultima volta che la vista a testo è stata scritta per intero. */
     private long textEpoch = -1;
 
+    /** Le modifiche alle celle possono lasciare identica la lista delle righe mostrate. */
+    private void refreshOpenGrouping() {
+        if (groupToggle.isSelected()) {
+            refreshGrouping();
+        }
+    }
+
     private void refreshGrouping() {
         List<List<Object>> shown = new ArrayList<>(sorted.size());
         for (List<Object> row : sorted) {
@@ -2351,19 +2418,17 @@ public final class ResultsView extends BorderPane {
     private void selectionChanged() {
         List<Object> row = currentRow();
         if (recordToggle.isSelected()) {
+            RecordView record = recordView.get();
             if (row == null) {
-                recordView.get().clear();
+                record.clear();
             } else {
                 List<Object> shown = new ArrayList<>();
                 for (int i = 0; i < columns.size(); i++) {
                     shown.add(displayed(row, i));
                 }
-                recordView.get().show(columns.stream().map(ColumnInfo::label).toList(),
+                record.show(columns.stream().map(ColumnInfo::label).toList(),
                         columns.stream().map(ColumnInfo::typeName).toList(), shown);
-                int index = table.getSelectionModel().getSelectedIndex();
-                recordView.get().setPosition(index, complete() ? sorted.size() : -1);
-                recordView.get().setHasPrevious(index > 0);
-                recordView.get().setHasNext(index < sorted.size() - 1);
+                refreshRecordPosition(record);
             }
         }
         if (valueToggle.isSelected()) {
@@ -2389,6 +2454,13 @@ public final class ResultsView extends BorderPane {
             }
             calcPanel.get().setValues(values);
         }
+    }
+
+    private void refreshRecordPosition(RecordView record) {
+        int index = table.getSelectionModel().getSelectedIndex();
+        record.setPosition(index, complete() ? sorted.size() : -1);
+        record.setHasPrevious(index > 0);
+        record.setHasNext(index >= 0 && index < sorted.size() - 1);
     }
 
     /** Il risultato come testo a colonne fisse: le righe visibili, nell'ordine e col filtro della griglia. */
@@ -2429,6 +2501,7 @@ public final class ResultsView extends BorderPane {
     }
 
     private void showValue(List<Object> row, int col) {
+        shownValueCell = new Cell(row, col);
         if (row == null || col < 0 || col >= columns.size()) {
             valueViewer.get().clear();
             return;
@@ -2439,9 +2512,9 @@ public final class ResultsView extends BorderPane {
         boolean drawable = v instanceof ValueFormatter.Binary b && ValueFormatter.isPreview(b)
                 && deer.client.app.widgets.ValueFormats.isDrawable(b.head());
         if (v instanceof ValueFormatter.Lob || (partial || drawable) && lobLoader != null) {
-            Cell cell = new Cell(row, col);
+            Cell cell = shownValueCell;
             if (!lobValues.containsKey(cell)) {
-                requestLob(v, row, col);
+                requestLob(v, cell);
                 return;
             }
             v = lobValues.get(cell);
@@ -2480,8 +2553,9 @@ public final class ResultsView extends BorderPane {
      * un testo, di un'immagine o di un PDF di cui {@code known} è l'inizio, e intanto lo dice nel pannello. La lettura avviene fuori dal thread JavaFX; quando
      * torna, il pannello cambia solo se la cella scelta è ancora quella.
      */
-    private void requestLob(Object known, List<Object> row, int col) {
-        Cell cell = new Cell(row, col);
+    private void requestLob(Object known, Cell cell) {
+        List<Object> row = cell.row();
+        int col = cell.column();
         String label = columns.get(col).label();
         String type = columns.get(col).typeName();
         valueViewer.get().setTypeTools(null);
@@ -2507,7 +2581,7 @@ public final class ResultsView extends BorderPane {
             }
             lobLoading.remove(cell);
             lobValues.put(cell, value);
-            if (currentRow() == row && currentColumn() == col) {
+            if (cell.equals(valueTarget())) {
                 showValue(row, col);
             }
         }, e -> {
@@ -2515,19 +2589,20 @@ public final class ResultsView extends BorderPane {
                 return;
             }
             lobLoading.remove(cell);
+            boolean showing = cell.equals(valueTarget());
             if (!(known instanceof ValueFormatter.Lob) && !(e instanceof deer.client.app.grid.UnreachableValue)) {
                 // Un errore di lettura: si vede l'inizio, e tornando sulla cella si riprova.
-                if (currentRow() == row && currentColumn() == col) {
+                if (showing) {
                     showValue(row, col, known, partialText(row, col));
                     valueViewer.get().setProblem(I18n.t("grid.lob.failed", Fx.message(e)));
                 }
             } else if (!(known instanceof ValueFormatter.Lob)) {
                 // Senza una chiave il resto non si legge: si vede l'anteprima, che non si modifica.
                 lobValues.put(cell, known);
-                if (currentRow() == row && currentColumn() == col) {
+                if (showing) {
                     showValue(row, col);
                 }
-            } else if (currentRow() == row && currentColumn() == col) {
+            } else if (showing) {
                 valueViewer.get().showNotice(label, type, I18n.t("grid.lob.failed", Fx.message(e)));
             }
         });
@@ -2583,10 +2658,16 @@ public final class ResultsView extends BorderPane {
         }
     }
 
+    /** In «Record» si può aprire un campo diverso dalla cella scelta nella griglia. */
+    private Cell valueTarget() {
+        return valueToggle.isSelected() ? shownValueCell : new Cell(currentRow(), currentColumn());
+    }
+
     private void commitFromViewer(String text) {
-        List<Object> row = currentRow();
-        int col = currentColumn();
-        if (col >= 0 && editing != null && editing.editableColumns().contains(col) && writable(row)) {
+        Cell target = valueTarget();
+        List<Object> row = target.row();
+        int col = target.column();
+        if (canEdit(row, col)) {
             undoable(() -> setEdit(row, col, text));
             showValue(row, col);
         }
@@ -2747,11 +2828,7 @@ public final class ResultsView extends BorderPane {
         save.setGraphic(saveGraphic);
         save.setContentDisplay(javafx.scene.control.ContentDisplay.GRAPHIC_ONLY);
         save.getStyleClass().add("accent");
-        save.setOnAction(e -> {
-            if (!deer.client.app.readonly.ReadOnlyNotice.blocked("grid")) {
-                editing.onSave().run();
-            }
-        });
+        save.setOnAction(e -> saveChanges());
         // Mentre si scrive in una cella «Salva» è già acceso: premerlo conferma la cella, e la salva.
         save.disableProperty().bind(saving.or(reloading).or(unsaved.not().and(table.editingCellProperty().isNull())));
         Button revert = Icons.only(new Button(I18n.t("data.revert")), Icon.ROLLBACK, I18n.t("data.revert"));
@@ -2801,7 +2878,7 @@ public final class ResultsView extends BorderPane {
     private ValueViewer makeValueViewer() {
         ValueViewer viewer = new ValueViewer(fileWork);
         viewer.setOnCommit(this::commitFromViewer);
-        viewer.setTarget(() -> new Cell(currentRow(), currentColumn()));
+        viewer.setTarget(this::valueTarget);
         return viewer;
     }
 
@@ -2864,6 +2941,15 @@ public final class ResultsView extends BorderPane {
         return saving.get();
     }
 
+    /** Salva con le stesse protezioni del pulsante della griglia. */
+    public CompletableFuture<Boolean> saveChanges() {
+        if (editing == null || saving.get() || reloading.get()
+                || deer.client.app.readonly.ReadOnlyNotice.blocked("grid")) {
+            return CompletableFuture.completedFuture(false);
+        }
+        return editing.onSave().get();
+    }
+
     /**
      * Prima di chiudere, riordinare o rileggere: vero se le modifiche non ci sono o l'utente accetta di
      * scartarle. Mentre si salvano le istruzioni sono già sul server e non si possono più ritirare: non si
@@ -2888,27 +2974,49 @@ public final class ResultsView extends BorderPane {
      * tornano come erano.
      */
     public void clearChanges() {
-        dropChanges();
+        if (dropChanges()) {
+            refreshOpenGrouping();
+        }
         features.changesCleared();
     }
 
-    private void dropChanges() {
+    private boolean dropChanges() {
         removeFromRows(inserted);
         boolean had = !edits.isEmpty() || !inserted.isEmpty() || !deleted.isEmpty();
         edits.clear();
         inserted.clear();
         deleted.clear();
         if (had) {
-            // refresh() ricrea tutte le celle: solo se qualcuna mostrava una modifica.
-            table.refresh();
+            // I filtri leggono i valori mostrati, che ora sono quelli originali.
+            formats.update(columns, rows);
+            applyFilters();
+        } else {
+            refreshSummary();
         }
-        refreshSummary();
+        return had;
     }
 
     private void setEdit(List<Object> row, int col, Object text) {
+        if (defaultUpdateBlocked(row, col, text)) {
+            showDefaultUpdateProblem();
+            table.refresh();
+            return;
+        }
         putEdit(row, col, text);
-        table.refresh();
-        refreshSummary();
+        refreshEditedCells();
+    }
+
+    boolean defaultUpdateBlocked(List<Object> row, int col, Object value) {
+        return !acceptsDefaultInUpdate && !inserted.contains(row)
+                && DataEditor.isDefault(meant(row, col, value));
+    }
+
+    static String defaultUpdateProblem() {
+        return I18n.t("reason.engine.DEFAULT_IN_UPDATE_UNSUPPORTED");
+    }
+
+    private void showDefaultUpdateProblem() {
+        Platform.runLater(() -> Fx.info(I18n.t("grid.setDefault"), defaultUpdateProblem()));
     }
 
     /** Segna una modifica e basta: con molte celle la griglia e il riepilogo si aggiornano una volta, alla fine. */
@@ -2976,11 +3084,7 @@ public final class ResultsView extends BorderPane {
         if (editing == null) {
             return;
         }
-        undoable(() -> setSelectedCellsNow(text));
-        selectionChanged();
-    }
-
-    private void setSelectedCellsNow(Object text) {
+        List<CellEdit> cells = new ArrayList<>();
         for (TablePosition<?, ?> p : List.copyOf(table.getSelectionModel().getSelectedCells())) {
             if (p.getRow() < 0 || p.getRow() >= sorted.size()) {
                 continue;
@@ -2993,12 +3097,22 @@ public final class ResultsView extends BorderPane {
                     ? List.of(c) : List.copyOf(editing.editableColumns());
             for (int c : cols) {
                 if (editing.editableColumns().contains(c)) {
-                    putEdit(row, c, text);
+                    cells.add(new CellEdit(row, c, text));
                 }
             }
         }
-        table.refresh();
-        refreshSummary();
+        applyEdits(cells);
+        refilter();
+    }
+
+    /**
+     * Toglie dalla vista, e da ciò che si esporta, le righe che dopo una modifica di più celle non corrispondono
+     * più ai filtri. Una cella scritta a mano no: sparirebbe mentre si passa a quella dopo.
+     */
+    void refilter() {
+        if (sorted.getPredicate() != null && edits.keySet().stream().anyMatch(r -> !sorted.getPredicate().test(r))) {
+            applyFilters();
+        }
     }
 
     /**
@@ -3202,17 +3316,14 @@ public final class ResultsView extends BorderPane {
     }
 
     /**
-     * Come si scrive in una riga nuova un valore letto: il suo testo, {@code null} per NULL, o
+     * Come si scrive in una riga nuova un valore letto: com'è, {@code null} per NULL, o
      * {@link DataEditor#DEFAULT_MARKER} se la griglia ne ha solo una parte.
      */
     private static Object written(Object v) {
-        return switch (v) {
-            case null -> null;
-            case byte[] b -> "0x" + HexFormat.of().formatHex(b);
-            case ValueFormatter.Binary b when b.length() <= b.head().length ->
-                    "0x" + HexFormat.of().formatHex(b.head());
-            default -> ValueFormatter.isPreview(v) ? DataEditor.DEFAULT_MARKER : v.toString();
-        };
+        if (v == null) {
+            return null;
+        }
+        return ValueFormatter.isPreview(v) ? DataEditor.DEFAULT_MARKER : new CopiedValue(v);
     }
 
     /**
@@ -3243,11 +3354,37 @@ public final class ResultsView extends BorderPane {
             }
         } else if (!copied.exact()) {
             // Le colonne di destinazione: per nome se la prima riga sembra un'intestazione, altrimenti in ordine.
-            var byHeader = deer.client.app.transfer.ClipboardTables.matchHeader(lines.getFirst(), labels);
-            if (byHeader.isPresent()) {
-                lines = lines.subList(1, lines.size());
-                target = byHeader.get();
+            List<String> first = lines.getFirst();
+            var guess = deer.client.app.transfer.ClipboardTables.firstRow(lines, labels);
+            boolean header = guess == deer.client.app.transfer.ClipboardTables.FirstRow.HEADER;
+            if (guess == deer.client.app.transfer.ClipboardTables.FirstRow.UNSURE) {
+                var answer = deer.client.app.transfer.PasteMappingDialog.askHeader(first);
+                if (answer.isEmpty()) {
+                    return;
+                }
+                header = answer.get();
             }
+            if (header) {
+                lines = lines.subList(1, lines.size());
+                target = deer.client.app.transfer.ClipboardTables.match(first, labels);
+                if (deer.client.app.transfer.ClipboardTables.losesValues(lines, target)) {
+                    var chosen = deer.client.app.transfer.PasteMappingDialog.ask(first, labels,
+                            visibleDataColumns().stream().filter(editing.editableColumns()::contains).toList());
+                    if (chosen.isEmpty()) {
+                        return;
+                    }
+                    target = chosen.get();
+                }
+            }
+        }
+        if (deer.client.app.transfer.ClipboardTables.width(lines) > target.size()) {
+            // Più campi che colonne: quelli in fondo si perderebbero in silenzio.
+            var chosen = deer.client.app.transfer.PasteMappingDialog.askExtra(lines, target, labels,
+                    visibleDataColumns().stream().filter(editing.editableColumns()::contains).toList());
+            if (chosen.isEmpty()) {
+                return;
+            }
+            target = chosen.get();
         }
         List<List<String>> data = lines;
         List<Integer> into = target;
@@ -3297,10 +3434,19 @@ public final class ResultsView extends BorderPane {
         refreshSummary();
     }
 
+    /** I valori letti della riga, per nome di colonna. */
+    private Map<String, Object> readValues(List<Object> row) {
+        Map<String, Object> out = new LinkedHashMap<>();
+        for (int i = 0; i < columns.size() && i < row.size(); i++) {
+            out.put(columns.get(i).label(), row.get(i));
+        }
+        return out;
+    }
+
     /**
      * Le modifiche da salvare, nell'ordine: cancellazioni, aggiornamenti,
      * inserimenti. I valori modificati restano testo: li converte l'editor
-     * dei dati secondo il tipo della colonna; {@code null} vuol dire NULL e
+     * dei dati secondo il tipo della colonna; quelli di una riga duplicata sono {@link CopiedValue}; {@code null} vuol dire NULL e
      * {@link DataEditor#DEFAULT_MARKER} il predefinito della colonna.
      */
     public List<RowChange> pendingChanges() {
@@ -3310,13 +3456,13 @@ public final class ResultsView extends BorderPane {
         }
         for (List<Object> row : rows) {
             if (deleted.contains(row)) {
-                out.add(new RowChange.Delete(keyOf(row)));
+                out.add(new RowChange.Delete(readValues(row)));
             }
         }
         for (List<Object> row : rows) {
             Map<Integer, Object> e = edits.get(row);
             if (e != null && !e.isEmpty() && !deleted.contains(row) && !inserted.contains(row)) {
-                out.add(new RowChange.Update(keyOf(row), named(e)));
+                out.add(new RowChange.Update(readValues(row), named(e)));
             }
         }
         for (List<Object> row : rows) {
@@ -3325,18 +3471,6 @@ public final class ResultsView extends BorderPane {
             }
         }
         return out;
-    }
-
-    private Map<String, Object> keyOf(List<Object> row) {
-        Map<String, Object> key = new LinkedHashMap<>();
-        for (String k : editing.keyColumns()) {
-            for (int i = 0; i < columns.size(); i++) {
-                if (columns.get(i).label().equals(k)) {
-                    key.put(k, row.get(i));
-                }
-            }
-        }
-        return key;
     }
 
     private Map<String, Object> named(Map<Integer, Object> e) {
@@ -3351,18 +3485,23 @@ public final class ResultsView extends BorderPane {
 
     /** Le righe selezionate, una volta sola, nell'ordine della griglia. */
     private List<List<Object>> selectedRows() {
-        // Le celle selezionate possono essere centinaia di migliaia (seleziona tutto): un giro solo.
-        java.util.BitSet indexes = new java.util.BitSet(sorted.size());
-        for (TablePosition<?, ?> p : table.getSelectionModel().getSelectedCells()) {
-            if (p.getRow() >= 0 && p.getRow() < sorted.size()) {
-                indexes.set(p.getRow());
-            }
-        }
+        BitSet indexes = selectedRowIndexes();
         List<List<Object>> out = new ArrayList<>(indexes.cardinality());
         for (int i = indexes.nextSetBit(0); i >= 0; i = indexes.nextSetBit(i + 1)) {
             out.add(sorted.get(i));
         }
         return out;
+    }
+
+    private BitSet selectedRowIndexes() {
+        // Le celle selezionate possono essere centinaia di migliaia (seleziona tutto): un giro solo.
+        BitSet indexes = new BitSet(sorted.size());
+        for (TablePosition<?, ?> p : table.getSelectionModel().getSelectedCells()) {
+            if (p.getRow() >= 0 && p.getRow() < sorted.size()) {
+                indexes.set(p.getRow());
+            }
+        }
+        return indexes;
     }
 
     /** Le colonne del risultato selezionate, nell'ordine in cui si vedono; tutte se è selezionata una riga intera. */
@@ -3573,8 +3712,8 @@ public final class ResultsView extends BorderPane {
     /** Dimentica i filtri delle celle che {@code where} non contiene più, perché cambiato a mano. */
     public void retainCellFilters(String where) {
         boolean backslash = backslashStrings();
-        if (cellFilters.removeIf(f -> !deer.client.app.grid.WhereConditions.contains(where,
-                f.toSql(quoter, literals), backslash))) {
+        if (cellFilters.removeIf(f -> !WhereConditions.contains(where, f.toSql(quoter, literals),
+                backslash, filterFlavor))) {
             refreshSummary();
         }
     }
@@ -3619,8 +3758,11 @@ public final class ResultsView extends BorderPane {
             }
         }
         if (editing != null) {
-            valueViewer.ifBuilt(v -> v.setEditable(!lock && canEdit(currentRow(), currentColumn())
-                    && !partialText(currentRow(), currentColumn())));
+            valueViewer.ifBuilt(v -> {
+                Cell target = valueTarget();
+                v.setEditable(!lock && canEdit(target.row(), target.column())
+                        && !partialText(target.row(), target.column()));
+            });
         }
     }
 
@@ -3656,7 +3798,9 @@ public final class ResultsView extends BorderPane {
     public void setDialect(DatabasePlugin plugin) {
         setQuoter(plugin::quoteIdentifier);
         setLiterals(SqlLiterals.Dialect.of(plugin));
+        filterFlavor = plugin.flavor();
         columnLiteral = plugin::shownColumnLiteral;
+        acceptsDefaultInUpdate = plugin.acceptsDefaultInUpdate();
     }
 
     /** Come quotare gli identificatori nelle condizioni e nell'SQL generato; predefinito: virgolette doppie. */
@@ -3687,9 +3831,27 @@ public final class ResultsView extends BorderPane {
         return plugin == null ? ',' : plugin.arrayDelimiter(typeName);
     }
 
+    /**
+     * La tabella da cui vengono tutte le righe: gli export e «Copia come» la nominano. Senza, il nome è
+     * un segnaposto.
+     */
+    public void setExportTable(MetaNode table) {
+        this.exportTable = table;
+    }
+
+    /** Il nome proposto per il file di un export delle righe caricate, senza estensione. */
+    public String exportName() {
+        return exportTable == null ? "risultato" : exportTable.name();
+    }
+
     /** Le opzioni per esportare le righe caricate, con i letterali del loro motore. Sul thread JavaFX. */
-    public ExportOptions exportOptions() {
+    public ExportOptions exportOptions(ExportFormat format) {
         DatabasePlugin plugin = sqlPlugin == null ? null : sqlPlugin.get();
+        if (plugin != null && exportTable != null) {
+            ExportOptions defaults = ExportOptions.defaults();
+            return deer.client.app.transfer.ExportTask.tableOptions(defaults, plugin, exportTable, format)
+                    .withBatchSize(defaults.batchSize()).withComputedColumns(computedColumns);
+        }
         return plugin == null ? ExportOptions.defaults() : ExportOptions.defaults()
                 .withQuoteIdentifier(plugin::quoteIdentifier).withColumnLiteral(plugin::columnLiteral)
                 .withCaseSensitiveNames(plugin.namesDifferByCase())
@@ -3729,7 +3891,7 @@ public final class ResultsView extends BorderPane {
         int col = currentColumn();
         if (row != null && col >= 0 && col < columns.size()) {
             ColumnInfo info = columns.get(col);
-            Object v = plain(row, col);
+            Object v = operand(row, col);
             boolean comparable = v != null && !GridValues.isBinary(v);
             String shown = shortValue(v);
             for (CellFilter.Operator op : List.of(CellFilter.Operator.EQUAL, CellFilter.Operator.NOT_EQUAL,
@@ -3745,10 +3907,14 @@ public final class ResultsView extends BorderPane {
                     info.jdbcType(), CellFilter.Operator.IS_NULL, List.of()))));
             menu.getItems().add(item(info.label() + " IS NOT NULL", () -> addFilter(new CellFilter(info.label(),
                     col, info.jdbcType(), CellFilter.Operator.IS_NOT_NULL, List.of()))));
+            DatabasePlugin filterPlugin = onFilter == null || sqlPlugin == null ? null : sqlPlugin.get();
+            String likeColumn = filterPlugin == null ? null : filterPlugin.searchableText(new ColumnDef(info.label(),
+                    info.typeName(), info.jdbcType(), info.precision(), info.scale(), true, null, false, "", col + 1))
+                    .orElse(null);
             MenuItem like = item(info.label() + " LIKE '%" + (v == null ? "" : shortText(GridValues.text(v))) + "%'",
                     () -> addFilter(new CellFilter(info.label(), col, info.jdbcType(), CellFilter.Operator.CONTAINS,
-                            Collections.singletonList(v))));
-            like.setDisable(!comparable);
+                            Collections.singletonList(v), likeColumn)));
+            like.setDisable(!comparable || filterPlugin != null && likeColumn == null);
             menu.getItems().add(like);
             List<Object> selected = selectedValues(col);
             MenuItem in = item(I18n.t("grid.filter.in", info.label(), selected.size()),
@@ -3771,10 +3937,18 @@ public final class ResultsView extends BorderPane {
             TableColumn<?, ?> c = p.getTableColumn();
             boolean match = c == null || Integer.valueOf(col).equals(c.getUserData());
             if (match && p.getRow() >= 0 && p.getRow() < sorted.size()) {
-                out.add(plain(sorted.get(p.getRow()), col));
+                out.add(operand(sorted.get(p.getRow()), col));
             }
         }
         return out;
+    }
+
+    /** Il valore mostrato, da confrontare con gli altri della colonna: un numero scritto a mano è un numero. */
+    private Object operand(List<Object> row, int col) {
+        Object v = plain(row, col);
+        BigDecimal number = v instanceof String && GridValues.isNumericType(columns.get(col).jdbcType())
+                ? GridValues.number(v) : null;
+        return number == null ? v : number;
     }
 
     private void addFilter(CellFilter filter) {
@@ -3788,9 +3962,9 @@ public final class ResultsView extends BorderPane {
             }
             String written = writtenWhere();
             retainCellFilters(written);
-            boolean present = deer.client.app.grid.WhereConditions.contains(written, condition,
-                    backslashStrings());
-            where = deer.client.app.grid.WhereConditions.add(written, condition, backslashStrings());
+            boolean backslash = backslashStrings();
+            boolean present = WhereConditions.contains(written, condition, backslash, filterFlavor);
+            where = WhereConditions.add(written, condition, backslash, filterFlavor);
             if (!present) {
                 cellFilters.add(filter);
             }
@@ -3807,8 +3981,8 @@ public final class ResultsView extends BorderPane {
             cellFilters.clear();
             applyFilters();
         } else {
-            String rest = deer.client.app.grid.WhereConditions.remove(writtenWhere(),
-                    cellFilters.stream().map(f -> f.toSql(quoter, literals)).toList(), backslashStrings());
+            String rest = WhereConditions.remove(writtenWhere(), cellFilters.stream()
+                    .map(f -> f.toSql(quoter, literals)).toList(), backslashStrings(), filterFlavor);
             cellFilters.clear();
             onFilter.accept(rest);
         }
@@ -3854,7 +4028,7 @@ public final class ResultsView extends BorderPane {
             selected.add(plainRow(row));
         }
         List<String> keys = editing != null ? editing.keyColumns() : List.of();
-        ExportOptions options = exportOptions();
+        ExportOptions options = exportOptions(ExportFormat.SQL_INSERT);
         return new SqlGenerator(sqlTable, columns, keys, quoter, literals, options.binaryLiteral())
                 .withLongBinaries(options.longBinaries())
                 .withComputedColumns(computedColumns.in(columns).orElse(Set.of()))
@@ -3944,8 +4118,8 @@ public final class ResultsView extends BorderPane {
                 Fx.error(I18n.t("grid.ref.outgoing"), e);
             }
         });
-        // Un riferimento in uscita senza valori (chiave esterna nulla) non porta a nessuna riga.
-        it.setDisable(ref.direction() == Reference.Direction.OUTGOING && values.stream().allMatch(v -> v == null));
+        // Basta una componente NULL per escludere il riferimento in entrambi i versi.
+        it.setDisable(values.stream().anyMatch(v -> v == null));
         if (preferredColumn != null && ref.columns().contains(preferredColumn)) {
             menu.getItems().addFirst(it);
         } else {
@@ -3954,13 +4128,21 @@ public final class ResultsView extends BorderPane {
     }
 
     private int indexOfLabel(String label) {
+        return indexOfLabel(label, 0);
+    }
+
+    private int indexOfLabel(String label, int occurrence) {
+        int matches = 0;
         for (int i = 0; i < columns.size(); i++) {
-            if (columns.get(i).label().equals(label)) {
+            if (columns.get(i).label().equals(label) && matches++ == occurrence) {
                 return i;
             }
         }
+        if (matches > 0) {
+            return -1;
+        }
         for (int i = 0; i < columns.size(); i++) {
-            if (columns.get(i).label().equalsIgnoreCase(label)) {
+            if (columns.get(i).label().equalsIgnoreCase(label) && matches++ == occurrence) {
                 return i;
             }
         }
@@ -3990,11 +4172,11 @@ public final class ResultsView extends BorderPane {
         if (index < 0 || index >= columns.size()) {
             return;
         }
-        String label = columns.get(index).label();
+        ColumnOccurrence column = columnOccurrences.get(index);
         if (visible) {
-            hiddenColumns.remove(label);
+            hiddenColumns.remove(column);
         } else {
-            hiddenColumns.add(label);
+            hiddenColumns.add(column);
         }
         TableColumn<List<Object>, ?> col = columnFor(index);
         if (col != null) {
@@ -4014,7 +4196,7 @@ public final class ResultsView extends BorderPane {
         }
         Set<Integer> hidden = new HashSet<>();
         for (int i = 0; i < columns.size(); i++) {
-            if (hiddenColumns.contains(columns.get(i).label())) {
+            if (isHiddenByUser(i)) {
                 hidden.add(i);
             }
         }
@@ -4078,7 +4260,12 @@ public final class ResultsView extends BorderPane {
     /** Le regole di colore delle celle, valide per questa vista finché resta aperta. */
     public void setColorRules(List<ColorRule> rules) {
         this.colorRules = rules == null ? List.of() : List.copyOf(rules);
+        updateColorColumns(columns.stream().map(ColumnInfo::label).toList());
         table.refresh();
+    }
+
+    private void updateColorColumns(List<String> labels) {
+        colorColumns = colorRules.isEmpty() ? List.of() : ColorRule.columns(labels);
     }
 
     /** Le regole di colore attive. */
@@ -4208,11 +4395,15 @@ public final class ResultsView extends BorderPane {
      * righe si rileggono.
      *
      * @param key i valori della chiave della riga scelta; vuota se la chiave non si sa
+     * @param values i valori completi della riga scelta, se è unica fra quelle caricate e non ha chiave
+     * @param valueColumns le colonne dei valori, nel loro ordine
      * @param row la riga scelta, -1 se nessuna
      * @param column la colonna scelta, o {@code null}
+     * @param occurrence l'indice, da zero, tra le colonne con lo stesso nome nell'ordine della query
      * @param top la prima riga in vista
      */
-    public record Position(List<Object> key, int row, String column, int top) {}
+    public record Position(List<Object> key, List<Object> values, List<String> valueColumns, int row,
+            String column, int occurrence, int top) {}
 
     /** @param keyColumns le colonne della chiave: ritrovano la riga anche se si è spostata */
     public Position position(List<String> keyColumns) {
@@ -4222,18 +4413,25 @@ public final class ResultsView extends BorderPane {
         int top = table.lookup(".virtual-flow") instanceof javafx.scene.control.skin.VirtualFlow<?> flow
                 && flow.getFirstVisibleCell() != null ? flow.getFirstVisibleCell().getIndex() : 0;
         if (!chosen) {
-            return new Position(List.of(), -1, null, top);
+            return new Position(List.of(), List.of(), List.of(), -1, null, 0, top);
         }
         int column = cell.getTableColumn() != null && cell.getTableColumn().getUserData() instanceof Integer i ? i : -1;
-        return new Position(keyValues(sorted.get(cell.getRow()), keyColumns), cell.getRow(),
-                column >= 0 && column < columns.size() ? columns.get(column).label() : null, top);
+        String label = column >= 0 && column < columns.size() ? columns.get(column).label() : null;
+        int occurrence = label == null ? 0
+                : (int) columns.subList(0, column).stream().filter(c -> c.label().equals(label)).count();
+        List<Object> row = sorted.get(cell.getRow());
+        List<Object> key = keyValues(row, keyColumns);
+        List<Object> values = key.isEmpty() && row.stream().noneMatch(ValueFormatter::isPreview)
+                && findUniqueValues(row) >= 0 ? Collections.unmodifiableList(new ArrayList<>(row)) : List.of();
+        List<String> valueColumns = values.isEmpty() ? List.of() : columns.stream().map(ColumnInfo::label).toList();
+        return new Position(key, values, valueColumns, cell.getRow(), label, occurrence, top);
     }
 
     /**
      * Torna alla posizione di prima della rilettura. Se la riga con quella
      * chiave non c'è più, o non è ancora caricata, la scelta resta vuota:
-     * un'altra riga al suo posto sembrerebbe quella. Senza una chiave conta il
-     * posto.
+     * un'altra riga al suo posto sembrerebbe quella. Senza una chiave valgono
+     * i valori completi della riga, se individuano una sola riga prima e dopo.
      */
     public void goBackTo(Position before, List<String> keyColumns) {
         if (before.top() > 0 && before.top() < sorted.size()) {
@@ -4242,13 +4440,45 @@ public final class ResultsView extends BorderPane {
         if (before.row() < 0) {
             return;
         }
-        int row = before.key().isEmpty() ? before.row() < sorted.size() ? before.row() : -1
-                : find(before, keyColumns);
+        int row = before.key().isEmpty() ? -1 : find(before, keyColumns);
+        if (!before.values().isEmpty() && before.valueColumns().equals(columns.stream().map(ColumnInfo::label).toList())) {
+            row = findUniqueValues(before.values());
+        }
         TableColumn<List<Object>, ?> column = before.column() == null ? null
-                : columnFor(indexOfLabel(before.column()));
+                : columnFor(indexOfLabel(before.column(), before.occurrence()));
         if (row >= 0 && column != null) {
             table.getSelectionModel().clearAndSelect(row, column);
+        } else {
+            table.getSelectionModel().clearSelection();
         }
+    }
+
+    private int findUniqueValues(List<Object> values) {
+        if (values.isEmpty()) {
+            return -1;
+        }
+        int found = -1;
+        for (int i = 0; i < sorted.size(); i++) {
+            if (sameValues(values, sorted.get(i))) {
+                if (found >= 0) {
+                    return -1;
+                }
+                found = i;
+            }
+        }
+        return found;
+    }
+
+    private static boolean sameValues(List<Object> a, List<Object> b) {
+        if (a.size() != b.size()) {
+            return false;
+        }
+        for (int i = 0; i < a.size(); i++) {
+            if (!Objects.deepEquals(a.get(i), b.get(i))) {
+                return false;
+            }
+        }
+        return true;
     }
 
     /** La riga con la chiave di prima: di solito è allo stesso posto. */
@@ -4355,13 +4585,30 @@ public final class ResultsView extends BorderPane {
         if (cells.isEmpty() || columns.isEmpty()) {
             return;
         }
-        // Come sempre: tabulazioni, intestazione se richiesta o se le celle sono più di una.
-        CopyOptions options = new CopyOptions("\t", header || cells.size() > 1, CopyOptions.Quoting.NEVER, '"', "",
+        CopyOptions options = new CopyOptions("\t", header, CopyOptions.Quoting.NEVER, '"', "",
                 "\n", true, true);
         // Anche come tabella HTML: Excel e Word incollano le colonne.
-        copied(options).ifPresent(taken -> deer.client.app.transfer.ClipboardTables.put(
+        copied(options, selectedCopyCells(), true).ifPresent(taken -> deer.client.app.transfer.ClipboardTables.put(
                 marked(options.format(taken.headers(), taken.rows())),
-                taken.headers(), taken.rows(), taken.text(), options.header(), simulated));
+                taken.headers(), taken.rows(), taken.text(), header, cells.size() > 1, simulated));
+    }
+
+    /** Le colonne da copiare per ogni riga scelta, per lasciare vuoti gli incroci non selezionati. */
+    private Map<Integer, BitSet> selectedCopyCells() {
+        Map<Integer, BitSet> selected = new HashMap<>();
+        for (TablePosition<?, ?> p : table.getSelectionModel().getSelectedCells()) {
+            int row = p.getRow();
+            if (row < 0 || row >= sorted.size()) {
+                continue;
+            }
+            TableColumn<?, ?> col = p.getTableColumn();
+            if (col == null) {
+                selected.computeIfAbsent(row, r -> new BitSet()).set(0, columns.size());
+            } else if (col.getUserData() instanceof Integer c) {
+                selected.computeIfAbsent(row, r -> new BitSet()).set(c);
+            }
+        }
+        return selected;
     }
 
     /**
@@ -4389,14 +4636,10 @@ public final class ResultsView extends BorderPane {
      */
     static final int MAX_BINARY_COPY = 16 * 1024 * 1024;
 
-    private Optional<Copied> copied(CopyOptions options) {
-        return copied(options, true);
-    }
-
-    private Optional<Copied> copied(CopyOptions options, boolean wholeBinaries) {
-        List<List<Object>> source = options.selectedRowsOnly() ? selectedRows() : sorted;
+    private Optional<Copied> copied(CopyOptions options, Map<Integer, BitSet> selectedCells, boolean wholeBinaries) {
+        BitSet source = options.selectedRowsOnly() ? selectedRowIndexes() : new BitSet();
         if (source.isEmpty()) {
-            source = sorted;
+            source.set(0, sorted.size());
         }
         List<Integer> cols = options.selectedColumnsOnly() ? selectedColumns() : visibleDataColumns();
         if (cols.isEmpty()) {
@@ -4406,16 +4649,22 @@ public final class ResultsView extends BorderPane {
         for (int c : cols) {
             headers.add(columns.get(c).label());
         }
-        List<List<String>> out = new ArrayList<>(source.size());
+        List<List<String>> out = new ArrayList<>(source.cardinality());
         long binary = 0;
-        for (List<Object> row : source) {
+        for (int i = source.nextSetBit(0); i >= 0; i = source.nextSetBit(i + 1)) {
+            List<Object> row = sorted.get(i);
+            BitSet selected = selectedCells.get(i);
             List<String> values = new ArrayList<>(cols.size());
             for (int c : cols) {
+                if (!selectedCells.isEmpty() && (selected == null || !selected.get(c))) {
+                    values.add("");
+                    continue;
+                }
                 Object v = plain(row, c);
                 // Un binario caricato in parte dice da sé quanto è lungo; un testo tagliato sembrerebbe intero.
                 if (v instanceof String && LoadedRows.partial(v, showsSnapshot()) && v == readValue(row, c)) {
                     Fx.error(I18n.t("results.copy"), new IOException(LoadedRows.partialMessage(columns.get(c),
-                            sorted.indexOf(row))));
+                            i)));
                     return Optional.empty();
                 }
                 if (wholeBinaries && v instanceof ValueFormatter.Binary b) {
@@ -4423,7 +4672,7 @@ public final class ResultsView extends BorderPane {
                     binary += text.length();
                     if (binary > MAX_BINARY_COPY) {
                         Toast.popup(I18n.t("results.copy"), I18n.t("results.copyBinariesShort"));
-                        return copied(options, false);
+                        return copied(options, selectedCells, false);
                     }
                     values.add(text);
                 } else {
@@ -4441,24 +4690,68 @@ public final class ResultsView extends BorderPane {
         }
         GridDialogs.advancedCopy(copyOptions).ifPresent(o -> {
             copyOptions = o;
-            copied(o).ifPresent(taken -> putClipboard(marked(o.format(taken.headers(), taken.rows()))));
+            copied(o, Map.of(), true).ifPresent(taken -> putClipboard(marked(o.format(taken.headers(), taken.rows()))));
         });
     }
 
     private void copyAs(ExportFormat format) {
-        if (columns.isEmpty()) {
+        LoadedRows selection = rowsForCopyAs();
+        if (selection == null) {
             return;
         }
         var out = new java.io.ByteArrayOutputStream();
-        try (RowWriter w = Exporters.open(format, out, exportOptions().withBom(false))) {
-            List<List<Object>> which = selectedRows();
-            new LoadedRows(columns, which.isEmpty() ? sorted : which, edits, simulated, showsSnapshot())
-                    .writeTo(w, () -> false);
+        try (RowWriter w = Exporters.open(format, out, exportOptions(format).withBom(false))) {
+            selection.writeTo(w, () -> false);
         } catch (IOException | IllegalArgumentException e) {
             Fx.error(I18n.t("results.copy"), e);
             return;
         }
         putClipboard(out.toString(StandardCharsets.UTF_8));
+    }
+
+    /** Le celle visibili scelte, con i loro tipi e le eventuali modifiche in sospeso. */
+    private LoadedRows rowsForCopyAs() {
+        List<Integer> visible = visibleDataColumns();
+        BitSet visibleIndexes = new BitSet(columns.size());
+        visible.forEach(visibleIndexes::set);
+        var positions = table.getSelectionModel().getSelectedCells();
+        boolean allRows = positions.isEmpty();
+        Map<Integer, BitSet> cells = new HashMap<>();
+        BitSet selectedIndexes = new BitSet(columns.size());
+        for (TablePosition<?, ?> position : positions) {
+            int row = position.getRow();
+            if (row < 0 || row >= sorted.size()) {
+                continue;
+            }
+            var column = position.getTableColumn();
+            if (column == null) {
+                cells.computeIfAbsent(row, key -> new BitSet()).or(visibleIndexes);
+                selectedIndexes.or(visibleIndexes);
+            } else if (column.getUserData() instanceof Integer i && visibleIndexes.get(i)) {
+                cells.computeIfAbsent(row, key -> new BitSet()).set(i);
+                selectedIndexes.set(i);
+            }
+        }
+        List<Integer> indexes = allRows ? visible : visible.stream().filter(selectedIndexes::get).toList();
+        if (indexes.isEmpty()) {
+            return null;
+        }
+
+        List<List<Object>> projectedRows = new ArrayList<>(allRows ? sorted.size() : cells.size());
+        for (int r = 0; r < sorted.size(); r++) {
+            BitSet selected = allRows ? visibleIndexes : cells.get(r);
+            if (selected == null) {
+                continue;
+            }
+            List<Object> row = sorted.get(r);
+            List<Object> projected = new ArrayList<>(indexes.size());
+            for (int i : indexes) {
+                projected.add(selected.get(i) ? plain(row, i) : null);
+            }
+            projectedRows.add(projected);
+        }
+        return new LoadedRows(indexes.stream().map(columns::get).toList(), projectedRows, Map.of(),
+                simulated, showsSnapshot());
     }
 
     private List<Object> plainRow(List<Object> row) {
@@ -4625,7 +4918,19 @@ public final class ResultsView extends BorderPane {
     }
 
     boolean isHiddenByUser(int index) {
-        return index >= 0 && index < columns.size() && hiddenColumns.contains(columns.get(index).label());
+        return index >= 0 && index < columnOccurrences.size() && hiddenColumns.contains(columnOccurrences.get(index));
+    }
+
+    /** Distingue colonne omonime secondo l'ordine del risultato, anche se la griglia le riordina. */
+    private record ColumnOccurrence(String label, int occurrence) {
+        static List<ColumnOccurrence> forLabels(List<String> labels) {
+            Map<String, Integer> counts = new HashMap<>();
+            List<ColumnOccurrence> occurrences = new ArrayList<>(labels.size());
+            for (String label : labels) {
+                occurrences.add(new ColumnOccurrence(label, counts.merge(label, 1, Integer::sum)));
+            }
+            return occurrences;
+        }
     }
 
     /** Seleziona e mostra la cella della riga {@code shownIndex} e della colonna {@code column}. */
@@ -4645,6 +4950,12 @@ public final class ResultsView extends BorderPane {
         refreshSummary();
     }
 
+    /** Ricalcola gli intervalli una volta per modifica, anche se riguarda molte celle. */
+    private void refreshEditedCells() {
+        formats.update(columns, rows);
+        refreshCells();
+    }
+
     /**
      * Scrive più celle in un passo solo di «Annulla»: una modifica in blocco
      * o una sostituzione. Le celle che non si possono modificare si saltano.
@@ -4652,6 +4963,11 @@ public final class ResultsView extends BorderPane {
      * @return quante celle sono cambiate
      */
     int applyEdits(List<CellEdit> cellEdits) {
+        if (!acceptsDefaultInUpdate && cellEdits.stream().anyMatch(e ->
+                canEdit(e.row(), e.column()) && defaultUpdateBlocked(e.row(), e.column(), e.text()))) {
+            showDefaultUpdateProblem();
+            return 0;
+        }
         int[] changed = {0};
         undoable(() -> {
             for (CellEdit e : cellEdits) {
@@ -4660,8 +4976,7 @@ public final class ResultsView extends BorderPane {
                     changed[0]++;
                 }
             }
-            table.refresh();
-            refreshSummary();
+            refreshEditedCells();
         });
         selectionChanged();
         return changed[0];
@@ -4683,7 +4998,10 @@ public final class ResultsView extends BorderPane {
         }
         EditState before = editState();
         action.run();
-        features.changed(before, editState());
+        if (!before.sameAs(editState())) {
+            features.recordChange(before);
+            refreshOpenGrouping();
+        }
     }
 
     /**
@@ -4766,8 +5084,10 @@ public final class ResultsView extends BorderPane {
         state.edits().forEach((row, cells) -> edits.put(row, new HashMap<>(cells)));
         deleted.clear();
         deleted.addAll(state.deleted());
+        formats.update(columns, rows);
         // Il filtro rapido legge anche le celle modificate. Annulla e Ripeti ne cambiano il valore.
         applyFilters();
+        refreshOpenGrouping();
         selectionChanged();
     }
 
@@ -4782,10 +5102,12 @@ public final class ResultsView extends BorderPane {
                 continue;
             }
             for (var cell : e.getValue().entrySet()) {
-                if (DataEditor.isDefault(cell.getValue())) {
+                // Un valore copiato viene dal database: non c'è niente da controllare.
+                if (DataEditor.isDefault(cell.getValue()) || cell.getValue() instanceof CopiedValue) {
                     continue;
                 }
-                String problem = features.validate(cell.getKey(), (String) cell.getValue());
+                String problem = features.validate(cell.getKey(),
+                        cell.getValue() == null ? null : cell.getValue().toString());
                 if (problem != null) {
                     return problem;
                 }

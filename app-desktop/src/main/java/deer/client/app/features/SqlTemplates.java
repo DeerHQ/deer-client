@@ -1,6 +1,7 @@
 package deer.client.app.features;
 
 import deer.client.app.I18n;
+import deer.client.app.sync.ThreeWay;
 import deer.client.core.JsonFileStore;
 import java.io.IOException;
 import java.nio.file.Path;
@@ -25,6 +26,8 @@ public final class SqlTemplates {
     public static final String FILE_NAME = "sql-templates.json";
     /** La variabile che segna il cursore. */
     public static final String CURSOR = "cursor";
+
+    private static final int FORMAT = 1;
 
     /** Il contenuto del file. */
     record Document(int format, List<SqlTemplate> templates) {}
@@ -56,6 +59,8 @@ public final class SqlTemplates {
     private final JsonFileStore<Document> store;
     /** {@code null}: i predefiniti, presi quando servono, nella lingua di quel momento. */
     private volatile List<SqlTemplate> templates;
+    /** I modelli del file com'era quando è stato letto o scritto da qui. */
+    private List<SqlTemplate> onDisk;
 
     /**
      * Legge i modelli dalla cartella; se il file non c'è o non si legge usa
@@ -65,11 +70,20 @@ public final class SqlTemplates {
         this.store = new JsonFileStore<>(folder.resolve(FILE_NAME), Document.class);
         List<SqlTemplate> read;
         try {
-            read = store.read().map(Document::templates).orElse(null);
+            read = read().orElse(null);
         } catch (IOException | RuntimeException e) {
             read = null;
         }
-        this.templates = read == null ? null : List.copyOf(read);
+        this.templates = read;
+        this.onDisk = all();
+    }
+
+    private Optional<List<SqlTemplate>> read() throws IOException {
+        Optional<Document> document = store.read();
+        if (document.map(Document::format).orElse(FORMAT) > FORMAT) {
+            throw new IOException(I18n.t("snippets.newerFile"));
+        }
+        return document.map(Document::templates).map(List::copyOf);
     }
 
     /** Il file dei modelli. */
@@ -93,9 +107,22 @@ public final class SqlTemplates {
         templates = defaults();
     }
 
-    /** Scrive i modelli nel file. */
+    /**
+     * Scrive i modelli nel file. Se intanto è cambiato da fuori, le modifiche
+     * di qui si aggiungono a quelle; se non si legge o è di una versione più
+     * recente resta com'è.
+     */
     public synchronized void save() throws IOException {
-        store.write(new Document(1, all()));
+        List<SqlTemplate> now;
+        try {
+            now = read().orElse(onDisk);
+        } catch (IOException | RuntimeException e) {
+            throw new IOException(I18n.t("snippets.fileKept", store.file(), e.getMessage()), e);
+        }
+        List<SqlTemplate> next = ThreeWay.list(onDisk, all(), now, t -> t.name().strip().toLowerCase(Locale.ROOT));
+        store.write(new Document(FORMAT, next));
+        templates = next;
+        onDisk = next;
     }
 
     /** Il modello con questa abbreviazione, senza distinguere maiuscole. */

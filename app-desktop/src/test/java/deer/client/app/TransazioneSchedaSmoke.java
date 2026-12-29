@@ -40,14 +40,18 @@ import javafx.stage.Stage;
 import javafx.stage.Window;
 
 /**
- * Il modo «transazione-scheda»: commit manuale nella scheda di una
+ * Il modo «transazione-scheda»: prima «Mostra nell'albero»
+ * ({@link MostraNellAlberoSmoke}), poi commit manuale nella scheda di una
  * tabella, sulla connessione SQLite di {@code scripts/smoke-home.py}. Salva
  * una cella, controlla da un'altra connessione che il file non sia cambiato,
  * poi conferma e annulla dal menu, dai pulsanti della scheda e da un editor
  * SQL della stessa connessione, anche con la sessione occupata; due editor sulla
  * stessa connessione con schemi diversi ({@link SchemaCondivisoSmoke}); un DDL che conferma
  * da solo ({@link CommitImplicitoSmoke}). Poi il progettista dopo ogni DDL, anche
- * annullato ({@link ProgettistaSmoke}), e l'export dall'editor ({@link EsportaDaEditorSmoke}).
+ * annullato ({@link ProgettistaSmoke}), le schede di un oggetto che cambia
+ * ({@link SchedeOggettoSmoke}), l'export dall'editor ({@link EsportaDaEditorSmoke}) e
+ * «Disconnetti» mentre il commit aspetta un altro programma ({@link DisconnettiInAttesaSmoke}).
+ * In fondo una connessione chiusa dal server ({@link ConnessioneCadutaSmoke}).
  */
 final class TransazioneSchedaSmoke {
     private static final String CITY = "SELECT citta FROM clienti WHERE id = 1";
@@ -76,12 +80,16 @@ final class TransazioneSchedaSmoke {
     void run(Consumer<Boolean> done) {
         prova.run(() -> {
             try {
+                new MostraNellAlberoSmoke(app, window, prova).steps();
                 steps();
                 new ProgettistaSmoke(app, p -> window.newTable(p, null, null), window::editTable,
                         stage.getScene().getRoot(), prova).steps();
                 new ColonneCalcolateSmoke(app, window, prova, this::selected).steps();
                 new ConnessioneModificataSmoke(app, window, prova, this::selected).steps();
+                new SchedeOggettoSmoke(app, window, prova).steps();
                 new EsportaDaEditorSmoke(app, window, prova).steps();
+                new DisconnettiInAttesaSmoke(app, prova, base).steps();
+                new ConnessioneCadutaSmoke(app, window, prova).steps();
             } finally {
                 settle();
             }
@@ -427,6 +435,8 @@ final class TransazioneSchedaSmoke {
         prova.check(pendingEverywhere(true) && "In coda".equals(saved()), "la modifica dopo non aspetta il commit");
         session().rollback().join();
         prova.check(pendingEverywhere(false), "il rollback dopo lascia la scheda bloccata");
+        // Gli indicatori si aggiornano prima delle righe. Il prossimo salvataggio deve partire dai dati riletti.
+        prova.check(await(() -> "In coda".equals(shown())), "dopo il rollback di «Dopo» la griglia mostra " + shown());
     }
 
     /** Il commit chiesto mentre la sessione esegue altro si mette in coda, e la finestra risponde. */

@@ -272,4 +272,18 @@ class VimEngineTest {
         keys(t, "2");
         assertEquals("2", vim.pending());
     }
+
+    @Test
+    void ilConteggioDellOperatoreSiMoltiplicaPerQuelloDelMovimento() {
+        String text = "SELECT 'a b c d e f g h i j k l m n o p q r s t u v w x y z' AS parole;";
+        Text t = new Text(text, 0);
+        keys(t, "gg8l2d3w");
+        assertEquals(text.replace("a b c d e f ", ""), t.text);
+
+        keys(t, "2d3");
+        assertEquals("2d3", vim.pending());
+        vim.key("<Esc>", t);
+        keys(t, "dw");
+        assertEquals(text.replace("a b c d e f g ", ""), t.text);
+    }
 }

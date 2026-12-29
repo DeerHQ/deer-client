@@ -16,10 +16,10 @@ import org.fxmisc.richtext.model.TextOps;
  * subito; gli altri si costruiscono in background, divisi a fine riga, e il
  * thread JavaFX li aggiunge in coda finché in un fotogramma resta tempo.
  *
- * <p>Il documento finale è quello di {@link PlainDocument#of}: un pezzo
- * finisce dopo un {@code \n}, o, in una riga più lunga di un pezzo, mai fra
- * {@code \r} e {@code \n}. Durante il caricamento l'area non si modifica a
- * mano; chi deve leggere o salvare il testo intero chiama {@link #finish()}.
+ * <p>Il documento finale è quello di {@link PlainDocument#of}. I pezzi
+ * terminano a fine riga, anche quando una sola riga è più lunga della misura
+ * prevista. Durante il caricamento l'area non si modifica a mano; chi deve
+ * leggere o salvare il testo intero chiama {@link #finish()}.
  */
 final class ProgressiveLoad {
     /** Sotto questa lunghezza il testo entra in un colpo solo, come prima. */
@@ -75,7 +75,8 @@ final class ProgressiveLoad {
             return null;
         }
         ProgressiveLoad load = new ProgressiveLoad(area, text, done);
-        int first = cut(text, 0, PIECE);
+        // La prima riga può essere molto lunga: in quel caso la prepara il thread in background.
+        int first = cutBefore(text, 0, PIECE);
         load.appending = true;
         PlainDocument.replaceAll(area, text.substring(0, first));
         load.appending = false;
@@ -158,20 +159,41 @@ final class ProgressiveLoad {
         loaded = piece.end();
     }
 
-    /**
-     * Dove finisce il pezzo che parte da {@code start}: dopo l'ultimo
-     * {@code \n} entro {@code piece} caratteri, o, se non ce n'è, a
-     * {@code piece} caratteri senza separare {@code \r} da {@code \n}.
-     */
+    /** Fine dell'ultima riga entro il pezzo, o della prima riga se supera la misura del pezzo. */
     static int cut(String text, int start, int piece) {
-        int limit = start + piece;
-        if (limit >= text.length()) {
-            return text.length();
+        int limit = start + Math.min(piece, text.length() - start);
+        if (limit == text.length()) {
+            return limit;
         }
-        int newline = text.lastIndexOf('\n', limit - 1);
-        if (newline >= start) {
-            return newline + 1;
+        int before = cutBefore(text, start, limit);
+        if (before > start) {
+            return before;
         }
-        return text.charAt(limit - 1) == '\r' && text.charAt(limit) == '\n' ? limit + 1 : limit;
+        for (int i = limit; i < text.length(); i++) {
+            int end = lineEnd(text, i);
+            if (end > i) {
+                return end;
+            }
+        }
+        return text.length();
+    }
+
+    /** Ultimo a capo nel pezzo, o il punto di partenza se non ce n'è uno. */
+    private static int cutBefore(String text, int start, int limit) {
+        for (int i = limit - 1; i >= start; i--) {
+            int end = lineEnd(text, i);
+            if (end > i) {
+                return end;
+            }
+        }
+        return start;
+    }
+
+    private static int lineEnd(String text, int i) {
+        return switch (text.charAt(i)) {
+            case '\n' -> i + 1;
+            case '\r' -> i + 1 < text.length() && text.charAt(i + 1) == '\n' ? i + 2 : i + 1;
+            default -> i;
+        };
     }
 }

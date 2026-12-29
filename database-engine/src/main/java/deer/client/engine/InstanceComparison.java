@@ -3,6 +3,7 @@ package deer.client.engine;
 import deer.client.db.ColumnInfo;
 import java.math.BigDecimal;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -61,17 +62,14 @@ public record InstanceComparison(Verdict verdict, List<String> common, List<Stri
     public static InstanceComparison of(InstanceQuery.Rows reference, InstanceQuery.Rows instance) {
         List<String> left = reference.columns().stream().map(ColumnInfo::label).toList();
         List<String> right = instance.columns().stream().map(ColumnInfo::label).toList();
+        int[] pair = pair(left, right);
         List<Integer> leftAt = new ArrayList<>();
         List<Integer> rightAt = new ArrayList<>();
         List<String> onlyLeft = new ArrayList<>();
         boolean[] taken = new boolean[right.size()];
         for (int i = 0; i < left.size(); i++) {
-            // Due colonne con lo stesso nome, come in una join, si accoppiano nell'ordine.
-            int j = 0;
-            while (j < right.size() && (taken[j] || !right.get(j).equalsIgnoreCase(left.get(i)))) {
-                j++;
-            }
-            if (j == right.size()) {
+            int j = pair[i];
+            if (j < 0) {
                 onlyLeft.add(left.get(i));
             } else {
                 taken[j] = true;
@@ -113,6 +111,29 @@ public record InstanceComparison(Verdict verdict, List<String> common, List<Stri
         long onlyReference = reference.rows().size() - equal;
         return new InstanceComparison(verdict(reference, instance, onlyReference == 0 && onlyInstance == 0, previews),
                 common, onlyLeft, onlyRight, equal, onlyReference, onlyInstance);
+    }
+
+    /**
+     * La colonna di {@code right} per ognuna di {@code left}, o -1. Prima i nomi identici, poi quelli che
+     * cambiano solo nelle maiuscole: con {@code "m"} e {@code "M"} insieme non si scambiano. Due
+     * colonne con lo stesso nome, come in una join, si accoppiano nell'ordine.
+     */
+    private static int[] pair(List<String> left, List<String> right) {
+        int[] pair = new int[left.size()];
+        Arrays.fill(pair, -1);
+        boolean[] taken = new boolean[right.size()];
+        for (boolean exact : new boolean[] {true, false}) {
+            for (int i = 0; i < pair.length; i++) {
+                for (int j = 0; j < taken.length && pair[i] < 0; j++) {
+                    if (!taken[j] && (exact ? right.get(j).equals(left.get(i))
+                            : right.get(j).equalsIgnoreCase(left.get(i)))) {
+                        taken[j] = true;
+                        pair[i] = j;
+                    }
+                }
+            }
+        }
+        return pair;
     }
 
     private static Verdict verdict(InstanceQuery.Rows reference, InstanceQuery.Rows instance, boolean same,

@@ -2,6 +2,7 @@ package deer.client.db.nosql;
 
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 /** Il valore di una chiave, letto fino a un limite di elementi. */
 public sealed interface KeyValue {
@@ -21,10 +22,26 @@ public sealed interface KeyValue {
         }
     }
 
-    /** Campi e valori. */
-    record Hash(Map<String, String> fields, long total) implements KeyValue {
+    /**
+     * Campi e valori.
+     *
+     * @param lossy i campi testuali il cui valore non si può riscrivere senza cambiare i byte
+     * @param binaryFields i campi con il nome in esadecimale, da mostrare in sola lettura
+     */
+    record Hash(Map<String, String> fields, long total, Set<String> lossy, Map<String, String> binaryFields)
+            implements KeyValue {
         public Hash {
             fields = java.util.Collections.unmodifiableMap(new java.util.LinkedHashMap<>(fields));
+            lossy = Set.copyOf(lossy);
+            binaryFields = java.util.Collections.unmodifiableMap(new java.util.LinkedHashMap<>(binaryFields));
+        }
+
+        public Hash(Map<String, String> fields, long total, Set<String> lossy) {
+            this(fields, total, lossy, Map.of());
+        }
+
+        public Hash(Map<String, String> fields, long total) {
+            this(fields, total, Set.of());
         }
     }
 

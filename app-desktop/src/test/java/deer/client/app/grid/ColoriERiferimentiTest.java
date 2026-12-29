@@ -69,7 +69,7 @@ class ColoriERiferimentiTest {
         assertEquals(List.of("cliente_id"), in.targetColumns());
         fromClienti.open(in, List.of(3));
         nav.open(out, Arrays.asList((Object) null));
-        assertEquals(List.of("ordini: \"cliente_id\" = 3", "clienti: \"id\" IS NULL"), opened);
+        assertEquals(List.of("ordini: \"cliente_id\" = 3", "clienti: 1 = 0"), opened);
         assertThrows(IllegalArgumentException.class, () -> nav.where(out, List.of(1, 2)));
     }
 

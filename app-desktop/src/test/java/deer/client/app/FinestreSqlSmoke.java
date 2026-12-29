@@ -6,10 +6,15 @@ import static deer.client.app.ProvaFile.fx;
 import static deer.client.app.ProvaFile.nodes;
 import static deer.client.app.ProvaFile.window;
 
+import deer.client.analysis.keys.VirtualKey;
+import deer.client.analysis.keys.VirtualKeyStore;
 import deer.client.app.automation.Notifications;
+import deer.client.app.notes.NoteKey;
+import deer.client.app.notes.ObjectNotes;
 import deer.client.app.objects.ObjectActions;
 import deer.client.app.objects.ObjectEditorTab;
 import deer.client.app.objects.SqlActionDialog;
+import deer.client.app.objects.VirtualKeyFiles;
 import deer.client.app.transfer.CopyTableDialog;
 import deer.client.app.transfer.PasteTableDialog;
 import deer.client.core.ConnectionProfile;
@@ -70,7 +75,9 @@ final class FinestreSqlSmoke {
             try {
                 new PiuConnessioniSmoke(app, prova,
                         (window, name) -> UiSmoke.snapshot(window, base + "-" + name + ".png")).steps();
+                VirtualKeyStore keys = remember();
                 rename();
+                followed(keys);
                 production();
                 source();
                 drop();
@@ -116,6 +123,39 @@ final class FinestreSqlSmoke {
         String said = Notifications.all().getFirst().text();
         prova.check(said.contains(I18n.t("tools.applied", 1)), "l'avviso dice «" + said + "»");
         prova.check(said.contains(I18n.t("data.savedInTransaction")), "l'avviso non parla della transazione aperta");
+    }
+
+    /** Una nota e una chiave virtuale su {@code clienti}, che la rinomina deve portare con sé. */
+    private VirtualKeyStore remember() throws Exception {
+        ObjectNotes.put(profile.id(), NoteKey.table("", "clienti"), "Nota dei clienti");
+        VirtualKeyStore keys = fx(() -> VirtualKeyFiles.loading(app.writes(),
+                app.platform().directories().data())).join();
+        fx(() -> keys.addInMemory(profile.id(), new VirtualKey(null, "ordini", List.of("cliente_id"), null, "clienti",
+                List.of("id"))));
+        return keys;
+    }
+
+    private void followed(VirtualKeyStore keys) throws Exception {
+        prova.check(await(() -> remembered(keys, "clienti2", "clienti")), "la rinomina non porta nota e chiave virtuale");
+        app.sessions().session(profile.id()).orElseThrow().rollback().join();
+        prova.check(await(() -> remembered(keys, "clienti", "clienti2")),
+                "annullata la rinomina, nota e chiave virtuale non tornano");
+        AtomicInteger again = new AtomicInteger();
+        open(() -> ObjectActions.rename(app, profile, table("clienti"), null, again::incrementAndGet));
+        Stage dialog = awaitWindow(I18n.t("objects.rename"));
+        type(dialog, "clienti", "clienti2");
+        press(dialog, "objects.run");
+        prova.check(await(() -> again.get() == 1 && remembered(keys, "clienti2", "clienti")),
+                "la seconda rinomina non porta nota e chiave virtuale");
+    }
+
+    private boolean remembered(VirtualKeyStore keys, String table, String before) {
+        List<VirtualKey> now = keys.keys(profile.id());
+        boolean caseSensitive = app.plugins().byId(profile.driverId()).orElseThrow().namesDifferByCase();
+        return ObjectNotes.text(profile.id(), NoteKey.table("", table)).equals("Nota dei clienti")
+                && ObjectNotes.text(profile.id(), NoteKey.table("", before)).isEmpty()
+                && now.stream().anyMatch(k -> k.to(null, table, caseSensitive))
+                && now.stream().noneMatch(k -> k.to(null, before, caseSensitive));
     }
 
     private void production() throws Exception {

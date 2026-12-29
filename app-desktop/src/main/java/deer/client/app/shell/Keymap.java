@@ -7,9 +7,11 @@ import deer.client.core.JsonFileStore;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
-import java.util.Objects;
+import java.util.Optional;
 import java.util.TreeMap;
+import javafx.scene.input.KeyCodeCombination;
 import javafx.scene.input.KeyCombination;
 import javafx.scene.input.KeyEvent;
 
@@ -25,6 +27,7 @@ import javafx.scene.input.KeyEvent;
  * comando con quella combinazione predefinita è stato cambiato, vale quella nuova.
  */
 public final class Keymap {
+    private static final boolean MAC = System.getProperty("os.name", "").toLowerCase(Locale.ROOT).startsWith("mac");
     private static final ObjectMapper JSON = JsonFileStore.newMapper();
     private static final Map<String, Command> COMMANDS = new LinkedHashMap<>();
     private static final Map<String, String> OVERRIDES = new LinkedHashMap<>();
@@ -41,6 +44,39 @@ public final class Keymap {
      * @param defaultKey la scorciatoia predefinita, o {@code null}
      */
     public record Command(String id, String label, String group, KeyCombination defaultKey) {}
+
+    /** Le scorciatoie fisse intercettate dalla finestra prima dei comandi configurabili. */
+    public enum FixedShortcut {
+        NEXT_TAB("menu.nextTab", "Ctrl+Tab"),
+        PREVIOUS_TAB("menu.previousTab", "Ctrl+Shift+Tab"),
+        NEXT_REGION("shortcuts.nextRegion", "F6"),
+        PREVIOUS_REGION("shortcuts.previousRegion", "Shift+F6");
+
+        private final String labelKey;
+        private final KeyCombination key;
+
+        FixedShortcut(String labelKey, String key) {
+            this.labelKey = labelKey;
+            this.key = KeyCombination.keyCombination(key);
+        }
+
+        public String labelKey() {
+            return labelKey;
+        }
+
+        public KeyCombination key() {
+            return key;
+        }
+    }
+
+    static Optional<FixedShortcut> reserved(KeyCombination key) {
+        for (FixedShortcut shortcut : FixedShortcut.values()) {
+            if (sameKeys(key, shortcut.key(), MAC)) {
+                return Optional.of(shortcut);
+            }
+        }
+        return Optional.empty();
+    }
 
     /**
      * Un conflitto: un altro comando usa già la combinazione.
@@ -76,7 +112,7 @@ public final class Keymap {
         OVERRIDES.clear();
         if (overrides != null) {
             overrides.forEach((id, key) -> {
-                if (id != null && key != null && (key.isEmpty() || parse(key) != null)) {
+                if (id != null && key != null && validOverride(key)) {
                     OVERRIDES.put(id, key);
                 }
             });
@@ -135,11 +171,30 @@ public final class Keymap {
             return out;
         }
         for (Command c : COMMANDS.values()) {
-            if (!c.id().equals(id) && !c.label().equals(labelOf(id)) && key.equals(effective(c.id()))) {
+            if (!c.id().equals(id) && !c.label().equals(labelOf(id)) && sameKeys(key, effective(c.id()), MAC)) {
                 out.add(new Conflict(c.id(), c.label()));
             }
         }
         return out;
+    }
+
+    /**
+     * Vero se si premono gli stessi tasti: {@code Shortcut} è Cmd su macOS e Ctrl altrove, quindi lì
+     * {@code Shortcut+Space} e {@code Ctrl+Space} sono la stessa scorciatoia.
+     */
+    static boolean sameKeys(KeyCombination a, KeyCombination b, boolean mac) {
+        if (a == null || b == null || a.equals(b)) {
+            return a != null && a.equals(b);
+        }
+        return a instanceof KeyCodeCombination x && b instanceof KeyCodeCombination y && x.getCode() == y.getCode()
+                && x.getShift() == y.getShift() && x.getAlt() == y.getAlt()
+                && down(x.getControl(), x, !mac) == down(y.getControl(), y, !mac)
+                && down(x.getMeta(), x, mac) == down(y.getMeta(), y, mac);
+    }
+
+    private static boolean down(KeyCombination.ModifierValue key, KeyCombination k, boolean isShortcut) {
+        return key == KeyCombination.ModifierValue.DOWN
+                || isShortcut && k.getShortcut() == KeyCombination.ModifierValue.DOWN;
     }
 
     private static String labelOf(String id) {
@@ -149,8 +204,11 @@ public final class Keymap {
 
     /** Cambia la scorciatoia di un comando; {@code null} la toglie. Uguale alla predefinita, torna predefinita. */
     public static synchronized void set(String id, KeyCombination key) {
+        if (reserved(key).isPresent()) {
+            return;
+        }
         Command c = COMMANDS.get(id);
-        if (c != null && Objects.equals(c.defaultKey(), key)) {
+        if (c != null && (key == null ? c.defaultKey() == null : sameKeys(key, c.defaultKey(), MAC))) {
             OVERRIDES.remove(id);
         } else {
             OVERRIDES.put(id, key == null ? "" : key.getName());
@@ -209,8 +267,7 @@ public final class Keymap {
     }
 
     /**
-     * Legge un file esportato. Le voci con una combinazione non valida si
-     * scartano.
+     * Legge un file esportato. Le voci con combinazioni non valide o riservate si scartano.
      *
      * @return comando → combinazione (vuota se tolta)
      * @throws IllegalArgumentException se il testo non è un file di scorciatoie
@@ -227,11 +284,16 @@ public final class Keymap {
         }
         Map<String, String> out = new LinkedHashMap<>();
         map.forEach((k, v) -> {
-            if (k instanceof String id && v instanceof String key && (key.isEmpty() || parse(key) != null)) {
+            if (k instanceof String id && v instanceof String key && validOverride(key)) {
                 out.put(id, key);
             }
         });
         return out;
+    }
+
+    private static boolean validOverride(String key) {
+        KeyCombination parsed = parse(key);
+        return key.isEmpty() || parsed != null && reserved(parsed).isEmpty();
     }
 
     /** Solo per le prove: dimentica comandi e scelte. */

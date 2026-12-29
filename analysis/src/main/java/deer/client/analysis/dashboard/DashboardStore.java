@@ -6,8 +6,11 @@ import deer.client.core.Explanation;
 import deer.client.core.JsonFileStore;
 import deer.client.sql.SqlFlavor;
 import java.io.IOException;
+import java.nio.channels.FileChannel;
 import java.nio.file.Files;
+import java.nio.file.LinkOption;
 import java.nio.file.Path;
+import java.nio.file.StandardOpenOption;
 import java.text.Normalizer;
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -23,6 +26,7 @@ import java.util.stream.Stream;
  */
 public final class DashboardStore {
     private static final ObjectMapper MAPPER = JsonFileStore.newMapper();
+    private static final Object WRITE_LOCK = new Object();
 
     private final Path folder;
 
@@ -59,11 +63,38 @@ public final class DashboardStore {
         return all().stream().filter(d -> d.name().equals(name)).findFirst();
     }
 
+    /** Rifiuta anche un file già presente che l'elenco non riesce a leggere. */
+    public void requireNewName(String name) throws IOException {
+        if (Files.exists(folder.resolve(fileName(name)), LinkOption.NOFOLLOW_LINKS) || byName(name).isPresent()) {
+            throw new ExplainedIOException(Explanation.of(DashboardProblem.NAME_ALREADY_USED, name));
+        }
+    }
+
+    /** Salva una nuova dashboard senza sostituire un file già presente. */
+    public Path create(Dashboard dashboard) throws IOException {
+        return write(dashboard, false);
+    }
+
     /** Salva, sostituendo quella con lo stesso nome. */
     public Path save(Dashboard dashboard) throws IOException {
+        return write(dashboard, true);
+    }
+
+    private Path write(Dashboard dashboard, boolean replace) throws IOException {
         validate(dashboard);
         Path file = folder.resolve(fileName(dashboard.name()));
-        new JsonFileStore<>(file, Dashboard.class).write(dashboard);
+        // Il primo salvataggio controlla il nome e scrive sotto lo stesso lock, anche fra processi.
+        synchronized (WRITE_LOCK) {
+            Files.createDirectories(folder);
+            try (var channel = FileChannel.open(folder.resolve(".write.lock"),
+                    StandardOpenOption.CREATE, StandardOpenOption.WRITE);
+                    var _ = channel.lock()) {
+                if (!replace) {
+                    requireNewName(dashboard.name());
+                }
+                new JsonFileStore<>(file, Dashboard.class).write(dashboard);
+            }
+        }
         return file;
     }
 

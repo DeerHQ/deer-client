@@ -592,7 +592,7 @@ public final class SqlLinter {
 
         void missingWhere(int i) {
             String before = word(i - 1);
-            if (!(i == 0 || before.equals(")") || UNIT_LEADERS.contains(before))) {
+            if (!(i == 0 || before.equals(")") || UNIT_LEADERS.contains(before) || startsCteBody(i))) {
                 return;
             }
             if (word(i).equals("UPDATE") && (before.equals("FOR") || before.equals("DO"))) {
@@ -612,9 +612,25 @@ public final class SqlLinter {
             add(Rule.MISSING_WHERE, i, to, List.of(word(i)));
         }
 
+        /** L'inizio di una CTE, anche con la scelta di materializzazione. */
+        private boolean startsCteBody(int i) {
+            if (!word(i - 1).equals("(")) {
+                return false;
+            }
+            int as = i - 2;
+            if (word(as).equals("MATERIALIZED")) {
+                as -= word(as - 1).equals("NOT") ? 2 : 1;
+            }
+            return word(as).equals("AS");
+        }
+
         void joinCondition(int i) {
-            String before = word(i - 1);
-            if (before.equals("CROSS") || before.equals("NATURAL") || word(i - 2).equals("NATURAL")) {
+            // Il tipo del JOIN può avere più parole: NATURAL LEFT OUTER JOIN.
+            int type = i - 1;
+            while (Set.of("OUTER", "LEFT", "RIGHT", "FULL", "INNER").contains(word(type))) {
+                type--;
+            }
+            if (word(i - 1).equals("CROSS") || word(type).equals("NATURAL")) {
                 return;
             }
             int last = i;
@@ -730,7 +746,7 @@ public final class SqlLinter {
         }
 
         void orderByOrdinal(int i) {
-            if (!word(i + 1).equals("BY")) {
+            if (!word(i + 1).equals("BY") || !ordersQuery(i)) {
                 return;
             }
             boolean itemStart = true;
@@ -750,7 +766,8 @@ public final class SqlLinter {
                 if (CLAUSE_ENDS.contains(w) && !w.equals("ORDER")) {
                     break;
                 }
-                if (itemStart && t.get(j).type() == TokenType.NUMBER) {
+                if (itemStart && t.get(j).type() == TokenType.NUMBER
+                        && t.get(j).text().chars().allMatch(c -> c >= '0' && c <= '9')) {
                     String next = word(j + 1);
                     if (next.isEmpty() || next.equals(",") || next.equals("ASC") || next.equals("DESC")
                             || next.equals("NULLS") || next.equals(")") || CLAUSE_ENDS.contains(next)) {
@@ -759,6 +776,25 @@ public final class SqlLinter {
                 }
                 itemStart = false;
             }
+        }
+
+        /**
+         * Vero se l'ORDER BY ordina una query. Dentro una finestra ({@code OVER (ORDER BY 1)}) o
+         * una funzione ({@code array_agg(x ORDER BY 1)}) il numero è una costante, non una colonna.
+         */
+        boolean ordersQuery(int i) {
+            int open = i - 1;
+            while (open >= 0 && depth[open] >= depth[i]) {
+                open--;
+            }
+            if (open < 0) {
+                return true;
+            }
+            int first = open + 1;
+            while (word(first).equals("(")) {
+                first++;
+            }
+            return Set.of("SELECT", "WITH", "VALUES", "TABLE", "FROM").contains(word(first));
         }
 
         void notIn(int i) {
@@ -771,11 +807,13 @@ public final class SqlLinter {
             }
             String column = null;
             String qualifier = null;
+            int columnEnd = s + 1;
             if (s < t.size() && isName(t.get(s))) {
                 column = unquote(t.get(s).text());
                 if (word(s + 1).equals(".") && s + 2 < t.size() && isName(t.get(s + 2))) {
                     qualifier = column;
                     column = unquote(t.get(s + 2).text());
+                    columnEnd += 2;
                 }
             }
             // La tabella della sottoquery: dopo il suo FROM.
@@ -789,6 +827,10 @@ public final class SqlLinter {
                         name = unquote(t.get(j + 3).text());
                     }
                     table = new TableRef(schema, name, TableRef.Kind.TABLE);
+                    if (column != null && isColumnProjection(columnEnd, j)
+                            && hasNonNullFilter(s, columnEnd, j, depth[j])) {
+                        return;
+                    }
                     break;
                 }
             }
@@ -796,6 +838,89 @@ public final class SqlLinter {
                     qualifier == null ? null : tables.get(qualifier.toLowerCase(Locale.ROOT)));
             add(Rule.NOT_IN_NULLABLE, Rule.NOT_IN_NULLABLE.severity(), i - 1, i + 2,
                     List.of(column == null ? "?" : column), maybeNull);
+        }
+
+        /** Una sola colonna, eventualmente con il suo alias di proiezione. */
+        private boolean isColumnProjection(int end, int from) {
+            return end == from || end + 1 == from && isName(t.get(end))
+                    || end + 2 == from && word(end).equals("AS") && isName(t.get(end + 1));
+        }
+
+        /** Il WHERE della sottoquery garantisce che la colonna proiettata abbia un valore. */
+        private boolean hasNonNullFilter(int column, int columnEnd, int from, int level) {
+            int where = -1;
+            int end = -1;
+            int j = from + 1;
+            for (; j < t.size() && depth[j] >= level; j++) {
+                if (depth[j] != level) {
+                    continue;
+                }
+                String w = word(j);
+                switch (w) {
+                    // Un altro ramo o il raggruppamento possono produrre NULL dopo il filtro.
+                    case "UNION", "INTERSECT", "EXCEPT", "MINUS", "GROUP" -> {
+                        return false;
+                    }
+                    case "WHERE" -> where = j + 1;
+                    default -> {
+                        if (where >= 0 && end < 0 && CLAUSE_ENDS.contains(w)) {
+                            end = j;
+                        }
+                    }
+                }
+            }
+            return where >= 0 && hasMandatoryNonNullTest(column, columnEnd, where, end < 0 ? j : end, level);
+        }
+
+        /** Controlla solo le condizioni obbligatorie del WHERE, allo stesso livello della sottoquery. */
+        private boolean hasMandatoryNonNullTest(int column, int columnEnd, int start, int end, int level) {
+            int term = start;
+            int cases = 0;
+            boolean between = false;
+            boolean found = false;
+            for (int j = start; j < end; j++) {
+                if (depth[j] != level) {
+                    continue;
+                }
+                String w = word(j);
+                if (w.equals("CASE")) {
+                    cases++;
+                } else if (cases > 0) {
+                    if (w.equals("END")) {
+                        cases--;
+                    }
+                } else if (w.equals("OR") || w.equals("XOR")) {
+                    return false;
+                } else if (w.equals("BETWEEN")) {
+                    between = true;
+                } else if (w.equals("AND")) {
+                    if (!between) {
+                        found |= isNonNullTest(column, columnEnd, term, j);
+                        term = j + 1;
+                    }
+                    between = false;
+                }
+            }
+            return found || isNonNullTest(column, columnEnd, term, end);
+        }
+
+        private boolean isNonNullTest(int column, int columnEnd, int start, int end) {
+            while (start < end && word(start).equals("(") && word(end - 1).equals(")")) {
+                start++;
+                end--;
+            }
+            int length = columnEnd - column;
+            if (end - start != length + 3 || !word(end - 3).equals("IS")
+                    || !word(end - 2).equals("NOT") || !word(end - 1).equals("NULL")) {
+                return false;
+            }
+            for (int k = 0; k < length; k++) {
+                // Il dialetto o la collation possono distinguere due nomi con maiuscole diverse.
+                if (!t.get(column + k).text().equals(t.get(start + k).text())) {
+                    return false;
+                }
+            }
+            return true;
         }
     }
 }

@@ -37,7 +37,9 @@ il modello e un database.
 - **Il file `.deermodel` è JSON canonico.** Entità e relazioni in ordine di
   nome, campi in ordine fisso, due spazi, `\n`, campi vuoti omessi,
   coordinate intere: due salvataggi dello stesso modello danno gli stessi
-  byte.
+  byte. Il formato 2 aggiunge agli attributi la clausola di generazione
+  importata e l'identificatore del suo plugin. I modelli nuovi senza
+  clausole di generazione usano il formato 1.
 - **Il confronto riusa quello degli schemi.** Il modello è la sorgente di
   `SchemaComparison`; le tabelle lette dal catalogo si riportano prima ai
   tipi del modello (una colonna con lo stesso tipo astratto prende il tipo
@@ -64,9 +66,11 @@ il modello e un database.
 
 ## Conseguenze
 
-- Ciò che il catalogo JDBC non descrive (vincoli CHECK, valori generati,
-  partizioni) non entra nel modello; il confronto non conta la generazione
-  automatica dei valori.
+- I plugin che supportano la generazione nei modelli leggono le clausole
+  dal catalogo con `comparableTables`. La generazione importata si confronta
+  e si riscrive con il plugin di origine. PostgreSQL crea sequenze proprie
+  quando si applica il modello in un altro schema.
+- I vincoli CHECK e le partizioni restano fuori dal modello.
 - Un vincolo di unicità e un indice unico sono la stessa cosa nel database:
   ricavando il modello da uno schema, gli indici unici diventano vincoli.
 - I valori predefiniti si confrontano come testo, dopo che il plugin ha tolto

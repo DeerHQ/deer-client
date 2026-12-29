@@ -603,7 +603,8 @@ public final class ProfileDialog {
         conflicts.getSelectionModel().selectedItemProperty().addListener((o, a, c) -> {
             keep.setDisable(c == null);
             take.setDisable(c == null);
-            conflictDetail.setText(c == null ? "" : detail(c));
+            conflictDetail.setText(c == null ? "" : detail(c) + (versions(c) > 1
+                    ? "\n\n" + I18n.t("profile.sync.otherVersions") : ""));
         });
         keep.setOnAction(e -> resolve(SyncEngine.Resolution.KEEP_LOCAL));
         take.setOnAction(e -> resolve(SyncEngine.Resolution.TAKE_REMOTE));
@@ -664,6 +665,11 @@ public final class ProfileDialog {
         conflictDetail.clear();
     }
 
+    /** Quante righe dell'elenco sono dello stesso elemento: la scelta su una le chiude tutte. */
+    private long versions(Conflict c) {
+        return conflicts.getItems().stream().filter(x -> x.id().equals(c.id())).count();
+    }
+
     private static String describe(Conflict c) {
         String category = ProfileCategory.byId(c.category()).map(x -> I18n.t(x.messageKey())).orElse(c.category());
         String kind = switch (c.kind()) {
@@ -671,10 +677,13 @@ public final class ProfileDialog {
             case DELETED_ELSEWHERE -> "profile.sync.kind.DELETED_ELSEWHERE";
             case REVIEW -> "profile.sync.kind.REVIEW";
         };
+        String row = c.label() + " · " + category + " · " + I18n.t(kind, c.remoteMachine());
+        if (c.applied() == null) {
+            return row + " · " + I18n.t("profile.sync.applied.OTHER");
+        }
         String applied = c.applied() == SyncState.Side.LOCAL ? "profile.sync.applied.LOCAL"
                 : "profile.sync.applied.REMOTE";
-        return c.label() + " · " + category + " · " + I18n.t(kind, c.remoteMachine()) + " · "
-                + I18n.t(applied, c.remoteMachine());
+        return row + " · " + I18n.t(applied, c.remoteMachine());
     }
 
     private static String detail(Conflict c) {
@@ -788,7 +797,7 @@ public final class ProfileDialog {
         return synchronize(FileTurns.submit(app.writes(), config.resolve(SyncSettings.FILE_NAME),
                 () -> SyncSettings.load(config)).thenApplyAsync(s -> {
                     try {
-                        return ProfileSync.run(context, () -> ProfileSync.engine(context, s).resolve(c.id(), resolution));
+                        return ProfileSync.run(context, () -> ProfileSync.engine(context, s).resolve(c, resolution));
                     } catch (IOException e) {
                         throw new CompletionException(e);
                     }

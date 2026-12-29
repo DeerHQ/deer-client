@@ -42,7 +42,7 @@ final class ModelDiagram {
             for (Attribute a : e.attributes()) {
                 boolean pk = e.inPrimaryKey(a.name());
                 cols.add(new ErColumn(a.name(), a.type(), pk, fk.contains(a.name().toLowerCase(Locale.ROOT)),
-                        !pk && !a.required()));
+                        !a.required() && (!pk || a.nullablePrimaryKey())));
             }
             tables.add(new ErTable(e.name(), e.name(), null, cols));
         }

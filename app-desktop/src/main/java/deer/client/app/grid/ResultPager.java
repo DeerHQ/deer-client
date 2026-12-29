@@ -1,5 +1,6 @@
 package deer.client.app.grid;
 
+import deer.client.core.SimulationMode;
 import deer.client.db.ExecutionResult;
 import deer.client.engine.DatabaseSession;
 import java.util.concurrent.CompletableFuture;
@@ -41,6 +42,11 @@ public final class ResultPager {
          * @return la pagina, con {@code hasMore} falso se è l'ultima
          */
         CompletableFuture<ExecutionResult.Rows> next(int rows);
+
+        /** Vero quando la simulazione sospende la lettura di un risultato reale. */
+        default boolean blockedBySimulation() {
+            return false;
+        }
 
         /** Il risultato non si mostra più: le letture in coda non servono e il cursore si chiude. */
         default void close() {}
@@ -124,6 +130,11 @@ public final class ResultPager {
             }
 
             @Override
+            public boolean blockedBySimulation() {
+                return SimulationMode.isOn(session.profile().id());
+            }
+
+            @Override
             public void close() {
                 session.releaseCursor(cursor);
             }
@@ -181,6 +192,11 @@ public final class ResultPager {
     /** Vero mentre una pagina è stata chiesta e non è ancora tornata. */
     public boolean inFlight() {
         return inFlight;
+    }
+
+    /** Vero quando la sorgente reale è sospesa dalla simulazione della sua connessione. */
+    public boolean blockedBySimulation() {
+        return source.blockedBySimulation();
     }
 
     /** Vero dopo {@link #cancel()}. */

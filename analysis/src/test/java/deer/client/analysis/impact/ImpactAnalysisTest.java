@@ -5,11 +5,14 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import deer.client.analysis.TestDb;
+import deer.client.db.MetaKind;
+import deer.client.db.MetaNode;
 import deer.client.engine.DatabaseSession;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.Map;
+import java.util.stream.IntStream;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -23,6 +26,26 @@ class ImpactAnalysisTest {
         assertTrue(TextMentions.mentions("SELECT `ordini`.id FROM x", "ordini"));
         assertFalse(TextMentions.mentions("-- solo ordini qui", "ordini"));
         assertFalse(TextMentions.mentions(null, "ordini"));
+    }
+
+    @Test
+    void unaTabellaOmonimaDiUnAltroSchemaNonConta() {
+        String sql = "SELECT c.nome\nFROM est.ordini o\nJOIN ovest.clienti c ON c.id = o.persona";
+        ImpactTarget est = new ImpactTarget("qa", "est", "clienti", null);
+        assertEquals(List.of(), ImpactAnalysis.matches(sql, est));
+        assertEquals(List.of(3), ImpactAnalysis.matches(sql, new ImpactTarget("qa", "ovest", "clienti", null)));
+        assertEquals(List.of(), ImpactAnalysis.matches(sql, new ImpactTarget("qa", "est", "clienti", "nome")));
+        // Senza schema può essere lei; con il suo, comunque sia scritto, lo è di certo.
+        for (String table : List.of("clienti", "EST.clienti", "\"est\".\"clienti\"", "qa.est . clienti", "[est].[clienti]",
+                "qa..clienti", "clienti JOIN ovest.clienti v ON true")) {
+            assertEquals(List.of(2), ImpactAnalysis.matches("SELECT *\nFROM " + table, est), table);
+        }
+        for (String table : List.of("\"Nord Est\".clienti", "ovest.\n\"clienti\"", "`ovest`.`clienti`", "nordest.clienti")) {
+            assertEquals(List.of(), ImpactAnalysis.matches("SELECT *\nFROM " + table, est), table);
+        }
+        // Su MySQL a qualificare è il database.
+        assertEquals(List.of(), ImpactAnalysis.matches("SELECT * FROM altro.clienti",
+                new ImpactTarget("negozio", null, "clienti", null)));
     }
 
     @Test
@@ -67,6 +90,22 @@ class ImpactAnalysisTest {
             Finding view = found.stream().filter(f -> f.name().endsWith("totali")).findFirst().orElseThrow();
             assertFalse(view.certain());
             assertFalse(found.stream().anyMatch(f -> f.name().endsWith("nomi")), found.toString());
+        }
+    }
+
+    @Test
+    void oltreIlLimiteDeiSorgentiLAnalisiDiceDiEssereParziale(@TempDir Path dir) throws Exception {
+        // Viste che non esistono: contano solo per il numero, il sorgente non si trova.
+        List<MetaNode> many = IntStream.range(0, ImpactAnalysis.MAX_SOURCES + 3).mapToObj(i -> new MetaNode(
+                MetaKind.VIEW, "v" + i, null, null, null, null, "", false)).toList();
+        try (DatabaseSession s = TestDb.open(dir)) {
+            ImpactTarget target = new ImpactTarget(null, null, "ordini", "importo");
+            List<Finding> partial = s.metadata().read((c, p) -> ImpactAnalysis.database(c, p, target, many)).join();
+            assertTrue(partial.stream().anyMatch(f -> f.detail().message().startsWith("analisi parziale")
+                    && f.detail().message().contains("(3)")), partial.toString());
+            List<Finding> whole = s.metadata().read((c, p) -> ImpactAnalysis.database(c, p, target,
+                    many.subList(0, 10))).join();
+            assertFalse(whole.stream().anyMatch(f -> f.detail().message().startsWith("analisi parziale")));
         }
     }
 

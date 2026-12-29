@@ -2,6 +2,7 @@ package deer.client.driver.h2;
 
 import deer.client.db.ArrayBinding;
 import deer.client.db.ArrayElements;
+import deer.client.db.ColumnDef;
 import deer.client.db.ColumnInfo;
 import deer.client.db.ControlCharacters;
 import deer.client.db.DbText;
@@ -18,16 +19,28 @@ import deer.client.db.IndexRows;
 import deer.client.db.MetaKind;
 import deer.client.db.MetaNode;
 import deer.client.db.ObjectFolder;
+import deer.client.db.ServerParameter;
+import deer.client.db.TableInfo;
 import deer.client.sql.SqlFlavor;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
+import java.sql.Array;
 import java.sql.Connection;
+import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Statement;
+import java.sql.Types;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.time.LocalTime;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Optional;
+import java.util.StringJoiner;
 
 /**
  * H2 Database Engine su file, con il driver incluso. Il file del profilo è il
@@ -54,6 +67,12 @@ public final class H2Plugin implements DatabasePlugin {
     @Override
     public int fractionDigits(deer.client.db.ColumnDef column) {
         return deer.client.db.ExactValues.fractionDigits(column, 0);
+    }
+
+    /** H2 espone il testo del documento JSON con {@link ResultSet#getString(int)}. */
+    @Override
+    public boolean readsAsText(ResultSet row, int column, Object value) throws SQLException {
+        return value instanceof byte[] && "JSON".equalsIgnoreCase(row.getMetaData().getColumnTypeName(column));
     }
 
     /** Un {@code TIME} senza precisione arrotonda al secondo. */
@@ -113,9 +132,15 @@ public final class H2Plugin implements DatabasePlugin {
         return true;
     }
 
-    /** Il server di H2 ({@code jdbc:h2:tcp:} o {@code jdbc:h2:ssl:}) chiede utente e password. */
+    /** Anche un database H2 su file può avere utente e password. */
     @Override
     public boolean usesCredentials(String customUrl) {
+        return true;
+    }
+
+    /** Per un database locale la riga di comando può provare una password vuota. */
+    @Override
+    public boolean requiresPassword(String customUrl) {
         String url = customUrl == null ? "" : customUrl.strip().toLowerCase(Locale.ROOT);
         return url.startsWith("jdbc:h2:tcp:") || url.startsWith("jdbc:h2:ssl:");
     }
@@ -277,7 +302,7 @@ public final class H2Plugin implements DatabasePlugin {
                             || s.contains(" ON " + qualified));
             case SEQUENCE -> upper.startsWith("CREATE SEQUENCE") && s.contains("SEQUENCE " + qualified + " ")
                     || upper.startsWith("CREATE SEQUENCE") && s.endsWith(qualified + ";");
-            case TRIGGER -> upper.contains("TRIGGER " + qualified.toUpperCase(Locale.ROOT) + " ");
+            case TRIGGER -> upper.startsWith("CREATE ") && s.contains(" TRIGGER " + qualified + " ");
             default -> false;
         };
     }
@@ -438,12 +463,50 @@ public final class H2Plugin implements DatabasePlugin {
     /** {@code TIMESTAMP '…'} e {@code TIME '…'} non tengono lo scostamento: con il fuso si scrivono per intero. */
     @Override
     public String valueLiteral(Object value, int jdbcType) {
+        if (jdbcType == Types.ARRAY && value instanceof ComparedArray array) {
+            return array.sql();
+        }
         if (value instanceof Object[] items) {
             return java.util.Arrays.stream(items).map(i -> valueLiteral(i, java.sql.Types.VARCHAR))
                     .collect(java.util.stream.Collectors.joining(", ", "ARRAY[", "]"));
         }
         String zoned = DatabasePlugin.zonedLiteral(value);
         return zoned != null ? zoned : DatabasePlugin.super.valueLiteral(value, jdbcType);
+    }
+
+    /** Per il confronto si conservano gli elementi e il loro ordine anche dopo la chiusura del risultato. */
+    @Override
+    public Object comparedArray(Array array) throws SQLException {
+        try {
+            return arrayBinding(array.getBaseTypeName()) == ArrayBinding.ELEMENTS
+                    ? new ComparedArray(arraySql(array)) : DatabasePlugin.super.comparedArray(array);
+        } finally {
+            array.free();
+        }
+    }
+
+    private String arraySql(Array array) throws SQLException {
+        int type = array.getBaseType();
+        StringJoiner elements = new StringJoiner(", ", "ARRAY[", "]");
+        try (ResultSet rows = array.getResultSet()) {
+            while (rows.next()) {
+                Object value = switch (type) {
+                    case Types.DATE -> rows.getObject(2, LocalDate.class);
+                    case Types.TIME -> rows.getObject(2, LocalTime.class);
+                    case Types.TIMESTAMP -> rows.getObject(2, LocalDateTime.class);
+                    default -> rows.getObject(2);
+                };
+                elements.add(shownLiteral(value instanceof Array nested ? comparedArray(nested) : value, type));
+            }
+        }
+        return elements.toString();
+    }
+
+    private record ComparedArray(String sql) {
+        @Override
+        public String toString() {
+            return sql;
+        }
     }
 
     /**
@@ -462,6 +525,13 @@ public final class H2Plugin implements DatabasePlugin {
                 : ArrayBinding.ELEMENTS;
     }
 
+    /** Da una stringa H2 ricava una stringa JSON; dai byte legge il documento, e rifiuta quello non valido. */
+    @Override
+    public ServerParameter textParameter(String text, deer.client.db.ColumnDef column) {
+        return "JSON".equalsIgnoreCase(column.typeName())
+                ? new ServerParameter(text.getBytes(StandardCharsets.UTF_8), "JSON " + stringLiteral(text)) : null;
+    }
+
     /** Un array si scrive elemento per elemento, {@code ARRAY['a', 'b']}: tra apici per H2 è un elemento solo. */
     @Override
     public String textLiteral(String text, int jdbcType) {
@@ -470,9 +540,12 @@ public final class H2Plugin implements DatabasePlugin {
                 .orElseGet(() -> DatabasePlugin.super.textLiteral(text, jdbcType));
     }
 
-    /** Rifiuta gli array che dal testo non si ricostruiscono, gli stessi di {@link #arrayBinding}. */
+    /** Scrive il letterale JSON e rifiuta gli array che dal testo non si ricostruiscono. */
     @Override
     public String columnLiteral(String text, ColumnInfo column) {
+        if ("JSON".equalsIgnoreCase(column.typeName())) {
+            return "JSON " + stringLiteral(text);
+        }
         if (column.jdbcType() == java.sql.Types.ARRAY && column.typeName() != null
                 && arrayBinding(column.typeName()) == ArrayBinding.REFUSED && ArrayElements.parse(text).isPresent()) {
             throw new ExplainedArgumentException(Explanation.of(DbProblem.ARRAY_NOT_WRITTEN, column.label(),
@@ -489,6 +562,46 @@ public final class H2Plugin implements DatabasePlugin {
         }
         String name = quoteIdentifier(column.name());
         return Optional.of(DatabasePlugin.textType(column.jdbcType()) ? name : "CAST(" + name + " AS VARCHAR)");
+    }
+
+    /**
+     * Con la formula delle colonne calcolate in {@link ColumnDef#generation()}, che il driver non dà: per
+     * esempio {@code AS ("BASE" * 2)}, senza {@code GENERATED ALWAYS} perché un altro motore non la prenda per sua.
+     */
+    @Override
+    public List<TableInfo> comparableTables(Connection connection, List<TableInfo> tables) throws SQLException {
+        List<TableInfo> out = new ArrayList<>();
+        for (TableInfo t : tables) {
+            out.add(t.columns().stream().anyMatch(ColumnDef::generated) ? withFormulas(connection, t) : t);
+        }
+        return List.copyOf(out);
+    }
+
+    private static TableInfo withFormulas(Connection connection, TableInfo t) throws SQLException {
+        Map<String, String> formulas = new HashMap<>();
+        try (PreparedStatement ps = connection.prepareStatement("SELECT COLUMN_NAME, GENERATION_EXPRESSION"
+                + " FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_SCHEMA = COALESCE(?, CURRENT_SCHEMA)"
+                + " AND TABLE_NAME = ? AND GENERATION_EXPRESSION IS NOT NULL")) {
+            ps.setString(1, t.table().schema());
+            ps.setString(2, t.table().name());
+            try (ResultSet rs = ps.executeQuery()) {
+                while (rs.next()) {
+                    formulas.put(rs.getString(1), "AS (" + rs.getString(2) + ")");
+                }
+            }
+        }
+        return new TableInfo(t.table(), t.columns().stream().map(c -> !c.generated() ? c
+                : new ColumnDef(c.name(), c.typeName(), c.jdbcType(), c.size(), c.scale(), c.nullable(),
+                        c.defaultValue(), c.autoIncrement(), c.comment(), c.ordinal(), true,
+                        formulas.getOrDefault(c.name(), ""))).toList(),
+                t.primaryKey(), t.foreignKeys(), t.indexes(), t.comment(), t.binaryTextOrder(),
+                t.primaryKeyName());
+    }
+
+    /** Chi modifica la tabella vede la colonna calcolata come la dà il driver: la formula si cambia a mano. */
+    @Override
+    public List<TableInfo> editableTables(Connection connection, List<TableInfo> tables) {
+        return tables;
     }
 
     @Override

@@ -153,7 +153,7 @@ Issues and pull requests are welcome. [CONTRIBUTING.md](CONTRIBUTING.md) explain
 ## Known issues
 
 - **Version 0.1.0 only: blank lines end a statement.** In `DELETE FROM orders`, a blank line, then `WHERE id = 1`, version 0.1.0 sees two statements, and the first one has no `WHERE`. This is fixed in 0.1.1: if you still use 0.1.0, please update.
-- **MySQL and MariaDB triggers and procedures that contain `END IF`** are cut at that point, so they cannot be created from the editor.
+- **MySQL and MariaDB triggers and procedures that contain `END IF`** are cut at that point, so in 0.1.1 they cannot be created from the editor. From the next version a `DELIMITER //` line before them solves it.
 
 Found something else? [Open an issue](https://github.com/DeerHQ/deer-client/issues) with your system, your database and the steps to repeat it. Leave out passwords and real data. For a security problem, follow [SECURITY.md](SECURITY.md) instead.
 

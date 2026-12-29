@@ -39,6 +39,8 @@ public final class SnippetsPreferencesPage {
     private final AppContext app;
     /** {@code null} finché i modelli non sono letti: non si salva un elenco che non si è visto. */
     private SqlTemplates templates;
+    /** Gli snippet com'erano all'apertura. */
+    private List<SqlTemplate> shown = List.of();
     private final ListView<SqlTemplate> list = A11y.name(new ListView<>(), I18n.t("snippets.list"));
     private final TextField name = new TextField();
     private final TextField description = new TextField();
@@ -122,7 +124,8 @@ public final class SnippetsPreferencesPage {
 
     private void show(SqlTemplates read) {
         templates = read;
-        list.getItems().setAll(read.all());
+        shown = read.all();
+        list.getItems().setAll(shown);
         if (!list.getItems().isEmpty()) {
             list.getSelectionModel().selectFirst();
         }
@@ -181,6 +184,10 @@ public final class SnippetsPreferencesPage {
         List<SqlTemplate> next = List.copyOf(list.getItems());
         if (!SqlTemplates.problems(next).isEmpty()) {
             Fx.error(I18n.t("snippets.title"), String.join("\n", SqlTemplates.problems(next)));
+            return;
+        }
+        if (next.equals(shown)) {
+            // Niente da scrivere: il file può essere cambiato da fuori.
             return;
         }
         templates.setAll(next);

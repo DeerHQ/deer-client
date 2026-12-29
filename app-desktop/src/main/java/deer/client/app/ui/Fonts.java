@@ -114,7 +114,7 @@ public final class Fonts {
      * Font scelti dall'utente per l'editor SQL e per la griglia dei
      * risultati. Il foglio di {@link #stylesheet()} si rigenera: per
      * applicarlo alle finestre aperte basta riapplicare il tema
-     * ({@code Theme.install(Theme.current())}).
+     * ({@code Theme.install(Theme.setting())}).
      *
      * @param editorFamily famiglia dell'editor; vuota per il monospace scelto qui
      * @param editorSize dimensione dell'editor in pixel; 0 per quella del tema

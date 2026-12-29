@@ -115,7 +115,7 @@ final class TableNames {
                     && !world.known(new TableKey("temp", ref.name()))) {
                 positions.add(ref.start());
                 ref = new TableReference(schema, ref.name(), ref.alias(), ref.kind(), ref.columns(), ref.expands(),
-                        ref.start(), ref.end());
+                        ref.start(), ref.nameEnd(), ref.end(), ref.aliasSql());
             }
             sources.putIfAbsent(new TableKey(ref.schema(), ref.name()), ref);
         }

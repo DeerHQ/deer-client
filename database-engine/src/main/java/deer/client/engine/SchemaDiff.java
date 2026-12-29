@@ -104,8 +104,7 @@ public final class SchemaDiff {
     }
 
     private static List<IndexDef> indexesWithoutPrimaryKey(TableInfo info) {
-        List<String> pk = lower(info.primaryKey());
-        return info.indexes().stream().filter(i -> !(i.uniqueEverywhere() && lower(i.columns()).equals(pk))).toList();
+        return info.indexes().stream().filter(i -> !i.isPrimaryKey(info.primaryKey(), true)).toList();
     }
 
     private static String foreignKeyKey(ForeignKeyDef fk) {

@@ -14,9 +14,9 @@ import javafx.scene.control.TreeItem;
 
 /**
  * Che cosa era aperto e scelto sotto un nodo del navigator, prima che i suoi
- * figli si rileggano. Le voci nuove sono altri oggetti: si riconoscono
- * dal tipo e dal nome, non dal dettaglio, che cambia per esempio con il tipo di
- * una colonna. Guarda solo dentro i nodi aperti.
+ * figli si rileggano. Le voci si riconoscono per tipo, nome, catalogo,
+ * schema e tabella. Per i trigger della cartella dello schema il dettaglio
+ * indica la tabella di appartenenza. Guarda solo dentro i nodi aperti.
  */
 final class OpenNodes {
     private record Key(MetaKind kind, String name, String catalog, String schema, String table, MetaKind folderOf) {}
@@ -106,6 +106,7 @@ final class OpenNodes {
     }
 
     private static Key key(MetaNode n) {
-        return new Key(n.kind(), n.name(), n.catalog(), n.schema(), n.table(), n.folderOf());
+        String table = n.table() != null ? n.table() : n.triggerTable();
+        return new Key(n.kind(), n.name(), n.catalog(), n.schema(), table, n.folderOf());
     }
 }

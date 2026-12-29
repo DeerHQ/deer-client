@@ -122,7 +122,7 @@ class SqlServerPluginTest {
                 plugin.addColumnSql(ORDINI, totale));
         assertEquals("ALTER TABLE [dbo].[ordini] ALTER COLUMN [totale] decimal(12,2) NOT NULL;",
                 plugin.alterColumnTypeSql(ORDINI, totale));
-        assertEquals("EXEC sp_rename '[dbo].[ordini].[a]', 'b', 'COLUMN';", plugin.renameColumnSql(ORDINI, "a", "b"));
+        assertEquals("EXEC sp_rename N'[dbo].[ordini].[a]', N'b', 'COLUMN';", plugin.renameColumnSql(ORDINI, "a", "b"));
         assertEquals("DROP INDEX [i] ON [dbo].[ordini];", plugin.dropIndexSql(ORDINI, "i"));
         String def = plugin.setDefaultSql(ORDINI, totale);
         assertTrue(def.startsWith("EXEC sp_executesql N'DECLARE @df sysname"), def);

@@ -74,4 +74,31 @@ class SqliteRigaNuovaTest {
             assertEquals(List.of(List.of("1AdaRoma3"), List.of("7AlanLondra4")), rows.rows());
         }
     }
+
+    @Test
+    void soloUnaChiaveCheValeComeRowidSiCompilaDaSola() throws Exception {
+        ConnectionProfile profile = new ConnectionProfile("t", "prova", "sqlite", "", 0,
+                dir.resolve("chiavi.db").toString(), "", "", Map.of(), Environment.DEV, "", false, true, false, null);
+        try (DatabaseSession s = new ConnectionFactory(PluginRegistry.load(),
+                new DriverLibrary(dir.resolve("drivers"))).open(profile, null)) {
+            for (String ddl : List.of(
+                    "CREATE TABLE senza_rowid (id INTEGER PRIMARY KEY, nome TEXT) WITHOUT ROWID",
+                    "CREATE TABLE discendente (id INTEGER PRIMARY KEY DESC, nome TEXT)",
+                    "CREATE TABLE normale (id INTEGER PRIMARY KEY UNIQUE, nome TEXT)",
+                    "CREATE TABLE vincolo (id INTEGER, nome TEXT, PRIMARY KEY (id DESC))")) {
+                s.execute(ddl, ExecutionOptions.DEFAULT).join();
+            }
+            for (String table : List.of("senza_rowid", "discendente")) {
+                assertEquals(List.of(), filled(s, table), table);
+                var editor = new DataEditor(s.plugin(), info(s, table));
+                var inserts = editor.statements(List.of(new RowChange.Insert(Map.of("id", "42", "nome", "Ada"))));
+                assertEquals(1, s.apply(inserts, ExecutionOptions.DEFAULT).join());
+                var rows = (ExecutionResult.Rows) s.execute("SELECT id || ':' || typeof(id) FROM " + table,
+                        ExecutionOptions.DEFAULT).join();
+                assertEquals(List.of(List.of("42:integer")), rows.rows());
+            }
+            assertEquals(List.of("id"), filled(s, "normale"));
+            assertEquals(List.of("id"), filled(s, "vincolo"));
+        }
+    }
 }

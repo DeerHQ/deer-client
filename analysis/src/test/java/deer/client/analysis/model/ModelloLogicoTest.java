@@ -72,6 +72,19 @@ class ModelloLogicoTest {
     }
 
     @Test
+    void ilFileConservaLaGenerazioneDellaColonna() throws IOException {
+        var generation = new DataModel.Generation("postgresql", "GENERATED ALWAYS AS IDENTITY", true, false);
+        var id = new Attribute("id", "integer", true, "", "", false, generation);
+        DataModel model = DataModel.empty("Negozio")
+                .withEntity(Entity.of("clienti", List.of(id), List.of("id")));
+
+        DataModel read = ModelFile.fromJson(ModelFile.toJson(model));
+
+        assertEquals(DataModel.GENERATION_FORMAT, read.format());
+        assertEquals(id, read.entities().getFirst().attributes().getFirst());
+    }
+
+    @Test
     void ilTipoAstrattoSiLeggeESiScriveInFormaCanonica() {
         assertEquals("decimal(10,2)", LogicalType.parse(" DECIMAL ( 10 , 2 ) ").toString());
         assertEquals("text(80)", LogicalType.parse("text(80)").toString());

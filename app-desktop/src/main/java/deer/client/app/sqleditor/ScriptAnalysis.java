@@ -289,7 +289,7 @@ public final class ScriptAnalysis {
     private static void semantic(Request request, String masked, ScriptFacts facts, List<Diagnostic> found,
             Set<String> schemas) {
         String text = request.text();
-        for (Diagnostic d : new SemanticChecker(request.catalog(), request.implicit()).check(masked, facts)) {
+        for (Diagnostic d : new SemanticChecker(request.catalog(), request.implicit(), request.flavor()).check(masked, facts)) {
             if (!d.rule().equals(Diagnostic.SYNTAX) || !nearReference(text, d.start())) {
                 found.add(d);
             }

@@ -18,6 +18,7 @@ import deer.client.transfer.Exporters;
 import deer.client.transfer.PartialFile;
 import deer.client.transfer.RowWriter;
 import java.io.IOException;
+import java.nio.file.AccessDeniedException;
 import java.nio.file.Path;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.atomic.AtomicBoolean;
@@ -131,11 +132,12 @@ public final class ExportTask {
     /** Esporta le righe caricate in una griglia, come le mostra al momento del clic. */
     public static void exportLoaded(AppContext app, ResultsView view, ExportFormat format) {
         LoadedRows rows = view.snapshotRows();
-        ExportOptions options = view.exportOptions();
+        ExportOptions options = view.exportOptions(format);
         if (rows.columns().isEmpty() || deer.client.app.tools.AdminGuard.refuseExport()) {
             return;
         }
-        Path file = ResultsView.chooseExportFile(format, rows.isSimulated() ? "risultato-simulato" : "risultato");
+        Path file = ResultsView.chooseExportFile(format, rows.isSimulated()
+                ? view.exportName() + "-simulato" : view.exportName());
         if (file != null) {
             writeLoaded(app, I18n.t("results.exportMenu"), rows, file,
                     part -> Exporters.open(format, part, options));
@@ -145,9 +147,13 @@ public final class ExportTask {
     /** Scrive le righe in background, con un'attività che si può annullare, e dice com'è andata. */
     static void writeLoaded(AppContext app, String title, LoadedRows rows, Path file, StreamedExport.Opener opener) {
         AtomicBoolean cancelled = new AtomicBoolean();
-        Fx.on(app.fileWork().run(title, file, () -> cancelled.set(true),
-                () -> write(rows, file, opener, cancelled::get)),
-                n -> exported(app, title, n, file), e -> Fx.error(title, e));
+        Fx.on(app.fileWork().run(title, file, () -> cancelled.set(true), () -> {
+            try {
+                return write(rows, file, opener, cancelled::get);
+            } catch (AccessDeniedException e) {
+                throw StreamedExport.writeDenied(e);
+            }
+        }), n -> exported(app, title, n, file), e -> Fx.error(title, e));
     }
 
     /** Dice com'è andata e offre di aprire il file o la sua cartella. */

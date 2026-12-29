@@ -1,9 +1,11 @@
 package deer.client.analysis.quality;
 
 import deer.client.analysis.dashboard.ReadOnlySql;
+import deer.client.db.DatabasePlugin;
 import deer.client.db.ExactValues;
 import deer.client.engine.TextRows;
 import deer.client.sql.SqlFlavor;
+import java.sql.Types;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
@@ -14,8 +16,11 @@ import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.time.format.DateTimeFormatterBuilder;
 import java.time.format.DateTimeParseException;
+import java.time.format.ResolverStyle;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.CompletionException;
@@ -31,8 +36,12 @@ import java.util.regex.Pattern;
 public final class QualityRunner {
     /** Valori diversi letti al più per una regola con espressione regolare. */
     public static final int REGEX_LIMIT = 100_000;
+    /** Date diverse lette al più per la freschezza di una colonna di testo. */
+    public static final int DATES_LIMIT = 100_000;
     /** Righe contate al più per una query personalizzata. */
     public static final int CUSTOM_LIMIT = 1_000;
+
+    private static final long EPOCH_MILLIS_THRESHOLD = 100_000_000_000L;
 
     /** Chi esegue una lettura sulla connessione e dà le righe come testo. */
     @FunctionalInterface
@@ -57,11 +66,11 @@ public final class QualityRunner {
         /** Con il numero dei valori controllati, quando non sono tutti. */
         ONLY_FIRST_VALUES,
         NO_DATE,
-        /** Con il testo che non si legge come data. */
+        /** Il valore più recente non si legge come data. Senza il valore: l'esito finisce nella storia. */
         NOT_A_DATE,
-        /** Con le ore della riga più recente. */
+        /** Con le ore della riga più recente, e i minuti che avanzano. */
         FRESH,
-        /** Con le ore della riga più recente e quelle ammesse. */
+        /** Con le ore della riga più recente, i minuti che avanzano e le ore ammesse. */
         STALE,
         NO_ROWS,
         /** Con il numero delle righe. */
@@ -103,14 +112,18 @@ public final class QualityRunner {
         }
     }
 
+    /** Stretti: il 29 febbraio di un anno non bisestile non è il 28, è un errore. */
     private static final DateTimeFormatter LOCAL = new DateTimeFormatterBuilder()
             .append(DateTimeFormatter.ISO_LOCAL_DATE).optionalStart().appendLiteral(' ').optionalEnd()
-            .optionalStart().appendLiteral('T').optionalEnd().append(DateTimeFormatter.ISO_LOCAL_TIME).toFormatter();
+            .optionalStart().appendLiteral('T').optionalEnd().append(DateTimeFormatter.ISO_LOCAL_TIME).toFormatter()
+            .withResolverStyle(ResolverStyle.STRICT);
     private static final DateTimeFormatter OFFSET = new DateTimeFormatterBuilder().append(LOCAL)
-            .optionalStart().appendLiteral(' ').optionalEnd().appendOffset("+HH:mm:ss", "Z").toFormatter();
+            .optionalStart().appendLiteral(' ').optionalEnd().appendOffset("+HH:mm:ss", "Z").toFormatter()
+            .withResolverStyle(ResolverStyle.STRICT);
 
     private final Reader reader;
     private final UnaryOperator<String> quote;
+    private final UnaryOperator<String> distinctText;
     private final SqlFlavor flavor;
     private final Clock clock;
     private final Texts texts;
@@ -123,8 +136,19 @@ public final class QualityRunner {
      * @param texts le parole dell'esito
      */
     public QualityRunner(Reader reader, UnaryOperator<String> quote, SqlFlavor flavor, Clock clock, Texts texts) {
+        this(reader, quote, UnaryOperator.identity(), flavor, clock, texts);
+    }
+
+    /** Usa le espressioni del plugin per confrontare i valori letti con una regola. */
+    public QualityRunner(Reader reader, DatabasePlugin plugin, Clock clock, Texts texts) {
+        this(reader, plugin::quoteIdentifier, plugin::distinctTextExpression, plugin.flavor(), clock, texts);
+    }
+
+    private QualityRunner(Reader reader, UnaryOperator<String> quote, UnaryOperator<String> distinctText,
+            SqlFlavor flavor, Clock clock, Texts texts) {
         this.reader = reader;
         this.quote = quote;
+        this.distinctText = distinctText;
         this.flavor = flavor;
         this.clock = clock;
         this.texts = texts;
@@ -182,7 +206,7 @@ public final class QualityRunner {
     private record Outcome(long violations, String message) {}
 
     private Outcome evaluate(QualityRule rule) throws Exception {
-        String sql = ReadOnlySql.require(QualitySql.of(rule, quote), flavor);
+        String sql = ReadOnlySql.require(QualitySql.of(rule, quote, distinctText), flavor);
         return switch (rule.kind()) {
             case NOT_NULL -> counted(sql, Note.NULL_VALUES);
             case UNIQUE -> counted(sql, Note.REPEATED_VALUES);
@@ -204,14 +228,24 @@ public final class QualityRunner {
                 if (value == null || value.isBlank()) {
                     yield new Outcome(1, texts.note(Note.NO_DATE));
                 }
-                Instant latest = instant(value, clock.getZone()).orElseThrow(
-                        () -> new IllegalStateException(texts.note(Note.NOT_A_DATE, value)));
+                int type = rows.types().isEmpty() ? Types.OTHER : rows.types().getFirst();
+                Instant latest = switch (type) {
+                    case Types.DATE, Types.TIMESTAMP, Types.TIMESTAMP_WITH_TIMEZONE -> requireInstant(value);
+                    case Types.TINYINT, Types.SMALLINT, Types.INTEGER, Types.BIGINT, Types.DECIMAL, Types.NUMERIC,
+                            Types.REAL, Types.FLOAT, Types.DOUBLE -> latestEpoch(rule).orElse(null);
+                    default -> latest(rule, requireInstant(value));
+                };
+                if (latest == null) {
+                    yield new Outcome(1, texts.note(Note.NO_DATE));
+                }
                 Duration age = Duration.between(latest, clock.instant());
-                long hours = Math.max(0, age.toHours());
-                yield age.compareTo(Duration.ofHours(rule.maxAgeHours())) > 0
-                        ? new Outcome(1, texts.note(Note.STALE, String.valueOf(hours),
-                                String.valueOf(rule.maxAgeHours())))
-                        : new Outcome(0, texts.note(Note.FRESH, String.valueOf(hours)));
+                boolean stale = age.compareTo(Duration.ofHours(rule.maxAgeHours())) > 0;
+                // Per eccesso se è vecchia: un minuto cominciato basta a passare il limite, e il testo lo deve dire.
+                long minutes = Math.max(0, stale ? age.plusMinutes(1).minusNanos(1).toMinutes() : age.toMinutes());
+                String hours = String.valueOf(minutes / 60);
+                String rest = String.valueOf(minutes % 60);
+                yield stale ? new Outcome(1, texts.note(Note.STALE, hours, rest, String.valueOf(rule.maxAgeHours())))
+                        : new Outcome(0, texts.note(Note.FRESH, hours, rest));
             }
             case CUSTOM_SQL -> {
                 int n = reader.query(sql, CUSTOM_LIMIT).rows().size();
@@ -219,6 +253,27 @@ public final class QualityRunner {
                         : texts.note(n >= CUSTOM_LIMIT ? Note.AT_LEAST_ROWS : Note.ROWS, String.valueOf(n)));
             }
         };
+    }
+
+    private Instant requireInstant(String value) {
+        return instant(value, clock.getZone()).orElseThrow(() -> new IllegalStateException(texts.note(Note.NOT_A_DATE)));
+    }
+
+    /** I massimi si possono confrontare solo dopo la conversione in istanti. */
+    private Optional<Instant> latestEpoch(QualityRule rule) throws Exception {
+        String sql = ReadOnlySql.require(QualitySql.epochMaxima(rule, quote, EPOCH_MILLIS_THRESHOLD), flavor);
+        return reader.query(sql, 1).rows().stream().flatMap(List::stream).filter(Objects::nonNull)
+                .map(this::requireInstant).max(Comparator.naturalOrder());
+    }
+
+    /**
+     * L'istante più recente fra i testi della colonna, letti dal più grande fino a {@link #DATES_LIMIT}. Quelli
+     * che non sono date si saltano: possono solo far sembrare i dati più vecchi.
+     */
+    private Instant latest(QualityRule rule, Instant max) throws Exception {
+        String sql = ReadOnlySql.require(QualitySql.dates(rule, quote), flavor);
+        return reader.query(sql, DATES_LIMIT).rows().stream().map(List::getFirst).filter(v -> v != null && !v.isBlank())
+                .flatMap(v -> instant(v, clock.getZone()).stream()).reduce(max, (a, b) -> a.isAfter(b) ? a : b);
     }
 
     private Outcome counted(String sql, Note what) throws Exception {
@@ -234,15 +289,15 @@ public final class QualityRunner {
     /**
      * Legge come istante il testo di una data dato da un driver: ISO con o
      * senza fuso, data e ora separate da uno spazio, sola data, o un numero
-     * (secondi dal 1970, o millisecondi se supera i cento miliardi). Senza
+     * (secondi dal 1970, o millisecondi da cento miliardi in valore assoluto). Senza
      * fuso vale quello dato.
      */
     static Optional<Instant> instant(String text, ZoneId zone) {
         String t = ExactValues.upToNanos(text.strip());
         try {
             double n = Double.parseDouble(t);
-            return Optional.of(Math.abs(n) >= 1e11 ? Instant.ofEpochMilli((long) n) : Instant.ofEpochMilli(
-                    (long) (n * 1000)));
+            double milliseconds = Math.abs(n) >= EPOCH_MILLIS_THRESHOLD ? n : n * 1000;
+            return Optional.of(Instant.ofEpochMilli((long) milliseconds));
         } catch (NumberFormatException e) {
             // non è un numero: si prova come data
         }

@@ -68,7 +68,7 @@ public final class ModelFile {
         if (model == null) {
             throw new ExplainedIOException(Explanation.of(ModelProblem.NOT_A_MODEL));
         }
-        if (model.format() > DataModel.FORMAT) {
+        if (model.format() > DataModel.GENERATION_FORMAT) {
             throw new ExplainedIOException(Explanation.of(ModelProblem.NEWER_MODEL));
         }
         List<Explanation> problems = ModelCheck.issues(model);

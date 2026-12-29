@@ -7,6 +7,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.ObjectWriter;
 import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
+import deer.client.analysis.keys.ObjectRename;
 import deer.client.app.I18n;
 import deer.client.core.JsonFileStore;
 import java.io.IOException;
@@ -163,12 +164,37 @@ public final class NoteBook {
     }
 
     /**
-     * La nota di un oggetto. Prima cerca il nome esatto, poi senza badare a
-     * maiuscole e minuscole; se lo schema manca da una delle due parti,
-     * accetta l'unico oggetto con lo stesso nome (il completamento di SQLite
-     * non dà schemi).
+     * Porta le note sui nomi nuovi. Se il nome nuovo ne ha già una, rimasta da un oggetto che non c'è più,
+     * vale quella che arriva.
+     *
+     * @return falso se la rinomina non ne riguarda nessuna
      */
+    public boolean rename(String connectionId, ObjectRename rename) {
+        NavigableMap<NoteKey, String> map = notes.getOrDefault(connectionId, new TreeMap<>());
+        Map<NoteKey, String> moved = new TreeMap<>();
+        for (NoteKey k : List.copyOf(map.keySet())) {
+            // Con un solo schema rinominato la nota del database, che non ha schema, resta dov'è.
+            boolean covered = k.level() != NoteKey.Level.DATABASE && rename.covers(k.schema(), k.table());
+            NoteKey now = !covered ? k : new NoteKey(rename.newSchema(), rename.tableNow(k.table()),
+                    rename.column(k.column()));
+            if (!now.equals(k)) {
+                moved.put(now, map.remove(k));
+            }
+        }
+        map.putAll(moved);
+        return !moved.isEmpty();
+    }
+
+    /** La nota di un oggetto, senza distinguere le maiuscole nella ricerca di ripiego. */
     public Optional<String> get(String connectionId, NoteKey key) {
+        return get(connectionId, key, false);
+    }
+
+    /**
+     * La nota di un oggetto. Cerca prima la chiave esatta, poi secondo le regole dei nomi del motore.
+     * Se lo schema manca da una delle due parti, accetta l'unica nota di un oggetto con lo stesso nome.
+     */
+    Optional<String> get(String connectionId, NoteKey key, boolean caseSensitive) {
         NavigableMap<NoteKey, String> map = notes.get(connectionId);
         if (map == null || map.isEmpty()) {
             return Optional.empty();
@@ -181,16 +207,17 @@ public final class NoteBook {
         int sameName = 0;
         for (Map.Entry<NoteKey, String> e : map.entrySet()) {
             NoteKey k = e.getKey();
-            if (k.level() != key.level() || !eq(k.table(), key.table()) || !eq(k.column(), key.column())) {
+            if (k.level() != key.level() || !eq(k.table(), key.table(), caseSensitive)
+                    || !eq(k.column(), key.column(), caseSensitive)) {
                 continue;
             }
             if (key.level() == NoteKey.Level.SCHEMA || key.level() == NoteKey.Level.DATABASE) {
-                if (eq(k.schema(), key.schema())) {
+                if (eq(k.schema(), key.schema(), caseSensitive)) {
                     return Optional.of(e.getValue());
                 }
                 continue;
             }
-            if (eq(k.schema(), key.schema())) {
+            if (eq(k.schema(), key.schema(), caseSensitive)) {
                 return Optional.of(e.getValue());
             }
             // Un'altra tabella con lo stesso nome in un altro schema non è questa: vale solo se uno dei due non lo dice.
@@ -218,7 +245,7 @@ public final class NoteBook {
         return notes.isEmpty();
     }
 
-    private static boolean eq(String a, String b) {
-        return a.equals(b) || a.toLowerCase(Locale.ROOT).equals(b.toLowerCase(Locale.ROOT));
+    private static boolean eq(String a, String b, boolean caseSensitive) {
+        return a.equals(b) || (!caseSensitive && a.toLowerCase(Locale.ROOT).equals(b.toLowerCase(Locale.ROOT)));
     }
 }

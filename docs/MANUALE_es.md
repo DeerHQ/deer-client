@@ -524,7 +524,9 @@ espacio de trabajo.
   `aggregate([…])`, `countDocuments(…)`, las escrituras y los índices. La
   página Índices los enumera, los crea y los quita (no `_id_`). Importar y
   exportar leen y escriben JSON: un array, o bien un documento por línea
-  (`.jsonl`, `.ndjson`).
+  (`.jsonl`, `.ndjson`). Si la cuadrícula se ha detenido en el límite, la
+  exportación pregunta si escribir todos los documentos del filtro o solo los
+  del límite.
 - **Redis:** el patrón de las claves (`utente:*`) se busca con `SCAN`, por
   páginas de unas 500 claves; «Continuar» pide las demás, y arriba se
   indica cuántas hay en la base de datos. Una clave se abre en el editor de
@@ -852,7 +854,7 @@ Límite: la búsqueda en los datos lee muchas tablas y puede tardar mucho.
 
 La ventana parte del esquema elegido en el navegador. Los números, las fechas,
 los enum y el JSON se buscan como texto, en la forma que da la base de datos; las
-columnas binarias no se buscan. «100+» quiere decir que el recuento se ha detenido
+columnas binarias no se buscan. El texto vale al pie de la letra, también `%` y `_`. «100+» quiere decir que el recuento se ha detenido
 en el límite.
 
 En SQL Server, si un bloqueo impide la lectura, la búsqueda omite la tabla y
@@ -1005,6 +1007,13 @@ minúsculas:
 SELECT * FROM ordini WHERE cliente_id = ${cliente};
 ```
 
+El valor de un `@set` puede usar las variables definidas antes, también dentro
+de un texto entre comillas simples: después de `@set anno = 2026`,
+`@set inizio = '${anno}-01-01'` vale `'2026-01-01'`. En una instrucción, en
+cambio, lo que está entre comillas simples se queda como está escrito: usa
+`${inizio}` sin comillas. En un `@set`, un nombre aún no definido se queda
+como está escrito.
+
 Límite: los parámetros y las variables se sustituyen en el texto antes de
 la ejecución. No son parámetros del controlador.
 
@@ -1067,6 +1076,9 @@ mide de verdad. El cliente avisa y pide confirmación, porque:
 - ejecuta de verdad la sentencia;
 - si la sentencia modifica datos, los cambios se deshacen al final;
 - lo que no es transaccional, como una secuencia, no se deshace.
+
+En SQLite y otros motores que solo ofrecen un plan estimado, el comando
+muestra un aviso en «Salida». Usa «Plan» para ver el plan estimado.
 
 El árbol aparece cuando la base de datos da un plan estructurado. Si no,
 queda el texto.
@@ -1274,7 +1286,9 @@ resultados guardados, con su fecha.
 **Variables.** `${top.nome}` en una celda se convierte en el valor de la
 columna `nome` en la primera fila de la celda `top`, ya como literal SQL:
 un número tal cual, un texto entre comillas simples. Escribe, por tanto,
-`WHERE nome = ${top.nome}`, sin comillas. Si el texto supera los 2000
+`WHERE nome = ${top.nome}`, sin comillas: dentro de un
+texto o un nombre entre comillas, o de un comentario, `${…}` se queda como
+está. Si el texto supera los 2000
 caracteres, el archivo solo guarda una vista previa que termina en «…».
 Al abrir de nuevo el notebook, vuelve a ejecutar la celda `top` antes de
 usar un valor enmascarado o abreviado.
@@ -1408,6 +1422,10 @@ En la página «Datos» de una tabla:
    a mano es texto: para la palabra de la base de datos usa el botón derecho.
    En la lista de un array, para cambiar un elemento NULL por un texto vacío
    escribe cualquier texto, pulsa Intro, vuelve a abrirlo y bórralo.
+   Si las filas pegadas tienen más campos que columnas la cuadrícula, el cliente
+   pregunta dónde va cada uno: elige cuáles conservar o cancela.
+   Si la primera fila se parece solo en parte a los nombres de las columnas,
+   pregunta si es un encabezado o un dato.
 2. Pulsa «Mostrar SQL» para ver las sentencias que ejecutará el guardado.
 3. Pulsa «Guardar». «Revertir» lo descarta todo, y Ctrl+Z recupera los cambios
    descartados. Los dos botones solo están activos cuando hay cambios que
@@ -1418,6 +1436,9 @@ solo. Un error se queda en una ventana.
 
 Cómo funciona el guardado:
 - todos los cambios van en una sola transacción, si la base de datos las tiene;
+- antes de escribir vuelve a leer las filas que va a cambiar. Si una ha cambiado
+  desde que la leíste, o si su clave es ahora de otra fila, dice qué valor es
+  distinto y pregunta antes de sobrescribirlo;
 - cada `UPDATE` y cada `DELETE` debe afectar exactamente a una fila. Si no
   es así, no se aplica ningún cambio y el mensaje indica cuál;
 - en los entornos protegidos pide confirmación;
@@ -1606,9 +1627,15 @@ Límites:
 
 Las filas se insertan en una transacción. Las que no se
 pueden convertir se descartan y se enumeran al final.
+El resumen cuenta las filas que la base de datos dice haber insertado e indica
+aparte las que ignoró sin ningún error, por ejemplo con `ON CONFLICT IGNORE`.
 
 Un valor binario se escribe en hexadecimal, `0x…` o `\x…`. Una columna de tipo
 array de PostgreSQL acepta tanto `{a,"b,c"}` como un array JSON, `["a","b,c"]`.
+
+Un CSV se lee en UTF-8, o en la codificación que declara su BOM. Si el archivo
+no está en UTF-8, antes de la vista previa el cliente pregunta con qué
+codificación leerlo y muestra cómo quedaría un trozo del texto.
 
 <a id="6-transazioni"></a>
 
@@ -1903,7 +1930,8 @@ en el navegador, si lo último que has tocado es el navegador. La línea
 
 La salida de la herramienta aparece en la ventana. La contraseña se le pasa
 en el entorno, no en los argumentos. Una restauración puede sobrescribir
-los datos existentes.
+los datos existentes. Si el archivo de la copia ya existe, el
+cliente pregunta antes de sustituirlo.
 
 Si la conexión está abierta y la contraseña sigue en memoria, no se vuelve a
 pedir. Si no, la ventana que la pide indica el motivo.
@@ -2193,7 +2221,14 @@ hacia tu propio equipo.
 
 ### Generar y explicar
 
-Para generar una consulta:
+En la barra **IA** del editor, escribe una pregunta y pulsa «Preguntar».
+La barra selecciona automáticamente las tablas que va a describir y
+muestra la pregunta y el esquema en la vista previa. Pulsa «Enviar» para
+enviar el texto al proveedor. La barra envía la estructura de las tablas
+y sus notas sin filas de datos.
+
+«Avanzado…» abre una solicitud independiente. Para generar una consulta
+en el diálogo avanzado:
 
 1. En un editor elige **Editor SQL › Asistente de IA…** (Cmd+Mayús+I,
    Ctrl+Mayús+I).
@@ -2216,7 +2251,7 @@ pulsa «Explicar consulta». La explicación aparece en «Respuesta».
 
 ### Qué se envía y qué no se envía nunca
 
-Solo se envía lo que ves en la vista previa:
+En el diálogo avanzado solo se envía lo que ves en la vista previa:
 - las instrucciones para el modelo;
 - tu petición, o la consulta que hay que explicar;
 - el nombre del dialecto SQL;
@@ -2227,7 +2262,6 @@ Solo se envía lo que ves en la vista previa:
 
 No se envían nunca:
 - comentarios, valores predeterminados y estadísticas de las tablas;
-- las tablas que no has marcado;
 - las contraseñas de las bases de datos;
 - filas de datos, si no lo pides.
 

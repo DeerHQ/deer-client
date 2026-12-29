@@ -31,14 +31,23 @@ public record TraceEvent(Instant time, String connection, String call, String sq
 
     /** Una riga di testo per il file della traccia. */
     public String line() {
+        return format(sql.replace("\r", "\\r").replace("\n", "\\n"));
+    }
+
+    /** Il testo da copiare, con l'istruzione mascherata come è stata registrata. */
+    public String text() {
+        return format(sql);
+    }
+
+    private String format(String statement) {
         StringBuilder b = new StringBuilder();
         b.append(time).append(" [").append(connection).append("] ").append(call)
                 .append(String.format(java.util.Locale.ROOT, " %.3f ms", millis()));
         if (rows >= 0) {
             b.append(" righe=").append(rows);
         }
-        if (!sql.isEmpty()) {
-            b.append(" sql=").append(sql.replaceAll("\\s+", " ").strip());
+        if (!statement.isEmpty()) {
+            b.append(" sql=").append(statement);
         }
         if (!parameters.isEmpty()) {
             b.append(" parametri=").append(parameters);

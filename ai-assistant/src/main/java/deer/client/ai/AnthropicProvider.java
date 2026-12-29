@@ -58,6 +58,18 @@ public final class AnthropicProvider extends HttpAiProvider {
     }
 
     @Override
+    Optional<URI> nextModelsPage(URI endpoint, JsonNode response) throws AiException {
+        if (!response.path("has_more").asBoolean()) {
+            return Optional.empty();
+        }
+        String lastId = response.path("last_id").asText("");
+        if (lastId.isEmpty()) {
+            throw new ExplainedAiException(Explanation.of(AiProblem.INCOMPLETE_REPLY));
+        }
+        return Optional.of(modelsPage(endpoint, "after_id", lastId));
+    }
+
+    @Override
     Secret key() {
         return key;
     }
@@ -93,6 +105,11 @@ public final class AnthropicProvider extends HttpAiProvider {
             }
         }
         return out.toString();
+    }
+
+    @Override
+    String stopReason(JsonNode response) {
+        return response.path("stop_reason").asText("");
     }
 
     @Override

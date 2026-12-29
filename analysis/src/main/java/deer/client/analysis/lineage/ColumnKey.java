@@ -1,12 +1,12 @@
 package deer.client.analysis.lineage;
 
-import java.util.Locale;
 import java.util.Objects;
 
 /**
  * Una colonna nel grafo del lineage, o un oggetto intero: una vista di cui
  * la colonna decide le righe, uno script o una procedura che la legge.
- * Due chiavi sono uguali senza badare alle maiuscole.
+ * Le maiuscole contano: una tabella può avere {@code prezzo} e {@code "Prezzo"}. Chi costruisce
+ * il grafo scrive ogni nome come sta nel catalogo ({@link Lineage}).
  *
  * @param schema lo schema; vuoto per quello in cui si lavora
  * @param object la tabella, la vista, la procedura o il percorso dello script
@@ -45,20 +45,6 @@ public record ColumnKey(String schema, String object, String column) {
      */
     public String label() {
         return column.isEmpty() ? objectLabel() : objectLabel() + "." + column;
-    }
-
-    private String key() {
-        return (schema + "\u0000" + object + "\u0000" + column).toLowerCase(Locale.ROOT);
-    }
-
-    @Override
-    public boolean equals(Object o) {
-        return o instanceof ColumnKey k && key().equals(k.key());
-    }
-
-    @Override
-    public int hashCode() {
-        return key().hashCode();
     }
 
     @Override

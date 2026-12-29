@@ -9,6 +9,9 @@ import java.nio.charset.StandardCharsets;
 import java.sql.Types;
 import java.util.List;
 import java.util.Map;
+import java.util.stream.IntStream;
+import org.apache.pdfbox.Loader;
+import org.apache.pdfbox.text.PDFTextStripper;
 import org.junit.jupiter.api.Test;
 
 class NotebookExportTest {
@@ -61,6 +64,26 @@ class NotebookExportTest {
         for (int i = 1; i < count; i++) {
             int offset = Integer.parseInt(lines[2 + i].substring(0, 10));
             assertTrue(text.startsWith(i + " 0 obj", offset), "oggetto " + i);
+        }
+    }
+
+    @Test
+    void htmlEPdfConservanoTutteLeRigheSalvate() throws Exception {
+        List<String> values = IntStream.rangeClosed(1, 201).mapToObj(i -> "riga_" + i).toList();
+        var result = new Notebook.Result("2026-12-29T01:00:00Z", values.size(), false, null, null,
+                List.of(new Notebook.Column("valore", "TEXT", Types.VARCHAR)), List.of(),
+                values.stream().map(List::of).toList());
+        var cell = new Notebook.Cell("s", Notebook.Kind.SQL, "dati", null, "SELECT valore FROM dati", null,
+                result);
+        var notebook = new Notebook(Notebook.FORMAT, "Esportazione", new Notebook.Settings(1000, false),
+                List.of(cell));
+
+        String html = NotebookExport.html(notebook, Map.of());
+        assertEquals(values.stream().map(value -> "<tr><td>" + value + "</td></tr>").toList(),
+                html.lines().filter(line -> line.startsWith("<tr>")).toList());
+        try (var pdf = Loader.loadPDF(NotebookExport.pdf(notebook, Map.of()))) {
+            assertEquals(values, new PDFTextStripper().getText(pdf).lines().map(String::strip)
+                    .filter(line -> line.startsWith("riga_")).toList());
         }
     }
 

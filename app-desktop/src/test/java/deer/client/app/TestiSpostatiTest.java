@@ -355,7 +355,7 @@ class TestiSpostatiTest {
         assertEquals("3 valori nulli", italian.get(1));
         assertEquals("1 valore fuori formato", italian.get(6));
         assertEquals("Nessun valore fuori formato (controllati i primi 100000 valori diversi)", italian.get(7));
-        assertEquals("La riga più recente ha 217 ore, più di 24", italian.get(11));
+        assertEquals("La riga più recente ha 217 ore, limite 24 ore", italian.get(11));
         assertEquals("Almeno 1000 righe", italian.get(14));
         assertEquals("Errore: la query di conteggio non ha dato un numero", italian.get(15));
         assertEquals("Regola rifiutata: Una regola di qualità esegue solo letture: l'istruzione è DESTRUCTIVE",

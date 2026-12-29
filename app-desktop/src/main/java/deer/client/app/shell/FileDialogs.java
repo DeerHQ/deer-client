@@ -1,9 +1,11 @@
 package deer.client.app.shell;
 
+import deer.client.app.Fx;
 import deer.client.platform.DocumentsFolderProvider;
 import deer.client.platform.OperatingSystem;
 import java.io.File;
 import java.io.IOException;
+import java.io.Serial;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Arrays;
@@ -14,6 +16,7 @@ import java.util.Optional;
 import java.util.ServiceLoader;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.Executor;
+import java.util.function.BiConsumer;
 import java.util.function.Function;
 import java.util.function.Supplier;
 import javafx.beans.property.ObjectProperty;
@@ -67,6 +70,12 @@ public final class FileDialogs {
     public static File directory(Kind kind, DirectoryChooser chooser, Window owner) {
         return choose(kind, chooser.initialDirectoryProperty(), () -> chooser.showDialog(owner),
                 Function.identity());
+    }
+
+    /** Controlla la cartella proposta e ne consegna l'esito al chiamante sul thread JavaFX. */
+    public static <W> void withInitialFolder(Path folder, W window, BiConsumer<W, File> show) {
+        var checked = CompletableFuture.supplyAsync(() -> existing(folder), BACKGROUND);
+        Fx.onWhileAlive(checked, window, show, (open, error) -> show.accept(open, null));
     }
 
     /**
@@ -147,7 +156,37 @@ public final class FileDialogs {
     }
 
     private static File existing(Path folder) {
-        return folder != null && Files.isDirectory(folder) ? folder.toFile() : null;
+        if (folder == null || !Files.isDirectory(folder)) {
+            return null;
+        }
+        try {
+            File file = folder.toFile();
+            return new CheckedFolder(file.getPath(), file.getCanonicalPath());
+        } catch (IOException e) {
+            return null;
+        }
+    }
+
+    /** Glass chiede di nuovo tipo e percorso canonico: il selettore riceve quelli già letti. */
+    private static final class CheckedFolder extends File {
+        @Serial
+        private static final long serialVersionUID = 1L;
+        private final String canonicalPath;
+
+        CheckedFolder(String path, String canonicalPath) {
+            super(path);
+            this.canonicalPath = canonicalPath;
+        }
+
+        @Override
+        public boolean isDirectory() {
+            return true;
+        }
+
+        @Override
+        public String getCanonicalPath() {
+            return canonicalPath;
+        }
     }
 
     /** Solo per le prove: un'altra cartella al posto di Documenti; con {@code null} torna quella del sistema. */

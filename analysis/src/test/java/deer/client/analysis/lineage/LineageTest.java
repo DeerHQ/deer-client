@@ -4,6 +4,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import deer.client.analysis.TestDb;
 import deer.client.analysis.impact.Finding;
 import deer.client.analysis.impact.ImpactAnalysis;
 import deer.client.analysis.impact.ImpactTarget;
@@ -73,6 +74,29 @@ class LineageTest {
     }
 
     @Test
+    void unaVistaDopoCentinaiaDiAltreSiTrovaLoStesso(@TempDir Path dir) throws Exception {
+        Path db = dir.resolve("catalogo.db");
+        try (Connection c = DriverManager.getConnection("jdbc:sqlite:" + db); Statement st = c.createStatement()) {
+            st.execute("CREATE TABLE incassi (valore INTEGER)");
+            c.setAutoCommit(false);
+            for (int i = 0; i < 400; i++) {
+                st.execute("CREATE VIEW a" + i + " AS SELECT 1 AS uno");
+            }
+            st.execute("CREATE VIEW ztotali AS SELECT valore AS totale FROM incassi");
+            c.commit();
+        }
+        try (DatabaseSession s = TestDb.factory(dir).open(TestDb.profile(db), null)) {
+            LineageGraph graph = Lineage.load(s, null, null, null).join();
+            assertEquals(List.of("ztotali.totale"), graph.downstream(graph.find(null, "incassi", "valore").orElseThrow())
+                    .ends().stream().map(ColumnKey::label).toList());
+            assertEquals(0, graph.skipped());
+            assertEquals(7, graph.skipping(7).skipped());
+            assertTrue(ImpactAnalysis.analyze(s, new ImpactTarget(null, null, "incassi", "valore"), null, Map.of()).join()
+                    .stream().anyMatch(f -> f.name().endsWith("ztotali")));
+        }
+    }
+
+    @Test
     void aValleDiUnaColonnaCiSonoGliUsiFinoAlloScript(@TempDir Path dir) throws Exception {
         try (DatabaseSession s = catena(dir)) {
             LineageGraph graph = Lineage.load(s, null, null, dir.resolve("script")).join();
@@ -89,6 +113,22 @@ class LineageTest {
             assertTrue(stato.steps().getFirst().filter());
             assertTrue(graph.columns().contains(new ColumnKey("", "clienti", "citta")));
             assertTrue(graph.downstream(new ColumnKey("", "clienti", "citta")).steps().isEmpty());
+        }
+    }
+
+    @Test
+    void unoScriptCheLeggeLaColonnaConLaStellaEUnUso(@TempDir Path dir) throws Exception {
+        try (DatabaseSession s = catena(dir)) {
+            Path scripts = Files.createDirectories(dir.resolve("altri"));
+            Files.writeString(scripts.resolve("stella.sql"), "SELECT * FROM ordini;");
+            Files.writeString(scripts.resolve("nome.sql"), "SELECT sconto FROM ordini;");
+            List<Finding> found = ImpactAnalysis.analyze(s, new ImpactTarget(null, null, "ordini", "sconto"), scripts,
+                    Map.of()).join();
+            Finding star = found.stream().filter(f -> f.name().equals("stella.sql")).findFirst().orElseThrow();
+            assertEquals(Finding.Category.LINEAGE, star.category());
+            assertTrue(star.detail().message().contains("senza nominarla"), star.detail().message());
+            // Chi la nomina resta una voce sola.
+            assertEquals(1, found.stream().filter(f -> f.name().equals("nome.sql")).count(), found.toString());
         }
     }
 

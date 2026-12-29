@@ -18,6 +18,7 @@ fonte: questa pagina lo riassume e dice che cosa comporta.
 | checker-qual (da pgjdbc) | 3.55.1 | MIT | Avviso di copyright. |
 | JNA | 5.19.1 | LGPL-2.1-or-later o Apache-2.0 | Si usa sotto Apache-2.0. |
 | H2 Database Engine | 2.5.252 | MPL-2.0 o EPL-1.0 | Si usa sotto MPL-2.0, non modificato: avviso e indicazione dei sorgenti. |
+| Noto Emoji (carattere) | 3.002 | OFL-1.1 | Avviso e testo della licenza; non si vende da solo. File non modificato da google/fonts, nel jar di `platform-linux`. |
 | SLF4J API | 2.0.20 | MIT | Avviso di copyright. |
 | Apache MINA SSHD (sshd-core, sshd-common) | 2.20.1 | Apache-2.0 | Avviso e NOTICE. Serve al tunnel SSH delle connessioni. |
 | jcl-over-slf4j (da MINA SSHD) | 1.7.36 | Apache-2.0 | Avviso. |

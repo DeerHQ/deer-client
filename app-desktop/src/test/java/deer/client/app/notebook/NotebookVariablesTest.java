@@ -6,6 +6,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import deer.client.app.I18n;
 import deer.client.db.ColumnInfo;
+import deer.client.sql.SqlFlavor;
 import java.math.BigDecimal;
 import java.sql.Types;
 import java.time.Instant;
@@ -139,6 +140,79 @@ class NotebookVariablesTest {
     void unBooleanoSiScriveComeVuoleIlMotoreDellaCella() throws Exception {
         assertEquals("WHERE attivo = 1", NotebookVariables.substitute("WHERE attivo = ${top.attivo}", null,
                 rows(Map.of("top", TOP)), new deer.client.app.grid.SqlLiterals.Dialect((s, t) -> s,
-                        b -> b ? "1" : "0")));
+                        b -> b ? "1" : "0"), SqlFlavor.STANDARD));
+    }
+
+    @Test
+    void unBooleanoRestaBooleanoDopoLaRiapertura() throws Exception {
+        Notebook.Result result = NotebookResults.rows(List.of(new ColumnInfo("attivo", "BOOLEAN", Types.BOOLEAN),
+                        new ColumnInfo("bit", "BIT", Types.BIT), new ColumnInfo("testo", "TEXT", Types.VARCHAR)),
+                List.of(List.of(true, false, "true")), false, new boolean[3], Instant.EPOCH);
+        var book = new Notebook(Notebook.FORMAT, "Prova", null, List.of(new Notebook.Cell("1", Notebook.Kind.SQL,
+                "dati", null, "SELECT 1", null, result)));
+        var saved = NotebookFile.fromJson(NotebookFile.toJson(book)).cell("dati").orElseThrow().result();
+        var source = rows(Map.of("dati", NotebookVariables.FirstRow.of(saved).orElseThrow()));
+        assertEquals("SELECT TRUE, FALSE, 'true'", NotebookVariables.substitute(
+                "SELECT ${dati.attivo}, ${dati.bit}, ${dati.testo}", null, source));
+    }
+
+    @Test
+    void unTestoLettoInParteDalDatabaseNonSiUsa() throws Exception {
+        int limit = deer.client.engine.ValueFormatter.LOB_PREVIEW;
+        var whole = new NotebookVariables.FirstRow(List.of("nota"), List.of(Types.VARCHAR),
+                List.of("a".repeat(limit)), Set.of());
+        assertEquals("SELECT '" + "a".repeat(limit) + "'", NotebookVariables.substitute("SELECT ${base.nota}", null,
+                rows(Map.of("base", whole))));
+        var cut = new NotebookVariables.FirstRow(List.of("nota"), List.of(Types.VARCHAR),
+                List.of("a".repeat(limit) + "…"), Set.of());
+        var error = assertThrows(NotebookVariables.VariableException.class, () -> NotebookVariables.substitute(
+                "SELECT length(${base.nota})", null, rows(Map.of("base", cut))));
+        assertEquals(I18n.t("notebook.var.partial", "${base.nota}"), error.getMessage());
+    }
+
+    @Test
+    void unBinarioNonEntraNellSqlNemmenoDopoLaRiapertura() throws Exception {
+        var bytes = new deer.client.engine.ValueFormatter.Binary(new byte[] {0x41, 0x42}, 2);
+        var live = new NotebookVariables.FirstRow(List.of("codice"), List.of(Types.BLOB), List.of(bytes), Set.of());
+        var saved = NotebookVariables.FirstRow.of(NotebookResults.rows(
+                List.of(new ColumnInfo("codice", "BLOB", Types.BLOB)), List.of(List.of(bytes)), false,
+                new boolean[1], Instant.EPOCH)).orElseThrow();
+        for (var row : List.of(live, saved)) {
+            var error = assertThrows(NotebookVariables.VariableException.class, () -> NotebookVariables.substitute(
+                    "SELECT typeof(${base.codice})", null, rows(Map.of("base", row))));
+            assertEquals(I18n.t("notebook.var.binary", "${base.codice}"), error.getMessage());
+        }
+        var none = new NotebookVariables.FirstRow(List.of("codice"), List.of(Types.BLOB), Arrays.asList((Object) null),
+                Set.of(), true);
+        assertEquals("SELECT NULL", NotebookVariables.substitute("SELECT ${base.codice}", null,
+                rows(Map.of("base", none))));
+    }
+
+    @Test
+    void neiTestiNeiNomiENeiCommentiLaVariabileRestaTesto() throws Exception {
+        var source = rows(Map.of("top", TOP));
+        assertEquals("SELECT '${top.id}' AS esempio, 7 AS n -- ${top.id}", NotebookVariables.substitute(
+                "SELECT '${top.id}' AS esempio, ${top.id} AS n -- ${top.id}", "q2", source));
+        assertEquals("SELECT 'D''${top.id}', 7 AS \"${top.id}\"", NotebookVariables.substitute(
+                "SELECT 'D''${top.id}', ${top.id} AS \"${top.id}\"", "q2", source));
+        // Una cella che non c'è, citata solo in un commento, non ferma la query.
+        String commented = "SELECT 7 /* esempio: ${assente.n} */ -- ${assente.n}";
+        assertEquals(commented, NotebookVariables.substitute(commented, "q2", source));
+    }
+
+    @Test
+    void ilTestoSiRiconosceComeLoScriveIlMotore() throws Exception {
+        var source = rows(Map.of("top", TOP));
+        String sql = "SELECT '\\'${top.id}', ${top.id} # ${top.id}\n, ${top.id}";
+        assertEquals("SELECT '\\'${top.id}', 7 # ${top.id}\n, 7", NotebookVariables.substitute(sql, null, source,
+                deer.client.app.grid.SqlLiterals.Dialect.STANDARD, SqlFlavor.MYSQL));
+    }
+
+    @Test
+    void unApiceNelNomeDellaColonnaNonApreUnTesto() throws Exception {
+        var row = new NotebookVariables.FirstRow(List.of("l'anno", "id"), List.of(Types.INTEGER, Types.INTEGER),
+                List.of(2026, 7), Set.of());
+        assertEquals("SELECT 2026, 7, 7", NotebookVariables.substitute(
+                "SELECT ${top.l'anno}, ${top.id}, ${top.id}", null, rows(Map.of("top", row))));
     }
 }

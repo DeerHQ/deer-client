@@ -51,6 +51,18 @@ class ObjectTabTitlesTest {
                 .triggerTable());
     }
 
+    /** {@code "ARCH.EU".ORDINI} e {@code ARCH."EU.ORDINI"} sono due tabelle. */
+    @Test
+    void unPuntoNelNomeNonConfondeDueTabelle() {
+        var profile = new ConnectionProfile("prova", "Prova", "h2", "", 0, "", "", "", Map.of(), Environment.DEV,
+                "", false, true, false, null);
+        var ordini = new MetaNode(MetaKind.TABLE, "ORDINI", null, "ARCH.EU", null, null, "", false);
+        var conIlPunto = new MetaNode(MetaKind.TABLE, "EU.ORDINI", null, "ARCH", null, null, "", false);
+        assertNotEquals(ObjectEditorTab.key(profile, ordini), ObjectEditorTab.key(profile, conIlPunto));
+        assertEquals("\"ARCH.EU\".ORDINI", ordini.distinctName());
+        assertEquals("ARCH.EU.ORDINI", conIlPunto.distinctName());
+    }
+
     @Test
     void loSchemaSiAggiungeSoloDoveLaConnessioneNonBasta() {
         assertEquals(List.of("clienti · A · public", "clienti · A · vendite", "clienti · B"),

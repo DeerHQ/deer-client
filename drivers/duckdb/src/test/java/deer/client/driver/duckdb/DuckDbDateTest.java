@@ -20,8 +20,11 @@ import deer.client.engine.RowChange;
 import deer.client.engine.TableCopy;
 import java.nio.file.Path;
 import java.sql.Types;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.time.OffsetDateTime;
+import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -139,6 +142,42 @@ class DuckDbDateTest {
             assertEquals(6, new TableCopy().run(s, to, new TableCopy.Mapping(info.table(), table("copiata"), names,
                     names), info, 100, YES).join());
             assertSame(s, "antica", "copiata", 0);
+        }
+    }
+
+    /** Vicino a un cambio d'ora il driver sbaglia lo scostamento, e nell'ora ripetuta dà lo stesso ai due istanti. */
+    @ParameterizedTest
+    @ValueSource(strings = {"Europe/Rome", "America/New_York", "Australia/Lord_Howe", "UTC"})
+    void vicinoAlCambioDOraGliIstantiRestanoGiustiAncheCopiati(String zone) throws Exception {
+        TimeZone before = TimeZone.getDefault();
+        TimeZone.setDefault(TimeZone.getTimeZone(zone));
+        try (DatabaseSession s = open(); DatabaseSession to = open()) {
+            run(s, "CREATE TABLE ore (id INTEGER PRIMARY KEY, tz TIMESTAMPTZ)");
+            // Un istante ogni quarto d'ora intorno ai cambi d'ora dei fusi provati.
+            run(s, "INSERT INTO ore SELECT row_number() OVER (), t FROM (SELECT unnest(generate_series("
+                    + "TIMESTAMPTZ '2024-10-26 22:00:00.123456+00', TIMESTAMPTZ '2024-10-27 04:00:00+00',"
+                    + " INTERVAL 15 MINUTE)) t UNION ALL SELECT unnest(generate_series("
+                    + "TIMESTAMPTZ '2024-11-03 04:00:00+00', TIMESTAMPTZ '2024-11-03 08:00:00+00',"
+                    + " INTERVAL 15 MINUTE)) UNION ALL SELECT unnest(generate_series("
+                    + "TIMESTAMPTZ '2024-04-06 02:00:00+00', TIMESTAMPTZ '2024-04-06 17:00:00+00',"
+                    + " INTERVAL 15 MINUTE)) UNION ALL SELECT unnest(generate_series("
+                    + "TIMESTAMPTZ '2024-03-10 01:00:00+00', TIMESTAMPTZ '2024-03-10 09:00:00+00',"
+                    + " INTERVAL 15 MINUTE)) UNION ALL SELECT unnest(generate_series("
+                    + "TIMESTAMPTZ '2024-03-30 22:00:00+00', TIMESTAMPTZ '2024-03-31 04:00:00+00',"
+                    + " INTERVAL 15 MINUTE)))");
+            for (List<Object> row : run(s, "SELECT tz, epoch_us(tz) FROM ore")) {
+                var instant = OffsetDateTime.parse(row.get(0).toString()).toInstant();
+                assertEquals(((Number) row.get(1)).longValue(), ChronoUnit.MICROS.between(Instant.EPOCH, instant),
+                        row.toString());
+            }
+            TableInfo info = s.metadata().tableInfo(table("ore")).join();
+            List<String> names = List.of("id", "tz");
+            new TableCopy().run(s, to, new TableCopy.Mapping(info.table(), table("ore_copiate"), names, names), info,
+                    100, YES).join();
+            assertEquals(run(s, "SELECT id, epoch_us(tz) FROM ore ORDER BY id"),
+                    run(s, "SELECT id, epoch_us(tz) FROM ore_copiate ORDER BY id"));
+        } finally {
+            TimeZone.setDefault(before);
         }
     }
 

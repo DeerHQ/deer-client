@@ -1,12 +1,15 @@
 package deer.client.app.grid;
 
 import deer.client.db.ColumnInfo;
+import java.math.BigDecimal;
+import java.math.MathContext;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
+import java.util.function.BiFunction;
 
 /**
  * Applica le {@link ConditionalFormat formattazioni condizionali} alle
@@ -17,8 +20,54 @@ public final class ConditionalFormats {
     /** Trasparenza dei colori: il testo resta leggibile nel tema chiaro e in quello scuro. */
     static final double ALPHA = 0.45;
 
+    private final BiFunction<List<Object>, Integer, Object> valueAt;
     private List<ConditionalFormat> formats = List.of();
-    private final Map<String, double[]> ranges = new HashMap<>();
+    private final Map<String, Range> ranges = new HashMap<>();
+
+    /** Gli estremi con tutte le cifre: in un {@code double} due interi a 64 bit vicini sono lo stesso. */
+    private record Range(BigDecimal low, BigDecimal high) {
+        /** L'intervallo allargato ai numeri di una colonna; {@code null} se non ce ne sono, né prima né adesso. */
+        static Range widened(Range known, List<? extends List<Object>> rows, int column,
+                BiFunction<List<Object>, Integer, Object> valueAt) {
+            BigDecimal lo = known == null ? null : known.low;
+            BigDecimal hi = known == null ? null : known.high;
+            for (List<Object> row : rows) {
+                BigDecimal n = exact(valueAt.apply(row, column));
+                if (n != null) {
+                    lo = lo == null || n.compareTo(lo) < 0 ? n : lo;
+                    hi = hi == null || n.compareTo(hi) > 0 ? n : hi;
+                }
+            }
+            return lo == null ? null : new Range(lo, hi);
+        }
+
+        boolean sameAs(Range other) {
+            return other != null && low.compareTo(other.low) == 0 && high.compareTo(other.high) == 0;
+        }
+
+        /** Dove cade il numero, da 0 (il minimo) a 1 (il massimo); 1 se sono tutti uguali. */
+        double position(BigDecimal n) {
+            if (high.compareTo(low) == 0) {
+                return 1;
+            }
+            double t = n.subtract(low, MathContext.DECIMAL128).divide(high.subtract(low, MathContext.DECIMAL128),
+                    MathContext.DECIMAL64).doubleValue();
+            return Math.max(0, Math.min(1, t));
+        }
+    }
+
+    private static BigDecimal exact(Object v) {
+        return v instanceof Boolean ? null : GridValues.number(v);
+    }
+
+    public ConditionalFormats() {
+        this((row, index) -> index < row.size() ? row.get(index) : null);
+    }
+
+    /** Legge i valori effettivi della griglia, anche quando una modifica è ancora in sospeso. */
+    public ConditionalFormats(BiFunction<List<Object>, Integer, Object> valueAt) {
+        this.valueAt = valueAt;
+    }
 
     /** L'icona di una cella. */
     public enum IconLevel {
@@ -60,33 +109,7 @@ public final class ConditionalFormats {
     /** Ricalcola minimo e massimo delle colonne formattate sulle righe date. */
     public void update(List<ColumnInfo> columns, List<List<Object>> rows) {
         ranges.clear();
-        if (formats.isEmpty()) {
-            return;
-        }
-        for (ConditionalFormat f : formats) {
-            int index = -1;
-            for (int i = 0; i < columns.size(); i++) {
-                if (columns.get(i).label().equals(f.column())) {
-                    index = i;
-                    break;
-                }
-            }
-            if (index < 0 || ranges.containsKey(f.column())) {
-                continue;
-            }
-            double lo = Double.POSITIVE_INFINITY;
-            double hi = Double.NEGATIVE_INFINITY;
-            for (List<Object> row : rows) {
-                Double d = index < row.size() ? AnalysisValues.number(row.get(index)) : null;
-                if (d != null) {
-                    lo = Math.min(lo, d);
-                    hi = Math.max(hi, d);
-                }
-            }
-            if (lo <= hi) {
-                ranges.put(f.column(), new double[] {lo, hi});
-            }
-        }
+        extend(columns, rows);
     }
 
     /**
@@ -96,6 +119,9 @@ public final class ConditionalFormats {
      * @return vero se un intervallo è cambiato: le celle già disegnate vanno ridisegnate
      */
     public boolean extend(List<ColumnInfo> columns, List<? extends List<Object>> added) {
+        if (formats.isEmpty()) {
+            return false;
+        }
         boolean changed = false;
         Set<String> done = new HashSet<>();
         for (ConditionalFormat f : formats) {
@@ -109,18 +135,10 @@ public final class ConditionalFormats {
             if (index < 0 || !done.add(f.column())) {
                 continue;
             }
-            double[] r = ranges.get(f.column());
-            double lo = r == null ? Double.POSITIVE_INFINITY : r[0];
-            double hi = r == null ? Double.NEGATIVE_INFINITY : r[1];
-            for (List<Object> row : added) {
-                Double d = index < row.size() ? AnalysisValues.number(row.get(index)) : null;
-                if (d != null) {
-                    lo = Math.min(lo, d);
-                    hi = Math.max(hi, d);
-                }
-            }
-            if (lo <= hi && (r == null || lo != r[0] || hi != r[1])) {
-                ranges.put(f.column(), new double[] {lo, hi});
+            Range known = ranges.get(f.column());
+            Range r = Range.widened(known, added, index, valueAt);
+            if (r != null && !r.sameAs(known)) {
+                ranges.put(f.column(), r);
                 changed = true;
             }
         }
@@ -129,8 +147,8 @@ public final class ConditionalFormats {
 
     /** L'intervallo calcolato di una colonna, {@code null} se non ha numeri. */
     public double[] range(String column) {
-        double[] r = ranges.get(column);
-        return r == null ? null : r.clone();
+        Range r = ranges.get(column);
+        return r == null ? null : new double[] {r.low().doubleValue(), r.high().doubleValue()};
     }
 
     /** Come mostrare il valore di una cella della colonna: la prima formattazione di sfondo e la prima icona. */
@@ -138,13 +156,12 @@ public final class ConditionalFormats {
         if (formats.isEmpty()) {
             return Look.NONE;
         }
-        double[] r = ranges.get(column);
-        Double v = AnalysisValues.number(value);
+        Range r = ranges.get(column);
+        BigDecimal v = exact(value);
         if (r == null || v == null) {
             return Look.NONE;
         }
-        double t = r[1] > r[0] ? (v - r[0]) / (r[1] - r[0]) : 1;
-        t = Math.max(0, Math.min(1, t));
+        double t = r.position(v);
         String style = "";
         IconLevel icon = null;
         String iconColor = null;

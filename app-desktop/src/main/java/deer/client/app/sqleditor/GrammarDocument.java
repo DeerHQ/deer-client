@@ -136,7 +136,7 @@ final class GrammarDocument {
             List<Diagnostic> found = List.of();
             if (hasNames(e.relative())) {
                 if (checker == null) {
-                    checker = new SemanticChecker(stamp.catalog(), stamp.implicit());
+                    checker = new SemanticChecker(stamp.catalog(), stamp.implicit(), model.flavor());
                 }
                 // Senza gli errori: la sintassi si mette in fila dopo, su tutto lo script.
                 found = checker.check(e.part(), new ScriptFacts(e.relative().statements(), List.of(),

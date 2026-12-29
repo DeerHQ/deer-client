@@ -2,14 +2,17 @@ package deer.client.app.ai;
 
 import deer.client.ai.AiConfig;
 import deer.client.ai.AiException;
+import deer.client.ai.AiProblem;
 import deer.client.ai.AiPrompt;
 import deer.client.ai.AiProvider;
 import deer.client.ai.AiProviders;
 import deer.client.ai.ChatReply;
 import deer.client.ai.ChatRequest;
+import deer.client.ai.ExplainedAiException;
 import deer.client.ai.PromptBuilder;
 import deer.client.app.AppContext;
 import deer.client.app.I18n;
+import deer.client.core.Explanation;
 import deer.client.core.Secret;
 import deer.client.platform.CredentialException;
 import java.util.List;
@@ -104,7 +107,10 @@ public final class AiCalls {
     /** Manda un prompt e ne riceve il testo a pezzi. */
     public static CompletableFuture<String> send(AppContext app, AiPrompt prompt, Consumer<String> onText) {
         CompletableFuture<ChatReply> reply = chat(app, ChatRequest.of(prompt), onText);
-        CompletableFuture<String> text = reply.thenApply(ChatReply::text);
+        // Chi manda un prompt solo usa il testo così com'è: a metà non va dato per buono.
+        CompletableFuture<String> text = reply.thenCompose(r -> r.truncated()
+                ? CompletableFuture.failedFuture(new ExplainedAiException(Explanation.of(AiProblem.TOKEN_LIMIT)))
+                : CompletableFuture.completedFuture(r.text()));
         text.whenComplete((r, e) -> {
             if (text.isCancelled()) {
                 reply.cancel(true);

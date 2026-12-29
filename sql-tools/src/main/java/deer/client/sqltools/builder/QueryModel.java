@@ -1,10 +1,12 @@
 package deer.client.sqltools.builder;
 
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
 
 /**
  * Una query come la disegna il costruttore visuale: tabelle con un alias,
@@ -118,15 +120,24 @@ public record QueryModel(List<Table> tables, List<Join> joins, List<Column> colu
         }
     }
 
+    /** Una tabella aggiunta al FROM e le uguaglianze della sua clausola ON. */
+    record JoinStep(Table table, List<Join> on) {
+        /** Scambia sinistra e destra se la linea è orientata al contrario del JOIN nell'SQL. */
+        JoinType orient(Join line, JoinType type) {
+            return line.rightAlias().equals(table.alias()) ? type : type.flipped();
+        }
+    }
+
     /** Una funzione di aggregazione. */
     public enum Aggregate {
-        NONE, COUNT, COUNT_DISTINCT, SUM, AVG, MIN, MAX;
+        NONE, COUNT, COUNT_DISTINCT, SUM, AVG, MIN, MAX, COUNT_ROWS;
 
         /** L'espressione con la funzione applicata a {@code expression}. */
         public String apply(String expression) {
             return switch (this) {
                 case NONE -> expression;
                 case COUNT_DISTINCT -> "COUNT(DISTINCT " + expression + ")";
+                case COUNT_ROWS -> "COUNT(*)";
                 default -> name() + "(" + expression + ")";
             };
         }
@@ -136,7 +147,7 @@ public record QueryModel(List<Table> tables, List<Join> joins, List<Column> colu
      * Una colonna scelta.
      *
      * @param alias la tabella
-     * @param column la colonna, o {@code *} (solo con {@link Aggregate#COUNT})
+     * @param column il nome della colonna, o il segnaposto {@code *} per {@link Aggregate#COUNT_ROWS}
      * @param aggregate la funzione, {@link Aggregate#NONE} per nessuna
      * @param label l'etichetta nel risultato ({@code AS}), vuota se non c'è
      */
@@ -216,7 +227,7 @@ public record QueryModel(List<Table> tables, List<Join> joins, List<Column> colu
      * Un criterio di ordinamento.
      *
      * @param alias la tabella
-     * @param column la colonna
+     * @param column il nome della colonna, o il segnaposto {@code *} per {@link Aggregate#COUNT_ROWS}
      * @param aggregate la funzione applicata, {@link Aggregate#NONE} per nessuna
      * @param descending vero per {@code DESC}
      */
@@ -285,6 +296,46 @@ public record QueryModel(List<Table> tables, List<Join> joins, List<Column> colu
     /** Il modello con altri collegamenti. */
     public QueryModel withJoins(List<Join> newJoins) {
         return new QueryModel(tables, newJoins, columns, conditions, orderBy, distinct, limit);
+    }
+
+    /** Cambia il tipo del JOIN che contiene la linea scelta, nel verso di quella linea. */
+    public QueryModel withJoinType(Join selected, JoinType type) {
+        for (JoinStep step : joinSteps()) {
+            if (step.on().contains(selected)) {
+                JoinType sqlType = step.orient(selected, type);
+                return withJoins(joins.stream().map(j -> step.on().contains(j)
+                        ? j.withType(step.orient(j, sqlType)) : j).toList());
+            }
+        }
+        return this;
+    }
+
+    /** Ordina le tabelle dopo la prima e raccoglie i collegamenti che entrano in ciascun JOIN. */
+    List<JoinStep> joinSteps() {
+        if (tables.isEmpty()) {
+            return List.of();
+        }
+        Set<String> placed = new HashSet<>();
+        placed.add(tables.getFirst().alias());
+        List<Join> pending = new ArrayList<>(joins);
+        List<Table> waiting = new ArrayList<>(tables.subList(1, tables.size()));
+        List<JoinStep> steps = new ArrayList<>();
+        while (!waiting.isEmpty()) {
+            // Prima la prossima tabella collegata a quelle già scritte.
+            Table next = waiting.stream().filter(t -> pending.stream().anyMatch(j -> links(j, t.alias(), placed)))
+                    .findFirst().orElseGet(waiting::getFirst);
+            List<Join> on = pending.stream().filter(j -> links(j, next.alias(), placed)).toList();
+            steps.add(new JoinStep(next, on));
+            pending.removeAll(on);
+            placed.add(next.alias());
+            waiting.remove(next);
+        }
+        return steps;
+    }
+
+    private static boolean links(Join j, String alias, Set<String> placed) {
+        return j.leftAlias().equals(alias) && placed.contains(j.rightAlias())
+                || j.rightAlias().equals(alias) && placed.contains(j.leftAlias());
     }
 
     /** Il modello con altre colonne scelte. */

@@ -145,7 +145,21 @@ public final class NotebookSmoke {
                 .thenRun(() -> checkWritten(tab, html, pdf));
     }
 
+    /** Le due query di «Esegui tutto» sono nella cronologia, e la variabile non è diventata un dato. */
+    private void checkHistory() {
+        var history = app.history().orElseThrow();
+        List<String> found = java.util.concurrent.CompletableFuture.supplyAsync(() -> {
+            try {
+                return history.recent(10, "FROM").stream().map(e -> e.sql()).toList();
+            } catch (java.sql.SQLException e) {
+                throw new java.util.concurrent.CompletionException(e);
+            }
+        }, app.background()).join();
+        check(found.equals(List.of(DETAIL, TOP)), "nella cronologia ci sono " + found);
+    }
+
     private void checkWritten(NotebookTab tab, Path html, Path pdf) {
+        checkHistory();
         try {
             String json = Files.readString(file, StandardCharsets.UTF_8);
             for (String city : List.of("Londra", "New York", "Manchester")) {

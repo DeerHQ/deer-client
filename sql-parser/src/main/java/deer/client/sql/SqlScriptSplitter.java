@@ -4,6 +4,8 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 /**
  * Divide uno script in istruzioni. Il punto e virgola chiude un'istruzione,
@@ -17,8 +19,13 @@ import java.util.Optional;
  * <p>Nel dialetto a lotti di SQL Server una riga con il solo {@code GO} divide sempre, e un
  * {@code DECLARE} resta insieme alle istruzioni fino all'ultima che usa le sue variabili
  * ({@link SqlBatches}): il server le dimentica alla fine di ogni invio.
+ * In MySQL e MariaDB {@code DELIMITER} cambia il separatore a partire dalla riga dopo.
  */
 public final class SqlScriptSplitter {
+    private static final String DELIMITER = "DELIMITER";
+    private static final Pattern DELIMITER_LINE = Pattern.compile(
+            "(?i)\\h*" + DELIMITER + "\\h+('[^'\\r\\n]+'|\"[^\"\\r\\n]+\"|`[^`\\r\\n]+`|[^\\s'\"`]+)");
+
     private final SqlFlavor flavor;
     private final SqlLexer lexer;
 
@@ -28,8 +35,19 @@ public final class SqlScriptSplitter {
     }
 
     public List<SqlStatement> split(String script) {
+        return split(script, false);
+    }
+
+    /** Divide una selezione. Una sola istruzione senza direttive conserva il testo scelto dall'utente. */
+    public List<SqlStatement> splitSelection(String script) {
+        return split(script, true);
+    }
+
+    private List<SqlStatement> split(String script, boolean selection) {
         List<SqlStatement> statements = new ArrayList<>();
-        scan(script, 0, new Sink() {
+        var sink = new Sink() {
+            private boolean containsDelimiter;
+
             @Override
             public boolean begins(int start) {
                 return true;
@@ -39,7 +57,18 @@ public final class SqlScriptSplitter {
             public void statement(int start, int end) {
                 add(statements, script, start, end);
             }
-        });
+
+            @Override
+            public void delimiterDirective() {
+                containsDelimiter = true;
+            }
+        };
+        scan(script, 0, sink);
+        if (selection && statements.size() <= 1 && !sink.containsDelimiter && !script.isBlank()) {
+            String body = script.strip();
+            int start = script.length() - script.stripLeading().length();
+            return List.of(new SqlStatement(body, start, start + body.length()));
+        }
         return statements;
     }
 
@@ -61,8 +90,11 @@ public final class SqlScriptSplitter {
          */
         void statement(int start, int end);
 
-        /** Una riga che chiude ciò che c'è prima: il {@code /} di Oracle o il {@code GO} di SQL Server. */
+        /** Un separatore del client: {@code /}, {@code GO} o un delimitatore MySQL. */
         default void separator() {}
+
+        /** Una direttiva {@code DELIMITER} rimane nel testo dell'editor. */
+        default void delimiterDirective() {}
     }
 
     /**
@@ -85,15 +117,15 @@ public final class SqlScriptSplitter {
     }
 
     /**
-     * Vero se un'istruzione è un lotto con le sue variabili, che il server esegue in un invio solo e
-     * che può dare più risultati: solo nei dialetti con {@link SqlFlavor#batches()}.
+     * Vero se un'istruzione è un lotto, che il server esegue in un invio solo e che può dare più risultati:
+     * solo nei dialetti con {@link SqlFlavor#batches()}.
      *
      * @param sql un'istruzione di {@link #split(String)}
      * @param flavor il dialetto
-     * @return vero se dichiara variabili o cursori fuori dal corpo di una routine
+     * @return vero se dichiara variabili o cursori o contiene {@code RETURN}, fuori dal corpo di una routine
      */
     public static boolean batch(String sql, SqlFlavor flavor) {
-        return SqlBatches.declares(sql, flavor);
+        return SqlBatches.needsBatch(sql, flavor);
     }
 
     /**
@@ -111,16 +143,18 @@ public final class SqlScriptSplitter {
 
     private void read(String script, int from, Sink sink) {
         SqlLexer.Cursor t = lexer.cursor(script, from);
+        boolean mysql = flavor.equals(SqlFlavor.MYSQL);
+        String delimiter = null;
         int start = -1;
         int last = -1;
         boolean procedural = false;
         int depth = 0;
         List<String> head = new ArrayList<>(6);
         BlankLine blank = new BlankLine(flavor, lexer, script);
-        while (t.next()) {
+        while (t.next(delimiter)) {
             TokenType type = t.type();
             if (type == TokenType.WHITESPACE) {
-                if (start >= 0 && !procedural && blankLines(script, t.start(), t.end()) >= 1
+                if (delimiter == null && start >= 0 && !procedural && blankLines(script, t.start(), t.end()) >= 1
                         && blank.closes(t.end())) {
                     sink.statement(start, last);
                     start = -1;
@@ -134,6 +168,17 @@ public final class SqlScriptSplitter {
             if (type == TokenType.COMMENT && start < 0) {
                 continue;
             }
+            if (mysql && start < 0 && (type == TokenType.KEYWORD || type == TokenType.IDENTIFIER
+                    || type == TokenType.SLASH_TERMINATOR)) {
+                String next = delimiterAt(script, t.start());
+                if (next != null) {
+                    sink.delimiterDirective();
+                    delimiter = next.equals(";") ? null : next;
+                    int newline = script.indexOf('\n', t.end());
+                    t = lexer.cursor(script, newline < 0 ? script.length() : newline);
+                    continue;
+                }
+            }
             if (type == TokenType.SLASH_TERMINATOR) {
                 if (start >= 0) {
                     sink.statement(start, last);
@@ -145,7 +190,7 @@ public final class SqlScriptSplitter {
                 head.clear();
                 continue;
             }
-            if (type == TokenType.SEMICOLON) {
+            if (type == TokenType.SEMICOLON && delimiter == null) {
                 if (start >= 0 && (!procedural || (depth <= 0 && !flavor.slashTerminator()))) {
                     sink.statement(start, last);
                     start = -1;
@@ -165,14 +210,19 @@ public final class SqlScriptSplitter {
                 blank.reset();
             }
             last = t.end();
-            blank.token(type, t.start(), t.end());
+            if (delimiter != null) {
+                continue;
+            }
+            String word = null;
             if (type == TokenType.KEYWORD || type == TokenType.IDENTIFIER) {
                 int length = t.end() - t.start();
-                if (head.size() >= 6 && (length < 3 || length > 5)) {
-                    // Non è BEGIN, CASE o END, e l'inizio dell'istruzione è già letto: la parola non serve.
-                    continue;
+                // Dopo l'inizio dell'istruzione, per i blocchi servono solo BEGIN, CASE ed END.
+                if (head.size() < 6 || length >= 3 && length <= 5) {
+                    word = script.substring(t.start(), t.end()).toUpperCase(Locale.ROOT);
                 }
-                String word = script.substring(t.start(), t.end()).toUpperCase(Locale.ROOT);
+            }
+            blank.token(type, t.start(), t.end(), word);
+            if (word != null) {
                 if (word.equals("BEGIN") && beginsTransaction(script, t.end())) {
                     continue;
                 }
@@ -193,19 +243,39 @@ public final class SqlScriptSplitter {
         }
     }
 
-    /** L'istruzione che contiene il cursore, o quella appena prima. */
-    public Optional<SqlStatement> statementAt(String script, int caret) {
-        SqlStatement previous = null;
-        for (SqlStatement s : split(script)) {
-            if (caret >= s.start() && caret <= s.end() + 1) {
-                return Optional.of(s);
-            }
-            if (s.start() > caret) {
-                break;
-            }
-            previous = s;
+    private static String delimiterAt(String script, int start) {
+        if (!script.regionMatches(true, start, DELIMITER, 0, DELIMITER.length())
+                || !SqlLexer.lineStartAt(script, start)) {
+            return null;
         }
-        return Optional.ofNullable(previous);
+        Matcher line = DELIMITER_LINE.matcher(script).region(start, script.length());
+        if (!line.lookingAt()) {
+            return null;
+        }
+        String marker = line.group(1);
+        return switch (marker.charAt(0)) {
+            case '\'', '"', '`' -> marker.substring(1, marker.length() - 1);
+            default -> marker;
+        };
+    }
+
+    /** Cerca le possibili direttive nelle righe toccate, anche se sono dentro una stringa o un commento. */
+    static boolean hasDelimiterLine(String text, int from, int to) {
+        int start = text.lastIndexOf('\n', from - 1) + 1;
+        Matcher line = DELIMITER_LINE.matcher(text);
+        while (!line.region(start, text.length()).lookingAt()) {
+            int newline = text.indexOf('\n', Math.max(start, from), to);
+            if (newline < 0) {
+                return false;
+            }
+            start = newline + 1;
+        }
+        return true;
+    }
+
+    /** Come {@link ScriptModel#statementAt(int)}, su un testo letto da capo. */
+    public Optional<SqlStatement> statementAt(String script, int caret) {
+        return ScriptModel.of(script, flavor).statementAt(caret);
     }
 
     /**
@@ -231,13 +301,15 @@ public final class SqlScriptSplitter {
     }
 
     private static boolean startsProcedural(List<String> head) {
-        String joined = String.join(" ", head);
-        if (joined.startsWith("DECLARE") || joined.startsWith("BEGIN") || joined.startsWith("DO")) {
+        // Solo per CREATE serve guardare più parole. Evita di ricomporre l'inizio a ogni parola di ogni query.
+        String first = head.getFirst();
+        if (first.startsWith("DECLARE") || first.startsWith("BEGIN") || first.startsWith("DO")) {
             return true;
         }
-        if (!joined.startsWith("CREATE")) {
+        if (!first.startsWith("CREATE")) {
             return false;
         }
+        String joined = String.join(" ", head);
         return joined.contains(" FUNCTION") || joined.contains(" PROCEDURE") || joined.contains(" PACKAGE")
                 || joined.contains(" TRIGGER") || joined.contains(" TYPE BODY");
     }

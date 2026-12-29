@@ -19,9 +19,12 @@ interface RedisTransport extends AutoCloseable {
      */
     Object call(List<String> command) throws DatabaseException;
 
-    /** Conserva i byte originali del GET per riconoscere valori non testuali. */
-    default Object get(String key) throws DatabaseException {
-        return call(List.of("GET", key));
+    /**
+     * Come {@link #call}, ma il testo può arrivare con i suoi byte
+     * ({@code byte[]}), per riconoscere i valori non testuali.
+     */
+    default Object bytes(List<String> command) throws DatabaseException {
+        return call(command);
     }
 
     @Override

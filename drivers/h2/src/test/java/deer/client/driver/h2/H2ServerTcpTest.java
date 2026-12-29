@@ -1,7 +1,6 @@
 package deer.client.driver.h2;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -104,7 +103,7 @@ class H2ServerTcpTest {
         String password = UUID.randomUUID().toString();
         var plugin = new H2Plugin();
         assertTrue(plugin.usesCredentials(url), "un server H2 vuole utente e password");
-        assertFalse(plugin.usesCredentials(""), "un file H2 no");
+        assertTrue(plugin.requiresPassword(url), "un server H2 richiede una password");
         try {
             var factory = new ConnectionFactory(PluginRegistry.load(), new DriverLibrary(dir.resolve("drivers")));
             // Alla prima connessione il server crea il database con questo utente e questa password.

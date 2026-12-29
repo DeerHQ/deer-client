@@ -18,6 +18,7 @@ import java.io.File;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
+import javafx.beans.property.SimpleBooleanProperty;
 import javafx.collections.FXCollections;
 import javafx.event.ActionEvent;
 import javafx.scene.Node;
@@ -120,9 +121,10 @@ final class PreferencesDialog {
         families.add("");
         families.addAll(Font.getFamilies());
         ComboBox<String> editorFont = fontBox(families, ed.fontFamily());
-        Spinner<Integer> editorSize = new Spinner<>(0, 48, (int) Math.round(ed.fontSize()), 1);
+        Spinner<Integer> editorSize = new Spinner<>(0, Settings.Editor.MAX_FONT_SIZE, (int) Math.round(ed.fontSize()));
         ComboBox<String> gridFont = fontBox(families, ed.gridFontFamily());
-        Spinner<Integer> gridSize = new Spinner<>(0, 48, (int) Math.round(ed.gridFontSize()), 1);
+        Spinner<Integer> gridSize = new Spinner<>(0, Settings.Editor.MAX_FONT_SIZE, (int) Math.round(ed.gridFontSize()));
+        String fontHint = I18n.t("prefs.fontHint", Settings.Editor.MIN_FONT_SIZE, Settings.Editor.MAX_FONT_SIZE);
         Spinner<Integer> autoSave = new Spinner<>(0, 3600, ed.autoSaveSeconds(), 10);
         CheckBox completion = new CheckBox(I18n.t("prefs.autoCompletion"));
         completion.setSelected(ed.autoCompletion());
@@ -134,7 +136,7 @@ final class PreferencesDialog {
         editor.addRow(1, new Label(I18n.t("prefs.editorFontSize")), editorSize);
         editor.addRow(2, new Label(I18n.t("prefs.gridFont")), gridFont);
         editor.addRow(3, new Label(I18n.t("prefs.gridFontSize")), gridSize);
-        editor.add(hint(I18n.t("prefs.fontHint")), 1, 4);
+        editor.add(hint(fontHint), 1, 4);
         editor.addRow(5, new Label(I18n.t("prefs.autoSave")), autoSave);
         editor.add(hint(I18n.t("prefs.autoSaveHint")), 1, 6);
         editor.add(completion, 1, 7);
@@ -218,16 +220,27 @@ final class PreferencesDialog {
         scripts.setPrefColumnCount(28);
         HBox.setHgrow(scripts, Priority.ALWAYS);
         Button browse = new Button(I18n.t("prefs.browse"));
+        var browsing = new SimpleBooleanProperty();
+        browse.disableProperty().bind(browsing);
         browse.setOnAction(e -> {
-            DirectoryChooser chooser = new DirectoryChooser();
-            File current = app.scriptsFolder().toFile();
-            if (current.isDirectory()) {
-                chooser.setInitialDirectory(current);
-            }
-            File chosen = FileDialogs.directory(FileDialogs.Kind.OTHER, chooser, browse.getScene().getWindow());
-            if (chosen != null) {
-                scripts.setText(chosen.getAbsolutePath());
-            }
+            String requested = scripts.getText();
+            browsing.set(true);
+            FileDialogs.withInitialFolder(app.scriptsFolder(), scripts, (field, folder) -> {
+                try {
+                    var owner = field.getScene() == null ? null : field.getScene().getWindow();
+                    if (owner == null || !owner.isShowing() || !requested.equals(field.getText())) {
+                        return;
+                    }
+                    DirectoryChooser chooser = new DirectoryChooser();
+                    chooser.setInitialDirectory(folder);
+                    File chosen = FileDialogs.directory(FileDialogs.Kind.OTHER, chooser, owner);
+                    if (chosen != null) {
+                        field.setText(chosen.getAbsolutePath());
+                    }
+                } finally {
+                    browsing.set(false);
+                }
+            });
         });
         Button reset = new Button(I18n.t("prefs.defaultFolder"));
         reset.setOnAction(e -> scripts.clear());
@@ -307,10 +320,17 @@ final class PreferencesDialog {
         PreferencesSearch finder = new PreferencesSearch(sections);
         Label found = new Label();
         found.getStyleClass().add("prefs-hint");
-        search.textProperty().addListener((o, a, q) -> {
+        Runnable refreshSearch = () -> {
+            String q = search.getText();
             int n = finder.apply(q);
             found.setText(q == null || q.isBlank() ? "" : sections.listed().isEmpty() ? I18n.t("prefs.searchNone")
                     : I18n.t("prefs.searchFound", n));
+        };
+        search.textProperty().addListener((o, a, q) -> refreshSearch.run());
+        ai.onProviderChanged(() -> {
+            if (search.getText() != null && !search.getText().isBlank()) {
+                refreshSearch.run();
+            }
         });
         HBox searchBar = new HBox(10, search, found);
         searchBar.setAlignment(javafx.geometry.Pos.CENTER_LEFT);
@@ -328,6 +348,11 @@ final class PreferencesDialog {
         dialog.getDialogPane().setContent(content);
         dialog.getDialogPane().getButtonTypes().addAll(ButtonType.OK, ButtonType.CANCEL);
         dialog.getDialogPane().lookupButton(ButtonType.OK).addEventFilter(ActionEvent.ACTION, e -> {
+            if (!commitFontSize(editorSize) || !commitFontSize(gridSize)) {
+                Fx.error(I18n.t("prefs.title"), fontHint);
+                e.consume();
+                return;
+            }
             List<String> invalid = new ArrayList<>();
             for (TextField f : List.of(dateFormat, timestampFormat)) {
                 if (!Settings.Results.valid(f.getText().strip())) {
@@ -379,6 +404,20 @@ final class PreferencesDialog {
     /** La ricerca della finestra aperta, null quando è chiusa: per le prove. */
     static PreferencesSearch lastSearch;
     static TextField lastSearchField;
+
+    private static boolean commitFontSize(Spinner<Integer> size) {
+        try {
+            size.commitValue();
+        } catch (NumberFormatException e) {
+            return false;
+        }
+        Integer pixels = size.getValue();
+        if (pixels == null) {
+            size.getValueFactory().setValue(0);
+            return true;
+        }
+        return pixels == 0 || pixels >= Settings.Editor.MIN_FONT_SIZE;
+    }
 
     private static ComboBox<String> caseBox(String value) {
         ComboBox<String> box = new ComboBox<>(FXCollections.observableArrayList("upper", "lower", "keep"));

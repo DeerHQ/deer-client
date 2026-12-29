@@ -12,9 +12,8 @@ import java.util.TreeSet;
 
 /**
  * Il confronto di due righe, o di due risultati con le stesse colonne,
- * fianco a fianco. Due valori sono uguali se lo sono come li mostra la
- * griglia ({@link GridValues#same}). Nei risultati le righe si accoppiano per
- * le colonne chiave scelte dall'utente.
+ * fianco a fianco. I valori si confrontano secondo {@link GridValues#same}.
+ * Nei risultati le righe si accoppiano per le colonne chiave scelte dall'utente.
  */
 public final class RowComparison {
     private RowComparison() {}
@@ -74,35 +73,29 @@ public final class RowComparison {
         return lower(left).equals(lower(right));
     }
 
-    private static Set<String> lower(List<String> names) {
-        Set<String> out = new TreeSet<>();
-        names.forEach(n -> out.add(n.toLowerCase(Locale.ROOT)));
-        return out;
+    private static List<String> lower(List<String> names) {
+        return names.stream().map(n -> n.toLowerCase(Locale.ROOT)).sorted().toList();
     }
 
     /**
-     * Confronta due risultati. Le colonne si accoppiano per nome; le righe
-     * per i valori delle colonne {@code keys}, oppure, senza chiavi, per
-     * posizione.
+     * Confronta due risultati. Le colonne si accoppiano per nome e, a parità
+     * di nome, in ordine di occorrenza. Le righe si accoppiano per i valori
+     * delle colonne {@code keys} o, senza chiavi, per posizione.
      *
-     * @throws IllegalArgumentException se una chiave manca in uno dei due risultati
+     * @throws IllegalArgumentException se una chiave è assente o ambigua
      */
     public static Result compare(List<String> leftColumns, List<? extends List<Object>> leftRows,
             List<String> rightColumns, List<? extends List<Object>> rightRows, List<String> keys) {
-        List<Integer> rightIndex = new ArrayList<>();
-        for (String c : leftColumns) {
-            rightIndex.add(indexOf(rightColumns, c));
-        }
+        List<Integer> rightIndex = alignColumns(leftColumns, rightColumns);
         List<Integer> leftKeys = new ArrayList<>();
         List<Integer> rightKeys = new ArrayList<>();
         for (String k : keys) {
-            int l = indexOf(leftColumns, k);
-            int r = indexOf(rightColumns, k);
-            if (l < 0 || r < 0) {
+            int l = keyIndex(leftColumns, k);
+            if (l < 0 || rightIndex.get(l) < 0) {
                 throw new IllegalArgumentException(I18n.t("grid.compare.missingKey", k));
             }
             leftKeys.add(l);
-            rightKeys.add(r);
+            rightKeys.add(rightIndex.get(l));
         }
         List<Pair> pairs = new ArrayList<>();
         if (keys.isEmpty()) {
@@ -113,13 +106,13 @@ public final class RowComparison {
             }
             return new Result(List.copyOf(leftColumns), List.copyOf(rightIndex), sorted(pairs));
         }
-        Map<List<String>, List<List<Object>>> right = new LinkedHashMap<>();
+        Map<List<Object>, List<List<Object>>> right = new LinkedHashMap<>();
         for (List<Object> r : rightRows) {
             right.computeIfAbsent(key(r, rightKeys), k -> new ArrayList<>()).add(r);
         }
-        Map<List<String>, Integer> used = new HashMap<>();
+        Map<List<Object>, Integer> used = new HashMap<>();
         for (List<Object> l : leftRows) {
-            List<String> k = key(l, leftKeys);
+            List<Object> k = key(l, leftKeys);
             List<List<Object>> candidates = right.getOrDefault(k, List.of());
             int u = used.getOrDefault(k, 0);
             if (u < candidates.size()) {
@@ -161,26 +154,59 @@ public final class RowComparison {
         return new Pair(left, right, Set.copyOf(diff));
     }
 
-    private static List<String> key(List<Object> row, List<Integer> indexes) {
-        List<String> out = new ArrayList<>(indexes.size());
+    private static List<Object> key(List<Object> row, List<Integer> indexes) {
+        List<Object> out = new ArrayList<>(indexes.size());
         for (int i : indexes) {
             Object v = i < row.size() ? row.get(i) : null;
+            var binary = GridValues.binaryIdentity(v);
+            if (binary != null) {
+                out.add(binary);
+                continue;
+            }
             java.math.BigDecimal n = v instanceof Number ? GridValues.number(v) : null;
             out.add(v == null ? "\u0000NULL" : n != null ? n.stripTrailingZeros().toPlainString() : GridValues.text(v));
         }
         return out;
     }
 
-    private static int indexOf(List<String> names, String name) {
-        int i = names.indexOf(name);
-        if (i >= 0) {
-            return i;
+    /** Riserva prima le corrispondenze esatte, anche se le altre colonne cambiano maiuscole. */
+    private static List<Integer> alignColumns(List<String> left, List<String> right) {
+        boolean[] used = new boolean[right.size()];
+        List<Integer> indexes = new ArrayList<>(left.size());
+        for (String name : left) {
+            indexes.add(takeColumn(right, used, name, true));
         }
-        for (int j = 0; j < names.size(); j++) {
-            if (names.get(j).equalsIgnoreCase(name)) {
-                return j;
+        for (int i = 0; i < left.size(); i++) {
+            if (indexes.get(i) < 0) {
+                indexes.set(i, takeColumn(right, used, left.get(i), false));
+            }
+        }
+        return indexes;
+    }
+
+    private static int takeColumn(List<String> names, boolean[] used, String name, boolean exact) {
+        for (int i = 0; i < names.size(); i++) {
+            String candidate = names.get(i);
+            if (!used[i] && (exact ? name.equals(candidate) : name.equalsIgnoreCase(candidate))) {
+                used[i] = true;
+                return i;
             }
         }
         return -1;
+    }
+
+    private static int keyIndex(List<String> names, String name) {
+        boolean exact = names.contains(name);
+        int index = -1;
+        for (int i = 0; i < names.size(); i++) {
+            String candidate = names.get(i);
+            if (exact ? name.equals(candidate) : name.equalsIgnoreCase(candidate)) {
+                if (index >= 0) {
+                    throw new IllegalArgumentException(I18n.t("grid.compare.ambiguousKey", name));
+                }
+                index = i;
+            }
+        }
+        return index;
     }
 }

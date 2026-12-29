@@ -148,12 +148,29 @@ public final class ObjectSql {
         return String.join(and, key.stream().map(c -> plugin.quoteIdentifier(c) + " = " + params.get(c)).toList());
     }
 
+    /** Perché per una tabella non si può scrivere il {@code MERGE}; vuoto se si può. */
+    public static Optional<String> mergeProblem(DatabasePlugin plugin, TableInfo info) {
+        return plugin.mergeRequiresUniqueKey() && uniqueKey(info).isEmpty()
+                ? Optional.of(I18n.t("objects.merge.noKey", info.table().name())) : Optional.empty();
+    }
+
     /** L'inserimento che aggiorna la riga se la chiave c'è già, con {@link DatabasePlugin#mergeSql}. */
     public static String merge(DatabasePlugin plugin, TableInfo info, AssignedColumns assigned) {
-        List<String> written = written(info, assigned);
-        // Senza chiave si confrontano le colonne che si scrivono; la chiave serve a trovare la riga, e resta.
-        List<String> key = uniqueKey(info).orElse(written);
-        List<String> cols = columns(info).stream().filter(c -> written.contains(c) || key.contains(c)).toList();
+        Optional<String> problem = mergeProblem(plugin, info);
+        if (problem.isPresent()) {
+            return SqlComment.text(problem.get()) + "\n";
+        }
+        List<String> cols = written(info, assigned);
+        // Nei dialetti che lo ammettono, senza chiave si confrontano tutte le colonne scrivibili.
+        List<String> key = uniqueKey(info).orElse(cols);
+        if (!cols.containsAll(key)) {
+            List<String> computed = info.columns().stream().filter(ColumnDef::generated).map(ColumnDef::name).toList();
+            List<String> omittedKey = key.stream().filter(c -> !cols.contains(c)).toList();
+            if (cols.isEmpty() || !plugin.supportsComputedUpsertKey()
+                    || !computed.containsAll(omittedKey)) {
+                return SqlComment.text(I18n.t("objects.merge.assignedKey", info.table().name())) + "\n";
+            }
+        }
         Map<String, String> params = params(columns(info));
         return plugin.mergeSql(info.table(), cols, key, cols.stream().map(params::get).toList()) + "\n";
     }
@@ -270,12 +287,15 @@ public final class ObjectSql {
         return List.copyOf(out.values());
     }
 
-    /** La condizione {@code a.x = b.y} di un vincolo, con {@code AND} fra le colonne di una chiave composta. */
+    /**
+     * La condizione di un vincolo, con {@code AND} fra le colonne di una chiave composta. La colonna puntata
+     * sta a sinistra: SQLite confronta con la collazione di quella, la stessa con cui controlla la chiave.
+     */
     private static String on(DatabasePlugin plugin, ForeignKeyDef fk, String fromAlias, String toAlias) {
         List<String> out = new ArrayList<>();
         for (int k = 0; k < fk.columns().size() && k < fk.refColumns().size(); k++) {
-            out.add(fromAlias + "." + plugin.quoteIdentifier(fk.columns().get(k)) + " = " + toAlias + "."
-                    + plugin.quoteIdentifier(fk.refColumns().get(k)));
+            out.add(toAlias + "." + plugin.quoteIdentifier(fk.refColumns().get(k)) + " = " + fromAlias + "."
+                    + plugin.quoteIdentifier(fk.columns().get(k)));
         }
         return String.join("\n    AND ", out);
     }

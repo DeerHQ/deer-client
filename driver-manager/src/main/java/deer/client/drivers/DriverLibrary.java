@@ -195,7 +195,14 @@ public final class DriverLibrary implements AutoCloseable {
         try {
             URI uri = repository.resolve(artifact.path());
             HttpRequest request = HttpRequest.newBuilder(uri).timeout(Duration.ofMinutes(5)).GET().build();
-            HttpResponse<InputStream> response = http().send(request, HttpResponse.BodyHandlers.ofInputStream());
+            HttpResponse<InputStream> response;
+            try {
+                response = http().send(request, HttpResponse.BodyHandlers.ofInputStream());
+            } catch (IOException e) {
+                String repositoryName = MAVEN_CENTRAL.equals(repository) ? "Maven Central" : repository.getHost();
+                throw new ExplainedIOException(Explanation.of(DriverProblem.REPOSITORY_UNREACHABLE,
+                        artifact.fileName(), repositoryName), e);
+            }
             if (response.statusCode() != 200) {
                 response.body().close();
                 throw new ExplainedIOException(Explanation.of(DriverProblem.SERVER_ANSWERED,

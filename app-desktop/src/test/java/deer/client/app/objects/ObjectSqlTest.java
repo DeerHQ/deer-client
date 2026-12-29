@@ -87,8 +87,8 @@ class ObjectSqlTest {
                        o."cliente_id",
                        ro."ordine_id"
                 FROM "s"."clienti" c
-                JOIN "s"."ordini" o ON o."cliente_id" = c."id"
-                JOIN "s"."righe_ordine" ro ON ro."ordine_id" = o."id";
+                JOIN "s"."ordini" o ON c."id" = o."cliente_id"
+                JOIN "s"."righe_ordine" ro ON o."id" = ro."ordine_id";
                 """, ObjectSql.join(plugin, List.of(clienti, ordini, righe)));
     }
 
@@ -118,7 +118,7 @@ class ObjectSqlTest {
                 FROM "s"."giorni" g
                 -- %s
                 CROSS JOIN "s"."clienti" c
-                JOIN "s"."fatture" f ON f."cliente" = c."id";
+                JOIN "s"."fatture" f ON c."id" = f."cliente";
                 """.formatted(I18n.t("objects.join.otherGroup", "clienti")),
                 ObjectSql.join(plugin, List.of(giorni, clienti, fatture)));
     }
@@ -134,8 +134,8 @@ class ObjectSqlTest {
                        g."a",
                        c2."id"
                 FROM "s"."clienti" c
-                JOIN "s"."giroconti" g ON g."da" = c."id"
-                JOIN "s"."clienti" c2 ON g."a" = c2."id";
+                JOIN "s"."giroconti" g ON c."id" = g."da"
+                JOIN "s"."clienti" c2 ON c2."id" = g."a";
                 """, ObjectSql.join(plugin, List.of(clienti, giri)));
         assertEquals("""
                 SELECT g."da",
@@ -143,8 +143,8 @@ class ObjectSqlTest {
                        c."id",
                        c2."id"
                 FROM "s"."giroconti" g
-                JOIN "s"."clienti" c ON g."da" = c."id"
-                JOIN "s"."clienti" c2 ON g."a" = c2."id";
+                JOIN "s"."clienti" c ON c."id" = g."da"
+                JOIN "s"."clienti" c2 ON c2."id" = g."a";
                 """, ObjectSql.join(plugin, List.of(giri, clienti)));
     }
 
@@ -162,10 +162,10 @@ class ObjectSqlTest {
                        f."ordine",
                        f."cliente"
                 FROM "s"."clienti" c
-                JOIN "s"."ordini" o ON o."cliente" = c."id"
+                JOIN "s"."ordini" o ON c."id" = o."cliente"
                 -- %s
-                JOIN "s"."fatture" f ON f."ordine" = o."id";
-                """.formatted(I18n.t("objects.join.unusedKey", "f.\"cliente\" = c.\"id\"")),
+                JOIN "s"."fatture" f ON o."id" = f."ordine";
+                """.formatted(I18n.t("objects.join.unusedKey", "c.\"id\" = f.\"cliente\"")),
                 ObjectSql.join(plugin, List.of(clienti, ordini, fatture)));
     }
 

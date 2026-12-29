@@ -87,6 +87,7 @@ final class ErSvg {
                 .append("\" fill=\"#ffffff\"/>\n");
 
         sb.append("<g fill=\"none\" stroke=\"#6e7781\" stroke-width=\"1.3\">\n");
+        var lanes = ErGeometry.reciprocalLanes(model.links());
         for (ErLink l : model.links()) {
             ErTable from = tables.get(l.fromTableId());
             ErTable to = tables.get(l.toTableId());
@@ -95,7 +96,7 @@ final class ErSvg {
             }
             ErGeometry.Route r = ErGeometry.route(rects.get(from.id()),
                     ErMetrics.rowCenter(from, first(l.fromColumns())), rects.get(to.id()),
-                    ErMetrics.rowCenter(to, first(l.toColumns())), from.id().equals(to.id()));
+                    ErMetrics.rowCenter(to, first(l.toColumns())), from.id().equals(to.id()), lanes.get(l));
             sb.append("<path d=\"M").append(num(r.x1())).append(' ').append(num(r.y1())).append(" C")
                     .append(num(r.c1x())).append(' ').append(num(r.c1y())).append(' ').append(num(r.c2x()))
                     .append(' ').append(num(r.c2y())).append(' ').append(num(r.x2())).append(' ')

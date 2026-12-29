@@ -496,7 +496,9 @@ opens the workspace.
   `db.<collezione>.find(…)`, `aggregate([…])`, `countDocuments(…)`, writes
   and indexes. The Indexes page lists them, creates them and drops them
   (not `_id_`). Import and export read and write JSON: an array, or one
-  document per line (`.jsonl`, `.ndjson`).
+  document per line (`.jsonl`, `.ndjson`). If the grid stopped at the limit,
+  the export asks whether to write all the documents matching the filter or
+  only those within the limit.
 - **Redis:** the key pattern (`utente:*`) is searched with `SCAN`, in pages
   of about 500 keys; «Continue» asks for the rest, and above you see how
   many there are in the database. A key opens in the editor for its type
@@ -808,7 +810,8 @@ stops it.
 
 The window starts from the schema selected in the navigator. Numbers, dates,
 enums and JSON are searched as text, in the form the database gives them; binary
-columns are not searched. «100+» means the count stopped at the limit.
+columns are not searched. The text is taken literally, `%` and `_` included.
+«100+» means the count stopped at the limit.
 
 On SQL Server, if a lock prevents a read, the search skips the table and
 shows the error in its row. The results are incomplete. Try again once the
@@ -957,6 +960,12 @@ lives in the tab, and its name is not case-sensitive:
 SELECT * FROM ordini WHERE cliente_id = ${cliente};
 ```
 
+The value of a `@set` can use the variables defined before it, even inside
+quoted text: after `@set anno = 2026`, `@set inizio = '${anno}-01-01'` is
+`'2026-01-01'`. In a statement, instead, quoted text stays as written: use
+`${inizio}` without quotes. In a `@set`, a name that is not defined yet stays
+as written.
+
 Limit: parameters and variables are substituted in the text before the
 query runs. They are not driver parameters.
 
@@ -1018,6 +1027,9 @@ confirmation, because:
 - it really runs the statement;
 - if the statement changes data, the changes are rolled back at the end;
 - anything that is not transactional, such as a sequence, is not undone.
+
+On SQLite and other engines that provide only an estimated plan, the command
+shows a notice in «Output». Use «Plan» to view the estimated plan.
 
 You get the tree when the database gives a structured plan. Otherwise only
 the text is shown.
@@ -1215,7 +1227,8 @@ notebook runs nothing: you see the saved results, with their date.
 **Variables.** `${top.nome}` in a cell becomes the value of the `nome`
 column in the first row of the `top` cell, already as an SQL literal: a
 number as it is, a text in quotes. So write `WHERE nome = ${top.nome}`,
-without quotes. For text longer than 2,000 characters, the file stores
+without quotes: inside quoted text, a quoted name or a comment `${…}`
+stays as it is. For text longer than 2,000 characters, the file stores
 only a preview ending in “…”. After reopening the notebook, run the
 `top` cell again before using a masked or shortened value.
 
@@ -1343,6 +1356,10 @@ In the «Data» page of a table:
    database keyword use the right-click menu.
    In an array's list, to turn a NULL element into an empty text type any text,
    press Enter, then open it again and clear it.
+   If the pasted rows have more fields than the grid has columns, the client
+   asks where each one goes: choose which to keep, or cancel.
+   If the first row only partly looks like the column names, it asks whether
+   it is a header or data.
 2. Press «Show SQL» to see the statements that saving will run.
 3. Press «Save». «Revert» discards everything, and Ctrl+Z brings the
    discarded changes back. The two buttons are enabled only when there are
@@ -1353,6 +1370,9 @@ by itself. An error stays in a window.
 
 How saving works:
 - all the changes go into a single transaction, if the database has them;
+- before writing, it reads the rows to change again. If one has changed since
+  you read it, or its key now belongs to another row, it says which value is
+  different and asks before overwriting it;
 - every `UPDATE` and every `DELETE` must touch exactly one row. If it does
   not, no change is applied and the message says which one;
 - in protected environments it asks for confirmation;
@@ -1534,9 +1554,15 @@ Limits:
 
 The rows are inserted in one transaction. Those that
 cannot be converted are skipped and listed at the end.
+The summary counts the rows the database reports as inserted, and separately
+those it ignored without an error, for example with `ON CONFLICT IGNORE`.
 
 Binary values are written in hexadecimal, `0x…` or `\x…`. A PostgreSQL array
 column accepts both `{a,"b,c"}` and a JSON array, `["a","b,c"]`.
+
+A CSV is read as UTF-8, or in the encoding declared by its BOM. If the file is
+not UTF-8, before the preview the client asks which encoding to use and shows
+how a piece of the text would look.
 
 <a id="6-transazioni"></a>
 
@@ -1821,7 +1847,7 @@ row of the window says which one.
 
 The tool's output appears in the window. The password is passed to it in the
 environment, not in the arguments. A restore can overwrite existing
-data.
+data. If the backup file already exists, the client asks before replacing it.
 
 If the connection is open and the password is still in memory, you are not asked
 for it again. Otherwise the window that asks for it says why.
@@ -2098,7 +2124,13 @@ computer.
 
 ### Generating and explaining
 
-To generate a query:
+In the editor's **AI** bar, enter a question and click «Ask». The bar
+automatically selects the tables to describe and shows the question and
+schema in the preview. Click «Send» to send the text to the provider.
+The bar sends table structures and their notes without data rows.
+
+«Advanced…» opens a separate request. To generate a query in the
+advanced dialog:
 
 1. In an editor choose **SQL Editor › AI assistant…** (Cmd+Shift+I,
    Ctrl+Shift+I).
@@ -2120,7 +2152,7 @@ request in progress.
 
 ### What is sent and what is never sent
 
-Only what you see in the preview is sent:
+In the advanced dialog, only what you see in the preview is sent:
 - the instructions for the model;
 - your request, or the query to explain;
 - the name of the SQL dialect;
@@ -2131,7 +2163,6 @@ Only what you see in the preview is sent:
 
 These are never sent:
 - comments, default values and statistics of the tables;
-- the tables you did not tick;
 - database passwords;
 - rows of data, unless you ask.
 

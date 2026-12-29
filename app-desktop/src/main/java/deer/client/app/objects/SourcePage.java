@@ -43,6 +43,8 @@ final class SourcePage extends BorderPane {
     private final DatabasePlugin plugin;
     private final Supplier<CompletableFuture<MetadataService>> metadata;
     private final Consumer<String> openSql;
+    /** Dopo un salvataggio riuscito: il resto della scheda mostra ancora l'oggetto di prima. */
+    private final Runnable saved;
     private final CodeArea code = A11y.name(deer.client.app.QuietCaret.install(new PlainCodeArea()), I18n.t("access.sourceCode"));
     private final Label state = new Label();
     private final Button save = Icons.with(new Button(I18n.t("objects.saveSource")), Icon.SAVE);
@@ -52,15 +54,18 @@ final class SourcePage extends BorderPane {
     private boolean loading;
     /** Vero mentre si rilegge la definizione prima di salvare: il testo da salvare è già preso. */
     private boolean saving;
+    /** Vero se l'oggetto è stato eliminato o rinominato mentre qui c'era un testo non salvato. */
+    private boolean gone;
 
     SourcePage(AppContext app, ConnectionProfile profile, MetaNode node, DatabasePlugin plugin,
-            Supplier<CompletableFuture<MetadataService>> metadata, Consumer<String> openSql) {
+            Supplier<CompletableFuture<MetadataService>> metadata, Consumer<String> openSql, Runnable saved) {
         this.app = app;
         this.profile = profile;
         this.node = node;
         this.plugin = plugin;
         this.metadata = metadata;
         this.openSql = openSql;
+        this.saved = saved;
         getStyleClass().add("object-source");
         code.getStyleClass().add("sql-editor");
         code.setParagraphGraphicFactory(LineNumberFactory.get(code));
@@ -102,11 +107,19 @@ final class SourcePage extends BorderPane {
         return !loading && !code.getText().equals(loaded);
     }
 
+    private CompletableFuture<DatabasePlugin.SourceDefinition> readDefinition() {
+        // Il confronto prima del DROP vede anche il DDL ancora in sospeso nella sessione di scrittura.
+        if (plugin.transactionalDdl() && plugin.replacesSourceByDrop(node.kind())) {
+            return app.sessions().connect(profile).thenCompose(s -> s.sourceDefinition(node));
+        }
+        return metadata.get().thenCompose(md -> md.definition(node));
+    }
+
     /** Legge la definizione dal database. */
     void load() {
         loading = true;
         code.replaceText("-- " + I18n.t("nav.loading"));
-        Fx.on(metadata.get().thenCompose(md -> md.definition(node)), read -> {
+        Fx.on(readDefinition(), read -> {
             definition = read;
             String text = read.text();
             loaded = text == null ? "" : text.strip() + "\n";
@@ -124,8 +137,15 @@ final class SourcePage extends BorderPane {
 
     private void updateState() {
         boolean dirty = isDirty();
-        save.setDisable(!dirty || saving);
-        state.setText(dirty ? I18n.t("objects.sourceModified") : "");
+        save.setDisable(!dirty || saving || gone);
+        state.setText(gone ? I18n.t("objects.sourceGone") : dirty ? I18n.t("objects.sourceModified") : "");
+    }
+
+    /** L'oggetto non c'è più con questo nome: il testo resta da copiare, e «Salva» e «Aggiorna» si spengono. */
+    void objectGone() {
+        gone = true;
+        reload.setDisable(true);
+        updateState();
     }
 
     private void save() {
@@ -145,11 +165,15 @@ final class SourcePage extends BorderPane {
             show(SqlActionDialog.Request.of(title(), header(), sql).whole(plugin.transactionalDdl()));
             return;
         }
-        // Prima di togliere l'oggetto serve la definizione di adesso, per rimetterla se la nuova non si crea.
-        // Se non si legge più (un salvataggio finito male l'ha tolta) resta quella caricata nella pagina.
+        // Prima di togliere l'oggetto serve la definizione attuale. Senza DDL transazionale, quella già caricata
+        // può servire a recuperare un oggetto tolto da un salvataggio precedente.
         DatabasePlugin.SourceDefinition before = definition;
         saving(true);
-        Fx.on(metadata.get().thenCompose(md -> md.definition(node)).exceptionally(e -> before), original -> {
+        var current = readDefinition();
+        if (!plugin.transactionalDdl()) {
+            current = current.exceptionally(e -> before);
+        }
+        Fx.on(current, original -> {
             saving(false);
             DatabasePlugin.SourceSwap swap;
             try {
@@ -169,7 +193,7 @@ final class SourcePage extends BorderPane {
     private void saving(boolean on) {
         saving = on;
         code.setEditable(!on && !profile.readOnly());
-        reload.setDisable(on);
+        reload.setDisable(on || gone);
         updateState();
     }
 
@@ -182,6 +206,9 @@ final class SourcePage extends BorderPane {
     }
 
     private void show(SqlActionDialog.Request request) {
-        SqlActionDialog.show(app, profile, request, openSql, this::load);
+        SqlActionDialog.show(app, profile, request, openSql, () -> {
+            load();
+            saved.run();
+        });
     }
 }

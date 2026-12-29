@@ -4,6 +4,7 @@ import deer.client.app.AppContext;
 import deer.client.app.Fx;
 import deer.client.app.I18n;
 import deer.client.app.transfer.ChangedValues;
+import deer.client.app.transfer.CopyTableDialog;
 import deer.client.app.ui.OpenWindows;
 import deer.client.core.ConnectionProfile;
 import deer.client.db.MetaNode;
@@ -12,7 +13,6 @@ import deer.client.engine.ConfirmationRequiredException;
 import deer.client.engine.DatabaseSession;
 import deer.client.engine.ExecutionOptions;
 import deer.client.engine.TableCopy;
-import deer.client.transfer.CsvImportPlan;
 import java.util.List;
 import java.util.concurrent.CompletableFuture;
 import javafx.animation.KeyFrame;
@@ -151,7 +151,7 @@ public final class DataTransferDialog {
     private static void copy(AppContext app, DatabaseSession source, ConnectionProfile targetProfile,
             List<MetaNode> selected, String catalog, String schema, boolean create, int batch, boolean confirmed,
             Button run, Button cancel, Label status, String title) {
-        TransferJobs jobs = new TransferJobs(ChangedValues.ask(app));
+        TransferJobs jobs = new TransferJobs(ChangedValues.ask(app), CopyTableDialog.askImplicitCommit(app));
         String[] current = {""};
         Timeline timer = new Timeline(new KeyFrame(Duration.millis(300), x -> status.setText(
                 I18n.t("tools.copy.progress", current[0], jobs.rows()))));
@@ -207,14 +207,18 @@ public final class DataTransferDialog {
                     .append(TableCopy.createTableSql(source, destNode, target.plugin()));
             return sb.toString();
         }
-        List<String> to = dest.columns().stream().map(c -> c.name()).toList();
-        var plan = CsvImportPlan.propose(from, to);
+        var plan = TransferJobs.planForExistingTable(from, dest);
+        List<String> to = plan.targetColumns();
         for (int t = 0; t < to.size(); t++) {
             int s = plan.sourceOf(t);
             sb.append(s >= 0 ? from.get(s) : "—").append("  →  ").append(to.get(t)).append('\n');
         }
         if (!plan.unusedSources().isEmpty()) {
             sb.append('\n').append(I18n.t("tools.copy.unused", String.join(", ", plan.unusedSources())));
+        }
+        List<String> calculated = dest.columns().stream().filter(c -> c.generated()).map(c -> c.name()).toList();
+        if (!calculated.isEmpty()) {
+            sb.append('\n').append(I18n.t("tools.copy.calculated", String.join(", ", calculated)));
         }
         return sb.toString();
     }

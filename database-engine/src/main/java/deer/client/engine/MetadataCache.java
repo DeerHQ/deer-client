@@ -1,5 +1,6 @@
 package deer.client.engine;
 
+import deer.client.db.IndexDef;
 import deer.client.db.JdbcMetadata;
 import deer.client.db.MetaKind;
 import deer.client.db.MetaNode;
@@ -22,7 +23,7 @@ import java.util.function.ToIntFunction;
 
 /**
  * I metadati di una connessione, letti una volta e condivisi da chi li
- * chiede. Tiene due cose:
+ * chiede:
  *
  * <ul>
  *   <li>il modello degli schemi (tabelle con colonne e chiavi), per le schede
@@ -30,10 +31,11 @@ import java.util.function.ToIntFunction;
  *       stesso profilo leggono il catalogo una volta sola;</li>
  *   <li>le liste dei figli dei nodi del navigator ({@link #roots} e
  *       {@link #children}), una per nodo: due finestre, o una seconda
- *       apertura dello stesso nodo, non rileggono dal database.</li>
+ *       apertura dello stesso nodo, non rileggono dal database;</li>
+ *   <li>gli indici delle singole tabelle, quando li chiede il linter.</li>
  * </ul>
  *
- * <p>Le regole sono le stesse per tutte e due:
+ * <p>Le regole sono le stesse per tutte le letture:
  *
  * <ul>
  *   <li>Due richieste della stessa cosa mentre la prima è in volo ricevono
@@ -213,6 +215,7 @@ public final class MetadataCache {
     private final Supplier<Duration> maxAge;
     private final Store<Key, List<TableInfo>> schemas;
     private final Store<NodeKey, List<MetaNode>> nodes;
+    private final Store<MetaNode, List<IndexDef>> indexes;
     private final AtomicLong generation = new AtomicLong();
 
     /** Una cache con età massima e limiti predefiniti. */
@@ -280,6 +283,7 @@ public final class MetadataCache {
         this.maxAge = maxAge == null ? () -> MAX_AGE : maxAge;
         this.schemas = new Store<>(maxSchemas, tables -> 1, List::copyOf);
         this.nodes = new Store<>(maxNodes, list -> 1 + list.size(), List::copyOf);
+        this.indexes = new Store<>(maxNodes, list -> 1 + list.size(), List::copyOf);
     }
 
     /**
@@ -381,10 +385,16 @@ public final class MetadataCache {
         return nodes.get(new NodeKey(systemObjects, parent), slot -> loader.get()).future;
     }
 
+    /** Gli indici della tabella, dalla cache o dal servizio dei metadati. */
+    public CompletableFuture<List<IndexDef>> indexes(MetadataService metadata, MetaNode table) {
+        return indexes.get(table, slot -> metadata.indexes(table)).future;
+    }
+
     /** Dimentica tutto ciò che è stato letto: la prossima richiesta rilegge. */
     public void invalidate() {
         schemas.clear();
         nodes.clear();
+        indexes.clear();
         generation.incrementAndGet();
     }
 
@@ -415,6 +425,7 @@ public final class MetadataCache {
             return;
         }
         nodes.removeIf(key -> covers(node, key.parent()));
+        indexes.removeIf(table -> covers(node, table));
         schemas.removeIf(key -> (key.catalog() == null || node.catalog() == null
                 || key.catalog().equals(node.catalog()))
                 && (node.kind() == MetaKind.CATALOG || Objects.equals(key.schema(), node.schema())));

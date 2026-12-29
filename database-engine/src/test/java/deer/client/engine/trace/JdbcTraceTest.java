@@ -20,6 +20,7 @@ import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Statement;
+import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CopyOnWriteArrayList;
@@ -27,6 +28,14 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
 class JdbcTraceTest {
+    @Test
+    void laTracciaConservaGliSpaziNeiValoriDelleIstruzioni() {
+        String sql = "UPDATE clienti SET attivo = 0 WHERE nome = 'A   B'";
+        TraceEvent event = new TraceEvent(Instant.EPOCH, "prova", "executeUpdate", sql, List.of(), 0, 1, "");
+        assertTrue(event.text().endsWith(" sql=" + sql));
+        assertTrue(event.line().endsWith(" sql=" + sql));
+    }
+
     @Test
     void iLetteraliDopoUnaParolaSegretaSiMascherano() {
         assertEquals("ALTER USER ada IDENTIFIED BY '«nascosto»'",

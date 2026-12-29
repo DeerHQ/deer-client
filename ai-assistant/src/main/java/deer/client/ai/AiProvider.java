@@ -17,7 +17,8 @@ public interface AiProvider {
     /**
      * Manda il prompt e aspetta la risposta intera.
      *
-     * @return il testo della risposta, da leggere con {@link ReplyParser}; fallisce con {@link AiException}
+     * @return il testo della risposta, da leggere con {@link ReplyParser}; fallisce con {@link AiException},
+     *     anche se il modello si è fermato al limite di token
      */
     CompletableFuture<String> send(AiPrompt prompt);
 
@@ -26,7 +27,8 @@ public interface AiProvider {
      * man mano che il modello la scrive (Server-Sent Events).
      *
      * @param onText riceve ogni pezzo di testo, su un thread del client HTTP
-     * @return la risposta completa, con le eventuali chiamate di strumenti; fallisce con {@link AiException}
+     * @return la risposta completa, con le eventuali chiamate di strumenti; fallisce con {@link AiException}.
+     *     Se il modello si è fermato al limite di token lo dice {@link ChatReply#truncated()}
      */
     default CompletableFuture<ChatReply> chat(ChatRequest request, Consumer<String> onText) {
         return CompletableFuture.failedFuture(new ExplainedAiException(Explanation.of(AiProblem.NO_CONVERSATION)));

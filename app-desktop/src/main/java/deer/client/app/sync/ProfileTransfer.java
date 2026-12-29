@@ -120,8 +120,10 @@ public final class ProfileTransfer {
                 i = new ProfileItem(i.category(), i.key(), i.label(), value);
             }
             Change c = here == null ? Change.ADD : here.hash().equals(i.hash()) ? Change.SAME : Change.CHANGE;
+            // L'importazione sostituisce la connessione: senza conferma toglie anche i campi già uguali.
+            List<ConnectionImport.Field> fields = c == Change.SAME ? List.of() : review(i, null);
             out.computeIfAbsent(i.category(), k -> new ArrayList<>())
-                    .add(new Line(i, c, here == null ? null : here.value(), review(i, here)));
+                    .add(new Line(i, c, here == null ? null : here.value(), fields));
         }
         return new Preview(out, doc.written());
     }

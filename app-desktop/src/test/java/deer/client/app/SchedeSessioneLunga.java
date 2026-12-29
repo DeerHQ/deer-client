@@ -101,8 +101,9 @@ final class SchedeSessioneLunga {
         ConnectionProfile h2;
         try {
             Path dir = Files.createTempDirectory("deer-sessione-lunga-h2");
+            // Senza utente: con un utente l'apertura chiederebbe la password.
             h2 = new ConnectionProfile("lunga-h2", "Sessione lunga (H2)", "h2", "", 0, dir.resolve("db").toString(),
-                    "sa", "", Map.of(), Environment.DEV, "Prove", false, true, false,
+                    "", "", Map.of(), Environment.DEV, "Prove", false, true, false,
                     ConnectionOptions.DEFAULTS);
             app.connections().save(h2);
         } catch (Exception e) {

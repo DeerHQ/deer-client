@@ -67,6 +67,12 @@ public final class GeminiProvider extends HttpAiProvider {
     }
 
     @Override
+    Optional<URI> nextModelsPage(URI endpoint, JsonNode response) {
+        String token = response.path("nextPageToken").asText("");
+        return token.isEmpty() ? Optional.empty() : Optional.of(modelsPage(endpoint, "pageToken", token));
+    }
+
+    @Override
     List<String> modelIds(JsonNode response) {
         List<String> out = new ArrayList<>();
         for (JsonNode m : response.path("models")) {
@@ -107,6 +113,11 @@ public final class GeminiProvider extends HttpAiProvider {
             out.append(part.path("text").asText(""));
         }
         return out.toString();
+    }
+
+    @Override
+    String stopReason(JsonNode response) {
+        return response.path("candidates").path(0).path("finishReason").asText("");
     }
 
     @Override

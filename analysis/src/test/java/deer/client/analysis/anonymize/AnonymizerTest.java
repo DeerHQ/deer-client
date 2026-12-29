@@ -61,10 +61,11 @@ class AnonymizerTest {
             assertEquals(2, money.scale());
             assertTrue(money.signum() < 0);
             assertEquals(4, money.abs().toBigInteger().toString().length());
-            // Un'email finta più lunga della colonna diventa un testo della lunghezza dell'originale.
-            String shortMail = (String) a.mask(MaskStrategy.EMAIL, "ab@posta.it", 12);
-            assertEquals(11, shortMail.length(), shortMail);
-            assertTrue(shortMail.matches("[a-z]{2}@[a-z]{5}\\.[a-z]{2}"), shortMail);
+            a.limitEmail("ab@posta.it", 16);
+            String shortMail = (String) a.mask(MaskStrategy.EMAIL, "ab@posta.it", 0);
+            assertTrue(shortMail.matches("[a-z0-9]{1,4}@example\\.(com|org|net)"), shortMail);
+            assertEquals(shortMail, a.mask(MaskStrategy.EMAIL, "ab@posta.it", 16));
+            assertThrows(IllegalArgumentException.class, () -> a.mask(MaskStrategy.EMAIL, "cd@posta.it", 12));
             assertNull(a.mask(MaskStrategy.EMAIL, null, 0));
             assertNull(a.mask(MaskStrategy.NULL, "x", 0));
         }

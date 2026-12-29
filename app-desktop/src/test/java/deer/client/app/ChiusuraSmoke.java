@@ -1,6 +1,10 @@
 package deer.client.app;
 
 import deer.client.app.editor.SqlEditorTab;
+import deer.client.app.objects.ObjectEditorTab;
+import deer.client.core.ConnectionProfile;
+import deer.client.db.MetaKind;
+import deer.client.db.MetaNode;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -8,15 +12,21 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.function.BooleanSupplier;
 import javafx.animation.PauseTransition;
+import javafx.application.Application;
 import javafx.application.Platform;
+import javafx.event.Event;
 import javafx.scene.control.Button;
 import javafx.scene.control.ButtonBar.ButtonData;
 import javafx.scene.control.ButtonType;
 import javafx.scene.control.DialogPane;
 import javafx.scene.control.Tab;
+import javafx.scene.control.TableColumn;
+import javafx.scene.control.TablePosition;
+import javafx.scene.control.TableView;
 import javafx.stage.Stage;
 import javafx.stage.Window;
 import javafx.util.Duration;
+import org.fxmisc.richtext.CodeArea;
 
 /**
  * Il modo «chiusura»: chiudere script con modifiche nell'app vera. La domanda ha «Salva», «Non
@@ -213,8 +223,190 @@ final class ChiusuraSmoke {
                     check(!window.closeTab(back) && questions.size() == 1, "ripristinata: chiusa senza chiedere");
                     reply = ButtonData.NO;
                     check(window.closeTab(back), "la scheda non si chiude");
-                    end();
+                    gridChanges();
                 });
+    }
+
+    /** Le modifiche della griglia di uno script salvato si chiedono prima di chiudere o cambiare workspace. */
+    private void gridChanges() {
+        Path script = file("griglia.sql", "SELECT id, citta FROM clienti ORDER BY id;\n");
+        window.navigatorPane().selectConnection(app.connections().all().getFirst().id());
+        window.openFile(script);
+        until("lo script con la griglia", () -> find(window, script) != null, () -> {
+            SqlEditorTab editor = find(window, script);
+            editor.runCurrent();
+            until("la griglia modificabile", () -> editor.hasMainResults()
+                    && editor.mainResults().lookup(".table-view") instanceof TableView<?> table && table.isEditable(),
+                    () -> askGridChanges(editor));
+        });
+    }
+
+    @SuppressWarnings("unchecked")
+    private void askGridChanges(SqlEditorTab editor) {
+        var grid = editor.mainResults();
+        var table = (TableView<List<Object>>) grid.lookup(".table-view");
+        var column = (TableColumn<List<Object>, Object>) table.getColumns().get(1);
+        var cell = new TablePosition<>(table, 0, column);
+        column.getOnEditCommit().handle(new TableColumn.CellEditEvent<>(table, cell, TableColumn.editCommitEvent(),
+                "Torino"));
+        check(!editor.unsaved() && grid.hasChanges(), "lo script salvato non ha la modifica in griglia");
+        reply = ButtonData.CANCEL_CLOSE;
+        questions.clear();
+        Event.fireEvent(editor, new Event(Tab.TAB_CLOSE_REQUEST_EVENT));
+        check(questions.size() == 1 && grid.hasChanges(), "la × della scheda non chiede della griglia");
+        questions.clear();
+        check(!window.closeTab(editor) && has(window, editor) && grid.hasChanges() && questions.size() == 1,
+                "chiusura della scheda: Annulla non conserva la griglia");
+        questions.clear();
+        window.closeAllTabs();
+        check(has(window, editor) && grid.hasChanges() && questions.size() == 1,
+                "chiusura di tutte le schede: Annulla non conserva la griglia");
+        questions.clear();
+        check(!window.switchWorkspace("chiusura") && has(window, editor) && grid.hasChanges() && questions.size() == 1,
+                "cambio di workspace: Annulla non conserva la griglia");
+        reply = ButtonData.NO;
+        questions.clear();
+        check(window.closeTab(editor) && !has(window, editor) && questions.size() == 1,
+                "Non salvare: la scheda è rimasta aperta");
+        sessionNotWritten();
+    }
+
+    /** La sessione non si scrive: gli script tornerebbero solo da lì, quindi uscire chiede. */
+    private void sessionNotWritten() {
+        Path session = app.platform().directories().data().resolve("session.json");
+        app.writes().drain(AppContext.WRITE_LIMIT);
+        try {
+            // Una cartella non vuota al posto del file: la scrittura non può riuscire.
+            Files.deleteIfExists(session);
+            Files.writeString(Files.createDirectory(session).resolve("ostacolo"), "");
+            SqlEditorTab t = newEditor(window);
+            t.code().appendText("select 'solo qui';\n");
+            questions.clear();
+            reply = ButtonData.CANCEL_CLOSE;
+            check(!window.close() && has(window, t), "sessione non scritta, «Annulla»: chiusa");
+            check(questions.size() == 1 && questions.getFirst().contains(t.title()),
+                    "sessione non scritta: domande " + questions);
+            reply = ButtonData.NO;
+            check(window.closeTab(t), "la scheda non si chiude");
+            app.writes().drain(AppContext.WRITE_LIMIT);
+            Files.delete(session.resolve("ostacolo"));
+            Files.delete(session);
+        } catch (IOException e) {
+            check(false, String.valueOf(e));
+        }
+        secondCopy();
+    }
+
+    /** Un'altra copia dell'app, un altro processo, sugli stessi dati: non tocca la sessione di questa. */
+    private void secondCopy() {
+        SqlEditorTab mine = newEditor(window);
+        mine.code().appendText("select 'della prima';\n");
+        window.saveWorkspace();
+        app.writes().drain(AppContext.WRITE_LIMIT);
+        Path session = app.platform().directories().data().resolve("session.json");
+        String before = read(session);
+        check(before.contains("della prima"), "la prima copia non ha salvato la sessione");
+        List<String> command = new ArrayList<>(List.of(
+                Path.of(System.getProperty("java.home"), "bin", "java").toString()));
+        java.lang.management.ManagementFactory.getRuntimeMXBean().getInputArguments().stream()
+                .filter(a -> a.startsWith("-D") || a.startsWith("--enable-native-access")).forEach(command::add);
+        command.addAll(List.of("-cp", System.getProperty("java.class.path"), SecondCopyMain.class.getName()));
+        try {
+            Process copy = new ProcessBuilder(command).inheritIO().start();
+            until("la seconda copia", () -> !copy.isAlive(), () -> {
+                check(copy.exitValue() == 0, "seconda copia: uscita " + copy.exitValue());
+                check(read(session).equals(before), "la seconda copia ha cambiato la sessione");
+                reply = ButtonData.NO;
+                check(window.closeTab(mine), "la scheda non si chiude");
+                unsavedSource();
+            }, System.nanoTime() + java.time.Duration.ofSeconds(60).toNanos());
+        } catch (IOException e) {
+            check(false, String.valueOf(e));
+            end();
+        }
+    }
+
+    /** All'uscita una bozza del sorgente resta aperta se si annulla. */
+    private void unsavedSource() {
+        ConnectionProfile profile = app.connections().byId("smoke-sqlite").orElseThrow();
+        MetaNode view = new MetaNode(MetaKind.VIEW, "totali", null, null, null, null, "", false);
+        window.openObject(profile, view, ObjectEditorTab.Page.SOURCE);
+        ObjectEditorTab tab = (ObjectEditorTab) window.editorTabs().getSelectionModel().getSelectedItem();
+        until("il sorgente della vista", () -> source(tab) != null && source(tab).getText().contains("SUM("), () -> {
+            CodeArea code = source(tab);
+            String original = code.getText();
+            String draft = original + "\n-- bozza";
+            code.replaceText(draft);
+            questions.clear();
+            reply = ButtonData.CANCEL_CLOSE;
+            check(!window.close() && has(window, tab) && tab.hasUnsavedChanges() && code.getText().equals(draft),
+                    "«Esci»: Annulla non conserva la bozza");
+            check(questions.equals(List.of(I18n.t("objects.discardSource"))), "domande sul sorgente: " + questions);
+            code.replaceText(original);
+            check(window.closeTab(tab), "la scheda con il sorgente ripristinato non si chiude");
+            end();
+        });
+    }
+
+    private static CodeArea source(ObjectEditorTab tab) {
+        return ProvaFile.nodes(tab.getContent()).filter(CodeArea.class::isInstance).map(CodeArea.class::cast)
+                .filter(area -> I18n.t("access.sourceCode").equals(area.getAccessibleText()))
+                .findFirst().orElse(null);
+    }
+
+    /** Nel processo della seconda copia: avvisa, parte senza le schede dell'altra e chiudendosi chiede. */
+    private void runAsSecondCopy() {
+        guard();
+        watcher.setOnFinished(e -> {
+            try {
+                answer();
+            } finally {
+                watcher.playFromStart();
+            }
+        });
+        watcher.play();
+        window.restoreWorkspace();
+        until("l'avviso della seconda copia", () -> !errors.isEmpty(), () -> {
+            check(errors.getFirst().equals(I18n.t("workspace.secondCopy.text")), "avviso: " + errors);
+            check(window.editorTabs().getTabs().stream().noneMatch(t -> t instanceof SqlEditorTab e
+                    && e.text().contains("della prima")), "la seconda copia mostra le schede della prima");
+            SqlEditorTab t = newEditor(window);
+            t.code().appendText("select 'della seconda';\n");
+            questions.clear();
+            reply = ButtonData.CANCEL_CLOSE;
+            check(!window.close() && has(window, t), "seconda copia, «Annulla»: chiusa");
+            check(questions.size() == 1, "seconda copia: domande " + questions);
+            reply = ButtonData.NO;
+            check(window.close(), "seconda copia, «Non salvare»: resta aperta");
+            app.close();
+            System.out.println("SMOKE chiusura, seconda copia: problemi=" + failures);
+            System.out.flush();
+            Runtime.getRuntime().halt(failures.isEmpty() ? 0 : 1);
+        });
+    }
+
+    /** Sul class path la classe main non estende Application. */
+    static final class SecondCopyMain {
+        private SecondCopyMain() {}
+
+        public static void main(String[] args) {
+            Application.launch(SecondCopy.class, args);
+        }
+    }
+
+    /** L'app della seconda copia. */
+    public static final class SecondCopy extends Application {
+        @Override
+        public void start(Stage stage) throws Exception {
+            AppContext app = new AppContext();
+            I18n.init(app.settings().language());
+            MainWindowExtras.preload(app);
+            MainWindow window = new MainWindow(app, stage);
+            Fx.setOwner(stage);
+            stage.setScene(window.scene());
+            stage.show();
+            new ChiusuraSmoke(stage, app, window).runAsSecondCopy();
+        }
     }
 
     private void end() {
@@ -245,7 +437,10 @@ final class ChiusuraSmoke {
             }
             questions.add(text);
             List<ButtonData> data = pane.getButtonTypes().stream().map(ButtonType::getButtonData).toList();
-            check(data.equals(List.of(ButtonData.YES, ButtonData.NO, ButtonData.CANCEL_CLOSE)),
+            List<ButtonData> expected = text.equals(I18n.t("objects.discardSource"))
+                    ? List.of(ButtonData.OK_DONE, ButtonData.CANCEL_CLOSE)
+                    : List.of(ButtonData.YES, ButtonData.NO, ButtonData.CANCEL_CLOSE);
+            check(data.equals(expected),
                     "pulsanti: " + pane.getButtonTypes().stream().map(ButtonType::getText).toList() + " " + data);
             ButtonType chosen = pane.getButtonTypes().stream().filter(b -> b.getButtonData() == reply)
                     .findFirst().orElse(ButtonType.CANCEL);
@@ -277,11 +472,15 @@ final class ChiusuraSmoke {
     }
 
     private Path file(String name) {
+        return file(name, "select 1;\n");
+    }
+
+    private Path file(String name, String sql) {
         try {
             if (dir == null) {
                 dir = Files.createTempDirectory("deer-chiusura");
             }
-            return Files.writeString(dir.resolve(name), "select 1;\n");
+            return Files.writeString(dir.resolve(name), sql);
         } catch (IOException e) {
             throw new java.io.UncheckedIOException(e);
         }

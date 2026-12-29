@@ -82,7 +82,8 @@ public record StatementInsertion(int terminatorAt, String terminator, int at, St
         return new StatementInsertion(terminatorAt, terminator, at, before, text);
     }
 
-    private static String terminated(String query, SqlFlavor flavor) {
+    /** La query con il suo punto e virgola, messo se manca prima dei commenti finali. */
+    public static String terminated(String query, SqlFlavor flavor) {
         int codeEnd = -1;
         TokenType last = null;
         for (Token t : tokens(query, flavor)) {

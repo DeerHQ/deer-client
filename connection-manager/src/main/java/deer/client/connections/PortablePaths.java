@@ -17,7 +17,7 @@ import java.util.regex.Pattern;
  * assoluto: senza correggerlo si aprirebbe ancora il file della cartella
  * vecchia. Un file scelto dall'utente fuori dalla cartella resta dov'è.
  */
-final class PortablePaths {
+public final class PortablePaths {
     /**
      * Il database d'esempio del primo avvio, per i file delle connessioni
      * scritti prima che dicessero in quale cartella erano nati.
@@ -40,9 +40,18 @@ final class PortablePaths {
         }
         List<ConnectionProfile> out = new ArrayList<>();
         for (ConnectionProfile p : profiles) {
-            out.add(inside(p.database(), before).flatMap(r -> existing(home, r)).map(p::withDatabase).orElse(p));
+            String database = movedDatabase(p.database(), before, home);
+            out.add(database.equals(p.database()) ? p : p.withDatabase(database));
         }
         return out;
+    }
+
+    /** Il percorso del database dalla cartella in uso, se vi è stata copiata anche la base dati. */
+    public static String movedDatabase(String database, String before, Path home) {
+        if (home.toString().equals(before)) {
+            return database;
+        }
+        return inside(database, before).flatMap(r -> existing(home, r)).orElse(database);
     }
 
     /** Il percorso relativo alla cartella vecchia, con le barre dritte; vuoto se il file sta fuori. */

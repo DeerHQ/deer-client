@@ -86,19 +86,27 @@ class SqliteSchemaModelTest {
             List<MetaNode> tables = JdbcMetadata.tables(md, null, null);
             assertEquals(10, tables.size());
             SqliteCatalog fast = SqliteCatalog.read(c, tables, null);
+            Map<String, String> rowids = Map.of("auto", "id", "nominata", "x", "figlia", "id", "a_b", "id",
+                    "axb", "id");
             for (MetaNode t : tables) {
-                List<ColumnDef> columns = JdbcMetadata.columns(md, t);
+                List<ColumnDef> columns = JdbcMetadata.columns(md, t).stream()
+                        .map(new SqlitePlugin()::driverColumn)
+                        .map(c1 -> new ColumnDef(c1.name(), c1.typeName(), c1.jdbcType(), c1.size(), c1.scale(),
+                                c1.nullable(), c1.defaultValue(), c1.name().equals(rowids.get(t.name())), c1.comment(),
+                                c1.ordinal(), c1.generated(), c1.generation())).toList();
                 assertEquals(columns, fast.columns.getOrDefault(t.name(), List.of()), "colonne di " + t.name());
                 assertEquals(JdbcMetadata.primaryKey(md, t), fast.primaryKeys.getOrDefault(t.name(), List.of()),
                         "chiave primaria di " + t.name());
-                assertEquals(sorted(JdbcMetadata.foreignKeys(md, t)),
-                        sorted(fast.foreignKeys.getOrDefault(t.name(), List.of())), "chiavi esterne di " + t.name());
+                // Senza i nomi: il driver li sposta sulla chiave sbagliata se una non ne ha.
+                assertEquals(sorted(unnamed(JdbcMetadata.foreignKeys(md, t))),
+                        sorted(unnamed(fast.foreignKeys.getOrDefault(t.name(), List.of()))),
+                        "chiavi esterne di " + t.name());
             }
             // Le prove su cui il confronto si regge: non sono vuote.
             assertEquals(List.of("b", "a"), fast.primaryKeys.get("comp"));
             assertEquals(4, fast.foreignKeys.get("figlia").size());
-            assertEquals(List.of("fk_a", "fk_b"), fast.foreignKeys.get("figlia").stream().map(ForeignKeyDef::name)
-                    .filter(n -> !n.isEmpty()).sorted().toList());
+            assertEquals(List.of("=[n]", "=[x]", "fk_a=[a]", "fk_b=[b1, b2]"), fast.foreignKeys.get("figlia").stream()
+                    .map(k -> k.name() + "=" + k.columns()).sorted().toList());
             assertEquals(List.of("id"), fast.foreignKeys.get("figlia").stream()
                     .filter(f -> f.columns().equals(List.of("x"))).findFirst().orElseThrow().refColumns());
             assertTrue(fast.columns.get("auto").getFirst().autoIncrement());
@@ -114,7 +122,12 @@ class SqliteSchemaModelTest {
             SqlitePlugin plugin = new SqlitePlugin();
             MetaNode t = new MetaNode(deer.client.db.MetaKind.TABLE, "t", null, null, null, null, "", false);
             assertEquals(List.of("INTEGER", "VARCHAR(30)", "DECIMAL(10,2)", "NUMERIC", "DECIMAL(8)", "TEXT"),
-                    JdbcMetadata.columns(c.getMetaData(), t).stream().limit(6).map(plugin::shownType).toList());
+                    JdbcMetadata.columns(c.getMetaData(), t).stream().limit(6)
+                            .map(plugin::driverColumn).map(plugin::shownType).toList());
+            for (TableInfo info : List.of(plugin.tableInfo(c, t), plugin.schemaModel(c, null, null).getFirst())) {
+                assertEquals("DECIMAL(10,2)", plugin.shownType(info.columns().get(2)));
+                assertEquals("DECIMAL(10,2)", deer.client.db.DdlWriter.typeOf(info.columns().get(2)));
+            }
         }
     }
 
@@ -165,6 +178,11 @@ class SqliteSchemaModelTest {
         }
     }
 
+    private static List<ForeignKeyDef> unnamed(List<ForeignKeyDef> keys) {
+        return keys.stream().map(k -> new ForeignKeyDef("", k.columns(), k.refSchema(), k.refTable(), k.refColumns(),
+                k.onUpdate(), k.onDelete())).toList();
+    }
+
     private static List<String> sorted(List<ForeignKeyDef> keys) {
         return keys.stream().map(Object::toString).sorted().toList();
     }
@@ -189,5 +207,89 @@ class SqliteSchemaModelTest {
                 assertEquals(List.of("b", "a"), read.foreignKeys().getFirst().refColumns());
             }
         }
+    }
+
+    /** Il progettista legge con la connessione dei metadati, che non ha visto la rinomina, e perdeva l'indice. */
+    @Test
+    void gliIndiciDiUnaTabellaRinominataDaUnAltraConnessioneCiSono() throws Exception {
+        String url = "jdbc:sqlite:" + dir.resolve("rinominata.db");
+        try (Connection writer = DriverManager.getConnection(url); Statement st = writer.createStatement();
+                Connection reader = DriverManager.getConnection(url)) {
+            st.execute("CREATE TABLE sedi2 (id INTEGER PRIMARY KEY, codice TEXT, comune TEXT)");
+            st.execute("CREATE UNIQUE INDEX ux_codice ON sedi2 (codice)");
+            assertEquals(List.of("ux_codice"), indexes(reader, "sedi2"));
+            st.execute("ALTER TABLE sedi2 RENAME TO filiali");
+            assertEquals(List.of("ux_codice"), indexes(reader, "filiali"));
+            st.execute("CREATE INDEX ix_comune ON filiali (comune)");
+            assertEquals(List.of("ix_comune", "ux_codice"), indexes(reader, "filiali"));
+        }
+    }
+
+    private static List<String> indexes(Connection c, String table) throws Exception {
+        MetaNode node = new MetaNode(deer.client.db.MetaKind.TABLE, table, null, null, null, null, "", false);
+        return new SqlitePlugin().tableInfo(c, node).indexes().stream().map(i -> i.name()).sorted().toList();
+    }
+
+    /** Una sola chiave scritta con altre maiuscole impediva di leggere tutto lo schema. */
+    @Test
+    void ilRiferimentoTrovaLaTabellaAncheConMaiuscoleDiverse() throws Exception {
+        try (Connection c = DriverManager.getConnection("jdbc:sqlite:" + dir.resolve("maiuscole.db"));
+                Statement st = c.createStatement()) {
+            st.execute("CREATE TABLE Clienti (cod INT, paese TEXT, PRIMARY KEY (cod, paese))");
+            st.execute("CREATE TABLE ordini (a INT, b TEXT, FOREIGN KEY (a, b) REFERENCES clienti)");
+            for (ForeignKeyDef fk : keys(c, "ordini")) {
+                assertEquals("Clienti", fk.refTable());
+                assertEquals(List.of("cod", "paese"), fk.refColumns());
+            }
+        }
+    }
+
+    @Test
+    void unRiferimentoAUnaTabellaCheNonCENonFermaLaLettura() throws Exception {
+        try (Connection c = DriverManager.getConnection("jdbc:sqlite:" + dir.resolve("manca.db"));
+                Statement st = c.createStatement()) {
+            st.execute("CREATE TABLE senza_chiave (a INT)");
+            st.execute("CREATE TABLE ordini (a INT REFERENCES mai_creata, b INT REFERENCES senza_chiave)");
+            for (ForeignKeyDef fk : keys(c, "ordini")) {
+                assertEquals(List.of(), fk.refColumns());
+                assertEquals(1, fk.columns().size());
+            }
+            String ddl = new SqlitePlugin().createTableSql(new SqlitePlugin().schemaModel(c, null, null).getFirst());
+            assertTrue(ddl.contains("REFERENCES \"mai_creata\"") && !ddl.contains("()"), ddl);
+        }
+    }
+
+    /** Il nome della prima chiave finiva sulla seconda, che non ne aveva. */
+    @Test
+    void ogniNomeStaSullaSuaChiaveAncheSeAltreNonNeHanno() throws Exception {
+        try (Connection c = DriverManager.getConnection("jdbc:sqlite:" + dir.resolve("nomi.db"));
+                Statement st = c.createStatement()) {
+            st.execute("CREATE TABLE sedi (id INTEGER PRIMARY KEY)");
+            st.execute("""
+                    CREATE TABLE ordini (
+                        id INTEGER PRIMARY KEY, -- CONSTRAINT falsa FOREIGN KEY (id) REFERENCES sedi
+                        a INT CONSTRAINT in_linea REFERENCES sedi (id),
+                        b INT CONSTRAINT obbligatoria NOT NULL REFERENCES sedi (id),
+                        c INT, d INT, e INT,
+                        nota TEXT DEFAULT 'REFERENCES',
+                        CONSTRAINT fk_c FOREIGN KEY (c) REFERENCES sedi (id),
+                        FOREIGN KEY (d) REFERENCES sedi (id),
+                        CONSTRAINT "fk ""e"" 1" FOREIGN KEY (e) REFERENCES sedi (id)
+                    )""");
+            st.execute("ALTER TABLE ordini ADD COLUMN f INT REFERENCES sedi (id)");
+            assertEquals(List.of("a=in_linea", "b=", "c=fk_c", "d=", "e=fk \"e\" 1", "f="), keys(c, "ordini").stream()
+                    .map(k -> k.columns().getFirst() + "=" + k.name()).sorted().toList());
+        }
+    }
+
+    /** Le chiavi esterne come le danno le due letture: la tabella da sola e lo schema intero. */
+    private static List<ForeignKeyDef> keys(Connection c, String table) throws Exception {
+        SqlitePlugin plugin = new SqlitePlugin();
+        List<ForeignKeyDef> alone = plugin.tableInfo(c, new MetaNode(deer.client.db.MetaKind.TABLE, table, null, null,
+                null, null, "", false)).foreignKeys();
+        assertEquals(plugin.schemaModel(c, null, null).stream().filter(t -> t.table().name().equals(table)).findFirst()
+                .orElseThrow().foreignKeys(), alone);
+        assertTrue(!alone.isEmpty());
+        return alone;
     }
 }

@@ -28,7 +28,9 @@ import javafx.stage.Stage;
  */
 public final class DetachableTabs {
     private final TabPane pane;
-    private final Map<Tab, Stage> detached = new IdentityHashMap<>();
+    private final Map<Tab, Detached> detached = new IdentityHashMap<>();
+
+    private record Detached(Stage stage, Node content) {}
 
     DetachableTabs(TabPane pane) {
         this.pane = pane;
@@ -56,9 +58,9 @@ public final class DetachableTabs {
         menu.setOnShowing(e -> toggle.setText(isDetached(tab) ? I18n.t("exec.reattach") : I18n.t("exec.detach")));
         tab.setContextMenu(menu);
         tab.addEventHandler(Tab.CLOSED_EVENT, e -> {
-            Stage stage = detached.remove(tab);
-            if (stage != null) {
-                stage.close();
+            Detached window = detached.remove(tab);
+            if (window != null) {
+                window.stage().close();
             }
         });
     }
@@ -66,6 +68,12 @@ public final class DetachableTabs {
     /** @return vero se il contenuto della scheda è in una finestra */
     public boolean isDetached(Tab tab) {
         return detached.containsKey(tab);
+    }
+
+    /** Il contenuto della scheda, anche quando si trova nella finestra staccata. */
+    Node contentOf(Tab tab) {
+        Detached window = detached.get(tab);
+        return window == null ? tab.getContent() : window.content();
     }
 
     /** @return le schede staccate */
@@ -102,15 +110,15 @@ public final class DetachableTabs {
                 tab.setContent(content);
             }
         });
-        detached.put(tab, stage);
+        detached.put(tab, new Detached(stage, content));
         stage.show();
     }
 
     /** Rimette il contenuto nella scheda e chiude la finestra. */
     public void reattach(Tab tab) {
-        Stage stage = detached.get(tab);
-        if (stage != null) {
-            stage.hide();
+        Detached window = detached.get(tab);
+        if (window != null) {
+            window.stage().hide();
         }
         if (pane.getTabs().contains(tab)) {
             pane.getSelectionModel().select(tab);

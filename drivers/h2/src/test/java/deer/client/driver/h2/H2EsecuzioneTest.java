@@ -2,6 +2,7 @@ package deer.client.driver.h2;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 
 import deer.client.core.ConnectionProfile;
 import deer.client.core.Environment;
@@ -14,6 +15,7 @@ import deer.client.engine.DatabaseSession;
 import deer.client.engine.ExecutionEstimates;
 import deer.client.engine.ExecutionOptions;
 import deer.client.engine.PluginRegistry;
+import deer.client.engine.ValueFormatter;
 import java.nio.file.Path;
 import java.util.Map;
 import java.util.OptionalLong;
@@ -53,6 +55,17 @@ class H2EsecuzioneTest {
             var r = (ExecutionResult.Rows) s.execute(limited, ExecutionOptions.DEFAULT).join();
             assertEquals(7, r.rows().size());
             assertFalse(s.plugin().transactionalDdl());
+        }
+    }
+
+    @Test
+    void ilDocumentoJsonELaColonnaBinariaConservanoIlProprioTipo(@TempDir Path dir) throws Exception {
+        try (DatabaseSession s = open(dir)) {
+            var result = (ExecutionResult.Rows) s.execute("SELECT JSON '{\"k\":\"é\"}', X'7B7D'",
+                    ExecutionOptions.DEFAULT).join();
+            var row = result.rows().getFirst();
+            assertEquals("{\"k\":\"é\"}", row.get(0));
+            assertInstanceOf(ValueFormatter.Binary.class, row.get(1));
         }
     }
 }

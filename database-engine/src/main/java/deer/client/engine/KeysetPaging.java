@@ -6,11 +6,13 @@ import deer.client.db.ColumnInfo;
 import deer.client.db.DatabaseException;
 import deer.client.db.DatabasePlugin;
 import deer.client.db.ExplainedDatabaseException;
+import deer.client.db.ExecutionResult;
 import deer.client.db.MetaKind;
 import deer.client.db.MetaNode;
 import deer.client.db.TableInfo;
 import java.sql.Types;
 import java.util.ArrayList;
+import java.util.BitSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
@@ -105,7 +107,8 @@ public record KeysetPaging(DatabasePlugin plugin, MetaNode table, String where, 
      * in più dice se ce ne sono altre.
      */
     public BoundStatement first(int pageSize) {
-        return new BoundStatement(plugin.dataQuery(table, where, orderBy(), Math.max(1, pageSize) + 1), List.of());
+        String filter = plugin.escapeJdbcOperators(where);
+        return new BoundStatement(plugin.dataQuery(table, filter, orderBy(), Math.max(1, pageSize) + 1), List.of());
     }
 
     /**
@@ -123,7 +126,10 @@ public record KeysetPaging(DatabasePlugin plugin, MetaNode table, String where, 
             if (index < 0 || index >= last.size()) {
                 throw new ExplainedDatabaseException(Explanation.of(EngineProblem.KEYSET_NOT_IN_RESULT, column.name()));
             }
-            Object value = DataEditor.bindable(last.get(index), column, plugin);
+            Object read = last.get(index);
+            // Con i tipi per valore, il testo intero letto fa da chiave anche in una colonna numerica.
+            Object value = plugin.typesValues() && read instanceof String && !ValueFormatter.isPreview(read)
+                    ? read : DataEditor.bindable(read, column, plugin);
             if (value == null || value instanceof BoundStatement.Typed t && t.value() == null) {
                 throw new ExplainedDatabaseException(Explanation.of(EngineProblem.KEYSET_EMPTY, column.name()));
             }
@@ -143,9 +149,25 @@ public record KeysetPaging(DatabasePlugin plugin, MetaNode table, String where, 
             alternatives.add(parts.size() == 1 ? parts.getFirst() : "(" + String.join(" AND ", parts) + ")");
         }
         String after = String.join(" OR ", alternatives);
-        String user = stripWhere(where);
-        String condition = user.isEmpty() ? after : "(" + user + ")\nAND (" + after + ")";
+        String user = plugin.escapeJdbcOperators(stripWhere(where));
+        // Chiude la parentesi su una riga nuova per tenerla fuori da un eventuale commento finale.
+        String condition = user.isEmpty() ? after : "(" + user + "\n)\nAND (" + after + ")";
         return new BoundStatement(plugin.dataQuery(table, condition, orderBy(), Math.max(1, pageSize) + 1), params);
+    }
+
+    /** Una pagina e l'ultima riga con la chiave intera, se c'è ancora una pagina. */
+    public record Page(ExecutionResult.Rows rows, List<Object> last) {}
+
+    /** Le colonne da leggere intere nell'ultima riga della pagina. */
+    BitSet keyIndexes(List<ColumnInfo> columns) {
+        BitSet indexes = new BitSet(columns.size());
+        for (ColumnDef column : key) {
+            int index = indexOf(columns, column.name());
+            if (index >= 0) {
+                indexes.set(index);
+            }
+        }
+        return indexes;
     }
 
     private static int indexOf(List<ColumnInfo> columns, String name) {

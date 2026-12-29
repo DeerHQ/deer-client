@@ -1,6 +1,7 @@
 package deer.client.app.tools;
 
 import deer.client.app.AppContext;
+import deer.client.app.DriverDownloadDialog;
 import deer.client.app.Fx;
 import deer.client.app.I18n;
 import deer.client.app.PluginNames;
@@ -163,9 +164,8 @@ public final class DriverManagerDialog {
 
     private void download() {
         Row r = table.getSelectionModel().getSelectedItem();
-        if (r == null || !Fx.confirm(I18n.t("tools.drivers.title"), I18n.t("tools.drivers.consent",
-                PluginNames.of(r.plugin()), r.artifact().coordinates(), r.artifact().license(),
-                r.artifact().licenseUrl()))) {
+        if (r == null || !Fx.confirm(I18n.t("tools.drivers.title"),
+                DriverDownloadDialog.consentText(r.plugin(), r.artifact()))) {
             return;
         }
         download.disableProperty().unbind();

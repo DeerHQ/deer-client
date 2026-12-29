@@ -25,6 +25,7 @@ import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -53,6 +54,7 @@ class ChiusuraForzataTest {
     private final AtomicInteger reopened = new AtomicInteger();
     /** Quante riaperture devono ancora fallire. */
     private final AtomicInteger failingOpens = new AtomicInteger();
+    private final AtomicBoolean loseNextResponse = new AtomicBoolean();
     private volatile CountDownLatch started = new CountDownLatch(1);
 
     @BeforeEach
@@ -114,7 +116,11 @@ class ChiusuraForzataTest {
                             }
                             throw new SQLNonTransientConnectionException("connessione chiusa", "08006");
                         }
-                        return method.invoke(real, args);
+                        Object result = method.invoke(real, args);
+                        if (method.getName().equals("execute") && loseNextResponse.getAndSet(false)) {
+                            throw new SQLNonTransientConnectionException("risposta persa", "08006");
+                        }
+                        return result;
                     } catch (InvocationTargetException e) {
                         throw e.getCause();
                     }
@@ -190,6 +196,28 @@ class ChiusuraForzataTest {
             assertEquals(1, reopened.get(), "una sola connessione nuova");
             assertEquals(1L, one(s), "la sessione risponde sulla connessione nuova");
             assertEquals(1, reopened.get());
+        }
+    }
+
+    @Test
+    void unaSelectConRispostaPersaFaAvanzareLaSequenzaUnaSolaVolta() throws Exception {
+        String sql = "SELECT NEXT VALUE FOR risposta_persa";
+        try (Statement st = keeper.createStatement(); DatabaseSession s = session(true, true)) {
+            AtomicInteger lost = new AtomicInteger();
+            s.onConnectionLost(ignored -> lost.incrementAndGet());
+            st.execute("CREATE SEQUENCE risposta_persa");
+            assertEquals(1L, one(s));
+            loseNextResponse.set(true);
+
+            DatabaseException error = failure(s.execute(sql, ExecutionOptions.DEFAULT));
+            assertTrue(error.getMessage().contains("esito è incerto"), error.getMessage());
+            try (var rs = st.executeQuery(sql)) {
+                assertTrue(rs.next());
+                assertEquals(2L, rs.getLong(1));
+            }
+            assertEquals(1, reopened.get());
+            assertEquals(1L, one(s));
+            assertEquals(0, lost.get());
         }
     }
 

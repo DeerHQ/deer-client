@@ -69,6 +69,21 @@ class SqlAnalyzerTest {
     // --- Istruzione, tipo e tabelle -----------------------------------------------------------
 
     @Test
+    void dopoUnaFaccinaLePosizioniRestanoQuelleDelTesto() {
+        String sql = "SELECT '😀' AS \"😀\", v.buono FROM viste v WHERE v.x = 1 1";
+        for (SqlFlavor flavor : List.of(SqlFlavor.SQLITE, SqlFlavor.POSTGRESQL, SqlFlavor.ORACLE)) {
+            SqlAnalysis a = at(flavor, sql + "|");
+            assertEquals(sql.substring(0, sql.length() - 2), a.statement().text());
+            assertEquals(sql.indexOf("viste"), a.tables().getFirst().start());
+            assertEquals(sql.lastIndexOf('1'), a.errors().getFirst().offset());
+            ScriptFacts facts = SqlAnalyzer.forFlavor(flavor).facts(sql);
+            assertEquals(sql.lastIndexOf('1'), facts.errors().getFirst().offset());
+            assertEquals(sql.indexOf("v.buono"), facts.statements().getFirst().columns().getFirst().start());
+        }
+        assertEquals(List.of(), at(SqlFlavor.SQLITE, "select città😀 from t|").errors());
+    }
+
+    @Test
     void trovaLIstruzioneSottoIlCursoreEIlSuoTipo() {
         SqlAnalysis a = at(SqlFlavor.POSTGRESQL, "select 1;\nupdate ordini set totale = 0 where id = |1;\nselect 2");
         assertEquals("update ordini set totale = 0 where id = 1", a.statement().text());
@@ -203,6 +218,18 @@ class SqlAnalyzerTest {
     // --- Un dialetto alla volta -------------------------------------------------------------------
 
     @Test
+    void ilPuntoInterrogativoDiJsonbSiDistingueDalParametro() {
+        SqlFlavor pg = SqlFlavor.POSTGRESQL;
+        for (String sql : List.of("SELECT '{\"k\":1}'::jsonb ? 'k' AS presente", "SELECT * FROM t WHERE dati ? ? AND id = ?",
+                "SELECT ? AS uno, ?::int FROM t LIMIT ? OFFSET ?", "SELECT * FROM t WHERE a = ? OR (b -> 'x') ? 'y'")) {
+            assertEquals(List.of(), at(pg, sql + "|").errors(), sql);
+            assertEquals(List.of(), SqlAnalyzer.forFlavor(pg).facts(sql).errors(), sql);
+        }
+        assertFalse(at(pg, "SELECT a $1 b FROM t|").errors().isEmpty());
+        assertEquals(Kind.COLUMN, context(pg, "select * from t where dati ? |").kind());
+    }
+
+    @Test
     void ilCorpusDelDialettoConDollariSiAnalizzaSenzaErrori() throws IOException {
         corpusSenzaErrori(SqlFlavor.POSTGRESQL, "postgresql", 25);
     }
@@ -218,6 +245,39 @@ class SqlAnalyzerTest {
     }
 
     @Test
+    void inPostgresqlLaBarraInversaProteggeLApostrofoSoloNelleStringheE() {
+        SqlFlavor pg = SqlFlavor.POSTGRESQL;
+        for (String sql : List.of("SELECT E'In centro c\\'è un locale; a destra' AS posto",
+                "SELECT e'a\\'', 'b' AS due", "SELECT E'a\\\\' AS barra", "SELECT E'c''è' AS doppio",
+                "SELECT 'a\\' AS semplice")) {
+            assertEquals(List.of(), at(pg, sql + " |").errors(), sql);
+            assertEquals(List.of(), SqlAnalyzer.forFlavor(pg).facts(sql).errors(), sql);
+        }
+        assertEquals(Kind.NONE, context(pg, "select E'c\\'è |' from t").kind());
+        assertEquals(Kind.COLUMN, context(pg, "select E'c\\'è', | from t").kind());
+    }
+
+    @Test
+    void postgresqlUnisceLeStringheSuRigheDiverseEAccettaUnicodeEOrdinality() {
+        SqlFlavor pg = SqlFlavor.POSTGRESQL;
+        for (String sql : List.of("SELECT 'uno'\n'due' AS frase", "SELECT 'uno' -- nota\r\n  'due'\n'tre' AS frase",
+                "SELECT E'c\\'è'\n'l\\'altro' AS frase", "SELECT ''\n'' AS vuota, 'a''\n' AS una",
+                "select U&'caff\\00E8' as citta, B'0101'::int as cifra, 1::integer as valore",
+                "select U&'d!0061' UESCAPE '!' as citta",
+                "SELECT * FROM unnest(ARRAY[2,3]) WITH ORDINALITY AS p(n,ord)",
+                "SELECT ordinality FROM unnest(ARRAY[2,3]) WITH ORDINALITY",
+                "SELECT u & 'x' AS e FROM t")) {
+            assertEquals(List.of(), at(pg, sql + " |").errors(), sql);
+            assertEquals(List.of(), SqlAnalyzer.forFlavor(pg).facts(sql).errors(), sql);
+        }
+        // Sulla stessa riga PostgreSQL non le unisce.
+        assertFalse(at(pg, "SELECT 'uno' 'due' AS frase|").errors().isEmpty());
+        assertEquals(List.of("p"), innermost(context(pg, "select | from unnest(a) with ordinality as p(n, ord)")));
+        assertEquals(List.of(), SqlAnalyzer.forFlavor(pg).facts("select U&'a' from t").statements().getFirst()
+                .columns());
+    }
+
+    @Test
     void conIDollariCastReturningEOnConflict() {
         SqlFlavor pg = SqlFlavor.POSTGRESQL;
         assertEquals(List.of("t"), innermost(context(pg, "select a::text, b::numeric(10, 2)[] from t where |")));
@@ -226,6 +286,22 @@ class SqlAnalyzerTest {
         assertEquals(Kind.COLUMN, context(pg, "select * from t where a ilike '%x' and |").kind());
         assertEquals(Kind.COLUMN, context(pg, "select array[1, 2], a[1], | from t").kind());
         assertEquals(Kind.COLUMN, context(pg, "do $$ begin end $$; select | from t").kind());
+    }
+
+    @Test
+    void oracleAccettaGliIntervalliConLUnita() {
+        SqlFlavor ora = SqlFlavor.ORACLE;
+        for (String sql : List.of("SELECT INTERVAL '3 01:04:30.654327' DAY TO SECOND FROM dual",
+                "SELECT INTERVAL '3 01:04:30.654' DAY(2) TO SECOND(3) AS durata FROM dual",
+                "SELECT INTERVAL '1-2' YEAR TO MONTH durata, INTERVAL '30.5' SECOND(2, 1) FROM dual",
+                "UPDATE prove SET durata = INTERVAL '3 01:04:30' DAY TO SECOND WHERE id = 1",
+                "UPDATE prove SET durata = INTERVAL '3' DAY",
+                "SELECT * FROM t WHERE quando > SYSDATE - INTERVAL '3' DAY AND interval IS NULL",
+                "SELECT DATE '2026-01-01' giorno, interval FROM dual")) {
+            assertEquals(List.of(), at(ora, sql + " |").errors(), sql);
+            assertEquals(List.of(), SqlAnalyzer.forFlavor(ora).facts(sql).errors(), sql);
+        }
+        assertEquals(List.of("t"), innermost(context(ora, "select interval '3' day to second, | from t")));
     }
 
     @Test
@@ -258,6 +334,27 @@ class SqlAnalyzerTest {
                 /""")));
         CompletionContext keywords = context(ora, "BEGIN\n  NULL;\n|");
         assertTrue(keywords.keywords().containsAll(List.of("END", "IF", "EXCEPTION")), keywords.keywords().toString());
+    }
+
+    /** L'istruzione intera non ha errori di sintassi, né con il cursore in fondo né sull'intero script. */
+    private static void senzaErrori(SqlFlavor flavor, String sql) {
+        assertEquals(List.of(), at(flavor, sql + "|").errors(), sql);
+        assertEquals(List.of(), SqlAnalyzer.forFlavor(flavor).facts(sql).errors(), sql);
+    }
+
+    @Test
+    void sqliteAccettaLeCifreSeparateDaUnTrattinoBasso() {
+        senzaErrori(SqlFlavor.SQLITE, "SELECT 1_000_000 AS totale, 1_0.2_5e1_0 AS reale, .5_0, 0xff_ff AS base");
+        assertFalse(at(SqlFlavor.SQLITE, "SELECT 1__0 AS totale|").errors().isEmpty());
+        assertFalse(at(SqlFlavor.SQLITE, "SELECT 1_ AS totale|").errors().isEmpty());
+    }
+
+    @Test
+    void sqliteAccettaINumeriEsadecimaliEGliOperatoriJson() {
+        senzaErrori(SqlFlavor.SQLITE, "SELECT 0x7f AS numero, 0XFF, -0x1");
+        senzaErrori(SqlFlavor.SQLITE, "SELECT '{\"x\":[3,4]}' -> 'x' ->> 0 AS primo");
+        senzaErrori(SqlFlavor.SQLITE, "SELECT * FROM t WHERE dati->>'$.nome' = 'x' AND a->-1 IS NOT NULL -- >");
+        assertEquals(List.of("t"), innermost(context(SqlFlavor.SQLITE, "select * from t where dati -> |")));
     }
 
     @Test

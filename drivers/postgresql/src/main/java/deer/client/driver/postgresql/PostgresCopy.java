@@ -133,11 +133,11 @@ final class PostgresCopy implements BulkInsert {
     }
 
     @Override
-    public void finish() throws SQLException {
+    public long finish() throws SQLException {
         if (text.length() > 0) {
             send();
         }
-        call(driver.end(), copy);
+        return (Long) call(driver.end(), copy);
     }
 
     @Override

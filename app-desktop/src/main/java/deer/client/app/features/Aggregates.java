@@ -1,9 +1,9 @@
 package deer.client.app.features;
 
 import deer.client.app.widgets.ValueFormats;
+import deer.client.engine.ValueFormatter;
 import java.math.BigDecimal;
 import java.math.BigInteger;
-import java.math.MathContext;
 import java.math.RoundingMode;
 import java.nio.ByteBuffer;
 import java.time.Instant;
@@ -38,7 +38,7 @@ public final class Aggregates {
      * @param nulls quanti NULL
      * @param distinct quanti valori distinti, NULL esclusi
      * @param sum la somma, se tutti i valori non nulli sono numeri (e ce n'è almeno uno)
-     * @param average la media dei valori non nulli, alle stesse condizioni
+     * @param average la media dei valori non nulli, alle stesse condizioni, con al più dieci decimali o dieci cifre
      * @param min il minimo dei valori non nulli, se ce ne sono
      * @param max il massimo dei valori non nulli, se ce ne sono
      */
@@ -64,7 +64,7 @@ public final class Aggregates {
                 nulls++;
                 continue;
             }
-            distinct.add(v instanceof byte[] b ? ByteBuffer.wrap(b) : v);
+            distinct.add(identity(v));
             BigDecimal n = allNumeric ? toDecimal(v) : null;
             if (n == null) {
                 allNumeric = false;
@@ -97,10 +97,39 @@ public final class Aggregates {
             }
         }
         Optional<BigDecimal> total = numeric ? Optional.of(sum) : Optional.empty();
-        Optional<BigDecimal> average = numeric ? Optional.of(sum.divide(BigDecimal.valueOf(numbers),
-                MathContext.DECIMAL128)) : Optional.empty();
+        Optional<BigDecimal> average = numeric ? Optional.of(average(sum, numbers)) : Optional.empty();
         return new Result(values.size(), nulls, distinct.size(), total, average, Optional.ofNullable(min),
                 Optional.ofNullable(max));
+    }
+
+    /** Ciò che fa uguali due valori, come per {@code COUNT(DISTINCT)}: il numero, non il suo tipo; i byte, non l'array. */
+    private static Object identity(Object v) {
+        BigDecimal n = toDecimal(v);
+        if (n != null) {
+            return n.stripTrailingZeros();
+        }
+        return switch (v) {
+            case byte[] b -> ByteBuffer.wrap(b);
+            // Di un binario letto in parte non si sa se il resto è uguale.
+            case ValueFormatter.Binary b when b.head().length == b.length() -> ByteBuffer.wrap(b.head());
+            default -> v;
+        };
+    }
+
+    /** Divide arrotondando una volta sola alla scala della media mostrata. */
+    private static BigDecimal average(BigDecimal sum, long numbers) {
+        BigDecimal divisor = BigDecimal.valueOf(numbers);
+        BigDecimal magnitude = sum.abs();
+        int scale = AVERAGE_SCALE;
+        if (magnitude.signum() != 0 && magnitude.compareTo(divisor.movePointLeft(AVERAGE_SCALE)) < 0) {
+            // Le cifre di somma e divisore danno l'esponente del quoziente o quello immediatamente sopra.
+            int exponent = magnitude.precision() - magnitude.scale() - divisor.precision();
+            if (magnitude.compareTo(divisor.scaleByPowerOfTen(exponent)) < 0) {
+                exponent--;
+            }
+            scale += -exponent - 1;
+        }
+        return sum.divide(divisor, scale, RoundingMode.HALF_EVEN);
     }
 
     /** Il numero come {@link BigDecimal}, o {@code null} se non è un numero finito. */
@@ -179,15 +208,14 @@ public final class Aggregates {
 
     /**
      * Il testo di un valore del risultato: i numeri per esteso e senza zeri
-     * inutili (la media al più con dieci decimali), gli altri come nella griglia.
+     * inutili, gli altri come nella griglia.
      */
     public static String format(Object value) {
         if (value == null) {
             return "";
         }
         if (value instanceof BigDecimal d) {
-            BigDecimal r = d.scale() > AVERAGE_SCALE ? d.setScale(AVERAGE_SCALE, RoundingMode.HALF_EVEN) : d;
-            r = r.stripTrailingZeros();
+            BigDecimal r = d.stripTrailingZeros();
             return (r.scale() < 0 ? r.setScale(0) : r).toPlainString();
         }
         return text(value);

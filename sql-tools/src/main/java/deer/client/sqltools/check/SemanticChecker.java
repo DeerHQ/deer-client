@@ -4,6 +4,7 @@ import deer.client.sql.ScriptFacts;
 import deer.client.sql.ScriptFacts.ColumnUse;
 import deer.client.sql.ScriptFacts.NameScope;
 import deer.client.sql.ScriptFacts.StatementFacts;
+import deer.client.sql.SqlFlavor;
 import deer.client.sql.SqlSyntaxError;
 import deer.client.sql.TableReference;
 import deer.client.sqltools.CatalogView;
@@ -39,6 +40,8 @@ public final class SemanticChecker {
 
     private final CatalogView catalog;
     private final Predicate<String> implicitName;
+    /** Il nome di una tabella, da solo, è la sua riga intera: {@code to_json(t)}. */
+    private final boolean wholeRows;
 
     /**
      * @param catalog il catalogo, con ciò che è già caricato
@@ -46,6 +49,17 @@ public final class SemanticChecker {
      *     sistema, pseudo-colonne): non si segnalano mai
      */
     public SemanticChecker(CatalogView catalog, Predicate<String> implicitName) {
+        this(catalog, implicitName, SqlFlavor.STANDARD);
+    }
+
+    /**
+     * @param catalog il catalogo, con ciò che è già caricato
+     * @param implicitName vero per i nomi che il motore conosce senza catalogo
+     * @param flavor il dialetto: in quello di PostgreSQL e DuckDB il nome o l'alias di una
+     *     tabella vale come riga intera
+     */
+    public SemanticChecker(CatalogView catalog, Predicate<String> implicitName, SqlFlavor flavor) {
+        this.wholeRows = SqlFlavor.POSTGRESQL.equals(flavor);
         this.catalog = catalog == null ? CatalogView.EMPTY : catalog;
         this.implicitName = implicitName == null ? n -> false : implicitName;
     }
@@ -69,7 +83,7 @@ public final class SemanticChecker {
             }
             for (TableReference t : s.tables()) {
                 if (t.kind() == TableReference.Kind.TABLE && !ctes.contains(t.name()) && unknownTable(t)) {
-                    out.add(new Diagnostic(t.start(), t.start() + nameLength(script, t), Severity.ERROR,
+                    out.add(new Diagnostic(t.start(), Math.min(t.nameEnd(), script.length()), Severity.ERROR,
                             Diagnostic.UNKNOWN_TABLE, List.of(qualified(t))));
                 }
             }
@@ -107,15 +121,6 @@ public final class SemanticChecker {
                 }
             }
         }
-    }
-
-    private static int nameLength(String script, TableReference t) {
-        // Il nome con lo schema, senza l'alias: fino al primo spazio dopo l'inizio.
-        int end = t.start();
-        while (end < Math.min(t.end(), script.length()) && !Character.isWhitespace(script.charAt(end))) {
-            end++;
-        }
-        return Math.max(1, end - t.start());
     }
 
     private static String qualified(TableReference t) {
@@ -228,7 +233,8 @@ public final class SemanticChecker {
                 return Optional.of(new Diagnostic(use.start(), use.end(), Severity.ERROR, Diagnostic.AMBIGUOUS_COLUMN,
                         List.of(name, String.join(", ", where))));
             }
-            if (!matches.isEmpty() || open) {
+            if (!matches.isEmpty() || open
+                    || wholeRows && scope.sources().stream().anyMatch(s -> name.equalsIgnoreCase(s.visibleName()))) {
                 return Optional.empty();
             }
         }

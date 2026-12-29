@@ -4,6 +4,7 @@ import deer.client.app.I18n;
 import deer.client.engine.DataEditor;
 import java.math.BigDecimal;
 import java.math.MathContext;
+import java.math.RoundingMode;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.regex.PatternSyntaxException;
@@ -58,6 +59,9 @@ public record BulkEdit(Kind kind, String text, String replacement, boolean regex
             return symbol;
         }
     }
+
+    /** Cifre fino alle quali un quoziente si tiene com'è: quelle di un {@code DECIMAL} lungo. */
+    private static final int EXACT_DIGITS = 38;
 
     /**
      * L'esito su una cella.
@@ -176,9 +180,27 @@ public record BulkEdit(Kind kind, String text, String replacement, boolean regex
             case ADD -> v.add(operand);
             case SUBTRACT -> v.subtract(operand);
             case MULTIPLY -> v.multiply(operand);
-            case DIVIDE -> v.divide(operand, MathContext.DECIMAL64);
+            case DIVIDE -> quotient(v, operand);
         };
         return r.stripTrailingZeros().toPlainString();
+    }
+
+    /**
+     * Il quoziente esatto se sta in {@link #EXACT_DIGITS} cifre. Se no è arrotondato, a 16 cifre o a quelle della
+     * parte intera più sei decimali: le unità di un intero lungo non si perdono mai.
+     */
+    private static BigDecimal quotient(BigDecimal v, BigDecimal operand) {
+        int whole = v.precision() - v.scale() - (operand.precision() - operand.scale()) + 1;
+        int rounded = Math.max(MathContext.DECIMAL64.getPrecision(), whole + 6);
+        try {
+            BigDecimal exact = v.divide(operand).stripTrailingZeros();
+            if (exact.precision() <= Math.max(EXACT_DIGITS, rounded)) {
+                return exact;
+            }
+        } catch (ArithmeticException e) {
+            // Un quoziente periodico non ha una forma esatta.
+        }
+        return v.divide(operand, new MathContext(rounded, RoundingMode.HALF_EVEN));
     }
 
     /** Come mostrare la modifica in breve, nella conferma. */

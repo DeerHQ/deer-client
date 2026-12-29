@@ -43,10 +43,13 @@ public final class TraceSupport {
      */
     public record Document(int format, List<String> enabled, boolean toFile) {}
 
+    /** Aggiornamenti in memoria. Gli eventi e lo svuotamento arrivano in ordine e non devono attendere il disco. */
+    record Listener(Consumer<TraceEvent> event, Runnable cleared, Runnable settingsChanged) {}
+
     private final JsonFileStore<Document> file;
     private final Path logs;
     private final Deque<TraceEvent> events = new ArrayDeque<>();
-    private final List<Consumer<TraceEvent>> listeners = new CopyOnWriteArrayList<>();
+    private final List<Listener> listeners = new CopyOnWriteArrayList<>();
     private volatile Document settings;
     /** Tiene insieme lettura e cambio di {@link #settings}; non si tiene mai durante un accesso al disco. */
     private final Object choice = new Object();
@@ -85,11 +88,11 @@ public final class TraceSupport {
             while (events.size() > KEEP) {
                 events.removeFirst();
             }
+            listeners.forEach(l -> l.event().accept(e));
         }
         if (settings.toFile()) {
             write(profile, e);
         }
-        listeners.forEach(l -> l.accept(e));
     }
 
     private synchronized void write(ConnectionProfile profile, TraceEvent e) {
@@ -137,6 +140,7 @@ public final class TraceSupport {
      * {@link #store}, fuori dal thread JavaFX.
      */
     Document choose(String profileId, boolean on) {
+        Document updated;
         synchronized (choice) {
             Set<String> next = new TreeSet<>(settings.enabled());
             if (on) {
@@ -144,17 +148,22 @@ public final class TraceSupport {
             } else {
                 next.remove(profileId);
             }
-            settings = new Document(1, List.copyOf(next), settings.toFile());
-            return settings;
+            updated = new Document(1, List.copyOf(next), settings.toFile());
+            settings = updated;
         }
+        listeners.forEach(l -> l.settingsChanged().run());
+        return updated;
     }
 
     /** Come {@link #setToFile}, senza toccare il disco. */
     Document chooseToFile(boolean on) {
+        Document updated;
         synchronized (choice) {
-            settings = new Document(1, settings.enabled(), on);
-            return settings;
+            updated = new Document(1, settings.enabled(), on);
+            settings = updated;
         }
+        listeners.forEach(l -> l.settingsChanged().run());
+        return updated;
     }
 
     TraceNotices errors() {
@@ -185,15 +194,19 @@ public final class TraceSupport {
     public void clear() {
         synchronized (events) {
             events.clear();
+            listeners.forEach(l -> l.cleared().run());
         }
     }
 
-    /** Riceve ogni evento nuovo, dal thread della connessione. */
-    public void addListener(Consumer<TraceEvent> listener) {
-        listeners.add(listener);
+    /** Registra il pannello e gli dà gli eventi già raccolti nello stesso turno. */
+    List<TraceEvent> addListener(Listener listener) {
+        synchronized (events) {
+            listeners.add(listener);
+            return List.copyOf(events);
+        }
     }
 
-    public void removeListener(Consumer<TraceEvent> listener) {
+    void removeListener(Listener listener) {
         listeners.remove(listener);
     }
 

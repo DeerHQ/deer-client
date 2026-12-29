@@ -188,13 +188,13 @@ final class PostgresGeneration {
     }
 
     private static TableInfo with(TableInfo t, Map<String, String> generations, Map<String, String> collations) {
-        List<ColumnDef> columns = t.columns().stream().map(c -> new ColumnDef(c.name(),
-                collated(c, collations.get(c.name())), c.jdbcType(), c.size(), c.scale(), c.nullable(),
-                c.defaultValue(), c.autoIncrement(), c.comment(), c.ordinal(), c.generated(),
-                generations.getOrDefault(c.name(), computed(c) ? formula(c) : "")))
+        List<ColumnDef> columns = t.columns().stream().map(PostgresPlugin::numericTypeForDdl)
+                .map(c -> new ColumnDef(c.name(), collated(c, collations.get(c.name())), c.jdbcType(), c.size(),
+                        c.scale(), c.nullable(), c.defaultValue(), c.autoIncrement(), c.comment(), c.ordinal(),
+                        c.generated(), generations.getOrDefault(c.name(), computed(c) ? formula(c) : "")))
                 .toList();
         return new TableInfo(t.table(), columns, t.primaryKey(), t.foreignKeys(), t.indexes(), t.comment(),
-                t.binaryTextOrder());
+                t.binaryTextOrder(), t.primaryKeyName());
     }
 
     /**
@@ -202,7 +202,7 @@ final class PostgresGeneration {
      * messa prima: {@link DdlWriter#typeOf} la aggiungerebbe in fondo.
      */
     private static String collated(ColumnDef c, String collation) {
-        String type = storedType(c.typeName());
+        String type = storedType(c);
         if (collation == null) {
             return type;
         }
@@ -210,12 +210,21 @@ final class PostgresGeneration {
                 false, "", c.ordinal())) + " COLLATE " + collation;
     }
 
-    /** pgJDBC chiama {@code serial} ogni intero con un {@code nextval}, anche di una sequenza condivisa. */
-    private static String storedType(String type) {
+    /** Il tipo memorizzato, con i parametri che pgJDBC riporta a parte. */
+    private static String storedType(ColumnDef column) {
+        String type = column.typeName();
         return switch (type) {
+            // pgJDBC chiama serial ogni intero con un nextval, anche di una sequenza condivisa.
             case "smallserial" -> "int2";
             case "serial" -> "int4";
             case "bigserial" -> "int8";
+            // Senza parametro PostgreSQL usa sei decimali, anche se (6) è dichiarato esplicitamente.
+            case "time", "timetz", "timestamp", "timestamptz" ->
+                    column.scale() >= 0 && column.scale() < 6 ? type + "(" + column.scale() + ")" : type;
+            case "bit" -> column.size() > 1 ? type + "(" + column.size() + ")" : type;
+            // Per varbit senza limite il driver restituisce Integer.MAX_VALUE.
+            case "varbit" -> column.size() > 0 && column.size() < Integer.MAX_VALUE
+                    ? type + "(" + column.size() + ")" : type;
             default -> type;
         };
     }

@@ -32,6 +32,7 @@ final class CatalogWalk {
 
         List<MetaNode> children(MetaNode parent) throws Exception;
 
+        /** Tabelle e viste di uno schema, con le colonne. */
         List<TableInfo> schemaModel(String catalog, String schema) throws Exception;
     }
 
@@ -130,7 +131,7 @@ final class CatalogWalk {
             for (MetaNode child : children(folder)) {
                 check();
                 if (query.wants(child.kind()) && pattern.matches(child.name())) {
-                    emit(child);
+                    emit(new SearchHit(profile, child));
                 }
             }
         }
@@ -141,8 +142,8 @@ final class CatalogWalk {
                 for (ColumnDef c : table.columns()) {
                     if (pattern.matches(c.name())) {
                         MetaNode t = table.table();
-                        emit(new MetaNode(MetaKind.COLUMN, c.name(), t.catalog(), t.schema(), t.name(), null,
-                                c.typeName(), true));
+                        emit(new SearchHit(profile, new MetaNode(MetaKind.COLUMN, c.name(), t.catalog(), t.schema(),
+                                t.name(), null, c.typeName(), true), t.kind()));
                     }
                 }
             }
@@ -155,8 +156,8 @@ final class CatalogWalk {
         return source.children(parent);
     }
 
-    private void emit(MetaNode node) {
-        if (!sink.accept(new SearchHit(profile, node))) {
+    private void emit(SearchHit hit) {
+        if (!sink.accept(hit)) {
             throw new Stop();
         }
     }

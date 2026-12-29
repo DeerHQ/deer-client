@@ -35,6 +35,18 @@ class ScritturaLogicaTest {
     }
 
     @Test
+    void leSelezioniSovrapposteSiSostituisconoConUnSoloCursore() {
+        String text = "SELECT 'banana' AS testo;";
+        var first = MultiEdit.apply(text, List.of(new Range(9, 12), new Range(11, 14)), MultiEdit.Op.TYPE,
+                List.of("X"));
+        String updated = applied(text, first);
+        assertEquals("SELECT 'bX' AS testo;", updated);
+        assertEquals(List.of(new Range(10, 10)), first.ranges());
+        var second = MultiEdit.apply(updated, first.ranges(), MultiEdit.Op.TYPE, List.of("Y"));
+        assertEquals("SELECT 'bXY' AS testo;", applied(updated, second));
+    }
+
+    @Test
     void cancellareConPiuCursoriESelezioni() {
         String text = "nome, nome, nome";
         List<Range> sel = List.of(new Range(0, 4), new Range(6, 10), new Range(12, 16));
@@ -78,6 +90,22 @@ class ScritturaLogicaTest {
         assertEquals(0, MultiEdit.nextOccurrence(text, "id", 10, List.of(new Range(4, 6), new Range(8, 10))));
         assertEquals(-1, MultiEdit.nextOccurrence(text, "id", 0,
                 List.of(new Range(0, 2), new Range(4, 6), new Range(8, 10))));
+    }
+
+    @Test
+    void incollareSuUnaSelezioneCheContieneGliAltriCursoriNonPerdeRighe() {
+        String text = "-- SELECT 11;\n-- SELECT 22;";
+        String clip = "SELECT 33;\nSELECT 44;";
+        Range all = new Range(0, text.length());
+        for (Range extra : List.of(new Range(3, 3), new Range(0, 0), new Range(text.length(), text.length()))) {
+            List<Range> ranges = MultiEdit.distinct(List.of(extra), all);
+            assertEquals(List.of(all), ranges);
+            var r = MultiEdit.apply(text, ranges, MultiEdit.Op.TYPE, MultiEdit.pasted(clip, ranges.size()));
+            assertEquals(List.of(new MultiEdit.Change(0, text.length(), clip)), r.changes());
+        }
+        // Selezioni vicine restano tutte.
+        assertEquals(2, MultiEdit.distinct(List.of(new Range(0, 2)), new Range(2, 4)).size());
+        assertEquals(2, MultiEdit.distinct(List.of(new Range(1, 1)), new Range(2, 2)).size());
     }
 
     @Test
@@ -217,12 +245,17 @@ class ScritturaLogicaTest {
     void gliSnippetSiEsportanoEReimportanoUnendoliPerNome(@TempDir Path dir) throws Exception {
         var a = new deer.client.app.features.SqlTemplate("sel", "Select", "SELECT ${1:c} FROM ${2:t}${0}");
         var b = new deer.client.app.features.SqlTemplate("ins", "", "INSERT INTO ${table} VALUES (${cursor})");
+        var empty = new deer.client.app.features.SqlTemplate("vuoto", "Descrizione caffè 😀", "");
+        var exported = List.of(a, b, empty);
         Path file = dir.resolve("snippet.json");
-        SnippetFiles.write(file, List.of(a, b));
-        assertEquals(List.of(a, b), SnippetFiles.read(file));
-        Files.writeString(dir.resolve("app.json"), "{\"format\":1,\"templates\":[{\"name\":\"SEL\",\"text\":\"SELECT 1\"}]}");
-        var merged = SnippetFiles.merge(List.of(a, b), SnippetFiles.read(dir.resolve("app.json")));
-        assertEquals(2, merged.size());
+        SnippetFiles.write(file, exported);
+        assertEquals(exported, SnippetFiles.read(file));
+        Path legacy = Files.writeString(dir.resolve("app.json"), """
+                {"format":1,"templates":[{"name":"SEL","text":"SELECT 1"},{"name":"manca"},
+                {"name":"nullo","text":null},{"name":"oggetto","text":{}}]}
+                """);
+        var merged = SnippetFiles.merge(exported, SnippetFiles.read(legacy));
+        assertEquals(3, merged.size());
         assertEquals("SELECT 1", merged.getFirst().text());
         Files.writeString(dir.resolve("rotto.json"), "{\"altro\":1}");
         org.junit.jupiter.api.Assertions.assertThrows(java.io.IOException.class,

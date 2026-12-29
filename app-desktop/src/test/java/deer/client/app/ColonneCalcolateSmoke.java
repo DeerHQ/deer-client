@@ -100,7 +100,9 @@ final class ColonneCalcolateSmoke {
             String insert = sql(view, SqlGenerator.Kind.INSERT);
             prova.check(insert.endsWith(values), where + ": " + insert);
             String copied = exported(view);
-            prova.check(copied.equals("INSERT INTO \"risultato\"" + values), where + ", copia: " + copied);
+            String target = view == data ? insert.substring(0, insert.length() - values.length())
+                    : "INSERT INTO \"risultato\"";
+            prova.check(copied.equals(target + values), where + ", copia: " + copied);
             String update = sql(view, SqlGenerator.Kind.UPDATE);
             prova.check(update.endsWith(" SET \"NOME\" = 'vite' WHERE \"ID\" = 1 AND \"NOME\" = 'vite';\n"),
                     where + ": " + update);
@@ -118,7 +120,9 @@ final class ColonneCalcolateSmoke {
                 : " SET \"id\" = 41, \"qta\" = 5 WHERE \"id\" = 41 AND \"qta\" = 5 AND \"doppio\" = 10;\n";
         prova.check(update.equals("UPDATE " + table + expected), where + ": " + update);
         String copied = exported(view);
-        prova.check(copied.equals("INSERT INTO \"risultato\" " + INSERT), where + ", copia: " + copied);
+        // Le righe di una tabella restano sue anche nell'export; una query non ha una tabella.
+        String target = table.equals(SqlGenerator.PLACEHOLDER_TABLE) ? "\"risultato\"" : table;
+        prova.check(copied.equals("INSERT INTO " + target + " " + INSERT), where + ", copia: " + copied);
     }
 
     private void joined() throws Exception {
@@ -131,7 +135,7 @@ final class ColonneCalcolateSmoke {
     }
 
     private static boolean known(ResultsView view) {
-        return view.exportOptions().computedColumns().in(view.columns()).isPresent();
+        return view.exportOptions(ExportFormat.SQL_INSERT).computedColumns().in(view.columns()).isPresent();
     }
 
     private static String sql(ResultsView view, SqlGenerator.Kind kind) throws Exception {
@@ -145,7 +149,7 @@ final class ColonneCalcolateSmoke {
     private static String exported(ResultsView view) throws Exception {
         return fx(() -> {
             ByteArrayOutputStream out = new ByteArrayOutputStream();
-            try (var writer = Exporters.open(ExportFormat.SQL_INSERT, out, view.exportOptions().withBom(false))) {
+            try (var writer = Exporters.open(ExportFormat.SQL_INSERT, out, view.exportOptions(ExportFormat.SQL_INSERT).withBom(false))) {
                 view.snapshotRows().writeTo(writer, () -> false);
             } catch (IOException e) {
                 throw new UncheckedIOException(e);

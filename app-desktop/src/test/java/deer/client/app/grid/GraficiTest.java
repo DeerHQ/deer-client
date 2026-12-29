@@ -164,4 +164,29 @@ class GraficiTest {
         assertNotNull(AnalysisValues.number("3.5"));
         assertNull(AnalysisValues.number(true));
     }
+
+    /** Due categorie con la stessa etichetta starebbero nello stesso posto dell'asse, e una coprirebbe l'altra. */
+    @Test
+    void ogniCategoriaHaUnEtichettaSua() {
+        String lungo = "x".repeat(90);
+        List<List<Object>> rows = List.of(Arrays.asList(null, 4), List.of("[NULL]", 6), List.of(lungo + "a", 1),
+                List.of(lungo + "b", 2));
+        String shortened = "x".repeat(79) + "…";
+        List<String> labels = List.of("\"[NULL]\"", shortened, shortened + " (2)", "[NULL]");
+        ChartModel.Categories local = ChartModel.categories(rows, 0, List.of(1), List.of("importo"), Aggregation.SUM, "");
+        assertEquals(labels, local.categories());
+        assertEquals(List.of(6.0, 1.0, 2.0, 4.0), local.series().getFirst().values());
+        ChartModel.Categories server = ChartModel.aggregated(rows, List.of("importo"));
+        assertEquals(List.of("[NULL]", "\"[NULL]\"", shortened, shortened + " (2)"), server.categories());
+        assertEquals(List.of(4.0, 6.0, 1.0, 2.0), server.series().getFirst().values());
+    }
+
+    /** Una torta non mostra un saldo negativo: il pannello deve sapere quante categorie mancano. */
+    @Test
+    void laTortaContaLeCategorieNegative() {
+        ChartModel.Categories c = ChartModel.aggregated(List.of(List.of("A", -5), List.of("B", 10), List.of("C", 0),
+                java.util.Arrays.asList("D", null)), List.of("importo"));
+        assertEquals(1, ChartModel.negatives(c));
+        assertEquals(List.of(new ChartModel.Slice("B", 10)), ChartModel.slices(c, 4, n -> "altre " + n));
+    }
 }

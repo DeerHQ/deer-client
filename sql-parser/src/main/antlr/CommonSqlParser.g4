@@ -576,7 +576,12 @@ functionArgs
 
 functionArg
     : identifier ARROW expr
+    | dialectFunctionArg
     | expr ((FROM | FOR | IN) expr)*
+    ;
+
+dialectFunctionArg
+    : DIALECT_NONE
     ;
 
 withinGroup

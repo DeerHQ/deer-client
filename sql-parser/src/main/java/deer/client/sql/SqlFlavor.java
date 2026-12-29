@@ -27,6 +27,11 @@ public record SqlFlavor(String name, boolean dollarQuotes, boolean slashTerminat
     public static final SqlFlavor SQLSERVER = new SqlFlavor("sqlserver", false, false, false, false, false, false,
             true, true);
 
+    /** Un savepoint può aprire una transazione anche se non ce n'è già una. */
+    public boolean savepointStartsTransaction() {
+        return SQLITE.name().equals(name);
+    }
+
     /** Un dialetto senza le parentesi quadre e i lotti di SQL Server. */
     public SqlFlavor(String name, boolean dollarQuotes, boolean slashTerminator, boolean backtickIdentifiers,
             boolean qQuotes, boolean backslashEscapes, boolean hashComments) {

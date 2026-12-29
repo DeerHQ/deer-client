@@ -232,7 +232,7 @@ public final class SchedulerWindow {
                         return;
                     }
                     ScheduleDialog.edit(form.job(), form.names().saved(), form.names().composites(),
-                            form.names().quality()).ifPresent(w::saveJob);
+                            form.names().quality(), a.scheduler()).ifPresent(w::saveJob);
                 });
     }
 
@@ -248,12 +248,8 @@ public final class SchedulerWindow {
                         w.reload();
                         return;
                     }
-                    CompositeTaskDialog.edit(w.app, form.task(), form.names().saved()).ifPresent(n -> {
-                        if (name != null && !n.name().equals(name)) {
-                            w.deleteComposite(name);
-                        }
-                        w.saveComposite(n);
-                    });
+                    CompositeTaskDialog.edit(w.app, form.task(), form.names().saved(), form.names().composites())
+                            .ifPresent(n -> w.saveComposite(name, n));
                 });
     }
 
@@ -363,9 +359,9 @@ public final class SchedulerWindow {
         return pane;
     }
 
-    private void saveComposite(CompositeTask t) {
+    private void saveComposite(String previous, CompositeTask t) {
         CompositeStore store = automation.composites();
-        change(() -> store.save(t));
+        change(() -> store.save(previous, t));
     }
 
     private void deleteComposite(String name) {

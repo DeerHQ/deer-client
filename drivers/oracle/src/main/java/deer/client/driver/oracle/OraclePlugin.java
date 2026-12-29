@@ -19,6 +19,7 @@ import deer.client.db.JdbcObjects;
 import deer.client.db.MetaKind;
 import deer.client.db.MetaNode;
 import deer.client.db.ObjectFolder;
+import deer.client.db.ServerMessage;
 import deer.client.db.TableInfo;
 import deer.client.sql.SqlFlavor;
 import java.sql.CallableStatement;
@@ -27,6 +28,7 @@ import java.sql.DatabaseMetaData;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.sql.SQLWarning;
 import java.sql.Statement;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -318,6 +320,12 @@ public final class OraclePlugin implements DatabasePlugin {
         return out;
     }
 
+    @Override
+    public List<ServerMessage> additionalWarnings(Connection connection, String sql, SQLWarning first)
+            throws SQLException {
+        return OracleCompilationDiagnostics.read(connection, sql, first);
+    }
+
     /** {@code LONG} e {@code LONG RAW}, che sulla connessione principale restano in streaming. */
     @Override
     public boolean streamsColumn(int jdbcType) {
@@ -355,7 +363,8 @@ public final class OraclePlugin implements DatabasePlugin {
             keys.add(new ForeignKeyDef(f.name(), f.columns(), f.refSchema(), f.refTable(), f.refColumns(),
                     noRestrict(f.onUpdate()), noRestrict(f.onDelete())));
         }
-        return new TableInfo(t.table(), t.columns(), t.primaryKey(), keys, t.indexes(), t.comment());
+        return new TableInfo(t.table(), t.columns(), t.primaryKey(), keys, t.indexes(), t.comment(),
+                t.binaryTextOrder(), t.primaryKeyName());
     }
 
     /**
@@ -443,7 +452,7 @@ public final class OraclePlugin implements DatabasePlugin {
 
     /**
      * Il DDL da {@code DBMS_METADATA.GET_DDL} con il tipo dell'oggetto. Per una
-     * tabella e una vista materializzata seguono indici, commenti e trigger, se ci sono.
+     * tabella e una vista materializzata seguono gli altri indici, commenti e trigger, se ci sono.
      */
     @Override
     public String ddl(Connection connection, MetaNode node) throws SQLException {
@@ -469,13 +478,41 @@ public final class OraclePlugin implements DatabasePlugin {
         }
         StringBuilder sb = new StringBuilder(line(metadata(connection, type, node.name(), node.schema())));
         if (type.equals("TABLE")) {
-            for (String dependent : List.of("INDEX", "COMMENT", "TRIGGER")) {
+            for (String index : ownIndexes(connection, node)) {
+                append(sb, index);
+            }
+            for (String dependent : List.of("COMMENT", "TRIGGER")) {
                 append(sb, dependentMetadata(connection, dependent, node));
             }
         } else if (type.equals("MATERIALIZED_VIEW") && !sb.isEmpty()) {
             OracleMaterializedView.details(connection, node).forEach(text -> append(sb, text));
         }
         return sb.isEmpty() ? DdlWriter.unavailable(node) : sb.toString();
+    }
+
+    /**
+     * Gli indici che il {@code CREATE TABLE} non ricrea da sé. Quello su cui si regge una chiave primaria o un
+     * vincolo {@code UNIQUE} è già nel testo della tabella, anche se è nato prima del vincolo, e quello di una
+     * colonna LOB lo fa il server: riscritti, darebbero {@code ORA-00955}.
+     */
+    private static List<String> ownIndexes(Connection connection, MetaNode table) throws SQLException {
+        List<String> out = new ArrayList<>();
+        try (PreparedStatement ps = connection.prepareStatement("SELECT DBMS_METADATA.GET_DDL('INDEX', i.index_name, "
+                + "i.owner) FROM all_indexes i WHERE i.table_owner = NVL(?, SYS_CONTEXT('USERENV', 'CURRENT_SCHEMA')) "
+                + "AND i.table_name = ? AND i.index_type <> 'LOB' AND NOT EXISTS (SELECT 1 FROM all_constraints c "
+                + "WHERE c.owner = i.table_owner AND c.table_name = i.table_name AND c.index_name = i.index_name "
+                + "AND c.constraint_type IN ('P', 'U')) ORDER BY i.index_name")) {
+            ps.setString(1, table.schema());
+            ps.setString(2, table.name());
+            try (ResultSet rs = ps.executeQuery()) {
+                while (rs.next()) {
+                    if (rs.getString(1) != null) {
+                        out.add(rs.getString(1).strip());
+                    }
+                }
+            }
+        }
+        return out;
     }
 
     private static void append(StringBuilder sb, String text) {
@@ -921,6 +958,20 @@ public final class OraclePlugin implements DatabasePlugin {
             return textLiteral(DatabasePlugin.temporalText(value), java.sql.Types.TIMESTAMP_WITH_TIMEZONE);
         }
         return DatabasePlugin.super.valueLiteral(value, jdbcType);
+    }
+
+    /** Oracle passa i LOB vuoti come NULL con i normali parametri di testo e byte. */
+    @Override
+    public String writeValueExpression(Object value, ColumnDef column) {
+        int type = column.jdbcType();
+        if (value instanceof String text && text.isEmpty()
+                && (type == java.sql.Types.CLOB || type == java.sql.Types.NCLOB)) {
+            return textLiteral(text, type);
+        }
+        if (value instanceof byte[] bytes && bytes.length == 0 && type == java.sql.Types.BLOB) {
+            return valueLiteral(bytes, type);
+        }
+        return null;
     }
 
     /** Oracle commenta tabelle e viste con {@code COMMENT ON TABLE}, le viste materializzate col loro nome. */

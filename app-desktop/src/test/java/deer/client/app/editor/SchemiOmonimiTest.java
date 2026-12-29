@@ -1,0 +1,129 @@
+package deer.client.app.editor;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import deer.client.analysis.keys.VirtualKey;
+import deer.client.core.ConnectionOptions;
+import deer.client.core.ConnectionProfile;
+import deer.client.core.Environment;
+import deer.client.db.DatabaseException;
+import deer.client.db.MetaNode;
+import deer.client.db.TableInfo;
+import deer.client.drivers.DriverLibrary;
+import deer.client.engine.ConnectionFactory;
+import deer.client.engine.DatabaseSession;
+import deer.client.engine.ExecutionOptions;
+import deer.client.engine.MetadataCache;
+import deer.client.engine.MetadataService;
+import deer.client.engine.PluginRegistry;
+import deer.client.sql.SqlFlavor;
+import deer.client.sqltools.Completion;
+import deer.client.sqltools.SqlCompleter;
+import java.nio.file.Path;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.concurrent.BlockingQueue;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.LinkedBlockingQueue;
+import java.util.concurrent.TimeUnit;
+import java.util.function.Consumer;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+
+/** Due schemi che differiscono solo per le maiuscole, su un H2 vero. */
+class SchemiOmonimiTest {
+
+    /** Il catalogo di una sessione; ciò che andrebbe sul thread JavaFX passa dalla coda. */
+    private static final class Fixture implements CatalogCache.Host, CatalogCache.Reader, AutoCloseable {
+        final MetadataCache shared = new MetadataCache();
+        final BlockingQueue<Runnable> ui = new LinkedBlockingQueue<>();
+        final DatabaseSession session;
+        final MetadataService metadata;
+        final CatalogCache catalog;
+
+        Fixture(DatabaseSession session) throws DatabaseException {
+            this.session = session;
+            this.metadata = session.metadata();
+            this.catalog = new CatalogCache(session.profile(), session.plugin(), this, () -> { }, () -> { });
+        }
+
+        @Override
+        public void close() {
+            session.close();
+        }
+
+        @Override
+        public MetadataCache cache() {
+            return shared;
+        }
+
+        @Override
+        public Optional<CatalogCache.Reader> reader() {
+            return Optional.of(this);
+        }
+
+        @Override
+        public List<VirtualKey> virtualKeys() {
+            return List.of();
+        }
+
+        @Override
+        public void ui(Runnable r) {
+            ui.add(r);
+        }
+
+        @Override
+        public CompletableFuture<List<MetaNode>> roots(MetadataCache cache) {
+            return cache.roots(metadata);
+        }
+
+        @Override
+        public CompletableFuture<List<TableInfo>> model(MetadataCache cache, String catalogName, String schema,
+                Consumer<List<MetaNode>> onTables) {
+            return cache.schemaModelWithViews(metadata, catalogName, schema, onTables);
+        }
+
+        void load() throws InterruptedException {
+            catalog.prime();
+            while (catalog.pending()) {
+                Runnable next = ui.poll(10, TimeUnit.SECONDS);
+                assertTrue(next != null, "il catalogo non arriva");
+                next.run();
+            }
+        }
+
+        /** Le proposte al posto di {@code |}. */
+        List<Completion> complete(String sql) {
+            int caret = sql.indexOf('|');
+            return new SqlCompleter().complete(sql.replace("|", ""), caret, SqlFlavor.STANDARD, catalog);
+        }
+    }
+
+    private static Fixture open(Path dir) throws Exception {
+        var factory = new ConnectionFactory(PluginRegistry.load(), new DriverLibrary(dir.resolve("drivers")));
+        DatabaseSession s = factory.open(new ConnectionProfile("t", "prova", "h2", "", 0,
+                dir.resolve("schemi").toString(), "", "", Map.of(), Environment.DEV, "", false, true, false,
+                ConnectionOptions.DEFAULTS), null);
+        for (String sql : List.of("CREATE SCHEMA VENDITE", "CREATE SCHEMA \"vendite\"",
+                "CREATE TABLE VENDITE.MERCI (VECCHIO INT)", "CREATE TABLE \"vendite\".MERCI (NUOVO INT)")) {
+            s.execute(sql, ExecutionOptions.DEFAULT).get(30, TimeUnit.SECONDS);
+        }
+        return new Fixture(s);
+    }
+
+    @Test
+    void ilCompletamentoUsaLoSchemaSceltoELeSueColonne(@TempDir Path dir) throws Exception {
+        try (Fixture f = open(dir)) {
+            f.load();
+            assertTrue(f.catalog.schemas().containsAll(List.of("VENDITE", "vendite")));
+            for (var expected : Map.of("vendite", "NUOVO", "VENDITE", "VECCHIO").entrySet()) {
+                f.catalog.setPreferredSchema(expected.getKey());
+                f.load();
+                assertEquals(List.of(expected.getValue()), f.complete("SELECT m.| FROM MERCI m").stream()
+                        .filter(c -> c.kind() == Completion.Kind.COLUMN).map(Completion::label).toList());
+            }
+        }
+    }
+}

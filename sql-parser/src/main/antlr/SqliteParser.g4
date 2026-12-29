@@ -41,6 +41,7 @@ dialectLike
 
 dialectOperator
     : DOUBLE_EQ
+    | JSON_ARROW
     ;
 
 dialectIdentifier
@@ -61,7 +62,18 @@ primary
     ;
 
 dialectCreate
-    : (TEMP | TEMPORARY)? TRIGGER (IF NOT EXISTS)? newTableName triggerClause* BEGIN (triggerStatement SEMI)+ END
+    : sqliteTrigger
+    ;
+
+sqliteTrigger
+    : (TEMP | TEMPORARY)? TRIGGER (IF NOT EXISTS)? newTableName (BEFORE | AFTER | INSTEAD OF)?
+      triggerEvent ON tableName triggerClause* BEGIN (triggerStatement SEMI)+ END
+    ;
+
+triggerEvent
+    : INSERT
+    | DELETE
+    | UPDATE (OF columnName (COMMA columnName)*)?
     ;
 
 triggerClause

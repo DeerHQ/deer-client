@@ -13,7 +13,9 @@ import java.util.List;
 /** Gli indici di H2 con ordine, colonne incluse, tipo e trattamento dei {@code NULL}. */
 final class H2Indexes {
     private static final String SQL = "SELECT i.INDEX_NAME, i.INDEX_TYPE_NAME, i.NULLS_DISTINCT, c.COLUMN_NAME, "
-            + "c.ORDERING_SPECIFICATION, c.NULL_ORDERING, c.IS_UNIQUE FROM INFORMATION_SCHEMA.INDEXES i "
+            + "c.ORDERING_SPECIFICATION, c.NULL_ORDERING, c.IS_UNIQUE, "
+            + "EXISTS (SELECT 1 FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS t WHERE t.INDEX_SCHEMA = i.INDEX_SCHEMA "
+            + "AND t.INDEX_NAME = i.INDEX_NAME) FROM INFORMATION_SCHEMA.INDEXES i "
             + "JOIN INFORMATION_SCHEMA.INDEX_COLUMNS c ON c.INDEX_SCHEMA = i.INDEX_SCHEMA "
             + "AND c.INDEX_NAME = i.INDEX_NAME WHERE i.TABLE_SCHEMA = COALESCE(?, CURRENT_SCHEMA) "
             + "AND i.TABLE_NAME = ? ORDER BY CASE WHEN i.INDEX_TYPE_NAME LIKE 'PRIMARY%' THEN 0 "
@@ -30,7 +32,8 @@ final class H2Indexes {
                 while (rs.next()) {
                     String type = rs.getString(2);
                     boolean unique = type.startsWith("PRIMARY") || type.startsWith("UNIQUE");
-                    IndexRows.Row row = out.index(rs.getString(1), unique).kind(kind(type, rs.getString(3)));
+                    IndexRows.Row row = out.index(rs.getString(1), unique).kind(kind(type, rs.getString(3)))
+                            .constraint(rs.getBoolean(8));
                     if (unique && !rs.getBoolean(7)) {
                         row.include(rs.getString(4));
                     } else {

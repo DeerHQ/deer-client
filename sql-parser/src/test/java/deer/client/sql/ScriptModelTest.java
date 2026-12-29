@@ -195,6 +195,65 @@ class ScriptModelTest {
     }
 
     @Test
+    void il_cursore_dove_comincia_la_seconda_istruzione_attaccata_sceglie_la_seconda() {
+        for (SqlFlavor flavor : FLAVORS) {
+            String text = "SELECT 1;SELECT 2;";
+            ScriptModel model = ScriptModel.of(text, flavor);
+            assertEquals("SELECT 1", model.statementAt(8).orElseThrow().text());
+            assertEquals("SELECT 2", model.statementAt(9).orElseThrow().text());
+            assertEquals("SELECT 2", model.statementAt(text.length()).orElseThrow().text());
+            // Con uno spazio in mezzo, subito dopo il punto e virgola si è ancora sulla prima.
+            assertEquals("SELECT 1", ScriptModel.of("SELECT 1; SELECT 2;", flavor).statementAt(9).orElseThrow().text());
+        }
+    }
+
+    @Test
+    void il_cursore_nel_commento_sopra_un_istruzione_sceglie_quella() {
+        for (SqlFlavor flavor : FLAVORS) {
+            String text = "INSERT INTO t VALUES (1);\n-- @name Seconda\n-- nota\nSELECT 222;";
+            assertEquals("SELECT 222", at(text, "-- @name", flavor));
+            assertEquals("SELECT 222", at(text, "Seconda", flavor));
+            assertEquals("SELECT 222", at(text, "nota", flavor));
+            assertEquals("INSERT INTO t VALUES (1)", at(text, ";\n", flavor));
+            assertEquals("SELECT 1", at("-- @name Prima\nSELECT 1", "Prima", flavor));
+            assertEquals("SELECT 2", at("SELECT 1;\n/* due\n righe */\nSELECT 2;", "righe", flavor));
+        }
+    }
+
+    @Test
+    void un_commento_staccato_o_sulla_riga_dell_istruzione_prima_resta_di_quella_prima() {
+        for (SqlFlavor flavor : FLAVORS) {
+            assertEquals("SELECT 1", at("SELECT 1; -- nota\nSELECT 2;", "nota", flavor));
+            assertEquals("SELECT 1", at("SELECT 1;\n-- nota\n\nSELECT 2;", "nota", flavor));
+            assertEquals("SELECT 1", at("SELECT 1;\n\n-- nota", "nota", flavor));
+        }
+    }
+
+    @Test
+    void dalla_posizione_alla_fine_non_riparte_un_istruzione_gia_finita() {
+        String text = "INSERT INTO t VALUES (1);\n\nINSERT INTO t VALUES (2);\nSELECT 3";
+        for (SqlFlavor flavor : FLAVORS) {
+            ScriptModel model = ScriptModel.of(text, flavor);
+            int blank = text.indexOf("\n\n") + 1;
+            assertEquals(3, model.from(0).size());
+            assertEquals(3, model.from(10).size());
+            assertEquals(3, model.from(blank - 1).size());
+            assertEquals(2, model.from(blank).size());
+            assertEquals(2, model.from(blank + 1).size());
+            assertEquals(1, model.from(text.length()).size());
+            assertEquals(1, ScriptModel.of("SELECT 1;SELECT 2", flavor).from(9).size());
+            assertEquals(1, ScriptModel.of("SELECT 1\n\nSELECT 2", flavor).from(9).size());
+            assertEquals(1, ScriptModel.of("SELECT 1;\n-- nota\nSELECT 2", flavor).from(13).size());
+            assertTrue(ScriptModel.of("SELECT 1;\n", flavor).from(10).isEmpty());
+            assertTrue(ScriptModel.of("", flavor).from(0).isEmpty());
+        }
+    }
+
+    private static String at(String text, String where, SqlFlavor flavor) {
+        return ScriptModel.of(text, flavor).statementAt(text.indexOf(where)).orElseThrow().text();
+    }
+
+    @Test
     void l_istruzione_al_cursore_e_quella_dello_splitter() {
         for (SqlFlavor flavor : FLAVORS) {
             SqlScriptSplitter splitter = new SqlScriptSplitter(flavor);

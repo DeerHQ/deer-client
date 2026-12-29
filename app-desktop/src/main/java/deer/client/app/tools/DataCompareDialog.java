@@ -298,6 +298,7 @@ public final class DataCompareDialog {
         running = compare;
         busy(true);
         result = null;
+        grid.setPlaceholder(new Label());
         grid.getItems().clear();
         counts.setText("");
         notes.setText("");
@@ -311,18 +312,13 @@ public final class DataCompareDialog {
         CompletableFuture<DatabaseSession> rs = app.sessions().connect(rp.profile());
         CompletableFuture<DataCompare.Result> out = new CompletableFuture<>();
         CompletableFuture<DataCompare.Result> work = ls.thenCombine(rs, (a, b) -> new DatabaseSession[] {a, b})
-                .thenCompose(pair -> {
-                    DataCompare.Source l = new DataCompare.Source(pair[0], lp.sql(pair[0], keyList, pair[1]),
-                            lp.schemaSql(pair[0], schema));
-                    DataCompare.Source r = new DataCompare.Source(pair[1], rp.sql(pair[1], keyList, pair[0]),
-                            rp.schemaSql(pair[1], schema));
-                    return compare.run(l, r, keyList).thenCompose(res -> structure(pair[1],
-                            res.same() ? Optional.empty() : Optional.ofNullable(rp.table())).thenApply(info -> {
-                                compared = new Compared(lp.profile(), lp.label(), rp.profile(), rp.label(), info,
-                                        pair[1]);
-                                return res;
-                            }));
-                });
+                .thenCompose(pair -> readParts(compare, lp, rp, pair[0], pair[1], keyList)
+                        .thenCompose(res -> structure(pair[1], res.same() ? Optional.empty()
+                                : Optional.ofNullable(rp.table())).thenApply(info -> {
+                                    compared = new Compared(lp.profile(), lp.label(), rp.profile(), rp.label(), info,
+                                            pair[1]);
+                                    return res;
+                                })));
         Fx.on(work, r -> {
             progress.stop();
             busy(false);
@@ -335,6 +331,16 @@ public final class DataCompareDialog {
             out.completeExceptionally(e);
         });
         return out;
+    }
+
+    private CompletableFuture<DataCompare.Result> readParts(DataCompare compare, Part lp, Part rp,
+            DatabaseSession ls, DatabaseSession rs, List<String> keys) {
+        if (lp.table() != null && rp.table() != null) {
+            return compare.runTables(ls, lp.table(), rs, rp.table(), keys);
+        }
+        DataCompare.Source l = new DataCompare.Source(ls, lp.sql(ls, keys, rs), lp.schemaSql(ls, schema));
+        DataCompare.Source r = new DataCompare.Source(rs, rp.sql(rs, keys, ls), rp.schemaSql(rs, schema));
+        return compare.run(l, r, keys);
     }
 
     /**

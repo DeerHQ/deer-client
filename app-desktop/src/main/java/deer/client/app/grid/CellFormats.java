@@ -11,6 +11,7 @@ import java.time.LocalTime;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.time.format.DateTimeFormatter;
+import java.util.Locale;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import javafx.beans.property.ReadOnlyObjectProperty;
@@ -36,6 +37,7 @@ public final class CellFormats {
             new ReadOnlyObjectWrapper<>(new CellFormats(DEFAULTS));
 
     private final Settings.Results settings;
+    private final Locale locale;
     /** {@code null} con il formato predefinito: la data resta com'è scritta, anche fuori dagli anni a quattro cifre. */
     private final DateTimeFormatter date;
     /** {@code null} con il formato predefinito: l'istante resta com'è scritto, con i suoi decimali. */
@@ -43,9 +45,14 @@ public final class CellFormats {
     private final boolean showsOffset;
 
     CellFormats(Settings.Results settings) {
+        this(settings, I18n.locale());
+    }
+
+    private CellFormats(Settings.Results settings, Locale locale) {
         this.settings = settings;
-        this.date = formatter(settings.dateFormat(), DEFAULTS.dateFormat());
-        this.timestamp = formatter(settings.timestampFormat(), DEFAULTS.timestampFormat());
+        this.locale = locale;
+        this.date = formatter(settings.dateFormat(), DEFAULTS.dateFormat(), locale);
+        this.timestamp = formatter(settings.timestampFormat(), DEFAULTS.timestampFormat(), locale);
         this.showsOffset = hasOffsetLetter(settings.timestampFormat());
     }
 
@@ -54,15 +61,16 @@ public final class CellFormats {
         return CURRENT.getReadOnlyProperty();
     }
 
-    /** Mette in vigore le scelte delle preferenze. */
-    public static void use(Settings.Results settings) {
-        if (!CURRENT.get().settings.equals(settings)) {
-            CURRENT.set(new CellFormats(settings));
+    /** Mette in vigore le scelte delle preferenze nella lingua dell'interfaccia. */
+    public static void use(Settings.Results settings, Locale locale) {
+        CellFormats previous = CURRENT.get();
+        if (!previous.settings.equals(settings) || !previous.locale.equals(locale)) {
+            CURRENT.set(new CellFormats(settings, locale));
         }
     }
 
-    private static DateTimeFormatter formatter(String pattern, String standard) {
-        return pattern.equals(standard) ? null : DateTimeFormatter.ofPattern(pattern, I18n.locale());
+    private static DateTimeFormatter formatter(String pattern, String standard, Locale locale) {
+        return pattern.equals(standard) ? null : DateTimeFormatter.ofPattern(pattern, locale);
     }
 
     /** Vero se il formato scrive da sé il fuso o lo scostamento. */

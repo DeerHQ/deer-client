@@ -26,6 +26,8 @@ import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionException;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.atomic.AtomicLong;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 /**
  * Il confronto dei dati di due tabelle, o di due query, anche di connessioni
@@ -212,7 +214,7 @@ public final class DataCompare {
      */
     private static String order(DatabasePlugin plugin, List<String> keys, DatabasePlugin other) {
         String nulls = plugin.ascendingNullsLast() && !other.ascendingNullsLast() ? " NULLS FIRST" : "";
-        return String.join(", ", keys.stream().map(k -> plugin.quoteIdentifier(k) + nulls).toList());
+        return String.join(", ", keys.stream().map(k -> plugin.dataCompareOrderKey(k) + nulls).toList());
     }
 
     /**
@@ -229,6 +231,46 @@ public final class DataCompare {
     /** Una query dell'utente ordinata per chiave, con lo stesso motore dalle due parti. */
     public static String wrapQuery(DatabasePlugin plugin, String query, List<String> keys) {
         return wrapQuery(plugin, query, keys, plugin);
+    }
+
+    /** Confronta due tabelle ordinando ciascuna con i nomi effettivi delle sue colonne chiave. */
+    public CompletableFuture<Result> runTables(DatabaseSession left, MetaNode leftTable,
+            DatabaseSession right, MetaNode rightTable, List<String> keys) {
+        if (keys.isEmpty()) {
+            return CompletableFuture.failedFuture(new ExplainedDatabaseException(
+                    Explanation.of(EngineProblem.COMPARE_NO_KEY)));
+        }
+        CompletableFuture<List<MetaNode>> leftColumns;
+        CompletableFuture<List<MetaNode>> rightColumns;
+        try {
+            leftColumns = left.metadata().columns(leftTable);
+            rightColumns = right.metadata().columns(rightTable);
+        } catch (DatabaseException e) {
+            return CompletableFuture.failedFuture(e);
+        }
+        return leftColumns.thenCompose(l -> rightColumns.thenCompose(r -> {
+            if (cancelled) {
+                return CompletableFuture.failedFuture(new ExplainedDatabaseException(
+                        Explanation.of(EngineProblem.COMPARE_CANCELLED)));
+            }
+            List<String> leftNames = l.stream().map(MetaNode::name).toList();
+            List<String> rightNames = r.stream().map(MetaNode::name).toList();
+            int[] pairs = pair(leftNames, rightNames);
+            List<String> leftKeys = new ArrayList<>();
+            List<String> rightKeys = new ArrayList<>();
+            for (String key : keys) {
+                int i = indexOf(leftNames, key);
+                if (i < 0 || pairs[i] < 0) {
+                    return CompletableFuture.failedFuture(new ExplainedDatabaseException(
+                            Explanation.of(EngineProblem.COMPARE_KEY_MISSING, key)));
+                }
+                leftKeys.add(leftNames.get(i));
+                rightKeys.add(rightNames.get(pairs[i]));
+            }
+            return run(new Source(left, tableQuery(left.plugin(), leftTable, List.of(), leftKeys, right.plugin())),
+                    new Source(right, tableQuery(right.plugin(), rightTable, List.of(), rightKeys, left.plugin())),
+                    leftKeys);
+        }));
     }
 
     /**
@@ -570,6 +612,11 @@ public final class DataCompare {
         return null;
     }
 
+    /** Una data con l'ora e nient'altro che il fuso: un testo che comincia così e poi continua è un testo. */
+    private static final Pattern TEMPORAL = Pattern.compile("\\d{4}-\\d\\d-\\d\\d[T ]\\d\\d:\\d\\d(:\\d\\d(\\.\\d+)?)?"
+            + " ?(Z|UTC|GMT|[+-]\\d\\d(:?\\d\\d){0,2})?( ?\\[?[A-Za-z]\\w*(/[\\w+-]+)+]?)?");
+    private static final Pattern FRACTIONAL_SECONDS = Pattern.compile("\\d\\d:\\d\\d:\\d\\d\\.(\\d+)");
+
     /** Il testo di un valore per il confronto: date e ore in forma ISO con lo spazio, i binari in esadecimale. */
     public static String text(Object v) {
         if (v instanceof byte[] bytes) {
@@ -584,19 +631,26 @@ public final class DataCompare {
             return canonicalTemporal(t);
         }
         String s = v.toString();
-        boolean dateLike = s.length() >= 16 && s.length() <= 40 && s.charAt(4) == '-'
-                && s.matches("\\d{4}-\\d\\d-\\d\\d[T ]\\d\\d:\\d\\d.*");
-        return dateLike ? canonicalTemporal(s) : s;
+        return s.length() >= 16 && s.charAt(4) == '-' && TEMPORAL.matcher(s).matches() ? canonicalTemporal(s) : s;
     }
 
     /** {@code 2026-01-01 10:00:00.0} e {@code 2026-01-01 10:00} sono la stessa ora. */
     static String canonicalTemporal(String t) {
-        String s = t.replace('T', ' ');
+        String s = t.length() > 10 && t.charAt(10) == 'T' ? t.substring(0, 10) + ' ' + t.substring(11) : t;
         if (s.matches("\\d{4}-\\d\\d-\\d\\d \\d\\d:\\d\\d")) {
             s += ":00";
         }
-        if (s.matches(".*\\d\\d:\\d\\d:\\d\\d\\.\\d+")) {
-            s = s.replaceAll("\\.?0+$", "");
+        Matcher fraction = FRACTIONAL_SECONDS.matcher(s);
+        if (fraction.find()) {
+            int start = fraction.start(1);
+            int end = fraction.end(1);
+            int trimmed = end;
+            while (trimmed > start && s.charAt(trimmed - 1) == '0') {
+                trimmed--;
+            }
+            if (trimmed != end) {
+                s = s.substring(0, trimmed == start ? start - 1 : trimmed) + s.substring(end);
+            }
         }
         return s;
     }
@@ -606,6 +660,7 @@ public final class DataCompare {
     /** Una lettura in avanti, riga per riga. */
     private final class Cursor implements AutoCloseable {
         private final Connection connection;
+        private final DatabasePlugin plugin;
         private final boolean auto;
         private final Statement statement;
         private final ResultSet rs;
@@ -616,6 +671,7 @@ public final class DataCompare {
 
         Cursor(Side side) throws SQLException {
             this.connection = side.connection();
+            this.plugin = side.plugin();
             // Alcuni driver leggono a blocchi solo fuori dall'auto-commit.
             this.auto = SideConnection.beginRead(connection);
             statement = connection.createStatement();
@@ -623,11 +679,11 @@ public final class DataCompare {
             statement.setFetchSize(FETCH);
             rs = statement.executeQuery(side.query());
             // Come una copia: il valore del server, non quello che il driver ne fa.
-            reader = new CopyReader(rs, side.plugin());
+            reader = new CopyReader(rs, plugin);
             ResultSetMetaData md = rs.getMetaData();
             for (int i = 1; i <= md.getColumnCount(); i++) {
                 names.add(md.getColumnLabel(i));
-                types.add(side.plugin().standardType(md.getColumnType(i)));
+                types.add(plugin.standardType(md.getColumnType(i)));
             }
         }
 
@@ -641,7 +697,7 @@ public final class DataCompare {
             List<Object> row = new ArrayList<>(positions.size());
             for (int p : positions) {
                 Object v = reader.value(p);
-                row.add(v instanceof java.sql.Array a ? a.toString()
+                row.add(v instanceof java.sql.Array a ? plugin.comparedArray(a)
                         : v instanceof String s && reader.duration(p) ? canonicalTemporal(s) : v);
             }
             return row;

@@ -3,6 +3,7 @@ package deer.client.app.notes;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
+import deer.client.analysis.keys.ObjectRename;
 import deer.client.app.I18n;
 import deer.client.app.automation.FileQueue;
 import deer.client.app.save.FileTurns;
@@ -23,6 +24,7 @@ import java.util.TreeMap;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.function.Predicate;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -52,6 +54,7 @@ public final class ObjectNotes {
     private static final ObjectMapper JSON = JsonFileStore.newMapper();
 
     private static volatile Path config;
+    private static volatile Predicate<String> caseSensitiveNames = id -> false;
     private static final Map<String, Path> links = new TreeMap<>();
     private static final Map<Path, Cached> cache = new HashMap<>();
     private static final List<Runnable> listeners = new CopyOnWriteArrayList<>();
@@ -68,8 +71,14 @@ public final class ObjectNotes {
     private ObjectNotes() {}
 
     /** Legge i legami con i progetti dalla cartella della configurazione. */
-    public static synchronized void init(Path configDir) {
+    public static void init(Path configDir) {
+        init(configDir, id -> false);
+    }
+
+    /** Legge i legami e usa la regola dei nomi di ogni connessione, disponibile in memoria. */
+    public static synchronized void init(Path configDir, Predicate<String> caseSensitiveNames) {
         config = configDir;
+        ObjectNotes.caseSensitiveNames = caseSensitiveNames;
         links.clear();
         cache.clear();
         views.clear();
@@ -136,7 +145,7 @@ public final class ObjectNotes {
 
     /** La nota di un oggetto, o vuoto. Non lancia: un file illeggibile vale come nessuna nota. */
     public static synchronized Optional<String> get(String connectionId, NoteKey key) {
-        return book(connectionId).flatMap(b -> b.get(connectionId, key));
+        return book(connectionId).flatMap(b -> b.get(connectionId, key, caseSensitiveNames.test(connectionId)));
     }
 
     /**
@@ -150,7 +159,7 @@ public final class ObjectNotes {
         if (view == null || System.currentTimeMillis() - view.checked() >= RECHECK_MILLIS) {
             refresh(connectionId);
         }
-        return view == null ? Optional.empty() : view.book().get(connectionId, key);
+        return view == null ? Optional.empty() : view.book().get(connectionId, key, caseSensitiveNames.test(connectionId));
     }
 
     /** Legge le note di una connessione fuori dal thread che chiede, per averle pronte. */
@@ -217,20 +226,49 @@ public final class ObjectNotes {
             file = file(connectionId).orElseThrow(() -> new IOException("Note non inizializzate"));
             NoteBook book = NoteBook.read(file);
             if (seen != null) {
-                String current = book.get(connectionId, key).orElse("");
+                String current = book.get(connectionId, key, caseSensitiveNames.test(connectionId)).orElse("");
                 if (!current.equals(NoteBook.clean(seen)) && !current.equals(NoteBook.clean(text))) {
                     throw new Changed(current);
                 }
             }
             book.put(connectionId, key, text);
-            book.write(file);
-            cache.put(file, new Cached(book, Files.getLastModifiedTime(file), System.currentTimeMillis()));
-            // Le altre connessioni possono avere lo stesso file di progetto.
-            expireViews();
-            views.put(connectionId, new View(book, System.currentTimeMillis()));
+            write(file, connectionId, book);
         }
         changed();
         return file;
+    }
+
+    /** Con il lucchetto di questa classe. */
+    private static void write(Path file, String connectionId, NoteBook book) throws IOException {
+        book.write(file);
+        cache.put(file, new Cached(book, Files.getLastModifiedTime(file), System.currentTimeMillis()));
+        // Le altre connessioni possono avere lo stesso file di progetto.
+        expireViews();
+        views.put(connectionId, new View(book, System.currentTimeMillis()));
+    }
+
+    /** Porta le note della connessione sui nomi nuovi; se non ne riguarda nessuna il file resta com'è. */
+    static void rename(String connectionId, ObjectRename rename) throws IOException {
+        synchronized (ObjectNotes.class) {
+            Path file = file(connectionId).orElse(null);
+            if (file == null) {
+                return;
+            }
+            NoteBook book = NoteBook.read(file);
+            if (!book.rename(connectionId, rename)) {
+                return;
+            }
+            write(file, connectionId, book);
+        }
+        changed();
+    }
+
+    /** Come {@link #rename}, fuori dal thread che chiede e dopo le note scritte prima. */
+    public static CompletableFuture<?> renaming(WriteBehind writes, String connectionId, ObjectRename rename) {
+        return FileTurns.submit(writes, turns(), () -> {
+            rename(connectionId, rename);
+            return true;
+        });
     }
 
     /** La nota nel file non è più quella da cui è partito chi scrive. */
@@ -284,31 +322,35 @@ public final class ObjectNotes {
      */
     public static final class Snapshot {
         /** Nessuna nota. */
-        public static final Snapshot NONE = new Snapshot("", new NoteBook());
+        public static final Snapshot NONE = new Snapshot("", new NoteBook(), false);
 
         private final String connectionId;
+        private final boolean caseSensitive;
         /** Un quaderno letto non cambia più: {@link ObjectNotes#put} ne scrive un altro. */
         private final NoteBook book;
 
-        private Snapshot(String connectionId, NoteBook book) {
+        private Snapshot(String connectionId, NoteBook book, boolean caseSensitive) {
             this.connectionId = connectionId;
             this.book = book;
+            this.caseSensitive = caseSensitive;
         }
 
         /** Il testo della nota, o la stringa vuota. */
         public String text(NoteKey key) {
-            return book.get(connectionId, key).orElse("");
+            return book.get(connectionId, key, caseSensitive).orElse("");
         }
 
         /** Vero se le note sono le stesse. */
         public boolean same(Snapshot other) {
-            return book == other.book || book.all(connectionId).equals(other.book.all(other.connectionId));
+            return caseSensitive == other.caseSensitive
+                    && (book == other.book || book.all(connectionId).equals(other.book.all(other.connectionId)));
         }
     }
 
     /** Come {@link #text} per tutte le note di una connessione, sul thread che chiede. */
     public static synchronized Snapshot snapshot(String connectionId) {
-        return new Snapshot(connectionId, book(connectionId).orElseGet(NoteBook::new));
+        return new Snapshot(connectionId, book(connectionId).orElseGet(NoteBook::new),
+                caseSensitiveNames.test(connectionId));
     }
 
     /**

@@ -3,6 +3,7 @@ package deer.client.app.editor;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 
 /**
@@ -24,6 +25,15 @@ final class NameIndex<T> {
     void remove(String name) {
         values.remove(name);
         folded.remove(name.toLowerCase(Locale.ROOT), name);
+    }
+
+    /** Toglie le voci che cominciano con {@code prefix} e non sono tra quelle da tenere. */
+    void keepOnly(String prefix, Set<String> kept) {
+        for (String name : values.keySet()) {
+            if (name.startsWith(prefix) && !kept.contains(name)) {
+                remove(name);
+            }
+        }
     }
 
     /** La voce scritta uguale, altrimenti una che differisce solo per le maiuscole. */

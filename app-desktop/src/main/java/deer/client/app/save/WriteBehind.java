@@ -16,6 +16,7 @@ import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
 import java.util.function.BinaryOperator;
+import java.util.function.Predicate;
 import java.util.stream.Stream;
 
 /**
@@ -59,15 +60,17 @@ public final class WriteBehind {
      */
     public record Written<T>(T value, boolean changed) {}
 
-    /** Una scrittura in attesa o in corso. */
+    private enum Work { SAVE, CHANGE, READ }
+
+    /** Un lavoro in attesa o in corso. */
     private static final class Slot<T> {
         T value;
         Writer<? super T> writer;
         /** Chi l'ha chiesta, e se l'ha chiesta solo senza che l'utente lo volesse. */
         Object owner;
         boolean automatic = true;
-        /** Non sostituibile: un passo di {@link FileTurns}. */
-        boolean fixed;
+        /** I passi di {@link FileTurns} non sono sostituibili. */
+        Work work;
         final CompletableFuture<Written<T>> done = new CompletableFuture<>();
     }
 
@@ -82,6 +85,8 @@ public final class WriteBehind {
     private final Map<Path, Target> targets = new HashMap<>();
     /** I salvataggi di documento con un esito ancora da applicare; solo sul thread dell'interfaccia. */
     final Set<DocumentSaving<?>> documents = new java.util.LinkedHashSet<>();
+    /** Errori già consegnati da DocumentSaving, sul thread dell'interfaccia. */
+    long documentFailures;
 
     /**
      * Chiede di scrivere {@code value} su {@code file}.
@@ -93,26 +98,28 @@ public final class WriteBehind {
      */
     public <T> CompletableFuture<Written<T>> submit(Path file, T value, Writer<? super T> writer,
             Object owner, boolean automatic, BinaryOperator<T> merge) {
-        return enqueue(file, value, writer, owner, automatic, merge, false);
+        return enqueue(file, value, writer, owner, automatic, merge, Work.SAVE);
     }
 
     /** Un passo non sostituibile: va in coda senza togliere niente, e niente lo toglie. */
-    <T> CompletableFuture<Written<T>> append(Path file, T value, Writer<? super T> writer) {
-        return enqueue(file, value, writer, new Object(), false, (old, next) -> next, true);
+    <T> CompletableFuture<Written<T>> append(Path file, T value, Writer<? super T> writer, boolean readOnly) {
+        return enqueue(file, value, writer, new Object(), false, (old, next) -> next,
+                readOnly ? Work.READ : Work.CHANGE);
     }
 
     @SuppressWarnings("unchecked")
     private synchronized <T> CompletableFuture<Written<T>> enqueue(Path file, T value, Writer<? super T> writer,
-            Object owner, boolean automatic, BinaryOperator<T> merge, boolean fixed) {
+            Object owner, boolean automatic, BinaryOperator<T> merge, Work work) {
         Target target = targets.computeIfAbsent(key(file), k -> new Target());
         Slot<T> slot = null;
         List<Slot<?>> replaced = new ArrayList<>();
         // Ciò che sta prima di un passo resta com'è: il passo deve vederlo.
         int from = target.waiting.size();
-        while (from > 0 && !target.waiting.get(from - 1).fixed) {
+        while (from > 0 && target.waiting.get(from - 1).work == Work.SAVE) {
             from--;
         }
-        for (Slot<?> waiting : fixed ? List.<Slot<?>>of() : target.waiting.subList(from, target.waiting.size())) {
+        for (Slot<?> waiting : work == Work.SAVE ? target.waiting.subList(from, target.waiting.size())
+                : List.<Slot<?>>of()) {
             // Un altro genere di contenuto per lo stesso file (per esempio settings.json aperto e salvato
             // nell'editor) non si unisce: vale quello nuovo.
             if (waiting.value.getClass() != value.getClass()) {
@@ -131,7 +138,7 @@ public final class WriteBehind {
             slot = new Slot<>();
             slot.value = value;
             slot.owner = owner;
-            slot.fixed = fixed;
+            slot.work = work;
             target.waiting.add(slot);
             Path name = key(file);
             target.queue.submit(() -> {
@@ -183,7 +190,7 @@ public final class WriteBehind {
         Map<Path, CompletableFuture<?>> last = new HashMap<>();
         targets.forEach((file, target) -> Stream
                 .concat(target.waiting.reversed().stream(), Stream.ofNullable(target.running))
-                .filter(slot -> !slot.fixed).findFirst().ifPresent(slot -> last.put(file, slot.done)));
+                .filter(slot -> slot.work == Work.SAVE).findFirst().ifPresent(slot -> last.put(file, slot.done)));
         return last;
     }
 
@@ -194,20 +201,29 @@ public final class WriteBehind {
             return Optional.empty();
         }
         // I passi di FileTurns non sono contenuto del file.
-        Slot<?> slot = target.waiting.reversed().stream().filter(s -> !s.fixed).findFirst().orElse(null);
+        Slot<?> slot = target.waiting.reversed().stream().filter(s -> s.work == Work.SAVE).findFirst().orElse(null);
         if (slot == null) {
             slot = target.running;
         }
-        return slot == null || slot.fixed || slot.done.isCompletedExceptionally() || !type.isInstance(slot.value)
+        return slot == null || slot.work != Work.SAVE || slot.done.isCompletedExceptionally() || !type.isInstance(slot.value)
                 ? Optional.empty() : Optional.of(type.cast(slot.value));
     }
 
     /** I file con un contenuto di quel genere ancora da scrivere, in ordine di percorso. */
-    public synchronized List<Path> unfinished(Class<?> type) {
+    public List<Path> unfinished(Class<?> type) {
+        return unfinished(slot -> type.isInstance(slot.value));
+    }
+
+    /** I file con scritture ancora in corso o in coda, anche dietro una lettura. */
+    public List<Path> unfinishedWrites() {
+        return unfinished(slot -> slot.work != Work.READ);
+    }
+
+    private synchronized List<Path> unfinished(Predicate<Slot<?>> wanted) {
         List<Path> files = new ArrayList<>();
         targets.forEach((file, target) -> {
             if (Stream.concat(Stream.ofNullable(target.running), target.waiting.stream())
-                    .anyMatch(slot -> !slot.done.isDone() && type.isInstance(slot.value))) {
+                    .anyMatch(slot -> !slot.done.isDone() && wanted.test(slot))) {
                 files.add(file);
             }
         });
@@ -226,7 +242,7 @@ public final class WriteBehind {
             Target target = targets.get(key(file));
             if (target != null) {
                 int from = target.waiting.size();
-                while (from > 0 && !target.waiting.get(from - 1).fixed) {
+                while (from > 0 && target.waiting.get(from - 1).work == Work.SAVE) {
                     from--;
                 }
                 target.waiting.subList(from, target.waiting.size()).stream()
@@ -247,7 +263,7 @@ public final class WriteBehind {
         return await(() -> {
             Target target = targets.get(name);
             return target == null ? List.of() : List.of(target);
-        }, limit);
+        }, limit, slot -> true);
     }
 
     /**
@@ -265,20 +281,27 @@ public final class WriteBehind {
      * come li dà {@link #unfinished}: neanche le loro richieste successive.
      */
     public boolean drain(Duration limit, Set<Path> except) {
-        return await(() -> targets.entrySet().stream().filter(e -> !except.contains(e.getKey()))
-                .map(Map.Entry::getValue).toList(), limit);
+        return drain(limit, except, slot -> true);
     }
 
-    private boolean await(java.util.function.Supplier<List<Target>> wanted, Duration limit) {
+    /** Aspetta le scritture, comprese quelle in coda dietro una lettura. */
+    public boolean drainWrites(Duration limit, Set<Path> except) {
+        return drain(limit, except, slot -> slot.work != Work.READ);
+    }
+
+    private boolean drain(Duration limit, Set<Path> except, Predicate<Slot<?>> wanted) {
+        return await(() -> targets.entrySet().stream().filter(e -> !except.contains(e.getKey()))
+                .map(Map.Entry::getValue).toList(), limit, wanted);
+    }
+
+    private boolean await(java.util.function.Supplier<List<Target>> files, Duration limit, Predicate<Slot<?>> wanted) {
         long end = System.nanoTime() + limit.toNanos();
         while (true) {
             List<CompletableFuture<?>> open = new ArrayList<>();
             synchronized (this) {
-                for (Target t : wanted.get()) {
-                    if (t.running != null) {
-                        open.add(t.running.done);
-                    }
-                    t.waiting.forEach(slot -> open.add(slot.done));
+                for (Target target : files.get()) {
+                    Stream.concat(Stream.ofNullable(target.running), target.waiting.stream())
+                            .filter(wanted).forEach(slot -> open.add(slot.done));
                 }
             }
             if (open.isEmpty()) {

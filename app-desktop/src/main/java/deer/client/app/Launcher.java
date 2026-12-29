@@ -48,6 +48,7 @@ public final class Launcher {
         System.setProperty("deerclient.logs", logs.toString());
         // I servizi si preparano su un altro thread mentre JavaFX parte.
         EarlyContext.begin();
+        deer.client.app.ui.PlatformFonts.prepare(dirs.cache());
         Application.launch(DeerClientApp.class, args);
     }
 }

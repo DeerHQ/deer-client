@@ -12,16 +12,17 @@ import deer.client.connections.MasterPassword;
 import deer.client.connections.NetworkProfileStore;
 import deer.client.core.AdminPolicy;
 import deer.client.core.ConnectionProfile;
-import deer.client.core.JsonFileStore;
 import deer.client.core.ProxySettings;
 import deer.client.core.Secret;
 import deer.client.core.SshSettings;
 import deer.client.db.DatabaseException;
 import deer.client.db.DatabasePlugin;
+import deer.client.db.ExplainedDatabaseException;
 import deer.client.drivers.DriverLibrary;
 import deer.client.engine.ConnectAttempt;
 import deer.client.engine.ConnectionFactory;
 import deer.client.engine.DatabaseSession;
+import deer.client.engine.EngineProblem;
 import deer.client.engine.PluginRegistry;
 import deer.client.engine.RouteSecrets;
 import deer.client.platform.AppDirectories;
@@ -81,23 +82,29 @@ public final class CliContext implements AutoCloseable {
         this.factory = new ConnectionFactory(this.plugins, drivers);
         this.noSql = deer.client.engine.NoSqlRegistry.load(this.plugins);
         factory.setCommandGate((kind, profile, command) -> approvals.approved(kind, profile.id(), command));
-        this.settings = new JsonFileStore<>(config.resolve("settings.json"), Settings.class).read()
-                .orElse(Settings.defaults()).normalized();
+        this.settings = Settings.read(config.resolve("settings.json")).orElse(Settings.defaults()).normalized();
     }
 
     public AppDirectories directories() {
         return directories;
     }
 
-    public List<ConnectionProfile> connections() {
-        return connections.all();
+    public List<ConnectionProfile> sqlConnections() {
+        return connections.all().stream().filter(p -> !noSql.handles(p.driverId())).toList();
     }
 
-    /** La connessione con quel nome (o id). */
-    public Optional<ConnectionProfile> connection(String nameOrId) {
-        return connections.all().stream().filter(p -> p.name().equals(nameOrId)).findFirst()
-                .or(() -> connections.byId(nameOrId))
-                .or(() -> connections.all().stream().filter(p -> p.name().equalsIgnoreCase(nameOrId)).findFirst());
+    /**
+     * Le connessioni con quel nome o, se nessuna si chiama così, con quell'id, o con quel nome scritto con altre
+     * maiuscole. Più d'una se il nome è ambiguo: chi scrive deve fermarsi, non sceglierne una.
+     */
+    public List<ConnectionProfile> connections(String nameOrId) {
+        List<ConnectionProfile> exact = connections.all().stream().filter(p -> p.name().equals(nameOrId)).toList();
+        if (!exact.isEmpty()) {
+            return exact;
+        }
+        Optional<ConnectionProfile> byId = connections.byId(nameOrId);
+        return byId.isPresent() ? List.of(byId.get()) : connections.all().stream()
+                .filter(p -> p.name().equalsIgnoreCase(nameOrId)).toList();
     }
 
     public Optional<ConnectionProfile> byId(String id) {
@@ -153,19 +160,32 @@ public final class CliContext implements AutoCloseable {
         ConnectionProfile policed = policy.apply(requested);
         NetworkProfileStore.Resolved route = networks.resolve(policed);
         ConnectionProfile profile = route.profile();
-        DatabasePlugin plugin = factory.plugin(profile);
+        DatabasePlugin plugin;
+        try {
+            plugin = factory.plugin(profile);
+        } catch (ExplainedDatabaseException e) {
+            if (e.explanation().code() == EngineProblem.NO_DRIVER) {
+                throw new MissingException(e.getMessage(), e);
+            }
+            throw e;
+        }
         if (!drivers.isReady(plugin.driverSource(profile))) {
             throw new MissingException("Il driver di " + plugin.displayName() + " non è ancora scaricato: apri la "
                     + "connessione una volta dall'applicazione");
         }
         List<Secret> toClose = new ArrayList<>();
         try {
-            Secret password = Secret.of("");
+            Secret password;
             if (plugin.usesCredentials(profile.customUrl()) && !profile.user().isEmpty()
                     && !profile.options().hooks().credentialCommand().present()) {
-                password = credentials.password(profile).orElseThrow(() -> new MissingException(
-                        "La password di «" + profile.name() + "» non è nell'archivio delle credenziali: salvala "
-                                + "dall'applicazione"));
+                var saved = credentials.password(profile);
+                if (saved.isEmpty() && plugin.requiresPassword(profile.customUrl())) {
+                    throw new MissingException("La password di «" + profile.name()
+                            + "» non è nell'archivio delle credenziali: salvala dall'applicazione");
+                }
+                password = saved.orElseGet(() -> Secret.of(""));
+            } else {
+                password = Secret.of("");
             }
             toClose.add(password);
             RouteSecrets secrets = secrets(route, toClose);
@@ -225,6 +245,10 @@ public final class CliContext implements AutoCloseable {
 
         public MissingException(String message) {
             super(message);
+        }
+
+        private MissingException(String message, Throwable cause) {
+            super(message, cause);
         }
     }
 }

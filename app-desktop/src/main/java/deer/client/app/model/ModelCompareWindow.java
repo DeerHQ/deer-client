@@ -2,6 +2,7 @@ package deer.client.app.model;
 
 import deer.client.analysis.model.DataModel;
 import deer.client.app.AppContext;
+import deer.client.app.ExplanationTexts;
 import deer.client.app.Fx;
 import deer.client.app.I18n;
 import deer.client.app.automation.AnalysisStyles;
@@ -199,15 +200,17 @@ public final class ModelCompareWindow {
         reading = true;
         summary.setText(I18n.t("model.target.reading"));
         CompletableFuture<ModelCompare.Comparison> out = new CompletableFuture<>();
-        Fx.on(ModelTarget.tables(app, p, ref), tables -> {
+        var comparison = ModelTarget.metadata(app, p).thenCompose(md -> ModelTarget
+                .tables(md, ref, plugin.modelsColumnGeneration())
+                .thenCombine(md.viewColumnUsage(ref.schema()), (tables, views) ->
+                        ModelCompare.compare(m, tables, plugin, ref.catalog(), ref.schema(), withDrops, views)));
+        Fx.on(comparison, c -> {
             if (mine != request) {
                 out.cancel(false);
                 return;
             }
             reading = false;
             try {
-                ModelCompare.Comparison c = ModelCompare.compare(m, tables, plugin, ref.catalog(), ref.schema(),
-                        withDrops);
                 lastProfile = p;
                 lastSchema = ref;
                 show(c);
@@ -243,6 +246,7 @@ public final class ModelCompareWindow {
                         : "  " + I18n.t("model.compare.database", d.target())));
             }
         }
+        c.typeLimits().forEach(limit -> lines.add("⚠ " + ExplanationTexts.text(limit)));
         differences.getItems().setAll(lines);
         script.setText(c.script());
         apply.setDisable(c.script().isBlank());

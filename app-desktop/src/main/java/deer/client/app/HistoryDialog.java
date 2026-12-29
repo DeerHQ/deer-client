@@ -117,7 +117,7 @@ final class HistoryDialog {
         java.lang.ref.WeakReference<HistoryLoader<?>> list = new java.lang.ref.WeakReference<>(loader);
         wholeSql(app, chosen, window, (stage, sql) -> {
             if (stage.isShowing()) {
-                insert.accept(sql + "\n");
+                insert.accept(sql);
                 stage.close();
             }
         }, () -> {

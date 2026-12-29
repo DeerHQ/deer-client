@@ -160,10 +160,10 @@ final class ResultEditing {
         DataSave.Statements statements = () -> statements(view, editor, binding);
         view.enableEditing(new ResultsView.Editing(binding.editableColumns(),
                 binding.columnsWhere(labels, info, editor::filledByDatabase), binding.keyLabels(),
-                () -> DataSave.save(app, profile, () -> stillCurrent(session), statements, view,
-                        () -> rerun(view, sql, session)),
+                () -> DataSave.save(app, profile, () -> stillCurrent(session), statements,
+                        () -> editor.checks(translated(view, binding)), view, () -> rerun(view, sql, session)),
                 () -> DataSave.showSql(statements, session.plugin(), name, openSql),
-                binding.twins(labels)));
+                binding.twins(labels), binding.columnsWhere(labels, info, c -> c.defaultValue() != null)));
     }
 
     /**
@@ -187,7 +187,11 @@ final class ResultEditing {
                 throw new DatabaseException(I18n.t("data.alias.conflict", column.get()));
             }
         }
-        return editor.statements(pending.stream().map(binding::translate).toList());
+        return editor.statements(translated(view, binding));
+    }
+
+    private static List<RowChange> translated(ResultsView view, ResultTableBinding binding) {
+        return view.pendingChanges().stream().map(binding::translate).toList();
     }
 
     /** Dopo il salvataggio rilegge la query, così la griglia mostra ciò che c'è davvero. */

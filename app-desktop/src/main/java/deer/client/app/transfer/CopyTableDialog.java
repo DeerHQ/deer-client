@@ -4,6 +4,7 @@ import deer.client.app.AppContext;
 import deer.client.app.Fx;
 import deer.client.app.I18n;
 import deer.client.app.editor.Toast;
+import deer.client.app.objects.SqlActionDialog;
 import deer.client.app.privacy.Masking;
 import deer.client.app.ui.A11y;
 import deer.client.app.ui.DialogWork;
@@ -22,6 +23,7 @@ import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.concurrent.CompletableFuture;
+import java.util.function.Predicate;
 import javafx.collections.FXCollections;
 import javafx.scene.control.ButtonBar;
 import javafx.scene.control.ButtonType;
@@ -258,9 +260,15 @@ public final class CopyTableDialog {
                 }));
     }
 
+    /** La sessione aspetta la risposta dal thread JavaFX prima di creare la tabella. */
+    public static Predicate<DatabaseSession> askImplicitCommit(AppContext app) {
+        return target -> app.questions().ask(() -> Fx.confirm(I18n.t("editor.confirm.title"),
+                SqlActionDialog.confirmRun(app, target.profile()) + "\n\n" + I18n.t("editor.commitsPending"))).join();
+    }
+
     private static void run(AppContext app, ConnectionProfile source, MetaNode table, TableInfo info, Plan plan,
             DialogWork work, java.util.function.Consumer<ConnectionProfile> done, boolean confirmed) {
-        TableCopy copy = new TableCopy(ChangedValues.ask(app));
+        TableCopy copy = new TableCopy(ChangedValues.ask(app), askImplicitCommit(app));
         String title = I18n.t("copyTable.title", table.qualifiedName());
         var task = app.tasks().start(title, copy::cancel);
         javafx.animation.Timeline timer = new javafx.animation.Timeline(new javafx.animation.KeyFrame(
@@ -298,14 +306,19 @@ public final class CopyTableDialog {
                 }
                 return;
             }
-            task.failed(e);
+            boolean cancelled = Fx.cancelled(e);
+            if (cancelled) {
+                task.cancelled("");
+            } else {
+                task.failed(e);
+            }
             if (copy.created()) {
                 // La tabella c'è anche se le righe non sono entrate: il navigator la mostra.
                 done.accept(plan.target());
             }
             String created = copy.created() ? "\n" + I18n.t("copyTable.created", plan.table().qualifiedName(),
                     plan.target().name()) : "";
-            work.failed(Fx.cancelled(e) ? "" : withTransaction(app, plan, Fx.message(e) + created));
+            work.failed(cancelled ? "" : withTransaction(app, plan, Fx.message(e) + created));
         });
     }
 

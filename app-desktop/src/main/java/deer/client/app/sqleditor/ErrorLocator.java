@@ -1,5 +1,8 @@
 package deer.client.app.sqleditor;
 
+import deer.client.sql.SqlFlavor;
+import deer.client.sql.SqlLexer;
+import deer.client.sql.TokenType;
 import java.util.Optional;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -30,14 +33,20 @@ public final class ErrorLocator {
 
     private ErrorLocator() {}
 
+    /** Il punto dell'errore, con le regole lessicali dell'SQL standard. */
+    public static Optional<Location> locate(String message, String statement) {
+        return locate(message, statement, SqlFlavor.STANDARD);
+    }
+
     /**
      * Il punto dell'errore nell'istruzione, se il messaggio lo dice.
      *
      * @param message il messaggio del driver
      * @param statement il testo dell'istruzione eseguita
+     * @param flavor il dialetto dell'istruzione
      * @return il tratto, vuoto se il messaggio non indica un punto o se cade fuori dall'istruzione
      */
-    public static Optional<Location> locate(String message, String statement) {
+    public static Optional<Location> locate(String message, String statement, SqlFlavor flavor) {
         if (message == null || statement == null || statement.isEmpty()) {
             return Optional.empty();
         }
@@ -59,7 +68,12 @@ public final class ErrorLocator {
         if (offset == null) {
             m = POSITION.matcher(message);
             if (m.find()) {
-                offset = Integer.parseInt(m.group(1)) - 1;
+                try {
+                    // PostgreSQL conta i caratteri; l'editor usa indici UTF-16.
+                    offset = statement.offsetByCodePoints(0, Integer.parseInt(m.group(1)) - 1);
+                } catch (IndexOutOfBoundsException | NumberFormatException e) {
+                    return Optional.empty();
+                }
             }
         }
         if (offset == null) {
@@ -77,7 +91,7 @@ public final class ErrorLocator {
         if (offset == null) {
             m = NEAR.matcher(message);
             if (m.find()) {
-                int at = indexOfWord(statement, m.group(1));
+                int at = indexOfWord(statement, m.group(1), flavor);
                 if (at >= 0) {
                     return Optional.of(new Location(at, m.group(1).length()));
                 }
@@ -102,27 +116,32 @@ public final class ErrorLocator {
         return start + Math.max(0, column - 1);
     }
 
-    /** La prima occorrenza di {@code word} che non sta dentro un'altra parola; senza distinguere le maiuscole. */
-    private static int indexOfWord(String text, String word) {
-        String lower = text.toLowerCase(java.util.Locale.ROOT);
-        String w = word.toLowerCase(java.util.Locale.ROOT);
-        int from = 0;
+    /** Cerca la parola nel codice, saltando i commenti e le coincidenze dentro i token tra virgolette. */
+    private static int indexOfWord(String text, String word, SqlFlavor flavor) {
+        Matcher matches = Pattern.compile(word, Pattern.LITERAL | Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE)
+                .matcher(text);
+        SqlLexer.Cursor token = new SqlLexer(flavor).cursor(text, 0);
         int fallback = -1;
-        while (true) {
-            int at = lower.indexOf(w, from);
-            if (at < 0) {
-                return fallback;
+        while (matches.find()) {
+            int at = matches.start();
+            int end = matches.end();
+            while (token.end() <= at && token.next()) {
+                // Avanza fino al token che contiene l'inizio della corrispondenza.
+            }
+            boolean quoted = token.type() == TokenType.STRING || token.type() == TokenType.QUOTED_IDENTIFIER;
+            if (token.type() == TokenType.COMMENT || (quoted && (at != token.start() || end != token.end()))) {
+                continue;
             }
             if (fallback < 0) {
                 fallback = at;
             }
             boolean startOk = at == 0 || !isWord(text.charAt(at - 1));
-            boolean endOk = at + w.length() >= text.length() || !isWord(text.charAt(at + w.length()));
+            boolean endOk = end == text.length() || !isWord(text.charAt(end));
             if (startOk && endOk) {
                 return at;
             }
-            from = at + 1;
         }
+        return fallback;
     }
 
     private static int wordLength(String text, int offset) {

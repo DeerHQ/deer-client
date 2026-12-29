@@ -36,8 +36,8 @@ import org.junit.jupiter.api.io.TempDir;
 
 /**
  * Riconnessione rapida (voce 13): una connessione caduta si riconosce presto
- * e, per le sole letture, si riapre senza che l'utente se ne accorga. Tra il
- * driver e un server H2 c'è un inoltro TCP che si rompe a comando: «reset»
+ * e si riapre senza interrompere un'istruzione se la caduta è rilevata prima
+ * dell'invio. Tra il driver e un server H2 c'è un inoltro TCP che si rompe a comando: «reset»
  * chiude le socket, «buco nero» smette di inoltrare tenendole aperte.
  * Le righe {@code MISURA} danno i tempi o i viaggi. Dove si può si verificano
  * conteggi; i limiti di tempo rimasti sono larghi, per non dipendere dalla
@@ -132,8 +132,9 @@ class RiconnessioneRapidaTest {
     }
 
     @Test
-    void unaLetturaSuUnaConnessioneResettataSiRiapreESiRipeteUnaVolta() throws Exception {
+    void unaLetturaSuUnaConnessioneResettataSiRiaprePrimaDellInvio() throws Exception {
         try (var s = open(true, true)) {
+            s.validateAfterIdle(Duration.ZERO);
             int before = relay.accepted();
             relay.reset();
             var out = misura("dopo lettura dopo reset", () -> count(s));
@@ -178,6 +179,70 @@ class RiconnessioneRapidaTest {
             assertInstanceOf(DatabaseException.class, out.error());
             var again = misura("dopo seconda lettura senza riconnessione automatica", () -> count(s));
             assertInstanceOf(DatabaseException.class, again.error(), "la riconnessione resta una scelta del profilo");
+        }
+    }
+
+    /** Chi tiene la sessione lo sa una volta sola, e un errore qualunque non è una caduta. */
+    @Test
+    void senzaRiconnessioneAutomaticaLaCadutaSiDiceUnaVoltaSola() throws Exception {
+        List<Boolean> lost = new CopyOnWriteArrayList<>();
+        try (var s = open(false, false)) {
+            s.onConnectionLost(lost::add);
+            misura("istruzione sbagliata", () -> s.execute("SELEC 1", ExecutionOptions.DEFAULT)
+                    .get(30, TimeUnit.SECONDS));
+            assertEquals(List.of(), lost);
+            s.execute("INSERT INTO t VALUES (1)", ExecutionOptions.DEFAULT).get(30, TimeUnit.SECONDS);
+            relay.reset();
+            misura("prima lettura dopo la caduta", () -> count(s));
+            misura("seconda lettura dopo la caduta", () -> count(s));
+        }
+        assertEquals(List.of(true), lost, "una volta, e la transazione aperta è persa");
+    }
+
+    @Test
+    void conLaRiconnessioneAutomaticaLaCadutaNonSiDice() throws Exception {
+        List<Boolean> lost = new CopyOnWriteArrayList<>();
+        try (var s = open(true, true)) {
+            s.onConnectionLost(lost::add);
+            // Se il controllo rileva la caduta prima dell'invio, la query parte sulla nuova connessione.
+            s.validateAfterIdle(Duration.ZERO);
+            int before = relay.accepted();
+            relay.reset();
+            assertEquals(0, count(s));
+            assertTrue(relay.accepted() > before);
+        }
+        assertEquals(List.of(), lost);
+    }
+
+    @Test
+    void seLaCadutaSiScopreDuranteLaQueryLaSessioneSiRiapreMaLesitoRestaIncerto() throws Exception {
+        List<Boolean> lost = new CopyOnWriteArrayList<>();
+        try (var s = open(true, true)) {
+            s.onConnectionLost(lost::add);
+            int before = relay.accepted();
+            relay.reset();
+            var out = misura("caduta durante la query", () -> count(s));
+            var error = assertInstanceOf(DatabaseException.class, out.error());
+            assertTrue(error.getMessage().contains("esito è incerto"), error.getMessage());
+            assertTrue(relay.accepted() > before);
+            assertEquals(0, count(s));
+        }
+        assertEquals(List.of(), lost);
+    }
+
+    /** L'editor cerca prima la tabella d'origine: se la caduta si scopre lì, la lettura non è mai partita. */
+    @Test
+    void seLaCadutaSiScopreCercandoLaTabellaLaLetturaSiFaUnaVolta() throws Exception {
+        try (var s = open(true, true)) {
+            int before = relay.accepted();
+            relay.reset();
+            var out = misura("caduta cercando la tabella", () -> s.execute("SELECT id FROM t",
+                    ExecutionOptions.DEFAULT.withLocateTable(true)).get(30, TimeUnit.SECONDS));
+            assertNull(out.error(), String.valueOf(out.error()));
+            var rows = assertInstanceOf(ExecutionResult.Rows.class, out.value());
+            assertEquals(List.of(), rows.rows());
+            assertTrue(rows.origin() != null, "la tabella d'origine si cerca di nuovo");
+            assertTrue(relay.accepted() > before);
         }
     }
 

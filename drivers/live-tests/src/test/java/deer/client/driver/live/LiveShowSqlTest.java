@@ -60,8 +60,9 @@ class LiveShowSqlTest {
                     new Column("breve", "SMALLDATETIME", "2026-03-04 10:11:00"),
                     new Column("giorno", "DATE", "2026-03-04"), new Column("attivo", "BIT", "true"),
                     new Column("testo", "NVARCHAR(50)", TEXT));
-            // Il testo di un istante con il fuso non lo accetta nemmeno «Salva»: Oracle lo rifiuta (ORA-01843).
             case "oracle" -> List.of(new Column("dati", "RAW(20)", BYTES),
+                    new Column("fuso", "TIMESTAMP(9) WITH TIME ZONE", "2000-02-29 23:59:59.000000001+00:00"),
+                    new Column("fuso_locale", "TIMESTAMP(9) WITH LOCAL TIME ZONE", "2026-12-29 12:34:56.123456789+05:45"),
                     new Column("locale", "TIMESTAMP", TIMESTAMP), new Column("testo", "VARCHAR2(80)", TEXT));
             case "sqlite" -> List.of(new Column("arrivo", "TIMESTAMP", INSTANT), new Column("dati", "BLOB", BYTES),
                     new Column("giorno", "DATE", "2026-03-30"), new Column("attivo", "BOOLEAN", "true"),
@@ -79,6 +80,7 @@ class LiveShowSqlTest {
         return switch (engine.id()) {
             case "postgresql", "cockroachdb", "h2", "duckdb" -> "SET TIME ZONE 'America/New_York'";
             case "sqlserver" -> "SET DATEFORMAT dmy";
+            case "oracle" -> "ALTER SESSION SET NLS_TIMESTAMP_TZ_FORMAT = 'DD-MON-RR HH.MI.SSXFF AM TZR'";
             default -> null;
         };
     }
@@ -127,6 +129,13 @@ class LiveShowSqlTest {
                             + " = 2 AND a." + name + " = b." + name);
                     assertEquals(1, same.size(), c.name() + " cambia: " + preview);
                     assertNotNull(same.get(0).get(0), c.name());
+                }
+                if (engine.id().equals("oracle")) {
+                    String select = "SELECT TO_CHAR(\"fuso\", 'YYYY-MM-DD HH24:MI:SS.FF9 TZH:TZM'), "
+                            + "TO_CHAR(SYS_EXTRACT_UTC(CAST(\"fuso_locale\" AS TIMESTAMP(9) WITH TIME ZONE)), "
+                            + "'YYYY-MM-DD HH24:MI:SS.FF9') FROM " + table + " WHERE \"id\" = 1";
+                    assertEquals(List.of("2000-02-29 23:59:59.000000001 +00:00", "2026-12-29 06:49:56.123456789"),
+                            LiveEngine.rows(s, select).getFirst());
                 }
             } finally {
                 LiveEngine.attempt(s, "DROP TABLE " + table);

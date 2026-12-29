@@ -4,6 +4,7 @@ import java.time.DayOfWeek;
 import java.time.LocalDateTime;
 import java.time.ZonedDateTime;
 import java.time.temporal.ChronoUnit;
+import java.time.zone.ZoneOffsetTransition;
 import java.util.ArrayList;
 import java.util.BitSet;
 import java.util.List;
@@ -155,11 +156,18 @@ public final class CronExpression {
      * @return l'istante, o {@code null} se non scatta nei prossimi cinque anni (per esempio il 31 febbraio)
      */
     public ZonedDateTime next(ZonedDateTime after) {
-        // Si cammina sull'ora locale: un orario che il cambio dell'ora salta parte subito dopo il salto,
-        // uno che si ripete parte una volta sola.
-        LocalDateTime t = after.toLocalDateTime().truncatedTo(ChronoUnit.MINUTES).plusMinutes(1);
-        LocalDateTime limit = t.plusYears(HORIZON_YEARS);
-        while (t.isBefore(limit)) {
+        LocalDateTime start = nextMinute(after.toLocalDateTime());
+        LocalDateTime limit = start.plusYears(HORIZON_YEARS);
+        LocalDateTime t = start;
+        var instant = after.toInstant();
+        ZoneOffsetTransition previous = after.getZone().getRules().previousTransition(instant.plusNanos(1));
+        if (previous != null && previous.isGap()
+                && instant.isBefore(previous.getInstant().plus(previous.getDuration()))) {
+            // Nel tratto subito dopo il salto possono essere ancora future le scadenze spostate dall'ora saltata.
+            t = nextMinute(after.toLocalDateTime().minus(previous.getDuration()));
+        }
+        ZonedDateTime next = null;
+        while (t.isBefore(limit) && (next == null || t.isBefore(next.toLocalDateTime()))) {
             if (!months.get(t.getMonthValue())) {
                 t = t.withDayOfMonth(1).truncatedTo(ChronoUnit.DAYS).plusMonths(1);
                 continue;
@@ -176,13 +184,20 @@ public final class CronExpression {
                 t = t.plusMinutes(1);
                 continue;
             }
-            ZonedDateTime z = ZonedDateTime.ofLocal(t, after.getZone(), after.getOffset());
-            if (z.isAfter(after)) {
-                return z;
+            // Senza scostamento preferito vale la prima delle due occorrenze: la seconda non è un'altra scadenza,
+            // nemmeno se si conta da dentro l'ora ripetuta.
+            ZonedDateTime z = ZonedDateTime.of(t, after.getZone());
+            if (z.isAfter(after) && (next == null || z.isBefore(next))) {
+                // Dopo un salto l'istante spostato può venire dopo un'altra scadenza dell'ora locale.
+                next = z;
             }
             t = t.plusMinutes(1);
         }
-        return null;
+        return next;
+    }
+
+    private static LocalDateTime nextMinute(LocalDateTime time) {
+        return time.truncatedTo(ChronoUnit.MINUTES).plusMinutes(1);
     }
 
     private boolean dayMatches(LocalDateTime t) {

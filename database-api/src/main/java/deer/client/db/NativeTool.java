@@ -2,6 +2,7 @@ package deer.client.db;
 
 import deer.client.core.Explanation;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.stream.Stream;
 
@@ -22,12 +23,18 @@ import java.util.stream.Stream;
  * @param description cosa fa, da mostrare all'utente
  * @param otherNames gli altri nomi con cui si installa lo stesso programma, dal preferito: si provano, nell'ordine,
  *     dove {@code program} non c'è
+ * @param environment le variabili aggiuntive, senza credenziali
  */
 public record NativeTool(String program, List<String> arguments, String passwordVariable, Explanation description,
-        List<String> otherNames) {
+        List<String> otherNames, Map<String, String> environment) {
     /** Un programma che si installa sempre con lo stesso nome. */
     public NativeTool(String program, List<String> arguments, String passwordVariable, Explanation description) {
         this(program, arguments, passwordVariable, description, List.of());
+    }
+
+    public NativeTool(String program, List<String> arguments, String passwordVariable, Explanation description,
+            List<String> otherNames) {
+        this(program, arguments, passwordVariable, description, otherNames, Map.of());
     }
 
     public NativeTool {
@@ -36,6 +43,7 @@ public record NativeTool(String program, List<String> arguments, String password
         passwordVariable = passwordVariable == null ? "" : passwordVariable;
         description = description == null ? DbText.NONE.text() : description;
         otherNames = List.copyOf(otherNames);
+        environment = Map.copyOf(environment);
     }
 
     /** Tutti i nomi del programma, dal preferito. */

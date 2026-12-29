@@ -37,6 +37,12 @@ public final class JdbcMetadata {
     /** Come {@link #tableInfo(Connection, MetaNode)}, con gli indici già letti dal plugin a modo suo. */
     public static TableInfo tableInfo(Connection connection, MetaNode table, List<IndexDef> indexes)
             throws SQLException {
+        return tableInfo(connection, table, indexes, foreignKeys(connection.getMetaData(), table));
+    }
+
+    /** Come {@link #tableInfo(Connection, MetaNode)}, con gli indici e le chiavi esterne già letti dal plugin. */
+    public static TableInfo tableInfo(Connection connection, MetaNode table, List<IndexDef> indexes,
+            List<ForeignKeyDef> foreignKeys) throws SQLException {
         DatabaseMetaData md = connection.getMetaData();
         String comment = "";
         JdbcNames owner = JdbcNames.of(md, table.catalog(), table.schema());
@@ -50,8 +56,9 @@ public final class JdbcMetadata {
                 }
             }
         }
-        return new TableInfo(table, columns(md, table), primaryKey(md, table), foreignKeys(md, table),
-                indexes, comment);
+        Map<String, String> primaryKeyNames = new LinkedHashMap<>();
+        return new TableInfo(table, columns(md, table), primaryKey(md, table, primaryKeyNames), foreignKeys, indexes,
+                comment, false, primaryKeyNames.get(table.name()));
     }
 
     /** Le colonne di una tabella, in ordine di posizione. */
@@ -105,26 +112,45 @@ public final class JdbcMetadata {
 
     /** Le colonne della chiave primaria in ordine, vuota se la tabella non ne ha. */
     public static List<String> primaryKey(DatabaseMetaData md, MetaNode table) throws SQLException {
+        return primaryKey(md, table, null);
+    }
+
+    private static List<String> primaryKey(DatabaseMetaData md, MetaNode table, Map<String, String> names)
+            throws SQLException {
         try (ResultSet rs = md.getPrimaryKeys(table.catalog(), table.schema(), table.name())) {
-            return primaryKeysByTable(rs, JdbcNames.of(md, table.catalog(), table.schema()))
+            return primaryKeysByTable(rs, JdbcNames.of(md, table.catalog(), table.schema()), names)
                     .getOrDefault(table.name(), List.of());
         }
     }
 
     /** Le chiavi primarie di una query del catalogo già limitata a uno schema, per tabella. */
     public static Map<String, List<String>> primaryKeysByTable(ResultSet rs) throws SQLException {
-        return primaryKeysByTable(rs, null);
+        return primaryKeysByTable(rs, null, null);
+    }
+
+    /** Come sopra, con i nomi dei vincoli letti da {@code PK_NAME}. */
+    public static Map<String, List<String>> primaryKeysByTable(ResultSet rs, Map<String, String> names)
+            throws SQLException {
+        return primaryKeysByTable(rs, null, names);
     }
 
     /** Le chiavi primarie di un risultato di {@link DatabaseMetaData#getPrimaryKeys}, per tabella. */
-    private static Map<String, List<String>> primaryKeysByTable(ResultSet rs, JdbcNames owner) throws SQLException {
+    private static Map<String, List<String>> primaryKeysByTable(ResultSet rs, JdbcNames owner,
+            Map<String, String> names) throws SQLException {
         Map<String, TreeMap<Integer, String>> seq = new LinkedHashMap<>();
         while (rs.next()) {
             if (owner != null && !owner.matches(rs, "TABLE_CAT", "TABLE_SCHEM")) {
                 continue;
             }
-            seq.computeIfAbsent(rs.getString("TABLE_NAME"), t -> new TreeMap<>())
+            String table = rs.getString("TABLE_NAME");
+            seq.computeIfAbsent(table, t -> new TreeMap<>())
                     .put(rs.getInt("KEY_SEQ"), rs.getString("COLUMN_NAME"));
+            if (names != null && !names.containsKey(table)) {
+                String name = optionalString(rs, "PK_NAME");
+                if (name != null && !name.isEmpty()) {
+                    names.put(table, name);
+                }
+            }
         }
         Map<String, List<String>> out = new LinkedHashMap<>();
         seq.forEach((t, m) -> out.put(t, List.copyOf(m.values())));
@@ -309,11 +335,16 @@ public final class JdbcMetadata {
         } else {
             keys = keysByTable(md, tables);
         }
-        return assemble(tables, columns, keys.primaryKeys(), keys.foreignKeys());
+        return assemble(tables, columns, keys);
     }
 
     /** Le chiavi primarie ed esterne di uno schema, per nome di tabella. */
-    public record SchemaKeys(Map<String, List<String>> primaryKeys, Map<String, List<ForeignKeyDef>> foreignKeys) {}
+    public record SchemaKeys(Map<String, List<String>> primaryKeys, Map<String, List<ForeignKeyDef>> foreignKeys,
+            Map<String, String> primaryKeyNames) {
+        public SchemaKeys(Map<String, List<String>> primaryKeys, Map<String, List<ForeignKeyDef>> foreignKeys) {
+            this(primaryKeys, foreignKeys, Map.of());
+        }
+    }
 
     /** Chi legge le chiavi di uno schema intero con le query del catalogo del suo motore. */
     @FunctionalInterface
@@ -389,35 +420,37 @@ public final class JdbcMetadata {
         if (keys == null) {
             keys = keysByTable(md, tables);
         }
-        return assemble(tables, columns, keys.primaryKeys(), keys.foreignKeys());
+        return assemble(tables, columns, keys);
     }
 
     /** Le chiavi di uno schema con due chiamate JDBC in tutto, per i driver che accettano una tabella {@code null}. */
     public static SchemaKeys keysOfSchema(DatabaseMetaData md, String catalog, String schema) throws SQLException {
         Map<String, List<String>> pks;
         Map<String, List<ForeignKeyDef>> fks;
+        Map<String, String> names = new LinkedHashMap<>();
         JdbcNames owner = JdbcNames.of(md, catalog, schema);
         try (ResultSet rs = md.getPrimaryKeys(catalog, schema, null)) {
-            pks = primaryKeysByTable(rs, owner);
+            pks = primaryKeysByTable(rs, owner, names);
         }
         try (ResultSet rs = md.getImportedKeys(catalog, schema, null)) {
             fks = foreignKeysByTable(rs, owner);
         }
-        return new SchemaKeys(pks, fks);
+        return new SchemaKeys(pks, fks, names);
     }
 
     /** Le chiavi di ogni tabella con due chiamate JDBC a testa, come vuole la specifica; le viste non ne hanno. */
     public static SchemaKeys keysByTable(DatabaseMetaData md, List<MetaNode> tables) throws SQLException {
         Map<String, List<String>> pks = new LinkedHashMap<>();
         Map<String, List<ForeignKeyDef>> fks = new LinkedHashMap<>();
+        Map<String, String> names = new LinkedHashMap<>();
         for (MetaNode t : tables) {
             if (t.kind() != MetaKind.TABLE) {
                 continue;
             }
-            pks.put(t.name(), primaryKey(md, t));
+            pks.put(t.name(), primaryKey(md, t, names));
             fks.put(t.name(), foreignKeys(md, t));
         }
-        return new SchemaKeys(pks, fks);
+        return new SchemaKeys(pks, fks, names);
     }
 
     /**
@@ -426,7 +459,8 @@ public final class JdbcMetadata {
      * leggono allo stesso modo:
      *
      * <ul>
-     *   <li>chiavi primarie: {@code TABLE_NAME}, {@code COLUMN_NAME}, {@code KEY_SEQ};</li>
+     *   <li>chiavi primarie: {@code TABLE_NAME}, {@code COLUMN_NAME}, {@code KEY_SEQ} e, se si sa,
+     *       {@code PK_NAME};</li>
      *   <li>chiavi esterne: {@code FKTABLE_NAME}, {@code FK_NAME}, {@code KEY_SEQ},
      *       {@code PKTABLE_SCHEM}, {@code PKTABLE_NAME}, {@code FKCOLUMN_NAME},
      *       {@code PKCOLUMN_NAME}, {@code UPDATE_RULE} e {@code DELETE_RULE} con i
@@ -440,12 +474,13 @@ public final class JdbcMetadata {
             String... parameters) throws SQLException {
         Map<String, List<String>> pks;
         Map<String, List<ForeignKeyDef>> fks;
+        Map<String, String> names = new LinkedHashMap<>();
         try (java.sql.PreparedStatement ps = connection.prepareStatement(primaryKeysSql)) {
             for (int i = 0; i < parameters.length; i++) {
                 ps.setString(i + 1, parameters[i]);
             }
             try (ResultSet rs = ps.executeQuery()) {
-                pks = primaryKeysByTable(rs);
+                pks = primaryKeysByTable(rs, names);
             }
         }
         try (java.sql.PreparedStatement ps = connection.prepareStatement(foreignKeysSql)) {
@@ -456,7 +491,7 @@ public final class JdbcMetadata {
                 fks = foreignKeysByTable(rs);
             }
         }
-        return new SchemaKeys(pks, fks);
+        return new SchemaKeys(pks, fks, names);
     }
 
     /**
@@ -534,11 +569,17 @@ public final class JdbcMetadata {
     /** Mette insieme le parti lette per schema, una {@link TableInfo} senza indici per tabella. */
     public static List<TableInfo> assemble(List<MetaNode> tables, Map<String, List<ColumnDef>> columns,
             Map<String, List<String>> primaryKeys, Map<String, List<ForeignKeyDef>> foreignKeys) {
+        return assemble(tables, columns, new SchemaKeys(primaryKeys, foreignKeys));
+    }
+
+    private static List<TableInfo> assemble(List<MetaNode> tables, Map<String, List<ColumnDef>> columns,
+            SchemaKeys keys) {
         List<TableInfo> out = new ArrayList<>(tables.size());
         for (MetaNode t : tables) {
             out.add(new TableInfo(t, columns.getOrDefault(t.name(), List.of()),
-                    primaryKeys.getOrDefault(t.name(), List.of()), foreignKeys.getOrDefault(t.name(), List.of()),
-                    List.of(), t.detail()));
+                    keys.primaryKeys().getOrDefault(t.name(), List.of()),
+                    keys.foreignKeys().getOrDefault(t.name(), List.of()), List.of(), t.detail(), false,
+                    keys.primaryKeyNames().get(t.name())));
         }
         return Collections.unmodifiableList(out);
     }

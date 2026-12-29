@@ -185,7 +185,8 @@ analysis        ──► database-engine         (grafo delle chiavi, impatto, 
   streaming (`StreamedExport`) apre, scrive e chiude il file in background, anche
   dalle attività salvate. Un export si scrive in `nome.part`, accanto al file
   scelto, e ne prende il posto solo quando è completo (`PartialFile`,
-  `data-transfer`).
+  `data-transfer`). Se la cartella non accetta altri file si scrive in
+  quella dei file temporanei e si copia alla fine.
 - **Assistente, chat e server MCP.** Configurazione, scelte, prompt salvati e
   scelte del server MCP si leggono all'avvio e restano in memoria (`AiMemory`,
   `KeptFile`); chi li cambia li cambia lì, e il file lo scrive `WriteBehind`. Lo

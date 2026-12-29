@@ -2,10 +2,12 @@ package deer.client.app.features;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import deer.client.app.features.SqlTemplates.Expansion;
 import deer.client.app.features.SqlTemplates.Placeholder;
+import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
@@ -79,6 +81,44 @@ class SqlTemplatesTest {
     void unFileIlleggibileLasciaIPredefiniti() throws Exception {
         Files.writeString(dir.resolve(SqlTemplates.FILE_NAME), "{non è json");
         assertEquals(SqlTemplates.defaults(), new SqlTemplates(dir).all());
+    }
+
+    @Test
+    void leModificheFatteFuoriRestanoInsiemeAQuelleDiQui() throws Exception {
+        SqlTemplate one = new SqlTemplate("uno", "", "SELECT 1");
+        SqlTemplate two = new SqlTemplate("due", "", "SELECT 2");
+        SqlTemplates here = new SqlTemplates(dir);
+        here.setAll(List.of(one, two));
+        here.save();
+        SqlTemplates elsewhere = new SqlTemplates(dir);
+        SqlTemplate balance = new SqlTemplate("saldo", "", "SELECT 4821;");
+        SqlTemplate changed = new SqlTemplate("uno", "", "SELECT 11");
+        elsewhere.setAll(List.of(changed, two, balance));
+        elsewhere.save();
+
+        // Senza modifiche il file resta com'è; con una modifica si aggiunge solo quella.
+        here.save();
+        assertEquals(List.of(changed, two, balance), new SqlTemplates(dir).all());
+        SqlTemplate edited = new SqlTemplate("due", "", "SELECT 22");
+        here.setAll(List.of(changed, edited, balance));
+        here.save();
+        assertEquals(List.of(changed, edited, balance), new SqlTemplates(dir).all());
+    }
+
+    @Test
+    void unFileTroncatoODiUnaVersionePiuRecenteNonSiSovrascrive() throws Exception {
+        Path file = dir.resolve(SqlTemplates.FILE_NAME);
+        String template = "\"templates\":[{\"name\":\"saldo\",\"description\":\"\",\"text\":\"SELECT 4821;\"}]";
+        for (String kept : List.of("{\"format\":1," + template,
+                "{\"format\":2,\"note\":\"Conservare\"," + template + "}")) {
+            Files.writeString(file, kept);
+            SqlTemplates t = new SqlTemplates(dir);
+            t.setAll(List.of(new SqlTemplate("mio", "", "SELECT 1")));
+            IOException refused = assertThrows(IOException.class, t::save);
+            assertTrue(refused.getMessage().contains(file.toString()), refused.getMessage());
+            assertEquals(kept, Files.readString(file));
+            assertEquals("mio", t.all().getFirst().name());
+        }
     }
 
     @Test

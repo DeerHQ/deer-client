@@ -104,7 +104,7 @@ class PluginDdlDialectTest {
     @Test
     void leIstruzioniDelPluginSiDividonoSenzaPuntoEVirgola() {
         assertEquals(List.of("-- nota", "CREATE TABLE t (\n    a INT\n)", "CREATE INDEX i ON t (a)"),
-                PluginDdlDialect.split("-- nota\nCREATE TABLE t (\n    a INT\n);\nCREATE INDEX i ON t (a);\n"));
+                new PluginDdlDialect(sqlite()).split("-- nota\nCREATE TABLE t (\n    a INT\n);\nCREATE INDEX i ON t (a);\n"));
     }
 
     /** Ogni motore rinomina a modo suo, e la tabella resta dov'era. */

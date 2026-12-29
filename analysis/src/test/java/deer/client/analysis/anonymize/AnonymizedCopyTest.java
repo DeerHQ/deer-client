@@ -28,6 +28,8 @@ import java.util.Set;
 import java.util.function.BiPredicate;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 class AnonymizedCopyTest {
     private static final String[] FIRST = {"Marco", "Giulia", "Luca", "Sara", "Paolo", "Anna", "Matteo", "Chiara"};
@@ -387,6 +389,39 @@ class AnonymizedCopyTest {
         try (DatabaseSession src = TestDb.factory(dir).open(TestDb.profile(source), null)) {
             Subset subset = subset(src, new SubsetSpec(new TableId(null, null, "sedi"), "", 0, true, 1, 0, 4));
             assertEquals(2, subset.rows(new TableId(null, null, "passaggi")).size());
+        }
+    }
+
+    @ParameterizedTest
+    @ValueSource(booleans = {false, true})
+    void laCopiaMantieneLeRigheConChiavePrimariaNull(boolean composite) throws Exception {
+        Path source = dir.resolve("origine.db");
+        Path target = dir.resolve("copia.db");
+        try (Connection c = DriverManager.getConnection("jdbc:sqlite:" + source); Statement st = c.createStatement()) {
+            if (composite) {
+                st.execute("CREATE TABLE lotti(sede INTEGER, codice TEXT, reparto TEXT, PRIMARY KEY (sede, codice))");
+                st.execute("INSERT INTO lotti VALUES (1,NULL,'forno'),(1,NULL,'frutta'),(1,NULL,'frutta'),(1,'X','vino')");
+            } else {
+                st.execute("CREATE TABLE lotti(codice TEXT PRIMARY KEY, reparto TEXT)");
+                st.execute("INSERT INTO lotti VALUES (NULL,'forno'),(NULL,'frutta'),('X','vino')");
+            }
+        }
+        List<String> expected = composite ? List.of("forno", "frutta", "frutta", "vino")
+                : List.of("forno", "frutta", "vino");
+        TableId lotti = new TableId(null, null, "lotti");
+        var factory = TestDb.factory(dir);
+        try (DatabaseSession src = factory.open(TestDb.profile(source), null);
+                DatabaseSession dst = factory.open(TestDb.profile(target), null);
+                Anonymizer anonymizer = Anonymizer.withRandomSecret()) {
+            Subset subset = subset(src, new SubsetSpec(lotti, "", 0, false, 0, 0, 0));
+            assertEquals(expected.size(), subset.rows(lotti).size());
+            AnonymizedCopy copy = new AnonymizedCopy(subset, MaskPlan.build(subset.plan(), RULES, Map.of()));
+            var steps = copy.prepare(dst, null, null);
+            assertEquals(expected.size(), steps.getFirst().rows());
+            assertEquals(expected.size(), copy.write(dst, steps, anonymizer, ExecutionOptions.DEFAULT).total());
+        }
+        try (Connection c = DriverManager.getConnection("jdbc:sqlite:" + target)) {
+            assertEquals(expected, list(c, "SELECT reparto FROM lotti ORDER BY reparto"));
         }
     }
 

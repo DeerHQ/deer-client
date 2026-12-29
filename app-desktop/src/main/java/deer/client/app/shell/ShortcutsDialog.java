@@ -33,6 +33,7 @@ import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
 import javafx.scene.layout.Region;
 import javafx.scene.layout.VBox;
+import javafx.scene.text.TextAlignment;
 import javafx.stage.FileChooser;
 import javafx.stage.Stage;
 
@@ -96,11 +97,12 @@ public final class ShortcutsDialog {
         table.setPlaceholder(none);
         TextField search = new TextField();
         search.setPromptText(I18n.t("shortcuts.search"));
-        search.textProperty().addListener((o, a, q) -> items.setPredicate(r -> ShortcutList.matches(
+        Runnable filter = () -> items.setPredicate(r -> ShortcutList.matches(
                 new ShortcutList.Entry(r.fixed() != null ? r.fixed().menu() : Keymap.command(r.id()).group(),
                         r.fixed() != null ? r.fixed().command() : A11y.plain(Keymap.command(r.id()).label()),
                         r.fixed() != null ? r.fixed().key() : Keymap.effective(r.id())),
-                q, KeyText::of)));
+                search.getText(), KeyText::of));
+        search.textProperty().addListener(o -> filter.run());
 
         Button change = new Button(I18n.t("shortcuts.change"));
         Button clear = new Button(I18n.t("shortcuts.clear"));
@@ -110,6 +112,8 @@ public final class ShortcutsDialog {
         Button importButton = new Button(I18n.t("shortcuts.import"));
         Runnable changed = () -> {
             onChange.run();
+            // Si cerca anche per tasto: cambiato quello, cambia ciò che si trova.
+            filter.run();
             table.refresh();
         };
         Runnable updateButtons = () -> {
@@ -146,8 +150,7 @@ public final class ShortcutsDialog {
         });
         reset.setOnAction(e -> {
             Row r = table.getSelectionModel().getSelectedItem();
-            if (r != null && r.id() != null) {
-                Keymap.reset(r.id());
+            if (r != null && r.id() != null && assign(r.id(), Keymap.command(r.id()).defaultKey())) {
                 changed.run();
             }
             updateButtons.run();
@@ -218,6 +221,9 @@ public final class ShortcutsDialog {
      * @return falso se l'utente ha rinunciato
      */
     static boolean assign(String id, KeyCombination key) {
+        if (Keymap.reserved(key).isPresent()) {
+            return false;
+        }
         List<Keymap.Conflict> conflicts = Keymap.conflicts(id, key);
         if (!conflicts.isEmpty()) {
             String names = String.join(", ", conflicts.stream().map(c -> "«" + A11y.plain(c.label()) + "»").toList());
@@ -237,6 +243,8 @@ public final class ShortcutsDialog {
     private static Optional<KeyCombination> capture(String id, boolean mac) {
         Label pressed = new Label(I18n.t("shortcuts.pressKeys"));
         pressed.getStyleClass().add("shortcut-capture");
+        pressed.setWrapText(true);
+        pressed.setTextAlignment(TextAlignment.CENTER);
         pressed.setFocusTraversable(true);
         Label warning = new Label();
         warning.getStyleClass().add("prefs-hint");
@@ -249,8 +257,10 @@ public final class ShortcutsDialog {
         dialog.setTitle(I18n.t("shortcuts.change"));
         dialog.getDialogPane().setContent(box);
         dialog.getDialogPane().getButtonTypes().addAll(ButtonType.OK, ButtonType.CANCEL);
-        dialog.getDialogPane().lookupButton(ButtonType.OK).setDisable(true);
-        dialog.getDialogPane().addEventFilter(KeyEvent.KEY_PRESSED, e -> {
+        var ok = dialog.getDialogPane().lookupButton(ButtonType.OK);
+        ok.setDisable(true);
+        // Il tasto da assegnare si prende prima che la scena possa eseguire la sua azione, per esempio l'aiuto.
+        dialog.getDialogPane().getScene().getWindow().addEventFilter(KeyEvent.KEY_PRESSED, e -> {
             KeyCombination k = KeyCapture.from(e.getCode(), e.isShiftDown(), e.isControlDown(), e.isAltDown(),
                     e.isMetaDown(), mac);
             if (k == null) {
@@ -259,10 +269,15 @@ public final class ShortcutsDialog {
             e.consume();
             result[0] = k;
             pressed.setText(KeyText.of(k));
+            var reserved = Keymap.reserved(k);
+            ok.setDisable(reserved.isPresent());
+            if (reserved.isPresent()) {
+                warning.setText(I18n.t("shortcuts.reserved", I18n.t(reserved.get().labelKey())));
+                return;
+            }
             List<Keymap.Conflict> conflicts = Keymap.conflicts(id, k);
             warning.setText(conflicts.isEmpty() ? "" : I18n.t("shortcuts.usedBy", String.join(", ",
                     conflicts.stream().map(c -> "«" + A11y.plain(c.label()) + "»").toList())));
-            dialog.getDialogPane().lookupButton(ButtonType.OK).setDisable(false);
         });
         Fx.focusOnShow(dialog, pressed);
         return dialog.showAndWait().filter(b -> b == ButtonType.OK && result[0] != null).map(b -> result[0]);

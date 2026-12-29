@@ -419,13 +419,14 @@ public final class ErDiagramView extends Pane {
             }
         }
         tableLayer.getChildren().setAll(created);
+        var lanes = ErGeometry.reciprocalLanes(this.model.links());
         for (ErLink l : this.model.links()) {
             TableNode from = nodes.get(l.fromTableId());
             TableNode to = nodes.get(l.toTableId());
             if (from == null || to == null) {
                 continue;
             }
-            LinkNode ln = new LinkNode(l, from, to);
+            LinkNode ln = new LinkNode(l, from, to, lanes.get(l));
             links.add(ln);
             linksByTable.computeIfAbsent(from.table.id(), k -> new ArrayList<>()).add(ln);
             if (to != from) {
@@ -1500,14 +1501,16 @@ public final class ErDiagramView extends Pane {
         private ErGeometry.Route route;
         private final double fromOffset;
         private final double toOffset;
+        private final ErGeometry.Lane lane;
         private boolean active;
         private final boolean optional;
         private final boolean identifying;
 
-        LinkNode(ErLink link, TableNode from, TableNode to) {
+        LinkNode(ErLink link, TableNode from, TableNode to, ErGeometry.Lane lane) {
             this.link = link;
             this.from = from;
             this.to = to;
+            this.lane = lane;
             getStyleClass().add("er-link");
             curve.getStyleClass().add("er-link-line");
             fromOffset = ErMetrics.rowCenter(from.table, ErSvg.first(link.fromColumns()));
@@ -1527,7 +1530,7 @@ public final class ErDiagramView extends Pane {
         }
 
         void update() {
-            route = ErGeometry.route(from.rect(), fromOffset, to.rect(), toOffset, from == to);
+            route = ErGeometry.route(from.rect(), fromOffset, to.rect(), toOffset, from == to, lane);
             curve.getElements().setAll(line());
             if (marks != null) {
                 drawMarks();

@@ -2,6 +2,7 @@ package deer.client.app.nosql;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 
 /** Conferme finte: registrano ogni domanda e rispondono come chiede la prova. */
 final class RecordingConfirm implements NoSqlConfirm {
@@ -29,6 +30,16 @@ final class RecordingConfirm implements NoSqlConfirm {
     @Override
     public void refused(String command) {
         refused.add(command);
+    }
+
+    /** I limiti per cui si è chiesto se esportare tutto, e la risposta. */
+    final List<Integer> exports = new ArrayList<>();
+    Optional<Boolean> answerExportAll = Optional.of(true);
+
+    @Override
+    public Optional<Boolean> exportAll(int limit) {
+        exports.add(limit);
+        return answerExportAll;
     }
 
     String lastWrite() {

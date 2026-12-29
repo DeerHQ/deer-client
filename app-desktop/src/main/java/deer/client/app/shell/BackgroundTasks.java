@@ -55,7 +55,19 @@ public final class BackgroundTasks {
      * @return l'attività, in corso e con avanzamento indeterminato
      */
     public Task start(String title, Runnable cancel) {
-        Task t = new Task(title, cancel);
+        return start(title, cancel, true);
+    }
+
+    /**
+     * Apre un'attività che resta in corso dopo la richiesta di annullamento.
+     * Chi la esegue comunica l'esito anche se l'annullamento è arrivato tardi.
+     */
+    public Task startWithCancellationRequest(String title, Runnable cancel) {
+        return start(title, cancel, false);
+    }
+
+    private Task start(String title, Runnable cancel, boolean finishOnCancel) {
+        Task t = new Task(title, cancel, finishOnCancel);
         synchronized (this) {
             tasks.addFirst(t);
             trim();
@@ -135,16 +147,19 @@ public final class BackgroundTasks {
     public final class Task {
         private final String title;
         private final Runnable cancel;
+        private final boolean finishOnCancel;
         private final Instant started = Instant.now();
+        private volatile boolean cancellationRequested;
         private volatile Instant ended;
         private volatile State state = State.RUNNING;
         private volatile double progress = -1;
         private volatile String message = "";
         private volatile Throwable error;
 
-        private Task(String title, Runnable cancel) {
+        private Task(String title, Runnable cancel, boolean finishOnCancel) {
             this.title = title == null ? "" : title;
             this.cancel = cancel;
+            this.finishOnCancel = finishOnCancel;
         }
 
         /**
@@ -181,16 +196,29 @@ public final class BackgroundTasks {
             finish(State.FAILED, text, cause);
         }
 
-        /** Annulla l'attività, se si può annullare. */
+        /** Chiude l'attività dopo che si è fermata. */
+        public void cancelled(String text) {
+            finish(State.CANCELLED, text == null ? "" : text, null);
+        }
+
+        /** Chiede di annullare l'attività, se si può annullare. */
         public void cancel() {
-            if (cancel == null || state.finished()) {
+            synchronized (this) {
+                if (!cancellable()) {
+                    return;
+                }
+                cancellationRequested = true;
+            }
+            if (finishOnCancel && !finish(State.CANCELLED, message, null)) {
                 return;
             }
-            if (finish(State.CANCELLED, message, null)) {
-                try {
-                    cancel.run();
-                } catch (RuntimeException e) {
-                    LOG.warn("Annullamento di «{}»: {}", title, e.toString());
+            try {
+                cancel.run();
+            } catch (RuntimeException e) {
+                LOG.warn("Annullamento di «{}»: {}", title, e.toString());
+            } finally {
+                if (!finishOnCancel) {
+                    fire();
                 }
             }
         }
@@ -240,7 +268,11 @@ public final class BackgroundTasks {
 
         /** Vero se l'utente la può annullare. */
         public boolean cancellable() {
-            return cancel != null && !state.finished();
+            return cancel != null && !cancellationRequested && !state.finished();
+        }
+
+        boolean cancellationRequested() {
+            return cancellationRequested;
         }
 
         public Instant started() {

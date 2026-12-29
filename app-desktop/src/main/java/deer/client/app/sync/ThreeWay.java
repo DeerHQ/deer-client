@@ -12,7 +12,7 @@ import java.util.function.Function;
  * quando la lettura è stata chiesta, {@code now} quella di adesso: dove sono
  * diverse la modifica dell'utente vince, tutto il resto viene dal file.
  */
-final class ThreeWay {
+public final class ThreeWay {
     private ThreeWay() {}
 
     /** Un valore solo. */
@@ -33,7 +33,7 @@ final class ThreeWay {
     }
 
     /** Un elenco di elementi con una chiave, nell'ordine del file; quelli nuovi dell'utente in fondo. */
-    static <K, V> List<V> list(List<V> before, List<V> now, List<V> read, Function<V, K> key) {
+    public static <K, V> List<V> list(List<V> before, List<V> now, List<V> read, Function<V, K> key) {
         return now.equals(before) ? read
                 : List.copyOf(map(byKey(before, key), byKey(now, key), byKey(read, key)).values());
     }

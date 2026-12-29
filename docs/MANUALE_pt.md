@@ -504,7 +504,8 @@ espaço de trabalho.
   `aggregate([…])`, `countDocuments(…)`, as gravações e os índices. A
   página Índices os lista, cria e remove (não `_id_`). Importar e
   exportar leem e gravam JSON: um array, ou um documento por linha
-  (`.jsonl`, `.ndjson`).
+  (`.jsonl`, `.ndjson`). Se a grade parou no limite, a exportação pergunta
+  se deve gravar todos os documentos do filtro ou só os do limite.
 - **Redis:** o padrão das chaves (`utente:*`) é pesquisado com `SCAN`, em
   páginas de cerca de 500 chaves; «Continuar» pede as outras, e acima aparece
   quantas há no banco de dados. Uma chave abre no editor do seu tipo (string,
@@ -824,7 +825,7 @@ Limite: a pesquisa nos dados lê muitas tabelas e pode demorar bastante.
 
 A janela parte do esquema escolhido no navegador. Números, datas, enums e JSON
 são pesquisados como texto, na forma que o banco de dados dá; as colunas binárias
-não são pesquisadas. «100+» quer dizer que a contagem parou no limite.
+não são pesquisadas. O texto vale à letra, também `%` e `_`. «100+» quer dizer que a contagem parou no limite.
 
 No SQL Server, se um bloqueio impedir a leitura, a pesquisa ignora a tabela e
 mostra o erro na linha correspondente. Os resultados são parciais. Repita a
@@ -973,6 +974,13 @@ minúsculas:
 SELECT * FROM ordini WHERE cliente_id = ${cliente};
 ```
 
+O valor de um `@set` pode usar as variáveis definidas antes, também dentro de
+um texto entre aspas simples: depois de `@set anno = 2026`,
+`@set inizio = '${anno}-01-01'` vale `'2026-01-01'`. Numa instrução, pelo
+contrário, o que está entre aspas simples fica como está escrito: use
+`${inizio}` sem aspas. Num `@set`, um nome ainda não definido fica como está
+escrito.
+
 Limite: parâmetros e variáveis são substituídos no texto antes da
 execução. Não são parâmetros do driver.
 
@@ -1036,6 +1044,9 @@ Ctrl+Shift+E) mede de verdade. O client avisa e pede confirmação, porque:
 - executa de fato a instrução;
 - se a instrução altera dados, as alterações são desfeitas no final;
 - o que não é transacional, como uma sequência, não é desfeito.
+
+No SQLite e em outros motores que oferecem apenas um plano estimado, o
+comando mostra um aviso em «Saída». Use «Plano» para ver o plano estimado.
 
 A árvore existe quando o banco de dados fornece um plano estruturado. Caso
 contrário fica o texto.
@@ -1242,7 +1253,8 @@ resultados salvos, com a data deles.
 **Variáveis.** `${top.nome}` em uma célula vira o valor da coluna
 `nome` na primeira linha da célula `top`, já como literal SQL: um
 número como está, um texto entre aspas simples. Escreva então
-`WHERE nome = ${top.nome}`, sem aspas. Para textos com mais de 2.000
+`WHERE nome = ${top.nome}`, sem aspas: dentro de um texto ou nome entre
+aspas, ou de um comentário, `${…}` fica como está. Para textos com mais de 2.000
 caracteres, o arquivo guarda apenas uma pré-visualização que termina em «…».
 Ao reabrir o notebook, execute de novo a célula `top` antes de usar um valor
 mascarado ou abreviado.
@@ -1375,6 +1387,10 @@ Na página «Dados» de uma tabela:
    texto: para a palavra do banco de dados use o botão direito.
    Na lista de um array, para trocar um elemento NULL por um texto vazio escreva
    um texto qualquer, pressione Enter, depois abra-o de novo e apague-o.
+   Se as linhas coladas tiverem mais campos do que a grade tem colunas, o
+   cliente pergunta para onde vai cada um: escolha quais manter ou cancele.
+   Se a primeira linha só se parecer em parte com os nomes das colunas,
+   pergunta se é um cabeçalho ou um dado.
 2. Pressione «Mostrar SQL» para ver as instruções que o salvamento executará.
 3. Pressione «Salvar». «Reverter» descarta tudo, e Ctrl+Z traz de volta as
    alterações descartadas. Os dois botões só ficam ativos quando há alterações
@@ -1385,6 +1401,9 @@ sozinho. Um erro fica em uma janela.
 
 Como funciona o salvamento:
 - todas as alterações vão em uma única transação, se o banco de dados as tiver;
+- antes de gravar, lê de novo as linhas a alterar. Se uma mudou desde que você a
+  leu, ou se a sua chave agora é de outra linha, diz qual valor é diferente e
+  pergunta antes de sobrescrevê-lo;
 - cada `UPDATE` e cada `DELETE` deve atingir exatamente uma linha. Se não
   for assim, nenhuma alteração é aplicada e a mensagem diz qual;
 - nos ambientes protegidos pede confirmação;
@@ -1569,9 +1588,15 @@ Limites:
 
 As linhas são inseridas em uma transação. As que não podem
 ser convertidas são ignoradas e listadas no final.
+O resumo conta as linhas que o banco de dados diz ter inserido e indica à parte
+as que ele ignorou sem erro, por exemplo com `ON CONFLICT IGNORE`.
 
 Um valor binário é escrito em hexadecimal, `0x…` ou `\x…`. Uma coluna de array
 do PostgreSQL aceita tanto `{a,"b,c"}` quanto um array JSON, `["a","b,c"]`.
+
+Um CSV é lido em UTF-8, ou na codificação que o seu BOM declara. Se o arquivo
+não está em UTF-8, antes da pré-visualização o client pergunta com qual
+codificação lê-lo e mostra como ficaria um pedaço do texto.
 
 <a id="6-transazioni"></a>
 
@@ -1860,7 +1885,8 @@ qual.
 
 A saída da ferramenta aparece na janela. A senha é passada a ela no
 ambiente, não nos argumentos. Uma restauração pode sobrescrever os dados
-existentes.
+existentes. Se o arquivo do backup já existe, o client pergunta antes de
+substituí-lo.
 
 Se a conexão está aberta e a senha ainda está na memória, ela não é pedida de
 novo. Caso contrário, a janela que a pede diz por quê.
@@ -2139,7 +2165,14 @@ para o seu próprio computador.
 
 ### Gerar e explicar
 
-Para gerar uma consulta:
+Na barra **IA** do editor, digite uma pergunta e clique em «Perguntar».
+A barra seleciona automaticamente as tabelas a descrever e mostra a
+pergunta e o esquema na pré-visualização. Clique em «Enviar» para enviar
+o texto ao provedor. A barra envia a estrutura das tabelas e as suas
+notas sem linhas de dados.
+
+«Avançado…» abre um pedido separado. Para gerar uma consulta na
+janela avançada:
 
 1. Em um editor escolha **Editor SQL › Assistente de IA…** (Cmd+Shift+I,
    Ctrl+Shift+I).
@@ -2162,7 +2195,7 @@ pressione «Explicar consulta». A explicação aparece em «Resposta».
 
 ### O que é enviado e o que nunca é enviado
 
-Só é enviado o que você vê na pré-visualização:
+Na janela avançada, só é enviado o que você vê na pré-visualização:
 - as instruções para o modelo;
 - o seu pedido, ou a consulta a explicar;
 - o nome do dialeto SQL;
@@ -2173,7 +2206,6 @@ Só é enviado o que você vê na pré-visualização:
 
 Nunca são enviados:
 - comentários, valores padrão e estatísticas das tabelas;
-- as tabelas que você não marcou;
 - as senhas dos bancos de dados;
 - linhas de dados, se você não pedir.
 

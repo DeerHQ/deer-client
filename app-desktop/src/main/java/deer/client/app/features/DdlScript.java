@@ -34,6 +34,11 @@ public final class DdlScript {
 
     /** Vero se le istruzioni contengono almeno un'istruzione che non è un commento. */
     public static boolean hasStatements(List<String> statements) {
-        return statements.stream().map(String::strip).anyMatch(s -> !s.isEmpty() && !s.startsWith("--"));
+        return count(statements) > 0;
+    }
+
+    /** Quante istruzioni si eseguono: i commenti non contano. */
+    static int count(List<String> statements) {
+        return (int) statements.stream().map(String::strip).filter(s -> !s.isEmpty() && !s.startsWith("--")).count();
     }
 }

@@ -153,6 +153,14 @@ class SchemaGraphTest {
     }
 
     @Test
+    void laColonnaPuntataStaASinistraNeiDueVersi() {
+        SchemaGraph g = negozio(List.of());
+        String sql = JoinSql.select(g.paths(k("clienti"), k("righe"), 1, 6).getFirst(), TableKey::name, c -> c);
+        assertEquals("SELECT *\nFROM clienti c\nJOIN ordini o ON c.id = o.cliente_id\n"
+                + "JOIN righe r ON o.id = r.ordine_id", sql);
+    }
+
+    @Test
     void gliAliasNonSiRipetono() {
         var aliases = new java.util.HashMap<TableKey, String>();
         var used = new java.util.HashSet<String>();

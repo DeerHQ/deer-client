@@ -1,6 +1,7 @@
 package deer.client.transfer;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -14,8 +15,8 @@ import java.util.regex.Pattern;
  *
  * <p>La lettura è tollerante, perché l'HTML degli appunti raramente è XML
  * valido: legge la prima {@code <table>}, una riga per {@code <tr>}, una cella
- * per {@code <td>} o {@code <th>} (ripetuta vuota per {@code colspan}), toglie
- * i tag interni, trasforma {@code <br>} in a capo e decodifica le entità. Non
+ * per {@code <td>} o {@code <th>} (ripetuta vuota per {@code colspan} e, nelle righe
+ * sotto, per {@code rowspan}), toglie i tag interni, trasforma {@code <br>} in a capo e decodifica le entità. Non
  * esegue nulla e non scarica nulla.
  */
 public final class HtmlTables {
@@ -25,7 +26,10 @@ public final class HtmlTables {
             Pattern.CASE_INSENSITIVE | Pattern.DOTALL);
     private static final Pattern CELL = Pattern.compile("<(td|th)\\b([^>]*)>(.*?)(?=<td\\b|<th\\b|</tr|$)",
             Pattern.CASE_INSENSITIVE | Pattern.DOTALL);
-    private static final Pattern COLSPAN = Pattern.compile("colspan\\s*=\\s*[\"']?(\\d+)", Pattern.CASE_INSENSITIVE);
+    private static final Pattern COLSPAN = Pattern.compile("\\bcolspan\\s*=\\s*[\"']?(\\d+)", Pattern.CASE_INSENSITIVE);
+    private static final Pattern ROWSPAN = Pattern.compile("\\browspan\\s*=\\s*[\"']?(\\d+)", Pattern.CASE_INSENSITIVE);
+    /** Dove comincia o finisce un gruppo di righe: una cella unita non lo attraversa. */
+    private static final Pattern GROUP = Pattern.compile("</?(thead|tbody|tfoot)\\b", Pattern.CASE_INSENSITIVE);
     private static final Pattern BREAK = Pattern.compile("<br\\s*/?>", Pattern.CASE_INSENSITIVE);
     private static final Pattern COMMENT = Pattern.compile("<!--.*?-->", Pattern.DOTALL);
     private static final Pattern STYLE = Pattern.compile("<(style|script)\\b[^>]*>.*?</\\1\\s*>",
@@ -65,20 +69,42 @@ public final class HtmlTables {
         if (!table.find()) {
             return rows;
         }
-        Matcher row = ROW.matcher(table.group(1));
+        String body = table.group(1);
+        Matcher row = ROW.matcher(body);
+        // Per ogni colonna, quante delle righe che seguono sono coperte da una cella unita in verticale.
+        Map<Integer, Integer> covered = new HashMap<>();
+        int previous = 0;
         while (row.find()) {
+            if (GROUP.matcher(body.substring(previous, row.start())).find()) {
+                covered.clear();
+            }
+            previous = row.start();
+            Map<Integer, Integer> below = new HashMap<>();
+            covered.forEach((column, left) -> {
+                if (left > 1) {
+                    below.put(column, left - 1);
+                }
+            });
             List<String> cells = new ArrayList<>();
             Matcher cell = CELL.matcher(row.group(1));
             while (cell.find()) {
+                while (covered.containsKey(cells.size())) {
+                    cells.add("");
+                }
+                int first = cells.size();
                 cells.add(text(cell.group(3)));
-                Matcher span = COLSPAN.matcher(cell.group(2));
-                if (span.find()) {
-                    int n = Math.min(MAX_SPAN, Integer.parseInt(span.group(1)));
-                    for (int i = 1; i < n; i++) {
-                        cells.add("");
-                    }
+                int columns = Math.clamp(span(COLSPAN, cell.group(2)), 1, MAX_SPAN);
+                for (int i = 1; i < columns; i++) {
+                    cells.add("");
+                }
+                int rowspan = span(ROWSPAN, cell.group(2));
+                // Zero vuol dire fino alla fine del gruppo di righe.
+                int rowsBelow = rowspan == 0 ? Integer.MAX_VALUE : rowspan - 1;
+                for (int i = first; i < cells.size() && rowsBelow > 0; i++) {
+                    below.merge(i, rowsBelow, Math::max);
                 }
             }
+            covered = below;
             if (!cells.isEmpty()) {
                 rows.add(cells);
             }
@@ -117,6 +143,16 @@ public final class HtmlTables {
             }
         }
         return false;
+    }
+
+    /** Il valore di {@code colspan} o {@code rowspan}; 1 se manca. */
+    private static int span(Pattern attribute, String attributes) {
+        Matcher m = attribute.matcher(attributes);
+        if (!m.find()) {
+            return 1;
+        }
+        String digits = m.group(1);
+        return digits.length() > 9 ? Integer.MAX_VALUE : Integer.parseInt(digits);
     }
 
     /** Il testo di una cella: niente tag, a capo per {@code <br>}, entità decodificate, spazi compattati. */

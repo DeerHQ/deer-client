@@ -114,4 +114,15 @@ class SqlCompleterGrammarTest {
         assertFalse(labels.contains("INSERT INTO"), labels.toString());
         assertTrue(labels("select * from ordini o |", SqlFlavor.STANDARD).contains("INSERT INTO"));
     }
+
+    @Test
+    void unaFaccinaNellaStringaNonSpostaIlCompletamentoDellaColonna() {
+        for (String word : List.of("x", "😀")) {
+            String sql = "SELECT '" + word + "', v.b FROM (SELECT 21 AS buono) v;";
+            List<String> labels = new SqlCompleter()
+                    .complete(sql, sql.indexOf(" FROM"), SqlFlavor.SQLITE, CatalogView.EMPTY)
+                    .stream().map(Completion::label).toList();
+            assertEquals(List.of("buono"), labels, sql);
+        }
+    }
 }

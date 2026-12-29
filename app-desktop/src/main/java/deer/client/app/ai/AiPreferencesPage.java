@@ -154,6 +154,11 @@ public final class AiPreferencesPage {
         return root;
     }
 
+    /** Avvisa quando la scelta del provider ha aggiornato i campi della pagina. */
+    public void onProviderChanged(Runnable action) {
+        provider.valueProperty().addListener((o, a, b) -> action.run());
+    }
+
     /**
      * Salva servizio, modello, indirizzo e scelte del pannello: valgono subito e
      * si scrivono in sottofondo. La chiave è già salvata.

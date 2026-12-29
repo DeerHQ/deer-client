@@ -19,8 +19,8 @@ public record ContextItem(Kind kind, String label, String text) {
         FILE
     }
 
-    /** I caratteri al massimo del contenuto di un file. */
-    public static final int MAX_FILE_CHARS = 100_000;
+    /** I caratteri al massimo del contenuto di un file: un file di testo da 1 MB ci sta tutto (ADR 0013). */
+    public static final int MAX_FILE_CHARS = 1 << 20;
 
     /** Mai {@code null}; un file troppo lungo si tronca. */
     public ContextItem {

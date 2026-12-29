@@ -17,7 +17,7 @@ public final class ScriptSummary {
         OK,
         /** Fallita. */
         ERROR,
-        /** Non eseguita: l'utente ha annullato o non ha confermato. */
+        /** Non eseguita: l'utente ha annullato o non ha confermato, o lo script si è fermato prima. */
         SKIPPED
     }
 

@@ -122,12 +122,21 @@ final class ModelTarget {
 
     /** Le tabelle dello schema, con gli indici. Va chiamato dal thread JavaFX. */
     static CompletableFuture<List<TableInfo>> tables(AppContext app, ConnectionProfile profile, SchemaRef ref) {
-        return metadata(app, profile).thenCompose(md -> md.schemaModel(ref.catalog(), ref.schema())
-                .thenCompose(all -> SchemaCompareView.withIndexes(md, all.stream()
-                        .filter(t -> t.table().kind() == MetaKind.TABLE).toList())));
+        boolean generation = app.plugins().byId(profile.driverId()).filter(DatabasePlugin::modelsColumnGeneration)
+                .isPresent();
+        return metadata(app, profile).thenCompose(md -> tables(md, ref, generation));
     }
 
-    private static CompletableFuture<MetadataService> metadata(AppContext app, ConnectionProfile profile) {
+    /** Come sopra; {@code generation} legge anche come si generano i valori delle colonne. */
+    static CompletableFuture<List<TableInfo>> tables(MetadataService md, SchemaRef ref, boolean generation) {
+        return md.schemaModel(ref.catalog(), ref.schema())
+                .thenCompose(all -> SchemaCompareView.withIndexes(md, all.stream()
+                        .filter(t -> t.table().kind() == MetaKind.TABLE).toList()))
+                .thenCompose(tables -> generation ? md.comparableTables(tables)
+                        : CompletableFuture.completedFuture(tables));
+    }
+
+    static CompletableFuture<MetadataService> metadata(AppContext app, ConnectionProfile profile) {
         return app.sessions().connect(profile).thenCompose(s -> {
             try {
                 return CompletableFuture.completedFuture(s.metadata());

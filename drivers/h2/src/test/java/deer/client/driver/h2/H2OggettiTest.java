@@ -1,6 +1,8 @@
 package deer.client.driver.h2;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import deer.client.core.ConnectionProfile;
 import deer.client.core.Environment;
@@ -54,6 +56,23 @@ class H2OggettiTest {
                     .map(r -> r.table()).toList());
             // H2 non ha INFORMATION_SCHEMA.VIEW_TABLE_USAGE: niente dipendenze, senza errori.
             assertEquals(List.of(), md.dependencies(node(MetaKind.TABLE, "CLIENTI")).join());
+        }
+    }
+
+    /** Due nomi che cambiano solo per le maiuscole sono due trigger. */
+    @Test
+    void ilSorgenteDiUnTriggerNonHaQuelloConLeMaiuscoleDiverse(@TempDir Path dir) throws Exception {
+        try (var s = open(dir)) {
+            s.execute("CREATE TRIGGER \"clienti_t\" BEFORE UPDATE ON CLIENTI FOR EACH ROW AS "
+                    + "$$org.h2.api.Trigger create() { return new org.h2.api.Trigger() { public void "
+                    + "fire(java.sql.Connection c, Object[] a, Object[] b) { } }; } $$",
+                    ExecutionOptions.DEFAULT).join();
+            String lower = s.metadata().source(node(MetaKind.TRIGGER, "clienti_t")).join();
+            assertTrue(lower.contains("\"clienti_t\" BEFORE UPDATE"), lower);
+            assertFalse(lower.contains("CLIENTI_T"), lower);
+            String upper = s.metadata().source(node(MetaKind.TRIGGER, "CLIENTI_T")).join();
+            assertTrue(upper.contains("\"CLIENTI_T\" BEFORE INSERT"), upper);
+            assertFalse(upper.contains("clienti_t"), upper);
         }
     }
 

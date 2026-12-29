@@ -93,11 +93,43 @@ class ColumnLineageTest {
     }
 
     @Test
+    void leCondizioniDiUnaCteArrivanoAChiLaLegge() {
+        assertEquals(Set.of("ordini.id -> cari.id", "?ordini.importo -> cari"), edges(read(SqlFlavor.SQLITE, """
+                CREATE VIEW cari AS WITH r AS (SELECT id FROM ordini WHERE importo > 15) SELECT id FROM r
+                """)));
+        // Anche attraverso un'altra CTE; quella che nessuno legge non decide niente.
+        assertEquals(Set.of("ordini.id -> storico.cliente", "?ordini.importo -> storico"),
+                edges(read(SqlFlavor.POSTGRESQL, """
+                        WITH r AS (SELECT id FROM ordini WHERE importo > 15), s AS (SELECT id FROM r),
+                             inutile AS (SELECT id FROM clienti WHERE citta = 'Roma')
+                        INSERT INTO storico (cliente) SELECT id FROM s
+                        """)));
+    }
+
+    @Test
     void laStellaSiApreConIlCatalogoESenzaRestaStella() {
         assertEquals(Set.of("clienti.id -> copia.id", "clienti.nome -> copia.nome", "clienti.citta -> copia.citta"),
                 edges(read(SqlFlavor.POSTGRESQL, "CREATE TABLE copia AS SELECT c.* FROM clienti c")));
         assertEquals(Set.of("ignota.* -> copia.*"),
                 edges(read(SqlFlavor.POSTGRESQL, "CREATE VIEW copia AS SELECT * FROM ignota")));
+    }
+
+    @Test
+    void iTerminiDopoExceptDecidonoLeRigheSenzaDareValori() {
+        assertEquals(Set.of("clienti.id -> ammessi.id", "?storico.cliente -> ammessi", "?storico.totale -> ammessi"),
+                edges(read(SqlFlavor.SQLITE, """
+                        CREATE VIEW ammessi AS SELECT id FROM clienti EXCEPT SELECT cliente FROM storico WHERE totale > 0
+                        """)));
+        assertEquals(Set.of("clienti.id -> ammessi.id", "?storico.cliente -> ammessi"),
+                edges(read(SqlFlavor.ORACLE, """
+                        CREATE VIEW ammessi AS SELECT id FROM clienti MINUS SELECT cliente FROM storico
+                        """)));
+        // INTERSECT dopo EXCEPT fa parte di ciò che si toglie; una UNION torna a dare valori.
+        assertEquals(Set.of("clienti.id -> ammessi.id", "?storico.cliente -> ammessi", "?ordini.cliente_id -> ammessi",
+                "ordini.id -> ammessi.id"), edges(read(SqlFlavor.POSTGRESQL, """
+                        CREATE VIEW ammessi AS SELECT id FROM clienti EXCEPT SELECT cliente FROM storico
+                        INTERSECT SELECT cliente_id FROM ordini UNION ALL SELECT id FROM ordini
+                        """)));
     }
 
     @Test
@@ -125,6 +157,42 @@ class ColumnLineageTest {
     }
 
     @Test
+    void lOrdineDecideLeRigheSoloConUnLimite() {
+        assertEquals(Set.of("ordini.id -> primo.id", "?ordini.importo -> primo"), edges(read(SqlFlavor.SQLITE,
+                "CREATE VIEW primo AS SELECT id FROM ordini ORDER BY importo DESC LIMIT 1")));
+        assertEquals(Set.of("ordini.id -> primo.id", "?ordini.importo -> primo"), edges(read(SqlFlavor.ORACLE,
+                "CREATE VIEW primo AS SELECT id FROM ordini ORDER BY importo DESC FETCH FIRST 1 ROWS ONLY")));
+        assertEquals(Set.of("ordini.id -> tutti.id"), edges(read(SqlFlavor.POSTGRESQL,
+                "CREATE VIEW tutti AS SELECT id FROM ordini ORDER BY importo DESC")));
+        // Un alias, una posizione e un alias dentro un'espressione portano alle colonne vere.
+        assertEquals(Set.of("ordini.id -> primo.id", "ordini.importo -> primo.netto", "ordini.sconto -> primo.netto",
+                "?ordini.importo -> primo", "?ordini.sconto -> primo"), edges(read(SqlFlavor.POSTGRESQL,
+                        "CREATE VIEW primo AS SELECT id, importo - sconto AS netto FROM ordini ORDER BY netto LIMIT 1")));
+        assertEquals(edges(read(SqlFlavor.POSTGRESQL,
+                "CREATE VIEW primo AS SELECT id, importo - sconto AS netto FROM ordini ORDER BY 2 LIMIT 1")),
+                edges(read(SqlFlavor.SQLITE, "CREATE VIEW primo AS SELECT id, importo - sconto AS netto FROM ordini "
+                        + "ORDER BY abs(netto) LIMIT 1")));
+    }
+
+    @Test
+    void unDistinctOnTieneLaPrimaRigaDellOrdine() {
+        assertEquals(Set.of("ordini.id -> ultimi.id", "?ordini.cliente_id -> ultimi", "?ordini.data -> ultimi"),
+                edges(read(SqlFlavor.POSTGRESQL, """
+                        CREATE VIEW ultimi AS SELECT DISTINCT ON (cliente_id) id FROM ordini ORDER BY cliente_id, data DESC
+                        """)));
+    }
+
+    @Test
+    void lOrdineDiUnaUnioneConLimiteGuardaLeColonneDelRisultato() {
+        assertEquals(Set.of("ordini.cliente_id -> primi.chi", "storico.cliente -> primi.chi",
+                "ordini.importo -> primi.quanto", "storico.totale -> primi.quanto", "?ordini.importo -> primi",
+                "?storico.totale -> primi"), edges(read(SqlFlavor.POSTGRESQL, """
+                        CREATE VIEW primi AS SELECT cliente_id AS chi, importo AS quanto FROM ordini
+                        UNION ALL SELECT cliente, totale FROM storico ORDER BY quanto DESC LIMIT 3
+                        """)));
+    }
+
+    @Test
     void unaQueryDaSolaDiceCheCosaLeggeLoScript() {
         Result r = ColumnLineage.of(SqlFlavor.POSTGRESQL, "SELECT nome FROM clienti WHERE citta = 'Roma';",
                 CATALOG, new Container(null, "report.sql", false));
@@ -140,6 +208,38 @@ class ColumnLineageTest {
                 catalog, new Container("public", "totali", true));
         assertTrue(edges(r).containsAll(Set.of("clienti.nome -> public.totali.cliente",
                 "ordini.importo -> public.totali.totale")), edges(r).toString());
+    }
+
+    @Test
+    void laStellaDopoUsingHaUnaSolaColonnaUnita() {
+        assertEquals(Set.of("clienti.id -> v.a", "clienti.nome -> v.b", "clienti.citta -> v.c", "ordini.cliente_id -> v.d",
+                "ordini.importo -> v.e", "ordini.sconto -> v.f", "ordini.data -> v.g", "?ordini.id -> v",
+                "?clienti.id -> v"), edges(read(SqlFlavor.POSTGRESQL,
+                        "CREATE VIEW v (a, b, c, d, e, f, g) AS SELECT * FROM clienti JOIN ordini USING (id)")));
+        // Un join esterno a destra prende il valore da destra, quello pieno da tutte e due.
+        assertTrue(edges(read(SqlFlavor.POSTGRESQL, "CREATE VIEW v AS SELECT id FROM clienti RIGHT JOIN ordini USING (id)"))
+                .containsAll(Set.of("ordini.id -> v.id", "?clienti.id -> v")));
+        assertTrue(edges(read(SqlFlavor.POSTGRESQL, "CREATE VIEW v AS SELECT * FROM clienti FULL JOIN ordini USING (id)"))
+                .containsAll(Set.of("ordini.id -> v.id", "clienti.id -> v.id")));
+    }
+
+    @Test
+    void laColonnaUnitaStaDavantiTranneInSqlite() {
+        ColumnLineage.Catalog catalog = (schema, object) -> switch (object) {
+            case "a" -> List.of("x", "k");
+            case "b" -> List.of("k", "y");
+            default -> List.of();
+        };
+        for (String join : List.of("a JOIN b USING (k)", "a NATURAL JOIN b")) {
+            String view = "CREATE VIEW v (uno, due, tre) AS SELECT * FROM " + join;
+            assertEquals(Set.of("a.x -> v.uno", "a.k -> v.due", "b.y -> v.tre", "?a.k -> v", "?b.k -> v"),
+                    edges(ColumnLineage.of(SqlFlavor.SQLITE, view, catalog, null)));
+            assertEquals(Set.of("a.k -> v.uno", "a.x -> v.due", "b.y -> v.tre", "?a.k -> v", "?b.k -> v"),
+                    edges(ColumnLineage.of(SqlFlavor.MYSQL, view, catalog, null)));
+        }
+        // Con il nome della tabella davanti restano tutte.
+        assertEquals(Set.of("b.k -> v.uno", "b.y -> v.due", "?a.k -> v", "?b.k -> v"), edges(ColumnLineage.of(
+                SqlFlavor.SQLITE, "CREATE VIEW v (uno, due) AS SELECT b.* FROM a JOIN b USING (k)", catalog, null)));
     }
 
     @Test
@@ -181,6 +281,74 @@ class ColumnLineageTest {
                 "ordini.importo -> storico.totale", "ordini.importo -> aggiorna_storico")), found.toString());
     }
 
+    /** Le origini di {@code storico.totale} in un blocco Oracle con le variabili {@code v} e {@code w}. */
+    private static Set<String> totaleDopo(String istruzioni) {
+        Result r = read(SqlFlavor.ORACLE, """
+                CREATE OR REPLACE PROCEDURE p IS
+                  v NUMBER; w NUMBER;
+                BEGIN
+                  %s
+                END;
+                /
+                """.formatted(istruzioni));
+        assertEquals(List.of(), r.errors());
+        return r.edges().stream().filter(e -> name(e.to()).equals("storico.totale")).map(e -> name(e.from()))
+                .collect(Collectors.toCollection(TreeSet::new));
+    }
+
+    private static final String IMPORTO = "SELECT SUM(importo) INTO v FROM ordini; ";
+    private static final String SCONTO = "SELECT SUM(sconto) INTO v FROM ordini; ";
+    private static final String SCRIVE = "INSERT INTO storico (totale) VALUES (v);";
+
+    @Test
+    void unNuovoValoreSostituisceLeOriginiDellaVariabile() {
+        assertEquals(Set.of("ordini.sconto"), totaleDopo(IMPORTO + SCONTO + SCRIVE));
+        assertEquals(Set.of(), totaleDopo(IMPORTO + "v := 0; " + SCRIVE));
+        assertEquals(Set.of("ordini.importo"), totaleDopo(IMPORTO + "v := v + 1; " + SCRIVE));
+        assertEquals(Set.of("ordini.importo"), totaleDopo(IMPORTO + SCRIVE + SCONTO));
+    }
+
+    @Test
+    void iRamiAlternativiSiUniscono() {
+        assertEquals(Set.of("ordini.importo", "ordini.sconto"),
+                totaleDopo(IMPORTO + "IF w > 0 THEN " + SCONTO + "END IF; " + SCRIVE));
+        assertEquals(Set.of("ordini.sconto"),
+                totaleDopo(IMPORTO + "IF w > 0 THEN " + SCONTO + "ELSE v := 0; END IF; " + SCRIVE));
+        assertEquals(Set.of("ordini.sconto"),
+                totaleDopo(IMPORTO + "CASE WHEN w > 0 THEN " + SCONTO + "ELSE v := 0; END CASE; " + SCRIVE));
+        // Il ciclo può non girare, e il secondo giro trova ciò che ha lasciato il primo.
+        assertEquals(Set.of("ordini.importo", "ordini.sconto"),
+                totaleDopo(IMPORTO + "WHILE w > 0 LOOP " + SCRIVE + SCONTO + "END LOOP;"));
+        assertEquals(Set.of("ordini.importo", "ordini.sconto"),
+                totaleDopo("LOOP " + IMPORTO + "EXIT WHEN w > 0; " + SCONTO + "END LOOP; " + SCRIVE));
+        assertEquals(Set.of("ordini.importo", "ordini.sconto"),
+                totaleDopo(IMPORTO + SCONTO + "v := 0; EXCEPTION WHEN OTHERS THEN " + SCRIVE));
+    }
+
+    @Test
+    void inPlpgsqlUnValoreInUnRamoSiAggiungeEFuoriSostituisce() {
+        String corpo = """
+                CREATE PROCEDURE p() LANGUAGE plpgsql AS $$
+                DECLARE v numeric;
+                BEGIN
+                  SELECT sum(importo) INTO v FROM ordini;
+                  %s
+                  INSERT INTO storico (totale) VALUES (v);
+                END;
+                $$;
+                """;
+        String altro = "SELECT sum(sconto) INTO v FROM ordini;";
+        Map<String, Set<String>> casi = Map.of(
+                altro, Set.of("ordini.sconto"),
+                "IF now() > '2024-01-01' THEN " + altro + " END IF;", Set.of("ordini.importo", "ordini.sconto"),
+                "FOR r IN SELECT id FROM clienti LOOP " + altro + " END LOOP;", Set.of("ordini.importo", "ordini.sconto"),
+                "IF true THEN NULL; END IF; WHILE false LOOP NULL; END LOOP; " + altro, Set.of("ordini.sconto"));
+        casi.forEach((istruzioni, origini) -> assertEquals(origini,
+                read(SqlFlavor.POSTGRESQL, corpo.formatted(istruzioni)).edges().stream()
+                        .filter(e -> name(e.to()).equals("storico.totale")).map(e -> name(e.from()))
+                        .collect(Collectors.toSet()), istruzioni));
+    }
+
     @Test
     void unTriggerSqliteScriveNelleTabelleDelSuoCorpo() {
         Result r = ColumnLineage.of(SqlFlavor.SQLITE, """
@@ -191,6 +359,25 @@ class ColumnLineageTest {
                 """, CATALOG, new Container(null, "somma", false));
         assertEquals(Set.of("ordini.importo -> storico.totale", "?ordini.cliente_id -> storico",
                 "?storico.cliente -> storico"), edges(r));
+    }
+
+    @Test
+    void dueColonneCheDifferisconoPerLeMaiuscoleRestanoDistinte() {
+        // Senza virgolette PostgreSQL cerca il nome in minuscolo, Oracle in maiuscolo.
+        ColumnLineage.Catalog prezzi = (schema, object) -> object.equalsIgnoreCase("prezzi")
+                ? List.of("id", "Prezzo", "prezzo", "PREZZO") : List.of();
+        Map<SqlFlavor, String> senza = Map.of(SqlFlavor.POSTGRESQL, "prezzo", SqlFlavor.ORACLE, "PREZZO");
+        senza.forEach((flavor, colonna) -> {
+            assertEquals(Set.of("prezzi.Prezzo -> costo.a", "prezzi." + colonna + " -> costo.b"),
+                    edges(ColumnLineage.of(flavor, "CREATE VIEW costo AS SELECT p.\"Prezzo\" AS a, Prezzo AS b FROM prezzi p",
+                            prezzi, null)));
+            // Lo stesso nelle colonne scritte.
+            assertEquals(Set.of("nuovi.x -> prezzi." + colonna, "nuovi.y -> prezzi.Prezzo"), edges(ColumnLineage.of(flavor,
+                    "INSERT INTO prezzi (PrezzO, \"Prezzo\") SELECT n.x, n.y FROM nuovi n", prezzi, null)));
+        });
+        // Di una tabella sconosciuta non si può dire: maiuscole diverse restano la stessa colonna.
+        assertEquals(Set.of("ignota.Uno -> v.a", "ignota.Uno -> v.b"), edges(read(SqlFlavor.POSTGRESQL,
+                "CREATE VIEW v AS SELECT Uno AS a, UNO AS b FROM ignota")));
     }
 
     @Test

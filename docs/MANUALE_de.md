@@ -548,7 +548,9 @@ Die Verbindung erscheint im Navigator bei den anderen; ein Doppelklick
   `aggregate([…])`, `countDocuments(…)`, die Schreibzugriffe und die Indizes
   aus. Die Seite Indizes listet sie auf, erstellt und entfernt sie (nicht
   `_id_`). Import und Export lesen und schreiben JSON: ein Array oder ein
-  Dokument pro Zeile (`.jsonl`, `.ndjson`).
+  Dokument pro Zeile (`.jsonl`, `.ndjson`). Hat das Raster beim Limit
+  angehalten, fragt der Export, ob alle Dokumente des Filters oder nur die
+  innerhalb des Limits geschrieben werden.
 - **Redis:** Das Muster der Schlüssel (`utente:*`) wird mit `SCAN` gesucht,
   in Seiten von etwa 500 Schlüsseln; „Weiter“ fordert die nächsten an, und
   darüber steht, wie viele es in der Datenbank gibt. Ein Schlüssel öffnet
@@ -894,7 +896,7 @@ dauern. „Abbrechen“ hält sie an.
 
 Das Fenster beginnt mit dem Schema, das im Navigator gewählt ist. Zahlen,
 Datumswerte, Enums und JSON werden als Text durchsucht, in der Form, die die
-Datenbank liefert; binäre Spalten werden nicht durchsucht. „100+“ bedeutet, dass
+Datenbank liefert; binäre Spalten werden nicht durchsucht. Der Text gilt wörtlich, auch `%` und `_`. „100+“ bedeutet, dass
 die Zählung an der Grenze angehalten hat.
 
 Wenn eine Sperre in SQL Server das Lesen verhindert, überspringt die Suche
@@ -1050,6 +1052,13 @@ Groß- und Kleinschreibung:
 SELECT * FROM ordini WHERE cliente_id = ${cliente};
 ```
 
+Der Wert eines `@set` kann die vorher definierten Variablen verwenden, auch in
+einem Text in Hochkommas: Nach `@set anno = 2026` hat
+`@set inizio = '${anno}-01-01'` den Wert `'2026-01-01'`. In einer Anweisung
+dagegen bleibt Text in Hochkommas, wie er ist: Schreiben Sie `${inizio}` ohne
+Hochkommas. In einem `@set` bleibt ein noch nicht definierter Name, wie er
+geschrieben ist.
+
 Einschränkung: Parameter und Variablen werden vor der Ausführung im Text
 ersetzt. Es sind keine Parameter des Treibers.
 
@@ -1117,6 +1126,9 @@ Bestätigung, denn:
 - die Anweisung wird tatsächlich ausgeführt;
 - ändert die Anweisung Daten, werden die Änderungen am Ende zurückgenommen;
 - was nicht transaktional ist, etwa eine Sequenz, wird nicht zurückgenommen.
+
+Bei SQLite und anderen Datenbanken, die nur einen geschätzten Plan liefern,
+zeigt der Befehl einen Hinweis in „Ausgabe“. Über „Plan“ sehen Sie die Schätzung.
 
 Den Baum gibt es, wenn die Datenbank einen strukturierten Plan liefert.
 Andernfalls bleibt der Text.
@@ -1336,7 +1348,9 @@ aus: Sie sehen die gespeicherten Ergebnisse mit ihrem Datum.
 **Variablen.** `${top.nome}` in einer Zelle wird zum Wert der Spalte `nome`
 in der ersten Zeile der Zelle `top`, bereits als SQL-Literal: eine Zahl
 unverändert, ein Text in Hochkommas. Schreiben Sie also
-`WHERE nome = ${top.nome}`, ohne Hochkommas. Bei Texten mit mehr als
+`WHERE nome = ${top.nome}`, ohne Hochkommas: In einem Text oder
+Namen in Anführungszeichen und in einem Kommentar bleibt `${…}` unverändert.
+Bei Texten mit mehr als
 2.000 Zeichen enthält die Datei nur eine Vorschau mit „…“ am Ende.
 Führen Sie nach dem Öffnen die Zelle `top` erneut aus, bevor Sie einen
 maskierten oder gekürzten Wert verwenden.
@@ -1479,6 +1493,10 @@ Auf der Seite „Daten“ einer Tabelle:
    In der Liste eines Arrays wird ein NULL-Element so zu leerem Text: Schreiben
    Sie einen beliebigen Text, drücken Sie die Eingabetaste, öffnen Sie es erneut
    und leeren Sie es.
+   Haben die eingefügten Zeilen mehr Felder als das Raster Spalten, fragt der
+   Client, wohin jedes gehört: Wählen Sie, welche bleiben, oder brechen Sie ab.
+   Ähnelt die erste Zeile den Spaltennamen nur teilweise, fragt er, ob sie eine
+   Kopfzeile ist oder Daten enthält.
 2. Klicken Sie auf „SQL anzeigen“, um die Anweisungen zu sehen, die das
    Speichern ausführen wird.
 3. Klicken Sie auf „Speichern“. „Zurücksetzen“ verwirft alles, und Strg+Z holt
@@ -1491,6 +1509,9 @@ verschwindet. Ein Fehler bleibt in einem Fenster stehen.
 So funktioniert das Speichern:
 - alle Änderungen laufen in einer einzigen Transaktion, wenn die Datenbank
   Transaktionen hat;
+- vor dem Schreiben werden die zu ändernden Zeilen erneut gelesen. Hat sich
+  eine seit dem Lesen geändert oder gehört ihr Schlüssel jetzt zu einer anderen
+  Zeile, wird der abweichende Wert genannt und vor dem Überschreiben gefragt;
 - jedes `UPDATE` und jedes `DELETE` muss genau eine Zeile betreffen.
   Andernfalls wird keine Änderung übernommen, und die Meldung nennt die
   betroffene Anweisung;
@@ -1692,9 +1713,15 @@ Einschränkungen:
 Die Zeilen werden in einer Transaktion eingefügt.
 Zeilen, die sich nicht konvertieren lassen, werden verworfen und am Ende
 aufgelistet.
+Die Zusammenfassung zählt die Zeilen, die die Datenbank als eingefügt meldet, und
+nennt getrennt die ohne Fehler ignorierten, zum Beispiel mit `ON CONFLICT IGNORE`.
 
 Binärwerte werden hexadezimal geschrieben, `0x…` oder `\x…`. Eine Array-Spalte
 von PostgreSQL nimmt sowohl `{a,"b,c"}` als auch ein JSON-Array an, `["a","b,c"]`.
+
+Eine CSV-Datei wird in UTF-8 gelesen oder in der Kodierung, die ihr BOM angibt.
+Ist die Datei nicht in UTF-8, fragt der Client vor der Vorschau, mit welcher
+Kodierung er sie lesen soll, und zeigt, wie ein Stück des Textes aussähe.
 
 <a id="6-transazioni"></a>
 
@@ -2005,7 +2032,8 @@ Zeile „Verbindung“ des Fensters sagt, welche es ist.
 
 Die Ausgabe des Werkzeugs erscheint im Fenster. Das Passwort wird ihm über
 die Umgebung übergeben, nicht über die Argumente. Eine Wiederherstellung
-kann vorhandene Daten überschreiben.
+kann vorhandene Daten überschreiben. Ist die Datei der Sicherung
+bereits vorhanden, fragt der Client, bevor er sie ersetzt.
 
 Ist die Verbindung offen und das Passwort noch im Speicher, wird es nicht erneut
 abgefragt. Andernfalls sagt das Fenster, das danach fragt, warum.
@@ -2305,7 +2333,14 @@ wird abgelehnt, außer sie führt zu Ihrem eigenen Computer.
 
 ### Erzeugen und erklären
 
-So erzeugen Sie eine Abfrage:
+Geben Sie in der **KI**-Leiste des Editors eine Frage ein und klicken Sie auf
+„Fragen“. Die Leiste wählt die zu beschreibenden Tabellen automatisch aus
+und zeigt die Frage und das Schema in der Vorschau. Klicken Sie auf „Senden“,
+um den Text an den Anbieter zu schicken. Die Leiste sendet die
+Tabellenstrukturen und ihre Notizen ohne Datenzeilen.
+
+„Erweitert…“ öffnet eine separate Anfrage. So erzeugen Sie eine Abfrage
+im erweiterten Dialog:
 
 1. Wählen Sie in einem Editor **SQL-Editor › KI-Assistent…**
    (Cmd+Umschalt+I, Strg+Umschalt+I).
@@ -2328,7 +2363,7 @@ unter „Antwort“. „Abbrechen“ hält eine laufende Anfrage an.
 
 ### Was gesendet wird und was nie gesendet wird
 
-Gesendet wird nur, was Sie in der Vorschau sehen:
+Im erweiterten Dialog wird nur gesendet, was Sie in der Vorschau sehen:
 - die Anweisungen für das Modell;
 - Ihre Anfrage oder die zu erklärende Abfrage;
 - der Name des SQL-Dialekts;
@@ -2339,7 +2374,6 @@ Gesendet wird nur, was Sie in der Vorschau sehen:
 
 Nie gesendet werden:
 - Kommentare, Standardwerte und Statistiken der Tabellen;
-- die Tabellen, die Sie nicht angehakt haben;
 - die Passwörter der Datenbanken;
 - Datenzeilen, sofern Sie es nicht verlangen.
 

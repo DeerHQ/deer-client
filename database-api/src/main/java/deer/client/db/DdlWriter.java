@@ -5,6 +5,7 @@ import java.sql.Types;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.function.Predicate;
 
 /**
  * Il DDL generico, scritto da una {@link TableInfo}: va bene per ogni
@@ -21,6 +22,26 @@ public final class DdlWriter {
      * indici che non coincidono con la chiave primaria e dai commenti.
      */
     public static String createTable(TableInfo info, DatabasePlugin plugin) {
+        return createTable(info, List.of(), plugin);
+    }
+
+    /**
+     * Come {@link #createTable(TableInfo, DatabasePlugin)}, con altri vincoli già scritti nel dialetto del motore:
+     * chi li legge dal catalogo toglie da {@code info} la chiave e gli indici che riscrive qui.
+     *
+     * @param constraints i vincoli, uno per riga della tabella, senza virgola
+     */
+    public static String createTable(TableInfo info, List<String> constraints, DatabasePlugin plugin) {
+        return createTable(info, constraints, plugin, index -> false);
+    }
+
+    /** Come {@link #createTable(TableInfo, DatabasePlugin)}, con gli indici unici selezionati come vincoli. */
+    public static String createTable(TableInfo info, DatabasePlugin plugin, Predicate<IndexDef> inlineUnique) {
+        return createTable(info, List.of(), plugin, inlineUnique);
+    }
+
+    private static String createTable(TableInfo info, List<String> constraints, DatabasePlugin plugin,
+            Predicate<IndexDef> inlineUnique) {
         String table = plugin.qualified(info.table());
         List<String> lines = new ArrayList<>();
         for (ColumnDef c : info.columns()) {
@@ -29,17 +50,25 @@ public final class DdlWriter {
         if (!info.primaryKey().isEmpty()) {
             lines.add("    PRIMARY KEY (" + columnList(info.primaryKey(), plugin) + ")");
         }
+        for (String constraint : constraints) {
+            lines.add("    " + constraint);
+        }
         for (ForeignKeyDef fk : info.foreignKeys()) {
             lines.add("    " + foreignKeyClause(info.table(), fk, plugin));
         }
-        StringBuilder out = new StringBuilder("CREATE TABLE ").append(table).append(" (\n")
-                .append(String.join(",\n", lines)).append("\n);\n");
+        StringBuilder indexes = new StringBuilder();
         for (IndexDef index : info.indexes()) {
-            if (index.unique() && index.columns().equals(info.primaryKey())) {
+            if (index.isPrimaryKey(info.primaryKey())) {
                 continue;
             }
-            out.append('\n').append(createIndex(index, info.table(), plugin)).append('\n');
+            if (index.unique() && inlineUnique.test(index)) {
+                lines.add("    UNIQUE (" + columnList(index.columns(), plugin) + ")");
+            } else {
+                indexes.append('\n').append(createIndex(index, info.table(), plugin)).append('\n');
+            }
         }
+        StringBuilder out = new StringBuilder("CREATE TABLE ").append(table).append(" (\n")
+                .append(String.join(",\n", lines)).append("\n);\n").append(indexes);
         if (!info.comment().isEmpty()) {
             out.append("\nCOMMENT ON TABLE ").append(table).append(" IS ").append(literal(info.comment()))
                     .append(";\n");
@@ -110,7 +139,8 @@ public final class DdlWriter {
             return type;
         }
         // La precisione più grande è 1.000, di PostgreSQL; Oracle dà la scala -127 a un NUMBER senza limiti.
-        if (!sized || c.size() <= 0 || c.size() >= (decimal ? 1_001 : 1_000_000) || decimal && c.scale() == -127) {
+        if (!sized || c.size() <= 0 || c.size() >= (decimal ? 1_001 : 1_000_000)
+                || name.equals("NUMBER") && c.scale() == -127) {
             return hole < 0 ? type : type.substring(0, hole) + type.substring(hole + 2);
         }
         String size = "(" + c.size() + (decimal && c.scale() != 0 ? "," + c.scale() : "") + ")";
@@ -182,6 +212,11 @@ public final class DdlWriter {
                 node.qualifiedName()) + "\n";
     }
 
+    /** Un commento SQL per un oggetto che non compare più nel catalogo con lo stesso nome. */
+    public static String missingObject(MetaNode node) {
+        return SqlComment.of(DdlNote.OBJECT_MISSING, node.qualifiedName()) + "\n";
+    }
+
     /** Un commento SQL con le proprietà di una tabella che il DDL non sa scrivere. */
     public static String notRebuilt(MetaNode table, List<String> properties) {
         return SqlComment.of(DdlNote.NOT_REBUILT, table.qualifiedName(), String.join(", ", properties)) + "\n";
@@ -230,7 +265,11 @@ public final class DdlWriter {
                 : fk.refSchema() == null || fk.refSchema().isEmpty() ? table.schema() : fk.refSchema();
         MetaNode ref = new MetaNode(MetaKind.TABLE, fk.refTable(), null, schema, null, null, "", false);
         sb.append("FOREIGN KEY (").append(columnList(fk.columns(), plugin)).append(") REFERENCES ")
-                .append(plugin.qualified(ref)).append(" (").append(columnList(fk.refColumns(), plugin)).append(')');
+                .append(plugin.qualified(ref));
+        // Senza colonne punta alla chiave primaria, come l'ha scritta chi l'ha dichiarata.
+        if (!fk.refColumns().isEmpty()) {
+            sb.append(" (").append(columnList(fk.refColumns(), plugin)).append(')');
+        }
         if (!fk.onUpdate().equals("NO ACTION")) {
             sb.append(" ON UPDATE ").append(fk.onUpdate());
         }

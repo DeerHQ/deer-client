@@ -122,6 +122,6 @@ final class SqlServerComments {
                 c.size(), c.scale(), c.nullable(), c.defaultValue(), c.autoIncrement(),
                 comments.getOrDefault(c.name(), c.comment()), c.ordinal(), c.generated(), c.generation())).toList();
         return new TableInfo(t.table(), columns, t.primaryKey(), t.foreignKeys(), t.indexes(),
-                comments.getOrDefault("", t.comment()), t.binaryTextOrder());
+                comments.getOrDefault("", t.comment()), t.binaryTextOrder(), t.primaryKeyName());
     }
 }

@@ -40,9 +40,12 @@ public final class QueryAdvisor {
 
     private QueryAdvisor() {}
 
-    /** La chiave di una tabella nella mappa dei fatti: schema e nome, in minuscolo. */
+    /**
+     * La chiave di una tabella nella mappa dei fatti: schema e nome come li scrive il piano. «offerte» e «Offerte»
+     * possono essere due tabelle.
+     */
     public static String key(String schema, String table) {
-        return (schema == null ? "" : schema.toLowerCase(Locale.ROOT)) + "." + table.toLowerCase(Locale.ROOT);
+        return (schema == null ? "" : schema) + "\0" + table;
     }
 
     /** Tutti i passi del piano che leggono una tabella, una volta per tabella, nell'ordine del piano. */
@@ -227,12 +230,12 @@ public final class QueryAdvisor {
         if (column.isEmpty()) {
             return false;
         }
-        if (!alias.isEmpty() && !alias.equalsIgnoreCase(scan.alias()) && !alias.equalsIgnoreCase(scan.table())) {
+        if (!alias.isEmpty() && !alias.equals(scan.alias()) && !alias.equals(scan.table())) {
             return false;
         }
         // Senza alias, o senza l'elenco delle colonne, ci si fida del piano solo se la colonna è nota.
         return table == null ? !alias.isEmpty()
-                : table.columns().stream().anyMatch(c -> c.equalsIgnoreCase(column));
+                : table.columns().contains(column);
     }
 
     private static QueryAdvice advice(DatabasePlugin plugin, QueryAdvice.Kind kind, PlanStep step, TableFacts t,
@@ -253,11 +256,9 @@ public final class QueryAdvisor {
 
     /** Un indice della tabella che comincia con quelle colonne, in quell'ordine. */
     private static Optional<IndexDef> existing(TableFacts t, List<String> columns) {
-        List<String> wanted = columns.stream().map(c -> c.toLowerCase(Locale.ROOT)).toList();
         return t.indexes().stream().filter(ix -> ix.name() != null && ix.predicate().isEmpty()
-                && ix.columns().size() >= wanted.size()
-                && ix.columns().subList(0, wanted.size()).stream()
-                        .map(c -> c == null ? "" : c.strip().toLowerCase(Locale.ROOT)).toList().equals(wanted))
+                && ix.columns().size() >= columns.size()
+                && ix.columns().subList(0, columns.size()).equals(columns))
                 .findFirst();
     }
 
@@ -269,13 +270,6 @@ public final class QueryAdvisor {
     }
 
     private static List<String> distinct(List<String> columns) {
-        Set<String> seen = new LinkedHashSet<>();
-        List<String> out = new ArrayList<>();
-        for (String c : columns) {
-            if (seen.add(c.toLowerCase(Locale.ROOT))) {
-                out.add(c);
-            }
-        }
-        return out;
+        return List.copyOf(new LinkedHashSet<>(columns));
     }
 }

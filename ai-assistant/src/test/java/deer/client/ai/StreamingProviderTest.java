@@ -14,6 +14,7 @@ import java.net.http.HttpClient;
 import java.time.Duration;
 import java.util.Base64;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CopyOnWriteArrayList;
@@ -143,7 +144,8 @@ class StreamingProviderTest {
         assertEquals("c1", messages.path(3).path("tool_call_id").asText());
 
         server.chunks = List.of(FakeAiServer.event("content_block_delta", "{\"type\":\"content_block_delta\","
-                + "\"index\":0,\"delta\":{\"type\":\"text_delta\",\"text\":\"ok\"}}"));
+                + "\"index\":0,\"delta\":{\"type\":\"text_delta\",\"text\":\"ok\"}}"),
+                FakeAiServer.event("message_stop", "{\"type\":\"message_stop\"}"));
         provider(ProviderPreset.ANTHROPIC, server.base() + "/v1", "m").chat(req, t -> {}).get(10, TimeUnit.SECONDS);
         JsonNode anthropic = JSON.readTree(server.last().body()).path("messages");
         assertEquals("tool_use", anthropic.path(1).path("content").path(0).path("type").asText());
@@ -223,6 +225,77 @@ class StreamingProviderTest {
         ExecutionException e = assertThrows(ExecutionException.class, () -> provider(ProviderPreset.ANTHROPIC,
                 server.base() + "/v1", "m").chat(richiesta(List.of()), t -> {}).get(10, TimeUnit.SECONDS));
         assertTrue(assertInstanceOf(AiException.class, e.getCause()).getMessage().contains("Overloaded"));
+    }
+
+    @Test
+    void unaRispostaInteraFermataAlLimiteDiTokenNonSiAccetta() throws Exception {
+        server.contentType = "application/json";
+        for (var reply : List.of(
+                Map.entry(ProviderPreset.OPENAI, "{\"choices\":[{\"message\":{\"content\":\"SELECT * FROM ordini\"},"
+                        + "\"finish_reason\":\"length\"}]}"),
+                Map.entry(ProviderPreset.ANTHROPIC, "{\"content\":[{\"type\":\"text\",\"text\":\"SELECT 1\"}],"
+                        + "\"stop_reason\":\"max_tokens\"}"),
+                Map.entry(ProviderPreset.GEMINI, "{\"candidates\":[{\"content\":{\"parts\":[{\"text\":\"SELECT 1\"}]},"
+                        + "\"finishReason\":\"MAX_TOKENS\"}]}"))) {
+            server.chunks = List.of(reply.getValue());
+            ExecutionException e = assertThrows(ExecutionException.class, () -> provider(reply.getKey(),
+                    server.base() + "/v1", "m").send(new AiPrompt("s", "u", 10)).get(10, TimeUnit.SECONDS));
+            assertEquals(AiProblem.TOKEN_LIMIT, assertInstanceOf(ExplainedAiException.class, e.getCause())
+                    .explanation().code());
+        }
+    }
+
+    @Test
+    void laConversazioneTieneIlTestoFermatoAlLimiteELoDice() throws Exception {
+        server.chunks = List.of(FakeAiServer.data("{\"choices\":[{\"delta\":{\"content\":\"Uno, \"},"
+                + "\"finish_reason\":\"length\"}]}"), FakeAiServer.data("[DONE]"));
+        ChatReply reply = provider(ProviderPreset.OPENAI, server.base() + "/v1", "m")
+                .chat(richiesta(List.of()), t -> {}).get(10, TimeUnit.SECONDS);
+        assertEquals("Uno, ", reply.text());
+        assertTrue(reply.truncated());
+        assertFalse(new ChatReply("x", List.of(), "stop").truncated());
+    }
+
+    @Test
+    void unFlussoChiusoSenzaDireCheEFinitoNonEUnaRispostaIntera() throws Exception {
+        for (var piece : List.of(
+                Map.entry(ProviderPreset.OPENAI, FakeAiServer.data(
+                        "{\"choices\":[{\"delta\":{\"content\":\"Uno, \"},\"finish_reason\":null}]}")),
+                Map.entry(ProviderPreset.ANTHROPIC, FakeAiServer.event("content_block_delta", "{\"type\":"
+                        + "\"content_block_delta\",\"index\":0,\"delta\":{\"type\":\"text_delta\",\"text\":\"Uno, \"}}")),
+                Map.entry(ProviderPreset.GEMINI, FakeAiServer.data(
+                        "{\"candidates\":[{\"content\":{\"parts\":[{\"text\":\"Uno, \"}]}}]}")))) {
+            server.chunks = List.of(piece.getValue());
+            ExecutionException e = assertThrows(ExecutionException.class, () -> provider(piece.getKey(),
+                    server.base() + "/v1", "m").chat(richiesta(List.of()), t -> {}).get(10, TimeUnit.SECONDS));
+            assertEquals(AiProblem.INCOMPLETE_REPLY, assertInstanceOf(ExplainedAiException.class, e.getCause())
+                    .explanation().code());
+        }
+    }
+
+    @Test
+    void unServizioCheSiFermaAMetaScadeColTempoMassimo() throws Exception {
+        String piece = FakeAiServer.data("{\"choices\":[{\"delta\":{\"content\":\"Uno\"}}]}");
+        server.chunks = List.of(piece);
+        server.pauseMillis = 5_000;
+        var provider = new OpenAiCompatibleProvider(HttpClient.newHttpClient(), ProviderPreset.OPENAI,
+                server.base() + "/v1", "", "m", null, Duration.ofMillis(700));
+        for (var call : List.of(provider.chat(richiesta(List.of()), t -> {}), provider.send(new AiPrompt("s", "u", 10)),
+                provider.models())) {
+            ExecutionException e = assertThrows(ExecutionException.class, () -> call.get(3, TimeUnit.SECONDS));
+            assertEquals(AiProblem.TIMEOUT, assertInstanceOf(ExplainedAiException.class, e.getCause())
+                    .explanation().code());
+        }
+    }
+
+    @Test
+    void unaRispostaLungaCheContinuaAdArrivareNonScade() throws Exception {
+        String piece = FakeAiServer.data("{\"choices\":[{\"delta\":{\"content\":\"a\"}}]}");
+        server.chunks = List.of(piece, piece, piece, piece, piece, piece, FakeAiServer.data("[DONE]"));
+        server.pauseMillis = 300;
+        var provider = new OpenAiCompatibleProvider(HttpClient.newHttpClient(), ProviderPreset.OPENAI,
+                server.base() + "/v1", "", "m", null, Duration.ofSeconds(1));
+        assertEquals("aaaaaa", provider.chat(richiesta(List.of()), t -> {}).get(10, TimeUnit.SECONDS).text());
     }
 
     @Test

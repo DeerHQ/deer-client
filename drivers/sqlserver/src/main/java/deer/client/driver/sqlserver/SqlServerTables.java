@@ -11,6 +11,7 @@ import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -30,7 +31,8 @@ final class SqlServerTables {
     static String typeOf(ColumnDef c) {
         String type = c.typeName();
         int hole = type.indexOf("()");
-        if (hole < 0 && type.contains("(")) {
+        // Una quadra c'è solo nei tipi scritti qui sotto, già interi: un nome tra quadre può contenere «()».
+        if (type.contains("[") || hole < 0 && type.contains("(")) {
             return type;
         }
         int space = type.indexOf(' ');
@@ -73,13 +75,16 @@ final class SqlServerTables {
         Map<String, Written> written = columns(plugin, connection, database + "sys", object, left);
         List<ColumnDef> columns = info.columns().stream().map(c -> {
             Written w = written.get(c.name());
-            return w == null ? c : new ColumnDef(c.name(), w.type(), c.jdbcType(), 0, 0, c.nullable(),
+            return w == null ? c : new ColumnDef(c.name(), w.typeFor(c), c.jdbcType(), 0, 0, c.nullable(),
                     w.formula().isEmpty() ? c.defaultValue() : null, c.autoIncrement(), c.comment(), c.ordinal(),
                     !w.formula().isEmpty(), w.formula());
         }).toList();
         tableProperties(connection, database + "sys", object, left);
-        String create = plugin.createTableSql(new TableInfo(info.table(), columns, info.primaryKey(),
-                info.foreignKeys(), info.indexes(), info.comment()));
+        Map<String, String> keys = keys(plugin, connection, database + "sys", object);
+        String create = plugin.createTableSql(new TableInfo(info.table(), columns,
+                keys.isEmpty() ? info.primaryKey() : List.of(), info.foreignKeys(),
+                info.indexes().stream().filter(i -> !keys.containsKey(i.name())).toList(), info.comment()),
+                List.copyOf(keys.values()));
         return left.isEmpty() ? create : DdlWriter.notRebuilt(table, left) + create;
     }
 
@@ -88,8 +93,51 @@ final class SqlServerTables {
      *
      * @param type il tipo intero, con {@code COLLATE} e {@code IDENTITY}
      * @param formula {@code AS (…)} di una colonna calcolata, vuota per le altre
+     * @param constraint {@code CONSTRAINT nome} del valore predefinito, vuoto se il nome l'ha scelto il server
      */
-    private record Written(String type, String formula) {}
+    private record Written(String type, String formula, String constraint) {
+        /** Il tipo seguito dal nome del vincolo {@code DEFAULT}, che nella definizione viene subito dopo. */
+        String typeFor(ColumnDef c) {
+            return constraint.isEmpty() || c.defaultValue() == null || c.defaultValue().isBlank() ? type
+                    : type + " " + constraint;
+        }
+    }
+
+    /**
+     * La chiave primaria e i vincoli {@code UNIQUE}, per nome: con {@code CLUSTERED} o {@code NONCLUSTERED} e la
+     * direzione delle colonne, che cambiano l'ordine delle righe e i piani. Un nome dato dal server non
+     * si scrive, così il DDL si riesegue accanto alla tabella d'origine. Un vincolo {@code UNIQUE} non è un indice
+     * univoco: si toglie con {@code DROP CONSTRAINT}.
+     */
+    private static Map<String, String> keys(SqlServerPlugin plugin, Connection connection, String sys, String object)
+            throws SQLException {
+        String sql = "SELECT k.name, k.type, k.is_system_named, i.type, i.ignore_dup_key, c.name, "
+                + "ic.is_descending_key FROM " + sys + ".key_constraints k "
+                + "JOIN " + sys + ".indexes i ON i.object_id = k.parent_object_id AND i.index_id = k.unique_index_id "
+                + "JOIN " + sys + ".index_columns ic ON ic.object_id = i.object_id AND ic.index_id = i.index_id "
+                + "AND ic.key_ordinal > 0 "
+                + "JOIN " + sys + ".columns c ON c.object_id = ic.object_id AND c.column_id = ic.column_id "
+                + "WHERE k.parent_object_id = OBJECT_ID(?) ORDER BY k.type, k.name, ic.key_ordinal";
+        Map<String, String> heads = new LinkedHashMap<>();
+        Map<String, String> tails = new HashMap<>();
+        Map<String, List<String>> columns = new HashMap<>();
+        try (PreparedStatement ps = connection.prepareStatement(sql)) {
+            ps.setString(1, object);
+            try (ResultSet rs = ps.executeQuery()) {
+                while (rs.next()) {
+                    String name = rs.getString(1);
+                    heads.put(name, (rs.getBoolean(3) ? "" : "CONSTRAINT " + plugin.quoteIdentifier(name) + " ")
+                            + (rs.getString(2).strip().equals("PK") ? "PRIMARY KEY " : "UNIQUE ")
+                            + (rs.getInt(4) == 1 ? "CLUSTERED" : "NONCLUSTERED"));
+                    tails.put(name, rs.getBoolean(5) ? " WITH (IGNORE_DUP_KEY = ON)" : "");
+                    columns.computeIfAbsent(name, n -> new ArrayList<>())
+                            .add(plugin.quoteIdentifier(rs.getString(6)) + (rs.getBoolean(7) ? " DESC" : ""));
+                }
+            }
+        }
+        heads.replaceAll((name, head) -> head + " (" + String.join(", ", columns.get(name)) + ")" + tails.get(name));
+        return heads;
+    }
 
     private static Map<String, Written> columns(SqlServerPlugin plugin, Connection connection, String sys,
             String object, List<String> left) throws SQLException {
@@ -97,12 +145,15 @@ final class SqlServerTables {
         String sql = "SELECT c.*, t.name AS type_name, t.is_user_defined AS own_type, ts.name AS type_schema, "
                 + "CAST(i.seed_value AS varchar(40)) AS seed, CAST(i.increment_value AS varchar(40)) AS step, "
                 + "p.definition AS formula, p.is_persisted AS persisted, "
+                + "CASE WHEN d.is_system_named = 0 THEN d.name END AS default_name, "
                 + "CASE WHEN c.collation_name <> CAST(DATABASEPROPERTYEX(COALESCE(PARSENAME(?, 3), DB_NAME()), "
                 + "'Collation') AS nvarchar(128)) THEN c.collation_name END AS own_collation "
                 + "FROM " + sys + ".columns c JOIN " + sys + ".types t ON t.user_type_id = c.user_type_id "
                 + "JOIN " + sys + ".schemas ts ON ts.schema_id = t.schema_id "
                 + "LEFT JOIN " + sys + ".identity_columns i ON i.object_id = c.object_id AND i.column_id = c.column_id "
                 + "LEFT JOIN " + sys + ".computed_columns p ON p.object_id = c.object_id AND p.column_id = c.column_id "
+                + "LEFT JOIN " + sys + ".default_constraints d ON d.parent_object_id = c.object_id "
+                + "AND d.parent_column_id = c.column_id "
                 + "WHERE c.object_id = OBJECT_ID(?) ORDER BY c.column_id";
         Map<String, Written> out = new HashMap<>();
         try (PreparedStatement ps = connection.prepareStatement(sql)) {
@@ -112,13 +163,15 @@ final class SqlServerTables {
                 while (rs.next()) {
                     String name = rs.getString("name");
                     String formula = rs.getString("formula");
+                    String defaultName = rs.getString("default_name");
                     boolean persisted = rs.getBoolean("persisted");
                     if (rs.getBoolean("is_computed") && formula == null) {
                         // Senza il permesso di vedere la definizione la formula non c'è.
                         left.add(plugin.quoteIdentifier(name) + " AS (…)");
                     }
                     out.put(name, new Written(type(plugin, rs), formula == null ? "" : "AS " + formula
-                            + (persisted ? " PERSISTED" + (rs.getBoolean("is_nullable") ? "" : " NOT NULL") : "")));
+                            + (persisted ? " PERSISTED" + (rs.getBoolean("is_nullable") ? "" : " NOT NULL") : ""),
+                            defaultName == null ? "" : "CONSTRAINT " + plugin.quoteIdentifier(defaultName)));
                     left.addAll(columnProperties(plugin.quoteIdentifier(name), rs));
                 }
             }

@@ -5,6 +5,7 @@ import deer.client.sql.SqlFlavor;
 import deer.client.sqltools.ParamValue;
 import deer.client.sqltools.Parameter;
 import deer.client.sqltools.SqlParameters;
+import deer.client.sqltools.SqlParameters.Substitution;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -28,16 +29,16 @@ final class ScriptParameters {
             return fields.values().stream().map(Field::name).toList();
         }
 
-        String substitute(Map<String, ParamValue> answers) {
+        Substitution substitute(Map<String, ParamValue> answers) {
             if (known.isEmpty() && (fields.isEmpty() || answers.isEmpty())) {
-                return text;
+                return Substitution.unchanged(text);
             }
             Map<String, ParamValue> values = new HashMap<>(known);
             fields.forEach((local, field) -> {
                 ParamValue answer = answers.get(field.name());
                 values.put(local, answer != null ? answer : ParamValue.raw(field.placeholder()));
             });
-            return SqlParameters.substitute(text, flavor, values);
+            return SqlParameters.substituteWithOffsets(text, flavor, values);
         }
     }
 

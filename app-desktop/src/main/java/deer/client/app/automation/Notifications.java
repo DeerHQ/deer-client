@@ -1,9 +1,15 @@
 package deer.client.app.automation;
 
+import deer.client.app.save.WriteBehind;
+import deer.client.core.JsonFileStore;
+import java.io.IOException;
+import java.nio.file.Path;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.CopyOnWriteArrayList;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 /**
  * Il centro notifiche: gli eventi del lavoro in background (query lunghe
@@ -12,6 +18,8 @@ import java.util.concurrent.CopyOnWriteArrayList;
  * viene chiamato sul thread dell'evento.
  */
 public final class Notifications {
+    private static final Logger LOG = LoggerFactory.getLogger(Notifications.class);
+
     /** Eventi tenuti. */
     public static final int MAX = 200;
 
@@ -30,11 +38,61 @@ public final class Notifications {
      */
     public record Entry(Instant at, Level level, String title, String text) {}
 
+    private record Snapshot(List<Entry> entries, int unread) {
+        private Snapshot {
+            entries = List.copyOf(entries);
+        }
+    }
+
+    private record Storage(JsonFileStore<Snapshot> file, WriteBehind writes) {}
+
     private static final List<Entry> ENTRIES = new ArrayList<>();
     private static final List<Runnable> LISTENERS = new CopyOnWriteArrayList<>();
     private static int unread;
+    private static Storage storage;
 
     private Notifications() {}
+
+    /** Rilegge il centro prima di costruire la finestra, fuori dal thread JavaFX. */
+    public static void restore(Path data, WriteBehind writes, boolean ownsSession) {
+        var file = new JsonFileStore<>(data.resolve("notifications.json"), Snapshot.class);
+        Snapshot state = new Snapshot(List.of(), 0);
+        try {
+            state = file.read().orElse(state);
+        } catch (IOException | RuntimeException e) {
+            LOG.warn("Lettura del centro notifiche non riuscita: {}", e.getMessage());
+        }
+        synchronized (ENTRIES) {
+            ENTRIES.clear();
+            ENTRIES.addAll(state.entries().subList(0, Math.min(MAX, state.entries().size())));
+            unread = Math.clamp(state.unread(), 0, ENTRIES.size());
+            // Una seconda istanza non sostituisce la cronologia della prima.
+            storage = ownsSession ? new Storage(file, writes) : null;
+        }
+    }
+
+    /** Scollega il file prima di aspettare tutte le scritture dell'applicazione. */
+    public static void stopSaving(WriteBehind writes) {
+        synchronized (ENTRIES) {
+            if (storage != null && storage.writes() == writes) {
+                storage = null;
+            }
+        }
+    }
+
+    /** Chiede la scrittura dello stato intero, nello stesso ordine delle modifiche in memoria. */
+    private static void save() {
+        Storage target = storage;
+        if (target != null) {
+            target.writes().save(target.file().file(), new Snapshot(ENTRIES, unread), state -> {
+                target.file().write(state);
+                return true;
+            }).exceptionally(e -> {
+                LOG.warn("Scrittura del centro notifiche non riuscita: {}", e.getMessage());
+                return null;
+            });
+        }
+    }
 
     /** Registra un evento. */
     public static void add(Level level, String title, String text) {
@@ -43,7 +101,8 @@ public final class Notifications {
             while (ENTRIES.size() > MAX) {
                 ENTRIES.removeLast();
             }
-            unread++;
+            unread = Math.min(unread + 1, ENTRIES.size());
+            save();
         }
         LISTENERS.forEach(Runnable::run);
     }
@@ -73,7 +132,10 @@ public final class Notifications {
     /** Segna tutto come visto. */
     public static void markRead() {
         synchronized (ENTRIES) {
-            unread = 0;
+            if (unread != 0) {
+                unread = 0;
+                save();
+            }
         }
         LISTENERS.forEach(Runnable::run);
     }
@@ -81,8 +143,11 @@ public final class Notifications {
     /** Cancella tutto. */
     public static void clear() {
         synchronized (ENTRIES) {
-            ENTRIES.clear();
-            unread = 0;
+            if (!ENTRIES.isEmpty()) {
+                ENTRIES.clear();
+                unread = 0;
+                save();
+            }
         }
         LISTENERS.forEach(Runnable::run);
     }

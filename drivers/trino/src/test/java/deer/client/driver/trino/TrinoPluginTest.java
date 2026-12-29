@@ -195,8 +195,11 @@ class TrinoPluginTest {
         }
         assertEquals("ALTER TABLE \"hive\".\"vendite\".\"ordini\" ALTER COLUMN stato DROP NOT NULL;",
                 plugin.setNullableSql(ORDERS, optional));
-        assertEquals("ALTER TABLE \"hive\".\"vendite\".\"ordini\" ALTER COLUMN \"Stato d'oggi\" DROP NOT NULL;",
-                plugin.setNullableSql(ORDERS, column("Stato d'oggi", "VARCHAR", true, null, "")));
+        for (String name : List.of("order", "select", "Stato d'oggi")) {
+            assertEquals("-- Trino non può rimuovere NOT NULL da «" + name + "» di «ordini» perché il nome "
+                    + "richiede le virgolette. La colonna resta obbligatoria.",
+                    plugin.setNullableSql(ORDERS, column(name, "VARCHAR", true, null, "")));
+        }
         assertEquals("""
                 -- «ordini» resta senza il valore predefinito di «stato»: 'nuovo'
                 ALTER TABLE "hive"."vendite"."ordini" ADD COLUMN "stato" VARCHAR(20) NOT NULL;""",

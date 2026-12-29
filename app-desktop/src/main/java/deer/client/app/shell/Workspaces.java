@@ -10,9 +10,11 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.HexFormat;
 import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
+import java.util.function.Consumer;
 import java.util.stream.Stream;
 
 /**
@@ -25,6 +27,10 @@ import java.util.stream.Stream;
 public final class Workspaces {
     /** Quanto può essere lungo un nome. */
     public static final int MAX_NAME = 60;
+    private static final int MAX_FILE_NAME = 255;
+    private static final String SUFFIX = ".json";
+    // URLEncoder codifica la tilde come %7E, quindi il prefisso distingue i due formati.
+    private static final String COMPACT_PREFIX = "~";
 
     /** Vero se i due nomi nel menu sembrano lo stesso: maiuscole a parte. */
     public static boolean sameName(String a, String b) {
@@ -44,8 +50,7 @@ public final class Workspaces {
             return out;
         }
         try (Stream<Path> files = Files.list(dir)) {
-            files.map(p -> p.getFileName().toString()).filter(n -> n.endsWith(".json"))
-                    .map(n -> decoded(n.substring(0, n.length() - 5))).flatMap(Optional::stream)
+            files.map(p -> p.getFileName().toString()).map(Workspaces::nameOf).flatMap(Optional::stream)
                     .sorted(String.CASE_INSENSITIVE_ORDER).forEach(out::add);
         } catch (IOException e) {
             return out;
@@ -53,10 +58,18 @@ public final class Workspaces {
         return out;
     }
 
-    /** Il nome nel nome del file; vuoto se il file non è di questa classe, come {@code 100%.json} messo a mano. */
-    private static Optional<String> decoded(String file) {
+    /** Il nome del workspace dal nome del suo file JSON. */
+    public static Optional<String> nameOf(String file) {
+        if (!file.endsWith(SUFFIX)) {
+            return Optional.empty();
+        }
+        String encoded = file.substring(0, file.length() - SUFFIX.length());
         try {
-            return Optional.of(URLDecoder.decode(file, StandardCharsets.UTF_8));
+            if (encoded.startsWith(COMPACT_PREFIX)) {
+                byte[] bytes = HexFormat.of().parseHex(encoded.substring(COMPACT_PREFIX.length()));
+                return Optional.of(new String(bytes, StandardCharsets.UTF_16BE));
+            }
+            return Optional.of(URLDecoder.decode(encoded, StandardCharsets.UTF_8));
         } catch (IllegalArgumentException e) {
             return Optional.empty();
         }
@@ -84,7 +97,13 @@ public final class Workspaces {
         if (!valid(name)) {
             throw new IllegalArgumentException(I18n.t("workspace.invalidName"));
         }
-        return dir.resolve(URLEncoder.encode(name.strip(), StandardCharsets.UTF_8) + ".json");
+        String stripped = name.strip();
+        String encoded = URLEncoder.encode(stripped, StandardCharsets.UTF_8);
+        if (encoded.length() + SUFFIX.length() > MAX_FILE_NAME) {
+            // Quattro cifre ASCII per unità UTF-16: anche 60 unità rientrano nel limite.
+            encoded = COMPACT_PREFIX + HexFormat.of().formatHex(stripped.getBytes(StandardCharsets.UTF_16BE));
+        }
+        return dir.resolve(encoded + SUFFIX);
     }
 
     /** Lo stato salvato del workspace; vuoto se non ne ha ancora uno. */
@@ -95,6 +114,79 @@ public final class Workspaces {
     /** Salva lo stato del workspace. */
     public void write(String name, WorkspaceState state) throws IOException {
         new JsonFileStore<>(file(name), WorkspaceState.class).write(state);
+    }
+
+    /** Lo stato aperto e le scritture di una singola apertura del workspace. */
+    public final class Draft {
+        private final String original;
+        private String target;
+        private WorkspaceState originalOnDisk;
+        private WorkspaceState onDisk;
+        private WorkspaceState inWindow;
+
+        private Draft(String name, WorkspaceState opened, WorkspaceState visible) {
+            original = target = name;
+            originalOnDisk = onDisk = opened;
+            inWindow = visible;
+        }
+
+        /**
+         * Conserva il file quando è cambiato altrove. Se ci sono modifiche nella
+         * finestra, le salva in una copia e continua a salvare lì.
+         */
+        public boolean save(WorkspaceState state, Consumer<String> copied) throws IOException {
+            synchronized (Workspaces.this) {
+                WorkspaceState found = read(target);
+                boolean changed = !state.equals(found);
+                if (!changed) {
+                    onDisk = found;
+                } else if (found.equals(onDisk)) {
+                    write(target, state);
+                    onDisk = state;
+                } else if (!state.equals(inWindow)) {
+                    String copy = copyName(original);
+                    write(copy, state);
+                    target = copy;
+                    onDisk = state;
+                    copied.accept(copy);
+                } else {
+                    return false;
+                }
+                inWindow = state;
+                if (target.equals(original)) {
+                    originalOnDisk = onDisk;
+                }
+                return changed;
+            }
+        }
+
+        /** Dopo una rinomina conserva l'originale se ha ricevuto modifiche. */
+        public void removeOriginal() throws IOException {
+            synchronized (Workspaces.this) {
+                if (read(original).equals(originalOnDisk)) {
+                    delete(original);
+                }
+            }
+        }
+    }
+
+    /** Prepara i salvataggi del workspace aperto, senza accedere al disco. */
+    public Draft draft(String name, WorkspaceState opened, WorkspaceState visible) {
+        return new Draft(name, opened, visible);
+    }
+
+    private String copyName(String name) {
+        for (int i = 2; ; i++) {
+            String suffix = " (" + i + ")";
+            int end = Math.min(name.length(), MAX_NAME - suffix.length());
+            if (end < name.length() && Character.isHighSurrogate(name.charAt(end - 1))) {
+                end--;
+            }
+            String copy = name.substring(0, end) + suffix;
+            if (!exists(copy)) {
+                return copy;
+            }
+        }
     }
 
     /** Cambia nome a un workspace. */

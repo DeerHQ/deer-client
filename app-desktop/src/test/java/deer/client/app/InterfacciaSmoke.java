@@ -210,6 +210,14 @@ final class InterfacciaSmoke {
         check(rows.size() > 2, "scorciatoie, ricerca «SQL»: " + rows.size());
         search.setText("nessun comando così");
         check(rows.isEmpty(), "scorciatoie, ricerca senza risultati: " + rows.size());
+        String key = deer.client.app.ui.KeyText.of(Keymap.effective("menu.newScript"));
+        search.setText(I18n.t("menu.newScript") + " " + key);
+        check(rows.size() == 1, "scorciatoie, ricerca «" + search.getText() + "»: " + rows.size());
+        ((TableView<?>) scene.getRoot().lookup(".shortcuts-table")).getSelectionModel().selectFirst();
+        deer.client.app.ProvaFile.button((Stage) scene.getWindow(), javafx.scene.control.Button.class,
+                I18n.t("shortcuts.clear")).fire();
+        check(rows.isEmpty(), "tolta la scorciatoia, la ricerca per tasto la trova ancora");
+        Keymap.reset("menu.newScript");
         search.clear();
         check(rows.size() == all, "scorciatoie, ricerca vuota: " + rows.size() + " di " + all);
         ((Stage) scene.getWindow()).close();

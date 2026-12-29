@@ -73,6 +73,8 @@ public final class DashboardWindow {
     private final BooleanProperty empty = new SimpleBooleanProperty(true);
     private Dashboard dashboard;
     private boolean dirty;
+    /** Il primo salvataggio della dashboard mostrata, se non viene dall'archivio. */
+    private Creation creation;
     /** La dashboard che si sta scrivendo, o null: chiudendo adesso non si perde. */
     private Dashboard saving;
     /** L'ultima cosa fatta dall'utente: la risposta a una precedente non si mostra. */
@@ -213,7 +215,7 @@ public final class DashboardWindow {
                 status.setText("");
             }
         } else {
-            load(Dashboard.of(I18n.t("dash.defaultName"), 4, List.of()));
+            loadNew(Dashboard.of(I18n.t("dash.defaultName"), 4, List.of()));
             editing.setSelected(true);
         }
     }
@@ -297,6 +299,7 @@ public final class DashboardWindow {
         asked++;
         wanted = null;
         dashboard = d;
+        creation = null;
         empty.set(false);
         dirty = false;
         columns.getValueFactory().setValue(d.columns());
@@ -309,6 +312,11 @@ public final class DashboardWindow {
         show(d.name());
         status.setText(I18n.t("dash.loaded", d.name(), d.tiles().size()));
         layout();
+    }
+
+    private void loadNew(Dashboard d) {
+        load(d);
+        creation = new Creation();
     }
 
     private TileView view(Tile t) {
@@ -491,10 +499,25 @@ public final class DashboardWindow {
     }
 
     private void newDashboard() {
+        keep();
         askName(I18n.t("dash.defaultName")).ifPresent(name -> {
-            load(Dashboard.of(name, 4, List.of()));
-            dirty = true;
-            editing.setSelected(true);
+            long mine = ++asked;
+            DashboardStore files = store;
+            var checked = FileTurns.read(app.writes(), files.folder(), () -> {
+                files.requireNewName(name);
+                return Dashboard.of(name, 4, List.of());
+            });
+            Fx.onWhileAlive(checked, this, (w, next) -> {
+                if (!w.closed && mine == w.asked) {
+                    w.loadNew(next);
+                    w.dirty = true;
+                    w.editing.setSelected(true);
+                }
+            }, (w, e) -> {
+                if (!w.closed && mine == w.asked) {
+                    Fx.error(I18n.t("dash.title"), AutomationTexts.fileError(e));
+                }
+            });
         });
     }
 
@@ -512,7 +535,7 @@ public final class DashboardWindow {
                 AutomationTexts::template)
                 : DashboardTemplates.tables(plugin.get(), profile.id(), profile.name(),
                         AutomationTexts::template);
-        load(d);
+        loadNew(d);
         dirty = true;
         if (d.tiles().isEmpty()) {
             status.setText(I18n.t("dash.templateEmpty", PluginNames.of(plugin.get())));
@@ -526,9 +549,15 @@ public final class DashboardWindow {
         Dashboard saved = dashboard;
         saving = saved;
         DashboardStore files = store;
+        Creation firstSave = creation;
         status.setText(I18n.t("dash.saving", saved.name()));
         CompletableFuture<Optional<List<Dashboard>>> done = turn(() -> {
-            files.save(saved);
+            if (firstSave != null && !firstSave.saved) {
+                files.create(saved);
+                firstSave.saved = true;
+            } else {
+                files.save(saved);
+            }
             try {
                 return Optional.of(files.all());
             } catch (IOException e) {
@@ -569,10 +598,13 @@ public final class DashboardWindow {
         }
         String name = dashboard.name();
         DashboardStore files = store;
+        Creation firstSave = creation;
         long mine = ++asked;
         status.setText(I18n.t("dash.deleting", name));
         CompletableFuture<List<Dashboard>> done = turn(() -> {
-            files.delete(name);
+            if (firstSave == null || firstSave.saved) {
+                files.delete(name);
+            }
             return files.all();
         });
         Fx.onWhileAlive(done, this, (w, all) -> {
@@ -580,7 +612,11 @@ public final class DashboardWindow {
                 return;
             }
             if (mine == w.asked) {
-                w.load(all.isEmpty() ? Dashboard.of(I18n.t("dash.defaultName"), 4, List.of()) : all.getFirst());
+                if (all.isEmpty()) {
+                    w.loadNew(Dashboard.of(I18n.t("dash.defaultName"), 4, List.of()));
+                } else {
+                    w.load(all.getFirst());
+                }
             }
             w.names(all);
         }, (w, e) -> w.status.setText(""));
@@ -603,7 +639,7 @@ public final class DashboardWindow {
         var read = app.fileWork().run(title, f.toPath(), null, () -> DashboardStore.read(f.toPath()));
         Fx.on(read, d -> { }, e -> Fx.error(title, AutomationTexts.fileError(e)));
         Fx.onWhileAlive(read, this, (w, d) -> {
-            w.load(d);
+            w.loadNew(d);
             w.dirty = true;
             w.status.setText(I18n.t("dash.imported", d.name()));
         }, (w, e) -> { });
@@ -640,5 +676,10 @@ public final class DashboardWindow {
             d.initOwner(Fx.owner());
         }
         return d.showAndWait().map(String::strip).filter(s -> !s.isEmpty());
+    }
+
+    /** Appartiene a una sola bozza; il valore si legge e scrive nella coda della cartella. */
+    private static final class Creation {
+        private boolean saved;
     }
 }

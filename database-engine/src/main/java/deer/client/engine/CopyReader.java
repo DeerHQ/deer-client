@@ -32,7 +32,7 @@ import java.util.Map;
  * ({@code infinity}, gli anni avanti Cristo) arriva con il testo del server,
  * dove il plugin lo garantisce. I LOB si leggono subito: la connessione che
  * li ha dati non resta aperta. La forma per la destinazione la sceglie poi
- * {@link DatabaseSession#insertBatch}, che ne conosce i tipi.
+ * {@link DatabaseSession#insertCopiedBatch}, che ne conosce i tipi.
  */
 public final class CopyReader {
     private final ResultSet rs;
@@ -42,7 +42,7 @@ public final class CopyReader {
     private final DatabasePlugin source;
     private final boolean[] duration;
     private final boolean[] zoned;
-    private final boolean[] timestamp;
+    private final int[] types;
     /** Le colonne di istanti che possono avere più decimali di {@code java.time}. */
     private final boolean[] beyondNanos;
     /** Le colonne per cui il driver ha già rifiutato la classe {@code java.time}: non si richiede a ogni riga. */
@@ -62,14 +62,14 @@ public final class CopyReader {
         this.zoned = new boolean[md.getColumnCount()];
         this.booleanIsInteger = source.booleanIsInteger();
         this.duration = new boolean[zoned.length];
-        this.timestamp = new boolean[zoned.length];
+        this.types = new int[zoned.length];
         this.beyondNanos = new boolean[zoned.length];
         this.refused = new boolean[zoned.length];
         this.known = new Class<?>[zoned.length];
         for (int i = 0; i < zoned.length; i++) {
             int type = md.getColumnType(i + 1);
             duration[i] = type == Types.TIME && source.timeIsDuration();
-            timestamp[i] = type == Types.TIMESTAMP;
+            types[i] = type;
             beyondNanos[i] = source.temporalsBeyondNanos()
                     && (type == Types.TIMESTAMP || type == Types.TIMESTAMP_WITH_TIMEZONE);
             zoned[i] = type == Types.TIMESTAMP_WITH_TIMEZONE || type == Types.TIME_WITH_TIMEZONE
@@ -110,6 +110,9 @@ public final class CopyReader {
         if (beyondNanos[i] && ServerTemporal.unrounded(rs, i + 1) instanceof String exact) {
             return exact;
         }
+        if (source.readSpecialTemporal(rs, i + 1, types[i]) instanceof String exact) {
+            return exact;
+        }
         if (known[i] != null) {
             Object t = as(i, known[i], null);
             if (t == null && rs.wasNull()) {
@@ -119,11 +122,12 @@ public final class CopyReader {
                 return local(t);
             }
         }
-        Object o = rs.getObject(i + 1);
+        Object o = source.readObject(rs, i + 1);
         return switch (o) {
             case null -> null;
             case String s -> s;
             case Number n -> n;
+            case OffsetDateTime t -> source.exactInstant(rs, i + 1, t);
             case Boolean b when booleanIsInteger -> ValueFormatter.integer(rs, i + 1, b);
             case Timestamp t -> ServerTemporal.suspect(t) && onlyText(i, Types.TIMESTAMP) instanceof String s ? s : zoned[i]
                     ? instant(i, t) : as(i, LocalDateTime.class, t.toLocalDateTime());
@@ -153,16 +157,17 @@ public final class CopyReader {
                 }
             }
             // Un tipo che il driver scompone, come hstore: il suo testo è quello del server, non quello di Java.
-            case Map<?, ?> m -> rs.getString(i + 1);
+            case Map<?, ?> m -> source.composedText(m) instanceof String s ? s : rs.getString(i + 1);
             case Array a when source.temporalsBeyondNanos() -> {
                 String exact = ServerTemporal.unroundedArray(rs, i + 1, a);
                 yield exact == null ? a : exact;
             }
             // Una data o un orario in una classe del driver, come oracle.sql.TIMESTAMP.
             // Un array resta tale: un'altra destinazione ne vuole gli elementi.
-            default -> !(o instanceof Array) && source.readsAsText(o) ? rs.getString(i + 1)
+            default -> source.composedText(o) instanceof String s ? s
+                    : !(o instanceof Array) && source.readsAsText(o) ? rs.getString(i + 1)
                     : o.getClass().getName().startsWith("java.") ? o : zoned[i] ? as(i, OffsetDateTime.class, o)
-                    : timestamp[i] ? as(i, LocalDateTime.class, o) : o;
+                    : types[i] == Types.TIMESTAMP ? as(i, LocalDateTime.class, o) : o;
         };
     }
 

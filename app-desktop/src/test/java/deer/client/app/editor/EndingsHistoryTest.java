@@ -3,6 +3,7 @@ package deer.client.app.editor;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import deer.client.app.sqleditor.MultiEdit;
 import deer.client.sqltools.snippet.SnippetSession;
@@ -41,6 +42,9 @@ class EndingsHistoryTest {
         for (PlainTextChange c : changes) {
             text.replace(c.getPosition(), c.getRemovalEnd(), c.getInserted());
         }
+        if (endings != null) {
+            endings = endings.changed(changes, at -> (int) text.chars().limit(at).filter(c -> c == '\n').count());
+        }
         grouped.record(changes);
     }
 
@@ -76,11 +80,11 @@ class EndingsHistoryTest {
     }
 
     private void undo() {
-        endings = history.step(undo, false, endings, text::toString, undo::undo);
+        endings = history.step(undo, false, () -> endings, text::toString, undo::undo);
     }
 
     private void redo() {
-        endings = history.step(undo, true, endings, text::toString, undo::redo);
+        endings = history.step(undo, true, () -> endings, text::toString, undo::redo);
     }
 
     @Test
@@ -257,11 +261,52 @@ class EndingsHistoryTest {
         }
     }
 
+    /** Dal contenuto le due righe «A» sono la stessa: conta quale si è tolta. */
+    @Test
+    void toltaUnaDiDueRigheUgualiLAltraTieneIlSuoACapo() {
+        String file = "SELECT hex('X\nA\r\nA\nZ');";
+        open(file);
+        int first = text.indexOf("A\n");
+        change(first, first + 2, "");
+        undo.preventMerge();
+        assertEquals("SELECT hex('X\nA\nZ');", written());
+        undo();
+        assertEquals(file, written());
+        redo();
+        assertEquals("SELECT hex('X\nA\nZ');", written());
+        undo();
+        change(first + 2, first + 4, "");
+        undo.preventMerge();
+        assertEquals("SELECT hex('X\nA\r\nZ');", written());
+        // Un incolla annullato ridà lo stesso stato.
+        paste(0, 0, "-- a\r\n");
+        assertEquals("-- a\r\nSELECT hex('X\nA\r\nZ');", written());
+        undo();
+        assertEquals("SELECT hex('X\nA\r\nZ');", written());
+    }
+
+    /** Più modifiche in un passo, dalla fine all'inizio come con più cursori e poi al contrario annullando. */
+    @Test
+    void conPiuCursoriLeRigheRimasteTengonoILoroACapo() {
+        String file = "A\rA\r\nA\nA\rA\r\nB";
+        open(file);
+        apply(List.of(new PlainTextChange(6, "A\n", ""), new PlainTextChange(2, "A\n", "C\nA\n"),
+                new PlainTextChange(0, "A\n", "")));
+        undo.preventMerge();
+        assertEquals("CAA".length() + 2, text.chars().filter(c -> c != '\n').count());
+        String after = written();
+        assertTrue(after.endsWith("A\nA\r\nB"), after.replace("\r", "\\r").replace("\n", "\\n"));
+        undo();
+        assertEquals(file, written());
+        redo();
+        assertEquals(after, written());
+    }
+
     /** Mentre un testo lungo entra nell'editor la cronologia è finta, e non sa dire il prossimo passo. */
     @Test
     void conLaCronologiaFintaNonSuccedeNulla() {
         UndoManager<?> none = UndoUtils.noOpUndoManager();
-        assertNull(history.step(none, false, null, text::toString, none::undo));
-        assertNull(history.step(none, true, null, text::toString, none::redo));
+        assertNull(history.step(none, false, () -> null, text::toString, none::undo));
+        assertNull(history.step(none, true, () -> null, text::toString, none::redo));
     }
 }

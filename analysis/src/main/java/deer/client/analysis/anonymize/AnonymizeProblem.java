@@ -8,7 +8,8 @@ public enum AnonymizeProblem implements Explanation.Code {
     TOO_MANY_ROWS("Il sottoinsieme supera {0} righe: restringi il filtro o il limite delle righe figlie"),
     READ_CANCELLED("Lettura del sottoinsieme annullata"),
     NO_READABLE_COLUMNS("La tabella {0} non ha colonne leggibili"),
-    COPY_CANCELLED("Copia annullata");
+    COPY_CANCELLED("Copia annullata"),
+    EMAIL_UNAVAILABLE("Non si può generare un indirizzo finto distinto che entri nella colonna");
 
     private final String italian;
 

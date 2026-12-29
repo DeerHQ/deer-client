@@ -51,10 +51,12 @@ public final class BulkEditDialog {
      *
      * @param cells quante celle modificabili sono selezionate
      * @param numeric vero se tutte le colonne scelte sono numeriche: propone l'aritmetica
+     * @param defaultProblem motivo per cui DEFAULT non si può applicare, o {@code null} se si può
      * @param preview calcola l'anteprima di una modifica, al più {@link #PREVIEW_ROWS} righe
      * @return la modifica scelta, se l'utente conferma
      */
-    public static Optional<BulkEdit> show(int cells, boolean numeric, Function<BulkEdit, List<Preview>> preview) {
+    public static Optional<BulkEdit> show(int cells, boolean numeric, String defaultProblem,
+            Function<BulkEdit, List<Preview>> preview) {
         Dialog<BulkEdit> d = new Dialog<>();
         d.initOwner(Fx.owner());
         d.setTitle(I18n.t("grid.bulk.title"));
@@ -118,6 +120,8 @@ public final class BulkEditDialog {
             String error = null;
             if (edit == null) {
                 error = I18n.t("grid.bulk.badNumber");
+            } else if (edit.kind() == BulkEdit.Kind.DEFAULT && defaultProblem != null) {
+                error = defaultProblem;
             } else {
                 try {
                     edit.validate();

@@ -33,6 +33,18 @@ tokens { DIALECT_NONE, SLASH_TERMINATOR }
 }
 
 DOLLAR_STRING: '$' ([a-z_\u0080-￾] [a-z_0-9\u0080-￾]*)? '$' { dollarBody(); };
+// Solo in E'...' la barra inversa protegge il carattere dopo, apostrofo compreso.
+// Due stringhe separate da almeno un a capo sono una stringa sola.
+STRING
+    : ('n' | 'b' | 'x')? '\'' PLAIN* ('\'' CONTINUATION '\'' PLAIN*)* '\''?
+    | 'e\'' ESCAPED* ('\'' CONTINUATION '\'' ESCAPED*)* '\''?
+    | 'u&\'' PLAIN* ('\'' CONTINUATION '\'' PLAIN*)* ('\'' UESCAPE?)?
+    ;
+fragment PLAIN: ~'\'' | '\'\'';
+fragment ESCAPED: ~['\\] | '\\' . | '\'\'';
+fragment CONTINUATION: [ \t\f]* ('--' ~[\r\n]*)? [\r\n] ([ \t\f\r\n] | '--' ~[\r\n]* [\r\n])*;
+fragment UESCAPE: [ \t\f\r\n]+ 'uescape' [ \t\f\r\n]* '\'' ~['\r\n] '\'';
+ORDINALITY: 'ordinality';
 DOUBLE_COLON: '::';
 DIALECT_OPERATOR
     : '->>' | '->' | '#>>' | '#>' | '@>' | '<@' | '?|' | '?&' | '&&' | '~*' | '!~*' | '!~' | '@@' | '<->' | '-|-'

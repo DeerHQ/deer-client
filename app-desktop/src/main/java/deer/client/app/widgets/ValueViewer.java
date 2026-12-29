@@ -241,7 +241,9 @@ public final class ValueViewer extends BorderPane {
         info.getStyleClass().add("value-info");
         problem.getStyleClass().add("value-problem");
         problem.setWrapText(true);
-        problem.managedProperty().bind(problem.textProperty().isNotEmpty());
+        // Anche invisibile: fuori dall'impaginazione resterebbe dov'era, vuoto, sopra i pulsanti delle parti.
+        problem.visibleProperty().bind(problem.textProperty().isNotEmpty());
+        problem.managedProperty().bind(problem.visibleProperty());
         apply.setText(I18n.t("widgets.value.apply"));
         setNull.setText(I18n.t("widgets.value.setNull"));
         apply.setOnAction(e -> commit(editedText()));
@@ -794,7 +796,7 @@ public final class ValueViewer extends BorderPane {
     /** Scrive sul file il valore mostrato adesso; un errore si mostra. */
     public CompletableFuture<Void> saveTo(Path file) {
         byte[] bytes = value instanceof byte[] b && !dirty ? b : null;
-        String text = bytes != null ? null : dirty ? editedText() : source;
+        String text = bytes != null ? null : dirty && isTextMode(mode) ? editedText() : source;
         CompletableFuture<Void> saved = files.run(I18n.t("grid.value.saveFile"), file, null, () -> {
             write(file, bytes != null ? bytes : text.getBytes(StandardCharsets.UTF_8));
             return null;

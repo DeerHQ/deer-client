@@ -15,10 +15,13 @@ import java.util.regex.Pattern;
  * {@code DECLARE} si unisce alle istruzioni che seguono fino all'ultima che ne
  * usa una variabile o un cursore, e comunque non oltre il {@code GO}. Le
  * istruzioni dopo l'ultimo uso restano a sé: chi esegue quella sotto il
- * cursore non fa partire anche ciò che non c'entra.
+ * cursore non fa partire anche ciò che non c'entra. Una volta incontrato un
+ * {@code RETURN}, anche le istruzioni successive fino a {@code GO} fanno parte
+ * dello stesso invio: il server deve poter terminare il lotto.
  */
 final class SqlBatches implements SqlScriptSplitter.Sink {
     private static final Pattern DECLARE = Pattern.compile("\\bDECLARE\\b", Pattern.CASE_INSENSITIVE);
+    private static final Pattern RETURN = Pattern.compile("\\bRETURN\\b", Pattern.CASE_INSENSITIVE);
 
     private static final Set<String> UNITED = Set.of("UNION", "ALL", "EXCEPT", "INTERSECT");
 
@@ -39,18 +42,18 @@ final class SqlBatches implements SqlScriptSplitter.Sink {
     }
 
     /**
-     * Vero se un'istruzione è un lotto con le sue variabili: può dare più risultati.
+     * Vero se un'istruzione conserva le variabili o il flusso di controllo di un lotto.
      *
      * @param sql l'istruzione
      * @param flavor il dialetto
-     * @return vero se contiene un {@code DECLARE} fuori dal corpo di una routine
+     * @return vero se contiene un {@code DECLARE} o un {@code RETURN} fuori dal corpo di una routine
      */
-    static boolean declares(String sql, SqlFlavor flavor) {
-        if (!flavor.batches() || !DECLARE.matcher(sql).find()) {
+    static boolean needsBatch(String sql, SqlFlavor flavor) {
+        if (!flavor.batches() || (!DECLARE.matcher(sql).find() && !RETURN.matcher(sql).find())) {
             return false;
         }
         Facts facts = Facts.of(words(new SqlLexer(flavor), sql, 0, sql.length()));
-        return facts.declares() && !facts.routine();
+        return facts.exitsBatch() || facts.declares() && !facts.routine();
     }
 
     /** Quante {@code SELECT} ci sono fuori dalle parentesi, contando una volta quelle unite da {@code UNION}. */
@@ -88,7 +91,7 @@ final class SqlBatches implements SqlScriptSplitter.Sink {
         int i = 0;
         while (i < pieces.size()) {
             Piece first = pieces.get(i);
-            int last = DECLARE.matcher(script).region(first.start(), first.end()).find() ? lastUse(i) : i;
+            int last = lastPiece(i);
             if (!out.begins(first.start())) {
                 return;
             }
@@ -97,6 +100,18 @@ final class SqlBatches implements SqlScriptSplitter.Sink {
         }
         pieces.clear();
         facts.clear();
+    }
+
+    private int lastPiece(int from) {
+        Piece first = pieces.get(from);
+        int last = DECLARE.matcher(script).region(first.start(), first.end()).find() ? lastUse(from) : from;
+        for (int i = from; i <= last; i++) {
+            Piece piece = pieces.get(i);
+            if (RETURN.matcher(script).region(piece.start(), piece.end()).find() && facts(i).exitsBatch()) {
+                return pieces.size() - 1;
+            }
+        }
+        return last;
     }
 
     /** L'ultima istruzione del lotto che usa ciò che dichiara {@code from}, o che si unisce per strada. */
@@ -163,6 +178,10 @@ final class SqlBatches implements SqlScriptSplitter.Sink {
     private record Facts(String first, Set<String> declared, Set<String> names, Set<String> uses) {
         boolean declares() {
             return !declared.isEmpty();
+        }
+
+        boolean exitsBatch() {
+            return !routine() && uses.contains("return");
         }
 
         /** Vero per {@code CREATE} e {@code ALTER}: un {@code DECLARE} lì sta nel corpo di una routine. */

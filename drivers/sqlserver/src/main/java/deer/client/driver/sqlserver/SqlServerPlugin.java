@@ -176,7 +176,7 @@ public final class SqlServerPlugin implements DatabasePlugin {
      * @param sys il prefisso delle viste: {@code sys}, o {@code [database].sys}
      */
     static String primaryKeysSql(String sys) {
-        return "SELECT t.name AS TABLE_NAME, c.name AS COLUMN_NAME, ic.key_ordinal AS KEY_SEQ"
+        return "SELECT t.name AS TABLE_NAME, c.name AS COLUMN_NAME, ic.key_ordinal AS KEY_SEQ, k.name AS PK_NAME"
                 + " FROM " + sys + ".key_constraints k"
                 + " JOIN " + sys + ".tables t ON t.object_id = k.parent_object_id"
                 + " JOIN " + sys + ".schemas s ON s.schema_id = t.schema_id"
@@ -482,7 +482,12 @@ public final class SqlServerPlugin implements DatabasePlugin {
     /** SQL Server non ha {@code COMMENT ON}: i commenti si scrivono con {@link SqlServerComments}. */
     @Override
     public String createTableSql(TableInfo table) {
-        return DdlWriter.createTable(DdlWriter.withoutComments(table), this)
+        return createTableSql(table, List.of());
+    }
+
+    /** Come {@link #createTableSql(TableInfo)}, con i vincoli letti da {@link SqlServerTables}. */
+    String createTableSql(TableInfo table, List<String> constraints) {
+        return DdlWriter.createTable(DdlWriter.withoutComments(table), constraints, this)
                 + SqlServerComments.afterCreate(this, table);
     }
 
@@ -541,8 +546,8 @@ public final class SqlServerPlugin implements DatabasePlugin {
     /** {@code EXEC sp_rename 'schema.tabella.colonna', 'nuovo', 'COLUMN'}. */
     @Override
     public String renameColumnSql(MetaNode table, String from, String to) {
-        return "EXEC sp_rename " + DdlWriter.literal(qualified(table) + "." + quoteIdentifier(from)) + ", "
-                + DdlWriter.literal(to) + ", 'COLUMN';";
+        return "EXEC sp_rename " + nLiteral(qualified(table) + "." + quoteIdentifier(from)) + ", "
+                + nLiteral(to) + ", 'COLUMN';";
     }
 
     @Override
@@ -603,15 +608,15 @@ public final class SqlServerPlugin implements DatabasePlugin {
         return false;
     }
 
-    /** Si rinomina con {@code sp_rename}. */
+    /** Si rinomina con {@code sp_rename}; senza {@code N} un nome fuori dalla collation diventa «??». */
     @Override
     public String renameSql(MetaNode node, String newName) {
         return switch (node.kind()) {
             case TABLE, VIEW, PROCEDURE, FUNCTION, SEQUENCE -> "EXEC sp_rename "
-                    + DdlWriter.literal(node.qualifiedName()) + ", " + DdlWriter.literal(newName) + ";";
+                    + nLiteral(node.qualifiedName()) + ", " + nLiteral(newName) + ";";
             case INDEX -> node.table() == null ? DatabasePlugin.super.renameSql(node, newName)
-                    : "EXEC sp_rename " + DdlWriter.literal((node.schema() == null ? "" : node.schema() + ".")
-                            + node.table() + "." + node.name()) + ", " + DdlWriter.literal(newName) + ", 'INDEX';";
+                    : "EXEC sp_rename " + nLiteral((node.schema() == null ? "" : node.schema() + ".")
+                            + node.table() + "." + node.name()) + ", " + nLiteral(newName) + ", 'INDEX';";
             default -> DatabasePlugin.super.renameSql(node, newName);
         };
     }
@@ -975,6 +980,12 @@ public final class SqlServerPlugin implements DatabasePlugin {
     @Override
     public deer.client.db.FetchStrategy fetchStrategy() {
         return FETCH;
+    }
+
+    /** In SQL Server anche {@code [} è un carattere jolly. */
+    @Override
+    public ContainsPattern containsPattern(String text) {
+        return DatabasePlugin.containsPattern(text, "%_[");
     }
 
     /**

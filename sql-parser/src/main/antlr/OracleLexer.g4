@@ -63,4 +63,5 @@ tokens { DIALECT_NONE }
 SLASH_TERMINATOR: '/' { slashAlone() }?;
 Q_STRING: 'n'? 'q\'' ~[ \t\r\n] { qBody(); };
 ASSIGN: ':=';
+INTERVAL: 'interval';
 DOUBLE_DOT: '..';

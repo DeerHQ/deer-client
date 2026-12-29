@@ -6,7 +6,6 @@ import deer.client.db.DatabaseException;
 import deer.client.db.DatabasePlugin;
 import deer.client.db.ExplainedDatabaseException;
 import deer.client.db.JdbcMetadata;
-import deer.client.db.MetaKind;
 import deer.client.db.MetaNode;
 import java.sql.Connection;
 import java.sql.DatabaseMetaData;
@@ -32,8 +31,8 @@ import java.util.function.Consumer;
  * righe. Una colonna che il server non sa confrontare si lascia fuori; una
  * tabella che dà errore (permessi, blocchi) si segnala e si salta. {@link #cancel()} ferma la ricerca.
  *
- * <p>Nel testo cercato {@code %} e {@code _} valgono come caratteri jolly di
- * {@code LIKE}.
+ * <p>Il testo si cerca alla lettera: {@code %} e {@code _} non sono caratteri jolly ({@link
+ * DatabasePlugin#containsPattern}).
  */
 public final class DataSearch {
 
@@ -100,9 +99,10 @@ public final class DataSearch {
     public static String condition(DatabasePlugin plugin, List<String> columns, String text) {
         // Il letterale lo scrive il plugin, che conosce gli escape del motore: questa
         // condizione finisce nella query mostrata all'utente e aperta nell'editor.
-        String literal = plugin.stringLiteral("%" + text + "%");
+        DatabasePlugin.ContainsPattern like = plugin.containsPattern(text);
+        String literal = plugin.stringLiteral(like.pattern());
         return String.join(" OR ", columns.stream()
-                .map(c -> "UPPER(" + c + ") LIKE UPPER(" + literal + ")").toList());
+                .map(c -> "UPPER(" + c + ") LIKE UPPER(" + literal + ")" + like.escape()).toList());
     }
 
     /**
@@ -111,8 +111,9 @@ public final class DataSearch {
      *
      * @return per esempio {@code UPPER("nome") LIKE UPPER(?) OR ...}
      */
-    static String parameterCondition(List<String> columns) {
-        return String.join(" OR ", columns.stream().map(c -> "UPPER(" + c + ") LIKE UPPER(?)").toList());
+    static String parameterCondition(DatabasePlugin plugin, List<String> columns, String text) {
+        String escape = plugin.containsPattern(text).escape();
+        return String.join(" OR ", columns.stream().map(c -> "UPPER(" + c + ") LIKE UPPER(?)" + escape).toList());
     }
 
     /**
@@ -141,9 +142,8 @@ public final class DataSearch {
                 Map<String, List<ColumnDef>> columns;
                 try {
                     DatabaseMetaData md = c.getMetaData();
-                    tables = JdbcMetadata.tables(md, catalog, schema).stream()
-                            .filter(t -> t.kind() == MetaKind.TABLE).toList();
-                    columns = JdbcMetadata.columnsOfSchema(md, catalog, schema);
+                    tables = JdbcMetadata.tables(md, catalog, schema);
+                    columns = plugin.dataSearchColumns(md, catalog, schema, tables);
                 } catch (SQLException e) {
                     lease.failed(e);
                     throw e;
@@ -153,7 +153,7 @@ public final class DataSearch {
                         break;
                     }
                     List<String> text0 = columns.getOrDefault(table.name(), List.of()).stream()
-                            .filter(col -> mayContain(col, text))
+                            .filter(col -> !plugin.columnTypesBind() || mayContain(col, text))
                             .flatMap(col -> plugin.searchableText(col).stream()).toList();
                     if (text0.isEmpty()) {
                         continue;
@@ -205,8 +205,8 @@ public final class DataSearch {
             String text, int limit, String open) throws SQLException {
         // Una riga oltre il limite dice se ce ne sono altre.
         int read = limit == Integer.MAX_VALUE ? limit : limit + 1;
-        try (PreparedStatement st = prepare(lease, plugin.dataSearchQuery(table, parameterCondition(columns), read),
-                columns.size(), text)) {
+        try (PreparedStatement st = prepare(lease, plugin.dataSearchQuery(table,
+                parameterCondition(plugin, columns, text), read), columns.size(), plugin.containsPattern(text).pattern())) {
             running.set(st);
             st.setMaxRows(read);
             long n = 0;
@@ -221,12 +221,12 @@ public final class DataSearch {
         }
     }
 
-    private static PreparedStatement prepare(SideConnection.Lease lease, String sql, int params, String text)
+    private static PreparedStatement prepare(SideConnection.Lease lease, String sql, int params, String pattern)
             throws SQLException {
         PreparedStatement st = lease.connection().prepareStatement(sql);
         try {
             for (int i = 1; i <= params; i++) {
-                st.setString(i, "%" + text + "%");
+                st.setString(i, pattern);
             }
             return st;
         } catch (SQLException | RuntimeException e) {
@@ -242,15 +242,16 @@ public final class DataSearch {
      */
     private List<String> comparable(SideConnection.Lease lease, DatabasePlugin plugin, MetaNode table,
             List<String> columns, String text) {
-        if (columns.size() < 2 || !accepts(lease, plugin.dataSearchQuery(table, "1 = 0", 1), 0, text)) {
+        String pattern = plugin.containsPattern(text).pattern();
+        if (columns.size() < 2 || !accepts(lease, plugin.dataSearchQuery(table, "1 = 0", 1), 0, pattern)) {
             return List.of();
         }
         return columns.stream().filter(c -> !cancelled && accepts(lease, plugin.dataSearchQuery(table,
-                "1 = 0 AND (" + parameterCondition(List.of(c)) + ")", 1), 1, text)).toList();
+                "1 = 0 AND (" + parameterCondition(plugin, List.of(c), text) + ")", 1), 1, pattern)).toList();
     }
 
-    private boolean accepts(SideConnection.Lease lease, String sql, int params, String text) {
-        try (PreparedStatement st = prepare(lease, sql, params, text)) {
+    private boolean accepts(SideConnection.Lease lease, String sql, int params, String pattern) {
+        try (PreparedStatement st = prepare(lease, sql, params, pattern)) {
             running.set(st);
             st.executeQuery().close();
             return true;

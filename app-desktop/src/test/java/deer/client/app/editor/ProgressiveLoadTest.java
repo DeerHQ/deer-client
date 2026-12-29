@@ -24,7 +24,11 @@ class ProgressiveLoadTest {
         do {
             int end = ProgressiveLoad.cut(text, start, piece);
             assertTrue(end > start || text.isEmpty(), "un pezzo vuoto");
-            assertTrue(end - start <= piece + 1, "un pezzo troppo lungo");
+            assertTrue(end == text.length() || text.charAt(end - 1) == '\n' || text.charAt(end - 1) == '\r',
+                    "un pezzo termina nel mezzo di una riga");
+            if (end - start > piece + 1) {
+                assertEquals(1, text.substring(start, end).lines().count(), "solo una riga può superare il limite");
+            }
             ReadOnlyStyledDocument<Collection<String>, String, Collection<String>> doc =
                     PlainDocument.of(text.substring(start, end), PARAGRAPH, STYLE, OPS);
             joined = joined == null ? doc : joined.concat(doc);

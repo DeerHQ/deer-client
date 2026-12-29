@@ -23,7 +23,10 @@ final class SqlServerIndexes {
         String schema = table.schema() == null || table.schema().isEmpty() ? (database.isEmpty() ? "" : ".")
                 : plugin.quoteIdentifier(table.schema()) + ".";
         String sql = "SELECT i.name, i.is_unique, i.is_primary_key, i.type_desc, i.filter_definition, i.is_disabled, "
-                + "i.ignore_dup_key, c.name, ic.is_descending_key, ic.is_included_column "
+                + "i.ignore_dup_key, c.name, ic.is_descending_key, ic.is_included_column, "
+                + "CASE WHEN i.is_primary_key = 1 OR i.is_unique_constraint = 1 OR EXISTS (SELECT 1 FROM " + database
+                + "sys.foreign_keys f WHERE f.referenced_object_id = i.object_id AND f.key_index_id = i.index_id) "
+                + "THEN 1 ELSE 0 END "
                 + "FROM " + database + "sys.indexes i JOIN " + database + "sys.index_columns ic "
                 + "ON ic.object_id = i.object_id AND ic.index_id = i.index_id "
                 + "JOIN " + database + "sys.columns c ON c.object_id = ic.object_id AND c.column_id = ic.column_id "
@@ -34,7 +37,8 @@ final class SqlServerIndexes {
             ps.setString(1, database + schema + plugin.quoteIdentifier(table.name()));
             try (ResultSet rs = ps.executeQuery()) {
                 while (rs.next()) {
-                    IndexRows.Row row = out.index(rs.getString(1), rs.getBoolean(2)).predicate(rs.getString(5));
+                    IndexRows.Row row = out.index(rs.getString(1), rs.getBoolean(2)).predicate(rs.getString(5))
+                            .constraint(rs.getBoolean(11));
                     if (!rs.getBoolean(3)) {
                         type(row, rs.getString(4));
                     }

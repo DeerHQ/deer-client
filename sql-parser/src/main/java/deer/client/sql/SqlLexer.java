@@ -2,6 +2,7 @@ package deer.client.sql;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.regex.Pattern;
 
 /**
  * Lexer SQL tollerante: non fallisce mai, e un costrutto non chiuso (una
@@ -12,6 +13,7 @@ import java.util.List;
  * {@code $1}, e le varianti del {@link SqlFlavor}.
  */
 public final class SqlLexer {
+    private static final Pattern BATCH_COUNT = Pattern.compile("\\h+[0-9]+\\h*(?=--|/\\*|\\R|\\z)");
     private final SqlFlavor flavor;
 
     public SqlLexer(SqlFlavor flavor) {
@@ -25,6 +27,23 @@ public final class SqlLexer {
             tokens.add(new Token(c.type, c.start, c.end, text.substring(c.start, c.end)));
         }
         return tokens;
+    }
+
+    /** Cerca una riga GO con conteggio nell'intervallo di script da eseguire. */
+    public boolean hasCountedBatchSeparator(String text, int from, int to) {
+        if (!flavor.batches()) {
+            return false;
+        }
+        Cursor token = cursor(text, from);
+        while (token.next() && token.start() < to) {
+            if (token.end() < to && token.end() - token.start() == 2
+                    && text.regionMatches(true, token.start(), "GO", 0, 2)
+                    && lineStartAt(text, token.start())
+                    && BATCH_COUNT.matcher(text).region(token.end(), to).useTransparentBounds(true).lookingAt()) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /**
@@ -92,6 +111,33 @@ public final class SqlLexer {
         /** @return la posizione dopo l'ultimo carattere del token corrente */
         public int end() {
             return end;
+        }
+
+        /** Nel divisore MySQL il separatore può essere attaccato a un identificatore, per esempio {@code END$$}. */
+        boolean next(String delimiter) {
+            if (delimiter == null) {
+                return next();
+            }
+            if (text.startsWith(delimiter, i)) {
+                start = i;
+                i += delimiter.length();
+                end = i;
+                type = TokenType.SLASH_TERMINATOR;
+                lineStart = false;
+                return true;
+            }
+            if (!next()) {
+                return false;
+            }
+            if (type != TokenType.STRING && type != TokenType.QUOTED_IDENTIFIER && type != TokenType.COMMENT) {
+                int limit = end + Math.min(n - end, delimiter.length() - 1);
+                int cut = text.indexOf(delimiter, start + 1, limit);
+                if (cut >= 0) {
+                    i = cut;
+                    end = cut;
+                }
+            }
+            return true;
         }
 
         /**
@@ -170,7 +216,7 @@ public final class SqlLexer {
             } else if (c == '?') {
                 i++;
                 type = TokenType.PARAMETER;
-            } else if (c == ':' && Character.isLetter(peek(text, i + 1)) && peek(text, i - 1) != ':') {
+            } else if (c == ':' && isIdentifierStart(peek(text, i + 1)) && peek(text, i - 1) != ':') {
                 i++;
                 while (i < n && isIdentifierPart(text.charAt(i))) {
                     i++;

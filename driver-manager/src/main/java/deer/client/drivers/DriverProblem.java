@@ -4,6 +4,8 @@ import deer.client.core.Explanation;
 
 /** Gli errori del download e del caricamento di un driver JDBC. */
 public enum DriverProblem implements Explanation.Code {
+    REPOSITORY_UNREACHABLE("Impossibile connettersi a {1} per scaricare il driver {0}. "
+            + "Controlla la rete e le impostazioni del proxy, poi riprova."),
     SERVER_ANSWERED("Il repository ha risposto {0} per {1}"),
     LARGER_THAN_EXPECTED("Il file scaricato è più grande del previsto"),
     TOO_LARGE_UNDECLARED("Il driver supera {0} MB senza una dimensione dichiarata: il file è stato scartato"),

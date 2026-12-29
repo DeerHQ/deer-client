@@ -395,7 +395,7 @@ public final class MockDataDialog {
      */
     public List<List<Object>> preview() {
         try {
-            MockDataGenerator g = generator(Math.min(PREVIEW_ROWS, rows.getValue()));
+            MockDataGenerator g = generator(rows.getValue());
             List<List<Object>> data = g.take(PREVIEW_ROWS);
             preview.getColumns().clear();
             List<String> names = g.columnNames();
@@ -650,7 +650,7 @@ public final class MockDataDialog {
             values.setPromptText(k == GeneratorKind.REGEX ? "[A-Z]{3}-\\d{4}" : "a, b, c");
             boolean writes = k != GeneratorKind.SKIP && k != GeneratorKind.NULL;
             nulls.setDisable(!writes);
-            unique.setDisable(!writes || k == GeneratorKind.SEQUENCE || k == GeneratorKind.FOREIGN_KEY);
+            unique.setDisable(!writes || k == GeneratorKind.SEQUENCE);
         }
 
         MockColumn toColumn() {

@@ -33,6 +33,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Properties;
+import java.util.Set;
 import java.util.function.UnaryOperator;
 import java.util.regex.Pattern;
 
@@ -56,6 +57,18 @@ public final class TrinoPlugin implements DatabasePlugin {
 
     /** Un nome che senza virgolette resta lo stesso. */
     private static final Pattern PLAIN_NAME = Pattern.compile("[a-z_][a-z0-9_]*");
+
+    /** Parole chiave che la grammatica di Trino 476 non ammette come identificatori senza virgolette. */
+    private static final Set<String> RESERVED_WORDS = Set.of(
+            "alter", "and", "as", "auto", "between", "by", "case", "cast", "constraint", "create", "cross", "cube",
+            "current_catalog", "current_date", "current_path", "current_role", "current_schema", "current_time",
+            "current_timestamp", "current_user", "deallocate", "delete", "describe", "distinct", "drop", "else",
+            "end", "escape", "except", "exists", "extract", "false", "for", "from", "full", "group", "grouping",
+            "having", "in", "inner", "insert", "intersect", "into", "is", "join", "json_array", "json_exists",
+            "json_object", "json_query", "json_table", "json_value", "left", "like", "listagg", "localtime",
+            "localtimestamp", "natural", "normalize", "not", "null", "on", "or", "order", "outer", "prepare",
+            "recursive", "right", "rollup", "select", "table", "then", "trim", "true", "uescape", "union", "unnest",
+            "using", "values", "when", "where", "with");
 
     /** Un identificatore di query di Trino, come {@code 20261212_101500_00001_abcde}. */
     private static final Pattern QUERY_ID = Pattern.compile("[A-Za-z0-9_]{1,128}");
@@ -388,15 +401,18 @@ public final class TrinoPlugin implements DatabasePlugin {
     }
 
     /**
-     * Trino ha {@code DROP NOT NULL}, ma non il contrario. La colonna va senza virgolette quando si può: con le
-     * virgolette Trino 476 cerca una colonna che le ha nel nome, e risponde che non esiste.
+     * Trino ha {@code DROP NOT NULL}, ma non il contrario. In Trino 476 il comando cerca il nome della colonna
+     * comprese le virgolette, quindi si può scrivere solo per i nomi che non le richiedono.
      */
     @Override
     public String setNullableSql(MetaNode table, ColumnDef column) {
         if (!column.nullable()) {
             return DdlWriter.unsupported(TrinoNote.NO_SET_NOT_NULL, column.name(), table.name());
         }
-        String name = PLAIN_NAME.matcher(column.name()).matches() ? column.name() : quoteIdentifier(column.name());
+        String name = column.name();
+        if (!PLAIN_NAME.matcher(name).matches() || RESERVED_WORDS.contains(name)) {
+            return DdlWriter.unsupported(TrinoNote.NO_DROP_NOT_NULL_QUOTED, name, table.name());
+        }
         return "ALTER TABLE " + qualified(table) + " ALTER COLUMN " + name + " DROP NOT NULL;";
     }
 

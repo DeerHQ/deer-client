@@ -5,9 +5,13 @@ import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
 import deer.client.db.ColumnInfo;
 import deer.client.db.DatabasePlugin;
+import deer.client.db.MetaKind;
 import deer.client.db.RowSink;
+import deer.client.engine.CopiedValue;
+import deer.client.engine.DataEditor;
 import deer.client.engine.DatabaseSession;
 import deer.client.engine.ExecutionOptions;
+import deer.client.engine.RowChange;
 import deer.client.sql.SqlScriptSplitter;
 import deer.client.transfer.ExportFormat;
 import deer.client.transfer.ExportOptions;
@@ -19,6 +23,7 @@ import java.nio.file.Path;
 import java.sql.Types;
 import java.time.OffsetDateTime;
 import java.util.List;
+import java.util.Map;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -113,6 +118,31 @@ class LiveOracleInsertTest {
             } finally {
                 LiveEngine.attempt(s, "DROP TABLE " + SOURCE);
                 LiveEngine.attempt(s, "DROP TABLE " + COPY);
+            }
+        }
+    }
+
+    @Test
+    void duplicareUnaRigaConservaILobVuoti() throws Exception {
+        LiveEngine engine = LiveEngine.require();
+        assumeTrue(engine.id().equals("oracle"), "questi LOB sono di Oracle");
+        try (DatabaseSession s = engine.open()) {
+            exec(s, "CREATE TABLE DC_DUP_LOB (id NUMBER GENERATED ALWAYS AS IDENTITY PRIMARY KEY, "
+                    + "testo CLOB, nazionale NCLOB, dati BLOB)");
+            try {
+                exec(s, "INSERT INTO DC_DUP_LOB(testo,nazionale,dati) VALUES (EMPTY_CLOB(),EMPTY_CLOB(),EMPTY_BLOB())");
+                List<Object> row = LiveEngine.rows(s, "SELECT testo,nazionale,dati FROM DC_DUP_LOB").getFirst();
+                DataEditor editor = new DataEditor(s.plugin(),
+                        s.metadata().tableInfo(engine.node(MetaKind.TABLE, "DC_DUP_LOB")).join());
+                var change = new RowChange.Insert(Map.of("ID", DataEditor.DEFAULT_MARKER,
+                        "TESTO", new CopiedValue(row.get(0)), "NAZIONALE", new CopiedValue(row.get(1)),
+                        "DATI", new CopiedValue(row.get(2))));
+                assertEquals(1, s.apply(editor.statements(List.of(change)), ExecutionOptions.DEFAULT.confirm()).join());
+                assertEquals("[[0, 0, 0], [0, 0, 0]]", LiveEngine.rows(s, "SELECT DBMS_LOB.GETLENGTH(testo), "
+                        + "DBMS_LOB.GETLENGTH(nazionale), DBMS_LOB.GETLENGTH(dati) FROM DC_DUP_LOB ORDER BY id")
+                        .toString());
+            } finally {
+                LiveEngine.attempt(s, "DROP TABLE DC_DUP_LOB");
             }
         }
     }

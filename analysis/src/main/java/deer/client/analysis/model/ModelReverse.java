@@ -43,8 +43,8 @@ public final class ModelReverse {
      * Il modello e ciò che non è stato possibile riportare.
      *
      * @param model il modello
-     * @param notes colonne con un tipo che il modello non ha (diventate testo), chiavi verso tabelle fuori
-     *     dallo schema
+     * @param notes ciò che non entra nel modello, per esempio tipi non rappresentabili e chiavi verso tabelle
+     *     fuori dallo schema
      */
     public record Result(DataModel model, List<Explanation> notes) {
         /** Copia la lista. */
@@ -74,16 +74,26 @@ public final class ModelReverse {
         Set<String> relationshipNames = new HashSet<>();
         for (TableInfo t : real) {
             String table = t.table().name();
+            List<String> pk = ModelSchema.lower(t.primaryKey());
             List<Attribute> attributes = new ArrayList<>();
             for (ColumnDef c : t.columns()) {
                 LogicalType type = plugin.logicalTypeOf(c).orElseGet(() -> {
                     notes.add(Explanation.of(ModelProblem.NO_ABSTRACT_TYPE, table, c.name(), c.typeName()));
                     return LogicalType.text(0);
                 });
-                attributes.add(new Attribute(c.name(), type.toString(), !c.nullable(), c.defaultValue(),
-                        c.comment()));
+                boolean nullableKey = c.nullable() && plugin.nullablePrimaryKeys()
+                        && pk.contains(ModelSchema.lower(c.name()));
+                DataModel.Generation generation = plugin.modelsColumnGeneration() && !c.generation().isEmpty()
+                        ? new DataModel.Generation(plugin.id(), c.generation(), c.autoIncrement(), c.generated()) : null;
+                boolean missingGeneration = plugin.modelsColumnGeneration() && generation == null
+                        && (c.autoIncrement() || c.generated());
+                if (missingGeneration) {
+                    notes.add(Explanation.of(ModelProblem.GENERATION_UNAVAILABLE, table, c.name()));
+                }
+                attributes.add(new Attribute(c.name(), type.toString(), !c.nullable(),
+                        generation != null || missingGeneration ? null : c.defaultValue(), c.comment(), nullableKey,
+                        generation));
             }
-            List<String> pk = ModelSchema.lower(t.primaryKey());
             List<DataModel.Unique> uniques = new ArrayList<>();
             List<DataModel.Index> indexes = new ArrayList<>();
             for (IndexDef i : t.indexes()) {

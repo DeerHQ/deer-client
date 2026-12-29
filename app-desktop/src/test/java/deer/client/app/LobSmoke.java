@@ -64,8 +64,9 @@ final class LobSmoke {
     void run() {
         try {
             Path dir = Files.createTempDirectory("deer-lob-smoke");
+            // Senza utente: con un utente l'apertura chiederebbe la password.
             h2 = new ConnectionProfile("smoke-h2-lob", "Documenti (H2)", "h2", "", 0, dir.resolve("doc").toString(),
-                    "sa", "", Map.of(), Environment.DEV, "Prove", false, true, false,
+                    "", "", Map.of(), Environment.DEV, "Prove", false, true, false,
                     ConnectionOptions.DEFAULTS);
         } catch (java.io.IOException e) {
             failures.add("cartella temporanea: " + e.getMessage());
@@ -217,8 +218,10 @@ final class LobSmoke {
                 view.lookupAll(".button").stream().map(b -> (javafx.scene.control.Button) b)
                         .filter(b -> I18n.t("widgets.value.apply").equals(b.getText()))
                         .forEach(javafx.scene.control.Button::fire);
-                String saved = view.pendingChanges().toString();
-                check(saved.contains("c".repeat(100_000) + "fine") && !saved.contains("…"),
+                // I valori letti, che servono a trovare la riga, restano l'anteprima: conta quello nuovo.
+                String whole = "c".repeat(100_000) + "fine";
+                check(view.pendingChanges().stream().anyMatch(c -> c instanceof deer.client.engine.RowChange.Update u
+                        && u.newValues().values().stream().map(String::valueOf).toList().equals(List.of(whole))),
                         "la modifica da salvare ha il testo intero");
                 view.clearChanges();
                 lineEnds(grid, view, area);

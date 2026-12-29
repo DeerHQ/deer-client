@@ -6,6 +6,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import deer.client.ai.SchemaContext;
+import deer.client.analysis.keys.ObjectRename;
 import deer.client.app.ai.SchemaContexts;
 import deer.client.app.privacy.Masking;
 import deer.client.core.ConnectionProfile;
@@ -62,6 +63,31 @@ class ObjectNotesTest {
                 () -> ObjectNotes.put(NEGOZIO.id(), ordini, "Terza", "La mia versione")).current());
         // Lo stesso testo scritto da tutti e due non è un conflitto.
         ObjectNotes.put(NEGOZIO.id(), ordini, "", "La mia versione");
+    }
+
+    /** Dopo «Rinomina…» la nota resta all'oggetto, non a chi ne prende il nome. */
+    @Test
+    void leNoteSeguonoLaTabellaRinominata(@TempDir Path dir) throws IOException {
+        ObjectNotes.init(dir);
+        String id = NEGOZIO.id();
+        ObjectNotes.put(id, NoteKey.database(), "database");
+        ObjectNotes.put(id, NoteKey.schema("lab"), "schema");
+        ObjectNotes.put(id, NoteKey.table("lab", "note"), "tabella");
+        ObjectNotes.put(id, NoteKey.column("lab", "note", "cliente"), "colonna");
+        ObjectNotes.put(id, NoteKey.table("public", "note"), "omonima");
+        ObjectNotes.put(id, NoteKey.table("lab", "note_lab"), "di una tabella che non c'è più");
+
+        ObjectNotes.rename(id, ObjectRename.table("lab", "note", "note_lab", Map.of("cliente", "cliente_id")));
+
+        ObjectNotes.forgetCache();
+        assertEquals(Map.of(NoteKey.database(), "database", NoteKey.schema("lab"), "schema",
+                NoteKey.table("lab", "note_lab"), "tabella", NoteKey.column("lab", "note_lab", "cliente_id"), "colonna",
+                NoteKey.table("public", "note"), "omonima"), ObjectNotes.all(id));
+
+        ObjectNotes.rename(id, ObjectRename.schema("lab", "prove"));
+        assertEquals("schema", ObjectNotes.text(id, NoteKey.schema("prove")));
+        assertEquals("colonna", ObjectNotes.text(id, NoteKey.column("prove", "note_lab", "cliente_id")));
+        assertEquals("database", ObjectNotes.text(id, NoteKey.database()));
     }
 
     @Test

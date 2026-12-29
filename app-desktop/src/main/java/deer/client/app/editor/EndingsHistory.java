@@ -22,9 +22,11 @@ final class EndingsHistory {
      * @param typed da com'erano gli a capo al testo di subito prima dell'incolla; {@code null} se erano tutti
      *     {@code \n}
      * @param pasted dal testo di prima a quello di dopo
+     * @param kept gli a capo rimasti di prima dell'incolla, {@code null} con {@code typed}
      * @param plain vero se dopo sono tutti {@code \n}
      */
-    private record Paste(Object step, LineEndings.Delta typed, LineEndings.Delta pasted, boolean plain) {}
+    private record Paste(Object step, LineEndings.Delta typed, LineEndings.Delta pasted,
+            LineEndings.Kept kept, boolean plain) {}
 
     private final Deque<Paste> undo = new ArrayDeque<>();
     /** In fondo possono restare, fino al prossimo incolla, passi di un ramo tagliato: non tornano più. */
@@ -64,7 +66,8 @@ final class EndingsHistory {
         LineEndings base = current == null ? LineEndings.plain(before) : current.over(written);
         redo.clear();
         undo.push(new Paste(history.getNextUndo(), current == null ? null : LineEndings.Delta.between(current, base),
-                LineEndings.Delta.between(base, now == null ? LineEndings.plain(after) : now), now == null));
+                LineEndings.Delta.between(base, now == null ? LineEndings.plain(after) : now),
+                current == null ? null : current.kept(), now == null));
         return now;
     }
 
@@ -72,14 +75,15 @@ final class EndingsHistory {
      * Annulla o ripete un passo.
      *
      * @param again vero per «Ripeti»
-     * @param current gli a capo di adesso; {@code null} se sono tutti {@code \n}
+     * @param endings gli a capo di adesso, letti prima e dopo il passo, che li può spostare; {@code null} se
+     *     sono tutti {@code \n}
      * @param text il testo dell'editor
      * @param step esegue il passo
      * @return gli a capo di dopo
      */
-    LineEndings step(UndoManager<?> history, boolean again, LineEndings current, Supplier<String> text,
-            Runnable step) {
-        LineEndings then = current;
+    LineEndings step(UndoManager<?> history, boolean again, Supplier<LineEndings> endings,
+            Supplier<String> text, Runnable step) {
+        LineEndings current = endings.get();
         // La cronologia finta di un testo che sta ancora entrando non sa dire il prossimo passo.
         if (again ? history.isRedoAvailable() : history.isUndoAvailable()) {
             Object moved = again ? history.getNextRedo() : history.getNextUndo();
@@ -88,16 +92,18 @@ final class EndingsHistory {
             if (paste != null && paste.step() == moved) {
                 // Prima del passo: se da questo lato erano tutti «\n», le righe si leggono dal testo di adesso.
                 LineEndings here = current == null ? LineEndings.plain(text.get()) : current;
-                then = again ? redone(paste, here) : undone(paste, here);
+                LineEndings then = again ? redone(paste, here) : undone(paste, here);
                 (again ? undo : redo).push(from.pop());
+                step.run();
+                return then;
             }
         }
         step.run();
-        return then;
+        return endings.get();
     }
 
     private static LineEndings undone(Paste paste, LineEndings here) {
-        return paste.typed() == null ? null : paste.typed().back(paste.pasted().back(here));
+        return paste.typed() == null ? null : paste.typed().back(paste.pasted().back(here)).with(paste.kept());
     }
 
     private static LineEndings redone(Paste paste, LineEndings here) {

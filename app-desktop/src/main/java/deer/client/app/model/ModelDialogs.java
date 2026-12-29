@@ -13,7 +13,10 @@ import deer.client.db.LogicalType;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
+import java.util.TreeMap;
 import java.util.function.Function;
 import javafx.geometry.Insets;
 import javafx.geometry.Pos;
@@ -144,13 +147,20 @@ final class ModelDialogs {
             try {
                 List<Attribute> attrs = new ArrayList<>();
                 List<String> pk = new ArrayList<>();
+                Map<String, String> retainedKeyColumns = new TreeMap<>(String.CASE_INSENSITIVE_ORDER);
                 for (AttributeRow r : rows) {
                     Attribute a = r.toAttribute();
                     attrs.add(a);
                     if (r.pk.isSelected()) {
-                        pk.add(a.name());
+                        if (base.inPrimaryKey(r.original)) {
+                            retainedKeyColumns.put(r.original, a.name());
+                        } else {
+                            pk.add(a.name());
+                        }
                     }
                 }
+                pk.addAll(0, base.primaryKey().stream().map(retainedKeyColumns::get)
+                        .filter(Objects::nonNull).toList());
                 List<DataModel.Unique> uniques = new ArrayList<>();
                 List<DataModel.Index> indexes = new ArrayList<>();
                 for (KeyRow k : keys) {
@@ -245,6 +255,8 @@ final class ModelDialogs {
     /** Una riga della finestra dell'entità. */
     private static final class AttributeRow {
         final String original;
+        final boolean nullablePrimaryKey;
+        final DataModel.Generation generation;
         final TextField name = A11y.name(new TextField(), I18n.t("model.attr.name"));
         final ComboBox<LogicalType.Kind> type = A11y.name(new ComboBox<>(), I18n.t("model.attr.type"));
         final TextField length = A11y.name(new TextField(), I18n.t("model.attr.length"));
@@ -255,6 +267,8 @@ final class ModelDialogs {
 
         AttributeRow(Attribute a, boolean inPk) {
             original = a.name().isEmpty() ? null : a.name();
+            nullablePrimaryKey = inPk && a.nullablePrimaryKey();
+            generation = a.generation();
             name.setText(a.name());
             name.setPrefColumnCount(12);
             type.getItems().setAll(LogicalType.Kind.values());
@@ -271,14 +285,15 @@ final class ModelDialogs {
             length.setPrefColumnCount(5);
             TypeSize.follow(type.valueProperty(), AttributeRow::size, length.textProperty(), null);
             length.setTooltip(new Tooltip(I18n.t("model.attr.lengthTip")));
-            required.setSelected(a.required() || inPk);
+            required.setSelected(a.required() || inPk && !nullablePrimaryKey);
             pk.setSelected(inPk);
             pk.selectedProperty().addListener((o, x, y) -> {
                 if (y) {
                     required.setSelected(true);
                 }
             });
-            def.setText(a.defaultValue());
+            def.setText(generation == null ? a.defaultValue() : generation.clause());
+            def.setEditable(generation == null);
             def.setPrefColumnCount(8);
             comment.setText(a.comment());
             comment.setPrefColumnCount(14);
@@ -294,8 +309,10 @@ final class ModelDialogs {
             String l = length.getText().strip();
             String written = l.isEmpty() ? k.id() : k.id() + "(" + l.replace(" ", "") + ")";
             LogicalType t = LogicalType.parse(written);
-            return new Attribute(name.getText(), t.toString(), required.isSelected() || pk.isSelected(),
-                    def.getText(), comment.getText());
+            boolean key = pk.isSelected();
+            boolean mandatory = required.isSelected() || key && !nullablePrimaryKey;
+            return new Attribute(name.getText(), t.toString(), mandatory, generation == null ? def.getText() : "",
+                    comment.getText(), key && !mandatory, generation);
         }
     }
 

@@ -9,9 +9,11 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import deer.client.core.ConnectionOptions;
 import deer.client.db.DatabaseException;
 import deer.client.db.DatabasePlugin;
+import deer.client.db.ExecutionResult;
 import deer.client.db.MetaKind;
 import deer.client.db.MetaNode;
 import deer.client.db.TableInfo;
+import deer.client.driver.h2.H2Plugin;
 import deer.client.driver.sqlite.SqlitePlugin;
 import deer.client.drivers.DriverLibrary;
 import java.nio.file.Path;
@@ -80,6 +82,28 @@ class ConfrontoDatiTest {
                     cols, List.of("id"))), new DataCompare.Source(right, DataCompare.tableQuery(right.plugin(), t,
                             cols, List.of("id"))), List.of("id")).join();
             assertTrue(again.same(), "dopo lo script la destra è uguale alla sinistra: " + again.differences());
+        }
+    }
+
+    @Test
+    void loScriptConservaIlTestoNumericoNelleColonneDinamicheSqlite(@TempDir Path dir) throws Exception {
+        try (var s = factory(dir).open(TransazioniSmartTest.sqlite(dir.resolve("a.db"), true,
+                ConnectionOptions.DEFAULTS), null)) {
+            run(s, "CREATE TABLE orig (id INTEGER PRIMARY KEY, codice)",
+                    "CREATE TABLE copia (id INTEGER PRIMARY KEY, codice)",
+                    "INSERT INTO orig VALUES (1, 23), (2, '007'), (3, '009')",
+                    "INSERT INTO copia VALUES (1, 23), (2, '008')");
+            var left = new DataCompare.Source(s, "SELECT * FROM orig ORDER BY id");
+            var right = new DataCompare.Source(s, "SELECT * FROM copia ORDER BY id");
+            var result = new DataCompare().run(left, right, List.of("id")).join();
+            var info = s.metadata().tableInfo(table(null, "copia")).join();
+            apply(s, DataCompareScript.statements(result, s.plugin(), info));
+
+            var rows = (ExecutionResult.Rows) s.execute("SELECT quote(codice), typeof(codice) FROM copia ORDER BY id",
+                    ExecutionOptions.DEFAULT).join();
+            assertEquals(List.of(List.of("23", "integer"), List.of("'007'", "text"), List.of("'009'", "text")),
+                    rows.rows());
+            assertTrue(new DataCompare().run(left, right, List.of("id")).join().same());
         }
     }
 
@@ -316,16 +340,31 @@ class ConfrontoDatiTest {
         assertTrue(DataCompare.compareKeys(due, nessuno, no, no, false) > 0);
         assertEquals(0, DataCompare.compareKeys(nessuno, nessuno, no, no, true));
         DatabasePlugin sqlite = new SqlitePlugin();
+        DatabasePlugin standard = new H2Plugin();
         DatabasePlugin inFondo = (DatabasePlugin) java.lang.reflect.Proxy.newProxyInstance(
                 ConfrontoDatiTest.class.getClassLoader(), new Class<?>[] {DatabasePlugin.class}, (proxy, m, args) ->
-                        m.getName().equals("ascendingNullsLast") ? true : m.invoke(sqlite, args));
+                        m.getName().equals("ascendingNullsLast") ? true : m.invoke(standard, args));
         MetaNode t = table(null, "t");
         String semplice = "SELECT * FROM \"t\"\nORDER BY \"a\", \"b\"";
         assertEquals(semplice, DataCompare.tableQuery(inFondo, t, List.of(), List.of("a", "b"), inFondo),
                 "con lo stesso ordine dalle due parti resta quello dell'indice");
-        assertEquals(semplice, DataCompare.tableQuery(sqlite, t, List.of(), List.of("a", "b"), inFondo));
+        assertEquals("SELECT * FROM \"t\"\nORDER BY \"a\" COLLATE deer_client_compare, \"b\" COLLATE deer_client_compare",
+                DataCompare.tableQuery(sqlite, t, List.of(), List.of("a", "b"), inFondo));
         assertEquals("SELECT * FROM \"t\"\nORDER BY \"a\" NULLS FIRST, \"b\" NULLS FIRST",
                 DataCompare.tableQuery(inFondo, t, List.of(), List.of("a", "b"), sqlite));
+    }
+
+    /** Il testo dopo la data si normalizzava come un'ora, e ogni «T» diventava uno spazio. */
+    @Test
+    void unTestoCheCominciaConDataEOraSiConfrontaComEScritto() {
+        assertFalse(DataCompare.sameValue("2026-05-04 10:30 AT1", "2026-05-04 10:30 A 1", false));
+        assertFalse(DataCompare.sameValue("2026-05-04T10:30 nota", "2026-05-04 10:30 nota", false));
+        assertFalse(DataCompare.sameValue("2026-05-04 10:30:00 alle 11:00:00.50", "2026-05-04 10:30:00 alle 11:00:00.5",
+                false));
+        // Una data con l'ora e nient'altro resta la stessa, comunque sia scritta.
+        assertTrue(DataCompare.sameValue("2026-05-04T10:30", "2026-05-04 10:30:00.000", false));
+        assertTrue(DataCompare.sameValue("2026-05-04T10:30:00Z", "2026-05-04 10:30:00Z", false));
+        assertTrue(DataCompare.sameValue("2026-05-04T10:30:00+02:00", "2026-05-04 10:30:00+02:00", false));
     }
 
     @Test

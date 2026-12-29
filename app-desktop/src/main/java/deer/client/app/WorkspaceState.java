@@ -2,6 +2,7 @@ package deer.client.app;
 
 import deer.client.app.notebook.Notebook;
 import java.util.List;
+import java.util.Objects;
 
 /**
  * Le schede aperte alla chiusura, in {@code session.json} (o nel file di
@@ -18,6 +19,13 @@ import java.util.List;
  */
 public record WorkspaceState(List<Editor> editors, int selected, Layout layout, List<String> connections,
         List<OtherTab> others) {
+
+    /** Un elenco mancante o una scheda incompleta non fanno perdere le altre. */
+    public WorkspaceState {
+        editors = editors == null ? List.of() : editors.stream().filter(Objects::nonNull).toList();
+        connections = connections == null ? null : connections.stream().filter(Objects::nonNull).toList();
+        others = others == null ? null : others.stream().filter(Objects::nonNull).toList();
+    }
 
     /** Solo editor, come nei file delle versioni precedenti. */
     public WorkspaceState(List<Editor> editors, int selected, Layout layout, List<String> connections) {
@@ -40,9 +48,26 @@ public record WorkspaceState(List<Editor> editors, int selected, Layout layout, 
      * @param unsaved vero se il testo può non essere nel file
      * @param fileStamp com'era il file quando la scheda lo ha letto o scritto; vuoto nelle
      *     sessioni di prima
+     * @param editorZoom lo zoom del testo in percentuale; 100 nelle sessioni di prima
+     * @param resultsZoom lo zoom dei risultati in percentuale; 100 nelle sessioni di prima
+     * @param resultsDivider posizione del divisore tra editor e risultati, o {@code null} nelle sessioni di prima
      */
     public record Editor(String title, String connectionId, String text, String file, String result,
-            boolean unsaved, String fileStamp) {
+            boolean unsaved, String fileStamp, int editorZoom, int resultsZoom, Double resultsDivider) {
+
+        public Editor {
+            title = title == null ? "" : title;
+            text = text == null ? "" : text;
+            // Nei file precedenti i campi non ci sono e il lettore JSON passa 0.
+            editorZoom = editorZoom > 0 ? editorZoom : 100;
+            resultsZoom = resultsZoom > 0 ? resultsZoom : 100;
+        }
+
+        /** Un editor senza zoom personalizzato. */
+        public Editor(String title, String connectionId, String text, String file, String result,
+                boolean unsaved, String fileStamp) {
+            this(title, connectionId, text, file, result, unsaved, fileStamp, 100, 100, null);
+        }
 
         /** Un editor senza l'impronta del suo file. */
         public Editor(String title, String connectionId, String text, String file, String result,
@@ -77,8 +102,14 @@ public record WorkspaceState(List<Editor> editors, int selected, Layout layout, 
      * @param file il suo file, o vuoto se non è mai stato salvato
      * @param content le celle, senza risultati; {@code null} se è come il suo file, che si rilegge
      * @param unsaved vero se ha modifiche da salvare
+     * @param fileStamp com'era il file quando la scheda lo ha letto o scritto; vuoto se non si sa
      */
-    public record NotebookTab(String file, Notebook content, boolean unsaved) {}
+    public record NotebookTab(String file, Notebook content, boolean unsaved, String fileStamp) {
+        /** Un notebook senza l'impronta del suo file. */
+        public NotebookTab(String file, Notebook content, boolean unsaved) {
+            this(file, content, unsaved, "");
+        }
+    }
 
     /**
      * La scheda di un oggetto del database: che cosa mostra, mai i suoi dati.

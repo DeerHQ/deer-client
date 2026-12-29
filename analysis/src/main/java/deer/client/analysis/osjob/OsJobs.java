@@ -7,6 +7,7 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
 import java.time.DayOfWeek;
 import java.time.LocalTime;
+import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
@@ -23,8 +24,11 @@ import java.util.stream.Collectors;
  * credenziali.
  */
 public final class OsJobs {
-    /** Combinazioni massime di un'espressione cron tradotta in più intervalli o trigger. */
+    /** Combinazioni massime di un'espressione cron tradotta in più intervalli di launchd. */
     static final int MAX_ENTRIES = 96;
+
+    /** I trigger che un'attività di Windows può avere: {@code maxOccurs} di {@code triggersType} nello schema. */
+    static final int MAX_WINDOWS_TRIGGERS = 48;
 
     /** Il sistema operativo. */
     public enum Os {
@@ -78,7 +82,8 @@ public final class OsJobs {
      * @param files i file da scrivere
      * @param install i comandi che lo registrano, da eseguire dopo aver scritto i file
      * @param uninstall i comandi che lo tolgono
-     * @param crontabLine su Linux, la riga equivalente per crontab; vuota altrove o se non si può scrivere
+     * @param crontabLine su Linux, la riga equivalente per crontab nel fuso di questo computer; vuota altrove o se
+     *     non si può scrivere
      */
     public record OsJob(Os os, List<GeneratedFile> files, List<List<String>> install, List<List<String>> uninstall,
             String crontabLine) {}
@@ -224,7 +229,8 @@ public final class OsJobs {
 
     static OsJob windows(JobSpec spec, Path configDir) {
         Path file = configDir.resolve("jobs").resolve(spec.id() + ".xml");
-        String taskName = "Deer Client\\" + spec.title().replaceAll("[\\\\/:*?\"<>|]", "_");
+        // Con l'id: due pianificazioni della stessa attività non si sostituiscono a vicenda.
+        String taskName = "Deer Client\\" + spec.title().replaceAll("[\\\\/:*?\"<>|]", "_") + " " + spec.id();
         StringBuilder b = new StringBuilder();
         b.append("<?xml version=\"1.0\" encoding=\"UTF-16\"?>\r\n");
         b.append("<Task version=\"1.2\" xmlns=\"http://schemas.microsoft.com/windows/2004/02/mit/task\">\r\n");
@@ -269,8 +275,8 @@ public final class OsJobs {
                     throw OsJobProblem.WINDOWS_MIXED_DAYS.refuse();
                 }
                 long total = (long) c.hours().size() * c.minutes().size();
-                if (total > MAX_ENTRIES) {
-                    throw OsJobProblem.WINDOWS_TOO_MANY_TIMES.refuse(total, MAX_ENTRIES);
+                if (total > MAX_WINDOWS_TRIGGERS) {
+                    throw OsJobProblem.WINDOWS_TOO_MANY_TIMES.refuse(total, MAX_WINDOWS_TRIGGERS);
                 }
                 String schedule;
                 if (c.dayOfWeekRestricted()) {
@@ -358,7 +364,7 @@ public final class OsJobs {
             }
         }
         t.append("Persistent=false\nUnit=").append(unit).append(".service\n\n[Install]\nWantedBy=timers.target\n");
-        String cronLine = s.asCron().map(c -> c + " " + spec.command().stream().map(OsJobs::shellQuote)
+        String cronLine = s.asCron(ZoneId.systemDefault()).map(c -> c + " " + spec.command().stream().map(OsJobs::shellQuote)
                 .collect(Collectors.joining(" ")) + (spec.logFile() == null ? ""
                         : " >> " + shellQuote(spec.logFile().toString()) + " 2>&1")).map(l -> l.replace("%", "\\%"))
                 .orElse("");

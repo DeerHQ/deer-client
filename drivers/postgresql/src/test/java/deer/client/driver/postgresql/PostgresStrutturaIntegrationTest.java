@@ -2,10 +2,13 @@ package deer.client.driver.postgresql;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import deer.client.core.ConnectionProfile;
 import deer.client.core.Secret;
+import deer.client.db.ColumnDef;
+import deer.client.db.DatabaseException;
 import deer.client.db.ExecutionResult;
 import deer.client.db.MetaKind;
 import deer.client.db.MetaNode;
@@ -16,8 +19,10 @@ import deer.client.engine.ExecutionOptions;
 import deer.client.engine.RowChange;
 import java.net.URI;
 import java.nio.file.Path;
+import java.sql.Types;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.CompletionException;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -68,6 +73,31 @@ class PostgresStrutturaIntegrationTest {
             assertTrue(sequenza.startsWith("CREATE SEQUENCE \"public\".\"clienti_id_seq\""), sequenza);
 
             assertTrue(md.ddl(node(MetaKind.TABLE, "non_esiste")).join().startsWith("-- "));
+        }
+    }
+
+    @Test
+    void ridurreVarcharConservaAncheGliSpaziFinali(@TempDir Path dir) throws Exception {
+        try (Secret pw = PostgresIntegrationTest.password();
+                DatabaseSession s = PostgresIntegrationTest.open(profile(true), pw, dir)) {
+            var commands = ExecutionOptions.DEFAULT.confirm();
+            s.execute("CREATE TEMP TABLE dc_codici (id int PRIMARY KEY, codice varchar(12))", commands).join();
+            s.execute("INSERT INTO dc_codici VALUES (1, NULL)", commands).join();
+            var table = new MetaNode(MetaKind.TABLE, "dc_codici", null, null, null, null, "", false);
+            var target = new ColumnDef("codice", "varchar", Types.VARCHAR, 3, 0, true, null, false, "", 2);
+            String change = s.plugin().alterColumnTypeSql(table, target);
+            for (String value : List.of("ROMA-123", "AB  ")) {
+                s.execute("UPDATE dc_codici SET codice = " + s.plugin().stringLiteral(value) + " WHERE id = 1",
+                        commands).join();
+                var failure = assertThrows(CompletionException.class, () -> s.execute(change, commands).join());
+                assertEquals("22001", ((DatabaseException) failure.getCause()).sqlState());
+                var rows = (ExecutionResult.Rows) s.execute("SELECT codice FROM dc_codici WHERE id = 1", commands).join();
+                assertEquals(value, rows.rows().getFirst().getFirst());
+            }
+            s.execute("UPDATE dc_codici SET codice = 'AB ' WHERE id = 1", commands).join();
+            s.execute(change, commands).join();
+            var rows = (ExecutionResult.Rows) s.execute("SELECT codice FROM dc_codici WHERE id = 1", commands).join();
+            assertEquals("AB ", rows.rows().getFirst().getFirst());
         }
     }
 

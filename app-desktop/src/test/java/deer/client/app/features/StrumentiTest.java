@@ -8,6 +8,9 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import deer.client.app.features.SchemaDocumentation.Format;
 import deer.client.app.features.SchemaDocumentation.Model;
 import deer.client.app.features.SchemaDocumentation.SourceObject;
+import deer.client.app.widgets.ErExport;
+import deer.client.app.widgets.ErModel;
+import deer.client.app.widgets.ErNote;
 import deer.client.db.DatabasePlugin;
 import deer.client.db.MetaKind;
 import deer.client.db.TableInfo;
@@ -243,6 +246,16 @@ class StrumentiTest {
     }
 
     @Test
+    void ilGraphmlConservaIlTestoELaPosizioneDelleNote() {
+        ErModel model = new ErModel(List.of(), List.of());
+        ErNote note = new ErNote("prova", "Nota città 東京 • Δοκιμή\n<&>", 24.5, 80);
+        String graphml = ErExport.graphml(model, Map.of(), Map.of(), List.of(note));
+
+        assertTrue(graphml.contains("<data key=\"note\">Nota città 東京 • Δοκιμή\n&lt;&amp;&gt;</data>"), graphml);
+        assertTrue(graphml.contains("<y:Geometry x=\"24.50\" y=\"80\""), graphml);
+    }
+
+    @Test
     void ilDdlDelDiagrammaGiraSuSqlite(@TempDir Path dir) throws Exception {
         ErChangeSet changes = new ErChangeSet(List.of());
         String a = changes.addTable(new TableSpec(new TableRef(null, null, "autori"),
@@ -253,6 +266,9 @@ class StrumentiTest {
                 List.of(new ColumnSpec(null, "id", "INTEGER", 0, 0, true, "", true, false, "")), List.of(),
                 List.of(), ""));
         changes.addRelation(l, List.of("autore_id"), a, List.of("id"), "fk_libri_autori", "CASCADE");
+        var columns = changes.table(a).orElseThrow().columns();
+        changes.setColumns(a, List.of(columns.getFirst().withName("codice"), columns.get(1)),
+                Map.of("id", "codice", "nome", "nome"));
         List<String> ddl = changes.statements(new PluginDdlDialect(plugin("sqlite")));
         assertTrue(ddl.get(0).contains("autori"), String.join("\n", ddl));
         try (Connection c = DriverManager.getConnection("jdbc:sqlite:" + dir.resolve("er.db"));

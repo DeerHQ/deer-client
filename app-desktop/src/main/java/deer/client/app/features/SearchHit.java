@@ -10,8 +10,19 @@ import deer.client.db.MetaNode;
  * @param profile la connessione in cui si trova
  * @param node il nodo, come nel navigator: per una colonna {@code table()} è
  *     la sua tabella e {@code detail()} il tipo
+ * @param owner per una colonna, il tipo dell'oggetto che la contiene: tabella o vista
  */
-public record SearchHit(ConnectionProfile profile, MetaNode node) {
+public record SearchHit(ConnectionProfile profile, MetaNode node, MetaKind owner) {
+    /** Un oggetto, o la colonna di una tabella. */
+    public SearchHit(ConnectionProfile profile, MetaNode node) {
+        this(profile, node, MetaKind.TABLE);
+    }
+
+    /** L'oggetto da aprire: per una colonna, la tabella o la vista che la contiene. */
+    public MetaNode target() {
+        return node.kind() == MetaKind.COLUMN && node.table() != null
+                ? new MetaNode(owner, node.table(), node.catalog(), node.schema(), null, null, "", false) : node;
+    }
 
     /** Il tipo dell'oggetto. */
     public MetaKind kind() {

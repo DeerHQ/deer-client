@@ -28,7 +28,9 @@ import java.util.Set;
  * <p>Un indice unico non si propone mai come coperto da un altro, perché il
  * vincolo che impone non lo darebbe nessun altro; tra due indici uguali si
  * propone di togliere quello non unico, o il secondo in ordine di nome se lo
- * sono entrambi, lasciando quello della chiave primaria.
+ * sono entrambi, lasciando quello della chiave primaria. L'indice su cui si
+ * regge un vincolo non si propone mai: il motore rifiuta di toglierlo, e due
+ * indici uguali si distinguono solo dal catalogo.
  *
  * <p>L'ultimo indice che regge una chiave esterna non si propone, anche se
  * nessuno lo ha mai letto: MySQL e MariaDB rifiutano di toglierlo, e negli
@@ -65,13 +67,13 @@ public final class IndexAnalysis {
                 List<String> ca = a.columns();
                 List<String> cb = b.columns();
                 if (ca.equals(cb) && a.detail().equals(b.detail())) {
-                    // Si toglie «a» solo se è lui il meno importante dei due.
-                    if (keepFirst(b, a, table)) {
+                    // Si toglie «a» solo se è lui il meno importante dei due, e se «b» impone tutto ciò che impone lui.
+                    if (!a.constraint() && (b.unique() || !a.unique()) && keepFirst(b, a, table)) {
                         dropped.add(a.name());
                         out.add(new IndexFinding(IndexFinding.Kind.DUPLICATE, table.table(), a.name(), b.name(),
                                 a.columns(), a.predicate(), "", plugin.dropIndexSql(table.table(), a.name())));
                     }
-                } else if (!a.unique() && ca.size() < cb.size() && cb.subList(0, ca.size()).equals(ca)
+                } else if (!a.unique() && !a.constraint() && ca.size() < cb.size() && cb.subList(0, ca.size()).equals(ca)
                         && onlyColumns(a) && onlyColumns(b) && a.predicate().equals(b.predicate())) {
                     dropped.add(a.name());
                     out.add(new IndexFinding(IndexFinding.Kind.OVERLAPPING, table.table(), a.name(), b.name(),
@@ -149,7 +151,7 @@ public final class IndexAnalysis {
             Optional<IndexDef> index = tables.stream().filter(t -> t.table().name().equals(f.table().name()))
                     .flatMap(t -> t.indexes().stream()).filter(i -> i.name().equals(f.index())).findFirst();
             List<String> key = List.of(f.table().name(), f.index());
-            if (index.map(IndexDef::unique).orElse(false) || decided.contains(key)
+            if (index.map(i -> i.unique() || i.constraint()).orElse(false) || decided.contains(key)
                     || index.isPresent() && neededByForeignKey(index.get(), f.table().name(), tables, dropped)) {
                 continue;
             }
@@ -216,6 +218,9 @@ public final class IndexAnalysis {
 
     /** Vero se, tra due indici uguali, conviene tenere {@code keep} e togliere {@code other}. */
     private static boolean keepFirst(IndexDef keep, IndexDef other, TableInfo table) {
+        if (keep.constraint() != other.constraint()) {
+            return keep.constraint();
+        }
         boolean keepPk = isPrimaryKey(keep, table);
         boolean otherPk = isPrimaryKey(other, table);
         if (keepPk != otherPk) {

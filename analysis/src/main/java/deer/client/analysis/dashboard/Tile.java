@@ -12,7 +12,7 @@ import java.util.Objects;
  * @param connectionId la connessione, per le tessere SQL e di crescita
  * @param sql la query, di sola lettura
  * @param viz come si mostra
- * @param refreshSeconds ogni quanti secondi si aggiorna, almeno 2; 0 per mai (solo a mano)
+ * @param refreshSeconds ogni quanti secondi si aggiorna (0 per il solo aggiornamento manuale)
  * @param column colonna della griglia, da 0
  * @param row riga della griglia, da 0
  * @param columnSpan colonne occupate, almeno 1
@@ -60,7 +60,7 @@ public record Tile(String id, String title, Source source, String connectionId, 
         connectionId = connectionId == null ? "" : connectionId;
         sql = sql == null ? "" : sql;
         viz = viz == null ? Viz.TABLE : viz;
-        refreshSeconds = refreshSeconds <= 0 ? 0 : Math.max(2, refreshSeconds);
+        refreshSeconds = Math.max(0, refreshSeconds);
         column = Math.max(0, column);
         row = Math.max(0, row);
         columnSpan = Math.max(1, columnSpan);

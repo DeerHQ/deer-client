@@ -274,6 +274,29 @@ public final class ScriptVariables {
         return Collections.unmodifiableMap(values);
     }
 
+    /**
+     * Le stesse variabili, in un insieme a parte.
+     *
+     * @return una copia
+     */
+    public ScriptVariables copy() {
+        ScriptVariables copy = new ScriptVariables();
+        copy.values.putAll(values);
+        return copy;
+    }
+
+    /**
+     * Prende le variabili di un altro insieme al posto delle sue.
+     *
+     * @param other da dove copiarle
+     */
+    public void replaceWith(ScriptVariables other) {
+        if (other != this) {
+            values.clear();
+            values.putAll(other.values);
+        }
+    }
+
     /** Toglie tutte le variabili. */
     public void clear() {
         values.clear();

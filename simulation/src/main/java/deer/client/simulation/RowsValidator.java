@@ -8,6 +8,7 @@ import deer.client.db.ForeignKeyDef;
 import deer.client.db.IndexDef;
 import deer.client.db.TableInfo;
 import java.math.BigDecimal;
+import java.math.BigInteger;
 import java.sql.Types;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
@@ -16,6 +17,7 @@ import java.time.OffsetDateTime;
 import java.time.OffsetTime;
 import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Iterator;
@@ -41,10 +43,12 @@ final class RowsValidator {
     @FunctionalInterface
     interface ParentKeys {
         /**
-         * @return le tuple delle colonne in forma canonica, o vuoto se la tabella non è nel mondo
+         * @return i tipi e le tuple delle colonne, o vuoto se la tabella non è nel mondo
          */
-        Optional<Set<List<String>>> keys(String schema, String table, List<String> columns);
+        Optional<KeySet> keys(String schema, String table, List<String> columns);
     }
+
+    record KeySet(int[] jdbcTypes, Set<List<String>> values) {}
 
     /** Le righe valide di una tabella: valori nell'ordine delle colonne, pronti per il mondo. */
     record Table(TableInfo info, List<List<Object>> rows) {}
@@ -161,11 +165,11 @@ final class RowsValidator {
         int type = c.jdbcType();
         if (integral(type)) {
             if (v.isIntegralNumber() || v.isNumber() && v.decimalValue().stripTrailingZeros().scale() <= 0) {
-                return v.longValue();
+                return exactLong(v.decimalValue());
             }
             if (v.isTextual()) {
                 try {
-                    return Long.parseLong(v.asText().strip());
+                    return exactLong(new BigDecimal(new BigInteger(v.asText().strip())));
                 } catch (NumberFormatException e) {
                     // sotto
                 }
@@ -200,7 +204,7 @@ final class RowsValidator {
                 }
                 if ((type == Types.NUMERIC || type == Types.DECIMAL) && c.scale() == 0 && c.size() > 0
                         && d.stripTrailingZeros().scale() <= 0) {
-                    return d.longValue();
+                    return exactLong(d);
                 }
                 return d.doubleValue();
             }
@@ -227,6 +231,15 @@ final class RowsValidator {
                 }
                 return s;
             }
+        }
+    }
+
+    /** L'intero come lo tiene il mondo, in 64 bit: uno più grande cambierebbe valore e segno. */
+    private static long exactLong(BigDecimal d) {
+        try {
+            return d.longValueExact();
+        } catch (ArithmeticException e) {
+            throw rejected(SimulationProblem.INTEGER_TOO_LARGE, d);
         }
     }
 
@@ -272,22 +285,20 @@ final class RowsValidator {
                 || jdbcType == Types.BIGINT;
     }
 
-    /** La forma con cui si confrontano i valori delle chiavi: {@code 5}, {@code 5.0} e {@code "5"} sono uguali. */
-    static String canonical(Object value) {
+    /** La forma con cui si confrontano le chiavi, conservando il testo delle colonne non numeriche. */
+    static String canonical(int jdbcType, Object value) {
         if (value == null) {
             return null;
         }
-        if (value instanceof Number n) {
-            try {
-                return new BigDecimal(n.toString()).stripTrailingZeros().toPlainString();
-            } catch (NumberFormatException e) {
-                return n.toString();
-            }
-        }
-        if (value instanceof Boolean b) {
-            return b ? "1" : "0";
-        }
-        String s = value.toString();
+        String s = value instanceof Boolean b ? (b ? "1" : "0") : value.toString();
+        return switch (jdbcType) {
+            case Types.TINYINT, Types.SMALLINT, Types.INTEGER, Types.BIGINT, Types.REAL, Types.FLOAT,
+                    Types.DOUBLE, Types.NUMERIC, Types.DECIMAL, Types.BIT, Types.BOOLEAN -> canonicalNumber(s);
+            default -> s;
+        };
+    }
+
+    private static String canonicalNumber(String s) {
         try {
             return new BigDecimal(s.strip()).stripTrailingZeros().toPlainString();
         } catch (NumberFormatException e) {
@@ -308,15 +319,25 @@ final class RowsValidator {
         return out;
     }
 
-    /** Le tuple di alcune colonne delle righe, in forma canonica; quelle con un valore nullo sono escluse. */
-    static List<List<String>> tuples(TableInfo info, List<List<Object>> rows, List<String> columns) {
-        int[] pos = positions(info, columns);
+    static KeySet keySet(TableInfo info, List<List<Object>> rows, List<String> columns) {
+        int[] positions = positions(info, columns);
+        int[] types = jdbcTypes(info, positions);
+        return new KeySet(types, new HashSet<>(tuples(rows, positions, types)));
+    }
+
+    private static int[] jdbcTypes(TableInfo info, int[] positions) {
+        return Arrays.stream(positions).map(p -> p < 0 ? Types.NULL : info.columns().get(p).jdbcType()).toArray();
+    }
+
+    /** Le tuple delle colonne con il tipo di confronto indicato; quelle con valori nulli sono escluse. */
+    private static List<List<String>> tuples(List<List<Object>> rows, int[] pos, int[] types) {
         List<List<String>> out = new ArrayList<>();
         for (List<Object> row : rows) {
             List<String> t = new ArrayList<>(pos.length);
             boolean nulls = false;
-            for (int p : pos) {
-                String v = p < 0 ? null : canonical(row.get(p));
+            for (int i = 0; i < pos.length; i++) {
+                int p = pos[i];
+                String v = p < 0 ? null : canonical(types[i], row.get(p));
                 nulls |= v == null;
                 t.add(v);
             }
@@ -348,8 +369,9 @@ final class RowsValidator {
             }
         }
         for (List<String> cols : keys) {
+            int[] pos = positions(t.info(), cols);
             Set<List<String>> seen = new HashSet<>();
-            for (List<String> tuple : tuples(t.info(), t.rows(), cols)) {
+            for (List<String> tuple : tuples(t.rows(), pos, jdbcTypes(t.info(), pos))) {
                 if (!seen.add(tuple)) {
                     problems.add(Explanation.of(SimulationProblem.REPEATED_VALUE, name, tuple, cols));
                     break;
@@ -360,12 +382,12 @@ final class RowsValidator {
 
     private static void foreignKeys(Table t, Map<String, Table> batch, ParentKeys world, List<Explanation> problems) {
         for (ForeignKeyDef fk : t.info().foreignKeys()) {
-            Optional<Set<List<String>>> parent = Optional.empty();
+            Optional<KeySet> parent = Optional.empty();
             for (Table other : batch.values()) {
                 if (other.info().table().name().equalsIgnoreCase(fk.refTable()) && (fk.refSchema() == null
                         || fk.refSchema().isBlank() || TableKey.schemaOf(other.info()).equalsIgnoreCase(
                                 fk.refSchema()))) {
-                    parent = Optional.of(new HashSet<>(tuples(other.info(), other.rows(), fk.refColumns())));
+                    parent = Optional.of(keySet(other.info(), other.rows(), fk.refColumns()));
                 }
             }
             if (parent.isEmpty()) {
@@ -375,8 +397,12 @@ final class RowsValidator {
                 // La tabella riferita non è simulata (oltre il limite delle tabelle collegate): non si controlla.
                 continue;
             }
-            for (List<String> tuple : tuples(t.info(), t.rows(), fk.columns())) {
-                if (!parent.get().contains(tuple)) {
+            KeySet keys = parent.get();
+            int[] pos = positions(t.info(), fk.columns());
+            // Nel confronto della chiave esterna conta il tipo della colonna riferita.
+            int[] types = pos.length == keys.jdbcTypes().length ? keys.jdbcTypes() : jdbcTypes(t.info(), pos);
+            for (List<String> tuple : tuples(t.rows(), pos, types)) {
+                if (!keys.values().contains(tuple)) {
                     problems.add(Explanation.of(SimulationProblem.NO_PARENT, t.info().table().name(), fk
                             .columns(), tuple, fk.refTable()));
                     break;

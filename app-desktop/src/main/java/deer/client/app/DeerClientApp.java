@@ -1,5 +1,6 @@
 package deer.client.app;
 
+import deer.client.app.automation.Notifications;
 import java.io.IOException;
 import javafx.application.Application;
 import javafx.application.Platform;
@@ -47,6 +48,7 @@ public final class DeerClientApp extends Application {
     static AppContext prepare() throws IOException {
         AppContext ready = EarlyContext.take();
         MainWindowExtras.preload(ready);
+        Notifications.restore(ready.platform().directories().data(), ready.writes(), ready.ownsSession());
         I18n.init(ready.settings().language());
         // I commenti del SQL generato dai moduli nella lingua dell'interfaccia; la riga di comando resta in italiano.
         deer.client.db.SqlComment.setWords(ExplanationTexts::text);
@@ -86,6 +88,10 @@ public final class DeerClientApp extends Application {
             }
         });
         stage.show();
+        if (app.settingsUnreadable()) {
+            Notifications.notify(Notifications.Level.WARNING, I18n.t("app.settingsUnreadable"),
+                    I18n.t("app.settingsDefaults"));
+        }
         deer.client.app.shell.GraphicsStatus.warnIfSoftware();
         if (Boolean.getBoolean(AOT_TRAINING)) {
             // L'addestramento dell'archivio AOT misura solo l'avvio: alla prima finestra disegnata esce.
@@ -94,6 +100,15 @@ public final class DeerClientApp extends Application {
         }
         StartupTrace.shown(stage.getScene());
         window.restoreWorkspace();
+        app.connections().recoveryProblem().ifPresent(problem ->
+                Fx.error(I18n.t("conn.title"), ExplanationTexts.text(problem)));
+        if (app.settingsBackup() != null) {
+            Notifications.notify(Notifications.Level.WARNING, I18n.t("prefs.title"),
+                    I18n.t("prefs.recovery.saved", app.settingsBackup()));
+        } else if (!app.settingsWritable()) {
+            Notifications.notify(Notifications.Level.WARNING, I18n.t("prefs.title"),
+                    I18n.t("prefs.recovery.blocked"));
+        }
         // Le cartelle delle finestre di scelta si controllano a finestra disegnata: l'avvio non le aspetta.
         Fx.afterFrame(() -> deer.client.app.shell.FileDialogs.refresh());
         // Solo se la build ha un feed, l'utente non l'ha spento e non è già stato fatto oggi.

@@ -44,7 +44,7 @@ public final class PreferencesSearch {
             clear(section.content());
             boolean title = !q.isEmpty() && section.title().toLowerCase(Locale.ROOT).contains(q);
             if (!q.isEmpty()) {
-                collect(section.content(), q, hits);
+                collect(section.content(), q, hits, true);
             }
             hits.forEach(n -> n.getStyleClass().add(MATCH));
             matches += hits.size();
@@ -85,22 +85,23 @@ public final class PreferencesSearch {
         return s.toString().toLowerCase(Locale.ROOT);
     }
 
-    private static void collect(Node n, String q, List<Node> out) {
-        if (n == null) {
+    private static void collect(Node n, String q, List<Node> out, boolean sectionRoot) {
+        // Le sezioni non selezionate si possono aprire dall'elenco dei risultati.
+        if (n == null || (!sectionRoot && !n.isVisible())) {
             return;
         }
         if (text(n).contains(q)) {
             out.add(n);
         }
         if (n instanceof ScrollPane sp) {
-            collect(sp.getContent(), q, out);
+            collect(sp.getContent(), q, out, false);
         } else if (n instanceof TabPane tp) {
             for (Tab t : tp.getTabs()) {
-                collect(t.getContent(), q, out);
+                collect(t.getContent(), q, out, false);
             }
         } else if (n instanceof Parent p && !(n instanceof ComboBox<?>)) {
             for (Node c : p.getChildrenUnmodifiable()) {
-                collect(c, q, out);
+                collect(c, q, out, false);
             }
         }
     }

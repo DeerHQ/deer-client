@@ -720,12 +720,33 @@ public final class DocumentWorkspace extends NoSqlTab {
         if (AdminGuard.refuseExport()) {
             return;
         }
+        Optional<Integer> most = exportLimit();
+        if (most.isEmpty()) {
+            return;
+        }
         FileChooser chooser = jsonChooser(I18n.t("nosql.doc.export"));
         chooser.setInitialFileName(source + ".json");
         File f = FileDialogs.save(FileDialogs.Kind.EXPORT, chooser, Fx.owner());
         if (f != null) {
-            exportTo(f.toPath());
+            exportTo(f.toPath(), most.get());
         }
+    }
+
+    /**
+     * Quanti documenti esportare: zero per tutti, vuoto se l'utente annulla. Si chiede solo quando il limite del
+     * modulo ha fermato la griglia, perché allora il file può averne di più.
+     */
+    Optional<Integer> exportLimit() {
+        int max = limit.getValue();
+        if (shown == null || shown.fromEditor() || documents().size() < max) {
+            return Optional.of(0);
+        }
+        return confirm.exportAll(max).map(all -> all ? 0 : max);
+    }
+
+    /** Scrive il limite del modulo, come farebbe l'utente. */
+    void setLimit(int documents) {
+        limit.getValueFactory().setValue(documents);
     }
 
     /**
@@ -736,6 +757,11 @@ public final class DocumentWorkspace extends NoSqlTab {
      * e si sposta alla fine.
      */
     public void exportTo(Path file) {
+        exportTo(file, 0);
+    }
+
+    /** Come {@link #exportTo(Path)}; dal modulo, al più {@code most} documenti, zero per tutti. */
+    void exportTo(Path file, int most) {
         if (AdminGuard.exportForbidden()) {
             status.setText(I18n.t("admin.exportForbidden"));
             return;
@@ -747,9 +773,9 @@ public final class DocumentWorkspace extends NoSqlTab {
             c = shown.command();
             db = shown.database();
         } else {
-            // Il limite del modulo riguarda la griglia, non l'esportazione.
+            // Il limite del modulo riguarda la griglia: vale qui solo se l'utente lo ha scelto.
             try {
-                c = dialect.find(collection, filter.getText(), projection.getText(), sort.getText(), 0, 0);
+                c = dialect.find(collection, filter.getText(), projection.getText(), sort.getText(), 0, most);
             } catch (IllegalArgumentException e) {
                 status.setText(Fx.message(e));
                 return;

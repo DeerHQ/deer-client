@@ -29,9 +29,6 @@ import javax.imageio.ImageIO;
  * già mascherati ({@link NotebookResults}).
  */
 public final class NotebookExport {
-    /** Righe di una tabella nell'export, al massimo. */
-    public static final int MAX_EXPORT_ROWS = 200;
-
     /**
      * L'immagine di un grafico.
      *
@@ -179,11 +176,7 @@ public final class NotebookExport {
             sb.append("<th>").append(esc(col.name())).append("</th>");
         }
         sb.append("</tr></thead>\n<tbody>\n");
-        int n = 0;
         for (List<String> row : r.rows()) {
-            if (n++ >= MAX_EXPORT_ROWS) {
-                break;
-            }
             sb.append("<tr>");
             for (int i = 0; i < r.columns().size(); i++) {
                 String v = i < row.size() ? row.get(i) : null;
@@ -296,13 +289,7 @@ public final class NotebookExport {
         int maxChars = (int) (SimplePdf.contentWidth() / (0.6 * size));
         int n = r.columns().size();
         int[] widths = new int[n];
-        List<List<String>> rows = new ArrayList<>();
-        for (List<String> row : r.rows()) {
-            if (rows.size() >= MAX_EXPORT_ROWS) {
-                break;
-            }
-            rows.add(row);
-        }
+        List<List<String>> rows = r.rows();
         for (int i = 0; i < n; i++) {
             widths[i] = Math.min(28, r.columns().get(i).name().length());
             for (List<String> row : rows) {

@@ -427,7 +427,7 @@ public final class ModelDesignerWindow {
         String before = ModelFile.toJson(model());
         CompletableFuture<Boolean> done = new CompletableFuture<>();
         // La finestra chiusa non resta in memoria ad aspettare il disco.
-        Fx.onWhileAlive(FileTurns.submit(app.writes(), path, () -> ModelFile.read(path)), this, (window, read) -> {
+        Fx.onWhileAlive(FileTurns.read(app.writes(), path, () -> ModelFile.read(path)), this, (window, read) -> {
             if (asked != window.loads || !window.stage.isShowing()
                     || !before.equals(ModelFile.toJson(window.model())) && window.atRisk()
                             && !Fx.confirm(I18n.t("model.open"), I18n.t("model.discardConfirm"))) {

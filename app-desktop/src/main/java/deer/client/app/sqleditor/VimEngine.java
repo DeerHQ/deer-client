@@ -76,10 +76,13 @@ public final class VimEngine {
         void message(String message);
     }
 
+    private static final int MAX_COUNT = 99_999;
+
     private final Actions actions;
     private Mode mode = Mode.NORMAL;
     private String pending = "";
     private int count;
+    private int operatorCount;
     private int visualAnchor;
     private String register = "";
     private boolean registerLines;
@@ -96,7 +99,11 @@ public final class VimEngine {
 
     /** @return i tasti di un comando non ancora finito, per la barra */
     public String pending() {
-        return (count > 0 ? Integer.toString(count) : "") + pending;
+        String motionCount = count > 0 ? Integer.toString(count) : "";
+        if (pending.isEmpty() || pending.equals("g")) {
+            return motionCount + pending;
+        }
+        return (operatorCount > 0 ? Integer.toString(operatorCount) : "") + pending + motionCount;
     }
 
     /** @return il testo copiato o tagliato */
@@ -120,6 +127,7 @@ public final class VimEngine {
         mode = Mode.NORMAL;
         pending = "";
         count = 0;
+        operatorCount = 0;
     }
 
     /**
@@ -152,7 +160,7 @@ public final class VimEngine {
         }
         char c = key.charAt(0);
         if (Character.isDigit(c) && (c != '0' || count > 0) && !pending.endsWith("g")) {
-            count = Math.min(count * 10 + (c - '0'), 99_999);
+            count = Math.min(count * 10 + (c - '0'), MAX_COUNT);
             return true;
         }
         if (mode == Mode.VISUAL) {
@@ -229,10 +237,15 @@ public final class VimEngine {
             }
             if (op.endsWith("g")) {
                 // dg, yg, cg: con gg l'operatore va fino all'inizio.
+                count = 0;
+                operatorCount = 0;
                 if (c == 'g') {
-                    count = 0;
                     linewise(op.charAt(0), b, 0, lineEnd(text, caret));
                 }
+                return;
+            }
+            if (c == 'g') {
+                pending = op + "g";
                 return;
             }
             operator(op.charAt(0), c, b);
@@ -251,7 +264,12 @@ public final class VimEngine {
                 int target = vertical(text, caret, c == 'j' ? takeCount() : -takeCount());
                 b.select(target, target);
             }
-            case 'g', 'd', 'c', 'y' -> pending = String.valueOf(c);
+            case 'g' -> pending = "g";
+            case 'd', 'c', 'y' -> {
+                pending = String.valueOf(c);
+                operatorCount = count;
+                count = 0;
+            }
             case 'x' -> {
                 int n = takeCount();
                 int end = caret;
@@ -330,7 +348,8 @@ public final class VimEngine {
     private void operator(char op, char motion, Buffer b) {
         String text = b.text();
         int caret = MultiEdit.floor(text, Math.min(b.caret(), text.length()));
-        int n = takeCount();
+        int n = (int) Math.min(MAX_COUNT, (long) Math.max(1, operatorCount) * takeCount());
+        operatorCount = 0;
         if (motion == op) {
             // dd, yy, cc: righe intere.
             int start = lineStart(text, caret);
@@ -343,11 +362,6 @@ public final class VimEngine {
                 last = next;
             }
             linewise(op, b, start, lineEnd(text, last));
-            return;
-        }
-        if (motion == 'g') {
-            pending = op + "g";
-            count = n == 1 ? 0 : n;
             return;
         }
         if (motion == 'j' || motion == 'k' || motion == 'G') {

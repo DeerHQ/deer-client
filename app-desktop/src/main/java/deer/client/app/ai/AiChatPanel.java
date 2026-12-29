@@ -4,12 +4,14 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import deer.client.ai.AgentTools;
 import deer.client.ai.AiConfig;
+import deer.client.ai.AiProblem;
 import deer.client.ai.ChatConversation;
 import deer.client.ai.ChatMessage;
 import deer.client.ai.ChatPart;
 import deer.client.ai.ChatReply;
 import deer.client.ai.ChatRequest;
 import deer.client.ai.ContextItem;
+import deer.client.ai.ExplainedAiException;
 import deer.client.ai.MarkdownBlocks;
 import deer.client.ai.PromptBuilder;
 import deer.client.ai.PromptTemplate;
@@ -20,6 +22,7 @@ import deer.client.app.editor.SqlEditorTab;
 import deer.client.app.shell.FileDialogs;
 import deer.client.app.ui.A11y;
 import deer.client.core.ConnectionProfile;
+import deer.client.core.Explanation;
 import deer.client.db.DatabasePlugin;
 import deer.client.db.MetaNode;
 import java.io.File;
@@ -810,6 +813,9 @@ public final class AiChatPanel extends BorderPane {
             AiConversations.of(app).save(profileId);
             if (shows(conv)) {
                 render();
+                if (reply.truncated()) {
+                    note.setText(Fx.message(new ExplainedAiException(Explanation.of(AiProblem.TOKEN_LIMIT))));
+                }
             }
             restore();
         }, e -> {
@@ -879,6 +885,9 @@ public final class AiChatPanel extends BorderPane {
             ChatMessage m = list.get(i);
             boolean last = i == list.size() - 1;
             messages.getChildren().add(node(m, last && running == null, results));
+        }
+        if (streamNode != null && conv.orElse(null) == asking) {
+            messages.getChildren().add(streamNode);
         }
         refreshPreview();
     }

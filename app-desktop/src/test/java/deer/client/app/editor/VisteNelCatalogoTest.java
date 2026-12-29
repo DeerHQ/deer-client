@@ -22,6 +22,7 @@ import deer.client.sql.SqlAnalyzer;
 import deer.client.sql.SqlFlavor;
 import deer.client.sqltools.Completion;
 import deer.client.sqltools.SqlCompleter;
+import deer.client.sqltools.TableRef;
 import deer.client.sqltools.check.SemanticChecker;
 import java.nio.file.Path;
 import java.util.List;
@@ -158,6 +159,24 @@ class VisteNelCatalogoTest {
             assertEquals(List.of("ordini"), f.shared.schemaModel(f.metadata, null, null)
                     .get(30, TimeUnit.SECONDS).stream().map(t -> t.table().name()).toList());
             assertEquals(1, f.shared.reads());
+        }
+    }
+
+    /** Dopo un DROP e la rilettura, l'alias di una tabella che non c'è più non ha colonne. */
+    @Test
+    void diUnaTabellaEliminataNonSiPropongonoLeColonne(@TempDir Path dir) throws Exception {
+        try (Fixture f = open(dir)) {
+            f.load();
+            assertTrue(f.complete("SELECT o.| FROM ordini o").stream().anyMatch(c -> c.label().equals("importo")));
+            for (String sql : List.of("DROP VIEW fatturato", "DROP TABLE ordini",
+                    "CREATE TABLE vendite (id INTEGER, importo REAL)")) {
+                f.session.execute(sql, new ExecutionOptions(500, 200, true)).get(30, TimeUnit.SECONDS);
+            }
+            f.shared.invalidate();
+            f.load();
+            assertEquals(List.of(), f.complete("SELECT o.| FROM ordini o"));
+            assertEquals(List.of(), f.catalog.columns(new TableRef(null, "fatturato", TableRef.Kind.VIEW)));
+            assertTrue(f.complete("SELECT v.| FROM vendite v").stream().anyMatch(c -> c.label().equals("importo")));
         }
     }
 }

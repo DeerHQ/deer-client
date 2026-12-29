@@ -13,6 +13,7 @@ import com.fasterxml.jackson.databind.node.ObjectNode;
 import deer.client.db.ColumnDef;
 import deer.client.db.ExecutionResult;
 import deer.client.db.ForeignKeyDef;
+import deer.client.db.IndexDef;
 import deer.client.db.MetaKind;
 import deer.client.db.MetaNode;
 import deer.client.db.TableInfo;
@@ -525,5 +526,44 @@ class SimulazioneMotoreTest {
         assertTrue(r.contains("\"seed\" : 7"), r);
         assertTrue(r.contains("\"rows_per_table\" : " + RIGHE), r);
         assertFalse(r.contains("existing_keys"), "nessuna chiave da mostrare alla prima richiesta");
+    }
+
+    private SimulationEngine sqlite(Map<String, TableInfo> tables, String rows) {
+        return new SimulationEngine((schema, name) -> CompletableFuture.completedFuture(Optional.ofNullable(tables
+                .get(name))), (system, user) -> {
+                    chiamate.incrementAndGet();
+                    return CompletableFuture.completedFuture("{\"version\":\"deer-sim/1\",\"tables\":" + rows + "}");
+                }, () -> new SimulationSettings("prova", 2, 1), SqlFlavor.SQLITE, "SQLite");
+    }
+
+    private static TableInfo unique(String name, List<ForeignKeyDef> fks, IndexDef... indexes) {
+        return new TableInfo(new MetaNode(MetaKind.TABLE, name, null, null, null, null, "", false),
+                List.of(col("id", "INTEGER", Types.INTEGER, 0, false, 1), col("codice", "TEXT", Types.VARCHAR, 0,
+                        false, 2)), List.of("id"), fks, List.of(indexes), "");
+    }
+
+    @Test
+    void iVincoliUniciValgonoAncheNelMondo() {
+        List<String> code = List.of("codice");
+        var fk = new ForeignKeyDef("fk", code, null, "clienti", code, null, null);
+        var tables = Map.of("clienti", unique("clienti", List.of(), new IndexDef("ux", true, code), new IndexDef(
+                "ux_espressione", true, List.of("lower(codice)"))), "ordini", unique("ordini", List.of(fk)));
+        engine = sqlite(tables, "{\"clienti\":[{\"id\":1,\"codice\":\"A\"}],\"ordini\":[{\"id\":2,\"codice\":\"A\"}]}");
+        assertEquals(List.of(List.of(2, "A")), assertInstanceOf(ExecutionResult.Rows.class, engine.execute(
+                "SELECT id, codice FROM ordini").join()).rows());
+        assertThrows(CompletionException.class, () -> engine.execute("INSERT INTO clienti VALUES (3, 'A')").join());
+        engine.execute("INSERT INTO clienti VALUES (4, 'a')").join();
+        assertEquals(List.of(List.of(1, "A"), List.of(4, "a")), assertInstanceOf(ExecutionResult.Rows.class, engine
+                .execute("SELECT id, codice FROM clienti ORDER BY id").join()).rows());
+    }
+
+    @Test
+    void unRiferimentoAColonneNonUnicheNonRompeLaTabella() {
+        List<String> code = List.of("codice");
+        var fk = new ForeignKeyDef("fk", code, null, "clienti", code, null, null);
+        engine = sqlite(Map.of("clienti", unique("clienti", List.of()), "ordini", unique("ordini", List.of(fk))),
+                "{\"clienti\":[{\"id\":1,\"codice\":\"A\"}],\"ordini\":[{\"id\":2,\"codice\":\"A\"}]}");
+        assertEquals(List.of(List.of(2, "A")), assertInstanceOf(ExecutionResult.Rows.class, engine.execute(
+                "SELECT id, codice FROM ordini").join()).rows());
     }
 }

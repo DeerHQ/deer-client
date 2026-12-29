@@ -289,7 +289,73 @@ public final class EsecuzioneSmoke {
                 if (before != after || !ran || !text.equals("com'era")) {
                     failures.add("un comando non valido non ferma ciò che ne dipende");
                 }
-                names();
+                cancelledParameters();
+            });
+        });
+    }
+
+    /** Annullando i parametri i {@code @set} dello script non restano alla scheda; se parte, sì. */
+    private void cancelledParameters() {
+        SqlEditorTab tab = open(sqlite, "@set cliente = 12");
+        tab.runScript();
+        String script = "SELECT :prova;\n@set cliente = 419\nSELECT ${cliente};";
+        tab.code().replaceText(script);
+        answers.put("params-dialog", ButtonBar.ButtonData.CANCEL_CLOSE);
+        tab.runScript();
+        String cancelled = tab.variables().get("cliente");
+        boolean ran = tab.isRunning() || tab.outputText().contains("419");
+        answers.put("params-dialog", ButtonBar.ButtonData.OK_DONE);
+        tab.runScript();
+        idle(tab, "parametri confermati", () -> {
+            String confirmed = tab.variables().get("cliente");
+            System.out.println("SMOKE parametri: annullati cliente=" + cancelled + " confermati cliente=" + confirmed);
+            if (ran || !"12".equals(cancelled) || !"419".equals(confirmed)) {
+                failures.add("@set di uno script annullato: cliente=" + cancelled + " poi " + confirmed);
+            }
+            assignmentsAfterError(0);
+        });
+    }
+
+    /** Un errore lascia alla scheda solo i {@code @set} raggiunti, anche se sono dopo l'ultima SQL. */
+    private void assignmentsAfterError(int scenario) {
+        ConnectionProfile profile = ConnectionProfile.create("Prova @set", sqlite.driverId())
+                .withDatabase(work.resolve("variabili-" + scenario + ".db").toString());
+        SqlEditorTab tab = open(profile, """
+                CREATE TABLE traccia_variabili(fase TEXT, id INTEGER);
+                @set cliente = 12
+                INSERT INTO traccia_variabili VALUES('inizio', ${cliente});
+                """);
+        tab.execution().options().continueOnError().set(scenario >= 2);
+        tab.runScript();
+        idle(tab, "variabile iniziale", () -> {
+            String error = "SELECT * FROM collaudo_b_assente;\n";
+            String set = "@set cliente = 419\n";
+            String query = "SELECT ${cliente};";
+            tab.code().replaceText(switch (scenario) {
+                case 1 -> set + error + query;
+                case 3 -> error + set;
+                default -> error + set + query;
+            });
+            tab.runScript();
+            idle(tab, "errore prima o dopo @set", () -> {
+                tab.code().replaceText("""
+                        INSERT INTO traccia_variabili VALUES('verifica', ${cliente});
+                        SELECT fase, id FROM traccia_variabili ORDER BY rowid;
+                        """);
+                tab.runScript();
+                idle(tab, "rilettura delle righe dopo @set", () -> {
+                    int expected = scenario == 0 ? 12 : 419;
+                    var rows = tab.mainResults().loadedRows().stream().map(r -> r.get(0) + " " + r.get(1)).toList();
+                    System.out.println("SMOKE variabili dopo errore: atteso=" + expected + " righe=" + rows);
+                    if (!rows.equals(List.of("inizio 12", "verifica " + expected))) {
+                        failures.add("righe dopo l'errore: atteso " + expected + ", trovato " + rows);
+                    }
+                    if (scenario < 3) {
+                        assignmentsAfterError(scenario + 1);
+                    } else {
+                        names();
+                    }
+                });
             });
         });
     }
@@ -350,6 +416,12 @@ public final class EsecuzioneSmoke {
             DatabaseSession session = app.sessions().connectEditor(tab, sqlite).join();
             boolean before = session.releaseReads().join();
             Tab result = resultTabs(tab).getLast();
+            Node grid = result.getContent();
+            tab.execution().detachable().detach(result);
+            if (tab.openedResultGrids().noneMatch(view -> view == grid)) {
+                failures.add("la chiusura non trova la griglia del risultato staccato");
+            }
+            tab.execution().detachable().reattach(result);
             result.getTabPane().getTabs().remove(result);
             Event.fireEvent(result, new Event(result, result, Tab.CLOSED_EVENT));
             boolean closed = session.releaseReads().join();
@@ -473,7 +545,13 @@ public final class EsecuzioneSmoke {
     /** «Prova senza salvare»: conta, mostra prima e dopo, e il database resta com'era. */
     private void dryRun() {
         long before = sum();
-        SqlEditorTab tab = open(sqlite, "UPDATE ordini SET importo = importo * 2 WHERE id <= 3 RETURNING id");
+        SqlEditorTab tab = open(sqlite, "@set limite = 99");
+        tab.runScript();
+        tab.code().replaceText("""
+                @set limite = 3
+                UPDATE ordini SET importo = importo * 2 WHERE id <= ${limite} RETURNING id;
+                """);
+        tab.code().selectAll();
         tab.execution().dryRun();
         until(() -> seen.stream().anyMatch(s -> s.startsWith("dry-run-dialog")), 15, "prova senza salvare", () -> {
             long after = sum();
@@ -481,6 +559,9 @@ public final class EsecuzioneSmoke {
             System.out.println("SMOKE prova senza salvare: " + header + " somma prima=" + before + " dopo=" + after);
             if (before != after || before < 0) {
                 failures.add("la prova senza salvare ha cambiato i dati");
+            }
+            if (!"99".equals(tab.variables().get("limite"))) {
+                failures.add("la prova senza salvare ha cambiato le variabili della scheda");
             }
             // Con RETURNING il conteggio viene dalle righe restituite.
             if (!dryRunCount.equals(I18n.t("exec.dryRun.affected", 3))) {
@@ -559,8 +640,39 @@ public final class EsecuzioneSmoke {
         });
     }
 
+    /** Nell'area vera, tolta una di due righe uguali l'altra tiene il suo a capo, anche con più cursori. */
+    private void sameLines() {
+        String file = "SELECT hex('X\nA\r\nA\nZ');";
+        SqlEditorTab tab = open(sqlite, file);
+        int first = tab.code().getText().indexOf("A\n");
+        tab.code().replaceText(first, first + 2, "");
+        String deleted = tab.text();
+        tab.code().undo();
+        String undone = tab.text();
+        tab.code().redo();
+        String redone = tab.text();
+        tab.code().undo();
+        // Una riga nuova in cima e, nello stesso passo, via la prima «A».
+        MultiCaret multi = tab.writing().multiCaret();
+        multi.add(0, 0);
+        tab.code().selectRange(first, first + 2);
+        multi.apply(deer.client.app.sqleditor.MultiEdit.Op.TYPE, List.of("--\n", ""));
+        String many = tab.text();
+        multi.clear();
+        tab.code().undo();
+        String expected = "SELECT hex('X\nA\nZ');";
+        boolean ok = deleted.equals(expected) && undone.equals(file) && redone.equals(expected)
+                && many.endsWith(expected) && many.startsWith("--") && tab.text().equals(file);
+        System.out.println("SMOKE righe uguali: " + ok);
+        if (!ok) {
+            failures.add("a capo di righe uguali: " + List.of(deleted, undone, redone, many, tab.text()).toString()
+                    .replace("\r", "\\r").replace("\n", "\\n"));
+        }
+    }
+
     /** Mentre un'istruzione gira, le scorciatoie non ne accodano un'altra: dopo «Annulla» partirebbe da sola. */
     private void secondPress() {
+        sameLines();
         long before = sum();
         SqlEditorTab tab = open(sqlite, "WITH RECURSIVE c(x) AS (SELECT 1 UNION ALL SELECT x + 1 FROM c) "
                 + "SELECT COUNT(*) FROM c");
@@ -580,6 +692,29 @@ public final class EsecuzioneSmoke {
                         + " somma prima=" + before + " dopo=" + after);
                 if (!stillRunning || refused != commands.size() || before != after) {
                     failures.add("un comando chiesto mentre un altro è in corso è partito lo stesso");
+                }
+                stoppedScript();
+            });
+        });
+    }
+
+    /** Fermando la seconda istruzione di quattro, il riepilogo conta le due che non sono partite. */
+    private void stoppedScript() {
+        SqlEditorTab tab = open(sqlite, "SELECT 1;\nWITH RECURSIVE c(x) AS (SELECT 1 UNION ALL SELECT x + 1 FROM c) "
+                + "SELECT COUNT(*) FROM c;\nSELECT 3;\nSELECT 4;");
+        ExecutionExtras x = tab.execution();
+        x.options().continueOnError().set(true);
+        tab.runScript();
+        until(() -> x.summary().entries().size() == 1, 10, "prima istruzione dello script da fermare", () -> {
+            tab.cancel();
+            idle(tab, "script fermato", () -> {
+                ScriptSummary s = x.summary();
+                List<ScriptSummary.Status> found = s.entries().stream().map(ScriptSummary.Entry::status).toList();
+                System.out.println("SMOKE script fermato: " + found);
+                if (found.size() != 4 || s.count(ScriptSummary.Status.OK) != 1
+                        || s.count(ScriptSummary.Status.SKIPPED) < 2
+                        || !s.entries().get(3).sql().contains("SELECT 4")) {
+                    failures.add("riepilogo dello script fermato: " + s.entries());
                 }
                 safetyNet();
             });

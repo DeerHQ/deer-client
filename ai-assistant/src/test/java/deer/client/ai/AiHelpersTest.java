@@ -132,6 +132,14 @@ class AiHelpersTest {
     }
 
     @Test
+    void unFileDaUnMegabytePartePerIntero() {
+        String text = "123456789\n".repeat((1 << 20) / 10 - 2) + "ultima-riga";
+        ContextItem file = new ContextItem(ContextItem.Kind.FILE, "prova.txt", text);
+        assertEquals(text, file.text());
+        assertTrue(ContextItem.render(List.of(file)).endsWith("\nultima-riga\n```"));
+    }
+
+    @Test
     void unFileTroppoLungoSiTronca() {
         ContextItem big = new ContextItem(ContextItem.Kind.FILE, "f", "x".repeat(ContextItem.MAX_FILE_CHARS + 10));
         assertTrue(big.text().length() < ContextItem.MAX_FILE_CHARS + 30);

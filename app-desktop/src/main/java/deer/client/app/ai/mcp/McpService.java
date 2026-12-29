@@ -78,7 +78,7 @@ public final class McpService implements McpBackend {
     private final AtomicLong asked = new AtomicLong();
     private volatile CompletableFuture<Void> last = CompletableFuture.completedFuture(null);
     /** La conferma che aspetta la risposta dell'utente, se c'è. */
-    private CompletableFuture<Boolean> asking;
+    private CompletableFuture<Confirmation> asking;
 
     private McpService(AppContext app) {
         this.app = app;
@@ -347,13 +347,13 @@ public final class McpService implements McpBackend {
     }
 
     @Override
-    public CompletableFuture<Boolean> confirm(String connection, String sql) {
+    public CompletableFuture<Confirmation> confirm(String connection, String sql) {
         ConnectionProfile p = required(connection);
-        CompletableFuture<Boolean> answer = new CompletableFuture<>();
+        CompletableFuture<Confirmation> answer = new CompletableFuture<>();
         // Una conferma alla volta: un client non riempie lo schermo di dialoghi.
         synchronized (this) {
             if (asking != null && !asking.isDone()) {
-                return CompletableFuture.completedFuture(false);
+                return CompletableFuture.completedFuture(Confirmation.BUSY);
             }
             asking = answer;
         }
@@ -361,7 +361,7 @@ public final class McpService implements McpBackend {
         return answer;
     }
 
-    private void ask(ConnectionProfile p, String sql, CompletableFuture<Boolean> answer) {
+    private void ask(ConnectionProfile p, String sql, CompletableFuture<Confirmation> answer) {
         ButtonType allow = new ButtonType(I18n.t("mcp.confirm.allow"), ButtonBar.ButtonData.OK_DONE);
         ButtonType deny = new ButtonType(I18n.t("mcp.confirm.deny"), ButtonBar.ButtonData.CANCEL_CLOSE);
         Alert alert = new Alert(Alert.AlertType.CONFIRMATION, "", allow, deny);
@@ -395,7 +395,7 @@ public final class McpService implements McpBackend {
                     }
                 });
             }
-            answer.complete(ok);
+            answer.complete(ok ? Confirmation.ALLOWED : Confirmation.DENIED);
         });
         // Scaduto il tempo la risposta è già un no: il dialogo si chiude da sé.
         answer.whenComplete((ok, e) -> Platform.runLater(() -> {

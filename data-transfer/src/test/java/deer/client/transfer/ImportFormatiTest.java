@@ -105,6 +105,35 @@ class ImportFormatiTest {
         }
     }
 
+    private static List<String> dates(Path file, boolean date1904, String... serials) throws IOException {
+        StringBuilder cells = new StringBuilder();
+        for (String serial : serials) {
+            cells.append("<c s=\"").append(serial.contains(".") ? 2 : 1).append("\"><v>").append(serial).append("</v></c>");
+        }
+        String main = "xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\"";
+        try (ZipOutputStream zip = new ZipOutputStream(Files.newOutputStream(file))) {
+            put(zip, "xl/workbook.xml", "<workbook " + main + "><workbookPr date1904=\"" + date1904
+                    + "\"/><sheets><sheet name=\"Archivio\" sheetId=\"1\"/></sheets></workbook>");
+            put(zip, "xl/styles.xml", "<styleSheet " + main + "><cellXfs count=\"3\"><xf numFmtId=\"0\"/>"
+                    + "<xf numFmtId=\"14\"/><xf numFmtId=\"22\"/></cellXfs></styleSheet>");
+            put(zip, "xl/worksheets/sheet1.xml", "<worksheet " + main + "><sheetData><row r=\"1\">" + cells
+                    + "</row></sheetData></worksheet>");
+        }
+        try (XlsxReader r = XlsxReader.open(file)) {
+            return r.next();
+        }
+    }
+
+    /** Excel conta un 29 febbraio 1900 che non c'è: prima di lì i numeri sono indietro di uno. */
+    @Test
+    void gennaioEFebbraioDel1900NonRetrocedonoDiUnGiorno(@TempDir Path dir) throws IOException {
+        assertEquals(List.of("1900-01-01", "1900-02-28", "1900-02-29", "1900-03-01", "2024-02-29",
+                "1900-02-28T12:00:00", "1900-02-29T18:00:00", "1900-03-01T06:00:00"),
+                dates(dir.resolve("1900.xlsx"), false, "1", "59", "60", "61", "45351", "59.5", "60.75", "61.25"));
+        assertEquals(List.of("1904-01-02", "1904-02-29", "1904-03-01"),
+                dates(dir.resolve("1904.xlsx"), true, "1", "59", "60"));
+    }
+
     @Test
     void unFoglioExcelSiLeggeConTestiNumeriBooleaniDateECelleVuote(@TempDir Path dir) throws IOException {
         try (XlsxReader r = XlsxReader.open(handMade(dir))) {

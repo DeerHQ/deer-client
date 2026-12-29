@@ -1,6 +1,7 @@
 package deer.client.app.tools;
 
 import deer.client.app.Fx;
+import deer.client.app.I18n;
 import deer.client.transfer.PartialFile;
 import java.io.IOException;
 import java.nio.file.Files;
@@ -73,6 +74,15 @@ final class BackupFile {
 
     private static Result finish(Path target, PartialFile file, int code, Throwable error) {
         Throwable failure = error == null ? null : Fx.unwrap(error);
+        if (code == 0 && failure == null && !file.path().equals(target)) {
+            try {
+                if (Files.size(file.path()) == 0) {
+                    failure = new IOException(I18n.t("tools.backup.empty"));
+                }
+            } catch (IOException e) {
+                failure = e;
+            }
+        }
         if (code == 0 && failure == null) {
             try {
                 file.keep();

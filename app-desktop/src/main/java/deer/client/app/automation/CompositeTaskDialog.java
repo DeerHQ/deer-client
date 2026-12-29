@@ -1,11 +1,15 @@
 package deer.client.app.automation;
 
+import deer.client.analysis.composite.CompositeProblem;
 import deer.client.analysis.composite.CompositeTask;
 import deer.client.app.AppContext;
+import deer.client.app.ExplanationTexts;
 import deer.client.app.Fx;
 import deer.client.app.I18n;
 import deer.client.app.ui.A11y;
 import deer.client.core.ConnectionProfile;
+import deer.client.core.Explanation;
+import java.io.IOException;
 import java.util.List;
 import java.util.Optional;
 import javafx.collections.FXCollections;
@@ -41,8 +45,10 @@ final class CompositeTaskDialog {
      *
      * @param task quella da modificare, o {@code null}
      * @param savedTasks le attività salvate, per i passi export e copia
+     * @param composites i nomi delle attività composte che ci sono già
      */
-    static Optional<CompositeTask> edit(AppContext app, CompositeTask task, List<String> savedTasks) {
+    static Optional<CompositeTask> edit(AppContext app, CompositeTask task, List<String> savedTasks,
+            List<String> composites) {
         Dialog<CompositeTask> dialog = new Dialog<>();
         dialog.setTitle(I18n.t(task == null ? "comp.new" : "comp.edit"));
         if (Fx.owner() != null) {
@@ -102,6 +108,12 @@ final class CompositeTaskDialog {
             } else if (steps.isEmpty()) {
                 problem.setText(I18n.t("comp.needSteps"));
                 e.consume();
+            } else {
+                String wanted = name.getText().strip();
+                if ((task == null || !wanted.equals(task.name())) && composites.contains(wanted)) {
+                    problem.setText(ExplanationTexts.text(Explanation.of(CompositeProblem.NAME_TAKEN, wanted)));
+                    e.consume();
+                }
             }
         });
         dialog.setResultConverter(b -> b == ok ? new CompositeTask(name.getText().strip(), List.copyOf(steps)) : null);
@@ -185,8 +197,17 @@ final class CompositeTaskDialog {
                 case EXPORT, TRANSFER -> saved.getValue() == null ? I18n.t("comp.needSaved") : null;
                 case SCRIPT -> connection.getValue() == null || file.getText().isBlank()
                         ? I18n.t("comp.needConnectionFile") : null;
-                case QUERY_EXPORT -> connection.getValue() == null || file.getText().isBlank()
-                        || sql.getText().isBlank() ? I18n.t("comp.needQuery") : null;
+                case QUERY_EXPORT -> {
+                    if (connection.getValue() == null || file.getText().isBlank() || sql.getText().isBlank()) {
+                        yield I18n.t("comp.needQuery");
+                    }
+                    try {
+                        TaskEngine.queryExportPath(file.getText().strip());
+                        yield null;
+                    } catch (IOException ex) {
+                        yield Fx.message(ex);
+                    }
+                }
                 case WAIT -> null;
             };
             if (p != null) {

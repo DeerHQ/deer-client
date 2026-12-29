@@ -19,6 +19,9 @@ enum SqliteNote implements Explanation.Code {
     DROP_FOREIGN_KEY("togliere la chiave esterna ({0}) verso «{1}»"),
     NO_RENAME("SQLite non rinomina «{0}»: ricrealo con il nome nuovo."),
     NO_SCHEMAS("SQLite non ha schemi: un altro file si collega con ATTACH DATABASE."),
+    SOURCE_EXPECTED_VIEW("Per salvare «{0}», scrivi una sola istruzione CREATE VIEW."),
+    SOURCE_MISSING_VIEW("La vista «{0}» non è presente nel database SQLite."),
+    SOURCE_TEMP_TRIGGER("La vista «{0}» ha un trigger temporaneo. Il salvataggio lo eliminerebbe."),
     NO_SEQUENCES("SQLite non ha sequenze: usa INTEGER PRIMARY KEY o AUTOINCREMENT.");
 
     private final String italian;

@@ -9,17 +9,20 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import deer.client.core.ConnectionOptions;
 import deer.client.core.ConnectionProfile;
 import deer.client.core.Environment;
+import deer.client.core.ExplainedArgumentException;
 import deer.client.db.DatabaseException;
 import deer.client.db.ExecutionResult;
 import deer.client.db.MetaKind;
 import deer.client.db.MetaNode;
 import deer.client.db.NativeTool;
 import deer.client.drivers.DriverLibrary;
+import deer.client.sql.SqlFlavor;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.CancellationException;
 import java.util.concurrent.CompletionException;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -75,6 +78,70 @@ class StrumentiDatiTest {
                     .longValue());
             var created = dst.metadata().tableInfo(target).join();
             assertEquals(List.of("id"), created.primaryKey(), "la chiave primaria passa alla copia");
+        }
+    }
+
+    @Test
+    void creareLaDestinazioneNonConfermaUnaModificaSenzaConsenso(@TempDir Path dir) throws Exception {
+        try (var src = factory(dir).open(sqlite(dir.resolve("o.db")), null);
+                var dst = factory(dir).open(TransazioniSmartTest.h2(dir, true, ConnectionOptions.DEFAULTS), null)) {
+            src.execute("CREATE TABLE ordini (id INTEGER PRIMARY KEY)", ExecutionOptions.DEFAULT).join();
+            src.execute("INSERT INTO ordini VALUES (1)", ExecutionOptions.DEFAULT).join();
+            dst.execute("CREATE TABLE NOTE (id INTEGER PRIMARY KEY)", ExecutionOptions.DEFAULT).join();
+            dst.setAutoCommit(false).join();
+            dst.execute("INSERT INTO NOTE VALUES (3)", ExecutionOptions.DEFAULT).join();
+            var info = src.metadata().tableInfo(table(null, "ordini")).join();
+            var dest = table("PUBLIC", "ordini");
+            var mapping = new TableCopy.Mapping(info.table(), dest, List.of("id"), List.of("id"));
+
+            var asked = new ArrayList<DatabaseSession>();
+            var refused = new TableCopy(problem -> false, target -> {
+                asked.add(target);
+                return false;
+            });
+            var failure = assertThrows(CompletionException.class,
+                    () -> refused.run(src, dst, mapping, info, 1, ExecutionOptions.DEFAULT).join());
+            assertInstanceOf(CancellationException.class, failure.getCause());
+            assertEquals(List.of(dst), asked);
+            assertFalse(refused.created());
+            dst.rollback().join();
+            assertEquals(List.of(), rows(dst, "SELECT id FROM NOTE"));
+
+            dst.execute("INSERT INTO NOTE VALUES (3)", ExecutionOptions.DEFAULT).join();
+            var accepted = new TableCopy(problem -> false, target -> true);
+            assertEquals(1L, accepted.run(src, dst, mapping, info, 1, ExecutionOptions.DEFAULT).join());
+            dst.rollback().join();
+            assertEquals(List.of(List.of(3)), rows(dst, "SELECT id FROM NOTE"));
+            assertEquals(List.of(), rows(dst, "SELECT \"id\" FROM \"ordini\""));
+
+            dst.execute("INSERT INTO NOTE VALUES (4)", ExecutionOptions.DEFAULT).join();
+            assertEquals(1L, new TableCopy().run(src, dst, mapping, null, 1, ExecutionOptions.DEFAULT).join());
+            dst.rollback().join();
+            assertEquals(List.of(List.of(3)), rows(dst, "SELECT id FROM NOTE"));
+            assertEquals(List.of(), rows(dst, "SELECT \"id\" FROM \"ordini\""));
+        }
+    }
+
+    @Test
+    void laCopiaTraFileSqliteConservaValoreETipoDiOgniCella(@TempDir Path dir) throws Exception {
+        try (var src = factory(dir).open(sqlite(dir.resolve("o.db")), null);
+                var dst = factory(dir).open(sqlite(dir.resolve("d.db")), null)) {
+            src.execute("CREATE TABLE contenuti (id INTEGER PRIMARY KEY, allegato BLOB, quantita INTEGER)",
+                    ExecutionOptions.DEFAULT).join();
+            src.execute("""
+                    INSERT INTO contenuti VALUES
+                      (1, '0x4142', ''), (2, '[NULL]', '  '), (3, X'4142', 42), (4, '', NULL)
+                    """, ExecutionOptions.DEFAULT).join();
+            MetaNode table = table(null, "contenuti");
+            var info = src.metadata().tableInfo(table).join();
+            List<String> names = List.of("id", "allegato", "quantita");
+            assertEquals(4, new TableCopy().run(src, dst, new TableCopy.Mapping(table, table, names, names), info,
+                    1, ExecutionOptions.DEFAULT).join());
+            String check = """
+                    SELECT id, typeof(allegato), quote(allegato), typeof(quantita), quote(quantita)
+                    FROM contenuti ORDER BY id
+                    """;
+            assertEquals(rows(src, check), rows(dst, check));
         }
     }
 
@@ -333,6 +400,16 @@ class StrumentiDatiTest {
     }
 
     @Test
+    void goConConteggioFermaLoScriptPrimaDiQualsiasiScrittura() {
+        String script = "INSERT INTO t VALUES (1);\r\n  go\t2 -- ripeti\r\nSELECT * FROM t;";
+        var error = assertThrows(ExplainedArgumentException.class,
+                () -> ScriptRunner.statements(script, SqlFlavor.SQLSERVER));
+        assertEquals(EngineProblem.BATCH_COUNT_UNSUPPORTED, error.explanation().code());
+        assertEquals(List.of("SELECT '\nGO 2\n'", "SELECT 2"), ScriptRunner.statements(
+                "SELECT '\nGO 2\n';\nGO\n/*\nGO 3\n*/\nSELECT 2;", SqlFlavor.SQLSERVER));
+    }
+
+    @Test
     void laRicercaNeiDatiTrovaIlTestoInTutteLeColonneTestualiConUnLimite(@TempDir Path dir) throws Exception {
         try (var s = factory(dir).open(sqlite(dir.resolve("r.db")), null)) {
             s.execute("CREATE TABLE clienti (id INTEGER, nome TEXT, citta TEXT)", ExecutionOptions.DEFAULT).join();
@@ -363,6 +440,51 @@ class StrumentiDatiTest {
             // Il testo cercato è un parametro: apici e barre rovesciate non diventano SQL.
             var barra = new DataSearch(s).run(null, null, "x\\' OR 1=1 -- ", 10, x -> { }).join();
             assertEquals(0, barra.size(), "nessuna riga e nessun errore: " + barra);
+        }
+    }
+
+    /** Con migliaia di tabelle il driver SQLite superava il limite SQL già leggendo le colonne. */
+    @Test
+    void laRicercaNeiDatiRaggiungeLeUltimeTabelleDiUnGrandeArchivioSqlite(@TempDir Path dir) throws Exception {
+        Path file = dir.resolve("large.db");
+        try (var connection = java.sql.DriverManager.getConnection("jdbc:sqlite:" + file);
+                var st = connection.createStatement()) {
+            connection.setAutoCommit(false);
+            for (int i = 1; i <= 5002; i++) {
+                st.execute("CREATE TABLE xmill_" + i + " (id INTEGER PRIMARY KEY, etichetta TEXT)");
+            }
+            st.execute("INSERT INTO xmill_5000 VALUES (1, 'Punto5000')");
+            st.execute("INSERT INTO xmill_5001 VALUES (1, 'Punto5001')");
+            st.execute("INSERT INTO xmill_5002 VALUES (2, 'AltroPunto')");
+            connection.commit();
+        }
+        try (var s = factory(dir).open(sqlite(file), null)) {
+            var hits = new DataSearch(s).run(null, null, "Punto5001", 100, x -> { }).join();
+            assertEquals(1, hits.size());
+            var hit = hits.getFirst();
+            assertEquals("xmill_5001", hit.table().name());
+            assertEquals("", hit.error());
+            assertEquals(1, hit.rows());
+            assertFalse(hit.more());
+        }
+    }
+
+    /** {@code %}, {@code _} e la barra rovesciata si cercano come sono scritti. */
+    @Test
+    void laRicercaNeiDatiPrendeIlTestoAllaLettera(@TempDir Path dir) throws Exception {
+        try (var s = factory(dir).open(sqlite(dir.resolve("l.db")), null)) {
+            s.execute("CREATE TABLE citta (id INTEGER PRIMARY KEY, piazza TEXT)", ExecutionOptions.DEFAULT).join();
+            s.execute("INSERT INTO citta VALUES (1, 'Punto'), (2, NULL), (3, ''), (4, '10%'), (5, 'a_b!'), "
+                    + "(6, 'C:\\x')", ExecutionOptions.DEFAULT).join();
+            for (var expected : Map.of("%", 4, "_", 5, "B!", 5, "_b!", 5, "\\X", 6, "unt", 1).entrySet()) {
+                var hits = new DataSearch(s).run(null, null, expected.getKey(), 10, x -> { }).join();
+                assertEquals(1, hits.size(), expected.getKey());
+                assertEquals(1, hits.getFirst().rows(), expected.getKey());
+                assertEquals(expected.getValue(), ((Number) rows(s, hits.getFirst().query()).getFirst().getFirst())
+                        .intValue(), hits.getFirst().query());
+            }
+            assertEquals("UPPER(\"a\") LIKE UPPER('%unt%')", DataSearch.condition(s.plugin(), List.of("\"a\""),
+                    "unt"), "senza caratteri speciali la query resta semplice");
         }
     }
 
@@ -407,6 +529,20 @@ class StrumentiDatiTest {
                 var sola = hits.stream().filter(h -> h.table().name().equals("sola")).findFirst().orElseThrow();
                 assertTrue(sola.error().contains("funzione_che_non_esiste"), "senza altre colonne l'errore si vede");
             }
+        }
+    }
+
+    /** In SQLite il tipo dichiarato non lega i valori. */
+    @Test
+    void unTestoInUnaColonnaDiInteriDiSqliteSiTrova(@TempDir Path dir) throws Exception {
+        try (var s = factory(dir).open(sqlite(dir.resolve("z.db")), null)) {
+            s.execute("CREATE TABLE zone (cap INTEGER)", ExecutionOptions.DEFAULT).join();
+            s.execute("INSERT INTO zone VALUES (50123), ('Roma')", ExecutionOptions.DEFAULT).join();
+            var hits = new DataSearch(s).run(null, null, "roma", 10, x -> { }).join();
+            assertEquals(1, hits.size());
+            assertEquals(1, hits.getFirst().rows());
+            assertEquals(List.of(List.of("Roma")), rows(s, hits.getFirst().query()));
+            assertEquals(1, new DataSearch(s).run(null, null, "501", 10, x -> { }).join().size());
         }
     }
 

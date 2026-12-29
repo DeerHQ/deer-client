@@ -1,7 +1,15 @@
 package deer.client.app;
 
+import com.fasterxml.jackson.databind.DeserializationFeature;
+import com.fasterxml.jackson.databind.ObjectReader;
+import deer.client.core.JsonFileStore;
 import deer.client.sqltools.FormatOptions;
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.NoSuchFileException;
+import java.nio.file.Path;
 import java.util.List;
+import java.util.Optional;
 
 /**
  * Le preferenze dell'utente, in {@code settings.json}. Un campo che manca nel
@@ -50,6 +58,9 @@ public record Settings(String theme, String language, int fetchSize, int pageSiz
     public record Editor(String fontFamily, double fontSize, String gridFontFamily, double gridFontSize,
             int autoSaveSeconds, Boolean autoCompletion) {
 
+        static final int MIN_FONT_SIZE = 6;
+        static final int MAX_FONT_SIZE = 72;
+
         /** I valori predefiniti. */
         public static Editor defaults() {
             return new Editor("", 0, "", 0, 0, true);
@@ -62,7 +73,7 @@ public record Settings(String theme, String language, int fetchSize, int pageSiz
         }
 
         private static double size(double s) {
-            return s < 6 || s > 72 ? 0 : s;
+            return s < MIN_FONT_SIZE || s > MAX_FONT_SIZE ? 0 : s;
         }
     }
 
@@ -263,6 +274,22 @@ public record Settings(String theme, String language, int fetchSize, int pageSiz
         Connections normalized() {
             return new Connections(connectTimeoutSeconds < 1 ? 20 : Math.min(connectTimeoutSeconds,
                     MAX_CONNECT_TIMEOUT_SECONDS), editorConnection, historyDays(), metadataMinutes());
+        }
+    }
+
+    private static final ObjectReader READER = JsonFileStore.newMapper().readerFor(Settings.class)
+            .with(DeserializationFeature.FAIL_ON_TRAILING_TOKENS);
+
+    /** Un file assente usa i valori predefiniti; un documento nullo è illeggibile. */
+    public static Optional<Settings> read(Path file) throws IOException {
+        try (var input = Files.newInputStream(file)) {
+            Settings settings = READER.readValue(input);
+            if (settings == null) {
+                throw new IOException("Il file delle preferenze contiene null");
+            }
+            return Optional.of(settings);
+        } catch (NoSuchFileException e) {
+            return Optional.empty();
         }
     }
 

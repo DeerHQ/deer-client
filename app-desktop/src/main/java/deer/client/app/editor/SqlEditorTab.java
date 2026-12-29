@@ -7,8 +7,10 @@ import deer.client.app.I18n;
 import deer.client.app.UnsavedTabs;
 import deer.client.app.PerfFrames;
 import deer.client.app.PluginNames;
+import deer.client.app.ai.AiDrag;
 import deer.client.app.objects.SqlActionDialog;
 import deer.client.app.shell.FileDialogs;
+import deer.client.app.shell.Keymap;
 import deer.client.app.sqleditor.BlockComment;
 import deer.client.app.sqleditor.BracketMatcher;
 import deer.client.app.sqleditor.CountQuery;
@@ -31,6 +33,7 @@ import deer.client.app.widgets.CompletionItem;
 import deer.client.app.widgets.CompletionPopup;
 import deer.client.app.widgets.FindReplaceBar;
 import deer.client.core.ConnectionProfile;
+import deer.client.core.ExplainedArgumentException;
 import deer.client.core.perf.PerfTrace;
 import deer.client.core.perf.Phase;
 import deer.client.db.ColumnInfo;
@@ -43,6 +46,7 @@ import deer.client.engine.ConfirmationRequiredException;
 import deer.client.engine.DataChange;
 import deer.client.engine.DatabaseSession;
 import deer.client.engine.ExecutionOptions;
+import deer.client.engine.ScriptRunner;
 import deer.client.sql.ScriptModel;
 import deer.client.sql.SqlFlavor;
 import deer.client.sql.SqlScriptSplitter;
@@ -53,6 +57,7 @@ import deer.client.sqltools.Completion;
 import deer.client.sqltools.ParamValue;
 import deer.client.sqltools.SqlCompleter;
 import deer.client.sqltools.SqlFormatter;
+import deer.client.sqltools.SqlParameters.Substitution;
 import deer.client.sqltools.TableRef;
 import deer.client.transfer.ExportFormat;
 import java.io.IOException;
@@ -105,11 +110,13 @@ import javafx.scene.control.Tooltip;
 import javafx.scene.control.TreeItem;
 import javafx.scene.control.TreeTableColumn;
 import javafx.scene.control.TreeTableView;
+import javafx.scene.input.Dragboard;
 import javafx.scene.input.KeyCode;
 import javafx.scene.input.KeyCombination;
 import javafx.scene.input.KeyEvent;
 import javafx.scene.input.MouseButton;
 import javafx.scene.input.MouseEvent;
+import javafx.scene.input.TransferMode;
 import javafx.scene.layout.BorderPane;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
@@ -162,9 +169,13 @@ public final class SqlEditorTab extends Tab implements UnsavedTabs.Item, deer.cl
     private record Prepared(SqlStatement statement, ScriptParameters.Statement parameters,
             deer.client.app.sqleditor.ScriptCommands.ExportTarget export) {}
 
+    /** Le istruzioni e i {@code @set} che precedono ciascuna di esse o chiudono lo script. */
+    private record Preparation(List<Prepared> statements, Map<Integer, List<ScriptVariables.Assignment>> assignments) {}
+
     private final AppContext app;
     private final PlainCodeArea area = new PlainCodeArea();
     private final CodeArea code = A11y.name(deer.client.app.QuietCaret.install(area), I18n.t("access.sqlCode"));
+    private final Map<MenuItem, String> menuShortcuts = new HashMap<>();
     private final FindReplaceBar findBar = new FindReplaceBar(code);
     /** L'assistente nell'editor: {@code -- @ai} e «Correggi con l'AI». */
     private deer.client.app.ai.EditorAi ai;
@@ -294,6 +305,7 @@ public final class SqlEditorTab extends Tab implements UnsavedTabs.Item, deer.cl
     private boolean resultsHidden;
     private boolean resultsMaximized;
     private BiConsumer<ConnectionProfile, MetaNode> onOpenObject;
+    private Runnable onEdited = () -> {};
     private BiConsumer<ConnectionProfile, String> onOpenSql;
     private deer.client.app.admin.QueryAdvisorPane advisor;
     private deer.client.app.ai.AiSuggestion rewriteSuggestion;
@@ -353,6 +365,7 @@ public final class SqlEditorTab extends Tab implements UnsavedTabs.Item, deer.cl
         LateNodes.add(bars.getChildren(), buildExternalBanner(), simulation.banner(), findBar, ai.askBar(), ai.bar());
         editorPane.setTop(bars);
         writing.install(editorPane, bottom);
+        installTableDrop(editorPane.getCenter());
         buildOutline();
         editorSplit.getItems().add(editorPane);
         editorSplit.getStyleClass().add("sql-editor-split");
@@ -394,11 +407,7 @@ public final class SqlEditorTab extends Tab implements UnsavedTabs.Item, deer.cl
         app.sessions().addListener(sessionsListener);
         app.sessions().addTransactionListener(transactionListener);
         setOnCloseRequest(e -> {
-            if (asksBeforeClosing() && !UnsavedTabs.confirm(List.of(this))) {
-                e.consume();
-                return;
-            }
-            if (!app.sessions().releaseEditor(this)) {
+            if (!UnsavedTabs.confirmGrids(resultGridEdits()) || !mayCloseAfterGridEdits()) {
                 e.consume();
             }
         });
@@ -557,13 +566,17 @@ public final class SqlEditorTab extends Tab implements UnsavedTabs.Item, deer.cl
             }
 
             @Override
-            public Optional<List<String>> preparedCurrent() {
+            public Optional<List<String>> preparedCurrent(boolean assignLeadingVariables) {
                 Optional<List<SqlStatement>> statements = current();
                 if (statements.isEmpty() || statements.get().isEmpty()) {
                     return Optional.empty();
                 }
-                List<Prepared> prepared = prepare(asWritten(statements.get()));
-                return prepared.isEmpty() ? Optional.empty() : withParameters(prepared);
+                Preparation prepared = prepare(asWritten(statements.get()));
+                Optional<List<Substitution>> texts = withParameters(prepared.statements());
+                if (assignLeadingVariables && texts.isPresent()) {
+                    assign(prepared, 0);
+                }
+                return texts.map(sql -> sql.stream().map(Substitution::sql).toList()).filter(sql -> !sql.isEmpty());
             }
 
             @Override
@@ -609,6 +622,30 @@ public final class SqlEditorTab extends Tab implements UnsavedTabs.Item, deer.cl
         return t == null ? null : deer.client.app.ui.A11y.mainFocusable(t.getContent());
     }
 
+    /** @return lo zoom del testo in percentuale */
+    public int editorZoom() {
+        return writing.editorZoom().percent();
+    }
+
+    /** @return lo zoom dei risultati in percentuale */
+    public int resultsZoom() {
+        return writing.resultsZoom().percent();
+    }
+
+    /** Ripristina i due zoom salvati nella sessione. */
+    public void restoreZoom(int editorZoom, int resultsZoom) {
+        writing.editorZoom().set(editorZoom);
+        writing.resultsZoom().set(resultsZoom);
+    }
+
+    /** Applica le nuove dimensioni dei caratteri mantenendo lo zoom di ciascuna vista. */
+    public void refreshZoomSizes() {
+        if (writing.editorZoom().refreshSize()) {
+            writing.lens().invalidate();
+        }
+        writing.resultsZoom().refreshSize();
+    }
+
     public CodeArea code() {
         return code;
     }
@@ -625,15 +662,36 @@ public final class SqlEditorTab extends Tab implements UnsavedTabs.Item, deer.cl
         return profile().flatMap(p -> app.sessions().editorSession(this, p));
     }
 
-    /** La griglia principale dei risultati: per salvare e ripristinare l'ultimo risultato. */
+    /** La griglia principale dei risultati, dove si mostra anche il risultato ripristinato. */
     public ResultsView mainResults() {
         mountResults();
         return results.get();
     }
 
+    /** La griglia dell'ultimo risultato da conservare, o {@code null} se non ce n'è una. */
+    public ResultsView resultForSnapshot() {
+        if (lastShown != null) {
+            return lastShown;
+        }
+        return results.isBuilt() ? results.get() : null;
+    }
+
     /** Vero se la griglia principale c'è già: chi vuole solo guardarla non la costruisce. */
     public boolean hasMainResults() {
         return results.isBuilt();
+    }
+
+    /** La griglia della scheda dei risultati scelta, se mostra una griglia. */
+    public Optional<ResultsView> selectedResultGrid() {
+        Tab selected = bottom.getSelectionModel().getSelectedItem();
+        return selected != null && selected.getContent() instanceof ResultsView grid
+                ? Optional.of(grid) : Optional.empty();
+    }
+
+    /** Tutte le griglie aperte della scheda, comprese quelle dei risultati staccati. */
+    public java.util.stream.Stream<ResultsView> openedResultGrids() {
+        return bottom.getTabs().stream().map(extras.detachable()::contentOf)
+                .filter(ResultsView.class::isInstance).map(ResultsView.class::cast);
     }
 
     @Override
@@ -672,15 +730,27 @@ public final class SqlEditorTab extends Tab implements UnsavedTabs.Item, deer.cl
                 || !getProperties().containsKey(CONSOLE) && !text().isBlank());
     }
 
+    /** Rimangono da risolvere il testo dello script e la sua eventuale transazione. */
+    public boolean mayCloseAfterGridEdits() {
+        return (!asksBeforeClosing() || UnsavedTabs.confirm(List.of(this))) && app.sessions().releaseEditor(this);
+    }
+
+    /** Le griglie dei risultati, con il nome dello script da mostrare nella domanda. */
+    public java.util.stream.Stream<UnsavedTabs.GridEdits> resultGridEdits() {
+        return openedResultGrids().map(grid -> new UnsavedTabs.GridEdits(title(), grid, tabWindow()));
+    }
+
     @Override
     public boolean saveBeforeClosing() {
         if (saving.destination() == null && getTabPane() != null) {
             // Si vede di quale scheda il selettore chiede il file.
             getTabPane().getSelectionModel().select(this);
         }
-        javafx.stage.Window window = getTabPane() == null || getTabPane().getScene() == null ? null
-                : getTabPane().getScene().getWindow();
-        return UnsavedTabs.written(window, save(false), closingName()) && !unsaved();
+        return UnsavedTabs.written(tabWindow(), save(false), closingName()) && !unsaved();
+    }
+
+    private javafx.stage.Window tabWindow() {
+        return getTabPane() == null || getTabPane().getScene() == null ? null : getTabPane().getScene().getWindow();
     }
 
     /** Segna la scheda da salvare: il suo testo viene da una sessione, o da un salvataggio non ancora finito. */
@@ -697,6 +767,11 @@ public final class SqlEditorTab extends Tab implements UnsavedTabs.Item, deer.cl
         }
         catalog = null;
         resetSchemaChoices();
+    }
+
+    /** Che cosa fare a ogni modifica del testo, sul thread JavaFX: arriva a ogni tasto. */
+    public void setOnEdited(Runnable handler) {
+        onEdited = handler;
     }
 
     /**
@@ -737,6 +812,12 @@ public final class SqlEditorTab extends Tab implements UnsavedTabs.Item, deer.cl
             code.setUndoManager(org.fxmisc.richtext.util.UndoUtils.noOpUndoManager());
         }
         highlighter = new EditorHighlighter(code, app.background(), () -> updateBrackets(true));
+        code.multiPlainChanges().subscribe(changes -> {
+            if (endings != null && (load == null || !load.appending())) {
+                endings = endings.changed(changes, at -> code.offsetToPosition(at,
+                        org.fxmisc.richtext.model.TwoDimensional.Bias.Forward).getMajor());
+            }
+        });
         code.multiPlainChanges().successionEnds(Duration.ofMillis(120)).subscribe(ignore -> highlight());
         code.multiPlainChanges().successionEnds(Duration.ofMillis(400)).subscribe(ignore -> refreshOutline());
         area.setHistoryStep(this::stepHistory);
@@ -751,6 +832,7 @@ public final class SqlEditorTab extends Tab implements UnsavedTabs.Item, deer.cl
             }
             bracketEdits++;
             markDirty();
+            onEdited.run();
             clearError();
         });
         code.caretPositionProperty().addListener((o, a, b) -> updateBrackets(false));
@@ -860,7 +942,7 @@ public final class SqlEditorTab extends Tab implements UnsavedTabs.Item, deer.cl
 
     private static boolean match(String combination, KeyEvent e) {
         // Le scorciatoie cambiate dall'utente valgono anche qui (shell.Keymap).
-        return deer.client.app.shell.Keymap.matches(combination, e);
+        return Keymap.matches(combination, e);
     }
 
     private ContextMenu editorMenu() {
@@ -878,7 +960,7 @@ public final class SqlEditorTab extends Tab implements UnsavedTabs.Item, deer.cl
                 item("sqleditor.maximizeResults", "Shortcut+Shift+M", this::maximizeResults),
                 item("sqleditor.nextResultTab", "Shortcut+Alt+Right", this::nextResultTab),
                 item("sqleditor.toggleOutline", "Shortcut+Alt+O", this::toggleOutline));
-        return new ContextMenu(
+        ContextMenu menu = new ContextMenu(
                 item("editor.run", "Shortcut+Enter", this::runCurrent),
                 item("editor.runScript", "Shortcut+Shift+Enter", this::runScript),
                 runMenu,
@@ -912,12 +994,17 @@ public final class SqlEditorTab extends Tab implements UnsavedTabs.Item, deer.cl
                 item("editor.copy", "Shortcut+C", code::copy),
                 item("editor.paste", "Shortcut+V", code::paste),
                 item("editor.selectAll", "Shortcut+A", code::selectAll));
+        Runnable refreshShortcuts = () -> menuShortcuts.forEach(
+                (item, defaultKey) -> item.setAccelerator(Keymap.effectiveForDefault(defaultKey)));
+        refreshShortcuts.run();
+        menu.setOnShowing(e -> refreshShortcuts.run());
+        return menu;
     }
 
-    private static MenuItem item(String key, String accelerator, Runnable action) {
+    private MenuItem item(String key, String accelerator, Runnable action) {
         MenuItem item = new MenuItem(I18n.t(key));
         if (accelerator != null) {
-            item.setAccelerator(deer.client.app.shell.Keymap.effectiveForDefault(accelerator));
+            menuShortcuts.put(item, accelerator);
         }
         item.setOnAction(e -> action.run());
         return item;
@@ -1280,17 +1367,19 @@ public final class SqlEditorTab extends Tab implements UnsavedTabs.Item, deer.cl
         };
     }
 
-    private void markError(SqlStatement statement, String executed, String message) {
+    private void markError(SqlStatement statement, Substitution executed, String message) {
         int length = code.getLength();
         errorStart = Math.min(statement.start(), length);
         errorEnd = Math.min(Math.max(statement.end(), errorStart), length);
         errorAt = -1;
         errorAtEnd = -1;
         errorMessage = message;
-        if (executed.equals(statement.text())) {
-            ErrorLocator.locate(message, executed).ifPresent(at -> {
-                errorAt = Math.min(errorStart + LineEndings.editorOffset(executed, at.offset()), errorEnd);
-                errorAtEnd = Math.min(errorAt + at.length(), errorEnd);
+        String original = statement.text();
+        if (executed.changed() || executed.sql().equals(original)) {
+            ErrorLocator.locate(message, executed.sql(), flavor()).ifPresent(at -> {
+                Substitution.Range range = executed.originalRange(at.offset(), at.offset() + at.length());
+                errorAt = Math.min(errorStart + LineEndings.editorOffset(original, range.start()), errorEnd);
+                errorAtEnd = Math.min(errorStart + LineEndings.editorOffset(original, range.end()), errorEnd);
             });
         }
         errorLine = code.offsetToPosition(errorAt >= 0 ? errorAt : errorStart, TwoDimensional.Bias.Forward)
@@ -1377,6 +1466,39 @@ public final class SqlEditorTab extends Tab implements UnsavedTabs.Item, deer.cl
         return endings == null ? code.getText() : endings.restore(code.getText());
     }
 
+    private void installTableDrop(Node surface) {
+        // Il suggerimento «Esegui · Spiega» è sopra il testo, dentro la stessa superficie.
+        surface.setOnDragOver(e -> {
+            Point2D point = code.sceneToLocal(e.getSceneX(), e.getSceneY());
+            if (droppedTable(e.getDragboard(), point).isPresent()) {
+                e.acceptTransferModes(TransferMode.COPY);
+                e.consume();
+            }
+        });
+        surface.setOnDragDropped(e -> {
+            Point2D point = code.sceneToLocal(e.getSceneX(), e.getSceneY());
+            droppedTable(e.getDragboard(), point).ifPresent(name -> {
+                int at = code.hit(point.getX(), point.getY()).getInsertionIndex();
+                writing.multiCaret().clear();
+                code.moveTo(at);
+                paste(name);
+                code.requestFocus();
+                e.setDropCompleted(true);
+                e.consume();
+            });
+        });
+    }
+
+    private Optional<String> droppedTable(Dragboard board, Point2D point) {
+        if (!code.isEditable() || !code.getBoundsInLocal().contains(point)) {
+            return Optional.empty();
+        }
+        return profile().flatMap(current -> AiDrag.read(board).stream()
+                .filter(d -> d.profileId().equals(current.id()) && AiDrag.draggable(d.node()))
+                .findFirst()
+                .flatMap(d -> plugin().map(db -> db.qualified(d.node()))));
+    }
+
     /**
      * Ogni «Incolla» dell'editor: al posto della selezione, o di quelle di tutti i cursori. Il frammento
      * tiene i suoi a capo.
@@ -1386,7 +1508,7 @@ public final class SqlEditorTab extends Tab implements UnsavedTabs.Item, deer.cl
         writing.mirrorNow();
         MultiCaret multi = writing.multiCaret();
         if (multi.active()) {
-            List<String> inserts = MultiEdit.pasted(clip, multi.count());
+            List<String> inserts = MultiEdit.pasted(clip, multi.ranges().size());
             paste(clip, MultiEdit.apply(code.getText(), multi.ranges(), MultiEdit.Op.TYPE, inserts).changes(),
                     // Nell'area un a capo è un carattere solo: con «\r\n» i cursori finirebbero più avanti.
                     () -> multi.apply(MultiEdit.Op.TYPE,
@@ -1417,7 +1539,7 @@ public final class SqlEditorTab extends Tab implements UnsavedTabs.Item, deer.cl
 
     /** Annullando o ripetendo un incolla tornano anche gli a capo di allora. */
     private void stepHistory(boolean redo, Runnable step) {
-        changeEndings(pastes.step(code.getUndoManager(), redo, endings, code::getText, step));
+        changeEndings(pastes.step(code.getUndoManager(), redo, () -> endings, code::getText, step));
     }
 
     private void changeEndings(LineEndings now) {
@@ -1428,8 +1550,8 @@ public final class SqlEditorTab extends Tab implements UnsavedTabs.Item, deer.cl
         }
     }
 
-    /** La selezione con i suoi a capo, per gli appunti; {@code null} se sono quelli che l'area conserva. */
-    private String selectionAsWritten() {
+    /** La selezione con i suoi a capo; {@code null} se sono quelli che l'area conserva. */
+    String selectionAsWritten() {
         IndexRange selection = code.getSelection();
         if (endings == null || selection.getLength() == 0) {
             return null;
@@ -1463,7 +1585,6 @@ public final class SqlEditorTab extends Tab implements UnsavedTabs.Item, deer.cl
         if (p.map(x -> x.environment().isProtected()).orElse(false)) {
             root.getStyleClass().add("env-protected");
         }
-        simulation.refresh();
         if (catalog != null && (p.isEmpty() || !catalog.profile().id().equals(p.get().id()))) {
             catalog = null;
         }
@@ -1471,6 +1592,7 @@ public final class SqlEditorTab extends Tab implements UnsavedTabs.Item, deer.cl
             catalog = null;
             resetSchemaChoices();
         }
+        simulation.refresh();
         if (session.isPresent()) {
             // Con la connessione aperta il catalogo comincia a caricare: completamento,
             // suggerimenti e JOIN rispondono già alla prima richiesta.
@@ -2008,6 +2130,19 @@ public final class SqlEditorTab extends Tab implements UnsavedTabs.Item, deer.cl
 
     // ------------------------------------------------------------ pannello dei risultati
 
+    /** La posizione del divisore da conservare anche con i risultati nascosti o ingranditi. */
+    public double resultsDivider() {
+        return split.getDividers().isEmpty() ? savedDivider : split.getDividers().getFirst().getPosition();
+    }
+
+    /** Rimette la posizione salvata, se presente e valida. */
+    public void restoreResultsDivider(Double position) {
+        if (position != null && position >= 0 && position <= 1) {
+            savedDivider = position;
+            split.setDividerPositions(position);
+        }
+    }
+
     /** Nasconde o mostra il pannello dei risultati (Shortcut+Shift+R). */
     public void toggleResults() {
         if (resultsMaximized) {
@@ -2018,7 +2153,7 @@ public final class SqlEditorTab extends Tab implements UnsavedTabs.Item, deer.cl
             split.setDividerPositions(savedDivider);
             resultsHidden = false;
         } else {
-            savedDivider = split.getDividerPositions().length > 0 ? split.getDividerPositions()[0] : savedDivider;
+            savedDivider = resultsDivider();
             split.getItems().remove(resultsHolder);
             resultsHidden = true;
             code.requestFocus();
@@ -2038,7 +2173,7 @@ public final class SqlEditorTab extends Tab implements UnsavedTabs.Item, deer.cl
         if (resultsHidden) {
             resultsHidden = false;
         } else {
-            savedDivider = split.getDividerPositions().length > 0 ? split.getDividerPositions()[0] : savedDivider;
+            savedDivider = resultsDivider();
             split.getItems().remove(resultsHolder);
         }
         mountResults();
@@ -2115,36 +2250,27 @@ public final class SqlEditorTab extends Tab implements UnsavedTabs.Item, deer.cl
         }
     }
 
-    /** Esegue dall'istruzione del cursore fino alla fine dello script. */
+    /** Esegue dall'istruzione del cursore, o da quella dopo se la precedente è finita, fino alla fine dello script. */
     public void runFromCursor() {
         if (!mayRun()) {
             return;
         }
-        ScriptModel model = script.model();
-        Optional<SqlStatement> at = model.statementAt(code.getCaretPosition());
-        if (at.isEmpty()) {
+        List<SqlStatement> statements = script.model().from(code.getCaretPosition());
+        if (statements.isEmpty()) {
+            log("⊘ " + I18n.t("sqleditor.nothingFromCursor"));
+            bottom.getSelectionModel().select(outputTab);
             return;
         }
-        List<SqlStatement> statements = model.statements().stream().filter(s -> s.start() >= at.get().start())
-                .toList();
-        if (!statements.isEmpty()) {
-            execute(statements, Target.REPLACE);
-        }
+        execute(statements, Target.REPLACE);
     }
 
     /** Le istruzioni della selezione, o quella sotto il cursore. */
     private Optional<List<SqlStatement>> current() {
         String selected = code.getSelectedText();
         if (!selected.isBlank()) {
-            List<SqlStatement> statements = new SqlScriptSplitter(flavor()).split(selected);
             int offset = code.getSelection().getStart();
-            if (statements.size() > 1) {
-                return Optional.of(statements.stream().map(s -> new SqlStatement(s.text(), s.start() + offset,
-                        s.end() + offset)).toList());
-            }
-            int lead = selected.length() - selected.stripLeading().length();
-            String body = selected.strip();
-            return Optional.of(List.of(new SqlStatement(body, offset + lead, offset + lead + body.length())));
+            return Optional.of(new SqlScriptSplitter(flavor()).splitSelection(selected).stream()
+                    .map(s -> new SqlStatement(s.text(), s.start() + offset, s.end() + offset)).toList());
         }
         return script.model().statementAt(code.getCaretPosition()).map(List::of);
     }
@@ -2258,14 +2384,19 @@ public final class SqlEditorTab extends Tab implements UnsavedTabs.Item, deer.cl
     }
 
     /**
-     * Esegue i comandi del client ({@code @set}) e restituisce le istruzioni
+     * Legge i comandi del client ({@code @set}) e prepara le istruzioni
      * per il database, ognuna con i valori delle variabili definite fin lì.
      * Con un comando non valido non ne restituisce nessuna, a meno di «Continua in caso di
      * errore»: le istruzioni dopo userebbero il valore vecchio, o scriverebbero senza
      * l'estrazione che doveva precederle.
+     *
+     * <p>Le variabili si calcolano su una copia per chiedere tutti i parametri insieme.
+     * Nella scheda ogni assegnazione vale solo quando lo script la raggiunge.
      */
-    private List<Prepared> prepare(List<SqlStatement> statements) {
+    private Preparation prepare(List<SqlStatement> statements) {
         List<Prepared> out = new ArrayList<>();
+        ScriptVariables assigned = variables.copy();
+        Map<Integer, List<ScriptVariables.Assignment>> assignments = new HashMap<>();
         ScriptParameters parameters = new ScriptParameters(flavor());
         deer.client.app.sqleditor.ScriptCommands.ExportTarget export = null;
         boolean invalid = false;
@@ -2291,13 +2422,13 @@ public final class SqlEditorTab extends Tab implements UnsavedTabs.Item, deer.cl
                     invalid = true;
                 }
                 case ScriptVariables.Command c -> {
-                    var set = variables.apply(c.text());
-                    log(set.map(v -> "✓ @set " + v.name() + " = " + v.value())
-                            .orElseGet(() -> "✗ " + I18n.t("sqleditor.vars.invalid", c.text())));
+                    var set = assigned.apply(c.text());
+                    set.ifPresentOrElse(v -> assignments.computeIfAbsent(out.size(), i -> new ArrayList<>()).add(v),
+                            () -> log("✗ " + I18n.t("sqleditor.vars.invalid", c.text())));
                     invalid |= set.isEmpty();
                 }
                 case ScriptVariables.Sql s -> {
-                    out.add(new Prepared(s.statement(), parameters.prepare(s.statement().text(), variables), export));
+                    out.add(new Prepared(s.statement(), parameters.prepare(s.statement().text(), assigned), export));
                     export = null;
                 }
             }
@@ -2305,16 +2436,27 @@ public final class SqlEditorTab extends Tab implements UnsavedTabs.Item, deer.cl
         if (invalid && !extras.continueOnError()) {
             log("⊘ " + I18n.t("exec.cmd.stopped", I18n.t("exec.option.continueOnError")));
             bottom.getSelectionModel().select(outputTab);
-            return List.of();
+            return new Preparation(List.of(), Map.of());
         }
         if (export != null) {
             log("✗ " + I18n.t("exec.export.noStatement", export.file()));
         }
-        return out;
+        return new Preparation(out, assignments);
+    }
+
+    private void assign(List<ScriptVariables.Assignment> assignments) {
+        for (var assignment : assignments) {
+            variables.set(assignment.name(), assignment.value());
+            log("✓ @set " + assignment.name() + " = " + assignment.value());
+        }
+    }
+
+    private void assign(Preparation prepared, int position) {
+        assign(prepared.assignments().getOrDefault(position, List.of()));
     }
 
     /** Il testo da eseguire, con variabili e parametri sostituiti; vuoto se l'utente annulla. */
-    private Optional<List<String>> withParameters(List<Prepared> statements) {
+    private Optional<List<Substitution>> withParameters(List<Prepared> statements) {
         LinkedHashSet<String> names = new LinkedHashSet<>();
         for (Prepared s : statements) {
             names.addAll(s.parameters().names());
@@ -2329,7 +2471,7 @@ public final class SqlEditorTab extends Tab implements UnsavedTabs.Item, deer.cl
                 asked = values;
             }
         }
-        List<String> out = new ArrayList<>();
+        List<Substitution> out = new ArrayList<>();
         try {
             for (Prepared s : statements) {
                 out.add(s.parameters().substitute(asked));
@@ -2347,11 +2489,14 @@ public final class SqlEditorTab extends Tab implements UnsavedTabs.Item, deer.cl
         if (statements.isEmpty() || statements.get().isEmpty()) {
             return Optional.empty();
         }
-        List<Prepared> prepared = prepare(asWritten(statements.get()));
-        if (prepared.isEmpty()) {
+        Preparation prepared = prepare(asWritten(statements.get()));
+        if (prepared.statements().isEmpty()) {
+            assign(prepared, 0);
             return Optional.empty();
         }
-        return withParameters(List.of(prepared.getFirst())).map(List::getFirst);
+        Optional<List<Substitution>> texts = withParameters(List.of(prepared.statements().getFirst()));
+        texts.ifPresent(ignored -> assign(prepared, 0));
+        return texts.map(sql -> sql.getFirst().sql());
     }
 
     /** La cartella dello script, da cui partono i percorsi relativi di {@code @include} e {@code @export}. */
@@ -2366,9 +2511,18 @@ public final class SqlEditorTab extends Tab implements UnsavedTabs.Item, deer.cl
     }
 
     private void execute(List<SqlStatement> chosen, Target target) {
+        String text = code.getText();
+        try {
+            ScriptRunner.requireSupportedBatchSeparators(text, flavor(), chosen.getFirst().start(),
+                    chosen.getLast().end());
+        } catch (ExplainedArgumentException e) {
+            log("✗ " + Fx.message(e));
+            bottom.getSelectionModel().select(outputTab);
+            return;
+        }
         // I nomi dei risultati (-- @name) si leggono adesso, con il testo da cui vengono le istruzioni.
         List<SqlStatement> requested = asWritten(
-                deer.client.app.sqleditor.ResultNames.attach(chosen, code.getText()));
+                deer.client.app.sqleditor.ResultNames.attach(chosen, text));
         if (deer.client.app.sqleditor.ScriptCommands.hasIncludes(requested, flavor())) {
             executeAfterIncludes(requested, target);
         } else {
@@ -2448,15 +2602,18 @@ public final class SqlEditorTab extends Tab implements UnsavedTabs.Item, deer.cl
 
     private void executeStatements(List<SqlStatement> statements, Target target) {
         PerfTrace.mark(perfId, Phase.SPLIT);
-        List<Prepared> prepared = prepare(statements);
+        Preparation preparation = prepare(statements);
+        List<Prepared> prepared = preparation.statements();
         if (prepared.isEmpty()) {
+            assign(preparation, 0);
             bottom.getSelectionModel().select(outputTab);
             return;
         }
-        Optional<List<String>> texts = withParameters(prepared);
+        Optional<List<Substitution>> texts = withParameters(prepared);
         if (texts.isEmpty()) {
             return;
         }
+        assign(preparation, 0);
         PerfTrace.mark(perfId, Phase.VARIABLES);
         running.set(true);
         scriptCancelled = false;
@@ -2475,15 +2632,16 @@ public final class SqlEditorTab extends Tab implements UnsavedTabs.Item, deer.cl
             extraResults.clear();
         }
         extras.scriptStarted(prepared.size());
-        List<String> sqlTexts = new ArrayList<>(texts.get());
+        List<Substitution> sqlTexts = new ArrayList<>(texts.get());
         if (simulation.active()) {
             // In simulazione la sessione non si chiede nemmeno: tutto va al mondo simulato.
-            runSimulated(prepared, sqlTexts, 0, 0, target);
+            runSimulated(preparation, sqlTexts, 0, 0, target);
             return;
         }
+        extras.expect(prepared.stream().map(Prepared::statement).toList());
         Fx.on(session(), s -> {
             PerfTrace.mark(perfId, Phase.SESSION_READY);
-            runNext(s, prepared, sqlTexts, 0, 0, false, target);
+            runNext(s, preparation, sqlTexts, 0, 0, false, target);
         }, e -> {
             running.set(false);
             log("✗ " + Fx.message(e));
@@ -2504,14 +2662,25 @@ public final class SqlEditorTab extends Tab implements UnsavedTabs.Item, deer.cl
         }
     }
 
-    private void runNext(DatabaseSession session, List<Prepared> statements, List<String> texts, int index,
+    /** Applica i comandi raggiunti fra due SQL, oppure in coda, una volta sola. */
+    private boolean advanceScript(Preparation script, int index, boolean confirmed) {
+        if (!scriptCancelled && index > 0 && !confirmed) {
+            assign(script, index);
+        }
+        if (index < script.statements().size() && !scriptCancelled) {
+            return true;
+        }
+        runFinished(scriptCancelled);
+        return false;
+    }
+
+    private void runNext(DatabaseSession session, Preparation script, List<Substitution> texts, int index,
             int shown, boolean confirmed, Target target) {
-        if (index >= statements.size() || scriptCancelled) {
-            runFinished(scriptCancelled);
+        if (!advanceScript(script, index, confirmed)) {
             return;
         }
         if (confirmed) {
-            runChecked(session, statements, texts, index, shown, true, target);
+            runChecked(session, script, texts, index, shown, true, target);
             return;
         }
         if (index > 0) {
@@ -2519,28 +2688,32 @@ public final class SqlEditorTab extends Tab implements UnsavedTabs.Item, deer.cl
             startTrace();
         }
         // Prima di eseguire: le stime di righe toccate e di tabelle grandi, che possono chiedere conferma.
-        Fx.on(extras.beforeStatement(session, texts.get(index)), checked -> {
+        String sql = texts.get(index).sql();
+        Fx.on(extras.beforeStatement(session, sql), checked -> {
             if (checked.isEmpty()) {
-                log("⊘ " + I18n.t("editor.notExecuted") + ": " + firstLine(texts.get(index)));
-                extras.statementSkipped(statements.get(index).statement(), texts.get(index),
+                log("⊘ " + I18n.t("editor.notExecuted") + ": " + firstLine(sql));
+                extras.statementSkipped(script.statements().get(index).statement(), sql,
                         I18n.t("editor.notExecuted"));
                 runFinished(true);
                 return;
             }
-            texts.set(index, checked.get());
-            runChecked(session, statements, texts, index, shown, false, target);
-        }, e -> runChecked(session, statements, texts, index, shown, false, target));
+            if (!checked.get().equals(sql)) {
+                texts.set(index, Substitution.unchanged(checked.get()));
+            }
+            runChecked(session, script, texts, index, shown, false, target);
+        }, e -> runChecked(session, script, texts, index, shown, false, target));
     }
 
-    private void runChecked(DatabaseSession session, List<Prepared> statements, List<String> texts, int index,
+    private void runChecked(DatabaseSession session, Preparation script, List<Substitution> texts, int index,
             int shown, boolean confirmed, Target target) {
+        List<Prepared> statements = script.statements();
         Prepared prepared = statements.get(index);
         SqlStatement statement = prepared.statement();
-        String sql = texts.get(index);
+        String sql = texts.get(index).sql();
         if (!confirmed && session.commitsPending(sql)) {
             // Dice anche la connessione e l'ambiente: vale pure come conferma di un'istruzione che elimina.
             ask(SqlActionDialog.confirmRun(app, session.profile()) + "\n\n" + I18n.t("editor.commitsPending"),
-                    session, statements, texts, index, shown, target);
+                    session, script, texts, index, shown, target);
             return;
         }
         long trace = perfId;
@@ -2575,8 +2748,8 @@ public final class SqlEditorTab extends Tab implements UnsavedTabs.Item, deer.cl
                             + " ms");
                     extras.exportDone(statement, sql, n, ms, export.file().toString());
                     then(index + 1, statements.size(),
-                            () -> runNext(session, statements, texts, index + 1, shown, false, target));
-                }, error -> failed(session, statements, texts, index, shown, target, start, error));
+                            () -> runNext(session, script, texts, index + 1, shown, false, target));
+                }, error -> failed(session, script, texts, index, shown, target, start, error));
             }, error -> {
                 preparing = null;
                 exportAbandoned = null;
@@ -2585,7 +2758,7 @@ public final class SqlEditorTab extends Tab implements UnsavedTabs.Item, deer.cl
                     skipExport(opened, statement, sql);
                     return;
                 }
-                failed(session, statements, texts, index, shown, target, start, error);
+                failed(session, script, texts, index, shown, target, start, error);
             });
             return;
         }
@@ -2617,27 +2790,27 @@ public final class SqlEditorTab extends Tab implements UnsavedTabs.Item, deer.cl
                 }
             }
             int after = next;
-            then(index + 1, statements.size(), () -> runNext(session, statements, texts, index + 1, after, false,
+            then(index + 1, statements.size(), () -> runNext(session, script, texts, index + 1, after, false,
                     target));
         }, error -> {
             if (error instanceof ConfirmationRequiredException confirm) {
-                ask(Fx.message(confirm), session, statements, texts, index, shown, target);
+                ask(Fx.message(confirm), session, script, texts, index, shown, target);
                 return;
             }
-            failed(session, statements, texts, index, shown, target, start, error);
+            failed(session, script, texts, index, shown, target, start, error);
         });
     }
 
     /** Chiede conferma per l'istruzione: con un sì si esegue, con un no lo script si ferma lì. */
-    private void ask(String question, DatabaseSession session, List<Prepared> statements, List<String> texts,
+    private void ask(String question, DatabaseSession session, Preparation script, List<Substitution> texts,
             int index, int shown, Target target) {
-        String sql = texts.get(index);
+        String sql = texts.get(index).sql();
         progress.now();
         if (Fx.confirm(I18n.t("editor.confirm.title"), question + "\n\n" + sql)) {
-            runNext(session, statements, texts, index, shown, true, target);
+            runNext(session, script, texts, index, shown, true, target);
         } else {
             log("⊘ " + I18n.t("editor.notExecuted") + ": " + firstLine(sql));
-            extras.statementSkipped(statements.get(index).statement(), sql, I18n.t("editor.notExecuted"));
+            extras.statementSkipped(script.statements().get(index).statement(), sql, I18n.t("editor.notExecuted"));
             runFinished(true);
         }
     }
@@ -2668,9 +2841,13 @@ public final class SqlEditorTab extends Tab implements UnsavedTabs.Item, deer.cl
     /** La simulazione si è accesa o spenta: colore, segno nel titolo e banner della scheda. */
     private void simulationChanged() {
         boolean on = simulation != null && simulation.active();
-        root.getStyleClass().remove("simulation-on");
-        if (on) {
-            root.getStyleClass().add("simulation-on");
+        if (on != root.getStyleClass().contains("simulation-on")) {
+            if (on) {
+                root.getStyleClass().add("simulation-on");
+            } else {
+                root.getStyleClass().remove("simulation-on");
+            }
+            writing.analyse();
         }
         EditorTabMarks.apply(this, root, profile());
     }
@@ -2686,14 +2863,15 @@ public final class SqlEditorTab extends Tab implements UnsavedTabs.Item, deer.cl
      * vanno nella stessa griglia, segnati come simulati; la cronologia li
      * scrive con {@code -- [simulato]} davanti.
      */
-    private void runSimulated(List<Prepared> statements, List<String> texts, int index, int shown, Target target) {
-        if (index >= statements.size() || scriptCancelled) {
-            runFinished(scriptCancelled);
+    private void runSimulated(Preparation script, List<Substitution> texts, int index, int shown, Target target) {
+        if (!advanceScript(script, index, false)) {
             return;
         }
+        List<Prepared> statements = script.statements();
         Prepared prepared = statements.get(index);
         SqlStatement statement = prepared.statement();
-        String sql = texts.get(index);
+        Substitution executed = texts.get(index);
+        String sql = executed.sql();
         if (prepared.export() != null) {
             log("⊘ " + I18n.t("simulation.noExport") + ": " + firstLine(sql));
             runFinished(true);
@@ -2748,19 +2926,17 @@ public final class SqlEditorTab extends Tab implements UnsavedTabs.Item, deer.cl
                 }
             }
             then(index + 1, statements.size(),
-                    () -> runSimulated(statements, texts, index + 1, shown + (rows ? 1 : 0), target));
+                    () -> runSimulated(script, texts, index + 1, shown + (rows ? 1 : 0), target));
         }, error -> {
             long ms = (System.nanoTime() - start) / 1_000_000;
             String message = Fx.message(error);
             recordSimulated(p, sql, ms, false, message, -1);
             log("✗ " + firstLine(sql) + "\n   " + message);
-            markError(statement, sql, message);
+            markError(statement, executed, message);
             if (needsSimulationSetup(error)) {
                 ai.setupNeeded(message, () -> deer.client.app.simulation.SimulationDialog.show(app));
             }
-            if (extras.continueOnError() && index + 1 < statements.size() && !scriptCancelled) {
-                then(index + 1, statements.size(),
-                        () -> runSimulated(statements, texts, index + 1, shown, target));
+            if (continueAfterError(script, index + 1, () -> runSimulated(script, texts, index + 1, shown, target))) {
                 return;
             }
             bottom.getSelectionModel().select(outputTab);
@@ -2816,24 +2992,36 @@ public final class SqlEditorTab extends Tab implements UnsavedTabs.Item, deer.cl
     }
 
     /** Un'istruzione è fallita: si ferma lo script, o con «continua in caso di errore» si va avanti. */
-    private void failed(DatabaseSession session, List<Prepared> statements, List<String> texts, int index,
+    private void failed(DatabaseSession session, Preparation script, List<Substitution> texts, int index,
             int shown, Target target, long start, Throwable error) {
-        SqlStatement statement = statements.get(index).statement();
-        String sql = texts.get(index);
+        SqlStatement statement = script.statements().get(index).statement();
+        Substitution executed = texts.get(index);
+        String sql = executed.sql();
         long ms = (System.nanoTime() - start) / 1_000_000;
         deer.client.app.readonly.ReadOnlyNotice.noticeIf(error);
         record(session, sql, ms, false, Fx.message(error), -1);
         log("✗ " + firstLine(sql) + "\n   " + Fx.message(error));
         extras.statementFailed(statement, sql, Fx.message(error), ms);
-        progressError = () -> markError(statement, sql, Fx.message(error));
+        progressError = () -> markError(statement, executed, Fx.message(error));
         progress.request();
-        if (extras.continueOnError() && index + 1 < statements.size() && !scriptCancelled) {
-            then(index + 1, statements.size(),
-                    () -> runNext(session, statements, texts, index + 1, shown, false, target));
+        if (continueAfterError(script, index + 1, () -> runNext(session, script, texts, index + 1, shown, false,
+                target))) {
             return;
         }
         bottom.getSelectionModel().select(outputTab);
         runFinished(false);
+    }
+
+    private boolean continueAfterError(Preparation script, int next, Runnable continuation) {
+        if (!extras.continueOnError() || scriptCancelled) {
+            return false;
+        }
+        if (next == script.statements().size()) {
+            assign(script, next);
+            return false;
+        }
+        Platform.runLater(continuation);
+        return true;
     }
 
     /** Fine dell'esecuzione, riuscita, fermata o fallita. */
@@ -3006,6 +3194,7 @@ public final class SqlEditorTab extends Tab implements UnsavedTabs.Item, deer.cl
                 view.readingDropped();
             } else {
                 showRows(view, done.session(), rows);
+                lastShown = view;
                 view.goBackTo(before, key);
             }
             refreshState();
@@ -3278,7 +3467,7 @@ public final class SqlEditorTab extends Tab implements UnsavedTabs.Item, deer.cl
         return status.getText();
     }
 
-    /** Il piano di esecuzione dell'istruzione corrente; con {@code analyze} la esegue davvero (e annulla). */
+    /** Il piano dell'istruzione corrente, con esecuzione se il motore la supporta. */
     public void explain(boolean analyze) {
         if (busy()) {
             return;
@@ -3287,8 +3476,16 @@ public final class SqlEditorTab extends Tab implements UnsavedTabs.Item, deer.cl
         if (statements.isEmpty() || statements.get().isEmpty()) {
             return;
         }
-        if (analyze && !Fx.confirm(I18n.t("editor.explainAnalyze"), I18n.t("editor.explainAnalyzeWarning"))) {
-            return;
+        if (analyze) {
+            String statement = statements.get().getFirst().text();
+            if (plugin().filter(p -> p.explain(statement, true).equals(p.explain(statement, false))).isPresent()) {
+                log("⊘ " + I18n.t("editor.explainAnalyzeUnavailable", I18n.t("editor.explain")));
+                bottom.getSelectionModel().select(outputTab);
+                return;
+            }
+            if (!Fx.confirm(I18n.t("editor.explainAnalyze"), I18n.t("editor.explainAnalyzeWarning"))) {
+                return;
+            }
         }
         Optional<String> prepared = currentPrepared();
         if (prepared.isEmpty()) {
@@ -3540,7 +3737,7 @@ public final class SqlEditorTab extends Tab implements UnsavedTabs.Item, deer.cl
     }
 
     private static String firstLine(String sql) {
-        return deer.client.app.ui.OneLine.of(sql, 101);
+        return deer.client.app.ui.OneLine.sql(sql, 101);
     }
 
     // ------------------------------------------------------------ file
@@ -3781,6 +3978,16 @@ public final class SqlEditorTab extends Tab implements UnsavedTabs.Item, deer.cl
     /** Inserisce il testo al cursore, per la cronologia e il navigator. */
     public void insert(String text) {
         code.insertText(code.getCaretPosition(), text);
+        code.requestFocus();
+    }
+
+    /**
+     * Rimette un'istruzione della cronologia, che è scritta senza il suo punto e virgola: resta
+     * un'istruzione a sé, e il cursore va sotto.
+     */
+    public void insertExecuted(String sql) {
+        deer.client.app.ai.GeneratedSql.apply(code, code.getCaretPosition(),
+                deer.client.sql.StatementInsertion.terminated(sql.strip(), flavor()), flavor());
         code.requestFocus();
     }
 

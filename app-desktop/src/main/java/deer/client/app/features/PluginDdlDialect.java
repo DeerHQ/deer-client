@@ -1,6 +1,7 @@
 package deer.client.app.features;
 
 import deer.client.app.AppContext;
+import deer.client.app.I18n;
 import deer.client.core.ConnectionProfile;
 import deer.client.db.ColumnDef;
 import deer.client.db.DatabasePlugin;
@@ -10,6 +11,8 @@ import deer.client.db.MetaKind;
 import deer.client.db.MetaNode;
 import deer.client.db.SqlComment;
 import deer.client.db.TableInfo;
+import deer.client.sql.SqlLexer;
+import deer.client.sql.TokenType;
 import java.sql.Types;
 import java.util.ArrayList;
 import java.util.Collection;
@@ -20,9 +23,8 @@ import java.util.List;
  * plugin ({@link DatabasePlugin#addColumnSql}, {@link DatabasePlugin#alterColumnSql}
  * e gli altri), che conoscono la sintassi e i limiti del motore. Dove il
  * motore non sa fare una modifica, il plugin risponde con un commento che lo
- * spiega, e il commento resta nello script. I commenti di tabelle e colonne
- * si scrivono come vuole il motore, e se il plugin non lo dice come in
- * {@link GenericDdlDialect}.
+ * spiega, e il commento resta nello script. Per i commenti di tabelle e
+ * colonne, il progettista aggiunge l'avviso se il plugin restituisce vuoto.
  */
 public final class PluginDdlDialect extends GenericDdlDialect {
     private final DatabasePlugin plugin;
@@ -70,6 +72,11 @@ public final class PluginDdlDialect extends GenericDdlDialect {
     @Override
     public List<String> dropTable(TableRef table) {
         return split(plugin.dropTableSql(node(table)));
+    }
+
+    @Override
+    public boolean dropTableAppliesDeleteActions() {
+        return plugin.dropTableAppliesDeleteActions();
     }
 
     /** Come «Rinomina» nel navigator: la tabella resta nel suo catalogo e nel suo schema. */
@@ -126,7 +133,12 @@ public final class PluginDdlDialect extends GenericDdlDialect {
 
     @Override
     public List<String> dropPrimaryKey(TableRef table) {
-        return split(plugin.dropPrimaryKeySql(node(table), null));
+        return dropPrimaryKey(table, null);
+    }
+
+    @Override
+    public List<String> dropPrimaryKey(TableRef table, String constraintName) {
+        return split(plugin.dropPrimaryKeySql(node(table), constraintName));
     }
 
     @Override
@@ -178,13 +190,18 @@ public final class PluginDdlDialect extends GenericDdlDialect {
 
     @Override
     public List<String> tableComment(TableRef table, String comment) {
-        return plugin.commentSql(node(table), comment).map(List::of).orElseGet(() -> super.tableComment(table, comment));
+        return plugin.commentSql(node(table), comment).map(List::of)
+                .orElseGet(() -> unsupportedComment(qualified(table)));
     }
 
     @Override
     public List<String> columnComment(TableRef table, String column, String comment) {
         return plugin.columnCommentSql(node(table), column, comment).map(List::of)
-                .orElseGet(() -> super.columnComment(table, column, comment));
+                .orElseGet(() -> unsupportedComment(qualified(table) + "." + quote(column)));
+    }
+
+    private static List<String> unsupportedComment(String object) {
+        return List.of(SqlComment.text(I18n.t("features.ddl.unsupportedComment", object)));
     }
 
     private static MetaNode node(TableRef t) {
@@ -197,8 +214,9 @@ public final class PluginDdlDialect extends GenericDdlDialect {
     }
 
     /** La colonna del progettista come la vede il motore; il tipo arriva già completo di lunghezza. */
-    static ColumnDef column(ColumnSpec c, int ordinal) {
-        return new ColumnDef(c.name(), c.fullType(), Types.OTHER, 0, 0, !c.notNull() && !c.primaryKey(),
+    private ColumnDef column(ColumnSpec c, int ordinal) {
+        boolean nullable = !c.notNull() && (!c.primaryKey() || plugin.nullablePrimaryKeys());
+        return new ColumnDef(c.name(), c.fullType(), Types.OTHER, 0, 0, nullable,
                 c.defaultValue().isBlank() ? null : c.defaultValue(), c.autoIncrement(), c.comment(), ordinal,
                 c.generated(), c.generation());
     }
@@ -213,33 +231,32 @@ public final class PluginDdlDialect extends GenericDdlDialect {
     }
 
     /**
-     * Le istruzioni del plugin, chiuse da {@code ;} e una per riga (anche su
-     * più righe), diventano l'elenco senza {@code ;} che chiede {@link DdlDialect}.
+     * Divide le istruzioni sui punti e virgola del dialetto e conserva il
+     * testo tra i token, comprese le righe vuote nei valori testuali.
      */
-    static List<String> split(String sql) {
+    List<String> split(String sql) {
         List<String> out = new ArrayList<>();
-        StringBuilder current = new StringBuilder();
-        for (String line : sql.split("\n")) {
-            String trimmed = line.strip();
-            if (trimmed.isEmpty()) {
+        SqlLexer.Cursor token = new SqlLexer(plugin.flavor()).cursor(sql, 0);
+        int start = -1;
+        while (token.next()) {
+            if (token.type() == TokenType.WHITESPACE) {
                 continue;
             }
-            if (current.isEmpty() && trimmed.startsWith("--")) {
-                out.add(trimmed);
-                continue;
-            }
-            if (!current.isEmpty()) {
-                current.append('\n');
-            }
-            current.append(line.stripTrailing());
-            if (trimmed.endsWith(";")) {
-                String st = current.toString();
-                out.add(st.substring(0, st.length() - 1).stripTrailing());
-                current.setLength(0);
+            if (token.type() == TokenType.SEMICOLON) {
+                if (start >= 0) {
+                    out.add(sql.substring(start, token.start()).stripTrailing());
+                    start = -1;
+                }
+            } else if (start < 0) {
+                if (token.type() == TokenType.COMMENT && sql.startsWith("--", token.start())) {
+                    out.add(sql.substring(token.start(), token.end()).stripTrailing());
+                } else {
+                    start = token.start();
+                }
             }
         }
-        if (!current.isEmpty()) {
-            out.add(current.toString());
+        if (start >= 0) {
+            out.add(sql.substring(start).stripTrailing());
         }
         return out;
     }

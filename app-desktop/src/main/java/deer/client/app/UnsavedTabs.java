@@ -1,10 +1,12 @@
 package deer.client.app;
 
+import deer.client.app.editor.ResultsView;
 import deer.client.app.ui.A11y;
 import java.util.List;
 import java.util.Optional;
 import java.util.concurrent.CompletableFuture;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 import javafx.scene.control.Alert;
 import javafx.scene.control.ButtonBar;
 import javafx.scene.control.ButtonType;
@@ -30,7 +32,30 @@ public final class UnsavedTabs {
         boolean saveBeforeClosing();
     }
 
+    /** Le modifiche in una griglia che si sta per chiudere. */
+    public record GridEdits(String closingName, ResultsView grid, Window owner) implements Item {
+        @Override
+        public boolean asksBeforeClosing() {
+            return grid.hasChanges();
+        }
+
+        @Override
+        public boolean saveBeforeClosing() {
+            return written(owner, grid.saveChanges(), closingName);
+        }
+    }
+
     private UnsavedTabs() {}
+
+    /** Chiede delle modifiche alle griglie o avvisa che c'è un salvataggio in corso. */
+    public static boolean confirmGrids(Stream<GridEdits> grids) {
+        List<GridEdits> open = grids.toList();
+        if (open.stream().anyMatch(edits -> edits.grid().isSaving())) {
+            Fx.info(I18n.t("data.savingTitle"), I18n.t("data.savingText"));
+            return false;
+        }
+        return confirm(open.stream().filter(GridEdits::asksBeforeClosing).toList());
+    }
 
     /**
      * Chiede che cosa fare delle modifiche e, con «Salva», le scrive.

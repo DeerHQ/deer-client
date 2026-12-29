@@ -1,8 +1,10 @@
 package deer.client.app.grid;
 
 import deer.client.db.ExactValues;
-import java.util.List;
+import deer.client.engine.ValueFormatter;
 import java.math.BigDecimal;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
@@ -11,6 +13,8 @@ import java.time.OffsetDateTime;
 import java.time.ZoneId;
 import java.time.ZoneOffset;
 import java.time.format.DateTimeParseException;
+import java.util.HexFormat;
+import java.util.List;
 import java.util.Objects;
 import java.util.regex.Pattern;
 import java.util.stream.Stream;
@@ -154,14 +158,30 @@ public final class AnalysisValues {
     /**
      * Il testo che identifica un valore in un gruppo: i numeri uguali danno lo
      * stesso testo ({@code 1} e {@code 1.0}), {@code NULL} resta distinto
-     * dalla parola «null».
+     * dalla parola «null», e un binario vale per tutti i byte letti, non per i
+     * soli che la griglia mostra.
      */
     public static String identity(Object v) {
         if (v == null) {
             return "\u0000null";
         }
+        if (v instanceof ValueFormatter.Binary b) {
+            return "b:" + b.length() + ":" + digest(b.head());
+        }
+        if (v instanceof byte[] b) {
+            return "b:" + b.length + ":" + digest(b);
+        }
         BigDecimal n = v instanceof Number ? GridValues.number(v) : null;
         return n != null ? "n:" + n.stripTrailingZeros().toPlainString() : "t:" + GridValues.text(v);
+    }
+
+    /** L'impronta dei byte: tenerli in esadecimale per ogni riga costerebbe il doppio del valore. */
+    private static String digest(byte[] bytes) {
+        try {
+            return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(bytes));
+        } catch (NoSuchAlgorithmException e) {
+            throw new IllegalStateException(e);
+        }
     }
 
     /** Le celle di una chiave di gruppo: il gruppo dei NULL si chiama come nelle altre analisi. */

@@ -8,9 +8,10 @@ import java.util.random.RandomGenerator;
 
 /**
  * Genera stringhe che rispettano un'espressione regolare semplice. Capisce:
- * caratteri letterali e con escape, {@code .}, le classi {@code \d \w \s} e
- * {@code [a-z0-9_]} (anche negate con {@code ^}, su caratteri ASCII
- * stampabili), i gruppi {@code ( )} con le alternative {@code |}, e i
+ * caratteri letterali e con escape, {@code .}, le classi {@code \d \w \s},
+ * i loro complementi {@code \D \W \S} e le classi come {@code [a-z0-9_]}.
+ * I complementi e le classi negate si limitano all'ASCII stampabile.
+ * Capisce inoltre i gruppi {@code ( )} con le alternative {@code |} e i
  * quantificatori {@code ? * + {n} {n,} {n,m}}; quelli senza limite
  * arrivano al più a {@link #UNBOUNDED} ripetizioni. Le ancore {@code ^} e
  * {@code $} si ignorano. Il resto (riferimenti all'indietro, lookahead) è un errore.
@@ -143,11 +144,11 @@ public final class RegexGenerator {
                 throw new ExplainedArgumentException(Explanation.of(MockProblem.REGEX_TRAILING_BACKSLASH));
             }
             char c = s.charAt(pos++);
+            String shorthand = classShorthand(c);
+            if (shorthand != null) {
+                return new CharSet(shorthand);
+            }
             return switch (c) {
-                case 'd' -> new CharSet("0123456789");
-                case 'w' -> new CharSet(WORD);
-                case 's' -> new CharSet(" ");
-                case 'D', 'W', 'S' -> new CharSet(negate(c == 'D' ? "0123456789" : c == 'W' ? WORD : " "));
                 case 'n' -> new Literal('\n');
                 case 't' -> new Literal('\t');
                 default -> {
@@ -171,12 +172,8 @@ public final class RegexGenerator {
                 char c = s.charAt(pos++);
                 if (c == '\\' && pos < s.length()) {
                     char e = s.charAt(pos++);
-                    switch (e) {
-                        case 'd' -> chars.append("0123456789");
-                        case 'w' -> chars.append(WORD);
-                        case 's' -> chars.append(' ');
-                        default -> chars.append(e);
-                    }
+                    String shorthand = classShorthand(e);
+                    chars.append(shorthand == null ? Character.toString(e) : shorthand);
                     continue;
                 }
                 if (pos + 1 < s.length() && s.charAt(pos) == '-' && s.charAt(pos + 1) != ']') {
@@ -262,7 +259,20 @@ public final class RegexGenerator {
         }
     }
 
-    private static final String WORD = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_";
+    private static final String DIGITS = "0123456789";
+    private static final String WORD = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ" + DIGITS + "_";
+
+    private static String classShorthand(char c) {
+        return switch (c) {
+            case 'd' -> DIGITS;
+            case 'w' -> WORD;
+            case 's' -> " ";
+            case 'D' -> negate(DIGITS);
+            case 'W' -> negate(WORD);
+            case 'S' -> negate(" ");
+            default -> null;
+        };
+    }
 
     private static String printable() {
         StringBuilder sb = new StringBuilder();

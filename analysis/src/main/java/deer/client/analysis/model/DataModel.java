@@ -30,8 +30,9 @@ import java.util.function.UnaryOperator;
 public record DataModel(int format, String name, List<Entity> entities, List<Relationship> relationships,
         List<Note> notes) {
 
-    /** La versione del formato scritta da questa versione di Deer Client. */
+    /** La versione dei modelli senza informazioni sulla generazione delle colonne. */
     public static final int FORMAT = 1;
+    static final int GENERATION_FORMAT = 2;
 
     /** Normalizza: liste mai nulle, nome mai nullo. */
     public DataModel {
@@ -132,7 +133,9 @@ public record DataModel(int format, String name, List<Entity> entities, List<Rel
     public DataModel canonical() {
         Comparator<String> byName = Comparator.comparing((String s) -> s.toLowerCase(Locale.ROOT))
                 .thenComparing(Comparator.naturalOrder());
-        return new DataModel(format, name,
+        int fileFormat = entities.stream().flatMap(e -> e.attributes().stream()).anyMatch(a -> a.generation() != null)
+                ? Math.max(format, GENERATION_FORMAT) : format;
+        return new DataModel(fileFormat, name,
                 entities.stream().sorted(Comparator.comparing(Entity::name, byName)).toList(),
                 relationships.stream().sorted(Comparator.comparing(Relationship::name, byName)).toList(),
                 notes.stream().sorted(Comparator.comparing(Note::id)).toList());
@@ -197,22 +200,29 @@ public record DataModel(int format, String name, List<Entity> entities, List<Rel
      *
      * @param name nome
      * @param type tipo astratto, scritto come {@link LogicalType#toString()}
-     * @param required vero se il valore è obbligatorio ({@code NOT NULL});
-     *     gli attributi della chiave primaria lo sono sempre
+     * @param required vero se il valore è obbligatorio ({@code NOT NULL})
      * @param defaultValue espressione SQL del valore predefinito, vuota se non c'è
      * @param comment descrizione, che diventa il commento della colonna
+     * @param nullablePrimaryKey la colonna è stata importata in una chiave primaria senza {@code NOT NULL}
+     * @param generation generazione della colonna importata, o {@code null}
      */
     @JsonInclude(JsonInclude.Include.NON_EMPTY)
-    @JsonPropertyOrder({"name", "type", "required", "default", "comment"})
+    @JsonPropertyOrder({"name", "type", "required", "default", "comment", "nullablePrimaryKey", "generation"})
     public record Attribute(String name, String type, @JsonInclude(JsonInclude.Include.NON_DEFAULT) boolean required,
-            @JsonProperty("default") String defaultValue, String comment) {
+            @JsonProperty("default") String defaultValue, String comment,
+            @JsonInclude(JsonInclude.Include.NON_DEFAULT) boolean nullablePrimaryKey, Generation generation) {
 
         /** Normalizza i testi; il tipo si riscrive nella forma canonica se si legge. */
         public Attribute {
             name = name == null ? "" : name.strip();
             type = type == null ? "" : canonicalType(type);
-            defaultValue = defaultValue == null ? "" : defaultValue.strip();
+            defaultValue = generation != null || defaultValue == null ? "" : defaultValue.strip();
             comment = comment == null ? "" : comment;
+        }
+
+        /** Un attributo con un predefinito ordinario. */
+        public Attribute(String name, String type, boolean required, String defaultValue, String comment) {
+            this(name, type, required, defaultValue, comment, false, null);
         }
 
         /** Un attributo con nome e tipo. */
@@ -231,7 +241,7 @@ public record DataModel(int format, String name, List<Entity> entities, List<Rel
 
         /** Lo stesso attributo con un altro nome. */
         public Attribute named(String newName) {
-            return new Attribute(newName, type, required, defaultValue, comment);
+            return new Attribute(newName, type, required, defaultValue, comment, nullablePrimaryKey, generation);
         }
 
         private static String canonicalType(String text) {
@@ -239,6 +249,17 @@ public record DataModel(int format, String name, List<Entity> entities, List<Rel
                 return LogicalType.parse(text).toString();
             } catch (IllegalArgumentException e) {
                 return text.strip();
+            }
+        }
+    }
+
+    /** La generazione della colonna come la descrive il plugin di origine. */
+    @JsonPropertyOrder({"driverId", "clause", "autoIncrement", "computed"})
+    public record Generation(String driverId, String clause, boolean autoIncrement, boolean computed) {
+        /** Controlla che il dialetto e la clausola siano presenti. */
+        public Generation {
+            if (driverId == null || driverId.isBlank() || clause == null || clause.isBlank()) {
+                throw new IllegalArgumentException("La generazione di una colonna richiede il driver e la clausola");
             }
         }
     }

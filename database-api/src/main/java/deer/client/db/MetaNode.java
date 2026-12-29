@@ -79,4 +79,13 @@ public record MetaNode(MetaKind kind, String name, String catalog, String schema
     public String qualifiedName() {
         return schema == null || schema.isEmpty() ? name : schema + "." + name;
     }
+
+    /**
+     * Come {@link #qualifiedName()}, ma uno schema con un punto nel nome è tra virgolette: {@code "A.B".C} e
+     * {@code A.B.C} sono due oggetti, e così hanno due nomi. Non è SQL.
+     */
+    public String distinctName() {
+        return schema == null || schema.indexOf('.') < 0 && schema.indexOf('"') < 0 ? qualifiedName()
+                : '"' + schema.replace("\"", "\"\"") + "\"." + name;
+    }
 }

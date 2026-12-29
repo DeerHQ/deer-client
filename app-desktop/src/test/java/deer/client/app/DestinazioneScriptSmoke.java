@@ -25,6 +25,8 @@ import java.sql.SQLException;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.TimeUnit;
 import java.util.function.Predicate;
 import javafx.application.Platform;
 import javafx.scene.Node;
@@ -161,12 +163,14 @@ final class DestinazioneScriptSmoke {
         nothing(view, "opzione cambiata");
 
         // Il confronto parte per B e la destinazione diventa A prima dell'esito.
-        fx(() -> {
-            view.compare();
-            view.setTarget(a, "UFFICIO");
-            return null;
-        });
-        ready(view, a, "UFFICIO");
+        try (LetturaFerma _ = new LetturaFerma(b)) {
+            fx(() -> {
+                view.compare();
+                view.setTarget(a, "UFFICIO");
+                return null;
+            });
+            ready(view, a, "UFFICIO");
+        }
         ProvaFile.sleep(0.5);
         nothing(view, "destinazione cambiata durante il confronto");
     }
@@ -244,11 +248,14 @@ final class DestinazioneScriptSmoke {
         });
 
         // Il confronto parte per B e la connessione diventa A prima dell'esito.
-        var late = fx(() -> {
-            var running = window.compare();
-            window.choose(a);
-            return running;
-        });
+        CompletableFuture<?> late;
+        try (LetturaFerma _ = new LetturaFerma(b)) {
+            late = fx(() -> {
+                var running = window.compare();
+                window.choose(a);
+                return running;
+            });
+        }
         prova.check(await(late::isDone) && late.isCompletedExceptionally(), "modello: l'esito vecchio è arrivato");
         noScript(window, "connessione cambiata durante il confronto");
 
@@ -480,6 +487,28 @@ final class DestinazioneScriptSmoke {
                 names.add(rs.getString(1));
             }
             return names;
+        }
+    }
+
+    /**
+     * Finché è aperta, i metadati di una connessione non si leggono. Una lettura finita prima che la prova cambi
+     * scelta darebbe subito un esito giusto: succede quando il computer ferma per un attimo il thread JavaFX.
+     */
+    private final class LetturaFerma implements AutoCloseable {
+        private final CompletableFuture<Void> free = new CompletableFuture<>();
+
+        LetturaFerma(ConnectionProfile profile) throws Exception {
+            CompletableFuture<Void> started = new CompletableFuture<>();
+            app.sessions().session(profile.id()).orElseThrow().metadata().read(connection -> {
+                started.complete(null);
+                return free.join();
+            });
+            started.get(30, TimeUnit.SECONDS);
+        }
+
+        @Override
+        public void close() {
+            free.complete(null);
         }
     }
 }

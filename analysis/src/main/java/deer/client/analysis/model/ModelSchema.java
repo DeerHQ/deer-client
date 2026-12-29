@@ -33,8 +33,9 @@ import java.util.Set;
  * riportate agli stessi tipi. Non conosce nessun motore: tutto ciò che
  * cambia da un database all'altro lo dice il plugin.
  *
- * <p>Regole fisse: gli attributi della chiave primaria sono obbligatori; un
- * vincolo di unicità diventa un indice unico; una relazione {@code 1:1}
+ * <p>Gli attributi della chiave primaria sono obbligatori, salvo quelli importati
+ * senza {@code NOT NULL} dove il motore lo ammette. Un vincolo di unicità diventa
+ * un indice unico; una relazione {@code 1:1}
  * aggiunge un indice unico sulla chiave esterna se non c'è già; una relazione
  * {@code N:M} diventa una tabella di collegamento con le chiavi primarie delle
  * due entità.
@@ -74,9 +75,17 @@ public final class ModelSchema {
         List<ColumnDef> columns = new ArrayList<>();
         for (int i = 0; i < e.attributes().size(); i++) {
             Attribute a = e.attributes().get(i);
-            boolean required = a.required() || e.inPrimaryKey(a.name());
+            boolean nullableKey = a.nullablePrimaryKey() && plugin.nullablePrimaryKeys();
+            boolean required = a.required() || e.inPrimaryKey(a.name()) && !nullableKey;
+            DataModel.Generation generation = a.generation();
+            if (generation != null && (!plugin.modelsColumnGeneration() || !generation.driverId().equals(plugin.id()))) {
+                throw new ExplainedArgumentException(
+                        Explanation.of(ModelProblem.GENERATION_OTHER_ENGINE, e.name(), a.name(), plugin.displayName()));
+            }
             columns.add(new ColumnDef(a.name(), plugin.columnTypeOf(a.logicalType()), Types.OTHER, 0, 0, !required,
-                    a.defaultValue().isEmpty() ? null : a.defaultValue(), false, a.comment(), i + 1));
+                    a.defaultValue().isEmpty() ? null : a.defaultValue(), generation != null && generation.autoIncrement(),
+                    a.comment(), i + 1, generation != null && generation.computed(),
+                    generation == null ? "" : generation.clause()));
         }
         List<String> pk = e.primaryKey().stream().map(p -> attributeName(e, p)).toList();
         List<ForeignKeyDef> fks = new ArrayList<>();
@@ -159,16 +168,19 @@ public final class ModelSchema {
      * Il DDL che crea il modello da zero, nel dialetto del plugin: un
      * {@code CREATE TABLE} per tabella con le sue chiavi esterne, i padri
      * prima dei figli, poi indici e commenti. Le chiavi esterne di un ciclo
-     * di tabelle si aggiungono dopo con {@code ALTER TABLE}, dove il motore
-     * lo permette (altrimenti resta un commento che lo spiega). Ciò che il motore
-     * non sa rappresentare ({@link #limits}) è un commento accanto alla tabella.
+     * restano nel {@code CREATE TABLE} se il motore accetta riferimenti a
+     * tabelle ancora da creare. Negli altri casi si aggiungono dopo con
+     * {@code ALTER TABLE}, dove il motore lo permette. Ciò che il motore
+     * non sa rappresentare ({@link #limits}) è indicato nei commenti.
      */
     public static String ddl(DataModel model, DatabasePlugin plugin, String catalog, String schema) {
+        List<TableInfo> tables = tables(model, plugin, catalog, schema);
         StringBuilder out = new StringBuilder();
         out.append(SqlComment.of(ModelNote.HEADER, model.name().isEmpty() ? ModelNote.UNNAMED : model.name(),
                 plugin.displayName())).append('\n');
         plugin.createTableCaveat().ifPresent(c -> out.append(SqlComment.of(c)).append('\n'));
-        out.append(createScript(tables(model, plugin, catalog, schema), plugin));
+        typeLimits(model, plugin).forEach(limit -> out.append(SqlComment.of(limit)).append('\n'));
+        out.append(createScript(tables, plugin));
         return out.toString();
     }
 
@@ -177,7 +189,21 @@ public final class ModelSchema {
      * proporre l'esecuzione, perché senza quei vincoli il database accetta dati che il modello vieta.
      */
     public static List<Explanation> limits(DataModel model, DatabasePlugin plugin) {
-        return tables(model, plugin, null, null).stream().flatMap(t -> plugin.unsupportedIn(t).stream()).toList();
+        List<TableInfo> tables = tables(model, plugin, null, null);
+        List<Explanation> limits = new ArrayList<>(typeLimits(model, plugin));
+        tables.forEach(table -> limits.addAll(plugin.unsupportedIn(table)));
+        return List.copyOf(limits);
+    }
+
+    /** I limiti dei tipi del modello che il motore perde, anche se le tabelle sono già allineate. */
+    public static List<Explanation> typeLimits(DataModel model, DatabasePlugin plugin) {
+        List<Explanation> limits = new ArrayList<>();
+        for (Entity entity : model.entities()) {
+            for (Attribute attribute : entity.attributes()) {
+                plugin.modelTypeLimit(attribute.logicalType(), entity.name(), attribute.name()).ifPresent(limits::add);
+            }
+        }
+        return List.copyOf(limits);
     }
 
     /**
@@ -218,12 +244,13 @@ public final class ModelSchema {
         StringBuilder out = new StringBuilder();
         List<String> later = new ArrayList<>();
         Set<String> done = new HashSet<>();
+        boolean referencesMissingTables = plugin.referencesMissingTables();
         for (TableInfo t : ordered) {
             String self = lower(t.table().name());
             List<ForeignKeyDef> now = new ArrayList<>();
             for (ForeignKeyDef fk : t.foreignKeys()) {
                 String ref = lower(fk.refTable());
-                if (!byName.containsKey(ref) || done.contains(ref) || ref.equals(self)) {
+                if (referencesMissingTables || !byName.containsKey(ref) || done.contains(ref) || ref.equals(self)) {
                     now.add(fk);
                 } else {
                     later.add(plugin.addForeignKeySql(t.table(), fk));
@@ -250,10 +277,9 @@ public final class ModelSchema {
      * astratto; una chiave esterna senza nome, o con un nome diverso ma la
      * stessa struttura, prende il nome della relazione del modello. Un
      * predefinito che il motore ha solo riscritto prende il testo del modello
-     * ({@link DatabasePlugin#sameDefault}). La
-     * generazione automatica dei valori non conta, perché il modello non la
-     * descrive, e nemmeno gli indici che il modello non sa descrivere: restano
-     * come sono.
+     * ({@link DatabasePlugin#sameDefault}). Si confronta la generazione dichiarata dal modello
+     * e si ignorano gli indici che il modello non sa descrivere. Un indice non univoco a servizio
+     * di un vincolo conta solo se il modello lo dichiara come indice.
      *
      * @param database le tabelle lette dal database, con gli indici
      * @param model le tabelle del modello per lo stesso plugin
@@ -271,16 +297,25 @@ public final class ModelSchema {
             for (ColumnDef c : db.columns()) {
                 ColumnDef mc = m == null ? null : m.columns().stream()
                         .filter(x -> x.name().equalsIgnoreCase(c.name())).findFirst().orElse(null);
+                boolean generation = mc != null && !mc.generation().isEmpty();
+                String defaultValue = generation && !c.generation().isEmpty() ? null
+                        : mc != null && plugin.sameDefault(c, mc.defaultValue()) ? mc.defaultValue() : c.defaultValue();
                 columns.add(new ColumnDef(c.name(), alignedType(c, mc, plugin), Types.OTHER, 0, 0, c.nullable(),
-                        mc != null && plugin.sameDefault(c, mc.defaultValue()) ? mc.defaultValue() : c.defaultValue(),
-                        false, c.comment(), c.ordinal()));
+                        defaultValue, generation && c.autoIncrement(), c.comment(), c.ordinal(),
+                        generation && c.generated(), generation ? c.generation() : ""));
             }
             List<ForeignKeyDef> fks = db.foreignKeys().stream().map(fk -> m == null ? fk : alignedKey(fk, m))
                     .toList();
             out.add(new TableInfo(db.table(), columns, db.primaryKey(), fks, db.indexes().stream()
-                    .filter(i -> describes(db, i)).map(i -> i.withDetail(null)).toList(), db.comment()));
+                    .filter(i -> describes(db, i))
+                    .filter(i -> !i.constraint() || i.unique() || declaresIndex(m, i.name()))
+                    .map(i -> i.withDetail(null)).toList(), db.comment()));
         }
         return out;
+    }
+
+    private static boolean declaresIndex(TableInfo model, String name) {
+        return model != null && model.indexes().stream().anyMatch(i -> i.name().equalsIgnoreCase(name));
     }
 
     /**

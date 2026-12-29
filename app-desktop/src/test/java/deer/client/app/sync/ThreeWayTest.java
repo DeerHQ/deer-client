@@ -3,6 +3,8 @@ package deer.client.app.sync;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
 import deer.client.app.Settings;
+import deer.client.app.sqleditor.ExecutionPreferences;
+import deer.client.app.sqleditor.WritingPreferences;
 import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
@@ -29,6 +31,17 @@ class ThreeWayTest {
         assertEquals(List.of(new Item("c", 3), new Item("a", 10), new Item("d", 4)), ThreeWay.list(
                 List.of(new Item("a", 1)), List.of(new Item("d", 4), new Item("a", 10)),
                 List.of(new Item("c", 3), new Item("a", 7)), Item::key));
+    }
+
+    @Test
+    void ancheEsecuzioneEScritturaTengonoCioCheLUtenteHaCambiatoIntanto() {
+        assertEquals(new ExecutionPreferences(5, 100_000, 567, 10, true), ProfileReload.merged(
+                ExecutionPreferences.defaults(), new ExecutionPreferences(5, 100_000, 1000, 10, true),
+                new ExecutionPreferences(9, 100_000, 567, 10, true)));
+        var before = WritingPreferences.defaults();
+        assertEquals(new WritingPreferences(true, false, List.of(), "both", true, true, "single"),
+                ProfileReload.merged(before, new WritingPreferences(true, false, List.of(), "both", false, true,
+                        "single"), new WritingPreferences(true, true, List.of(), "both", true, true, "single")));
     }
 
     @Test

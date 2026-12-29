@@ -219,13 +219,17 @@ public final class FavoritesUi {
      * @param tab l'editor
      */
     static void saveFromEditor(AppContext app, SqlEditorTab tab) {
-        String selected = tab.code().getSelectedText();
-        String sql = selected.isBlank() ? tab.code().getText().strip() : selected.strip();
+        String selected = tab.selectionAsWritten();
+        if (selected == null) {
+            selected = tab.code().getSelectedText();
+        }
+        String sql = (selected.isBlank() ? tab.text() : selected).strip();
         if (sql.isEmpty()) {
             return;
         }
-        edit(new Favorite(null, "", "", sql, tab.profile().map(ConnectionProfile::id).orElse(null)),
-                tab.profile().isPresent()).ifPresent(f -> change(app, store -> store.put(f)));
+        String connectionId = tab.profile().map(ConnectionProfile::id).orElse(null);
+        edit(new Favorite(null, "", "", sql, connectionId), connectionId)
+                .ifPresent(f -> change(app, store -> store.put(f)));
     }
 
     /** L'elenco della finestra, com'è quando arriva la lettura. */
@@ -242,21 +246,23 @@ public final class FavoritesUi {
      * Il modulo di una preferita: nome, descrizione, testo e se vale per tutte le connessioni.
      *
      * @param base i valori di partenza
-     * @param canBeLocal vero se c'è una connessione a cui legarla
+     * @param localConnectionId connessione a cui legarla se si toglie la spunta, o {@code null} se manca
      * @return la preferita scritta, vuota se si è annullato
      */
-    static Optional<Favorite> edit(Favorite base, boolean canBeLocal) {
+    static Optional<Favorite> edit(Favorite base, String localConnectionId) {
         Dialog<Favorite> dialog = new Dialog<>();
         dialog.initOwner(Fx.owner());
         dialog.setTitle(I18n.t("favorites.edit.title"));
         TextField name = A11y.name(new TextField(base.name()), I18n.t("favorites.edit.name"));
         TextField description = A11y.name(new TextField(base.description()), I18n.t("favorites.edit.description"));
-        TextArea sql = A11y.name(new TextArea(base.sql()), I18n.t("favorites.edit.sql"));
+        LineEndings endings = LineEndings.of(base.sql());
+        String shown = base.sql().replace("\r\n", "\n").replace('\r', '\n');
+        TextArea sql = A11y.name(new TextArea(shown), I18n.t("favorites.edit.sql"));
         sql.setPrefRowCount(8);
         sql.getStyleClass().add("output");
         CheckBox global = new CheckBox(I18n.t("favorites.edit.global"));
-        global.setSelected(base.global() || !canBeLocal);
-        global.setDisable(!canBeLocal && base.global());
+        global.setSelected(base.global());
+        global.setDisable(localConnectionId == null);
         Label hint = new Label(I18n.t("favorites.edit.hint"));
         hint.setWrapText(true);
         hint.getStyleClass().add("tool-status");
@@ -272,9 +278,9 @@ public final class FavoritesUi {
         dialog.getDialogPane().getStyleClass().add("favorite-dialog");
         dialog.getDialogPane().lookupButton(ButtonType.OK).disableProperty()
                 .bind(name.textProperty().isEmpty().or(sql.textProperty().isEmpty()));
-        String connection = base.connectionId();
         dialog.setResultConverter(b -> b == ButtonType.OK ? new Favorite(base.id(), name.getText(),
-                description.getText(), sql.getText(), global.isSelected() ? null : connection) : null);
+                description.getText(), endings == null ? sql.getText() : endings.restore(sql.getText()),
+                global.isSelected() ? null : localConnectionId) : null);
         ExecutionStyles.style(dialog);
         javafx.application.Platform.runLater(name::requestFocus);
         return dialog.showAndWait();
@@ -323,14 +329,9 @@ public final class FavoritesUi {
         });
         editButton.setOnAction(e -> {
             Favorite f = list.getSelectionModel().getSelectedItem();
-            boolean local = !f.global() || profile.get().isPresent();
-            Favorite base = f.global() ? new Favorite(f.id(), f.name(), f.description(), f.sql(),
-                    profile.get().map(ConnectionProfile::id).orElse(null)) : f;
-            if (f.global()) {
-                // Resta per tutte finché non si toglie la spunta.
-                base = new Favorite(base.id(), base.name(), base.description(), base.sql(), null);
-            }
-            edit(base, local).ifPresent(x -> refillAfter(change(app, store -> store.put(x)), app, list));
+            String localConnectionId = f.global() ? profile.get().map(ConnectionProfile::id).orElse(null)
+                    : f.connectionId();
+            edit(f, localConnectionId).ifPresent(x -> refillAfter(change(app, store -> store.put(x)), app, list));
         });
         deleteButton.setOnAction(e -> {
             Favorite f = list.getSelectionModel().getSelectedItem();

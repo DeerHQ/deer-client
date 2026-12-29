@@ -53,15 +53,16 @@ public record QualityRun(String id, String ruleSet, String connectionId, String 
     }
 
     /**
-     * L'esito di una regola nell'ultima esecuzione del suo insieme. Vuoto se quell'esecuzione è di un'altra
-     * connessione o ha controllato un'altra versione della regola: id e nome si possono riusare.
+     * L'ultimo controllo della regola nello stesso insieme e sulla stessa connessione. L'esito vale se il
+     * controllo riguarda la definizione attuale: id e nome si possono riusare.
      *
      * @param runs le esecuzioni, dalla più recente
      */
     public static Optional<Result> lastOutcome(List<QualityRun> runs, QualityRuleSet set, QualityRule rule) {
         return runs.stream().filter(r -> set.name().equals(r.ruleSet()) && set.connectionId().equals(r.connectionId()))
-                .findFirst().flatMap(run -> run.results().stream().filter(x -> rule.id().equals(x.ruleId())
-                        && rule.definition().equals(x.definition())).findFirst());
+                .flatMap(run -> run.results().stream())
+                .filter(result -> rule.id().equals(result.ruleId()))
+                .findFirst().filter(result -> rule.definition().equals(result.definition()));
     }
 
     /** L'esito complessivo: errore se una regola non si è potuta controllare, poi violata, poi a posto. */

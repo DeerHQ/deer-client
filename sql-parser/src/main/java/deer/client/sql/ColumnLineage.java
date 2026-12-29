@@ -2,6 +2,7 @@ package deer.client.sql;
 
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.IdentityHashMap;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -27,9 +28,10 @@ import org.antlr.v4.runtime.tree.TerminalNode;
  *   <li>una query da sola: le colonne lette dal contenitore, cioè lo script o la procedura.
  * </ul>
  *
- * <p>Le colonne di {@code WHERE}, {@code JOIN}, {@code GROUP BY} e
- * {@code HAVING} non danno un valore ma decidono le righe: sono archi
- * {@link Use#FILTER} verso l'oggetto intero. Nei blocchi procedurali si
+ * <p>Le colonne di {@code WHERE}, {@code JOIN}, {@code GROUP BY},
+ * {@code HAVING} e, quando c'è un limite, {@code ORDER BY} non danno un
+ * valore ma decidono le righe: sono archi {@link Use#FILTER} verso l'oggetto
+ * intero. Nei blocchi procedurali si
  * seguono anche le variabili riempite con {@code SELECT ... INTO}, con
  * un'assegnazione o con un cursore; l'SQL dinamico non si legge.
  *
@@ -66,9 +68,10 @@ public final class ColumnLineage {
             return column.isEmpty();
         }
 
+        /** Le maiuscole della colonna contano: in una tabella possono esserci {@code prezzo} e {@code "Prezzo"}. */
         String key() {
             return (schema == null ? "" : schema.toLowerCase(Locale.ROOT)) + "\u0000" + object.toLowerCase(Locale.ROOT)
-                    + "\u0000" + column.toLowerCase(Locale.ROOT);
+                    + "\u0000" + column;
         }
     }
 
@@ -142,7 +145,7 @@ public final class ColumnLineage {
         if (script == null || script.isBlank()) {
             return new Result(List.of(), List.of());
         }
-        Reader reader = new Reader(analyzer(flavor), script, catalog == null ? Catalog.NONE : catalog, container);
+        Reader reader = new Reader(analyzer(flavor), flavor, script, catalog == null ? Catalog.NONE : catalog, container);
         return reader.read();
     }
 
@@ -162,6 +165,8 @@ public final class ColumnLineage {
     private static final class Out {
         final String name;
         final Set<Column> values = new LinkedHashSet<>();
+        /** Vero se un join con {@code USING} o {@code NATURAL} ne ha fatta una sola da due. */
+        boolean merged;
 
         Out(String name) {
             this.name = name;
@@ -174,10 +179,21 @@ public final class ColumnLineage {
         final Set<Column> filters = new LinkedHashSet<>();
         /** Le tabelle prese con {@code *} di cui non si conoscono le colonne. */
         final List<Source> open = new ArrayList<>();
+        /** Per una SELECT, le sorgenti che vede anche il suo {@code ORDER BY}. */
+        List<Source> sources = List.of();
+        /** Vero se di ogni gruppo di righe resta la prima, come con {@code DISTINCT ON}. */
+        boolean firstOfGroup;
 
-        Out column(String name) {
+        Out column(String... spellings) {
+            for (String name : spellings) {
+                for (Out o : columns) {
+                    if (name.equals(o.name)) {
+                        return o;
+                    }
+                }
+            }
             for (Out o : columns) {
-                if (o.name != null && o.name.equalsIgnoreCase(name)) {
+                if (o.name != null && o.name.equalsIgnoreCase(spellings[0])) {
                     return o;
                 }
             }
@@ -222,21 +238,34 @@ public final class ColumnLineage {
     private static final class Reader {
         private final AntlrSqlAnalyzer a;
         private final GrammarFacts grammar;
+        private final SqlFlavor flavor;
         private final String script;
         private final Catalog catalog;
         private final Container container;
         private final Map<String, List<String>> created = new HashMap<>();
         private final Map<String, Edge> edges = new LinkedHashMap<>();
+        /** Le sorgenti nate da ogni nodo del FROM, per rileggere i join dopo averle trovate. */
+        private final Map<ParserRuleContext, Source> placed = new IdentityHashMap<>();
+        private final boolean mergedStaysInPlace;
+        /** Come si è scritta la prima volta ogni colonna di una tabella di cui non si conoscono le colonne. */
+        private final Map<String, String> spelled = new HashMap<>();
         private final List<SqlSyntaxError> errors = new ArrayList<>();
         private Set<String> locals = Set.of();
         private Map<String, Set<Column>> variables = new HashMap<>();
+        /** Ciò che ogni variabile può aver preso nel ciclo o nel blocco che si sta leggendo, o {@code null} fuori. */
+        private Map<String, Set<Column>> written;
+        /** Falso in un pezzo di PL/pgSQL che sta in un ramo: ciò che la variabile aveva prima può restare. */
+        private boolean always = true;
         private Map<String, Relation> cursors = new HashMap<>();
         private final List<Source> rows = new ArrayList<>();
         private boolean containerDefined;
         private int pieceOffset;
 
-        Reader(AntlrSqlAnalyzer analyzer, String script, Catalog catalog, Container container) {
+        Reader(AntlrSqlAnalyzer analyzer, SqlFlavor flavor, String script, Catalog catalog, Container container) {
             this.a = analyzer;
+            // SQLite lascia la colonna di USING dov'è a sinistra; lo standard la porta davanti a tutte.
+            this.mergedStaysInPlace = SqlFlavor.SQLITE.name().equals(flavor.name());
+            this.flavor = flavor;
             this.grammar = new GrammarFacts(analyzer);
             this.script = script;
             this.catalog = catalog;
@@ -244,23 +273,16 @@ public final class ColumnLineage {
         }
 
         Result read() {
-            grammar.pieces(script, (text, offset, outerLocals, top) -> {
-                if (top) {
-                    variables = new HashMap<>();
-                    cursors = new HashMap<>();
-                    rows.clear();
+            grammar.pieces(script, new GrammarFacts.PieceSink() {
+                @Override
+                public void accept(String text, int offset, Set<String> outerLocals, boolean top) {
+                    accept(text, offset, outerLocals, top, true);
                 }
-                try {
-                    ParserRuleContext tree = grammar.parse(text, offset, errors);
-                    Set<String> names = new TreeSet<>(String.CASE_INSENSITIVE_ORDER);
-                    names.addAll(outerLocals);
-                    grammar.locals(tree, names);
-                    locals = names;
-                    pieceOffset = offset;
-                    walk(tree);
-                } catch (RuntimeException e) {
-                    // Un'istruzione che non si riesce a leggere non ferma le altre.
-                    errors.add(new SqlSyntaxError(offset, String.valueOf(e.getMessage())));
+
+                @Override
+                public void accept(String text, int offset, Set<String> outerLocals, boolean top, boolean certain) {
+                    always = certain;
+                    piece(text, offset, outerLocals, top);
                 }
             });
             // Se una colonna dà già il valore, dire che fa anche da condizione non aggiunge niente.
@@ -274,12 +296,34 @@ public final class ColumnLineage {
             return new Result(out, errors);
         }
 
+        private void piece(String text, int offset, Set<String> outerLocals, boolean top) {
+            if (top) {
+                variables = new HashMap<>();
+                cursors = new HashMap<>();
+                rows.clear();
+            }
+            written = null;
+            try {
+                ParserRuleContext tree = grammar.parse(text, offset, errors);
+                Set<String> names = new TreeSet<>(String.CASE_INSENSITIVE_ORDER);
+                names.addAll(outerLocals);
+                grammar.locals(tree, names);
+                locals = names;
+                pieceOffset = offset;
+                walk(tree);
+            } catch (RuntimeException e) {
+                // Un'istruzione che non si riesce a leggere non ferma le altre.
+                errors.add(new SqlSyntaxError(offset, String.valueOf(e.getMessage())));
+            }
+        }
+
         // --- Istruzioni ---------------------------------------------------------------------------
 
         private void walk(ParserRuleContext node) {
             switch (a.rule(node)) {
                 case "createView" -> createView(node);
                 case "createTable" -> createTable(node);
+                case "sqliteTrigger" -> sqliteTrigger(node);
                 case "insertStatement" -> insert(node, Map.of());
                 case "updateStatement" -> update(node, Map.of());
                 case "deleteStatement" -> delete(node, Map.of());
@@ -291,7 +335,7 @@ public final class ColumnLineage {
                     if (query != null && !name.isEmpty()) {
                         cursors.put(lower(name.getFirst()), query(query, Map.of(), List.of()));
                     } else {
-                        assign(name, a.child(node, "expr"));
+                        assign(name, a.child(node, "expr"), true);
                         children(node);
                     }
                 }
@@ -305,11 +349,16 @@ public final class ColumnLineage {
                     cursors = outerCursors;
                 }
                 case "loopStatement" -> loop(node);
+                case "ifStatement" -> branches(node, false);
+                // Un CASE senza ELSE in cui nessun ramo va bene è un errore: non si va avanti.
+                case "caseStatement" -> branches(node, true);
+                case "proceduralBody" -> body(node);
                 case "assignmentStatement" -> {
                     ParserRuleContext target = a.child(node, "qualifiedName");
                     List<ParserRuleContext> exprs = a.children(node, "expr");
                     if (target != null && !exprs.isEmpty()) {
-                        assign(a.names(target), exprs.getLast());
+                        // v(i) := ... cambia un elemento: gli altri tengono ciò che avevano.
+                        assign(a.names(target), exprs.getLast(), !hasTokenChild(a, node, "LPAREN"));
                     }
                 }
                 case "proceduralStatementBody" -> {
@@ -328,6 +377,30 @@ public final class ColumnLineage {
                 if (node.getChild(i) instanceof ParserRuleContext c) {
                     walk(c);
                 }
+            }
+        }
+
+        private void sqliteTrigger(ParserRuleContext node) {
+            List<String> target = a.names(a.child(node, "tableName"));
+            ParserRuleContext event = a.child(node, "triggerEvent");
+            if (target.isEmpty() || event == null) {
+                children(node);
+                return;
+            }
+            String schema = schema(target);
+            String table = target.getLast();
+            List<String> columns = columnsOf(schema, table);
+            int outerRows = rows.size();
+            if (!hasTokenChild(a, event, "DELETE")) {
+                rows.add(new Source(schema, table, "NEW", null, columns));
+            }
+            if (!hasTokenChild(a, event, "INSERT")) {
+                rows.add(new Source(schema, table, "OLD", null, columns));
+            }
+            try {
+                children(node);
+            } finally {
+                rows.subList(outerRows, rows.size()).clear();
             }
         }
 
@@ -351,9 +424,18 @@ public final class ColumnLineage {
                     rows.add(row);
                 }
             }
-            for (ParserRuleContext c : a.children(node, "proceduralStatement")) {
-                walk(c);
-            }
+            // Il ciclo può non girare, fermarsi a metà o ricominciare: a ogni giro una variabile può avere ciò
+            // che aveva prima o ciò che il ciclo le ha dato. Si rilegge finché non si aggiunge più niente.
+            Map<String, Set<Column>> before = variables;
+            Map<String, Set<Column>> start;
+            Map<String, Set<Column>> end = before;
+            do {
+                start = end;
+                variables = new HashMap<>(start);
+                end = new HashMap<>(start);
+                join(end, during(() -> a.children(node, "proceduralStatement").forEach(this::walk)));
+            } while (!end.equals(start));
+            variables = end;
             if (row != null) {
                 rows.remove(row);
             }
@@ -379,19 +461,113 @@ public final class ColumnLineage {
                 }
                 Set<Column> origins = targets.size() == 1 && relation.columns.size() != 1 ? relation.allValues()
                         : i < relation.columns.size() ? relation.columns.get(i).values : Set.of();
-                variables.computeIfAbsent(lower(name.getFirst()), k -> new LinkedHashSet<>()).addAll(origins);
+                write(name.getFirst(), origins, true);
             }
         }
 
-        private void assign(List<String> name, ParserRuleContext expr) {
+        /**
+         * Una variabile prende un valore: le origini di prima non contano più, se tutta la variabile cambia.
+         *
+         * @param whole falso se ne cambia solo una parte
+         */
+        private void write(String name, Set<Column> origins, boolean whole) {
+            Set<Column> now = new LinkedHashSet<>();
+            if (!whole || !always) {
+                now.addAll(variables.getOrDefault(lower(name), Set.of()));
+            }
+            now.addAll(origins);
+            variables.put(lower(name), now);
+            if (written != null) {
+                join(written, Map.of(lower(name), now));
+            }
+        }
+
+        /** Aggiunge a {@code into} le origini di {@code from}: la variabile può averle prese da una strada o dall'altra. */
+        private static void join(Map<String, Set<Column>> into, Map<String, Set<Column>> from) {
+            from.forEach((name, origins) -> into.merge(name, origins, (one, other) -> {
+                Set<Column> both = new LinkedHashSet<>(one);
+                both.addAll(other);
+                return both;
+            }));
+        }
+
+        /** Tutto ciò che le variabili prendono mentre si legge un pezzo, anche se poi viene sostituito. */
+        private Map<String, Set<Column>> during(Runnable reading) {
+            Map<String, Set<Column>> outer = written;
+            Map<String, Set<Column>> mine = new HashMap<>();
+            written = mine;
+            try {
+                reading.run();
+            } finally {
+                written = outer;
+            }
+            if (outer != null) {
+                join(outer, mine);
+            }
+            return mine;
+        }
+
+        /**
+         * {@code IF} e {@code CASE}: ogni ramo parte da ciò che c'era prima, e dopo vale ciò che ha lasciato uno
+         * qualunque di loro.
+         *
+         * @param exhaustive vero se un ramo si esegue sempre
+         */
+        private void branches(ParserRuleContext node, boolean exhaustive) {
+            Map<String, Set<Column>> before = variables;
+            Map<String, Set<Column>> after = new HashMap<>();
+            boolean inside = false;
+            boolean certain = exhaustive;
+            for (int i = 0; i < node.getChildCount(); i++) {
+                ParseTree child = node.getChild(i);
+                if (child instanceof ParserRuleContext c) {
+                    walk(c);
+                } else if (child instanceof TerminalNode t) {
+                    String token = a.vocabulary.getSymbolicName(t.getSymbol().getType());
+                    if ("THEN".equals(token) || "ELSE".equals(token)) {
+                        if (inside) {
+                            join(after, variables);
+                        }
+                        variables = new HashMap<>(before);
+                        inside = true;
+                        certain |= "ELSE".equals(token);
+                    }
+                }
+            }
+            if (inside) {
+                join(after, variables);
+            }
+            if (!certain) {
+                join(after, before);
+            }
+            variables = after;
+        }
+
+        /** Un blocco: chi gestisce un'eccezione trova le variabili come le ha lasciate l'istruzione che si è fermata. */
+        private void body(ParserRuleContext node) {
+            List<ParserRuleContext> handlers = a.children(node, "exceptionHandler");
+            if (handlers.isEmpty()) {
+                children(node);
+                return;
+            }
+            Map<String, Set<Column>> start = new HashMap<>(variables);
+            join(start, during(() -> a.children(node, "proceduralStatement").forEach(this::walk)));
+            Map<String, Set<Column>> after = new HashMap<>(variables);
+            for (ParserRuleContext handler : handlers) {
+                variables = new HashMap<>(start);
+                children(handler);
+                join(after, variables);
+            }
+            variables = after;
+        }
+
+        private void assign(List<String> name, ParserRuleContext expr, boolean whole) {
             if (name.size() != 1 || expr == null) {
                 return;
             }
             Set<Column> values = new LinkedHashSet<>();
             expression(expr, List.of(), Map.of(), values, values);
-            if (!values.isEmpty()) {
-                variables.computeIfAbsent(lower(name.getFirst()), k -> new LinkedHashSet<>()).addAll(values);
-            }
+            write(name.getFirst(), values, whole);
         }
 
         private void createView(ParserRuleContext node) {
@@ -495,7 +671,10 @@ public final class ColumnLineage {
             List<String> columns = new ArrayList<>();
             ParserRuleContext list = a.child(node, "insertColumns");
             if (list != null) {
-                a.children(list, "columnName").forEach(n -> columns.addAll(a.names(n)));
+                Source target = new Source(schema, table, null, null, columnsOf(schema, table));
+                for (ParserRuleContext n : a.children(list, "columnName")) {
+                    a.names(n).forEach(c -> columns.add(canonical(target, c, quoted(n))));
+                }
             } else {
                 columns.addAll(columnsOf(schema, table));
             }
@@ -576,7 +755,7 @@ public final class ColumnLineage {
                 if (parts.isEmpty()) {
                     continue;
                 }
-                Column to = new Column(target.schema, target.name, canonical(target, parts.getLast()));
+                Column to = new Column(target.schema, target.name, canonical(target, parts.getLast(), quoted(refs.get(i))));
                 for (Column from : byPosition.isEmpty() ? all : byPosition.get(i)) {
                     emit(from, to, Use.VALUE, line);
                 }
@@ -643,7 +822,9 @@ public final class ColumnLineage {
                     List<String> columns = new ArrayList<>();
                     ParserRuleContext list = a.child(operation, "insertColumns");
                     if (list != null) {
-                        a.children(list, "columnName").forEach(n -> columns.addAll(a.names(n)));
+                        for (ParserRuleContext n : a.children(list, "columnName")) {
+                            a.names(n).forEach(c -> columns.add(canonical(target, c, quoted(n))));
+                        }
                     } else {
                         columns.addAll(target.known);
                     }
@@ -651,7 +832,7 @@ public final class ColumnLineage {
                     for (int i = 0; i < Math.min(columns.size(), items.size()); i++) {
                         Set<Column> values = new LinkedHashSet<>();
                         expression(items.get(i), scopes, env, values, filters);
-                        Column to = new Column(target.schema, target.name, canonical(target, columns.get(i)));
+                        Column to = new Column(target.schema, target.name, columns.get(i));
                         values.forEach(v -> emit(v, to, Use.VALUE, line));
                     }
                 }
@@ -680,13 +861,27 @@ public final class ColumnLineage {
             if (expression == null) {
                 return result;
             }
+            List<ParserRuleContext> operators = a.children(expression, "setOperator");
             boolean first = true;
+            boolean excluded = false;
+            Relation only = null;
+            int next = 0;
             for (ParserRuleContext term : a.children(expression, "queryTerm")) {
                 Relation r = term(term, env, outer);
                 if (first) {
                     result.columns.addAll(r.columns);
+                    only = r;
                     first = false;
                 } else {
+                    only = null;
+                    excluded = excludes(next < operators.size() ? operators.get(next) : null, excluded);
+                    next++;
+                    if (excluded) {
+                        // Il termine toglie righe e non dà valori: le sue colonne sono condizioni.
+                        result.filters.addAll(r.allValues());
+                        result.filters.addAll(r.filters);
+                        continue;
+                    }
                     for (int i = 0; i < Math.min(result.columns.size(), r.columns.size()); i++) {
                         result.columns.get(i).values.addAll(r.columns.get(i).values);
                     }
@@ -694,7 +889,68 @@ public final class ColumnLineage {
                 result.filters.addAll(r.filters);
                 result.open.addAll(r.open);
             }
+            ordered(query, result, only, env, outer);
             return result;
+        }
+
+        /**
+         * Con un limite, o con {@code DISTINCT ON}, l'ordine decide quali righe restano: le sue colonne sono
+         * condizioni. Senza, cambia solo la disposizione delle righe e non si guarda.
+         */
+        private void ordered(ParserRuleContext query, Relation result, Relation only, Map<String, Relation> env,
+                List<List<Source>> outer) {
+            ParserRuleContext limit = a.child(query, "limitClause");
+            List<List<Source>> scopes = new ArrayList<>();
+            if (only != null) {
+                scopes.add(only.sources);
+            }
+            // Dopo le sorgenti, i nomi che la query dà alle sue colonne: gli unici che vede l'ORDER BY di una UNION.
+            Relation names = new Relation();
+            names.columns.addAll(result.columns);
+            scopes.add(List.of(new Source(null, "", null, names, List.of())));
+            scopes.addAll(outer);
+            if (limit != null) {
+                expression(limit, outer, env, result.filters, result.filters);
+            }
+            ParserRuleContext order = a.child(query, "orderByClause");
+            if (order == null || limit == null && (only == null || !only.firstOfGroup)) {
+                return;
+            }
+            for (ParserRuleContext item : a.children(order, "orderItem")) {
+                ParserRuleContext expr = a.child(item, "expr");
+                if (expr == null) {
+                    continue;
+                }
+                String name = bareColumn(expr);
+                Out out = name != null && a.names(expr).size() == 1 ? result.column(name) : position(expr, result);
+                if (out != null) {
+                    result.filters.addAll(out.values);
+                } else {
+                    expression(expr, scopes, env, result.filters, result.filters);
+                }
+            }
+        }
+
+        /** La colonna indicata per posizione, come in {@code ORDER BY 2}, o {@code null}. */
+        private static Out position(ParserRuleContext expr, Relation result) {
+            String text = expr.getText();
+            if (!text.matches("[0-9]{1,4}")) {
+                return null;
+            }
+            int at = Integer.parseInt(text);
+            return at >= 1 && at <= result.columns.size() ? result.columns.get(at - 1) : null;
+        }
+
+        /**
+         * Vero se il termine dopo questo operatore decide solo quali righe restano: quello di {@code EXCEPT} e
+         * {@code MINUS}, e quelli di {@code INTERSECT} che lo seguono, che si uniscono a lui prima della differenza.
+         */
+        private boolean excludes(ParserRuleContext operator, boolean before) {
+            if (operator == null) {
+                return false;
+            }
+            return hasTokenChild(a, operator, "EXCEPT") || hasTokenChild(a, operator, "MINUS")
+                    || before && hasTokenChild(a, operator, "INTERSECT");
         }
 
         private Map<String, Relation> with(ParserRuleContext with, Map<String, Relation> outerEnv,
@@ -786,9 +1042,25 @@ public final class ColumnLineage {
             if (from != null) {
                 from(from, sources, env, outer, result.filters);
             }
+            Relation star = from == null ? new Relation() : star(from, result.filters);
+            List<Source> visible = sources;
+            if (star.columns.stream().anyMatch(o -> o.merged)) {
+                // Il nome da solo indica la colonna unita, non una delle due da cui nasce.
+                Relation merged = new Relation();
+                star.columns.stream().filter(o -> o.merged).forEach(merged.columns::add);
+                visible = new ArrayList<>();
+                visible.add(new Source(null, "", null, merged, List.of()));
+                visible.addAll(sources);
+            }
             List<List<Source>> scopes = new ArrayList<>();
-            scopes.add(sources);
+            scopes.add(visible);
             scopes.addAll(outer);
+            result.sources = sources;
+            ParserRuleContext quantifier = a.child(spec, "setQuantifier");
+            if (quantifier != null && !a.children(quantifier, "expr").isEmpty()) {
+                result.firstOfGroup = true;
+                expression(quantifier, scopes, env, result.filters, result.filters);
+            }
             ParserRuleContext list = a.child(spec, "selectList");
             if (list != null) {
                 for (ParserRuleContext item : a.children(list, "selectItem")) {
@@ -801,8 +1073,12 @@ public final class ColumnLineage {
                         continue;
                     }
                     List<String> qualifier = a.names(a.child(item, "qualifiedName"));
+                    if (qualifier.isEmpty()) {
+                        append(star, result);
+                        continue;
+                    }
                     for (Source s : sources) {
-                        if (qualifier.isEmpty() || s.matches(qualifier.size() >= 2 ? qualifier.get(qualifier.size() - 2)
+                        if (s.matches(qualifier.size() >= 2 ? qualifier.get(qualifier.size() - 2)
                                 : null, qualifier.getLast())) {
                             expand(s, result);
                         }
@@ -829,6 +1105,92 @@ public final class ColumnLineage {
                     : null;
             List<String> parts = a.names(column);
             return parts.isEmpty() ? null : parts.getLast();
+        }
+
+        /**
+         * Le colonne che {@code *} prende da un pezzo del FROM: quelle delle sorgenti, una sola volta quelle che un
+         * join unisce con {@code USING} o {@code NATURAL}.
+         *
+         * @param filters dove aggiungere le colonne confrontate da {@code NATURAL}, che il testo non nomina
+         */
+        private Relation star(ParserRuleContext node, Set<Column> filters) {
+            Relation out = new Relation();
+            Source source = placed.get(node);
+            if (source != null) {
+                expand(source, out);
+                return out;
+            }
+            for (int i = 0; i < node.getChildCount(); i++) {
+                if (!(node.getChild(i) instanceof ParserRuleContext c)) {
+                    continue;
+                }
+                switch (a.rule(c)) {
+                    case "tablePrimary", "tableSource" -> append(star(c, filters), out);
+                    case "joinClause" -> out = join(out, c, filters);
+                    default -> {
+                    }
+                }
+            }
+            return out;
+        }
+
+        private Relation join(Relation left, ParserRuleContext join, Set<Column> filters) {
+            ParserRuleContext primary = a.child(join, "tablePrimary");
+            Relation right = primary == null ? new Relation() : star(primary, filters);
+            boolean natural = hasTokenChild(a, join, "NATURAL");
+            List<String> shared = new ArrayList<>();
+            ParserRuleContext condition = a.child(join, "joinCondition");
+            if (natural) {
+                left.columns.stream().filter(o -> o.name != null && !o.name.equals(ALL) && right.column(o.name) != null)
+                        .forEach(o -> shared.add(o.name));
+            } else if (condition != null) {
+                a.children(condition, "columnName").forEach(n -> shared.addAll(a.names(n)));
+            }
+            ParserRuleContext type = a.child(join, "joinType");
+            boolean fromRight = type != null && hasTokenChild(a, type, "RIGHT");
+            boolean fromBoth = type != null && hasTokenChild(a, type, "FULL");
+            List<Out> front = new ArrayList<>();
+            for (String name : shared) {
+                Out l = left.column(name);
+                Out r = right.column(name);
+                if (l != null && r != null) {
+                    Out one = new Out(l.name);
+                    one.merged = true;
+                    if (!fromRight) {
+                        one.values.addAll(l.values);
+                    }
+                    if (fromRight || fromBoth) {
+                        one.values.addAll(r.values);
+                    }
+                    if (natural) {
+                        filters.addAll(l.values);
+                        filters.addAll(r.values);
+                    }
+                    if (mergedStaysInPlace) {
+                        left.columns.set(left.columns.indexOf(l), one);
+                    } else {
+                        left.columns.remove(l);
+                        front.add(one);
+                    }
+                    right.columns.remove(r);
+                } else if (r != null && !left.open.isEmpty()) {
+                    // A sinistra c'è una tabella che non si conosce: la colonna unita sta già nella sua stella.
+                    right.columns.remove(r);
+                }
+            }
+            left.columns.addAll(0, front);
+            append(right, left);
+            return left;
+        }
+
+        private static void append(Relation from, Relation to) {
+            for (Out o : from.columns) {
+                Out copy = new Out(o.name);
+                copy.values.addAll(o.values);
+                copy.merged = o.merged;
+                to.columns.add(copy);
+            }
+            to.open.addAll(from.open);
         }
 
         /** Tutte le colonne di una sorgente, per {@code *}. */
@@ -861,7 +1223,13 @@ public final class ColumnLineage {
                     continue;
                 }
                 switch (a.rule(c)) {
-                    case "tablePrimary" -> primary(c, sources, env, outer, filters);
+                    case "tablePrimary" -> {
+                        int before = sources.size();
+                        primary(c, sources, env, outer, filters);
+                        if (sources.size() == before + 1) {
+                            placed.put(c, sources.getLast());
+                        }
+                    }
                     case "joinCondition" -> {
                         List<List<Source>> scopes = new ArrayList<>();
                         scopes.add(sources);
@@ -875,7 +1243,7 @@ public final class ColumnLineage {
                             if (!parts.isEmpty()) {
                                 // Con USING la colonna c'è da tutte e due le parti del join.
                                 for (Source s : sources) {
-                                    Hit hit = lookup(s, parts.getFirst());
+                                    Hit hit = lookup(s, spellings(parts.getFirst(), quoted(name)));
                                     if (hit != null && hit.sure()) {
                                         filters.addAll(hit.columns());
                                     }
@@ -905,6 +1273,8 @@ public final class ColumnLineage {
                 String alias = alias(aliasNode);
                 Relation cte = name.size() == 1 ? env.get(lower(name.getFirst())) : null;
                 if (cte != null) {
+                    // Come per una sottoquery nel FROM: chi legge la CTE vede solo le righe che lei lascia passare.
+                    filters.addAll(cte.filters);
                     sources.add(new Source(null, name.getFirst(), alias, renamed(cte, aliases(aliasNode)), List.of()));
                 } else {
                     String schema = schema(name);
@@ -955,7 +1325,7 @@ public final class ColumnLineage {
                 Set<Column> values, Set<Column> filters) {
             switch (a.rule(node)) {
                 case "columnRef" -> {
-                    Set<Column> found = resolve(a.names(node), scopes);
+                    Set<Column> found = resolve(a.names(node), quoted(node), scopes);
                     if (found != null) {
                         values.addAll(found);
                     }
@@ -976,7 +1346,7 @@ public final class ColumnLineage {
         }
 
         /** Le colonne che un nome indica, o {@code null} se non è una colonna che si conosce. */
-        private Set<Column> resolve(List<String> parts, List<List<Source>> scopes) {
+        private Set<Column> resolve(List<String> parts, boolean quoted, List<List<Source>> scopes) {
             if (parts.isEmpty()) {
                 return null;
             }
@@ -985,13 +1355,14 @@ public final class ColumnLineage {
                 all.add(rows);
             }
             String column = parts.getLast();
+            String[] spellings = spellings(column, quoted);
             if (parts.size() >= 2) {
                 String qualifier = parts.get(parts.size() - 2);
                 String schema = parts.size() >= 3 ? parts.get(parts.size() - 3) : null;
                 for (List<Source> scope : all) {
                     for (Source s : scope) {
                         if (s.matches(schema, qualifier)) {
-                            Hit hit = lookup(s, column);
+                            Hit hit = lookup(s, spellings);
                             return hit == null ? null : hit.columns();
                         }
                     }
@@ -1004,7 +1375,7 @@ public final class ColumnLineage {
                 }
                 List<Hit> maybe = new ArrayList<>();
                 for (Source s : scope) {
-                    Hit hit = lookup(s, column);
+                    Hit hit = lookup(s, spellings);
                     if (hit != null && hit.sure()) {
                         return hit.columns();
                     }
@@ -1030,36 +1401,75 @@ public final class ColumnLineage {
             return variables.get(lower(column));
         }
 
-        private Hit lookup(Source s, String column) {
+        private Hit lookup(Source s, String... spellings) {
+            String column = spellings[spellings.length - 1];
             if (s.relation != null) {
-                Out o = s.relation.column(column);
+                Out o = s.relation.column(spellings);
                 if (o != null) {
                     return new Hit(o.values, true);
                 }
                 if (s.relation.open.size() == 1) {
                     Source base = s.relation.open.getFirst();
-                    return new Hit(Set.of(new Column(base.schema, base.name, column)), false);
+                    return new Hit(Set.of(unknown(base, column)), false);
                 }
                 return null;
             }
             if (s.known.isEmpty()) {
-                return new Hit(Set.of(new Column(s.schema, s.name, column)), false);
+                return new Hit(Set.of(unknown(s, column)), false);
             }
-            for (String known : s.known) {
-                if (known.equalsIgnoreCase(column)) {
-                    return new Hit(Set.of(new Column(s.schema, s.name, known)), true);
-                }
-            }
-            return null;
+            String known = pick(s.known, spellings);
+            return known == null ? null : new Hit(Set.of(new Column(s.schema, s.name, known)), true);
         }
 
-        private static String canonical(Source s, String column) {
-            for (String known : s.known) {
-                if (known.equalsIgnoreCase(column)) {
-                    return known;
+        /** Una colonna di una tabella sconosciuta: maiuscole diverse valgono come la prima volta. */
+        private Column unknown(Source s, String column) {
+            String key = new Column(s.schema, s.name, lower(column)).key();
+            return new Column(s.schema, s.name, spelled.computeIfAbsent(key, k -> column));
+        }
+
+        private String canonical(Source s, String column, boolean quoted) {
+            if (s.known.isEmpty()) {
+                return unknown(s, column).column();
+            }
+            String known = pick(s.known, spellings(column, quoted));
+            return known == null ? column : known;
+        }
+
+        /** Il primo nome scritto proprio così, provando le grafie nell'ordine; altrimenti senza badare alle maiuscole. */
+        private static String pick(List<String> names, String... spellings) {
+            for (String spelling : spellings) {
+                if (names.contains(spelling)) {
+                    return spelling;
                 }
             }
-            return column;
+            return names.stream().filter(n -> n.equalsIgnoreCase(spellings[0])).findFirst().orElse(null);
+        }
+
+        /**
+         * Le grafie con cui cercare un nome, dalla prima da provare. Senza virgolette PostgreSQL lo legge in
+         * minuscolo, Oracle e lo standard in maiuscolo; gli altri come è scritto.
+         */
+        private String[] spellings(String name, boolean quoted) {
+            String folded = quoted ? name : switch (flavor.name()) {
+                case "postgresql" -> lower(name);
+                case "oracle", "snowflake", "standard" -> name.toUpperCase(Locale.ROOT);
+                default -> name;
+            };
+            return folded.equals(name) ? new String[] {name} : new String[] {folded, name};
+        }
+
+        /** Vero se l'ultimo nome del nodo è scritto tra virgolette, accenti gravi o parentesi quadre. */
+        private boolean quoted(ParserRuleContext node) {
+            if (a.rule(node).equals("identifier")) {
+                String text = node.getText();
+                return !text.isEmpty() && "\"`[".indexOf(text.charAt(0)) >= 0;
+            }
+            for (int i = node.getChildCount() - 1; i >= 0; i--) {
+                if (node.getChild(i) instanceof ParserRuleContext c && !a.names(c).isEmpty()) {
+                    return quoted(c);
+                }
+            }
+            return false;
         }
 
         // --- Servizi --------------------------------------------------------------------------------

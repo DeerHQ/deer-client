@@ -269,6 +269,24 @@ final class FileLentiPreferitiSmoke {
         measure("attività salvate: salva da «Esporta più tabelle»", ok::fire, 6);
         check(await(() -> Files.readString(config.resolve(TASKS)).contains(NEW_TASK)),
                 "l'attività salvata non è in " + TASKS);
+        String before = Files.readString(config.resolve(TASKS));
+        fx(() -> {
+            folder.setText(config.getParent().toString());
+            return null;
+        });
+        Platform.runLater(saveAs::fire);
+        DialogPane again = dialog(p -> p.lookup(".text-field") != null);
+        Button same = fx(() -> {
+            ((TextField) again.lookup(".text-field")).setText(NEW_TASK);
+            return (Button) again.lookupButton(ButtonType.OK);
+        });
+        Platform.runLater(same::fire);
+        DialogPane question = dialog(p -> I18n.t("tools.tasks.replace", NEW_TASK).equals(p.getHeaderText()));
+        Platform.runLater(((Button) question.lookupButton(ButtonType.CANCEL))::fire);
+        check(await(() -> fx(() -> question.getScene() == null
+                || !question.getScene().getWindow().isShowing()))
+                && Files.readString(config.resolve(TASKS)).equals(before),
+                "un'attività omonima è stata sostituita senza conferma");
         close(exporter);
     }
 

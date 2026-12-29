@@ -64,6 +64,33 @@ class FinestreDallaCacheTest {
     }
 
     @Test
+    void leColonneSiCercanoAncheNelleVisteESiAprono(@TempDir Path dir) throws Exception {
+        try (DatabaseSession s = open(dir)) {
+            s.execute("CREATE VIEW elenco AS SELECT id AS codice_vista FROM clienti", ExecutionOptions.DEFAULT)
+                    .join();
+            List<MetaNode> opened = new ArrayList<>();
+            SearchQuery query = new SearchQuery("codice*", EnumSet.of(MetaKind.VIEW, MetaKind.COLUMN), false, 0);
+            CatalogWalk.run(s.profile(), MetadataSearchProvider.source(new MetadataCache(), s.metadata()), query,
+                    new SearchProvider.Sink() {
+                        @Override
+                        public boolean accept(SearchHit hit) {
+                            assertEquals("codice_vista", hit.name());
+                            return opened.add(hit.target());
+                        }
+
+                        @Override
+                        public boolean cancelled() {
+                            return false;
+                        }
+                    });
+            assertEquals(1, opened.size());
+            assertEquals("elenco", opened.getFirst().name());
+            // Come tabella avrebbe le pagine sbagliate, e righe che non si possono salvare.
+            assertEquals(MetaKind.VIEW, opened.getFirst().kind());
+        }
+    }
+
+    @Test
     void laSecondaRicercaNonRileggeIlCatalogo(@TempDir Path dir) throws Exception {
         try (DatabaseSession s = open(dir)) {
             MetadataCache cache = new MetadataCache();

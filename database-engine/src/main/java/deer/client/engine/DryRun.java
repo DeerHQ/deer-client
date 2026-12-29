@@ -221,7 +221,7 @@ public final class DryRun {
             boolean rows = st.execute(sql);
             long count = -1;
             if (!rows) {
-                count = st.getLargeUpdateCount();
+                count = session.plugin().statementUpdateCount(st, sql);
             } else if (SqlClassifier.returnsChangedRows(sql, session.plugin().flavor())) {
                 // Con RETURNING il driver dà le righe al posto del conteggio: una per ogni riga toccata.
                 try (ResultSet rs = st.getResultSet()) {

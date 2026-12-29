@@ -34,7 +34,7 @@ These packages are **not signed** with an Apple or Microsoft certificate, so the
 
 ## Known issues
 
-- **MySQL and MariaDB triggers and procedures that contain `END IF`** are cut at that point, so they cannot be created from the editor.
+- **MySQL and MariaDB triggers and procedures that contain `END IF`** are cut at that point unless the script sets a delimiter: put `DELIMITER //` on the line before, `//` after the final `END`, then `DELIMITER ;`.
 
 ## Disclaimer
 

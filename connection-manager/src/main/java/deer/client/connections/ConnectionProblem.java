@@ -10,6 +10,9 @@ public enum ConnectionProblem implements Explanation.Code {
             + "salvano in chiaro: togli quelle con una password e usa il campo Password o l'archivio delle "
             + "credenziali del sistema."),
     FILE_NOT_FOUND("File non trovato: {0}"),
+    PROFILES_UNREADABLE("Il file delle connessioni è illeggibile.\n{0}\n\n"
+            + "Chiudi Deer Client e conserva una copia del file.\n"
+            + "Sostituiscilo con una copia valida e riavvia l’applicazione."),
     NETWORK_MISSING("La connessione «{0}» usa un profilo di rete che non esiste più: sceglilo di nuovo "
             + "nella finestra della connessione."),
     WRONG_MASTER_PASSWORD("La password principale non è quella giusta"),

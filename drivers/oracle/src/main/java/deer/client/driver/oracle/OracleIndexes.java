@@ -17,7 +17,9 @@ import java.util.List;
  */
 final class OracleIndexes {
     private static final String SQL = "SELECT i.index_name, i.uniqueness, i.index_type, i.visibility, "
-            + "c.column_name, c.descend, e.column_expression FROM all_indexes i "
+            + "c.column_name, c.descend, CASE WHEN EXISTS (SELECT 1 FROM all_constraints k "
+            + "WHERE k.owner = i.table_owner AND k.table_name = i.table_name AND k.index_name = i.index_name "
+            + "AND k.constraint_type IN ('P', 'U')) THEN 1 ELSE 0 END, e.column_expression FROM all_indexes i "
             + "JOIN all_ind_columns c ON c.index_owner = i.owner AND c.index_name = i.index_name "
             + "LEFT JOIN all_ind_expressions e ON e.index_owner = i.owner AND e.index_name = i.index_name "
             + "AND e.column_position = c.column_position "
@@ -37,8 +39,9 @@ final class OracleIndexes {
                     type(row, rs.getString(3), "INVISIBLE".equals(rs.getString(4)));
                     String column = rs.getString(5);
                     boolean descending = "DESC".equals(rs.getString(6));
+                    row.constraint(rs.getInt(7) == 1);
                     // L'ultima: è una colonna LONG, che il driver dà solo in ordine.
-                    String expression = rs.getString(7);
+                    String expression = rs.getString(8);
                     if (expression == null) {
                         row.column(column, descending);
                     } else if (simpleName(expression)) {

@@ -21,9 +21,9 @@ import javafx.stage.Window;
 import javafx.util.Duration;
 
 /**
- * Aspetta un lavoro sul disco senza fermare il thread JavaFX, per i
+ * Aspetta un lavoro sul disco o sul database senza fermare il thread JavaFX, per i
  * passi che devono finire prima di quello dopo: cambiare workspace, crearlo,
- * rinominarlo. La finestra continua a disegnarsi e le altre a rispondere; tasti
+ * rinominarlo, uscire dall’app, disconnettersi con una transazione aperta. La finestra continua a disegnarsi e le altre a rispondere; tasti
  * e mouse di questa si fermano subito, così ciò che si sta salvando non cambia
  * intanto. Se il disco è lento compare una finestra con «Annulla».
  */
@@ -56,6 +56,7 @@ final class PatientWait {
      * JavaFX, da un'azione dell'utente. Annullare non ferma il lavoro: smette
      * solo di aspettarlo.
      *
+     * @param window la finestra da cui si parte, o {@code null} se non ce n'è una
      * @param text che cosa si aspetta e che cosa succede annullando
      * @return vero se il lavoro è finito, riuscito o no; falso se l'utente ha annullato
      */
@@ -65,7 +66,9 @@ final class PatientWait {
 
     private boolean run(CompletableFuture<?> work, String title, String text) {
         EventHandler<InputEvent> still = Event::consume;
-        window.addEventFilter(InputEvent.ANY, still);
+        if (window != null) {
+            window.addEventFilter(InputEvent.ANY, still);
+        }
         PauseTransition slow = new PauseTransition(SHOW_AFTER);
         slow.setOnFinished(e -> {
             // Con un'altra finestra di dialogo aperta (una domanda, un errore) non si aspetta il disco.
@@ -83,7 +86,9 @@ final class PatientWait {
         } finally {
             loop.running = false;
             slow.stop();
-            window.removeEventFilter(InputEvent.ANY, still);
+            if (window != null) {
+                window.removeEventFilter(InputEvent.ANY, still);
+            }
             if (dialog != null) {
                 dialog.close();
             }

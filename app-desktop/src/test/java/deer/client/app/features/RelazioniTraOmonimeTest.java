@@ -6,6 +6,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import deer.client.core.ConnectionProfile;
 import deer.client.core.Environment;
+import deer.client.db.ColumnDef;
 import deer.client.db.ExecutionResult;
 import deer.client.db.ForeignKeyDef;
 import deer.client.db.IndexDef;
@@ -62,8 +63,8 @@ class RelazioniTraOmonimeTest {
                 "richieste", "vendite", null, null, null, "", false), key);
         assertTrue(mysql.contains("REFERENCES `utenti`"), mysql);
         var table = new deer.client.db.TableInfo(new MetaNode(MetaKind.TABLE, "richieste", null, "main", null, null,
-                "", false), List.of(PluginDdlDialect.column(new ColumnSpec(null, "utenti_id", "INTEGER", 0, 0, false,
-                        "", false, false, ""), 1)), List.of(), List.of(key), List.<IndexDef>of(), "");
+                "", false), List.of(new ColumnDef("utenti_id", "INTEGER", java.sql.Types.INTEGER, 0, 0, true, null,
+                        false, null, 1)), List.of(), List.of(key), List.<IndexDef>of(), "");
         String sqlite = PluginRegistry.load().byId("sqlite").orElseThrow().createTableSql(table);
         assertTrue(sqlite.contains("REFERENCES \"utenti\""), sqlite);
     }

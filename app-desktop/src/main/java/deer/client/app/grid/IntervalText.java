@@ -1,6 +1,7 @@
 package deer.client.app.grid;
 
 import java.math.BigDecimal;
+import java.util.Arrays;
 import java.util.Locale;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -8,8 +9,9 @@ import java.util.regex.Pattern;
 /**
  * Un intervallo di tempo diviso nelle sue parti, letto dal testo che dà il
  * database e riscritto nello stesso stile: ISO 8601 ({@code P1Y2M3DT4H5M6S})
- * o a parole ({@code 1 year 2 mons 3 days 04:05:06}). Un intervallo nuovo si
- * scrive in ISO 8601, lo standard.
+ * a parole ({@code 1 year 2 mons 3 days 04:05:06}) o come letterale SQL
+ * ({@code INTERVAL '3 04:05:06' DAY TO SECOND}). Un intervallo nuovo si
+ * scrive in ISO 8601.
  *
  * @param years anni
  * @param months mesi
@@ -18,9 +20,10 @@ import java.util.regex.Pattern;
  * @param minutes minuti
  * @param seconds secondi, anche con decimali
  * @param iso vero se va scritto in ISO 8601
+ * @param sqlQualifier il qualificatore del letterale SQL, se presente
  */
 public record IntervalText(long years, long months, long days, long hours, long minutes, BigDecimal seconds,
-        boolean iso) {
+        boolean iso, SqlQualifier sqlQualifier) {
 
     private static final Pattern ISO = Pattern.compile(
             "([+-])?P(?:([+-]?\\d+)Y)?(?:([+-]?\\d+)M)?(?:([+-]?\\d+)W)?(?:([+-]?\\d+)D)?"
@@ -34,9 +37,18 @@ public record IntervalText(long years, long months, long days, long hours, long 
     private static final BigDecimal MINUTE = BigDecimal.valueOf(60);
     private static final Pattern CLOCK = Pattern.compile("([+-])?(\\d+):(\\d{1,2})(?::(\\d{1,2}(?:\\.\\d+)?))?");
 
+    private static final Pattern SQL = Pattern.compile(
+            "INTERVAL\\s+'([+-]?)([^']+)'\\s+(YEAR|MONTH|DAY|HOUR|MINUTE|SECOND)"
+                    + "(?:\\s+TO\\s+(MONTH|HOUR|MINUTE|SECOND))?", Pattern.CASE_INSENSITIVE);
+
     /** Normalizza i secondi mancanti. */
     public IntervalText {
         seconds = seconds == null ? BigDecimal.ZERO : seconds;
+    }
+
+    public IntervalText(long years, long months, long days, long hours, long minutes, BigDecimal seconds,
+            boolean iso) {
+        this(years, months, days, hours, minutes, seconds, iso, null);
     }
 
     /** L'intervallo vuoto, in ISO 8601. */
@@ -58,6 +70,15 @@ public record IntervalText(long years, long months, long days, long hours, long 
             return new IntervalText(sign * num(iso.group(2)), sign * num(iso.group(3)),
                     sign * (num(iso.group(4)) * 7 + num(iso.group(5))), sign * num(iso.group(6)),
                     sign * num(iso.group(7)), dec(iso.group(8)).multiply(BigDecimal.valueOf(sign)), true);
+        }
+        Matcher sql = SQL.matcher(s);
+        if (sql.matches()) {
+            SqlUnit first = SqlUnit.valueOf(sql.group(3).toUpperCase(Locale.ROOT));
+            SqlUnit last = sql.group(4) == null ? first : SqlUnit.valueOf(sql.group(4).toUpperCase(Locale.ROOT));
+            if (sql.group(4) != null && first == last) {
+                throw new IllegalArgumentException("Qualificatore di intervallo non valido");
+            }
+            return new SqlQualifier(first, last).parse(sql.group(2), "-".equals(sql.group(1)));
         }
         long y = 0;
         long mo = 0;
@@ -131,12 +152,108 @@ public record IntervalText(long years, long months, long days, long hours, long 
 
     /** Lo stesso intervallo con le parti date, nello stesso stile. */
     public IntervalText with(long y, long mo, long d, long h, long mi, BigDecimal s) {
-        return new IntervalText(y, mo, d, h, mi, s, iso);
+        return new IntervalText(y, mo, d, h, mi, s, iso, sqlQualifier);
     }
 
     /** Il testo da scrivere nella cella, nello stile letto. */
     public String format() {
+        if (sqlQualifier != null) {
+            return sqlQualifier.format(this);
+        }
         return iso ? formatIso() : formatWords();
+    }
+
+    enum SqlUnit {
+        YEAR("", 0), MONTH("-", 12), DAY("", 0), HOUR(" ", 24), MINUTE(":", 60), SECOND(":", 60);
+
+        private final String separator;
+        private final BigDecimal base;
+
+        SqlUnit(String separator, int base) {
+            this.separator = separator;
+            this.base = BigDecimal.valueOf(base);
+        }
+    }
+
+    /** Il qualificatore dice quali parti sono presenti e come si separano. */
+    record SqlQualifier(SqlUnit first, SqlUnit last) {
+        private static final SqlUnit[] UNITS = SqlUnit.values();
+
+        SqlQualifier {
+            if (first.ordinal() > last.ordinal() || first.ordinal() < SqlUnit.DAY.ordinal()
+                    && last.ordinal() >= SqlUnit.DAY.ordinal()) {
+                throw new IllegalArgumentException("Qualificatore di intervallo non valido");
+            }
+        }
+
+        private IntervalText parse(String text, boolean negative) {
+            int start = first.ordinal();
+            int end = last.ordinal();
+            StringBuilder syntax = new StringBuilder();
+            for (int i = start; i <= end; i++) {
+                if (i > start) {
+                    syntax.append(UNITS[i].separator);
+                }
+                syntax.append(i == SqlUnit.SECOND.ordinal() ? "(\\d+(?:\\.\\d+)?)" : "(\\d+)");
+            }
+            Matcher parts = Pattern.compile(syntax.toString()).matcher(text);
+            if (!parts.matches()) {
+                throw new IllegalArgumentException("Intervallo SQL non riconosciuto");
+            }
+            BigDecimal[] fields = new BigDecimal[UNITS.length];
+            Arrays.fill(fields, BigDecimal.ZERO);
+            for (int i = start; i <= end; i++) {
+                BigDecimal part = new BigDecimal(parts.group(i - start + 1));
+                if (i > start && part.compareTo(UNITS[i].base) >= 0) {
+                    throw new IllegalArgumentException("Componente fuori dai limiti del qualificatore SQL");
+                }
+                fields[i] = negative ? part.negate() : part;
+            }
+            return new IntervalText(fields[0].longValueExact(), fields[1].longValueExact(), fields[2].longValueExact(),
+                    fields[3].longValueExact(), fields[4].longValueExact(), fields[5], false, this);
+        }
+
+        private String format(IntervalText interval) {
+            int start = first.ordinal();
+            int end = last.ordinal();
+            BigDecimal[] fields = {BigDecimal.valueOf(interval.years), BigDecimal.valueOf(interval.months),
+                BigDecimal.valueOf(interval.days), BigDecimal.valueOf(interval.hours),
+                BigDecimal.valueOf(interval.minutes), interval.seconds};
+            for (int i = 0; i < fields.length; i++) {
+                if ((i < start || i > end) && fields[i].signum() != 0) {
+                    throw new IllegalArgumentException("Parte estranea al qualificatore di intervallo SQL");
+                }
+            }
+            BigDecimal total = fields[start];
+            for (int i = start + 1; i <= end; i++) {
+                total = total.multiply(UNITS[i].base).add(fields[i]);
+            }
+            BigDecimal remaining = total.abs();
+            for (int i = end; i > start; i--) {
+                BigDecimal[] divided = remaining.divideAndRemainder(UNITS[i].base);
+                remaining = divided[0];
+                fields[i] = divided[1];
+            }
+            StringBuilder out = new StringBuilder("INTERVAL '");
+            if (total.signum() < 0) {
+                out.append('-');
+            }
+            out.append(remaining.stripTrailingZeros().toPlainString());
+            for (int i = start + 1; i <= end; i++) {
+                SqlUnit unit = UNITS[i];
+                BigDecimal field = fields[i];
+                out.append(unit.separator);
+                if (unit != SqlUnit.MONTH && field.compareTo(BigDecimal.TEN) < 0) {
+                    out.append('0');
+                }
+                out.append(field.stripTrailingZeros().toPlainString());
+            }
+            out.append("' ").append(first);
+            if (first != last) {
+                out.append(" TO ").append(last);
+            }
+            return out.toString();
+        }
     }
 
     private String formatIso() {

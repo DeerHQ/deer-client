@@ -24,6 +24,15 @@ public final class OneLine {
      * @param max i caratteri al massimo, almeno 2
      */
     public static String of(String text, int max) {
+        return of(text, max, true);
+    }
+
+    /** L'anteprima di un'istruzione su una riga, con spazi e tabulazioni che possono far parte di un valore. */
+    public static String sql(String text, int max) {
+        return of(text, max, false);
+    }
+
+    private static String of(String text, int max, boolean collapseSpaces) {
         if (text == null) {
             return "";
         }
@@ -35,7 +44,7 @@ public final class OneLine {
         boolean gap = false;
         for (; i < text.length() && out.length() <= max; i++) {
             char c = text.charAt(i);
-            if (c == ' ' || c >= '\t' && c <= '\r') {
+            if (c >= '\n' && c <= '\r' || collapseSpaces && (c == ' ' || c == '\t')) {
                 gap = true;
                 continue;
             }

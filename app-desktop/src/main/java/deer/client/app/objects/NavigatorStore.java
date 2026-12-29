@@ -12,7 +12,9 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionException;
+import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.function.BooleanSupplier;
+import java.util.function.UnaryOperator;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -41,10 +43,12 @@ public final class NavigatorStore {
      * @param node l'oggetto
      */
     public record Bookmark(String profileId, MetaNode node) {
-        /** Controlla che ci siano profilo e oggetto. */
+        /** Conserva l'identità dell'oggetto prima di togliere il dettaglio. */
         public Bookmark {
             Objects.requireNonNull(profileId, "profileId");
             Objects.requireNonNull(node, "node");
+            node = new MetaNode(node.kind(), node.name(), node.catalog(), node.schema(), objectTable(node),
+                    node.folderOf(), "", node.leaf(), node.parentSchema());
         }
 
         /** Vero se il segnalibro indica lo stesso oggetto, a prescindere dal dettaglio mostrato. */
@@ -56,7 +60,11 @@ public final class NavigatorStore {
         public static boolean sameObject(MetaNode a, MetaNode b) {
             return a.kind() == b.kind() && Objects.equals(a.name(), b.name()) && Objects.equals(blank(a.catalog()),
                     blank(b.catalog())) && Objects.equals(blank(a.schema()), blank(b.schema()))
-                    && Objects.equals(blank(a.table()), blank(b.table()));
+                    && Objects.equals(blank(objectTable(a)), blank(objectTable(b)));
+        }
+
+        private static String objectTable(MetaNode node) {
+            return node.table() == null ? node.triggerTable() : node.table();
         }
 
         private static String blank(String s) {
@@ -100,6 +108,7 @@ public final class NavigatorStore {
     }
 
     private final List<Bookmark> bookmarks = new ArrayList<>();
+    private final List<Runnable> bookmarkRenameListeners = new CopyOnWriteArrayList<>();
     private final Map<String, ConnectionFilter> filters = new LinkedHashMap<>();
     /** Da quando qualcuno scrive con un {@code Later}, tutte le scritture passano di qui. */
     private WriteBehind writes;
@@ -173,6 +182,94 @@ public final class NavigatorStore {
             MetaNode node) {
         this.writes = writes;
         return change(() -> remove(profileId, node));
+    }
+
+    /** Una voce prima e dopo la rinomina, conservata per l'eventuale annullamento. */
+    record BookmarkMove(int index, Bookmark before, Bookmark after, boolean joined) {}
+
+    record BookmarkRename(List<BookmarkMove> moves, CompletableFuture<?> saved) {}
+
+    /** Ascolta le rinomine dei segnalibri sul thread JavaFX. */
+    public void onBookmarkRename(Runnable listener) {
+        bookmarkRenameListeners.add(listener);
+    }
+
+    public void removeBookmarkRenameListener(Runnable listener) {
+        bookmarkRenameListeners.remove(listener);
+    }
+
+    /** Aggiorna subito la memoria e mette in coda una sola scrittura. */
+    BookmarkRename renameBookmarks(WriteBehind writes, String profileId, UnaryOperator<MetaNode> rename) {
+        List<BookmarkMove> moves = new ArrayList<>();
+        CompletableFuture<?> saved;
+        synchronized (this) {
+            this.writes = writes;
+            saved = change(() -> {
+                List<Bookmark> updated = new ArrayList<>(bookmarks.size());
+                List<Bookmark> unchanged = new ArrayList<>();
+                for (Bookmark old : bookmarks) {
+                    MetaNode node = old.profileId().equals(profileId) ? rename.apply(old.node()) : old.node();
+                    if (node.equals(old.node())) {
+                        unchanged.add(old);
+                        updated.add(old);
+                    } else {
+                        updated.add(new Bookmark(profileId, node));
+                    }
+                }
+                for (int i = bookmarks.size() - 1; i >= 0; i--) {
+                    Bookmark old = bookmarks.get(i);
+                    Bookmark next = updated.get(i);
+                    if (old == next) {
+                        continue;
+                    }
+                    Bookmark existing = unchanged.stream().filter(b -> b.sameObject(profileId, next.node()))
+                            .findFirst().orElse(null);
+                    if (existing == null) {
+                        bookmarks.set(i, next);
+                        moves.add(new BookmarkMove(i, old, next, false));
+                    } else {
+                        bookmarks.remove(i);
+                        moves.add(new BookmarkMove(i, old, existing, true));
+                    }
+                }
+                return !moves.isEmpty();
+            });
+        }
+        if (!moves.isEmpty()) {
+            bookmarkRenameListeners.forEach(Runnable::run);
+        }
+        return new BookmarkRename(List.copyOf(moves), saved);
+    }
+
+    /** Ripristina le voci ancora presenti dopo una rinomina annullata. */
+    CompletableFuture<?> undoBookmarkRename(WriteBehind writes, BookmarkRename rename) {
+        if (rename.moves().isEmpty()) {
+            return CompletableFuture.completedFuture(null);
+        }
+        CompletableFuture<?> saved;
+        synchronized (this) {
+            this.writes = writes;
+            saved = change(() -> {
+                boolean changed = false;
+                for (BookmarkMove move : rename.moves().reversed()) {
+                    int current = bookmarks.indexOf(move.after());
+                    if (current < 0 || bookmarks.get(current) != move.after()) {
+                        continue;
+                    }
+                    if (!move.joined()) {
+                        bookmarks.remove(current);
+                    }
+                    if (!isBookmarked(move.before().profileId(), move.before().node())) {
+                        int index = move.joined() ? Math.min(move.index(), bookmarks.size()) : current;
+                        bookmarks.add(index, move.before());
+                    }
+                    changed = true;
+                }
+                return changed;
+            });
+        }
+        bookmarkRenameListeners.forEach(Runnable::run);
+        return saved;
     }
 
     /** Toglie i segnalibri e il filtro di una connessione eliminata, e salva. */

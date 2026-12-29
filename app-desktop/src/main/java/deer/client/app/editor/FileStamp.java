@@ -14,20 +14,20 @@ import java.util.HexFormat;
 /**
  * Com'era il file di uno script l'ultima volta che la scheda lo ha letto o
  * scritto: l'impronta del contenuto, non la data, che può restare
- * uguale. È una stringa, così torna con la sessione.
+ * uguale. È una stringa, così torna con la sessione. Vale anche per i notebook.
  */
-final class FileStamp {
+public final class FileStamp {
     /** Non si sa com'era: nessun contenuto corrisponde. */
     static final String UNKNOWN = "?";
     /** Il file non c'è. */
-    static final String MISSING = "assente";
+    public static final String MISSING = "assente";
     private static final String BYTES = "sha256:";
     private static final String LINES = "righe:";
 
     private FileStamp() {}
 
     /** L'impronta di un file con esattamente questo testo, in UTF-8. */
-    static String of(String text) {
+    public static String of(String text) {
         return BYTES + sha256(text.getBytes(StandardCharsets.UTF_8));
     }
 
@@ -92,7 +92,7 @@ final class FileStamp {
      * @param stamp l'impronta, o {@link #MISSING} se il file non c'è
      * @param content il contenuto, {@code null} se il file non c'è
      */
-    record Found(String stamp, byte[] content) {
+    public record Found(String stamp, byte[] content) {
         /** Vero se è il file che la scheda conosce come {@code expected}. */
         boolean matches(String expected) {
             return expected.equals(stamp) || expected.startsWith(LINES) && content != null
@@ -105,7 +105,7 @@ final class FileStamp {
      *     sarà la scrittura a dire se va bene
      * @throws IOException se non si riesce a sapere com'è (permessi, rete): non è un file che manca
      */
-    static Found read(Path file) throws IOException {
+    public static Found read(Path file) throws IOException {
         try {
             if (!Files.readAttributes(file, BasicFileAttributes.class).isRegularFile()) {
                 return null;

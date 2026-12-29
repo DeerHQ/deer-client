@@ -1,7 +1,9 @@
 package deer.client.analysis.schedule;
 
 import java.time.DayOfWeek;
+import java.time.LocalDate;
 import java.time.LocalTime;
+import java.time.ZoneId;
 import java.time.ZonedDateTime;
 import java.time.format.DateTimeParseException;
 import java.time.temporal.ChronoUnit;
@@ -23,6 +25,9 @@ import java.util.stream.Collectors;
  * @param cron l'espressione di cinque campi, vuota per gli altri
  */
 public record Schedule(Kind kind, String time, List<DayOfWeek> days, int minutes, String cron) {
+    /** Quanti cambi dell'ora futuri si guardano: due anni, dove ce ne sono due l'anno. */
+    private static final int ZONE_CHANGES = 4;
+
     /** Il tipo di pianificazione. */
     public enum Kind {
         /** Ogni giorno all'ora data. */
@@ -95,18 +100,42 @@ public record Schedule(Kind kind, String time, List<DayOfWeek> days, int minutes
         return parseTime(time);
     }
 
-    /** L'espressione cron equivalente; per «ogni N minuti» solo se N divide l'ora o il giorno. */
-    public java.util.Optional<String> asCron() {
+    /**
+     * L'espressione cron equivalente, quando esiste. «Ogni N minuti» conta
+     * dall'epoca, in UTC, mentre cron conta dalla mezzanotte locale: si traduce
+     * solo se nel fuso di chi esegue cron le due scadenze coincidono.
+     *
+     * @param zone il fuso in cui cron legge l'espressione
+     */
+    public java.util.Optional<String> asCron(java.time.ZoneId zone) {
         return switch (kind) {
             case DAILY -> java.util.Optional.of(localTime().getMinute() + " " + localTime().getHour() + " * * *");
             case WEEKLY -> java.util.Optional.of(localTime().getMinute() + " " + localTime().getHour() + " * * "
                     + days.stream().map(d -> String.valueOf(d.getValue() % 7)).collect(Collectors.joining(",")));
-            case EVERY_MINUTES -> minutes < 60 && 60 % minutes == 0 ? java.util.Optional.of("*/" + minutes + " * * * *")
+            case EVERY_MINUTES -> !alignedToMidnight(zone) ? java.util.Optional.empty()
+                    : minutes < 60 && 60 % minutes == 0 ? java.util.Optional.of("*/" + minutes + " * * * *")
                     : minutes % 60 == 0 && minutes <= 24 * 60 && (24 * 60) % minutes == 0
                             ? java.util.Optional.of("0 " + (minutes == 24 * 60 ? "0" : "*/" + minutes / 60) + " * * *")
                             : java.util.Optional.empty();
             case CRON -> java.util.Optional.of(cron);
         };
+    }
+
+    /** Vero se la mezzanotte locale è una scadenza dell'intervallo, adesso e dopo i prossimi cambi dell'ora. */
+    private boolean alignedToMidnight(java.time.ZoneId zone) {
+        java.time.zone.ZoneRules rules = zone.getRules();
+        java.time.Instant now = java.time.Instant.now();
+        if (rules.getOffset(now).getTotalSeconds() % (minutes * 60L) != 0) {
+            return false;
+        }
+        java.time.zone.ZoneOffsetTransition change = rules.nextTransition(now);
+        for (int i = 0; i < ZONE_CHANGES && change != null; i++) {
+            if (change.getOffsetAfter().getTotalSeconds() % (minutes * 60L) != 0) {
+                return false;
+            }
+            change = rules.nextTransition(change.getInstant());
+        }
+        return true;
     }
 
     /**
@@ -117,12 +146,12 @@ public record Schedule(Kind kind, String time, List<DayOfWeek> days, int minutes
     public ZonedDateTime next(ZonedDateTime after) {
         return switch (kind) {
             case DAILY -> {
-                ZonedDateTime t = after.with(localTime()).truncatedTo(ChronoUnit.MINUTES);
-                yield t.isAfter(after) ? t : after.plusDays(1).with(localTime()).truncatedTo(ChronoUnit.MINUTES);
+                ZonedDateTime t = on(after.toLocalDate(), after.getZone());
+                yield t.isAfter(after) ? t : on(after.toLocalDate().plusDays(1), after.getZone());
             }
             case WEEKLY -> {
                 for (int i = 0; i <= 7; i++) {
-                    ZonedDateTime t = after.plusDays(i).with(localTime()).truncatedTo(ChronoUnit.MINUTES);
+                    ZonedDateTime t = on(after.toLocalDate().plusDays(i), after.getZone());
                     if (days.contains(t.getDayOfWeek()) && t.isAfter(after)) {
                         yield t;
                     }
@@ -136,5 +165,10 @@ public record Schedule(Kind kind, String time, List<DayOfWeek> days, int minutes
             }
             case CRON -> CronExpression.parse(cron).next(after);
         };
+    }
+
+    /** L'ora di giornaliera e settimanale in quel giorno: se il cambio dell'ora la ripete, la prima. */
+    private ZonedDateTime on(LocalDate day, ZoneId zone) {
+        return ZonedDateTime.of(day, localTime().truncatedTo(ChronoUnit.MINUTES), zone);
     }
 }

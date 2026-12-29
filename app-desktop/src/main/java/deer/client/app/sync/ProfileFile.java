@@ -8,6 +8,7 @@ import deer.client.connections.MasterPasswordCrypto;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
+import java.nio.file.NoSuchFileException;
 import java.nio.file.Path;
 import java.security.GeneralSecurityException;
 import java.time.Instant;
@@ -48,8 +49,40 @@ public final class ProfileFile {
      * @param updated quando è cambiata l'ultima volta, in millisecondi dal 1970; 0 se non si sa
      * @param deleted vero se è stata tolta (solo nei file della cartella sincronizzata)
      * @param value il valore; {@code null} se tolta
+     * @param replaced le versioni che questa sostituisce sapendolo, come {@link #version()}, dalla più vecchia
+     *    ; {@code null} in un'esportazione e nei file delle versioni precedenti
      */
-    public record Entry(String category, String key, String label, long updated, boolean deleted, JsonNode value) {
+    public record Entry(String category, String key, String label, long updated, boolean deleted, JsonNode value,
+            List<String> replaced) {
+        /** Quante versioni sostituite si ricordano. */
+        private static final int MAX_REPLACED = 64;
+
+        /** Una voce che non dice che cosa sostituisce. */
+        public Entry(String category, String key, String label, long updated, boolean deleted, JsonNode value) {
+            this(category, key, label, updated, deleted, value, null);
+        }
+
+        /** Il valore e la sua ora: due computer con la stessa versione hanno la stessa. */
+        public String version() {
+            return hash() + "@" + updated;
+        }
+
+        /** Vero se questa voce sostituisce quella versione sapendolo. */
+        boolean replaces(String version) {
+            return replaced != null && replaced.contains(version);
+        }
+
+        /** La stessa voce, che sostituisce anche queste versioni. */
+        Entry replacing(java.util.Collection<String> versions) {
+            java.util.LinkedHashSet<String> all = new java.util.LinkedHashSet<>(versions);
+            if (replaced != null) {
+                all.addAll(replaced);
+            }
+            List<String> last = List.copyOf(all);
+            return new Entry(category, key, label, updated, deleted, value,
+                    last.subList(Math.max(0, last.size() - MAX_REPLACED), last.size()));
+        }
+
         /** La chiave unica, come {@link ProfileItem#id()}. */
         public String id() {
             return category + "/" + key;
@@ -141,6 +174,10 @@ public final class ProfileFile {
             } else {
                 n.set("value", e.value());
             }
+            if (e.replaced() != null) {
+                ArrayNode replaced = n.putArray("replaced");
+                e.replaced().forEach(replaced::add);
+            }
         }
         return ProfileJson.MAPPER.writeValueAsString(root);
     }
@@ -200,6 +237,19 @@ public final class ProfileFile {
     public static boolean encrypted(Path file) throws IOException {
         JsonNode root = header(file);
         return root.has("encryption");
+    }
+
+    /** Protegge un profilo più recente prima di riscriverlo, anche se è cifrato. */
+    static void checkVersionBeforeReplacing(Path file) throws IOException {
+        try {
+            header(file);
+        } catch (NoSuchFileException e) {
+            // Alla prima sincronizzazione il file non c'è ancora.
+        } catch (ProfileFileException e) {
+            if (e.failure() != Failure.NOT_A_PROFILE) {
+                throw e;
+            }
+        }
     }
 
     private static JsonNode header(Path file) throws IOException {
@@ -269,8 +319,15 @@ public final class ProfileFile {
             if (!deleted && value == null) {
                 continue;
             }
+            List<String> replaced = null;
+            if (n.path("replaced").isArray()) {
+                replaced = new ArrayList<>();
+                for (JsonNode version : n.path("replaced")) {
+                    replaced.add(version.asText());
+                }
+            }
             entries.add(new Entry(category, key, n.path("label").asText(key), n.path("updated").asLong(0), deleted,
-                    deleted ? null : value));
+                    deleted ? null : value, replaced));
         }
         Instant written;
         try {

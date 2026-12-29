@@ -13,8 +13,8 @@ import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.function.BooleanSupplier;
-import java.util.function.Consumer;
 import java.util.function.Function;
+import javafx.application.Platform;
 import javafx.beans.property.ReadOnlyStringWrapper;
 import javafx.geometry.Insets;
 import javafx.scene.control.Button;
@@ -47,6 +47,7 @@ public final class TraceWindow {
     private final TraceSupport trace;
     private final TableView<TraceEvent> table = A11y.name(new TableView<>(), I18n.t("trace.events"));
     private final List<TraceEvent> pending = new ArrayList<>();
+    private boolean pendingClear;
     private Stage stage;
     /** Il testo sotto le spunte è quello dell'ultimo clic di questa finestra. */
     private final TraceNotices texts = new TraceNotices();
@@ -95,38 +96,47 @@ public final class TraceWindow {
             }
         });
         CheckBox on = new CheckBox(I18n.t("trace.on"));
+        CheckBox toFile = new CheckBox(I18n.t("trace.toFile"));
         Label hint = new Label();
         hint.setWrapText(true);
-        connection.valueProperty().addListener((o, a, p) -> {
+        Runnable refreshSettings = () -> {
+            ConnectionProfile p = connection.getValue();
+            boolean enabled = p != null && trace.isEnabled(p.id());
+            if (on.isSelected() != enabled) {
+                texts.forgetText();
+                hint.setText("");
+            }
             on.setDisable(p == null);
-            on.setSelected(p != null && trace.isEnabled(p.id()));
+            on.setSelected(enabled);
+            toFile.setSelected(trace.toFile());
+        };
+        connection.valueProperty().addListener((o, a, p) -> {
+            texts.forgetText();
+            hint.setText("");
+            refreshSettings.run();
         });
-        on.setDisable(true);
         on.setOnAction(e -> {
             ConnectionProfile p = connection.getValue();
             if (p == null) {
                 return;
             }
-            String text = I18n.t(on.isSelected() ? "trace.onHint" : "trace.offHint");
-            save(app, trace, trace.choose(p.id(), on.isSelected()), hint, texts.nextText(), text);
+            hint.setText("");
+            boolean enabled = on.isSelected();
+            String text = I18n.t(enabled ? "trace.onHint" : "trace.offHint");
+            save(app, trace, trace.choose(p.id(), enabled), hint, texts.nextText(), text);
         });
         if (profile != null) {
             connection.getItems().stream().filter(p -> p.id().equals(profile.id())).findFirst()
                     .ifPresent(connection::setValue);
         }
-        CheckBox toFile = new CheckBox(I18n.t("trace.toFile"));
-        toFile.setSelected(trace.toFile());
         toFile.setOnAction(e -> save(app, trace, trace.chooseToFile(toFile.isSelected()), null, null, null));
         Button clear = new Button(I18n.t("trace.clear"));
-        clear.setOnAction(e -> {
-            trace.clear();
-            table.getItems().clear();
-        });
+        clear.setOnAction(e -> trace.clear());
         Button copy = new Button(I18n.t("trace.copy"));
         copy.setOnAction(e -> {
             StringBuilder sb = new StringBuilder();
             (table.getSelectionModel().getSelectedItems().isEmpty() ? table.getItems()
-                    : table.getSelectionModel().getSelectedItems()).forEach(t -> sb.append(t.line()).append('\n'));
+                    : table.getSelectionModel().getSelectedItems()).forEach(t -> sb.append(t.text()).append('\n'));
             ClipboardContent c = new ClipboardContent();
             c.putString(sb.toString());
             Clipboard.getSystemClipboard().setContent(c);
@@ -137,7 +147,7 @@ public final class TraceWindow {
         table.getColumns().add(column(I18n.t("trace.call"), TraceEvent::call, 130));
         table.getColumns().add(column(I18n.t("trace.ms"), t -> String.format(I18n.locale(), "%.3f", t.millis()), 80));
         table.getColumns().add(column(I18n.t("trace.rows"), t -> t.rows() < 0 ? "" : Long.toString(t.rows()), 70));
-        table.getColumns().add(column(I18n.t("trace.sql"), t -> OneLine.of(t.sql(), OneLine.CELL)
+        table.getColumns().add(column(I18n.t("trace.sql"), t -> OneLine.sql(t.sql(), OneLine.CELL)
                 + (t.parameters().isEmpty() ? "" : "  " + OneLine.of(t.parameters().toString(), OneLine.CELL))
                 + (t.error().isEmpty() ? "" : "  ⚠ " + t.error()), 520));
         table.setRowFactory(v -> new TableRow<>() {
@@ -151,18 +161,9 @@ public final class TraceWindow {
             }
         });
         table.setPlaceholder(new Label(I18n.t("trace.empty")));
-        table.getItems().setAll(trace.events());
-        Consumer<TraceEvent> listener = e -> {
-            boolean schedule;
-            synchronized (pending) {
-                schedule = pending.isEmpty();
-                pending.add(e);
-            }
-            if (schedule) {
-                Fx.later(this::flush);
-            }
-        };
-        trace.addListener(listener);
+        var listener = new TraceSupport.Listener(this::enqueue, () -> enqueue(null), () -> Fx.later(refreshSettings));
+        table.getItems().setAll(trace.addListener(listener));
+        refreshSettings.run();
         Region spacer = new Region();
         HBox.setHgrow(spacer, Priority.ALWAYS);
         HBox top = new HBox(8, deer.client.app.automation.AnalysisStyles.label(I18n.t("dash.tile.connection"), connection), connection, on,
@@ -197,11 +198,33 @@ public final class TraceWindow {
         }
     }
 
+    /** Accoda un evento, o uno svuotamento che scarta gli eventi precedenti ancora in attesa. */
+    private void enqueue(TraceEvent event) {
+        synchronized (pending) {
+            boolean schedule = !pendingClear && pending.isEmpty();
+            if (event == null) {
+                pending.clear();
+                pendingClear = true;
+            } else {
+                pending.add(event);
+            }
+            if (schedule) {
+                Platform.runLater(this::flush);
+            }
+        }
+    }
+
     private void flush() {
         List<TraceEvent> batch;
+        boolean clear;
         synchronized (pending) {
             batch = List.copyOf(pending);
             pending.clear();
+            clear = pendingClear;
+            pendingClear = false;
+        }
+        if (clear) {
+            table.getItems().clear();
         }
         table.getItems().addAll(batch);
         int over = table.getItems().size() - TraceSupport.KEEP;

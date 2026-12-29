@@ -216,8 +216,17 @@ final class PiccoliDifettiSmoke {
                     check(refresh != null && refresh.getAccelerator() != null
                             && "F5".equals(refresh.getAccelerator().getName()),
                             "navigator: «Aggiorna» nel menu non mostra F5");
+                    // I tasti che il menu non usa non spostano la scelta dietro.
+                    for (KeyCode key : List.of(KeyCode.END, KeyCode.HOME, KeyCode.PAGE_DOWN, KeyCode.PAGE_UP)) {
+                        tree.fireEvent(new KeyEvent(KeyEvent.KEY_PRESSED, "", "", key, false, false, false, false));
+                        check(tree.getSelectionModel().getSelectedItem() == connection,
+                                "navigator: con il menu aperto " + key + " cambia l'oggetto scelto");
+                    }
                     List.copyOf(Window.getWindows()).stream().filter(w -> w instanceof ContextMenu)
                             .forEach(Window::hide);
+                    tree.fireEvent(new KeyEvent(KeyEvent.KEY_PRESSED, "", "", KeyCode.END, false, false, false, false));
+                    check(tree.getSelectionModel().getSelectedItem() != connection,
+                            "navigator: chiuso il menu, Fine non va all'ultima voce");
                     documentation();
                 });
             });

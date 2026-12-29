@@ -29,6 +29,8 @@ import java.util.Optional;
  *
  * <p>Con i lotti di SQL Server ({@link SqlFlavor#batches()}) questo non vale: una variabile usata
  * in fondo allo script allunga l'istruzione che la dichiara, ovunque sia. Lì si rilegge tutto.
+ * Si rilegge tutto anche se in MySQL una riga può contenere {@code DELIMITER}: la direttiva
+ * può cambiare il separatore di tutte le istruzioni che vengono dopo.
  */
 public final class ScriptModel {
     /** Quante istruzioni prima di quella toccata si rileggono comunque. */
@@ -38,12 +40,15 @@ public final class ScriptModel {
     private final String text;
     private final List<SqlStatement> statements;
     private final int reread;
+    private final boolean delimiterLine;
 
-    private ScriptModel(SqlFlavor flavor, String text, List<SqlStatement> statements, int reread) {
+    private ScriptModel(SqlFlavor flavor, String text, List<SqlStatement> statements, int reread,
+            boolean delimiterLine) {
         this.flavor = flavor;
         this.text = text;
         this.statements = Collections.unmodifiableList(statements);
         this.reread = reread;
+        this.delimiterLine = delimiterLine;
     }
 
     /**
@@ -55,7 +60,9 @@ public final class ScriptModel {
      */
     public static ScriptModel of(String text, SqlFlavor flavor) {
         List<SqlStatement> statements = new SqlScriptSplitter(flavor).split(text);
-        return new ScriptModel(flavor, text, statements, statements.size());
+        boolean delimiterLine = flavor.equals(SqlFlavor.MYSQL) && SqlScriptSplitter.hasDelimiterLine(text, 0,
+                text.length());
+        return new ScriptModel(flavor, text, statements, statements.size(), delimiterLine);
     }
 
     /**
@@ -106,20 +113,87 @@ public final class ScriptModel {
         return reread;
     }
 
+    /** Vero quando il modello attuale permette di ripartire vicino alla modifica. */
+    public boolean updatesIncrementally() {
+        return !flavor.batches() && !delimiterLine;
+    }
+
     /**
-     * L'istruzione che contiene il cursore, o quella appena prima: come
-     * {@link SqlScriptSplitter#statementAt(String, int)}, senza scorrerle tutte.
+     * L'istruzione che contiene il cursore, o quella appena prima. Con due istruzioni
+     * attaccate ({@code SELECT 1;SELECT 2}) e il cursore dove comincia la seconda vale la
+     * seconda: è lì che porta la struttura dello script. Nei commenti attaccati sopra
+     * un'istruzione, come il suo {@code -- @name}, vale quell'istruzione.
      *
      * @param caret la posizione del cursore
      * @return l'istruzione, vuota se prima del cursore non ce ne sono
      */
     public Optional<SqlStatement> statementAt(int caret) {
+        int starting = startingAt(statements, caret);
+        if (starting >= 0) {
+            return Optional.of(statements.get(starting));
+        }
         // La prima istruzione che finisce al cursore o dopo: le fini sono in ordine.
         int first = firstEndingFrom(statements, caret - 1);
         if (first < statements.size() && statements.get(first).start() <= caret) {
             return Optional.of(statements.get(first));
         }
+        if (first < statements.size() && commentAbove(first, caret)) {
+            return Optional.of(statements.get(first));
+        }
         return first > 0 ? Optional.of(statements.get(first - 1)) : Optional.empty();
+    }
+
+    /**
+     * Le istruzioni da una posizione alla fine. La prima è quella che contiene il cursore, o che finisce
+     * lì, anche con il cursore subito dopo il suo punto e virgola; una già finita prima resta fuori,
+     * perché rieseguirla può ripetere una scrittura.
+     *
+     * @param caret la posizione del cursore
+     * @return le istruzioni nell'ordine del testo, vuote se dopo il cursore non ce ne sono
+     */
+    public List<SqlStatement> from(int caret) {
+        int first = startingAt(statements, caret);
+        if (first < 0) {
+            first = firstEndingFrom(statements, caret - 1);
+            if (first < statements.size()) {
+                int end = statements.get(first).end();
+                // Il carattere dopo l'istruzione può essere un a capo: allora il cursore è già sulla riga dopo.
+                if (end < caret && text.charAt(end) == '\n') {
+                    first++;
+                }
+            }
+        }
+        return statements.subList(first, statements.size());
+    }
+
+    /**
+     * Vero se il cursore è nei commenti attaccati sopra un'istruzione: cominciano su una riga loro
+     * e una riga vuota li stacca, come per il nome del risultato.
+     */
+    private boolean commentAbove(int index, int caret) {
+        int start = statements.get(index).start();
+        int from = index == 0 ? 0 : statements.get(index - 1).end();
+        int attached = -1;
+        boolean ownLine = from == 0;
+        SqlLexer.Cursor t = new SqlLexer(flavor).cursor(text, from);
+        while (t.next() && t.start() < start) {
+            if (t.type() == TokenType.WHITESPACE) {
+                int newline = text.indexOf('\n', t.start());
+                if (newline >= 0 && newline < t.end()) {
+                    ownLine = true;
+                    int second = text.indexOf('\n', newline + 1);
+                    if (second >= 0 && second < t.end()) {
+                        attached = -1;
+                    }
+                }
+            } else if (t.type() != TokenType.COMMENT) {
+                attached = -1;
+                ownLine = false;
+            } else if (ownLine && attached < 0) {
+                attached = text.lastIndexOf('\n', t.start() - 1) + 1;
+            }
+        }
+        return attached >= 0 && caret >= attached;
     }
 
     /**
@@ -162,8 +236,8 @@ public final class ScriptModel {
 
     /**
      * Il modello del testo modificato, per chi sa già dove è cambiato: i due
-     * testi non si confrontano, e il costo non dipende dalla loro lunghezza
-     * ma dalle istruzioni rilette. Dire meno caratteri uguali di quelli veri
+     * testi non si confrontano. Se la lettura è incrementale, il costo dipende
+     * dalle istruzioni rilette. Dire meno caratteri uguali di quelli veri
      * fa solo rileggere di più; dirne di più dà istruzioni sbagliate.
      *
      * @param newText il testo di adesso
@@ -175,7 +249,7 @@ public final class ScriptModel {
         if (newText == text) {
             return this;
         }
-        if (flavor.batches()) {
+        if (!updatesIncrementally()) {
             return of(newText, flavor);
         }
         String oldText = text;
@@ -184,6 +258,9 @@ public final class ScriptModel {
         int suffix = Math.max(0, Math.min(sameSuffix, limit - prefix));
         // Il tratto cambiato finisce in changedEnd nel testo nuovo; ciò che segue stava delta caratteri prima.
         int changedEnd = newText.length() - suffix;
+        if (flavor.equals(SqlFlavor.MYSQL) && SqlScriptSplitter.hasDelimiterLine(newText, prefix, changedEnd)) {
+            return of(newText, flavor);
+        }
         int delta = newText.length() - oldText.length();
         List<SqlStatement> old = statements;
         int touched = firstEndingFrom(old, prefix);
@@ -225,7 +302,7 @@ public final class ScriptModel {
                 }
             }
         }
-        return new ScriptModel(flavor, newText, next, read);
+        return new ScriptModel(flavor, newText, next, read, false);
     }
 
     /** L'indice della prima istruzione con {@code end >= position}; la lunghezza della lista se non c'è. */

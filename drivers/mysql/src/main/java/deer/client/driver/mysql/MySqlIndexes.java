@@ -32,7 +32,9 @@ final class MySqlIndexes {
                 present.add(md.getColumnLabel(i));
             }
             while (rs.next()) {
-                IndexRows.Row row = out.index(rs.getString("Key_name"), rs.getInt("Non_unique") == 0);
+                String name = rs.getString("Key_name");
+                // Il nome PRIMARY è riservato. Gli altri vincoli sono indici come tutti, e si tolgono con DROP INDEX.
+                IndexRows.Row row = out.index(name, rs.getInt("Non_unique") == 0).constraint(name.equals("PRIMARY"));
                 String type = rs.getString("Index_type").toUpperCase(Locale.ROOT);
                 switch (type) {
                     case "BTREE" -> { }

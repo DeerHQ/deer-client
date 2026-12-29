@@ -25,8 +25,13 @@ public interface BulkInsert extends AutoCloseable {
      */
     boolean row(List<Object> values) throws SQLException;
 
-    /** Finisce il caricamento: gli errori del server che mancavano escono qui. */
-    void finish() throws SQLException;
+    /**
+     * Finisce il caricamento: gli errori del server che mancavano escono qui.
+     *
+     * @return le righe che il server dice di aver inserito, che possono essere meno di quelle inviate; -1 se non
+     *     lo dice
+     */
+    long finish() throws SQLException;
 
     /** Chiede al server di fermarsi. Si chiama da qualunque thread; il caricamento esce con un errore. */
     void cancel() throws SQLException;

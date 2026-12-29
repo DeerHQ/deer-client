@@ -68,7 +68,7 @@ public final class SavedTasks {
      * @param sourceProfileId connessione d'origine
      * @param tables tabelle d'origine
      * @param format formato dell'export ({@link ExportFormat#name()}), vuoto per la copia
-     * @param folder cartella dell'export, vuota per la copia
+     * @param folder cartella assoluta dell'export, vuota per la copia
      * @param targetProfileId connessione di destinazione della copia, vuota per l'export
      * @param targetCatalog catalogo di destinazione, vuoto se non serve
      * @param targetSchema schema di destinazione, vuoto se non serve
@@ -89,6 +89,15 @@ public final class SavedTasks {
             targetCatalog = targetCatalog == null ? "" : targetCatalog;
             targetSchema = targetSchema == null ? "" : targetSchema;
             batchSize = batchSize <= 0 ? 500 : batchSize;
+        }
+
+        /** La cartella salvata, indipendente da dove parte il processo che esegue l'attività. */
+        public Path exportFolder() throws IOException {
+            Path path = Path.of(folder);
+            if (!path.isAbsolute()) {
+                throw new IOException(I18n.t("tasks.relativeFolder", name));
+            }
+            return path;
         }
     }
 
@@ -114,6 +123,11 @@ public final class SavedTasks {
         });
     }
 
+    /** Come {@link #add}, fuori dal thread che chiede e nell'ordine delle richieste. */
+    public CompletableFuture<Boolean> addLater(WriteBehind writes, Task task) {
+        return FileTurns.submit(writes, file.file(), () -> add(task));
+    }
+
     /** Come {@link #delete}, fuori dal thread che chiede e nell'ordine delle richieste. */
     public CompletableFuture<Boolean> deleteLater(WriteBehind writes, Task task) {
         return FileTurns.submit(writes, file.file(), () -> delete(task));
@@ -130,6 +144,19 @@ public final class SavedTasks {
         }
         return doc.get().tasks().stream().sorted(java.util.Comparator.comparing(Task::name, String.CASE_INSENSITIVE_ORDER))
                 .toList();
+    }
+
+    /**
+     * Aggiunge l'attività, solo se il nome è libero.
+     *
+     * @return falso se un'altra definizione ha già quel nome, e il file non cambia
+     */
+    public synchronized boolean add(Task task) throws IOException {
+        Optional<Task> old = all().stream().filter(t -> t.name().equals(task.name())).findFirst();
+        if (old.isEmpty()) {
+            save(task);
+        }
+        return old.isEmpty() || old.get().equals(task);
     }
 
     /** Aggiunge o sostituisce l'attività con lo stesso nome. */
@@ -166,10 +193,16 @@ public final class SavedTasks {
             TransferJobs jobs, ExecutionOptions exec, Consumer<String> progress) {
         List<MetaNode> tables = task.tables().stream().map(TableRef::node).toList();
         return switch (task.kind()) {
-            case EXPORT -> jobs.exportTables(source, tables, ExportFormat.valueOf(task.format()),
-                    Path.of(task.folder()), ExportOptions.defaults(), exec, progress)
-                    .thenApply(files -> I18n.t("tasks.summary.export", String.valueOf(files.size()),
-                            String.valueOf(jobs.rows())));
+            case EXPORT -> {
+                try {
+                    yield jobs.exportTables(source, tables, ExportFormat.valueOf(task.format()), task.exportFolder(),
+                            ExportOptions.defaults(), exec, progress)
+                            .thenApply(files -> I18n.t("tasks.summary.export", String.valueOf(files.size()),
+                                    String.valueOf(jobs.rows())));
+                } catch (IOException e) {
+                    yield CompletableFuture.failedFuture(e);
+                }
+            }
             case COPY -> jobs.copyTables(source, Objects.requireNonNull(target, "target"), tables,
                     task.targetCatalog(), task.targetSchema(), task.createMissing(), task.batchSize(), exec, progress)
                     .thenApply(done -> I18n.t("tasks.summary.copy", String.valueOf(done.size()),

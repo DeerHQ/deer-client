@@ -87,6 +87,21 @@ class GrigliaInterattivaTest {
     }
 
     @Test
+    void laDivisioneInBloccoNonPerdeLeUnitaDiUnInteroLungo() {
+        assertEquals("1000000000000000001", divided(2_000_000_000_000_000_002L, "2"));
+        assertEquals("4611686018427387903.5", divided(Long.MAX_VALUE, "2"));
+        assertEquals("1234567890123456789.012345", divided(new BigDecimal("1234567890123456789012.345"), "1000"));
+        // Periodico: arrotondato, ma mai nella parte intera, che altrimenti si salverebbe sbagliata.
+        assertEquals("666666666666666667.3333333", divided(2_000_000_000_000_000_002L, "3"));
+        assertEquals("3.333333333333333", divided(10, "3"));
+        assertEquals("0.0009765625", divided(1, "1024"));
+    }
+
+    private static Object divided(Object value, String by) {
+        return BulkEdit.arithmetic(BulkEdit.Operator.DIVIDE, new BigDecimal(by)).apply(value).text();
+    }
+
+    @Test
     void laModificaInBloccoCalcolaIlTestoNuovo() {
         assertEquals(new BulkEdit.Outcome(true, "x"), BulkEdit.set("x").apply("y"));
         assertFalse(BulkEdit.set("x").apply("x").changed());

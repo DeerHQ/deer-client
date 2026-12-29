@@ -39,7 +39,7 @@ final class VirtualKeyDialog {
      * @param column la colonna da proporre già scelta, anche {@code null}
      */
     static void show(WriteBehind writes, VirtualKeyStore store, String profileId, TableInfo table,
-            List<TableInfo> tables, String column) {
+            List<TableInfo> tables, String column, boolean caseSensitive) {
         Dialog<ButtonType> d = new Dialog<>();
         d.initOwner(Fx.owner());
         d.setTitle(I18n.t("grid.vkey.title"));
@@ -58,7 +58,7 @@ final class VirtualKeyDialog {
             }
         });
         Runnable refresh = () -> existing.getItems().setAll(store.keys(profileId).stream()
-                .filter(k -> k.from(schema, name) || k.to(schema, name)).toList());
+                .filter(k -> k.from(schema, name, caseSensitive) || k.to(schema, name, caseSensitive)).toList());
         refresh.run();
         Button remove = new Button(I18n.t("grid.vkey.remove"));
         remove.setOnAction(e -> {

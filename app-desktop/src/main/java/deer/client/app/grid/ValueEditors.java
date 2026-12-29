@@ -492,7 +492,7 @@ public final class ValueEditors {
             return base.with(Long.parseLong(y.getText().strip()), Long.parseLong(mo.getText().strip()),
                     Long.parseLong(d.getText().strip()), Long.parseLong(h.getText().strip()),
                     Long.parseLong(mi.getText().strip()), new BigDecimal(s.getText().strip())).format();
-        } catch (NumberFormatException e) {
+        } catch (IllegalArgumentException e) {
             return null;
         }
     }

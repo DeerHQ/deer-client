@@ -4,6 +4,7 @@ import deer.client.analysis.keys.VirtualKeyStore;
 import deer.client.app.AppContext;
 import deer.client.app.Fx;
 import deer.client.app.I18n;
+import deer.client.app.features.ErChangeSet;
 import deer.client.app.save.WriteBehind;
 import deer.client.app.widgets.ErColumn;
 import deer.client.app.widgets.ErDiagramPane;
@@ -35,7 +36,7 @@ import javafx.scene.control.Tab;
  * Il diagramma ER di uno schema: le tabelle con le loro colonne e i
  * collegamenti delle chiavi esterne, letti con una sola passata sui metadati.
  * Il doppio clic su una tabella la apre nel suo editor. Le tabelle spostate
- * a mano e le note si salvano per schema con {@link ErLayoutStore}.
+ * a mano, le note e la notazione si salvano per schema con {@link ErLayoutStore}.
  */
 public final class ErDiagramTab extends Tab {
     private final ConnectionProfile profile;
@@ -47,6 +48,8 @@ public final class ErDiagramTab extends Tab {
     private ErEditMode editor;
     /** La lettura più recente: le risposte di quelle di prima si scartano. */
     private int generation;
+    /** A che punto erano i metadati della connessione all'ultima lettura. */
+    private MetadataMark read;
 
     /**
      * @param schema lo schema, o {@code null} per un database senza schemi
@@ -71,10 +74,24 @@ public final class ErDiagramTab extends Tab {
     private record Read(Schema schema, VirtualKeyStore keys, ErLayoutStore layouts) {}
 
     /** Le tabelle da disegnare, e le stesse come servono a chi le modifica. */
-    private record Schema(List<TableInfo> tables, List<TableInfo> editable) {}
+    private record Schema(List<TableInfo> tables, List<TableInfo> editable, boolean caseSensitive) {}
+
+    /** Quando si richiama la scheda, rilegge lo schema se i suoi metadati sono stati invalidati. */
+    public void refreshIfStale() {
+        if (read != null && !read.passed()) {
+            return;
+        }
+        if (editor != null && editor.changes().isDirty()
+                && !Fx.confirm(I18n.t("nav.refresh"), I18n.t("er.edit.discardConfirm"))) {
+            return;
+        }
+        load();
+    }
 
     /** Legge lo schema e mostra il diagramma; dopo un DDL applicato si richiama per rileggerlo. */
     private void load() {
+        read = MetadataMark.now(app, profile.id());
+        editor = null;
         setContent(new Label(I18n.t("nav.loading")));
         int wanted = ++generation;
         // In locali: chi aspetta il file non deve tenere viva una scheda chiusa.
@@ -84,7 +101,7 @@ public final class ErDiagramTab extends Tab {
             try {
                 MetadataService md = s.metadata();
                 return md.schemaModel(catalogName, schemaName).thenCompose(tables -> md.tablesToEdit(tables)
-                        .thenApply(editable -> new Schema(tables, editable)));
+                        .thenApply(editable -> new Schema(tables, editable, s.plugin().namesDifferByCase())));
             } catch (DatabaseException e) {
                 return CompletableFuture.failedFuture(e);
             }
@@ -101,6 +118,7 @@ public final class ErDiagramTab extends Tab {
             }
         }, (tab, e) -> {
             if (tab.generation == wanted) {
+                tab.read = null;
                 Label error = new Label("✗ " + Fx.message(e));
                 error.setWrapText(true);
                 tab.setContent(error);
@@ -110,20 +128,24 @@ public final class ErDiagramTab extends Tab {
 
     private void show(Read read) {
         // Le chiavi esterne virtuali della connessione si disegnano con le vere, tratteggiate.
-        List<TableInfo> infos = VirtualKeyStore.withVirtualKeys(read.schema().tables(), read.keys().keys(profile.id()));
+        List<TableInfo> infos = VirtualKeyStore.withVirtualKeys(read.schema().tables(),
+                read.keys().keys(profile.id()), read.schema().caseSensitive());
         ErDiagramPane pane = new ErDiagramPane(app.fileWork());
         pane.setExportName("er-" + name);
         Map<String, MetaNode> nodes = new HashMap<>();
-        pane.setModel(toModel(infos, nodes));
+        ErModel model = toModel(infos, nodes);
+        pane.setModel(model);
         pane.setOnOpenTable(t -> {
             MetaNode n = nodes.get(t.id());
             if (n != null) {
                 onOpenTable.accept(n);
             }
         });
-        restoreLayout(read.layouts(), pane.getView());
+        restoreLayout(read.layouts(), pane);
         // La modifica dello schema lavora sul catalogo vero: le chiavi virtuali non diventano DDL.
-        editor = new ErEditMode(app, profile, catalog, schema, pane, read.schema().editable(), this::load);
+        ErChangeSet changes = new ErChangeSet(read.schema().editable(),
+                model.links().stream().filter(ErLink::virtual).toList());
+        editor = new ErEditMode(app, profile, catalog, schema, pane, changes, this::load);
         setContent(pane);
         if (infos.isEmpty()) {
             Fx.info(getText(), I18n.t("er.empty"));
@@ -145,35 +167,39 @@ public final class ErDiagramTab extends Tab {
 
     /**
      * Applica la disposizione salvata per lo schema, se c'è, e da lì in poi
-     * salva ogni spostamento e ogni nota. Il layout automatico richiesto
-     * dall'utente dimentica le posizioni salvate e tiene le note.
+     * salva spostamenti, note e notazione. Il layout automatico richiesto
+     * dall'utente dimentica le posizioni salvate e tiene note e notazione.
      */
-    private void restoreLayout(ErLayoutStore store, ErDiagramView view) {
+    private void restoreLayout(ErLayoutStore store, ErDiagramPane pane) {
+        ErDiagramView view = pane.getView();
         String layoutKey = ErLayoutStore.key(profile.id(), catalog, schema);
         store.layout(layoutKey).ifPresent(l -> {
             Map<String, Point2D> positions = new HashMap<>();
             l.tables().forEach((id, p) -> positions.put(id, new Point2D(p.x(), p.y())));
             view.applyLayout(positions, l.notes());
+            pane.notationChoice().setValue(l.notation());
         });
         WriteBehind writes = app.writes();
         CompletableFuture<?>[] last = new CompletableFuture<?>[1];
-        view.setOnLayoutChanged(() -> {
+        Runnable saveLayout = () -> {
             CompletableFuture<?> saved = store.saveLater(writes, layoutKey, layoutOf(view));
-            // Gli spostamenti in attesa si uniscono in una scrittura: un errore si mostra una volta.
+            // Le modifiche in attesa si uniscono in una scrittura: un errore si mostra una volta.
             if (saved != last[0]) {
                 last[0] = saved;
                 Fx.on(saved, done -> { }, e -> Fx.error(I18n.t("er.layoutSaveFailed"), e));
             }
-        });
+        };
+        view.setOnLayoutChanged(saveLayout);
+        pane.notationChoice().valueProperty().addListener((o, before, after) -> saveLayout.run());
     }
 
-    /** La disposizione da salvare: le posizioni solo se l'utente ha spostato qualcosa, e le note. */
+    /** La disposizione da salvare: notazione, note e posizioni delle tabelle spostate. */
     static ErLayoutStore.Layout layoutOf(ErDiagramView view) {
         Map<String, ErLayoutStore.Point> tables = new java.util.LinkedHashMap<>();
         if (view.isManualLayout()) {
             view.getPositions().forEach((id, p) -> tables.put(id, new ErLayoutStore.Point(p.getX(), p.getY())));
         }
-        return new ErLayoutStore.Layout(tables, view.getNotes());
+        return new ErLayoutStore.Layout(tables, view.getNotes(), view.getNotation());
     }
 
     public static String key(ConnectionProfile profile, String catalog, String schema) {
@@ -201,8 +227,8 @@ public final class ErDiagramTab extends Tab {
                     : t.name();
             tables.add(new ErTable(id, title, place(home, t), cols));
             for (ForeignKeyDef f : info.foreignKeys()) {
-                links.add(new ErLink(id, f.columns(), id(home, f.target(t)), f.refColumns(), f.name(),
-                        deer.client.analysis.keys.VirtualKey.isVirtual(f.name())));
+                links.add(ErLink.foreignKey(id, f.columns(), id(home, f.target(t)), f.refColumns(), f.name(),
+                        deer.client.analysis.keys.VirtualKey.isVirtual(f.name()), pk));
             }
         }
         return new ErModel(tables, links);

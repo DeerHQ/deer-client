@@ -521,7 +521,7 @@ final class UiTour {
 
     private void next(int i) {
         if (i == steps.size()) {
-            done();
+            Platform.runLater(this::done);
             return;
         }
         Step s = steps.get(i);

@@ -3,6 +3,7 @@ package deer.client.app.tools;
 import deer.client.app.AppContext;
 import deer.client.app.Fx;
 import deer.client.app.I18n;
+import deer.client.app.automation.Automation;
 import deer.client.app.shell.FileDialogs;
 import deer.client.app.ui.A11y;
 import deer.client.app.ui.OpenWindows;
@@ -222,20 +223,32 @@ public final class MultiExportDialog {
     /** La cartella scritta nel campo, se esiste: si guarda in background, può stare su un disco lento. */
     private static CompletableFuture<Path> existing(AppContext app, String folder) {
         return CompletableFuture.supplyAsync(() -> {
-            if (folder.isBlank() || !Files.isDirectory(Path.of(folder.strip()))) {
+            Path dir = Path.of(folder.strip()).toAbsolutePath();
+            if (folder.isBlank() || !Files.isDirectory(dir)) {
                 throw new CompletionException(new IOException(I18n.t("tools.err.folder")));
             }
-            return Path.of(folder.strip());
+            return dir;
         }, app.background());
     }
 
-    /** Salva l'attività fuori dal thread JavaFX; l'errore si mostra anche se la finestra si è chiusa. */
+    /**
+     * Salva l'attività fuori dal thread JavaFX; se il nome è di un'altra chiede prima di sostituirla, e dice
+     * chi la usa. L'errore si mostra anche se la finestra si è chiusa.
+     */
     static void saveTask(AppContext app, SavedTasks.Task task, Label status, String title) {
-        var done = new SavedTasks(app.platform().directories().config()).saveLater(app.writes(), task);
+        SavedTasks store = new SavedTasks(app.platform().directories().config());
         String name = task.name();
-        SavedTasksDialog.refresh();
-        Fx.on(done, x -> { }, ex -> Fx.error(title, ex));
-        Fx.onWhileAlive(done, status, (s, x) -> s.setText(I18n.t("tools.tasks.saved", name)), (s, e) -> { });
+        var done = store.addLater(app.writes(), task).thenCompose(added -> added
+                ? CompletableFuture.completedFuture(true)
+                : TaskUsers.of(Automation.of(app), name)
+                        .thenApplyAsync(users -> Fx.confirm(I18n.t("tools.tasks.replace", name), users.isEmpty()
+                                ? I18n.t("tools.tasks.replaceText")
+                                : I18n.t("tools.tasks.replaceUsed", String.join("\n", users))), Fx::later)
+                        .thenCompose(yes -> yes ? store.saveLater(app.writes(), task).thenApply(x -> true)
+                                : CompletableFuture.completedFuture(false)));
+        Fx.on(done, saved -> SavedTasksDialog.refresh(), ex -> Fx.error(title, ex));
+        Fx.onWhileAlive(done, status, (s, saved) -> s.setText(saved ? I18n.t("tools.tasks.saved", name) : ""),
+                (s, e) -> { });
     }
 
     /** Chiede il nome di un'attività da salvare. */

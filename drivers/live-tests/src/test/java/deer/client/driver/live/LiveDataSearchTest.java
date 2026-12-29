@@ -6,6 +6,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
 import deer.client.db.ExecutionResult;
+import deer.client.db.MetaKind;
 import deer.client.engine.DataSearch;
 import deer.client.engine.DatabaseSession;
 import deer.client.engine.ExecutionOptions;
@@ -26,6 +27,36 @@ class LiveDataSearchTest {
 
     private static ExecutionResult run(DatabaseSession s, String sql) {
         return s.execute(sql, ExecutionOptions.DEFAULT.confirm()).join();
+    }
+
+    /** I caratteri speciali di {@code LIKE} si trovano solo dove ci sono, su ogni motore. */
+    @Test
+    void iCaratteriJollySiCercanoAllaLettera() throws Exception {
+        LiveEngine engine = LiveEngine.require();
+        List<String> texts = List.of("Ada", "10%", "a_b", "c\\d", "e!f", "g[h]");
+        try (DatabaseSession s = engine.open()) {
+            String table = s.plugin().qualified(engine.node(MetaKind.TABLE, TABLE));
+            LiveEngine.attempt(s, "DROP TABLE " + table);
+            run(s, "CREATE TABLE " + table + " (" + s.plugin().quoteIdentifier("testo") + " "
+                    + (engine.id().equals("clickhouse") ? "String) ENGINE = Memory" : "VARCHAR(50))"));
+            try {
+                for (String text : texts) {
+                    run(s, "INSERT INTO " + table + " VALUES (" + s.plugin().stringLiteral(text) + ")");
+                }
+                for (String text : List.of("%", "_", "\\", "!", "[", "[h]", "_b", "\\D", "ada")) {
+                    List<String> expected = texts.stream().filter(t -> t.toLowerCase(java.util.Locale.ROOT)
+                            .contains(text.toLowerCase(java.util.Locale.ROOT))).toList();
+                    List<DataSearch.Hit> hits = search(engine, s, text, 10);
+                    assertEquals(1, hits.size(), text);
+                    assertEquals("", hits.getFirst().error(), text);
+                    assertEquals(expected.size(), hits.getFirst().rows(), text);
+                    assertEquals(expected, LiveEngine.rows(s, hits.getFirst().query()).stream()
+                            .map(r -> String.valueOf(r.getFirst())).toList(), hits.getFirst().query());
+                }
+            } finally {
+                LiveEngine.attempt(s, "DROP TABLE " + table);
+            }
+        }
     }
 
     @Test

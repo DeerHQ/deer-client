@@ -30,7 +30,8 @@ final class TnsNamesFormat implements ConnectionFileFormat {
     static final int MAX_CONTENT = 8 * 1024 * 1024;
     /** Le parentesi di una voce vera non vanno oltre qualche livello. */
     static final int MAX_DEPTH = 32;
-    private static final Pattern NAMES = Pattern.compile("[A-Za-z0-9_.$\\-]+(\\s*,\\s*[A-Za-z0-9_.$\\-]+)*");
+    private static final Pattern ALIAS = Pattern.compile("[\\p{L}\\p{M}0-9_.$\\-]+");
+    private static final Pattern NAMES = Pattern.compile(ALIAS.pattern() + "(?:\\s*,\\s*" + ALIAS.pattern() + ")*");
 
     @Override
     public String id() {
@@ -104,7 +105,7 @@ final class TnsNamesFormat implements ConnectionFileFormat {
         return withNotes(out, skipped);
     }
 
-    /** Toglie i commenti: da {@code #} a fine riga. */
+    /** Toglie i commenti da un {@code #} non protetto a fine riga e decodifica i cancelletti protetti. */
     static String stripComments(String content) {
         StringBuilder sb = new StringBuilder(content.length());
         boolean comment = false;
@@ -113,10 +114,23 @@ final class TnsNamesFormat implements ConnectionFileFormat {
             if (c == '\n' || c == '\r') {
                 comment = false;
                 sb.append(c);
-            } else if (c == '#') {
-                comment = true;
-            } else if (!comment) {
+            } else if (comment) {
+                continue;
+            } else if (c != '#') {
                 sb.append(c);
+            } else {
+                int start = i;
+                while (start > 0 && content.charAt(start - 1) == '\\') {
+                    start--;
+                }
+                int backslashes = i - start;
+                if (backslashes == 0) {
+                    comment = true;
+                } else {
+                    // Davanti al cancelletto Oracle Net conserva una barra per ogni coppia.
+                    sb.setLength(sb.length() - (backslashes + 1) / 2);
+                    sb.append(c);
+                }
             }
         }
         return sb.toString();
@@ -310,7 +324,7 @@ final class TnsNamesFormat implements ConnectionFileFormat {
             List<String> aliases = new ArrayList<>();
             for (String a : text.substring(pos, eq).split(",")) {
                 String alias = a.strip();
-                if (alias.isEmpty() || !alias.matches("[A-Za-z0-9_.$\\-]+")) {
+                if (!ALIAS.matcher(alias).matches()) {
                     throw new Malformed(TnsProblem.BAD_NAME);
                 }
                 aliases.add(alias);
@@ -403,7 +417,7 @@ final class TnsNamesFormat implements ConnectionFileFormat {
         void recover(int start) {
             int i = text.indexOf('\n', start);
             while (i >= 0 && i + 1 < text.length()) {
-                char c = text.charAt(i + 1);
+                int c = text.codePointAt(i + 1);
                 if (Character.isLetterOrDigit(c) || c == '_') {
                     pos = i + 1;
                     return;

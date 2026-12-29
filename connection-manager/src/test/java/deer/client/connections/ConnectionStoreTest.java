@@ -203,6 +203,19 @@ class ConnectionStoreTest {
     }
 
     @Test
+    void ilSalvataggioNonSovrascriveIlFileIlleggibileAllAvvio(@TempDir Path dir) throws Exception {
+        var store = new ConnectionStore(dir);
+        String damaged = "{\"format\":1,\"connections\":[]";
+        Files.writeString(store.file(), damaged);
+        store.loadForRecovery();
+
+        assertTrue(store.recoveryProblem().isPresent());
+        assertTrue(store.all().isEmpty());
+        assertThrows(IOException.class, () -> store.save(ConnectionProfile.create("Nuova", "sqlite")));
+        assertEquals(damaged, Files.readString(store.file()));
+    }
+
+    @Test
     void lImportazioneNonSovrascriveUnProfiloEsistente(@TempDir Path dir) throws Exception {
         var store = new ConnectionStore(dir.resolve("a"));
         store.load();

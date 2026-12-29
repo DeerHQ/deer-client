@@ -42,6 +42,12 @@ import java.util.stream.Stream;
  *   <li>cambiato da entrambe le parti: vince il più recente (last writer
  *       wins) e l'altra versione resta nell'elenco dei conflitti, da cui
  *       l'utente può riprenderla;
+ *   <li>ogni voce dice quali versioni sostituisce sapendolo: due modifiche
+ *       fatte senza vedersi sono un conflitto anche se ognuna è già stata
+ *       pubblicata nella copia della cartella del suo computer;
+ *   <li>una versione che arriva con un conflitto aperto non toglie
+ *       dall'elenco quella ancora da scegliere: lo stesso elemento può avere
+ *       più righe;
  *   <li>tolto altrove: qui non si toglie mai da solo, va nell'elenco;
  *   <li>una connessione che arriva con comandi, URL o query d'avvio nuovi va
  *       nell'elenco e si prende solo con conferma.
@@ -119,10 +125,12 @@ public final class SyncEngine {
         if (!Files.isDirectory(folder)) {
             throw new IOException(I18n.t("profile.sync.folderMissing", String.valueOf(folder.getFileName())));
         }
-        SyncState state = SyncState.load(dirs.data());
+        SyncState state = SyncState.loadForSync(dirs.data());
+        Path own = ownFile(folder, state.machine());
+        ProfileFile.checkVersionBeforeReplacing(own);
         Map<String, Record> records = new LinkedHashMap<>(state.records());
-        Map<String, Conflict> conflicts = new LinkedHashMap<>();
-        state.conflicts().forEach(c -> conflicts.put(c.id(), c));
+        Map<String, List<Conflict>> conflicts = new LinkedHashMap<>();
+        state.conflicts().forEach(c -> conflicts.computeIfAbsent(c.id(), k -> new ArrayList<>()).add(c));
         Map<String, ProfileItem> local = ProfileStores.readAll(dirs, EnumSet.allOf(ProfileCategory.class));
         Map<String, ProfileFile.Entry> mine = localEntries(local, records, now);
 
@@ -146,21 +154,30 @@ public final class SyncEngine {
             String rh = r.entry().hash();
             String mh = m == null ? "-" : m.hash();
             // La versione vista è valore e ora: una scelta rifatta con lo stesso valore deve arrivare lo stesso.
-            String version = rh + "@" + r.entry().updated();
+            String version = r.entry().version();
             seen.put(id, version);
+            List<Conflict> open = conflicts.getOrDefault(id, List.of());
+            if (!r.entry().deleted() && !open.isEmpty()) {
+                // Un ripristino ritira le eliminazioni che sostituisce, anche se qui il valore era già uguale.
+                open.removeIf(c -> c.remoteDeleted() && r.entry().replaces("-@" + c.remoteUpdated()));
+            }
             if (rh.equals(mh)) {
+                if (m != null) {
+                    mine.put(id, m.replacing(replacedBy(r.entry())));
+                }
                 continue;
             }
             boolean remoteChanged = rec == null || !version.equals(rec.remoteHash());
-            if (!remoteChanged) {
+            if (!remoteChanged || m != null && m.replaces(version)) {
                 continue;
             }
             String base = rec == null || rec.localDeleted() ? "-" : rec.localHash();
-            boolean localChanged = !mh.equals(base);
             boolean localPresent = m != null && !m.deleted();
+            // Pubblicata nella copia di qui, la modifica può non essere ancora arrivata all'altro computer.
+            boolean localChanged = !mh.equals(base) || localPresent && r.entry().replaced() != null
+                    && !r.entry().replaces(m.version());
             JsonNode localValue = localPresent ? m.value() : null;
-            Conflict old = conflicts.get(id);
-            JsonNode originalLocal = old != null ? old.local() : localValue;
+            Conflict old = open.isEmpty() ? null : open.getLast();
             long localUpdated = m == null ? 0 : m.updated();
             boolean review = !r.entry().deleted() && needsReview(r.entry(), m);
             boolean remoteWins = !localChanged || r.entry().updated() > localUpdated
@@ -181,17 +198,26 @@ public final class SyncEngine {
                 }
             } else {
                 kind = Kind.BOTH_CHANGED;
+                // Resta nell'elenco dei conflitti di qui: sull'altro computer non è da chiedere di nuovo.
+                mine.put(id, m.replacing(List.of(version)));
             }
             if (kind != null) {
-                boolean localGone = old != null ? old.localDeleted() : !localPresent;
+                // Cambiata qui dopo il conflitto aperto, la versione da non perdere è quella di adesso.
+                boolean asBefore = old != null && !localChanged;
+                JsonNode originalLocal = asBefore ? old.local() : localValue;
+                boolean localGone = asBefore ? old.localDeleted() : !localPresent;
                 Conflict c = new Conflict(id, r.entry().category(), r.entry().key(), label(m, r), kind, applied,
                         originalLocal, r.entry().deleted() ? null : r.entry().value(), localGone, r.entry().deleted(),
                         name(r), localUpdated,
                         r.entry().updated(), Instant.ofEpochMilli(now));
-                if (old == null) {
+                boolean localStays = applied == Side.LOCAL && !localChanged;
+                List<Conflict> rows = new ArrayList<>(open.stream().filter(o -> o.losesWith(c))
+                        .map(o -> o.superseded(localStays)).toList());
+                if (old == null || localChanged && !rows.isEmpty()) {
                     fresh.add(c);
                 }
-                conflicts.put(id, c);
+                rows.add(c);
+                conflicts.put(id, rows);
             }
         }
 
@@ -211,7 +237,12 @@ public final class SyncEngine {
                     continue;
                 }
                 // L'ora è quella della versione presa: rileggerla dal file non la rende «cambiata qui».
-                mine.put(t.getKey(), ProfileFile.Entry.of(written, t.getValue().entry().updated()));
+                ProfileFile.Entry entry = ProfileFile.Entry.of(written, t.getValue().entry().updated());
+                ProfileFile.Entry old = mine.get(t.getKey());
+                if (old != null) {
+                    entry = entry.replacing(replacedBy(old));
+                }
+                mine.put(t.getKey(), entry.replacing(replacedOf(t.getValue().entry())));
                 applied.add(written);
             }
         }
@@ -220,13 +251,26 @@ public final class SyncEngine {
         for (ProfileFile.Entry e : mine.values()) {
             Record rec = records.get(e.id());
             String remoteHash = seen.containsKey(e.id()) ? seen.get(e.id()) : rec == null ? null : rec.remoteHash();
-            nextRecords.put(e.id(), new Record(e.hash(), e.updated(), e.deleted(), e.label(), remoteHash));
+            nextRecords.put(e.id(), new Record(e.hash(), e.updated(), e.deleted(), e.label(), remoteHash,
+                    e.replaced()));
         }
-        ProfileFile.write(ownFile(folder, state.machine()), new ProfileFile.Document(state.machine(),
+        ProfileFile.write(own, new ProfileFile.Document(state.machine(),
                 machineName, Instant.ofEpochMilli(now), List.copyOf(mine.values())), passphrase, iterations);
-        SyncState next = state.with(nextRecords, List.copyOf(conflicts.values()), Instant.ofEpochMilli(now));
+        SyncState next = state.with(nextRecords, conflicts.values().stream().flatMap(List::stream).toList(),
+                Instant.ofEpochMilli(now));
         next.save(dirs.data());
         return new Report(applied, fresh, next.conflicts(), machines, mine.size(), problems, categories);
+    }
+
+    private static List<String> replacedOf(ProfileFile.Entry e) {
+        return e.replaced() == null ? List.of() : e.replaced();
+    }
+
+    /** Le versioni che sostituisce chi sostituisce questa voce: le sue e lei. */
+    private static List<String> replacedBy(ProfileFile.Entry e) {
+        List<String> all = new ArrayList<>(replacedOf(e));
+        all.add(e.version());
+        return all;
     }
 
     /**
@@ -247,7 +291,10 @@ public final class SyncEngine {
                 long floor = rec == null ? 0 : rec.localUpdated();
                 updated = i.modified() > floor && i.modified() <= now ? i.modified() : now;
             }
-            mine.put(i.id(), ProfileFile.Entry.of(i, updated));
+            ProfileFile.Entry entry = ProfileFile.Entry.of(i, updated);
+            boolean same = rec != null && entry.version().equals(rec.localHash() + "@" + rec.localUpdated());
+            mine.put(i.id(), entry.replacing(rec == null ? List.of() : same ? rec.replaced()
+                    : rec.replacedByChange()));
         }
         for (Map.Entry<String, Record> e : records.entrySet()) {
             if (mine.containsKey(e.getKey())) {
@@ -259,7 +306,8 @@ public final class SyncEngine {
             }
             Record rec = e.getValue();
             mine.put(e.getKey(), new ProfileFile.Entry(e.getKey().substring(0, slash), e.getKey().substring(slash + 1),
-                    rec.label(), rec.localDeleted() ? rec.localUpdated() : now, true, null));
+                    rec.label(), rec.localDeleted() ? rec.localUpdated() : now, true, null,
+                    rec.localDeleted() ? rec.replaced() : rec.replacedByChange()));
         }
         return mine;
     }
@@ -329,14 +377,18 @@ public final class SyncEngine {
     /**
      * Risolve un conflitto: scrive la versione scelta su questo computer e la
      * pubblica nella cartella con una nuova sincronizzazione. Solo qui un
-     * elemento si può togliere, perché l'utente l'ha scelto.
+     * elemento si può togliere, perché l'utente l'ha scelto. Con più versioni
+     * in attesa dello stesso elemento la scelta le chiude tutte.
      *
+     * @param chosen il conflitto mostrato all'utente
      * @return l'esito della sincronizzazione che segue
      */
-    public Report resolve(String id, Resolution resolution) throws IOException {
-        SyncState state = SyncState.load(dirs.data());
-        Conflict c = state.conflicts().stream().filter(x -> x.id().equals(id)).findFirst()
+    public Report resolve(Conflict chosen, Resolution resolution) throws IOException {
+        String id = chosen.id();
+        SyncState state = SyncState.loadForSync(dirs.data());
+        Conflict c = state.conflicts().stream().filter(chosen::sameAs).findFirst()
                 .orElseThrow(() -> new IOException(I18n.t("profile.sync.conflictGone")));
+        ProfileFile.checkVersionBeforeReplacing(ownFile(folder, state.machine()));
         ProfileCategory category = ProfileCategory.byId(c.category()).orElseThrow();
         boolean gone = resolution == Resolution.KEEP_LOCAL ? c.localDeleted() : c.remoteDeleted();
         JsonNode value = gone ? null : resolution == Resolution.KEEP_LOCAL ? c.local() : c.remote();
@@ -365,7 +417,12 @@ public final class SyncEngine {
                 : rec == null ? null : rec.remoteHash();
         // Un'impronta che non corrisponde a niente: la sincronizzazione che segue vede l'elemento cambiato qui,
         // con l'ora di adesso, e la scelta vince anche sugli altri computer.
-        records.put(id, new Record("", 0, false, c.label(), remoteVersion));
+        // Le versioni di prima, scelta e scartata, le sostituisce sapendolo: altrove non è un conflitto.
+        List<String> replaced = new ArrayList<>(rec == null ? List.of() : rec.replacedByChange());
+        if (current != null) {
+            replaced.addAll(replacedBy(current.entry()));
+        }
+        records.put(id, new Record("", 0, false, c.label(), remoteVersion, replaced));
         List<Conflict> rest = state.conflicts().stream().filter(x -> !x.id().equals(id)).toList();
         state.with(records, rest, state.lastSync()).save(dirs.data());
         Report r = sync();

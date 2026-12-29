@@ -8,7 +8,9 @@ import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.io.PushbackReader;
 import java.io.Reader;
+import java.nio.charset.CharacterCodingException;
 import java.nio.charset.Charset;
+import java.nio.charset.CodingErrorAction;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -22,7 +24,8 @@ import java.util.List;
  * <p>È tollerante come i fogli di calcolo: una virgoletta in mezzo a un campo senza virgolette è
  * un carattere qualunque, il testo dopo la virgoletta di chiusura si aggiunge al campo, le righe
  * vuote si saltano e il BOM iniziale si ignora. Solo un campo tra virgolette che non si chiude
- * prima della fine del file è un errore.
+ * prima della fine del file è un errore, e così un byte che la codifica non sa leggere: sostituirlo
+ * con «\ufffd» cambierebbe i dati senza dirlo.
  */
 public final class CsvReader implements RecordReader {
 
@@ -33,6 +36,8 @@ public final class CsvReader implements RecordReader {
 
     private final Reader in;
     private final char delimiter;
+    /** Quella con cui si decodifica, da nominare in un errore; {@code null} se il testo arriva già letto. */
+    private final Charset charset;
     private final char[] buffer = new char[8192];
     private int pos;
     private int limit;
@@ -49,11 +54,16 @@ public final class CsvReader implements RecordReader {
      * @param delimiter il separatore dei campi
      */
     public CsvReader(Reader in, char delimiter) {
+        this(in, delimiter, null);
+    }
+
+    private CsvReader(Reader in, char delimiter, Charset charset) {
         if (delimiter == '"' || delimiter == '\r' || delimiter == '\n') {
             throw new IllegalArgumentException("delimitatore non valido");
         }
         this.in = in;
         this.delimiter = delimiter;
+        this.charset = charset;
     }
 
     /**
@@ -64,7 +74,7 @@ public final class CsvReader implements RecordReader {
      * @param charset la codifica da usare se il file non ha BOM
      * @param delimiter il separatore, o {@code null} per rilevarlo
      * @return il lettore, da chiudere
-     * @throws IOException se il file non si può leggere
+     * @throws IOException se il file non si può leggere o non è in quella codifica
      */
     public static CsvReader open(Path file, Charset charset, Character delimiter) throws IOException {
         InputStream stream = Files.newInputStream(file);
@@ -88,23 +98,57 @@ public final class CsvReader implements RecordReader {
     public static CsvReader open(InputStream stream, Charset charset, Character delimiter) throws IOException {
         BufferedInputStream bytes = new BufferedInputStream(stream, 1 << 16);
         Charset actual = bomCharset(bytes, charset);
-        Reader reader = new InputStreamReader(bytes, actual);
+        Reader reader = strict(bytes, actual);
         if (delimiter != null) {
-            return new CsvReader(reader, delimiter);
+            return new CsvReader(reader, delimiter, actual);
         }
         char[] sample = new char[SAMPLE_CHARS];
         int n = 0;
-        while (n < sample.length) {
-            int r = reader.read(sample, n, sample.length - n);
-            if (r < 0) {
-                break;
+        try {
+            while (n < sample.length) {
+                int r = reader.read(sample, n, sample.length - n);
+                if (r < 0) {
+                    break;
+                }
+                n += r;
             }
-            n += r;
+        } catch (CharacterCodingException e) {
+            throw wrongEncoding(actual, e);
         }
         String text = new String(sample, 0, n);
         PushbackReader pushback = new PushbackReader(reader, Math.max(1, n));
         pushback.unread(sample, 0, n);
-        return new CsvReader(pushback, detectDelimiter(text, n < SAMPLE_CHARS));
+        return new CsvReader(pushback, detectDelimiter(text, n < SAMPLE_CHARS), actual);
+    }
+
+    private static Reader strict(InputStream bytes, Charset charset) {
+        return new InputStreamReader(bytes, charset.newDecoder().onMalformedInput(CodingErrorAction.REPORT)
+                .onUnmappableCharacter(CodingErrorAction.REPORT));
+    }
+
+    private static IOException wrongEncoding(Charset charset, CharacterCodingException cause) {
+        return new ExplainedIOException(Explanation.of(TransferProblem.CSV_ENCODING, charset.displayName()), cause);
+    }
+
+    /** Vero se il file si legge per intero in quella codifica; un BOM all'inizio prevale. */
+    static boolean readable(Path file, Charset charset) throws IOException {
+        try (BufferedInputStream bytes = new BufferedInputStream(Files.newInputStream(file), 1 << 16);
+                Reader reader = strict(bytes, bomCharset(bytes, charset))) {
+            char[] chunk = new char[1 << 14];
+            while (reader.read(chunk) >= 0) {
+                // Conta solo se la lettura arriva in fondo.
+            }
+            return true;
+        } catch (CharacterCodingException e) {
+            return false;
+        }
+    }
+
+    /** Vero se il file dichiara da sé la codifica. */
+    static boolean hasBom(Path file) throws IOException {
+        try (BufferedInputStream bytes = new BufferedInputStream(Files.newInputStream(file), 16)) {
+            return bomCharset(bytes, null) != null;
+        }
     }
 
     /** Riconosce e salta il BOM; senza BOM resta la codifica data. */
@@ -328,9 +372,16 @@ public final class CsvReader implements RecordReader {
 
     private boolean fill() throws IOException {
         int n;
-        do {
-            n = in.read(buffer, 0, buffer.length);
-        } while (n == 0);
+        try {
+            do {
+                n = in.read(buffer, 0, buffer.length);
+            } while (n == 0);
+        } catch (CharacterCodingException e) {
+            if (charset == null) {
+                throw e;
+            }
+            throw wrongEncoding(charset, e);
+        }
         if (n < 0) {
             return false;
         }

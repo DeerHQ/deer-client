@@ -7,19 +7,24 @@ import deer.client.core.Explanation;
 import deer.client.core.Secret;
 import java.io.IOException;
 import java.net.URI;
+import java.net.URLEncoder;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionException;
 import java.util.concurrent.Flow;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Consumer;
 
 /**
@@ -31,7 +36,7 @@ import java.util.function.Consumer;
 abstract class HttpAiProvider implements AiProvider {
     /** Il tempo massimo per aprire la connessione. */
     static final Duration CONNECT_TIMEOUT = Duration.ofSeconds(10);
-    /** Il tempo massimo predefinito per la risposta. */
+    /** Il tempo massimo predefinito per la risposta; per una che arriva a pezzi, tra un pezzo e l'altro. */
     static final Duration REQUEST_TIMEOUT = Duration.ofSeconds(90);
     static final ObjectMapper JSON = new ObjectMapper();
 
@@ -66,6 +71,9 @@ abstract class HttpAiProvider implements AiProvider {
     /** Il testo della risposta intera, dal JSON del provider. */
     abstract String text(JsonNode response) throws AiException;
 
+    /** Perché il modello si è fermato, dal JSON della risposta intera; vuoto se il servizio non lo dice. */
+    abstract String stopReason(JsonNode response);
+
     /** L'indirizzo della conversazione a pezzi. */
     URI streamEndpoint() {
         return endpoint();
@@ -80,6 +88,17 @@ abstract class HttpAiProvider implements AiProvider {
     /** L'indirizzo dell'elenco dei modelli, se il servizio lo offre. */
     Optional<URI> modelsEndpoint() {
         return Optional.empty();
+    }
+
+    /** La prossima pagina del catalogo, se il provider ne annuncia un'altra. */
+    Optional<URI> nextModelsPage(URI endpoint, JsonNode response) throws AiException {
+        return Optional.empty();
+    }
+
+    /** Il cursore completa l'indirizzo del catalogo, come valore di un solo parametro. */
+    static URI modelsPage(URI endpoint, String parameter, String cursor) {
+        String separator = endpoint.getRawQuery() == null ? "?" : "&";
+        return URI.create(endpoint + separator + parameter + "=" + URLEncoder.encode(cursor, StandardCharsets.UTF_8));
     }
 
     /** I modelli, dal JSON dell'elenco. */
@@ -113,6 +132,10 @@ abstract class HttpAiProvider implements AiProvider {
         return call(builder.build(), response -> {
             JsonNode json = checked(response.statusCode(), response.body());
             String text = text(json);
+            // Prima della risposta vuota: chi ragiona a lungo può finire i token senza aver scritto niente.
+            if (ChatReply.stoppedByLimit(stopReason(json))) {
+                throw new ExplainedAiException(Explanation.of(AiProblem.TOKEN_LIMIT));
+            }
             if (text == null || text.isBlank()) {
                 throw new ExplainedAiException(Explanation.of(AiProblem.EMPTY_REPLY));
             }
@@ -126,14 +149,69 @@ abstract class HttpAiProvider implements AiProvider {
         if (uri.isEmpty()) {
             return AiProvider.super.models();
         }
-        HttpRequest.Builder builder = HttpRequest.newBuilder(uri.get()).timeout(timeout)
-                .header("accept", "application/json").GET();
-        try {
-            addHeaders(builder);
-        } catch (AiException e) {
-            return CompletableFuture.failedFuture(e);
+        ModelCatalog catalog = new ModelCatalog(uri.get());
+        catalog.fetch(uri.get());
+        return catalog.result;
+    }
+
+    private final class ModelCatalog {
+        private final URI endpoint;
+        private final Set<URI> visited = new HashSet<>();
+        private final List<String> ids = new ArrayList<>();
+        private final CompletableFuture<List<String>> result = new CompletableFuture<>();
+        private final AtomicReference<CompletableFuture<JsonNode>> pending = new AtomicReference<>();
+
+        private ModelCatalog(URI endpoint) {
+            this.endpoint = endpoint;
+            result.whenComplete((models, error) -> {
+                CompletableFuture<JsonNode> page = pending.getAndSet(null);
+                if (page != null) {
+                    page.cancel(true);
+                }
+            });
         }
-        return call(builder.build(), response -> modelIds(checked(response.statusCode(), response.body())));
+
+        private void fetch(URI uri) {
+            if (result.isDone()) {
+                return;
+            }
+            if (!visited.add(uri)) {
+                result.completeExceptionally(new ExplainedAiException(Explanation.of(AiProblem.INCOMPLETE_REPLY)));
+                return;
+            }
+            try {
+                HttpRequest.Builder builder = HttpRequest.newBuilder(uri).timeout(timeout)
+                        .header("accept", "application/json").GET();
+                addHeaders(builder);
+                CompletableFuture<JsonNode> page = call(builder.build(), r -> checked(r.statusCode(), r.body()));
+                pending.set(page);
+                if (result.isDone()) {
+                    page.cancel(true);
+                    pending.compareAndSet(page, null);
+                } else {
+                    page.whenCompleteAsync(this::received);
+                }
+            } catch (AiException | RuntimeException e) {
+                result.completeExceptionally(e);
+            }
+        }
+
+        private void received(JsonNode response, Throwable error) {
+            if (result.isDone()) {
+                return;
+            }
+            if (error != null) {
+                result.completeExceptionally(error);
+                return;
+            }
+            try {
+                ids.addAll(modelIds(response));
+                nextModelsPage(endpoint, response).ifPresentOrElse(this::fetch,
+                        () -> result.complete(List.copyOf(ids)));
+            } catch (AiException | RuntimeException e) {
+                result.completeExceptionally(e);
+            }
+        }
     }
 
     @Override
@@ -182,9 +260,14 @@ abstract class HttpAiProvider implements AiProvider {
                 if (state.error != null) {
                     throw state.error;
                 }
+                if (!state.ended()) {
+                    // La fine del trasferimento non è la fine della risposta: quella la dice il servizio.
+                    throw new ExplainedAiException(Explanation.of(AiProblem.INCOMPLETE_REPLY));
+                }
                 ChatReply reply = state.reply();
                 if (reply.text().isBlank() && reply.toolCalls().isEmpty()) {
-                    throw new ExplainedAiException(Explanation.of(AiProblem.EMPTY_REPLY));
+                    throw new ExplainedAiException(Explanation.of(reply.truncated() ? AiProblem.TOKEN_LIMIT
+                            : AiProblem.EMPTY_REPLY));
                 }
                 out.complete(reply);
             } catch (AiException | RuntimeException e) {
@@ -192,12 +275,30 @@ abstract class HttpAiProvider implements AiProvider {
             }
         });
         out.whenComplete((r, e) -> {
-            if (out.isCancelled()) {
+            if (!http.isDone()) {
                 lines.cancel();
                 http.cancel(true);
             }
         });
+        expireWhenIdle(out, lines);
         return out;
+    }
+
+    /**
+     * Fa fallire la risposta se passa il tempo massimo senza che arrivi niente. Il tempo massimo di
+     * {@link HttpRequest} vale solo fino alle intestazioni. Una risposta lunga che continua ad arrivare non scade.
+     */
+    private void expireWhenIdle(CompletableFuture<ChatReply> out, LineSubscriber lines) {
+        long left = timeout.toNanos() - (System.nanoTime() - lines.lastLine);
+        if (left <= 0) {
+            out.completeExceptionally(new ExplainedAiException(Explanation.of(AiProblem.TIMEOUT)));
+            return;
+        }
+        CompletableFuture<Void> timer = new CompletableFuture<Void>().completeOnTimeout(null, left,
+                TimeUnit.NANOSECONDS);
+        timer.thenRun(() -> expireWhenIdle(out, lines));
+        // Con la risposta finita il conto alla rovescia non serve più.
+        out.whenComplete((r, e) -> timer.cancel(false));
     }
 
     /** Una chiamata con la risposta letta intera, annullabile. */
@@ -217,12 +318,18 @@ abstract class HttpAiProvider implements AiProvider {
                 out.completeExceptionally(e);
             }
         });
-        // Annullare il risultato interrompe la richiesta in corso.
+        // Annullare il risultato, o farlo scadere, interrompe la richiesta in corso.
         out.whenComplete((r, e) -> {
-            if (out.isCancelled()) {
+            if (!http.isDone()) {
                 http.cancel(true);
             }
         });
+        // Il tempo massimo di HttpRequest vale solo fino alle intestazioni: il corpo può fermarsi a metà.
+        CompletableFuture<Void> timer = new CompletableFuture<Void>().completeOnTimeout(null, timeout.toNanos(),
+                TimeUnit.NANOSECONDS);
+        timer.thenRun(() -> out.completeExceptionally(
+                new ExplainedAiException(Explanation.of(AiProblem.TIMEOUT))));
+        out.whenComplete((r, e) -> timer.cancel(false));
         return out;
     }
 
@@ -360,6 +467,11 @@ abstract class HttpAiProvider implements AiProvider {
             done = true;
         }
 
+        /** Vero se il servizio ha detto che la risposta è finita, con il motivo o con l'evento di chiusura. */
+        boolean ended() {
+            return done || !stopReason.isEmpty();
+        }
+
         ChatReply reply() {
             List<ChatPart.ToolCall> calls = new ArrayList<>();
             int n = 0;
@@ -385,6 +497,8 @@ abstract class HttpAiProvider implements AiProvider {
         private final SseParser parser;
         private volatile Flow.Subscription subscription;
         private volatile boolean cancelled;
+        /** Quando è arrivata l'ultima riga, o la partenza, in {@link System#nanoTime()}. */
+        private volatile long lastLine = System.nanoTime();
 
         LineSubscriber(SseParser parser) {
             this.parser = parser;
@@ -402,6 +516,7 @@ abstract class HttpAiProvider implements AiProvider {
 
         @Override
         public void onNext(String item) {
+            lastLine = System.nanoTime();
             if (!cancelled) {
                 parser.line(item);
             }

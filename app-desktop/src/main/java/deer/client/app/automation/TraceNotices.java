@@ -28,4 +28,9 @@ final class TraceNotices {
         long mine = ++texts;
         return () -> mine == texts;
     }
+
+    /** Invalida un testo in attesa quando la connessione o la spunta cambiano. */
+    void forgetText() {
+        texts++;
+    }
 }

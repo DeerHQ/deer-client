@@ -40,6 +40,8 @@ enum PgText implements Explanation.Code {
             + "questo database. Servono PostgreSQL 13 o successivo per i tempi di esecuzione."),
     STATEMENTS_PERMISSION("Per vedere le query di tutti gli utenti serve il ruolo pg_read_all_stats."),
     PG_DUMP("pg_dump: copia SQL del database"),
+    PG_DUMP_TOO_OLD("pg_dump {0} è precedente al server PostgreSQL {1}. "
+            + "In «Cartella degli strumenti» indica la cartella di pg_dump {2}."),
     PSQL("psql: esegue il file SQL nel database"),
     PG_RESTORE("pg_restore: ripristina l'archivio nel database");
 

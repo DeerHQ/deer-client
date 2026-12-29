@@ -36,6 +36,8 @@ public final class XlsxReader implements RecordReader {
     private static final String MAIN = "http://schemas.openxmlformats.org/spreadsheetml/2006/main";
     private static final String REL = "http://schemas.openxmlformats.org/officeDocument/2006/relationships";
     private static final LocalDate EPOCH_1900 = LocalDate.of(1899, 12, 30);
+    /** Per Excel il 1900 è bisestile: al numero 60 corrisponde il 29 febbraio, che non c'è. */
+    private static final long FALSE_LEAP_DAY = 60;
     private static final LocalDate EPOCH_1904 = LocalDate.of(1904, 1, 1);
     /** Le colonne di Excel finiscono a XFD: oltre, il riferimento è falso. */
     static final int MAX_COLUMNS = 16_384;
@@ -436,11 +438,14 @@ public final class XlsxReader implements RecordReader {
     private String date(BigDecimal serial, DateStyle format) {
         long days = serial.longValue();
         BigDecimal fraction = serial.subtract(BigDecimal.valueOf(days));
-        LocalDate day = epoch.plusDays(days);
+        boolean falseDay = days == FALSE_LEAP_DAY && epoch.equals(EPOCH_1900);
+        // Fino al 28 febbraio 1900 i numeri di Excel sono indietro di uno rispetto alla base.
+        boolean before = epoch.equals(EPOCH_1900) && days >= 1 && days < FALSE_LEAP_DAY;
+        LocalDate day = epoch.plusDays(before ? days + 1 : days);
         // Se Excel nasconde una data nel formato Ora non perdere i giorni presenti nel valore.
         boolean timeOnly = format == DateStyle.TIME && days == 0 && serial.signum() >= 0;
         if (!timeOnly && fraction.signum() == 0) {
-            return day.toString();
+            return falseDay ? "1900-02-29" : day.toString();
         }
         long millis = fraction.multiply(BigDecimal.valueOf(86_400_000L)).setScale(0, java.math.RoundingMode.HALF_UP)
                 .longValue();
@@ -448,10 +453,12 @@ public final class XlsxReader implements RecordReader {
         if (timeOnly) {
             return t.toLocalTime().format(DateTimeFormatter.ISO_LOCAL_TIME);
         }
-        if (t.getNano() == 0) {
-            return t.toString().length() == 16 ? t + ":00" : t.toString();
+        String text = t.toString();
+        if (text.length() == 16) {
+            text += ":00";
         }
-        return t.toString();
+        // Una data che non esiste resta com'è nel foglio: dove serve una data la riga si scarta e si elenca.
+        return falseDay ? text.replaceFirst("^1900-02-28", "1900-02-29") : text;
     }
 
     /** {@code "C7"} diventa 2: la colonna, da zero. */

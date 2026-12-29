@@ -8,6 +8,7 @@ import deer.client.analysis.quality.QualityRuleSet;
 import deer.client.analysis.quality.QualityRun;
 import deer.client.app.I18n;
 import deer.client.app.automation.AutomationTexts;
+import deer.client.app.automation.ScriptChanges;
 import deer.client.app.automation.TaskEngine;
 import deer.client.app.tools.SavedTasks;
 import deer.client.core.ConnectionProfile;
@@ -18,6 +19,8 @@ import java.nio.file.NoSuchFileException;
 import java.time.Clock;
 import java.util.List;
 import java.util.Optional;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 /**
  * La CLI di Deer Client: esegue attività e script senza finestra, con la
@@ -29,7 +32,7 @@ public final class Cli {
     public static final int OK = 0;
     /** L'esecuzione è fallita. */
     public static final int FAILED = 1;
-    /** Argomenti sbagliati. */
+    /** Argomenti sbagliati, o un nome ambiguo. */
     public static final int USAGE = 2;
     /** Rifiutato dalle protezioni (sola lettura, UAT/PROD, istruzioni distruttive). */
     public static final int REFUSED = 3;
@@ -88,22 +91,31 @@ public final class Cli {
 
     private int list(CliContext ctx, CliArgs.What what) throws IOException {
         if (what == CliArgs.What.CONNECTIONS) {
-            for (ConnectionProfile p : ctx.connections()) {
+            List<ConnectionProfile> all = ctx.sqlConnections();
+            for (ConnectionProfile p : all) {
+                boolean alone = all.stream().filter(o -> o.name().equals(p.name())).count() == 1;
                 out.println(p.name() + "\t" + p.driverId() + "\t" + p.environment() + (p.readOnly() ? "\tsola lettura"
-                        : ""));
+                        : "") + (alone ? "" : "\tid " + p.id() + "\t" + where(p)));
             }
         } else {
             for (SavedTasks.Task t : ctx.savedTasks().all()) {
                 out.println(t.name() + "\t" + (t.kind() == SavedTasks.Kind.EXPORT ? "export" : "copia"));
             }
             for (CompositeTask t : ctx.composites().all()) {
-                out.println(t.name() + "\tcomposta (" + t.steps().size() + " passi)");
+                out.println(t.name() + "\tcomposta (" + counted(t.steps().size(), "passo", "passi") + ")");
             }
             for (QualityRuleSet s : ctx.quality().all()) {
-                out.println(s.name() + "\tqualità (" + s.rules().size() + " regole)");
+                out.println(s.name() + "\tqualità (" + counted(s.rules().size(), "regola", "regole") + ")");
             }
         }
         return OK;
+    }
+
+    /** Dove porta una connessione, per distinguerla da un'altra con lo stesso nome: mai un URL, che può avere segreti. */
+    private static String where(ConnectionProfile p) {
+        String database = p.database().contains("://") ? "" : p.database().replaceFirst("[;?].*", "");
+        return Stream.of(p.folder().isEmpty() ? "" : "cartella " + p.folder(), p.host(), database)
+                .filter(s -> !s.isEmpty()).collect(Collectors.joining(", "));
     }
 
     private TaskEngine engine(CliContext ctx, boolean yes) {
@@ -118,11 +130,18 @@ public final class Cli {
     }
 
     private int runScript(CliContext ctx, CliArgs.RunScript r) {
-        Optional<ConnectionProfile> profile = ctx.connection(r.connection());
-        if (profile.isEmpty()) {
+        List<ConnectionProfile> found = ctx.connections(r.connection());
+        if (found.isEmpty()) {
             err.println("deer-client: connessione non trovata: «" + r.connection() + "» (vedi list connections)");
             return MISSING;
         }
+        if (found.size() > 1) {
+            err.println("deer-client: ci sono " + found.size() + " connessioni «" + r.connection()
+                    + "»: non è stato eseguito niente. Passa a --connection l'id di quella giusta:");
+            found.forEach(p -> err.println("  " + p.id() + "\t" + p.name() + "\t" + p.environment() + "\t" + where(p)));
+            return USAGE;
+        }
+        ConnectionProfile profile = found.getFirst();
         String script;
         try {
             script = ScriptFiles.read(r.script());
@@ -133,21 +152,20 @@ public final class Cli {
             err.println("deer-client: script illeggibile: " + e.getMessage());
             return FAILED;
         }
-        err.println("deer-client: script " + r.script() + " su «" + profile.get().name() + "» ("
-                + profile.get().environment() + ")");
+        err.println("deer-client: script " + r.script() + " su «" + profile.name() + "» ("
+                + profile.environment() + ")");
         try {
-            TaskEngine.ScriptResult result = engine(ctx, r.yesIKnow()).runScript(profile.get(), script,
+            TaskEngine.ScriptResult result = engine(ctx, r.yesIKnow()).runScript(profile, script,
                     r.export().orElse(null), line -> err.println("  " + line));
             if (result.failed() > 0) {
-                err.println("deer-client: script interrotto da un errore" + switch (result.changes()) {
-                    case NONE -> "";
-                    case UNDONE -> "; le modifiche sono state annullate";
-                    case MAYBE_SAVED -> "; alcune modifiche potrebbero essere già state salvate";
-                });
+                err.println("deer-client: script interrotto da un errore" + fate(result.changes()));
                 return FAILED;
             }
             err.println("deer-client: fatto");
             return OK;
+        } catch (TaskEngine.CommitFailedException e) {
+            err.println("deer-client: errore: " + e.getMessage() + fate(e.changes()));
+            return FAILED;
         } catch (TaskEngine.RefusedException e) {
             err.println("deer-client: rifiutato: " + e.getMessage());
             return REFUSED;
@@ -160,11 +178,26 @@ public final class Cli {
         }
     }
 
+    private static String fate(ScriptChanges.State changes) {
+        return switch (changes) {
+            case NONE -> "";
+            case UNDONE -> "; le modifiche sono state annullate";
+            case MAYBE_SAVED -> "; alcune modifiche potrebbero essere già state salvate";
+        };
+    }
+
     private int runTask(CliContext ctx, CliArgs.RunTask t) throws IOException {
         TaskEngine engine = engine(ctx, t.yesIKnow());
-        Optional<CompositeTask> composite = ctx.composites().byName(t.task());
-        Optional<SavedTasks.Task> saved = ctx.savedTasks().all().stream().filter(x -> x.name().equals(t.task()))
-                .findFirst();
+        Optional<CompositeTask> composite = t.type().filter(x -> x == CliArgs.TaskType.SAVED).isPresent()
+                ? Optional.empty() : ctx.composites().byName(t.task());
+        Optional<SavedTasks.Task> saved = t.type().filter(x -> x == CliArgs.TaskType.COMPOSITE).isPresent()
+                ? Optional.empty() : ctx.savedTasks().all().stream().filter(x -> x.name().equals(t.task())).findFirst();
+        if (composite.isPresent() && saved.isPresent()) {
+            err.println("deer-client: «" + t.task() + "» è il nome di un'attività salvata e di una composta: non è stato "
+                    + "eseguito niente. Aggiungi --type saved o --type composite; un job del sistema si riscrive da "
+                    + "«Job del sistema…» nel pianificatore.");
+            return USAGE;
+        }
         CompositeTask task;
         if (composite.isPresent()) {
             task = composite.get();
@@ -176,7 +209,7 @@ public final class Cli {
             err.println("deer-client: attività non trovata: «" + t.task() + "» (vedi list tasks)");
             return MISSING;
         }
-        err.println("deer-client: attività «" + task.name() + "», " + task.steps().size() + " passi");
+        err.println("deer-client: attività «" + task.name() + "», " + counted(task.steps().size(), "passo", "passi"));
         boolean[] refused = {false};
         boolean[] missing = {false};
         CompositeRunner runner = new CompositeRunner((step, log) -> {
@@ -213,14 +246,18 @@ public final class Cli {
         return refused[0] ? REFUSED : missing[0] ? MISSING : FAILED;
     }
 
+    private static String counted(int n, String one, String many) {
+        return n + " " + (n == 1 ? one : many);
+    }
+
     private int runQuality(CliContext ctx, CliArgs.RunQuality q) throws IOException {
         Optional<QualityRuleSet> set = ctx.quality().byName(q.ruleSet());
         if (set.isEmpty()) {
             err.println("deer-client: insieme di regole non trovato: «" + q.ruleSet() + "» (vedi list tasks)");
             return MISSING;
         }
-        err.println("deer-client: qualità dei dati «" + set.get().name() + "», " + set.get().rules().size()
-                + " regole");
+        err.println("deer-client: qualità dei dati «" + set.get().name() + "», " + counted(set.get().rules().size(),
+                "regola", "regole"));
         QualityRun run;
         try {
             run = engine(ctx, false).runQuality(set.get(), "cli");

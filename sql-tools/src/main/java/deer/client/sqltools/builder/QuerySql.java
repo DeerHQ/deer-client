@@ -9,10 +9,8 @@ import deer.client.sqltools.builder.QueryModel.Operator;
 import deer.client.sqltools.builder.QueryModel.Order;
 import deer.client.sqltools.builder.QueryModel.Table;
 import java.util.ArrayList;
-import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
-import java.util.Set;
 import java.util.function.Predicate;
 import java.util.regex.Pattern;
 
@@ -91,48 +89,24 @@ public final class QuerySql {
     }
 
     private static void from(QueryModel model, QueryDialect dialect, StringBuilder sb) {
-        List<Table> tables = model.tables();
-        Set<String> placed = new LinkedHashSet<>();
-        Table first = tables.getFirst();
-        sb.append(table(first, dialect));
-        placed.add(first.alias());
-        List<Join> pending = new ArrayList<>(model.joins());
-        List<Table> waiting = new ArrayList<>(tables.subList(1, tables.size()));
-        while (!waiting.isEmpty()) {
-            // La prossima tabella collegata a quelle già scritte; se non ce n'è, la prima in attesa.
-            Table next = null;
-            for (Table t : waiting) {
-                if (pending.stream().anyMatch(j -> links(j, t.alias(), placed))) {
-                    next = t;
-                    break;
-                }
-            }
-            if (next == null) {
-                next = waiting.getFirst();
-                sb.append("\n").append(INDENT).append("CROSS JOIN ").append(table(next, dialect));
+        sb.append(table(model.tables().getFirst(), dialect));
+        for (var step : model.joinSteps()) {
+            String next = table(step.table(), dialect);
+            if (step.on().isEmpty()) {
+                sb.append("\n").append(INDENT).append("CROSS JOIN ").append(next);
             } else {
-                String alias = next.alias();
-                List<Join> on = pending.stream().filter(j -> links(j, alias, placed)).toList();
-                Join head = on.getFirst();
+                Join head = step.on().getFirst();
                 // Il tipo è scritto da sinistra a destra: la tabella nuova è a destra.
-                JoinType type = head.rightAlias().equals(alias) ? head.type() : head.type().flipped();
+                JoinType type = step.orient(head, head.type());
                 List<String> parts = new ArrayList<>();
-                for (Join j : on) {
+                for (Join j : step.on()) {
                     parts.add(column(j.leftAlias(), j.leftColumn(), Aggregate.NONE, dialect) + " = "
                             + column(j.rightAlias(), j.rightColumn(), Aggregate.NONE, dialect));
                 }
-                sb.append("\n").append(INDENT).append(type.sql()).append(' ').append(table(next, dialect))
+                sb.append("\n").append(INDENT).append(type.sql()).append(' ').append(next)
                         .append(" ON ").append(String.join(" AND ", parts));
-                pending.removeAll(on);
             }
-            placed.add(next.alias());
-            waiting.remove(next);
         }
-    }
-
-    private static boolean links(Join j, String alias, Set<String> placed) {
-        return j.leftAlias().equals(alias) && placed.contains(j.rightAlias())
-                || j.rightAlias().equals(alias) && placed.contains(j.leftAlias());
     }
 
     private static String table(Table t, QueryDialect dialect) {
@@ -150,11 +124,7 @@ public final class QuerySql {
     }
 
     private static String column(String alias, String column, Aggregate aggregate, QueryDialect dialect) {
-        String expr = column.equals("*") ? "*" : alias(alias, dialect) + "." + dialect.quote(column);
-        if (column.equals("*") && aggregate != Aggregate.COUNT) {
-            expr = alias(alias, dialect) + ".*";
-        }
-        return aggregate.apply(expr);
+        return aggregate.apply(alias(alias, dialect) + "." + dialect.quote(column));
     }
 
     private static String condition(Condition c, QueryDialect dialect, boolean text) {

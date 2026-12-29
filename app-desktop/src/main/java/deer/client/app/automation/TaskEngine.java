@@ -9,10 +9,12 @@ import deer.client.analysis.quality.QualityRunner;
 import deer.client.app.ExplanationTexts;
 import deer.client.app.Fx;
 import deer.client.app.I18n;
+import deer.client.app.sqleditor.ScriptVariables;
 import deer.client.app.tools.SavedTasks;
 import deer.client.app.tools.TransferJobs;
 import deer.client.app.transfer.ComputedLookup;
 import deer.client.core.ConnectionProfile;
+import deer.client.db.DatabaseException;
 import deer.client.db.ColumnInfo;
 import deer.client.db.RowSink;
 import deer.client.engine.DatabaseSession;
@@ -20,7 +22,11 @@ import deer.client.engine.ExecutionOptions;
 import deer.client.engine.ScriptRunner;
 import deer.client.sql.SqlClassifier;
 import deer.client.sql.SqlFlavor;
+import deer.client.sql.SqlScriptSplitter;
+import deer.client.sql.SqlStatement;
 import deer.client.sql.StatementKind;
+import deer.client.sqltools.Parameter;
+import deer.client.sqltools.SqlParameters;
 import deer.client.transfer.ExportFormat;
 import deer.client.transfer.ExportOptions;
 import deer.client.transfer.Exporters;
@@ -28,7 +34,9 @@ import deer.client.transfer.ReplacingWriter;
 import deer.client.transfer.RowWriter;
 import java.io.IOException;
 import java.nio.file.Files;
+import java.nio.file.InvalidPathException;
 import java.nio.file.Path;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
@@ -96,13 +104,14 @@ public final class TaskEngine {
             target = opener.open(dest);
         }
         if (task.kind() == SavedTasks.Kind.EXPORT) {
-            Files.createDirectories(Path.of(task.folder()));
+            Files.createDirectories(task.exportFolder());
         }
         DatabaseSession s = opener.open(source);
         log.accept(task.kind() == SavedTasks.Kind.EXPORT
                 ? I18n.t("task.log.export", task.name(), source.name())
                 : I18n.t("task.log.copy", task.name(), source.name()));
-        TransferJobs jobs = new TransferJobs();
+        // La destinazione è riservata all'attività: ogni modifica in sospeso è già della copia.
+        TransferJobs jobs = new TransferJobs(problem -> false, session -> true);
         boolean ok = false;
         try {
             String summary = SavedTasks.run(task, s, target, jobs, exec, table -> log.accept(I18n.t("task.log.table", table)))
@@ -155,7 +164,14 @@ public final class TaskEngine {
     public ScriptResult runScript(ConnectionProfile profile, String script, Path export, Consumer<String> log)
             throws Exception {
         SqlFlavor flavor = flavorOf.apply(profile);
-        List<String> statements = ScriptRunner.statements(script, flavor);
+        List<SqlStatement> parsed = new SqlScriptSplitter(flavor).split(script);
+        if (script.indexOf('@') >= 0 && ScriptVariables.items(parsed, flavor).stream()
+                .anyMatch(item -> item instanceof ScriptVariables.Command command
+                        && ScriptVariables.parseSet(command.text()).isPresent())) {
+            throw new IOException(I18n.t("task.script.editorSet"));
+        }
+        List<String> statements = parsed.stream().map(SqlStatement::text).map(String::strip)
+                .filter(s -> !s.isEmpty()).toList();
         Optional<String> refusal = WriteGuard.refusal(profile, statements, flavor, accepted);
         if (refusal.isPresent()) {
             throw new RefusedException(refusal.get());
@@ -176,10 +192,16 @@ public final class TaskEngine {
             // Prima di qualunque scrittura: uno script che non si può esportare non comincia.
             requireRead(statements.get(query), flavor);
         }
+        for (String statement : statements) {
+            requireNoParameters(statement, flavor);
+        }
         DatabaseSession s = opener.open(profile);
-        if (export != null && s.isAutoCommit() && ScriptChanges.leavesOpen(statements.subList(0, query), flavor)) {
-            // L'export legge in una transazione sua, e la sua fine confermerebbe quella dello script.
-            throw new RefusedException(I18n.t("task.script.exportInTransaction", profile.name()));
+        if (export != null && s.isAutoCommit()) {
+            Optional<String> open = ScriptChanges.openTransaction(statements.subList(0, query), flavor);
+            if (open.isPresent()) {
+                // L'export legge in una transazione sua, incompatibile con quella dello script.
+                throw new RefusedException(I18n.t("task.script.exportInTransaction", profile.name(), open.get()));
+            }
         }
         ScriptChanges changes = new ScriptChanges(flavor, s.plugin().transactionalDdl());
         ReplacingWriter writer = null;
@@ -202,7 +224,7 @@ public final class TaskEngine {
                 if (!runPart(s, statements, query + 1, statements.size(), changes, log)) {
                     return new ScriptResult(1, changes.state());
                 }
-                commit(s);
+                commitScript(s, changes);
                 ok = true;
                 writer.complete();
                 try {
@@ -214,7 +236,7 @@ public final class TaskEngine {
                 }
                 log.accept(I18n.t("task.exported", String.valueOf(rows), export));
             } else {
-                commit(s);
+                commitScript(s, changes);
                 ok = true;
             }
             return ScriptResult.OK;
@@ -225,8 +247,8 @@ public final class TaskEngine {
             }
             if (!ok) {
                 undo(s);
-                if (s.isAutoCommit() && ScriptChanges.leavesOpen(statements, flavor)) {
-                    // Un BEGIN dello script: il driver, in auto-commit, non sa che c'è una transazione da chiudere.
+                if (s.isAutoCommit() && ScriptChanges.openTransaction(statements, flavor).isPresent()) {
+                    // La transazione l'ha aperta lo script: il driver, in auto-commit, non la chiude.
                     s.execute("ROLLBACK", exec).exceptionally(e -> null).join();
                 }
             }
@@ -250,7 +272,7 @@ public final class TaskEngine {
         }
         try {
             return new ScriptRunner(s).run(statements.subList(from, to), true, exec, step -> {
-                changes.after(step.sql(), step.ok(), s.transactionPending());
+                changes.after(step.sql(), step.ok(), s.transactionPending(), !step.ok() && s.leftPartialChanges());
                 log.accept(stepLine(step, from + step.index(), statements.size()));
             }).join().failed() == 0;
         } catch (CompletionException e) {
@@ -284,16 +306,33 @@ public final class TaskEngine {
         }
     }
 
+    /** La conferma alla fine di uno script: se il database la rifiuta, l'errore dice che fine fanno le modifiche. */
+    private static void commitScript(DatabaseSession s, ScriptChanges changes) throws CommitFailedException {
+        try {
+            commit(s);
+        } catch (Exception e) {
+            // Caduta la connessione non si sa se il server ha confermato prima.
+            boolean undone = undo(s) && !(e instanceof DatabaseException d && d.sqlState() != null
+                    && d.sqlState().startsWith("08"));
+            throw new CommitFailedException(e, undone || changes.state() == ScriptChanges.State.NONE ? changes.state()
+                    : ScriptChanges.State.MAYBE_SAVED);
+        }
+    }
+
     /**
      * Dopo un errore annulla ciò che è in sospeso, o chiude la transazione
      * fallita anche se era una semplice lettura: alcuni motori rifiutano tutto
      * fino al rollback.
+     *
+     * @return falso se il rollback non è riuscito
      */
-    private static void undo(DatabaseSession s) {
+    private static boolean undo(DatabaseSession s) {
         try {
             (s.transactionPending() ? s.rollback() : s.clearFailure()).join();
+            return true;
         } catch (CompletionException e) {
             LOG.warn("Rollback su {} non riuscito: {}", s.profile().name(), Fx.message(e));
+            return false;
         }
     }
 
@@ -303,6 +342,7 @@ public final class TaskEngine {
      */
     private long exportQuery(DatabaseSession s, String sql, Path file) throws Exception {
         requireRead(sql, s.plugin().flavor());
+        requireNoParameters(sql, s.plugin().flavor());
         boolean ok = false;
         try (ReplacingWriter writer = openExport(s, sql, file)) {
             long rows = stream(s, sql, writer);
@@ -370,8 +410,8 @@ public final class TaskEngine {
      */
     public QualityRun runQuality(QualityRuleSet set, String trigger) throws Exception {
         DatabaseSession s = opener.open(profile(set.connectionId()));
-        return new QualityRunner((sql, max) -> s.metadata().query(sql, max).join(), s.plugin()::quoteIdentifier,
-                s.plugin().flavor(), java.time.Clock.systemDefaultZone(), AutomationTexts.quality()).run(set, trigger);
+        return new QualityRunner((sql, max) -> s.metadata().query(sql, max).join(), s.plugin(),
+                java.time.Clock.systemDefaultZone(), AutomationTexts.quality()).run(set, trigger);
     }
 
     /** Come {@link ReadOnlySql#require}, con il motivo nella lingua. */
@@ -381,15 +421,48 @@ public final class TaskEngine {
         });
     }
 
+    /** Le attività senza dialogo non possono chiedere i valori dei parametri. */
+    private static void requireNoParameters(String sql, SqlFlavor flavor) {
+        List<Parameter> parameters = SqlParameters.find(sql, flavor);
+        if (!parameters.isEmpty()) {
+            Parameter first = parameters.getFirst();
+            throw new IllegalArgumentException(I18n.t("task.parameterMissing",
+                    sql.substring(first.start(), first.end())));
+        }
+    }
+
     /** Il formato dall'estensione del file; CSV se non si riconosce. */
     public static ExportFormat formatOf(Path file) {
+        return knownFormat(file).orElse(ExportFormat.CSV);
+    }
+
+    private static Optional<ExportFormat> knownFormat(Path file) {
         String name = file.getFileName().toString().toLowerCase(Locale.ROOT);
-        for (ExportFormat f : ExportFormat.values()) {
-            if (name.endsWith("." + f.extension())) {
-                return f;
-            }
+        return Arrays.stream(ExportFormat.values()).filter(f -> name.endsWith("." + f.extension())).findFirst();
+    }
+
+    /** Vero se il file ha un'estensione che non è di nessun formato: un CSV lì dentro non si aprirebbe. */
+    public static boolean unknownExtension(Path file) {
+        Path name = file.getFileName();
+        return name != null && name.toString().indexOf('.', 1) > 0 && knownFormat(name).isEmpty();
+    }
+
+    /** La destinazione di un export di query, controllata prima di aprire la connessione o toccare il file. */
+    static Path queryExportPath(String written) throws IOException {
+        Path file;
+        try {
+            file = Path.of(written);
+        } catch (InvalidPathException e) {
+            throw new IOException(I18n.t("exec.cmd.badPath", written), e);
         }
-        return ExportFormat.CSV;
+        Path name = file.getFileName();
+        if (name == null) {
+            throw new IOException(I18n.t("exec.cmd.badPath", written));
+        }
+        if (unknownExtension(file)) {
+            throw new IOException(I18n.t("exec.cmd.badFormat", name.toString()));
+        }
+        return file;
     }
 
     /** Esegue un passo di un'attività composta; le attese le fa il {@code CompositeRunner}. */
@@ -415,7 +488,8 @@ public final class TaskEngine {
             }
             case QUERY_EXPORT -> {
                 ConnectionProfile p = profile(step.connectionId());
-                long rows = exportQuery(opener.open(p), step.sql(), Path.of(step.file()));
+                Path file = queryExportPath(step.file());
+                long rows = exportQuery(opener.open(p), step.sql(), file);
                 log.accept(I18n.t("task.exported", String.valueOf(rows), step.file()));
             }
             case WAIT -> Thread.sleep(step.seconds() * 1000L);
@@ -433,6 +507,22 @@ public final class TaskEngine {
     private static Exception unwrap(CompletionException e) {
         Throwable c = e.getCause() == null ? e : e.getCause();
         return c instanceof Exception ex ? ex : new IOException(c);
+    }
+
+    /** Le istruzioni dello script sono riuscite, ma non la conferma finale. */
+    public static final class CommitFailedException extends Exception {
+        private static final long serialVersionUID = 1L;
+        private final ScriptChanges.State changes;
+
+        CommitFailedException(Exception cause, ScriptChanges.State changes) {
+            super(Fx.message(cause), cause);
+            this.changes = changes;
+        }
+
+        /** Che cosa resta delle modifiche dello script. */
+        public ScriptChanges.State changes() {
+            return changes;
+        }
     }
 
     /** Un passo dell'attività fa riferimento a una risorsa che non esiste più. */

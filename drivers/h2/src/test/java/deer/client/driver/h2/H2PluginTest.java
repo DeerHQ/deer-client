@@ -109,15 +109,18 @@ class H2PluginTest {
                 () -> plugin.stringLiteral("a\0b"));
     }
 
-    /** Utente e password servono solo con l'URL di un server H2. */
     @Test
-    void leCredenzialiServonoSoloConUnServer() {
+    void leCredenzialiSiPossonoUsareAncheSuFile() {
         var plugin = new H2Plugin();
-        assertFalse(plugin.usesCredentials(""));
-        assertFalse(plugin.usesCredentials(null));
-        assertFalse(plugin.usesCredentials("jdbc:h2:file:/tmp/negozio"));
-        assertFalse(plugin.usesCredentials("jdbc:h2:mem:prova"));
+        assertTrue(plugin.usesCredentials(""));
+        assertTrue(plugin.usesCredentials(null));
+        assertTrue(plugin.usesCredentials("jdbc:h2:file:/tmp/negozio"));
+        assertTrue(plugin.usesCredentials("jdbc:h2:mem:prova"));
         assertTrue(plugin.usesCredentials("jdbc:h2:tcp://127.0.0.1:9092/negozio"));
         assertTrue(plugin.usesCredentials(" JDBC:H2:SSL://db.example:9092/negozio"));
+        assertFalse(plugin.requiresPassword(""));
+        assertFalse(plugin.requiresPassword("jdbc:h2:mem:prova"));
+        assertTrue(plugin.requiresPassword("jdbc:h2:tcp://127.0.0.1:9092/negozio"));
+        assertTrue(plugin.requiresPassword(" JDBC:H2:SSL://db.example:9092/negozio"));
     }
 }

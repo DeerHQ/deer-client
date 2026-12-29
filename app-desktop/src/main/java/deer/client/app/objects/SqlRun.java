@@ -4,6 +4,7 @@ import deer.client.app.Fx;
 import deer.client.app.I18n;
 import deer.client.db.DatabaseException;
 import deer.client.db.DatabasePlugin.SourceDefinition;
+import deer.client.db.DatabasePlugin.SourceSwap;
 import deer.client.engine.DatabaseSession;
 import deer.client.engine.ExecutionOptions;
 import deer.client.engine.StatementRun;
@@ -36,6 +37,10 @@ final class SqlRun {
         this(statements, options, false, restore);
     }
 
+    SqlRun(SourceSwap swap, ExecutionOptions options) {
+        this(swap.statements(), swap.checkedNode() != null, swap.restore(), StatementRun.replace(swap, options));
+    }
+
     /**
      * @param whole vero per eseguirle tutte o nessuna ({@link DatabaseSession#executeWhole}). Un
      *     {@code COMMIT} scritto fra le istruzioni lo renderebbe falso: allora vanno una per una
@@ -46,10 +51,15 @@ final class SqlRun {
     }
 
     private SqlRun(List<String> statements, ExecutionOptions options, boolean whole, SourceDefinition restore) {
+        this(statements, whole, restore,
+                whole ? StatementRun.whole(statements, options) : new StatementRun(statements, options, restore));
+    }
+
+    private SqlRun(List<String> statements, boolean whole, SourceDefinition restore, StatementRun run) {
         this.statements = List.copyOf(statements);
         this.restore = restore;
         this.whole = whole;
-        this.run = whole ? StatementRun.whole(statements, options) : new StatementRun(statements, options, restore);
+        this.run = run;
     }
 
     /** Esegue; se non riesce, il messaggio dell'errore è già quello da mostrare. */

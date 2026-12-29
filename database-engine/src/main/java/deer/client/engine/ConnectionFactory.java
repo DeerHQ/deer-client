@@ -28,6 +28,7 @@ import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
+import java.util.concurrent.atomic.AtomicInteger;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -203,11 +204,18 @@ public final class ConnectionFactory {
         }
         NetworkRoute route = route(profile, plugin, secrets);
         Opener raw = () -> connect(driver, plugin, route, pw, Map.of());
-        Opener prepared = later(profile, plugin, route, raw, true);
+        AtomicInteger isolation = new AtomicInteger(Connection.TRANSACTION_NONE);
+        // Il livello del driver si legge solo se il profilo lo cambia: altrove basta quello della sessione aperta.
+        Opener rawMain = profile.options().isolation() == IsolationLevel.DEFAULT ? raw : () -> {
+            Connection c = raw.open();
+            isolation.set(isolationOf(c));
+            return c;
+        };
+        Opener prepared = later(profile, plugin, route, rawMain, true);
         Connection main;
         try {
             main = expired(plugin, () -> bounded(profile, route, attempt, true,
-                    run -> decorate(profile, prepare(raw.open(), profile, plugin, true, run), true)));
+                    run -> decorate(profile, prepare(rawMain.open(), profile, plugin, true, run), true)));
         } catch (DatabaseException | RuntimeException e) {
             route.close();
             Arrays.fill(pw, '\0');
@@ -224,7 +232,17 @@ public final class ConnectionFactory {
             route.close();
             Arrays.fill(pw, '\0');
             afterDisconnect(profile);
-        });
+        }, isolation::get);
+    }
+
+    /** Il livello di isolamento della connessione; {@code TRANSACTION_NONE} se il driver non lo dice. */
+    static int isolationOf(Connection connection) {
+        try {
+            return connection.getTransactionIsolation();
+        } catch (SQLException e) {
+            LOG.debug("Livello di isolamento non letto: {}", e.getMessage());
+            return Connection.TRANSACTION_NONE;
+        }
     }
 
     /**
@@ -366,12 +384,13 @@ public final class ConnectionFactory {
     private static Connection prepare(Connection connection, ConnectionProfile profile, DatabasePlugin plugin,
             boolean main, StartupRun run) throws DatabaseException {
         ConnectionOptions o = profile.options();
+        boolean profileAutoCommit = o.smartCommit() || profile.autoCommit();
         Explanation step = null;
         boolean secret = false;
         try {
             if (main) {
                 step = Explanation.of(EngineProblem.STEP_AUTO_COMMIT);
-                connection.setAutoCommit(o.smartCommit() || profile.autoCommit());
+                connection.setAutoCommit(profileAutoCommit);
                 if (profile.readOnly()) {
                     readOnlyHint(connection);
                 }
@@ -431,13 +450,17 @@ public final class ConnectionFactory {
                 }
                 UsedDatabase.follow(plugin, connection, sql);
             }
-            if (!connection.getAutoCommit()) {
+            boolean autoCommit = connection.getAutoCommit();
+            if (!autoCommit) {
                 // Le query d'avvio non lasciano una transazione aperta a nome dell'utente.
                 run.commit();
                 connection.commit();
             }
-            if (opened) {
-                connection.setAutoCommit(true);
+            // Una query d'avvio può aver cambiato la modalità che la sessione mostra dal profilo.
+            boolean sessionAutoCommit = main && !queries.isEmpty() ? profileAutoCommit : autoCommit || opened;
+            if (sessionAutoCommit != autoCommit) {
+                step = Explanation.of(EngineProblem.STEP_AUTO_COMMIT);
+                connection.setAutoCommit(sessionAutoCommit);
             }
             return connection;
         } catch (SQLException | RuntimeException e) {
@@ -520,7 +543,7 @@ public final class ConnectionFactory {
             throws DatabaseException {
         DatabasePlugin plugin = plugin(profile);
         Driver driver = drivers.driver(plugin.driverSource(profile));
-        boolean before = beforeConnect(profile);
+        boolean needsCleanup = beforeConnect(profile);
         char[] pw = new char[0];
         try {
             pw = password(profile, password);
@@ -529,6 +552,7 @@ public final class ConnectionFactory {
                     Connection c = expired(plugin, () -> bounded(profile, route, attempt, true,
                             run -> prepare(connect(driver, plugin, route, use, Map.of()), profile, plugin, true,
                                     run)))) {
+                needsCleanup = true;
                 ConnectionCounter.opened(profile.id(), ConnectionCounter.Role.OTHER);
                 return plugin.serverVersion(c);
             } catch (SQLException e) {
@@ -536,7 +560,7 @@ public final class ConnectionFactory {
             }
         } finally {
             Arrays.fill(pw, '\0');
-            if (before) {
+            if (needsCleanup) {
                 afterDisconnect(profile);
             }
         }
@@ -607,8 +631,13 @@ public final class ConnectionFactory {
             if (connection == null) {
                 throw new ExplainedDatabaseException(Explanation.of(EngineProblem.URL_REFUSED, plugin.displayName()));
             }
-            plugin.onConnect(connection, target);
-            return connection;
+            try {
+                plugin.onConnect(connection, target);
+                return connection;
+            } catch (SQLException | RuntimeException | LinkageError e) {
+                closeQuietly(connection);
+                throw e;
+            }
         } catch (SQLException | LinkageError e) {
             Optional<String> blocked = blockedLibrary(e);
             if (blocked.isPresent()) {

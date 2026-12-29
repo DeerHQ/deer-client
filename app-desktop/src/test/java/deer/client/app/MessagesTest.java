@@ -136,6 +136,33 @@ class MessagesTest {
         assertTrue(I18n.t("driver.consent", "Oracle", "x", "y", "z", "8").contains("dell'uso"));
     }
 
+    /** Una riga sola nell'output, nel profilo e nel grafico, un file solo nel salvataggio automatico. */
+    @Test
+    void unaRigaEUnFileSonoAlSingolareInOgniLingua() {
+        Object[][] expected = {
+            {"it", "1 riga", "Calcolato su 1 riga", "Calcolato su tutte le 2 righe", "sulla 1 riga caricata", "1 script "},
+            {"en", "1 row", "Computed on 1 row", "Computed on all 2 rows", "the 1 loaded row", "1 script "},
+            {"es", "1 fila", "Calculado sobre 1 fila", "Calculado sobre las 2 filas", "la 1 fila cargada", "1 script "},
+            {"fr", "1 ligne", "Calculé sur 1 ligne", "Calculé sur les 2 lignes", "la 1 ligne chargée", "1 script "},
+            {"de", "1 Zeile", "Berechnet über 1 Zeile", "Berechnet über alle 2 Zeilen", "die 1 geladene Zeile", "1 Skript "},
+            {"pt", "1 linha", "Calculado sobre 1 linha", "Calculado sobre todas as 2 linhas", "a 1 linha carregada", "1 script "}
+        };
+        for (Object[] row : expected) {
+            I18n.init((String) row[0]);
+            assertEquals(row[1], I18n.t("results.count", 1));
+            for (String key : java.util.List.of("grid.chart.scope", "grid.profile.scope")) {
+                String end = key.contains("profile") ? "." : "";
+                assertEquals(row[2] + end, I18n.t(key + "All", 1));
+                assertEquals(row[3] + end, I18n.t(key + "All", 2));
+                String loaded = I18n.t(key + "Loaded", 1);
+                assertTrue(loaded.contains(row[4] + ":") || loaded.contains(row[4] + " :"), loaded);
+            }
+            String saved = I18n.t("main.autoSaved", 1, "14:30");
+            assertTrue(saved.contains((String) row[5]), saved);
+        }
+        I18n.init("it");
+    }
+
     @Test
     void ilTestoSegueIlConteggioInOgniLingua() {
         Object[][] expected = {

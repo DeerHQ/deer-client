@@ -41,8 +41,13 @@ public final class GuidedTour {
      * @param text la spiegazione
      * @param before che cosa preparare prima (aprire un pannello), o {@code null}
      * @param target la zona da incorniciare; {@code null} o un nodo non visibile: il fumetto va al centro
+     * @param after che cosa ripristinare quando si lascia il passo o si chiude il giro, o {@code null}
      */
-    public record Step(String title, String text, Runnable before, Supplier<Node> target) {}
+    public record Step(String title, String text, Runnable before, Supplier<Node> target, Runnable after) {
+        public Step(String title, String text, Runnable before, Supplier<Node> target) {
+            this(title, text, before, target, null);
+        }
+    }
 
     private final Stage stage;
     private final List<Step> steps;
@@ -67,7 +72,7 @@ public final class GuidedTour {
     /** Dove stava il cursore prima del fumetto: ci torna alla fine. */
     private Node focusBefore;
     private Bounds placed;
-    private int index;
+    private int index = -1;
 
     private GuidedTour(Stage stage, List<Step> steps, Runnable onEnd) {
         this.stage = stage;
@@ -169,6 +174,7 @@ public final class GuidedTour {
         if (i < 0 || i >= steps.size()) {
             return;
         }
+        leaveStep();
         index = i;
         Step s = steps.get(i);
         if (s.before() != null) {
@@ -186,12 +192,30 @@ public final class GuidedTour {
         next.requestFocus();
     }
 
+    private void leaveStep() {
+        if (index >= 0) {
+            Runnable after = steps.get(index).after();
+            index = -1;
+            if (after != null) {
+                after.run();
+            }
+        }
+    }
+
     /** La zona incorniciata del passo, in coordinate della scena; {@code null} se non c'è. */
     public Bounds targetBounds() {
+        if (index < 0) {
+            return null;
+        }
         Step s = steps.get(index);
         Node n = s.target() == null ? null : s.target().get();
-        if (n == null || n.getScene() != stage.getScene() || !n.isVisible()) {
+        if (n == null || n.getScene() != stage.getScene()) {
             return null;
+        }
+        for (Node ancestor = n; ancestor != null; ancestor = ancestor.getParent()) {
+            if (!ancestor.isVisible()) {
+                return null;
+            }
         }
         Bounds b = n.localToScene(n.getBoundsInLocal());
         return b.getWidth() < 2 || b.getHeight() < 2 ? null : b;
@@ -259,6 +283,7 @@ public final class GuidedTour {
             followed.removeEventFilter(KeyEvent.KEY_PRESSED, keys);
             followed.widthProperty().removeListener(resized);
             followed.heightProperty().removeListener(resized);
+            leaveStep();
             boolean mine = inside(followed.getFocusOwner());
             ((Pane) followed.getRoot()).getChildren().remove(layer);
             if (mine && focusBefore != null && focusBefore.getScene() == followed) {

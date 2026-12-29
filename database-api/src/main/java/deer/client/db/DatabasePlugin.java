@@ -5,13 +5,19 @@ import deer.client.core.ExplainedArgumentException;
 import deer.client.core.Explanation;
 import deer.client.sql.SqlFlavor;
 import java.io.IOException;
+import java.math.BigDecimal;
 import java.nio.file.Path;
+import java.sql.Array;
 import java.sql.Connection;
 import java.sql.DatabaseMetaData;
+import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.sql.SQLWarning;
+import java.sql.Statement;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Properties;
 
@@ -34,14 +40,18 @@ public interface DatabasePlugin extends ConnectionTraits {
     boolean fileBased();
 
     /**
-     * Vero se il profilo vuole utente e password. Un motore con un server li
-     * vuole sempre; uno in un file solo se l'URL scritto a mano porta a un
-     * suo server, come {@code jdbc:h2:tcp:}.
+     * Vero se il profilo può usare utente e password. Il valore predefinito
+     * li abilita per i motori con un server.
      *
      * @param customUrl l'URL JDBC scritto a mano, vuoto se non c'è
      */
     default boolean usesCredentials(String customUrl) {
         return !fileBased();
+    }
+
+    /** Vero se un profilo con utente richiede una password nelle aperture non interattive. */
+    default boolean requiresPassword(String customUrl) {
+        return usesCredentials(customUrl);
     }
 
     SqlFlavor flavor();
@@ -294,6 +304,12 @@ public interface DatabasePlugin extends ConnectionTraits {
         return dataQuery(table, condition, "", limit);
     }
 
+    /** Le colonne da usare per la ricerca nei dati, raggruppate per nome di tabella. */
+    default Map<String, List<ColumnDef>> dataSearchColumns(DatabaseMetaData metadata, String catalog, String schema,
+            List<MetaNode> tables) throws SQLException {
+        return JdbcMetadata.columnsOfSchema(metadata, catalog, schema);
+    }
+
     /**
      * L'espressione che dà il testo di una colonna alla ricerca nei dati: la
      * colonna stessa se è già testo, altrimenti la sua conversione nel dialetto
@@ -306,6 +322,57 @@ public interface DatabasePlugin extends ConnectionTraits {
      */
     default Optional<String> searchableText(ColumnDef column) {
         return textType(column.jdbcType()) ? Optional.of(quoteIdentifier(column.name())) : Optional.empty();
+    }
+
+    /**
+     * L'espressione per leggere valori distinti da confrontare come testo esatto.
+     * Il predefinito usa la colonna così com'è. Il plugin può applicare una collazione
+     * che distingua testi diversi senza cambiare il valore restituito.
+     */
+    default String distinctTextExpression(String quotedColumn) {
+        return quotedColumn;
+    }
+
+    /**
+     * Un testo cercato con {@code LIKE} alla lettera.
+     *
+     * @param pattern ciò che segue {@code LIKE}, da passare come parametro o come letterale
+     * @param escape ciò che va scritto dopo, con lo spazio davanti; vuoto se non serve
+     */
+    record ContainsPattern(String pattern, String escape) {}
+
+    /**
+     * Il modello di {@code LIKE} che trova {@code text} alla lettera: {@code %} e {@code _} non sono caratteri jolly.
+     * Il predefinito li protegge con {@code ESCAPE '!'}, dello standard, solo se il testo ha un carattere speciale. La
+     * barra rovesciata lo è per i motori che la usano come escape predefinito. Lo ridefinisce chi non conosce
+     * {@code ESCAPE} o ha altri caratteri speciali.
+     */
+    default ContainsPattern containsPattern(String text) {
+        return containsPattern(text, "%_\\");
+    }
+
+    /** Come {@link #containsPattern(String)}, con i caratteri speciali del motore. */
+    static ContainsPattern containsPattern(String text, String special) {
+        if (text.chars().noneMatch(c -> special.indexOf(c) >= 0)) {
+            return new ContainsPattern("%" + text + "%", "");
+        }
+        StringBuilder out = new StringBuilder("%");
+        text.chars().forEach(c -> {
+            // Oracle e H2 rifiutano un escape davanti a un carattere che non lo vuole, come la barra rovesciata.
+            if (c == '!' || c != '\\' && special.indexOf(c) >= 0) {
+                out.append('!');
+            }
+            out.append((char) c);
+        });
+        return new ContainsPattern(out.append('%').toString(), " ESCAPE '!'");
+    }
+
+    /**
+     * Vero se una colonna contiene solo valori del suo tipo. In un motore dove il tipo dichiarato non lega i valori
+     * una colonna di interi può avere un testo, e la ricerca nei dati guarda anche quella.
+     */
+    default boolean columnTypesBind() {
+        return true;
     }
 
     /** Vero per i tipi {@link java.sql.Types} di testo. */
@@ -368,6 +435,16 @@ public interface DatabasePlugin extends ConnectionTraits {
     }
 
     /**
+     * Vero se tutte le colonne della chiave primaria sono prive di NULL nelle righe della tabella.
+     * Lo standard lo garantisce. I motori che ammettono NULL nella chiave primaria possono controllare
+     * il catalogo della sessione: in quel caso la scheda Dati usa il cursore.
+     */
+    default boolean keysetNonNull(Connection connection, MetaNode table, List<ColumnDef> key)
+            throws SQLException {
+        return true;
+    }
+
+    /**
      * Vero se il testo di una cella va al server senza un tipo dichiarato, perché sia lui a leggerlo
      * nel tipo della colonna: serve a un tipo definito dall'utente che il driver dà come testo, quando
      * il server non lo converte da una stringa. Il predefinito è falso.
@@ -387,6 +464,11 @@ public interface DatabasePlugin extends ConnectionTraits {
         return ArrayBinding.TEXT;
     }
 
+    /** Il valore di un array nel confronto dei dati e nel suo script, anche a risultato JDBC chiuso. */
+    default Object comparedArray(Array array) throws SQLException {
+        return array.toString();
+    }
+
     /**
      * Il segnaposto del valore di una colonna chiave nel confronto delle
      * pagine per chiave della scheda Dati ({@code "k" > ?}). Il
@@ -400,6 +482,11 @@ public interface DatabasePlugin extends ConnectionTraits {
      */
     default String keyParameter(ColumnDef column) {
         return "?";
+    }
+
+    /** Adatta al driver gli operatori di un frammento di SQL senza segnaposto, prima di preparare la query. */
+    default String escapeJdbcOperators(String sql) {
+        return sql;
     }
 
     /**
@@ -484,6 +571,20 @@ public interface DatabasePlugin extends ConnectionTraits {
         return JdbcMetadata.schemaModelWithViews(connection, catalog, schema, false, onNames);
     }
 
+    /** Il modello per la mappa del database, con gli indici se il plugin li sa leggere in blocco. */
+    default List<TableInfo> schemaModelForAnalysis(Connection connection, String catalog, String schema)
+            throws SQLException {
+        return schemaModel(connection, catalog, schema);
+    }
+
+    /**
+     * Una colonna letta da {@code DatabaseMetaData.getColumns}, con dimensione e scala come le ha
+     * {@link #tableInfo}. Un plugin la corregge se il suo driver le dà con un altro significato.
+     */
+    default ColumnDef driverColumn(ColumnDef column) {
+        return column;
+    }
+
     /**
      * Il tipo di una colonna come lo mostra il navigator, con la lunghezza e la
      * scala se il tipo le ha. Un plugin lo ridefinisce se il suo driver dà
@@ -503,6 +604,11 @@ public interface DatabasePlugin extends ConnectionTraits {
      */
     default List<TableInfo> comparableTables(Connection connection, List<TableInfo> tables) throws SQLException {
         return tables;
+    }
+
+    /** Vero se il modello può conservare e riscrivere la generazione delle colonne lette da {@link #comparableTables}. */
+    default boolean modelsColumnGeneration() {
+        return false;
     }
 
     /**
@@ -530,7 +636,7 @@ public interface DatabasePlugin extends ConnectionTraits {
                 }
             }
             out.set(computed.get(k), new TableInfo(t.table(), columns, t.primaryKey(), t.foreignKeys(), t.indexes(),
-                    t.comment(), t.binaryTextOrder()));
+                    t.comment(), t.binaryTextOrder(), t.primaryKeyName()));
         }
         return List.copyOf(out);
     }
@@ -543,6 +649,11 @@ public interface DatabasePlugin extends ConnectionTraits {
     default java.util.Map<String, String> unmigratedTraits(Connection connection, String catalog, String schema)
             throws SQLException {
         return java.util.Map.of();
+    }
+
+    /** Le viste che usano singole colonne delle tabelle dello schema, anche se la vista è in un altro schema. */
+    default List<ViewColumnUsage> viewColumnUsage(Connection connection, String schema) throws SQLException {
+        return List.of();
     }
 
     /**
@@ -625,12 +736,34 @@ public interface DatabasePlugin extends ConnectionTraits {
     }
 
     /**
+     * Legge prima della conversione JDBC una data che il driver cambierebbe o rifiuterebbe.
+     * Restituisce il testo del server, oppure {@code null} per proseguire con la lettura ordinaria.
+     */
+    default String readSpecialTemporal(ResultSet rs, int column, int jdbcType) throws SQLException {
+        return null;
+    }
+
+    /**
      * Vero se date e ore del server possono avere più dei nove decimali di {@code java.time}:
      * {@link java.sql.ResultSet#getString} li dà tutti, gli altri oggetti del driver li arrotondano, e un testo
      * passato con il tipo della colonna li riscrive.
      */
     default boolean temporalsBeyondNanos() {
         return false;
+    }
+
+    /**
+     * L'istante di una cella, dove il driver ne sbaglia lo scostamento vicino a un cambio d'ora. Si chiama per ogni istante letto.
+     *
+     * @param rs il risultato, sulla riga da leggere
+     * @param column la colonna, da 1
+     * @param value il valore che dà il driver
+     * @return il valore giusto; per come è scritto qui, quello del driver
+     * @throws SQLException se la lettura non riesce
+     */
+    default java.time.OffsetDateTime exactInstant(java.sql.ResultSet rs, int column, java.time.OffsetDateTime value)
+            throws SQLException {
+        return value;
     }
 
     /**
@@ -682,6 +815,45 @@ public interface DatabasePlugin extends ConnectionTraits {
     }
 
     /**
+     * Il testo di un valore composto che il driver dà come oggetto Java e di cui nemmeno
+     * {@link java.sql.ResultSet#getString} dà il contenuto, come una tupla di ClickHouse. Si chiama per ogni
+     * valore di un tipo senza una lettura propria.
+     *
+     * @param value il valore dato dal driver, mai {@code null}
+     * @return {@code null}, il predefinito, se il valore si legge come gli altri
+     */
+    default String composedText(Object value) {
+        return null;
+    }
+
+    /**
+     * Il testo di un array JDBC nel formato che il motore rilegge.
+     *
+     * @param column l'indice JDBC della colonna, a partire da uno
+     * @return {@code null} per usare la lettura comune
+     */
+    default String arrayText(ResultSet row, int column, Array value) throws SQLException {
+        return null;
+    }
+
+    /**
+     * Come {@link #readsAsText(Object)}, per i tipi che si distinguono solo dai metadati del risultato:
+     * uno stesso tipo Java può contenere dati binari o un documento di testo.
+     *
+     * @param row il risultato sulla riga corrente
+     * @param column l'indice JDBC della colonna, a partire da uno
+     * @param value il valore dato dal driver, mai {@code null}
+     */
+    default boolean readsAsText(ResultSet row, int column, Object value) throws SQLException {
+        return readsAsText(value);
+    }
+
+    /** Legge un valore JDBC, eventualmente correggendolo, e lascia valido {@link ResultSet#wasNull()}. */
+    default Object readObject(ResultSet row, int column) throws SQLException {
+        return row.getObject(column);
+    }
+
+    /**
      * Il testo da passare al driver così com'è, senza dichiararne il tipo, perché sia il server a leggerlo nel
      * tipo della colonna: serve dove il driver rifiuta {@link java.sql.Types#OTHER}.
      *
@@ -691,6 +863,31 @@ public interface DatabasePlugin extends ConnectionTraits {
      * @throws ExplainedArgumentException se dal testo il server ricaverebbe un altro valore, senza un errore
      */
     default String serverText(Object value, ColumnDef column) {
+        return null;
+    }
+
+    /**
+     * Il parametro per un testo diretto a una colonna che dal testo ricaverebbe un altro valore, senza un errore:
+     * per il JSON di H2 una stringa è una stringa JSON, non il documento che contiene.
+     *
+     * @param text il valore della griglia, di un file o di un altro database, mai {@code null}
+     * @param column la colonna a cui è destinato
+     * @return {@code null}, il predefinito, se il testo si passa come gli altri
+     */
+    default ServerParameter textParameter(String text, ColumnDef column) {
+        return null;
+    }
+
+    /** Il valore JDBC di un decimale durante la copia. Il predefinito conserva la scala. */
+    default Number importDecimal(BigDecimal value, ColumnDef column) {
+        return value;
+    }
+
+    /**
+     * Un'espressione SQL del motore per scrivere un valore con INSERT o UPDATE.
+     * Il predefinito restituisce {@code null} e usa il parametro JDBC.
+     */
+    default String writeValueExpression(Object value, ColumnDef column) {
         return null;
     }
 
@@ -717,6 +914,16 @@ public interface DatabasePlugin extends ConnectionTraits {
     default String serverVersion(Connection connection) throws SQLException {
         var md = connection.getMetaData();
         return md.getDatabaseProductName() + " " + md.getDatabaseProductVersion();
+    }
+
+    /** Falso se il database scrive {@code NULL}, senza dirlo, al posto di un {@code NaN}. */
+    default boolean storesNaN() {
+        return true;
+    }
+
+    /** Vero se il tipo è di ogni valore e non della colonna, che può tenere insieme numeri, testi e binari. */
+    default boolean typesValues() {
+        return false;
     }
 
     /** Vero se il database tiene come {@code NULL} un testo o un binario vuoto passato come parametro. */
@@ -758,6 +965,11 @@ public interface DatabasePlugin extends ConnectionTraits {
         return true;
     }
 
+    /** Vero se un {@code UPDATE} può assegnare {@code DEFAULT} a una colonna. */
+    default boolean acceptsDefaultInUpdate() {
+        return true;
+    }
+
     /**
      * I nomi dei tipi delle colonne di un risultato, letti senza chiedere
      * altro al server. Lo implementa il plugin di un driver che, per dire il
@@ -778,8 +990,8 @@ public interface DatabasePlugin extends ConnectionTraits {
     }
 
     /**
-     * Il tipo {@link java.sql.Types} di una colonna di un risultato, per un driver che per lo stesso tipo ha un numero
-     * suo. Con un numero sconosciuto il valore resterebbe un oggetto del driver.
+     * Il tipo {@link java.sql.Types} standard per un codice proprietario del driver. Serve a leggere i valori e
+     * a convertire il testo delle celle prima di scriverli.
      *
      * @param driverType il tipo che dice il driver
      */
@@ -820,6 +1032,24 @@ public interface DatabasePlugin extends ConnectionTraits {
     /** Falso se una chiave esterna si dichiara solo nel {@code CREATE TABLE}: {@code ALTER TABLE} non la aggiunge. */
     default boolean altersForeignKeys() {
         return true;
+    }
+
+    /** Il confronto tra le due colonne già qualificate e quotate di una chiave esterna. */
+    default String foreignKeyComparison(String parentColumn, String childColumn) {
+        return parentColumn + " = " + childColumn;
+    }
+
+    /** Vero se {@code DROP TABLE} può applicare alle tabelle collegate le azioni {@code ON DELETE}. */
+    default boolean dropTableAppliesDeleteActions() {
+        return false;
+    }
+
+    /**
+     * Vero se una colonna della chiave primaria può non essere obbligatoria: lo è solo se {@code NOT NULL} è
+     * scritto, e chi copia la struttura non lo deve aggiungere.
+     */
+    default boolean nullablePrimaryKeys() {
+        return false;
     }
 
     /**
@@ -962,6 +1192,20 @@ public interface DatabasePlugin extends ConnectionTraits {
     }
 
     /**
+     * Dettagli degli avvisi di un DDL, se si devono leggere a parte dopo l'esecuzione.
+     * Arrivano nel risultato anche quando la raccolta dell'output del server è spenta.
+     *
+     * @param connection la connessione principale
+     * @param sql il DDL appena eseguito
+     * @param first il primo avviso dello statement
+     * @return i dettagli, in ordine
+     */
+    default List<ServerMessage> additionalWarnings(Connection connection, String sql, SQLWarning first)
+            throws SQLException {
+        return List.of();
+    }
+
+    /**
      * Vero se il driver legge i valori di questo tipo dalla connessione solo quando li si chiede: un'altra istruzione
      * eseguita prima li perderebbe. {@link #serverOutput} aspetta allora le righe.
      *
@@ -1035,14 +1279,44 @@ public interface DatabasePlugin extends ConnectionTraits {
         return false;
     }
 
+    /** Vero se la modalità smart può verificare con {@link #uncommittedChanges} se una query ha scritto. */
+    default boolean checksQueryChanges() {
+        return false;
+    }
+
     /**
-     * Vero se la transazione della connessione ha modifiche che il server non ha ancora confermato. La sessione lo
-     * chiede in commit manuale dopo un'istruzione che può averle confermate da sola.
+     * Vero se la transazione della connessione può avere modifiche che il server non ha ancora confermato.
+     * La sessione lo chiede dopo un'istruzione che può averle confermate da sola o una query in modalità smart.
      *
      * @return vuoto se il motore non lo dice, come per predefinito
      */
     default Optional<Boolean> uncommittedChanges(Connection connection) throws SQLException {
         return Optional.empty();
+    }
+
+    /**
+     * Quante righe la connessione ha scritto da quando è aperta, per i motori in cui un'istruzione fallita può
+     * lasciare le righe scritte prima dell'errore: se dopo l'errore il numero è cresciuto, ci sono. La
+     * sessione lo chiede prima di ogni modifica, quindi non deve fare viaggi.
+     *
+     * @return vuoto se un'istruzione fallita non lascia niente o non si sa, come per predefinito
+     */
+    default java.util.OptionalLong changeCount(Connection connection) throws SQLException {
+        return java.util.OptionalLong.empty();
+    }
+
+    /** Il conteggio delle righe di una singola istruzione già eseguita, senza righe di risultato. */
+    default long statementUpdateCount(Statement statement, String sql) throws SQLException {
+        return statement.getLargeUpdateCount();
+    }
+
+    /**
+     * Vero se la transazione manuale può contenere scritture di una query, per
+     * esempio di una funzione chiamata da una SELECT. Si chiede quando la
+     * sessione non ha ancora registrato modifiche.
+     */
+    default boolean queryMayHaveWritten(Connection connection) throws SQLException {
+        return false;
     }
 
     /**
@@ -1088,6 +1362,11 @@ public interface DatabasePlugin extends ConnectionTraits {
      */
     default boolean listsMetadataFunctions() {
         return true;
+    }
+
+    /** Le firme delle funzioni di uno schema, per {@code SPECIFIC_NAME} di {@link DatabaseMetaData#getFunctions}. */
+    default Map<String, String> functionSignatures(Connection connection, String schema) throws SQLException {
+        return Map.of();
     }
 
     /**
@@ -1508,10 +1787,15 @@ public interface DatabasePlugin extends ConnectionTraits {
      * @param complete ciò che completa la definizione nuova dopo {@code create}: indici, commenti, permessi
      * @param restore la definizione di prima, da rimettere; le istruzioni che ha intorno valgono anche per
      *     quelle nuove
+     * @param checkedNode se presente, controlla vecchia e nuova definizione nella stessa transazione del DDL
      */
-    record SourceSwap(String drop, String create, List<String> complete, SourceDefinition restore) {
+    record SourceSwap(String drop, String create, List<String> complete, SourceDefinition restore, MetaNode checkedNode) {
         public SourceSwap {
             complete = List.copyOf(complete);
+        }
+
+        public SourceSwap(String drop, String create, List<String> complete, SourceDefinition restore) {
+            this(drop, create, complete, restore, null);
         }
 
         /** Una definizione che sta tutta in {@code create}. */
@@ -1711,6 +1995,11 @@ public interface DatabasePlugin extends ConnectionTraits {
         return "TRUNCATE TABLE " + qualified(table) + ";";
     }
 
+    /** Svuota le tabelle selezionate. Il predefinito usa un'istruzione per tabella. */
+    default String truncateTablesSql(List<MetaNode> tables) {
+        return String.join("\n", tables.stream().map(this::truncateSql).toList());
+    }
+
     /** Crea uno schema: {@code CREATE SCHEMA nome}. */
     default String createSchemaSql(String name) {
         return "CREATE SCHEMA " + quoteIdentifier(name) + ";";
@@ -1744,14 +2033,20 @@ public interface DatabasePlugin extends ConnectionTraits {
         return true;
     }
 
+    /** Vero quando il {@code MERGE} richiede una chiave primaria o un indice univoco. */
+    default boolean mergeRequiresUniqueKey() {
+        return false;
+    }
+
     /**
      * Inserisce una riga o la aggiorna se la chiave esiste già. Il
      * predefinito è il {@code MERGE} dello standard SQL, con la riga in
      * {@code USING (VALUES ...)}.
      *
      * @param table la tabella
-     * @param columns tutte le colonne da scrivere, chiave compresa
-     * @param key le colonne della chiave, sottoinsieme di {@code columns}
+     * @param columns tutte le colonne da scrivere
+     * @param key le colonne della chiave, comprese in {@code columns} salvo
+     *     quelle calcolate se {@link #supportsComputedUpsertKey()} è vero
      * @param values le espressioni dei valori, una per colonna nello stesso
      *     ordine, per esempio parametri {@code :nome}
      */
@@ -1770,6 +2065,11 @@ public interface DatabasePlugin extends ConnectionTraits {
         sb.append("\nWHEN NOT MATCHED THEN INSERT (").append(String.join(", ", cols)).append(")\n  VALUES (")
                 .append(String.join(", ", cols.stream().map(c -> "s." + c).toList())).append(");");
         return sb.toString();
+    }
+
+    /** Se il conflitto può dipendere da colonne che il motore calcola durante l'inserimento. */
+    default boolean supportsComputedUpsertKey() {
+        return false;
     }
 
     /**
@@ -2052,6 +2352,11 @@ public interface DatabasePlugin extends ConnectionTraits {
         return Optional.empty();
     }
 
+    /** Un errore del programma di backup riconoscibile da una riga di uscita. */
+    default Optional<Explanation> backupToolProblem(String line) {
+        return Optional.empty();
+    }
+
     /**
      * Il programma del motore che ripristina un file scritto da {@link #backupTool()}.
      *
@@ -2112,6 +2417,11 @@ public interface DatabasePlugin extends ConnectionTraits {
      */
     default String columnTypeOf(LogicalType type) {
         return LogicalType.portable(this, type);
+    }
+
+    /** Un limite del tipo logico che il motore perde quando usa {@link #columnTypeOf}. */
+    default Optional<Explanation> modelTypeLimit(LogicalType type, String table, String column) {
+        return Optional.empty();
     }
 
     /**
@@ -2604,6 +2914,11 @@ public interface DatabasePlugin extends ConnectionTraits {
      */
     default boolean ascendingNullsLast() {
         return false;
+    }
+
+    /** L'espressione che ordina una colonna chiave per il confronto dei dati. */
+    default String dataCompareOrderKey(String column) {
+        return quoteIdentifier(column);
     }
 
     /**

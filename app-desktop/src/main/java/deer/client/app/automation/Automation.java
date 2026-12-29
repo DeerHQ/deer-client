@@ -304,7 +304,8 @@ public final class Automation {
     public CompletableFuture<RunRecord> run(CompositeTask task, String trigger, boolean accepted,
             Consumer<RunRecord> progress) {
         AtomicBoolean cancelled = new AtomicBoolean();
-        var bt = app.tasks().start(I18n.t("auto.running", task.name()), () -> cancelled.set(true));
+        var bt = app.tasks().startWithCancellationRequest(I18n.t("auto.running", task.name()),
+                () -> cancelled.set(true));
         TaskSessions sessions = new TaskSessions(app.sessions());
         TaskEngine engine = engine(accepted, sessions);
         AutomationTexts.RunTexts texts = AutomationTexts.run();
@@ -337,7 +338,7 @@ public final class Automation {
                     Notifications.notify(Notifications.Level.OK, I18n.t("auto.notify.ok", task.name()), text);
                 }
                 case CANCELLED -> {
-                    bt.done(I18n.t("auto.status.CANCELLED"));
+                    bt.cancelled("");
                     Notifications.notify(Notifications.Level.WARNING, I18n.t("auto.notify.cancelled", task.name()),
                             text);
                 }
@@ -360,7 +361,7 @@ public final class Automation {
      * @param trigger {@code manuale} o {@code pianificata}
      */
     public CompletableFuture<QualityRun> runQuality(QualityRuleSet set, String trigger) {
-        var bt = app.tasks().start(I18n.t("quality.running", set.name()), () -> { });
+        var bt = app.tasks().start(I18n.t("quality.running", set.name()), null);
         return CompletableFuture.supplyAsync(() -> {
             QualityRun run;
             try (TaskSessions sessions = new TaskSessions(app.sessions())) {

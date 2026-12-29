@@ -15,6 +15,7 @@ import deer.client.app.save.FileTurns;
 import deer.client.app.shell.BackgroundTasksWindow;
 import deer.client.app.shell.EditActions;
 import deer.client.app.shell.FileDialogs;
+import deer.client.app.shell.Keymap.FixedShortcut;
 import deer.client.app.shell.NavigationHistory;
 import deer.client.app.shell.OpenTurns;
 import deer.client.app.shell.PendingTransactionsDialog;
@@ -30,7 +31,6 @@ import deer.client.app.ui.Icon;
 import deer.client.app.ui.Icons;
 import deer.client.app.ui.KeyText;
 import deer.client.app.ui.Theme;
-import deer.client.app.widgets.ErDiagramPane;
 import deer.client.core.ConnectionProfile;
 import deer.client.db.MetaKind;
 import deer.client.db.MetaNode;
@@ -127,7 +127,10 @@ final class MainWindow implements NavigatorPane.Actions {
     private final CheckMenuItem fullScreenItem = new CheckMenuItem();
     private final MenuBar menuBar;
     private final ToolBar toolbar;
+    private boolean toolbarForTour;
     private final HBox statusBar;
+    /** Quanto deve fermarsi chi scrive perché la sessione si salvi. */
+    private static final java.time.Duration EDITS_PAUSE = java.time.Duration.ofSeconds(2);
     /** La finestra principale: alla chiusura salva la sessione e chiude le connessioni. */
     private final boolean primary;
     /** Le finestre aperte, la principale per prima. */
@@ -164,8 +167,14 @@ final class MainWindow implements NavigatorPane.Actions {
     private final deer.client.app.shell.SearchEverywhere.DoubleShift doubleShift =
             new deer.client.app.shell.SearchEverywhere.DoubleShift(450);
     private FxPeriodic workspaceAutosave;
+    /** Il salvataggio della sessione dopo una pausa nella scrittura; {@code null} se non è in attesa. */
+    private FxPeriodic editsAutosave;
+    /** Quanto è costato leggere le schede l'ultima volta, in nanosecondi. */
+    private long lastStateNanos;
+    private deer.client.app.shell.Workspaces.Draft workspaceDraft;
     /** Un'azione sui workspace è in corso: può aspettare il disco con la finestra viva. */
     private boolean workspaceBusy;
+    private boolean closing;
     private int untitled = 1;
     private int consoles = 1;
     /**
@@ -234,7 +243,8 @@ final class MainWindow implements NavigatorPane.Actions {
                     : to.resolve(source.relativize(file.toAbsolutePath().normalize())).toString();
             // Eliminato, il titolo resta e il testo sta solo nella sessione.
             saved = new WorkspaceState.Editor(titleOf(saved), saved.connectionId(), saved.text(), moved,
-                    saved.result(), saved.unsaved() || to == null, to == null ? "" : saved.fileStamp());
+                    saved.result(), saved.unsaved() || to == null, to == null ? "" : saved.fileStamp(),
+                    saved.editorZoom(), saved.resultsZoom(), saved.resultsDivider());
             setText(asks() ? titleOf(saved) + SqlEditorTab.UNSAVED_MARK : titleOf(saved));
         }
     }
@@ -316,6 +326,13 @@ final class MainWindow implements NavigatorPane.Actions {
         });
         editors.getTabs().addListener((ListChangeListener<Tab>) change -> {
             while (change.next()) {
+                for (Tab added : change.getAddedSubList()) {
+                    if (added instanceof SqlEditorTab e) {
+                        e.setOnEdited(this::sessionEdited);
+                    } else if (added instanceof deer.client.app.notebook.NotebookTab n) {
+                        n.setOnEdited(this::sessionEdited);
+                    }
+                }
                 for (Tab removed : change.getRemoved()) {
                     // Un riordino toglie e rimette la scheda: si guarda dopo.
                     Platform.runLater(() -> {
@@ -543,6 +560,7 @@ final class MainWindow implements NavigatorPane.Actions {
         deer.client.app.ui.NodeCaches.install();
         // Su Windows il cambio di fuoco non lascia superfici sulla scheda grafica.
         deer.client.app.ui.FocusRepaint.install();
+        deer.client.app.ui.MenuKeys.install();
         // Su Windows una finestra passata su uno schermo con un'altra scala prende quella scala.
         deer.client.app.ui.WindowScales.install();
         // Le finestre di dialogo si aprono subito alte quanto il contenuto.
@@ -562,7 +580,7 @@ final class MainWindow implements NavigatorPane.Actions {
         });
         // Ctrl+Tab cambia scheda ovunque, anche nell'editor che altrimenti lo userebbe per il rientro.
         scene.addEventFilter(KeyEvent.KEY_PRESSED, e -> {
-            if (e.getCode() == KeyCode.TAB && e.isControlDown() && !e.isAltDown() && !e.isMetaDown()) {
+            if (FixedShortcut.NEXT_TAB.key().match(e) || FixedShortcut.PREVIOUS_TAB.key().match(e)) {
                 selectRelative(e.isShiftDown() ? -1 : 1);
                 e.consume();
             }
@@ -1260,11 +1278,22 @@ final class MainWindow implements NavigatorPane.Actions {
 
     private void setToolbarVisible(boolean visible, boolean save) {
         showToolbarItem.setSelected(visible);
-        toolbar.setVisible(visible);
-        toolbar.setManaged(visible);
+        updateToolbarVisibility();
         if (save) {
             saveLayout();
         }
+    }
+
+    /** Mostra la barra per il passo delle preferenze senza cambiare la disposizione scelta. */
+    void showToolbarForTour(boolean visible) {
+        toolbarForTour = visible;
+        updateToolbarVisibility();
+    }
+
+    private void updateToolbarVisibility() {
+        boolean visible = showToolbarItem.isSelected() || toolbarForTour;
+        toolbar.setVisible(visible);
+        toolbar.setManaged(visible);
     }
 
     private void setStatusBarVisible(boolean visible, boolean save) {
@@ -1330,19 +1359,29 @@ final class MainWindow implements NavigatorPane.Actions {
                 : Optional.empty();
     }
 
-    /** Oggetti eliminati o rinominati dal navigator: le loro schede si chiudono. */
+    /**
+     * Oggetti eliminati, rinominati o svuotati dal navigator: le loro schede si chiudono. Quelle con modifiche
+     * non salvate restano aperte, e lo dicono: il testo scritto si può ancora copiare.
+     */
     @Override
     public void objectsChanged(ConnectionProfile profile, List<MetaNode> nodes) {
-        editors.getTabs().removeIf(t -> SessionTabs.objectKey(t).filter(key -> nodes.stream()
-                .anyMatch(n -> ObjectEditorTab.key(profile, n).equals(key))).isPresent());
+        editors.getTabs().removeIf(t -> {
+            boolean gone = SessionTabs.objectKey(t).filter(key -> nodes.stream()
+                    .anyMatch(n -> ObjectEditorTab.key(profile, n).equals(key))).isPresent();
+            if (gone && t instanceof ObjectEditorTab o && o.hasUnsavedChanges()) {
+                o.objectGone();
+                return false;
+            }
+            return gone;
+        });
     }
 
     private void showShortcuts() {
         List<ShortcutList.Entry> entries = new ArrayList<>();
         String global = I18n.t("shortcuts.global");
-        entries.add(new ShortcutList.Entry(global, I18n.t("menu.nextTab"), KeyCombination.keyCombination("Ctrl+Tab")));
-        entries.add(new ShortcutList.Entry(global, I18n.t("menu.previousTab"),
-                KeyCombination.keyCombination("Ctrl+Shift+Tab")));
+        for (FixedShortcut shortcut : FixedShortcut.values()) {
+            entries.add(new ShortcutList.Entry(global, I18n.t(shortcut.labelKey()), shortcut.key()));
+        }
         ShortcutsDialog.show(app.fileWork(), entries, mac, () -> deer.client.app.shell.ShellSettings.current()
                 .update(p -> p.withShortcuts(deer.client.app.shell.Keymap.overrides())));
     }
@@ -1363,7 +1402,10 @@ final class MainWindow implements NavigatorPane.Actions {
             setTheme(s.theme());
         }
         applyFonts();
-        Theme.install(Theme.current());
+        Theme.install(s.theme());
+        windows().stream().flatMap(w -> w.editors.getTabs().stream())
+                .filter(SqlEditorTab.class::isInstance).map(SqlEditorTab.class::cast)
+                .forEach(SqlEditorTab::refreshZoomSizes);
         restartScriptAutosave();
         if (scriptsPane != null) {
             scriptsPane.refresh();
@@ -1414,26 +1456,31 @@ final class MainWindow implements NavigatorPane.Actions {
     }
 
     void closeAllTabs() {
-        materializeAsking();
+        if (!materializeAsking()) {
+            return;
+        }
         List<Tab> closing = List.copyOf(editors.getTabs());
         java.util.Set<Tab> answered = new java.util.HashSet<>();
-        if (!askUnsaved(closing, answered)) {
+        if (!confirmEditorGrids(closing.stream()) || !askUnsaved(closing, answered)) {
             return;
         }
         for (Tab t : closing) {
-            if (!(answered.contains(t) ? closeAnswered(t) : closeTab(t))) {
+            if (!(answered.contains(t) ? closeAnswered(t) : closeTabAfterGridEdits(t))) {
                 return;
             }
         }
     }
 
-    /** Le schede in attesa con del testo da perdere prendono il loro editor, che sa chiedere e salvare. */
-    private void materializeAsking() {
+    /** Prepara le schede in attesa con modifiche da salvare, prima della domanda collettiva. */
+    private boolean materializeAsking() {
         for (Tab t : List.copyOf(editors.getTabs())) {
             if (t instanceof PendingEditor p && p.asks()) {
                 materialize(p);
+            } else if (t instanceof SessionTabs.WaitingNotebook n && !n.prepareToClose()) {
+                return false;
             }
         }
+        return true;
     }
 
     /**
@@ -1468,8 +1515,16 @@ final class MainWindow implements NavigatorPane.Actions {
      * @return falso se la scheda ha rifiutato di chiudersi
      */
     boolean closeTab(Tab tab) {
+        if (tab instanceof SqlEditorTab editor && tab.isClosable()
+                && !UnsavedTabs.confirmGrids(editor.resultGridEdits())) {
+            return false;
+        }
+        return closeTabAfterGridEdits(tab);
+    }
+
+    private boolean closeTabAfterGridEdits(Tab tab) {
         if (tab instanceof PendingEditor p && p.asks()) {
-            return closeTab(materialize(p));
+            return closeTabAfterGridEdits(materialize(p));
         }
         if (!tab.isClosable()) {
             return true;
@@ -1483,6 +1538,9 @@ final class MainWindow implements NavigatorPane.Actions {
 
     /** La richiesta di chiusura di una scheda, che può fare domande; la scheda resta aperta. */
     private static boolean mayClose(Tab tab) {
+        if (tab instanceof SqlEditorTab editor) {
+            return editor.mayCloseAfterGridEdits();
+        }
         if (tab.getOnCloseRequest() == null) {
             return true;
         }
@@ -1494,9 +1552,7 @@ final class MainWindow implements NavigatorPane.Actions {
     /** Toglie una scheda che ha già accettato di chiudersi. */
     private void removeTab(Tab tab) {
         editors.getTabs().remove(tab);
-        if (tab.getOnClosed() != null) {
-            tab.getOnClosed().handle(new Event(tab, tab, Tab.CLOSED_EVENT));
-        }
+        Event.fireEvent(tab, new Event(tab, tab, Tab.CLOSED_EVENT));
     }
 
     /** Vero se la sessione conserva la scheda con il suo testo, come script e notebook: le console no. */
@@ -1604,7 +1660,11 @@ final class MainWindow implements NavigatorPane.Actions {
         String key = ObjectEditorTab.key(profile, node);
         for (Tab t : editors.getTabs()) {
             // Una scheda con modifiche non salvate può essere rimasta su una connessione modificata.
-            if (t instanceof ObjectEditorTab o && o.key().equals(key) && !app.sessions().outdated(o.profile())) {
+            // Una rimasta dopo una rinomina o un'eliminazione è di un oggetto che non c'è più.
+            if (t instanceof ObjectEditorTab o && o.key().equals(key) && !o.isGone()
+                    && !app.sessions().outdated(o.profile())) {
+                // Dopo «Aggiorna» o un DDL lo stesso nome può essere di un'altra tabella.
+                o.refreshIfOutdated();
                 o.select(page);
                 editors.getSelectionModel().select(o);
                 return;
@@ -1633,6 +1693,7 @@ final class MainWindow implements NavigatorPane.Actions {
         for (Tab t : editors.getTabs()) {
             if (t instanceof ErDiagramTab er && er.key().equals(key) && !app.sessions().outdated(er.profile())) {
                 editors.getSelectionModel().select(er);
+                er.refreshIfStale();
                 return;
             }
         }
@@ -1702,10 +1763,7 @@ final class MainWindow implements NavigatorPane.Actions {
     @Override
     public void searchDatabase(ConnectionProfile profile) {
         DatabaseSearchDialog dialog = new DatabaseSearchDialog(app, hit -> {
-            MetaNode n = hit.node();
-            if (n.kind() == MetaKind.COLUMN && n.table() != null) {
-                n = new MetaNode(MetaKind.TABLE, n.table(), n.catalog(), n.schema(), null, null, "", false);
-            }
+            MetaNode n = hit.target();
             openObject(hit.profile(), n, n.kind().hasRows() ? ObjectEditorTab.Page.PROPERTIES
                     : ObjectEditorTab.Page.DDL);
         });
@@ -1830,7 +1888,7 @@ final class MainWindow implements NavigatorPane.Actions {
     }
 
     private void showHistory() {
-        HistoryDialog.show(app, sql -> current().orElseGet(() -> openEditor(null, "", (Path) null)).insert(sql));
+        HistoryDialog.show(app, sql -> current().orElseGet(() -> openEditor(null, "", (Path) null)).insertExecuted(sql));
     }
 
     @Override
@@ -2016,8 +2074,8 @@ final class MainWindow implements NavigatorPane.Actions {
         ConnectionProfile profile = targetProfile().orElse(null);
         var writes = app.writes();
         // In coda con le scritture: una scheda chiusa senza aspettare può avere il file ancora da scrivere.
-        read(file, recent, "notebook.open", () -> FileTurns.submit(writes, file,
-                        () -> deer.client.app.notebook.NotebookFile.read(file)).join(),
+        read(file, recent, "notebook.open", () -> FileTurns.read(writes, file,
+                        () -> deer.client.app.notebook.NotebookFile.open(file)).join(),
                 (w, notebook, show) -> {
                     if (!w.selectNotebook(file, then)) {
                         var tab = deer.client.app.notebook.Notebooks.open(w.app, notebook, file, profile,
@@ -2600,7 +2658,12 @@ final class MainWindow implements NavigatorPane.Actions {
     void restoreWorkspace() {
         String name = currentWorkspace();
         WorkspaceState state = app.readWorkspace();
-        if (!name.isEmpty()) {
+        if (!app.ownsSession()) {
+            // Le schede dell'altra copia restano a lei: qui si comincia senza.
+            state = WorkspaceState.empty();
+            Platform.runLater(() -> Fx.info(I18n.t("workspace.secondCopy.title"),
+                    I18n.t("workspace.secondCopy.text")));
+        } else if (!name.isEmpty()) {
             try {
                 state = app.readWorkspace(name);
             } catch (IOException | RuntimeException e) {
@@ -2610,14 +2673,17 @@ final class MainWindow implements NavigatorPane.Actions {
             }
         }
         loadState(state);
+        app.takeUnreadableSession().ifPresent(aside -> Platform.runLater(() ->
+                Fx.error(I18n.t("menu.workspaces"), I18n.t("workspace.sessionUnreadable", aside))));
         if (editors.getTabs().isEmpty() && !deer.client.app.shell.ShellSettings.current().get().showsHome()) {
             openEditor(null, "", (Path) null);
         }
+        openWorkspaceDraft(state);
         // Non una Timeline: terrebbe acceso l'impulso di JavaFX anche a riposo.
         workspaceAutosave = new FxPeriodic(java.time.Duration.ofSeconds(30), this::saveWorkspace);
         workspaceAutosave.play();
         restartScriptAutosave();
-        if (primary && deer.client.app.shell.FirstRun.due(app)) {
+        if (primary && app.connections().recoveryProblem().isEmpty() && deer.client.app.shell.FirstRun.due(app)) {
             // Prima l'introduzione, poi la proposta del database d'esempio e del giro guidato.
             Platform.runLater(() -> deer.client.app.intro.IntroWindow.show(() -> {
                 // Un giro scelto dall'aiuto durante l'introduzione è già partito: la proposta torna al prossimo avvio.
@@ -2686,8 +2752,10 @@ final class MainWindow implements NavigatorPane.Actions {
         return e.connectionId() == null ? null : app.connections().byId(e.connectionId()).orElse(null);
     }
 
-    /** Il risultato salvato di un editor della sessione, se le preferenze lo ripristinano. */
+    /** Ripristina lo stato dell’editor e, se richiesto dalle preferenze, l’ultimo risultato. */
     private void restoreEditor(WorkspaceState.Editor e, SqlEditorTab tab) {
+        tab.restoreZoom(e.editorZoom(), e.resultsZoom());
+        tab.restoreResultsDivider(e.resultsDivider());
         if (fileOf(e) != null) {
             // Il testo è della sessione, il file può non averlo: la scheda resta da salvare, e
             // il file si confronta con com'era allora.
@@ -2826,7 +2894,8 @@ final class MainWindow implements NavigatorPane.Actions {
                 ConnectionProfile profile = profileOf(e);
                 list.add(new WorkspaceState.Editor(titleOf(e), profile == null || nonSql(profile) ? "" : profile.id(),
                         e.text() == null ? "" : e.text(), e.file() == null ? "" : e.file(),
-                        results && e.result() != null ? e.result() : "", e.unsaved(), e.fileStamp()));
+                        results && e.result() != null ? e.result() : "", e.unsaved(), e.fileStamp(),
+                        e.editorZoom(), e.resultsZoom(), e.resultsDivider()));
             } else if (t instanceof SqlEditorTab e && inSession(t)) {
                 if (t == selectedTab) {
                     selected = list.size();
@@ -2836,7 +2905,7 @@ final class MainWindow implements NavigatorPane.Actions {
                 Path file = e.destination();
                 list.add(new WorkspaceState.Editor(e.title(), e.profile().map(ConnectionProfile::id).orElse(""),
                         e.text(), file == null ? "" : file.toString(), result, e.unsaved(),
-                        file == null ? "" : e.fileStamp()));
+                        file == null ? "" : e.fileStamp(), e.editorZoom(), e.resultsZoom(), e.resultsDivider()));
             } else {
                 SessionTabs.saved(t, list.size() + others.size(), t == selectedTab).ifPresent(others::add);
             }
@@ -2858,17 +2927,48 @@ final class MainWindow implements NavigatorPane.Actions {
             return java.util.concurrent.CompletableFuture.completedFuture(null);
         }
         settleSaves();
-        return saveWorkspace(currentState());
+        long start = System.nanoTime();
+        WorkspaceState state = currentState();
+        lastStateNanos = System.nanoTime() - start;
+        return saveWorkspace(state);
+    }
+
+    /**
+     * Una modifica a uno script o a un notebook: si salva con la sessione appena
+     * chi scrive si ferma, perché una chiusura improvvisa non la perda.
+     * Leggere schede molto grandi costa tempo del thread JavaFX: l'attesa cresce
+     * con quel tempo, e il salvataggio ogni 30 secondi resta.
+     */
+    private void sessionEdited() {
+        if (workspaceAutosave == null || !workspaceAutosave.isRunning()) {
+            return;
+        }
+        if (editsAutosave != null) {
+            editsAutosave.stop();
+        }
+        long wait = Math.max(EDITS_PAUSE.toMillis(), lastStateNanos / 1_000_000 * 100);
+        editsAutosave = new FxPeriodic(java.time.Duration.ofMillis(wait), () -> {
+            editsAutosave.stop();
+            if (!workspaceBusy) {
+                saveWorkspace();
+            }
+        });
+        editsAutosave.play();
     }
 
     private java.util.concurrent.CompletableFuture<?> saveWorkspace(WorkspaceState state) {
+        if (!app.ownsSession()) {
+            // Non salvata: chi chiude chiede dei testi che resterebbero solo qui.
+            return java.util.concurrent.CompletableFuture.failedFuture(
+                    new IOException(I18n.t("workspace.secondCopy.text")));
+        }
         String name = currentWorkspace();
         java.util.concurrent.CompletableFuture<?> write;
         if (name.isEmpty()) {
             write = app.writeWorkspace(state);
         } else {
             try {
-                write = app.writeWorkspace(name, state);
+                write = app.writeWorkspace(name, state, workspaceDraft);
                 write.whenComplete((done, e) -> {
                     if (e != null) {
                         Platform.runLater(() -> status.setText(
@@ -2886,8 +2986,12 @@ final class MainWindow implements NavigatorPane.Actions {
         // a ogni riavvio.
         Scene scene = stage.getScene();
         boolean keep = stage.isMaximized() || scene == null;
-        app.updateSettings(app.settings().withWindow(keep ? app.settings().width() : scene.getWidth(),
-                keep ? app.settings().height() : scene.getHeight(), stage.isMaximized(), divider));
+        Settings sized = app.settings().withWindow(keep ? app.settings().width() : scene.getWidth(),
+                keep ? app.settings().height() : scene.getHeight(), stage.isMaximized(), divider);
+        // Si salva a ogni pausa di chi scrive: le preferenze solo se la finestra è cambiata.
+        if (!sized.equals(app.settings())) {
+            app.updateSettings(sized);
+        }
         return write;
     }
 
@@ -2900,23 +3004,26 @@ final class MainWindow implements NavigatorPane.Actions {
      *     aggiungono quelli elencati, non quelli chiesti dopo
      * @return falso se l'utente vuole restare; le scritture continuano
      */
-    private boolean writtenOrLeft(java.util.Set<Path> left) {
+    private boolean writtenOrLeft(java.util.Set<Path> left, long earlierFailures) {
         // Un salvataggio o un'esportazione finiti male fermano l'uscita: l'errore si mostra adesso, a
-        // finestra aperta, e il documento resta da salvare.
-        return waitedOrLeft(left) && deer.client.app.save.DocumentSaving.settle(app.writes());
+        // finestra aperta, o è già stato mostrato nel giro di eventi durante l'attesa.
+        return waitedOrLeft(left) && deer.client.app.save.DocumentSaving.settle(app.writes())
+                && deer.client.app.save.DocumentSaving.failures(app.writes()) == earlierFailures;
     }
 
     boolean waitedOrLeft(java.util.Set<Path> left) {
-        if (app.writes().drain(java.time.Duration.ZERO, left)) {
+        var writes = app.writes();
+        if (writes.drainWrites(java.time.Duration.ZERO, left)) {
             return true;
         }
-        long start = System.nanoTime();
-        // Da qui il thread JavaFX aspetta, e la foto di un diagramma ER ha bisogno proprio di lui.
-        ErDiagramPane.finishPhotos(AppContext.WRITE_LIMIT);
-        if (app.writes().drain(AppContext.WRITE_LIMIT.minusNanos(System.nanoTime() - start), left)) {
-            return true;
+        java.util.Set<Path> except = java.util.Set.copyOf(left);
+        // Anche la fotografia di un diagramma ER può continuare a usare il thread grafico.
+        var waiting = java.util.concurrent.CompletableFuture.runAsync(
+                () -> writes.drainWrites(AppContext.WRITE_LIMIT, except), app.background());
+        if (!PatientWait.until(stage, waiting, I18n.t("menu.quit"), I18n.t("save.waiting"))) {
+            return false;
         }
-        List<Path> files = new ArrayList<>(app.writes().unfinished(Object.class));
+        List<Path> files = new ArrayList<>(writes.unfinishedWrites());
         files.removeAll(left);
         if (files.isEmpty()) {
             return true;
@@ -2943,11 +3050,45 @@ final class MainWindow implements NavigatorPane.Actions {
     /**
      * Vero se la finestra può chiudersi. La principale chiude prima le altre,
      * risolve le transazioni aperte e salva la sessione; le altre chiudono
-     * solo i loro editor. Le modifiche non salvate si chiedono una volta sola: script e notebook
-     * della principale tornano con la sessione e non chiedono.
+     * solo i loro editor. La domanda sulle griglie precede la chiusura di schede e connessioni.
+     * Per i documenti si chiede una volta sola: script e notebook della principale tornano
+     * con la sessione.
      */
     boolean close() {
-        return close(java.util.Set.of(), new java.util.HashSet<>());
+        List<MainWindow> windows = windows();
+        if (workspaceBusy || windows.stream().anyMatch(w -> w.closing)) {
+            return false;
+        }
+        closing = true;
+        try {
+            List<MainWindow> closingWindows = primary ? windows : List.of(this);
+            return UnsavedTabs.confirmGrids(closingWindows.stream().flatMap(MainWindow::gridEdits))
+                    && closingWindows.stream().allMatch(MainWindow::mayCloseSources)
+                    && close(java.util.Set.of(), new java.util.HashSet<>());
+        } finally {
+            closing = false;
+        }
+    }
+
+    /** Chiede conferma per le bozze dei sorgenti prima di chiudere la finestra. */
+    private boolean mayCloseSources() {
+        return List.copyOf(editors.getTabs()).stream().filter(ObjectEditorTab.class::isInstance)
+                .map(ObjectEditorTab.class::cast).allMatch(ObjectEditorTab::mayCloseSource);
+    }
+
+    private java.util.stream.Stream<UnsavedTabs.GridEdits> gridEdits() {
+        return editors.getTabs().stream().flatMap(tab -> switch (tab) {
+            case SqlEditorTab editor -> editor.resultGridEdits();
+            case ObjectEditorTab object -> object.openedDataGrid().stream()
+                    .map(grid -> new UnsavedTabs.GridEdits(object.getText(), grid, stage));
+            default -> java.util.stream.Stream.empty();
+        });
+    }
+
+    /** Le schede Dati chiedono già nel loro gestore di chiusura. */
+    private static boolean confirmEditorGrids(java.util.stream.Stream<Tab> tabs) {
+        return UnsavedTabs.confirmGrids(tabs.filter(Tab::isClosable).filter(SqlEditorTab.class::isInstance)
+                .map(SqlEditorTab.class::cast).flatMap(SqlEditorTab::resultGridEdits));
     }
 
     /**
@@ -2963,15 +3104,17 @@ final class MainWindow implements NavigatorPane.Actions {
             return false;
         }
         if (!primary) {
-            materializeAsking();
-            if (!askUnsaved(tabsNotAbandoned(abandoned), answered)) {
+            if (!materializeAsking() || !askUnsaved(tabsNotAbandoned(abandoned), answered)) {
                 return false;
             }
             for (Tab t : List.copyOf(editors.getTabs())) {
                 if (t instanceof deer.client.app.notebook.NotebookTab n && n.savingToOneOf(abandoned)) {
                     // Già chiesto uscendo: non si chiede di nuovo.
                     removeTab(t);
-                } else if (!(answered.contains(t) ? closeAnswered(t) : closeTab(t))) {
+                } else if (t instanceof ObjectEditorTab) {
+                    // Le domande sui dati e sui sorgenti hanno già avuto risposta.
+                    removeTab(t);
+                } else if (!(answered.contains(t) ? closeAnswered(t) : closeTabAfterGridEdits(t))) {
                     return false;
                 }
             }
@@ -2982,13 +3125,16 @@ final class MainWindow implements NavigatorPane.Actions {
         // chiudere qualcosa. E di nuovo dopo aver salvato la sessione, e dopo le domande sulle
         // transazioni, durante le quali il salvataggio automatico continua.
         java.util.Set<Path> left = new java.util.HashSet<>();
-        if (!writtenOrLeft(left)) {
+        long earlierFailures = deer.client.app.save.DocumentSaving.failures(app.writes());
+        if (!writtenOrLeft(left, earlierFailures)) {
             return false;
         }
         // Una domanda sola per tutte le altre finestre: le loro schede non tornano con la sessione.
         List<Tab> leaving = new ArrayList<>();
         for (MainWindow w : others()) {
-            w.materializeAsking();
+            if (!w.materializeAsking()) {
+                return false;
+            }
             leaving.addAll(w.tabsNotAbandoned(left));
         }
         if (!askUnsaved(leaving, answered)) {
@@ -3001,18 +3147,17 @@ final class MainWindow implements NavigatorPane.Actions {
             w.stage.hide();
         }
         java.util.concurrent.CompletableFuture<?> session = saveWorkspace();
-        if (!writtenOrLeft(left)) {
+        if (!writtenOrLeft(left, earlierFailures)) {
             return false;
         }
-        // Un notebook con modifiche torna con la sessione, come gli script. Se la sessione non si è
-        // scritta chiede se salvarle.
+        // Script e notebook con modifiche tornano con la sessione. Se non si è scritta sono solo qui:
+        // si chiede se salvarli.
         boolean kept = session.isDone() && !session.isCompletedExceptionally();
-        if (!kept && !askUnsaved(tabsNotAbandoned(left).stream()
-                .filter(deer.client.app.notebook.NotebookTab.class::isInstance).toList(), answered)) {
+        if (!kept && (!materializeAsking() || !askUnsaved(tabsNotAbandoned(left), answered))) {
             return false;
         }
         boolean closed = app.sessions().closeAllInteractive();
-        if (closed && !writtenOrLeft(left)) {
+        if (closed && !writtenOrLeft(left, earlierFailures)) {
             return false;
         }
         if (closed) {
@@ -3034,6 +3179,9 @@ final class MainWindow implements NavigatorPane.Actions {
         deer.client.app.shell.ShellSettings.current().removeListener(shellListener);
         if (workspaceAutosave != null) {
             workspaceAutosave.stop();
+        }
+        if (editsAutosave != null) {
+            editsAutosave.stop();
         }
         if (primary) {
             stopScriptAutosave();
@@ -3174,6 +3322,11 @@ final class MainWindow implements NavigatorPane.Actions {
         return deer.client.app.shell.ShellSettings.current().get().workspace();
     }
 
+    private void openWorkspaceDraft(WorkspaceState opened) {
+        String name = currentWorkspace();
+        workspaceDraft = name.isEmpty() ? null : app.workspaceDraft(name, opened, currentState());
+    }
+
     private void updateTitle() {
         String name = currentWorkspace();
         stage.setTitle(name.isEmpty() ? "Deer Client" : "Deer Client — " + name);
@@ -3235,7 +3388,7 @@ final class MainWindow implements NavigatorPane.Actions {
      */
     private boolean workspaceAction(java.util.function.Predicate<MainWindow> action) {
         MainWindow main = primary ? this : windows().getFirst();
-        boolean free = !main.workspaceBusy;
+        boolean free = !main.workspaceBusy && !main.closing;
         try {
             if (free) {
                 main.workspaceBusy = true;
@@ -3272,13 +3425,16 @@ final class MainWindow implements NavigatorPane.Actions {
             return false;
         }
         settleSaves();
-        if (!writeNew(name, currentState(), I18n.t("workspace.rename"))) {
+        WorkspaceState state = currentState();
+        if (!writeNew(name, state, I18n.t("workspace.rename"))) {
             return false;
         }
+        var renamed = workspaceDraft;
         app.workspaceNames().added(name);
         deer.client.app.shell.ShellSettings.current().update(p -> p.withWorkspace(name));
+        workspaceDraft = app.workspaceDraft(name, state, state);
         updateTitle();
-        removeWorkspace(current, I18n.t("workspace.rename"));
+        removeWorkspace(current, I18n.t("workspace.rename"), renamed);
         return true;
     }
 
@@ -3286,7 +3442,7 @@ final class MainWindow implements NavigatorPane.Actions {
         if (!current.equals(currentWorkspace()) || !changeWorkspace("", false)) {
             return false;
         }
-        removeWorkspace(current, I18n.t("workspace.delete"));
+        removeWorkspace(current, I18n.t("workspace.delete"), null);
         return true;
     }
 
@@ -3295,10 +3451,10 @@ final class MainWindow implements NavigatorPane.Actions {
      * coda dopo le sue scritture, che altrimenti lo ricreerebbero, e non si
      * aspetta: il menu non lo mostra già più.
      */
-    private void removeWorkspace(String name, String title) {
+    private void removeWorkspace(String name, String title, deer.client.app.shell.Workspaces.Draft renamed) {
         deer.client.app.shell.WorkspaceNames names = app.workspaceNames();
         names.removing(name);
-        Fx.on(app.deleteWorkspace(name), done -> names.removed(name), e -> {
+        Fx.on(app.deleteWorkspace(name, renamed), done -> names.removed(name), e -> {
             names.removed(name);
             Fx.error(title, e);
         });
@@ -3408,11 +3564,13 @@ final class MainWindow implements NavigatorPane.Actions {
         closableTabs().forEach(this::removeTab);
         deer.client.app.shell.ShellSettings.current().update(p -> p.withWorkspace(name));
         // Come all'avvio: solo la scheda scelta prende il suo editor.
-        loadState(read.join());
+        WorkspaceState opened = read.join();
+        loadState(opened);
         // Un workspace nuovo comincia con un editor vuoto: l'utente l'ha appena scelto per lavorarci.
         if (editors.getTabs().isEmpty()) {
             openEditor(null, "", (Path) null);
         }
+        openWorkspaceDraft(opened);
         updateTitle();
         status.setText(I18n.t("workspace.switched", target));
         return true;
@@ -3429,10 +3587,13 @@ final class MainWindow implements NavigatorPane.Actions {
 
     /** Le domande delle schede che si chiuderebbero, una volta ciascuna; falso al primo «no». */
     private boolean mayLeave(java.util.Set<Tab> accepted, boolean kept) {
-        if (!kept) {
-            materializeAsking();
+        if (!kept && !materializeAsking()) {
+            return false;
         }
         List<Tab> closing = closableTabs();
+        if (!confirmEditorGrids(closing.stream().filter(t -> !accepted.contains(t)))) {
+            return false;
+        }
         java.util.Set<Tab> answered = new java.util.HashSet<>();
         if (!kept) {
             // Il workspace si elimina, e la conferma ha già detto che gli script mai salvati si perdono.
@@ -3462,7 +3623,6 @@ final class MainWindow implements NavigatorPane.Actions {
 
     /** «Cerca ovunque»: comandi, tabelle e colonne, script, cronologia, segnalibri, connessioni. */
     javafx.stage.Stage searchEverywhere() {
-        deer.client.app.shell.MetadataIndex.of(app).refreshOpen();
         return MainWindowExtras.showSearch(this);
     }
 
@@ -3474,6 +3634,11 @@ final class MainWindow implements NavigatorPane.Actions {
     /** Il giro guidato sull'interfaccia. */
     void startTour() {
         deer.client.app.shell.GuidedTour.start(stage, MainWindowExtras.tourSteps(this), () -> { });
+    }
+
+    /** Prepara l'editor per il giro, che assegna il fuoco a «Avanti» nel passo corrente. */
+    void selectTourEditor() {
+        select(current().orElseGet(() -> openEditor(null, "", null, null, false)));
     }
 
     /** Crea il database d'esempio su richiesta (menu Aiuto). */
@@ -3555,12 +3720,9 @@ final class MainWindow implements NavigatorPane.Actions {
         left.getSelectionModel().select(index);
     }
 
-    /** Apre l'oggetto di un risultato di ricerca; per una colonna, la sua tabella. */
+    /** Apre l'oggetto di un risultato di ricerca; per una colonna, la sua tabella o vista. */
     void openHit(deer.client.app.features.SearchHit hit) {
-        MetaNode n = hit.node();
-        if (n.kind() == MetaKind.COLUMN && n.table() != null) {
-            n = new MetaNode(MetaKind.TABLE, n.table(), n.catalog(), n.schema(), null, null, "", false);
-        }
+        MetaNode n = hit.target();
         openObject(hit.profile(), n, n.kind().hasRows() ? ObjectEditorTab.Page.PROPERTIES
                 : ObjectEditorTab.Page.DDL);
     }
@@ -3571,10 +3733,6 @@ final class MainWindow implements NavigatorPane.Actions {
 
     void openPath(Path file) {
         openFile(file);
-    }
-
-    void insertSql(String sql) {
-        current().orElseGet(() -> openEditor(null, "", (Path) null)).insert(sql);
     }
 
     /** Il pannello AI, per le prove. */

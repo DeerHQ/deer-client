@@ -4,6 +4,8 @@ import deer.client.app.AppContext;
 import deer.client.app.Fx;
 import deer.client.app.I18n;
 import deer.client.app.editor.SqlEditorTab;
+import deer.client.app.help.HelpContext;
+import deer.client.app.help.HelpTopic;
 import deer.client.core.ConnectionProfile;
 import java.util.Optional;
 import java.util.function.BiConsumer;
@@ -106,6 +108,7 @@ public final class AiChatDock implements AiChatPanel.Host {
             split.getItems().remove(p);
             floating = new Stage();
             floating.setTitle(I18n.t("ai.chat.title"));
+            HelpContext.tag(floating, HelpTopic.AI_PANEL);
             Scene scene = new Scene(p, 460, 720);
             if (Fx.mainWindow() != null && Fx.mainWindow().getScene() != null) {
                 scene.getStylesheets().addAll(Fx.mainWindow().getScene().getStylesheets());

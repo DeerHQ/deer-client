@@ -2,12 +2,15 @@ package deer.client.analysis.dashboard;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import deer.client.analysis.TestDb;
+import deer.client.core.ExplainedIOException;
 import deer.client.engine.DatabaseSession;
 import deer.client.engine.PluginRegistry;
 import deer.client.sql.SqlFlavor;
+import java.math.BigDecimal;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -54,6 +57,17 @@ class DashboardTest {
         assertEquals(d, DashboardStore.read(out));
         assertTrue(store.delete(d.name()));
         assertEquals(List.of(), store.all());
+    }
+
+    @Test
+    void unaNuovaDashboardNonSovrascriveQuellaConLoStessoNome(@TempDir Path dir) throws Exception {
+        DashboardStore store = new DashboardStore(dir);
+        Dashboard d = Dashboard.of("Vendite", 4, List.of(tile("totale", "SELECT sum(importo) FROM vendite")));
+        Dashboard empty = Dashboard.of(d.name(), 4, List.of());
+        store.requireNewName(empty.name());
+        store.create(d);
+        assertThrows(ExplainedIOException.class, () -> new DashboardStore(dir).create(empty));
+        assertEquals(d, store.byName(d.name()).orElseThrow());
     }
 
     @Test
@@ -115,6 +129,16 @@ class DashboardTest {
                 var rows = s.metadata().query(ReadOnlySql.require(t.sql(), plugin.flavor()), 10).join();
                 assertTrue(TileHistory.number(rows.rows().getFirst().get(t.valueColumn())) > 0, t.title());
             }
+        }
+    }
+
+    @Test
+    void unNumeroEsattoTieneTutteLeCifre() {
+        assertEquals(new BigDecimal("9007199254740993"), TileHistory.exact(" 9007199254740993 "));
+        assertEquals(new BigDecimal("1.50"), TileHistory.exact("1.50"));
+        assertEquals(BigDecimal.ZERO, TileHistory.exact("0.00"));
+        for (String text : new String[] {null, "", "abc", "NaN", "Infinity", "1e999"}) {
+            assertNull(TileHistory.exact(text), text);
         }
     }
 }

@@ -173,7 +173,7 @@ public final class SqlActionDialog {
                     return;
                 }
                 SqlRun script = swap == null ? new SqlRun(statements, options(app), request.whole())
-                        : new SqlRun(statements, options(app), swap.restore());
+                        : new SqlRun(swap, options(app));
                 var task = app.tasks().start(request.title(), script::cancel);
                 work.start(() -> {
                     if (task.cancellable()) {

@@ -20,9 +20,16 @@ import java.util.Optional;
  * @param indexes indici, esclusa la chiave primaria
  * @param foreignKeys chiavi esterne
  * @param comment commento della tabella, vuoto se non c'è
+ * @param primaryKeyName nome del vincolo di chiave primaria, vuoto se non si sa
  */
 public record TableSpec(TableRef table, List<ColumnSpec> columns, List<IndexSpec> indexes,
-        List<ForeignKeySpec> foreignKeys, String comment) {
+        List<ForeignKeySpec> foreignKeys, String comment, String primaryKeyName) {
+
+    /** Una struttura di cui non si conosce il nome della chiave primaria. */
+    public TableSpec(TableRef table, List<ColumnSpec> columns, List<IndexSpec> indexes,
+            List<ForeignKeySpec> foreignKeys, String comment) {
+        this(table, columns, indexes, foreignKeys, comment, "");
+    }
 
     /** Copia le liste e normalizza il commento. */
     public TableSpec {
@@ -30,6 +37,7 @@ public record TableSpec(TableRef table, List<ColumnSpec> columns, List<IndexSpec
         indexes = List.copyOf(indexes);
         foreignKeys = List.copyOf(foreignKeys);
         comment = comment == null ? "" : comment;
+        primaryKeyName = primaryKeyName == null ? "" : primaryKeyName;
     }
 
     /**
@@ -49,32 +57,32 @@ public record TableSpec(TableRef table, List<ColumnSpec> columns, List<IndexSpec
 
     /** La stessa struttura per un'altra tabella. */
     public TableSpec withTable(TableRef ref) {
-        return new TableSpec(ref, columns, indexes, foreignKeys, comment);
+        return new TableSpec(ref, columns, indexes, foreignKeys, comment, primaryKeyName);
     }
 
     /** La stessa struttura con altre colonne. */
     public TableSpec withColumns(List<ColumnSpec> newColumns) {
-        return new TableSpec(table, newColumns, indexes, foreignKeys, comment);
+        return new TableSpec(table, newColumns, indexes, foreignKeys, comment, primaryKeyName);
     }
 
     /** La stessa struttura con altri indici. */
     public TableSpec withIndexes(List<IndexSpec> newIndexes) {
-        return new TableSpec(table, columns, newIndexes, foreignKeys, comment);
+        return new TableSpec(table, columns, newIndexes, foreignKeys, comment, primaryKeyName);
     }
 
     /** La stessa struttura con altre chiavi esterne. */
     public TableSpec withForeignKeys(List<ForeignKeySpec> newForeignKeys) {
-        return new TableSpec(table, columns, indexes, newForeignKeys, comment);
+        return new TableSpec(table, columns, indexes, newForeignKeys, comment, primaryKeyName);
     }
 
     /** La stessa struttura con un altro commento. */
     public TableSpec withComment(String newComment) {
-        return new TableSpec(table, columns, indexes, foreignKeys, newComment);
+        return new TableSpec(table, columns, indexes, foreignKeys, newComment, primaryKeyName);
     }
 
     /**
      * La struttura di una tabella esistente, letta dal catalogo. Ogni colonna
-     * ricorda il suo nome originale; l'indice che coincide con la chiave
+     * ricorda il suo nome originale; l'indice che implementa la chiave
      * primaria si tralascia, perché la chiave primaria è già sulle colonne.
      */
     public static TableSpec fromTableInfo(TableInfo info) {
@@ -86,17 +94,16 @@ public record TableSpec(TableRef table, List<ColumnSpec> columns, List<IndexSpec
         }
         List<IndexSpec> indexes = new ArrayList<>();
         for (IndexDef i : info.indexes()) {
-            if (i.uniqueEverywhere() && i.columns().equals(info.primaryKey())) {
-                continue;
+            if (!i.isPrimaryKey(info.primaryKey())) {
+                indexes.add(IndexSpec.of(i));
             }
-            indexes.add(IndexSpec.of(i));
         }
         List<ForeignKeySpec> fks = new ArrayList<>();
         for (ForeignKeyDef fk : info.foreignKeys()) {
             fks.add(new ForeignKeySpec(fk.name(), fk.columns(), fk.refSchema(), fk.refTable(), fk.refColumns(),
                     fk.onUpdate(), fk.onDelete()));
         }
-        return new TableSpec(TableRef.of(info.table()), columns, indexes, fks, info.comment());
+        return new TableSpec(TableRef.of(info.table()), columns, indexes, fks, info.comment(), info.primaryKeyName());
     }
 
     /** La lunghezza da mostrare: solo per i tipi che la prevedono e se è ragionevole. */

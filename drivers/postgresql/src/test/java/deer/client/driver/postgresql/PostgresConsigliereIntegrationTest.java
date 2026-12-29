@@ -107,6 +107,38 @@ class PostgresConsigliereIntegrationTest {
         }
     }
 
+    /** «offerte» e «Offerte» sono due tabelle, «id» e «ID» due colonne. */
+    @Test
+    void lIndiceVaSullaTabellaESullaColonnaConLeMaiuscoleDelFiltro(@TempDir Path dir) throws Exception {
+        try (Secret pw = PostgresIntegrationTest.password();
+                DatabaseSession s = PostgresIntegrationTest.open(profile(), pw, dir)) {
+            run(s, "DROP SCHEMA IF EXISTS " + SCHEMA + " CASCADE");
+            run(s, "CREATE SCHEMA " + SCHEMA);
+            try {
+                for (String table : List.of(SCHEMA + ".offerte", SCHEMA + ".\"Offerte\"")) {
+                    run(s, "CREATE TABLE " + table + " (id int, \"ID\" int)");
+                    run(s, "INSERT INTO " + table + " SELECT i, i FROM generate_series(1, 20000) i");
+                    run(s, "CREATE INDEX ON " + table + " (id)");
+                    run(s, "ANALYZE " + table);
+                }
+                AdvisorReport before = advise(s, "SELECT * FROM " + SCHEMA + ".offerte UNION ALL SELECT * FROM "
+                        + SCHEMA + ".\"Offerte\" WHERE \"ID\" = 42", false);
+                assertEquals(1, before.findings().size(), before.findings().toString());
+                QueryAdvice a = before.findings().getFirst().advice();
+                assertEquals("CREATE INDEX \"offerte_id_idx\" ON \"" + SCHEMA + "\".\"Offerte\" (\"ID\");",
+                        a.script());
+                // Con lo stesso alias a meno delle maiuscole, la condizione resta della sua tabella.
+                QueryAdvice b = advise(s, "SELECT * FROM " + SCHEMA + ".offerte o CROSS JOIN " + SCHEMA
+                        + ".\"Offerte\" \"O\" WHERE \"O\".\"ID\" = 42 AND o.id = 7", false).findings().getFirst()
+                        .advice();
+                assertEquals("Offerte", b.table().name());
+                assertEquals(List.of("ID"), b.columns());
+            } finally {
+                run(s, "DROP SCHEMA IF EXISTS " + SCHEMA + " CASCADE");
+            }
+        }
+    }
+
     @Test
     void misurareEsegueLaQueryENonLasciaModificheNeTransazioniAperte(@TempDir Path dir) throws Exception {
         try (Secret pw = PostgresIntegrationTest.password();

@@ -333,7 +333,8 @@ final class EditorWriting {
         String text = model.text();
         models.offer(model);
         running++;
-        CatalogCache catalog = tab.catalog();
+        // Lo schema simulato può divergere dal catalogo della connessione.
+        CatalogCache catalog = tab.simulation().active() ? null : tab.catalog();
         ScriptAnalysis.Request request = new ScriptAnalysis.Request(text, model.flavor(),
                 catalog == null ? CatalogView.EMPTY : catalog,
                 implicitNames(),
@@ -863,9 +864,7 @@ final class EditorWriting {
             }
         }
         pane.getTabs().remove(tab);
-        if (tab.getOnClosed() != null) {
-            tab.getOnClosed().handle(new Event(tab, tab, Tab.CLOSED_EVENT));
-        }
+        Event.fireEvent(tab, new Event(tab, tab, Tab.CLOSED_EVENT));
     }
 
     /** @return le voci del menu dell'editor: confronta e salva come preferita */

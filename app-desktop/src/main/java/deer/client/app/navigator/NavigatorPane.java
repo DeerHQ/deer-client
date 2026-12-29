@@ -40,6 +40,7 @@ import java.util.Set;
 import java.util.TreeMap;
 import java.util.concurrent.CompletableFuture;
 import java.util.function.Consumer;
+import java.util.function.Function;
 import java.util.function.Predicate;
 import javafx.beans.property.BooleanProperty;
 import javafx.geometry.Insets;
@@ -164,6 +165,7 @@ public final class NavigatorPane extends BorderPane {
     private final ToggleButton link = new ToggleButton();
     private final TreeItem<NavValue> root = new TreeItem<>(new NavValue.Folder("root"));
     private final Runnable notesListener = () -> javafx.application.Platform.runLater(tree::refresh);
+    private final Runnable bookmarkRenameListener = this::bookmarksRenamed;
     private final java.util.function.Consumer<String> sessionsListener = id -> tree.refresh();
     private final java.util.function.Consumer<deer.client.app.features.QueryLogEntry> queryListener = e -> {
         if (e.success()) {
@@ -171,8 +173,8 @@ public final class NavigatorPane extends BorderPane {
                     () -> offerRefresh(e.connection(), t.schema())));
         }
     };
-    /** I nodi i cui figli sono già stati letti, o si stanno leggendo. */
-    private final java.util.Set<TreeItem<NavValue>> loaded = java.util.Collections.newSetFromMap(new java.util.WeakHashMap<>());
+    /** Quando sono stati letti i figli di un nodo, o {@code null} durante la lettura. */
+    private final Map<TreeItem<NavValue>, Long> loaded = new java.util.WeakHashMap<>();
     /** I nodi con un caricamento in corso: le voci non sono ancora tutte arrivate. */
     private final Map<TreeItem<NavValue>, Object> pending = new java.util.WeakHashMap<>();
     /** Chi aspetta che i figli di un nodo arrivino, per {@link #reveal}. */
@@ -211,6 +213,7 @@ public final class NavigatorPane extends BorderPane {
         tree.setCellFactory(t -> new NavCell());
         // Le note sugli oggetti: il segno e il suggerimento cambiano quando se ne scrive una.
         deer.client.app.notes.ObjectNotes.onChange(notesListener);
+        store.onBookmarkRename(bookmarkRenameListener);
         tree.setOnMouseClicked(e -> {
             if (e.getButton() == MouseButton.PRIMARY && e.getClickCount() == 2) {
                 defaultAction(tree.getSelectionModel().getSelectedItem());
@@ -277,6 +280,7 @@ public final class NavigatorPane extends BorderPane {
      */
     public void dispose() {
         deer.client.app.notes.ObjectNotes.removeListener(notesListener);
+        store.removeBookmarkRenameListener(bookmarkRenameListener);
         app.sessions().removeListener(sessionsListener);
         app.removeQueryListener(queryListener);
     }
@@ -284,7 +288,7 @@ public final class NavigatorPane extends BorderPane {
     /** Propone di rileggere lo schema (o la connessione) toccato da un DDL, se è già aperto. */
     private void offerRefresh(String connectionName, String schema) {
         TreeItem<NavValue> conn = findConnection(root, connectionName);
-        if (conn == null || !loaded.contains(conn)) {
+        if (conn == null || !loaded.containsKey(conn)) {
             return;
         }
         TreeItem<NavValue> target = conn;
@@ -318,10 +322,10 @@ public final class NavigatorPane extends BorderPane {
         for (TreeItem<NavValue> child : from.getChildren()) {
             if (child.getValue() instanceof NavValue.Meta m && (m.node().kind() == MetaKind.SCHEMA
                     || m.node().kind() == MetaKind.CATALOG)) {
-                if (m.node().name().equalsIgnoreCase(name) && loaded.contains(child)) {
+                if (m.node().name().equalsIgnoreCase(name) && loaded.containsKey(child)) {
                     return child;
                 }
-                if (depth > 1 && loaded.contains(child)) {
+                if (depth > 1 && loaded.containsKey(child)) {
                     TreeItem<NavValue> found = findContainer(child, name, depth - 1);
                     if (found != null) {
                         return found;
@@ -519,11 +523,25 @@ public final class NavigatorPane extends BorderPane {
         return new LazyItem(value);
     }
 
-    /** L'apertura di un nodo, da qualsiasi punto dell'albero: alla prima volta si leggono i figli. */
+    /** L'apertura di un nodo legge i figli la prima volta e li rilegge se sono scaduti. */
     private void onBranchExpanded(TreeItem.TreeModificationEvent<NavValue> e) {
-        if (e.wasExpanded() && e.getTreeItem() instanceof LazyItem item && loaded.add(item)) {
-            load(item);
+        if (!e.wasExpanded() || !(e.getTreeItem() instanceof LazyItem item)) {
+            return;
         }
+        if (!loaded.containsKey(item)) {
+            load(item);
+        } else if (expired(item)) {
+            rebuild(item);
+        }
+    }
+
+    private boolean expired(TreeItem<NavValue> item) {
+        Long readAt = loaded.get(item);
+        return readAt != null && switch (item.getValue()) {
+            case NavValue.Connection c -> cache(c.profile()).expired(readAt);
+            case NavValue.Meta m -> cache(m.profile()).expired(readAt);
+            default -> false;
+        };
     }
 
     private static TreeItem<NavValue> loadingItem() {
@@ -531,22 +549,28 @@ public final class NavigatorPane extends BorderPane {
     }
 
     private void load(TreeItem<NavValue> item) {
-        CompletableFuture<List<MetaNode>> children;
         ConnectionProfile profile;
+        MetaNode parent;
         switch (item.getValue()) {
             case NavValue.Connection c -> {
                 profile = c.profile();
-                children = app.sessions().connect(profile).thenCompose(s -> cache(profile).roots(metadata(s)));
+                parent = null;
             }
             case NavValue.Meta m -> {
                 profile = m.profile();
-                children = app.sessions().connect(profile)
-                        .thenCompose(s -> cache(profile).children(metadata(s), m.node()));
+                parent = m.node();
             }
             default -> {
                 return;
             }
         }
+        loaded.put(item, null);
+        CompletableFuture<NodeRead> children = app.sessions().connect(profile).thenCompose(session -> {
+            MetadataCache cache = cache(profile);
+            MetadataService service = metadata(session);
+            var read = parent == null ? cache.roots(service) : cache.children(service, parent);
+            return read.thenApply(nodes -> new NodeRead(nodes, cache.readAt(read)));
+        });
         if (item.getChildren().isEmpty()) {
             item.getChildren().add(loadingItem());
         }
@@ -563,8 +587,9 @@ public final class NavigatorPane extends BorderPane {
         // con un'altra (10.000 tabelle).
         // Le altre voci si preparano subito dopo le prime, mentre il thread JavaFX mette quelle.
         CompletableFuture<List<TreeItem<NavValue>>> rest = new CompletableFuture<>();
-        CompletableFuture<Loaded> built = children.thenApplyAsync(all -> {
+        CompletableFuture<Loaded> built = children.thenApplyAsync(read -> {
             long b0 = System.nanoTime();
+            List<MetaNode> all = read.nodes();
             List<MetaNode> nodes = f.apply(all);
             List<TreeItem<NavValue>> items = items(profile, nodes.subList(0, Math.min(FIRST_ITEMS, nodes.size())));
             if (nodes.isEmpty()) {
@@ -572,7 +597,7 @@ public final class NavigatorPane extends BorderPane {
                         : I18n.t("navigator.allFiltered"), false)));
             }
             bt[0] = (System.nanoTime() - b0) / 1e6;
-            return new Loaded(items, nodes);
+            return new Loaded(items, nodes, read.readAt());
         }, app.background());
         built.thenAcceptAsync(done -> {
             List<MetaNode> nodes = done.nodes();
@@ -604,7 +629,7 @@ public final class NavigatorPane extends BorderPane {
             double fxMs = (s1 - s0) / 1e6;
             if (nodes.size() <= FIRST_ITEMS) {
                 lastLoad = new LoadTimes(firstMs, firstMs, bt[0], fxMs);
-                loadedAll(item, nodes.size());
+                loadedAll(item, nodes.size(), done.readAt());
                 return;
             }
             Fx.on(rest, more -> {
@@ -616,7 +641,7 @@ public final class NavigatorPane extends BorderPane {
                 setChildren(item, more, true);
                 long r1 = System.nanoTime();
                 lastLoad = new LoadTimes(firstMs, (r1 - t0) / 1e6, bt[0] + bt[1], fxMs + (r1 - r0) / 1e6);
-                loadedAll(item, nodes.size());
+                loadedAll(item, nodes.size(), done.readAt());
             }, error -> failed(item, token, profile, error));
         }, error -> failed(item, token, profile, error));
     }
@@ -632,7 +657,8 @@ public final class NavigatorPane extends BorderPane {
     }
 
     /** Tutte le voci del nodo sono nell'albero: il conteggio della cartella e chi aspettava. */
-    private void loadedAll(TreeItem<NavValue> item, int count) {
+    private void loadedAll(TreeItem<NavValue> item, int count, long readAt) {
+        loaded.put(item, readAt);
         if (item.getValue() instanceof NavValue.Meta m && m.node().kind() == MetaKind.FOLDER) {
             counts.put(item, count);
             tree.refresh();
@@ -706,8 +732,11 @@ public final class NavigatorPane extends BorderPane {
         return pending.containsKey(item);
     }
 
+    /** La lista condivisa con l'ora effettiva di lettura, anche quando viene dalla cache. */
+    private record NodeRead(List<MetaNode> nodes, long readAt) {}
+
     /** Le prime voci pronte di un nodo e tutti i nodi da mostrare (senza il messaggio «nessuno»). */
-    private record Loaded(List<TreeItem<NavValue>> items, List<MetaNode> nodes) {}
+    private record Loaded(List<TreeItem<NavValue>> items, List<MetaNode> nodes, long readAt) {}
 
     private void runWaiting(TreeItem<NavValue> item) {
         List<Runnable> list = waiting.remove(item);
@@ -807,7 +836,6 @@ public final class NavigatorPane extends BorderPane {
         // Togliendo un ramo aperto JavaFX conta solo i figli diretti, e sposta la selezione che sta sotto.
         place(next);
         if (item.isExpanded()) {
-            loaded.add(item);
             load(item);
         } else {
             item.setExpanded(true);
@@ -894,7 +922,7 @@ public final class NavigatorPane extends BorderPane {
             if (!child.isExpanded()) {
                 restoring.put(child, new Restore(next.getValue(), r.standIn()));
                 child.setExpanded(true);
-                if (!loaded.contains(child)) {
+                if (!loaded.containsKey(child)) {
                     // Non si sta leggendo: è una foglia, o il ramo non è più nell'albero.
                     restoring.remove(child);
                 }
@@ -1023,7 +1051,7 @@ public final class NavigatorPane extends BorderPane {
     private void refreshAround(TreeItem<NavValue> item) {
         TreeItem<NavValue> target = item;
         while (target != null && !(target.getValue() instanceof NavValue.Connection)
-                && !(target.getValue() instanceof NavValue.Meta && loaded.contains(target))) {
+                && !(target.getValue() instanceof NavValue.Meta && loaded.containsKey(target))) {
             target = target.getParent();
         }
         if (target != null) {
@@ -1041,7 +1069,7 @@ public final class NavigatorPane extends BorderPane {
      * Apre l'albero fino all'oggetto e lo seleziona: connessione, catalogo,
      * schema, cartella, ed eventualmente la tabella a cui appartiene. I nodi
      * si leggono man mano; se un passo non si trova, resta selezionato
-     * l'ultimo nodo raggiunto. Se il filtro delle connessioni nasconde la
+     * il nodo raggiunto più vicino. Se il filtro delle connessioni nasconde la
      * connessione, il filtro si toglie.
      */
     public void reveal(ConnectionProfile profile, MetaNode node) {
@@ -1057,13 +1085,13 @@ public final class NavigatorPane extends BorderPane {
         if (plugin == null) {
             return;
         }
-        walk(connection, revealPath(plugin, node), 0);
+        walk(connection, revealPath(plugin, node));
     }
 
     /** Ricarica una connessione già aperta nell'albero, per esempio dopo che vi è stata copiata una tabella. */
     private void refreshConnection(ConnectionProfile p) {
         TreeItem<NavValue> item = findConnection(p.id());
-        if (item != null && loaded.contains(item)) {
+        if (item != null && loaded.containsKey(item)) {
             refresh(item);
         }
     }
@@ -1094,75 +1122,133 @@ public final class NavigatorPane extends BorderPane {
         return null;
     }
 
-    /** I passi da un nodo connessione all'oggetto: ognuno riconosce il figlio da aprire. */
-    static List<Predicate<MetaNode>> revealPath(DatabasePlugin plugin, MetaNode node) {
-        List<Predicate<MetaNode>> steps = new ArrayList<>();
+    /**
+     * Un passo verso l'oggetto: riconosce i figli da cui si può passare.
+     *
+     * @param matches i figli ammessi; il nome può avere maiuscole diverse, come lo scrive chi non legge dal catalogo
+     * @param exact quelli con il nome identico: se ci sono, gli altri sono oggetti diversi
+     */
+    record Step(Predicate<MetaNode> matches, Predicate<MetaNode> exact) {
+        /** I figli da provare, nell'ordine dell'albero. */
+        <T> List<T> among(List<T> children, Function<T, MetaNode> node) {
+            List<T> found = children.stream().filter(c -> node.apply(c) != null && matches.test(node.apply(c)))
+                    .toList();
+            List<T> same = found.stream().filter(c -> exact.test(node.apply(c))).toList();
+            return same.isEmpty() ? found : same;
+        }
+    }
+
+    /** I passi da un nodo connessione all'oggetto: ognuno riconosce i figli da aprire. */
+    static List<Step> revealPath(DatabasePlugin plugin, MetaNode node) {
+        List<Step> steps = new ArrayList<>();
         if (plugin.usesCatalogs() && node.catalog() != null && node.kind() != MetaKind.CATALOG) {
-            steps.add(n -> n.kind() == MetaKind.CATALOG && same(n.name(), node.catalog()));
+            steps.add(named(n -> n.kind() == MetaKind.CATALOG, MetaNode::name, node.catalog()));
         }
         if (plugin.usesSchemas() && node.tableSchema() != null && node.kind() != MetaKind.SCHEMA) {
-            steps.add(n -> n.kind() == MetaKind.SCHEMA && same(n.schema(), node.tableSchema()));
+            steps.add(named(n -> n.kind() == MetaKind.SCHEMA, MetaNode::schema, node.tableSchema()));
         }
         if (node.kind() == MetaKind.SCHEMA || node.kind() == MetaKind.CATALOG) {
-            steps.add(n -> n.kind() == node.kind() && same(n.name(), node.name()));
+            steps.add(named(n -> n.kind() == node.kind(), MetaNode::name, node.name()));
             return steps;
         }
-        if (node.table() != null && !node.table().isEmpty()) {
-            steps.add(n -> n.kind() == MetaKind.FOLDER && (n.folderOf() == MetaKind.TABLE
-                    || n.folderOf() == MetaKind.VIEW || n.folderOf() == MetaKind.MATERIALIZED_VIEW));
-            steps.add(n -> n.kind().hasRows() && same(n.name(), node.table()));
-            steps.add(n -> n.kind() == MetaKind.FOLDER && n.folderOf() == node.kind());
+        // Il trigger in un segnalibro porta la tabella, ma nel navigator sta nella cartella dello schema.
+        boolean bookmarkedTrigger = node.kind() == MetaKind.TRIGGER && node.table() != null && !node.table().isEmpty();
+        if (node.table() != null && !node.table().isEmpty() && !bookmarkedTrigger) {
+            // Il nodo non dice se sta in una tabella o in una vista: si provano tutte le cartelle.
+            steps.add(folder(Set.of(MetaKind.TABLE, MetaKind.VIEW, MetaKind.MATERIALIZED_VIEW)));
+            steps.add(named(n -> n.kind().hasRows(), MetaNode::name, node.table()));
+            steps.add(folder(Set.of(node.kind())));
         } else {
-            Set<MetaKind> folders = switch (node.kind()) {
+            steps.add(folder(switch (node.kind()) {
                 case TABLE, SYSTEM_TABLE -> Set.of(MetaKind.TABLE);
                 case VIEW -> Set.of(MetaKind.VIEW);
                 case MATERIALIZED_VIEW -> Set.of(MetaKind.MATERIALIZED_VIEW, MetaKind.VIEW);
-                case PROCEDURE, FUNCTION -> Set.of(MetaKind.PROCEDURE, node.kind());
+                case FUNCTION -> Set.of(MetaKind.PROCEDURE, MetaKind.FUNCTION);
                 default -> Set.of(node.kind());
-            };
-            steps.add(n -> n.kind() == MetaKind.FOLDER && folders.contains(n.folderOf()));
+            }));
         }
-        steps.add(n -> n.kind() == node.kind() && same(n.name(), node.name())
-                && (node.kind() != MetaKind.PARTITION || Objects.equals(n.schema(), node.schema())));
+        String triggerTable = node.triggerTable();
+        steps.add(named(n -> n.kind() == node.kind()
+                && (node.kind() != MetaKind.PARTITION || Objects.equals(n.schema(), node.schema()))
+                && (triggerTable == null || triggerTable.equals(n.triggerTable())), MetaNode::name, node.name()));
         return steps;
+    }
+
+    private static Step folder(Set<MetaKind> of) {
+        return new Step(n -> n.kind() == MetaKind.FOLDER && n.folderOf() != null && of.contains(n.folderOf()),
+                n -> true);
+    }
+
+    private static Step named(Predicate<MetaNode> kind, Function<MetaNode, String> name, String wanted) {
+        return new Step(n -> kind.test(n) && same(name.apply(n), wanted), n -> wanted.equals(name.apply(n)));
     }
 
     private static boolean same(String a, String b) {
         return a != null && b != null && a.equalsIgnoreCase(b);
     }
 
-    private void walk(TreeItem<NavValue> item, List<Predicate<MetaNode>> steps, int index) {
+    /** Il nodo più vicino all'oggetto tra quelli raggiunti: resta scelto se l'oggetto non si trova. */
+    private static final class Nearest {
+        private TreeItem<NavValue> item;
+        private int depth = -1;
+
+        void reached(TreeItem<NavValue> now, int steps) {
+            if (steps > depth) {
+                item = now;
+                depth = steps;
+            }
+        }
+    }
+
+    private void walk(TreeItem<NavValue> connection, List<Step> steps) {
+        Nearest nearest = new Nearest();
+        walk(connection, steps, 0, nearest, () -> selectOnly(nearest.item));
+    }
+
+    /** @param missing che cosa fare se da qui non si arriva all'oggetto */
+    private void walk(TreeItem<NavValue> item, List<Step> steps, int index, Nearest nearest, Runnable missing) {
+        nearest.reached(item, index);
         if (index == steps.size()) {
             selectOnly(item);
             return;
         }
-        whenLoaded(item, () -> {
-            Predicate<MetaNode> step = steps.get(index);
-            for (TreeItem<NavValue> child : item.getChildren()) {
-                if (child.getValue() instanceof NavValue.Meta m && step.test(m.node())) {
-                    walk(child, steps, index + 1);
-                    return;
-                }
-            }
-            selectOnly(item);
+        whenLoaded(item, () -> walkAny(steps.get(index).among(item.getChildren(), child ->
+                child.getValue() instanceof NavValue.Meta m ? m.node() : null), steps, index, nearest, missing));
+    }
+
+    /** Prova i nodi uno dopo l'altro. Una cartella aperta per niente si richiude. */
+    private void walkAny(List<TreeItem<NavValue>> candidates, List<Step> steps, int index, Nearest nearest,
+            Runnable missing) {
+        if (candidates.isEmpty()) {
+            missing.run();
+            return;
+        }
+        TreeItem<NavValue> first = candidates.getFirst();
+        List<TreeItem<NavValue>> others = candidates.subList(1, candidates.size());
+        boolean wasExpanded = first.isExpanded();
+        walk(first, steps, index + 1, nearest, others.isEmpty() ? missing : () -> {
+            first.setExpanded(wasExpanded);
+            walkAny(others, steps, index, nearest, missing);
         });
     }
 
     /** Apre il nodo e chiama {@code then} quando i suoi figli sono letti (subito, se lo sono già). */
     private void whenLoaded(TreeItem<NavValue> item, Runnable then) {
         boolean placeholder = pending.containsKey(item)
-                || (item instanceof LazyItem && !loaded.contains(item))
+                || (item instanceof LazyItem && !loaded.containsKey(item))
                 || item.getChildren().size() == 1
                 && item.getChildren().getFirst().getValue() instanceof NavValue.Message msg
                 && msg.label().equals(I18n.t("nav.loading"));
         if (!placeholder) {
             item.setExpanded(true);
-            then.run();
-            return;
+            // Riaprendo un nodo scaduto può essere partita una nuova lettura.
+            if (!pending.containsKey(item)) {
+                then.run();
+                return;
+            }
         }
         waiting.computeIfAbsent(item, k -> new ArrayList<>()).add(then);
-        if (item.isExpanded() && !loaded.contains(item)) {
-            loaded.add(item);
+        if (item.isExpanded() && !loaded.containsKey(item)) {
             load(item);
         } else {
             item.setExpanded(true);
@@ -1191,10 +1277,8 @@ public final class NavigatorPane extends BorderPane {
         for (NavigatorStore.Bookmark b : list) {
             app.connections().byId(b.profileId()).ifPresent(p -> {
                 MetaNode n = b.node();
-                String detail = p.name() + (n.schema() == null || n.schema().isEmpty() ? "" : " · " + n.schema())
-                        + (n.table() == null || n.table().isEmpty() ? "" : " · " + n.table());
                 MetaNode shown = new MetaNode(n.kind(), n.name(), n.catalog(), n.schema(), n.table(), n.folderOf(),
-                        detail, true, n.parentSchema());
+                        n.detail(), true, n.parentSchema());
                 item.getChildren().add(new TreeItem<>(new NavValue.Meta(p, shown)));
             });
         }
@@ -1205,7 +1289,7 @@ public final class NavigatorPane extends BorderPane {
         if (store.isBookmarked(m.profile().id(), m.node())) {
             bookmarkSaved(store.removeBookmarkLater(app.writes(), m.profile().id(), m.node()));
         } else {
-            bookmarkSaved(store.addBookmarkLater(app.writes(), m.profile().id(), withoutDetail(m.node())));
+            bookmarkSaved(store.addBookmarkLater(app.writes(), m.profile().id(), m.node()));
         }
         updateBookmarks();
     }
@@ -1213,6 +1297,13 @@ public final class NavigatorPane extends BorderPane {
     /** Il segnalibro è già in memoria; se il file non si scrive lo si dice. */
     private static void bookmarkSaved(CompletableFuture<?> written) {
         Fx.on(written, x -> { }, e -> Fx.error(I18n.t("navigator.bookmarks"), e));
+    }
+
+    private void bookmarksRenamed() {
+        if (openMenu != null) {
+            openMenu.hide();
+        }
+        updateBookmarks();
     }
 
     /** Aggiorna il nodo dei segnalibri senza toccare il resto dell'albero. */
@@ -1229,9 +1320,10 @@ public final class NavigatorPane extends BorderPane {
         }
     }
 
-    private static MetaNode withoutDetail(MetaNode n) {
-        return new MetaNode(n.kind(), n.name(), n.catalog(), n.schema(), n.table(), n.folderOf(), "", n.leaf(),
-                n.parentSchema());
+    private static String bookmarkDetail(NavValue.Meta m) {
+        MetaNode n = m.node();
+        return m.profile().name() + (n.schema() == null || n.schema().isEmpty() ? "" : " · " + n.schema())
+                + (n.table() == null || n.table().isEmpty() ? "" : " · " + n.table());
     }
 
     // ------------------------------------------------------------- azioni
@@ -1260,7 +1352,7 @@ public final class NavigatorPane extends BorderPane {
     }
 
     private static boolean isBookmark(TreeItem<NavValue> item) {
-        return item.getParent() != null && item.getParent().getValue() instanceof NavValue.Bookmarks;
+        return item != null && item.getParent() != null && item.getParent().getValue() instanceof NavValue.Bookmarks;
     }
 
     /** Gli oggetti di cui il navigator sa mostrare il DDL da soli (senza righe). */
@@ -1364,7 +1456,7 @@ public final class NavigatorPane extends BorderPane {
         tools.add(item(filtered ? I18n.t("navigator.filterEditActive") : I18n.t("navigator.filterEdit"),
                 () -> ObjectActions.editFilter(store, app.writes(), p, () -> {
                     tree.refresh();
-                    if (loaded.contains(item)) {
+                    if (loaded.containsKey(item)) {
                         // Il filtro si applica dopo la lettura: i nodi letti valgono ancora.
                         rebuild(item);
                     }
@@ -1535,7 +1627,7 @@ public final class NavigatorPane extends BorderPane {
         menu.getItems().add(copyMenu(selected));
         menu.getItems().add(item(I18n.t("navigator.addBookmarks"), () -> {
             bookmarkSaved(store.addBookmarksLater(app.writes(), selected.stream()
-                    .map(m -> new NavigatorStore.Bookmark(m.profile().id(), withoutDetail(m.node()))).toList()));
+                    .map(m -> new NavigatorStore.Bookmark(m.profile().id(), m.node())).toList()));
             updateBookmarks();
         }));
         if (oneConnection && !p.readOnly() && plugin(p) != null) {
@@ -1714,13 +1806,15 @@ public final class NavigatorPane extends BorderPane {
             return chain;
         });
         Fx.on(infos, list -> {
-            if (kind.equals("UPDATE")) {
-                List<String> problems = list.stream()
+            List<String> problems = switch (kind) {
+                case "UPDATE" -> list.stream()
                         .flatMap(i -> ObjectSql.updateProblem(i, assigned.get(i)).stream()).toList();
-                if (problems.size() == list.size()) {
-                    Fx.info(I18n.t("nav.generateSql"), String.join("\n", problems));
-                    return;
-                }
+                case "MERGE" -> list.stream().flatMap(i -> ObjectSql.mergeProblem(plugin, i).stream()).toList();
+                default -> List.of();
+            };
+            if (!problems.isEmpty() && problems.size() == list.size()) {
+                Fx.info(I18n.t("nav.generateSql"), String.join("\n", problems));
+                return;
             }
             String sql;
             if (kind.equals("JOIN")) {
@@ -1939,7 +2033,7 @@ public final class NavigatorPane extends BorderPane {
                     setAccessibleHelp(getTooltip().getText());
                 }
                 case NavValue.Meta m -> {
-                    String detail = ExplanationTexts.nodeDetail(m.node());
+                    String detail = isBookmark(getTreeItem()) ? bookmarkDetail(m) : ExplanationTexts.nodeDetail(m.node());
                     boolean showDetail = detail != null && !detail.isBlank() && m.node().kind() != MetaKind.FOLDER;
                     setText(null);
                     Integer count = m.node().kind() == MetaKind.FOLDER ? counts.get(getTreeItem()) : null;

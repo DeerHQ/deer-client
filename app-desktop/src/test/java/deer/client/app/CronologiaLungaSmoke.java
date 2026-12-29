@@ -101,7 +101,7 @@ public final class CronologiaLungaSmoke {
     }
 
     private void end() {
-        check(inserted.equals(List.of(sql + "\n")), "la query scelta non arriva intera, e una volta sola: caratteri "
+        check(inserted.equals(List.of(sql)), "la query scelta non arriva intera, e una volta sola: caratteri "
                 + inserted.stream().map(String::length).toList());
         System.out.println("SMOKE griglia: " + QUERIES + " query da " + sql.length() + " caratteri:" + times);
         then.run();

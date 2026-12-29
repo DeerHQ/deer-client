@@ -40,6 +40,20 @@ class QueryHistoryTest {
     }
 
     @Test
+    void ilFiltroIgnoraLeMaiuscoleAncheNelleLettereAccentate(@TempDir Path dir) throws Exception {
+        try (var h = new QueryHistory(dir)) {
+            h.add("c1", "Negozio", "SELECT 'CITTÀ 100%'", 12, true, null);
+            h.add("c1", "Negozio", "SELECT 'CITTA'", 12, true, null);
+            h.add("c1", "Negozio", "SELECT 'città_2'", 12, true, null);
+            assertEquals(2, h.recent(10, "cittÀ").size());
+            assertEquals(2, h.recent(10, "CITTà").size());
+            assertEquals(1, h.recent(1, "città").size(), "il limite conta le voci trovate");
+            assertEquals("SELECT", h.recent(10, "à 100%", 6).getFirst().sql());
+            assertEquals(1, h.recent(10, "À_").size(), "% e _ restano caratteri");
+        }
+    }
+
+    @Test
     void iFileDellaCronologiaSonoLeggibiliSoloDalProprietario(@TempDir Path dir) throws Exception {
         org.junit.jupiter.api.Assumptions.assumeTrue(deer.client.core.PrivateFiles.posix(dir));
         java.util.Set<java.nio.file.attribute.PosixFilePermission> owner =

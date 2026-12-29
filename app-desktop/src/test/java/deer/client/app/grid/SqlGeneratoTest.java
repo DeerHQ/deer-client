@@ -171,7 +171,7 @@ class SqlGeneratoTest {
             expected.put(id, "U&'l''\\\\\\000D\nfine\\0001'");
         }
         for (String id : List.of("mysql", "mariadb")) {
-            expected.put(id, "CONCAT(_utf8mb4'l''\\\\', CHAR(13 USING utf8mb4), _utf8mb4'\nfine', "
+            expected.put(id, "CONCAT(_utf8mb4'l''', CHAR(92 USING utf8mb4), CHAR(13 USING utf8mb4), _utf8mb4'\nfine', "
                     + "CHAR(1 USING utf8mb4))");
         }
         expected.put("sqlite", "'l''\\' || char(13) || '\nfine' || char(1)");

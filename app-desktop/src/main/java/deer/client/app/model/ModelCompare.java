@@ -12,6 +12,7 @@ import deer.client.db.DatabasePlugin;
 import deer.client.db.MetaKind;
 import deer.client.db.MetaNode;
 import deer.client.db.TableInfo;
+import deer.client.db.ViewColumnUsage;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -35,8 +36,10 @@ public final class ModelCompare {
      * @param result le differenze, tabella per tabella
      * @param script lo script che porta il database al modello, vuoto se sono uguali
      * @param rejected ciò che il motore rifiuta delle tabelle da creare: con qualcosa qui lo script non si esegue
+     * @param typeLimits i limiti dei tipi del modello che il motore non applica
      */
-    public record Comparison(SchemaComparison.Result result, String script, List<Explanation> rejected) {
+    public record Comparison(SchemaComparison.Result result, String script, List<Explanation> rejected,
+            List<Explanation> typeLimits) {
         /** Vero se il database è come il modello. */
         public boolean isEmpty() {
             return result.differences().isEmpty();
@@ -53,6 +56,11 @@ public final class ModelCompare {
      */
     public static Comparison compare(DataModel model, List<TableInfo> database, DatabasePlugin plugin, String catalog,
             String schema, boolean includeDrops) {
+        return compare(model, database, plugin, catalog, schema, includeDrops, List.of());
+    }
+
+    static Comparison compare(DataModel model, List<TableInfo> database, DatabasePlugin plugin, String catalog,
+            String schema, boolean includeDrops, List<ViewColumnUsage> views) {
         List<TableInfo> wanted = ModelSchema.tables(model, plugin, catalog, schema);
         List<TableInfo> tables = database.stream().filter(t -> t.table().kind() == MetaKind.TABLE).toList();
         List<TableInfo> actual = ModelSchema.alignForCompare(tables, wanted, plugin);
@@ -68,7 +76,7 @@ public final class ModelCompare {
         if (!added.isEmpty()) {
             script.append(ModelSchema.createScript(added, plugin));
         }
-        List<String> rest = SchemaComparison.migration(new SchemaComparison.Result(others, options),
+        List<String> rest = SchemaComparison.migration(new SchemaComparison.Result(others, options, views),
                 new PluginDdlDialect(plugin), schema, catalog, schema, includeDrops);
         if (!rest.isEmpty()) {
             if (!script.isEmpty()) {
@@ -76,6 +84,7 @@ public final class ModelCompare {
             }
             script.append(DdlScript.join(new ArrayList<>(rest)));
         }
-        return new Comparison(result, script.toString(), ModelSchema.rejected(added, plugin));
+        return new Comparison(result, script.toString(), ModelSchema.rejected(added, plugin),
+                ModelSchema.typeLimits(model, plugin));
     }
 }

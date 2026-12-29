@@ -105,4 +105,18 @@ class FormattazioneCondizionaleTest {
         assertThrows(IllegalArgumentException.class, () -> new ConditionalFormat("x",
                 ConditionalFormat.Kind.DATA_BAR, "#12345", "#000000", "#000000"));
     }
+
+    /** In un {@code double} i due numeri sono lo stesso, e tutti e due sembravano il massimo. */
+    @Test
+    void dueInteriVicinissimiHannoIconeDiverse() {
+        long low = 9007199254740992L;
+        ConditionalFormats f = new ConditionalFormats();
+        f.setFormats(List.of(ConditionalFormat.of("importo", ConditionalFormat.Kind.ICONS)));
+        f.update(COLUMNS, List.of(Arrays.asList("a", low)));
+        assertTrue(f.extend(COLUMNS, List.of(Arrays.asList("b", low + 1))));
+        assertEquals(ConditionalFormats.IconLevel.LOW, f.look("importo", low).icon());
+        assertEquals(ConditionalFormats.IconLevel.HIGH, f.look("importo", low + 1).icon());
+        f.update(COLUMNS, List.of(Arrays.asList("a", 1e300), Arrays.asList("b", 1e-300)));
+        assertEquals(ConditionalFormats.IconLevel.LOW, f.look("importo", 5).icon());
+    }
 }

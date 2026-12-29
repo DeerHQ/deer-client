@@ -40,9 +40,14 @@ import java.util.function.Consumer;
 import javafx.animation.PauseTransition;
 import javafx.application.Platform;
 import javafx.scene.control.Button;
+import javafx.scene.control.ButtonType;
 import javafx.scene.control.DialogPane;
 import javafx.scene.control.Label;
+import javafx.scene.control.ListView;
 import javafx.scene.control.TextArea;
+import javafx.scene.control.TextField;
+import javafx.scene.layout.BorderPane;
+import javafx.scene.layout.HBox;
 import javafx.stage.Stage;
 import javafx.stage.Window;
 import javafx.util.Duration;
@@ -361,7 +366,8 @@ public final class AnalisiSmoke {
             for (OsJobs.Os os : OsJobs.Os.values()) {
                 OsJobs.OsJob j = OsJobDialog.generate(app, job, os);
                 String text = OsJobDialog.describe(j);
-                check(!j.files().isEmpty() && text.contains("--cli") && text.contains("Prova analisi"),
+                check(!j.files().isEmpty() && text.contains("--cli") && text.contains("Prova analisi")
+                        && text.contains("composite"),
                         "pianificatore: job " + os);
                 check(j.files().stream().noneMatch(f -> Files.exists(f.path())),
                         "pianificatore: il job " + os + " non deve essere scritto");
@@ -388,11 +394,69 @@ public final class AnalisiSmoke {
                 w.tabs().getSelectionModel().select(2);
                 later(0.5, () -> {
                     snapshot.accept(w.stage(), base + "-pianificatore.png");
-                    w.stage().close();
-                    editorTransaction();
+                    takenName(w, task, () -> {
+                        w.stage().close();
+                        editorTransaction();
+                    });
                 });
             });
         }));
+    }
+
+    /** Rinominare una composta con il nome di un'altra lascia la finestra aperta e i passi di tutte e due. */
+    private void takenName(SchedulerWindow w, CompositeTask task, Runnable then) {
+        CompositeTask other = new CompositeTask("Altra attività", List.of(CompositeTask.Step.waitFor(9)));
+        Automation a = Automation.of(app);
+        a.files().submit(() -> {
+            a.composites().save(null, other);
+            return null;
+        });
+        w.reload();
+        waitFor(w::loaded, 100, () -> {
+            w.tabs().getSelectionModel().select(1);
+            BorderPane pane = (BorderPane) w.tabs().getSelectionModel().getSelectedItem().getContent();
+            @SuppressWarnings("unchecked")
+            ListView<CompositeTask> list = (ListView<CompositeTask>) pane.getCenter();
+            list.getSelectionModel().select(task);
+            for (var n : ((HBox) pane.getTop()).getChildren()) {
+                if (n instanceof Button b && I18n.t("an.edit").equals(b.getText())) {
+                    // La finestra di modifica aspetta la risposta: non da dentro questa.
+                    Platform.runLater(b::fire);
+                }
+            }
+            waitFor(() -> nameField(task.name()) != null, 50, () -> {
+                TextField name = nameField(task.name());
+                if (name == null) {
+                    fail("pianificatore: la modifica della composta non si apre");
+                    then.run();
+                    return;
+                }
+                DialogPane form = (DialogPane) name.getScene().getRoot();
+                name.setText(other.name());
+                ((Button) form.lookupButton(form.getButtonTypes().getFirst())).fire();
+                later(0.3, () -> {
+                    check(form.getScene().getWindow().isShowing(), "pianificatore: nome già preso accettato");
+                    check(form.lookupAll(".tile-error").stream().anyMatch(n -> n instanceof Label l
+                            && l.getText().contains(other.name())), "pianificatore: il nome già preso non si dice");
+                    snapshot.accept((Stage) form.getScene().getWindow(), base + "-pianificatore-nome.png");
+                    ((Button) form.lookupButton(ButtonType.CANCEL)).fire();
+                    a.files().submit(() -> a.composites().all()).whenComplete((all, e) -> Platform.runLater(() -> {
+                        check(e == null && all.contains(task) && all.contains(other),
+                                "pianificatore: composte dopo il nome già preso " + all);
+                        System.out.println("SMOKE pianificatore: nome già preso rifiutato");
+                        then.run();
+                    }));
+                });
+            });
+        });
+    }
+
+    /** Il campo del nome nella finestra che modifica l'attività composta, se è aperta. */
+    private static TextField nameField(String text) {
+        return Window.getWindows().stream().filter(x -> x.getScene() != null)
+                .map(x -> x.getScene().getRoot()).filter(DialogPane.class::isInstance)
+                .flatMap(p -> p.lookupAll(".text-field").stream()).filter(TextField.class::isInstance)
+                .map(TextField.class::cast).filter(f -> text.equals(f.getText())).findFirst().orElse(null);
     }
 
     /** Una modifica in sospeso nell'editor non è dell'attività: non la vede, non la conferma e non l'annulla. */
@@ -547,7 +611,9 @@ public final class AnalisiSmoke {
         rules.getSelectionModel().select(5);
         for (var n : FileFermi.rulesPane(w.stage().getScene().getRoot()).lookupAll(".button")) {
             if (n instanceof Button b && I18n.t("an.edit").equals(b.getText())) {
-                b.fire();
+                // Se la lettura della regola è già finita il modulo si apre dentro fire(): qui bloccherebbe la
+                // prova, e dentro un'animazione non si aprirebbe. Da solo, come con un clic, va sempre.
+                Platform.runLater(b::fire);
             }
         }
         waitFor(() -> ruleForm() != null, 50, () -> later(0.3, () -> {

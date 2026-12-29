@@ -5,8 +5,8 @@ import java.io.Writer;
 import java.util.List;
 
 /**
- * Tabella GitHub Flavored Markdown. L'intestazione c'è sempre, perché la tabella la richiede;
- * {@code |} diventa {@code \|} e gli a capo diventano {@code <br>}.
+ * Tabella GitHub Flavored Markdown con intestazione obbligatoria.
+ * Gli a capo diventano {@code <br>} e i caratteri di enfasi e codice restano visibili.
  */
 final class MarkdownWriter extends TextRowWriter {
 
@@ -38,11 +38,14 @@ final class MarkdownWriter extends TextRowWriter {
      * Il testo di una cella Markdown.
      *
      * @param s il testo
-     * @return il testo con {@code |} e gli a capo resi
+     * @return il testo con gli escape della tabella, dell'enfasi e del codice
      */
     static String cell(String s) {
-        return s.replace("\\|", "\\\\|")
+        return s.replace("\\", "\\\\")
                 .replace("|", "\\|")
+                .replace("*", "\\*")
+                .replace("_", "\\_")
+                .replace("`", "\\`")
                 .replace("\r\n", "<br>")
                 .replace("\n", "<br>")
                 .replace("\r", "<br>");

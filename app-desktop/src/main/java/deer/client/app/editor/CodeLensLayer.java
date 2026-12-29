@@ -121,15 +121,20 @@ final class CodeLensLayer {
         });
     }
 
-    /** L'istruzione che contiene la posizione, o {@code null}. */
+    /** L'istruzione che contiene la posizione, la stessa che si esegue da lì, o {@code null}. */
     private SqlStatement statementAt(int offset) {
+        SqlStatement found = null;
         for (Map.Entry<Integer, SqlStatement> e : ordered) {
             SqlStatement s = e.getValue();
-            if (offset >= s.start() && offset <= s.end() + 1) {
-                return s;
+            if (s.start() > offset) {
+                break;
+            }
+            if (offset <= s.end() + 1) {
+                // Tra due istruzioni attaccate vale la seconda, come in ScriptModel.statementAt.
+                found = s;
             }
         }
-        return null;
+        return found;
     }
 
     /** @return lo strato da mettere sopra l'editor */

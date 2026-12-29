@@ -20,7 +20,7 @@ class SemanticCheckerTest {
             .table("vendite", "fatture", "id", "numero");
 
     private List<Diagnostic> check(SqlFlavor flavor, String sql) {
-        return new SemanticChecker(catalog, n -> Set.of("dual", "rownum", "sysdate").contains(n.toLowerCase()))
+        return new SemanticChecker(catalog, n -> Set.of("dual", "rownum", "sysdate").contains(n.toLowerCase()), flavor)
                 .check(sql, SqlAnalyzer.forFlavor(flavor).facts(sql));
     }
 
@@ -38,6 +38,17 @@ class SemanticCheckerTest {
             String sql = "SELECT c.nome, o.importo FROM clienti c JOIN ordini o ON o.cliente_id = c.id WHERE c.citta = 'X'";
             assertEquals("", rules(check(f, sql)), f.name());
         }
+    }
+
+    /** In PostgreSQL e DuckDB; negli altri dialetti è una colonna che non c'è. */
+    @Test
+    void ilNomeDellaTabellaValeComeRigaIntera() {
+        for (String sql : List.of("SELECT to_json(c) FROM clienti c", "SELECT to_json(clienti) FROM clienti",
+                "SELECT (SELECT to_json(c)) FROM clienti c", "SELECT count(o) FROM clienti c LEFT JOIN ordini o ON true")) {
+            assertEquals("", rules(check(SqlFlavor.POSTGRESQL, sql)), sql);
+        }
+        assertEquals("unknown-column:clienti", rules(check(SqlFlavor.POSTGRESQL, "SELECT to_json(clienti) FROM clienti c")));
+        assertEquals("unknown-column:c", rules(check(SqlFlavor.SQLITE, "SELECT to_json(c) FROM clienti c")));
     }
 
     @Test

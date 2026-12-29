@@ -83,6 +83,22 @@ class QuerySuPiuIstanzeTest {
         }
     }
 
+    /** Nomi tra virgolette che cambiano solo nelle maiuscole sono colonne diverse, anche in un altro ordine. */
+    @Test
+    void leColonneDistinteSoloPerMaiuscoleSiConfrontanoPerNome() {
+        var reference = rows(false, List.of("m", "M"), row(1, 2));
+        assertEquals(Verdict.DIFFERENT, InstanceComparison.of(reference,
+                rows(false, List.of("M", "m"), row(1, 2))).verdict());
+        assertEquals(Verdict.EQUAL, InstanceComparison.of(reference,
+                rows(false, List.of("M", "m"), row(2, 1))).verdict());
+        var single = InstanceComparison.of(reference, rows(false, List.of("M"), row(2)));
+        assertEquals(Verdict.EQUAL, single.verdict());
+        assertEquals(List.of("M"), single.common());
+        assertEquals(List.of("m"), single.onlyReferenceColumns());
+        assertEquals(Verdict.EQUAL, InstanceComparison.of(reference,
+                rows(false, List.of("X", "m"), row(9, 1))).verdict());
+    }
+
     /** Un {@code timestamptz} di PostgreSQL e un {@code TIMESTAMP} di MySQL: solo il primo ha lo scostamento. */
     @Test
     void loScostamentoContaSoloSeLoDiconoTutteEDueLeIstanze() {

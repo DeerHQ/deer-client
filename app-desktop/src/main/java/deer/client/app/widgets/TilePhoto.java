@@ -1,10 +1,6 @@
 package deer.client.app.widgets;
 
 import deer.client.app.Fx;
-import java.time.Duration;
-import java.util.LinkedHashSet;
-import java.util.List;
-import java.util.Set;
 import java.util.concurrent.CompletableFuture;
 import java.util.function.Predicate;
 import java.util.function.Supplier;
@@ -42,13 +38,8 @@ final class TilePhoto {
      */
     record Subject(Node node, Rectangle2D area, double scale, Paint fill, Predicate<Rectangle2D> ready) {}
 
-    /** Le foto cominciate e non finite. Si legge e si cambia sul thread JavaFX. */
-    private static final Set<TilePhoto> RUNNING = new LinkedHashSet<>();
-
     private final int tile;
     private final CompletableFuture<PngWriter.Pixels> done = new CompletableFuture<>();
-    private Runnable next;
-    private boolean hurried;
     private Subject subject;
     private int width;
     private int height;
@@ -68,49 +59,18 @@ final class TilePhoto {
      */
     static CompletableFuture<PngWriter.Pixels> take(Supplier<Subject> subject, int tile) {
         TilePhoto photo = new TilePhoto(tile);
-        RUNNING.add(photo);
         photo.later(() -> photo.start(subject.get()));
         return photo.done;
     }
 
-    /**
-     * Finisce le foto cominciate senza lasciare il thread JavaFX: chi lo ferma
-     * per aspettare i loro file, come la chiusura dell'app, non le vedrebbe
-     * andare avanti.
-     *
-     * @param limit dopo quanto si smette; una foto non finita continua ai prossimi fotogrammi
-     */
-    static void finish(Duration limit) {
-        long end = System.nanoTime() + limit.toNanos();
-        for (TilePhoto photo : List.copyOf(RUNNING)) {
-            photo.hurried = true;
-            while (!photo.done.isDone() && System.nanoTime() < end) {
-                photo.step();
-            }
-            photo.hurried = false;
-        }
-    }
-
     private void later(Runnable step) {
-        next = step;
-        // Quando si ha fretta c'è già chi aspetta il fotogramma dopo.
-        if (!hurried) {
-            Fx.afterFrame(this::step);
-        }
-    }
-
-    private void step() {
-        if (done.isDone()) {
-            return;
-        }
-        try {
-            next.run();
-        } catch (RuntimeException | OutOfMemoryError e) {
-            done.completeExceptionally(e);
-        }
-        if (done.isDone()) {
-            RUNNING.remove(this);
-        }
+        Fx.afterFrame(() -> {
+            try {
+                step.run();
+            } catch (RuntimeException | OutOfMemoryError e) {
+                done.completeExceptionally(e);
+            }
+        });
     }
 
     private void start(Subject subject) {

@@ -409,7 +409,7 @@ public final class UiSmoke extends Application {
                                     (p, sql) -> window.openEditor(p, sql, true),
                                     preview -> new deer.client.app.editor.CopiaGriglieSmoke(stage, app,
                                             (node, page) -> window.openObject(profile, node, page),
-                                            sql -> window.openEditor(profile, sql, true), profile,
+                                            sql -> window.openEditor(profile, sql, true), profile, window::close,
                                             copied -> finish(app, window, ok && reread && preview && copied)).run())
                                     .run()).run(),
                     UiSmoke::snapshot).run();
@@ -1125,14 +1125,17 @@ public final class UiSmoke extends Application {
     }
 
     private static void finish(AppContext app, MainWindow window, boolean ok) {
-        boolean closed = window.close();
-        app.close();
-        // Una sola chiamata JDBC dal thread JavaFX fa fallire la prova, in ogni modo.
-        // Lo stesso per un accesso ai file in un punto che non è in elenco.
-        boolean clean = reportJdbc() == 0 & FileRule.report() == 0;
-        System.out.println("SMOKE chiusura=" + closed + " esito=" + (ok && closed && clean ? "OK" : "FALLITO"));
-        Platform.exit();
-        System.exit(ok && closed && clean ? 0 : 1);
+        // Come un comando dell'utente, la chiusura parte dal giro degli eventi fuori dall'animazione.
+        Platform.runLater(() -> {
+            boolean closed = window.close();
+            app.close();
+            // Una sola chiamata JDBC dal thread JavaFX fa fallire la prova, in ogni modo.
+            // Lo stesso per un accesso ai file in un punto che non è in elenco.
+            boolean clean = reportJdbc() == 0 & FileRule.report() == 0;
+            System.out.println("SMOKE chiusura=" + closed + " esito=" + (ok && closed && clean ? "OK" : "FALLITO"));
+            Platform.exit();
+            System.exit(ok && closed && clean ? 0 : 1);
+        });
     }
 
     private static void later(double seconds, Runnable r) {

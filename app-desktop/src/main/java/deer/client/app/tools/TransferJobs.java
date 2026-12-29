@@ -38,6 +38,7 @@ import java.util.function.Predicate;
  */
 public final class TransferJobs {
     private final Predicate<DatabaseException> changes;
+    private final Predicate<DatabaseSession> confirmImplicitCommit;
     private final AtomicLong rows = new AtomicLong();
     private final AtomicReference<Runnable> stopCurrent = new AtomicReference<>();
     private final List<Path> written = new CopyOnWriteArrayList<>();
@@ -50,7 +51,16 @@ public final class TransferJobs {
 
     /** @param changes se una copia può cambiare un valore, come in {@link TableCopy#TableCopy(Predicate)} */
     public TransferJobs(Predicate<DatabaseException> changes) {
+        this(changes, target -> false);
+    }
+
+    /**
+     * @param changes se una copia può cambiare un valore
+     * @param confirmImplicitCommit se la creazione può confermare le modifiche in sospeso sulla destinazione
+     */
+    public TransferJobs(Predicate<DatabaseException> changes, Predicate<DatabaseSession> confirmImplicitCommit) {
         this.changes = changes;
+        this.confirmImplicitCommit = confirmImplicitCommit;
     }
 
     /** Righe scritte o copiate finora, in tutte le tabelle. */
@@ -203,8 +213,8 @@ public final class TransferJobs {
 
     /**
      * Copia ogni tabella nello schema di destinazione, con lo stesso nome.
-     * Le colonne si abbinano per nome ({@link CsvImportPlan#propose}); una
-     * tabella che manca si crea se {@code create} è vero, altrimenti è un errore.
+     * Le colonne di destinazione scrivibili si abbinano per nome ({@link CsvImportPlan#propose}).
+     * Una tabella che manca si crea se {@code create} è vero, altrimenti è un errore.
      *
      * @param progress riceve il nome della tabella che comincia
      */
@@ -251,8 +261,8 @@ public final class TransferJobs {
                             from = sourceCols;
                             to = sourceCols;
                         } else {
-                            List<String> targetCols = d.columns().stream().map(c -> c.name()).toList();
-                            var plan = CsvImportPlan.propose(sourceCols, targetCols);
+                            var plan = planForExistingTable(sourceCols, d);
+                            List<String> targetCols = plan.targetColumns();
                             from = new ArrayList<>();
                             to = new ArrayList<>();
                             for (int t = 0; t < targetCols.size(); t++) {
@@ -284,7 +294,7 @@ public final class TransferJobs {
                                         I18n.t("transfer.job.allMasked", table.qualifiedName())));
                             }
                         }
-                        TableCopy copy = new TableCopy(changes);
+                        TableCopy copy = new TableCopy(changes, confirmImplicitCommit);
                         stopCurrent.set(copy::cancel);
                         long before = rows.get();
                         var watch = Thread.ofVirtual().start(() -> {
@@ -309,6 +319,12 @@ public final class TransferJobs {
         } catch (DatabaseException e) {
             return CompletableFuture.failedFuture(new CompletionException(e));
         }
+    }
+
+    static CsvImportPlan planForExistingTable(List<String> sourceColumns, TableInfo target) {
+        List<String> writableColumns = target.columns().stream().filter(c -> !c.generated())
+                .map(c -> c.name()).toList();
+        return CsvImportPlan.propose(sourceColumns, writableColumns);
     }
 
     private static String blankToNull(String s) {

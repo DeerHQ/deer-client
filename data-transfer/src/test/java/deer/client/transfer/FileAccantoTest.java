@@ -126,4 +126,56 @@ class FileAccantoTest {
         part.discard();
         assertEquals(List.of("pipe.csv"), names());
     }
+
+    /** Con i nomi accanto tutti presi, o troppo lunghi, si scriveva sopra il file buono. */
+    @Test
+    void seINomiAccantoSonoPresiIlFileBuonoRestaFinoAllaFine() throws Exception {
+        Path file = Files.writeString(dir.resolve("a.xml"), "buono");
+        for (int i = 1; i <= 100; i++) {
+            Files.writeString(dir.resolve("a.xml" + (i == 1 ? "" : "." + i) + ".part"), "in corso");
+        }
+        keptUntilTheEnd(file);
+        assertEquals(101, names().size());
+    }
+
+    @Test
+    void unNomeAlLimiteDelFileSystemTieneIlContenutoDiPrima() throws Exception {
+        Path file = dir.resolve("a".repeat(248) + ".xml");
+        try {
+            Files.writeString(file, "buono");
+        } catch (IOException e) {
+            assumeTrue(false, "il file system non accetta un nome così lungo");
+        }
+        keptUntilTheEnd(file);
+        assertEquals(1, names().size());
+    }
+
+    @Test
+    void inUnaCartellaCheNonAccettaAltriFileIlContenutoSiCopiaAllaFine() throws Exception {
+        assumeTrue(Files.getFileStore(dir).supportsFileAttributeView("posix"), "servono i permessi POSIX");
+        Path folder = Files.createDirectory(dir.resolve("chiusa"));
+        Path file = Files.writeString(folder.resolve("a.csv"), "buono, e più lungo del nuovo");
+        Files.setPosixFilePermissions(folder, PosixFilePermissions.fromString("r-xr-xr-x"));
+        try {
+            assumeTrue(!Files.isWritable(folder), "l'amministratore scrive ovunque");
+            keptUntilTheEnd(file);
+        } finally {
+            Files.setPosixFilePermissions(folder, PosixFilePermissions.fromString("rwxr-xr-x"));
+        }
+    }
+
+    private static void keptUntilTheEnd(Path file) throws IOException {
+        String good = Files.readString(file);
+        PartialFile failed = PartialFile.of(file);
+        Files.writeString(failed.path(), "a metà");
+        assertEquals(good, Files.readString(file));
+        failed.discard();
+        assertEquals(good, Files.readString(file));
+        assertFalse(Files.exists(failed.path()));
+        PartialFile done = PartialFile.of(file);
+        Files.writeString(done.path(), "nuovo");
+        done.keep();
+        assertEquals("nuovo", Files.readString(file));
+        assertFalse(Files.exists(done.path()));
+    }
 }

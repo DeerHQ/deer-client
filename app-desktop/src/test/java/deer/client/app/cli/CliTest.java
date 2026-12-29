@@ -34,6 +34,7 @@ import java.sql.ResultSet;
 import java.sql.Statement;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -89,8 +90,13 @@ class CliTest {
 
     @Test
     void gliArgomentiSiLeggonoESiControllano() throws Exception {
-        assertEquals(new CliArgs.RunTask("Notte", true), CliArgs.parse(List.of("--cli", "run", "--task", "Notte",
-                "--yes-i-know")));
+        assertEquals(new CliArgs.RunTask("Notte", Optional.empty(), true), CliArgs.parse(List.of("--cli", "run",
+                "--task", "Notte", "--yes-i-know")));
+        assertEquals(new CliArgs.RunTask("Notte", Optional.of(CliArgs.TaskType.COMPOSITE), false),
+                CliArgs.parse(List.of("run", "--task", "Notte", "--type", "composite")));
+        assertThrows(CliArgs.UsageException.class, () -> CliArgs.parse(List.of("run", "--task", "a", "--type", "b")));
+        assertThrows(CliArgs.UsageException.class, () -> CliArgs.parse(List.of("run", "--quality", "a", "--type",
+                "saved")));
         CliArgs.RunScript r = (CliArgs.RunScript) CliArgs.parse(List.of("run", "--connection", "Negozio",
                 "--script", "a.sql", "--export", "out.csv"));
         assertEquals(Path.of("out.csv"), r.export().orElseThrow());
@@ -146,7 +152,48 @@ class CliTest {
         assertTrue(text.contains("Negozio sola lettura\tsqlite\tDEV\tsola lettura"), text);
         assertEquals(Cli.OK, cli("list", "tasks"));
         text = out.toString(StandardCharsets.UTF_8);
-        assertTrue(text.contains("Export clienti\texport") && text.contains("Notte\tcomposta (1 passi)"), text);
+        assertTrue(text.contains("Export clienti\texport") && text.contains("Notte\tcomposta (1 passo)"), text);
+    }
+
+    /** Con due «Mare» lo script non sceglie da solo in quale scrivere. */
+    @Test
+    void unNomeDiPiuConnessioniFermaLoScriptEConLIdSiSceglie() throws Exception {
+        Path other = Files.copy(dir.resolve("negozio.db"), dir.resolve("altro.db"));
+        ConnectionStore store = new ConnectionStore(dirs.config());
+        store.load();
+        store.save(sqlite("uno", "Mare", other, Environment.DEV, false));
+        store.save(sqlite("due", "Mare", dir.resolve("negozio.db"), Environment.DEV, false));
+        Path script = Files.writeString(dir.resolve("cambia.sql"), "UPDATE clienti SET citta = 'Napoli' WHERE id = 1;");
+
+        for (String name : List.of("Mare", "MARE")) {
+            assertEquals(Cli.USAGE, cli("run", "--connection", name, "--script", script.toString()), err());
+            assertTrue(err().contains("uno\tMare\tDEV\t" + other) && err().contains("due\tMare\tDEV\t"), err());
+        }
+        assertEquals(0, count("citta = 'Napoli'"));
+
+        assertEquals(Cli.OK, cli("list", "connections"));
+        String text = out.toString(StandardCharsets.UTF_8);
+        assertTrue(text.contains("Mare\tsqlite\tDEV\tid uno\t" + other), text);
+        assertTrue(text.lines().anyMatch("Negozio\tsqlite\tDEV"::equals), text);
+
+        assertEquals(Cli.OK, cli("run", "--connection", "due", "--script", script.toString()), err());
+        assertEquals(1, count("citta = 'Napoli'"));
+        try (Connection c = DriverManager.getConnection("jdbc:sqlite:" + other); Statement st = c.createStatement();
+                ResultSet rs = st.executeQuery("SELECT citta FROM clienti WHERE id = 1")) {
+            assertEquals("Londra", rs.getString(1));
+        }
+    }
+
+    /** Un indirizzo scritto nel campo del database può avere una password: non si mostra. */
+    @Test
+    void lElencoDelleOmonimeNonMostraISegretiDegliIndirizzi() throws Exception {
+        ConnectionStore store = new ConnectionStore(dirs.config());
+        store.load();
+        store.save(sqlite("a", "Lago", Path.of("x.db;chiave=SEGRETO"), Environment.DEV, false));
+        store.save(sqlite("b", "Lago", Path.of("y.db"), Environment.DEV, false));
+        assertEquals(Cli.OK, cli("list", "connections"));
+        String text = out.toString(StandardCharsets.UTF_8);
+        assertTrue(text.contains("id a\tx.db") && !text.contains("SEGRETO"), text);
     }
 
     private String esportaSql(String query) throws Exception {
@@ -232,6 +279,11 @@ class CliTest {
         // Le regole non hanno scritto niente.
         assertEquals(3, count("1 = 1"));
         assertEquals(Cli.MISSING, cli("run", "--quality", "Non c'è"));
+        settings.store().save(QualityRuleSet.of("Sola", "prod", List.of(QualityRule.notNull("nome", "clienti", "nome"))));
+        cli("list", "tasks");
+        assertTrue(out.toString(StandardCharsets.UTF_8).contains("Sola\tqualità (1 regola)"));
+        assertEquals(Cli.OK, cli("run", "--quality", "Sola"), err());
+        assertTrue(err().contains("«Sola», 1 regola"), err());
         settings.store().save(QualityRuleSet.of("Orfane", "sparita", List.of(
                 QualityRule.notNull("citta", "clienti", "citta"))));
         assertEquals(Cli.MISSING, cli("run", "--quality", "Orfane"));
@@ -322,6 +374,18 @@ class CliTest {
         assertArrayEquals(good, Files.readAllBytes(csv));
     }
 
+    @Test
+    void unaCompostaConEstensioneSconosciutaConservaIlFile() throws Exception {
+        byte[] previous = "contenuto precedente".getBytes(StandardCharsets.UTF_8);
+        Path file = Files.write(dir.resolve("report.pdf"), previous);
+        new CompositeStore(dirs.config()).save(new CompositeTask("Report", List.of(
+                CompositeTask.Step.queryExport("dev", "SELECT 1 AS id, 'Caffè' AS nome", file.toString(), false))));
+
+        assertEquals(Cli.FAILED, cli("run", "--task", "Report"), err());
+        assertTrue(err().contains("«report.pdf»: l'estensione non è un formato dell'export"), err());
+        assertArrayEquals(previous, Files.readAllBytes(file));
+    }
+
     private int export(Path script, Path file) {
         return cli("run", "--connection", "Negozio", "--script", script.toString(), "--export", file.toString());
     }
@@ -367,6 +431,14 @@ class CliTest {
         assertEquals(Cli.FAILED, cli("run", "--connection", "Manuale", "--script", script.toString()), err());
         assertTrue(err().contains("errore") && err().contains("le modifiche sono state annullate"), err());
         assertEquals(0, count("nome = 'Linus'"));
+    }
+
+    @Test
+    void unParametroSenzaValoreNonCancellaLaCitta() throws Exception {
+        Path script = Files.writeString(dir.resolve("aggiorna.sql"), "UPDATE clienti SET citta=:citta WHERE id=1;");
+        assertEquals(Cli.FAILED, cli("run", "--connection", "Negozio", "--script", script.toString()), err());
+        assertTrue(err().contains("Manca il valore del parametro «:citta»"), err());
+        assertEquals(1, count("id = 1 AND citta = 'Londra'"));
     }
 
     @Test
@@ -550,6 +622,26 @@ class CliTest {
     }
 
     @Test
+    void unExportSalvatoConCartellaRelativaNonSovrascriveFile() throws Exception {
+        Path unexpected = Files.createTempDirectory(Path.of("").toAbsolutePath(), "export-relativo-");
+        Path csv = unexpected.resolve("clienti.csv");
+        try {
+            Files.writeString(csv, "precedente");
+            new SavedTasks(dirs.config()).save(new SavedTasks.Task("Relativo", SavedTasks.Kind.EXPORT, "dev",
+                    List.of(new SavedTasks.TableRef(null, null, "clienti")), "CSV",
+                    unexpected.getFileName().toString(), "", "", "", false, 0));
+
+            int code = cli("run", "--task", "Relativo");
+            assertEquals("precedente", Files.readString(csv));
+            assertEquals(Cli.FAILED, code, err());
+            assertTrue(err().contains(deer.client.app.I18n.t("tasks.relativeFolder", "Relativo")), err());
+        } finally {
+            Files.deleteIfExists(csv);
+            Files.deleteIfExists(unexpected);
+        }
+    }
+
+    @Test
     void unaCompostaConUnaCopiaEliminataRestituisceQuattroEFermaIlPassoSuccessivo() throws Exception {
         ConnectionStore store = new ConnectionStore(dirs.config());
         store.load();
@@ -584,5 +676,30 @@ class CliTest {
         assertEquals(Cli.FAILED, cli("run", "--task", "Invia"), err());
         assertTrue(err().contains(deer.client.app.I18n.t("task.notCopy", export.name())), err());
         assertFalse(Files.exists(dir.resolve("export")));
+    }
+
+    /** Un export e una composta omonimi: il job di uno non esegue l'altra. */
+    @Test
+    void conLoStessoNomeSiEsegueSoloLAttivitaDelTipoChiesto() throws Exception {
+        Path folder = dir.resolve("uscita");
+        new SavedTasks(dirs.config()).save(new SavedTasks.Task("Città Nord", SavedTasks.Kind.EXPORT, "dev",
+                List.of(new SavedTasks.TableRef(null, null, "clienti")), "CSV", folder.toString(), "", "", "", false, 0));
+        Path script = Files.writeString(dir.resolve("aggiungi.sql"),
+                "INSERT INTO clienti (nome, citta) VALUES ('Bruno', 'Bari');");
+        new CompositeStore(dirs.config()).save(new CompositeTask("Città Nord",
+                List.of(CompositeTask.Step.script("dev", script.toString(), false))));
+
+        assertEquals(Cli.USAGE, cli("run", "--task", "Città Nord"), err());
+        assertTrue(err().contains("--type saved"), err());
+        assertFalse(Files.exists(folder));
+        assertEquals(0, count("nome = 'Bruno'"));
+
+        assertEquals(Cli.OK, cli("run", "--task", "Città Nord", "--type", "saved"), err());
+        assertTrue(Files.readString(folder.resolve("clienti.csv")).contains("Ada"));
+        assertEquals(0, count("nome = 'Bruno'"));
+
+        assertEquals(Cli.OK, cli("run", "--task", "Città Nord", "--type", "composite"), err());
+        assertEquals(1, count("nome = 'Bruno'"));
+        assertEquals(Cli.MISSING, cli("run", "--task", "Notte", "--type", "saved"), err());
     }
 }

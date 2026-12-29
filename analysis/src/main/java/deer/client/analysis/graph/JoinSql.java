@@ -1,5 +1,6 @@
 package deer.client.analysis.graph;
 
+import deer.client.db.DatabasePlugin;
 import deer.client.db.SqlComment;
 import deer.client.sql.SqlKeywords;
 import java.util.HashMap;
@@ -8,6 +9,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
+import java.util.function.BiFunction;
 import java.util.function.Function;
 
 /**
@@ -16,6 +18,11 @@ import java.util.function.Function;
  */
 public final class JoinSql {
     private JoinSql() {}
+
+    /** Scrive la query con le regole del motore per i nomi e per le chiavi esterne. */
+    public static String select(List<SchemaGraph.Step> path, DatabasePlugin plugin) {
+        return select(path, key -> plugin.qualified(key.node()), plugin::quoteIdentifier, plugin::foreignKeyComparison);
+    }
 
     /**
      * Scrive la query.
@@ -26,6 +33,11 @@ public final class JoinSql {
      */
     public static String select(List<SchemaGraph.Step> path, Function<TableKey, String> qualified,
             Function<String, String> quote) {
+        return select(path, qualified, quote, (parent, child) -> parent + " = " + child);
+    }
+
+    private static String select(List<SchemaGraph.Step> path, Function<TableKey, String> qualified,
+            Function<String, String> quote, BiFunction<String, String, String> foreignKeyComparison) {
         if (path.isEmpty()) {
             throw new IllegalArgumentException("Percorso vuoto");
         }
@@ -39,16 +51,20 @@ public final class JoinSql {
             String here = aliases.get(s.from());
             String there = alias(s.to(), aliases, used);
             Link l = s.link();
-            List<String> hereColumns = s.forward() ? l.fromColumns() : l.toColumns();
-            List<String> thereColumns = s.forward() ? l.toColumns() : l.fromColumns();
+            // La colonna puntata sta a sinistra in tutti e due i versi: SQLite confronta con la collazione di quella
+            // a sinistra, e la chiave esterna si controlla con la collazione della colonna puntata.
+            String child = s.forward() ? here : there;
+            String parent = s.forward() ? there : here;
             sql.append("\nJOIN ").append(qualified.apply(s.to())).append(' ').append(there).append(" ON ");
-            int n = Math.min(hereColumns.size(), thereColumns.size());
+            int n = Math.min(l.fromColumns().size(), l.toColumns().size());
             for (int i = 0; i < n; i++) {
                 if (i > 0) {
                     sql.append(" AND ");
                 }
-                sql.append(there).append('.').append(quote.apply(thereColumns.get(i))).append(" = ").append(here)
-                        .append('.').append(quote.apply(hereColumns.get(i)));
+                String parentColumn = parent + '.' + quote.apply(l.toColumns().get(i));
+                String childColumn = child + '.' + quote.apply(l.fromColumns().get(i));
+                sql.append(l.virtual() ? parentColumn + " = " + childColumn
+                        : foreignKeyComparison.apply(parentColumn, childColumn));
             }
             if (n == 0) {
                 sql.append("1 = 1");

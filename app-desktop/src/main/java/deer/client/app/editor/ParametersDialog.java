@@ -59,6 +59,7 @@ final class ParametersDialog {
         dialog.initOwner(Fx.owner());
         dialog.setTitle(I18n.t("params.title"));
         dialog.setHeaderText(I18n.t("params.header"));
+        dialog.getDialogPane().getStyleClass().add("params-dialog");
         ButtonType run = new ButtonType(I18n.t("params.run"), ButtonBar.ButtonData.OK_DONE);
         ButtonType raw = new ButtonType(I18n.t("params.noSubstitution"), ButtonBar.ButtonData.OTHER);
         dialog.getDialogPane().getButtonTypes().addAll(run, raw, ButtonType.CANCEL);

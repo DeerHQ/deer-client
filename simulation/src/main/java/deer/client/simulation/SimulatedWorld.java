@@ -4,6 +4,7 @@ import deer.client.db.ColumnDef;
 import deer.client.db.ColumnInfo;
 import deer.client.db.ExecutionResult;
 import deer.client.db.ForeignKeyDef;
+import deer.client.db.IndexDef;
 import deer.client.db.TableInfo;
 import deer.client.sql.StatementKind;
 import java.sql.Connection;
@@ -144,6 +145,9 @@ final class SimulatedWorld implements AutoCloseable {
             parts.add("PRIMARY KEY (" + String.join(", ", info.primaryKey().stream().map(SimulatedWorld::quote)
                     .toList()) + ")");
         }
+        for (List<String> columns : uniqueColumns(info)) {
+            parts.add("UNIQUE (" + String.join(", ", columns.stream().map(SimulatedWorld::quote).toList()) + ")");
+        }
         for (ForeignKeyDef fk : info.foreignKeys()) {
             if (sameDatabaseParent(fk, schema, batch)) {
                 parts.add("FOREIGN KEY (" + String.join(", ", fk.columns().stream().map(SimulatedWorld::quote)
@@ -167,8 +171,36 @@ final class SimulatedWorld implements AutoCloseable {
             return false;
         }
         TableKey parent = new TableKey(refSchema, fk.refTable());
-        return generated.containsKey(parent) || batch.values().stream().anyMatch(t -> TableKey.of(t.info())
-                .equals(parent));
+        TableInfo info = generated.get(parent);
+        if (info == null) {
+            info = batch.values().stream().map(RowsValidator.Table::info).filter(i -> TableKey.of(i).equals(parent))
+                    .findFirst().orElse(null);
+        }
+        return info != null && uniqueIn(info, fk.refColumns());
+    }
+
+    /**
+     * Vero se le colonne sono una chiave della tabella del mondo. Senza, SQLite rifiuterebbe ogni scrittura con
+     * «foreign key mismatch»: il riferimento resta controllato solo sulle righe del modello.
+     */
+    private static boolean uniqueIn(TableInfo info, List<String> columns) {
+        Set<String> wanted = lower(columns);
+        return !wanted.isEmpty() && (lower(info.primaryKey()).equals(wanted)
+                || uniqueColumns(info).stream().anyMatch(u -> lower(u).equals(wanted)));
+    }
+
+    /**
+     * Le colonne degli indici unici che valgono per tutta la tabella. Un indice con una condizione o su
+     * un'espressione resta fuori: il mondo non lo sa riprodurre, e senza sarebbe più severo del database vero.
+     */
+    private static List<List<String>> uniqueColumns(TableInfo info) {
+        Set<String> names = lower(info.columns().stream().map(ColumnDef::name).toList());
+        return info.indexes().stream().filter(IndexDef::uniqueEverywhere).map(IndexDef::columns)
+                .filter(c -> !c.isEmpty() && names.containsAll(lower(c))).distinct().toList();
+    }
+
+    private static Set<String> lower(List<String> names) {
+        return names.stream().map(n -> n.toLowerCase(Locale.ROOT)).collect(java.util.stream.Collectors.toSet());
     }
 
     private static String action(String on, String rule) {
@@ -230,23 +262,23 @@ final class SimulatedWorld implements AutoCloseable {
         return "\"" + identifier.replace("\"", "\"\"") + "\"";
     }
 
-    /** Le tuple delle colonne in forma canonica, se la tabella è nel mondo. */
-    synchronized Optional<Set<List<String>>> keys(String schema, String table, List<String> columns) {
+    /** I tipi e le tuple delle colonne, se la tabella è nel mondo. */
+    synchronized Optional<RowsValidator.KeySet> keys(String schema, String table, List<String> columns) {
         Optional<TableKey> key = find(schema, table);
         if (key.isEmpty()) {
             return Optional.empty();
         }
         try {
             WorldRows rows = rows(key.get(), columns, Integer.MAX_VALUE);
-            return Optional.of(new HashSet<>(RowsValidator.tuples(generated.get(key.get()), project(generated
-                    .get(key.get()), columns, rows.rows()), columns)));
+            TableInfo info = generated.get(key.get());
+            return Optional.of(RowsValidator.keySet(info, project(info, columns, rows.rows()), columns));
         } catch (SQLException e) {
             // La tabella è stata cambiata o tolta dall'utente: le sue chiavi non si controllano.
             return Optional.empty();
         }
     }
 
-    /** Righe con i valori al posto delle colonne della tabella, per riusare {@link RowsValidator#tuples}. */
+    /** Righe con i valori al posto delle colonne della tabella, per riusare {@link RowsValidator#keySet}. */
     private static List<List<Object>> project(TableInfo info, List<String> columns, List<List<Object>> rows) {
         List<List<Object>> out = new ArrayList<>(rows.size());
         for (List<Object> r : rows) {

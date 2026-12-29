@@ -3,7 +3,9 @@ package deer.client.app.features;
 import deer.client.app.Fx;
 import deer.client.app.I18n;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import javafx.geometry.Insets;
 import javafx.geometry.Pos;
@@ -32,8 +34,9 @@ public final class ErEditDialogs {
      *
      * @param name il nome
      * @param columns le colonne
+     * @param retainedNames il nome prima e dopo la modifica per le righe conservate
      */
-    public record TableEdit(String name, List<ColumnSpec> columns) {}
+    public record TableEdit(String name, List<ColumnSpec> columns, Map<String, String> retainedNames) {}
 
     /**
      * Una relazione.
@@ -110,13 +113,18 @@ public final class ErEditDialogs {
             }
             try {
                 List<ColumnSpec> columns = new ArrayList<>();
+                Map<String, String> retainedNames = new HashMap<>();
                 for (ColumnRow r : rows) {
-                    columns.add(r.toSpec());
+                    ColumnSpec column = r.toSpec();
+                    columns.add(column);
+                    if (!isNew && !r.base.name().isEmpty()) {
+                        retainedNames.put(r.base.name(), column.name());
+                    }
                 }
                 if (name.getText().isBlank()) {
                     throw new IllegalArgumentException(I18n.t("er.edit.nameRequired"));
                 }
-                return Optional.of(new TableEdit(name.getText().strip(), columns));
+                return Optional.of(new TableEdit(name.getText().strip(), columns, retainedNames));
             } catch (IllegalArgumentException e) {
                 Fx.error(dialog.getTitle(), e);
             }

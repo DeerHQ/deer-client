@@ -8,11 +8,14 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
 import deer.client.core.IsolationLevel;
+import deer.client.db.ColumnInfo;
 import deer.client.db.ExecutionResult;
 import deer.client.db.ExplainedDatabaseException;
+import deer.client.db.RowSink;
 import deer.client.engine.DatabaseSession;
 import deer.client.engine.DatabaseSession.TransactionState;
 import deer.client.engine.ExecutionOptions;
+import java.util.List;
 import java.util.concurrent.CompletionException;
 import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.Tag;
@@ -32,6 +35,53 @@ class LiveOpenTransactionTest {
 
     private static ExecutionResult run(DatabaseSession s, String sql) {
         return s.execute(sql, ExecutionOptions.DEFAULT.confirm()).join();
+    }
+
+    @Test
+    void laModalitaSmartLasciaInSospesoLeScrittureDelleFunzioni() throws Exception {
+        LiveEngine engine = engine();
+        assumeTrue(engine.id().equals("postgresql"), "verifica la modalità smart di PostgreSQL");
+        var profile = engine.profile();
+        String call = "SELECT transazione_smart_scrivi()";
+        String count = "SELECT count(*) FROM transazione_smart_righe";
+        try (DatabaseSession other = engine.open();
+                DatabaseSession s = engine.open(profile.withOptions(profile.options().withSmartCommit(true)))) {
+            run(other, "CREATE TABLE transazione_smart_righe (id INTEGER PRIMARY KEY)");
+            run(other, """
+                    CREATE FUNCTION transazione_smart_scrivi() RETURNS INTEGER LANGUAGE plpgsql AS $$
+                    BEGIN
+                        INSERT INTO transazione_smart_righe VALUES (1);
+                        RETURN 1;
+                    END;
+                    $$
+                    """);
+            try {
+                assertEquals(List.of(List.of(0L)), LiveEngine.rows(s, count));
+                assertTrue(s.isAutoCommit());
+                assertEquals(List.of(List.of(1)), LiveEngine.rows(s, call));
+                assertEquals(TransactionState.CHANGED, s.transactionState());
+                assertEquals(List.of(call), s.transactionLog());
+                assertEquals(List.of(List.of(0L)), LiveEngine.rows(other, count));
+                s.rollback().join();
+                assertTrue(s.isAutoCommit());
+                assertEquals(List.of(List.of(0L)), LiveEngine.rows(other, count));
+
+                assertEquals(1L, s.stream(call, ExecutionOptions.DEFAULT, new RowSink() {
+                    @Override public void start(List<ColumnInfo> columns) {}
+                    @Override public void row(List<Object> values) { assertEquals(List.of(1), values); }
+                    @Override public void end() {}
+                }).join());
+                assertEquals(TransactionState.CHANGED, s.transactionState());
+                assertEquals(List.of(List.of(0L)), LiveEngine.rows(other, count));
+                s.commit().join();
+                assertTrue(s.isAutoCommit());
+                assertEquals(List.of(List.of(1L)), LiveEngine.rows(other, count));
+            } finally {
+                s.rollback().join();
+                run(other, "DROP FUNCTION transazione_smart_scrivi()");
+                run(other, "DROP TABLE transazione_smart_righe");
+            }
+        }
     }
 
     @Test
@@ -65,6 +115,55 @@ class LiveOpenTransactionTest {
                 s.setAutoCommit(true).join();
                 LiveEngine.attempt(s, "DROP TABLE " + TABLE);
             }
+        }
+    }
+
+    @Test
+    void unaFunzioneCheScriveRestaInSospesoInCommitManuale() throws Exception {
+        LiveEngine engine = engine();
+        assumeTrue(engine.id().equals("postgresql"));
+        try (DatabaseSession s = engine.open()) {
+            run(s, "CREATE TEMP TABLE transazione_funzione (id INT PRIMARY KEY)");
+            run(s, """
+                    CREATE FUNCTION pg_temp.scrivi_transazione(n INT) RETURNS INT LANGUAGE SQL AS
+                    $$ INSERT INTO transazione_funzione VALUES (n) RETURNING id $$
+                    """);
+            s.setAutoCommit(false).join();
+            String sql = "SELECT pg_temp.scrivi_transazione(10)";
+            run(s, sql);
+            assertEquals(TransactionState.CHANGED, s.transactionState());
+            assertEquals(List.of(sql), s.transactionLog());
+            assertFalse(s.autoCommitUnlessPending().join());
+            s.rollback().join();
+            assertEquals(TransactionState.NONE, s.transactionState());
+            var rows = (ExecutionResult.Rows) run(s, "SELECT id FROM transazione_funzione");
+            assertTrue(rows.rows().isEmpty());
+        }
+    }
+
+    /** Come sopra, con la pagina consegnata prima del controllo. */
+    @Test
+    void unaFunzioneCheScriveDallEditorRestaInSospesoAncheSeSiChiudeSubito() throws Exception {
+        LiveEngine engine = engine();
+        assumeTrue(engine.id().equals("postgresql"));
+        try (DatabaseSession s = engine.open()) {
+            run(s, "CREATE TEMP TABLE transazione_editor (id INT PRIMARY KEY)");
+            run(s, """
+                    CREATE FUNCTION pg_temp.scrivi_editor(n INT) RETURNS INT LANGUAGE SQL AS
+                    $$ INSERT INTO transazione_editor VALUES (n) RETURNING id $$
+                    """);
+            s.setAutoCommit(false).join();
+            ExecutionOptions editor = ExecutionOptions.DEFAULT.withDeferredOrigin(true);
+            s.execute("SELECT * FROM transazione_editor", editor).join();
+            assertFalse(s.pendingKnown().join(), "una lettura non lascia modifiche");
+            String sql = "SELECT pg_temp.scrivi_editor(10)";
+            s.execute(sql, editor).join();
+            assertFalse(s.autoCommitUnlessPending().join());
+            assertEquals(TransactionState.CHANGED, s.transactionState());
+            assertEquals(List.of(sql), s.transactionLog());
+            s.rollback().join();
+            var rows = (ExecutionResult.Rows) run(s, "SELECT id FROM transazione_editor");
+            assertTrue(rows.rows().isEmpty());
         }
     }
 

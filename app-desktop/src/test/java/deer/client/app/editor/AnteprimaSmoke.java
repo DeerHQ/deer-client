@@ -104,6 +104,9 @@ public final class AnteprimaSmoke {
             String large = hex.formatHex(PdfCampione.pages(2, 100_000));
             setup = new ArrayList<>(List.of("CREATE TABLE documenti (nome TEXT, tipo TEXT, pdf BLOB, testo CLOB)",
                     "INSERT INTO documenti VALUES ('contratto', 'pdf', X'" + small + "', '" + NOTE + "')",
+                    "CREATE TABLE rotti (id INTEGER PRIMARY KEY, testo TEXT, pdf BLOB)",
+                    "INSERT INTO rotti VALUES (1, 'Inizio ' || char(127744) || char(10) || printf('%0120000d', 1),"
+                            + " X'255044462D312E330A25A0A1A2A30A656E64')",
                     "CREATE TABLE grandi (id INTEGER PRIMARY KEY, pdf BLOB)",
                     "INSERT INTO grandi VALUES (1, X'" + large + "')",
                     "CREATE TABLE grandi_senza_chiave (id INTEGER, pdf BLOB)",
@@ -233,9 +236,31 @@ public final class AnteprimaSmoke {
                 click("pdf");
                 waitFor(() -> open() && problem().equals(I18n.t("grid.value.onlyStart")), () -> {
                     check(viewer().getMode() == ValueMode.HEX, "un PDF a metà non è in esadecimale");
-                    longText(0);
+                    broken();
                 }, "il pannello non dice che c'è solo l'inizio");
             }));
+        });
+    }
+
+    /**
+     * Dopo un PDF rovinato si sceglie un testo in più parti: dove c'era l'avviso ci sono i pulsanti delle parti, e
+     * l'avviso vuoto, se resta, prende i loro clic.
+     */
+    private void broken() {
+        query("SELECT id, testo, pdf FROM rotti", () -> {
+            click("pdf");
+            waitFor(() -> open() && viewer().getMode() == ValueMode.HEX && !problem().isEmpty(), () -> {
+                click("testo");
+                waitFor(() -> shown("Inizio"), () -> later(0.5, () -> {
+                    Button next = viewer().lookupAll(".button").stream().map(b -> (Button) b)
+                            .filter(b -> I18n.t("widgets.value.partNext").equals(b.getText())).findFirst().orElseThrow();
+                    Point2D middle = next.localToScene(next.getWidth() / 2, next.getHeight() / 2);
+                    Node notice = viewer().lookup(".value-problem");
+                    check(!notice.isVisible() || !notice.contains(notice.sceneToLocal(middle)),
+                            "un avviso vuoto copre «Parte successiva»");
+                    longText(0);
+                }), "il testo dopo il PDF rovinato non si legge nel pannello");
+            }, "il pannello non dice che il PDF è rovinato");
         });
     }
 

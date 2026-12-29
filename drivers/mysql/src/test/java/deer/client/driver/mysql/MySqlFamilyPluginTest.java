@@ -155,6 +155,21 @@ class MySqlFamilyPluginTest {
         }
     }
 
+    /** Con NO_BACKSLASH_ESCAPES una barra raddoppiata nel letterale vale due barre. */
+    @Test
+    void ilValoreConUnaBarraRovesciataNonDipendeDallaModalitaSql() {
+        for (deer.client.db.DatabasePlugin plugin : List.of(new MySqlPlugin(), new MariaDbPlugin())) {
+            String path = "CONCAT(_utf8mb4'C:', CHAR(92 USING utf8mb4), _utf8mb4'l''ora')";
+            assertEquals(path, plugin.textLiteral("C:\\l'ora", Types.VARCHAR), plugin.id());
+            assertEquals(path, plugin.valueLiteral("C:\\l'ora", Types.VARCHAR), plugin.id());
+            assertEquals(path, plugin.shownLiteral("C:\\l'ora", Types.VARCHAR), plugin.id());
+            assertEquals("CONCAT(CHAR(92, 92 USING utf8mb4), _utf8mb4'a', CHAR(13 USING utf8mb4), "
+                    + "CHAR(92 USING utf8mb4))", plugin.shownTextLiteral("\\\\a\r\\", Types.VARCHAR), plugin.id());
+            assertEquals("'C:/ordini'", plugin.valueLiteral("C:/ordini", Types.VARCHAR), plugin.id());
+            assertThrows(IllegalArgumentException.class, () -> plugin.textLiteral("\\\0", Types.VARCHAR));
+        }
+    }
+
     @Test
     void ilCommentoDiUnaTabellaSiScriveConAlterTable() {
         var t = new MetaNode(MetaKind.TABLE, "ordini", "negozio", null, null, null, "", false);

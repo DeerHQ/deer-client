@@ -88,6 +88,7 @@ public final class LineageGraph {
     private final Map<ColumnKey, List<Link>> outgoing = new LinkedHashMap<>();
     private final List<ColumnKey> columns;
     private final int unreadable;
+    private final int skipped;
 
     /**
      * Costruisce il grafo.
@@ -97,8 +98,13 @@ public final class LineageGraph {
      * @param unreadable quanti testi non si sono letti senza errori di sintassi
      */
     public LineageGraph(List<Link> links, List<ColumnKey> known, int unreadable) {
+        this(links, known, unreadable, 0);
+    }
+
+    private LineageGraph(List<Link> links, List<ColumnKey> known, int unreadable, int skipped) {
         this.links = List.copyOf(links);
         this.unreadable = unreadable;
+        this.skipped = skipped;
         Set<ColumnKey> all = new LinkedHashSet<>(known);
         for (Link l : this.links) {
             incoming.computeIfAbsent(l.to(), k -> new ArrayList<>()).add(l);
@@ -137,19 +143,36 @@ public final class LineageGraph {
         return unreadable;
     }
 
+    /** Lo stesso grafo, che però dice quanti oggetti sono rimasti fuori perché erano troppi. */
+    LineageGraph skipping(int objects) {
+        return objects == 0 ? this : new LineageGraph(links, columns, unreadable, objects);
+    }
+
     /**
-     * Cerca una colonna senza badare alle maiuscole; lo schema vuoto vale per quello in cui si lavora.
+     * Gli oggetti di cui non si è letto il sorgente perché sono troppi: il lineage può essere incompleto.
+     *
+     * @return quanti
+     */
+    public int skipped() {
+        return skipped;
+    }
+
+    /**
+     * Cerca una colonna: prima scritta proprio così, poi senza badare alle maiuscole; lo schema vuoto vale per
+     * quello in cui si lavora.
      *
      * @return la colonna come il grafo la scrive, se la conosce
      */
     public Optional<ColumnKey> find(String schema, String object, String column) {
         ColumnKey wanted = new ColumnKey(schema, object, column);
-        Optional<ColumnKey> exact = columns.stream().filter(wanted::equals).findFirst();
-        if (exact.isPresent() || wanted.schema().isEmpty()) {
-            return exact;
-        }
-        ColumnKey local = new ColumnKey("", object, column);
-        return columns.stream().filter(local::equals).findFirst();
+        Optional<ColumnKey> found = find(wanted);
+        return found.isPresent() || wanted.schema().isEmpty() ? found : find(new ColumnKey("", object, column));
+    }
+
+    private Optional<ColumnKey> find(ColumnKey wanted) {
+        return columns.stream().filter(wanted::equals).findFirst().or(() -> columns.stream()
+                .filter(c -> c.schema().equalsIgnoreCase(wanted.schema()) && c.object().equalsIgnoreCase(wanted.object())
+                        && c.column().equalsIgnoreCase(wanted.column())).findFirst());
     }
 
     /**

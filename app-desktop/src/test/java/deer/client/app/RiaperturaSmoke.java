@@ -152,10 +152,32 @@ final class RiaperturaSmoke {
                 "il notebook modificato non ha le modifiche, o ha perso i risultati del file");
         prova.check(NotebookFile.read(changed).title().equals("Prima"), "il file è stato scritto senza chiederlo");
 
+        // Cambiato da un altro programma: salvare chiede, e «Annulla» lascia tutto com'è.
+        notebook(changed, "Esterno");
+        Platform.runLater(() -> dirty.save(false));
+        Stage external = ProvaFile.awaitWindow(I18n.t("save.external.title"));
+        act(() -> ((Button) ((DialogPane) external.getScene().getRoot()).lookupButton(ButtonType.CANCEL)).fire());
+        prova.check(fx(dirty::isDirty) && NotebookFile.read(changed).title().equals("Esterno"),
+                "il notebook cambiato da fuori è stato sovrascritto con «Annulla»");
+
         choose(GONE);
         require("l'avviso del file sparito", () -> fx(() -> text(GONE).contains(gone.toString())));
         choose(EDITOR);
         require("l'editor", () -> fx(() -> tab(EDITOR) instanceof SqlEditorTab));
+
+        // Le ultime modifiche si salvano da sole appena chi scrive si ferma, prima dei 30 secondi.
+        Path stored = app.platform().directories().data().resolve("session.json");
+        act(() -> {
+            ((SqlEditorTab) tab(EDITOR)).code().appendText("-- appena scritto");
+            retitle((NotebookTab) tab(NEVER_SAVED), "Appena rinominato");
+        });
+        long edited = System.nanoTime();
+        require("le ultime modifiche nella sessione", () -> {
+            String now = Files.readString(stored);
+            return now.contains("-- appena scritto") && now.contains("Appena rinominato");
+        });
+        prova.check(System.nanoTime() - edited < 10_000_000_000L, "la sessione si è salvata tardi");
+        act(() -> retitle((NotebookTab) tab(NEVER_SAVED), "Mai salvato"));
 
         // Il file torna: basta riprovare. E la sessione ha ancora tutto.
         notebook(gone, "Sparito");

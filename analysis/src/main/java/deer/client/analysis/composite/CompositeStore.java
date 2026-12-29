@@ -51,6 +51,23 @@ public final class CompositeStore {
         file.write(new Document(FORMAT, next));
     }
 
+    /**
+     * Salva un'attività nuova, o una modificata al posto di quella che si chiamava {@code previous}, con una
+     * scrittura sola: una rinomina interrotta non perde l'attività.
+     *
+     * @param previous il nome di prima, o {@code null} per un'attività nuova
+     * @throws ExplainedIOException se il nome è di un'altra attività: nel file non cambia niente
+     */
+    public synchronized void save(String previous, CompositeTask task) throws IOException {
+        List<CompositeTask> next = new ArrayList<>(all());
+        next.removeIf(t -> t.name().equals(previous));
+        if (next.stream().anyMatch(t -> t.name().equals(task.name()))) {
+            throw new ExplainedIOException(Explanation.of(CompositeProblem.NAME_TAKEN, task.name()));
+        }
+        next.add(task);
+        file.write(new Document(FORMAT, next));
+    }
+
     /** Elimina l'attività con quel nome. */
     public synchronized void delete(String name) throws IOException {
         List<CompositeTask> next = new ArrayList<>(all());

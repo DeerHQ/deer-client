@@ -11,6 +11,7 @@ import deer.client.app.shell.ScriptFiles;
 import deer.client.app.ui.A11y;
 import deer.client.app.ui.OpenWindows;
 import deer.client.core.ConnectionProfile;
+import deer.client.core.ExplainedArgumentException;
 import deer.client.engine.DatabaseSession;
 import deer.client.engine.ExecutionOptions;
 import deer.client.engine.ScriptRunner;
@@ -96,6 +97,9 @@ public final class ScriptRunDialog {
             List<String> statements;
             try {
                 statements = ScriptRunner.statements(text, session.plugin().flavor());
+            } catch (ExplainedArgumentException ex) {
+                Fx.error(title, ex);
+                return;
             } catch (RuntimeException ex) {
                 Fx.error(title, I18n.t("tools.err.file", Fx.message(ex)));
                 return;

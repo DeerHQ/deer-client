@@ -6,10 +6,12 @@ import static org.junit.jupiter.api.Assertions.assertTimeoutPreemptively;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import deer.client.analysis.osjob.OsJobs;
+import deer.client.analysis.schedule.Schedule;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
+import java.time.LocalTime;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.CompletableFuture;
@@ -17,11 +19,36 @@ import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.EnumSource;
 
 /** I file del «Job di sistema» con il disco fermo. */
 class FileDelJobTest {
     @TempDir
     Path dir;
+
+    private OsJobs.OsJob job(OsJobs.Os os, int hour) {
+        return OsJobs.generate(os, new OsJobs.JobSpec("a1", "Pausa", List.of("deer-client", "--cli", "run"),
+                Schedule.daily(LocalTime.of(hour, 0)), null), dir, dir);
+    }
+
+    @ParameterizedTest
+    @EnumSource(OsJobs.Os.class)
+    void cambiataLOraIFileDiPrimaVannoRiscritti(OsJobs.Os os) throws Exception {
+        FileQueue files = new FileQueue("prova");
+        try {
+            OsJobs.OsJob morning = job(os, 8);
+            assertFalse(OsJobDialog.written(files, morning).get(30, TimeUnit.SECONDS));
+            OsJobDialog.write(files, morning).get(30, TimeUnit.SECONDS);
+            assertTrue(OsJobDialog.written(files, morning).get(30, TimeUnit.SECONDS));
+            OsJobs.OsJob evening = job(os, 18);
+            assertFalse(OsJobDialog.written(files, evening).get(30, TimeUnit.SECONDS));
+            OsJobDialog.write(files, evening).get(30, TimeUnit.SECONDS);
+            assertTrue(OsJobDialog.written(files, evening).get(30, TimeUnit.SECONDS));
+        } finally {
+            files.close(Duration.ofSeconds(30));
+        }
+    }
 
     @Test
     void scritturaEControlloNonFannoAspettareEArrivanoNellOrdine() throws Exception {

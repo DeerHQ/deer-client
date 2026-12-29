@@ -8,6 +8,7 @@ import deer.client.db.IndexDef;
 import deer.client.db.MetaKind;
 import deer.client.db.TableInfo;
 import java.io.IOException;
+import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -25,13 +26,13 @@ import java.util.Set;
 
 /**
  * La documentazione di uno schema, senza interfaccia: tabelle con colonne
- * (tipi, commenti, valori predefiniti), chiavi primarie, chiavi esterne nei
+ * (tipi, commenti, valori predefiniti e generazione), chiavi primarie, chiavi esterne nei
  * due versi (quelle che la tabella usa e quelle che la puntano), indici,
- * viste con il loro SQL, routine e il diagramma ER in SVG. Si scrive in HTML,
+ * viste con colonne e SQL, routine e il diagramma ER in SVG. Si scrive in HTML,
  * in un file solo (stile e diagramma dentro) o in una cartella con una
  * pagina per tabella, oppure in Markdown con il diagramma in un file SVG
- * accanto. Le note scritte sugli oggetti nel progetto (schema, tabelle e
- * colonne) entrano accanto ai commenti del database.
+ * accanto. Le note del progetto su schema, tabelle, viste e colonne
+ * entrano accanto ai commenti del database.
  */
 public final class SchemaDocumentation {
     private SchemaDocumentation() {}
@@ -47,8 +48,14 @@ public final class SchemaDocumentation {
      * @param kind il tipo
      * @param name il nome
      * @param source il testo SQL, vuoto se il database non lo dà
+     * @param viewInfo le colonne e il commento della vista, o {@code null}
      */
-    public record SourceObject(MetaKind kind, String name, String source) {
+    public record SourceObject(MetaKind kind, String name, String source, TableInfo viewInfo) {
+        /** Un oggetto con il solo sorgente. */
+        public SourceObject(MetaKind kind, String name, String source) {
+            this(kind, name, source, null);
+        }
+
         /** Normalizza il testo. */
         public SourceObject {
             source = source == null ? "" : source;
@@ -321,31 +328,7 @@ public final class SchemaDocumentation {
         sb.append("<section class=\"table\" id=\"").append(links.anchor(t)).append("\">\n<").append(heading).append('>')
                 .append(esc(name)).append(view ? " <small>" + esc(I18n.t("doc.view")) + "</small>" : "")
                 .append("</").append(heading).append(">\n");
-        if (!t.comment().isBlank()) {
-            sb.append("<p>").append(esc(t.comment())).append("</p>\n");
-        }
-        noteHtml(sb, notes.of(name, null));
-        boolean noted = t.columns().stream().anyMatch(c -> !notes.of(name, c.name()).isEmpty());
-        sb.append("<table>\n<thead><tr><th>").append(esc(I18n.t("doc.column"))).append("</th><th>")
-                .append(esc(I18n.t("doc.type"))).append("</th><th>").append(esc(I18n.t("doc.null")))
-                .append("</th><th>").append(esc(I18n.t("doc.default"))).append("</th><th>")
-                .append(esc(I18n.t("doc.comment"))).append("</th>")
-                .append(noted ? "<th>" + esc(I18n.t("doc.note")) + "</th>" : "").append("</tr></thead>\n<tbody>\n");
-        for (ColumnDef c : t.columns()) {
-            boolean pk = t.primaryKey().contains(c.name());
-            boolean fk = t.foreignKeys().stream().anyMatch(f -> f.columns().contains(c.name()));
-            sb.append("<tr><td>").append(pk ? "<span class=\"pk\" title=\"PK\">PK</span> " : "")
-                    .append(fk ? "<span class=\"fk\" title=\"FK\">FK</span> " : "").append("<code>")
-                    .append(esc(c.name())).append("</code></td><td><code>").append(esc(typeOf(c)))
-                    .append("</code></td><td>").append(c.nullable() ? esc(I18n.t("doc.yes")) : "NOT NULL")
-                    .append("</td><td>").append(c.defaultValue() == null ? "" : "<code>" + esc(c.defaultValue())
-                            + "</code>")
-                    .append(c.autoIncrement() ? " <small>" + esc(I18n.t("doc.auto")) + "</small>" : "")
-                    .append("</td><td>").append(esc(c.comment())).append("</td>")
-                    .append(noted ? "<td class=\"note\">" + NoteText.html(notes.of(name, c.name())) + "</td>" : "")
-                    .append("</tr>\n");
-        }
-        sb.append("</tbody>\n</table>\n");
+        relationHtml(sb, name, t, notes);
         if (!t.primaryKey().isEmpty()) {
             sb.append("<p><strong>").append(esc(I18n.t("doc.primaryKey"))).append(":</strong> <code>")
                     .append(esc(String.join(", ", t.primaryKey()))).append("</code></p>\n");
@@ -387,6 +370,45 @@ public final class SchemaDocumentation {
         sb.append("</section>\n");
     }
 
+    private static void relationHtml(StringBuilder sb, String name, TableInfo t, Notes notes) {
+        if (t != null && !t.comment().isBlank()) {
+            sb.append("<p>").append(esc(t.comment())).append("</p>\n");
+        }
+        noteHtml(sb, notes.of(name, null));
+        if (t == null) {
+            return;
+        }
+        boolean withGeneration = t.columns().stream().anyMatch(SchemaDocumentation::hasGeneration);
+        boolean noted = t.columns().stream().anyMatch(c -> !notes.of(name, c.name()).isEmpty());
+        sb.append("<table>\n<thead><tr><th>").append(esc(I18n.t("doc.column"))).append("</th><th>")
+                .append(esc(I18n.t("doc.type"))).append("</th><th>").append(esc(I18n.t("doc.null")))
+                .append("</th><th>").append(esc(I18n.t("doc.default"))).append("</th>")
+                .append(withGeneration ? "<th>" + esc(I18n.t("doc.generation")) + "</th>" : "")
+                .append("<th>").append(esc(I18n.t("doc.comment"))).append("</th>")
+                .append(noted ? "<th>" + esc(I18n.t("doc.note")) + "</th>" : "").append("</tr></thead>\n<tbody>\n");
+        for (ColumnDef c : t.columns()) {
+            boolean pk = t.primaryKey().contains(c.name());
+            boolean fk = t.foreignKeys().stream().anyMatch(f -> f.columns().contains(c.name()));
+            String defaultValue = defaultValue(c);
+            String generationSql = generationSql(c);
+            sb.append("<tr><td>").append(pk ? "<span class=\"pk\" title=\"PK\">PK</span> " : "")
+                    .append(fk ? "<span class=\"fk\" title=\"FK\">FK</span> " : "").append("<code>")
+                    .append(esc(c.name())).append("</code></td><td><code>").append(esc(typeOf(c)))
+                    .append("</code></td><td>").append(c.nullable() ? esc(I18n.t("doc.yes")) : "NOT NULL")
+                    .append("</td><td>").append(defaultValue == null ? "" : "<code>" + esc(defaultValue) + "</code>")
+                    .append("</td>");
+            if (withGeneration) {
+                sb.append("<td>").append(esc(generationLabel(c)))
+                        .append(generationSql == null ? "" : " <code>" + esc(generationSql) + "</code>")
+                        .append("</td>");
+            }
+            sb.append("<td>").append(esc(c.comment())).append("</td>")
+                    .append(noted ? "<td class=\"note\">" + NoteText.html(notes.of(name, c.name())) + "</td>" : "")
+                    .append("</tr>\n");
+        }
+        sb.append("</tbody>\n</table>\n");
+    }
+
     private static void sources(StringBuilder sb, Model m) {
         if (!m.views().isEmpty()) {
             sb.append("<h2 id=\"views\">").append(esc(I18n.t("doc.views"))).append("</h2>\n");
@@ -394,8 +416,12 @@ public final class SchemaDocumentation {
             for (int i = 0; i < names.size(); i++) {
                 SourceObject v = m.views().get(i);
                 sb.append("<section id=\"v-").append(names.get(i)).append("\"><h3>")
-                        .append(esc(v.name())).append("</h3>\n<pre><code>").append(esc(v.source().strip()))
-                        .append("</code></pre></section>\n");
+                        .append(esc(v.name())).append("</h3>\n");
+                relationHtml(sb, v.name(), v.viewInfo(), m.notes());
+                if (!v.source().isBlank()) {
+                    sb.append("<pre><code>").append(esc(v.source().strip())).append("</code></pre>\n");
+                }
+                sb.append("</section>\n");
             }
         }
         if (!m.routines().isEmpty()) {
@@ -426,8 +452,9 @@ public final class SchemaDocumentation {
         }
         noteMarkdown(sb, m.notes().of(null, null));
         if (svgFile != null) {
+            String svgLink = URLEncoder.encode(svgFile, StandardCharsets.UTF_8).replace("+", "%20");
             sb.append("## ").append(I18n.t("doc.er")).append("\n\n![").append(I18n.t("doc.er")).append("](")
-                    .append(svgFile).append(")\n\n");
+                    .append(svgLink).append(")\n\n");
         }
         Links links = new Links(m.tables());
         if (!m.tables().isEmpty()) {
@@ -435,37 +462,17 @@ public final class SchemaDocumentation {
         }
         for (TableInfo t : m.tables()) {
             sb.append("### ").append(md(t.table().name())).append("\n\n");
-            if (!t.comment().isBlank()) {
-                sb.append(md(t.comment())).append("\n\n");
-            }
-            String name = t.table().name();
-            noteMarkdown(sb, m.notes().of(name, null));
-            boolean noted = t.columns().stream().anyMatch(c -> !m.notes().of(name, c.name()).isEmpty());
-            sb.append("| ").append(I18n.t("doc.column")).append(" | ").append(I18n.t("doc.type")).append(" | ")
-                    .append(I18n.t("doc.null")).append(" | ").append(I18n.t("doc.default")).append(" | ")
-                    .append(I18n.t("doc.comment")).append(noted ? " | " + I18n.t("doc.note") : "")
-                    .append(noted ? " |\n|---|---|---|---|---|---|\n" : " |\n|---|---|---|---|---|\n");
-            for (ColumnDef c : t.columns()) {
-                String mark = (t.primaryKey().contains(c.name()) ? "PK " : "")
-                        + (t.foreignKeys().stream().anyMatch(f -> f.columns().contains(c.name())) ? "FK " : "");
-                sb.append("| ").append(mark).append('`').append(cell(c.name())).append("` | `")
-                        .append(cell(typeOf(c))).append("` | ").append(c.nullable() ? I18n.t("doc.yes") : "NOT NULL")
-                        .append(" | ").append(c.defaultValue() == null ? "" : "`" + cell(c.defaultValue()) + "`")
-                        .append(" | ").append(cell(c.comment()))
-                        .append(noted ? " | " + NoteText.markdownCell(m.notes().of(name, c.name())) : "")
-                        .append(" |\n");
-            }
-            sb.append('\n');
+            relationMarkdown(sb, t.table().name(), t, m.notes());
             if (!t.primaryKey().isEmpty()) {
-                sb.append("**").append(I18n.t("doc.primaryKey")).append(":** `")
-                        .append(String.join(", ", t.primaryKey())).append("`\n\n");
+                sb.append("**").append(I18n.t("doc.primaryKey")).append(":** ")
+                        .append(mdCode(String.join(", ", t.primaryKey()))).append("\n\n");
             }
             if (!t.foreignKeys().isEmpty()) {
                 sb.append("**").append(I18n.t("doc.references")).append(":**\n\n");
                 for (ForeignKeyDef fk : t.foreignKeys()) {
-                    sb.append("- `").append(String.join(", ", fk.columns())).append("` → ")
+                    sb.append("- ").append(mdCode(String.join(", ", fk.columns()))).append(" → ")
                             .append(md(links.label(t, fk)))
-                            .append(" (`").append(String.join(", ", fk.refColumns())).append("`)")
+                            .append(" (").append(mdCode(String.join(", ", fk.refColumns()))).append(')')
                             .append(rules(fk).replaceAll("<[^>]+>", "")).append('\n');
                 }
                 sb.append('\n');
@@ -474,16 +481,17 @@ public final class SchemaDocumentation {
             if (!refs.isEmpty()) {
                 sb.append("**").append(I18n.t("doc.referencedBy")).append(":**\n\n");
                 for (Incoming r : refs) {
-                    sb.append("- ").append(md(r.table().table().name())).append(" (`").append(String.join(", ", r.key().columns()))
-                            .append("`) → `").append(String.join(", ", r.key().refColumns())).append("`\n");
+                    sb.append("- ").append(md(r.table().table().name())).append(" (")
+                            .append(mdCode(String.join(", ", r.key().columns()))).append(") → ")
+                            .append(mdCode(String.join(", ", r.key().refColumns()))).append('\n');
                 }
                 sb.append('\n');
             }
             if (!t.indexes().isEmpty()) {
                 sb.append("**").append(I18n.t("doc.indexes")).append(":**\n\n");
                 for (IndexDef i : t.indexes()) {
-                    sb.append("- `").append(i.name()).append('`').append(i.unique() ? " UNIQUE" : "").append(": `")
-                            .append(i.summary()).append("`\n");
+                    sb.append("- ").append(mdCode(i.name())).append(i.unique() ? " UNIQUE" : "").append(": ")
+                            .append(mdCode(i.summary())).append('\n');
                 }
                 sb.append('\n');
             }
@@ -491,7 +499,11 @@ public final class SchemaDocumentation {
         if (!m.views().isEmpty()) {
             sb.append("## ").append(I18n.t("doc.views")).append("\n\n");
             for (SourceObject v : m.views()) {
-                sb.append("### ").append(md(v.name())).append("\n\n").append(fence(v.source())).append('\n');
+                sb.append("### ").append(md(v.name())).append("\n\n");
+                relationMarkdown(sb, v.name(), v.viewInfo(), m.notes());
+                if (!v.source().isBlank()) {
+                    sb.append(fence(v.source())).append('\n');
+                }
             }
         }
         if (!m.routines().isEmpty()) {
@@ -506,6 +518,40 @@ public final class SchemaDocumentation {
             }
         }
         return sb.toString();
+    }
+
+    private static void relationMarkdown(StringBuilder sb, String name, TableInfo t, Notes notes) {
+        if (t != null && !t.comment().isBlank()) {
+            sb.append(md(t.comment())).append("\n\n");
+        }
+        noteMarkdown(sb, notes.of(name, null));
+        if (t == null) {
+            return;
+        }
+        boolean withGeneration = t.columns().stream().anyMatch(SchemaDocumentation::hasGeneration);
+        boolean noted = t.columns().stream().anyMatch(c -> !notes.of(name, c.name()).isEmpty());
+        sb.append("| ").append(I18n.t("doc.column")).append(" | ").append(I18n.t("doc.type")).append(" | ")
+                .append(I18n.t("doc.null")).append(" | ").append(I18n.t("doc.default")).append(" | ")
+                .append(withGeneration ? I18n.t("doc.generation") + " | " : "")
+                .append(I18n.t("doc.comment")).append(noted ? " | " + I18n.t("doc.note") : "")
+                .append(" |\n").append("|---".repeat(5 + (withGeneration ? 1 : 0) + (noted ? 1 : 0)))
+                .append("|\n");
+        for (ColumnDef c : t.columns()) {
+            String mark = (t.primaryKey().contains(c.name()) ? "PK " : "")
+                    + (t.foreignKeys().stream().anyMatch(f -> f.columns().contains(c.name())) ? "FK " : "");
+            String generationSql = generationSql(c);
+            sb.append("| ").append(mark).append(mdCodeCell(c.name())).append(" | ")
+                    .append(mdCodeCell(typeOf(c))).append(" | ").append(c.nullable() ? I18n.t("doc.yes") : "NOT NULL")
+                    .append(" | ").append(mdCodeCell(defaultValue(c)));
+            if (withGeneration) {
+                sb.append(" | ").append(generationLabel(c))
+                        .append(generationSql == null ? "" : " " + mdCodeCell(generationSql));
+            }
+            sb.append(" | ").append(md(singleLine(c.comment())))
+                    .append(noted ? " | " + NoteText.markdownCell(notes.of(name, c.name())) : "")
+                    .append(" |\n");
+        }
+        sb.append('\n');
     }
 
     /** Una nota in HTML, in un riquadro. */
@@ -581,6 +627,29 @@ public final class SchemaDocumentation {
         return svg.replaceFirst("^<\\?xml[^>]*\\?>\\s*", "");
     }
 
+    private static boolean hasGeneration(ColumnDef column) {
+        return column.generated() || column.autoIncrement() || !column.generation().isBlank();
+    }
+
+    private static String defaultValue(ColumnDef column) {
+        return column.generated() || !column.generation().isBlank() ? null : column.defaultValue();
+    }
+
+    private static String generationLabel(ColumnDef column) {
+        if (column.generated()) {
+            return I18n.t("doc.computed");
+        }
+        return hasGeneration(column) ? I18n.t("doc.auto") : "";
+    }
+
+    private static String generationSql(ColumnDef column) {
+        if (!column.generation().isBlank()) {
+            return column.generation();
+        }
+        // Il JDBC può restituire l'espressione calcolata in COLUMN_DEF.
+        return column.generated() ? column.defaultValue() : null;
+    }
+
     static String esc(String s) {
         if (s == null) {
             return "";
@@ -604,8 +673,33 @@ public final class SchemaDocumentation {
         return s.replaceAll("([\\\\`*_\\[\\]#|<>])", "\\\\$1");
     }
 
-    private static String cell(String s) {
-        return s == null ? "" : s.replace("|", "\\|").replace("`", "'").replace("\n", " ");
+    private static String singleLine(String text) {
+        return text == null ? "" : text.replace("\r\n", " ").replace('\r', ' ').replace('\n', ' ');
+    }
+
+    private static String mdCodeCell(String text) {
+        // Le barre verticali vanno protette anche dentro il codice di una cella.
+        return text == null ? "" : mdCode(text.replace("|", "\\|"));
+    }
+
+    private static String mdCode(String value) {
+        String text = singleLine(value);
+        if (text.isEmpty()) {
+            return "";
+        }
+        int run = 0;
+        int longestRun = 0;
+        for (int i = 0; i < text.length(); i++) {
+            run = text.charAt(i) == '`' ? run + 1 : 0;
+            longestRun = Math.max(longestRun, run);
+        }
+        String delimiter = "`".repeat(longestRun + 1);
+        // Uno spazio separa il delimitatore dagli accenti ai bordi e preserva gli spazi del valore.
+        if (text.startsWith("`") || text.endsWith("`")
+                || (text.startsWith(" ") && text.endsWith(" ") && text.chars().anyMatch(c -> c != ' '))) {
+            text = " " + text + " ";
+        }
+        return delimiter + text + delimiter;
     }
 
     private static final String CSS = """

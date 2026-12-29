@@ -376,10 +376,7 @@ public final class QueryBuilderView extends BorderPane {
             }
             for (ForeignKeyDef fk : info.foreignKeys()) {
                 if (fk.refTable().equalsIgnoreCase(t.name()) && fk.target(info.table()).samePlace(other.table())) {
-                    for (int i = 0; i < fk.columns().size(); i++) {
-                        out.add(new Join(JoinType.INNER, t.alias(), fk.refColumns().get(i), alias,
-                                fk.columns().get(i)));
-                    }
+                    out.addAll(keyJoins(fk, alias, t.alias()));
                     break;
                 }
             }
@@ -387,13 +384,22 @@ public final class QueryBuilderView extends BorderPane {
                 if (fk.refTable().equalsIgnoreCase(info.table().name())
                         && fk.target(other.table()).samePlace(info.table())
                         && out.stream().noneMatch(j -> j.touches(t.alias()))) {
-                    for (int i = 0; i < fk.columns().size(); i++) {
-                        out.add(new Join(JoinType.INNER, t.alias(), fk.columns().get(i), alias,
-                                fk.refColumns().get(i)));
-                    }
+                    out.addAll(keyJoins(fk, t.alias(), alias));
                     break;
                 }
             }
+        }
+        return out;
+    }
+
+    /**
+     * Il join di una chiave esterna. La colonna puntata sta a sinistra: SQLite confronta con la collazione di
+     * quella, la stessa con cui controlla la chiave.
+     */
+    static List<Join> keyJoins(ForeignKeyDef fk, String from, String target) {
+        List<Join> out = new ArrayList<>();
+        for (int i = 0; i < Math.min(fk.columns().size(), fk.refColumns().size()); i++) {
+            out.add(new Join(JoinType.INNER, target, fk.refColumns().get(i), from, fk.columns().get(i)));
         }
         return out;
     }
@@ -498,8 +504,7 @@ public final class QueryBuilderView extends BorderPane {
             ContextMenu menu = new ContextMenu();
             for (JoinType t : JoinType.values()) {
                 MenuItem item = new MenuItem(t.sql());
-                item.setOnAction(e -> setModel(model.withJoins(model.joins().stream()
-                        .map(x -> x.equals(j) ? x.withType(t) : x).toList())));
+                item.setOnAction(e -> setModel(model.withJoinType(j, t)));
                 menu.getItems().add(item);
             }
             MenuItem remove = new MenuItem(I18n.t("builder.removeJoin"));
@@ -526,11 +531,9 @@ public final class QueryBuilderView extends BorderPane {
         for (int i = 0; i < cols.size(); i++) {
             int index = i;
             Column c = cols.get(i);
-            Label name = new Label(c.alias() + "." + c.column());
+            Label name = new Label(c.aggregate() == Aggregate.COUNT_ROWS ? "*" : c.alias() + "." + c.column());
             name.setMinWidth(160);
-            ComboBox<Aggregate> agg = new ComboBox<>(FXCollections.observableArrayList(Aggregate.values()));
-            agg.setConverter(aggregateConverter());
-            agg.setValue(c.aggregate());
+            ComboBox<Aggregate> agg = aggregateChoice(c.aggregate());
             agg.valueProperty().addListener((o, a, b) -> replaceColumn(index,
                     new Column(c.alias(), c.column(), b, c.label())));
             TextField label = new TextField(c.label());
@@ -557,7 +560,7 @@ public final class QueryBuilderView extends BorderPane {
         Button count = small(I18n.t("builder.addCount"), () -> {
             if (!model.tables().isEmpty()) {
                 List<Column> list = new ArrayList<>(model.columns());
-                list.add(new Column(model.tables().getFirst().alias(), "*", Aggregate.COUNT, "n"));
+                list.add(new Column(model.tables().getFirst().alias(), "*", Aggregate.COUNT_ROWS, "n"));
                 setModel(model.withColumns(list));
             }
         });
@@ -589,7 +592,7 @@ public final class QueryBuilderView extends BorderPane {
         for (int i = 0; i < list.size(); i++) {
             int index = i;
             Condition c = list.get(i);
-            ComboBox<String> column = columnChoice(c.alias() + "." + c.column());
+            ComboBox<ColumnName> column = columnChoice(new ColumnName(c.alias(), c.column()));
             ComboBox<Operator> op = new ComboBox<>(FXCollections.observableArrayList(Operator.values()));
             op.setConverter(new StringConverter<>() {
                 @Override
@@ -610,12 +613,13 @@ public final class QueryBuilderView extends BorderPane {
             expr.setSelected(c.expression());
             expr.setTooltip(new Tooltip(I18n.t("builder.expressionTip")));
             Runnable save = () -> {
-                if (updating || column.getValue() == null) {
+                ColumnName selected = column.getValue();
+                if (updating || selected == null) {
                     return;
                 }
-                String[] ac = column.getValue().split("\\.", 2);
                 List<Condition> next = new ArrayList<>(model.conditions());
-                next.set(index, new Condition(ac[0], ac[1], op.getValue(), value.getText(), expr.isSelected()));
+                next.set(index, new Condition(selected.alias(), selected.column(), op.getValue(), value.getText(),
+                        expr.isSelected()));
                 setModel(model.withConditions(next));
             };
             column.valueProperty().addListener((o, a, b) -> save.run());
@@ -642,21 +646,19 @@ public final class QueryBuilderView extends BorderPane {
                 next.remove(index);
                 setModel(model.withConditions(next));
             });
-            HBox row = new HBox(6, new Label(i == 0 ? "WHERE" : "AND"), column, op, value, expr, remove);
-            row.setAlignment(Pos.CENTER_LEFT);
-            HBox.setHgrow(value, Priority.ALWAYS);
+            FlowPane row = WholeButtons.row(new Label(i == 0 ? "WHERE" : "AND"), column, op, value, expr, remove);
             conditionRows.getChildren().addAll(row, noValue);
         }
     }
 
     private void addCondition() {
-        Optional<String> first = firstColumn();
+        Optional<ColumnName> first = firstColumn();
         if (first.isEmpty()) {
             return;
         }
-        String[] ac = first.get().split("\\.", 2);
+        ColumnName selected = first.get();
         List<Condition> next = new ArrayList<>(model.conditions());
-        next.add(new Condition(ac[0], ac[1], Operator.EQ, "", false));
+        next.add(new Condition(selected.alias(), selected.column(), Operator.EQ, "", false));
         setModel(model.withConditions(next));
     }
 
@@ -666,19 +668,23 @@ public final class QueryBuilderView extends BorderPane {
         for (int i = 0; i < list.size(); i++) {
             int index = i;
             Order o = list.get(i);
-            ComboBox<String> column = columnChoice(o.alias() + "." + o.column());
-            ComboBox<Aggregate> agg = new ComboBox<>(FXCollections.observableArrayList(Aggregate.values()));
-            agg.setConverter(aggregateConverter());
-            agg.setValue(o.aggregate());
+            ComboBox<ColumnName> column = columnChoice(new ColumnName(o.alias(), o.column(),
+                    o.aggregate() == Aggregate.COUNT_ROWS));
+            ComboBox<Aggregate> agg = aggregateChoice(o.aggregate());
             CheckBox desc = new CheckBox("DESC");
             desc.setSelected(o.descending());
             Runnable save = () -> {
-                if (updating || column.getValue() == null) {
+                ColumnName selected = column.getValue();
+                if (updating || selected == null) {
                     return;
                 }
-                String[] ac = column.getValue().split("\\.", 2);
                 List<Order> next = new ArrayList<>(model.orderBy());
-                next.set(index, new Order(ac[0], ac[1], agg.getValue(), desc.isSelected()));
+                if (selected.countRows()) {
+                    next.set(index, new Order(o.alias(), o.column(), Aggregate.COUNT_ROWS, desc.isSelected()));
+                } else {
+                    Aggregate aggregate = agg.getValue() == Aggregate.COUNT_ROWS ? Aggregate.COUNT : agg.getValue();
+                    next.set(index, new Order(selected.alias(), selected.column(), aggregate, desc.isSelected()));
+                }
                 setModel(model.withOrderBy(next));
             };
             column.valueProperty().addListener((x, a, b) -> save.run());
@@ -696,56 +702,87 @@ public final class QueryBuilderView extends BorderPane {
     }
 
     private void addOrder() {
-        Optional<String> first = model.columns().stream().filter(c -> !c.column().equals("*"))
-                .map(c -> c.alias() + "." + c.column()).findFirst().or(this::firstColumn);
+        Optional<ColumnName> first = model.columns().stream().filter(c -> c.aggregate() != Aggregate.COUNT_ROWS)
+                .map(c -> new ColumnName(c.alias(), c.column())).findFirst().or(this::firstColumn);
         if (first.isEmpty()) {
             return;
         }
-        String[] ac = first.get().split("\\.", 2);
+        ColumnName selected = first.get();
         List<Order> next = new ArrayList<>(model.orderBy());
-        next.add(new Order(ac[0], ac[1], Aggregate.NONE, false));
+        next.add(new Order(selected.alias(), selected.column(), Aggregate.NONE, false));
         setModel(model.withOrderBy(next));
     }
 
-    private Optional<String> firstColumn() {
+    private record ColumnName(String alias, String column, boolean countRows) {
+        ColumnName(String alias, String column) {
+            this(alias, column, false);
+        }
+    }
+
+    private Optional<ColumnName> firstColumn() {
         for (Table t : model.tables()) {
             if (!t.columnNames().isEmpty()) {
-                return Optional.of(t.alias() + "." + t.columnNames().getFirst());
+                return Optional.of(new ColumnName(t.alias(), t.columnNames().getFirst()));
             }
         }
         return Optional.empty();
     }
 
-    /** Un elenco di tutte le colonne del disegno, {@code alias.colonna}. */
-    private ComboBox<String> columnChoice(String selected) {
-        List<String> all = new ArrayList<>();
+    /** Un elenco di tutte le colonne del disegno. Il testo mostrato non determina alias e colonna. */
+    private ComboBox<ColumnName> columnChoice(ColumnName selected) {
+        List<ColumnName> all = new ArrayList<>();
         for (Table t : model.tables()) {
             for (String c : t.columnNames()) {
-                all.add(t.alias() + "." + c);
+                all.add(new ColumnName(t.alias(), c));
             }
         }
         if (!all.contains(selected)) {
             all.add(selected);
         }
-        ComboBox<String> box = new ComboBox<>(FXCollections.observableArrayList(all));
+        ComboBox<ColumnName> box = new ComboBox<>(FXCollections.observableArrayList(all));
+        box.setConverter(new StringConverter<>() {
+            @Override
+            public String toString(ColumnName name) {
+                if (name == null) {
+                    return "";
+                }
+                if (name.countRows()) {
+                    return "*";
+                }
+                if (name.alias().contains(".") || name.column().contains(".")) {
+                    return dialect.quote(name.alias()) + "." + dialect.quote(name.column());
+                }
+                return name.alias() + "." + name.column();
+            }
+
+            @Override
+            public ColumnName fromString(String text) {
+                return null;
+            }
+        });
         box.setValue(selected);
         box.setPrefWidth(180);
         return box;
     }
 
-    private static StringConverter<Aggregate> aggregateConverter() {
-        return new StringConverter<>() {
+    private static ComboBox<Aggregate> aggregateChoice(Aggregate selected) {
+        ComboBox<Aggregate> box = new ComboBox<>(FXCollections.observableArrayList(Aggregate.values()));
+        box.getItems().remove(Aggregate.COUNT_ROWS);
+        box.setDisable(selected == Aggregate.COUNT_ROWS);
+        box.setConverter(new StringConverter<>() {
             @Override
             public String toString(Aggregate a) {
                 return a == null || a == Aggregate.NONE ? "—" : a == Aggregate.COUNT_DISTINCT ? "COUNT DISTINCT"
-                        : a.name();
+                        : a == Aggregate.COUNT_ROWS ? Aggregate.COUNT.name() : a.name();
             }
 
             @Override
             public Aggregate fromString(String s) {
                 return null;
             }
-        };
+        });
+        box.setValue(selected);
+        return box;
     }
 
     private static Button small(String text, Runnable action) {
@@ -794,21 +831,32 @@ public final class QueryBuilderView extends BorderPane {
             return CompletableFuture.completedFuture(false);
         }
         QueryModel parsed = r.model().get();
+        List<MetaNode> catalog = List.copyOf(allTables);
+        if (parsed.tables().stream().allMatch(t -> catalogTable(t, catalog, null, flavor).isPresent())) {
+            return load(text, parsed, catalog, null);
+        }
+        // Un nome che sta in più schemi: lo decide lo schema in cui la connessione cerca adesso.
+        CompletableFuture<Boolean> done = new CompletableFuture<>();
+        Fx.on(metadata().thenCompose(md -> md.read((connection, plugin) -> plugin.currentSchema(connection))),
+                current -> load(text, parsed, catalog, current.orElse(null)).thenAccept(done::complete),
+                e -> load(text, parsed, catalog, null).thenAccept(done::complete));
+        return done;
+    }
+
+    private CompletableFuture<Boolean> load(String text, QueryModel parsed, List<MetaNode> catalog, String current) {
+        List<MetaNode> nodes = new ArrayList<>();
         for (Table t : parsed.tables()) {
-            if (catalogName(t).isEmpty()) {
-                unsupported(text, QueryParser.Problem.OTHER, t.name());
+            Optional<MetaNode> node = catalogTable(t, catalog, current, flavor);
+            if (node.isEmpty()) {
+                unsupported(text, QueryParser.Problem.AMBIGUOUS_TABLE, t.name());
                 return CompletableFuture.completedFuture(false);
             }
+            nodes.add(node.get());
         }
         clear();
         List<CompletableFuture<TableInfo>> reads = new ArrayList<>();
-        for (Table t : parsed.tables()) {
-            String name = catalogName(t).orElseThrow();
-            MetaNode node = new MetaNode(MetaKind.TABLE, name, null, t.schema(), null, null, "", false);
-            Optional<MetaNode> known = allTables.stream().filter(n -> n.name().equals(name) && inSchema(n, t))
-                    .findFirst();
-            MetaNode use = known.orElse(node);
-            reads.add(metadata().thenCompose(md -> md.tableInfo(use)));
+        for (MetaNode node : nodes) {
+            reads.add(metadata().thenCompose(md -> md.tableInfo(node)));
         }
         CompletableFuture<Boolean> done = new CompletableFuture<>();
         Fx.on(CompletableFuture.allOf(reads.toArray(CompletableFuture<?>[]::new)), x -> {
@@ -817,7 +865,7 @@ public final class QueryBuilderView extends BorderPane {
                 Table t = parsed.tables().get(i);
                 TableInfo info = reads.get(i).join();
                 infos.put(t.alias(), info);
-                Table filled = new Table(t.alias(), t.schema(), catalogName(t).orElse(t.name()),
+                Table filled = new Table(t.alias(), t.schema(), nodes.get(i).name(),
                         info.columns().stream().map(c -> c.name()).toList());
                 m = m.replaceTable(filled);
                 boxes.put(t.alias(), new TableBox(filled, new Point2D(20 + (i % 4) * (NODE_WIDTH + 50),
@@ -853,10 +901,36 @@ public final class QueryBuilderView extends BorderPane {
                 + (detail.isBlank() ? "" : " («" + detail + "»)"));
     }
 
-    /** Il nome della tabella nel catalogo; vuoto se più tabelle differiscono solo per le maiuscole. */
-    private Optional<String> catalogName(Table t) {
-        return CatalogNames.match(t.name(), allTables.stream().filter(n -> inSchema(n, t)).map(MetaNode::name)
-                .toList(), flavor);
+    /**
+     * La tabella del catalogo che la query legge.
+     *
+     * @param current lo schema (o il database) in cui la connessione cerca i nomi scritti senza, o {@code null}
+     * @return la tabella; quella scritta nella query se il catalogo non ce l'ha; vuoto se ce n'è più d'una e non
+     *     si sa quale legge il server
+     */
+    static Optional<MetaNode> catalogTable(Table t, List<MetaNode> catalog, String current, SqlFlavor flavor) {
+        List<MetaNode> same = catalog.stream().filter(n -> n.name().equalsIgnoreCase(t.name()) && inSchema(n, t))
+                .toList();
+        if (same.isEmpty()) {
+            return Optional.of(new MetaNode(MetaKind.TABLE, t.name(), null, t.schema(), null, null, "", false));
+        }
+        List<MetaNode> here = t.schema() != null || current == null ? List.of()
+                : same.stream().filter(n -> current.equals(place(n))).toList();
+        List<MetaNode> candidates = here.isEmpty() ? same : here;
+        Optional<String> name = CatalogNames.match(t.name(), candidates.stream().map(MetaNode::name).toList(), flavor);
+        // Qui solo con altre maiuscole e altrove proprio così: il server può leggere l'una o l'altra.
+        if (name.isEmpty() || !name.get().equals(t.name())
+                && same.stream().anyMatch(n -> n.name().equals(t.name()))) {
+            return Optional.empty();
+        }
+        List<MetaNode> found = candidates.stream().filter(n -> n.name().equals(name.get())).toList();
+        return found.stream().map(QueryBuilderView::place).distinct().count() > 1 ? Optional.empty()
+                : Optional.of(found.getFirst());
+    }
+
+    /** Dove sta la tabella: lo schema, o il database per i motori senza schemi. */
+    private static String place(MetaNode node) {
+        return Objects.toString(node.schema() == null ? node.catalog() : node.schema(), "");
     }
 
     private static boolean inSchema(MetaNode node, Table t) {
@@ -874,8 +948,10 @@ public final class QueryBuilderView extends BorderPane {
             case HAVING -> I18n.t("builder.problem.having");
             case EXPRESSION -> I18n.t("builder.problem.expression");
             case AMBIGUOUS_COLUMN -> I18n.t("builder.problem.ambiguous");
+            case AMBIGUOUS_TABLE -> I18n.t("builder.problem.ambiguousTable");
             case UNKNOWN_TABLE -> I18n.t("builder.problem.unknownTable");
             case JOIN_CONDITION -> I18n.t("builder.problem.join");
+            case CROSS_JOIN -> I18n.t("builder.problem.crossJoin");
             case GROUP_BY -> I18n.t("builder.problem.groupBy");
             case LIMIT -> I18n.t("builder.problem.limit");
             case OTHER -> I18n.t("builder.problem.other");

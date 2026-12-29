@@ -621,11 +621,9 @@ public final class GridFeatures {
 
     // --------------------------------------------------------- annulla e ripeti
 
-    void changed(ResultsView.EditState before, ResultsView.EditState after) {
-        if (!before.sameAs(after)) {
-            history.record(before);
-            updateUndoButtons();
-        }
+    void recordChange(ResultsView.EditState before) {
+        history.record(before);
+        updateUndoButtons();
     }
 
     void changesCleared() {
@@ -770,7 +768,10 @@ public final class GridFeatures {
         }
         boolean numeric = cells.stream().map(ResultsView.CellEdit::column).distinct()
                 .allMatch(c -> GridValues.isNumericType(view.columns().get(c).jdbcType()));
-        BulkEditDialog.show(cells.size(), numeric, edit -> plan(cells, edit).stream()
+        String defaultProblem = cells.stream().anyMatch(c ->
+                view.defaultUpdateBlocked(c.row(), c.column(), DataEditor.DEFAULT_MARKER))
+                        ? ResultsView.defaultUpdateProblem() : null;
+        BulkEditDialog.show(cells.size(), numeric, defaultProblem, edit -> plan(cells, edit).stream()
                 .limit(BulkEditDialog.PREVIEW_ROWS)
                 .map(c -> new BulkEditDialog.Preview(view.columns().get(c.column()).label(),
                         shown(view.shownValue(c.row(), c.column())), c.text() == null ? "[NULL]" : c.text().toString()))
@@ -785,7 +786,9 @@ public final class GridFeatures {
      */
     public int bulkEdit(BulkEdit edit) {
         edit.validate();
-        return view.applyEdits(plan(editableSelection(), edit));
+        int changed = view.applyEdits(plan(editableSelection(), edit));
+        view.refilter();
+        return changed;
     }
 
     private static String shown(Object v) {
@@ -953,7 +956,9 @@ public final class GridFeatures {
                 edits.add(new ResultsView.CellEdit(row, m.column(), query.replace(view.shownValue(row, m.column()),
                         replacement)));
             }
-            return view.applyEdits(edits);
+            int changed = view.applyEdits(edits);
+            view.refilter();
+            return changed;
         }
 
         @Override

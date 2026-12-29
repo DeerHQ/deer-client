@@ -1,14 +1,21 @@
 package deer.client.driver.duckdb;
 
+import java.sql.ResultSet;
+import java.sql.SQLException;
+import java.sql.Timestamp;
 import java.sql.Types;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.time.OffsetDateTime;
+import java.time.ZoneId;
 import java.time.ZoneOffset;
 import java.time.temporal.ChronoUnit;
 import java.time.temporal.Temporal;
+import java.util.Calendar;
+import java.util.List;
 import java.util.Locale;
+import java.util.TimeZone;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -57,6 +64,24 @@ final class DuckDbTemporal {
             }
             case null, default -> null;
         };
+    }
+
+    /**
+     * L'istante nel fuso del computer. Del valore del driver è giusta l'ora locale ma non sempre lo scostamento,
+     * nelle ore vicine a un cambio d'ora: quello lo dice il fuso. Se l'ora locale c'è due volte lo dice invece la
+     * lettura con il calendario UTC, dove è una sola.
+     */
+    static OffsetDateTime exactInstant(ResultSet rs, int column, OffsetDateTime value) throws SQLException {
+        ZoneId zone = ZoneId.systemDefault();
+        LocalDateTime local = value.toLocalDateTime();
+        List<ZoneOffset> offsets = zone.getRules().getValidOffsets(local);
+        if (offsets.size() == 1) {
+            return value.getOffset().equals(offsets.getFirst()) ? value : local.atOffset(offsets.getFirst());
+        }
+        Timestamp utc = rs.getTimestamp(column, Calendar.getInstance(TimeZone.getTimeZone(ZoneOffset.UTC)));
+        OffsetDateTime exact = utc.toLocalDateTime().atOffset(ZoneOffset.UTC).atZoneSameInstant(zone)
+                .toOffsetDateTime();
+        return exact.toLocalDateTime().equals(local) ? exact : value;
     }
 
     private static String timestamp(LocalDateTime t) {

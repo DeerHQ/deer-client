@@ -49,17 +49,26 @@ final class PostgresPlanReader {
             if (plan == null) {
                 throw new ExplainedSQLException(Explanation.of(PgProblem.NO_PLAN));
             }
-            return step(plan);
+            return step(plan, -1);
         } catch (com.fasterxml.jackson.core.JsonProcessingException e) {
             throw new ExplainedSQLException(Explanation.of(PgProblem.UNREADABLE_PLAN, e.getOriginalMessage()), e);
         }
     }
 
-    private static PlanStep step(JsonNode n) {
+    private static PlanStep step(JsonNode n, double gatheredRows) {
         String type = text(n, "Node Type");
+        double loops = n.path("Actual Loops").asDouble(1);
+        double actualRows = n.path("Actual Rows").asDouble(-1);
+        if (gatheredRows >= 0 && loops > 1 && n.path("Parallel Aware").asBoolean()) {
+            // Il passo riporta una media arrotondata per processo. Gather conta tutte le righe che riceve.
+            actualRows = gatheredRows / loops;
+        }
+        double rowsForChild = ("Gather".equals(type) || "Gather Merge".equals(type))
+                && loops == 1 && text(n, "Filter").isEmpty() ? actualRows : -1;
         List<PlanStep> children = new ArrayList<>();
         for (JsonNode c : n.path("Plans")) {
-            children.add(step(c));
+            // Il conteggio viene solo dal ramo principale, non dai sottopiani.
+            children.add(step(c, "Outer".equals(text(c, "Parent Relationship")) ? rowsForChild : -1));
         }
         String table = text(n, "Relation Name");
         PlanStep.Kind kind = switch (type) {
@@ -87,10 +96,8 @@ final class PostgresPlanReader {
         String filter = text(n, "Filter");
         return new PlanStep(kind, type, text(n, "Schema"), table, text(n, "Alias"), text(n, "Index Name"), filter,
                 predicates(filter), joinText, predicates(joinText), keys, n.path("Total Cost").asDouble(-1),
-                n.path("Plan Rows").asDouble(-1), n.path("Actual Rows").asDouble(-1),
-                n.path("Actual Loops").asDouble(1), n.path("Rows Removed by Filter").asDouble(-1),
-                n.has("Actual Total Time") ? n.path("Actual Total Time").asDouble() * n.path("Actual Loops")
-                        .asDouble(1) : -1,
+                n.path("Plan Rows").asDouble(-1), actualRows, loops, n.path("Rows Removed by Filter").asDouble(-1),
+                n.has("Actual Total Time") ? n.path("Actual Total Time").asDouble() * loops : -1,
                 disk, kilobytes, children);
     }
 

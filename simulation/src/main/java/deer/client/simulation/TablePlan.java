@@ -175,7 +175,7 @@ final class TablePlan {
             for (ForeignKeyDef fk : trees) {
                 tree(row, rows, fk, columns);
             }
-            if (fresh(row, unique, seen)) {
+            if (fresh(row, unique, seen, columns)) {
                 rows.add(row);
             }
         }
@@ -193,7 +193,7 @@ final class TablePlan {
                 : new ColumnDef(c.name(), c.typeName(), c.jdbcType(), c.size(), c.scale(), false, c.defaultValue(),
                         c.autoIncrement(), c.comment(), c.ordinal(), c.generated(), c.generation())).toList();
         return new TableInfo(t.table(), columns, t.primaryKey(), t.foreignKeys(), t.indexes(), t.comment(),
-                t.binaryTextOrder());
+                t.binaryTextOrder(), t.primaryKeyName());
     }
 
     /** Le colonne uniche insieme: la chiave primaria e gli indici unici, in minuscolo. */
@@ -274,9 +274,11 @@ final class TablePlan {
             List<Object> parent = l.parents().get((at + k) % l.parents().size());
             boolean agrees = true;
             for (int c = 0; c < cols.size(); c++) {
-                Object there = row.get(cols.get(c));
-                agrees &= there == null || RowsValidator.canonical(there).equals(RowsValidator.canonical(parent
-                        .get(c)));
+                String col = cols.get(c);
+                Object there = row.get(col);
+                int type = columns.get(col).jdbcType();
+                agrees &= there == null || RowsValidator.canonical(type, there)
+                        .equals(RowsValidator.canonical(type, parent.get(c)));
             }
             if (agrees) {
                 for (int c = 0; c < cols.size(); c++) {
@@ -308,12 +310,14 @@ final class TablePlan {
     }
 
     /** Vero se la riga non ripete un insieme unico già assegnato per intero; in quel caso lo segna. */
-    private static boolean fresh(Map<String, Object> row, List<List<String>> unique, List<Set<List<String>>> seen) {
+    private static boolean fresh(Map<String, Object> row, List<List<String>> unique, List<Set<List<String>>> seen,
+            Map<String, ColumnDef> columns) {
         List<List<String>> tuples = new ArrayList<>();
         for (int u = 0; u < unique.size(); u++) {
             List<String> tuple = null;
             if (unique.get(u).stream().allMatch(c -> row.get(c) != null)) {
-                tuple = unique.get(u).stream().map(c -> RowsValidator.canonical(row.get(c))).toList();
+                tuple = unique.get(u).stream().map(c -> RowsValidator.canonical(columns.get(c).jdbcType(),
+                        row.get(c))).toList();
                 if (seen.get(u).contains(tuple)) {
                     return false;
                 }
@@ -411,14 +415,16 @@ final class TablePlan {
             assigned.get(i).forEach((name, value) -> row.set(name, JSON.valueToTree(value)));
             merged.add(row);
         }
-        uniqueSets(info).forEach(set -> distinct(merged, set));
+        Map<String, ColumnDef> columns = new LinkedHashMap<>();
+        info.columns().forEach(c -> columns.put(lower(c.name()), c));
+        uniqueSets(info).forEach(set -> distinct(merged, set, columns));
         ObjectNode root = JSON.createObjectNode();
         ArrayNode rows = root.putObject("tables").putArray(label);
         merged.forEach(rows::add);
         return root;
     }
 
-    private void distinct(List<ObjectNode> rows, List<String> set) {
+    private void distinct(List<ObjectNode> rows, List<String> set, Map<String, ColumnDef> columns) {
         Optional<ColumnDef> text = invented.stream().filter(c -> set.contains(lower(c.name()))
                 && SimulationPrompt.textual(c)).reduce((a, b) -> b);
         if (text.isEmpty()) {
@@ -431,17 +437,19 @@ final class TablePlan {
             if (value == null || !value.isTextual()) {
                 continue;
             }
-            for (int n = 2; !seen.add(tuple(row, set)) && n <= rows.size() + 1; n++) {
+            for (int n = 2; !seen.add(tuple(row, set, columns)) && n <= rows.size() + 1; n++) {
                 row.put(column, numbered(value.asText(), n, text.get().size()));
             }
         }
     }
 
-    private static List<String> tuple(ObjectNode row, List<String> set) {
+    private static List<String> tuple(ObjectNode row, List<String> set, Map<String, ColumnDef> columns) {
         List<String> out = new ArrayList<>();
         row.properties().forEach(f -> {
-            if (set.contains(lower(f.getKey()))) {
-                out.add(lower(f.getKey()) + "=" + RowsValidator.canonical(f.getValue().asText()));
+            String name = lower(f.getKey());
+            ColumnDef column = columns.get(name);
+            if (column != null && set.contains(name)) {
+                out.add(name + "=" + RowsValidator.canonical(column.jdbcType(), f.getValue().asText()));
             }
         });
         out.sort(null);

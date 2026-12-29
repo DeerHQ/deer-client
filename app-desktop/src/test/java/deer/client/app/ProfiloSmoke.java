@@ -328,6 +328,8 @@ final class ProfiloSmoke {
                 store.save(new ConnectionProfile("archivio", "Archivio (PostgreSQL)", "postgresql", "localhost",
                         5432, "archivio", "ada", "", Map.of(), Environment.DEV, "", false, true, true));
                 addSnippet(b, "fisso", "SELECT count(*) FROM ordini");
+                Files.writeString(b.config().resolve("execution.json"), "{\"selectLimit\":567}");
+                Files.writeString(b.config().resolve("scrittura.json"), "{\"vim\":true}");
                 ProfileTransfer.export(b, EnumSet.allOf(ProfileCategory.class), file, passB.toCharArray(),
                         MasterPasswordCrypto.DEFAULT_ITERATIONS);
             } catch (Exception e) {
@@ -371,6 +373,11 @@ final class ProfiloSmoke {
             System.out.println("SMOKE profilo importato: " + status.replace('\n', ' '));
             check(app.connections().byId("archivio").isPresent(), "la connessione di B non è arrivata");
             check(app.templates().find("fisso").isPresent(), "lo snippet di B non è arrivato");
+            // Le usa subito, o «OK» nelle preferenze riscriverebbe quelle di prima.
+            Path config = app.platform().directories().config();
+            check(deer.client.app.sqleditor.ExecutionPreferences.load(config).selectLimit() == 567,
+                    "il limite proposto di B non è in uso");
+            check(deer.client.app.sqleditor.WritingPreferences.load(config).vim(), "Vim di B non è in uso");
             check(status.contains("Archivio"), "non dice che la connessione nuova chiede la password");
             shot("importato");
         }));

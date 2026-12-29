@@ -18,6 +18,7 @@ import java.sql.Timestamp;
 import java.sql.Types;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
+import java.time.OffsetDateTime;
 import java.time.temporal.Temporal;
 import java.util.BitSet;
 import java.util.HexFormat;
@@ -27,8 +28,8 @@ import java.util.regex.Pattern;
 
 /**
  * Converte i valori JDBC in oggetti sicuri da tenere in memoria e da
- * mostrare. I LOB si leggono solo fino a un limite: una cella non porta mai
- * in memoria un file intero. Chi sa rileggere una riga può non leggerli
+ * mostrare. Una cella tiene in memoria solo un'anteprima del LOB. Chi sa
+ * rileggere una riga può non leggerli
  * affatto finché non servono ({@link Lob}).
  */
 public final class ValueFormatter {
@@ -125,6 +126,22 @@ public final class ValueFormatter {
      */
     static Object read(ResultSet rs, int column, int jdbcType, boolean lazyLobs, BitSet noLocalTime,
             DatabasePlugin plugin, boolean whole) throws SQLException {
+        return read(rs, column, jdbcType, lazyLobs, noLocalTime, plugin, whole, false);
+    }
+
+    /** Legge per la griglia e per il controllo prima di «Salva», conservando l'impronta dei testi tagliati. */
+    static Object readRowValue(ResultSet rs, int column, int jdbcType, boolean lazyLobs, DatabasePlugin plugin)
+            throws SQLException {
+        return read(rs, column, jdbcType, lazyLobs, null, plugin, false, true);
+    }
+
+    private static Object read(ResultSet rs, int column, int jdbcType, boolean lazyLobs, BitSet noLocalTime,
+            DatabasePlugin plugin, boolean whole, boolean fingerprintText) throws SQLException {
+        if (plugin != null && ServerTemporal.isTemporal(jdbcType)
+                && plugin.readSpecialTemporal(rs, column, jdbcType) instanceof String exact) {
+            // Il driver può segnalare wasNull anche dopo aver restituito il testo di una data zero.
+            return normalize(exact, whole);
+        }
         boolean serverText = plugin != null && plugin.exactTemporalText();
         if (lazyLobs && (jdbcType == Types.BLOB || jdbcType == Types.CLOB || jdbcType == Types.NCLOB)) {
             Object lazy = lazy(rs, column, jdbcType == Types.BLOB);
@@ -132,12 +149,15 @@ public final class ValueFormatter {
                 return lazy;
             }
         }
+        if (jdbcType == Types.CLOB || jdbcType == Types.NCLOB) {
+            Clob value = rs.getClob(column);
+            return rs.wasNull() ? null : clob(value, whole, fingerprintText);
+        }
         Object value = switch (jdbcType) {
             case Types.BLOB, Types.BINARY, Types.VARBINARY, Types.LONGVARBINARY -> binary(rs, column);
-            case Types.CLOB, Types.NCLOB -> clob(rs.getClob(column), whole);
             case Types.SQLXML -> {
                 SQLXML xml = rs.getSQLXML(column);
-                yield xml == null ? null : truncate(xml.getString(), whole);
+                yield xml == null ? null : xml.getString();
             }
             case Types.DATE, Types.TIME, Types.TIMESTAMP, Types.TIMESTAMP_WITH_TIMEZONE, Types.TIME_WITH_TIMEZONE -> {
                 if (plugin != null && plugin.temporalsBeyondNanos() && jdbcType != Types.DATE) {
@@ -172,6 +192,9 @@ public final class ValueFormatter {
                 if (o instanceof Timestamp ts) {
                     yield timestamp(rs, column, ts, noLocalTime, plugin);
                 }
+                if (plugin != null && o instanceof OffsetDateTime t) {
+                    o = plugin.exactInstant(rs, column, t);
+                }
                 String special = plugin != null && o instanceof Temporal t ? plugin.serverTemporal(t) : null;
                 if (special != null) {
                     yield special;
@@ -180,11 +203,16 @@ public final class ValueFormatter {
                         && !o.getClass().getName().startsWith("java.")) {
                     yield ServerTemporal.instant(rs, column);
                 }
-                yield o == null ? null : o.toString();
+                // SQLite può tenere un binario anche in una colonna di date.
+                yield o == null || o instanceof byte[] ? o : o.toString();
             }
             default -> {
-                Object o = rs.getObject(column);
-                if (o instanceof Map<?, ?> || o != null && plugin != null && plugin.readsAsText(o)) {
+                Object o = plugin == null ? rs.getObject(column) : plugin.readObject(rs, column);
+                String composed = o != null && plugin != null ? plugin.composedText(o) : null;
+                if (composed != null) {
+                    yield composed;
+                }
+                if (o instanceof Map<?, ?> || o != null && plugin != null && plugin.readsAsText(rs, column, o)) {
                     // Un tipo che il driver scompone, come hstore: quello di Java il server non lo rilegge.
                     yield rs.getString(column);
                 }
@@ -199,7 +227,13 @@ public final class ValueFormatter {
         if (rs.wasNull()) {
             return null;
         }
-        return normalize(value, whole);
+        if (value instanceof Array array && plugin != null) {
+            String text = plugin.arrayText(rs, column, array);
+            if (text != null) {
+                return text;
+            }
+        }
+        return normalize(value, whole, fingerprintText);
     }
 
     /**
@@ -310,19 +344,23 @@ public final class ValueFormatter {
     }
 
     private static Object normalize(Object value, boolean whole) throws SQLException {
+        return normalize(value, whole, false);
+    }
+
+    private static Object normalize(Object value, boolean whole, boolean fingerprintText) throws SQLException {
         return switch (value) {
             case null -> null;
-            case String s -> truncate(s, whole);
+            case String s -> truncate(s, whole, fingerprintText);
             case Number n -> n;
             case Boolean b -> b;
             // Un BLOB già letto da blob(): resta binario, non diventa il suo testo esadecimale.
             case Binary b -> b;
             case byte[] bytes -> new Binary(java.util.Arrays.copyOf(bytes, Math.min(bytes.length, LOB_PREVIEW)),
                     bytes.length);
-            case Clob c -> clob(c, whole);
+            case Clob c -> clob(c, whole, fingerprintText);
             case Blob b -> blob(b);
             case Array a -> array(a, whole);
-            default -> truncate(value.toString(), whole);
+            default -> truncate(value.toString(), whole, fingerprintText);
         };
     }
 
@@ -452,7 +490,7 @@ public final class ValueFormatter {
         if (length > LOB_INLINE) {
             return new Lob(binary, length);
         }
-        return binary ? blob(blob) : clob(clob, false);
+        return binary ? blob(blob) : clob(clob, false, false);
     }
 
     /** Vero se {@link #read} legge un valore di questo tipo JDBC come binario. */
@@ -520,7 +558,7 @@ public final class ValueFormatter {
         return new Binary(blob.getBytes(1, (int) Math.min(length, LOB_PREVIEW)), length);
     }
 
-    private static String clob(Clob clob, boolean whole) throws SQLException {
+    private static String clob(Clob clob, boolean whole, boolean fingerprintText) throws SQLException {
         if (clob == null) {
             return null;
         }
@@ -544,13 +582,24 @@ public final class ValueFormatter {
                 read += n;
             }
             String text = new String(buffer, 0, read);
-            return clob.length() > LOB_PREVIEW ? text + "…" : text;
+            if (clob.length() <= LOB_PREVIEW) {
+                return text;
+            }
+            return fingerprintText ? TextFingerprints.preview(text, reader) : text + "…";
         } catch (IOException e) {
             throw new ExplainedSQLException(Explanation.of(EngineProblem.CLOB_UNREADABLE), e);
         }
     }
 
-    private static String truncate(String s, boolean whole) {
-        return !whole && s != null && s.length() > LOB_PREVIEW ? s.substring(0, LOB_PREVIEW) + "…" : s;
+    /** Mostra la chiave con la stessa impronta delle altre celle, conservandola intera per la paginazione. */
+    static String rowPreview(String text) {
+        return truncate(text, false, true);
+    }
+
+    private static String truncate(String s, boolean whole, boolean fingerprintText) {
+        if (whole || s == null || s.length() <= LOB_PREVIEW) {
+            return s;
+        }
+        return fingerprintText ? TextFingerprints.preview(s) : s.substring(0, LOB_PREVIEW) + "…";
     }
 }

@@ -21,9 +21,13 @@ record FormerNames(Map<String, String> names) {
         return then(wanted.columns(), wanted.columns().stream().map(ColumnSpec::name).toList());
     }
 
-    /** I nomi dopo uno script fermato a metà, che da {@code before} ha portato la tabella solo fino a {@code now}. */
-    FormerNames stopped(TableSpec before, TableSpec wanted, TableSpec now) {
-        return then(wanted.columns(), TableDiff.remaining(before, wanted, now).columns().stream()
+    /**
+     * I nomi dopo uno script fermato a metà, che da {@code before} ha portato la tabella solo fino a {@code now}.
+     *
+     * @param progress dove sono arrivate le colonne, {@code null} se non si sa
+     */
+    FormerNames stopped(TableSpec before, TableSpec wanted, TableSpec now, TableDiff.Progress progress) {
+        return then(wanted.columns(), TableDiff.remaining(before, wanted, now, progress).columns().stream()
                 .map(ColumnSpec::originalName).toList());
     }
 

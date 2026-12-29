@@ -16,6 +16,7 @@ public enum EngineProblem implements Explanation.Code {
     CONNECTION_CLOSED("La connessione è chiusa"),
     ADMIN_INTERRUPTED("Interrotto: {0} istruzioni su {1} eseguite."),
     ADMIN_FAILED("Istruzione {0} di {1} non riuscita: {2}\n{3}"),
+    BATCH_COUNT_UNSUPPORTED("GO con conteggio richiede sqlcmd o SSMS. Lo script è stato fermato prima dell'esecuzione."),
     NO_DRIVER("Nessun driver per «{0}»"),
     COMMAND_NOT_APPROVED(
             "Il comando della connessione «{0}» non è stato approvato: aprila dall'applicazione, che lo mostra e "
@@ -55,8 +56,8 @@ public enum EngineProblem implements Explanation.Code {
     SCHEMA_NOT_RESTORED("La connessione è stata riaperta, ma lo schema scelto non si è potuto ripristinare: "
             + "la sessione è in quello predefinito. L'istruzione non è stata eseguita: scegli di nuovo lo schema."),
     LOST_WRITE(
-            "La connessione è caduta durante l'istruzione ed è stata riaperta. L'istruzione modifica dati e non è "
-            + "stata eseguita di nuovo: controlla se è arrivata al database prima di ripeterla. ({0})"),
+            "La connessione è caduta durante l'istruzione. L'esito è incerto e l'istruzione non è stata eseguita "
+            + "di nuovo. Controlla i dati prima di ripeterla. ({0})"),
     COMMIT_ROLLED_BACK(
             "Il server ha annullato la transazione invece di confermarla, perché una sua istruzione era fallita: "
             + "le modifiche non ci sono. Correggi l'istruzione e ripetile."),
@@ -82,6 +83,10 @@ public enum EngineProblem implements Explanation.Code {
     NO_PLAN_ROWS("Il piano di esecuzione non ha restituito righe"),
     APPLY_COUNT(
             "La modifica n. {0} ha toccato {1} righe invece di una. Verifica i dati prima di riprovare. SQL {2}"),
+    ROW_CHANGED("La riga con {0} è cambiata da quando è stata letta: «{1}» era {2}, ora è {3}"),
+    ROW_REPLACED("La riga con {0} non c'è più: la sua chiave ora trova un'altra riga"),
+    SOURCE_CHANGED("«{0}» o i suoi oggetti associati sono cambiati dopo l'anteprima. Chiudi l'anteprima e riprova."),
+    SOURCE_NOT_RECREATED("Non è stato possibile ricreare tutti gli oggetti associati a «{0}»."),
     MAYBE_CHANGED("{0} (la riga è stata cambiata o cancellata da altri?)"),
     NOT_EXPORTABLE("L'istruzione non restituisce righe da esportare"),
     EXPORT_CANCELLED("Esportazione annullata"),
@@ -115,6 +120,7 @@ public enum EngineProblem implements Explanation.Code {
     SIDE_LEFT("sinistra"),
     SIDE_RIGHT("destra"),
     NOTHING_CHANGES("La modifica non cambia nessuna colonna"),
+    DEFAULT_IN_UPDATE_UNSUPPORTED("Questo database non permette di impostare DEFAULT su righe esistenti"),
     NO_COLUMN_IN("La colonna «{0}» non esiste in «{1}»"),
     NO_COLUMN_IN_TABLE("La colonna «{0}» non esiste nella tabella «{1}»"),
     NO_ROW_IDENTITY(

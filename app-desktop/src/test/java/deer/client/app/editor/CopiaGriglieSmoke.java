@@ -9,6 +9,7 @@ import deer.client.db.ExecutionResult;
 import deer.client.db.MetaKind;
 import deer.client.db.MetaNode;
 import deer.client.engine.ExecutionOptions;
+import deer.client.engine.RowChange;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
@@ -30,6 +31,8 @@ import javafx.scene.control.ButtonType;
 import javafx.scene.control.DialogPane;
 import javafx.scene.control.Tab;
 import javafx.scene.control.TabPane;
+import javafx.scene.input.Clipboard;
+import javafx.scene.input.ClipboardContent;
 import javafx.scene.input.KeyCode;
 import javafx.scene.input.KeyEvent;
 import javafx.stage.Stage;
@@ -56,20 +59,23 @@ public final class CopiaGriglieSmoke {
     private final BiConsumer<MetaNode, ObjectEditorTab.Page> openObject;
     private final Consumer<String> runInEditor;
     private final ConnectionProfile profile;
+    private final BooleanSupplier closeWindow;
     private final Consumer<Boolean> finish;
     private final List<String> failures = new ArrayList<>();
     private final List<String> dialogs = new ArrayList<>();
     private final Set<DialogPane> answered = Collections.newSetFromMap(new WeakHashMap<>());
     private final Timeline answers = new Timeline(new KeyFrame(Duration.millis(100), e -> answer()));
     private List<List<String>> expected;
+    private boolean cancel;
 
     public CopiaGriglieSmoke(Stage stage, AppContext app, BiConsumer<MetaNode, ObjectEditorTab.Page> openObject,
-            Consumer<String> runInEditor, ConnectionProfile profile, Consumer<Boolean> finish) {
+            Consumer<String> runInEditor, ConnectionProfile profile, BooleanSupplier closeWindow, Consumer<Boolean> finish) {
         this.stage = stage;
         this.app = app;
         this.openObject = openObject;
         this.runInEditor = runInEditor;
         this.profile = profile;
+        this.closeWindow = closeWindow;
         this.finish = finish;
     }
 
@@ -113,8 +119,69 @@ public final class CopiaGriglieSmoke {
         sql("SELECT num, libelle, localite FROM rubrica ORDER BY num", r -> {
             check(r.equals(List.of(List.of("41", "adresse", "code"), List.of("42", "B4", "Rue Bleue"),
                     List.of("43", "D6", "Place Verte"))), "rubrica: " + r);
-            end();
+            firstRowLikeNames();
         });
+    }
+
+    /** Una prima riga di dati che somiglia al nome di una colonna: si chiede, e come dati arriva tutta. */
+    private void firstRowLikeNames() {
+        ResultsView view = find(((ObjectEditorTab) chosen()).getContent());
+        ClipboardContent content = new ClipboardContent();
+        content.putString("num\tRoma\n61\tTorino");
+        Clipboard.getSystemClipboard().setContent(content);
+        dialogs.clear();
+        cancel = true;
+        press(view.grid(), KeyCode.V);
+        cancel = false;
+        check(view.rowCount() == 3 && !view.hasChanges(), "prima riga incerta, annullato: righe " + view.rowCount());
+        press(view.grid(), KeyCode.V);
+        String question = I18n.t("paste.first.question");
+        check(dialogs.equals(List.of(question, question)), "prima riga incerta: finestre " + dialogs);
+        List<String> added = view.pendingChanges().stream().map(c -> ((RowChange.Insert) c).values())
+                .map(v -> v.get("num") + " " + v.get("libelle")).toList();
+        check(added.equals(List.of("num Roma", "61 Torino")), "prima riga incerta: " + added);
+        view.features().undo();
+        check(view.rowCount() == 3 && !view.hasChanges(), "annullare l'incolla: righe " + view.rowCount());
+        System.out.println("SMOKE copia: prima riga incerta, inserite=" + added);
+        moreFields();
+    }
+
+    /** Testo senza intestazione con un campo in più della tabella: si chiede, e annullando non si incolla. */
+    private void moreFields() {
+        ResultsView view = find(((ObjectEditorTab) chosen()).getContent());
+        ClipboardContent content = new ClipboardContent();
+        content.putString("51\tmais\tbio\tLotto 34\n52\tfarro\tlocale\tLotto 35");
+        Clipboard.getSystemClipboard().setContent(content);
+        dialogs.clear();
+        cancel = true;
+        press(view.grid(), KeyCode.V);
+        cancel = false;
+        String question = I18n.t("paste.map.extra", 4, 3);
+        check(dialogs.equals(List.of(question)), "campi in più: finestre " + dialogs);
+        check(view.rowCount() == 3 && !view.hasChanges(), "incolla annullato: righe " + view.rowCount());
+        press(view.grid(), KeyCode.V);
+        check(dialogs.equals(List.of(question, question)), "campi in più: finestre " + dialogs);
+        check(view.rowCount() == 5, "campi in più: righe " + view.rowCount());
+        // Un campo vuoto in fondo non è un dato: non si chiede.
+        content.putString("53\torzo\tbio\t\n");
+        Clipboard.getSystemClipboard().setContent(content);
+        press(view.grid(), KeyCode.V);
+        check(dialogs.size() == 2 && view.rowCount() == 6, "campo vuoto in fondo: finestre " + dialogs);
+        System.out.println("SMOKE copia: campi in più, righe=" + view.rowCount() + " finestre=" + dialogs.size());
+        Platform.runLater(() -> closeWithChanges(view));
+    }
+
+    /** Le righe incollate sono ancora da salvare: all'uscita si chiede e «Annulla» le lascia lì. */
+    private void closeWithChanges(ResultsView view) {
+        dialogs.clear();
+        cancel = true;
+        check(!closeWindow.getAsBoolean(), "la finestra si è chiusa con le modifiche in sospeso");
+        check(dialogs.equals(List.of(I18n.t("editor.unsaved.title"))), "domanda prima di uscire: " + dialogs);
+        check(view.hasChanges() && view.rowCount() == 6, "annullare l'uscita ha perso le righe incollate");
+        view.features().undo();
+        view.features().undo();
+        check(!view.hasChanges() && view.rowCount() == 3, "annullare i due incolla non ripristina la rubrica");
+        end();
     }
 
     // ------------------------------------------------------------------ attrezzi
@@ -196,7 +263,8 @@ public final class CopiaGriglieSmoke {
                 dialogs.add(pane.getHeaderText());
                 System.out.println("SMOKE copia: finestra «" + pane.getHeaderText() + "»");
                 for (ButtonType t : pane.getButtonTypes()) {
-                    if (t.getButtonData() == ButtonBar.ButtonData.OK_DONE) {
+                    if (t.getButtonData() == (cancel ? ButtonBar.ButtonData.CANCEL_CLOSE
+                            : ButtonBar.ButtonData.OK_DONE)) {
                         Platform.runLater(((Button) pane.lookupButton(t))::fire);
                     }
                 }

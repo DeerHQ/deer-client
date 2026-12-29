@@ -7,6 +7,7 @@ import deer.client.core.FileProblem;
 import deer.client.core.JsonFileStore;
 import java.io.IOException;
 import java.nio.file.Path;
+import java.time.Clock;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
@@ -21,8 +22,15 @@ public final class ScheduleStore {
     public record Document(int format, List<ScheduledJob> jobs) {}
 
     private final JsonFileStore<Document> file;
+    private final Clock clock;
 
     public ScheduleStore(Path configDir) {
+        this(configDir, Clock.systemUTC());
+    }
+
+    /** Con l'orologio che dice quando una pianificazione si riattiva o cambia orario. */
+    ScheduleStore(Path configDir, Clock clock) {
+        this.clock = clock;
         this.file = new JsonFileStore<>(configDir.resolve("schedules.json"), Document.class);
     }
 
@@ -54,13 +62,18 @@ public final class ScheduleStore {
     /**
      * Aggiunge o sostituisce il job con lo stesso id. L'ultimo avvio registrato
      * non torna indietro: chi salva può averlo letto prima che il job partisse.
+     * Se si riattiva o cambia orario le scadenze si contano da adesso, come
+     * nell'anteprima: quella passata mentre era spento non si recupera.
      */
     public synchronized void save(ScheduledJob job) throws IOException {
         List<ScheduledJob> next = new ArrayList<>(all());
+        Optional<ScheduledJob> old = next.stream().filter(j -> j.id().equals(job.id())).findFirst();
+        boolean fromNow = old.filter(job::restartsSchedule).isPresent();
+        ScheduledJob dated = fromNow ? job.withCreated(clock.millis()) : job;
         long ran = next.stream().filter(j -> j.id().equals(job.id())).mapToLong(ScheduledJob::lastRunMillis).max()
                 .orElse(0);
         next.removeIf(j -> j.id().equals(job.id()));
-        next.add(ran > job.lastRunMillis() ? job.withLastRun(ran) : job);
+        next.add(ran > dated.lastRunMillis() ? dated.withLastRun(ran) : dated);
         file.write(new Document(FORMAT, next));
     }
 

@@ -44,12 +44,14 @@ public final class Notebooks {
     }
 
     /**
-     * Il notebook, letto da {@code file} con {@link NotebookFile#read}, in una
+     * Il notebook, letto da {@code file} con {@link NotebookFile#open}, in una
      * scheda. Non esegue niente: mostra i risultati salvati.
      */
-    public static NotebookTab open(AppContext app, Notebook notebook, Path file, ConnectionProfile profile,
-            Consumer<Path> onSaved) {
-        return new NotebookTab(app, notebook, file.toAbsolutePath().normalize(), profile, onSaved);
+    public static NotebookTab open(AppContext app, NotebookFile.Stored stored, Path file,
+            ConnectionProfile profile, Consumer<Path> onSaved) {
+        NotebookTab tab = new NotebookTab(app, stored.notebook(), file.toAbsolutePath().normalize(), profile, onSaved);
+        tab.readAs(stored.stamp());
+        return tab;
     }
 
     /** La scheda che ha già aperto il file, se c'è. */

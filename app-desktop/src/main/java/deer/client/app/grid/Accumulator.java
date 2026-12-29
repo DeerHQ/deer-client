@@ -3,6 +3,7 @@ package deer.client.app.grid;
 import deer.client.db.Aggregation;
 import java.math.BigDecimal;
 import java.math.MathContext;
+import java.math.RoundingMode;
 
 /**
  * Accumula i valori di un gruppo per una funzione di aggregazione, come
@@ -47,10 +48,21 @@ public final class Accumulator {
         return switch (function) {
             case COUNT -> count;
             case SUM -> sum;
-            case AVG -> numbers == 0 ? null : sum.divide(BigDecimal.valueOf(numbers), MathContext.DECIMAL64);
+            case AVG -> numbers == 0 ? null : average(sum, numbers);
             case MIN -> min;
             case MAX -> max;
         };
+    }
+
+    /**
+     * La media: sedici cifre, e di più se non bastano per tutta la parte intera e per i decimali dei valori. Contare
+     * le sole cifre darebbe a due {@code BIGINT} una media più piccola del minimo.
+     */
+    static BigDecimal average(BigDecimal sum, long numbers) {
+        BigDecimal n = BigDecimal.valueOf(numbers);
+        int whole = Math.max(0, sum.precision() - sum.scale() - n.precision() + 1);
+        int digits = Math.max(MathContext.DECIMAL64.getPrecision(), whole + Math.max(6, sum.scale() + 4));
+        return sum.divide(n, new MathContext(digits, RoundingMode.HALF_EVEN));
     }
 
     /** Il risultato come {@code double}, o {@code null} se non è un numero. */

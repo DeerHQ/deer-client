@@ -441,8 +441,10 @@ final class FakeDocuments implements NoSqlPlugin {
         @Override
         public long stream(String database, DocumentCommand find, Consumer<StoredDocument> sink,
                 BooleanSupplier cancelled) throws DatabaseException {
+            String limit = find.option("limit", "0");
             DocumentCommand all = new DocumentCommand(find.operation(), find.collection(), find.arguments(),
-                    Map.of("limit", Integer.toString(Integer.MAX_VALUE)), false, find.text());
+                    Map.of("limit", limit.equals("0") ? Integer.toString(Integer.MAX_VALUE) : limit), false,
+                    find.text());
             List<StoredDocument> docs = execute(database, all).documents();
             docs.forEach(sink);
             return docs.size();

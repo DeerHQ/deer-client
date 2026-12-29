@@ -1,9 +1,13 @@
 package deer.client.sql;
 
+import deer.client.sql.grammar.PostgresqlParser;
+import java.util.ArrayDeque;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.Set;
 import java.util.regex.Pattern;
+import org.antlr.v4.runtime.tree.ParseTree;
 
 /**
  * Classifica un'istruzione per le conferme, la sola lettura e le transazioni.
@@ -46,7 +50,7 @@ public final class SqlClassifier {
      * Le parole che in un lotto di SQL Server fanno altro che leggere, ovunque stiano: il {@code ;} non
      * è obbligatorio, e un'istruzione può cominciare dopo qualunque altra.
      */
-    private static final Set<String> BATCH_UNKNOWN = Set.of("BEGIN", "COMMIT", "ROLLBACK", "SAVE", "IF", "WHILE",
+    private static final Set<String> BATCH_UNKNOWN = Set.of("BEGIN", "COMMIT", "ROLLBACK", "SAVE", "IF", "WHILE", "RETURN",
             "GOTO", "WAITFOR", "THROW", "RAISERROR", "OPEN", "FETCH", "CLOSE", "DEALLOCATE", "DBCC", "BACKUP",
             "RESTORE", "KILL", "SHUTDOWN", "DENY", "RECONFIGURE", "BULK", "ENABLE", "DISABLE", "USE", "CHECKPOINT",
             "WRITETEXT", "UPDATETEXT", "REVERT", "SEND", "RECEIVE", "OPENROWSET", "OPENQUERY", "NEXT");
@@ -75,8 +79,11 @@ public final class SqlClassifier {
         if (tokens.isEmpty()) {
             return StatementKind.OTHER;
         }
-        if (SqlBatches.declares(text, flavor)) {
+        if (SqlBatches.needsBatch(text, flavor)) {
             return batch(tokens);
+        }
+        if (flavor.equals(SqlFlavor.POSTGRESQL) && text(tokens, 0).equals("(")) {
+            return parenthesizedRead(statement) ? StatementKind.QUERY : StatementKind.OTHER;
         }
         StatementKind kind = segment(tokens, 0);
         String first = word(tokens, 0);
@@ -108,6 +115,35 @@ public final class SqlClassifier {
             return StatementKind.DML;
         }
         return kind;
+    }
+
+    /** La grammatica riconosce le query tra parentesi, anche con operatori insiemistici. */
+    private static boolean parenthesizedRead(String statement) {
+        var analyzer = (AntlrSqlAnalyzer) SqlAnalyzer.forFlavor(SqlFlavor.POSTGRESQL);
+        var errors = new ArrayList<SqlSyntaxError>();
+        PostgresqlParser.ScriptContext script;
+        try {
+            script = (PostgresqlParser.ScriptContext) new GrammarFacts(analyzer).parse(statement, 0, errors);
+        } catch (StackOverflowError e) {
+            // Una query troppo annidata per la grammatica resta di tipo sconosciuto.
+            return false;
+        }
+        if (!errors.isEmpty() || script.statement().size() != 1 || script.statement(0).queryStatement() == null) {
+            return false;
+        }
+        ArrayDeque<ParseTree> parts = new ArrayDeque<>();
+        parts.push(script.statement(0).queryStatement());
+        while (!parts.isEmpty()) {
+            ParseTree part = parts.pop();
+            if (part instanceof PostgresqlParser.IntoClauseContext
+                    || part instanceof PostgresqlParser.CteBodyContext cte && cte.query() == null) {
+                return false;
+            }
+            for (int i = 0; i < part.getChildCount(); i++) {
+                parts.push(part.getChild(i));
+            }
+        }
+        return true;
     }
 
     /**

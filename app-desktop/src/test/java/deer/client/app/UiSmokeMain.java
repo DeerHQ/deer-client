@@ -11,8 +11,9 @@ public final class UiSmokeMain {
             return;
         }
         // Come Launcher: i log nella cartella dell'app, non in quella corrente.
-        System.setProperty("deerclient.logs",
-                deer.client.platform.common.DirectoryResolver.resolve().logs().toString());
+        var dirs = deer.client.platform.common.DirectoryResolver.resolve();
+        System.setProperty("deerclient.logs", dirs.logs().toString());
+        deer.client.app.ui.PlatformFonts.prepare(dirs.cache());
         javafx.application.Application.launch(UiSmoke.class, args);
     }
 }

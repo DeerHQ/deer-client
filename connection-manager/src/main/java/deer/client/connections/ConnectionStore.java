@@ -62,6 +62,8 @@ public final class ConnectionStore {
     private volatile List<ConnectionProfile> profiles = List.of();
     /** Ciò che il file aveva quando è stato letto o scritto l'ultima volta. */
     private List<ConnectionProfile> onDisk = List.of();
+    /** Se il file non si è letto all'avvio, resta intatto fino al riavvio. */
+    private volatile Explanation recoveryProblem;
 
     public ConnectionStore(Path configDir) {
         this(configDir, null);
@@ -79,6 +81,19 @@ public final class ConnectionStore {
 
     public void load() throws IOException {
         replace(read());
+    }
+
+    /** Legge i profili all'avvio. Se il file è illeggibile, sospende i salvataggi fino al riavvio. */
+    public void loadForRecovery() {
+        try {
+            load();
+        } catch (IOException e) {
+            recoveryProblem = Explanation.of(ConnectionProblem.PROFILES_UNREADABLE, file());
+        }
+    }
+
+    public Optional<Explanation> recoveryProblem() {
+        return Optional.ofNullable(recoveryProblem);
     }
 
     /** Il file dei profili. */
@@ -334,6 +349,9 @@ public final class ConnectionStore {
      */
     private void change(UnaryOperator<List<ConnectionProfile>> change) throws IOException {
         synchronized (writing) {
+            if (recoveryProblem != null) {
+                throw new ExplainedIOException(recoveryProblem);
+            }
             List<ConnectionProfile> now;
             List<ConnectionProfile> before;
             synchronized (this) {

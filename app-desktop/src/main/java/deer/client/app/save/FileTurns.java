@@ -17,8 +17,8 @@ import java.util.concurrent.atomic.AtomicReference;
  * Le letture e le modifiche che l'utente chiede a un file, fuori dal thread
  * JavaFX: una alla volta, nell'ordine delle richieste, nella coda del
  * file in {@link WriteBehind}. Non si uniscono né si sostituiscono, quindi una
- * lettura chiesta dopo una modifica la vede, e alla chiusura dell'app si
- * aspettano come le altre scritture.
+ * lettura chiesta dopo una modifica la vede. Alla chiusura dell'app si
+ * aspettano i passi che possono scrivere.
  *
  * <p>Il passo si completa anche se la finestra si chiude: non deve catturarla.
  */
@@ -101,10 +101,19 @@ public final class FileTurns {
 
     /** Mette in coda un passo sul file; il suo errore arriva nel future. */
     public static <T> CompletableFuture<T> submit(WriteBehind writes, Path file, Step<T> step) {
+        return append(writes, file, step, false);
+    }
+
+    /** Mette in coda una lettura che l'app può lasciare all'uscita. */
+    public static <T> CompletableFuture<T> read(WriteBehind writes, Path file, Step<T> step) {
+        return append(writes, file, step, true);
+    }
+
+    private static <T> CompletableFuture<T> append(WriteBehind writes, Path file, Step<T> step, boolean readOnly) {
         AtomicReference<T> result = new AtomicReference<>();
         return writes.append(file, step, s -> {
             result.set(s.run());
             return true;
-        }).thenApply(done -> result.get());
+        }, readOnly).thenApply(done -> result.get());
     }
 }

@@ -3,6 +3,7 @@ package deer.client.app.editor;
 import deer.client.app.ui.Fonts;
 import java.nio.charset.StandardCharsets;
 import java.util.Base64;
+import java.util.Objects;
 import java.util.function.DoubleSupplier;
 import java.util.function.IntConsumer;
 import javafx.scene.Parent;
@@ -143,19 +144,29 @@ final class EditorZoom {
      */
     void set(int value) {
         int next = Math.clamp(value, MIN, MAX);
-        if (next == percent && (sheet != null || next == 100)) {
+        if (next == percent) {
             return;
         }
         percent = next;
+        refreshSize();
+        onChange.accept(percent);
+    }
+
+    /** Ricalcola lo stile dalla dimensione nelle Preferenze e indica se è cambiato. */
+    boolean refreshSize() {
+        String next = percent == 100 ? null : "data:text/css;base64,"
+                + Base64.getEncoder().encodeToString(css().getBytes(StandardCharsets.UTF_8));
+        if (Objects.equals(sheet, next)) {
+            return false;
+        }
         if (sheet != null) {
             node.getStylesheets().remove(sheet);
-            sheet = null;
         }
-        if (percent != 100) {
-            sheet = "data:text/css;base64," + Base64.getEncoder().encodeToString(css().getBytes(StandardCharsets.UTF_8));
+        sheet = next;
+        if (sheet != null) {
             node.getStylesheets().add(sheet);
         }
-        onChange.accept(percent);
+        return true;
     }
 
     /** Le regole per lo zoom corrente. */

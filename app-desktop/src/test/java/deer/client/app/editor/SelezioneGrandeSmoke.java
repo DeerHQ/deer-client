@@ -67,6 +67,21 @@ final class SelezioneGrandeSmoke {
         check(selected() == ROWS * COLUMNS, "seleziona tutto due volte: celle " + selected());
 
         step("copia", () -> key(KeyCode.C, true));
+        String text = String.valueOf(Clipboard.getSystemClipboard().getString());
+        String[] values = text.split("\n", -1);
+        check(values.length == ROWS + 1 && values[0].startsWith("0\t") && values[ROWS - 1].isBlank(),
+                "Ctrl+C: righe " + values.length + ", prima «" + values[0] + "»");
+        String table = String.valueOf(Clipboard.getSystemClipboard().getHtml());
+        check(table.split("<tr>", -1).length == ROWS + 1 && !table.contains("<th>"),
+                "Ctrl+C: la tabella HTML deve avere tutte le righe e nessuna intestazione");
+
+        step("menu", () -> view.grid().getContextMenu().show(view.grid(), 200, 200));
+        List<String> items = view.grid().getContextMenu().getItems().stream().map(MenuItem::getText).toList();
+        check(items.contains(I18n.t("results.copy")) && items.size() > 5, "menu con tutto selezionato: " + items);
+        MenuItem withHeader = view.grid().getContextMenu().getItems().stream()
+                .filter(item -> I18n.t("results.copyWithHeader").equals(item.getText())).findFirst().orElseThrow();
+        step("copia con intestazione", withHeader::fire);
+        view.grid().getContextMenu().hide();
         String[] lines = String.valueOf(Clipboard.getSystemClipboard().getString()).split("\n", -1);
         check(lines.length == ROWS + 2 && lines[0].equals("c0\tc1\tc2\tc3\tc4\tc5\tc6\tc7")
                 && lines[1].startsWith("0\t") && lines[ROWS].isBlank(),
@@ -74,10 +89,9 @@ final class SelezioneGrandeSmoke {
         String html = String.valueOf(Clipboard.getSystemClipboard().getHtml());
         check(html.split("<tr>", -1).length == ROWS + 2, "copia di tutto: la tabella HTML non ha tutte le righe");
 
-        step("menu", () -> view.grid().getContextMenu().show(view.grid(), 200, 200));
-        List<String> items = view.grid().getContextMenu().getItems().stream().map(MenuItem::getText).toList();
-        check(items.contains(I18n.t("results.copy")) && items.size() > 5, "menu con tutto selezionato: " + items);
-        view.grid().getContextMenu().hide();
+        check(html.contains("<th>c0</th>") && html.contains("<th>c7</th>"), "mancano le intestazioni HTML");
+        check((lines[0] + "\n" + text).equals(Clipboard.getSystemClipboard().getString()),
+                "la copia con intestazione cambia anche i dati");
 
         step("clic", () -> click(3, 2));
         check(only(3, 2), "un clic con tutto selezionato lascia " + selected() + " celle");
@@ -117,7 +131,8 @@ final class SelezioneGrandeSmoke {
 
     private void edits() {
         view.show(page(0, ROWS), () -> { });
-        view.enableEditing(new ResultsView.Editing(Set.of(1, 2, 3), Set.of(), List.of("c0"), () -> { }, () -> { }));
+        view.enableEditing(new ResultsView.Editing(Set.of(1, 2, 3), Set.of(), List.of("c0"),
+                () -> java.util.concurrent.CompletableFuture.completedFuture(false), () -> { }));
         List<List<Object>> before = List.copyOf(view.loadedRows());
 
         key(KeyCode.A, true);

@@ -6,7 +6,9 @@ import deer.client.sql.grammar.PostgresqlLexer;
 import deer.client.sql.grammar.PostgresqlParser;
 import deer.client.sql.grammar.SqliteLexer;
 import deer.client.sql.grammar.SqliteParser;
+import java.nio.CharBuffer;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.HashSet;
 import java.util.IdentityHashMap;
 import java.util.LinkedHashMap;
@@ -19,7 +21,8 @@ import java.util.function.Function;
 import java.util.regex.Pattern;
 import org.antlr.v4.runtime.BaseErrorListener;
 import org.antlr.v4.runtime.CharStream;
-import org.antlr.v4.runtime.CharStreams;
+import org.antlr.v4.runtime.CodePointBuffer;
+import org.antlr.v4.runtime.CodePointCharStream;
 import org.antlr.v4.runtime.CommonToken;
 import org.antlr.v4.runtime.CommonTokenStream;
 import org.antlr.v4.runtime.Lexer;
@@ -82,6 +85,9 @@ final class AntlrSqlAnalyzer implements SqlAnalyzer {
     private final CaretAutomaton automaton;
     private final int scriptRule;
     private final int identifierType;
+    private final int fromType;
+    private final int openParenType;
+    private final int closeParenType;
     private final Set<Integer> nameTypes = new HashSet<>();
     private final Set<Integer> opaqueTypes = new HashSet<>();
     private final Set<Integer> endTypes = new HashSet<>();
@@ -101,6 +107,9 @@ final class AntlrSqlAnalyzer implements SqlAnalyzer {
         this.automaton = new CaretAutomaton(probe.getATN(), preferred);
         this.scriptRule = rules.get("script");
         this.identifierType = probe.getTokenType("IDENTIFIER");
+        this.fromType = probe.getTokenType("FROM");
+        this.openParenType = probe.getTokenType("LPAREN");
+        this.closeParenType = probe.getTokenType("RPAREN");
         for (int t = 1; t <= vocabulary.getMaxTokenType(); t++) {
             String symbolic = vocabulary.getSymbolicName(t);
             if (symbolic == null) {
@@ -130,6 +139,15 @@ final class AntlrSqlAnalyzer implements SqlAnalyzer {
         return new GrammarFacts(this).collect(script);
     }
 
+    /**
+     * Il testo per il lexer, un {@code char} per volta: così le posizioni dei token sono quelle
+     * dell'editor e dello script. {@code CharStreams.fromString} conta i punti di codice, e dopo
+     * un'emoji ogni posizione cade un posto prima.
+     */
+    static CharStream characters(String text) {
+        return CodePointCharStream.fromBuffer(CodePointBuffer.withChars(CharBuffer.wrap(text.toCharArray())));
+    }
+
     private boolean isKeyword(int type) {
         String literal = vocabulary.getLiteralName(type);
         return literal != null && KEYWORD_LITERAL.matcher(literal).matches();
@@ -145,7 +163,7 @@ final class AntlrSqlAnalyzer implements SqlAnalyzer {
         String text = script.substring(offset, Math.max(region.end(), caret));
         int local = caret - offset;
 
-        Lexer lexer = grammar.lexer().apply(CharStreams.fromString(text));
+        Lexer lexer = grammar.lexer().apply(characters(text));
         lexer.removeErrorListeners();
         List<Token> before = new ArrayList<>();
         List<Token> after = new ArrayList<>();
@@ -182,33 +200,18 @@ final class AntlrSqlAnalyzer implements SqlAnalyzer {
         // Se il cursore sta subito prima di un token, chi scrive lo sta completando
         // da davanti: lì un segnaposto spezzerebbe l'istruzione.
         boolean glued = word == null && !after.isEmpty() && after.getFirst().getStartIndex() == local;
-        boolean placeholder = expected != null && !expected.candidates().isEmpty() && !glued;
+        // Prima della chiusura di una lista INSERT il segnaposto serve a riconoscere la lista stessa.
+        boolean placeholder = expected != null && !expected.candidates().isEmpty()
+                && (!glued || closesInsertColumns(after.getFirst(), expected));
         if (placeholder) {
-            CommonToken p = new CommonToken(source, identifierType, Token.DEFAULT_CHANNEL, local, local - 1);
-            p.setText("");
-            stream.add(p);
+            stream.add(inserted(source, identifierType, local, ""));
         }
+        int afterIndex = stream.size();
         stream.addAll(after);
-        List<Token> copies = new ArrayList<>();
-        for (Token t : stream) {
-            copies.add(new CommonToken(t));
-        }
-        CommonToken eof = new CommonToken(source, Token.EOF, Token.DEFAULT_CHANNEL, text.length(), text.length() - 1);
-        eof.setText("<EOF>");
-        copies.add(eof);
-        Parser parser = grammar.parser().apply(new CommonTokenStream(new ListTokenSource(copies)));
-        parser.removeErrorListeners();
-        List<SqlSyntaxError> errors = new ArrayList<>();
-        parser.addErrorListener(new BaseErrorListener() {
-            @Override
-            public void syntaxError(Recognizer<?, ?> recognizer, Object symbol, int line, int pos, String msg,
-                    RecognitionException e) {
-                int at = symbol instanceof Token t ? Math.max(0, t.getStartIndex()) : 0;
-                errors.add(new SqlSyntaxError(offset + Math.min(at, text.length()), msg));
-            }
-        });
-        ParserRuleContext tree = grammar.root().apply(parser);
+        stream.add(inserted(source, Token.EOF, text.length(), "<EOF>"));
 
+        List<SqlSyntaxError> errors = new ArrayList<>();
+        ParserRuleContext tree = parse(stream, offset, errors);
         Facts facts = new Facts(offset, local);
         facts.walk(tree);
         ParserRuleContext statementNode = facts.statementAt();
@@ -216,10 +219,93 @@ final class AntlrSqlAnalyzer implements SqlAnalyzer {
                 ? new SqlStatement("", caret, caret)
                 : statementOf(script, offset, statementNode);
         StatementKind kind = statementNode == null ? StatementKind.OTHER : kindOf(statementNode, statement.text());
+
+        Facts completionFacts = facts;
+        if (!errors.isEmpty() && expected != null && !after.isEmpty() && after.getFirst().getType() == fromType) {
+            int missing = openArgumentParentheses(expected, before);
+            if (missing > 0) {
+                // Una chiamata non ancora chiusa può nascondere il FROM al parser. Chiudila solo
+                // per ricavare le sorgenti del completamento, conservando posizioni ed errori originali.
+                List<Token> repaired = new ArrayList<>(stream);
+                Token close = inserted(source, closeParenType, local, ")");
+                repaired.addAll(afterIndex, Collections.nCopies(missing, close));
+                if (!placeholder) {
+                    repaired.add(afterIndex, inserted(source, identifierType, local, ""));
+                }
+                List<SqlSyntaxError> repairErrors = new ArrayList<>();
+                ParserRuleContext repairedTree = parse(repaired, offset, repairErrors);
+                if (repairErrors.isEmpty()) {
+                    completionFacts = new Facts(offset, local);
+                    completionFacts.walk(repairedTree);
+                }
+            }
+        }
         CompletionContext completion = opaque
                 ? new CompletionContext(CompletionContext.Kind.NONE, List.of(), List.of(), List.of(), List.of())
-                : context(expected, before, facts);
+                : context(expected, before, completionFacts);
         return new SqlAnalysis(statement, kind, facts.tables, completion, errors);
+    }
+
+    private static CommonToken inserted(Pair<TokenSource, CharStream> source, int type, int at, String text) {
+        CommonToken token = new CommonToken(source, type, Token.DEFAULT_CHANNEL, at, at - 1);
+        token.setText(text);
+        return token;
+    }
+
+    private ParserRuleContext parse(List<Token> stream, int offset, List<SqlSyntaxError> errors) {
+        List<Token> copies = new ArrayList<>(stream.size());
+        for (Token t : stream) {
+            copies.add(new CommonToken(t));
+        }
+        int length = stream.getLast().getStartIndex();
+        Parser parser = grammar.parser().apply(new CommonTokenStream(new ListTokenSource(copies)));
+        parser.removeErrorListeners();
+        parser.addErrorListener(new BaseErrorListener() {
+            @Override
+            public void syntaxError(Recognizer<?, ?> recognizer, Object symbol, int line, int pos, String msg,
+                    RecognitionException e) {
+                int at = symbol instanceof Token t ? Math.max(0, t.getStartIndex()) : 0;
+                errors.add(new SqlSyntaxError(offset + Math.min(at, length), msg));
+            }
+        });
+        return grammar.root().apply(parser);
+    }
+
+    /** Conta le parentesi della SELECT più interna se il cursore è negli argomenti di una funzione. */
+    private int openArgumentParentheses(CaretAutomaton.Result expected, List<Token> before) {
+        for (CaretAutomaton.Candidate candidate : expected.candidates()) {
+            boolean inArguments = false;
+            for (CaretAutomaton.Frame frame = candidate.stack(); frame != null; frame = frame.parent) {
+                String rule = ruleNames[frame.ruleIndex];
+                inArguments |= rule.equals("functionArgs");
+                if (rule.equals("querySpecification")) {
+                    if (inArguments) {
+                        int open = 0;
+                        for (Token token : before.subList(frame.startToken, before.size())) {
+                            int type = token.getType();
+                            open += type == openParenType ? 1 : type == closeParenType ? -1 : 0;
+                        }
+                        return open;
+                    }
+                    break;
+                }
+            }
+        }
+        return 0;
+    }
+
+    private boolean closesInsertColumns(Token next, CaretAutomaton.Result expected) {
+        if (!"RPAREN".equals(vocabulary.getSymbolicName(next.getType()))) {
+            return false;
+        }
+        for (CaretAutomaton.Candidate candidate : expected.candidates()) {
+            for (CaretAutomaton.Frame frame = candidate.stack(); frame != null; frame = frame.parent) {
+                if (ruleNames[frame.ruleIndex].equals("insertColumns")) {
+                    return true;
+                }
+            }
+        }
+        return false;
     }
 
     /** L'istruzione che contiene il cursore, o quella che il cursore sta continuando. */
@@ -404,7 +490,7 @@ final class AntlrSqlAnalyzer implements SqlAnalyzer {
     }
 
     private static String unquote(String text) {
-        if (text.length() < 2) {
+        if (text == null || text.length() < 2) {
             return text;
         }
         char open = text.charAt(0);
@@ -620,28 +706,27 @@ final class AntlrSqlAnalyzer implements SqlAnalyzer {
             if (parts.isEmpty()) {
                 return null;
             }
-            String alias = alias(aliasNode);
+            String aliasSql = aliasSql(aliasNode);
+            String alias = unquote(aliasSql);
             int start = offset + tableName.getStart().getStartIndex();
-            Token last = aliasNode != null && alias != null ? aliasNode.getStop() : tableName.getStop();
-            int end = Math.max(start, offset + last.getStopIndex() + 1);
+            int nameEnd = Math.max(start, offset + tableName.getStop().getStopIndex() + 1);
+            int end = alias != null ? Math.max(nameEnd, offset + aliasNode.getStop().getStopIndex() + 1) : nameEnd;
             String name = parts.getLast();
             String schema = parts.size() >= 2 ? parts.get(parts.size() - 2) : null;
             TableReference cte = schema == null ? ctes.get(name.toLowerCase(Locale.ROOT)) : null;
             TableReference ref = cte != null
                     ? new TableReference(null, name, alias, TableReference.Kind.CTE, cte.columns(), cte.expands(), start,
-                            end)
+                            nameEnd, end, aliasSql)
                     : new TableReference(schema, name, alias, TableReference.Kind.TABLE, List.of(), List.of(), start,
-                            end);
+                            nameEnd, end, aliasSql);
             refs.put(tableName, ref);
             return ref;
         }
 
-        private String alias(ParserRuleContext tableAlias) {
-            if (tableAlias == null) {
-                return null;
-            }
-            List<String> n = names(child(tableAlias, "aliasName"));
-            return n.isEmpty() ? null : n.getFirst();
+        private String aliasSql(ParserRuleContext tableAlias) {
+            ParserRuleContext name = tableAlias == null ? null : child(tableAlias, "aliasName");
+            ParserRuleContext identifier = name == null ? null : child(name, "identifier");
+            return identifier == null || identifier.getText().isEmpty() ? null : identifier.getText();
         }
 
         TableReference ref(ParserRuleContext node) {
@@ -658,16 +743,20 @@ final class AntlrSqlAnalyzer implements SqlAnalyzer {
                     if (query != null) {
                         outputColumns(query, columns, expands);
                     }
-                    String alias = alias(child(node, "tableAlias"));
-                    yield new TableReference(null, "", alias, TableReference.Kind.DERIVED, columns, expands,
-                            offset + node.getStart().getStartIndex(), offset + node.getStop().getStopIndex() + 1);
+                    String aliasSql = aliasSql(child(node, "tableAlias"));
+                    yield new TableReference(null, "", unquote(aliasSql), TableReference.Kind.DERIVED, columns,
+                            expands, offset + node.getStart().getStartIndex(),
+                            offset + node.getStop().getStopIndex() + 1, offset + node.getStop().getStopIndex() + 1,
+                            aliasSql);
                 }
                 case "tableFunction" -> {
                     ParserRuleContext call = child(node, "functionCall");
                     List<String> parts = call == null ? List.of() : names(child(call, "functionName"));
+                    String aliasSql = aliasSql(child(node, "tableAlias"));
                     yield parts.isEmpty() ? null : new TableReference(null, parts.getLast(),
-                            alias(child(node, "tableAlias")), TableReference.Kind.FUNCTION, List.of(), List.of(),
-                            offset + node.getStart().getStartIndex(), offset + node.getStop().getStopIndex() + 1);
+                            unquote(aliasSql), TableReference.Kind.FUNCTION, List.of(), List.of(),
+                            offset + node.getStart().getStartIndex(), offset + node.getStop().getStopIndex() + 1,
+                            offset + node.getStop().getStopIndex() + 1, aliasSql);
                 }
                 default -> null;
             };

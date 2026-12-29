@@ -44,6 +44,11 @@ public final class MetadataIndex {
     private static final class Loading {
         final CompletableFuture<List<SearchHit>> result = new CompletableFuture<>();
         volatile boolean cancelled;
+
+        void cancel() {
+            cancelled = true;
+            result.completeExceptionally(new CancellationException("indice dei metadati invalidato"));
+        }
     }
 
     private MetadataIndex(AppContext app) {
@@ -60,6 +65,14 @@ public final class MetadataIndex {
         return INDEXES.computeIfAbsent(app, MetadataIndex::new);
     }
 
+    /** Dimentica i risultati del solo profilo che ha cambiato struttura. */
+    public static void invalidate(AppContext app, String profileId) {
+        MetadataIndex index = INDEXES.get(app);
+        if (index != null) {
+            index.invalidate(profileId);
+        }
+    }
+
     /** Gli oggetti già letti di una connessione; vuoto se non sono ancora stati letti. */
     public List<SearchHit> cached(String profileId) {
         return hits.getOrDefault(profileId, List.of());
@@ -73,12 +86,14 @@ public final class MetadataIndex {
     }
 
     /** Legge gli oggetti delle connessioni aperte che non ha ancora. */
-    public void refreshOpen() {
+    public List<CompletableFuture<?>> refreshOpen() {
+        List<CompletableFuture<?>> reads = new ArrayList<>();
         for (ConnectionProfile p : app.connections().all()) {
             if (app.sessions().isOpen(p.id()) && !hits.containsKey(p.id())) {
-                load(p);
+                reads.add(load(p));
             }
         }
+        return reads;
     }
 
     /**
@@ -136,6 +151,14 @@ public final class MetadataIndex {
         }
     }
 
+    private synchronized void invalidate(String profileId) {
+        hits.remove(profileId);
+        Loading read = loading.remove(profileId);
+        if (read != null) {
+            read.cancel();
+        }
+    }
+
     /**
      * Dimentica tutto: le connessioni sono cambiate. Le letture in corso si
      * fermano (la ricerca vede {@link SearchProvider.Sink#cancelled()}) e ciò
@@ -144,9 +167,8 @@ public final class MetadataIndex {
     public synchronized void invalidate() {
         for (var it = loading.values().iterator(); it.hasNext();) {
             Loading l = it.next();
-            l.cancelled = true;
             it.remove();
-            l.result.completeExceptionally(new CancellationException("indice dei metadati invalidato"));
+            l.cancel();
         }
         hits.clear();
     }

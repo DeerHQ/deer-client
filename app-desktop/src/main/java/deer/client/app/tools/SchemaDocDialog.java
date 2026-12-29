@@ -14,6 +14,7 @@ import deer.client.app.widgets.ErExport;
 import deer.client.app.widgets.ErNotation;
 import deer.client.core.ConnectionProfile;
 import deer.client.db.DatabaseException;
+import deer.client.db.JdbcMetadata;
 import deer.client.db.MetaKind;
 import deer.client.db.MetaNode;
 import deer.client.db.TableInfo;
@@ -45,7 +46,7 @@ import javafx.util.StringConverter;
  * La documentazione di uno schema: si sceglie lo schema e il formato (HTML
  * in un file, HTML in una cartella, Markdown), e si scrive con
  * {@link SchemaDocumentation}: tabelle con colonne, chiavi, indici e
- * riferimenti nei due versi, viste con il loro SQL, routine e il diagramma
+ * riferimenti nei due versi, viste con colonne e SQL, routine e il diagramma
  * ER in SVG. Legge soltanto.
  */
 public final class SchemaDocDialog {
@@ -225,37 +226,45 @@ public final class SchemaDocDialog {
         return shown;
     }
 
-    /** Il modello della documentazione: tabelle con indici, viste e routine con il loro SQL, diagramma. */
+    /** Il modello della documentazione con tabelle, viste, routine e diagramma. */
     private CompletableFuture<SchemaDocumentation.Model> read(MetadataService md, SchemaRef ref, boolean withEr,
             boolean withSources) {
-        CompletableFuture<List<TableInfo>> tables = md.schemaModel(ref.catalog(), ref.schema())
-                .thenCompose(t -> SchemaCompareView.withIndexes(md, t));
-        CompletableFuture<List<MetaNode>> objects = md.search("*", Set.of(MetaKind.VIEW, MetaKind.PROCEDURE,
-                MetaKind.FUNCTION), 0).thenApply(nodes -> nodes.stream().filter(n -> Objects.equals(n.schema(),
-                        ref.schema()) && (ref.catalog() == null || Objects.equals(n.catalog(), ref.catalog())))
-                .toList());
-        return tables.thenCombine(objects, Pair::new).thenCompose(p -> {
+        CompletableFuture<List<TableInfo>> relations = md.schemaModelWithViews(ref.catalog(), ref.schema(),
+                names -> { });
+        CompletableFuture<List<MetaNode>> routines = md.search("*", Set.of(MetaKind.PROCEDURE, MetaKind.FUNCTION), 0)
+                .thenApply(nodes -> nodes.stream().filter(n -> Objects.equals(n.schema(), ref.schema())
+                        && (ref.catalog() == null || Objects.equals(n.catalog(), ref.catalog()))).toList());
+        return relations.thenCombine(routines, Pair::new).thenCompose(p -> {
             List<CompletableFuture<SourceObject>> reads = new ArrayList<>();
-            for (MetaNode n : p.objects()) {
-                CompletableFuture<String> src = withSources ? md.source(n).exceptionally(e -> "")
-                        : CompletableFuture.completedFuture("");
-                reads.add(src.thenApply(s -> new SourceObject(n.kind(), n.name(), s)));
+            for (TableInfo t : p.relations()) {
+                MetaNode node = t.table();
+                if (node.kind() == MetaKind.VIEW || node.kind() == MetaKind.MATERIALIZED_VIEW) {
+                    reads.add(source(md, node, withSources)
+                            .thenApply(s -> new SourceObject(node.kind(), node.name(), s, t)));
+                }
             }
-            return CompletableFuture.allOf(reads.toArray(CompletableFuture<?>[]::new)).thenApply(x -> {
+            for (MetaNode n : p.routines()) {
+                reads.add(source(md, n, withSources).thenApply(s -> new SourceObject(n.kind(), n.name(), s)));
+            }
+            var tables = SchemaCompareView.withIndexes(md, JdbcMetadata.tablesOnly(p.relations()));
+            var sources = CompletableFuture.allOf(reads.toArray(CompletableFuture<?>[]::new));
+            return sources.thenCombine(tables, (done, allTables) -> {
                 List<SourceObject> all = reads.stream().map(CompletableFuture::join).toList();
-                List<TableInfo> onlyTables = p.tables().stream().filter(t -> t.table().kind() != MetaKind.VIEW)
-                        .toList();
-                String svg = withEr && !onlyTables.isEmpty()
-                        ? ErExport.svg(ErDiagramTab.toModel(onlyTables, new HashMap<>()), ErNotation.CROWS_FOOT)
+                String svg = withEr && !allTables.isEmpty()
+                        ? ErExport.svg(ErDiagramTab.toModel(allTables, new HashMap<>()), ErNotation.CROWS_FOOT)
                         : "";
-                return new SchemaDocumentation.Model(ref.label(), profile.name(), onlyTables,
-                        all.stream().filter(o -> o.kind() == MetaKind.VIEW).toList(),
-                        all.stream().filter(o -> o.kind() != MetaKind.VIEW).toList(), svg, notes(ref));
+                return new SchemaDocumentation.Model(ref.label(), profile.name(), allTables,
+                        all.stream().filter(o -> o.viewInfo() != null).toList(),
+                        all.stream().filter(o -> o.viewInfo() == null).toList(), svg, notes(ref));
             });
         });
     }
 
-    private record Pair(List<TableInfo> tables, List<MetaNode> objects) {}
+    private static CompletableFuture<String> source(MetadataService md, MetaNode node, boolean withSources) {
+        return withSources ? md.source(node).exceptionally(e -> "") : CompletableFuture.completedFuture("");
+    }
+
+    private record Pair(List<TableInfo> relations, List<MetaNode> routines) {}
 
     /**
      * Le note dello schema scritte nel progetto. Senza schemi, la nota dello

@@ -1,6 +1,7 @@
 package deer.client.app;
 
 import deer.client.app.shell.BackgroundTasks;
+import deer.client.app.shell.Workspaces;
 import deer.client.connections.ConnectionStore;
 import deer.client.connections.CredentialService;
 import deer.client.core.JsonFileStore;
@@ -30,8 +31,13 @@ public final class AppContext implements AutoCloseable {
     private static final Logger LOG = LoggerFactory.getLogger(AppContext.class);
 
     private final PlatformServices platform;
-    private final JsonFileStore<Settings> settingsFile;
+    private final SettingsFile settingsFile;
+    private final boolean settingsUnreadable;
+    private final Path settingsBackup;
+    private final boolean settingsWritable;
     private final JsonFileStore<WorkspaceState> workspaceFile;
+    private final SessionLock sessionLock;
+    private final Workspaces workspaces;
     private final JsonFileStore<PluginSettings> pluginSettingsFile;
     private volatile PluginSettings pluginSettings;
     private final ConnectionStore connections;
@@ -64,8 +70,9 @@ public final class AppContext implements AutoCloseable {
     private java.util.Set<Path> leftWrites = java.util.Set.of();
     /** La sessione letta in anticipo all'avvio; null dopo il primo uso. */
     private volatile WorkspaceState preloadedWorkspace;
-    private final deer.client.app.shell.WorkspaceNames workspaceNames =
-            new deer.client.app.shell.WorkspaceNames(() -> workspaces().names(), background);
+    /** Dove è stata messa la sessione che non si è letta. */
+    private volatile java.nio.file.Path unreadableSession;
+    private final deer.client.app.shell.WorkspaceNames workspaceNames;
     /** Il workspace con nome letto in anticipo, se all'avvio ce n'era uno scelto. */
     private volatile PreloadedWorkspace preloadedNamed;
 
@@ -84,9 +91,16 @@ public final class AppContext implements AutoCloseable {
         this.platform = PlatformServicesFactory.create();
         Path config = platform.directories().config();
         Path data = platform.directories().data();
-        this.settingsFile = new JsonFileStore<>(config.resolve("settings.json"), Settings.class);
+        this.settingsFile = new SettingsFile(config.resolve("settings.json"));
         this.workspaceFile = new JsonFileStore<>(data.resolve("session.json"), WorkspaceState.class);
-        this.settings = readSettings();
+        this.workspaces = new Workspaces(data);
+        this.workspaceNames = new deer.client.app.shell.WorkspaceNames(workspaces::names, background);
+        this.sessionLock = SessionLock.take(data);
+        SettingsFile.Loaded loaded = settingsFile.load();
+        this.settings = loaded.value();
+        this.settingsBackup = loaded.backup();
+        this.settingsWritable = loaded.writable();
+        this.settingsUnreadable = loaded.backupPending();
         this.templates = java.util.concurrent.CompletableFuture.supplyAsync(
                 () -> new deer.client.app.features.SqlTemplates(config), background);
         // Gli editor le leggono poi dalla memoria, sul thread JavaFX.
@@ -95,9 +109,12 @@ public final class AppContext implements AutoCloseable {
             deer.client.app.sqleditor.WritingPreferences.load(config);
         }, background);
         deer.client.app.grid.ResultMemory.setDefaultLimitMb(settings.results().memoryMb());
-        deer.client.app.grid.CellFormats.use(settings.results());
+        deer.client.app.grid.CellFormats.use(settings.results(), I18n.localeFor(settings.language()));
         this.connections = new ConnectionStore(platform.directories());
-        this.connections.load();
+        this.connections.loadForRecovery();
+        if (connections.recoveryProblem().isPresent()) {
+            LOG.warn("Impossibile leggere il file delle connessioni {}", connections.file());
+        }
         // Le finestre dell'assistente le chiedono poi dalla memoria, sul thread JavaFX.
         this.ai = new deer.client.app.ai.AiMemory(config, writes);
         var assistant = ai.load(background);
@@ -194,13 +211,12 @@ public final class AppContext implements AutoCloseable {
         }
     }
 
-    private Settings readSettings() {
-        try {
-            return settingsFile.read().orElse(Settings.defaults()).normalized();
-        } catch (IOException e) {
-            LOG.warn("settings.json illeggibile, uso le impostazioni predefinite: {}", e.getMessage());
-            return Settings.defaults();
-        }
+    Path settingsBackup() {
+        return settingsBackup;
+    }
+
+    boolean settingsWritable() {
+        return settingsWritable;
     }
 
     private PluginSettings readPluginSettings() {
@@ -255,15 +271,19 @@ public final class AppContext implements AutoCloseable {
         return settings;
     }
 
+    boolean settingsUnreadable() {
+        return settingsUnreadable;
+    }
+
     public void updateSettings(Settings next) {
         settings = next.normalized();
         deer.client.app.grid.ResultMemory.setDefaultLimitMb(settings.results().memoryMb());
-        deer.client.app.grid.CellFormats.use(settings.results());
+        deer.client.app.grid.CellFormats.use(settings.results(), I18n.locale());
         applyConnectTimeout();
-        writes.save(settingsFile.file(), settings, value -> {
-            settingsFile.write(value);
-            return true;
-        }).whenComplete((done, e) -> {
+        if (!settingsWritable) {
+            return;
+        }
+        writes.save(settingsFile.file(), settings, settingsFile::write).whenComplete((done, e) -> {
             if (e != null) {
                 LOG.error("Impossibile salvare le impostazioni", e);
             }
@@ -296,7 +316,7 @@ public final class AppContext implements AutoCloseable {
             return;
         }
         try {
-            preloadedNamed = new PreloadedWorkspace(name, workspaces().read(name), null);
+            preloadedNamed = new PreloadedWorkspace(name, workspaces.read(name), null);
         } catch (IOException | RuntimeException e) {
             preloadedNamed = new PreloadedWorkspace(name, null, e);
         }
@@ -307,8 +327,15 @@ public final class AppContext implements AutoCloseable {
         return workspaceNames;
     }
 
-    private deer.client.app.shell.Workspaces workspaces() {
-        return new deer.client.app.shell.Workspaces(platform.directories().data());
+    Workspaces.Draft workspaceDraft(String name, WorkspaceState opened, WorkspaceState visible) {
+        return workspaces.draft(name, opened, visible);
+    }
+
+    /** La sincronizzazione e i salvataggi dei workspace non scrivono nello stesso momento. */
+    public <T> T withWorkspaceFiles(deer.client.app.save.FileTurns.Step<T> step) throws IOException {
+        synchronized (workspaces) {
+            return step.run();
+        }
     }
 
     /**
@@ -330,8 +357,8 @@ public final class AppContext implements AutoCloseable {
                 return early.state();
             }
         }
-        var waiting = writes.pending(workspaces().path(name), WorkspaceState.class);
-        return waiting.isPresent() ? waiting.get() : workspaces().read(name);
+        var waiting = writes.pending(workspaces.path(name), WorkspaceState.class);
+        return waiting.isPresent() ? waiting.get() : workspaces.read(name);
     }
 
     public WorkspaceState readWorkspace() {
@@ -349,8 +376,27 @@ public final class AppContext implements AutoCloseable {
             return workspaceFile.read().orElse(WorkspaceState.empty());
         } catch (IOException e) {
             LOG.warn("session.json illeggibile: {}", e.getMessage());
+            try {
+                // Il prossimo salvataggio non deve sostituire le schede che non si sono lette.
+                unreadableSession = workspaceFile.setAside();
+                LOG.warn("La sessione illeggibile sta in {}", unreadableSession);
+            } catch (IOException | RuntimeException notMoved) {
+                LOG.error("La sessione illeggibile non si riesce a mettere da parte", notMoved);
+            }
             return WorkspaceState.empty();
         }
+    }
+
+    /** Dove sta la sessione che non si è letta, una volta sola; vuoto se si è letta. */
+    java.util.Optional<java.nio.file.Path> takeUnreadableSession() {
+        var aside = java.util.Optional.ofNullable(unreadableSession);
+        unreadableSession = null;
+        return aside;
+    }
+
+    /** Falso se un'altra copia aperta sugli stessi dati tiene già la sessione: questa non la salva. */
+    boolean ownsSession() {
+        return sessionLock.owner();
     }
 
     /** Scrive fuori dal thread JavaFX la sessione predefinita; l'errore va nel log e nel future. */
@@ -367,13 +413,8 @@ public final class AppContext implements AutoCloseable {
 
     /** Legge fuori dal thread JavaFX un workspace, vuoto per quello predefinito; l'errore arriva nel future. */
     java.util.concurrent.CompletableFuture<WorkspaceState> readWorkspaceLater(String name) {
-        return java.util.concurrent.CompletableFuture.supplyAsync(() -> {
-            try {
-                return name.isEmpty() ? readWorkspace() : readWorkspace(name);
-            } catch (IOException e) {
-                throw new java.util.concurrent.CompletionException(e);
-            }
-        }, background);
+        return name.isEmpty() ? java.util.concurrent.CompletableFuture.supplyAsync(this::readWorkspace, background)
+                : deer.client.app.save.FileTurns.submit(writes, workspaces.path(name), () -> workspaces.read(name));
     }
 
     /**
@@ -382,19 +423,17 @@ public final class AppContext implements AutoCloseable {
      * @return falso se c'è già un workspace con quel nome, che resta com'è
      */
     java.util.concurrent.CompletableFuture<Boolean> createWorkspace(String name, WorkspaceState state) {
-        deer.client.app.shell.Workspaces workspaces = workspaces();
-        return deer.client.app.save.FileTurns.submit(writes, workspaces.path(name), () -> {
+        return deer.client.app.save.FileTurns.submit(writes, workspaces.path(name), () -> withWorkspaceFiles(() -> {
             if (workspaces.exists(name)) {
                 return false;
             }
             workspaces.write(name, state);
             return true;
-        });
+        }));
     }
 
     /** Toglie il workspace di {@link #createWorkspace} a cui l'utente ha rinunciato, se si è creato. */
     void undoCreateWorkspace(String name, java.util.concurrent.CompletableFuture<Boolean> created) {
-        deer.client.app.shell.Workspaces workspaces = workspaces();
         // Un passo dopo, sullo stesso file: a questo punto la creazione è finita.
         deer.client.app.save.FileTurns.submit(writes, workspaces.path(name), () -> {
             if (!created.isCompletedExceptionally() && created.join()) {
@@ -409,21 +448,35 @@ public final class AppContext implements AutoCloseable {
     }
 
     /** Elimina il file di un workspace, dopo le sue scritture già chieste. */
-    java.util.concurrent.CompletableFuture<?> deleteWorkspace(String name) {
-        deer.client.app.shell.Workspaces workspaces = workspaces();
-        return deer.client.app.save.FileTurns.submit(writes, workspaces.path(name), () -> {
-            workspaces.delete(name);
+    java.util.concurrent.CompletableFuture<?> deleteWorkspace(String name, Workspaces.Draft renamed) {
+        return deer.client.app.save.FileTurns.submit(writes, workspaces.path(name), () -> withWorkspaceFiles(() -> {
+            if (renamed == null) {
+                workspaces.delete(name);
+            } else {
+                renamed.removeOriginal();
+            }
             return null;
-        });
+        }));
     }
 
     /** Scrive fuori dal thread JavaFX lo stato di un workspace con nome; l'errore arriva nel future. */
     java.util.concurrent.CompletableFuture<?> writeWorkspace(String name, WorkspaceState state) {
-        deer.client.app.shell.Workspaces workspaces = workspaces();
         return writes.save(workspaces.path(name), state, value -> {
             workspaces.write(name, value);
             return true;
         });
+    }
+
+    /** Salva lo stato della finestra, proteggendo le modifiche arrivate dal profilo. */
+    java.util.concurrent.CompletableFuture<?> writeWorkspace(String name, WorkspaceState state,
+            Workspaces.Draft draft) {
+        return writes.save(workspaces.path(name), state, value -> draft.save(value,
+                copy -> Fx.later(() -> {
+                    workspaceNames.added(copy);
+                    deer.client.app.automation.Notifications.notify(
+                            deer.client.app.automation.Notifications.Level.WARNING, I18n.t("menu.workspaces"),
+                            I18n.t("workspace.localCopy", name, copy));
+                })));
     }
 
     public ConnectionStore connections() {
@@ -686,8 +739,9 @@ public final class AppContext implements AutoCloseable {
 
     @Override
     public void close() {
+        deer.client.app.automation.Notifications.stopSaving(writes);
         // Ciò che l'utente ha lasciato in scrittura, al massimo per WRITE_LIMIT.
-        if (!writes.drain(WRITE_LIMIT, leftWrites)) {
+        if (!writes.drainWrites(WRITE_LIMIT, leftWrites)) {
             LOG.warn("Salvataggi non completati alla chiusura");
         }
         deer.client.ai.local.LocalAi.shared().ifPresent(deer.client.ai.local.LocalAi::stop);
@@ -720,5 +774,7 @@ public final class AppContext implements AutoCloseable {
                 Thread.currentThread().interrupt();
             }
         }
+        // Per ultima: fino a qui la copia che si apre adesso non deve scrivere la sessione.
+        sessionLock.close();
     }
 }

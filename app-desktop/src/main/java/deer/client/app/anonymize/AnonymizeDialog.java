@@ -29,7 +29,6 @@ import deer.client.db.MetaNode;
 import deer.client.engine.ConfirmationRequiredException;
 import deer.client.engine.DatabaseSession;
 import deer.client.engine.ExecutionOptions;
-import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
@@ -44,6 +43,7 @@ import java.util.concurrent.CompletionException;
 import java.util.stream.Collectors;
 import javafx.beans.property.ReadOnlyObjectWrapper;
 import javafx.beans.property.ReadOnlyStringWrapper;
+import javafx.beans.property.SimpleBooleanProperty;
 import javafx.collections.FXCollections;
 import javafx.geometry.Insets;
 import javafx.geometry.Pos;
@@ -111,6 +111,7 @@ public final class AnonymizeDialog {
     final TableView<ColumnRow> columns = new TableView<>();
     final RadioButton toConnection = new RadioButton(I18n.t("anonymize.target.connection"));
     final RadioButton toFile = new RadioButton(I18n.t("anonymize.target.file"));
+    private final SimpleBooleanProperty browsing = new SimpleBooleanProperty();
     final ComboBox<ConnectionProfile> targets = new ComboBox<>();
     final TextField schema = new TextField();
     final ComboBox<DatabasePlugin> formats = new ComboBox<>();
@@ -297,8 +298,7 @@ public final class AnonymizeDialog {
         });
         choice.setOnEditCommit(e -> {
             if (e.getNewValue() != null) {
-                e.getRowValue().choice = e.getNewValue();
-                remask();
+                choose(e.getRowValue(), e.getNewValue());
             }
         });
         choice.setPrefWidth(200);
@@ -364,7 +364,7 @@ public final class AnonymizeDialog {
         schema.disableProperty().bind(toConnection.selectedProperty().not());
         formats.disableProperty().bind(toFile.selectedProperty().not());
         path.disableProperty().bind(toFile.selectedProperty().not());
-        browse.disableProperty().bind(toFile.selectedProperty().not());
+        browse.disableProperty().bind(toFile.selectedProperty().not().or(browsing));
         if (writable.isEmpty()) {
             toConnection.setDisable(true);
             toFile.setSelected(true);
@@ -415,17 +415,27 @@ public final class AnonymizeDialog {
     }
 
     private void browse() {
-        FileChooser chooser = new FileChooser();
-        chooser.setTitle(I18n.t("anonymize.target.path"));
-        Path current = Path.of(path.getText().isBlank() ? defaultFile().toString() : path.getText());
-        if (current.getParent() != null && Files.isDirectory(current.getParent())) {
-            chooser.setInitialDirectory(current.getParent().toFile());
-        }
-        chooser.setInitialFileName(current.getFileName().toString());
-        var file = FileDialogs.save(FileDialogs.Kind.OTHER, chooser, stage);
-        if (file != null) {
-            path.setText(file.getAbsolutePath());
-        }
+        String requested = path.getText();
+        Path current = requested.isBlank() ? defaultFile() : Path.of(requested);
+        browsing.set(true);
+        FileDialogs.withInitialFolder(current.getParent(), this, (dialog, folder) -> {
+            try {
+                if (!dialog.stage.isShowing() || !dialog.toFile.isSelected()
+                        || !requested.equals(dialog.path.getText())) {
+                    return;
+                }
+                FileChooser chooser = new FileChooser();
+                chooser.setTitle(I18n.t("anonymize.target.path"));
+                chooser.setInitialDirectory(folder);
+                chooser.setInitialFileName(current.getFileName().toString());
+                var file = FileDialogs.save(FileDialogs.Kind.OTHER, chooser, dialog.stage);
+                if (file != null) {
+                    dialog.path.setText(file.getAbsolutePath());
+                }
+            } finally {
+                dialog.browsing.set(false);
+            }
+        });
     }
 
     // ------------------------------------------------------------- anteprima
@@ -488,7 +498,21 @@ public final class AnonymizeDialog {
         previewButton.setDisable(false);
         stopButton.setDisable(true);
         copyButton.setDisable(false);
-        status.setText(I18n.t("anonymize.previewDone", s.rows().size(), s.total(), masks.masked().size()));
+        showTotals();
+    }
+
+    /** Le tabelle, le righe e le colonne mascherate con le scelte di adesso. */
+    private void showTotals() {
+        status.setText(I18n.t("anonymize.previewDone", subset.rows().size(), subset.total(), masks.masked().size()));
+    }
+
+    /** La scelta per una colonna: cambia l'anteprima e i suoi totali, non lo stato di una copia in corso. */
+    void choose(ColumnRow row, MaskStrategy choice) {
+        row.choice = choice;
+        remask();
+        if (subset != null && !copyButton.isDisabled()) {
+            showTotals();
+        }
     }
 
     /**
@@ -593,7 +617,7 @@ public final class AnonymizeDialog {
         String schemaName = t.local() != null || schema.getText().isBlank() ? null : schema.getText().strip();
         AnonymizedCopy job = new AnonymizedCopy(subset, masks);
         Fx.on(look(t, job, catalog, schemaName), asked -> {
-            if (!confirm(t, asked.plan())) {
+            if (!confirm(t, asked.plan(), job)) {
                 copyButton.setDisable(false);
                 previewButton.setDisable(false);
                 status.setText(I18n.t("anonymize.notConfirmed"));
@@ -695,15 +719,15 @@ public final class AnonymizeDialog {
     }
 
     /** La conferma, con il SQL che verrà eseguito; il pulsante predefinito è «Annulla». */
-    private boolean confirm(Target t, AnonymizedFile.Plan plan) {
+    private boolean confirm(Target t, AnonymizedFile.Plan plan, AnonymizedCopy job) {
         DatabasePlugin plugin = plan.plugin();
         List<AnonymizedCopy.Step> steps = plan.steps();
         long rows = steps.stream().mapToLong(AnonymizedCopy.Step::rows).sum();
+        AnonymizedCopy.ColumnDecisions decisions = job.columnDecisions(steps);
         StringBuilder body = new StringBuilder();
-        body.append(I18n.t("anonymize.confirm.masked", list(masks.masked()))).append('\n');
-        List<MaskPlan.Decision> clear = masks.explicitClear();
-        if (!clear.isEmpty()) {
-            body.append(I18n.t("anonymize.confirm.clear", list(clear))).append('\n');
+        body.append(I18n.t("anonymize.confirm.masked", list(decisions.masked()))).append('\n');
+        if (!decisions.clear().isEmpty()) {
+            body.append(I18n.t("anonymize.confirm.clear", list(decisions.clear()))).append('\n');
         }
         if (plan.hadData()) {
             body.append(I18n.t("anonymize.fileExists")).append('\n');

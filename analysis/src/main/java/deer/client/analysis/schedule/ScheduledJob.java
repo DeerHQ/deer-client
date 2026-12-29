@@ -11,7 +11,8 @@ import java.util.Objects;
  * @param schedule quando
  * @param enabled falsa per sospenderla senza cancellarla
  * @param allowProtectedWrites vera se l'utente ha accettato, vedendo l'attività, che scriva in UAT o PROD
- * @param createdMillis quando è stata creata, in millisecondi dal 1970
+ * @param createdMillis da quando si contano le scadenze, in millisecondi dal 1970: la creazione, o l'ultima volta
+ *     che è stata riattivata o ha cambiato orario
  * @param lastRunMillis l'ultima esecuzione partita, 0 se non è mai partita
  */
 public record ScheduledJob(String id, Target target, String targetName, Schedule schedule, boolean enabled,
@@ -37,6 +38,17 @@ public record ScheduledJob(String id, Target target, String targetName, Schedule
     /** Lo stesso job con l'ultima esecuzione data. */
     public ScheduledJob withLastRun(long millis) {
         return new ScheduledJob(id, target, targetName, schedule, enabled, allowProtectedWrites, createdMillis, millis);
+    }
+
+    /** Se questa modifica fa ripartire il conteggio delle scadenze. */
+    public boolean restartsSchedule(ScheduledJob previous) {
+        return enabled && (!previous.enabled() || !previous.schedule().equals(schedule));
+    }
+
+    /** Lo stesso job, con le scadenze contate da quell'istante. */
+    public ScheduledJob withCreated(long millis) {
+        return new ScheduledJob(id, target, targetName, schedule, enabled, allowProtectedWrites, millis,
+                lastRunMillis);
     }
 
     /** Lo stesso job acceso o spento. */

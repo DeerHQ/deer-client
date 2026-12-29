@@ -8,6 +8,7 @@ import deer.client.core.Explanation;
 import deer.client.core.SslMode;
 import deer.client.core.SslSettings;
 import deer.client.db.ColumnDef;
+import deer.client.db.ColumnInfo;
 import deer.client.db.DatabasePlugin;
 import deer.client.db.DbProblem;
 import deer.client.db.DdlWriter;
@@ -20,6 +21,7 @@ import deer.client.db.TableInfo;
 import deer.client.sql.SqlFlavor;
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
+import java.sql.Array;
 import java.sql.Connection;
 import java.sql.ResultSet;
 import java.sql.SQLException;
@@ -173,6 +175,38 @@ public final class ClickHousePlugin implements DatabasePlugin {
         return ControlCharacters.escaped(stringLiteral(text), "\\x%02X"::formatted);
     }
 
+    @Override
+    public String columnLiteral(String text, ColumnInfo column) {
+        if (arrayDepth(column.typeName()) > 0 && !text.stripLeading().startsWith("[")) {
+            throw new ExplainedArgumentException(
+                    Explanation.of(DbProblem.ARRAY_NOT_WRITTEN, column.label(), column.typeName()));
+        }
+        return DatabasePlugin.super.columnLiteral(text, column);
+    }
+
+    @Override
+    public String composedText(Object value) {
+        return ClickHouseValues.text(value);
+    }
+
+    @Override
+    public String arrayText(ResultSet row, int column, Array value) throws SQLException {
+        return ClickHouseValues.array(value.getArray(), arrayDepth(row.getMetaData().getColumnTypeName(column)));
+    }
+
+    /** Il driver usa array Java anche per le tuple; il tipo dice quante parentesi quadre servono. */
+    private static int arrayDepth(String type) {
+        if (type == null) {
+            return 0;
+        }
+        String array = "Array(";
+        int depth = 0;
+        while (type.regionMatches(true, depth * array.length(), array, 0, array.length())) {
+            depth++;
+        }
+        return depth;
+    }
+
     /** I dizionari e le viste materializzate di ogni database. */
     @Override
     public List<ObjectFolder> extraFolders() {
@@ -297,6 +331,13 @@ public final class ClickHousePlugin implements DatabasePlugin {
             sb.append(" COMMENT ").append(stringLiteral(column.comment()));
         }
         return sb.toString();
+    }
+
+    @Override
+    public String alterColumnTypeSql(MetaNode table, ColumnDef column) {
+        String type = DdlWriter.typeOf(column);
+        return "ALTER TABLE " + qualified(table) + " MODIFY COLUMN " + quoteIdentifier(column.name())
+                + " " + (column.nullable() ? nullable(type) : type) + ";";
     }
 
     /** Il tipo che accetta NULL. Array, mappe e tuple non possono: restano come sono. */
@@ -505,6 +546,12 @@ public final class ClickHousePlugin implements DatabasePlugin {
     @Override
     public deer.client.db.FetchStrategy fetchStrategy() {
         return FETCH;
+    }
+
+    /** ClickHouse non ha {@code ESCAPE}: l'escape di {@code LIKE} è sempre la barra rovesciata. */
+    @Override
+    public ContainsPattern containsPattern(String text) {
+        return new ContainsPattern("%" + text.replaceAll("[\\\\%_]", "\\\\$0") + "%", "");
     }
 
     /** {@code UPPER} vuole {@code String}: tutto il resto, anche un {@code Enum}, passa da {@code toString}. */

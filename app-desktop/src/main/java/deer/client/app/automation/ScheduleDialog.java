@@ -7,9 +7,7 @@ import deer.client.app.Fx;
 import deer.client.app.I18n;
 import deer.client.app.ui.A11y;
 import java.time.DayOfWeek;
-import java.time.Instant;
 import java.time.LocalTime;
-import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.time.format.TextStyle;
 import java.util.ArrayList;
@@ -33,7 +31,15 @@ import javafx.util.StringConverter;
 final class ScheduleDialog {
     static final DateTimeFormatter WHEN = DateTimeFormatter.ofPattern("EEE dd/MM/yyyy HH:mm");
 
+    private record Choice(ScheduledJob.Target target, String name) {}
+
     private ScheduleDialog() {}
+
+    /** Crea una pianificazione con l'insieme di regole già selezionato. */
+    static Optional<ScheduledJob> addQuality(String name, SchedulerCore scheduler) {
+        return show(null, new Choice(ScheduledJob.Target.QUALITY, name),
+                List.of(), List.of(), List.of(name), scheduler);
+    }
 
     /**
      * Il dialogo.
@@ -42,9 +48,16 @@ final class ScheduleDialog {
      * @param saved i nomi delle attività salvate
      * @param composite i nomi delle attività composte
      * @param quality i nomi degli insiemi di regole di qualità dei dati
+     * @param scheduler il pianificatore che calcola la prossima esecuzione
      */
     static Optional<ScheduledJob> edit(ScheduledJob job, List<String> saved, List<String> composite,
-            List<String> quality) {
+            List<String> quality, SchedulerCore scheduler) {
+        Choice initial = job == null ? null : new Choice(job.target(), job.targetName());
+        return show(job, initial, saved, composite, quality, scheduler);
+    }
+
+    private static Optional<ScheduledJob> show(ScheduledJob job, Choice initial, List<String> saved,
+            List<String> composite, List<String> quality, SchedulerCore scheduler) {
         Dialog<ScheduledJob> dialog = new Dialog<>();
         dialog.setTitle(I18n.t(job == null ? "sched.new" : "sched.edit"));
         if (Fx.owner() != null) {
@@ -53,7 +66,6 @@ final class ScheduleDialog {
         ButtonType ok = new ButtonType(I18n.t("an.save"), ButtonBar.ButtonData.OK_DONE);
         dialog.getDialogPane().getButtonTypes().addAll(ok, ButtonType.CANCEL);
         AnalysisStyles.apply(dialog.getDialogPane());
-        record Choice(ScheduledJob.Target target, String name) {}
         ComboBox<Choice> task = A11y.name(new ComboBox<>(), I18n.t("sched.task"));
         saved.forEach(n -> task.getItems().add(new Choice(ScheduledJob.Target.SAVED_TASK, n)));
         composite.forEach(n -> task.getItems().add(new Choice(ScheduledJob.Target.COMPOSITE, n)));
@@ -69,9 +81,8 @@ final class ScheduleDialog {
                 return null;
             }
         });
-        if (job != null) {
-            task.getItems().stream().filter(c -> c.target() == job.target() && c.name().equals(job.targetName()))
-                    .findFirst().ifPresent(task::setValue);
+        if (initial != null && task.getItems().contains(initial)) {
+            task.setValue(initial);
         }
         ComboBox<Schedule.Kind> kind = A11y.name(new ComboBox<>(), I18n.t("sched.kind"));
         kind.getItems().setAll(Schedule.Kind.values());
@@ -113,6 +124,7 @@ final class ScheduleDialog {
                 task.valueProperty()));
         Label next = new Label();
         next.setWrapText(true);
+        long lastRunMillis = job == null ? 0 : job.lastRunMillis();
         Runnable update = () -> {
             Schedule.Kind k = kind.getValue();
             time.setDisable(k != Schedule.Kind.DAILY && k != Schedule.Kind.WEEKLY);
@@ -121,9 +133,13 @@ final class ScheduleDialog {
             cron.setDisable(k != Schedule.Kind.CRON);
             try {
                 Schedule sc = build(kind.getValue(), time.getText(), dayBoxes, minutes.getValue(), cron.getText());
-                ScheduledJob probe = new ScheduledJob("x", ScheduledJob.Target.SAVED_TASK, "x", sc, true, false,
-                        System.currentTimeMillis(), 0);
-                Optional<String> run = SchedulerCore.nextRun(probe, Instant.now(), ZoneId.systemDefault())
+                ScheduledJob probe = new ScheduledJob(job == null ? "x" : job.id(),
+                        ScheduledJob.Target.SAVED_TASK, "x", sc, true, false,
+                        job == null ? System.currentTimeMillis() : job.createdMillis(), lastRunMillis);
+                if (job != null && probe.restartsSchedule(job)) {
+                    probe = probe.withCreated(System.currentTimeMillis());
+                }
+                Optional<String> run = scheduler.nextRun(probe)
                         .map(z -> I18n.t("sched.nextAt", WHEN.withLocale(I18n.locale()).format(z)));
                 next.setText(AutomationTexts.schedule(sc) + " · " + run.orElse(I18n.t("sched.never")));
                 next.getStyleClass().remove("tile-error");
@@ -178,8 +194,7 @@ final class ScheduleDialog {
             return new ScheduledJob(job == null ? UUID.randomUUID().toString() : job.id(), task.getValue().target(),
                     task.getValue().name(), sc, enabled.isSelected(),
                     protectedWrites.isSelected() && task.getValue().target() != ScheduledJob.Target.QUALITY,
-                    job == null ? System.currentTimeMillis() : job.createdMillis(),
-                    job == null ? 0 : job.lastRunMillis());
+                    job == null ? System.currentTimeMillis() : job.createdMillis(), lastRunMillis);
         });
         return dialog.showAndWait();
     }

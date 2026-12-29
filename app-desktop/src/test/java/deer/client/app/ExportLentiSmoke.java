@@ -102,6 +102,8 @@ final class ExportLentiSmoke {
         Path dir = Files.createTempDirectory("deer-export");
         ResultsView.useExportChooser((format, base) -> chosen);
         DatabaseSession session = app.sessions().connect(profile).get(30, TimeUnit.SECONDS);
+        execute(session, "DROP TABLE IF EXISTS prova_scorte");
+        execute(session, "CREATE TABLE prova_scorte (id INTEGER PRIMARY KEY ON CONFLICT IGNORE, qta INTEGER)");
         execute(session, "DROP TABLE IF EXISTS prova_import");
         execute(session, "CREATE TABLE prova_import (id INTEGER, nome TEXT)");
         // La connessione di prova non conferma da sola, e l'import legge la struttura con un'altra.
@@ -235,9 +237,30 @@ final class ExportLentiSmoke {
         stuckImport(pipe(dir, "righe.xml"), "<righe><riga id=\"3\" nome=\"Carla\"/><riga id=\"4\" nome=\"Dora\"/></righe>",
                 3, 2);
         check(count(session) == 4, "righe importate dalle pipe: " + count(session));
+        otherEncoding(dir, session);
 
         value(dir);
+        ignoredRows(dir);
         panels(dir);
+    }
+
+    /** Una riga che la tabella ignora non conta come inserita, e il riepilogo lo dice. */
+    private void ignoredRows(Path dir) throws Exception {
+        Path file = dir.resolve("scorte.csv");
+        Files.writeString(file, "\"id\";\"qta\"\r\n1;5\r\n1;9\r\n2;7\r\n");
+        fx(() -> {
+            ImportCsvDialog.importFile(app, profile, table("prova_scorte"), file);
+            return null;
+        });
+        check(await(() -> fx(() -> importButton() != null)), "nessuna anteprima delle scorte");
+        fx(() -> {
+            importButton().fire();
+            return null;
+        });
+        String ignored = I18n.t("import.ignored", 1);
+        check(await(() -> fx(() -> dialog() != null && text(dialog()).contains(ignored))),
+                "il riepilogo non dice la riga ignorata");
+        expect("import.done", 2, table("prova_scorte").qualifiedName());
     }
 
     /** Grafico, pivot e diagramma: il file aspetta il suo turno, la finestra no. */
@@ -279,6 +302,33 @@ final class ExportLentiSmoke {
         preview(name);
         input(pipe, "import di " + name, text, after, () -> importButton().fire());
         expect("import.done", 2, imported.qualifiedName());
+    }
+
+    /** Un CSV in Windows-1252: si sceglie la codifica, e nel database arrivano gli accenti giusti. */
+    private void otherEncoding(Path dir, DatabaseSession session) throws Exception {
+        Path file = dir.resolve("prezzi.csv");
+        Files.write(file, ("id;nome\n" + "5;Roma\n".repeat(20) + "21;Caffè €\n").getBytes("windows-1252"));
+        fx(() -> {
+            ImportCsvDialog.importFile(app, profile, imported, file);
+            return null;
+        });
+        String question = I18n.t("import.encoding", file.getFileName());
+        check(await(() -> fx(() -> dialog() != null && question.equals(dialog().getHeaderText()))),
+                "la codifica non si chiede");
+        fx(() -> {
+            ((Button) dialog().lookupButton(ButtonType.OK)).fire();
+            return null;
+        });
+        check(await(() -> fx(() -> importButton() != null)), "nessuna anteprima dopo la codifica");
+        check(fx(() -> dialog().getHeaderText().endsWith(" · windows-1252")), "l'anteprima non dice la codifica");
+        fx(() -> {
+            importButton().fire();
+            return null;
+        });
+        expect("import.done", 21, imported.qualifiedName());
+        var read = (ExecutionResult.Rows) session.execute("SELECT nome FROM prova_import WHERE id = 21",
+                ExecutionOptions.DEFAULT).get(30, TimeUnit.SECONDS);
+        check(read.rows().equals(List.of(List.of("Caffè €"))), "testo importato: " + read.rows());
     }
 
     private void value(Path dir) throws Exception {

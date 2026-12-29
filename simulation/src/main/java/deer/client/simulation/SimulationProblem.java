@@ -37,6 +37,7 @@ public enum SimulationProblem implements Explanation.Code {
     BAD_VALUE("{0} riga {1}, {2}: {3}"),
     NULL_VALUE("{0} riga {1}: {2} è NOT NULL e non ha un valore"),
     NOT_INTEGER("atteso un intero, trovato {0}"),
+    INTEGER_TOO_LARGE("l'intero {0} non sta tra -9223372036854775808 e 9223372036854775807"),
     NOT_BOOLEAN("atteso un booleano, trovato {0}"),
     NOT_NUMBER("atteso un numero, trovato {0}"),
     NOT_DATE("attesa una data ISO 8601, trovato {0}"),

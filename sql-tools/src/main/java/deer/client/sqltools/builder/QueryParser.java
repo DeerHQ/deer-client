@@ -70,10 +70,14 @@ public final class QueryParser {
         EXPRESSION,
         /** Una colonna senza tabella in una query con più tabelle. */
         AMBIGUOUS_COLUMN,
+        /** Una tabella scritta senza schema che sta in più schemi: lo dice il catalogo, non {@link #parse}. */
+        AMBIGUOUS_TABLE,
         /** Un alias che non è di nessuna tabella. */
         UNKNOWN_TABLE,
         /** Un join non fatto di uguaglianze tra colonne. */
         JOIN_CONDITION,
+        /** Un {@code CROSS JOIN} la cui posizione conta, e che il disegno sposterebbe. */
+        CROSS_JOIN,
         /** Il {@code GROUP BY} non è quello delle colonne non aggregate. */
         GROUP_BY,
         /** {@code OFFSET}, un limite di zero righe o scritto in un altro modo. */
@@ -125,6 +129,8 @@ public final class QueryParser {
     private boolean distinct;
     private int limit;
     private boolean selectStar;
+    /** Le posizioni in {@link #tables} delle tabelle scritte con {@code CROSS JOIN}. */
+    private final List<Integer> crossed = new ArrayList<>();
 
     private QueryParser(String sql, SqlFlavor flavor, List<Token> tokens) {
         this.sql = sql;
@@ -302,36 +308,35 @@ public final class QueryParser {
         if (AGGREGATES.contains(w) && peek(1).equals("(")) {
             pos += 2;
             boolean dist = acceptWord("DISTINCT");
-            if (is("*")) {
+            if (accept("*")) {
                 if (!w.equals("COUNT") || dist) {
                     throw new Unsupported(Problem.EXPRESSION, w + "(*)");
                 }
-                pos++;
                 ref = new RawRef(null, "*");
+                agg = Aggregate.COUNT_ROWS;
             } else {
-                ref = ref();
+                ref = aggregateColumn();
+                agg = dist ? (w.equals("COUNT") ? Aggregate.COUNT_DISTINCT : null) : Aggregate.valueOf(w);
             }
             expect(")");
-            agg = dist ? (w.equals("COUNT") ? Aggregate.COUNT_DISTINCT : null) : Aggregate.valueOf(w);
             if (agg == null) {
                 throw new Unsupported(Problem.EXPRESSION, w + "(DISTINCT …)");
             }
         } else {
             ref = ref();
-            if (ref.column().equals("*")) {
-                throw new Unsupported(Problem.OTHER, ref.qualifier() + ".*");
-            }
         }
         String label = "";
-        if (acceptWord("AS")) {
-            label = label();
-        } else if (isName() && !CLAUSE_END.contains(word()) && !word().equals("FROM")) {
-            label = label();
+        String labelName = "";
+        if (acceptWord("AS") || isName() && !CLAUSE_END.contains(word()) && !word().equals("FROM")) {
+            // Il titolo resta come scritto. ORDER BY cerca invece il nome che legge il server.
+            Token token = current();
+            labelName = name();
+            label = token.type() == TokenType.QUOTED_IDENTIFIER ? labelName : token.text();
         }
         if (!is(",") && !word().equals("FROM")) {
             throw new Unsupported(Problem.EXPRESSION, text());
         }
-        return new RawColumn(ref, agg, label);
+        return new RawColumn(ref, agg, label, labelName);
     }
 
     private void table() throws Unsupported {
@@ -397,6 +402,7 @@ public final class QueryParser {
             table();
             String right = tables.getLast().alias();
             if (cross) {
+                crossed.add(tables.size() - 1);
                 continue;
             }
             if (word().equals("USING")) {
@@ -412,9 +418,10 @@ public final class QueryParser {
                 RawRef b = ref();
                 String qa = resolve(a, tables);
                 String qb = resolve(b, tables);
-                // Il collegamento si scrive con la tabella nuova a destra.
+                // I lati restano come sono scritti: in SQLite la collazione del confronto è quella della colonna
+                // a sinistra. Con la tabella nuova a sinistra il join si legge dall'altra parte.
                 if (qa.equals(right) && !qb.equals(right)) {
-                    joins.add(new Join(type, qb, b.column(), qa, a.column()));
+                    joins.add(new Join(type.flipped(), qa, a.column(), qb, b.column()));
                 } else if (qb.equals(right) && !qa.equals(right)) {
                     joins.add(new Join(type, qa, a.column(), qb, b.column()));
                 } else {
@@ -535,11 +542,11 @@ public final class QueryParser {
             } else {
                 agg = Aggregate.valueOf(w);
             }
-            if (is("*") && w.equals("COUNT")) {
-                pos++;
+            if (agg == Aggregate.COUNT && accept("*")) {
                 ref = new RawRef(null, "*");
+                agg = Aggregate.COUNT_ROWS;
             } else {
-                ref = ref();
+                ref = aggregateColumn();
             }
             expect(")");
         } else if (current() != null && current().type() == TokenType.NUMBER) {
@@ -588,9 +595,12 @@ public final class QueryParser {
     // ------------------------------------------------------------------ modello
 
     private QueryModel build() throws Unsupported {
+        if (movesCrossJoin() && (selectStar || joins.stream().anyMatch(j -> j.type() != JoinType.INNER))) {
+            throw new Unsupported(Problem.CROSS_JOIN, "CROSS JOIN");
+        }
         List<Column> columns = new ArrayList<>();
         for (RawColumn c : rawColumns) {
-            String alias = c.ref().column().equals("*") ? tables.getFirst().alias() : resolve(c.ref(), tables);
+            String alias = c.aggregate() == Aggregate.COUNT_ROWS ? tables.getFirst().alias() : resolve(c.ref(), tables);
             columns.add(new Column(alias, c.ref().column(), c.aggregate(), c.label()));
         }
         List<Condition> conditions = new ArrayList<>();
@@ -611,14 +621,13 @@ public final class QueryParser {
         }
         List<Order> order = new ArrayList<>();
         for (RawOrder o : rawOrder) {
-            Column labelled = o.ref().qualifier() == null && o.aggregate() == Aggregate.NONE ? columns.stream()
-                    .filter(c -> !c.label().isEmpty() && c.label().equalsIgnoreCase(o.ref().column())).findFirst()
-                    .orElse(null) : null;
+            Column labelled = labelledColumn(o, columns);
             if (labelled != null) {
                 order.add(new QueryModel.Order(labelled.alias(), labelled.column(), labelled.aggregate(),
                         o.descending()));
             } else {
-                String alias = o.ref().column().equals("*") ? tables.getFirst().alias() : resolve(o.ref(), tables);
+                String alias = o.aggregate() == Aggregate.COUNT_ROWS ? tables.getFirst().alias()
+                        : resolve(o.ref(), tables);
                 order.add(new QueryModel.Order(alias, o.ref().column(), o.aggregate(), o.descending()));
             }
         }
@@ -626,6 +635,40 @@ public final class QueryParser {
             columns.clear();
         }
         return new QueryModel(tables, joins, columns, conditions, order, distinct, limit);
+    }
+
+    private Column labelledColumn(RawOrder order, List<Column> columns) {
+        if (order.ref().qualifier() != null || order.aggregate() != Aggregate.NONE) {
+            return null;
+        }
+        String name = order.ref().column();
+        boolean exact = switch (flavor.name()) {
+            case "postgresql", "oracle", "snowflake" -> true;
+            default -> false;
+        };
+        for (int i = 0; i < columns.size(); i++) {
+            String label = rawColumns.get(i).labelName();
+            if (!label.isEmpty() && (exact ? name.equals(label) : name.equalsIgnoreCase(label))) {
+                return columns.get(i);
+            }
+        }
+        return null;
+    }
+
+    /**
+     * Vero se {@link QuerySql} scriverebbe un {@code CROSS JOIN} più avanti di dov'è. Il disegno non ne tiene
+     * la posizione, e {@link QuerySql} scrive prima le tabelle collegate a quelle già scritte. Con soli join
+     * interni le righe restano le stesse; con uno esterno no, e con {@code *} cambia l'ordine delle colonne.
+     */
+    private boolean movesCrossJoin() {
+        return crossed.stream().anyMatch(at -> {
+            Set<String> before = new HashSet<>();
+            tables.subList(0, at).forEach(t -> before.add(t.alias()));
+            Set<String> after = new HashSet<>();
+            tables.subList(at + 1, tables.size()).forEach(t -> after.add(t.alias()));
+            return joins.stream().anyMatch(j -> before.contains(j.leftAlias()) && after.contains(j.rightAlias())
+                    || before.contains(j.rightAlias()) && after.contains(j.leftAlias()));
+        });
     }
 
     private static String key(String alias, String column) {
@@ -650,14 +693,22 @@ public final class QueryParser {
 
     // ------------------------------------------------------------------ token
 
+    private RawRef aggregateColumn() throws Unsupported {
+        RawRef ref = ref();
+        if (tokens.get(pos - 1).text().equals("*")) {
+            // Il modello ha una rappresentazione solo per l'asterisco senza qualificatore.
+            throw new Unsupported(Problem.EXPRESSION, ref.qualifier() + ".*");
+        }
+        return ref;
+    }
+
     /** Una colonna, eventualmente con la tabella davanti. */
     private RawRef ref() throws Unsupported {
         String first = name();
         if (is(".")) {
             pos++;
             if (is("*")) {
-                pos++;
-                return new RawRef(first, "*");
+                throw new Unsupported(Problem.OTHER, first + ".*");
             }
             String second = name();
             if (is(".")) {
@@ -690,13 +741,6 @@ public final class QueryParser {
             case "oracle", "snowflake" -> name.toUpperCase(Locale.ROOT);
             default -> name;
         };
-    }
-
-    /** L'etichetta di una colonna: è solo un titolo, e resta con le maiuscole con cui è scritta. */
-    private String label() throws Unsupported {
-        Token t = current();
-        String name = name();
-        return t.type() == TokenType.QUOTED_IDENTIFIER ? name : t.text();
     }
 
     private boolean isName() {
@@ -815,7 +859,7 @@ public final class QueryParser {
 
     private record RawRef(String qualifier, String column) {}
 
-    private record RawColumn(RawRef ref, Aggregate aggregate, String label) {}
+    private record RawColumn(RawRef ref, Aggregate aggregate, String label, String labelName) {}
 
     private record RawCondition(RawRef ref, Operator operator, String value, boolean expression) {}
 

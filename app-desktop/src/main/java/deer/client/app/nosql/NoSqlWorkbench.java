@@ -4,6 +4,7 @@ import deer.client.app.AppContext;
 import deer.client.app.Fx;
 import deer.client.app.I18n;
 import deer.client.app.PasswordPrompt;
+import deer.client.app.shell.ShellSettings;
 import deer.client.core.ConnectionProfile;
 import deer.client.core.Secret;
 import deer.client.db.nosql.DocumentStore;
@@ -114,6 +115,8 @@ public final class NoSqlWorkbench {
             open.put(profile.id(), tab);
             editors.getTabs().add(tab);
             editors.getSelectionModel().select(tab);
+            // Per le connessioni recenti della pagina iniziale, come per quelle SQL.
+            ShellSettings.current().update(s -> s.withUsed(profile.id(), System.currentTimeMillis()));
         }, e -> {
             opening.remove(profile.id());
             Fx.error(I18n.t("connect.failed", profile.name()), e);

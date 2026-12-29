@@ -348,8 +348,7 @@ public final class MultiRunWindow {
         table.getColumns().add(name);
         table.getColumns().add(column("multi.column.environment", i -> i.profile.environment().name(), 75));
         table.getColumns().add(outcome);
-        table.getColumns().add(column("multi.column.time", i -> i.rows == null ? ""
-                : I18n.t("multi.millis", i.rows.elapsed().toMillis()), 75));
+        table.getColumns().add(column("multi.column.time", MultiRunWindow::elapsed, 75));
         table.getColumns().add(column("multi.column.rows", i -> i.rows == null ? ""
                 : NumberFormat.getIntegerInstance().format(i.rows.rows().size()) + (i.rows.more() ? "+" : ""), 75));
         table.getColumns().add(verdict);
@@ -417,6 +416,13 @@ public final class MultiRunWindow {
             case FAILED -> "✗ " + i.error;
             case STOPPED -> "⊘ " + I18n.t("multi.stopped");
         };
+    }
+
+    private static String elapsed(Instance i) {
+        if (i.query == null || i.state != State.DONE && i.state != State.FAILED) {
+            return "";
+        }
+        return i.query.elapsed().map(duration -> I18n.t("multi.millis", duration.toMillis())).orElse("");
     }
 
     private Optional<Instance> selected() {

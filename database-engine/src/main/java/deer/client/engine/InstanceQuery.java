@@ -17,6 +17,7 @@ import java.util.ArrayList;
 import java.util.BitSet;
 import java.util.Collections;
 import java.util.List;
+import java.util.Optional;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionException;
 
@@ -55,6 +56,7 @@ public final class InstanceQuery {
     private final String schemaSql;
     private final int maxRows;
     private final CompletableFuture<Rows> out = new CompletableFuture<>();
+    private volatile Duration elapsed;
     private Statement running;
     private boolean cancelled;
 
@@ -73,6 +75,11 @@ public final class InstanceQuery {
     public static boolean accepts(String sql) {
         return sql != null && !sql.isBlank() && SqlClassifier.classify(sql) == StatementKind.QUERY
                 && !SqlWrites.writes(sql);
+    }
+
+    /** Dall'invio all'ultima riga letta o all'errore; vuoto prima che ci sia un esito della query. */
+    public Optional<Duration> elapsed() {
+        return Optional.ofNullable(elapsed);
     }
 
     /** Lancia la query, una volta sola per oggetto; un'istruzione che non è una lettura non parte. */
@@ -207,7 +214,10 @@ public final class InstanceQuery {
                     }
                     rows.add(row);
                 }
-                return new Rows(columns, rows, more, Duration.ofNanos(System.nanoTime() - start));
+                return new Rows(columns, rows, more, measureElapsed(start));
+            } catch (SQLException | RuntimeException e) {
+                measureElapsed(start);
+                throw e;
             }
         } finally {
             synchronized (this) {
@@ -218,6 +228,12 @@ public final class InstanceQuery {
                 c.setAutoCommit(true);
             }
         }
+    }
+
+    private Duration measureElapsed(long start) {
+        Duration duration = Duration.ofNanos(System.nanoTime() - start);
+        elapsed = duration;
+        return duration;
     }
 
     /** Una riga più del limite, per sapere se ce ne sono altre: un driver che tiene tutto in memoria legge solo quelle. */

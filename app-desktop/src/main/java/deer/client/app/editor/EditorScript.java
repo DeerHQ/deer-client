@@ -114,6 +114,7 @@ final class EditorScript {
     /** Vero se il testo è breve, o se basta rileggere attorno a ciò che è cambiato. */
     private boolean cheap() {
         return code.getLength() <= SYNC_LIMIT || (model != null && model.flavor().equals(flavor.get())
+                && model.updatesIncrementally()
                 && insertedSince <= SYNC_LIMIT);
     }
 

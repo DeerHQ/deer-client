@@ -56,8 +56,9 @@ public final class SnippetFiles {
         List<SqlTemplate> out = new ArrayList<>();
         for (JsonNode n : list) {
             String name = n.path("name").asText("");
-            String text = n.path("text").asText("");
-            if (!name.isBlank() && !text.isEmpty()) {
+            JsonNode textNode = n.path("text");
+            String text = textNode.asText("");
+            if (!name.isBlank() && (textNode.isTextual() || !text.isEmpty())) {
                 out.add(new SqlTemplate(name, n.path("description").asText(""), text));
             }
         }

@@ -177,10 +177,13 @@ public final class SchemaCompareView extends BorderPane {
         clearResult();
         busy(true);
         summary.setText(I18n.t("features.compare.reading"));
-        CompletableFuture<Read> a = read(sp, ss, options.compareIndexes());
-        CompletableFuture<Read> b = read(tp, ts, options.compareIndexes());
-        Fx.on(a.thenCombine(b, (x, y) -> SchemaComparison.compare(x.tables(), y.tables(), x.traits(), y.traits(),
-                options)), r -> {
+        CompletableFuture<Read> a = metadata(sp).thenCompose(md -> read(md, ss, options.compareIndexes()));
+        var comparison = metadata(tp).thenCompose(md ->
+                a.thenCombine(read(md, ts, options.compareIndexes()), (x, y) ->
+                        SchemaComparison.compare(x.tables(), y.tables(), x.traits(), y.traits(), options))
+                        .thenCombine(md.viewColumnUsage(ts.schema()), (r, views) ->
+                                new SchemaComparison.Result(r.tables(), r.options(), views)));
+        Fx.on(comparison, r -> {
             if (mine != request) {
                 return;
             }
@@ -351,9 +354,8 @@ public final class SchemaCompareView extends BorderPane {
 
     // ------------------------------------------------------------------ lettura
 
-    private CompletableFuture<Read> read(ConnectionProfile profile, SchemaRef ref, boolean withIndexes) {
-        return metadata(profile).thenCompose(md -> tables(md, ref, withIndexes)
-                .thenCombine(md.unmigratedTraits(ref.catalog(), ref.schema()), Read::new));
+    private static CompletableFuture<Read> read(MetadataService md, SchemaRef ref, boolean withIndexes) {
+        return tables(md, ref, withIndexes).thenCombine(md.unmigratedTraits(ref.catalog(), ref.schema()), Read::new);
     }
 
     private record Read(List<TableInfo> tables, Map<String, String> traits) {}
@@ -495,10 +497,7 @@ public final class SchemaCompareView extends BorderPane {
             scriptArea.clear();
             return;
         }
-        DdlDialect dialect = dialects.apply(compared.targetProfile());
-        List<String> statements = SchemaComparison.migration(result, dialect, compared.sourceSchema().schema(),
-                compared.targetSchema().catalog(), compared.targetSchema().schema(), includeDrops.isSelected());
-        String text = DdlScript.join(statements);
+        String text = DdlScript.join(migrationStatements());
         // Senza istruzioni non vuol dire senza differenze: alcune lo script non le sa scrivere.
         scriptArea.setText(!text.isEmpty() ? text : "-- " + I18n.t(result.differences().isEmpty()
                 ? "features.compare.noDifferences" : "features.compare.noStatements") + "\n");

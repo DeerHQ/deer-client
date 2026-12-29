@@ -423,7 +423,8 @@ public abstract class PluginConformanceTest {
             for (IndexDef i : read.values()) {
                 assertTrue(i.detail() != null, i.name() + " non è stato letto fino in fondo");
                 assertEquals(i.name().equals("semplice"), i.detail().plain(), i.toString());
-                IndexDef copy = new IndexDef(i.name() + "_bis", i.unique(), i.columns(), i.detail());
+                IndexDef copy = new IndexDef(i.name() + "_bis", i.unique(), i.columns(), i.detail(),
+                        i.constraint(), i.primaryKeyStatus());
                 String sql = s.plugin().createIndexSql(node(MetaKind.TABLE, "indici_bis"), copy);
                 if (i.detail().dialect().isEmpty()) {
                     assertTrue(sql.startsWith("-- "), sql);
@@ -463,9 +464,35 @@ public abstract class PluginConformanceTest {
         }
     }
 
+    /** Un vincolo e un indice sulle stesse colonne: si propone di togliere solo ciò che il motore toglie. */
+    @Test
+    void lIndiceDiUnVincoloNonSiProponeDiToglierlo(@TempDir Path dir) throws Exception {
+        assume(Capability.KEYS_AND_INDEXES);
+        assumeTrue(allowsEqualIndexes(), "Il motore non accetta due indici sulle stesse colonne");
+        try (var s = prepared(dir)) {
+            // I nomi dei doppioni vengono prima, in ordine alfabetico, di quelli che il motore dà ai vincoli.
+            run(s, adapt("CREATE TABLE \"vincoli\" (\"codice\" VARCHAR(20) NOT NULL PRIMARY KEY, "
+                    + "\"sigla\" VARCHAR(20) NOT NULL UNIQUE)"));
+            run(s, "CREATE UNIQUE INDEX \"a_codice\" ON \"vincoli\" (\"codice\")");
+            run(s, "CREATE UNIQUE INDEX \"a_sigla\" ON \"vincoli\" (\"sigla\")");
+            for (IndexFinding f : redundantOf(s, "vincoli")) {
+                run(s, f.script().strip().replaceAll(";$", ""));
+            }
+            assertEquals(List.of(), redundantOf(s, "vincoli"));
+            for (String row : List.of("'1', 'b'", "'2', 'a'")) {
+                run(s, "INSERT INTO \"vincoli\" VALUES ('1', 'a')");
+                assertThrows(CompletionException.class, () -> run(s, "INSERT INTO \"vincoli\" VALUES (" + row + ")"));
+                run(s, "DELETE FROM \"vincoli\"");
+            }
+        }
+    }
+
     private List<String> redundant(DatabaseSession s) throws Exception {
-        return IndexAnalysis.redundant(s.plugin(), s.metadata().tableInfo(node(MetaKind.TABLE, "indici")).join())
-                .stream().map(IndexFinding::index).toList();
+        return redundantOf(s, "indici").stream().map(IndexFinding::index).toList();
+    }
+
+    private List<IndexFinding> redundantOf(DatabaseSession s, String table) throws Exception {
+        return IndexAnalysis.redundant(s.plugin(), s.metadata().tableInfo(node(MetaKind.TABLE, table)).join());
     }
 
     /** Gli indici della tabella, senza quello della chiave primaria. */

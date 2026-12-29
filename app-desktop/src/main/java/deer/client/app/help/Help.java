@@ -3,6 +3,7 @@ package deer.client.app.help;
 import deer.client.app.AppContext;
 import deer.client.app.Fx;
 import deer.client.app.I18n;
+import deer.client.app.shell.Keymap;
 import deer.client.app.ui.A11y;
 import java.net.URI;
 import java.util.ArrayList;
@@ -19,17 +20,17 @@ import javafx.scene.control.ButtonBar;
 import javafx.scene.control.DialogPane;
 import javafx.scene.control.ToolBar;
 import javafx.scene.control.Tooltip;
-import javafx.scene.input.KeyCode;
+import javafx.scene.input.KeyCombination;
 import javafx.scene.input.KeyEvent;
 import javafx.stage.PopupWindow;
 import javafx.stage.Window;
 
 /**
  * L'aiuto in linea, da un posto solo. {@link #install(AppContext)} lo
- * aggancia a ogni finestra che si apre: F1 apre la sezione giusta del
- * manuale ({@link HelpContext}); nei dialoghi con un argomento compare il
- * pulsante «?» accanto agli altri, nelle finestre degli strumenti in fondo
- * alla barra. {@link #button(HelpTopic)} fa un «?» da mettere dove si vuole.
+ * aggancia a ogni finestra che si apre. La scorciatoia del manuale apre la
+ * sezione giusta ({@link HelpContext}). Nei dialoghi con un argomento il «?»
+ * compare accanto agli altri pulsanti e nelle finestre degli strumenti compare
+ * in fondo alla barra. {@link #button(HelpTopic)} fa un «?» da mettere dove si vuole.
  */
 public final class Help {
     /** Il repository, per i collegamenti del manuale ad altri file del progetto. */
@@ -157,21 +158,22 @@ public final class Help {
         if (window instanceof PopupWindow || window.getProperties().putIfAbsent(MARK, Boolean.TRUE) != null) {
             return;
         }
-        EventHandler<KeyEvent> f1 = e -> {
-            if (e.getCode() == KeyCode.F1 && !e.isShortcutDown() && !e.isAltDown()) {
+        EventHandler<KeyEvent> shortcut = e -> {
+            KeyCombination key = Keymap.effective("menu.docs");
+            if (key != null && key.match(e)) {
                 e.consume();
                 openFor(window);
             }
         };
         if (window.getScene() != null) {
-            window.getScene().addEventFilter(KeyEvent.KEY_PRESSED, f1);
+            window.getScene().addEventFilter(KeyEvent.KEY_PRESSED, shortcut);
         }
         window.sceneProperty().addListener((o, a, scene) -> {
             if (a != null) {
-                a.removeEventFilter(KeyEvent.KEY_PRESSED, f1);
+                a.removeEventFilter(KeyEvent.KEY_PRESSED, shortcut);
             }
             if (scene != null) {
-                scene.addEventFilter(KeyEvent.KEY_PRESSED, f1);
+                scene.addEventFilter(KeyEvent.KEY_PRESSED, shortcut);
             }
         });
         if (window.isShowing()) {

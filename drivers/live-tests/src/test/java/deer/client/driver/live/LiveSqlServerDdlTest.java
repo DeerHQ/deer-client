@@ -84,6 +84,59 @@ class LiveSqlServerDdlTest {
         }
     }
 
+    /** Vincoli e indici, con il nome della tabella tolto e i nomi dati dal server ridotti a {@code null}. */
+    private static List<List<Object>> keys(DatabaseSession s, String table) {
+        List<List<Object>> out = new ArrayList<>(LiveEngine.rows(s, "SELECT CASE WHEN k.is_system_named = 1 THEN NULL "
+                + "ELSE REPLACE(i.name, '" + table + "', '') END AS nome, i.type_desc, i.is_unique, i.is_primary_key, "
+                + "i.is_unique_constraint, i.ignore_dup_key, c.name, ic.key_ordinal, ic.is_descending_key "
+                + "FROM sys.indexes i JOIN sys.index_columns ic ON ic.object_id = i.object_id AND ic.index_id = i.index_id "
+                + "JOIN sys.columns c ON c.object_id = ic.object_id AND c.column_id = ic.column_id "
+                + "LEFT JOIN sys.key_constraints k ON k.parent_object_id = i.object_id AND k.unique_index_id = i.index_id "
+                + "WHERE i.object_id = OBJECT_ID('dbo." + table + "') ORDER BY nome, i.type_desc, c.name"));
+        out.addAll(LiveEngine.rows(s, "SELECT CASE WHEN is_system_named = 1 THEN NULL "
+                + "ELSE REPLACE(name, '" + table + "', '') END AS nome, parent_column_id, definition "
+                + "FROM sys.default_constraints WHERE parent_object_id = OBJECT_ID('dbo." + table
+                + "') ORDER BY parent_column_id"));
+        return out;
+    }
+
+    @Test
+    void ilDdlConservaIVincoliConNomeTipoEDirezione() throws Exception {
+        LiveEngine engine = LiveEngine.require();
+        assumeTrue(engine.id().equals("sqlserver"), "CLUSTERED e i nomi dei vincoli sono letti da sys");
+        List<String> forms = List.of(
+                "id int NOT NULL, codice varchar(20) NOT NULL, quantita int CONSTRAINT df_dc_chiavi DEFAULT (1) NOT NULL, "
+                        + "g uniqueidentifier ROWGUIDCOL CONSTRAINT [x()] DEFAULT NEWID() NOT NULL, "
+                        + "CONSTRAINT pk_dc_chiavi PRIMARY KEY NONCLUSTERED (id DESC), "
+                        + "CONSTRAINT uq_dc_chiavi UNIQUE (codice) WITH (IGNORE_DUP_KEY = ON)",
+                // I nomi li dà il server: la chiave primaria resta fuori dall'ordine delle righe.
+                "id int PRIMARY KEY NONCLUSTERED, giorno date DEFAULT GETDATE(), n int UNIQUE",
+                "a int NOT NULL, b int NOT NULL, c int, PRIMARY KEY (b DESC, a), UNIQUE NONCLUSTERED (c, a DESC)",
+                "a int NOT NULL PRIMARY KEY, b int NOT NULL UNIQUE CLUSTERED");
+        List<String> indexes = List.of("CREATE UNIQUE INDEX ix_dc_chiavi ON dbo.dc_chiavi (id)",
+                "CREATE CLUSTERED INDEX ix_dc_chiavi ON dbo.dc_chiavi (giorno)",
+                "CREATE INDEX ix_dc_chiavi ON dbo.dc_chiavi (c)", "CREATE INDEX ix_dc_chiavi ON dbo.dc_chiavi (a, b)");
+        try (DatabaseSession s = engine.open()) {
+            for (int i = 0; i < forms.size(); i++) {
+                List.of("dc_chiavi", "dc_doppia").forEach(n -> exec(s, "DROP TABLE IF EXISTS dbo." + n));
+                try {
+                    exec(s, "CREATE TABLE dbo.dc_chiavi (" + forms.get(i) + ")");
+                    exec(s, indexes.get(i));
+                    String ddl = s.metadata().ddl(engine.node(MetaKind.TABLE, "dc_chiavi")).join();
+                    assertTrue(ddl.startsWith("CREATE TABLE"), ddl);
+                    String copy = ddl.replace("dc_chiavi", "dc_doppia").replace("[x()]", "[y()]");
+                    for (String sql : ScriptRunner.statements(copy, s.plugin().flavor())) {
+                        exec(s, sql);
+                    }
+                    assertEquals(keys(s, "dc_chiavi").toString().replace("x()", "y()"),
+                            keys(s, "dc_doppia").toString(), ddl);
+                } finally {
+                    List.of("dc_chiavi", "dc_doppia").forEach(n -> exec(s, "DROP TABLE IF EXISTS dbo." + n));
+                }
+            }
+        }
+    }
+
     @Test
     void ciCheIlDdlNonRiportaStaInUnCommento() throws Exception {
         LiveEngine engine = LiveEngine.require();

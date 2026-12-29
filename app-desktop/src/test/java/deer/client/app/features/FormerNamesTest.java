@@ -67,7 +67,7 @@ class FormerNamesTest {
     void annullatoUnoScriptFermatoAMetaSiRinominaDiNuovo() {
         TableSpec wanted = table(there("id"), was("nome", "ragione"), there("citta"), was(null, "note"));
         TableSpec half = table(there("id"), there("ragione"), there("citta"));
-        FormerNames names = FormerNames.UNCHANGED.stopped(START, wanted, half);
+        FormerNames names = FormerNames.UNCHANGED.stopped(START, wanted, half, TableDiff.progress(START, wanted, half, 1, sql));
         assertEquals("""
                 ALTER TABLE "app"."clienti" RENAME COLUMN "nome" TO "ragione";
                 ALTER TABLE "app"."clienti" ADD COLUMN "note" INTEGER;

@@ -45,6 +45,7 @@ public final class HelpContext {
             entry("nosql.conn.title", HelpTopic.NOSQL),
             entry("nosql.confirm.dangerTitle", HelpTopic.NOSQL),
             entry("nosql.doc.createIndex", HelpTopic.NOSQL),
+            entry("nosql.doc.export", HelpTopic.NOSQL),
             entry("nosql.kv.newKey", HelpTopic.NOSQL),
             entry("model.title", HelpTopic.MODEL),
             entry("model.ddl.title", HelpTopic.MODEL),
@@ -125,6 +126,7 @@ public final class HelpContext {
             entry("pending.title", HelpTopic.PENDING_TRANSACTIONS),
             entry("tools.tx.title", HelpTopic.TRANSACTIONS),
             entry("tools.copy.title", HelpTopic.COPY_TABLES),
+            entry("tools.export.title", HelpTopic.COPY_TABLES),
             entry("copyTable.title", HelpTopic.COPY_TABLES),
             entry("tools.tasks.title", HelpTopic.SAVED_TASKS),
             entry("sched.title", HelpTopic.SAVED_TASKS),
@@ -164,7 +166,7 @@ public final class HelpContext {
             entry("mock.script", HelpTopic.TOOLS),
             entry("doc.title", HelpTopic.TOOLS),
             entry("ai.title", HelpTopic.AI_GENERATE),
-            entry("ai.chat.title", HelpTopic.AI_PANEL),
+            entry("ai.preview", HelpTopic.AI_GENERATE),
             entry("ai.describe.commentTitle", HelpTopic.AI_DESCRIBE),
             entry("mcp.confirm.title", HelpTopic.MCP),
             entry("masking.title", HelpTopic.SECURITY),
@@ -176,7 +178,7 @@ public final class HelpContext {
             entry("errorlog.title", HelpTopic.TROUBLESHOOTING),
             entry("app.unexpected", HelpTopic.TROUBLESHOOTING));
 
-    /** Titoli di finestre del sistema (scelta di file e cartelle), dove F1 non arriva. */
+    /** Titoli a cui non si associa una sezione tramite il testo della finestra. */
     static final Set<String> NO_TOPIC = Set.of("ai.chat.attachImage", "ai.chat.attachFile", "grid.chart.png",
             "grid.pivot.csv", "grid.value.saveFile", "grid.value.loadFile", "diag.saveTitle", "diag.perfSaveTitle",
             "discovery.chooseFolder",
@@ -184,7 +186,9 @@ public final class HelpContext {
             // Scelte di file e titoli troppo generici («File», «Rinomina…»), che
             // altrimenti porterebbero all'argomento sbagliato in altre finestre.
             "anonymize.target.path", "model.ddl.saveSql", "notebook.open", "notebook.save", "nosql.kv.rename", "quality.folder.choose",
-            "model.compare.apply");
+            "model.compare.apply",
+            // Il pannello AI ha lo stesso titolo dell'assistente e dichiara il suo argomento.
+            "ai.chat.title");
 
     /** I pannelli della finestra principale e le schede, per classe. */
     private static final Map<Class<?>, HelpTopic> PANELS = Map.ofEntries(

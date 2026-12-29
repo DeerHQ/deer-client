@@ -7,6 +7,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import deer.client.analysis.anonymize.AnonymizeProblem;
 import deer.client.analysis.composite.CompositeStore;
+import deer.client.analysis.composite.CompositeProblem;
 import deer.client.analysis.dashboard.DashboardProblem;
 import deer.client.analysis.dashboard.DashboardStore;
 import deer.client.analysis.dashboard.DashboardTemplates;
@@ -123,7 +124,7 @@ class MotiviTradottiTest {
     private static List<Explanation.Code> codes() throws ClassNotFoundException {
         List<Explanation.Code> out = new ArrayList<>();
         for (Class<?> c : List.of(FileProblem.class, CronField.class, ScheduleProblem.class, QualityProblem.class,
-                OsJobProblem.class, DashboardProblem.class, ImportProblem.class,
+                OsJobProblem.class, CompositeProblem.class, DashboardProblem.class, ImportProblem.class,
                 DbProblem.class, TransferProblem.class, MockProblem.class, EngineProblem.class, NetworkProblem.class,
                 PluginProblem.class,
                 AnonymizeProblem.class, VirtualKeyProblem.class, GrowthProblem.class, ModelProblem.class,

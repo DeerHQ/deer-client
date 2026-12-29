@@ -73,8 +73,8 @@ public final class ExecutionExtras {
 
         CompletableFuture<DatabaseSession> session();
 
-        /** Le istruzioni della selezione, o quella sotto il cursore, con variabili e parametri; vuoto se si annulla. */
-        Optional<List<String>> preparedCurrent();
+        /** Le istruzioni della selezione o sotto il cursore, con i parametri e le variabili sostituiti. */
+        Optional<List<String>> preparedCurrent(boolean assignLeadingVariables);
 
         ExecutionOptions options(boolean confirmed);
 
@@ -109,6 +109,8 @@ public final class ExecutionExtras {
     private RepeatDialog lastRepeat;
     private long scriptStart;
     private int scriptSize;
+    /** Le istruzioni che lo script deve eseguire, una per riga del riepilogo. */
+    private List<SqlStatement> expected = List.of();
 
     ExecutionExtras(AppContext app, Host host, Tab editor, TabPane bottom, Tab outputTab, SplitPane split) {
         this.app = app;
@@ -253,11 +255,17 @@ public final class ExecutionExtras {
     void scriptStarted(int statements) {
         summary.clear();
         scriptSize = statements;
+        expected = List.of();
         scriptStart = System.nanoTime();
         pendingOutput.clear();
         if (options.stacked().get()) {
             stacked.clear();
         }
+    }
+
+    /** Le istruzioni dell'esecuzione cominciata: quelle non raggiunte alla fine sono saltate. */
+    void expect(List<SqlStatement> statements) {
+        expected = List.copyOf(statements);
     }
 
     /** Vero se i risultati vanno nella pagina impilata e non nelle griglie dell'editor. */
@@ -340,6 +348,11 @@ public final class ExecutionExtras {
     /** Alla fine di un'esecuzione: riepilogo e notifica della query lunga. */
     void scriptFinished(boolean cancelled) {
         long millis = (System.nanoTime() - scriptStart) / 1_000_000;
+        int reached = summary.entries().size();
+        for (SqlStatement s : expected.subList(Math.min(reached, expected.size()), expected.size())) {
+            statementSkipped(s, s.text(), I18n.t("editor.notExecuted"));
+        }
+        expected = List.of();
         if (scriptSize > 1 && options.continueOnError().get()) {
             summaryPanel.show(summary);
             if (!bottom.getTabs().contains(summaryTab)) {
@@ -347,7 +360,7 @@ public final class ExecutionExtras {
             }
             bottom.getSelectionModel().select(summaryTab);
         }
-        notifyIfLong(millis, cancelled);
+        notifyIfLong(millis, cancelled, reached);
     }
 
     /** La gravità dell'avviso di fine di un'esecuzione lunga, per il centro notifiche. */
@@ -356,7 +369,7 @@ public final class ExecutionExtras {
                 : Notifications.Level.OK;
     }
 
-    private void notifyIfLong(long millis, boolean cancelled) {
+    private void notifyIfLong(long millis, boolean cancelled, int reached) {
         ExecutionPreferences p = prefs();
         if (!RunSafety.isLong(millis, p.longQuerySeconds())) {
             return;
@@ -365,7 +378,7 @@ public final class ExecutionExtras {
         long errors = summary.count(ScriptSummary.Status.ERROR);
         String title = cancelled ? I18n.t("exec.notify.cancelled")
                 : errors > 0 ? I18n.t("exec.notify.failed") : I18n.t("exec.notify.done");
-        String text = I18n.t("exec.notify.text", name, millis / 1000.0, summary.entries().size(), errors);
+        String text = I18n.t("exec.notify.text", name, millis / 1000.0, reached, errors);
         // Nel centro notifiche con la sua gravità, e per qualche secondo in basso a destra.
         Notifications.notify(longQueryLevel(cancelled, errors), title, text);
         Window window = Fx.mainWindow();
@@ -484,9 +497,11 @@ public final class ExecutionExtras {
      */
     CompletableFuture<ExecutionResult> executeWithSafetyNet(DatabaseSession session, String sql,
             ExecutionOptions o) {
-        boolean earlier = session.transactionPending();
         CompletableFuture<ExecutionResult> out = new CompletableFuture<>();
+        // Anche ciò che ha scritto una funzione della query di prima si perde con il rollback.
+        var known = session.pendingKnown().exceptionally(e -> session.transactionPending());
         Fx.on(session.executeHeld(sql, o), result -> {
+            boolean earlier = known.join();
             long count = result instanceof ExecutionResult.Update u ? u.count() : -1;
             ConnectionProfile p = session.profile();
             boolean commit = ExecutionDialogs.askCommit(p.name(), p.environment().name(), sql, count, earlier);
@@ -575,7 +590,7 @@ public final class ExecutionExtras {
             host.log("✗ " + I18n.t("editor.noConnection"));
             return;
         }
-        Optional<List<String>> statements = host.preparedCurrent();
+        Optional<List<String>> statements = host.preparedCurrent(false);
         if (statements.isEmpty() || statements.get().isEmpty()) {
             return;
         }
@@ -605,7 +620,7 @@ public final class ExecutionExtras {
 
     /** «Esegui N volte» sull'istruzione corrente. */
     public void repeat() {
-        Optional<List<String>> statements = host.preparedCurrent();
+        Optional<List<String>> statements = host.preparedCurrent(true);
         if (statements.isEmpty() || statements.get().isEmpty()) {
             return;
         }

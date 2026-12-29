@@ -5,7 +5,6 @@ import deer.client.analysis.quality.QualityRuleSet;
 import deer.client.analysis.quality.QualityRun;
 import deer.client.analysis.quality.QualitySettings;
 import deer.client.analysis.quality.QualityStore;
-import deer.client.analysis.schedule.Schedule;
 import deer.client.analysis.schedule.ScheduleStore;
 import deer.client.analysis.schedule.ScheduledJob;
 import deer.client.app.AppContext;
@@ -21,12 +20,10 @@ import java.io.IOException;
 import java.lang.ref.WeakReference;
 import java.nio.file.Path;
 import java.time.Instant;
-import java.time.LocalTime;
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.util.List;
 import java.util.Optional;
-import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.function.Function;
 import java.util.function.UnaryOperator;
@@ -615,9 +612,7 @@ public final class QualityWindow {
         if (s == null) {
             return;
         }
-        ScheduledJob draft = new ScheduledJob(UUID.randomUUID().toString(), ScheduledJob.Target.QUALITY, s.name(),
-                Schedule.daily(LocalTime.of(2, 0)), true, false, System.currentTimeMillis(), 0);
-        ScheduleDialog.edit(draft, List.of(), List.of(), List.of(s.name())).ifPresent(this::saveSchedule);
+        ScheduleDialog.addQuality(s.name(), automation.scheduler()).ifPresent(this::saveSchedule);
     }
 
     private void saveSchedule(ScheduledJob job) {

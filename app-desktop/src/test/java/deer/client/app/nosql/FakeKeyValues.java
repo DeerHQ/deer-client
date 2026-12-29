@@ -38,6 +38,9 @@ final class FakeKeyValues implements NoSqlPlugin {
     static final String ID = "prova-chiavi";
     final Map<String, Object> data = new TreeMap<>();
     final Map<String, Long> ttl = new TreeMap<>();
+    /** I campi hash i cui byte non sono testo. */
+    final Set<String> lossy = new LinkedHashSet<>();
+    final Map<String, Map<String, String>> binaryFields = new TreeMap<>();
     final List<String> log = new CopyOnWriteArrayList<>();
     final List<Store> opened = new CopyOnWriteArrayList<>();
 
@@ -188,7 +191,7 @@ final class FakeKeyValues implements NoSqlPlugin {
                 long length = switch (v) {
                     case null -> -1;
                     case String s -> s.length();
-                    case Map<?, ?> m -> m.size();
+                    case Map<?, ?> m -> m.size() + binaryFields.getOrDefault(key, Map.of()).size();
                     case List<?> l -> l.size();
                     case Set<?> s -> s.size();
                     case Stream s -> s.entries().size();
@@ -219,7 +222,11 @@ final class FakeKeyValues implements NoSqlPlugin {
                 Object v = data.get(key);
                 return switch (type(v)) {
                     case STRING -> new KeyValue.Text((String) v);
-                    case HASH -> new KeyValue.Hash((Map<String, String>) v, ((Map<?, ?>) v).size());
+                    case HASH -> {
+                        Map<String, String> binary = binaryFields.getOrDefault(key, Map.of());
+                        yield new KeyValue.Hash((Map<String, String>) v, ((Map<?, ?>) v).size() + binary.size(),
+                                lossy, binary);
+                    }
                     case LIST -> new KeyValue.Items((List<String>) v, ((List<?>) v).size());
                     case SET -> new KeyValue.Members(new ArrayList<>((Set<String>) v), ((Set<?>) v).size());
                     case ZSET -> {

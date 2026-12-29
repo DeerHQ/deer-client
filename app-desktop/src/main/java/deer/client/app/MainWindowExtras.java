@@ -20,6 +20,7 @@ import deer.client.app.ui.OneLine;
 import deer.client.app.ui.Theme;
 import deer.client.core.ConnectionProfile;
 import deer.client.db.ColumnInfo;
+import deer.client.db.DatabasePlugin;
 import deer.client.db.MetaKind;
 import deer.client.db.MetaNode;
 import deer.client.history.QueryHistory;
@@ -40,7 +41,6 @@ import java.util.WeakHashMap;
 import java.util.concurrent.CompletableFuture;
 import java.util.stream.Stream;
 import javafx.scene.Node;
-import javafx.scene.control.Tab;
 import javafx.scene.control.TreeView;
 import javafx.scene.input.KeyCombination;
 import org.slf4j.Logger;
@@ -81,7 +81,10 @@ final class MainWindowExtras {
         Path data = app.platform().directories().data();
         ShellSettings.open(config, app.writes());
         Masking.init(data);
-        deer.client.app.notes.ObjectNotes.init(config);
+        var connections = app.connections();
+        var plugins = app.plugins();
+        deer.client.app.notes.ObjectNotes.init(config, id -> connections.byId(id)
+                .flatMap(p -> plugins.byId(p.driverId())).map(DatabasePlugin::namesDifferByCase).orElse(false));
         deer.client.app.readonly.ReadOnlySwitch.preload(config, app.writes());
         NavigatorStore.open(config);
         pruneLater(data, app.background());
@@ -149,11 +152,11 @@ final class MainWindowExtras {
      */
     static String saveSnapshot(AppContext app, SqlEditorTab tab) {
         String id = (String) tab.getProperties().get(SNAPSHOT_ID);
-        if (!tab.hasMainResults()) {
+        ResultsView results = tab.resultForSnapshot();
+        if (results == null) {
             // Nessun risultato: salvare la sessione non costruisce la griglia di una scheda mai guardata.
             return id != null && tab.getProperties().containsKey(SNAPSHOT_LOADING) ? id : "";
         }
-        ResultsView results = tab.mainResults();
         if (results.showsSnapshot()) {
             return id == null ? "" : id;
         }
@@ -221,8 +224,9 @@ final class MainWindowExtras {
         java.util.concurrent.CompletableFuture.supplyAsync(() -> readSnapshot(app, id), app.background())
                 .whenComplete((snapshot, error) -> javafx.application.Platform.runLater(() -> {
                     tab.getProperties().remove(SNAPSHOT_LOADING);
+                    ResultsView current = tab.resultForSnapshot();
                     if (snapshot != null && snapshot.isPresent() && !tab.isRunning()
-                            && tab.mainResults().columns().isEmpty()) {
+                            && (current == null || current.columns().isEmpty())) {
                         showSnapshot(tab, snapshot.get());
                     }
                 }));
@@ -254,13 +258,22 @@ final class MainWindowExtras {
         var favorites = CompletableFuture.supplyAsync(
                 () -> FavoritesUi.store(app).forConnection(profileId), app.background());
         var history = CompletableFuture.supplyAsync(() -> recentHistory(app), app.background());
+        List<CompletableFuture<?>> reads = new ArrayList<>(List.of(scripts, favorites, history));
+        reads.addAll(MetadataIndex.of(app).refreshOpen());
         return SearchEverywhere.show(() -> searchItems(w, folder, available(scripts),
-                available(favorites), available(history)), scripts, favorites, history);
+                available(favorites), available(history)), reads.toArray(CompletableFuture<?>[]::new));
     }
 
     /** Una lettura lenta o fallita lascia vuoto solo il suo gruppo. */
     private static <T> List<T> available(CompletableFuture<List<T>> source) {
         return source.state() == java.util.concurrent.Future.State.SUCCESS ? source.resultNow() : List.of();
+    }
+
+    /** Dove sta l'oggetto di un segnalibro: due tabelle omonime si distinguono per lo schema. */
+    static String bookmarkPlace(SearchHit hit) {
+        String table = hit.node().table();
+        return Presentation.scrub(hit.connectionName()) + (hit.container().isEmpty() ? "" : " · " + hit.container())
+                + (table == null || table.isEmpty() ? "" : " · " + table);
     }
 
     /** Si richiama a ogni lettera, solo con dati in memoria. */
@@ -298,8 +311,8 @@ final class MainWindowExtras {
             Optional<ConnectionProfile> p = app.connections().byId(b.profileId());
             if (p.isPresent()) {
                 MetaNode n = b.node();
-                items.add(new SearchEverywhere.Item(bookmarks, n.name(), Presentation.scrub(p.get().name()),
-                        () -> w.openHit(new SearchHit(p.get(), n))));
+                SearchHit hit = new SearchHit(p.get(), n);
+                items.add(new SearchEverywhere.Item(bookmarks, n.name(), bookmarkPlace(hit), () -> w.openHit(hit)));
             }
         }
         String favorites = I18n.t("everywhere.favorites");
@@ -385,7 +398,7 @@ final class MainWindowExtras {
     }
 
     private static Optional<PropertiesPanel.Selection> cell(SqlEditorTab tab) {
-        return !tab.hasMainResults() ? Optional.empty() : tab.mainResults().focusedCell().map(e -> {
+        return tab.selectedResultGrid().flatMap(ResultsView::focusedCell).map(e -> {
             ColumnInfo c = e.getKey();
             Object v = e.getValue();
             String text = v == null ? "NULL" : String.valueOf(v);
@@ -472,25 +485,16 @@ final class MainWindowExtras {
                 new GuidedTour.Step(I18n.t("tour.welcome"), I18n.t("tour.welcomeText"), null, () -> null),
                 new GuidedTour.Step(I18n.t("tour.navigator"), I18n.t("tour.navigatorText"),
                         () -> w.selectLeft(0), () -> w.leftTabs()),
-                new GuidedTour.Step(I18n.t("tour.editor"), I18n.t("tour.editorText"), () -> ensureEditor(w),
+                new GuidedTour.Step(I18n.t("tour.editor"), I18n.t("tour.editorText"), w::selectTourEditor,
                         () -> w.currentEditor().<Node>map(SqlEditorTab::code).orElse(null)),
-                new GuidedTour.Step(I18n.t("tour.run"), I18n.t("tour.runText"), () -> ensureEditor(w),
+                new GuidedTour.Step(I18n.t("tour.run"), I18n.t("tour.runText"), w::selectTourEditor,
                         () -> w.currentEditor().map(t -> runButton(t)).orElse(null)),
-                new GuidedTour.Step(I18n.t("tour.results"), I18n.t("tour.resultsText"), () -> ensureEditor(w),
+                new GuidedTour.Step(I18n.t("tour.results"), I18n.t("tour.resultsText"), w::selectTourEditor,
                         () -> w.currentEditor().map(SqlEditorTab::resultsRegion).orElse(null)),
-                new GuidedTour.Step(I18n.t("tour.preferences"), I18n.t("tour.preferencesText"), null,
-                        () -> w.toolbarNode().lookup("#tb-menu-preferences")),
+                new GuidedTour.Step(I18n.t("tour.preferences"), I18n.t("tour.preferencesText"),
+                        () -> w.showToolbarForTour(true), () -> w.toolbarNode().lookup("#tb-menu-preferences"),
+                        () -> w.showToolbarForTour(false)),
                 new GuidedTour.Step(I18n.t("tour.end"), I18n.t("tour.endText"), null, () -> null));
-    }
-
-    private static void ensureEditor(MainWindow w) {
-        if (w.currentEditor().isEmpty()) {
-            w.insertSql("");
-        }
-        Tab t = w.currentEditor().orElse(null);
-        if (t != null) {
-            w.select(t);
-        }
     }
 
     /** Il pulsante «Esegui» dell'editor, cercato per testo. */

@@ -8,6 +8,7 @@ import deer.client.db.nosql.WriteGate;
 import java.util.Optional;
 import javafx.scene.control.Alert;
 import javafx.scene.control.Button;
+import javafx.scene.control.ButtonBar;
 import javafx.scene.control.ButtonType;
 import javafx.scene.control.Label;
 import javafx.scene.control.TextArea;
@@ -31,6 +32,12 @@ public interface NoSqlConfirm {
     /** Una scrittura rifiutata perché la connessione è in sola lettura: lo si dice e basta. */
     void refused(String command);
 
+    /**
+     * L'export di una ricerca che si è fermata al limite del modulo: vero per tutti i documenti del filtro, falso
+     * per i soli primi {@code limit}, vuoto se l'utente annulla.
+     */
+    Optional<Boolean> exportAll(int limit);
+
     /** Le finestre di dialogo vere. */
     static NoSqlConfirm dialogs() {
         return new NoSqlConfirm() {
@@ -46,6 +53,18 @@ public interface NoSqlConfirm {
                     return;
                 }
                 Fx.error(I18n.t("nosql.readOnlyTitle"), I18n.t("nosql.readOnlyText", command));
+            }
+
+            @Override
+            public Optional<Boolean> exportAll(int limit) {
+                ButtonType all = new ButtonType(I18n.t("nosql.doc.exportAll"), ButtonBar.ButtonData.YES);
+                ButtonType first = new ButtonType(I18n.t("nosql.doc.exportFirst", limit), ButtonBar.ButtonData.NO);
+                Alert alert = new Alert(Alert.AlertType.CONFIRMATION, I18n.t("nosql.doc.exportScopeText", limit), all,
+                        first, ButtonType.CANCEL);
+                alert.initOwner(Fx.owner());
+                alert.setTitle(I18n.t("nosql.doc.export"));
+                alert.setHeaderText(I18n.t("nosql.doc.exportScope"));
+                return alert.showAndWait().filter(b -> b == all || b == first).map(b -> b == all);
             }
 
             @Override

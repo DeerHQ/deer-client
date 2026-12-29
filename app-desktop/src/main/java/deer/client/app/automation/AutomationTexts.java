@@ -75,8 +75,8 @@ public final class AutomationTexts {
             case FOREIGN_KEY -> I18n.t("quality.describe.foreignKey", rule.target(),
                     (rule.refSchema().isEmpty() ? "" : rule.refSchema() + ".") + rule.refTable() + "."
                             + rule.refColumn());
-            case FRESHNESS -> I18n.t("quality.describe.freshness", rule.target(),
-                    String.valueOf(rule.maxAgeHours()));
+            case FRESHNESS -> rule.maxAgeHours() == 1 ? I18n.t("quality.describe.freshnessHour", rule.target())
+                    : I18n.t("quality.describe.freshness", rule.target(), String.valueOf(rule.maxAgeHours()));
             case CUSTOM_SQL -> I18n.t("quality.describe.customSql");
         };
     }
@@ -185,6 +185,15 @@ public final class AutomationTexts {
         }
     }
 
+    /** Una durata in ore e minuti, senza la parte che è zero. */
+    private static String age(String hours, String minutes) {
+        if (minutes.equals("0")) {
+            return I18n.t("quality.note.hours", hours);
+        }
+        return hours.equals("0") ? I18n.t("quality.note.minutes", minutes)
+                : I18n.t("quality.note.hoursMinutes", hours, minutes);
+    }
+
     /** Le parole degli esiti della qualità dei dati. */
     public static QualityRunner.Texts quality() {
         return new QualityRunner.Texts() {
@@ -211,9 +220,10 @@ public final class AutomationTexts {
                     case FORMAT_BAD -> I18n.t("quality.note.formatBad", values);
                     case ONLY_FIRST_VALUES -> I18n.t("quality.note.onlyFirstValues", values);
                     case NO_DATE -> I18n.t("quality.note.noDate");
-                    case NOT_A_DATE -> I18n.t("quality.note.notADate", values);
-                    case FRESH -> I18n.t("quality.note.fresh", values);
-                    case STALE -> I18n.t("quality.note.stale", values);
+                    case NOT_A_DATE -> I18n.t("quality.note.notADate");
+                    case FRESH -> I18n.t("quality.note.fresh", age(args[0], args[1]));
+                    case STALE -> I18n.t("quality.note.stale", age(args[0], args[1]),
+                            age(args[2], "0"));
                     case NO_ROWS -> I18n.t("quality.note.noRows");
                     case ROWS -> I18n.t("quality.note.rows", values);
                     case AT_LEAST_ROWS -> I18n.t("quality.note.atLeastRows", values);

@@ -10,6 +10,7 @@ import deer.client.app.shell.FileDialogs;
 import deer.client.app.ui.A11y;
 import deer.client.app.ui.JavaFxTexts;
 import deer.client.core.ConnectionProfile;
+import deer.client.core.Explanation;
 import deer.client.db.ArrayBinding;
 import deer.client.db.ColumnDef;
 import deer.client.db.DatabasePlugin;
@@ -17,9 +18,12 @@ import deer.client.db.MetaNode;
 import deer.client.db.TableInfo;
 import deer.client.engine.ConfirmationRequiredException;
 import deer.client.engine.DatabaseSession;
+import deer.client.engine.EngineProblem;
 import deer.client.engine.ExecutionOptions;
+import deer.client.engine.InsertedRows;
 import deer.client.transfer.ConversionError;
 import deer.client.transfer.ConvertedRows;
+import deer.client.transfer.CsvEncoding;
 import deer.client.transfer.CsvImportPlan;
 import deer.client.transfer.CsvReader;
 import deer.client.transfer.JsonRecordReader;
@@ -36,12 +40,14 @@ import deer.client.transfer.ImportOptions;
 import deer.client.transfer.ImportType;
 import java.io.File;
 import java.io.IOException;
+import java.nio.charset.Charset;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
 import java.sql.Types;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.Consumer;
 import javafx.beans.property.ReadOnlyStringWrapper;
 import javafx.collections.FXCollections;
@@ -136,10 +142,10 @@ public final class ImportCsvDialog {
      */
     public static void importFile(AppContext app, ConnectionProfile profile, MetaNode table, Path file) {
         switch (kindOf(file)) {
-            case "parquet" -> LocalEngine.whenReady(app, engine -> preview(app, profile, table, file, null));
+            case "parquet" -> LocalEngine.whenReady(app, engine -> preview(app, profile, table, file, null, null));
             case "xml" -> read(app, table, file, () -> { }, () -> XmlRecordReader.candidates(file), candidates ->
-                    chooseXmlRow(candidates, table).ifPresent(row -> preview(app, profile, table, file, row)));
-            default -> preview(app, profile, table, file, null);
+                    chooseXmlRow(candidates, table).ifPresent(row -> preview(app, profile, table, file, row, null)));
+            default -> preview(app, profile, table, file, null, null);
         }
     }
 
@@ -161,11 +167,21 @@ public final class ImportCsvDialog {
      * @param rows le prime righe
      * @param delimiter il separatore, o {@link #NOT_CSV}
      * @param options le scelte con cui si apre la finestra
+     * @param encodings se non è vuoto il CSV non è in UTF-8: prima di leggerlo si sceglie tra queste
      */
-    private record Preview(List<String> header, List<List<String>> rows, char delimiter, ImportOptions options) {}
+    private record Preview(List<String> header, List<List<String>> rows, char delimiter, ImportOptions options,
+            List<CsvEncoding> encodings) {}
 
-    private static Preview readPreview(AppContext app, Path file, String xmlRow) throws IOException {
-        try (RecordReader reader = open(app, file, null, xmlRow)) {
+    private static Preview readPreview(AppContext app, Path file, String xmlRow, Charset charset)
+            throws IOException {
+        if (charset == null && kindOf(file).equals("csv")) {
+            // Tutto il file, non solo l'inizio: il primo carattere non ASCII può essere oltre l'anteprima.
+            List<CsvEncoding> encodings = CsvEncoding.choices(file);
+            if (!encodings.isEmpty()) {
+                return new Preview(List.of(), List.of(), NOT_CSV, null, encodings);
+            }
+        }
+        try (RecordReader reader = open(app, file, null, xmlRow, charset)) {
             List<String> header = reader.next();
             char delimiter = reader instanceof CsvReader csv ? csv.delimiter() : NOT_CSV;
             List<List<String>> rows = new ArrayList<>();
@@ -173,12 +189,19 @@ public final class ImportCsvDialog {
             while (rows.size() < PREVIEW_ROWS && (row = reader.next()) != null) {
                 rows.add(row);
             }
-            return new Preview(header, rows, delimiter, ImportOptions.proposedFor(reader));
+            return new Preview(header, rows, delimiter, ImportOptions.proposedFor(reader), List.of());
         }
     }
 
-    private static void preview(AppContext app, ConnectionProfile profile, MetaNode table, Path file, String xmlRow) {
-        read(app, table, file, () -> { }, () -> readPreview(app, file, xmlRow), start -> {
+    /** @param charset la codifica scelta per un CSV; {@code null} se non è stata chiesta */
+    private static void preview(AppContext app, ConnectionProfile profile, MetaNode table, Path file, String xmlRow,
+            Charset charset) {
+        read(app, table, file, () -> { }, () -> readPreview(app, file, xmlRow, charset), start -> {
+            if (!start.encodings().isEmpty()) {
+                chooseEncoding(start.encodings(), table, file)
+                        .ifPresent(chosen -> preview(app, profile, table, file, xmlRow, chosen));
+                return;
+            }
             if (start.header() == null || start.header().isEmpty()) {
                 Fx.error(I18n.t("import.title", table.qualifiedName()), I18n.t("import.empty"));
                 return;
@@ -189,13 +212,13 @@ public final class ImportCsvDialog {
                 } catch (deer.client.db.DatabaseException e) {
                     return CompletableFuture.failedFuture(e);
                 }
-            }), info -> dialog(app, profile, table, info, file, start.delimiter(), xmlRow, start.header(),
+            }), info -> dialog(app, profile, table, info, file, start.delimiter(), xmlRow, charset, start.header(),
                     start.rows(), start.options()), e -> Fx.error(I18n.t("import.title", table.qualifiedName()), e));
         });
     }
 
     private static void dialog(AppContext app, ConnectionProfile profile, MetaNode table, TableInfo info, Path file,
-            char delimiter, String xmlRow, List<String> header, List<List<String>> preview,
+            char delimiter, String xmlRow, Charset charset, List<String> header, List<List<String>> preview,
             ImportOptions start) {
         DatabasePlugin plugin = app.plugins().byId(profile.driverId()).orElseThrow();
         List<String> targets = info.columns().stream().map(ColumnDef::name).toList();
@@ -203,8 +226,10 @@ public final class ImportCsvDialog {
         Dialog<ButtonType> dialog = new Dialog<>();
         dialog.initOwner(Fx.owner());
         dialog.setTitle(I18n.t("import.title", table.qualifiedName()));
-        dialog.setHeaderText(I18n.t("import.header", file.getFileName(), delimiter == NOT_CSV
-                ? formatName(file) : delimiterName(delimiter)));
+        String heading = delimiter == NOT_CSV
+                ? I18n.t("import.formatHeader", file.getFileName(), formatName(file))
+                : I18n.t("import.header", file.getFileName(), delimiterName(delimiter));
+        dialog.setHeaderText(heading + (charset == null ? "" : " · " + charset.displayName()));
         dialog.setResizable(true);
         ButtonType importButton = new ButtonType(I18n.t("import.run"), ButtonBar.ButtonData.OK_DONE);
         dialog.getDialogPane().getButtonTypes().addAll(importButton, ButtonType.CANCEL);
@@ -282,18 +307,20 @@ public final class ImportCsvDialog {
         }
         List<ImportType> types = info.columns().stream().map(c -> typeOf(c, plugin)).toList();
         ImportOptions options = new ImportOptions(emptyAsNull.isSelected(), trim.isSelected());
-        run(app, profile, table, file, delimiter, xmlRow, plan, types, options, false);
+        run(app, profile, table, file, delimiter, xmlRow, charset, plan, types, options, false);
     }
 
     private static void run(AppContext app, ConnectionProfile profile, MetaNode table, Path file, char delimiter,
-            String xmlRow, CsvImportPlan plan, List<ImportType> types, ImportOptions options, boolean confirmed) {
-        read(app, table, file, null, () -> openRows(app, file, delimiter, xmlRow), reader -> insert(app, profile, table,
-                file, delimiter, xmlRow, plan, types, options, confirmed, reader));
+            String xmlRow, Charset charset, CsvImportPlan plan, List<ImportType> types, ImportOptions options,
+            boolean confirmed) {
+        read(app, table, file, null, () -> openRows(app, file, delimiter, xmlRow, charset), reader -> insert(app,
+                profile, table, file, delimiter, xmlRow, charset, plan, types, options, confirmed, reader));
     }
 
     /** Il lettore del file dopo l'intestazione. */
-    private static RecordReader openRows(AppContext app, Path file, char delimiter, String xmlRow) throws IOException {
-        RecordReader reader = open(app, file, delimiter == NOT_CSV ? null : delimiter, xmlRow);
+    private static RecordReader openRows(AppContext app, Path file, char delimiter, String xmlRow, Charset charset)
+            throws IOException {
+        RecordReader reader = open(app, file, delimiter == NOT_CSV ? null : delimiter, xmlRow, charset);
         try {
             reader.next();
             return reader;
@@ -304,19 +331,28 @@ public final class ImportCsvDialog {
     }
 
     private static void insert(AppContext app, ConnectionProfile profile, MetaNode table, Path file, char delimiter,
-            String xmlRow, CsvImportPlan plan, List<ImportType> types, ImportOptions options, boolean confirmed,
-            RecordReader reader) {
+            String xmlRow, Charset charset, CsvImportPlan plan, List<ImportType> types, ImportOptions options,
+            boolean confirmed, RecordReader reader) {
         ConvertedRows rows = plan.convert(reader, types, options);
         ExecutionOptions exec = new ExecutionOptions(app.settings().fetchSize(), app.settings().pageSize(), confirmed);
-        BackgroundTasks.Task task = app.tasks().start(I18n.t("import.title", table.qualifiedName()), null);
-        CompletableFuture<Long> inserted = app.sessions().connect(profile)
-                .thenCompose((DatabaseSession s) -> s.insertBatch(table, rows.columns(), rows, 500, exec))
+        String title = I18n.t("import.title", table.qualifiedName());
+        AtomicBoolean cancelled = new AtomicBoolean();
+        BackgroundTasks.Task task = app.tasks().startWithCancellationRequest(title, () -> cancelled.set(true));
+        CompletableFuture<InsertedRows> inserted = app.sessions().connect(profile)
+                .thenCompose((DatabaseSession s) -> s.insertRows(table, rows.columns(), rows, 500, exec, null,
+                        cancelled::get))
                 .whenCompleteAsync((n, e) -> closeQuietly(reader), app.background());
         Fx.on(inserted, n -> {
             task.done("");
             // Prima dell'esito: la griglia aperta sulla tabella mostra già le righe nuove.
             deer.client.app.grid.TableChanges.changed(profile.id(), table);
-            StringBuilder sb = new StringBuilder(I18n.t("import.done", n, table.qualifiedName()));
+            StringBuilder sb = new StringBuilder(I18n.t("import.done", n.inserted(), table.qualifiedName()));
+            if (n.ignored() > 0) {
+                sb.append("\n\n").append(I18n.t("import.ignored", n.ignored()));
+            }
+            if (!n.certain()) {
+                sb.append("\n\n").append(I18n.t("import.uncertain"));
+            }
             if (rows.rejectedRows() > 0) {
                 sb.append("\n\n").append(I18n.t("import.rejected", rows.rejectedRows()));
                 for (ConversionError err : rows.errors().stream().limit(10).toList()) {
@@ -325,21 +361,35 @@ public final class ImportCsvDialog {
                 }
             }
             if (rows.rejectedRows() > 0) {
-                Fx.error(I18n.t("import.title", table.qualifiedName()), sb.toString());
+                Fx.error(title, sb.toString());
             } else {
-                Fx.info(I18n.t("import.title", table.qualifiedName()), sb.toString());
+                Fx.info(title, sb.toString());
             }
         }, e -> {
+            var reason = Explanation.find(e).map(Explanation::code).orElse(null);
+            if (cancelled.get() && (reason == EngineProblem.IMPORT_CANCELLED
+                    || reason == EngineProblem.CANCELLED_ROWS_KEPT)) {
+                task.cancelled(Fx.message(e));
+                if (reason == EngineProblem.CANCELLED_ROWS_KEPT) {
+                    deer.client.app.grid.TableChanges.changed(profile.id(), table);
+                    Fx.error(title, e);
+                }
+                return;
+            }
             if (e instanceof ConfirmationRequiredException c && !confirmed) {
+                if (cancelled.get()) {
+                    task.cancelled("");
+                    return;
+                }
                 // Non è un errore: con il sì dell'utente l'import ricomincia.
                 task.done("");
                 if (Fx.confirm(I18n.t("editor.confirm.title"), Fx.message(c))) {
-                    run(app, profile, table, file, delimiter, xmlRow, plan, types, options, true);
+                    run(app, profile, table, file, delimiter, xmlRow, charset, plan, types, options, true);
                 }
                 return;
             }
             task.failed(e);
-            Fx.error(I18n.t("import.title", table.qualifiedName()), e);
+            Fx.error(title, e);
         });
     }
 
@@ -423,14 +473,29 @@ public final class ImportCsvDialog {
         return choice.showAndWait().map(l -> candidates.get(labels.indexOf(l)).name());
     }
 
-    /** Apre il lettore adatto all'estensione del file. */
-    static RecordReader open(AppContext app, Path file, Character delimiter, String xmlRow) throws IOException {
+    /** Con quale codifica leggere un CSV che non è in UTF-8: accanto a ognuna c'è un pezzo del file letto così. */
+    private static Optional<Charset> chooseEncoding(List<CsvEncoding> encodings, MetaNode table, Path file) {
+        List<String> labels = encodings.stream().map(e -> e.charset().displayName() + " · " + e.sample()).toList();
+        ChoiceDialog<String> choice = new ChoiceDialog<>(labels.getFirst(), labels);
+        choice.initOwner(Fx.owner());
+        choice.setTitle(I18n.t("import.title", table.qualifiedName()));
+        choice.setHeaderText(I18n.t("import.encoding", file.getFileName()));
+        return choice.showAndWait().map(l -> encodings.get(labels.indexOf(l)).charset());
+    }
+
+    /**
+     * Apre il lettore adatto all'estensione del file.
+     *
+     * @param charset la codifica di un CSV senza BOM; {@code null} per UTF-8
+     */
+    static RecordReader open(AppContext app, Path file, Character delimiter, String xmlRow, Charset charset)
+            throws IOException {
         return switch (kindOf(file)) {
             case "xlsx" -> XlsxReader.open(file);
             case "json" -> JsonRecordReader.open(file);
             case "xml" -> xmlRow == null ? XmlRecordReader.open(file) : XmlRecordReader.open(file, xmlRow);
             case "parquet" -> EngineFileReader.open(app, file, DataFileEngine.Format.PARQUET);
-            default -> CsvReader.open(file, StandardCharsets.UTF_8, delimiter);
+            default -> CsvReader.open(file, charset == null ? StandardCharsets.UTF_8 : charset, delimiter);
         };
     }
 

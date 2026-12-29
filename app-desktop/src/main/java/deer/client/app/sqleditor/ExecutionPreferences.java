@@ -52,8 +52,29 @@ public record ExecutionPreferences(long affectedRowsWarning, long tableRowsWarni
         return desktopNotifications == null || desktopNotifications;
     }
 
+    /**
+     * Il file delle preferenze.
+     *
+     * @param configDir la cartella di configurazione
+     * @return il file, anche se non c'è ancora
+     */
+    public static Path file(Path configDir) {
+        return configDir.resolve(FILE);
+    }
+
+    /**
+     * Legge il file, senza cambiare le preferenze in uso.
+     *
+     * @param configDir la cartella di configurazione
+     * @return le preferenze del file; quelle predefinite se non c'è
+     * @throws IOException se il file non si legge
+     */
+    public static ExecutionPreferences read(Path configDir) throws IOException {
+        return store(configDir).read().orElse(defaults()).normalized();
+    }
+
     private static JsonFileStore<ExecutionPreferences> store(Path configDir) {
-        return new JsonFileStore<>(configDir.resolve(FILE), ExecutionPreferences.class);
+        return new JsonFileStore<>(file(configDir), ExecutionPreferences.class);
     }
 
     /**
@@ -69,13 +90,22 @@ public record ExecutionPreferences(long affectedRowsWarning, long tableRowsWarni
             return p;
         }
         try {
-            p = store(configDir).read().orElse(defaults()).normalized();
+            p = read(configDir);
         } catch (IOException | RuntimeException e) {
             LOG.warn("{} illeggibile, uso le soglie predefinite: {}", FILE, e.getMessage());
             p = defaults();
         }
         current = p;
         return p;
+    }
+
+    /**
+     * Rende le preferenze quelle in uso, senza scriverle: vengono dal file.
+     *
+     * @param preferences le preferenze lette
+     */
+    public static void use(ExecutionPreferences preferences) {
+        current = preferences.normalized();
     }
 
     /**

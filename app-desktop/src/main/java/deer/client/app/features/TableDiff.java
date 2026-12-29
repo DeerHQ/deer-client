@@ -39,6 +39,18 @@ public final class TableDiff {
      * cambia nulla.
      */
     public static List<String> alterStatements(TableSpec before, TableSpec after, DdlDialect d) {
+        return alterStatements(before, after, d, null);
+    }
+
+    /** Raccoglie le aggiunte di chiavi esterne da rimandare a fine migrazione, se richiesto. */
+    static List<String> alterStatements(TableSpec before, TableSpec after, DdlDialect d,
+            List<String> deferredForeignKeys) {
+        return alterStatements(before, after, d, new ArrayList<>(), deferredForeignKeys);
+    }
+
+    /** @param moves riceve, nell'ordine dello script, dopo quale istruzione ogni colonna va, viene o cambia nome */
+    private static List<String> alterStatements(TableSpec before, TableSpec after, DdlDialect d, List<Move> moves,
+            List<String> deferredForeignKeys) {
         List<String> out = new ArrayList<>();
         TableRef ref = before.table();
 
@@ -47,16 +59,18 @@ public final class TableDiff {
         Set<String> recreated = columns.recreated();
 
         // 1. Chiavi esterne tolte o cambiate.
+        TableRef owner = before.table();
         List<ForeignKeySpec> fksToAdd = new ArrayList<>();
         for (ForeignKeySpec fk : before.foreignKeys()) {
-            ForeignKeySpec mapped = renameColumns(fk, renamed);
+            ForeignKeySpec mapped = fk.renameColumns(renamed, fk.references(owner));
             if (!after.foreignKeys().contains(mapped) && Collections.disjoint(fk.columns(), recreated)) {
                 out.addAll(d.dropForeignKey(ref, fk));
             }
         }
         for (ForeignKeySpec fk : after.foreignKeys()) {
             boolean existed = before.foreignKeys().stream()
-                    .filter(b -> Collections.disjoint(b.columns(), recreated)).map(b -> renameColumns(b, renamed))
+                    .filter(b -> Collections.disjoint(b.columns(), recreated))
+                    .map(b -> b.renameColumns(renamed, b.references(owner)))
                     .anyMatch(fk::equals);
             if (!existed) {
                 fksToAdd.add(fk);
@@ -97,7 +111,7 @@ public final class TableDiff {
         boolean pkGone = !Collections.disjoint(before.primaryKey(), recreated);
         boolean pkStuck = false;
         if (pkChanged && !pkGone && !before.primaryKey().isEmpty()) {
-            List<String> drop = d.dropPrimaryKey(ref);
+            List<String> drop = d.dropPrimaryKey(ref, before.primaryKeyName());
             pkStuck = !DdlScript.hasStatements(drop);
             out.addAll(drop);
         }
@@ -122,6 +136,7 @@ public final class TableDiff {
             }
             if (!columns.kept().containsKey(c.name()) || recreated.contains(c.name())) {
                 out.addAll(d.dropColumn(ref, c.name()));
+                moves.add(new Move(DdlScript.count(out), c.name(), null));
             }
         }
         // 5. Tabella rinominata.
@@ -132,6 +147,7 @@ public final class TableDiff {
         // 6. Colonne rinominate, 7. modificate, 8. aggiunte.
         List<String> alters = new ArrayList<>();
         List<String> adds = new ArrayList<>();
+        List<Move> added = new ArrayList<>();
         List<String> comments = new ArrayList<>();
         if (!before.comment().equals(after.comment())) {
             comments.addAll(d.tableComment(ref, after.comment()));
@@ -142,6 +158,7 @@ public final class TableDiff {
             ColumnSpec old = redone && !freed ? null : before.column(c.originalName()).orElse(null);
             if (old == null) {
                 adds.addAll(d.addColumn(ref, c));
+                added.add(new Move(DdlScript.count(adds), null, c.name()));
                 if (!c.comment().isEmpty()) {
                     comments.addAll(d.columnComment(ref, c.name(), c.comment()));
                 }
@@ -149,6 +166,7 @@ public final class TableDiff {
             }
             if (!old.name().equals(c.name())) {
                 out.addAll(d.renameColumn(ref, old.name(), c.name()));
+                moves.add(new Move(DdlScript.count(out), old.name(), c.name()));
             }
             if (!freed) {
                 alters.addAll(d.alterColumn(ref, old, c));
@@ -158,6 +176,8 @@ public final class TableDiff {
             }
         }
         out.addAll(alters);
+        int altered = DdlScript.count(out);
+        added.forEach(m -> moves.add(new Move(altered + m.after(), m.from(), m.to())));
         out.addAll(adds);
         // 9. Chiave primaria, 10. indici, 11. chiavi esterne, 12. commenti.
         if ((pkChanged || pkGone) && !after.primaryKey().isEmpty()) {
@@ -170,8 +190,9 @@ public final class TableDiff {
         for (IndexSpec index : indexesToAdd) {
             out.addAll(d.createIndex(ref, index));
         }
+        List<String> foreignKeys = deferredForeignKeys == null ? out : deferredForeignKeys;
         for (ForeignKeySpec fk : fksToAdd) {
-            out.addAll(d.addForeignKey(ref, fk));
+            foreignKeys.addAll(d.addForeignKey(ref, fk));
         }
         out.addAll(comments);
         if (orderChanged(before, after)) {
@@ -229,6 +250,78 @@ public final class TableDiff {
     }
 
     /**
+     * Una colonna che lo script toglie, aggiunge o rinomina.
+     *
+     * @param after quante istruzioni servono perché sia fatto
+     * @param from il nome di prima, {@code null} se la colonna si aggiunge
+     * @param to il nome di dopo, {@code null} se la colonna si toglie
+     */
+    private record Move(int after, String from, String to) {}
+
+    /**
+     * Dove sono arrivate le colonne con uno script fermato a metà. Il nome da solo non basta: quello che una
+     * colonna lascia libero può averlo preso un'altra, e scambiarle ne butterebbe i valori.
+     *
+     * @param names dal nome prima dello script a quello di adesso, {@code null} se la colonna è stata tolta
+     * @param added i nomi delle colonne che lo script ha aggiunto
+     */
+    record Progress(Map<String, String> names, Set<String> added) {
+        /** Il nome che la colonna ha nel database, {@code null} se manca. */
+        private String origin(ColumnSpec c) {
+            String name = c.isNew() ? null : names.get(c.originalName());
+            return name == null && added.contains(c.name()) ? c.name() : name;
+        }
+    }
+
+    /**
+     * Segue le colonne lungo lo script che porta {@code before} a {@code wanted}, fino a dove è arrivato.
+     *
+     * @param executed quante istruzioni sono riuscite
+     * @param now la struttura che c'è adesso nel database
+     * @return {@code null} se nel database le colonne non sono quelle che lo script doveva lasciare, per esempio
+     *     perché il motore ha annullato tutto
+     */
+    static Progress progress(TableSpec before, TableSpec wanted, TableSpec now, int executed, DdlDialect d) {
+        List<Move> moves = new ArrayList<>();
+        alterStatements(before, wanted, d, moves, null);
+        Map<String, String> names = new HashMap<>();
+        Map<String, String> owner = new HashMap<>();
+        before.columns().forEach(c -> {
+            names.put(c.name(), c.name());
+            owner.put(c.name(), c.name());
+        });
+        Set<String> added = new HashSet<>();
+        for (Move m : moves) {
+            if (m.after() > executed) {
+                break;
+            }
+            if (m.from() == null) {
+                added.add(m.to());
+                continue;
+            }
+            String column = owner.remove(m.from());
+            names.put(column, m.to());
+            if (m.to() != null) {
+                owner.put(m.to(), column);
+            }
+        }
+        Set<String> expected = new HashSet<>(owner.keySet());
+        expected.addAll(added);
+        return expected.equals(new HashSet<>(now.columns().stream().map(ColumnSpec::name).toList()))
+                ? new Progress(names, added) : null;
+    }
+
+    /**
+     * Come {@link #remaining(TableSpec, TableSpec, TableSpec)}, quando si sa dove si è fermato lo script.
+     *
+     * @param progress dove sono arrivate le colonne, {@code null} se non si sa
+     */
+    static TableSpec remaining(TableSpec before, TableSpec wanted, TableSpec now, Progress progress) {
+        return progress == null ? remaining(before, wanted, now)
+                : remaining(wanted, now, wanted.columns().stream().map(progress::origin).toArray(String[]::new));
+    }
+
+    /**
      * Ciò che resta da fare quando il database è cambiato sotto il progettista: la struttura voluta, con ogni
      * colonna legata a quella che c'è ora. Serve dopo uno script fermato a metà, che non va ripetuto dall'inizio,
      * e dopo uno riuscito mentre l'utente scriveva ancora.
@@ -250,12 +343,20 @@ public final class TableDiff {
             }
             taken.add(origin[i]);
         }
+        for (int i = 0; i < origin.length; i++) {
+            String name = wanted.columns().get(i).name();
+            if (origin[i] == null && now.column(name).isPresent() && taken.add(name)) {
+                origin[i] = name;
+            }
+        }
+        return remaining(wanted, now, origin);
+    }
+
+    /** @param origin il nome che ogni colonna di {@code wanted} ha nel database, {@code null} se non c'è */
+    private static TableSpec remaining(TableSpec wanted, TableSpec now, String[] origin) {
         List<ColumnSpec> columns = new ArrayList<>();
         for (int i = 0; i < origin.length; i++) {
             ColumnSpec c = wanted.columns().get(i);
-            if (origin[i] == null && now.column(c.name()).isPresent() && taken.add(c.name())) {
-                origin[i] = c.name();
-            }
             // Una colonna si aggiunge in un colpo solo: vale come l'ha fatta il database. Commento e chiave sono a parte.
             columns.add(c.isNew() && origin[i] != null ? now.column(origin[i]).orElseThrow().withComment(c.comment())
                     .withPrimaryKey(c.primaryKey()).withKeyPosition(c.keyPosition())
@@ -319,11 +420,6 @@ public final class TableDiff {
 
     private static IndexSpec renameColumns(IndexSpec index, Map<String, String> renamed) {
         return index.withColumns(rename(index.columns(), renamed));
-    }
-
-    private static ForeignKeySpec renameColumns(ForeignKeySpec fk, Map<String, String> renamed) {
-        return new ForeignKeySpec(fk.name(), rename(fk.columns(), renamed), fk.refSchema(), fk.refTable(),
-                fk.refColumns(), fk.onUpdate(), fk.onDelete());
     }
 
     /** Vero se le due strutture sono uguali per ciò che conta nel DDL. */

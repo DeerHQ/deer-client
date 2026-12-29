@@ -5,6 +5,7 @@ import deer.client.db.DbText;
 import deer.client.db.SqlFunctionText;
 import deer.client.core.ConnectionProfile;
 import deer.client.core.ExplainedArgumentException;
+import deer.client.core.ExplainedSQLException;
 import deer.client.core.Explanation;
 import deer.client.db.ColumnDef;
 import deer.client.db.DatabasePlugin;
@@ -20,19 +21,32 @@ import deer.client.db.MetaNode;
 import deer.client.db.ObjectFolder;
 import deer.client.db.TableInfo;
 import deer.client.sql.SqlFlavor;
+import deer.client.sql.SqlLexer;
+import deer.client.sql.SqlScriptSplitter;
+import deer.client.sql.Token;
+import deer.client.sql.TokenType;
 import java.nio.file.Path;
 import java.sql.Connection;
+import java.sql.DatabaseMetaData;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.sql.Statement;
 import java.sql.Types;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Optional;
+import java.util.function.Predicate;
+import java.util.stream.Collectors;
+import org.sqlite.Collation;
 
 /** SQLite: un database è un file, senza schemi e senza credenziali. */
 public final class SqlitePlugin implements DatabasePlugin {
+    private static final String ID = "sqlite";
+    private static final String DATA_COMPARE_COLLATION = "deer_client_compare";
+
     /** {@code TEXT} per i testi senza limite e i documenti JSON del modello logico. */
     @Override
     public String columnTypeOf(deer.client.db.LogicalType type) {
@@ -44,27 +58,25 @@ public final class SqlitePlugin implements DatabasePlugin {
     }
 
     /**
-     * Il driver xerial dà come dimensione di un {@code DECIMAL(p,s)} la somma
-     * {@code p + s}: la precisione vera si ricava togliendo la scala.
+     * Con {@code DECIMAL(10,2)} il driver dà come dimensione la somma, 12: qui torna la precisione dichiarata, che
+     * documentazione, confronto e script scrivono così com'è.
      */
     @Override
-    public java.util.Optional<deer.client.db.LogicalType> logicalTypeOf(ColumnDef column) {
-        if ((column.jdbcType() == Types.DECIMAL || column.jdbcType() == Types.NUMERIC) && column.scale() > 0
-                && column.size() > column.scale() && column.size() < 1_000_000) {
-            return java.util.Optional.of(deer.client.db.LogicalType.decimal(column.size() - column.scale(),
-                    column.scale()));
+    public ColumnDef driverColumn(ColumnDef c) {
+        if (c.scale() <= 0 || c.size() <= c.scale() || c.size() >= 1_000_000) {
+            return c;
         }
-        return DatabasePlugin.super.logicalTypeOf(column);
+        return new ColumnDef(c.name(), c.typeName(), c.jdbcType(), c.size() - c.scale(), c.scale(), c.nullable(),
+                c.defaultValue(), c.autoIncrement(), c.comment(), c.ordinal(), c.generated(), c.generation());
     }
 
-    /** Il driver dà una dimensione solo se è scritta nel tipo dichiarato, qualunque sia; con la scala, è la somma. */
+    /** Il driver dà una dimensione solo se è scritta nel tipo dichiarato, qualunque sia. */
     @Override
     public String shownType(ColumnDef column) {
         if (column.typeName().contains("(") || column.size() <= 0 || column.size() >= 1_000_000) {
             return column.typeName();
         }
-        return column.typeName() + (column.scale() > 0 && column.size() > column.scale()
-                ? "(" + (column.size() - column.scale()) + "," + column.scale() + ")" : "(" + column.size() + ")");
+        return column.typeName() + "(" + column.size() + (column.scale() > 0 ? "," + column.scale() : "") + ")";
     }
 
     @Override
@@ -74,7 +86,7 @@ public final class SqlitePlugin implements DatabasePlugin {
 
     @Override
     public String id() {
-        return "sqlite";
+        return ID;
     }
 
     @Override
@@ -126,6 +138,11 @@ public final class SqlitePlugin implements DatabasePlugin {
     }
 
     @Override
+    public String distinctTextExpression(String quotedColumn) {
+        return quotedColumn + " COLLATE BINARY";
+    }
+
+    @Override
     public DriverSource driverSource() {
         return new DriverSource.Bundled("org.sqlite.JDBC");
     }
@@ -159,8 +176,51 @@ public final class SqlitePlugin implements DatabasePlugin {
     }
 
     @Override
+    public void onConnect(Connection connection, ConnectionProfile profile) throws SQLException {
+        // Il driver apre anche un file di testo: accedere al catalogo fa verificare il file a SQLite.
+        try (Statement statement = connection.createStatement()) {
+            statement.execute("SELECT 1 FROM main.sqlite_schema LIMIT 1");
+        }
+        Collation.create(connection, DATA_COMPARE_COLLATION, new Collation() {
+            @Override
+            protected int xCompare(String left, String right) {
+                return left.compareTo(right);
+            }
+        });
+    }
+
+    /** L'ordine del testo nel merge del client, anche se la colonna usa NOCASE o il file è in UTF-16. */
+    @Override
+    public String dataCompareOrderKey(String column) {
+        return quoteIdentifier(column) + " COLLATE " + DATA_COMPARE_COLLATION;
+    }
+
+    @Override
     public boolean usesSchemas() {
         return false;
+    }
+
+    /**
+     * Una chiave primaria può contenere NULL e ripetersi. Una colonna INTEGER che è un alias di rowid
+     * fa eccezione anche se il catalogo la dice nullable: non ha un indice di origine «pk».
+     */
+    @Override
+    public boolean keysetNonNull(Connection connection, MetaNode table, List<ColumnDef> key) throws SQLException {
+        if (key.stream().noneMatch(ColumnDef::nullable)) {
+            return true;
+        }
+        if (key.size() != 1 || !key.getFirst().typeName().equalsIgnoreCase("INTEGER")) {
+            return false;
+        }
+        try (PreparedStatement ps = connection.prepareStatement(
+                "SELECT 1 FROM pragma_index_list(?, ?) WHERE origin = 'pk'")) {
+            ps.setString(1, table.name());
+            String schema = table.schema();
+            ps.setString(2, schema == null || schema.isEmpty() ? null : schema);
+            try (ResultSet rs = ps.executeQuery()) {
+                return !rs.next();
+            }
+        }
     }
 
     @Override
@@ -170,37 +230,20 @@ public final class SqlitePlugin implements DatabasePlugin {
                 "SELECT name, tbl_name FROM sqlite_master WHERE type = 'trigger' AND (? IS NULL OR 1 = 1) ORDER BY name"));
     }
 
-    /** Come il predefinito, con i tipi JDBC ricavati dal tipo dichiarato: vedi {@link #declaredType}. */
+    /**
+     * Come il predefinito, con i tipi JDBC ricavati dal tipo dichiarato ({@link #declaredType}) e le chiavi esterne
+     * lette da {@link SqliteCatalog}, uguali a quelle dello schema intero. Il
+     * valore della chiave è automatico quando SQLite la usa come rowid.
+     */
     @Override
     public TableInfo tableInfo(Connection connection, MetaNode table) throws SQLException {
-        return withDeclaredTypes(withReferencedKeys(connection, DatabasePlugin.super.tableInfo(connection, table)));
-    }
-
-    /**
-     * Per una chiave composta scritta {@code REFERENCES t}, senza colonne, il driver ripete la prima colonna della
-     * chiave di {@code t}: qui ci sono tutte, come le intende SQLite.
-     */
-    private static TableInfo withReferencedKeys(Connection connection, TableInfo info) throws SQLException {
-        List<ForeignKeyDef> keys = new ArrayList<>();
-        for (ForeignKeyDef fk : info.foreignKeys()) {
-            List<String> referenced = fk.refColumns();
-            if (referenced.size() > 1 && referenced.stream().distinct().count() == 1) {
-                List<String> primary = new ArrayList<>();
-                try (PreparedStatement ps = connection.prepareStatement(
-                        "SELECT name FROM pragma_table_info(?) WHERE pk > 0 ORDER BY pk")) {
-                    ps.setString(1, fk.refTable());
-                    try (ResultSet rs = ps.executeQuery()) {
-                        while (rs.next()) {
-                            primary.add(rs.getString(1));
-                        }
-                    }
-                }
-                referenced = primary.size() == referenced.size() ? primary : referenced;
-            }
-            keys.add(new ForeignKeyDef(fk.name(), fk.columns(), fk.refSchema(), fk.refTable(), referenced,
-                    fk.onUpdate(), fk.onDelete()));
-        }
-        return new TableInfo(info.table(), info.columns(), info.primaryKey(), keys, info.indexes(), info.comment());
+        TableInfo info = JdbcMetadata.tableInfo(connection, table, indexes(connection, table),
+                SqliteCatalog.foreignKeys(connection, table));
+        info = new TableInfo(info.table(), info.columns().stream().map(this::driverColumn).toList(),
+                info.primaryKey(), info.foreignKeys(), info.indexes(), info.comment(), info.binaryTextOrder(),
+                info.primaryKeyName());
+        String rowid = SqliteCatalog.rowidAlias(connection, table);
+        return withDeclaredTypes(info, c -> c.name().equals(rowid));
     }
 
     /**
@@ -218,7 +261,18 @@ public final class SqlitePlugin implements DatabasePlugin {
         onNames.accept(java.util.Collections.unmodifiableList(tables));
         SqliteCatalog c = SqliteCatalog.read(connection, tables, schema);
         return JdbcMetadata.assemble(tables, c.columns, c.primaryKeys, c.foreignKeys).stream()
-                .map(SqlitePlugin::withDeclaredTypes).toList();
+                .map(t -> withDeclaredTypes(t, ColumnDef::autoIncrement)).toList();
+    }
+
+    @Override
+    public List<TableInfo> schemaModelForAnalysis(Connection connection, String catalog, String schema)
+            throws SQLException {
+        List<TableInfo> tables = schemaModel(connection, catalog, schema);
+        Map<String, List<IndexDef>> indexes = SqliteCatalog.indexes(connection,
+                tables.stream().map(t -> t.table().name()).collect(Collectors.toSet()));
+        return tables.stream().map(t -> new TableInfo(t.table(), t.columns(), t.primaryKey(), t.foreignKeys(),
+                indexes.getOrDefault(t.table().name(), List.of()), t.comment(), t.binaryTextOrder(),
+                t.primaryKeyName())).toList();
     }
 
     /**
@@ -228,6 +282,7 @@ public final class SqlitePlugin implements DatabasePlugin {
      */
     @Override
     public List<IndexDef> indexes(Connection connection, MetaNode table) throws SQLException {
+        refreshSchema(connection);
         List<IndexDef> out = new ArrayList<>();
         try (PreparedStatement text = connection.prepareStatement(
                         "SELECT sql FROM sqlite_master WHERE type = 'index' AND name = ?");
@@ -235,13 +290,30 @@ public final class SqlitePlugin implements DatabasePlugin {
                         "SELECT COUNT(*) FROM pragma_index_xinfo(?) WHERE key = 1 AND (\"desc\" = 1 OR coll <> 'BINARY')")) {
             for (IndexDef i : JdbcMetadata.indexes(connection.getMetaData(), table)) {
                 String sql = first(text, i.name());
-                IndexDetail detail = sql != null
-                        ? IndexDetail.parse(id(), flavor(), sql, i.columns().size(), "")
-                        : "0".equals(first(parts, i.name())) ? new IndexDetail(id(), "", "", "") : null;
-                out.add(new IndexDef(i.name(), i.unique(), i.columns(), detail));
+                boolean plainConstraint = sql == null && "0".equals(first(parts, i.name()));
+                IndexDetail detail = indexDetail(sql, i.columns().size(), plainConstraint);
+                out.add(new IndexDef(i.name(), i.unique(), i.columns(), detail, sql == null));
             }
         }
         return out;
+    }
+
+    static IndexDetail indexDetail(String sql, int columnCount, boolean plainConstraint) {
+        if (sql != null) {
+            return IndexDetail.parse(ID, SqlFlavor.SQLITE, sql, columnCount, "");
+        }
+        return plainConstraint ? new IndexDetail(ID, "", "", "") : null;
+    }
+
+    /**
+     * Fa rileggere lo schema a una connessione che lo ha in memoria da prima di una modifica fatta altrove.
+     * {@code PRAGMA index_list}, a cui chiede gli indici il driver, risponde da quella copia senza controllarla: di
+     * una tabella appena rinominata dava un elenco vuoto. Una query sul file la controlla.
+     */
+    private static void refreshSchema(Connection connection) throws SQLException {
+        try (Statement st = connection.createStatement()) {
+            st.executeQuery("SELECT 1 FROM sqlite_master LIMIT 1").close();
+        }
     }
 
     private static String first(PreparedStatement ps, String name) throws SQLException {
@@ -251,12 +323,12 @@ public final class SqlitePlugin implements DatabasePlugin {
         }
     }
 
-    private static TableInfo withDeclaredTypes(TableInfo info) {
+    private static TableInfo withDeclaredTypes(TableInfo info, Predicate<ColumnDef> automatic) {
         List<ColumnDef> columns = info.columns().stream().map(c -> new ColumnDef(c.name(), c.typeName(),
                 declaredType(c.typeName(), c.jdbcType()), c.size(), c.scale(), c.nullable(), c.defaultValue(),
-                c.autoIncrement(), c.comment(), c.ordinal(), c.generated(), c.generation())).toList();
+                automatic.test(c), c.comment(), c.ordinal(), c.generated(), c.generation())).toList();
         return new TableInfo(info.table(), columns, info.primaryKey(), info.foreignKeys(), info.indexes(),
-                info.comment());
+                info.comment(), info.binaryTextOrder(), info.primaryKeyName());
     }
 
     /**
@@ -308,9 +380,19 @@ public final class SqlitePlugin implements DatabasePlugin {
         };
     }
 
+    /** Un importo intero va al driver come intero: il testo con il punto può perdere cifre. */
+    @Override
+    public Number importDecimal(java.math.BigDecimal value, ColumnDef column) {
+        return switch (column.jdbcType()) {
+            case Types.NUMERIC, Types.DECIMAL, Types.INTEGER, Types.BIGINT, Types.SMALLINT, Types.TINYINT ->
+                    integer(value) ? Long.valueOf(value.longValueExact()) : value;
+            default -> value;
+        };
+    }
+
     private static boolean integer(java.math.BigDecimal value) {
         java.math.BigDecimal v = value.stripTrailingZeros();
-        return v.scale() <= 0 && v.precision() - v.scale() <= 19 && v.toBigInteger().bitLength() < Long.SIZE;
+        return v.scale() <= 0 && (long) v.precision() - v.scale() <= 19 && v.toBigInteger().bitLength() < Long.SIZE;
     }
 
     private static boolean real(java.math.BigDecimal value) {
@@ -318,21 +400,22 @@ public final class SqlitePlugin implements DatabasePlugin {
         return Double.isFinite(d) && java.math.BigDecimal.valueOf(d).compareTo(value) == 0;
     }
 
+    /** Un {@code NaN} passato come parametro diventa {@code NULL}. */
+    @Override
+    public boolean storesNaN() {
+        return false;
+    }
+
+    /** Una colonna, con o senza tipo dichiarato, tiene valori di tipi diversi. */
+    @Override
+    public boolean typesValues() {
+        return true;
+    }
+
     /** SQLite tiene date e ore come testo: i valori si controllano e restano stringhe ISO. */
     @Override
     public boolean storesTemporalAsText() {
         return true;
-    }
-
-    /**
-     * Come il predefinito, più la chiave primaria {@code INTEGER} di una sola
-     * colonna: è il {@code rowid}, che SQLite assegna anche senza
-     * {@code AUTOINCREMENT}. Con {@code INT} non succede.
-     */
-    @Override
-    public boolean filledByDatabase(TableInfo table, ColumnDef column) {
-        return DatabasePlugin.super.filledByDatabase(table, column)
-                || table.primaryKey().equals(List.of(column.name())) && column.typeName().equalsIgnoreCase("INTEGER");
     }
 
     /** Basta la chiave {@code INTEGER} di una tabella nuova: il numero lo dà il {@code rowid}. */
@@ -344,6 +427,11 @@ public final class SqlitePlugin implements DatabasePlugin {
     /** SQLite non ha la parola chiave {@code DEFAULT} tra i valori. */
     @Override
     public boolean acceptsDefaultInValues() {
+        return false;
+    }
+
+    @Override
+    public boolean acceptsDefaultInUpdate() {
         return false;
     }
 
@@ -364,14 +452,23 @@ public final class SqlitePlugin implements DatabasePlugin {
     }
 
     /**
-     * Le righe da {@code sqlite_stat1}, che esiste solo dopo {@code ANALYZE}:
-     * il primo numero della statistica è il numero di righe della tabella.
+     * La statistica della tabella ha {@code idx} nullo o, per {@code WITHOUT ROWID},
+     * uguale al nome della tabella. Anche un indice completo conta tutte le righe.
      */
     @Override
     public java.util.OptionalLong estimateTableRows(Connection connection, MetaNode table) throws SQLException {
-        try (PreparedStatement ps = connection.prepareStatement(
-                "SELECT stat FROM sqlite_stat1 WHERE tbl = ? COLLATE NOCASE")) {
+        String schema = table.schema() == null || table.schema().isEmpty() ? "main" : table.schema();
+        String sql = """
+                SELECT stat FROM %s.sqlite_stat1
+                WHERE tbl = ? COLLATE NOCASE
+                  AND (idx IS NULL OR idx = tbl OR idx IN (
+                      SELECT name FROM pragma_index_list(?, ?) WHERE partial = 0))
+                ORDER BY idx IS NOT NULL
+                """.formatted(quoteIdentifier(schema));
+        try (PreparedStatement ps = connection.prepareStatement(sql)) {
             ps.setString(1, table.name());
+            ps.setString(2, table.name());
+            ps.setString(3, schema);
             try (ResultSet rs = ps.executeQuery()) {
                 while (rs.next()) {
                     String stat = rs.getString(1);
@@ -456,7 +553,11 @@ public final class SqlitePlugin implements DatabasePlugin {
             }
         }
         if (parts.isEmpty()) {
-            return DdlWriter.unavailable(node);
+            // Una vista o un trigger esistente ha sempre il suo CREATE in sqlite_master.
+            return switch (node.kind()) {
+                case VIEW, TRIGGER -> DdlWriter.missingObject(node);
+                default -> DdlWriter.unavailable(node);
+            };
         }
         return String.join("\n\n", parts.stream().map(p -> p.strip() + ";").toList()) + "\n";
     }
@@ -482,10 +583,11 @@ public final class SqlitePlugin implements DatabasePlugin {
                 "VARCHAR(255)", "DECIMAL(10,2)");
     }
 
-    /** SQLite non ha {@code COMMENT ON}: i commenti si tolgono. */
+    /** Toglie i commenti e ricrea i vincoli {@code UNIQUE} dai loro indici interni. */
     @Override
     public String createTableSql(TableInfo table) {
-        return DdlWriter.createTable(DdlWriter.withoutComments(table), this);
+        return DdlWriter.createTable(DdlWriter.withoutComments(table), this,
+                index -> index.name().toLowerCase(Locale.ROOT).startsWith("sqlite_autoindex_"));
     }
 
     /**
@@ -541,6 +643,36 @@ public final class SqlitePlugin implements DatabasePlugin {
     @Override
     public boolean altersForeignKeys() {
         return false;
+    }
+
+    /** Il + unario toglie l'affinità della colonna figlia, così valgono affinità e collazione di quella puntata. */
+    @Override
+    public String foreignKeyComparison(String parentColumn, String childColumn) {
+        return parentColumn + " = +" + childColumn;
+    }
+
+    /** Con le chiavi esterne attive, SQLite elimina le righe della tabella prima di rimuoverla. */
+    @Override
+    public boolean dropTableAppliesDeleteActions() {
+        return true;
+    }
+
+    /** SQLite accetta {@code NULL} in una chiave primaria, se la colonna non è {@code NOT NULL}. */
+    @Override
+    public boolean nullablePrimaryKeys() {
+        return true;
+    }
+
+    /** Con le formule delle colonne calcolate ({@link SqliteFormulas}). */
+    @Override
+    public List<TableInfo> comparableTables(Connection connection, List<TableInfo> tables) throws SQLException {
+        return SqliteFormulas.read(connection, tables);
+    }
+
+    /** SQLite non cambia una formula: chi modifica la tabella vede la colonna come la dà il driver. */
+    @Override
+    public List<TableInfo> editableTables(Connection connection, List<TableInfo> tables) {
+        return tables;
     }
 
     /** SQLite cerca la tabella puntata solo quando si scrivono le righe. */
@@ -619,8 +751,18 @@ public final class SqlitePlugin implements DatabasePlugin {
 
     /** {@code INSERT ... ON CONFLICT DO UPDATE}, da SQLite 3.24. */
     @Override
+    public boolean mergeRequiresUniqueKey() {
+        return true;
+    }
+
+    @Override
     public String mergeSql(MetaNode table, List<String> columns, List<String> key, List<String> values) {
         return onConflictUpsertSql(table, columns, key, values);
+    }
+
+    @Override
+    public boolean supportsComputedUpsertKey() {
+        return true;
     }
 
     /** SQLite non ha {@code CREATE OR REPLACE}: toglie l'oggetto e lo ricrea. */
@@ -632,6 +774,48 @@ public final class SqlitePlugin implements DatabasePlugin {
         }
         return "DROP " + keyword + " IF EXISTS " + qualified(node) + ";\n" + DatabasePlugin.stripTerminator(source)
                 + ";";
+    }
+
+    @Override
+    public boolean replacesSourceByDrop(MetaKind kind) {
+        return kind == MetaKind.VIEW;
+    }
+
+    @Override
+    public SourceDefinition definitionOf(Connection connection, MetaNode node) throws SQLException {
+        if (node.kind() != MetaKind.VIEW) {
+            return DatabasePlugin.super.definitionOf(connection, node);
+        }
+        if (node.schema() != null && !node.schema().isEmpty() && !node.schema().equalsIgnoreCase("main")) {
+            throw new ExplainedSQLException(Explanation.of(SqliteNote.SOURCE_MISSING_VIEW, node.qualifiedName()));
+        }
+        // Anche un trigger temporaneo di questa sessione sparisce quando si toglie la vista permanente.
+        if (!master(connection, "SELECT sql FROM sqlite_temp_master WHERE type = 'trigger' AND tbl_name = ? COLLATE NOCASE",
+                node.name()).isEmpty()) {
+            throw new ExplainedSQLException(Explanation.of(SqliteNote.SOURCE_TEMP_TRIGGER, node.name()));
+        }
+        List<String> sql = master(connection, "SELECT sql FROM main.sqlite_master WHERE tbl_name = ? COLLATE NOCASE "
+                + "AND type IN ('view', 'trigger') ORDER BY CASE type WHEN 'view' THEN 0 ELSE 1 END, rowid", node.name());
+        if (sql.isEmpty()) {
+            throw new ExplainedSQLException(Explanation.of(SqliteNote.SOURCE_MISSING_VIEW, node.name()));
+        }
+        return new SourceDefinition(sql.getFirst() + ";", sql.subList(1, sql.size()), List.of(), List.of());
+    }
+
+    @Override
+    public Optional<SourceSwap> sourceSwap(MetaNode node, String source, SourceDefinition original) {
+        if (!replacesSourceByDrop(node.kind())) {
+            return Optional.empty();
+        }
+        var statements = new SqlScriptSplitter(flavor()).split(source == null ? "" : source);
+        String create = statements.size() == 1 ? statements.getFirst().text() : "";
+        List<String> header = new SqlLexer(flavor()).tokenize(create).stream().filter(Token::significant).limit(2)
+                .map(t -> t.text().toUpperCase(Locale.ROOT)).toList();
+        if (!header.equals(List.of("CREATE", "VIEW"))) {
+            throw new ExplainedArgumentException(Explanation.of(SqliteNote.SOURCE_EXPECTED_VIEW, node.name()));
+        }
+        String drop = "DROP VIEW main." + quoteIdentifier(node.name());
+        return Optional.of(new SourceSwap(drop, create, original.complete(), original, node));
     }
 
     /** Le funzioni tipiche del dialetto, proposte dall'autocompletamento. */
@@ -669,12 +853,15 @@ public final class SqlitePlugin implements DatabasePlugin {
 
     /**
      * SQLite non ha letterali di data né booleani: date e ore sono testo ISO,
-     * i booleani 1 e 0.
+     * i booleani 1 e 0. Un infinito si scrive come un numero oltre il massimo: {@code 'Infinity'} sarebbe un testo.
      */
     @Override
     public String valueLiteral(Object value, int jdbcType) {
         if (value instanceof Boolean b) {
             return b ? "1" : "0";
+        }
+        if (value instanceof Double d && d.isInfinite()) {
+            return d > 0 ? "9e999" : "-9e999";
         }
         String temporal = DatabasePlugin.temporalText(value);
         return temporal != null ? stringLiteral(temporal) : DatabasePlugin.super.valueLiteral(value, jdbcType);
@@ -748,16 +935,61 @@ public final class SqlitePlugin implements DatabasePlugin {
         return FETCH;
     }
 
+    /** Il catalogo legge le colonne senza il {@code UNION ALL} per colonna di {@code getColumns}. */
+    @Override
+    public Map<String, List<ColumnDef>> dataSearchColumns(DatabaseMetaData metadata, String catalog, String schema,
+            List<MetaNode> tables) throws SQLException {
+        return SqliteCatalog.readTableColumns(metadata.getConnection(), tables);
+    }
+
     /** {@code UPPER} converte da sé un numero in testo: una colonna vale com'è, salvo i binari. */
     @Override
     public java.util.Optional<String> searchableText(ColumnDef column) {
-        return DatabasePlugin.binaryType(column.jdbcType()) ? java.util.Optional.empty()
+        // Il catalogo riporta BLOB come VARCHAR, come fa sqlite-jdbc.
+        return DatabasePlugin.binaryType(declaredType(column.typeName(), column.jdbcType()))
+                ? java.util.Optional.empty()
                 : java.util.Optional.of(quoteIdentifier(column.name()));
+    }
+
+    /** Il tipo dichiarato è un consiglio, tranne nelle tabelle {@code STRICT}. */
+    @Override
+    public boolean columnTypesBind() {
+        return false;
     }
 
     /** SQLite non accetta i nomi delle colonne dopo una tabella derivata. */
     @Override
     public String renamedColumnsQuery(String query, java.util.List<String> names) {
         return deer.client.db.AnalysisSql.renamedWithCte(this, query, names);
+    }
+
+    /**
+     * Con {@code OR FAIL}, {@code ON CONFLICT FAIL} o {@code RAISE(FAIL)} le righe scritte prima dell'errore
+     * restano: {@code total_changes()} le conta. Lo tiene il driver in memoria, senza eseguire SQL.
+     */
+    @Override
+    public java.util.OptionalLong changeCount(Connection connection) throws SQLException {
+        return connection.isWrapperFor(org.sqlite.SQLiteConnection.class)
+                ? java.util.OptionalLong.of(connection.unwrap(org.sqlite.SQLiteConnection.class).getDatabase()
+                        .total_changes())
+                : java.util.OptionalLong.empty();
+    }
+
+    @Override
+    public long statementUpdateCount(Statement statement, String sql) throws SQLException {
+        var cursor = new SqlLexer(flavor()).cursor(sql, 0);
+        while (cursor.next()) {
+            TokenType type = cursor.type();
+            if (type == TokenType.WHITESPACE || type == TokenType.COMMENT || type == TokenType.SEMICOLON) {
+                continue;
+            }
+            String verb = sql.substring(cursor.start(), cursor.end()).toUpperCase(Locale.ROOT);
+            return switch (verb) {
+                // Queste istruzioni lasciano nel driver il conteggio dell'ultima modifica di righe.
+                case "CREATE", "ALTER", "DROP" -> 0;
+                default -> DatabasePlugin.super.statementUpdateCount(statement, sql);
+            };
+        }
+        return DatabasePlugin.super.statementUpdateCount(statement, sql);
     }
 }

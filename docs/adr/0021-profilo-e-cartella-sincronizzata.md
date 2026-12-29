@@ -48,6 +48,9 @@ un repository Git, Syncthing, una cartella di rete.
   parti: vince il più recente (l'ora del file che lo contiene, se è
   credibile, se no l'ora della sincronizzazione), e l'altra versione resta
   nell'elenco dei conflitti, da cui l'utente la riprende.
+  Ogni voce porta anche le ultime 64 versioni che sostituisce sapendolo
+  (`replaced`): così due modifiche pubblicate mentre la cartella non si
+  allinea si riconoscono come conflitto, e una fatta sopra l'altra no.
 - **Mai cancellare in silenzio.** Un elemento tolto su un altro computer
   qui resta, e va nell'elenco; si toglie solo se l'utente sceglie «Prendi
   l'altra versione». Una connessione che arriva con comandi o query d'avvio

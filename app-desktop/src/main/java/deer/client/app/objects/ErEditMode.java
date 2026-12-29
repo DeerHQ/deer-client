@@ -15,7 +15,6 @@ import deer.client.app.widgets.ErDiagramPane;
 import deer.client.app.widgets.ErDiagramView;
 import deer.client.app.widgets.ErTable;
 import deer.client.core.ConnectionProfile;
-import deer.client.db.TableInfo;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -57,14 +56,14 @@ public final class ErEditMode {
     private final ChangeListener<ErTable> picker = (o, a, b) -> picked(b);
 
     ErEditMode(AppContext app, ConnectionProfile profile, String catalog, String schema, ErDiagramPane pane,
-            List<TableInfo> infos, Runnable reload) {
+            ErChangeSet changes, Runnable reload) {
         this.app = app;
         this.profile = profile;
         this.catalog = catalog;
         this.schema = schema;
         this.pane = pane;
         this.reload = reload;
-        this.changes = new ErChangeSet(infos);
+        this.changes = changes;
         edit.setTooltip(new Tooltip(I18n.t("er.edit.modeTip")));
         newTable.setTooltip(new Tooltip(I18n.t("er.edit.newTableTip")));
         columns.setTooltip(new Tooltip(I18n.t("er.edit.columnsTip")));
@@ -150,7 +149,7 @@ public final class ErEditMode {
         TableSpec spec = changes.table(t.id()).orElseThrow();
         ErEditDialogs.table(spec, false, TableDesigner.COMMON_TYPES).ifPresent(r -> {
             try {
-                changes.setColumns(t.id(), r.columns());
+                changes.setColumns(t.id(), r.columns(), r.retainedNames());
                 refresh(t.id());
             } catch (IllegalArgumentException ex) {
                 Fx.error(I18n.t("er.edit.columns"), ex);

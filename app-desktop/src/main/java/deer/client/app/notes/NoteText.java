@@ -1,5 +1,6 @@
 package deer.client.app.notes;
 
+import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.regex.Matcher;
@@ -17,6 +18,8 @@ public final class NoteText {
 
     private static final Pattern LINK = Pattern.compile("\\[([^\\]]+)]\\(([^)\\s]+)\\)");
     private static final Pattern CODE = Pattern.compile("`([^`]+)`");
+    private static final Pattern PLAIN_MARKER = Pattern.compile("\u0000");
+    private static final Pattern PLAIN_LITERAL = Pattern.compile(CODE.pattern() + "|" + PLAIN_MARKER.pattern());
     private static final Pattern BOLD = Pattern.compile("\\*\\*([^*]+)\\*\\*|__([^_]+)__");
     private static final Pattern ITALIC = Pattern.compile("(?<![*\\w])\\*([^*\\s][^*]*)\\*(?!\\*)|(?<![_\\w])_([^_\\s][^_]*)_(?![_\\w])");
 
@@ -157,12 +160,17 @@ public final class NoteText {
     }
 
     private static String inlinePlain(String s) {
-        String out = LINK.matcher(s).replaceAll(m -> Matcher.quoteReplacement(m.group(1) + " (" + m.group(2) + ")"));
-        out = CODE.matcher(out).replaceAll("$1");
+        var literals = new ArrayDeque<String>();
+        // Anche un marcatore già nel testo va conservato come contenuto letterale.
+        String out = PLAIN_LITERAL.matcher(s).replaceAll(m -> {
+            literals.addLast(m.group(1) != null ? m.group(1) : m.group());
+            return PLAIN_MARKER.pattern();
+        });
+        out = LINK.matcher(out).replaceAll(m -> Matcher.quoteReplacement(m.group(1) + " (" + m.group(2) + ")"));
         out = BOLD.matcher(out).replaceAll(m -> Matcher.quoteReplacement(m.group(1) != null ? m.group(1) : m.group(2)));
         out = ITALIC.matcher(out).replaceAll(m -> Matcher.quoteReplacement(m.group(1) != null ? m.group(1)
                 : m.group(2)));
-        return out;
+        return PLAIN_MARKER.matcher(out).replaceAll(m -> Matcher.quoteReplacement(literals.removeFirst()));
     }
 
     /** Il Markdown in linea in HTML: prima si protegge tutto, poi si mettono i pochi tag ammessi. */

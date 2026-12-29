@@ -111,14 +111,28 @@ public final class SqlParameters {
      *     stringa non si può scrivere in modo sicuro nel dialetto
      */
     public static String substitute(String sql, SqlFlavor flavor, Map<String, ParamValue> values) {
+        return substituteWithOffsets(sql, flavor, values).sql();
+    }
+
+    /**
+     * Sostituisce i parametri e conserva le posizioni dei letterali nel testo prodotto,
+     * per riferire al testo originale le posizioni indicate dal database.
+     */
+    public static Substitution substituteWithOffsets(String sql, SqlFlavor flavor, Map<String, ParamValue> values) {
+        List<Parameter> parameters = find(sql, flavor);
+        if (parameters.isEmpty()) {
+            return Substitution.unchanged(sql);
+        }
         StringBuilder out = new StringBuilder(sql.length() + 16);
+        List<Replacement> replacements = new ArrayList<>();
         int at = 0;
-        for (Parameter p : find(sql, flavor)) {
+        for (Parameter p : parameters) {
             ParamValue value = values.get(p.name());
             if (value == null) {
                 throw new IllegalArgumentException("Manca il valore del parametro " + p.name());
             }
             out.append(sql, at, p.start());
+            int start = out.length();
             String literal = literal(value, flavor);
             if (!literal.isEmpty() && !out.isEmpty() && needsSpace(out.charAt(out.length() - 1), literal.charAt(0))) {
                 out.append(' ');
@@ -128,10 +142,59 @@ public final class SqlParameters {
                     && needsSpace(literal.charAt(literal.length() - 1), sql.charAt(p.end()))) {
                 out.append(' ');
             }
+            if (!out.substring(start).equals(sql.substring(p.start(), p.end()))) {
+                replacements.add(new Replacement(start, out.length(), p.start(), p.end()));
+            }
             at = p.end();
         }
         out.append(sql, at, sql.length());
-        return out.toString();
+        return new Substitution(out.toString(), replacements);
+    }
+
+    private record Replacement(int start, int end, int originalStart, int originalEnd) {}
+
+    public static final class Substitution {
+        /** Un tratto nel testo originale, con il limite finale escluso. */
+        public record Range(int start, int end) {}
+
+        private final String sql;
+        private final List<Replacement> replacements;
+
+        private Substitution(String sql, List<Replacement> replacements) {
+            this.sql = sql;
+            this.replacements = List.copyOf(replacements);
+        }
+
+        public static Substitution unchanged(String sql) {
+            return new Substitution(sql, List.of());
+        }
+
+        public String sql() {
+            return sql;
+        }
+
+        public boolean changed() {
+            return !replacements.isEmpty();
+        }
+
+        /** Un tratto dentro un letterale inserito indica tutto il suo parametro. */
+        public Range originalRange(int start, int end) {
+            return new Range(originalOffset(start, false), originalOffset(end, true));
+        }
+
+        private int originalOffset(int offset, boolean endOfRange) {
+            int shift = 0;
+            for (Replacement replacement : replacements) {
+                if (offset < replacement.start() || endOfRange && offset == replacement.start()) {
+                    break;
+                }
+                if (offset < replacement.end()) {
+                    return endOfRange ? replacement.originalEnd() : replacement.originalStart();
+                }
+                shift = replacement.originalEnd() - replacement.end();
+            }
+            return offset + shift;
+        }
     }
 
     /**

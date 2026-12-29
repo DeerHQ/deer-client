@@ -6,6 +6,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import deer.client.ai.mcp.McpBackend.Confirmation;
 import deer.client.core.Secret;
 import deer.client.sql.SqlFlavor;
 import java.io.ByteArrayInputStream;
@@ -36,7 +37,7 @@ class McpServerTest {
         RuntimeException queryFailure;
         final List<String> asked = new CopyOnWriteArrayList<>();
         final List<String> ran = new CopyOnWriteArrayList<>();
-        volatile boolean answer = true;
+        volatile Confirmation answer = Confirmation.ALLOWED;
         volatile boolean alwaysDev;
 
         @Override
@@ -61,7 +62,7 @@ class McpServerTest {
         }
 
         @Override
-        public CompletableFuture<Boolean> confirm(String connection, String sql) {
+        public CompletableFuture<Confirmation> confirm(String connection, String sql) {
             asked.add(connection + ": " + sql);
             return CompletableFuture.completedFuture(answer);
         }
@@ -175,7 +176,7 @@ class McpServerTest {
         assertEquals(List.of("select count(*) from clienti #" + McpServer.MAX_ROWS), backend.ran);
         assertTrue(backend.log.getLast().startsWith("dev|true|-- MCP\nselect count(*)"));
 
-        backend.answer = false;
+        backend.answer = Confirmation.DENIED;
         JsonNode no = tool("run_query", "{\"connection\":\"dev\",\"sql\":\"select 1\"}");
         assertTrue(no.path("isError").asBoolean());
         assertEquals(1, backend.ran.size(), "senza consenso non si esegue");
@@ -304,14 +305,14 @@ class McpServerTest {
     /** Un sì che arriva dopo il tempo non fa girare la query. */
     @Test
     void unaConfermaArrivataTardiValeComeUnNo() throws Exception {
-        var answer = new java.util.concurrent.CompletableFuture<Boolean>();
-        var bounded = McpServer.bounded(answer, 50, java.util.concurrent.TimeUnit.MILLISECONDS);
-        assertEquals(false, bounded.get(5, java.util.concurrent.TimeUnit.SECONDS));
-        answer.complete(true);
-        assertEquals(false, bounded.join());
-        var inTime = new java.util.concurrent.CompletableFuture<Boolean>();
-        var ok = McpServer.bounded(inTime, 5, java.util.concurrent.TimeUnit.SECONDS);
-        inTime.complete(true);
-        assertEquals(true, ok.join());
+        var answer = new CompletableFuture<Confirmation>();
+        var bounded = McpServer.bounded(answer, 50, TimeUnit.MILLISECONDS);
+        assertEquals(Confirmation.DENIED, bounded.get(5, TimeUnit.SECONDS));
+        answer.complete(Confirmation.ALLOWED);
+        assertEquals(Confirmation.DENIED, bounded.join());
+        var inTime = new CompletableFuture<Confirmation>();
+        var ok = McpServer.bounded(inTime, 5, TimeUnit.SECONDS);
+        inTime.complete(Confirmation.ALLOWED);
+        assertEquals(Confirmation.ALLOWED, ok.join());
     }
 }

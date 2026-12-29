@@ -206,6 +206,38 @@ class RedisStoreTest {
     }
 
     @Test
+    void unCampoHashConByteNonTestualiSiSegnala() throws DatabaseException {
+        byte[] photo = {65, (byte) 0xff, 66};
+        List<Object> reply = List.of("nome".getBytes(java.nio.charset.StandardCharsets.UTF_8),
+                "Ada\n\ufffd".getBytes(java.nio.charset.StandardCharsets.UTF_8),
+                "foto".getBytes(java.nio.charset.StandardCharsets.UTF_8), photo,
+                new byte[] {(byte) 0xfe}, "x".getBytes(java.nio.charset.StandardCharsets.UTF_8));
+        for (long total : List.of(3L, 5_000L)) {
+            RedisStore s = new RedisStore(new RedisTransport() {
+                @Override
+                public Object call(List<String> command) {
+                    return command.getFirst().equals("TYPE") ? "hash" : total;
+                }
+
+                @Override
+                public Object bytes(List<String> command) {
+                    return command.getFirst().equals("HGETALL") ? reply
+                            : List.of("0".getBytes(java.nio.charset.StandardCharsets.UTF_8), reply);
+                }
+
+                @Override
+                public void close() {
+                }
+            }, false);
+            KeyValue.Hash h = (KeyValue.Hash) s.read("immagine", 100);
+            assertEquals(Set.of("foto"), h.lossy());
+            assertEquals("Ada\n\ufffd", h.fields().get("nome"));
+            assertEquals(Map.of("fe", "x"), h.binaryFields());
+            assertEquals(2, h.fields().size());
+        }
+    }
+
+    @Test
     void daUnaListaSiToglieLaPosizioneSceltaENienteSeIntantoCambia() throws DatabaseException {
         FakeRedis fake = new FakeRedis();
         RedisStore s = store(fake, false);

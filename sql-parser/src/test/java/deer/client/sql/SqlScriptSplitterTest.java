@@ -121,6 +121,21 @@ class SqlScriptSplitterTest {
                 split(SqlFlavor.POSTGRESQL, "CREATE TABLE t (a int)\n\nDO $$ BEGIN NULL; END $$"));
     }
 
+    @Test
+    void leRigheVuoteFraMoltiCommentiNonSeparanoIlWhere() {
+        String sql = "DELETE FROM ordini" + "\n\n-- nota".repeat(5000) + "\n\nWHERE id = 1";
+        assertWhole(SqlFlavor.POSTGRESQL, sql);
+    }
+
+    @Test
+    void ilWhereInUnCommentoEseguibileRestaConIlDelete() {
+        for (String condition : List.of("/*! WHERE id = 1 */", "/*!50000 WHERE id = 1 */", "/*M! WHERE id = 1 */")) {
+            String sql = "DELETE FROM ordini\n\n-- solo un ordine\n" + condition;
+            assertEquals(List.of(sql), split(SqlFlavor.MYSQL, sql + ";"));
+            assertWhole(SqlFlavor.MYSQL, sql);
+        }
+    }
+
     private static void assertWhole(SqlFlavor flavor, String one) {
         assertEquals(List.of(one, "SELECT 9"), split(flavor, one + "\n\nSELECT 9"), flavor.name());
     }
@@ -132,7 +147,8 @@ class SqlScriptSplitterTest {
                 "ALTER DATABASE d SET ANSI_NULLS ON", "ALTER SEQUENCE s RESTART", "ALTER SCHEMA s TRANSFER dbo.t",
                 "ALTER AUTHORIZATION ON t TO u", "ALTER TABLE t DISABLE TRIGGER ALL", "UPDATE STATISTICS t",
                 "SELECT a, count(*) FROM t GROUP BY ALL a", "SELECT @on", "SELECT * FROM t", "EXEC p", "EXEC p @a = 1",
-                "IF @open = 1 DELETE FROM t WHERE id = 1", "INSERT INTO t DEFAULT VALUES", "TRUNCATE TABLE t",
+                "IF @open = 1 DELETE FROM t WHERE id = 1",
+                "WHILE 1 = 0 BREAK", "WHILE 1 = 0 CONTINUE", "INSERT INTO t DEFAULT VALUES", "TRUNCATE TABLE t",
                 "CREATE TABLE t (a int)", "MERGE INTO t USING u ON t.a = u.a WHEN MATCHED THEN DELETE")) {
             for (String second : List.of("DELETE FROM t", "UPDATE t SET a = 1", "TRUNCATE TABLE t", "DROP TABLE t",
                     "WITH c AS (SELECT 1 a) DELETE FROM c", "SET NOCOUNT ON", "SELECT 2", "EXEC p", "COMMIT",
@@ -150,6 +166,18 @@ class SqlScriptSplitterTest {
     }
 
     @Test
+    void returnTieneLeIstruzioniSuccessiveFinoAlGo() {
+        for (String exit : List.of("RETURN;", "IF 1 = 1 RETURN;", "IF 1 = 0 RETURN (1)", "IF 1 = 0\n\nRETURN")) {
+            String batch = exit + "\n\nDELETE FROM t";
+            assertEquals(List.of("SELECT 1", batch, "SELECT 2"),
+                    split(SqlFlavor.SQLSERVER, "SELECT 1;\n" + batch + ";\nGO\nSELECT 2;"));
+            assertEquals(StatementKind.DESTRUCTIVE, SqlClassifier.classify(batch, SqlFlavor.SQLSERVER));
+        }
+        assertEquals(List.of("SELECT 'RETURN'", "SELECT 2"),
+                split(SqlFlavor.SQLSERVER, "SELECT 'RETURN'; SELECT 2;"));
+    }
+
+    @Test
     void unDeleteConLaRigaVuotaPrimaDelWhereNonRisultaSenzaWhere() {
         List<String> statements = split(SqlFlavor.POSTGRESQL, "DELETE FROM ordini\n\nWHERE id = 1");
         assertEquals(1, statements.size());
@@ -159,7 +187,7 @@ class SqlScriptSplitterTest {
     @Test
     void inSqlServerLaRigaVuotaNonStaccaIlComandoDalSuoIf() {
         for (String one : List.of("IF EXISTS (SELECT 1 FROM t)\n\nDELETE FROM t",
-                "IF @open = 1\n\nDELETE FROM t",
+                "IF @open = 1\n\nDELETE FROM t", "WHILE 1 = 0\n\nBREAK",
                 "IF @x = @start AND kill = 2\n\nTRUNCATE TABLE t",
                 "WHILE @close < 10\n\nDELETE TOP (1) FROM t",
                 "IF OBJECT_ID('t') IS NOT NULL\n\nDROP TABLE t",

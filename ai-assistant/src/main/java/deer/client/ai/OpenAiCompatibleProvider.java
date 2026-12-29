@@ -144,6 +144,11 @@ public final class OpenAiCompatibleProvider extends HttpAiProvider {
     }
 
     @Override
+    String stopReason(JsonNode response) {
+        return response.path("choices").path(0).path("finish_reason").asText("");
+    }
+
+    @Override
     ObjectNode chatBody(ChatRequest request) {
         ObjectNode body = JSON.createObjectNode();
         body.put("model", model);

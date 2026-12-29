@@ -1,7 +1,12 @@
 package deer.client.app.notebook;
 
 import deer.client.app.I18n;
+import deer.client.app.grid.GridValues;
 import deer.client.app.grid.SqlLiterals;
+import deer.client.engine.ValueFormatter;
+import deer.client.sql.SqlFlavor;
+import deer.client.sql.SqlLexer;
+import deer.client.sql.TokenType;
 import java.math.BigDecimal;
 import java.sql.Types;
 import java.util.ArrayList;
@@ -21,8 +26,12 @@ import java.util.regex.Pattern;
  * nullo. Per questo la variabile si scrive senza apici intorno:
  * {@code WHERE nome = ${top.nome}}.
  *
+ * <p>Nei testi tra apici, nei nomi tra virgolette e nei commenti {@code ${…}} è
+ * testo come il resto: non si sostituisce e non chiede nessuna cella.
+ *
  * <p>Per un valore mascherato o abbreviato nel file occorre rieseguire la cella
- * di origine, così il valore completo arriva dal database.
+ * di origine, così il valore completo arriva dal database. Uno troppo lungo, di cui anche il
+ * database dà solo l'inizio, non si usa: la cella si ferma e lo dice.
  */
 public final class NotebookVariables {
     /** {@code ${nome.colonna}}. */
@@ -49,7 +58,7 @@ public final class NotebookVariables {
             masked = Set.copyOf(masked);
         }
 
-        /** La prima riga letta dal database, con i valori completi anche quando finiscono con «…». */
+        /** La prima riga letta dal database: un valore letto in parte lo riconosce {@link ValueFormatter#isPreview}. */
         public FirstRow(List<String> columns, List<Integer> jdbcTypes, List<Object> values, Set<String> masked) {
             this(columns, jdbcTypes, values, masked, false);
         }
@@ -76,7 +85,7 @@ public final class NotebookVariables {
         }
     }
 
-    /** I nomi delle celle citate nelle variabili del testo, nell'ordine, senza doppioni. */
+    /** I nomi delle celle citate nelle variabili del testo, anche nei commenti, nell'ordine, senza doppioni. */
     public static List<String> references(String sql) {
         Set<String> out = new LinkedHashSet<>();
         Matcher m = VARIABLE.matcher(sql == null ? "" : sql);
@@ -96,15 +105,31 @@ public final class NotebookVariables {
      */
     public static String substitute(String sql, String self, Function<String, Optional<FirstRow>> rows)
             throws VariableException {
-        return substitute(sql, self, rows, SqlLiterals.Dialect.STANDARD);
+        return substitute(sql, self, rows, SqlLiterals.Dialect.STANDARD, SqlFlavor.STANDARD);
     }
 
-    /** Come sopra, con i booleani scritti come vuole il motore della cella: non tutti hanno {@code TRUE}. */
+    /**
+     * Come sopra, per il motore della cella.
+     *
+     * @param dialect come si scrivono i booleani: non tutti hanno {@code TRUE}
+     * @param flavor come si riconoscono testi, nomi tra virgolette e commenti
+     */
     public static String substitute(String sql, String self, Function<String, Optional<FirstRow>> rows,
-            SqlLiterals.Dialect dialect) throws VariableException {
+            SqlLiterals.Dialect dialect, SqlFlavor flavor) throws VariableException {
         Matcher m = VARIABLE.matcher(sql);
+        SqlLexer lexer = new SqlLexer(flavor);
+        SqlLexer.Cursor token = lexer.cursor(sql, 0);
         StringBuilder out = new StringBuilder();
-        while (m.find()) {
+        int copied = 0;
+        int from = 0;
+        while (m.find(from)) {
+            while (token.end() <= m.start() && token.next()) {
+                // Il token in cui comincia la variabile dice se è codice.
+            }
+            if (!code(token.type())) {
+                from = token.end();
+                continue;
+            }
             String cell = m.group(1);
             String column = m.group(2);
             // Come è scritta nella cella: le graffe non possono stare nel testo di un messaggio.
@@ -123,19 +148,48 @@ public final class NotebookVariables {
             if (row.masked().stream().anyMatch(x -> x.equalsIgnoreCase(name))) {
                 throw new VariableException(I18n.t("notebook.var.masked", variable, cell));
             }
+            int type = index < row.jdbcTypes().size() ? row.jdbcTypes().get(index) : Types.OTHER;
             Object value = index < row.values().size() ? row.values().get(index) : null;
+            if (row.fromFile()) {
+                value = reopened(value, type);
+            }
             if (row.fromFile() && value instanceof String text && NotebookResults.isPreview(text)) {
                 throw new VariableException(I18n.t("notebook.var.preview", variable, cell));
             }
-            if (value instanceof byte[]) {
+            if (binary(row, value, type)) {
                 throw new VariableException(I18n.t("notebook.var.binary", variable));
             }
-            int type = index < row.jdbcTypes().size() ? row.jdbcTypes().get(index) : Types.OTHER;
-            m.appendReplacement(out, Matcher.quoteReplacement(value instanceof Boolean b
-                    ? dialect.booleans().apply(b) : literal(value, type)));
+            if (!row.fromFile() && ValueFormatter.isPreview(value)) {
+                throw new VariableException(I18n.t("notebook.var.partial", variable));
+            }
+            out.append(sql, copied, m.start()).append(value instanceof Boolean b ? dialect.booleans().apply(b)
+                    : literal(value, type));
+            copied = m.end();
+            from = copied;
+            // Un apice nel nome della colonna non apre un testo: si riparte da dopo la variabile.
+            token = lexer.cursor(sql, from);
         }
-        m.appendTail(out);
-        return out.toString();
+        return out.append(sql, copied, sql.length()).toString();
+    }
+
+    /** Nel file ogni valore è un testo: un booleano torna tale, o il motore lo leggerebbe come una stringa. */
+    private static Object reopened(Object value, int jdbcType) {
+        if (value instanceof String s && (jdbcType == Types.BOOLEAN || jdbcType == Types.BIT)
+                && (s.equals("true") || s.equals("false"))) {
+            return Boolean.valueOf(s);
+        }
+        return value;
+    }
+
+    /** Vero per un binario letto dal database, e per il suo testo {@code 0x…} riletto dal file. */
+    private static boolean binary(FirstRow row, Object value, int jdbcType) {
+        return value instanceof byte[] || value instanceof ValueFormatter.Binary
+                || value instanceof ValueFormatter.Lob lob && lob.binary()
+                || row.fromFile() && value != null && GridValues.isBinaryType(jdbcType);
+    }
+
+    private static boolean code(TokenType type) {
+        return type != TokenType.STRING && type != TokenType.QUOTED_IDENTIFIER && type != TokenType.COMMENT;
     }
 
     private static int indexOf(List<String> columns, String name) {

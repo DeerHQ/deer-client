@@ -44,8 +44,9 @@ class PostgresStrumentiTest {
         assertTrue(dump.arguments().stream().noneMatch(a -> a.startsWith("{")), dump.arguments().toString());
         var restore = plugin.restoreTool().orElseThrow();
         assertEquals("psql", restore.program());
-        assertEquals(List.of("--host={host}", "--port={port}", "--username={user}", "--no-password",
-                "--set=ON_ERROR_STOP=1", "--file={file}", "--dbname={database}"), restore.arguments());
+        assertEquals(List.of("--no-psqlrc", "--host={host}", "--port={port}", "--username={user}",
+                "--no-password", "--set=ON_ERROR_STOP=1", "--file={file}", "--dbname={database}"),
+                restore.arguments());
     }
 
     @Test

@@ -20,6 +20,15 @@ class CopiaEIncollaTest {
     }
 
     @Test
+    void ilSeparatoreNelTestoPerNullNonSpostaLaColonnaSuccessiva() {
+        var options = new CopyOptions(",", true, CopyOptions.Quoting.WHEN_NEEDED, '"',
+                "assente, ignoto", "\n", true, true);
+        String text = options.format(List.of("id", "nota", "saldo"), List.of(Arrays.asList(1, null, 25)));
+        assertEquals(List.of(List.of("id", "nota", "saldo"), List.of("1", "assente, ignoto", "25")),
+                PasteParser.parse(text));
+    }
+
+    @Test
     void senzaVirgoletteSeparatoriEACapoDiventanoSpazi() {
         CopyOptions o = new CopyOptions("\t", false, CopyOptions.Quoting.NEVER, '"', "", "\r\n", true, true);
         assertEquals("1\ta;b\r\n2\t\r\n3\tdi \"lui\" riga\r\n", o.format(HEAD, ROWS));

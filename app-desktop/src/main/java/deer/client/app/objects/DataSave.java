@@ -15,6 +15,8 @@ import deer.client.engine.ConfirmationRequiredException;
 import deer.client.engine.DataEditor;
 import deer.client.engine.DatabaseSession;
 import deer.client.engine.ExecutionOptions;
+import deer.client.engine.RowChecks;
+import deer.client.engine.RowConflictException;
 import java.util.List;
 import java.util.concurrent.CompletableFuture;
 import java.util.function.Consumer;
@@ -38,6 +40,12 @@ public final class DataSave {
     @FunctionalInterface
     public interface Statements {
         List<BoundStatement> get() throws DatabaseException;
+    }
+
+    /** Le righe com'erano quando la griglia le ha lette, dalle stesse modifiche. */
+    @FunctionalInterface
+    public interface Checks {
+        RowChecks get() throws DatabaseException;
     }
 
     /** Mostra l'SQL delle modifiche, con «Apri nell'editor». */
@@ -71,11 +79,16 @@ public final class DataSave {
      *
      * @param session la sessione che ha letto le righe: le scritture entrano nella sua transazione. Si chiede
      *     a ogni salvataggio, dal thread dell'interfaccia; se fallisce non si scrive niente
+     * @param checks le righe da ritrovare come la griglia le ha lette: se sono cambiate si chiede prima di
+     *     sovrascriverle, e con un no le modifiche restano in sospeso
+     * @return vero quando il database ha accettato le modifiche, falso se il salvataggio si interrompe
      */
-    public static void save(AppContext app, ConnectionProfile profile,
-            Supplier<CompletableFuture<DatabaseSession>> session, Statements statements, ResultsView data,
-            Runnable reload) {
-        save(app, profile, session, statements, data, reload, false);
+    public static CompletableFuture<Boolean> save(AppContext app, ConnectionProfile profile,
+            Supplier<CompletableFuture<DatabaseSession>> session, Statements statements, Checks checks,
+            ResultsView data, Runnable reload) {
+        CompletableFuture<Boolean> done = new CompletableFuture<>();
+        save(app, profile, session, statements, checks, data, reload, false, done);
+        return done;
     }
 
     /** L'anteprima con i letterali del database del profilo; quelli standard se il plugin non c'è. */
@@ -85,30 +98,36 @@ public final class DataSave {
     }
 
     private static void save(AppContext app, ConnectionProfile profile,
-            Supplier<CompletableFuture<DatabaseSession>> session, Statements statements, ResultsView data,
-            Runnable reload, boolean confirmed) {
+            Supplier<CompletableFuture<DatabaseSession>> session, Statements statements, Checks checks,
+            ResultsView data, Runnable reload, boolean confirmed, CompletableFuture<Boolean> done) {
         String invalid = data.validatePending();
         if (invalid != null) {
             Fx.error(I18n.t("data.save"), invalid);
+            done.complete(false);
             return;
         }
         List<BoundStatement> st;
+        RowChecks rows;
         try {
             st = statements.get();
+            rows = checks == null ? null : checks.get();
         } catch (DatabaseException | RuntimeException e) {
             Fx.error(I18n.t("data.save"), e);
+            done.complete(false);
             return;
         }
         if (st.isEmpty()) {
+            done.complete(false);
             return;
         }
         ExecutionOptions options = new ExecutionOptions(app.settings().fetchSize(), app.settings().pageSize(),
                 confirmed);
         data.setSaving(true);
-        Fx.on(session.get().thenCompose(s -> s.apply(st, options)
+        Fx.on(session.get().thenCompose(s -> s.apply(st, rows, options)
                 .thenApply(n -> new Saved(s, n))), saved -> {
             data.setSaving(false);
             data.clearChanges();
+            done.complete(true);
             reload.run();
             // Un avviso che sparisce da solo: una finestra a ogni salvataggio andrebbe chiusa a mano.
             boolean pending = saved.session().transactionPending();
@@ -118,11 +137,22 @@ public final class DataSave {
             data.setSaving(false);
             if (e instanceof ConfirmationRequiredException c && !confirmed) {
                 if (Fx.confirm(I18n.t("editor.confirm.title"), Fx.message(c) + "\n\n" + preview(app, profile, st))) {
-                    save(app, profile, session, statements, data, reload, true);
+                    save(app, profile, session, statements, checks, data, reload, true, done);
+                } else {
+                    done.complete(false);
+                }
+                return;
+            }
+            if (e instanceof RowConflictException c) {
+                if (Fx.confirm(I18n.t("data.conflict.title"), Fx.message(c) + "\n\n" + I18n.t("data.conflict.ask"))) {
+                    save(app, profile, session, statements, null, data, reload, confirmed, done);
+                } else {
+                    done.complete(false);
                 }
                 return;
             }
             Fx.error(I18n.t("data.saveFailed"), e);
+            done.complete(false);
         });
     }
 

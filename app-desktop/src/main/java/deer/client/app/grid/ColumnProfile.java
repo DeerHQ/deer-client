@@ -1,7 +1,6 @@
 package deer.client.app.grid;
 
 import java.math.BigDecimal;
-import java.math.MathContext;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
@@ -63,10 +62,10 @@ public record ColumnProfile(long rows, long nulls, long distinct, Object min, Ob
             String id = AnalysisValues.identity(v);
             firstValue.putIfAbsent(id, v);
             counts.merge(id, 1L, Long::sum);
-            if (min == null || GridValues.compare(v, min) < 0) {
+            if (min == null || compareExtrema(v, min) < 0) {
                 min = v;
             }
-            if (max == null || GridValues.compare(v, max) > 0) {
+            if (max == null || compareExtrema(v, max) > 0) {
                 max = v;
             }
             BigDecimal n = v instanceof Boolean ? null : GridValues.number(v);
@@ -79,7 +78,7 @@ public record ColumnProfile(long rows, long nulls, long distinct, Object min, Ob
         }
         boolean numeric = nonNull > 0 && numbers == nonNull;
         boolean temporal = !numeric && nonNull > 0 && dates == nonNull;
-        BigDecimal average = numeric ? sum.divide(BigDecimal.valueOf(numbers), MathContext.DECIMAL64) : null;
+        BigDecimal average = numeric ? Accumulator.average(sum, numbers) : null;
         List<ValueCount> top = new ArrayList<>();
         counts.entrySet().stream()
                 .sorted(Map.Entry.<String, Long>comparingByValue().reversed()
@@ -99,6 +98,23 @@ public record ColumnProfile(long rows, long nulls, long distinct, Object min, Ob
         }
         return new ColumnProfile(values.size(), nulls, counts.size(), min, max, average, List.copyOf(top), histogram,
                 temporal);
+    }
+
+    /** Per i testi, l'ordine dei punti di codice coincide con l'ordine binario UTF-8. */
+    private static int compareExtrema(Object a, Object b) {
+        if (!(a instanceof String left) || !(b instanceof String right)) {
+            return GridValues.compare(a, b);
+        }
+        int length = Math.min(left.length(), right.length());
+        for (int offset = 0; offset < length;) {
+            int x = left.codePointAt(offset);
+            int y = right.codePointAt(offset);
+            if (x != y) {
+                return Integer.compare(x, y);
+            }
+            offset += Character.charCount(x);
+        }
+        return Integer.compare(left.length(), right.length());
     }
 
     /** {@link #BINS} classi di uguale larghezza tra il minimo e il massimo. */

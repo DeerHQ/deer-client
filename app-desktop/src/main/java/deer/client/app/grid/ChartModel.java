@@ -4,9 +4,11 @@ import deer.client.db.Aggregation;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Comparator;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.TreeMap;
 import java.util.function.IntFunction;
 import java.util.stream.IntStream;
@@ -106,7 +108,7 @@ public final class ChartModel {
         }
         List<String> ids = new ArrayList<>(groups.keySet());
         ids.sort(Comparator.comparing(keys::get, GridValues.ORDER));
-        List<String> labels = ids.stream().map(id -> AnalysisValues.label(keys.get(id))).toList();
+        List<String> labels = labels(ids.stream().map(keys::get).toList());
         List<Series> series = new ArrayList<>();
         int n = countRows ? 1 : ys.size();
         for (int i = 0; i < n; i++) {
@@ -124,18 +126,18 @@ public final class ChartModel {
      * altre sono le serie, con i nomi dati.
      */
     public static Categories aggregated(List<List<Object>> rows, List<String> seriesNames) {
-        List<String> labels = new ArrayList<>();
+        List<Object> keys = new ArrayList<>();
         List<List<Double>> values = new ArrayList<>();
         for (int i = 0; i < seriesNames.size(); i++) {
             values.add(new ArrayList<>());
         }
         boolean truncated = false;
         for (List<Object> row : rows) {
-            if (labels.size() >= MAX_CATEGORIES) {
+            if (keys.size() >= MAX_CATEGORIES) {
                 truncated = true;
                 break;
             }
-            labels.add(AnalysisValues.label(cell(row, 0)));
+            keys.add(cell(row, 0));
             for (int i = 0; i < seriesNames.size(); i++) {
                 values.get(i).add(AnalysisValues.number(cell(row, i + 1)));
             }
@@ -144,7 +146,40 @@ public final class ChartModel {
         for (int i = 0; i < seriesNames.size(); i++) {
             series.add(new Series(seriesNames.get(i), values.get(i)));
         }
-        return new Categories(labels, series, truncated);
+        return new Categories(labels(keys), series, truncated);
+    }
+
+    /**
+     * Le etichette delle categorie, una diversa dall'altra: JavaFX mette nello stesso posto dell'asse due categorie
+     * con lo stesso testo, e una barra copre l'altra. Il testo «[NULL]» va fra virgolette, perché senza è il
+     * nulla; chi resta uguale, come due testi lunghi abbreviati, prende un numero.
+     */
+    private static List<String> labels(List<Object> keys) {
+        return distinctLabels(keys.stream().map(k -> {
+            String s = AnalysisValues.label(k);
+            return k != null && s.equals(AnalysisValues.label(null)) ? '"' + s + '"' : s;
+        }).toList());
+    }
+
+    /** Distingue le etichette ripetute con un numero, rispettando quelle già presenti. */
+    public static List<String> distinctLabels(List<String> labels) {
+        Set<String> used = new HashSet<>(labels);
+        Set<String> seen = new HashSet<>();
+        List<String> out = new ArrayList<>(labels.size());
+        for (String label : labels) {
+            String unique = label;
+            for (int n = 2; !seen.add(unique); n++) {
+                String next = label + " (" + n + ")";
+                unique = used.add(next) ? next : label;
+            }
+            out.add(unique);
+        }
+        return out;
+    }
+
+    /** Quante categorie hanno nella prima serie un valore negativo: una torta non le può mostrare. */
+    public static int negatives(Categories data) {
+        return (int) data.series().getFirst().values().stream().filter(v -> v != null && v < 0).count();
     }
 
     /**

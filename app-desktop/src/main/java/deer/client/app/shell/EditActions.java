@@ -8,11 +8,12 @@ import org.fxmisc.richtext.GenericStyledArea;
 /**
  * Le voci del menu Modifica (annulla, ripeti, taglia, copia, incolla,
  * seleziona tutto) applicate al controllo che ha il fuoco: un campo di testo
- * di JavaFX o un'area di RichTextFX come l'editor SQL. Su altri controlli
- * non fanno nulla: la griglia e gli alberi gestiscono da sé le loro
- * scorciatoie, che arrivano prima degli acceleratori dei menu.
+ * di JavaFX o un'area di RichTextFX come l'editor SQL. Le griglie possono
+ * registrare il proprio comando di copia per il menu Modifica.
  */
 public final class EditActions {
+    private static final Object COPY_ACTION = new Object();
+
     private EditActions() {}
 
     /** Un'azione di modifica. */
@@ -21,14 +22,19 @@ public final class EditActions {
     /**
      * Applica l'azione al controllo con il fuoco della scena.
      *
-     * @return vero se c'era un controllo di testo su cui applicarla
+     * @return vero se l'azione è stata applicata
      */
     public static boolean apply(Scene scene, Op op) {
         return scene != null && apply(scene.getFocusOwner(), op);
     }
 
+    /** Registra «Copia» per il controllo e per i suoi nodi interni che ricevono il fuoco. */
+    public static void setCopyAction(Node control, Runnable copy) {
+        control.getProperties().put(COPY_ACTION, copy);
+    }
+
     /**
-     * Applica l'azione a {@code focus}, se è un controllo di testo.
+     * Applica l'azione a {@code focus} o cerca il comando di copia del controllo che lo contiene.
      *
      * @return vero se l'azione è stata applicata
      */
@@ -74,6 +80,14 @@ public final class EditActions {
                 case SELECT_ALL -> a.selectAll();
             }
             return true;
+        }
+        if (op == Op.COPY) {
+            for (Node node = focus; node != null; node = node.getParent()) {
+                if (node.hasProperties() && node.getProperties().get(COPY_ACTION) instanceof Runnable copy) {
+                    copy.run();
+                    return true;
+                }
+            }
         }
         return false;
     }

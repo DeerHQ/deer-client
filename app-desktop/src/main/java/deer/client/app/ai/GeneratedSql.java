@@ -24,7 +24,7 @@ public final class GeneratedSql {
      *
      * @return dove comincia la query
      */
-    static int apply(CodeArea code, int caret, String query, SqlFlavor flavor) {
+    public static int apply(CodeArea code, int caret, String query, SqlFlavor flavor) {
         StatementInsertion plan = StatementInsertion.plan(code.getText(), caret, query, flavor);
         // Un solo cambiamento, così «Annulla» toglie anche il punto e virgola aggiunto.
         int from = plan.terminatorAt() >= 0 ? plan.terminatorAt() : plan.at();

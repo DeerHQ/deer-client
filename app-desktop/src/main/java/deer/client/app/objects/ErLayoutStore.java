@@ -2,6 +2,7 @@ package deer.client.app.objects;
 
 import deer.client.app.save.FileTurns;
 import deer.client.app.save.WriteBehind;
+import deer.client.app.widgets.ErNotation;
 import deer.client.app.widgets.ErNote;
 import deer.client.core.JsonFileStore;
 import java.io.IOException;
@@ -17,8 +18,8 @@ import org.slf4j.LoggerFactory;
 /**
  * Le disposizioni dei diagrammi ER sistemate a mano, in
  * {@code er-layouts.json} nella cartella di configurazione: per ogni schema
- * di ogni connessione le posizioni delle tabelle spostate e le note. Un
- * diagramma senza disposizione salvata usa quella automatica.
+ * di ogni connessione la notazione, le posizioni delle tabelle spostate e le
+ * note. Un diagramma senza disposizione salvata usa quella automatica.
  *
  * <p>Il thread JavaFX legge il file con {@link #loading} e salva con
  * {@link #saveLater}; leggere una disposizione non aspetta chi scrive.
@@ -41,17 +42,24 @@ public final class ErLayoutStore {
      *
      * @param tables le posizioni per id della tabella ({@code schema.nome})
      * @param notes le note
+     * @param notation la notazione delle relazioni
      */
-    public record Layout(Map<String, Point> tables, List<ErNote> notes) {
-        /** Copia le collezioni; quelle mancanti diventano vuote. */
+    public record Layout(Map<String, Point> tables, List<ErNote> notes, ErNotation notation) {
+        /** Una disposizione con la notazione predefinita. */
+        public Layout(Map<String, Point> tables, List<ErNote> notes) {
+            this(tables, notes, ErNotation.CROWS_FOOT);
+        }
+
+        /** Copia le collezioni e usa Crow's foot per i file senza notazione. */
         public Layout {
             tables = tables == null ? Map.of() : Map.copyOf(tables);
             notes = notes == null ? List.of() : List.copyOf(notes);
+            notation = notation == null ? ErNotation.CROWS_FOOT : notation;
         }
 
         /** Vero se non c'è nulla da ricordare. */
         public boolean isEmpty() {
-            return tables.isEmpty() && notes.isEmpty();
+            return tables.isEmpty() && notes.isEmpty() && notation == ErNotation.CROWS_FOOT;
         }
     }
 

@@ -42,7 +42,7 @@ public final class MockPlans {
             return GeneratorSpec.of(GeneratorKind.SKIP);
         }
         if (foreignKey) {
-            return GeneratorSpec.of(GeneratorKind.FOREIGN_KEY);
+            return GeneratorSpec.of(GeneratorKind.FOREIGN_KEY).withUnique(primaryKey && singleKey);
         }
         boolean integer = switch (c.jdbcType()) {
             case Types.TINYINT, Types.SMALLINT, Types.INTEGER, Types.BIGINT -> true;
@@ -99,9 +99,18 @@ public final class MockPlans {
             case Types.BOOLEAN, Types.BIT -> GeneratorSpec.of(GeneratorKind.BOOLEAN);
             case Types.CHAR, Types.VARCHAR, Types.NCHAR, Types.NVARCHAR, Types.LONGVARCHAR, Types.LONGNVARCHAR,
                     Types.CLOB, Types.NCLOB -> GeneratorSpec.of(GeneratorKind.REGEX)
-                    .withPattern(c.size() > 0 && c.size() < 6 ? "[A-Z]{" + c.size() + "}" : "[A-Z][a-z]{3,9}");
+                    .withPattern(textPattern(c.size()));
             default -> c.nullable() ? GeneratorSpec.of(GeneratorKind.NULL) : GeneratorSpec.of(GeneratorKind.REGEX)
                     .withPattern("[a-z]{8}");
         };
+    }
+
+    private static String textPattern(int size) {
+        if (size > 0 && size < 6) {
+            return "[A-Z]{" + size + "}";
+        }
+        // La maiuscola iniziale conta nel limite della colonna.
+        int maxLowercase = size > 0 ? Math.min(9, size - 1) : 9;
+        return "[A-Z][a-z]{3," + maxLowercase + "}";
     }
 }

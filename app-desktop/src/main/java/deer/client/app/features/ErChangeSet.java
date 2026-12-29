@@ -6,6 +6,7 @@ import deer.client.app.widgets.ErModel;
 import deer.client.app.widgets.ErTable;
 import deer.client.db.TableInfo;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
@@ -15,6 +16,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
+import java.util.stream.Collectors;
 
 /**
  * Le modifiche fatte nel diagramma ER in modalità di modifica (forward
@@ -30,9 +32,16 @@ public final class ErChangeSet {
     private final Map<String, TableSpec> current = new LinkedHashMap<>();
     private final Set<String> views = new HashSet<>();
     private final Set<String> created = new LinkedHashSet<>();
+    private final Map<String, List<ErLink>> virtualLinks;
 
     /** Le tabelle dello schema, come le legge il diagramma. */
     public ErChangeSet(List<TableInfo> tables) {
+        this(tables, List.of());
+    }
+
+    /** Le chiavi virtuali si usano solo per disegnare il diagramma. */
+    public ErChangeSet(List<TableInfo> tables, List<ErLink> virtualLinks) {
+        this.virtualLinks = virtualLinks.stream().collect(Collectors.groupingBy(ErLink::fromTableId));
         for (TableInfo t : tables) {
             TableSpec spec = TableSpec.fromTableInfo(t);
             String key = key(spec.table());
@@ -110,21 +119,49 @@ public final class ErChangeSet {
      * @throws IllegalArgumentException se la tabella è una vista o le colonne non vanno bene
      */
     public void setColumns(String key, List<ColumnSpec> columns) {
-        TableSpec spec = current.get(key);
-        Objects.requireNonNull(spec, key);
+        TableSpec spec = Objects.requireNonNull(current.get(key), key);
+        Map<String, String> names = new HashMap<>();
+        for (ColumnSpec old : spec.columns()) {
+            columns.stream().filter(c -> old.isNew() ? c.isNew() && c.name().equals(old.name())
+                    : old.originalName().equals(c.originalName())).findFirst()
+                    .ifPresent(c -> names.put(old.name(), c.name()));
+        }
+        setColumns(key, columns, names);
+    }
+
+    /** Cambia le colonne conservando l'identità delle righe, anche per quelle ancora da creare. */
+    public void setColumns(String key, List<ColumnSpec> columns, Map<String, String> names) {
+        TableSpec spec = Objects.requireNonNull(current.get(key), key);
         if (views.contains(key)) {
             throw new IllegalArgumentException(deer.client.app.I18n.t("er.edit.viewReadOnly"));
         }
         checkColumns(columns);
-        Set<String> names = new HashSet<>();
-        columns.forEach(c -> names.add(c.name()));
         // Le chiavi esterne e gli indici che usano colonne tolte non restano.
-        List<ForeignKeySpec> fks = spec.foreignKeys().stream().filter(fk -> names.containsAll(fk.columns()))
-                .toList();
+        List<ForeignKeySpec> fks = spec.foreignKeys().stream().filter(fk -> names.keySet().containsAll(fk.columns()))
+                .map(fk -> fk.renameColumns(names, fk.references(spec.table()))).toList();
         // Una voce che non è mai stata una colonna è un'espressione: non è stata tolta.
         List<IndexSpec> indexes = spec.indexes().stream().filter(i -> i.columns().stream()
-                .allMatch(c -> names.contains(c) || spec.column(c).isEmpty())).toList();
+                .allMatch(c -> names.containsKey(c) || spec.column(c).isEmpty()))
+                .map(i -> i.withColumns(i.columns().stream().map(c -> names.getOrDefault(c, c)).toList())).toList();
         current.put(key, spec.withColumns(columns).withForeignKeys(fks).withIndexes(indexes));
+        if (created.contains(key) && names.entrySet().stream().anyMatch(e -> !e.getKey().equals(e.getValue()))) {
+            renameReferences(key, names);
+        }
+    }
+
+    /** Le relazioni verso una tabella ancora da creare seguono le sue colonne rinominate. */
+    private void renameReferences(String target, Map<String, String> names) {
+        current.replaceAll((key, table) -> {
+            List<ForeignKeySpec> renamed = table.foreignKeys().stream().map(fk -> {
+                if (!target.equals(refKey(table, fk))) {
+                    return fk;
+                }
+                List<String> refColumns = fk.refColumns().stream().map(c -> names.getOrDefault(c, c)).toList();
+                return new ForeignKeySpec(fk.name(), fk.columns(), fk.refSchema(), fk.refTable(), refColumns,
+                        fk.onUpdate(), fk.onDelete());
+            }).toList();
+            return renamed.equals(table.foreignKeys()) ? table : table.withForeignKeys(renamed);
+        });
     }
 
     /**
@@ -176,8 +213,9 @@ public final class ErChangeSet {
     /**
      * Lo script DDL delle modifiche, istruzioni senza punto e virgola: prima
      * le tabelle nuove (con le loro chiavi esterne, quelle puntate prima),
-     * poi le modifiche alle tabelle esistenti; le chiavi esterne tra tabelle
-     * nuove che si puntano a vicenda si aggiungono alla fine.
+     * poi le modifiche alle tabelle esistenti. Le chiavi esterne tra tabelle
+     * nuove che si puntano a vicenda si aggiungono alla fine se il dialetto
+     * richiede che la tabella puntata esista già.
      */
     public List<String> statements(DdlDialect dialect) {
         List<String> out = new ArrayList<>();
@@ -188,7 +226,8 @@ public final class ErChangeSet {
             List<ForeignKeySpec> now = new ArrayList<>();
             for (ForeignKeySpec fk : spec.foreignKeys()) {
                 String target = refKey(spec, fk);
-                if (!created.contains(target) || done.contains(target) || target.equals(key)) {
+                if (dialect.referencesMissingTables() || !created.contains(target) || done.contains(target)
+                        || target.equals(key)) {
                     now.add(fk);
                 } else {
                     later.addAll(dialect.addForeignKey(spec.table(), fk));
@@ -260,8 +299,10 @@ public final class ErChangeSet {
         List<ErLink> links = new ArrayList<>();
         for (var e : current.entrySet()) {
             TableSpec spec = e.getValue();
+            List<ErLink> virtual = virtualLinks.getOrDefault(e.getKey(), List.of());
             Set<String> fkCols = new HashSet<>();
             spec.foreignKeys().forEach(fk -> fkCols.addAll(fk.columns()));
+            virtual.forEach(fk -> fkCols.addAll(fk.fromColumns()));
             List<ErColumn> cols = new ArrayList<>();
             for (ColumnSpec c : spec.columns()) {
                 cols.add(new ErColumn(c.name(), c.fullType().toLowerCase(Locale.ROOT), c.primaryKey(),
@@ -270,8 +311,14 @@ public final class ErChangeSet {
             boolean changed = created.contains(e.getKey()) || !spec.equals(original.get(e.getKey()));
             String title = spec.table().name() + (views.contains(e.getKey()) ? " ◰" : "") + (changed ? " *" : "");
             tables.add(new ErTable(e.getKey(), title, spec.table().schema(), cols));
+            List<String> primaryKey = spec.primaryKey();
             for (ForeignKeySpec fk : spec.foreignKeys()) {
-                links.add(new ErLink(e.getKey(), fk.columns(), refKey(spec, fk), fk.refColumns(), fk.name()));
+                links.add(ErLink.foreignKey(e.getKey(), fk.columns(), refKey(spec, fk), fk.refColumns(),
+                        fk.name(), false, primaryKey));
+            }
+            for (ErLink fk : virtual) {
+                links.add(ErLink.foreignKey(fk.fromTableId(), fk.fromColumns(), fk.toTableId(), fk.toColumns(),
+                        fk.name(), true, primaryKey));
             }
         }
         return new ErModel(tables, links);

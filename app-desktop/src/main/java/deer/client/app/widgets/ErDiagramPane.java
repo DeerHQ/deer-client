@@ -12,7 +12,6 @@ import java.io.File;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.time.Duration;
 import java.util.List;
 import java.util.concurrent.CompletableFuture;
 import java.util.function.Consumer;
@@ -229,7 +228,8 @@ public final class ErDiagramPane extends BorderPane {
         ErModel model = view.getModel();
         var positions = view.getPositions();
         var sizes = view.getSizes();
-        export(f.toPath(), () -> ErExport.graphml(model, positions, sizes).getBytes(StandardCharsets.UTF_8));
+        var notes = view.getNotes();
+        export(f.toPath(), () -> ErExport.graphml(model, positions, sizes, notes).getBytes(StandardCharsets.UTF_8));
     }
 
     private void exportPdf() {
@@ -260,8 +260,7 @@ public final class ErDiagramPane extends BorderPane {
      * Fotografa il diagramma e lo salva in PNG. Va chiamato sul thread JavaFX,
      * che fa la foto un pezzo alla volta; comprimerla e scriverla, che per uno
      * schema grande costa di più, si fa fuori. Il turno del file si
-     * prende subito, così la chiusura dell'app aspetta anche la foto, che
-     * finisce con {@link #finishPhotos}.
+     * prende subito, così la chiusura dell'app aspetta anche la foto.
      */
     public void exportPngTo(Path file) {
         var photo = view.photo();
@@ -269,16 +268,6 @@ public final class ErDiagramPane extends BorderPane {
             PngWriter.write(photo.join(), file);
             return file;
         });
-    }
-
-    /**
-     * Finisce subito le foto cominciate da {@link #exportPngTo}. Per chi sta per
-     * fermare il thread JavaFX ad aspettare i loro file: da solo non finirebbero.
-     *
-     * @param limit quanto si può restare qui
-     */
-    public static void finishPhotos(Duration limit) {
-        TilePhoto.finish(limit);
     }
 
     /** Il contenuto si prepara e si scrive fuori dal thread JavaFX: non deve leggere la vista. */

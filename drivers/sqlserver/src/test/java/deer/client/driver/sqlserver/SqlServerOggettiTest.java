@@ -14,8 +14,8 @@ class SqlServerOggettiTest {
     @Test
     void rinominaConSpRenameESalvaConCreateOrAlter() {
         MetaNode t = new MetaNode(MetaKind.TABLE, "ordini", null, "dbo", null, null, "", false);
-        assertEquals("EXEC sp_rename 'dbo.ordini', 'vendite';", plugin.renameSql(t, "vendite"));
-        assertEquals("EXEC sp_rename 'dbo.ordini.ix', 'iy', 'INDEX';", plugin.renameSql(new MetaNode(MetaKind.INDEX,
+        assertEquals("EXEC sp_rename N'dbo.ordini', N'vendite';", plugin.renameSql(t, "vendite"));
+        assertEquals("EXEC sp_rename N'dbo.ordini.ix', N'iy', 'INDEX';", plugin.renameSql(new MetaNode(MetaKind.INDEX,
                 "ix", null, "dbo", "ordini", null, "", true), "iy"));
         assertFalse(plugin.supportsDropCascade());
         assertEquals("DROP TABLE [dbo].[ordini];", plugin.dropSql(t, true));

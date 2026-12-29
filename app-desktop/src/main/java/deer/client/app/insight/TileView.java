@@ -10,14 +10,18 @@ import deer.client.app.FxPeriodic;
 import deer.client.app.I18n;
 import deer.client.app.automation.Automation;
 import deer.client.app.automation.AutomationTexts;
+import deer.client.app.grid.ChartModel;
 import deer.client.app.ui.JavaFxTexts;
 import deer.client.core.ConnectionProfile;
 import deer.client.engine.TextRows;
+import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.sql.SQLException;
 import java.text.NumberFormat;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -53,10 +57,17 @@ final class TileView extends BorderPane {
     static final int HISTORY = 120;
     /** Barre e fette massime. */
     static final int MAX_ITEMS = 30;
+    /** Sotto questa distanza da un intero, i decimali sono errore del calcolo. */
+    private static final BigDecimal ALMOST_WHOLE = new BigDecimal("1e-9");
+
+    record ChartKey(String label, int occurrence) {}
+
+    record ChartValue(String label, BigDecimal value) {}
 
     private final AppContext app;
     private final Tile tile;
     private final TileHistory history;
+    private final Map<ChartKey, TileHistory> chartHistory = new HashMap<>();
     private final Label title = new Label();
     private final Label message = new Label();
     private final AtomicBoolean busy = new AtomicBoolean();
@@ -190,30 +201,60 @@ final class TileView extends BorderPane {
         setCenter(content);
     }
 
-    private double firstValue(TextRows rows) {
+    /**
+     * Il valore di «Numero» e di «Indicatore»: quello letto o, per un contatore cumulativo, la crescita al secondo
+     * dalla lettura prima.
+     *
+     * @return {@code null} se non c'è, o se di un contatore c'è una lettura sola
+     */
+    static BigDecimal shown(TextRows rows, Tile tile, TileHistory history, Instant at) {
+        BigDecimal v = TileHistory.exact(firstText(rows, tile));
+        return tile.rate() ? perSecond(v, history, at) : v;
+    }
+
+    private static BigDecimal perSecond(BigDecimal v, TileHistory history, Instant at) {
+        double rate = history.add(at, v == null ? Double.NaN : v.doubleValue());
+        return Double.isFinite(rate) ? BigDecimal.valueOf(rate) : null;
+    }
+
+    /** Il testo del valore della prima riga; {@code null} se non c'è. */
+    private static String firstText(TextRows rows, Tile tile) {
         if (rows.rows().isEmpty()) {
-            return Double.NaN;
+            return null;
         }
         List<String> row = rows.rows().getFirst();
-        return tile.valueColumn() < row.size() ? TileHistory.number(row.get(tile.valueColumn())) : Double.NaN;
+        return tile.valueColumn() < row.size() ? row.get(tile.valueColumn()) : null;
+    }
+
+    private double firstValue(TextRows rows) {
+        return TileHistory.number(firstText(rows, tile));
     }
 
     String format(double v) {
-        if (Double.isNaN(v)) {
+        return format(Double.isNaN(v) || Double.isInfinite(v) ? null : BigDecimal.valueOf(v));
+    }
+
+    private String format(BigDecimal v) {
+        return format(v, tile.unit());
+    }
+
+    /** Il numero da leggere, con tutte le cifre intere; un trattino se non c'è. */
+    static String format(BigDecimal v, String unit) {
+        if (v == null) {
             return "—";
         }
-        if ("bytes".equals(tile.unit())) {
-            return DatabaseMapWindow.bytes((long) v);
+        if ("bytes".equals(unit)) {
+            return DatabaseMapWindow.bytes(v.longValue());
         }
-        String n = Math.abs(v - Math.rint(v)) < 1e-9 && Math.abs(v) < 1e15
-                ? NumberFormat.getIntegerInstance(I18n.locale()).format((long) v)
+        BigDecimal whole = v.setScale(0, RoundingMode.HALF_EVEN);
+        String n = v.subtract(whole).abs().compareTo(ALMOST_WHOLE) < 0
+                ? NumberFormat.getIntegerInstance(I18n.locale()).format(whole)
                 : String.format(I18n.locale(), "%,.2f", v);
-        return tile.unit().isEmpty() ? n : "%".equals(tile.unit()) ? n + " %" : n + " " + tile.unit();
+        return unit.isEmpty() ? n : "%".equals(unit) ? n + " %" : n + " " + unit;
     }
 
     private Node number(TextRows rows) {
-        double v = tile.rate() ? history.add(Instant.now(), firstValue(rows)) : firstValue(rows);
-        Label l = new Label(format(v));
+        Label l = new Label(format(shown(rows, tile, history, Instant.now())));
         l.getStyleClass().add("tile-number");
         l.setFocusTraversable(true);
         l.setAccessibleText(title.getText() + ": " + l.getText());
@@ -221,7 +262,8 @@ final class TileView extends BorderPane {
     }
 
     private Node gauge(TextRows rows) {
-        double v = firstValue(rows);
+        BigDecimal shown = shown(rows, tile, history, Instant.now());
+        double v = shown == null ? Double.NaN : shown.doubleValue();
         double f = Double.isNaN(v) ? 0 : Math.max(0, Math.min(1, (v - tile.min()) / (tile.max() - tile.min())));
         Pane track = new Pane();
         Rectangle back = new Rectangle();
@@ -234,7 +276,7 @@ final class TileView extends BorderPane {
         bar.setHeight(18);
         track.getChildren().addAll(back, bar);
         track.setMinHeight(18);
-        Label l = new Label(format(v));
+        Label l = new Label(format(shown));
         l.getStyleClass().add("tile-number");
         Label range = new Label(format(tile.min()) + " – " + format(tile.max()));
         VBox box = new VBox(6, l, track, range);
@@ -247,10 +289,6 @@ final class TileView extends BorderPane {
      * Etichetta e valore delle prime righe. Due etichette uguali, come due tabelle con lo stesso nome in
      * schemi diversi, nel grafico sarebbero una colonna sola: si scrivono con la colonna che le precede.
      */
-    private List<String[]> pairs(TextRows rows) {
-        return pairs(rows, tile);
-    }
-
     static List<String[]> pairs(TextRows rows, Tile tile) {
         List<String[]> out = new ArrayList<>();
         for (List<String> r : rows.rows()) {
@@ -275,6 +313,45 @@ final class TileView extends BorderPane {
         return out;
     }
 
+    /** Le righe disegnate come barre, ognuna nella propria categoria; {@code history} tiene le letture del tasso. */
+    static List<ChartValue> barValues(TextRows rows, Tile tile, Map<ChartKey, TileHistory> history, Instant at) {
+        List<ChartValue> values = chartValues(rows, tile, history, at);
+        List<String> labels = ChartModel.distinctLabels(values.stream().map(ChartValue::label).toList());
+        List<ChartValue> bars = new ArrayList<>();
+        for (int i = 0; i < values.size(); i++) {
+            bars.add(new ChartValue(labels.get(i), values.get(i).value()));
+        }
+        return bars;
+    }
+
+    private static List<ChartValue> chartValues(TextRows rows, Tile tile, Map<ChartKey, TileHistory> history,
+            Instant at) {
+        List<ChartValue> values = new ArrayList<>();
+        Map<String, Integer> occurrences = new HashMap<>();
+        Map<ChartKey, TileHistory> nextHistory = new HashMap<>();
+        for (String[] pair : pairs(rows, tile)) {
+            String label = pair[0];
+            BigDecimal value = TileHistory.exact(pair[1]);
+            if (tile.rate()) {
+                // L'etichetta segue la categoria anche se la query riordina le righe.
+                ChartKey key = new ChartKey(label, occurrences.merge(label, 1, Integer::sum));
+                TileHistory samples = history.get(key);
+                if (samples == null) {
+                    samples = new TileHistory(2, true);
+                }
+                value = perSecond(value, samples, at);
+                nextHistory.put(key, samples);
+            }
+            if (value != null) {
+                values.add(new ChartValue(label, value));
+            }
+        }
+        // Le categorie scomparse ripartono da una prima lettura quando tornano.
+        history.clear();
+        history.putAll(nextHistory);
+        return values;
+    }
+
     private Node bar(TextRows rows) {
         CategoryAxis x = new CategoryAxis();
         NumberAxis y = new NumberAxis();
@@ -283,12 +360,9 @@ final class TileView extends BorderPane {
         chart.setLegendVisible(false);
         XYChart.Series<String, Number> s = new XYChart.Series<>();
         StringBuilder text = new StringBuilder(title.getText());
-        for (String[] p : pairs(rows)) {
-            double v = TileHistory.number(p[1]);
-            if (!Double.isNaN(v)) {
-                s.getData().add(new XYChart.Data<>(p[0], v));
-                text.append("; ").append(p[0]).append(' ').append(format(v));
-            }
+        for (ChartValue item : barValues(rows, tile, chartHistory, Instant.now())) {
+            s.getData().add(new XYChart.Data<>(item.label(), item.value().doubleValue()));
+            text.append("; ").append(item.label()).append(' ').append(format(item.value()));
         }
         chart.getData().add(s);
         chart.setFocusTraversable(true);
@@ -301,11 +375,10 @@ final class TileView extends BorderPane {
         chart.setAnimated(false);
         chart.setLegendVisible(false);
         StringBuilder text = new StringBuilder(title.getText());
-        for (String[] p : pairs(rows)) {
-            double v = TileHistory.number(p[1]);
-            if (!Double.isNaN(v) && v > 0) {
-                chart.getData().add(new PieChart.Data(p[0], v));
-                text.append("; ").append(p[0]).append(' ').append(format(v));
+        for (ChartValue item : chartValues(rows, tile, chartHistory, Instant.now())) {
+            if (item.value().signum() > 0) {
+                chart.getData().add(new PieChart.Data(item.label(), item.value().doubleValue()));
+                text.append("; ").append(item.label()).append(' ').append(format(item.value()));
             }
         }
         chart.setFocusTraversable(true);

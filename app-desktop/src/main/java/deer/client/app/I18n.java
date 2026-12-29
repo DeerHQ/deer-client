@@ -41,12 +41,14 @@ public final class I18n {
      * sistema; una lingua che non c'è diventa l'italiano, come prima.
      */
     public static void init(String language) {
-        String lang = language == null || language.isBlank() ? Locale.getDefault().getLanguage() : language;
-        if (!LANGUAGES.contains(lang)) {
-            lang = "it";
-        }
-        locale = Locale.of(lang);
+        locale = localeFor(language);
         bundle = bundle(locale);
+    }
+
+    /** La lingua effettiva di una preferenza, disponibile già mentre si preparano i servizi. */
+    static Locale localeFor(String language) {
+        String lang = language == null || language.isBlank() ? Locale.getDefault().getLanguage() : language;
+        return LANGUAGES.contains(lang) ? Locale.of(lang) : Locale.ITALIAN;
     }
 
     /** Senza ripiego sulla lingua del sistema: l'italiano non ha un file suo, e uscirebbe l'inglese. */
@@ -78,7 +80,8 @@ public final class I18n {
     /** Le due forme di un testo che segue un conteggio: {@code {0|singolare|plurale}}. */
     static final Pattern FORMS = Pattern.compile("\\{(\\d+)\\|([^|{}]*)\\|([^|{}]*)}");
 
-    private static String counted(String pattern, Object[] args) {
+    /** Il testo con la forma giusta dopo ogni conteggio; i segnaposto restano. */
+    static String counted(String pattern, Object... args) {
         if (pattern.indexOf('|') < 0) {
             return pattern;
         }

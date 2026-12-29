@@ -9,6 +9,7 @@ import deer.client.app.AppContext;
 import deer.client.app.Fx;
 import deer.client.app.I18n;
 import deer.client.app.editor.SqlEditorTab;
+import deer.client.app.ui.A11y;
 import deer.client.core.ConnectionProfile;
 import deer.client.db.DatabasePlugin;
 import deer.client.db.MetaKind;
@@ -16,7 +17,9 @@ import deer.client.db.MetaNode;
 import deer.client.db.TableInfo;
 import deer.client.sql.SqlAnalyzer;
 import deer.client.sql.SqlFlavor;
+import deer.client.sql.SqlLexer;
 import deer.client.sql.TableReference;
+import deer.client.sql.TokenType;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -25,15 +28,21 @@ import java.util.Optional;
 import java.util.concurrent.CancellationException;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.atomic.AtomicBoolean;
+import javafx.application.Platform;
 import javafx.geometry.Pos;
 import javafx.scene.Node;
 import javafx.scene.control.Button;
+import javafx.scene.control.ButtonBar;
+import javafx.scene.control.ButtonType;
+import javafx.scene.control.Dialog;
 import javafx.scene.control.Label;
+import javafx.scene.control.TextArea;
 import javafx.scene.control.TextField;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
 import javafx.scene.layout.Region;
 import javafx.scene.layout.VBox;
+import javafx.stage.Window;
 import org.fxmisc.richtext.CodeArea;
 
 /**
@@ -201,7 +210,7 @@ public final class EditorAi {
         } else {
             askStatus.setText(I18n.t("ai.ask.noConnection"));
             askDb.requestFocus();
-            javafx.application.Platform.runLater(askDb::show);
+            Platform.runLater(askDb::show);
         }
     }
 
@@ -227,9 +236,9 @@ public final class EditorAi {
     }
 
     /**
-     * Manda la domanda: le tabelle le sceglie da sola (tutte se sono poche,
-     * altrimenti quelle nominate), la query torna nell'editor e non si
-     * esegue mai da sola.
+     * Prepara la domanda con le tabelle scelte automaticamente. Dopo la
+     * conferma, il modello riceve il testo mostrato nell'anteprima e la
+     * query torna nell'editor senza essere eseguita.
      */
     private CompletableFuture<String> askNow() {
         String request = askField.getText() == null ? "" : askField.getText().strip();
@@ -258,17 +267,35 @@ public final class EditorAi {
         }
         ConnectionProfile profile = tab.profile().orElse(null);
         String dialect = dialect();
-        askStatus.setText(I18n.t("ai.ask.thinking"));
+        askStatus.setText(I18n.t("ai.ask.preparing"));
         busy(true);
         CompletableFuture<List<TableInfo>> tables = profile == null
                 ? CompletableFuture.completedFuture(List.of())
-                : AiMeta.metadata(app, profile).thenCompose(md -> scope(md))
+                : AiMeta.metadata(app, profile).thenCompose(this::scope)
                         .exceptionally(e -> List.of());
-        CompletableFuture<String> call = tables
+        CompletableFuture<AiPrompt> prepared = tables
                 .thenCompose(infos -> SchemaContexts.tables(app, profile, choose(infos, request)))
-                .thenCompose(chosen -> AiCalls.send(app, AiCalls.builder().generate(
-                        new SchemaContext(dialect, chosen, Map.of(), false), request), chunk -> { }));
+                .thenApply(chosen -> AiCalls.builder().generate(
+                        new SchemaContext(dialect, chosen, Map.of(), false), request));
+        CompletableFuture<String> call = new CompletableFuture<>();
         asking = call;
+        Fx.on(Platform::runLater, prepared, prompt -> {
+            if (call.isDone()) {
+                return;
+            }
+            if (askBar.getScene() == null || !confirmAsk(askBar.getScene().getWindow(), prompt)) {
+                call.cancel(false);
+                return;
+            }
+            askStatus.setText(I18n.t("ai.ask.thinking"));
+            CompletableFuture<String> sent = AiCalls.send(app, prompt, null);
+            call.whenComplete((reply, failure) -> {
+                if (call.isCancelled()) {
+                    sent.cancel(true);
+                }
+            });
+            Fx.on(sent, call::complete, call::completeExceptionally);
+        }, call::completeExceptionally);
         String source = AiSettings.describe(AiSettings.load(app));
         Fx.on(call, reply -> {
             askDone();
@@ -291,6 +318,25 @@ public final class EditorAi {
             done.completeExceptionally(e);
         });
         return done;
+    }
+
+    private static boolean confirmAsk(Window owner, AiPrompt prompt) {
+        Dialog<ButtonType> dialog = new Dialog<>();
+        dialog.initOwner(owner);
+        dialog.setTitle(I18n.t("ai.preview"));
+        dialog.setHeaderText(I18n.t("ai.ask.previewHelp"));
+        dialog.setResizable(true);
+        TextArea preview = A11y.name(new TextArea(PreviewLines.wrapped(prompt.preview())), I18n.t("access.aiPreview"));
+        preview.setEditable(false);
+        preview.setWrapText(true);
+        preview.setPrefColumnCount(72);
+        preview.setPrefRowCount(16);
+        dialog.getDialogPane().setContent(preview);
+        ButtonType send = new ButtonType(I18n.t("ai.send"), ButtonBar.ButtonData.OK_DONE);
+        dialog.getDialogPane().getButtonTypes().addAll(send, ButtonType.CANCEL);
+        ((Button) dialog.getDialogPane().lookupButton(send)).setDefaultButton(false);
+        ((Button) dialog.getDialogPane().lookupButton(ButtonType.CANCEL)).setDefaultButton(true);
+        return dialog.showAndWait().filter(send::equals).isPresent();
     }
 
     /** Le parole che, scritte da sole nella barra, valgono «Correggi». */
@@ -691,12 +737,27 @@ public final class EditorAi {
         s.ready(f.sql(), fixed, () -> {
             int end = Math.min(f.end(), code().getLength());
             if (f.start() <= end && code().getText(f.start(), end).equals(f.sql())) {
-                code().replaceText(f.start(), end, fixed);
+                replaceCorrection(f.start(), end, fixed);
             } else {
                 // Il testo è cambiato: la correzione entra al cursore, segnata.
                 code().insertText(code().getCaretPosition(), "\n" + fixed + "\n");
             }
         });
+    }
+
+    private void replaceCorrection(int start, int end, String fixed) {
+        String script = code().getText();
+        int separator = end;
+        while (separator < script.length() && Character.isWhitespace(script.charAt(separator))) {
+            separator++;
+        }
+        // Il divisore lascia il terminatore fuori dall'intervallo dell'istruzione.
+        if (separator < script.length() && script.charAt(separator) == ';' && fixed.endsWith(";")
+                && new SqlLexer(flavor()).tokenize(fixed).getLast().type() == TokenType.SEMICOLON) {
+            code().replaceText(start, separator + 1, fixed + script.substring(end, separator));
+        } else {
+            code().replaceText(start, end, fixed);
+        }
     }
 
     /** Chiude la proposta aperta, se c'è. */

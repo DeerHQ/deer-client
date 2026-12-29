@@ -339,7 +339,7 @@ public final class ScriptFactsCache {
             TableReference known = tables.get(t);
             if (known == null) {
                 known = new TableReference(t.schema(), t.name(), t.alias(), t.kind(), t.columns(),
-                        tables(t.expands()), t.start() + offset, t.end() + offset);
+                        tables(t.expands()), t.start() + offset, t.nameEnd() + offset, t.end() + offset, t.aliasSql());
                 tables.put(t, known);
             }
             return known;

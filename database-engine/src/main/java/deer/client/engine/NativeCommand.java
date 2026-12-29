@@ -14,6 +14,8 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 import java.util.stream.Stream;
 
 /**
@@ -26,6 +28,8 @@ import java.util.stream.Stream;
  * @param environment variabili da aggiungere all'ambiente del processo
  */
 public record NativeCommand(List<String> command, Map<String, String> environment) {
+    private static final Pattern PLACEHOLDER = Pattern.compile("\\{[^{}]+}");
+
     public NativeCommand {
         command = List.copyOf(command);
         environment = Map.copyOf(environment);
@@ -63,7 +67,7 @@ public record NativeCommand(List<String> command, Map<String, String> environmen
         List<String> command = new ArrayList<>();
         command.add(executable.toString());
         command.addAll(arguments(tool.arguments(), values));
-        Map<String, String> env = new HashMap<>();
+        Map<String, String> env = new HashMap<>(tool.environment());
         if (password != null && password.length > 0 && !tool.passwordVariable().isEmpty()) {
             env.put(tool.passwordVariable(), new String(password));
         }
@@ -78,7 +82,7 @@ public record NativeCommand(List<String> command, Map<String, String> environmen
     }
 
     /**
-     * Sostituisce i segnaposto. Un argomento che è solo un segnaposto con
+     * Sostituisce solo i segnaposto del modello originale. Un argomento che è solo un segnaposto con
      * valore vuoto si toglie insieme all'opzione che lo precede; un argomento
      * {@code --opzione={segnaposto}} con valore vuoto si toglie da solo.
      */
@@ -86,13 +90,13 @@ public record NativeCommand(List<String> command, Map<String, String> environmen
         List<String> out = new ArrayList<>();
         for (String arg : template) {
             boolean empty = false;
-            String result = arg;
-            for (var e : values.entrySet()) {
-                if (result.contains(e.getKey())) {
-                    if (e.getValue().isEmpty()) {
-                        empty = true;
-                    }
-                    result = result.replace(e.getKey(), e.getValue());
+            StringBuilder result = new StringBuilder();
+            Matcher placeholder = PLACEHOLDER.matcher(arg);
+            while (placeholder.find()) {
+                String value = values.get(placeholder.group());
+                if (value != null) {
+                    empty |= value.isEmpty();
+                    placeholder.appendReplacement(result, Matcher.quoteReplacement(value));
                 }
             }
             if (empty) {
@@ -102,7 +106,7 @@ public record NativeCommand(List<String> command, Map<String, String> environmen
                 }
                 continue;
             }
-            out.add(result);
+            out.add(placeholder.appendTail(result).toString());
         }
         return out;
     }

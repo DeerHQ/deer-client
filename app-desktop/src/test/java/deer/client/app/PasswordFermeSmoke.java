@@ -210,7 +210,13 @@ final class PasswordFermeSmoke {
             return;
         }
         Path tool = dir.resolve("pg_dump");
-        Files.writeString(tool, "#!/bin/sh\necho copia finta\n");
+        // Come quello vero scrive il file chiesto: una copia vuota non vale.
+        Files.writeString(tool, """
+                #!/bin/sh
+                for a in "$@"; do case "$a" in --file=*) f="${a#--file=}";; esac; done
+                echo "copia finta" > "$f"
+                echo copia finta
+                """);
         Files.setPosixFilePermissions(tool, PosixFilePermissions.fromString("rwxr-xr-x"));
         ConnectionProfile p = new ConnectionProfile(UUID.randomUUID().toString(), "Da salvare", "postgresql",
                 "127.0.0.1", 1, "negozio", "ada", "", Map.of(), Environment.DEV, "", false, true, true);
@@ -241,6 +247,29 @@ final class PasswordFermeSmoke {
         interruptedBackup(tool, window, run);
     }
 
+    /** Il file scritto a mano c'è già: senza un sì non si tocca, e la password non si chiede nemmeno. */
+    private void replaceAsked(Path copy, Button run) throws Exception {
+        String question = I18n.t("tools.backup.replace", copy);
+        // Se la domanda si apre già nel fire, la prova deve poter rispondere prima che il pulsante ritorni.
+        Platform.runLater(run::fire);
+        press(awaitDialog(question), ButtonType.CANCEL);
+        prova.check(await(() -> fx(() -> !run.isDisabled())), "dopo il no il backup non si può riavviare");
+        prova.check(ProvaFile.window(I18n.t("password.title")) == null, "dopo il no il backup va avanti");
+        prova.check(Files.readString(copy).equals("copia buona"), "dopo il no il file è cambiato");
+    }
+
+    /** La domanda con quel testo: il titolo è lo stesso della finestra del backup. */
+    private Stage awaitDialog(String text) throws Exception {
+        java.util.concurrent.atomic.AtomicReference<Stage> found = new java.util.concurrent.atomic.AtomicReference<>();
+        prova.check(await(() -> fx(() -> {
+            javafx.stage.Window.getWindows().stream().filter(w -> w instanceof Stage s && s.isShowing()
+                    && s.getScene().getRoot() instanceof DialogPane d && text.equals(d.getContentText()))
+                    .map(Stage.class::cast).findFirst().ifPresent(found::set);
+            return found.get() != null;
+        })), "manca la domanda: " + text);
+        return found.get();
+    }
+
     /** Con lo strumento a metà, «Annulla» e la chiusura della finestra lasciano la copia di prima. */
     private void interruptedBackup(Path tool, Stage window, Button run) throws Exception {
         Path copy = Files.writeString(tool.resolveSibling("copia.dump"), "copia buona");
@@ -252,11 +281,10 @@ final class PasswordFermeSmoke {
                 while :; do echo ancora; sleep 0.05; done
                 """);
         Button cancel = fx(() -> ProvaFile.button(window, Button.class, I18n.t("export.cancel")));
+        replaceAsked(copy, run);
         for (boolean close : new boolean[] {false, true}) {
-            fx(() -> {
-                run.fire();
-                return null;
-            });
+            Platform.runLater(run::fire);
+            press(awaitDialog(I18n.t("tools.backup.replace", copy)), ButtonType.OK);
             press(awaitWindow(I18n.t("password.title")), ButtonType.OK);
             prova.check(await(() -> Files.exists(part) && Files.size(part) > 0), "lo strumento non scrive a parte");
             prova.check(Files.readString(copy).equals("copia buona"), "la copia cambia mentre lo strumento scrive");

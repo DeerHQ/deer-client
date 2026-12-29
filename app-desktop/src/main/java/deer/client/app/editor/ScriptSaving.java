@@ -2,6 +2,7 @@ package deer.client.app.editor;
 
 import deer.client.app.I18n;
 import deer.client.app.save.WriteBehind;
+import deer.client.transfer.PartialFile;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -417,7 +418,15 @@ final class ScriptSaving {
                 throw new ChangedOutside(found.stamp());
             }
         }
-        Files.writeString(target, script.text(), StandardCharsets.UTF_8);
+        // Accanto, e al suo posto solo intero: una scrittura fermata a metà lascia lo script di prima.
+        PartialFile partial = PartialFile.of(target);
+        try {
+            Files.writeString(partial.path(), script.text(), StandardCharsets.UTF_8);
+            partial.keep();
+        } catch (IOException | RuntimeException e) {
+            partial.discard();
+            throw e;
+        }
         known.put(name, FileStamp.Known.ready(stamp));
         return true;
     }

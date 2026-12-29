@@ -39,6 +39,23 @@ class StoresTest {
     }
 
     @Test
+    void iSegnalibriDiTriggerOmonimiConservanoLeTabelle(@TempDir Path dir) throws Exception {
+        Path file = dir.resolve(NavigatorStore.FILE_NAME);
+        NavigatorStore store = new NavigatorStore(file);
+        MetaNode first = new MetaNode(MetaKind.TRIGGER, "verifica", null, "test_b", null, null, "prima", true);
+        MetaNode second = new MetaNode(MetaKind.TRIGGER, "verifica", null, "test_b", null, null, "seconda", true);
+        store.addBookmark("p1", first);
+        store.addBookmark("p1", second);
+
+        NavigatorStore read = new NavigatorStore(file);
+        assertEquals(List.of("prima", "seconda"), read.bookmarks().stream().map(b -> b.node().table()).toList());
+        assertTrue(read.isBookmarked("p1", first));
+        read.removeBookmark("p1", first);
+        assertFalse(read.isBookmarked("p1", first));
+        assertTrue(read.isBookmarked("p1", second));
+    }
+
+    @Test
     void iFiltriSonoPerProfiloEUnoVuotoSiToglie(@TempDir Path dir) throws Exception {
         Path file = dir.resolve(NavigatorStore.FILE_NAME);
         NavigatorStore store = new NavigatorStore(file);

@@ -8,6 +8,7 @@ import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Statement;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
@@ -27,7 +28,7 @@ import java.util.Map;
 final class PostgresKeys {
     /** Le colonne si chiamano come nei risultati JDBC: vedi {@link JdbcMetadata#keysFromQueries}. */
     private static final String PRIMARY_KEYS = """
-            SELECT c.relname AS "TABLE_NAME", a.attname AS "COLUMN_NAME", k.n AS "KEY_SEQ"
+            SELECT c.relname AS "TABLE_NAME", a.attname AS "COLUMN_NAME", k.n AS "KEY_SEQ", con.conname AS "PK_NAME"
             FROM pg_catalog.pg_constraint con
             JOIN pg_catalog.pg_class c ON c.oid = con.conrelid
             JOIN pg_catalog.pg_namespace s ON s.oid = c.relnamespace
@@ -75,17 +76,19 @@ final class PostgresKeys {
             ps.setString(1, schema);
             ps.setString(2, schema);
             ps.execute();
-            Map<String, List<String>> primary = primary(ps);
+            Map<String, String> names = new LinkedHashMap<>();
+            Map<String, List<String>> primary = primary(ps, names);
             ps.getMoreResults();
             try (ResultSet rs = ps.getResultSet()) {
-                return new SchemaKeys(primary, JdbcMetadata.foreignKeysByTable(rs));
+                return new SchemaKeys(primary, JdbcMetadata.foreignKeysByTable(rs), names);
             }
         }
     }
 
-    private static Map<String, List<String>> primary(PreparedStatement ps) throws SQLException {
+    private static Map<String, List<String>> primary(PreparedStatement ps, Map<String, String> names)
+            throws SQLException {
         try (ResultSet rs = ps.getResultSet()) {
-            return JdbcMetadata.primaryKeysByTable(rs);
+            return JdbcMetadata.primaryKeysByTable(rs, names);
         }
     }
 

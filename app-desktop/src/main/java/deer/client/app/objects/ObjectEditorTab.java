@@ -96,7 +96,7 @@ public final class ObjectEditorTab extends Tab implements TabOfObject {
      * pagina che l'oggetto non ha lascia la prima.
      */
     public enum Page { PROPERTIES, DATA, DDL, REFERENCES, TRIGGERS, DEPENDENCIES, PERMISSIONS, STATISTICS, DIAGRAM,
-        SOURCE }
+        SOURCE, KEYS, INDEXES }
 
     private final AppContext app;
     private final ConnectionProfile profile;
@@ -134,7 +134,19 @@ public final class ObjectEditorTab extends Tab implements TabOfObject {
     private final Label filterError = new Label();
     private final Label header = new Label();
     private final Label headerDetail = new Label();
+    /** L'intestazione senza il commento della tabella. */
+    private final String detail;
     private TableInfo info;
+    /** A che punto erano i metadati della connessione quando la scheda ha letto l'oggetto. */
+    private MetadataMark read;
+    /** Conta le letture della struttura: una superata non si mostra. */
+    private int infoGeneration;
+    /** Vero se con la struttura si rileggono anche le righe: quelle mostrate possono essere di un'altra tabella. */
+    private boolean rowsOutdated;
+    /** Vero mentre, prima di salvare, si controlla che la tabella sia ancora quella mostrata. */
+    private boolean checking;
+    /** Vero se l'oggetto è stato eliminato, rinominato o svuotato dal navigator: resta solo ciò che si è scritto. */
+    private boolean gone;
     /** Le colonne a cui il valore lo assegna il server; {@code null} finché non si sanno. */
     private AssignedColumns assigned;
     /** L'ordine scelto dalle intestazioni e l'ORDER BY che ne è venuto. */
@@ -179,7 +191,7 @@ public final class ObjectEditorTab extends Tab implements TabOfObject {
         this.plugin = app.plugins().byId(profile.driverId()).orElseThrow();
         setText(node.name());
         setGraphic(Icons.get(Icons.forKind(node.kind())));
-        setTooltip(new javafx.scene.control.Tooltip(profile.name() + " · " + node.qualifiedName()));
+        setTooltip(new javafx.scene.control.Tooltip(profile.name() + " · " + node.distinctName()));
         pages.setTabClosingPolicy(TabPane.TabClosingPolicy.UNAVAILABLE);
         pages.setSide(javafx.geometry.Side.BOTTOM);
         pages.getStyleClass().add("page-tabs");
@@ -207,9 +219,11 @@ public final class ObjectEditorTab extends Tab implements TabOfObject {
         BorderPane root = new BorderPane(pages);
         root.setTop(headerBox);
         setContent(root);
-        header.setText(node.qualifiedName());
-        headerDetail.setText(kindName(node.kind()) + "  ·  " + (node.triggerTable() == null ? ""
-                : node.triggerTable() + "  ·  ") + profile.name());
+        header.setText(node.distinctName());
+        detail = kindName(node.kind()) + "  ·  " + (node.triggerTable() == null ? ""
+                : node.triggerTable() + "  ·  ") + profile.name();
+        headerDetail.setText(detail);
+        read = MetadataMark.now(app, profile.id());
         referencesTab.setGraphic(Icons.get(Icon.FOREIGN_KEY));
         triggersTab.setGraphic(Icons.get(Icon.TRIGGER));
         dependenciesTab.setGraphic(Icons.get(Icon.LAYOUT));
@@ -251,10 +265,7 @@ public final class ObjectEditorTab extends Tab implements TabOfObject {
         select(initial);
         onPage(pages.getSelectionModel().getSelectedItem());
         setOnCloseRequest(e -> {
-            if (data != null && !data.mayDiscard()) {
-                e.consume();
-            } else if (source != null && source.isDirty() && !Fx.confirm(I18n.t("objects.sourceTitle"),
-                    I18n.t("objects.discardSource"))) {
+            if ((data != null && !data.mayDiscard()) || !mayCloseSource()) {
                 e.consume();
             }
         });
@@ -328,7 +339,7 @@ public final class ObjectEditorTab extends Tab implements TabOfObject {
      * stessa scheda. Due trigger omonimi di tabelle diverse sono due oggetti.
      */
     public static String key(ConnectionProfile p, MetaNode n) {
-        return p.id() + "|" + n.kind() + "|" + n.catalog() + "|" + n.qualifiedName()
+        return p.id() + "|" + n.kind() + "|" + n.catalog() + "|" + n.distinctName()
                 + (n.triggerTable() == null ? "" : "|" + n.triggerTable());
     }
 
@@ -427,6 +438,8 @@ public final class ObjectEditorTab extends Tab implements TabOfObject {
     public void select(Page page) {
         Tab tab = switch (page) {
             case PROPERTIES -> properties;
+            case KEYS -> keys;
+            case INDEXES -> indexes;
             case DATA -> dataTab;
             case DDL -> pages.getTabs().contains(ddlTab) ? ddlTab : sourceTab;
             case REFERENCES -> referencesTab;
@@ -445,7 +458,8 @@ public final class ObjectEditorTab extends Tab implements TabOfObject {
     /** La pagina scelta: {@link #select} la riapre. */
     public Page page() {
         Tab tab = pages.getSelectionModel().getSelectedItem();
-        return tab == dataTab ? Page.DATA : tab == ddlTab ? Page.DDL : tab == referencesTab ? Page.REFERENCES
+        return tab == keys ? Page.KEYS : tab == indexes ? Page.INDEXES
+                : tab == dataTab ? Page.DATA : tab == ddlTab ? Page.DDL : tab == referencesTab ? Page.REFERENCES
                 : tab == triggersTab ? Page.TRIGGERS : tab == dependenciesTab ? Page.DEPENDENCIES
                 : tab == grantsTab ? Page.PERMISSIONS : tab == statsTab ? Page.STATISTICS
                 : tab == diagramTab ? Page.DIAGRAM : tab == sourceTab ? Page.SOURCE : Page.PROPERTIES;
@@ -454,6 +468,36 @@ public final class ObjectEditorTab extends Tab implements TabOfObject {
     /** Vero se ci sono modifiche ai dati o al sorgente non salvate. */
     public boolean hasUnsavedChanges() {
         return data != null && data.hasChanges() || source != null && source.isDirty();
+    }
+
+    /**
+     * L'oggetto è stato eliminato, rinominato o svuotato, e qui ci sono modifiche non salvate: la scheda resta
+     * perché si possano copiare, ma salvarle non si può più.
+     */
+    public void objectGone() {
+        gone = true;
+        if (source != null) {
+            source.objectGone();
+        }
+        if (data != null) {
+            showFilterError(I18n.t("object.gone", node.qualifiedName()));
+        }
+    }
+
+    /** Vero dopo {@link #objectGone()}: chi riapre l'oggetto con questo nome ha una scheda nuova. */
+    public boolean isGone() {
+        return gone;
+    }
+
+    /** La griglia della pagina Dati, se è stata aperta. */
+    public Optional<ResultsView> openedDataGrid() {
+        return Optional.ofNullable(data);
+    }
+
+    /** La conferma per il sorgente, quando le modifiche ai dati hanno già avuto risposta. */
+    public boolean mayCloseSource() {
+        return source == null || !source.isDirty()
+                || Fx.confirm(I18n.t("objects.sourceTitle"), I18n.t("objects.discardSource"));
     }
 
     /** Gli oggetti che hanno una pagina Sorgente modificabile invece del DDL. */
@@ -519,13 +563,18 @@ public final class ObjectEditorTab extends Tab implements TabOfObject {
             ObjectPages.fill(tab, metadata().thenCompose(md -> ObjectPages.stats(md, node, info)),
                     ObjectPages::stats);
         } else if (tab == diagramTab) {
-            ObjectPages.fill(tab, metadata().thenCompose(md -> ObjectPages.neighbourhood(md, node)),
+            var virtualKeys = VirtualKeyFiles.loading(app.writes(), app.platform().directories().data())
+                    .thenApply(store -> store.keys(profile.id()));
+            ObjectPages.fill(tab, metadata().thenCompose(md -> virtualKeys
+                    .thenCompose(keys -> ObjectPages.neighbourhood(md, node, keys, plugin.namesDifferByCase()))),
                     infos -> ObjectPages.diagram(app.fileWork(), infos, "er-" + node.name(), null));
         }
     }
 
     private void buildSource() {
-        source = new SourcePage(app, profile, node, plugin, this::metadata, sql -> openSql.accept(profile, sql));
+        // Il sorgente si rilegge da solo; righe, colonne e dipendenze sono quelle della definizione di prima.
+        source = new SourcePage(app, profile, node, plugin, this::metadata, sql -> openSql.accept(profile, sql),
+                () -> refresh(true));
         sourceTab.setContent(source);
     }
 
@@ -537,6 +586,7 @@ public final class ObjectEditorTab extends Tab implements TabOfObject {
     private void linkGridFilter() {
         data.setDialect(plugin);
         data.setSqlTable(plugin.qualified(node));
+        data.setExportTable(node);
         data.setSqlPlugin(() -> plugin);
         data.setOnRefresh(this::loadData);
         // Il clic sulle intestazioni ordina sul server, come il campo ORDER BY (Maiusc+clic: ordine secondario).
@@ -562,9 +612,51 @@ public final class ObjectEditorTab extends Tab implements TabOfObject {
 
     // ------------------------------------------------------- struttura
 
+    /**
+     * Rilegge ciò che la scheda mostra, se da quando l'ha letto i metadati della connessione sono stati
+     * aggiornati: con lo stesso nome può esserci un'altra tabella. Con modifiche non salvate resta
+     * tutto com'è, e a salvare controlla {@link #save()}.
+     */
+    public void refreshIfOutdated() {
+        if (read.passed()) {
+            refresh(source != null && source.isDirty());
+        }
+    }
+
+    /** @param keepSource lascia com'è la pagina Sorgente: ha un testo non salvato, o si sta già rileggendo */
+    private void refresh(boolean keepSource) {
+        if (closed || data != null && (data.changing() || data.isSaving())) {
+            return;
+        }
+        read = MetadataMark.now(app, profile.id());
+        if (pages.getTabs().contains(properties)) {
+            info = null;
+            assigned = null;
+            infoFailed = false;
+            structureShown.clear();
+            keys.setContent(null);
+            indexes.setContent(null);
+            if (dataLoaded) {
+                // Finché non arrivano le righe nuove, quelle mostrate non si modificano.
+                data.enableEditing(null);
+                rowsOutdated = true;
+            }
+            loadInfo();
+        }
+        if (ddlLoaded) {
+            loadDdl();
+        }
+        pagesLoaded.removeIf(t -> t != sourceTab || !keepSource);
+        onPage(pages.getSelectionModel().getSelectedItem());
+    }
+
     private void loadInfo() {
+        int wanted = ++infoGeneration;
         properties.setContent(new Label(I18n.t("nav.loading")));
         Fx.on(metadata().thenCompose(md -> md.tableInfo(node)), ti -> {
+            if (wanted != infoGeneration) {
+                return;
+            }
             info = ti;
             assigned = null;
             app.sessions().connect(profile).thenCompose(s -> ComputedLookup.assigned(s, ti))
@@ -577,20 +669,32 @@ public final class ObjectEditorTab extends Tab implements TabOfObject {
                     }));
             structureShown.clear();
             showStructure(pages.getSelectionModel().getSelectedItem());
-            if (ti.comment() != null && !ti.comment().isBlank()) {
-                headerDetail.setText(headerDetail.getText() + "  ·  " + ti.comment());
-            }
-            if (dataLoaded) {
+            headerDetail.setText(ti.comment() == null || ti.comment().isBlank() ? detail
+                    : detail + "  ·  " + ti.comment());
+            if (dataLoaded && rowsOutdated) {
+                rereadOutdatedRows();
+            } else if (dataLoaded) {
                 configureEditing();
                 rereadWithoutLazyLobs();
             }
         }, e -> {
+            if (wanted != infoGeneration) {
+                return;
+            }
             properties.setContent(error(e));
             infoFailed = true;
-            if (dataLoaded) {
+            if (dataLoaded && rowsOutdated) {
+                rereadOutdatedRows();
+            } else if (dataLoaded) {
                 rereadWithoutLazyLobs();
             }
         });
+    }
+
+    private void rereadOutdatedRows() {
+        rowsOutdated = false;
+        // Non sono per forza le stesse righe: colonne e posizione di prima non valgono.
+        loadData(false);
     }
 
     /**
@@ -631,27 +735,26 @@ public final class ObjectEditorTab extends Tab implements TabOfObject {
         });
         name.getProperties().put(TableWidths.GRAPHIC, 22.0);
         table.getColumns().add(name);
-        table.getColumns().add(col(I18n.t("object.type"), c -> c.typeName() + size(c), 160));
+        table.getColumns().add(col(I18n.t("object.type"), plugin::shownType, 160));
         table.getColumns().add(col("NULL", c -> c.nullable() ? "✓" : "", 50));
-        table.getColumns().add(col(I18n.t("object.default"), c -> c.defaultValue() == null ? "" : c.defaultValue(),
-                160));
+        table.getColumns().add(col(I18n.t("object.default"),
+                c -> c.generated() || c.defaultValue() == null ? "" : c.defaultValue(), 160));
         table.getColumns().add(col(I18n.t("object.autoIncrement"), c -> c.autoIncrement() ? "✓" : "", 70));
+        if (ti.columns().stream().anyMatch(ColumnDef::generated)) {
+            table.getColumns().add(col(I18n.t("doc.generation"), ObjectEditorTab::computedFormula, 180));
+        }
         table.getColumns().add(col(I18n.t("object.comment"), c -> c.comment() == null ? "" : c.comment(), 240));
         return TableWidths.fill(table);
     }
 
-    private static String size(ColumnDef c) {
-        String t = c.typeName().toLowerCase(java.util.Locale.ROOT);
-        if (t.contains("(") || c.size() <= 0 || c.size() >= 1_000_000) {
+    private static String computedFormula(ColumnDef column) {
+        if (!column.generated()) {
             return "";
         }
-        if (t.contains("char") || t.contains("binary")) {
-            return "(" + c.size() + ")";
-        }
-        if (t.contains("numeric") || t.contains("decimal") || t.equals("number")) {
-            return "(" + c.size() + (c.scale() > 0 ? "," + c.scale() : "") + ")";
-        }
-        return "";
+        // Il JDBC può restituire la formula in COLUMN_DEF.
+        String formula = column.generation().isBlank() ? column.defaultValue() : column.generation();
+        String label = I18n.t("doc.computed");
+        return formula == null || formula.isBlank() ? label : label + " · " + formula;
     }
 
     private javafx.scene.Node keysView(TableInfo ti) {
@@ -760,7 +863,7 @@ public final class ObjectEditorTab extends Tab implements TabOfObject {
             more.getItems().add(importCsv);
         }
         filters = new DataFilterSupport(
-                deer.client.app.grid.FilterHistory.key(profile.id(), node.qualifiedName()), where, orderBy,
+                deer.client.app.grid.FilterHistory.key(profile.id(), node.distinctName()), where, orderBy,
                 () -> info != null ? info.columns().stream().map(ColumnDef::name).toList()
                         : data.columns().stream().map(ColumnInfo::label).toList(), plugin::quoteIdentifier,
                 this::loadData);
@@ -1033,7 +1136,8 @@ public final class ObjectEditorTab extends Tab implements TabOfObject {
                 }
                 BoundStatement first = paging.get().first(size);
                 PerfTrace.describe(trace, first.sql());
-                return s.query(first, size, trace, lazyLobs).thenApply(r -> new KeyLoaded(s, paging.get(), r));
+                return s.queryKeyset(paging.get(), first, size, trace, lazyLobs)
+                        .thenApply(page -> new KeyLoaded(s, paging.get(), page));
             });
         }), loaded -> {
             if (generation != dataGeneration) {
@@ -1052,8 +1156,8 @@ public final class ObjectEditorTab extends Tab implements TabOfObject {
             }
             PerfTrace.mark(trace, Phase.FX_RETURN);
             KeysetPaging paging = loaded.paging();
-            ExecutionResult.Rows rows = loaded.rows();
-            KeysetState state = new KeysetState(rows.columns(), rows.rows().isEmpty() ? null : rows.rows().getLast());
+            ExecutionResult.Rows rows = loaded.page().rows();
+            KeysetState state = new KeysetState(rows.columns(), loaded.page().last());
             DatabaseSession session = loaded.session();
             data.setLobLoader((columns, row, column, whole) -> readLob(session, columns, row, column, whole));
             data.show(rows, n -> {
@@ -1069,15 +1173,14 @@ public final class ObjectEditorTab extends Tab implements TabOfObject {
                         return CompletableFuture.failedFuture(new deer.client.engine.CursorClosedException());
                     }
                     try {
-                        return session.query(current.get().after(state.columns, last, size), size, 0, lazyLobs);
+                        KeysetPaging next = current.get();
+                        return session.queryKeyset(next, next.after(state.columns, last, size), size, 0, lazyLobs);
                     } catch (DatabaseException e) {
                         return CompletableFuture.failedFuture(e);
                     }
                 }).thenApply(page -> {
-                    if (!page.rows().isEmpty()) {
-                        state.last = page.rows().getLast();
-                    }
-                    return page;
+                    state.last = page.last();
+                    return page.rows();
                 });
             }, e -> Fx.error(I18n.t("results.more"), e));
             PerfFrames.afterShow(trace, data);
@@ -1092,7 +1195,7 @@ public final class ObjectEditorTab extends Tab implements TabOfObject {
         });
     }
 
-    /** Le colonne del risultato e l'ultima riga letta, da cui parte la pagina dopo. */
+    /** Le colonne del risultato e l'ultima riga con la chiave intera, da cui parte la pagina dopo. */
     private static final class KeysetState {
         final List<ColumnInfo> columns;
         /** La scrive chi legge la pagina, la legge la richiesta dopo. */
@@ -1107,7 +1210,7 @@ public final class ObjectEditorTab extends Tab implements TabOfObject {
     private record Loaded(DatabaseSession session, ExecutionResult result) {}
 
     /** La prima pagina per chiave; {@code paging} è {@code null} se la sessione non le permette. */
-    private record KeyLoaded(DatabaseSession session, KeysetPaging paging, ExecutionResult.Rows rows) {}
+    private record KeyLoaded(DatabaseSession session, KeysetPaging paging, KeysetPaging.Page page) {}
 
     /**
      * I dati sono stati letti con i LOB su richiesta prima di sapere la struttura, e ora si sa che
@@ -1182,6 +1285,7 @@ public final class ObjectEditorTab extends Tab implements TabOfObject {
         DataEditor editor = new DataEditor(plugin, info);
         Set<Integer> editable = new HashSet<>();
         Set<Integer> automatic = new HashSet<>();
+        Set<Integer> defaults = new HashSet<>();
         List<ColumnInfo> cols = data.columns();
         for (int i = 0; i < cols.size(); i++) {
             int index = i;
@@ -1192,10 +1296,13 @@ public final class ObjectEditorTab extends Tab implements TabOfObject {
                 if (editor.filledByDatabase(c)) {
                     automatic.add(index);
                 }
+                if (c.defaultValue() != null) {
+                    defaults.add(index);
+                }
             });
         }
         data.enableEditing(new ResultsView.Editing(editable, automatic, editor.keyColumns(), this::save,
-                this::showSql));
+                this::showSql, Map.of(), defaults));
     }
 
     private List<BoundStatement> statements() throws DatabaseException {
@@ -1207,9 +1314,67 @@ public final class ObjectEditorTab extends Tab implements TabOfObject {
         DataSave.showSql(this::statements, plugin, node.qualifiedName(), text -> openSql.accept(profile, text));
     }
 
-    private void save() {
+    /**
+     * Salva le modifiche. Se i metadati della connessione sono stati aggiornati dopo la lettura, prima
+     * controlla che la tabella sia ancora quella delle righe mostrate: con lo stesso nome può essercene
+     * un'altra, e si scriverebbe sulle sue righe.
+     */
+    private CompletableFuture<Boolean> save() {
+        if (gone) {
+            Fx.error(I18n.t("data.saveFailed"), I18n.t("object.gone", node.qualifiedName()));
+            return CompletableFuture.completedFuture(false);
+        }
+        if (!read.passed()) {
+            return saveNow();
+        }
+        if (checking) {
+            return CompletableFuture.completedFuture(false);
+        }
+        CompletableFuture<Boolean> done = new CompletableFuture<>();
+        checking = true;
+        MetadataMark now = MetadataMark.now(app, profile.id());
+        TableInfo shownTable = info;
+        Fx.on(metadata().thenCompose(md -> md.tableInfo(node)), found -> {
+            checking = false;
+            if (closed || info != shownTable) {
+                done.complete(false);
+                return;
+            }
+            if (!sameRows(shownTable, found)) {
+                Fx.error(I18n.t("data.saveFailed"), I18n.t("object.tableChanged", node.qualifiedName()));
+                done.complete(false);
+                return;
+            }
+            read = now;
+            saveNow().whenComplete((saved, error) -> {
+                if (error == null) {
+                    done.complete(saved);
+                } else {
+                    done.completeExceptionally(error);
+                }
+            });
+        }, e -> {
+            checking = false;
+            Fx.error(I18n.t("data.saveFailed"), e);
+            done.complete(false);
+        });
+        return done;
+    }
+
+    /** Vero se le righe lette da {@code before} possono essere di {@code now}: stesse colonne e stessa chiave. */
+    static boolean sameRows(TableInfo before, TableInfo now) {
+        return before.primaryKey().equals(now.primaryKey()) && before.columns().stream().map(ObjectEditorTab::shape)
+                .toList().equals(now.columns().stream().map(ObjectEditorTab::shape).toList());
+    }
+
+    private static List<Object> shape(ColumnDef c) {
+        return List.of(c.name(), c.typeName(), c.size(), c.scale(), c.generated());
+    }
+
+    private CompletableFuture<Boolean> saveNow() {
         // Non le righe di prima mentre si rilegge: sembrerebbe che il salvataggio non sia riuscito.
-        DataSave.save(app, profile, () -> app.sessions().connect(profile), this::statements, data,
+        return DataSave.save(app, profile, () -> app.sessions().connect(profile), this::statements,
+                () -> new DataEditor(plugin, info).checks(data.pendingChanges()), data,
                 () -> loadData(false));
     }
 

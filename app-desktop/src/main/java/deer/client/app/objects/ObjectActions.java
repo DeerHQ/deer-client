@@ -169,7 +169,12 @@ public final class ObjectActions {
                 I18n.t("objects.renameHeader", node.qualifiedName()), form,
                 () -> name.getText().isBlank() || name.getText().strip().equals(node.name()) ? ""
                         : plugin.renameSql(node, name.getText().strip()), List.of(name.textProperty())),
-                openInEditor, done);
+                openInEditor, () -> {
+                    RenamedObjects.renamed(app, profile, node, name.getText().strip());
+                    if (done != null) {
+                        done.run();
+                    }
+                });
     }
 
     /** Elimina gli oggetti, con {@code CASCADE} facoltativo se il dialetto lo ha. */
@@ -217,7 +222,7 @@ public final class ObjectActions {
         SqlActionDialog.show(app, profile, new SqlActionDialog.Request(I18n.t("objects.truncate"),
                 I18n.t("objects.truncateHeader", tables.size() == 1 ? tables.getFirst().qualifiedName()
                         : I18n.t("objects.count", tables.size())), new VBox(warning),
-                () -> String.join("\n", tables.stream().map(plugin::truncateSql).toList()), List.of()),
+                () -> plugin.truncateTablesSql(tables), List.of()),
                 openInEditor, done);
     }
 

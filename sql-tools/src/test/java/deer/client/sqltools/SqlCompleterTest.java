@@ -204,6 +204,20 @@ class SqlCompleterTest {
     }
 
     @Test
+    void unaColonnaCheSiChiamaComeUnValoreDelServerVaTraVirgolette() {
+        String sql = "SELECT cur FROM (SELECT '2000-01-01' AS \"current_date\") v;";
+        assertEquals("`current_date`", find(completer.complete(sql, 10, SqlFlavor.SQLITE, CatalogView.EMPTY),
+                "current_date").insertText());
+        assertEquals("\"current_date\"", find(completer.complete(sql, 10, SqlFlavor.POSTGRESQL, CatalogView.EMPTY),
+                "current_date").insertText());
+        String oracle = "SELECT SYS FROM (SELECT 1 AS \"SYSDATE\" FROM dual) v";
+        assertEquals("\"SYSDATE\"", find(completer.complete(oracle, 10, SqlFlavor.ORACLE, CatalogView.EMPTY),
+                "SYSDATE").insertText());
+        assertEquals("sysdate", find(completer.complete(oracle.toLowerCase(java.util.Locale.ROOT), 10,
+                SqlFlavor.POSTGRESQL, CatalogView.EMPTY), "sysdate").insertText());
+    }
+
+    @Test
     void unIdentificatoreQuotatoParzialeSiCompletaQuotato() {
         List<Completion> out = at("select o.\"Dat| from ordini o");
         assertEquals(List.of("DataOrdine"), labels(out));

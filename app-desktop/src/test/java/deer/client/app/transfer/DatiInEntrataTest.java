@@ -1,6 +1,7 @@
 package deer.client.app.transfer;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import deer.client.db.MetaKind;
@@ -20,6 +21,36 @@ class DatiInEntrataTest {
         assertEquals(List.of(2, 0), ClipboardTables.matchHeader(List.of("CITTA", "ID"), labels).orElseThrow());
         assertTrue(ClipboardTables.matchHeader(List.of("Ada", "Londra", "x"), labels).isEmpty(),
                 "una riga di dati non è un'intestazione");
+    }
+
+    @Test
+    void unaPrimaRigaCheSomigliaSoloInParteAiNomiNonSiScartaDaSola() {
+        List<String> labels = List.of("id", "nome", "citta", "credito");
+        List<String> data = List.of("Ada", "Torino");
+        for (List<String> first : List.of(List.of("nome", "Roma"), List.of("NÓME", "Roma"), List.of("nome"))) {
+            assertEquals(ClipboardTables.FirstRow.UNSURE, ClipboardTables.firstRow(List.of(first, data), labels));
+        }
+        assertEquals(ClipboardTables.FirstRow.DATA,
+                ClipboardTables.firstRow(List.of(List.of("etichetta", "Roma"), data), labels));
+        assertEquals(ClipboardTables.FirstRow.HEADER,
+                ClipboardTables.firstRow(List.of(List.of("Nome", "Città"), data), labels));
+        assertEquals(ClipboardTables.FirstRow.UNSURE,
+                ClipboardTables.firstRow(List.of(List.of("Nome", "Città")), labels), "senza righe sotto");
+    }
+
+    @Test
+    void unCampoSenzaColonnaSiPerdeSoloSeHaUnValore() {
+        assertTrue(ClipboardTables.losesValues(List.of(List.of("Ada", "Torino")), List.of(1, -1)));
+        assertFalse(ClipboardTables.losesValues(List.of(List.of("Ada", " ")), List.of(1, -1)));
+        assertFalse(ClipboardTables.losesValues(List.of(List.of("Ada", "Torino")), List.of(1, 2)));
+    }
+
+    @Test
+    void iCampiVuotiInFondoNonSonoCampiInPiu() {
+        var rows = java.util.Arrays.asList(List.of("a", "b", " ", ""), java.util.Arrays.asList("a", null), List.of(""));
+        assertEquals(2, ClipboardTables.width(rows));
+        assertEquals(4, ClipboardTables.width(List.of(List.of("a"), List.of("a", "", "", "d"))));
+        assertEquals(0, ClipboardTables.width(List.of()));
     }
 
     @Test

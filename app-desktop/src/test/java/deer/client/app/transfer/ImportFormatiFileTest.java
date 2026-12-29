@@ -53,7 +53,7 @@ class ImportFormatiFileTest {
     @Test
     void unFileXmlSiLeggeConLElementoRipetutoComeRiga(@TempDir Path dir) throws Exception {
         Path xml = Files.writeString(dir.resolve("d.xml"), "<r><p id=\"1\"><n>Ada</n></p><p id=\"2\"/></r>");
-        try (var r = ImportCsvDialog.open(null, xml, null, "p")) {
+        try (var r = ImportCsvDialog.open(null, xml, null, "p", null)) {
             assertEquals(deer.client.transfer.XmlRecordReader.class, r.getClass());
             assertEquals(List.of("id", "n"), r.next());
             assertEquals(List.of("1", "Ada"), r.next());
@@ -63,13 +63,13 @@ class ImportFormatiFileTest {
     @Test
     void unFileJsonSiLeggeComeRecordConIntestazione(@TempDir Path dir) throws Exception {
         Path json = Files.writeString(dir.resolve("d.json"), "[{\"id\":1,\"nome\":\"Ada\"},{\"id\":2}]");
-        try (var r = ImportCsvDialog.open(null, json, null, null)) {
+        try (var r = ImportCsvDialog.open(null, json, null, null, null)) {
             assertEquals(JsonRecordReader.class, r.getClass());
             assertEquals(List.of("id", "nome"), r.next());
             assertEquals(List.of("1", "Ada"), r.next());
         }
         Path csv = Files.writeString(dir.resolve("d.csv"), "a;b\n1;2\n");
-        try (var r = ImportCsvDialog.open(null, csv, null, null)) {
+        try (var r = ImportCsvDialog.open(null, csv, null, null, null)) {
             assertEquals(CsvReader.class, r.getClass());
             assertEquals(List.of("a", "b"), r.next());
         }

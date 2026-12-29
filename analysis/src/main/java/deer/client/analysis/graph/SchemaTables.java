@@ -16,7 +16,7 @@ public final class SchemaTables {
     private SchemaTables() {}
 
     /**
-     * Le tabelle di uno schema o di un catalogo, con colonne e chiavi. Senza
+     * Le tabelle di uno schema o di un catalogo, con colonne, chiavi e gli indici disponibili. Senza
      * né l'uno né l'altro, nei motori che al posto degli schemi hanno più
      * cataloghi (MySQL, MariaDB), legge un catalogo alla volta: una lettura
      * sola non direbbe di quale catalogo è una tabella, e darebbe a due
@@ -31,16 +31,18 @@ public final class SchemaTables {
         }
         DatabasePlugin plugin = session.plugin();
         if (catalog != null || schema != null || plugin.usesSchemas() || !plugin.usesCatalogs()) {
-            return md.schemaModel(catalog, schema);
+            return md.read(connection -> plugin.schemaModelForAnalysis(connection, catalog, schema));
         }
         return md.roots().thenCompose(roots -> {
             CompletableFuture<List<TableInfo>> all = CompletableFuture.completedFuture(new ArrayList<>());
             for (MetaNode root : roots) {
                 if (root.kind() == MetaKind.CATALOG) {
-                    all = all.thenCompose(before -> md.schemaModel(root.catalog(), null).thenApply(tables -> {
-                        before.addAll(tables);
-                        return before;
-                    }));
+                    all = all.thenCompose(before -> md.read(connection ->
+                            plugin.schemaModelForAnalysis(connection, root.catalog(), null))
+                            .thenApply(tables -> {
+                                before.addAll(tables);
+                                return before;
+                            }));
                 }
             }
             return all;

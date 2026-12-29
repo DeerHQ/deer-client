@@ -52,17 +52,20 @@ public final class ScriptOutline {
         int line = 0;
         int counted = 0;
         for (ScriptVariables.Item item : ScriptVariables.items(statements, flavor)) {
-            for (int i = counted; i < item.start(); i++) {
-                if (text.charAt(i) == '\n') {
-                    line++;
-                }
-            }
-            counted = item.start();
             String body = switch (item) {
                 case ScriptVariables.Command c -> c.text();
                 case ScriptVariables.Sql s -> s.statement().text();
             };
-            out.add(new Entry(kind(body), label(body), item.start(), item.end(), line));
+            int leading = item instanceof ScriptVariables.Sql ? ScriptVariables.codeStart(body, 0, flavor) : 0;
+            int start = item.start() + leading;
+            for (int i = counted; i < start; i++) {
+                if (text.charAt(i) == '\n') {
+                    line++;
+                }
+            }
+            counted = start;
+            String code = body.substring(leading);
+            out.add(new Entry(kind(code), label(code), start, item.end(), line));
         }
         return out;
     }

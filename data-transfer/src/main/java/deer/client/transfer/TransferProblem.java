@@ -5,6 +5,7 @@ import deer.client.core.Explanation;
 /** Gli errori di importazione ed esportazione dei dati. */
 public enum TransferProblem implements Explanation.Code {
     CSV_UNCLOSED_QUOTES("virgolette non chiuse nel record che comincia alla riga {0}"),
+    CSV_ENCODING("Il file non è un testo in codifica {0}: alcuni caratteri non si leggono. Salvalo in UTF-8 e riprova"),
     EMPTY_SHEET("Il foglio è vuoto"),
     NO_COLUMNS("Il risultato non ha colonne"),
     TABLE_NOT_CREATED("Tabella {0} non creata: {1}"),

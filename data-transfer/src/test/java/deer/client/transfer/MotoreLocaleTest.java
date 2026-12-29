@@ -184,6 +184,35 @@ class MotoreLocaleTest {
     }
 
     @Test
+    void iCodiciExcelOltreIlCampioneConservanoGliZeri(@TempDir Path dir) throws Exception {
+        Path file = dir.resolve("prodotti.xlsx");
+        try (Connection source = DriverManager.getConnection("jdbc:sqlite::memory:");
+                Statement st = source.createStatement();
+                ResultSet rows = st.executeQuery("""
+                        WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i+1 FROM n WHERE i < 1002)
+                        SELECT i, CASE i WHEN 1001 THEN '00123' WHEN 1002 THEN '123'
+                            ELSE CAST(10000+i AS TEXT) END FROM n ORDER BY i
+                        """);
+                RowWriter writer = Exporters.open(ExportFormat.XLSX, file, ExportOptions.defaults())) {
+            writer.start(List.of(new ColumnInfo("id", "INTEGER", Types.INTEGER),
+                    new ColumnInfo("codice", "VARCHAR", Types.VARCHAR)));
+            while (rows.next()) {
+                writer.row(List.of(rows.getInt(1), rows.getString(2)));
+            }
+            writer.end();
+        }
+        try (Connection target = open(dir)) {
+            var source = DataFileTables.plan(List.of(file)).getFirst();
+            var loaded = DataFileTables.load(target, plugin, engine, source, "oggi");
+            assertTrue(loaded.ok(), loaded.error());
+            assertEquals(1002, loaded.rows());
+            assertEquals(0, loaded.rejected());
+            assertEquals(List.of(List.of("1001", "00123", "VARCHAR"), List.of("1002", "123", "VARCHAR")),
+                    query(target, "SELECT id, codice, typeof(codice) FROM prodotti WHERE id >= 1001 ORDER BY id"));
+        }
+    }
+
+    @Test
     void ogniFileDiventaUnaVistaEIFileNonCambiano(@TempDir Path dir) throws Exception {
         Path data = Files.createDirectories(dir.resolve("dati"));
         Files.writeString(data.resolve("clienti.csv"), "id;nome\n1;Rossi\n2;Bianchi\n");
@@ -398,6 +427,32 @@ class MotoreLocaleTest {
                 w.row(List.of(1));
             }
             assertFalse(Files.exists(target));
+        }
+    }
+
+    @Test
+    void leColonneExcelInFondoSenzaTitoloRestano(@TempDir Path dir) throws Exception {
+        Path file = dir.resolve("conti.xlsx");
+        try (RowWriter w = Exporters.open(ExportFormat.XLSX, file, ExportOptions.defaults().withHeader(false))) {
+            w.start(List.of(new ColumnInfo("a", "VARCHAR", Types.VARCHAR), new ColumnInfo("b", "INTEGER",
+                    Types.INTEGER), new ColumnInfo("c", "VARCHAR", Types.VARCHAR), new ColumnInfo("d", "VARCHAR",
+                            Types.VARCHAR)));
+            w.row(Arrays.asList("id", null, null, null));
+            for (int i = 1; i <= DataFileTables.SAMPLE; i++) {
+                w.row(Arrays.asList(String.valueOf(i), i * 5, null, null));
+            }
+            // Oltre le righe da cui si indovinano i tipi, e con un testo vuoto più a destra.
+            w.row(Arrays.asList("5000", 375, "nota", ""));
+            w.end();
+        }
+        try (Connection c = open(dir)) {
+            var loaded = DataFileTables.load(c, plugin, engine, DataFileTables.plan(List.of(file)).getFirst(), "oggi");
+            assertTrue(loaded.ok(), loaded.error());
+            assertEquals(0, loaded.rejected());
+            assertEquals(List.of(List.of("id"), List.of("colonna_2"), List.of("colonna_3")), query(c,
+                    "SELECT column_name FROM duckdb_columns() WHERE table_name = 'conti' ORDER BY column_index"));
+            assertEquals(List.of(Arrays.asList("1", "5", null), List.of("5000", "375", "nota")),
+                    query(c, "SELECT * FROM conti WHERE id IN (1, 5000) ORDER BY id"));
         }
     }
 }

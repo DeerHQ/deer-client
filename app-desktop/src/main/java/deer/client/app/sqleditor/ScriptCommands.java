@@ -2,6 +2,7 @@ package deer.client.app.sqleditor;
 
 import deer.client.app.Fx;
 import deer.client.app.I18n;
+import deer.client.engine.ScriptRunner;
 import deer.client.sql.SqlFlavor;
 import deer.client.sql.SqlScriptSplitter;
 import deer.client.sql.SqlStatement;
@@ -254,6 +255,7 @@ public final class ScriptCommands {
                                 ? I18n.t("exec.cmd.unreadable", file, Fx.message(e))
                                 : I18n.t("exec.cmd.notFound", file));
                     }
+                    ScriptRunner.requireSupportedBatchSeparators(text, flavor, 0, text.length());
                     stack.push(real);
                     expand(ResultNames.attach(new SqlScriptSplitter(flavor).split(text), text), real.getParent(),
                             file.getParent(), flavor, stack, new int[] {start, end}, out, reader);

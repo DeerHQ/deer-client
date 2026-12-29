@@ -13,6 +13,8 @@ import javafx.scene.input.KeyCombination;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.condition.DisabledOnOs;
+import org.junit.jupiter.api.condition.OS;
 
 class KeymapTest {
 
@@ -51,6 +53,29 @@ class KeymapTest {
         assertNull(Keymap.effective("menu.save"));
         assertNull(Keymap.effectiveForDefault("Shortcut+S"));
         assertEquals(Map.of("menu.save", ""), Keymap.overrides());
+    }
+
+    /** Su Linux e Windows il tasto dei comandi è Ctrl: «Completa» è registrato con Ctrl+Spazio. */
+    @Test
+    void shortcutECtrlSonoLoStessoTastoFuoriDaMacos() {
+        var ctrl = Keymap.parse("Ctrl+Space");
+        var shortcut = KeyCapture.from(KeyCode.SPACE, false, true, false, false, false);
+        assertTrue(Keymap.sameKeys(ctrl, shortcut, false));
+        assertFalse(Keymap.sameKeys(ctrl, shortcut, true));
+        assertTrue(Keymap.sameKeys(Keymap.parse("Meta+Space"), shortcut, true));
+        assertFalse(Keymap.sameKeys(ctrl, Keymap.parse("Shortcut+Shift+Space"), false));
+        assertFalse(Keymap.sameKeys(ctrl, null, false));
+    }
+
+    @Test
+    @DisabledOnOs(OS.MAC)
+    void ctrlSpazioPremutoDiceCheLoUsaGiaCompleta() {
+        Keymap.register("editor.complete", "Completa", "Modifica", Keymap.parse("Ctrl+Space"));
+        var pressed = KeyCapture.from(KeyCode.SPACE, false, true, false, false, false);
+        assertEquals(List.of(new Keymap.Conflict("editor.complete", "Completa")),
+                Keymap.conflicts("menu.save", pressed));
+        Keymap.set("editor.complete", pressed);
+        assertFalse(Keymap.isCustom("editor.complete"), "è la predefinita, scritta in un altro modo");
     }
 
     @Test

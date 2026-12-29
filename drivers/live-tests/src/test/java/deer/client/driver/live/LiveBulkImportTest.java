@@ -321,4 +321,23 @@ class LiveBulkImportTest {
         assertEquals("0", one(s, "SELECT count(*) FROM dc_bulk"), when);
         assertTrue(s.isAutoCommit(), when);
     }
+
+    @Test
+    void siContanoSoloLeRigheCheIlServerHaInserito() throws Exception {
+        LiveEngine engine = postgres();
+        List<List<Object>> rows = List.of(List.of(1, "a"), List.of(2, "no"), List.of(3, "c"));
+        try (DatabaseSession s = engine.open()) {
+            create(s, "id int, t text");
+            try {
+                exec(s, "CREATE FUNCTION dc_bulk_lento() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN "
+                        + "IF NEW.t = 'no' THEN RETURN NULL; END IF; RETURN NEW; END $$");
+                exec(s, "CREATE TRIGGER dc_bulk_scarta BEFORE INSERT ON dc_bulk FOR EACH ROW "
+                        + "EXECUTE FUNCTION dc_bulk_lento()");
+                assertEquals(2, insert(engine, s, List.of("id", "t"), rows.iterator()).join());
+                assertEquals("2", one(s, "SELECT count(*) FROM dc_bulk"));
+            } finally {
+                drop(s);
+            }
+        }
+    }
 }

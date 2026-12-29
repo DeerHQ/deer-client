@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import deer.client.db.Aggregation;
+import deer.client.engine.ValueFormatter;
 import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -95,5 +96,33 @@ class PivotTest {
     @Test
     void leChiaviConPiuColonneHannoLEtichettaConLaBarra() {
         assertEquals("Nord / [NULL] / 2", PivotTable.label(Arrays.asList("Nord", null, new BigDecimal("2.00"))));
+    }
+
+    /** La griglia mostra 64 byte di un binario, ma i gruppi si fanno su tutti. */
+    @Test
+    void dueBinariUgualiFinoAlByte64SonoDueGruppi() throws Exception {
+        List<List<Object>> rows = List.of(List.of(binary(1), 10), List.of(binary(2), 20), List.of(binary(1), 5));
+        assertEquals(List.of(2, 1), Grouping.group(rows, List.of(0), List.of(1)).stream().map(Grouping.Group::count)
+                .toList());
+        assertEquals(2, PivotTable.compute(rows, List.of(0), List.of(), 1, Aggregation.SUM).rowTotals().size());
+    }
+
+    private static ValueFormatter.Binary binary(int last) {
+        byte[] b = new byte[65];
+        b[64] = (byte) last;
+        return new ValueFormatter.Binary(b, b.length);
+    }
+
+    /** Sedici cifre non bastano a un {@code BIGINT}: la media scendeva sotto il minimo. */
+    @Test
+    void laMediaTieneTutteLeCifreIntere() throws Exception {
+        List<List<Object>> rows = List.of(List.of("A", 10000000000000001L), List.of("A", 10000000000000003L));
+        PivotTable p = PivotTable.compute(rows, List.of(0), List.of(), 1, Aggregation.AVG);
+        assertEquals(new BigDecimal("10000000000000002"), p.grandTotal());
+        assertEquals(new BigDecimal("10000000000000002"), ColumnProfile.local(
+                List.of(10000000000000001L, 10000000000000003L)).average());
+        assertEquals(new BigDecimal("0.3333333333333333"), Accumulator.average(BigDecimal.ONE, 3));
+        assertEquals(new BigDecimal("12345678901234567.1250005"),
+                Accumulator.average(new BigDecimal("24691357802469134.250001"), 2));
     }
 }

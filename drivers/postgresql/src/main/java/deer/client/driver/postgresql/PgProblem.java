@@ -2,7 +2,7 @@ package deer.client.driver.postgresql;
 
 import deer.client.core.Explanation;
 
-/** Gli errori di PostgreSQL; quelli delle importazioni sono in {@link PgImportProblem}. */
+/** Gli errori e gli avvisi di PostgreSQL; quelli delle importazioni sono in {@link PgImportProblem}. */
 enum PgProblem implements Explanation.Code {
     NO_PLAN("EXPLAIN non ha restituito un piano."),
     UNREADABLE_PLAN("Il piano non si legge: {0}"),
@@ -16,7 +16,8 @@ enum PgProblem implements Explanation.Code {
     SOURCE_OTHER("Il testo deve cominciare con CREATE MATERIALIZED VIEW {0}: non tocco nulla. Per una vista nuova "
             + "apri il testo nell'editor SQL."),
     SOURCE_NO_ORIGINAL("Non riesco a leggere la definizione attuale di «{0}» (permessi?): senza una copia da "
-            + "rimettere non la tolgo.");
+            + "rimettere non la tolgo."),
+    NUMERIC_SCALE_REDUCTION("Ridurre la scala di «{0}» può arrotondare i valori esistenti.");
 
     private final String italian;
 

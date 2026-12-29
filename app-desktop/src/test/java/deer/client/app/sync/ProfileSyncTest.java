@@ -10,10 +10,15 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.fasterxml.jackson.databind.node.TextNode;
 import deer.client.app.WorkspaceState;
+import deer.client.app.features.SqlTemplate;
+import deer.client.app.features.SqlTemplates;
 import deer.client.app.shell.Workspaces;
 import deer.client.app.sqleditor.FavoriteQueries;
+import deer.client.connections.ConnectionImport;
+import deer.client.connections.ConnectionStore;
 import deer.client.core.ConnectionOptions;
 import deer.client.core.ConnectionProfile;
+import deer.client.platform.AppDirectories;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -173,6 +178,31 @@ class ProfileSyncTest {
     }
 
     @Test
+    void ilProfiloEsportaIlPercorsoDellaCopiaPortatile() throws IOException {
+        Path origin = tmp.resolve("a");
+        Path databaseA = Files.createFile(a.data().resolve("interno.db"));
+        Path databaseB = Files.copy(databaseA, b.data().resolve("interno.db"));
+        var connection = ConnectionProfile.create("Interno", "sqlite").withDatabase(databaseA.toString());
+        var storeA = new ConnectionStore(new AppDirectories(a.config(), a.data(), origin.resolve("cache"),
+                origin.resolve("logs"), true));
+        storeA.save(connection);
+        Files.copy(storeA.file(), b.config().resolve("connections.json"));
+
+        var portableB = new ProfileStores.Dirs(b.config(), b.data(), true);
+        var categories = Set.of(ProfileCategory.CONNECTIONS);
+        Path out = tmp.resolve("profilo.json");
+        ProfileTransfer.export(portableB, categories, out, null, ITER);
+
+        var c = ProfileTestHome.dirs(tmp.resolve("c"));
+        var preview = ProfileTransfer.preview(c, ProfileFile.read(out, null));
+        var result = ProfileTransfer.apply(c, preview, categories, false);
+        assertTrue(result.problems().isEmpty());
+        var imported = new ConnectionStore(c.config()).read();
+        var restored = imported.stream().filter(p -> p.id().equals(connection.id())).findFirst().orElseThrow();
+        assertEquals(databaseB.toString(), restored.database());
+    }
+
+    @Test
     void unaConnessioneConQueryDAvvioSiImportaSenzaFinchéNonSiConferma() throws IOException {
         ConnectionProfile p = ConnectionProfile.create("Con avvio", "sqlite").withOptions(
                 ConnectionOptions.DEFAULTS.withStartup(List.of("PRAGMA foreign_keys = ON"), "", ""));
@@ -192,6 +222,30 @@ class ProfileSyncTest {
                 EnumSet.of(ProfileCategory.CONNECTIONS), true);
         assertTrue(ProfileJson.canonical(find(ProfileJson.readObject(c.config().resolve("connections.json")), p.id()))
                 .contains("PRAGMA foreign_keys = ON"));
+    }
+
+    @Test
+    void lAnteprimaPermetteDiConservareLaQueryDAvvioGiaIdentica() throws IOException {
+        var connections = ProfileStores.of(ProfileCategory.CONNECTIONS);
+        var categories = Set.of(ProfileCategory.CONNECTIONS);
+        List<String> queries = List.of("PRAGMA foreign_keys = ON");
+        ConnectionProfile original = ConnectionProfile.create("Negozio", "sqlite").withOptions(
+                ConnectionOptions.DEFAULTS.withStartup(queries, "", ""));
+        connections.apply(b, Map.of(original.id(), ProfileJson.tree(original)), Set.of());
+        Path out = tmp.resolve("profilo.json");
+        ProfileTransfer.export(b, categories, out, null, ITER);
+        connections.apply(b, Map.of(original.id(), ProfileJson.tree(original.withName("Vendite"))), Set.of());
+
+        var preview = ProfileTransfer.preview(b, ProfileFile.read(out, null));
+        assertEquals(1, preview.count(ProfileCategory.CONNECTIONS, ProfileTransfer.Change.CHANGE));
+        assertEquals(List.of(ConnectionImport.Field.BOOTSTRAP_QUERIES),
+                preview.needingReview().stream().flatMap(line -> line.review().stream()).toList());
+        var result = ProfileTransfer.apply(b, preview, categories, true);
+        assertTrue(result.problems().isEmpty());
+        var saved = ProfileJson.convert(find(ProfileJson.readObject(b.config().resolve("connections.json")),
+                original.id()), ConnectionProfile.class);
+        assertEquals("Negozio", saved.name());
+        assertEquals(queries, saved.options().bootstrapQueries());
     }
 
     private static JsonNode find(JsonNode doc, String id) {
@@ -245,6 +299,24 @@ class ProfileSyncTest {
     }
 
     @Test
+    void laSincronizzazioneConservaIlProfiloProprioDiVersioneFutura() throws IOException {
+        SyncEngine engine = engine(a, "A");
+        engine.sync(1_000);
+        SyncState state = SyncState.load(a.data());
+        Path own = SyncEngine.ownFile(folder, state.machine());
+        ObjectNode future = ProfileJson.readObject(own);
+        future.put("version", ProfileFile.VERSION + 1);
+        future.put("campoFuturo", "da conservare");
+        ProfileJson.write(own, future);
+        String original = Files.readString(own);
+
+        assertEquals(ProfileFile.Failure.NEWER_VERSION, assertThrows(ProfileFile.ProfileFileException.class,
+                () -> engine.sync(2_000)).failure());
+        assertEquals(original, Files.readString(own));
+        assertEquals(state.lastSync(), SyncState.load(a.data()).lastSync());
+    }
+
+    @Test
     void laCartellaPortaIlProfiloDaUnComputerAllAltro() throws IOException {
         SyncEngine.Report first = engine(a, "A").sync(1_000);
         assertTrue(first.machines().isEmpty());
@@ -264,6 +336,32 @@ class ProfileSyncTest {
         // Un giro in più non cambia niente da nessuna parte.
         assertTrue(engine(a, "A").sync(3_000).applied().isEmpty());
         assertTrue(engine(b, "B").sync(4_000).applied().isEmpty());
+    }
+
+    @Test
+    void unaCopiaPortatileScriveUnAltroFileDiSincronizzazione() throws IOException {
+        ProfileStores.Dirs portable = ProfileTestHome.dirs(tmp.resolve("portatile"));
+        engine(portable, "Computer A").sync(1_000);
+        Files.copy(portable.data().resolve(SyncState.FILE_NAME), b.data().resolve(SyncState.FILE_NAME));
+        String originalId = SyncState.load(portable.data()).machine();
+        Path own = SyncEngine.ownFile(folder, originalId);
+
+        SqlTemplate greeting = new SqlTemplate("saluto", "Prova", "SELECT 10;");
+        SqlTemplates templates = new SqlTemplates(portable.config());
+        templates.setAll(List.of(greeting));
+        templates.save();
+        engine(portable, "Computer A").sync(2_000);
+        String snapshot = Files.readString(own);
+
+        assertEquals(List.of("Computer A"), engine(b, "Computer B").sync(3_000).machines());
+        String copyId = SyncState.load(b.data()).machine();
+        assertNotEquals(originalId, copyId);
+        assertEquals(snapshot, Files.readString(own));
+        assertTrue(Files.isRegularFile(SyncEngine.ownFile(folder, copyId)));
+        assertTrue(new SqlTemplates(b.config()).all().contains(greeting));
+
+        engine(b, "Computer rinominato").sync(4_000);
+        assertEquals(copyId, SyncState.load(b.data()).machine());
     }
 
     @Test
@@ -305,7 +403,7 @@ class ProfileSyncTest {
         assertEquals(1, engine(a, "A").sync(8_000).conflicts().size());
 
         // A sceglie la sua: resta su A, e B la prende.
-        SyncEngine.Report resolved = new SyncEngine(a, folder, "A", null, ITER).resolve(c.id(),
+        SyncEngine.Report resolved = new SyncEngine(a, folder, "A", null, ITER).resolve(c,
                 SyncEngine.Resolution.KEEP_LOCAL);
         assertTrue(resolved.conflicts().isEmpty());
         assertEquals("light", theme(a));
@@ -330,10 +428,128 @@ class ProfileSyncTest {
         assertEquals("light", theme(b));
         assertTrue(rb.newConflicts().isEmpty());
         // A può prendere l'altra versione dall'elenco, e torna a B.
-        new SyncEngine(a, folder, "A", null, ITER).resolve(c.id(), SyncEngine.Resolution.TAKE_REMOTE);
+        new SyncEngine(a, folder, "A", null, ITER).resolve(c, SyncEngine.Resolution.TAKE_REMOTE);
         assertEquals("system", theme(a));
         engine(b, "B").sync(System.currentTimeMillis() + 1_000);
         assertEquals("system", theme(b));
+    }
+
+    /** Il conflitto ancora aperto non si chiude da solo quando arriva una versione nuova. */
+    @Test
+    void unaVersioneNuovaNonToglieQuellaAncoraDaScegliere() throws IOException {
+        SyncState.Conflict lost = conflictWithNewerVersion();
+        assertEquals("light", lost.remote().asText());
+        assertEquals("system", lost.local().asText());
+        assertEquals(null, lost.applied());
+
+        SyncEngine.Report r = new SyncEngine(b, folder, "B", null, ITER).resolve(lost,
+                SyncEngine.Resolution.TAKE_REMOTE);
+        assertEquals("light", theme(b));
+        assertTrue(r.conflicts().isEmpty(), "la scelta chiude tutte le versioni: " + r.conflicts());
+        engine(a, "A").sync(System.currentTimeMillis() + 1_000);
+        assertEquals("light", theme(a));
+    }
+
+    @Test
+    void unaModificaDiQuiDopoIlConflittoRestaDaScegliereSeVinceLAltro() throws IOException {
+        conflictWithNewerVersion();
+        setTheme(b, "blue", 8_500);
+        setTheme(a, "green", 8_700);
+        engine(a, "A").sync(9_000);
+        SyncEngine.Report r = engine(b, "B").sync(10_000);
+        assertEquals("green", theme(b));
+        List<String> versions = r.conflicts().stream()
+                .flatMap(c -> java.util.stream.Stream.of(c.local().asText(), c.remote().asText())).toList();
+        assertTrue(versions.containsAll(List.of("system", "light", "blue", "green")), "versioni: " + versions);
+    }
+
+    /** Su B vince «system» contro «light» di A; poi A, che l'ha presa, scrive «dark»: su B arriva quella. */
+    private SyncState.Conflict conflictWithNewerVersion() throws IOException {
+        engine(a, "A").sync(1_000);
+        engine(b, "B").sync(2_000);
+        setTheme(a, "light", 3_000);
+        setTheme(b, "system", 3_500);
+        engine(a, "A").sync(4_000);
+        assertEquals(1, engine(b, "B").sync(5_000).conflicts().size());
+        engine(a, "A").sync(6_000);
+        assertEquals("system", theme(a));
+        setTheme(a, "dark", 6_500);
+        engine(a, "A").sync(7_000);
+        SyncEngine.Report r = engine(b, "B").sync(8_000);
+        assertEquals("dark", theme(b));
+        assertEquals(2, r.conflicts().size(), "conflitti: " + r.conflicts());
+        assertEquals(r.conflicts(), SyncState.load(b.data()).conflicts());
+        return r.conflicts().getFirst();
+    }
+
+    /** Due copie della cartella che per un po' non si allineano, come con Syncthing senza rete. */
+    @Test
+    void dueModifichePubblicateSenzaReteSonoUnConflittoInQualunqueOrdine() throws IOException {
+        for (boolean firstB : List.of(true, false)) {
+            Path here = Files.createDirectories(tmp.resolve("qui-" + firstB));
+            Path there = Files.createDirectories(tmp.resolve("la-" + firstB));
+            ProfileStores.Dirs x = ProfileTestHome.dirs(tmp.resolve("x-" + firstB));
+            ProfileStores.Dirs y = ProfileTestHome.dirs(tmp.resolve("y-" + firstB));
+            ProfileTestHome.fill(x, secret);
+            SyncEngine onX = new SyncEngine(x, here, "X", null, ITER);
+            SyncEngine onY = new SyncEngine(y, there, "Y", null, ITER);
+            onX.sync(1_000);
+            replicate(here, there);
+            onY.sync(2_000);
+            replicate(there, here);
+            onX.sync(3_000);
+
+            setTheme(x, "light", 3_500);
+            onX.sync(4_000);
+            setTheme(y, "system", 4_500);
+            onY.sync(5_000);
+            replicate(here, there);
+            replicate(there, here);
+            SyncEngine.Report first = (firstB ? onY : onX).sync(6_000);
+            assertEquals(1, first.conflicts().size(), "chi sincronizza per primo");
+            replicate(firstB ? there : here, firstB ? here : there);
+            SyncEngine.Report second = (firstB ? onX : onY).sync(7_000);
+
+            assertEquals("system", theme(x));
+            assertEquals("system", theme(y));
+            SyncState.Conflict c = first.conflicts().getFirst();
+            assertEquals("light", (firstB ? c.remote() : c.local()).asText(), "la modifica più vecchia non è nei conflitti");
+            assertTrue(second.conflicts().isEmpty(), "lo stesso conflitto anche sull'altro computer");
+
+            // Da qui in poi una modifica dopo l'altra passa senza conflitti.
+            setTheme(x, "dark", 7_500);
+            onX.sync(8_000);
+            replicate(here, there);
+            assertTrue(onY.sync(9_000).newConflicts().isEmpty());
+            assertEquals("dark", theme(y));
+        }
+    }
+
+    /** Porta i file di ogni computer da una copia della cartella all'altra, se sono più nuovi. */
+    private static void replicate(Path from, Path to) throws IOException {
+        try (var files = Files.list(from)) {
+            for (Path file : files.toList()) {
+                Path copy = to.resolve(file.getFileName());
+                if (!Files.exists(copy) || ProfileFile.read(file, null).written()
+                        .isAfter(ProfileFile.read(copy, null).written())) {
+                    Files.copy(file, copy, java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+                }
+            }
+        }
+    }
+
+    @Test
+    void unaModificaFattaSopraQuellaDellAltroNonEUnConflitto() throws IOException {
+        engine(a, "A").sync(1_000);
+        engine(b, "B").sync(2_000);
+        setTheme(b, "system", 2_500);
+        engine(b, "B").sync(3_000);
+        engine(a, "A").sync(4_000);
+        setTheme(a, "light", 4_500);
+        engine(a, "A").sync(5_000);
+        SyncEngine.Report r = engine(b, "B").sync(6_000);
+        assertTrue(r.conflicts().isEmpty(), "conflitti: " + r.conflicts());
+        assertEquals("light", theme(b));
     }
 
     @Test
@@ -350,8 +566,46 @@ class ProfileSyncTest {
         assertEquals(null, c.remote());
         // Il conflitto resta ai giri successivi finché l'utente non sceglie.
         assertEquals(1, engine(b, "B").sync(5_000).conflicts().size());
-        new SyncEngine(b, folder, "B", null, ITER).resolve(c.id(), SyncEngine.Resolution.TAKE_REMOTE);
+        new SyncEngine(b, folder, "B", null, ITER).resolve(c, SyncEngine.Resolution.TAKE_REMOTE);
         assertFalse(new FavoriteQueries(b.config()).byId("f-1").isPresent());
+    }
+
+    @Test
+    void unModelloRicreatoAltroveNonSiPuòPiùCancellareConLaVecchiaScelta() throws IOException {
+        for (String text : List.of("SELECT 1;", "SELECT 2;")) {
+            Path root = Files.createTempDirectory(tmp, "ripristino");
+            var first = ProfileTestHome.dirs(root.resolve("a"));
+            var second = ProfileTestHome.dirs(root.resolve("b"));
+            Path shared = Files.createDirectory(root.resolve("cartella"));
+            var syncA = new SyncEngine(first, shared, "A", null, ITER);
+            var syncB = new SyncEngine(second, shared, "B", null, ITER);
+            var templates = new SqlTemplates(first.config());
+            List<SqlTemplate> defaults = templates.all();
+            List<SqlTemplate> withGreeting = new java.util.ArrayList<>(defaults);
+            withGreeting.add(new SqlTemplate("saluto", "Prova", "SELECT 1;"));
+            templates.setAll(withGreeting);
+            templates.save();
+            syncA.sync(1_000);
+            syncB.sync(2_000);
+            assertTrue(new SqlTemplates(second.config()).find("saluto").isPresent());
+
+            templates.setAll(defaults);
+            templates.save();
+            syncA.sync(3_000);
+            var deletion = syncB.sync(4_000).conflicts().getFirst();
+            assertTrue(deletion.remoteDeleted());
+            assertEquals("saluto", deletion.key());
+
+            var restored = new SqlTemplate("saluto", "Prova", text);
+            withGreeting.set(withGreeting.size() - 1, restored);
+            templates.setAll(withGreeting);
+            templates.save();
+            syncA.sync(5_000);
+            assertTrue(syncB.sync(6_000).conflicts().stream()
+                    .noneMatch(conflict -> conflict.kind() == SyncState.Kind.DELETED_ELSEWHERE), text);
+            assertThrows(IOException.class, () -> syncB.resolve(deletion, SyncEngine.Resolution.TAKE_REMOTE), text);
+            assertEquals(restored, new SqlTemplates(second.config()).find("saluto").orElseThrow());
+        }
     }
 
     @Test
@@ -361,7 +615,7 @@ class ProfileSyncTest {
         new FavoriteQueries(a.config()).remove("f-1");
         engine(a, "A").sync(3_000);
         SyncEngine.Report r = engine(b, "B").sync(4_000);
-        new SyncEngine(b, folder, "B", null, ITER).resolve(r.conflicts().getFirst().id(),
+        new SyncEngine(b, folder, "B", null, ITER).resolve(r.conflicts().getFirst(),
                 SyncEngine.Resolution.KEEP_LOCAL);
         engine(a, "A").sync(System.currentTimeMillis() + 1_000);
         assertTrue(new FavoriteQueries(a.config()).byId("f-1").isPresent());
@@ -380,7 +634,7 @@ class ProfileSyncTest {
         SyncEngine.Report r = engine(b, "B").sync(4_000);
         assertEquals(SyncState.Kind.REVIEW, r.conflicts().getFirst().kind());
         assertFalse(Files.readString(b.config().resolve("connections.json")).contains("search_path"));
-        new SyncEngine(b, folder, "B", null, ITER).resolve(r.conflicts().getFirst().id(),
+        new SyncEngine(b, folder, "B", null, ITER).resolve(r.conflicts().getFirst(),
                 SyncEngine.Resolution.TAKE_REMOTE);
         assertTrue(Files.readString(b.config().resolve("connections.json")).contains("search_path"));
     }

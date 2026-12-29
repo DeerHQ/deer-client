@@ -18,6 +18,7 @@ import deer.client.core.Environment;
 import deer.client.core.Secret;
 import deer.client.db.DatabasePlugin;
 import deer.client.db.DriverSource;
+import deer.client.engine.PluginRegistry;
 import deer.client.engine.RouteSecrets;
 import java.io.File;
 import java.util.HashMap;
@@ -78,6 +79,7 @@ final class ConnectionDialog {
     private final CheckBox readOnly = new CheckBox(I18n.t("conn.readOnly"));
     private final CheckBox autoCommit = new CheckBox("Auto-commit");
     private final TextField customUrl = new TextField();
+    private boolean choosingUrlDriver;
     private final TextArea properties = new TextArea();
     private final Label databaseLabel = new Label();
     private final Label hostLabel = new Label(I18n.t("conn.host"));
@@ -156,6 +158,10 @@ final class ConnectionDialog {
         fill();
         Button ok = (Button) dialog.getDialogPane().lookupButton(ButtonType.OK);
         ok.addEventFilter(javafx.event.ActionEvent.ACTION, e -> {
+            if (!chooseDriverForUrl()) {
+                e.consume();
+                return;
+            }
             String problem = validate();
             if (problem != null) {
                 Fx.error(I18n.t("conn.invalid"), problem);
@@ -387,20 +393,33 @@ final class ConnectionDialog {
     /**
      * Se l'URL scritto a mano appartiene a un altro driver, lo propone; se
      * più plugin lo sanno aprire chiede quale ({@link deer.client.app.tools.DriverChooserDialog}).
+     * Restituisce falso se la scelta è ancora aperta o è stata annullata.
      */
-    private void chooseDriverForUrl() {
+    private boolean chooseDriverForUrl() {
+        // La domanda può togliere il fuoco al campo URL e richiamare questo metodo.
+        if (choosingUrlDriver) {
+            return false;
+        }
         String url = customUrl.getText().strip();
         DatabasePlugin current = driver.getValue();
-        // Il driver che manca lo sostituisce solo chi sceglie dall'elenco.
-        if (url.isEmpty() || (driverMissing && current == null) || (current != null && current.acceptsUrl(url))) {
-            return;
+        // Il driver mancante e JDBC generico si cambiano dall'elenco: l'URL può essere quello di un altro plugin.
+        if (url.isEmpty() || (driverMissing && current == null)
+                || (current != null && (PluginRegistry.GENERIC_ID.equals(current.id()) || current.acceptsUrl(url)))
+                || deer.client.core.ClearSecrets.inUrl(url)) {
+            return true;
         }
         java.util.List<DatabasePlugin> candidates = app.plugins().candidatesForUrl(url);
-        if (candidates.isEmpty() || candidates.contains(current)) {
-            return;
+        if (candidates.isEmpty() || (current != null && candidates.contains(current))) {
+            return true;
         }
-        deer.client.app.tools.DriverChooserDialog.choose(app, url, candidates)
-                .ifPresent(p -> driver.getSelectionModel().select(p));
+        choosingUrlDriver = true;
+        try {
+            Optional<DatabasePlugin> chosen = deer.client.app.tools.DriverChooserDialog.choose(app, url, candidates);
+            chosen.ifPresent(p -> driver.getSelectionModel().select(p));
+            return chosen.isPresent();
+        } finally {
+            choosingUrlDriver = false;
+        }
     }
 
     private void adaptSsh() {
@@ -646,7 +665,6 @@ final class ConnectionDialog {
             return;
         }
         boolean file = p.fileBased();
-        // Un motore in un file può avere un server, con l'URL scritto a mano: allora utente e password servono.
         boolean credentials = p.usesCredentials(customUrl.getText());
         host.setDisable(file);
         port.setDisable(file);
@@ -812,6 +830,9 @@ final class ConnectionDialog {
     }
 
     private void test() {
+        if (!chooseDriverForUrl()) {
+            return;
+        }
         String problem = validate();
         if (problem != null) {
             testResult.setText("✗ " + problem);

@@ -21,6 +21,7 @@ import java.util.Locale;
 import java.util.NoSuchElementException;
 import java.util.concurrent.ArrayBlockingQueue;
 import java.util.concurrent.BlockingQueue;
+import java.util.concurrent.CancellationException;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionException;
 import java.util.concurrent.TimeUnit;
@@ -64,13 +65,14 @@ public final class TableCopy {
     }
 
     private final Predicate<DatabaseException> changes;
+    private final Predicate<DatabaseSession> confirmImplicitCommit;
     private final AtomicLong copied = new AtomicLong();
     private final AtomicReference<Statement> reading = new AtomicReference<>();
     private volatile boolean cancelled;
     private volatile boolean created;
     private volatile DatabaseSession targetSession;
 
-    /** Una copia che si ferma se un valore cambierebbe nella tabella creata. */
+    /** Una copia che si ferma se cambierebbe un valore o confermerebbe altre modifiche. */
     public TableCopy() {
         this(problem -> false);
     }
@@ -80,7 +82,17 @@ public final class TableCopy {
      *     l'errore che lo dice, sul thread della sessione di destinazione, che aspetta la risposta
      */
     public TableCopy(Predicate<DatabaseException> changes) {
+        this(changes, target -> false);
+    }
+
+    /**
+     * @param changes se la copia può continuare quando cambierebbe un valore nella tabella creata
+     * @param confirmImplicitCommit se la creazione può confermare le modifiche in sospeso sulla destinazione
+     *     (si chiede dal thread della sessione di destinazione)
+     */
+    public TableCopy(Predicate<DatabaseException> changes, Predicate<DatabaseSession> confirmImplicitCommit) {
         this.changes = changes;
+        this.confirmImplicitCommit = confirmImplicitCommit;
     }
 
     /** Le righe passate fin qui alla destinazione (non ancora confermate). */
@@ -191,11 +203,16 @@ public final class TableCopy {
             return CompletableFuture.failedFuture(new ExplainedDatabaseException(
                     Explanation.of(EngineProblem.COPY_CANCELLED)));
         }
-        return target.execute(createTableSql(from, table, target.plugin()), options)
-                .<Void>thenAccept(r -> created = true).exceptionallyCompose(e -> target.clearFailure()
-                        .handle((x, ignored) -> {
-                            throw new CompletionException(e);
-                        }));
+        return target.execute(createTableSql(from, table, target.plugin()), options,
+                () -> !cancelled && confirmImplicitCommit.test(target) && !cancelled)
+                .thenAccept(r -> created = true).exceptionallyCompose(e -> {
+                    if (e instanceof CancellationException || e.getCause() instanceof CancellationException) {
+                        return CompletableFuture.failedFuture(e);
+                    }
+                    return target.clearFailure().handle((x, ignored) -> {
+                        throw new CompletionException(e);
+                    });
+                });
     }
 
     /**
@@ -228,7 +245,7 @@ public final class TableCopy {
             // In una tabella creata qui i tipi li ha scelti la copia: un valore che cambierebbe si dice.
             // Se la tabella c'era già li ha scelti chi l'ha creata, e valgono le regole del database, tranne per
             // i decimali di un istante: arrotondati ne possono cambiare il giorno.
-            return target.insertBatch(mapping.target(), mapping.targetColumns(), new QueueIterator(queue),
+            return target.insertCopiedBatch(mapping.target(), mapping.targetColumns(), new QueueIterator(queue),
                     batchSize, options, createdFrom == null ? onlyDecimals(changes) : changes).whenComplete((n, e) -> {
                         if (e != null) {
                             cancelled = true;
@@ -302,7 +319,7 @@ public final class TableCopy {
         }
     }
 
-    /** Le righe della coda, per {@link DatabaseSession#insertBatch}. */
+    /** Le righe della coda, per {@link DatabaseSession#insertCopiedBatch}. */
     private final class QueueIterator implements Iterator<List<Object>> {
         private final BlockingQueue<Object> queue;
         private Object next;

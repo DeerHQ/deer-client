@@ -94,6 +94,11 @@ public final class DocumentSaving<T> {
         applied = requests;
     }
 
+    /** Il numero di errori già consegnati, da rileggere dopo un'attesa sul thread dell'interfaccia. */
+    public static long failures(WriteBehind writes) {
+        return writes.documentFailures;
+    }
+
     /**
      * Applica subito gli esiti delle scritture già finite, di tutti i documenti:
      * prima di uscire dall'applicazione, quando il giro dell'interfaccia che li
@@ -137,6 +142,7 @@ public final class DocumentSaving<T> {
             request.done.complete(false);
             return true;
         } catch (java.util.concurrent.CompletionException e) {
+            writes.documentFailures++;
             request.failed.accept(e.getCause());
             request.done.complete(false);
             return false;

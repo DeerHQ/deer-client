@@ -430,7 +430,12 @@ public final class SearchEverywhere {
                 run.run();
             }
         });
-        VBox root = new VBox(8, query, list);
+        Label historyPreview = new Label(I18n.t("everywhere.historyPreview", I18n.t("history.title")));
+        historyPreview.getStyleClass().add("muted");
+        historyPreview.setWrapText(true);
+        historyPreview.setMinHeight(Region.USE_PREF_SIZE);
+        query.setAccessibleHelp(historyPreview.getText());
+        VBox root = new VBox(8, query, list, historyPreview);
         root.getStyleClass().add("search-everywhere");
         VBox.setVgrow(list, Priority.ALWAYS);
         Scene scene = new Scene(root, 640, 440);

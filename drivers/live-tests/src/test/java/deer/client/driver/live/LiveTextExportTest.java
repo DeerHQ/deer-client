@@ -1,6 +1,7 @@
 package deer.client.driver.live;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
@@ -76,6 +77,50 @@ class LiveTextExportTest {
                 + " c ON c.id = o.id AND c.testo IS NOT DISTINCT FROM o.testo AND c.j IS NOT DISTINCT FROM o.j "
                 + "AND c.x::text IS NOT DISTINCT FROM o.x::text").getFirst().getFirst()), how);
         exec(s, "DELETE FROM " + COPY);
+    }
+
+    @Test
+    void leDateZeroEParzialiTornanoUgualiDopoLEsportazione(@TempDir Path dir) throws Exception {
+        LiveEngine engine = LiveEngine.require();
+        assumeTrue(List.of("mysql", "mariadb").contains(engine.id()), "Date parziali di MySQL e MariaDB");
+        String source = "dc_date_zero_origine";
+        String copy = "dc_date_zero_copia";
+        try (DatabaseSession s = engine.open()) {
+            exec(s, "SET SESSION sql_mode=''");
+            exec(s, "CREATE TABLE " + source + " (id INT PRIMARY KEY, d DATE, dt DATETIME(6))");
+            try {
+                exec(s, "CREATE TABLE " + copy + " LIKE " + source);
+                exec(s, "INSERT INTO " + source + " VALUES "
+                        + "(1, '0000-00-00', '0000-00-00 00:00:00'), "
+                        + "(2, '2026-00-15', '2026-00-15 01:02:03.123456'), "
+                        + "(3, '2026-03-29', '2026-03-29 01:02:03.123456'), "
+                        + "(4, NULL, NULL), "
+                        + "(5, '2026-03-00', '2026-03-00 01:02:03.123456')");
+                String selectText = "SELECT CAST(d AS CHAR), CAST(dt AS CHAR) FROM ";
+                String order = " ORDER BY id";
+                List<List<Object>> stored = LiveEngine.rows(s, selectText + source + order);
+                List<List<Object>> shown = LiveEngine.rows(s, "SELECT d, dt FROM " + source + order);
+                assertEquals("0000-00-00", shown.getFirst().get(0));
+                assertTrue(assertInstanceOf(String.class, shown.getFirst().get(1)).startsWith("0000-00-00 00:00:00"));
+                assertEquals(stored.get(1), shown.get(1));
+                String ordinary = assertInstanceOf(String.class, shown.get(2).get(1));
+                assertEquals(stored.get(2), List.of(shown.get(2).get(0), ordinary.replace('T', ' ')));
+                assertEquals(stored.subList(3, stored.size()), shown.subList(3, shown.size()));
+
+                Path sql = dir.resolve("date.sql");
+                DatabasePlugin p = s.plugin();
+                export(s, "SELECT * FROM " + source + order, ExportFormat.SQL_INSERT, sql,
+                        ExportOptions.defaults().withTableName(copy).withBom(false).withBatchSize(100)
+                                .withQuoteIdentifier(p::quoteIdentifier).withStringLiteral(p::textLiteral));
+                for (var statement : new SqlScriptSplitter(p.flavor()).split(Files.readString(sql))) {
+                    exec(s, statement.text());
+                }
+                assertEquals(stored, LiveEngine.rows(s, selectText + copy + order));
+            } finally {
+                LiveEngine.attempt(s, "DROP TABLE " + copy);
+                LiveEngine.attempt(s, "DROP TABLE " + source);
+            }
+        }
     }
 
     @Test

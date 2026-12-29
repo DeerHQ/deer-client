@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import deer.client.sql.SqlFlavor;
 import deer.client.sql.SqlLexer;
+import deer.client.sql.SqlScriptSplitter;
 import deer.client.sql.Token;
 import deer.client.sql.TokenType;
 import java.util.List;
@@ -390,6 +391,25 @@ class SqlFormatterTest {
     void leStringheSuDueRigheRestanoSuDueRighe() {
         assertEquals("SELECT\n  'uno'\n    'due',\n  3",
                 formatter.format("select 'uno'\n'due', 3", SqlFlavor.POSTGRESQL));
+    }
+
+    @Test
+    void unaColonnaGoNonDiventaUnSeparatoreDiLotti() {
+        SqlScriptSplitter splitter = new SqlScriptSplitter(SqlFlavor.SQLSERVER);
+        for (FormatOptions options : List.of(FormatOptions.DEFAULT,
+                new FormatOptions(4, FormatOptions.Case.UPPER, FormatOptions.Case.KEEP, 120, false, true, true, false),
+                new FormatOptions(4, FormatOptions.Case.UPPER, FormatOptions.Case.KEEP, 12, false, false, true, true))) {
+            for (String sql : List.of("SELECT go FROM (SELECT 42 AS [go]) AS t;", "SELECT a, go FROM t WHERE go = 1 AND go > 2",
+                    "SELECT a, go, b FROM t ORDER BY go, a", "SELECT a, -- nota\ngo FROM t", "SELECT go -- nota\nFROM t",
+                    "SELECT 1 AS colonna_lunga, 2 AS go", "SELECT t.go, go.a FROM t JOIN go ON go.id = t.id")) {
+                assertEquals(1, splitter.split(sql).size(), sql);
+                String once = new SqlFormatter(options).format(sql, SqlFlavor.SQLSERVER);
+                assertEquals(1, splitter.split(once).size(), once);
+                assertEquals(once, new SqlFormatter(options).format(once, SqlFlavor.SQLSERVER));
+            }
+        }
+        assertEquals("SELECT\n    a,\n    go,\n    b\nFROM\n    t",
+                new SqlFormatter().format("select a, go, b from t", SqlFlavor.SQLSERVER));
     }
 
     @Test

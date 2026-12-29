@@ -16,9 +16,9 @@ public sealed interface ExecutionResult {
     List<String> warnings();
 
     /**
-     * Gli altri risultati della stessa istruzione, nell'ordine in cui il server li ha dati: un lotto di
-     * SQL Server con un {@code DECLARE} contiene più istruzioni. Di solito non ce ne sono. Nessuno ha un
-     * cursore: con {@link Rows#hasMore()} vero le righe di troppo non si possono più chiedere.
+     * Gli altri risultati della stessa istruzione, nell'ordine in cui il server li ha dati. Un lotto o una
+     * chiamata a una procedura può restituirne più di uno. I risultati aggiuntivi hanno la prima pagina:
+     * con {@link Rows#hasMore()} vero le righe successive non si possono più chiedere.
      */
     default List<ExecutionResult> following() {
         return List.of();

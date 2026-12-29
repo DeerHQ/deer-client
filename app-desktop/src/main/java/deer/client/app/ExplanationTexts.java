@@ -5,6 +5,7 @@ import deer.client.db.DbText;
 import deer.client.db.MetaKind;
 import deer.client.db.MetaNode;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 
 /**
@@ -21,8 +22,10 @@ public final class ExplanationTexts {
     public static String text(Explanation explanation) {
         String key = "reason." + explanation.key();
         String pattern = I18n.t(key);
-        return Explanation.fill(pattern.equals(key) ? explanation.code().italian() : pattern, explanation.args()
-                .stream().map(a -> a instanceof Explanation nested ? text(nested) : (String) a).toList());
+        List<String> args = explanation.args().stream()
+                .map(a -> a instanceof Explanation nested ? text(nested) : (String) a).toList();
+        return Explanation.fill(pattern.equals(key) ? explanation.code().italian()
+                : I18n.counted(pattern, args.toArray()), args);
     }
 
     /** Testi per nome, come le descrizioni delle funzioni SQL, nella lingua dell'interfaccia. */

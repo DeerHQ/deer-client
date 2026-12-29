@@ -12,6 +12,8 @@ import deer.client.app.save.FileTurns;
 import deer.client.app.shell.Keymap;
 import deer.client.app.shell.ShellPrefs;
 import deer.client.app.shell.ShellSettings;
+import deer.client.app.sqleditor.ExecutionPreferences;
+import deer.client.app.sqleditor.WritingPreferences;
 import deer.client.connections.ConnectionStore;
 import deer.client.core.ConnectionProfile;
 import deer.client.core.JsonFileStore;
@@ -68,6 +70,8 @@ public final class ProfileReload {
         }
         if (changed.contains(ProfileCategory.PREFERENCES)) {
             parts.add(preferences(app));
+            parts.add(execution(app));
+            parts.add(writing(app));
         }
         if (changed.contains(ProfileCategory.KEYMAP) || changed.contains(ProfileCategory.TOOLBAR)) {
             parts.add(shell(app));
@@ -116,8 +120,59 @@ public final class ProfileReload {
     private static CompletableFuture<Void> preferences(AppContext app) {
         Settings before = app.settings();
         Path file = app.platform().directories().config().resolve("settings.json");
-        return part(app, file, () -> new JsonFileStore<>(file, Settings.class).read(),
+        return part(app, file, () -> Settings.read(file),
                 read -> read.ifPresent(s -> app.updateSettings(merged(before, app.settings(), s.normalized()))));
+    }
+
+    /** Le preferenze di «Esecuzione». */
+    private static CompletableFuture<Void> execution(AppContext app) {
+        Path config = app.platform().directories().config();
+        ExecutionPreferences before = ExecutionPreferences.load(config);
+        Path file = ExecutionPreferences.file(config);
+        return part(app, file, () -> ExecutionPreferences.read(config), read -> {
+            ExecutionPreferences now = ExecutionPreferences.load(config);
+            if (now.equals(before)) {
+                ExecutionPreferences.use(read);
+            } else {
+                logged(file, ExecutionPreferences.save(app.writes(), config, merged(before, now, read)));
+            }
+        });
+    }
+
+    /** Le preferenze di «Scrittura». */
+    private static CompletableFuture<Void> writing(AppContext app) {
+        Path config = app.platform().directories().config();
+        WritingPreferences before = WritingPreferences.load(config);
+        Path file = WritingPreferences.file(config);
+        return part(app, file, () -> WritingPreferences.read(config), read -> {
+            WritingPreferences now = WritingPreferences.load(config);
+            if (now.equals(before)) {
+                WritingPreferences.use(read);
+            } else {
+                logged(file, WritingPreferences.save(app.writes(), config, merged(before, now, read)));
+            }
+        });
+    }
+
+    static ExecutionPreferences merged(ExecutionPreferences before, ExecutionPreferences now,
+            ExecutionPreferences read) {
+        return new ExecutionPreferences(
+                ThreeWay.pick(before.affectedRowsWarning(), now.affectedRowsWarning(), read.affectedRowsWarning()),
+                ThreeWay.pick(before.tableRowsWarning(), now.tableRowsWarning(), read.tableRowsWarning()),
+                ThreeWay.pick(before.selectLimit(), now.selectLimit(), read.selectLimit()),
+                ThreeWay.pick(before.longQuerySeconds(), now.longQuerySeconds(), read.longQuerySeconds()),
+                ThreeWay.pick(before.desktopNotifications(), now.desktopNotifications(),
+                        read.desktopNotifications()));
+    }
+
+    static WritingPreferences merged(WritingPreferences before, WritingPreferences now, WritingPreferences read) {
+        return new WritingPreferences(ThreeWay.pick(before.analysis(), now.analysis(), read.analysis()),
+                ThreeWay.pick(before.lint(), now.lint(), read.lint()),
+                ThreeWay.pick(before.disabledRules(), now.disabledRules(), read.disabledRules()),
+                ThreeWay.pick(before.acceptKeys(), now.acceptKeys(), read.acceptKeys()),
+                ThreeWay.pick(before.vim(), now.vim(), read.vim()),
+                ThreeWay.pick(before.codeLens(), now.codeLens(), read.codeLens()),
+                ThreeWay.pick(before.tabLayout(), now.tabLayout(), read.tabLayout()));
     }
 
     private static CompletableFuture<Void> shell(AppContext app) {

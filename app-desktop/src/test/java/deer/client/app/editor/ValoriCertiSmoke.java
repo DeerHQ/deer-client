@@ -4,6 +4,7 @@ import deer.client.app.AppContext;
 import deer.client.app.I18n;
 import deer.client.app.grid.ValueEditors;
 import deer.client.app.objects.ObjectEditorTab;
+import deer.client.app.widgets.RecordView;
 import deer.client.core.ConnectionProfile;
 import deer.client.db.ExecutionResult;
 import deer.client.db.MetaKind;
@@ -33,6 +34,11 @@ import javafx.scene.control.ButtonType;
 import javafx.scene.control.ComboBox;
 import javafx.scene.control.DialogPane;
 import javafx.scene.control.TabPane;
+import javafx.scene.control.TableRow;
+import javafx.scene.control.TextArea;
+import javafx.scene.control.ToggleButton;
+import javafx.scene.input.MouseButton;
+import javafx.scene.input.MouseEvent;
 import javafx.stage.Stage;
 import javafx.stage.Window;
 import javafx.util.Duration;
@@ -74,6 +80,7 @@ public final class ValoriCertiSmoke {
     }
 
     public void run() {
+        DuplicaJsonSmoke.run(failures);
         dialogs.setCycleCount(Animation.INDEFINITE);
         dialogs.play();
         if (postgres) {
@@ -118,7 +125,8 @@ public final class ValoriCertiSmoke {
             Map<String, Object> third = ((RowChange.Insert) changes.get(2)).values();
             check(first.containsKey("nota") && first.get("nota") == null, "il NULL della riga copiata non si scrive");
             check(DataEditor.isDefault(first.get("id")), "la chiave della copia non è DEFAULT: " + first.get("id"));
-            check("[DEFAULT]".equals(second.get("codigo")) && "[NULL]".equals(second.get("nota")),
+            check("[DEFAULT]".equals(text(second, "codigo")) && "[NULL]".equals(text(second, "nota"))
+                            && !DataEditor.isDefault(second.get("codigo")),
                     "i testi [DEFAULT] e [NULL] non restano testo: " + second);
             check(String.valueOf(third.get("nota")).length() == LONG_TEXT, "il testo lungo è copiato in parte");
             button("✓ " + I18n.t("data.save")).fire();
@@ -130,6 +138,11 @@ public final class ValoriCertiSmoke {
                                 choices();
                             }), "salvataggio delle copie");
         }, "copie delle righe");
+    }
+
+    /** Il testo di una cella copiata, che tiene il valore letto. */
+    private static String text(Map<String, Object> copy, String column) {
+        return String.valueOf(copy.get(column));
     }
 
     /** Un elenco che ha fra i valori i testi {@code [NULL]} e {@code [DEFAULT]}. */
@@ -189,15 +202,42 @@ public final class ValoriCertiSmoke {
             waitFor(view::hasChanges, () -> {
                 Map<String, Object> copy = ((RowChange.Insert) view.pendingChanges().getFirst()).values();
                 check(DataEditor.isDefault(copy.get("nota")) && DataEditor.isDefault(copy.get("datos"))
-                        && "tercero".equals(copy.get("codigo")), "copia di valori non letti: " + copy);
+                        && "tercero".equals(text(copy, "codigo")), "copia di valori non letti: " + copy);
                 view.clearChanges();
                 if (postgres) {
                     special();
                 } else {
-                    end();
+                    recordField();
                 }
             }, "copia dopo il sì");
         }), "domanda per un valore non letto");
+    }
+
+    private void recordField() {
+        view.selectCell(0, column("codigo"));
+        view.lookupAll(".toggle-button").stream().filter(n -> n instanceof ToggleButton t
+                && I18n.t("results.record").equals(t.getText())).map(ToggleButton.class::cast).findFirst()
+                .orElseThrow().fire();
+        int note = column("nota");
+        waitFor(() -> recordFieldRow(note).isPresent(), () -> {
+            recordFieldRow(note).orElseThrow().fireEvent(new MouseEvent(MouseEvent.MOUSE_CLICKED, 0, 0, 0, 0,
+                    MouseButton.PRIMARY, 2, false, false, false, false, false, false, false, false, false, false, null));
+            var area = (TextArea) view.lookup(".value-viewer").lookup(".text-area");
+            check("[NULL]".equals(area.getText()), "il pannello non mostra la nota del record");
+            area.setText("Torino");
+            button(I18n.t("widgets.value.apply")).fire();
+            button("✓ " + I18n.t("data.save")).fire();
+            waitFor(() -> !view.hasChanges() && view.isEditable(), () ->
+                    sql("SELECT codigo, nota FROM depositos WHERE id = 1", r -> {
+                        check(r.equals(List.of(List.of("primero", "Torino"))), "campo del record salvato: " + r);
+                        end();
+                    }), "salvataggio del campo del record");
+        }, "campo nota nella vista Record");
+    }
+
+    private Optional<Node> recordFieldRow(int column) {
+        return view.lookupAll(".record-view .table-row-cell").stream().filter(n -> n instanceof TableRow<?> row
+                && row.getItem() instanceof RecordView.Field f && f.index() == column).findFirst();
     }
 
     /** Un enum e un array veri di PostgreSQL che hanno {@code [NULL]} fra i valori. */

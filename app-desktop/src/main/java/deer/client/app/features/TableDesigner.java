@@ -14,6 +14,7 @@ import deer.client.db.TableInfo;
 import java.util.ArrayList;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.CompletableFuture;
 import java.util.function.Consumer;
@@ -199,8 +200,7 @@ public final class TableDesigner extends BorderPane {
      * l'utente ha scritto e il database non ha ancora resta nella finestra.
      *
      * @param now la struttura che c'è adesso
-     * @param done ciò che lo script riuscito chiedeva: se la finestra è ancora così non resta niente da fare;
-     *     {@code null} se lo script si è fermato a metà
+     * @param done ciò che lo script riuscito chiedeva: se la finestra è ancora così non resta niente da fare
      */
     void follow(TableSpec now, TableSpec done) {
         TableSpec wanted = currentSpec();
@@ -209,6 +209,23 @@ public final class TableDesigner extends BorderPane {
         if (!wanted.equals(done)) {
             fill(TableDiff.remaining(before, wanted, now));
         }
+    }
+
+    /** Dove sono arrivate le colonne con uno script fermato a metà; {@code null} se non si sa. */
+    TableDiff.Progress progress(TableSpec before, TableSpec wanted, TableSpec now, int executed) {
+        return before == null ? null : TableDiff.progress(before, wanted, now, executed, dialect);
+    }
+
+    /**
+     * Lo script si è fermato a metà: la tabella nel database ora è questa, e nella finestra resta ciò che manca.
+     *
+     * @param progress vedi {@link #progress}
+     */
+    void resume(TableSpec now, TableDiff.Progress progress) {
+        TableSpec wanted = currentSpec();
+        TableSpec before = original;
+        start(now);
+        fill(TableDiff.remaining(before, wanted, now, progress));
     }
 
     /** Come {@link #follow(TableSpec, TableSpec)}, se l'utente non ha scritto niente dall'ultima volta. */
@@ -270,7 +287,8 @@ public final class TableDesigner extends BorderPane {
         List<ColumnSpec> cols = columns.stream().map(ColumnRow::toSpec).toList();
         List<IndexSpec> idx = indexes.stream().map(IndexRow::toSpec).toList();
         List<ForeignKeySpec> fks = foreignKeys.stream().map(ForeignKeyRow::toSpec).toList();
-        return new TableSpec(target.withName(nameField.getText().strip()), cols, idx, fks, commentField.getText());
+        return new TableSpec(target.withName(nameField.getText().strip()), cols, idx, fks, commentField.getText(),
+                original == null ? "" : original.primaryKeyName());
     }
 
     /** I problemi che impediscono di generare il DDL; vuota se non ce ne sono. */
@@ -631,8 +649,9 @@ public final class TableDesigner extends BorderPane {
         for (IndexRow r : indexes) {
             r.rename(from, to);
         }
+        TableRef owner = original == null ? target.withName(nameField.getText().strip()) : target;
         for (ForeignKeyRow r : foreignKeys) {
-            r.columns.set(replaceName(r.columns.get(), from, to));
+            r.rename(from, to, owner);
         }
     }
 
@@ -844,11 +863,14 @@ public final class TableDesigner extends BorderPane {
         final StringProperty refColumns = new SimpleStringProperty();
         final StringProperty onUpdate = new SimpleStringProperty();
         final StringProperty onDelete = new SimpleStringProperty();
+        /** La chiave com'è stata letta: ciò che nella riga non è cambiato si prende da qui, non dal testo. */
+        private ForeignKeySpec original;
 
         ForeignKeyRow(ForeignKeySpec fk) {
+            original = fk;
             name.set(fk.name());
             columns.set(String.join(", ", fk.columns()));
-            refTable.set(fk.refSchema() == null ? fk.refTable() : fk.refSchema() + "." + fk.refTable());
+            refTable.set(shownTable(fk));
             refColumns.set(String.join(", ", fk.refColumns()));
             onUpdate.set(fk.onUpdate());
             onDelete.set(fk.onDelete());
@@ -858,13 +880,64 @@ public final class TableDesigner extends BorderPane {
             return new Observable[] {name, columns, refTable, refColumns, onUpdate, onDelete};
         }
 
+        /** Una colonna della tabella ha un altro nome: la chiave resta quella. */
+        void rename(String from, String to, TableRef owner) {
+            boolean same = String.join(", ", original.columns()).equals(columns.get());
+            boolean sameRef = String.join(", ", original.refColumns()).equals(refColumns.get());
+            boolean self = toSpec().references(owner);
+            original = original.renameColumns(Map.of(from, to), self);
+            columns.set(same ? String.join(", ", original.columns()) : replaceName(columns.get(), from, to));
+            if (self) {
+                refColumns.set(sameRef ? String.join(", ", original.refColumns())
+                        : replaceName(refColumns.get(), from, to));
+            }
+        }
+
         ForeignKeySpec toSpec() {
-            String ref = refTable.get() == null ? "" : refTable.get().strip();
-            int dot = ref.lastIndexOf('.');
-            String schema = dot > 0 ? ref.substring(0, dot) : null;
-            String table = dot > 0 ? ref.substring(dot + 1) : ref;
-            return new ForeignKeySpec(name.get(), TableValidation.splitList(columns.get()), schema, table,
-                    TableValidation.splitList(refColumns.get()), onUpdate.get(), onDelete.get());
+            String schema = original.refSchema();
+            String table = original.refTable();
+            if (!shownTable(original).equals(refTable.get())) {
+                String ref = refTable.get() == null ? "" : refTable.get().strip();
+                int dot = lastDot(ref);
+                schema = dot > 0 ? unquoted(ref.substring(0, dot)) : null;
+                table = unquoted(ref.substring(dot > 0 ? dot + 1 : 0));
+            }
+            return new ForeignKeySpec(name.get(), names(original.columns(), columns.get()), schema, table,
+                    names(original.refColumns(), refColumns.get()), onUpdate.get(), onDelete.get());
+        }
+
+        /** I nomi di un elenco; se il testo è ancora quello mostrato, gli originali, che possono avere virgole. */
+        private static List<String> names(List<String> original, String shown) {
+            return String.join(", ", original).equals(shown) ? original : TableValidation.splitList(shown);
+        }
+
+        /** Schema e tabella uniti da un punto; un nome che ha dentro un punto sta tra virgolette. */
+        private static String shownTable(ForeignKeySpec fk) {
+            return fk.refSchema() == null ? shownName(fk.refTable())
+                    : shownName(fk.refSchema()) + "." + shownName(fk.refTable());
+        }
+
+        private static String shownName(String name) {
+            return name.contains(".") || name.startsWith("\"") ? '"' + name.replace("\"", "\"\"") + '"' : name;
+        }
+
+        /** Il punto tra schema e tabella: l'ultimo fuori dalle virgolette, -1 se non c'è. */
+        private static int lastDot(String ref) {
+            int last = -1;
+            boolean quoted = false;
+            for (int i = 0; i < ref.length(); i++) {
+                if (ref.charAt(i) == '"') {
+                    quoted = !quoted;
+                } else if (ref.charAt(i) == '.' && !quoted) {
+                    last = i;
+                }
+            }
+            return last;
+        }
+
+        private static String unquoted(String name) {
+            return name.length() > 1 && name.startsWith("\"") && name.endsWith("\"")
+                    ? name.substring(1, name.length() - 1).replace("\"\"", "\"") : name;
         }
     }
 }

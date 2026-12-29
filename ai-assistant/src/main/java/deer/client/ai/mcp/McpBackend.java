@@ -57,12 +57,11 @@ public interface McpBackend {
     /** La struttura di una tabella: colonne, tipi, nullabilità e chiavi, come testo. */
     CompletableFuture<String> describeTable(String connection, String schema, String table);
 
-    /**
-     * Chiede all'utente, nell'applicazione, se la query può partire.
-     *
-     * @return vero se l'utente la consente
-     */
-    CompletableFuture<Boolean> confirm(String connection, String sql);
+    /** Esito della conferma. {@code BUSY} indica che un altro dialogo aspetta una risposta. */
+    enum Confirmation { ALLOWED, DENIED, BUSY }
+
+    /** Chiede all'utente, nell'applicazione, se la query può partire. */
+    CompletableFuture<Confirmation> confirm(String connection, String sql);
 
     /** Esegue la lettura, già controllata e consentita, su una connessione in sola lettura. */
     CompletableFuture<Rows> query(String connection, String sql, int maxRows);

@@ -168,6 +168,17 @@ final class ConnectionHealth {
     }
 
     /**
+     * Come {@link #isLost}, ma prova la connessione solo se l'errore parla di lei: è di connessione, il server
+     * dice che sta chiudendo ({@code 57P}, PostgreSQL), o la connessione risulta chiusa. Un errore di sintassi
+     * non costa un viaggio in più.
+     */
+    static boolean seemsLost(SQLException error, Connection connection) {
+        String state = error.getSQLState();
+        return (isConnectionError(error) || state != null && state.startsWith("57P") || isClosed(connection))
+                && !isAlive(connection, VALIDATION_TIMEOUT);
+    }
+
+    /**
      * Interrompe una connessione che un altro thread sta usando, senza
      * aspettare più di {@link #CLOSE_TIMEOUT}: prima con
      * {@link Connection#abort}, fatto per questo; se il driver non lo sa fare

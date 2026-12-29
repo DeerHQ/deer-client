@@ -37,9 +37,9 @@ class CartelleDelNavigatorTest {
 
         var plugin = PluginRegistry.load().byId("postgresql").orElseThrow();
         var path = NavigatorPane.revealPath(plugin, part);
-        assertTrue(path.getFirst().test(new MetaNode(MetaKind.SCHEMA, "vendita", null, "vendita", null, null, "",
+        assertTrue(path.getFirst().matches().test(new MetaNode(MetaKind.SCHEMA, "vendita", null, "vendita", null, null, "",
                 false)));
-        assertTrue(path.getLast().test(part));
-        assertFalse(path.getLast().test(local));
+        assertTrue(path.getLast().matches().test(part));
+        assertFalse(path.getLast().matches().test(local));
     }
 }

@@ -121,7 +121,7 @@ final class DataLinks {
 
     /** La tabella con le sue chiavi virtuali. */
     TableInfo merged() {
-        return info == null ? null : VirtualKeyStore.withVirtualKeys(info, keys());
+        return info == null ? null : VirtualKeyStore.withVirtualKeys(info, keys(), plugin.namesDifferByCase());
     }
 
     /** Collega navigazione, riferimenti, dizionari e tipi speciali alla tabella letta dal catalogo. */
@@ -170,7 +170,7 @@ final class DataLinks {
     /** I riferimenti in entrata: quelli del catalogo e le chiavi virtuali che puntano qui. */
     List<Reference> incoming() {
         List<ReferenceDef> all = VirtualKeyStore.withVirtualReferences(catalogIncoming == null ? List.of()
-                : catalogIncoming, node.schema(), node.name(), keys());
+                : catalogIncoming, node.schema(), node.name(), keys(), plugin.namesDifferByCase());
         List<Reference> out = new ArrayList<>();
         for (ReferenceDef r : all) {
             ForeignKeyDef fk = r.key();
@@ -337,7 +337,8 @@ final class DataLinks {
         Fx.on(metadata().thenCompose(md -> md.schemaModel(node.catalog(), node.schema()))
                 .thenCompose(tables -> storeLoading.thenApply(read -> Map.entry(tables, read))), both -> {
                     openingKeys = false;
-                    VirtualKeyDialog.show(app.writes(), both.getValue(), profile.id(), info, both.getKey(), column);
+                    VirtualKeyDialog.show(app.writes(), both.getValue(), profile.id(), info, both.getKey(),
+                            column, plugin.namesDifferByCase());
                 }, e -> {
                     openingKeys = false;
                     Fx.error(I18n.t("grid.vkey.title"), e);

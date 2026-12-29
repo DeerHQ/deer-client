@@ -50,14 +50,14 @@ public final class Lineage {
         try {
             var metadata = session.metadata();
             return metadata.schemaModel(catalog, schema).thenCompose(tables -> metadata
-                    .search("*", ImpactAnalysis.SOURCE_KINDS, ImpactAnalysis.MAX_SOURCES)
+                    .search("*", ImpactAnalysis.SOURCE_KINDS, 0)
                     .thenCompose(objects -> metadata.read((connection, plugin) -> {
                         List<Text> texts = new ArrayList<>();
                         List<TableInfo> known = new ArrayList<>(tables);
-                        for (MetaNode node : objects) {
-                            if (schema != null && node.schema() != null && !node.schema().equalsIgnoreCase(schema)) {
-                                continue;
-                            }
+                        List<MetaNode> here = objects.stream().filter(n -> schema == null || n.schema() == null
+                                || n.schema().equalsIgnoreCase(schema)).toList();
+                        List<MetaNode> read = here.subList(0, Math.min(here.size(), ImpactAnalysis.MAX_SOURCES));
+                        for (MetaNode node : read) {
                             boolean view = node.kind() == MetaKind.VIEW || node.kind() == MetaKind.MATERIALIZED_VIEW;
                             if (view && known.stream().noneMatch(t -> t.table().name().equalsIgnoreCase(node.name()))) {
                                 // Il modello dello schema ha le sole tabelle: le colonne delle viste servono
@@ -79,7 +79,7 @@ public final class Lineage {
                         }
                         ImpactAnalysis.scriptTexts(scriptsFolder).forEach((file, text) -> texts.add(
                                 new Text(file, "SQL", false, text)));
-                        return build(plugin.flavor(), schema, known, texts);
+                        return build(plugin.flavor(), schema, known, texts).skipping(here.size() - read.size());
                     })));
         } catch (DatabaseException e) {
             return CompletableFuture.failedFuture(e);
@@ -122,12 +122,15 @@ public final class Lineage {
     private static final class Names {
         private final String schema;
         private final Map<String, TableInfo> byName = new HashMap<>();
+        /** I nomi che il catalogo non ha, come sono scritti la prima volta: maiuscole diverse sono lo stesso nome. */
+        private final Map<String, String> others = new HashMap<>();
         private final List<ColumnKey> known = new ArrayList<>();
 
         Names(String schema, List<TableInfo> tables) {
             this.schema = schema == null ? "" : schema;
             for (TableInfo t : tables) {
-                byName.putIfAbsent(t.table().name().toLowerCase(Locale.ROOT), t);
+                byName.put(t.table().name(), t);
+                byName.putIfAbsent("\u0000" + t.table().name().toLowerCase(Locale.ROOT), t);
                 for (ColumnDef c : t.columns()) {
                     known.add(new ColumnKey("", t.table().name(), c.name()));
                 }
@@ -143,20 +146,32 @@ public final class Lineage {
         }
 
         List<String> columns(String s, String object) {
-            TableInfo t = local(s) ? byName.get(object.toLowerCase(Locale.ROOT)) : null;
+            TableInfo t = local(s) ? table(object) : null;
             return t == null ? List.of() : t.columns().stream().map(ColumnDef::name).toList();
         }
 
+        /** La tabella scritta proprio così, altrimenti la prima che ha quel nome senza badare alle maiuscole. */
+        private TableInfo table(String object) {
+            TableInfo exact = byName.get(object);
+            return exact != null ? exact : byName.get("\u0000" + object.toLowerCase(Locale.ROOT));
+        }
+
+        private String first(String where, String name) {
+            return others.computeIfAbsent((where + "\u0000" + name).toLowerCase(Locale.ROOT), k -> name);
+        }
+
         ColumnKey key(ColumnLineage.Column c) {
-            if (!local(c.schema())) {
-                return new ColumnKey(c.schema(), c.object(), c.column());
-            }
-            TableInfo t = byName.get(c.object().toLowerCase(Locale.ROOT));
+            String place = local(c.schema()) ? "" : first("", c.schema());
+            TableInfo t = place.isEmpty() ? table(c.object()) : null;
             if (t == null) {
-                return new ColumnKey("", c.object(), c.column());
+                String object = first(place + "\u0000", c.object());
+                return new ColumnKey(place, object, c.wholeObject() ? ""
+                        : first(place + "\u0000" + object + "\u0000", c.column()));
             }
-            String column = t.columns().stream().map(ColumnDef::name).filter(n -> n.equalsIgnoreCase(c.column()))
-                    .findFirst().orElse(c.column());
+            List<String> columns = t.columns().stream().map(ColumnDef::name).toList();
+            String column = columns.contains(c.column()) || c.wholeObject() ? c.column() : columns.stream()
+                    .filter(n -> n.equalsIgnoreCase(c.column())).findFirst().orElseGet(() -> first("\u0000"
+                            + t.table().name() + "\u0000", c.column()));
             return new ColumnKey("", t.table().name(), column);
         }
     }

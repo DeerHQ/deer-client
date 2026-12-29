@@ -2,6 +2,7 @@ package deer.client.app.editor;
 
 import deer.client.app.sqleditor.MultiEdit;
 import deer.client.app.sqleditor.MultiEdit.Range;
+import deer.client.app.widgets.UndoCarets;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
@@ -33,6 +34,8 @@ final class MultiCaret {
 
     private final CodeArea code;
     private final IntConsumer onCount;
+    /** Annulla e Ripeti rimettono anche i cursori. */
+    private final UndoCarets undo;
     /** I cursori in più, oltre a quello principale dell'editor. */
     private final List<Range> extras = new ArrayList<>();
     private final List<CaretNode> caretNodes = new ArrayList<>();
@@ -53,6 +56,7 @@ final class MultiCaret {
     MultiCaret(CodeArea code, IntConsumer onCount) {
         this.code = code;
         this.onCount = onCount;
+        this.undo = new UndoCarets(code);
         code.addEventFilter(KeyEvent.KEY_PRESSED, this::keyPressed);
         code.addEventFilter(KeyEvent.KEY_TYPED, this::keyTyped);
         code.addEventFilter(MouseEvent.MOUSE_PRESSED, this::mousePressed);
@@ -75,11 +79,9 @@ final class MultiCaret {
         return !extras.isEmpty();
     }
 
-    /** @return tutti i cursori, con il principale per ultimo */
+    /** @return tutti i cursori, con il principale per ultimo; quelli dentro la sua selezione sono lui */
     List<Range> ranges() {
-        List<Range> all = new ArrayList<>(extras);
-        all.add(new Range(code.getAnchor(), code.getCaretPosition()));
-        return all;
+        return MultiEdit.distinct(extras, new Range(code.getAnchor(), code.getCaretPosition()));
     }
 
     /**
@@ -154,10 +156,14 @@ final class MultiCaret {
         if (extras.isEmpty()) {
             return;
         }
+        KeyCode k = e.getCode();
         if (e.isShortcutDown() || e.isAltDown()) {
+            // Anche con Ctrl le frecce muovono un cursore solo, e «Seleziona tutto» non ne lascia altri.
+            if (k.isNavigationKey() || k == KeyCode.A && e.isShortcutDown()) {
+                clear();
+            }
             return;
         }
-        KeyCode k = e.getCode();
         switch (k) {
             case ESCAPE -> {
                 clear();
@@ -201,20 +207,26 @@ final class MultiCaret {
         }
         applying = true;
         try {
-            MultiChangeBuilder<Collection<String>, String, Collection<String>> b = code.createMultiChange(
-                    r.changes().size());
-            for (MultiEdit.Change c : r.changes()) {
-                b.replaceText(c.start(), c.end(), c.text());
-            }
-            b.commit();
-            List<Range> after = r.ranges();
-            extras.clear();
-            extras.addAll(after.subList(0, after.size() - 1));
-            Range main = after.getLast();
-            code.selectRange(main.anchor(), main.caret());
+            undo.edit(() -> {
+                MultiChangeBuilder<Collection<String>, String, Collection<String>> b = code.createMultiChange(
+                        r.changes().size());
+                for (MultiEdit.Change c : r.changes()) {
+                    b.replaceText(c.start(), c.end(), c.text());
+                }
+                b.commit();
+            }, () -> show(all), () -> show(r.ranges()));
+            show(r.ranges());
         } finally {
             applying = false;
         }
+    }
+
+    /** Mette questi cursori, con il principale per ultimo. */
+    private void show(List<Range> all) {
+        extras.clear();
+        extras.addAll(all.subList(0, all.size() - 1));
+        Range main = all.getLast();
+        code.selectRange(main.anchor(), main.caret());
         redraw();
     }
 

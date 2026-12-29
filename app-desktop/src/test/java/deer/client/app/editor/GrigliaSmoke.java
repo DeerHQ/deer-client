@@ -186,6 +186,7 @@ public final class GrigliaSmoke {
         view.features().setQuickColumn(-1);
         view.quickFilterField().setText("");
         check(view.shown().size() == 3, "il filtro rapido vuoto non mostra tutto");
+        FiltriSuModificheSmoke.run(failures);
         references();
     }
 
@@ -251,6 +252,17 @@ public final class GrigliaSmoke {
     private void bulk() {
         var features = view.features();
         int citta = column("citta");
+        view.selectCell(0, citta);
+        view.grid().getSelectionModel().select(1, view.gridColumn(citta));
+        view.grid().getSelectionModel().select(2, view.gridColumn(citta));
+        // Una riga che la modifica porta fuori dal filtro sparisce, anche da quelle da esportare.
+        view.quickFilterField().setText("Lon");
+        view.selectCell(0, citta);
+        features.bulkEdit(BulkEdit.set("Parigi"));
+        check(view.shown().isEmpty() && view.snapshotRows().size() == 0,
+                "dopo la modifica in blocco resta una città esclusa dal filtro");
+        check(features.undo() && view.shown().size() == 1, "Annulla non riporta la riga esclusa dal filtro");
+        view.quickFilterField().clear();
         view.selectCell(0, citta);
         view.grid().getSelectionModel().select(1, view.gridColumn(citta));
         view.grid().getSelectionModel().select(2, view.gridColumn(citta));
@@ -1628,7 +1640,7 @@ public final class GrigliaSmoke {
         view.setOnServerSort(null);
         view.show(rows(pageColumns()), () -> { });
         view.enableEditing(new ResultsView.Editing(java.util.Set.of(0, 1), java.util.Set.of(), List.of(),
-                () -> { }, () -> { }));
+                () -> java.util.concurrent.CompletableFuture.completedFuture(false), () -> { }));
         view.grid().layout();
         view.selectCell(0, 1);
         doubleClick(0, 1);
@@ -1702,7 +1714,7 @@ public final class GrigliaSmoke {
         view.setOnServerSort(null);
         view.show(secretPage(columns, 0, LARGE), () -> { });
         view.enableEditing(new ResultsView.Editing(java.util.Set.of(1), java.util.Set.of(), List.of("id"),
-                () -> { }, () -> { }));
+                () -> java.util.concurrent.CompletableFuture.completedFuture(false), () -> { }));
         // Prima dell'ordinamento la prima riga ha un valore, non NULL.
         view.selectCell(0, 1);
         int edited = view.features().bulkEdit(BulkEdit.affix("<<", ">>"));
@@ -1736,6 +1748,7 @@ public final class GrigliaSmoke {
         } catch (java.io.IOException e) {
             failures.add("pulizia del mascheramento: " + e);
         }
+        deer.client.app.ui.EmojiSmoke.run(failures);
         new SelezioneGrandeSmoke(view, failures, this::saves).run();
     }
 

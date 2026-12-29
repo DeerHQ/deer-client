@@ -2,6 +2,7 @@ package deer.client.driver.postgresql;
 
 import deer.client.db.DatabasePlugin;
 import deer.client.db.IndexDef;
+import deer.client.db.IndexDef.PrimaryKeyStatus;
 import deer.client.db.IndexDetail;
 import deer.client.db.MetaNode;
 import java.sql.Array;
@@ -32,7 +33,8 @@ final class PostgresIndexes {
                 + "pg_get_indexdef(i.indexrelid), ARRAY(SELECT COALESCE(a.attname::text, "
                 + "pg_get_indexdef(i.indexrelid, k.n, false)) FROM generate_series(1, " + keys + "::int) AS k(n) "
                 + "LEFT JOIN pg_attribute a ON a.attrelid = i.indrelid AND a.attnum = i.indkey[k.n - 1] "
-                + "ORDER BY k.n) FROM pg_index i JOIN pg_class t ON t.oid = i.indrelid "
+                + "ORDER BY k.n), EXISTS (SELECT 1 FROM pg_constraint o WHERE o.conindid = i.indexrelid), i.indisprimary "
+                + "FROM pg_index i JOIN pg_class t ON t.oid = i.indrelid "
                 + "JOIN pg_namespace n ON n.oid = t.relnamespace JOIN pg_class c ON c.oid = i.indexrelid "
                 + "WHERE t.relname = ? AND n.nspname = COALESCE(?, current_schema()) "
                 + "ORDER BY i.indisunique DESC, c.relname";
@@ -52,7 +54,8 @@ final class PostgresIndexes {
                         detail = new IndexDetail("", rs.getBoolean(4) ? "EXCLUDE" : "DEFERRABLE", detail.body(),
                                 detail.predicate());
                     }
-                    out.add(new IndexDef(rs.getString(1), rs.getBoolean(2), columns, detail));
+                    PrimaryKeyStatus primary = rs.getBoolean(9) ? PrimaryKeyStatus.PRIMARY : PrimaryKeyStatus.OTHER;
+                    out.add(new IndexDef(rs.getString(1), rs.getBoolean(2), columns, detail, rs.getBoolean(8), primary));
                 }
             }
         }

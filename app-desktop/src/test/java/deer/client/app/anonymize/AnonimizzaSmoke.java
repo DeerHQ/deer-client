@@ -128,6 +128,7 @@ public final class AnonimizzaSmoke {
         }
         check(dialog.columns.getItems().stream().anyMatch(r -> r.id.toString().equals("contatti.email_cliente")
                 && r.choice == MaskStrategy.EMAIL), "email_cliente non come email");
+        totals();
         later(0.5, () -> {
             snapshot.accept(dialog.stage(), base + "-anonimizza-anteprima.png");
             dialog.toFile.setSelected(true);
@@ -145,6 +146,21 @@ public final class AnonimizzaSmoke {
                 });
             });
         });
+    }
+
+    /** Una scelta diversa cambia subito il numero di colonne mascherate accanto all'anteprima. */
+    private void totals() {
+        String before = dialog.status.getText();
+        AnonymizeDialog.ColumnRow name = dialog.columns.getItems().stream().filter(r -> r.id.toString().equals(
+                "clienti.nome")).findFirst().orElseThrow();
+        MaskStrategy proposed = name.choice;
+        dialog.choose(name, MaskStrategy.CLEAR);
+        long masked = dialog.columns.getItems().stream().filter(r -> r.choice.masks()).count();
+        long rows = dialog.tables.getItems().stream().mapToLong(AnonymizeDialog.TableRow::rows).sum();
+        String expected = I18n.t("anonymize.previewDone", dialog.tables.getItems().size(), rows, masked);
+        check(dialog.status.getText().equals(expected), "totali dopo una scelta: " + dialog.status.getText());
+        dialog.choose(name, proposed);
+        check(dialog.status.getText().equals(before), "totali dopo il ripristino: " + dialog.status.getText());
     }
 
     /** Apre la conferma della copia e risponde; salva lo screenshot se chiesto. */

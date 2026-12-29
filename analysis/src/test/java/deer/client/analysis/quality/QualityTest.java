@@ -97,8 +97,7 @@ class QualityTest {
     };
 
     private static QualityRunner runner(DatabaseSession s, Clock clock) {
-        return new QualityRunner((q, max) -> s.metadata().query(q, max).join(), s.plugin()::quoteIdentifier,
-                s.plugin().flavor(), clock, TEXTS);
+        return new QualityRunner((q, max) -> s.metadata().query(q, max).join(), s.plugin(), clock, TEXTS);
     }
 
     private static QualityRuleSet rules() {
@@ -148,7 +147,7 @@ class QualityTest {
             assertEquals(1, r.get("formato").violations());
             assertEquals(1, r.get("orfani").violations());
             assertEquals(1, r.get("fresco").violations());
-            assertEquals("STALE 78 24", r.get("fresco").message());
+            assertEquals("STALE 78 0 24", r.get("fresco").message());
             assertEquals("NULL_VALUES 1", r.get("citta").message());
             assertEquals("ROWS 2", r.get("senza-importo").message());
             assertEquals(2, r.get("senza-importo").violations());
@@ -214,7 +213,7 @@ class QualityTest {
     void iNomiPassanoDalQuotingEINumeriSiRiscrivono() {
         QualityRule r = new QualityRule("r", "", QualityRule.Kind.RANGE, "s", "t\"x", "c", "1e2", "", "", "", "", "",
                 0, "", false);
-        assertEquals("SELECT COUNT(*) FROM [s].[t\"x] WHERE [c] < 100", QualitySql.of(r, n -> "[" + n + "]"));
+        assertEquals("SELECT COUNT(*) FROM [s].[t\"x] a WHERE a.[c] < 100", QualitySql.of(r, n -> "[" + n + "]"));
         assertThrows(IllegalArgumentException.class, () -> QualityRule.range("r", "t", "c", "1; DROP TABLE t", ""));
         assertThrows(IllegalArgumentException.class, () -> QualityRule.range("r", "t", "c", "5", "1"));
         assertThrows(IllegalArgumentException.class, () -> QualityRule.regex("r", "t", "c", "("));
@@ -222,6 +221,61 @@ class QualityTest {
         assertThrows(IllegalArgumentException.class, () -> QualityRule.notNull("r", "", "c"));
         assertThrows(IllegalArgumentException.class, () -> QualityRuleSet.of("X", "c",
                 List.of(QualityRule.notNull("r", "t", "c"), QualityRule.unique("r", "t", "c"))));
+    }
+
+    /** Di un testo il {@code MAX} è l'ultimo in ordine alfabetico, non il più recente. */
+    @Test
+    void laFreschezzaConfrontaGliIstantiENonITesti() {
+        List<String> seen = new ArrayList<>();
+        List<List<String>> texts = List.of(List.of("2026-03-10T10:00:00+03:00"), List.of("2026-03-10T08:30:00Z"),
+                List.of(" "), List.of("?"));
+        QualityRunner text = new QualityRunner((q, max) -> {
+            seen.add(q);
+            return new TextRows(List.of("n"), max == 1 ? texts.subList(0, 1) : texts, List.of(java.sql.Types.VARCHAR));
+        }, n -> n, SqlFlavor.STANDARD, java.time.Clock.fixed(Instant.parse("2026-03-10T09:00:00Z"), ZoneOffset.UTC), TEXTS);
+        QualityRun.Result r = text.check(QualityRule.freshness("r", "eventi", "quando", 1));
+        assertEquals(QualityRun.Status.OK, r.status(), r.message());
+        assertEquals(List.of("SELECT MAX(a.quando) FROM eventi a",
+                "SELECT DISTINCT a.quando FROM eventi a WHERE a.quando IS NOT NULL ORDER BY a.quando DESC"), seen);
+        seen.clear();
+        QualityRunner typed = new QualityRunner((q, max) -> {
+            seen.add(q);
+            return new TextRows(List.of("n"), List.of(List.of("2026-03-10 07:00:00")), List.of(java.sql.Types.TIMESTAMP));
+        }, n -> n, SqlFlavor.STANDARD, java.time.Clock.fixed(Instant.parse("2026-03-10T09:00:00Z"), ZoneOffset.UTC), TEXTS);
+        assertEquals(QualityRun.Status.VIOLATED, typed.check(QualityRule.freshness("r", "eventi", "quando", 1)).status());
+        assertEquals(1, seen.size(), "di una colonna di data basta il massimo");
+    }
+
+    /** Il messaggio va nella storia e nelle notifiche, dove i valori letti non vanno. */
+    @Test
+    void ilValoreCheNonEUnaDataNonFinisceNelMessaggio() {
+        QualityRunner runner = new QualityRunner((q, max) -> new TextRows(List.of("n"), List.of(List.of("riservato"))),
+                n -> n, SqlFlavor.STANDARD, new TestClock(), TEXTS);
+        QualityRun.Result r = runner.check(QualityRule.freshness("r", "eventi", "quando", 1));
+        assertEquals(QualityRun.Status.ERROR, r.status());
+        assertTrue(r.message().contains("NOT_A_DATE") && !r.message().contains("riservato"), r.message());
+    }
+
+    /** Una riga oltre il limite di pochi secondi non può avere «1 ora» quando il limite è 1 ora. */
+    @Test
+    void lEtaDellaRigaDiceAncheIMinuti() {
+        java.util.Map.of("07:30:00", "STALE 1 30 1", "07:59:30", "STALE 1 1 1", "08:00:00", "FRESH 1 0",
+                "08:15:30", "FRESH 0 44").forEach((time, expected) -> {
+            QualityRunner runner = new QualityRunner((q, max) -> new TextRows(List.of("n"),
+                    List.of(List.of("2026-03-10T" + time + "Z"))), n -> n, SqlFlavor.STANDARD,
+                    java.time.Clock.fixed(Instant.parse("2026-03-10T09:00:00Z"), ZoneOffset.UTC), TEXTS);
+            assertEquals(expected, runner.check(QualityRule.freshness("r", "eventi", "quando", 1)).message(), time);
+        });
+    }
+
+    @Test
+    void unaDataImpossibileNonSiLegge() {
+        for (String text : List.of("2026-02-29T12:00:00Z", "2026-02-29 12:00:00+01", "2026-02-29 12:00:00", "2026-02-29",
+                "2026-04-31T00:00:00")) {
+            assertTrue(QualityRunner.instant(text, ZoneOffset.UTC).isEmpty(), text);
+        }
+        assertEquals(Instant.parse("2028-02-29T12:00:00Z"), QualityRunner.instant("2028-02-29 12:00:00", ZoneOffset.UTC)
+                .orElseThrow());
     }
 
     @Test

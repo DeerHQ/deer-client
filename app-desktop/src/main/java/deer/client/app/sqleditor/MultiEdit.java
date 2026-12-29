@@ -1,7 +1,9 @@
 package deer.client.app.sqleditor;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.Comparator;
+import java.util.LinkedHashSet;
 import java.util.List;
 
 /**
@@ -49,9 +51,12 @@ public final class MultiEdit {
      * L'esito di un'operazione.
      *
      * @param changes le sostituzioni, dalla fine all'inizio
-     * @param ranges i cursori dopo, nello stesso ordine di quelli dati
+     * @param ranges i cursori dopo, senza doppioni e con il principale per ultimo
      */
     public record Result(List<Change> changes, List<Range> ranges) {}
+
+    /** La zona modificata da un cursore, dopo averne sistemato gli estremi. */
+    private record EditRange(int index, int start, int end) {}
 
     /** Che cosa si fa a ogni cursore. */
     public enum Op {
@@ -61,6 +66,23 @@ public final class MultiEdit {
         BACKSPACE,
         /** Cancella la selezione o il carattere dopo. */
         DELETE
+    }
+
+    /**
+     * I cursori su cui si scrive: quelli in più che cadono dentro la selezione del principale, o ai suoi bordi,
+     * non contano. Altrimenti una riga incollata andrebbe a un punto che la selezione sostituisce.
+     *
+     * @param extras i cursori in più
+     * @param main il principale
+     * @return i cursori, con il principale per ultimo
+     */
+    public static List<Range> distinct(List<Range> extras, Range main) {
+        List<Range> all = new ArrayList<>(extras);
+        if (!main.empty()) {
+            all.removeIf(r -> r.start() >= main.start() && r.end() <= main.end());
+        }
+        all.add(main);
+        return all;
     }
 
     /**
@@ -78,51 +100,57 @@ public final class MultiEdit {
      * @param text il testo prima
      * @param ranges i cursori; quelli sovrapposti si uniscono
      * @param op l'operazione
-     * @param inserts il testo da scrivere per ogni cursore (uno per tutti, o uno a testa); ignorato
-     *     per le cancellazioni
+     * @param inserts il testo da scrivere per ogni cursore (uno per tutti, o uno a testa). Una zona unita
+     *     riceve il testo del suo primo cursore nell'ordine del documento. Nelle cancellazioni non si scrive testo.
      * @return le sostituzioni e i cursori dopo
      */
     public static Result apply(String text, List<Range> ranges, Op op, List<String> inserts) {
-        List<Integer> order = new ArrayList<>();
+        List<EditRange> order = new ArrayList<>(ranges.size());
         for (int i = 0; i < ranges.size(); i++) {
-            order.add(i);
-        }
-        order.sort(Comparator.comparingInt(i -> ranges.get(i).start()));
-        List<Change> changes = new ArrayList<>();
-        Range[] after = new Range[ranges.size()];
-        int delta = 0;
-        int lastEnd = -1;
-        for (int k = 0; k < order.size(); k++) {
-            int i = order.get(k);
             Range r = ranges.get(i);
             // Nessun estremo cade dentro un carattere da due unità UTF-16 (un'emoji).
             int start = floor(text, r.start());
             int end = r.empty() ? start : ceil(text, r.end());
-            String insert = "";
-            if (op == Op.TYPE) {
-                insert = inserts.isEmpty() ? "" : inserts.size() == ranges.size() ? inserts.get(k) : inserts.getFirst();
-            } else if (r.empty()) {
-                if (op == Op.BACKSPACE) {
-                    start = previous(text, start);
-                } else {
-                    end = next(text, end);
+            if (r.empty() && op == Op.BACKSPACE) {
+                start = previous(text, start);
+            } else if (r.empty() && op == Op.DELETE) {
+                end = next(text, end);
+            }
+            order.add(new EditRange(i, start, end));
+        }
+        order.sort(Comparator.comparingInt(EditRange::start).thenComparingInt(e -> ranges.get(e.index()).start()));
+        List<Change> changes = new ArrayList<>();
+        Range[] after = new Range[ranges.size()];
+        int delta = 0;
+        for (int k = 0; k < order.size();) {
+            int start = order.get(k).start();
+            int end = order.get(k).end();
+            int next = k + 1;
+            while (next < order.size()) {
+                EditRange edit = order.get(next);
+                if (edit.start() >= end && edit.start() != start) {
+                    break;
                 }
+                end = Math.max(end, edit.end());
+                next++;
             }
-            if (start < lastEnd) {
-                // Si sovrappone al cursore prima: lo stesso punto, nessuna modifica in più.
-                int pos = Math.max(0, lastEnd + delta);
-                after[i] = new Range(pos, pos);
-                continue;
-            }
+            String insert = op != Op.TYPE || inserts.isEmpty() ? ""
+                    : inserts.size() == ranges.size() ? inserts.get(k) : inserts.getFirst();
             changes.add(new Change(start, end, insert));
             int pos = start + delta + insert.length();
-            after[i] = new Range(pos, pos);
+            Range caret = new Range(pos, pos);
+            for (int i = k; i < next; i++) {
+                after[order.get(i).index()] = caret;
+            }
             delta += insert.length() - (end - start);
-            lastEnd = end;
+            k = next;
         }
-        List<Change> reversed = new ArrayList<>(changes);
-        java.util.Collections.reverse(reversed);
-        return new Result(reversed, List.of(after));
+        Collections.reverse(changes);
+        var distinct = new LinkedHashSet<>(List.of(after));
+        if (after.length > 0) {
+            distinct.addLast(after[after.length - 1]);
+        }
+        return new Result(changes, List.copyOf(distinct));
     }
 
     /** La posizione stessa, o quella prima se cade in mezzo a una coppia di surrogati. */

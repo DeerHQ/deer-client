@@ -2,6 +2,7 @@ package deer.client.app;
 
 import deer.client.app.network.CommandConfirm;
 import deer.client.app.network.RouteSecretsPrompt;
+import deer.client.app.shell.MetadataIndex;
 import deer.client.connections.NetworkProfileStore;
 import deer.client.core.ConnectionOptions;
 import deer.client.core.ConnectionProfile;
@@ -27,6 +28,7 @@ import java.util.concurrent.TimeoutException;
 import java.util.function.BiConsumer;
 import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
+import javafx.stage.Stage;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -120,6 +122,8 @@ public final class SessionManager {
     private final Map<String, Opening> opening = new ConcurrentHashMap<>();
     private final Map<EditorOwner, DatabaseSession> editors = new ConcurrentHashMap<>();
     private final Map<EditorOwner, Opening> editorOpening = new ConcurrentHashMap<>();
+    /** Le transazioni che si stanno chiudendo per disconnettersi. Solo sul thread JavaFX. */
+    private final Map<DatabaseSession, CompletableFuture<Void>> settling = new java.util.WeakHashMap<>();
     /** Il profilo con cui si è chiesta ogni sessione: dice se nel frattempo è cambiato. */
     private final Map<DatabaseSession, ConnectionProfile> openedFrom =
             java.util.Collections.synchronizedMap(new java.util.WeakHashMap<>());
@@ -521,6 +525,27 @@ public final class SessionManager {
         return true;
     }
 
+    /**
+     * La connessione è caduta e nessuno la riapre da sola: non è più aperta per nessuno, e la prossima richiesta
+     * ne apre un'altra. Una transazione che c'era non esiste più: si dice, non si chiede.
+     */
+    private void lost(DatabaseSession session, boolean pending) {
+        String id = session.profile().id();
+        String name = nameOf(session);
+        boolean shared = open.remove(id, session);
+        if (!shared && !editors.values().remove(session)) {
+            // Già chiusa, o di un'attività: la chiude chi l'ha chiesta.
+            return;
+        }
+        if (shared) {
+            metadataCaches.remove(id);
+        }
+        app.background().execute(session::close);
+        LOG.info("Connessione caduta: {}", session.profile().name());
+        fire(id);
+        deer.client.app.editor.Toast.show(name, I18n.t(pending ? "connect.lostPending" : "connect.lost"));
+    }
+
     /** Vero se si può chiudere: per ogni transazione aperta l'utente ha scelto commit o rollback. */
     public boolean closeAllInteractive() {
         cancelAllConnects();
@@ -570,22 +595,48 @@ public final class SessionManager {
         }
     }
 
-    /** Commit o rollback chiesti all'utente; falso se annulla. */
-    private static boolean resolvePending(DatabaseSession session, String label) {
-        if (!session.transactionPending()) {
-            return true;
+    /** Dice una volta sola che la transazione non si è chiusa, anche se l'hanno aspettata in due. */
+    private void failed(DatabaseSession session, CompletableFuture<Void> work, Throwable error) {
+        if (settling.remove(session, work)) {
+            Fx.error(I18n.t("tx.error"), Fx.unwrap(error));
         }
-        Boolean commit = TransactionPrompt.ask(label);
-        if (commit == null) {
+    }
+
+    /**
+     * Commit o rollback chiesti all'utente; falso se annulla. La risposta del database si aspetta senza
+     * fermare la finestra: se un altro programma tiene un lock può volerci molto. Chi smette di
+     * aspettare e riprova ritrova la stessa attesa, non un'altra domanda.
+     */
+    private boolean resolvePending(DatabaseSession session, String label) {
+        // L'ultima query può aver scritto con una funzione: prima di chiudere si aspetta di saperlo.
+        Stage asking = Fx.owner() instanceof Stage s ? s : null;
+        if (!PatientWait.until(asking, session.pendingKnown(), I18n.t("tx.pending.title"),
+                I18n.t("tx.pending.waiting", label))) {
             return false;
         }
-        try {
-            (commit ? session.commit() : session.rollback()).join();
-            return true;
-        } catch (RuntimeException e) {
-            Fx.error(I18n.t("tx.error"), e);
-            return false;
+        while (session.transactionPending()) {
+            CompletableFuture<Void> work = settling.get(session);
+            if (work == null) {
+                Boolean commit = TransactionPrompt.ask(label);
+                if (commit == null) {
+                    return false;
+                }
+                work = commit ? session.commit() : session.rollback();
+                settling.put(session, work);
+            }
+            Stage window = Fx.owner() instanceof Stage s ? s : null;
+            if (!PatientWait.until(window, work, I18n.t("tx.pending.title"), I18n.t("tx.pending.waiting", label))) {
+                CompletableFuture<Void> left = work;
+                Fx.on(work, done -> settling.remove(session, left), e -> failed(session, left, e));
+                return false;
+            }
+            if (work.isCompletedExceptionally()) {
+                failed(session, work, work.exceptionNow());
+                return false;
+            }
+            settling.remove(session, work);
         }
+        return true;
     }
 
     // --------------------------------------------------------------- apertura
@@ -735,9 +786,11 @@ public final class SessionManager {
                 if (cache != null) {
                     cache.invalidate();
                 }
+                MetadataIndex.invalidate(app, cacheId);
             });
             session.onTransactionChange(change -> Fx.later(() -> transactionListeners
                     .forEach(l -> l.accept(session, change))));
+            session.onConnectionLost(pending -> Fx.later(() -> lost(session, pending)));
             if (plugin.usesCredentials(profile.customUrl()) && !password.isEmpty()) {
                 remember(profile, password);
             }

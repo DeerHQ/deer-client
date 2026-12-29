@@ -9,6 +9,7 @@ import deer.client.db.DatabasePlugin;
 import deer.client.db.DbProblem;
 import deer.client.db.ExplainedDatabaseException;
 import deer.client.db.IndexDef;
+import deer.client.db.ServerParameter;
 import deer.client.db.TableInfo;
 import java.math.BigDecimal;
 import java.math.BigInteger;
@@ -59,8 +60,8 @@ public final class DataEditor {
      * Il valore che, in un {@link RowChange.Insert} o nei valori nuovi di un
      * {@link RowChange.Update}, vuol dire «il predefinito della colonna»: nell'istruzione
      * diventa la parola chiave {@code DEFAULT}, senza parametro; un inserimento non nomina la
-     * colonna se è calcolata o se il database non ha quella parola tra i valori. Nella chiave di
-     * una riga non ha senso e si rifiuta.
+     * colonna se è calcolata o se il database non ha quella parola tra i valori. Negli aggiornamenti
+     * si rifiuta se il database non lo supporta. Nella chiave di una riga non ha senso e si rifiuta.
      *
      * <p>Non è una stringa: un testo {@value #DEFAULT_TEXT} letto da una tabella, o scelto in un
      * elenco, è un dato come gli altri.
@@ -163,8 +164,7 @@ public final class DataEditor {
                     if (isDefault(v)) {
                         marks.add("DEFAULT");
                     } else {
-                        marks.add("?");
-                        params.add(parameter(v, c));
+                        marks.add(writeValue(v, c, params));
                     }
                 }
                 yield new BoundStatement("INSERT INTO " + target + " (" + String.join(", ", names) + ") VALUES ("
@@ -179,10 +179,13 @@ public final class DataEditor {
                 for (ColumnDef c : cols) {
                     Object v = update.newValues().get(c.name());
                     if (isDefault(v)) {
+                        if (!plugin.acceptsDefaultInUpdate()) {
+                            throw new ExplainedDatabaseException(
+                                    Explanation.of(EngineProblem.DEFAULT_IN_UPDATE_UNSUPPORTED));
+                        }
                         sets.add(plugin.quoteIdentifier(c.name()) + " = DEFAULT");
                     } else {
-                        sets.add(plugin.quoteIdentifier(c.name()) + " = ?");
-                        params.add(parameter(v, c));
+                        sets.add(plugin.quoteIdentifier(c.name()) + " = " + writeValue(v, c, params));
                     }
                 }
                 String where = where(update.keyValues(), params);
@@ -235,6 +238,27 @@ public final class DataEditor {
                 + plugin.qualified(table.table()) + " WHERE " + where, params);
     }
 
+    /**
+     * Come sono adesso le righe da modificare, per
+     * {@link DatabaseSession#apply(List, RowChecks, ExecutionOptions)}.
+     *
+     * @param changes le modifiche, con in {@code keyValues} i valori letti di tutte le colonne da confrontare
+     */
+    public RowChecks checks(List<? extends RowChange> changes) throws DatabaseException {
+        return new RowChecks(this, plugin, changes);
+    }
+
+    /** La query che rilegge le colonne date delle righe, trovate per chiave. */
+    BoundStatement rowsQuery(List<String> columns, List<Map<String, Object>> rows) throws DatabaseException {
+        List<Object> params = new ArrayList<>();
+        List<String> parts = new ArrayList<>();
+        for (Map<String, Object> row : rows) {
+            parts.add("(" + where(row, params) + ")");
+        }
+        return new BoundStatement("SELECT " + String.join(", ", columns.stream().map(plugin::quoteIdentifier).toList())
+                + " FROM " + plugin.qualified(table.table()) + " WHERE " + String.join(" OR ", parts), params);
+    }
+
     private String where(Map<String, Object> keyValues, List<Object> params) throws DatabaseException {
         if (keyColumns.isEmpty()) {
             throw new ExplainedDatabaseException(Explanation.of(EngineProblem.NO_ROW_IDENTITY,
@@ -260,8 +284,27 @@ public final class DataEditor {
         return String.join(" AND ", parts);
     }
 
+    private String writeValue(Object value, ColumnDef column, List<Object> params) throws DatabaseException {
+        Object bound = parameter(value, column);
+        String expression = plugin.writeValueExpression(bound, column);
+        if (expression != null) {
+            return expression;
+        }
+        params.add(bound);
+        return "?";
+    }
+
     private Object parameter(Object value, ColumnDef column) throws DatabaseException {
-        return bindable(value, column, plugin);
+        // Un binario torna com'è arrivato: H2 dà così un documento JSON, e il testo esadecimale non lo è.
+        if (value instanceof CopiedValue c && (plugin.typesValues() || c.value() instanceof byte[])) {
+            return c.value();
+        }
+        Object v = bindable(value instanceof CopiedValue c ? c.toString() : value, column, plugin);
+        if (v instanceof Double d && d.isNaN() && !plugin.storesNaN()) {
+            throw new ExplainedDatabaseException(
+                    Explanation.of(EngineProblem.INVALID_VALUE, d, column.name(), column.typeName()));
+        }
+        return v;
     }
 
     /**
@@ -291,16 +334,16 @@ public final class DataEditor {
      */
     public Object coerce(String text, ColumnDef column) {
         String special = special(text, column, plugin);
-        return special != null ? special : coerce(text, column, plugin.storesTemporalAsText(),
+        return special != null ? special : coerce(text, column, plugin.standardType(column.jdbcType()),
+                plugin.storesTemporalAsText(),
                 plugin.exactTemporalText(), plugin.timeIsDuration());
     }
 
-    private static Object coerce(String text, ColumnDef column, boolean temporalAsText, boolean serverText,
+    private static Object coerce(String text, ColumnDef column, int type, boolean temporalAsText, boolean serverText,
             boolean durations) {
         if (text == null || text.equals(NULL_MARKER)) {
             return null;
         }
-        int type = column.jdbcType();
         if (isText(type)) {
             return text;
         }
@@ -410,7 +453,9 @@ public final class DataEditor {
     }
 
     /** Come {@link #bindable(Object, ColumnDef, boolean)}, con i tipi che il plugin fa leggere al server. */
-    static Object bindable(Object value, ColumnDef column, DatabasePlugin plugin) throws DatabaseException {
+    static Object bindable(Object read, ColumnDef column, DatabasePlugin plugin) throws DatabaseException {
+        // Un binario che la griglia ha letto intero si scrive e si cerca con i suoi byte: anche una chiave.
+        Object value = read instanceof ValueFormatter.Binary b && !ValueFormatter.isPreview(b) ? b.head() : read;
         String server = value instanceof String s ? special(s, column, plugin) : null;
         if (server == null && value != null && !value.equals(NULL_MARKER)) {
             try {
@@ -425,6 +470,10 @@ public final class DataEditor {
                     ? new BoundStatement.Typed(server, column.jdbcType(), column.typeName()) : server;
         }
         Object given = adapted(value, column, plugin);
+        ServerParameter prepared = given instanceof String text ? plugin.textParameter(text, column) : null;
+        if (prepared != null) {
+            return prepared;
+        }
         if (given instanceof String text && column.jdbcType() == Types.ARRAY) {
             switch (plugin.arrayBinding(column)) {
                 case TEXT -> { }
@@ -437,7 +486,7 @@ public final class DataEditor {
                         Explanation.of(DbProblem.ARRAY_NOT_WRITTEN, column.name(), column.typeName()));
             }
         }
-        Object v = bindable(given, column, plugin.storesTemporalAsText(),
+        Object v = bindable(given, column, plugin.standardType(column.jdbcType()), plugin.storesTemporalAsText(),
                 plugin.exactTemporalText(), plugin.timeIsDuration());
         if (v instanceof Temporal t) {
             String special = plugin.serverTemporal(t);
@@ -451,13 +500,14 @@ public final class DataEditor {
 
     /** Il testo del server per una data che {@code java.time} o il driver cambierebbero, altrimenti {@code null}. */
     private static String special(String text, ColumnDef column, DatabasePlugin plugin) {
-        if (text == null || !ServerTemporal.isTemporal(column.jdbcType())) {
+        int type = plugin.standardType(column.jdbcType());
+        if (text == null || !ServerTemporal.isTemporal(type)) {
             return null;
         }
         String s = text.strip();
         // Oltre i nove decimali java.time non arriva: resta il testo dove la colonna li tiene.
         return ServerTemporal.beyondNanos(s) && (plugin.temporalsBeyondNanos() || plugin.storesTemporalAsText())
-                ? s : plugin.serverTemporal(s, column.jdbcType());
+                ? s : plugin.serverTemporal(s, type);
     }
 
     /**
@@ -502,15 +552,15 @@ public final class DataEditor {
      * della griglia non si può usare.
      */
     static Object bindable(Object value, ColumnDef column, boolean temporalAsText) throws DatabaseException {
-        return bindable(value, column, temporalAsText, false, false);
+        return bindable(value, column, column.jdbcType(), temporalAsText, false, false);
     }
 
-    private static Object bindable(Object value, ColumnDef column, boolean temporalAsText, boolean serverText,
+    private static Object bindable(Object value, ColumnDef column, int type, boolean temporalAsText, boolean serverText,
             boolean durations) throws DatabaseException {
         Object v = value;
-        if (v instanceof String s && !isText(column.jdbcType()) && column.jdbcType() != Types.OTHER) {
+        if (v instanceof String s && !isText(type) && type != Types.OTHER) {
             try {
-                v = coerce(s, column, temporalAsText, serverText, durations);
+                v = coerce(s, column, type, temporalAsText, serverText, durations);
             } catch (IllegalArgumentException e) {
                 throw new DatabaseException(e.getMessage(), e);
             }
@@ -530,7 +580,7 @@ public final class DataEditor {
             // Senza tipo dichiarato è il server a leggerlo, come per JSON e UUID.
             return new BoundStatement.Typed(v, Types.OTHER, column.typeName());
         }
-        if (serverText && v instanceof String && (ServerTemporal.isTemporal(column.jdbcType())
+        if (serverText && v instanceof String && (ServerTemporal.isTemporal(type)
                 || column.jdbcType() == Types.SQLXML)) {
             // «infinity» o un anno avanti Cristo, e un documento XML: anche questi li legge il server.
             return new BoundStatement.Typed(v, Types.OTHER, column.typeName());
@@ -549,6 +599,8 @@ public final class DataEditor {
                 case OffsetDateTime t -> Types.TIMESTAMP_WITH_TIMEZONE;
                 default -> Types.TIMESTAMP;
             });
+        } else if (value instanceof ServerParameter p) {
+            ps.setObject(index, p.value());
         } else if (value instanceof BoundStatement.Typed t) {
             if (t.value() == null) {
                 switch (t.jdbcType()) {
@@ -619,16 +671,30 @@ public final class DataEditor {
     }
 
     private static String literal(Object value, BiFunction<Object, Integer, String> literals) {
+        if (value instanceof ServerParameter p) {
+            return p.literal();
+        }
         Object v = value instanceof BoundStatement.Typed t ? t.value() : value;
         int type = value instanceof BoundStatement.Typed t ? t.jdbcType() : Types.OTHER;
         return switch (v) {
             case null -> "NULL";
-            // NaN e gli infiniti non sono numeri dello standard: dove una colonna li tiene, li legge da una stringa.
-            case Double d when !Double.isFinite(d) -> literals.apply(d.toString(), Types.VARCHAR);
+            case Double d when !Double.isFinite(d) -> notFinite(d, literals);
             case BigDecimal b -> b.toPlainString();
             case Number n -> n.toString();
             default -> literals.apply(v, type);
         };
+    }
+
+    /**
+     * NaN e gli infiniti non sono numeri dello standard: se il motore non ha un letterale per loro, dove una
+     * colonna li tiene li legge da una stringa.
+     */
+    private static String notFinite(Double value, BiFunction<Object, Integer, String> literals) {
+        try {
+            return literals.apply(value, Types.DOUBLE);
+        } catch (IllegalArgumentException e) {
+            return literals.apply(value.toString(), Types.VARCHAR);
+        }
     }
 
     /** I letterali dello standard, dove non c'è un plugin a dire quelli del motore. */

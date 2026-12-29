@@ -62,7 +62,8 @@ final class VistaSmoke {
             // LINESTRING (0 0,1 1,2 0,3 1): 73 byte, più dei 64 dell'anteprima.
             + "  x'010200000004000000" + "0000000000000000" + "0000000000000000" + "000000000000F03F"
             + "000000000000F03F" + "0000000000000040" + "0000000000000000" + "0000000000000840"
-            + "000000000000F03F" + "' AS wkb\n"
+            + "000000000000F03F" + "' AS wkb,\n"
+            + "  -o.importo AS perdita\n"
             + "FROM ordini o JOIN clienti c ON c.id = o.cliente_id ORDER BY o.id";
 
     private final Stage stage;
@@ -137,6 +138,9 @@ final class VistaSmoke {
         check(chart.chart() instanceof LineChart<?, ?>, "serie temporale");
         System.out.println("SMOKE grafico: " + chart.status());
         snapshot("grafico");
+        chart.configure(ChartKind.PIE, "nome", List.of("perdita"), Aggregation.SUM);
+        check(chart.status().endsWith(I18n.t("grid.chart.negative", 3)), "la torta non dice che cosa manca: "
+                + chart.status());
         chart.configure(ChartKind.PIE, "nome", List.of("importo"), Aggregation.SUM);
         chart.runServerAggregation();
         waitFor(() -> saved.isDone() && chart.status().equals(I18n.t("grid.chart.scopeServer", 3)), 10, () -> {

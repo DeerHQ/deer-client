@@ -48,14 +48,45 @@ public final class SqlNames {
         return !text.isEmpty() && tokens(text).stream().anyMatch(t -> names(t, column));
     }
 
+    /** Vero se il testo contiene un nome che il dialetto legge come questa colonna. */
+    public static boolean mentions(String text, String column, DatabasePlugin plugin) {
+        if (text.isEmpty()) {
+            return false;
+        }
+        var casing = plugin.identifierCase();
+        List<String> columns = List.of(column);
+        return new SqlLexer(plugin.flavor()).tokenize(text).stream().anyMatch(token -> switch (token.type()) {
+            case IDENTIFIER, KEYWORD -> casing.resolve(token.text(), false, columns).isPresent();
+            case QUOTED_IDENTIFIER -> casing.resolve(unquoted(token.text()), true, columns).isPresent();
+            default -> false;
+        });
+    }
+
+    private static String unquoted(String token) {
+        char open = token.charAt(0);
+        char close = open == '[' ? ']' : open;
+        if (token.length() < 2 || token.charAt(token.length() - 1) != close) {
+            return token;
+        }
+        String quote = String.valueOf(close);
+        return token.substring(1, token.length() - 1).replace(quote + quote, quote);
+    }
+
     /**
      * Il testo in minuscolo, tranne ciò che sta tra apici: due testi che cambiano solo per le maiuscole dei
      * nomi dicono la stessa cosa, {@code 'A'} e {@code 'a'} no.
      */
     public static String foldCase(String text) {
+        return foldCase(text, true);
+    }
+
+    /** Come {@link #foldCase(String)}, con la scelta di conservare le maiuscole dei nomi tra virgolette. */
+    public static String foldCase(String text, boolean ignoreQuotedCase) {
         StringBuilder out = new StringBuilder();
         for (Token t : tokens(text)) {
-            out.append(t.type() == TokenType.STRING ? t.text() : t.text().toLowerCase(Locale.ROOT));
+            boolean preserve = t.type() == TokenType.STRING
+                    || !ignoreQuotedCase && t.type() == TokenType.QUOTED_IDENTIFIER;
+            out.append(preserve ? t.text() : t.text().toLowerCase(Locale.ROOT));
         }
         return out.toString();
     }

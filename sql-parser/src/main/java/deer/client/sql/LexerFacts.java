@@ -131,17 +131,20 @@ final class LexerFacts {
         if (j < tokens.size() && tokens.get(j).text().equals("(")) {
             return null; // una funzione che restituisce righe
         }
-        String alias = null;
+        int nameEnd = end;
+        String aliasSql = null;
         if (j < tokens.size() && tokens.get(j).text().equalsIgnoreCase("AS")) {
             j++;
         }
         if (j < tokens.size() && isName(tokens.get(j)) && tokens.get(j).type() != TokenType.KEYWORD) {
-            alias = unquote(tokens.get(j).text());
+            aliasSql = tokens.get(j).text();
             end = tokens.get(j).end();
         }
         String name = parts.getLast();
         String schema = parts.size() >= 2 ? parts.get(parts.size() - 2) : null;
-        return new TableReference(schema, name, alias, TableReference.Kind.TABLE, List.of(), List.of(), start, end);
+        String alias = aliasSql == null ? null : unquote(aliasSql);
+        return new TableReference(schema, name, alias, TableReference.Kind.TABLE, List.of(), List.of(), start,
+                nameEnd, end, aliasSql);
     }
 
     private static boolean isName(Token t) {

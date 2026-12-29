@@ -68,6 +68,11 @@ public interface CatalogView {
         return List.of();
     }
 
+    /** Vero se due nomi del catalogo che differiscono solo per le maiuscole possono indicare oggetti distinti. */
+    default boolean namesDifferByCase() {
+        return false;
+    }
+
     /**
      * Le tabelle e le viste di uno schema, solo se sono già state caricate:
      * l'analisi semantica segna una tabella sconosciuta solo quando sa di

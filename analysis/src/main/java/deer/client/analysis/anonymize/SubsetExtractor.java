@@ -299,15 +299,13 @@ public final class SubsetExtractor {
         }
     }
 
-    /**
-     * SQLite applica la collazione e l'affinità della colonna puntata. La mettiamo a sinistra
-     * del confronto e il + unario toglie l'affinità della colonna figlia senza cambiarne il valore.
-     */
+    /** Le condizioni del vincolo, una per coppia di colonne. */
     private List<String> matches(SubsetPlan.Edge edge) {
         List<String> match = new ArrayList<>();
         for (int i = 0; i < edge.key().columns().size(); i++) {
-            match.add("p." + plugin.quoteIdentifier(edge.key().refColumns().get(i)) + " = +c."
-                    + plugin.quoteIdentifier(edge.key().columns().get(i)));
+            String parent = "p." + plugin.quoteIdentifier(edge.key().refColumns().get(i));
+            String child = "c." + plugin.quoteIdentifier(edge.key().columns().get(i));
+            match.add(plugin.foreignKeyComparison(parent, child));
         }
         return match;
     }
@@ -454,12 +452,7 @@ public final class SubsetExtractor {
     private void add(TableId t, List<Object> row, int depth, Map<String, Integer> occurrences)
             throws DatabaseException {
         Rows rows = data.get(t);
-        String key = rows.key(row);
-        if (rows.info.primaryKey().isEmpty()) {
-            // Due righe uguali nello stesso risultato sono due occorrenze. La numerazione riparte
-            // a ogni lettura, così un'altra relazione che le ritrova non le aggiunge di nuovo.
-            key += occurrences.merge(key, 1, Integer::sum);
-        }
+        String key = rows.key(row, occurrences);
         Integer known = rows.depth.get(key);
         if (known == null) {
             if (++total > plan.spec().maxRows()) {
@@ -506,26 +499,28 @@ public final class SubsetExtractor {
         final Map<String, List<Object>> rows = new LinkedHashMap<>();
         final Map<String, Integer> depth = new HashMap<>();
         final Map<String, Map<String, List<Object>>> indexes = new HashMap<>();
-        final int[] key;
+        final int[] primaryKey;
 
         Rows(TableInfo info) {
             this.info = info;
-            int[] pk = info.primaryKey().isEmpty() ? null : indexes(info.primaryKey());
-            if (pk == null) {
-                pk = new int[info.columns().size()];
-                for (int i = 0; i < pk.length; i++) {
-                    pk[i] = i;
-                }
-            }
-            this.key = pk;
+            this.primaryKey = info.primaryKey().isEmpty() ? null : indexes(info.primaryKey());
         }
 
-        String key(List<Object> row) {
-            StringBuilder b = new StringBuilder();
-            for (int i : key) {
-                b.append(Anonymizer.normalize(row.get(i))).append('\u0001');
+        String key(List<Object> row, Map<String, Integer> occurrences) {
+            Object[] primary = primaryKey == null ? null : tuple(row, primaryKey);
+            if (primary != null) {
+                return tupleKey(primary);
             }
-            return b.toString();
+
+            // Una chiave con NULL può ripetersi. Si contano le occorrenze della riga intera;
+            // la numerazione riparte a ogni lettura, così un'altra relazione non le aggiunge di nuovo.
+            StringBuilder fullRow = new StringBuilder("row:");
+            for (Object value : row) {
+                String normalized = Anonymizer.normalize(value);
+                fullRow.append(normalized.length()).append(':').append(normalized);
+            }
+            String signature = fullRow.toString();
+            return signature + ':' + occurrences.merge(signature, 1, Integer::sum);
         }
 
         void put(String k, List<Object> row, int d) {

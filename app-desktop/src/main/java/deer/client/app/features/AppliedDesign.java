@@ -3,13 +3,16 @@ package deer.client.app.features;
 import deer.client.app.AppContext;
 import deer.client.app.Fx;
 import deer.client.app.I18n;
+import deer.client.app.objects.RenamedObjects;
 import deer.client.app.objects.SqlActionDialog;
 import deer.client.core.ConnectionProfile;
 import deer.client.db.MetaNode;
 import deer.client.db.TableInfo;
 import deer.client.engine.DatabaseSession;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.CompletableFuture;
 import java.util.function.BiConsumer;
@@ -85,6 +88,12 @@ public final class AppliedDesign {
         designer.setApplying(false);
         rememberPending(before);
         names = names.applied(wanted);
+        if (before.original() != null) {
+            Map<String, String> columns = new HashMap<>();
+            wanted.columns().stream().filter(c -> c.originalName() != null && !c.originalName().equals(c.name()))
+                    .forEach(c -> columns.put(c.originalName(), c.name()));
+            RenamedObjects.renamed(app, profile, before.table().toNode(), wanted.table().name(), columns);
+        }
         changed.run();
         read(List.of(wanted.table()), designer::follow);
     }
@@ -96,13 +105,23 @@ public final class AppliedDesign {
             return;
         }
         rememberPending(before);
+        renamedSoFar(before, wanted);
         changed.run();
         // Il nome di prima per primo: se la rinomina non è riuscita, quello nuovo può essere di un'altra tabella.
         read(before.original() == null || before.table().equals(wanted.table()) ? List.of(wanted.table())
                 : List.of(before.table(), wanted.table()), now -> {
-                    names = names.stopped(before.original(), wanted, now);
-                    designer.follow(now, null);
+                    TableDiff.Progress progress = designer.progress(before.original(), wanted, now, executed);
+                    names = names.stopped(before.original(), wanted, now, progress);
+                    designer.resume(now, progress);
                 });
+    }
+
+    /** Uno script fermato dopo la rinomina della tabella: note e chiavi virtuali la seguono lo stesso. */
+    private void renamedSoFar(Start before, TableSpec wanted) {
+        if (before.original() != null && !before.table().equals(wanted.table())) {
+            read(List.of(before.table(), wanted.table()), now -> RenamedObjects.renamed(app, profile,
+                    before.table().toNode(), now.table().name(), Map.of()));
+        }
     }
 
     /** Legge la prima delle tabelle che c'è, con la sessione che ha eseguito lo script. */

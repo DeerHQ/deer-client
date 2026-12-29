@@ -25,11 +25,13 @@ import java.sql.ResultSet;
 import java.sql.ResultSetMetaData;
 import java.sql.SQLException;
 import java.sql.Statement;
+import java.sql.Types;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
 import java.util.Set;
+import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
@@ -42,6 +44,14 @@ import java.util.regex.Pattern;
 abstract sealed class MySqlFamilyPlugin implements DatabasePlugin permits MySqlPlugin, MariaDbPlugin {
     /** Un'istruzione, in maiuscolo, che crea o toglie una tabella temporanea: non chiude la transazione. */
     private static final Pattern TEMPORARY_TABLE = Pattern.compile("^(CREATE( OR REPLACE)?|DROP) TEMPORARY ");
+
+    /** Un tratto di sole barre rovesciate, o uno senza. */
+    private static final Pattern BACKSLASHES_OR_TEXT = Pattern.compile("\\\\+|[^\\\\]+");
+
+    private static final String DATE_FIELDS = "\\d{4}-(?:0\\d|1[0-2])-(?:[0-2]\\d|3[01])";
+    private static final Pattern SERVER_DATE = Pattern.compile(DATE_FIELDS);
+    private static final Pattern SERVER_TIMESTAMP = Pattern.compile(
+            DATE_FIELDS + "[ T](?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d{1,6})?");
 
     private static final Set<String> SYSTEM_DATABASES = Set.of("information_schema", "mysql", "performance_schema",
             "sys");
@@ -186,7 +196,7 @@ abstract sealed class MySqlFamilyPlugin implements DatabasePlugin permits MySqlP
 
     /** Le chiavi primarie di un database, con le colonne di {@code getPrimaryKeys}. */
     static final String PRIMARY_KEYS_SQL = "SELECT TABLE_NAME AS TABLE_NAME, COLUMN_NAME AS COLUMN_NAME,"
-            + " SEQ_IN_INDEX AS KEY_SEQ FROM information_schema.STATISTICS"
+            + " SEQ_IN_INDEX AS KEY_SEQ, INDEX_NAME AS PK_NAME FROM information_schema.STATISTICS"
             + " WHERE TABLE_SCHEMA = ? AND INDEX_NAME = 'PRIMARY' ORDER BY TABLE_NAME, SEQ_IN_INDEX";
 
     /**
@@ -552,7 +562,9 @@ abstract sealed class MySqlFamilyPlugin implements DatabasePlugin permits MySqlP
      * {@code sql_mode} predefinito la barra rovesciata è un carattere di escape:
      * senza raddoppiarla {@code \'} chiuderebbe la stringa in anticipo. Con
      * {@code NO_BACKSLASH_ESCAPES} il letterale resta una stringa sola (nessuna
-     * injection), ma ogni barra rovesciata del valore vi compare due volte.
+     * injection), ma ogni barra rovesciata del valore vi compare due volte: per
+     * i valori c'è {@link #textLiteral}, questo resta dove il server vuole un
+     * letterale semplice, come in un commento.
      */
     static String literal(String text) {
         return "'" + text.replace("\\", "\\\\").replace("'", "''") + "'";
@@ -567,15 +579,45 @@ abstract sealed class MySqlFamilyPlugin implements DatabasePlugin permits MySqlP
     }
 
     /**
-     * {@code CONCAT(_utf8mb4'AB', CHAR(13 USING utf8mb4), _utf8mb4'CD')}. Un escape come {@code \r} c'è solo per
-     * qualche carattere, e con {@code NO_BACKSLASH_ESCAPES} varrebbe due caratteri; senza {@code USING} il confronto
-     * sarebbe tra byte. Senza {@code _utf8mb4} i tratti avrebbero la collation della connessione: se è un'altra, il
-     * confronto con una colonna dà l'errore 1267.
+     * Un testo con una barra rovesciata si scrive senza metterla in un letterale: con {@code NO_BACKSLASH_ESCAPES}
+     * {@code 'C:\\dati'} varrebbe due barre, e chi rilegge un export non sa con quale {@code sql_mode} girerà
+     *.
+     */
+    @Override
+    public String textLiteral(String text, int jdbcType) {
+        String literal = stringLiteral(text);
+        return literal.indexOf('\\') < 0 ? literal : controlLiteral(text);
+    }
+
+    @Override
+    public String valueLiteral(Object value, int jdbcType) {
+        String literal = DatabasePlugin.super.valueLiteral(value, jdbcType);
+        return literal.indexOf('\\') < 0 ? literal : textLiteral(value.toString(), jdbcType);
+    }
+
+    /**
+     * {@code CONCAT(_utf8mb4'AB', CHAR(13 USING utf8mb4), _utf8mb4'CD')}, con le barre rovesciate scritte allo stesso
+     * modo. Un escape come {@code \r} c'è solo per qualche carattere, e con {@code NO_BACKSLASH_ESCAPES} varrebbe due
+     * caratteri; senza {@code USING} il confronto sarebbe tra byte. Senza {@code _utf8mb4} i tratti avrebbero la
+     * collation della connessione: se è un'altra, il confronto con una colonna dà l'errore 1267.
      */
     @Override
     public String controlLiteral(String text) {
-        return "CONCAT(" + String.join(", ", ControlCharacters.pieces(text, t -> "_utf8mb4" + stringLiteral(t),
-                "CHAR(%d USING utf8mb4)"::formatted)) + ")";
+        List<String> pieces = ControlCharacters.pieces(text, MySqlFamilyPlugin::backslashes,
+                "CHAR(%d USING utf8mb4)"::formatted);
+        return "CONCAT(" + String.join(", ", pieces) + ")";
+    }
+
+    /** Un tratto senza caratteri di controllo: {@code _utf8mb4'C:', CHAR(92 USING utf8mb4), _utf8mb4'dati'}. */
+    private static String backslashes(String text) {
+        List<String> out = new ArrayList<>();
+        Matcher piece = BACKSLASHES_OR_TEXT.matcher(text);
+        while (piece.find()) {
+            String s = piece.group();
+            out.add(s.charAt(0) == '\\' ? "CHAR(" + "92, ".repeat(s.length() - 1) + "92 USING utf8mb4)"
+                    : "_utf8mb4" + literal(s));
+        }
+        return String.join(", ", out);
     }
 
     // ---------------------------------------------------------------------
@@ -780,6 +822,29 @@ abstract sealed class MySqlFamilyPlugin implements DatabasePlugin permits MySqlP
     @Override
     public boolean timeIsDuration() {
         return true;
+    }
+
+    @Override
+    public String readSpecialTemporal(ResultSet rs, int column, int jdbcType) throws SQLException {
+        if (jdbcType != Types.DATE && jdbcType != Types.TIMESTAMP) {
+            return null;
+        }
+        // Il valore Java del driver può essere nullo o già normalizzato. Il suo testo conserva gli zeri.
+        return serverTemporal(rs.getString(column), jdbcType);
+    }
+
+    @Override
+    public String serverTemporal(String text, int jdbcType) {
+        if (text == null || text.length() < 10
+                || !(text.startsWith("0000-") || text.startsWith("00", 5) || text.startsWith("00", 8))) {
+            return null;
+        }
+        boolean valid = switch (jdbcType) {
+            case Types.DATE -> SERVER_DATE.matcher(text).matches();
+            case Types.TIMESTAMP -> SERVER_TIMESTAMP.matcher(text).matches();
+            default -> false;
+        };
+        return valid ? text.replace('T', ' ') : null;
     }
 
     /** {@code BOOLEAN} è {@code TINYINT(1)}: tiene da -128 a 127. */

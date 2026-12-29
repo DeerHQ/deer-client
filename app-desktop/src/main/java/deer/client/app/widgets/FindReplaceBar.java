@@ -33,6 +33,7 @@ public final class FindReplaceBar extends VBox {
     private static final PseudoClass ERROR = PseudoClass.getPseudoClass("error");
 
     private final CodeArea area;
+    private final UndoCarets undo;
     private final TextField findField = new TextField();
     private final TextField replaceField = new TextField();
     private final ToggleButton matchCase = new ToggleButton("Aa");
@@ -56,6 +57,7 @@ public final class FindReplaceBar extends VBox {
     /** Crea la barra per l'editor {@code area}; resta nascosta finché non la si apre. */
     public FindReplaceBar(CodeArea area) {
         this.area = area;
+        this.undo = new UndoCarets(area);
         getStyleClass().add("find-replace-bar");
         setSpacing(4);
 
@@ -244,6 +246,8 @@ public final class FindReplaceBar extends VBox {
             select(TextSearch.indexAtOrAfter(matches, m.start() + replacement.length()));
         } else {
             area.moveTo(m.start() + replacement.length());
+            current = -1;
+            updateCount();
         }
     }
 
@@ -270,9 +274,13 @@ public final class FindReplaceBar extends VBox {
         int lastEnd = result.end();
         String newText = result.text();
         int newEnd = newText.length() - (text.length() - lastEnd);
+        int anchor = area.getAnchor();
+        int caret = area.getCaretPosition();
         selfEditing = true;
         try {
-            area.replaceText(first, lastEnd, newText.substring(first, newEnd));
+            // Ripeti rimette il cursore qui, e non in fondo all'ultima sostituzione.
+            undo.edit(() -> area.replaceText(first, lastEnd, newText.substring(first, newEnd)),
+                    () -> area.selectRange(anchor, caret), () -> area.moveTo(first));
         } finally {
             selfEditing = false;
         }

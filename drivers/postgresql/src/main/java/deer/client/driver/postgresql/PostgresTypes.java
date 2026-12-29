@@ -23,12 +23,20 @@ final class PostgresTypes {
 
     private PostgresTypes() {}
 
+    /** Il {@code COLLATE} da accodare a un tipo, vuoto se la collazione è quella predefinita del tipo {@code type}. */
+    private static String collate(String collation, String type) {
+        return "coalesce((SELECT ' COLLATE ' || quote_ident(ln.nspname) || '.' || quote_ident(l.collname) "
+                + "FROM pg_collation l JOIN pg_namespace ln ON ln.oid = l.collnamespace JOIN pg_type b ON b.oid = "
+                + type + " WHERE l.oid = " + collation + " AND l.oid <> b.typcollation), '')";
+    }
+
     static String ddl(Connection c, PostgresPlugin plugin, MetaNode node) throws SQLException {
         String schema = node.schema() == null ? "public" : node.schema();
         long oid;
         String type;
         try (PreparedStatement ps = c.prepareStatement("SELECT t.oid, t.typtype, "
-                + "format_type(t.typbasetype, t.typtypmod), t.typnotnull, t.typdefault, "
+                + "format_type(t.typbasetype, t.typtypmod) || " + collate("t.typcollation", "t.typbasetype")
+                + ", t.typnotnull, t.typdefault, "
                 + "obj_description(t.oid, 'pg_type') FROM pg_type t JOIN pg_namespace n ON n.oid = t.typnamespace "
                 + "WHERE n.nspname = ? AND t.typname = ?")) {
             ps.setString(1, schema);
@@ -48,7 +56,8 @@ final class PostgresTypes {
                             .append("\n);\n");
                     case "c" -> sb.append("CREATE TYPE ").append(name).append(" AS (\n    ")
                             .append(String.join(",\n    ", strings(c, "SELECT quote_ident(a.attname) || ' ' || "
-                                    + "format_type(a.atttypid, a.atttypmod) FROM pg_attribute a JOIN pg_type t "
+                                    + "format_type(a.atttypid, a.atttypmod) || "
+                                    + collate("a.attcollation", "a.atttypid") + " FROM pg_attribute a JOIN pg_type t "
                                     + "ON t.typrelid = a.attrelid WHERE t.oid = ?::oid AND a.attnum > 0 "
                                     + "AND NOT a.attisdropped ORDER BY a.attnum", oid)))
                             .append("\n);\n");
@@ -68,8 +77,9 @@ final class PostgresTypes {
                         sb.append(";\n");
                     }
                     case "r" -> sb.append("CREATE TYPE ").append(name).append(" AS RANGE (\n    SUBTYPE = ")
-                            .append(String.join("", strings(c, "SELECT format_type(rngsubtype, NULL) FROM pg_range "
-                                    + "WHERE rngtypid = ?::oid", oid)))
+                            .append(String.join("", strings(c, "SELECT format_type(rngsubtype, NULL) || "
+                                    + "replace(" + collate("rngcollation", "rngsubtype")
+                                    + ", ' COLLATE ', E',\\n    COLLATION = ') FROM pg_range WHERE rngtypid = ?::oid", oid)))
                             .append("\n);\n");
                     default -> {
                         return DdlWriter.unavailable(node);

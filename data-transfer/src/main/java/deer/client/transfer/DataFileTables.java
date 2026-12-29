@@ -16,6 +16,7 @@ import java.sql.SQLException;
 import java.sql.Statement;
 import java.sql.Types;
 import java.util.ArrayList;
+import java.util.BitSet;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
@@ -31,7 +32,7 @@ import java.util.stream.Stream;
  * {@link TypeGuess}. Nessuno scrive mai sui file d'origine.
  */
 public final class DataFileTables {
-    /** Quante righe guardare per suggerire i tipi di un foglio Excel. */
+    /** Quante righe usare per la prima stima dei tipi di un foglio Excel. */
     static final int SAMPLE = 1000;
 
     private DataFileTables() {}
@@ -166,21 +167,39 @@ public final class DataFileTables {
             Source source, String when) throws IOException, SQLException {
         List<String> header;
         List<List<String>> sample = new ArrayList<>();
+        BitSet textCodes = new BitSet();
+        // Una colonna in fondo può non avere il titolo: conta la riga più larga di tutto il foglio.
+        int width = 0;
         try (XlsxReader reader = XlsxReader.open(source.file())) {
             header = reader.next();
             List<String> row;
-            while (sample.size() < SAMPLE && (row = reader.next()) != null) {
-                sample.add(row);
+            while ((row = reader.next()) != null) {
+                int cells = filled(row);
+                width = Math.max(width, cells);
+                if (sample.size() < SAMPLE) {
+                    sample.add(row);
+                } else {
+                    recordTextCodes(textCodes, row, cells);
+                }
             }
         }
         if (header == null || header.isEmpty()) {
             throw new ExplainedIOException(Explanation.of(TransferProblem.EMPTY_SHEET));
         }
-        List<String> names = columnNames(header);
+        List<String> titles = new ArrayList<>(header);
+        while (titles.size() < width) {
+            titles.add(null);
+        }
+        List<String> names = columnNames(titles);
         List<ImportType> types = TypeGuess.guessColumns(sample, names.size());
         List<ColumnInfo> columns = new ArrayList<>();
         for (int i = 0; i < names.size(); i++) {
-            columns.add(new ColumnInfo(names.get(i), types.get(i).sqlName(), jdbcType(types.get(i))));
+            ImportType type = types.get(i);
+            if (textCodes.get(i) && (type == ImportType.INTEGER || type == ImportType.DECIMAL)) {
+                type = ImportType.TEXT;
+                types.set(i, type);
+            }
+            columns.add(new ColumnInfo(names.get(i), type.sqlName(), jdbcType(type)));
         }
         EngineTableWriter writer = new EngineTableWriter(connection, plugin, engine, null, source.table());
         long rejected;
@@ -206,6 +225,28 @@ public final class DataFileTables {
                     }
                 });
         return new Loaded(source, false, writer.rows(), rejected, "", null);
+    }
+
+    /** Segna le colonne con codici che perderebbero gli zeri se convertiti in numeri. */
+    private static void recordTextCodes(BitSet textCodes, List<String> row, int cells) {
+        for (int i = textCodes.nextClearBit(0); i < cells; i = textCodes.nextClearBit(i + 1)) {
+            String value = row.get(i);
+            if (value != null) {
+                String text = value.strip();
+                if (TypeGuess.leadingZero(text) && ImportType.DECIMAL.accepts(text)) {
+                    textCodes.set(i);
+                }
+            }
+        }
+    }
+
+    /** Quante celle ha una riga fino all'ultima con un valore: una cella solo formattata non fa una colonna. */
+    private static int filled(List<String> row) {
+        int n = row.size();
+        while (n > 0 && (row.get(n - 1) == null || row.get(n - 1).isEmpty())) {
+            n--;
+        }
+        return n;
     }
 
     /** I nomi delle colonne di un foglio: vuoti come {@code colonna_N}, ripetuti con un numero. */

@@ -6,6 +6,7 @@ import deer.client.db.SqlFunctionText;
 import deer.client.core.ConnectionProfile;
 import deer.client.core.ExplainedArgumentException;
 import deer.client.core.Explanation;
+import deer.client.db.ColumnDef;
 import deer.client.db.DatabasePlugin;
 import deer.client.db.DbProblem;
 import deer.client.db.DdlWriter;
@@ -14,6 +15,7 @@ import deer.client.db.ForeignKeyDef;
 import deer.client.db.IndexDef;
 import deer.client.db.IndexDetail;
 import deer.client.db.JdbcMetadata;
+import deer.client.db.LogicalType;
 import deer.client.db.MavenArtifact;
 import deer.client.db.MetaKind;
 import deer.client.db.MetaNode;
@@ -108,14 +110,22 @@ public final class DuckDbPlugin implements DatabasePlugin {
         return deer.client.db.DdlWriter.portableType(jdbcType, size, scale, "VARCHAR", "BLOB");
     }
 
-    /** I tipi propri del modello logico: {@code UUID} e {@code JSON}. */
+    /** Nel modello DuckDB ha UUID e JSON nativi, e la lunghezza di VARCHAR è solo sintassi. */
     @Override
-    public String columnTypeOf(deer.client.db.LogicalType type) {
+    public String columnTypeOf(LogicalType type) {
         return switch (type.kind()) {
             case UUID -> "UUID";
             case JSON -> "JSON";
+            case TEXT -> "VARCHAR";
             default -> DatabasePlugin.super.columnTypeOf(type);
         };
+    }
+
+    @Override
+    public Optional<Explanation> modelTypeLimit(LogicalType type, String table, String column) {
+        return type.kind() == LogicalType.Kind.TEXT && type.length() > 0
+                ? Optional.of(Explanation.of(DuckDbNote.TEXT_LENGTH_IGNORED, table, column, type.length()))
+                : Optional.empty();
     }
 
     /** CSV, Parquet e JSON come tabelle, l'appender e la scrittura Parquet: {@link DuckDbFileEngine}. */
@@ -390,8 +400,56 @@ public final class DuckDbPlugin implements DatabasePlugin {
                 }
             }
         }
-        return new TableInfo(table, JdbcMetadata.columns(md, table), JdbcMetadata.primaryKey(md, table),
-                JdbcMetadata.foreignKeys(md, table), indexes, comment);
+        return withGenerated(connection, List.of(new TableInfo(table, JdbcMetadata.columns(md, table),
+                JdbcMetadata.primaryKey(md, table), JdbcMetadata.foreignKeys(md, table), indexes, comment)))
+                .getFirst();
+    }
+
+    /**
+     * Le tabelle, tutte dello stesso schema, con le colonne calcolate segnate come tali: il driver ne dà la formula
+     * come valore predefinito e lascia vuoto {@code IS_GENERATEDCOLUMN}, quindi un {@code INSERT} le nominerebbe
+     *. La formula resta in {@link ColumnDef#defaultValue()}, come negli altri motori.
+     */
+    private static List<TableInfo> withGenerated(Connection connection, List<TableInfo> tables) throws SQLException {
+        List<TableInfo> suspects = tables.stream()
+                .filter(t -> t.columns().stream().anyMatch(c -> c.defaultValue() != null)).toList();
+        if (suspects.isEmpty()) {
+            return tables;
+        }
+        java.util.Set<List<String>> generated = new java.util.HashSet<>();
+        // «*»: una versione senza is_generated risponde lo stesso, invece di rifiutare la query.
+        try (PreparedStatement ps = connection.prepareStatement("SELECT * FROM duckdb_columns() WHERE " + owner()
+                + " AND column_default IS NOT NULL" + (suspects.size() == 1 ? " AND table_name = ?" : ""))) {
+            bindOwner(ps, suspects.getFirst().table());
+            if (suspects.size() == 1) {
+                ps.setString(3, suspects.getFirst().table().name());
+            }
+            try (ResultSet rs = ps.executeQuery()) {
+                boolean known = false;
+                for (int i = 1; i <= rs.getMetaData().getColumnCount(); i++) {
+                    known |= rs.getMetaData().getColumnLabel(i).equals("is_generated");
+                }
+                while (known && rs.next()) {
+                    if (rs.getBoolean("is_generated")) {
+                        generated.add(List.of(rs.getString("table_name"), rs.getString("column_name")));
+                    }
+                }
+            }
+        }
+        return generated.isEmpty() ? tables : tables.stream().map(t -> new TableInfo(t.table(), t.columns().stream()
+                .map(c -> !generated.contains(List.of(t.table().name(), c.name())) ? c : new ColumnDef(c.name(),
+                        c.typeName(), c.jdbcType(), c.size(), c.scale(), c.nullable(), c.defaultValue(),
+                        c.autoIncrement(), c.comment(), c.ordinal(), true)).toList(), t.primaryKey(),
+                t.foreignKeys(), t.indexes(), t.comment(), t.binaryTextOrder(), t.primaryKeyName())).toList();
+    }
+
+    /** Una colonna calcolata si scrive con la sua formula: in un {@code DEFAULT} DuckDB non accetta altre colonne. */
+    @Override
+    public String columnDefinition(ColumnDef column) {
+        return column.generated() && column.defaultValue() != null
+                ? quoteIdentifier(column.name()) + " " + DdlWriter.typeOf(column) + " GENERATED ALWAYS AS ("
+                        + column.defaultValue().strip() + ")"
+                : DatabasePlugin.super.columnDefinition(column);
     }
 
     /**
@@ -416,7 +474,7 @@ public final class DuckDbPlugin implements DatabasePlugin {
     @Override
     public List<TableInfo> schemaModelWithViews(Connection connection, String catalog, String schema,
             java.util.function.Consumer<List<MetaNode>> onNames) throws SQLException {
-        return JdbcMetadata.schemaModelWithViews(connection, catalog, schema, (c, cat, sch) -> {
+        List<TableInfo> read = JdbcMetadata.schemaModelWithViews(connection, catalog, schema, (c, cat, sch) -> {
             String database = cat != null && !cat.isEmpty() ? cat : c.getCatalog();
             if (database == null || sch == null || sch.isEmpty()) {
                 return null;
@@ -433,6 +491,7 @@ public final class DuckDbPlugin implements DatabasePlugin {
                 return new JdbcMetadata.SchemaKeys(pks, JdbcMetadata.foreignKeysByTable(rs));
             }
         }, onNames);
+        return withGenerated(connection, read);
     }
 
     /**
@@ -451,6 +510,7 @@ public final class DuckDbPlugin implements DatabasePlugin {
                 if (!parts.isEmpty()) {
                     parts.addAll(catalogSql(connection, "SELECT sql FROM duckdb_indexes() WHERE " + owner()
                             + " AND table_name = ? AND sql IS NOT NULL ORDER BY index_name", node));
+                    parts.addAll(comments(connection, node));
                 }
             }
             case VIEW -> parts.addAll(catalogSql(connection, "SELECT sql FROM duckdb_views() WHERE " + owner()
@@ -468,6 +528,40 @@ public final class DuckDbPlugin implements DatabasePlugin {
             return DdlWriter.unavailable(node);
         }
         return String.join("\n\n", parts.stream().map(String::strip).toList()) + "\n";
+    }
+
+    /** I {@code COMMENT ON} della tabella, delle sue colonne e dei suoi indici, che {@code sql} non riporta. */
+    private List<String> comments(Connection connection, MetaNode table) throws SQLException {
+        List<String> out = new ArrayList<>();
+        // «sql» nomina lo schema solo se non è main: chi riesegue lo script in un altro schema ritrova tutto lì.
+        String schema = table.schema() == null || table.schema().equals("main") ? ""
+                : quoteIdentifier(table.schema()) + ".";
+        String name = schema + quoteIdentifier(table.name());
+        try (PreparedStatement ps = connection.prepareStatement("SELECT 0, 0, table_name, comment FROM duckdb_tables() "
+                + "WHERE " + owner() + " AND table_name = ? AND comment IS NOT NULL "
+                + "UNION ALL SELECT 1, column_index, column_name, comment FROM duckdb_columns() "
+                + "WHERE " + owner() + " AND table_name = ? AND comment IS NOT NULL "
+                + "UNION ALL SELECT 2, 0, index_name, comment FROM duckdb_indexes() "
+                + "WHERE " + owner() + " AND table_name = ? AND comment IS NOT NULL AND sql IS NOT NULL "
+                + "ORDER BY 1, 2, 3")) {
+            for (int i = 0; i < 3; i++) {
+                ps.setString(3 * i + 1, table.catalog());
+                ps.setString(3 * i + 2, table.schema());
+                ps.setString(3 * i + 3, table.name());
+            }
+            try (ResultSet rs = ps.executeQuery()) {
+                while (rs.next()) {
+                    String part = quoteIdentifier(rs.getString(3));
+                    String object = switch (rs.getInt(1)) {
+                        case 0 -> "TABLE " + name;
+                        case 1 -> "COLUMN " + name + "." + part;
+                        default -> "INDEX " + schema + part;
+                    };
+                    out.add("COMMENT ON " + object + " IS " + DdlWriter.literal(rs.getString(4)) + ";");
+                }
+            }
+        }
+        return out;
     }
 
     /** Una vista o una macro si sostituisce nel suo schema, non in quello attivo, e solo con il suo nome. */
@@ -584,6 +678,11 @@ public final class DuckDbPlugin implements DatabasePlugin {
 
     /** {@code INSERT ... ON CONFLICT DO UPDATE}. */
     @Override
+    public boolean mergeRequiresUniqueKey() {
+        return true;
+    }
+
+    @Override
     public String mergeSql(MetaNode table, List<String> columns, List<String> key, List<String> values) {
         return onConflictUpsertSql(table, columns, key, values);
     }
@@ -637,6 +736,13 @@ public final class DuckDbPlugin implements DatabasePlugin {
         return zoned != null ? zoned : DatabasePlugin.super.valueLiteral(value, jdbcType);
     }
 
+    /** Nelle ore vicine a un cambio d'ora il driver sbaglia lo scostamento. */
+    @Override
+    public java.time.OffsetDateTime exactInstant(java.sql.ResultSet rs, int column, java.time.OffsetDateTime value)
+            throws SQLException {
+        return DuckDbTemporal.exactInstant(rs, column, value);
+    }
+
     @Override
     public String serverTemporal(java.time.temporal.Temporal value) {
         return DuckDbTemporal.text(value);
@@ -650,6 +756,18 @@ public final class DuckDbPlugin implements DatabasePlugin {
     @Override
     public boolean readsAsText(Object value) {
         return DuckDbTypes.readsAsText(value);
+    }
+
+    @Override
+    public Object readObject(ResultSet row, int column) throws SQLException {
+        Object value = row.getObject(column);
+        if (value instanceof String) {
+            var metadata = row.getMetaData();
+            if ("ENUM".equals(metadata.getColumnTypeName(column))) {
+                return DuckDbEnumText.read(row, column, metadata.getClass());
+            }
+        }
+        return value;
     }
 
     @Override

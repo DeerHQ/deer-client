@@ -76,6 +76,25 @@ class WorkspaceStateTest {
     }
 
     @Test
+    void unaSchedaIncompletaNonFaPerdereLeAltre() throws IOException {
+        Path file = Files.writeString(dir.resolve("Vendite.json"), """
+                {"editors": [{"title": "bozza", "text": "SELECT 741;", "file": "", "unsaved": true}, null, {}],
+                 "selected": 0, "connections": [null], "others": [null]}
+                """);
+        WorkspaceState state = new JsonFileStore<>(file, WorkspaceState.class).read().orElseThrow();
+        assertEquals(List.of("SELECT 741;", ""), state.editors().stream().map(WorkspaceState.Editor::text).toList());
+        assertEquals("", state.editors().getLast().title());
+        assertEquals(List.of(), state.connections());
+        assertEquals(List.of(), state.others());
+    }
+
+    @Test
+    void unaSessioneSenzaElencoDiEditorEVuota() throws IOException {
+        Path file = Files.writeString(dir.resolve("session.json"), "{\"selected\": 0}");
+        assertEquals(WorkspaceState.empty(), new JsonFileStore<>(file, WorkspaceState.class).read().orElseThrow());
+    }
+
+    @Test
     void unsavedSiSalvaESiRilegge() throws IOException {
         var store = new JsonFileStore<>(dir.resolve("session.json"), WorkspaceState.class);
         store.write(new WorkspaceState(List.of(

@@ -1,14 +1,18 @@
 package deer.client.app.cli;
 
+import deer.client.app.automation.TaskEngine;
+import deer.client.transfer.ExportFormat;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Optional;
+import java.util.stream.Collectors;
 
 /**
  * Gli argomenti della CLI di Deer Client:
  * <pre>
- * run --task &lt;nome&gt; [--yes-i-know]
+ * run --task &lt;nome&gt; [--type saved|composite] [--yes-i-know]
  * run --quality &lt;insieme&gt;
  * run --connection &lt;nome&gt; --script file.sql [--export out.csv] [--yes-i-know]
  * list connections|tasks
@@ -19,8 +23,33 @@ public final class CliArgs {
     /** Un comando letto. */
     public sealed interface Command permits RunTask, RunQuality, RunScript, ListItems, Help {}
 
-    /** Esegue un'attività salvata o composta. */
-    public record RunTask(String task, boolean yesIKnow) implements Command {}
+    /** Esegue un'attività salvata o composta; senza il tipo, quella con quel nome se è una sola. */
+    public record RunTask(String task, Optional<TaskType> type, boolean yesIKnow) implements Command {}
+
+    /** Il tipo di un'attività: una salvata e una composta possono avere lo stesso nome. */
+    public enum TaskType {
+        SAVED("saved"), COMPOSITE("composite");
+
+        private final String text;
+
+        TaskType(String text) {
+            this.text = text;
+        }
+
+        /** Come si scrive dopo {@code --type}. */
+        public String text() {
+            return text;
+        }
+
+        private static TaskType parse(String text) throws UsageException {
+            for (TaskType t : values()) {
+                if (t.text.equals(text)) {
+                    return t;
+                }
+            }
+            throw new UsageException("--type saved|composite, non «" + text + "»");
+        }
+    }
 
     /** Esegue un insieme di regole di qualità dei dati: solo letture. */
     public record RunQuality(String ruleSet) implements Command {}
@@ -52,17 +81,19 @@ public final class CliArgs {
     /** Il testo dell'aiuto. */
     public static final String USAGE = """
             Uso: deer-client --cli <comando>
-              run --task <nome> [--yes-i-know]
-                  esegue un'attività salvata (export, copia) o composta
+              run --task <nome> [--type saved|composite] [--yes-i-know]
+                  esegue un'attività salvata (export, copia) o composta; --type dice quale,
+                  se hanno lo stesso nome
               run --quality <insieme>
                   esegue un insieme di regole di qualità dei dati (solo letture);
                   esce con 1 se una regola è violata o non si può controllare
-              run --connection <nome> --script <file.sql> [--export <file>] [--yes-i-know]
-                  esegue uno script; con --export il risultato dell'ultima query va nel file
+              run --connection <nome|id> --script <file.sql> [--export <file>] [--yes-i-know]
+                  esegue uno script (se il nome è di più connessioni serve l'id); con --export il risultato dell'ultima query va nel file
                   (il formato viene dall'estensione: csv, tsv, json, jsonl, xlsx, sql, md, html, xml, txt)
               list connections|tasks
                   elenca le connessioni, o le attività e gli insiemi di regole
               help
+            Per un valore che inizia con --, usa --opzione=valore, per esempio '--task=-- Prova città'.
             In UAT e PROD, e con istruzioni distruttive, si scrive solo con --yes-i-know.
             Le connessioni in sola lettura non si modificano mai.
             Codici d'uscita: 0 riuscito, 1 fallito, 2 argomenti sbagliati, 3 rifiutato dalle protezioni,
@@ -103,36 +134,52 @@ public final class CliArgs {
         String script = null;
         String export = null;
         String quality = null;
+        String type = null;
         boolean yes = false;
         for (int i = 0; i < rest.size(); i++) {
-            String a = rest.get(i);
-            switch (a) {
-                case "--yes-i-know" -> yes = true;
-                case "--task", "--connection", "--script", "--export", "--quality" -> {
-                    if (i + 1 >= rest.size() || rest.get(i + 1).startsWith("--")) {
-                        throw new UsageException(a + " vuole un valore");
+            String arg = rest.get(i);
+            if (arg.equals("--yes-i-know")) {
+                yes = true;
+                continue;
+            }
+            int equalsAt = arg.indexOf('=');
+            String option = optionName(arg, equalsAt);
+            switch (option) {
+                case "--task", "--connection", "--script", "--export", "--quality", "--type" -> {
+                    String value;
+                    if (equalsAt >= 0) {
+                        value = arg.substring(equalsAt + 1);
+                    } else {
+                        if (i + 1 >= rest.size() || looksLikeOption(rest.get(i + 1))) {
+                            throw new UsageException(option + " vuole un valore");
+                        }
+                        value = rest.get(++i);
                     }
-                    String v = rest.get(++i);
-                    String old = switch (a) {
+                    String old = switch (option) {
                         case "--task" -> task;
                         case "--connection" -> connection;
                         case "--script" -> script;
                         case "--quality" -> quality;
+                        case "--type" -> type;
                         default -> export;
                     };
                     if (old != null) {
-                        throw new UsageException(a + " ripetuto");
+                        throw new UsageException(option + " ripetuto");
                     }
-                    switch (a) {
-                        case "--task" -> task = v;
-                        case "--connection" -> connection = v;
-                        case "--script" -> script = v;
-                        case "--quality" -> quality = v;
-                        default -> export = v;
+                    switch (option) {
+                        case "--task" -> task = value;
+                        case "--connection" -> connection = value;
+                        case "--script" -> script = value;
+                        case "--quality" -> quality = value;
+                        case "--type" -> type = value;
+                        default -> export = value;
                     }
                 }
-                default -> throw new UsageException("Opzione sconosciuta: «" + a + "»");
+                default -> throw new UsageException("Opzione sconosciuta: «" + arg + "»");
             }
+        }
+        if (type != null && task == null) {
+            throw new UsageException("--type va con --task");
         }
         if (quality != null) {
             if (task != null || connection != null || script != null || export != null || yes) {
@@ -144,12 +191,27 @@ public final class CliArgs {
             if (connection != null || script != null || export != null) {
                 throw new UsageException("--task non va insieme a --connection, --script o --export");
             }
-            return new RunTask(task, yes);
+            return new RunTask(task, type == null ? Optional.empty() : Optional.of(TaskType.parse(type)), yes);
         }
         if (connection == null || script == null) {
             throw new UsageException(
                     "run vuole --task <nome>, --quality <insieme>, oppure --connection <nome> e --script <file>");
         }
+        if (export != null && TaskEngine.unknownExtension(Path.of(export))) {
+            throw new UsageException("--export: «" + Path.of(export).getFileName() + "» non ha l'estensione di un "
+                    + "formato che si può esportare (" + Arrays.stream(ExportFormat.values())
+                            .map(ExportFormat::extension).distinct().collect(Collectors.joining(", ")) + ")");
+        }
         return new RunScript(connection, Path.of(script), Optional.ofNullable(export).map(Path::of), yes);
+    }
+
+    private static String optionName(String arg, int equalsAt) {
+        return equalsAt >= 0 ? arg.substring(0, equalsAt) : arg;
+    }
+
+    private static boolean looksLikeOption(String arg) {
+        // I job già generati possono passare un nome come «-- Prova città» in un argomento separato.
+        return arg.startsWith("--")
+                && optionName(arg, arg.indexOf('=')).codePoints().noneMatch(Character::isWhitespace);
     }
 }

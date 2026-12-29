@@ -206,7 +206,8 @@ final class MySqlColumns {
         return tables.stream().map(t -> new TableInfo(t.table(), t.columns().stream().map(c -> {
             Row row = rows.get(List.of(t.table().name(), c.name()));
             return row == null ? c : change.apply(c, row);
-        }).toList(), t.primaryKey(), t.foreignKeys(), t.indexes(), t.comment(), t.binaryTextOrder())).toList();
+        }).toList(), t.primaryKey(), t.foreignKeys(), t.indexes(), t.comment(), t.binaryTextOrder(),
+                t.primaryKeyName())).toList();
     }
 
     private static String databaseOf(Connection connection, TableInfo t) throws SQLException {

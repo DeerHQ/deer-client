@@ -26,8 +26,8 @@ final class JedisTransport implements RedisTransport {
     }
 
     @Override
-    public Object get(String key) throws DatabaseException {
-        return raw(List.of("GET", key));
+    public Object bytes(List<String> command) throws DatabaseException {
+        return raw(command);
     }
 
     private synchronized Object raw(List<String> command) throws DatabaseException {

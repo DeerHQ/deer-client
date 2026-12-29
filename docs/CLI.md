@@ -27,15 +27,20 @@ l'installazione che stai usando.
 ## Comandi
 
 ```text
-run --task <nome> [--yes-i-know]
+run --task <nome> [--type saved|composite] [--yes-i-know]
 run --quality <insieme>
-run --connection <nome> --script <file.sql> [--export <file>] [--yes-i-know]
+run --connection <nome|id> --script <file.sql> [--export <file>] [--yes-i-know]
 list connections|tasks
 help
 ```
 
+Per un valore che inizia con `--`, puoi unirlo all'opzione con `=`. Per esempio,
+`deer-client --cli run '--task=-- Prova città' --type composite`.
+
 - `run --task` esegue un'attività salvata (export o copia di tabelle) o
-  un'attività composta, cercata per nome. Le composte eseguono i passi in
+  un'attività composta, cercata per nome. Se una salvata e una composta si
+  chiamano allo stesso modo serve `--type saved` o `--type composite`: senza,
+  non si esegue niente e il comando esce con 2. Le composte eseguono i passi in
   ordine; un passo che fallisce ferma tutto, se non è segnato «continua se
   fallisce». L'esecuzione finisce nella storia del pianificatore, con avvio
   `cli`.
@@ -47,20 +52,26 @@ help
   Esce con 1 se una regola è violata o non si può controllare: va bene come
   passo di una pipeline.
 - `run --connection --script` esegue uno script su una connessione (per nome
-  o per id). Con `--export` il risultato dell'ultima query va nel file; il
+  o per id). Se più connessioni hanno quel nome non si esegue niente: il
+  comando le elenca con l'id e dove portano, ed esce con 2.
+  Con `--export` il risultato dell'ultima query va nel file; il
   formato viene dall'estensione: csv, tsv, json, jsonl, xlsx, sql, md, html,
-  xml, txt. Per l'export si accetta solo una query di sola lettura. Le
+  xml, txt. Senza estensione è un CSV; con un'altra, per esempio `dati.pdf`,
+  il comando esce con 2 prima di eseguire lo script.
+  Per l'export si accetta solo una query di sola lettura. Le
   istruzioni dopo la query si eseguono comunque, nell'ordine dello script, e
   il file di prima si sostituisce solo se riescono tutte. Uno script senza una
   query da esportare, anche vuoto o di soli commenti, è fallito e lascia il file
   com'era. Con il commit
   manuale lo script si conferma alla fine e si annulla al primo errore; con
   l'auto-commit ogni istruzione resta salvata, e un export dentro una
-  transazione aperta con `BEGIN` è rifiutato. Dopo un errore il messaggio
+  transazione aperta dallo script con `BEGIN` o, in SQLite, con `SAVEPOINT`
+  è rifiutato prima di eseguire lo script. Dopo un errore il messaggio
   dice se le modifiche sono state annullate o se alcune possono essere già
   salvate.
 - `list connections` elenca le connessioni (nome, motore, ambiente, sola
-  lettura); `list tasks` le attività salvate e composte e gli insiemi di
+  lettura) e, se il nome è di più d'una, anche l'id, la cartella e il
+  database; `list tasks` le attività salvate e composte e gli insiemi di
   regole di qualità.
 
 ## Protezioni
@@ -100,7 +111,7 @@ I messaggi e i log vanno su stderr; su stdout vanno solo gli elenchi di
 | --- | --- |
 | 0 | riuscito |
 | 1 | fallito: un'istruzione, un passo o un export non è riuscito, o una regola di qualità è violata |
-| 2 | argomenti sbagliati |
+| 2 | argomenti sbagliati, o un nome ambiguo |
 | 3 | rifiutato dalle protezioni (sola lettura, UAT/PROD o istruzioni distruttive senza `--yes-i-know`) |
 | 4 | connessione, attività, insieme di regole, driver o credenziali non trovati |
 
@@ -127,21 +138,30 @@ pianificazione nel sistema, così gira anche ad applicazione chiusa:
   (`StartCalendarInterval` o `StartInterval`), registrato con
   `launchctl load -w`;
 - **Windows**: un file XML dell'Utilità di pianificazione nella cartella di
-  configurazione, registrato con `schtasks /Create /TN "Deer Client\<nome>" /XML <file> /F`;
+  configurazione, registrato con `schtasks /Create /TN "Deer Client\<nome> <id>" /XML <file> /F`;
+  i job registrati con una versione che non metteva l'id nel nome si tolgono
+  dalla cartella `Deer Client` dell'Utilità di pianificazione, altrimenti
+  partono anche loro;
 - **Linux**: un servizio e un timer systemd dell'utente in
   `~/.config/systemd/user` (`systemctl --user enable --now`), oppure la riga
-  equivalente per `crontab -e`.
+  equivalente per `crontab -e`, quando cron può esprimere gli stessi orari:
+  «Ogni N minuti» conta in UTC, quindi per esempio «Ogni 1440 minuti» in
+  Italia non ha una riga equivalente.
 
 Con il cron `0 8 */2 * *` il job parte alle 8 nei giorni dispari del mese.
 Con `0 8 */2 * MON` deve essere anche lunedì. Il timer systemd tiene conto
 di entrambi i vincoli. Per Windows e macOS il dialogo avvisa che questa
 combinazione non è traducibile e impedisce di scrivere o registrare il job.
+Lo stesso vale su Windows per un cron con più di 48 orari al giorno, come
+`*/15 * * * *`: al suo posto si usa «Ogni N minuti».
 
 Il dialogo mostra i file e i comandi esatti. I file si scrivono solo dopo la
 conferma; registrare il job è un secondo passo, con un'altra conferma, che
 puoi anche fare a mano con i comandi mostrati. Nei file c'è solo il comando
-`--cli run --task <nome>` (con `--yes-i-know` se la pianificazione permette
-le scritture protette): nessun segreto. Se l'applicazione usa una cartella
+`--cli run --task <nome> --type <tipo>` (con `--yes-i-know` se la pianificazione permette
+le scritture protette): nessun segreto. Un job registrato prima che ci fosse
+`--type` continua a funzionare; se il suo nome diventa ambiguo si ferma con 2
+e va riscritto dal dialogo. Se l'applicazione usa una cartella
 dati scelta con `DEER_CLIENT_HOME`, avviata dai sorgenti la si passa al job
 come `-Ddeerclient.home`; con il lanciatore installato il job usa la cartella
 predefinita.

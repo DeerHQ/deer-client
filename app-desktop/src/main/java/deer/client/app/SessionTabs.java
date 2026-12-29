@@ -24,6 +24,7 @@ import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CompletionException;
 import java.util.function.Consumer;
 import javafx.application.Platform;
 import javafx.scene.control.Tab;
@@ -63,7 +64,7 @@ final class SessionTabs {
         private final WorkspaceState.NotebookTab saved;
         private final Path file;
         private final List<Consumer<NotebookTab>> then = new ArrayList<>();
-        private boolean reading;
+        private CompletableFuture<NotebookFile.Stored> reading;
 
         WaitingNotebook(MainWindow window, WorkspaceState.NotebookTab saved) {
             super(window);
@@ -82,47 +83,71 @@ final class SessionTabs {
 
         @Override
         void build() {
-            if (reading) {
+            if (reading != null) {
                 return;
             }
-            reading = true;
-            Fx.onWhileAlive(read(), this, WaitingNotebook::built, WaitingNotebook::failed);
+            reading = read();
+            Fx.onWhileAlive(reading, this, WaitingNotebook::built, WaitingNotebook::failed);
+        }
+
+        /** Prepara i notebook modificati per la domanda collettiva, senza scegliere la scheda. */
+        boolean prepareToClose() {
+            if (!saved.unsaved()) {
+                return true;
+            }
+            CompletableFuture<NotebookFile.Stored> pending = reading == null ? read() : reading;
+            String title = I18n.t("notebook.close.title");
+            if (!PatientWait.until(window.stage(), pending, title, I18n.t("main.opening", getText()))) {
+                return false;
+            }
+            try {
+                built(pending.join());
+                return true;
+            } catch (CompletionException e) {
+                Fx.error(title, e);
+                return false;
+            }
         }
 
         /** Le celle della sessione con i risultati del file, o il file se non ha modifiche. */
-        private CompletableFuture<Notebook> read() {
+        private CompletableFuture<NotebookFile.Stored> read() {
             Notebook content = saved.content();
             if (file == null) {
-                return CompletableFuture.completedFuture(content);
+                return CompletableFuture.completedFuture(new NotebookFile.Stored(content, ""));
             }
             Path from = file;
             WriteBehind writes = window.app().writes();
             // In coda con le scritture: chi ha appena lasciato il workspace può avere il file ancora da scrivere.
-            return FileTurns.submit(writes, from, () -> {
+            return FileTurns.read(writes, from, () -> {
                 if (content == null) {
-                    return NotebookFile.read(from);
+                    return NotebookFile.open(from);
                 }
+                // Le modifiche partono dal file di allora: se intanto è cambiato, salvarle chiede.
+                String then = saved.fileStamp() == null ? "" : saved.fileStamp();
                 try {
-                    return content.withResultsOf(NotebookFile.read(from));
+                    NotebookFile.Stored now = NotebookFile.open(from);
+                    return new NotebookFile.Stored(content.withResultsOf(now.notebook()),
+                            then.isEmpty() ? now.stamp() : then);
                 } catch (IOException e) {
                     // Il file non c'è più o non si legge: le modifiche ci sono comunque.
-                    return content;
+                    return new NotebookFile.Stored(content, then);
                 }
             });
         }
 
-        private void built(Notebook notebook) {
-            reading = false;
+        private void built(NotebookFile.Stored stored) {
+            reading = null;
             if (getTabPane() == null) {
                 return;
             }
-            NotebookTab tab = tab(notebook);
+            NotebookTab tab = tab(stored);
             window.replaceTab(this, tab);
             then.forEach(t -> t.accept(tab));
         }
 
-        private NotebookTab tab(Notebook notebook) {
-            NotebookTab tab = new NotebookTab(window.app(), notebook, file, null, window::rememberRecent);
+        private NotebookTab tab(NotebookFile.Stored stored) {
+            NotebookTab tab = new NotebookTab(window.app(), stored.notebook(), file, null, window::rememberRecent);
+            tab.readAs(stored.stamp());
             if (saved.unsaved()) {
                 tab.changed();
             }
@@ -130,7 +155,7 @@ final class SessionTabs {
         }
 
         private void failed(Throwable error) {
-            reading = false;
+            reading = null;
             then.clear();
             String text = Fx.unwrap(error) instanceof NoSuchFileException ? I18n.t("main.recentMissing", file)
                     : file + "\n" + Fx.message(error);
@@ -140,7 +165,7 @@ final class SessionTabs {
 
         /** La stessa domanda del notebook aperto, che può anche salvarlo. */
         private boolean mayDiscard() {
-            CompletableFuture<Notebook> read = read();
+            CompletableFuture<NotebookFile.Stored> read = read();
             return PatientWait.until(window.stage(), read, I18n.t("notebook.close.title"),
                     I18n.t("main.opening", getText())) && tab(read.join()).canClose();
         }
@@ -278,7 +303,7 @@ final class SessionTabs {
                 Path file = n.destination();
                 Notebook content = file == null || n.isDirty() ? n.notebook().withoutResults() : null;
                 yield Optional.of(new OtherTab(position, selected, new WorkspaceState.NotebookTab(
-                        file == null ? "" : file.toString(), content, n.isDirty()), null));
+                        file == null ? "" : file.toString(), content, n.isDirty(), n.fileStamp()), null));
             }
             case ObjectEditorTab o -> {
                 MetaNode node = o.node();

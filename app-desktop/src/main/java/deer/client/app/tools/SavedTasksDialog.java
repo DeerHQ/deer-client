@@ -4,6 +4,7 @@ import deer.client.app.AppContext;
 import deer.client.app.Fx;
 import deer.client.app.I18n;
 import deer.client.app.transfer.ChangedValues;
+import deer.client.app.transfer.CopyTableDialog;
 import deer.client.app.ui.A11y;
 import deer.client.app.ui.OpenWindows;
 import deer.client.core.ConnectionProfile;
@@ -92,7 +93,7 @@ public final class SavedTasksDialog {
                 Fx.error(title, I18n.t("tools.tasks.missingConnection"));
                 return;
             }
-            TransferJobs jobs = new TransferJobs(ChangedValues.ask(app));
+            TransferJobs jobs = new TransferJobs(ChangedValues.ask(app), CopyTableDialog.askImplicitCommit(app));
             String[] current = {""};
             Timeline timer = new Timeline(new KeyFrame(Duration.millis(300), x -> status.setText(
                     I18n.t("tools.copy.progress", current[0], jobs.rows()))));

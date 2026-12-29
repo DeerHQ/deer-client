@@ -5,12 +5,14 @@ import deer.client.app.I18n;
 import deer.client.app.objects.ObjectEditorTab;
 import deer.client.core.ConnectionProfile;
 import deer.client.engine.DatabaseSession;
+import deer.client.engine.ExecutionOptions;
 import deer.client.app.grid.BulkEdit;
 import java.util.List;
 import java.util.function.BooleanSupplier;
 import javafx.animation.PauseTransition;
 import javafx.application.Platform;
 import javafx.scene.control.Button;
+import javafx.scene.control.ButtonType;
 import javafx.scene.control.DialogPane;
 import javafx.scene.control.TextField;
 import javafx.scene.input.KeyCode;
@@ -113,8 +115,44 @@ final class SalvataggioSmoke {
                     + (Toast.shownCount() - toasts));
             check(view.rowCount() == 4, "due pressioni di «Salva» hanno inserito più righe: " + view.rowCount());
             check(Toast.shownCount() - toasts == 2, "avvisi di due salvataggi: " + (Toast.shownCount() - toasts));
-            discards();
+            changedMeanwhile();
         }, "salvataggio di una riga nuova");
+    }
+
+    /** Una riga cambiata dopo la lettura: «Salva» chiede, un no lascia tutto com'è, un sì sovrascrive. */
+    private void changedMeanwhile() {
+        edit(1, "Alan Mio");
+        app.sessions().connect(profile).thenCompose(s -> s.execute(
+                "UPDATE clienti SET nome = 'Alan Altrui' WHERE nome = 'Alan Due'", ExecutionOptions.DEFAULT))
+                .whenComplete((done, x) -> Platform.runLater(() -> {
+                    check(x == null, "modifica di un altro: " + x);
+                    // Se il salvataggio finisce subito la domanda si apre dentro fire(), che torna solo dopo la risposta.
+                    Platform.runLater(save()::fire);
+                    waitFor(SalvataggioSmoke::dialogOpen, () -> {
+                        String said = answer(ButtonType.CANCEL);
+                        System.out.println("SMOKE salvataggio: conflitto=" + said);
+                        check(said.contains("Alan Due") && said.contains("Alan Altrui"),
+                                "la finestra non dice che cosa è cambiato: " + said);
+                        later(0.3, () -> {
+                            check(!view.isSaving() && value(1).equals("Alan Mio") && view.changeCount() == 1,
+                                    "dopo il no la modifica non è più in sospeso");
+                            Platform.runLater(save()::fire);
+                            waitFor(SalvataggioSmoke::dialogOpen, () -> {
+                                answer(ButtonType.OK);
+                                waitFor(() -> !view.isSaving() && !view.hasChanges() && value(1).equals("Alan Mio"),
+                                        this::discards, "salvataggio dopo il sì");
+                            }, "domanda ripetuta");
+                        });
+                    }, "domanda per una riga cambiata");
+                }));
+    }
+
+    /** Il testo della finestra aperta, chiusa con quella risposta. */
+    private static String answer(ButtonType button) {
+        DialogPane pane = Window.getWindows().stream().filter(Window::isShowing).map(w -> w.getScene().getRoot())
+                .filter(DialogPane.class::isInstance).map(DialogPane.class::cast).findFirst().orElseThrow();
+        Platform.runLater(((Button) pane.lookupButton(button))::fire);
+        return pane.getContentText();
     }
 
     /** Una cella, una riga nuova e una da eliminare: «Annulla modifiche» le toglie, Ctrl+Z le riporta. */

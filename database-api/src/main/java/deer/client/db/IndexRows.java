@@ -53,7 +53,7 @@ public final class IndexRows {
     /** Gli indici, nell'ordine in cui sono arrivati. */
     public List<IndexDef> list() {
         List<IndexDef> out = new ArrayList<>();
-        rows.forEach((name, r) -> out.add(new IndexDef(name, r.unique, r.columns, r.detail())));
+        rows.forEach((name, r) -> out.add(new IndexDef(name, r.unique, r.columns, r.detail(), r.constraint)));
         return out;
     }
 
@@ -69,6 +69,7 @@ public final class IndexRows {
         private String predicate = "";
         private boolean ordinary = true;
         private boolean known = true;
+        private boolean constraint;
 
         private Row(boolean unique) {
             this.unique = unique;
@@ -128,6 +129,12 @@ public final class IndexRows {
         /** Di questo indice non si può dire se è uguale a un altro, per esempio perché è disattivato. */
         public Row unknown() {
             known = false;
+            return this;
+        }
+
+        /** Un vincolo si regge su questo indice, se {@code used}: vedi {@link IndexDef#constraint()}. */
+        public Row constraint(boolean used) {
+            constraint = used;
             return this;
         }
 

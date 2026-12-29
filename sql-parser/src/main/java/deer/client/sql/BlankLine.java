@@ -31,11 +31,12 @@ final class BlankLine {
             "ATTACH", "DETACH", "CALL", "EXEC", "EXECUTE", "PREPARE", "DEALLOCATE", "DECLARE", "DO", "PRINT",
             "RAISERROR", "THROW", "WAITFOR", "IF", "WHILE", "OPEN", "FETCH", "CLOSE", "LOCK", "UNLOCK", "KILL", "COPY",
             "LOAD", "INSTALL", "EXPORT", "IMPORT", "CHECKPOINT", "FLUSH", "PURGE", "FLASHBACK", "LISTEN", "UNLISTEN",
-            "NOTIFY", "DISCARD", "REFRESH", "DBCC", "BACKUP", "RESTORE", "RECONFIGURE", "BULK", "SYSTEM");
+            "NOTIFY", "DISCARD", "REFRESH", "DBCC", "BACKUP", "RESTORE", "RECONFIGURE", "BULK", "SYSTEM",
+            "RETURN", "BREAK", "CONTINUE");
 
     /** Quelle che restano l'inizio di un'istruzione anche davanti a una parentesi: le altre lì sono funzioni. */
     private static final Set<String> BEFORE_PARENTHESIS = Set.of("SELECT", "VALUES", "EXPLAIN", "COPY", "VACUUM",
-            "ANALYZE", "REINDEX", "PRINT", "RAISERROR", "IF", "WHILE", "EXEC", "EXECUTE");
+            "ANALYZE", "REINDEX", "PRINT", "RAISERROR", "IF", "WHILE", "EXEC", "EXECUTE", "RETURN");
 
     /** Dopo una sola di queste parole l'istruzione non può essere finita. */
     private static final Set<String> NEVER_ALONE = Set.of("EXPLAIN", "DESCRIBE", "DESC", "SUMMARIZE", "ANALYZE",
@@ -52,7 +53,7 @@ final class BlankLine {
     /** I comandi che l'IF e il WHILE di SQL Server fanno partire. */
     private static final Set<String> GUARDED = Set.of("SELECT", "INSERT", "UPDATE", "DELETE", "MERGE", "WITH", "DROP",
             "TRUNCATE", "ALTER", "CREATE", "SET", "EXEC", "EXECUTE", "PRINT", "RAISERROR", "THROW", "DECLARE", "GRANT",
-            "REVOKE", "DENY", "COMMIT", "ROLLBACK", "IF", "WHILE");
+            "REVOKE", "DENY", "COMMIT", "ROLLBACK", "IF", "WHILE", "RETURN", "BREAK", "CONTINUE");
 
     /** Altre parole con cui un ALTER è completo, ma che non cominciano un'azione dopo una riga vuota. */
     private static final Set<String> ALTER_ENDS = Set.of("RESTART", "INCREMENT", "TRANSFER", "AUTHORIZATION",
@@ -77,6 +78,8 @@ final class BlankLine {
             "IDENTITY", "GENERATED", "STATISTICS", "STORAGE", "COMPRESSION");
 
     private static final Set<String> CLIENT_COMMANDS = Set.of("SET", "INCLUDE", "EXPORT");
+    private static final Set<String> INSERT_SOURCES = Set.of("SELECT", "VALUES", "VALUE", "SET", "DEFAULT", "EXEC",
+            "EXECUTE");
 
     private final SqlFlavor flavor;
     private final SqlLexer lexer;
@@ -90,6 +93,8 @@ final class BlankLine {
     private String verb = "";
     /** L'istruzione non ha ancora la parte che la completa. */
     private boolean waiting;
+    /** Fino a qui le altre righe vuote precedono lo stesso token già esaminato. */
+    private int nextTokenStart;
     /** L'ultimo token e quello prima, in maiuscolo solo quando servono. */
     private int lastStart;
     private int lastEnd;
@@ -109,12 +114,13 @@ final class BlankLine {
         depth = 0;
         verb = "";
         waiting = false;
+        nextTokenStart = 0;
         lastStart = 0;
         lastEnd = 0;
     }
 
-    /** Un token dell'istruzione aperta, commenti compresi. */
-    void token(TokenType type, int start, int end) {
+    /** Un token dell'istruzione aperta. Si riusa la parola maiuscola se il divisore l'ha già letta. */
+    void token(TokenType type, int start, int end, String upperWord) {
         if (type == TokenType.COMMENT || command) {
             return;
         }
@@ -128,10 +134,10 @@ final class BlankLine {
         } else if (type == TokenType.OPERATOR && c == ')') {
             depth = Math.max(0, depth - 1);
         } else if (depth == 0 && (count == 0 || waiting) && word(type) && !named(start)) {
-            advance(upper(start, end), end);
+            advance(upperWord != null ? upperWord : upper(start, end), end);
         } else if (depth == 1 && waiting && type == TokenType.KEYWORD && script.charAt(lastStart) == '('
                 && Set.of("INSERT", "REPLACE", "UPSERT").contains(verb)
-                && Set.of("SELECT", "WITH").contains(upper(start, end))) {
+                && Set.of("SELECT", "WITH").contains(upperWord != null ? upperWord : upper(start, end))) {
             // INSERT INTO t (SELECT ...): la query è già qui.
             waiting = false;
         }
@@ -189,7 +195,7 @@ final class BlankLine {
                 } else if (word.equals("VALUE") && Set.of("SYSTEM", "USER").contains(last())) {
                     // OVERRIDING SYSTEM VALUE: i valori vengono dopo.
                     return;
-                } else if (Set.of("SELECT", "VALUES", "VALUE", "SET", "DEFAULT", "EXEC", "EXECUTE").contains(word)) {
+                } else if (INSERT_SOURCES.contains(word)) {
                     waiting = false;
                 }
             }
@@ -231,19 +237,26 @@ final class BlankLine {
         if (command || count == 0) {
             return true;
         }
+        // Fra due righe vuote ci sono solo commenti: la prima non ha chiuso l'istruzione.
+        if (after <= nextTokenStart) {
+            return false;
+        }
         SqlLexer.Cursor t = lexer.cursor(script, after);
         if (!significant(t) || t.type() == TokenType.SEMICOLON || t.type() == TokenType.SLASH_TERMINATOR) {
             return true;
         }
+        nextTokenStart = t.start();
         if (flavor.batches() && depth == 0 && script.charAt(t.start()) == '(') {
             // Una query tra parentesi: dopo COMMIT o KILL è un'istruzione a sé, altrove può essere una sottoquery.
             return !waiting && !QUERIES.contains(verb) && !Set.of("IF", "WHILE", "SET", "ALTER", "PRINT").contains(verb)
                     && text(t).equals("SELECT");
         }
         boolean at = script.charAt(t.start()) == '@';
-        boolean word = word(t.type());
+        if (!at && (depth > 0 || !word(t.type()))) {
+            return false;
+        }
         String next = upper(t.start(), t.end());
-        if (!at && (depth > 0 || !word || !STARTS.contains(next))) {
+        if (!at && !STARTS.contains(next)) {
             return false;
         }
         String second = text(t);
@@ -274,7 +287,7 @@ final class BlankLine {
             case "LOCK" -> !second.equals("IN");
             case "USE" -> !second.equals("INDEX") && !second.equals("KEY");
             case "DO" -> !second.equals("NOTHING") && !second.equals("UPDATE");
-            case "IF", "WHILE" -> flavor.batches();
+            case "IF", "WHILE", "RETURN", "BREAK", "CONTINUE" -> flavor.batches();
             default -> true;
         };
     }
@@ -366,8 +379,13 @@ final class BlankLine {
                 ? upper(t.start(), t.end()) : "";
     }
 
-    private static boolean significant(SqlLexer.Cursor t) {
+    private boolean significant(SqlLexer.Cursor t) {
         while (t.next()) {
+            // Il commento eseguibile può contenere proprio il WHERE della modifica.
+            if (t.type() == TokenType.COMMENT && flavor.equals(SqlFlavor.MYSQL)
+                    && (script.startsWith("/*!", t.start()) || script.startsWith("/*M!", t.start()))) {
+                return true;
+            }
             if (t.type() != TokenType.WHITESPACE && t.type() != TokenType.COMMENT) {
                 return true;
             }

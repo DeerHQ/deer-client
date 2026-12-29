@@ -4,8 +4,10 @@ import deer.client.app.Fx;
 import deer.client.app.I18n;
 import deer.client.app.ui.A11y;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import javafx.collections.FXCollections;
@@ -186,6 +188,13 @@ public final class GridDialogs {
      */
     public static Optional<List<ColorRule>> colorRules(List<String> columns, List<ColorRule> rules) {
         Dialog<List<ColorRule>> d = dialog(I18n.t("grid.colors.title"));
+        List<ColorRule.Column> choices = ColorRule.columns(columns);
+        boolean hasDuplicateLabels = choices.stream().anyMatch(c -> c.occurrence() > 1);
+        Map<ColorRule.Column, String> captions = new HashMap<>();
+        for (int i = 0; i < choices.size(); i++) {
+            ColorRule.Column choice = choices.get(i);
+            captions.put(choice, hasDuplicateLabels ? (i + 1) + " · " + choice.label() : choice.label());
+        }
         ListView<ColorRule> list = A11y.name(new ListView<>(FXCollections.observableArrayList(rules)),
                 I18n.t("access.colorRules"));
         list.setPrefSize(460, 200);
@@ -197,15 +206,14 @@ public final class GridDialogs {
                 if (empty || rule == null) {
                     setText(null);
                 } else {
-                    setText(describe(rule));
+                    setText(describe(rule, captions.getOrDefault(rule.column(), rule.column().label())));
                     getStyleClass().add(rule.color().styleClass());
                 }
             }
         });
-        ComboBox<String> column = new ComboBox<>(FXCollections.observableArrayList(columns));
-        if (!columns.isEmpty()) {
-            column.setValue(columns.getFirst());
-        }
+        ComboBox<ColorRule.Column> column = new ComboBox<>(FXCollections.observableArrayList(choices));
+        column.setConverter(converter(captions::get));
+        column.getSelectionModel().selectFirst();
         List<CellFilter.Operator> ops = new ArrayList<>(List.of(CellFilter.Operator.values()));
         ops.remove(CellFilter.Operator.IN);
         ComboBox<CellFilter.Operator> operator = new ComboBox<>(FXCollections.observableArrayList(ops));
@@ -252,8 +260,8 @@ public final class GridDialogs {
     }
 
     /** La regola in parole, per l'elenco. */
-    static String describe(ColorRule rule) {
-        return rule.column() + " " + operatorLabel(rule.operator())
+    private static String describe(ColorRule rule, String column) {
+        return column + " " + operatorLabel(rule.operator())
                 + (rule.operator().unary() ? "" : " " + rule.value()) + " → " + colorLabel(rule.color());
     }
 

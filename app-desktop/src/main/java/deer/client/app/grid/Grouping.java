@@ -89,7 +89,7 @@ public final class Grouping {
                     Object v = c < row.size() ? row.get(c) : null;
                     key.add(v);
                     // null e la stringa «null» devono restare gruppi diversi.
-                    id.add(v == null ? null : identity(v));
+                    id.add(v == null ? null : AnalysisValues.identity(v));
                 }
                 Acc acc = groups.get(id);
                 if (acc == null) {
@@ -132,12 +132,6 @@ public final class Grouping {
         public int rows() {
             return rows;
         }
-    }
-
-    /** Il testo che identifica un valore nel gruppo: i numeri uguali danno lo stesso testo. */
-    private static String identity(Object v) {
-        BigDecimal n = v instanceof Number ? GridValues.number(v) : null;
-        return n != null ? "n:" + n.stripTrailingZeros().toPlainString() : "t:" + GridValues.text(v);
     }
 
     private static final class Acc {

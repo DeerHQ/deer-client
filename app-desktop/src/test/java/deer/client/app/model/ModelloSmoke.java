@@ -266,7 +266,8 @@ public final class ModelloSmoke {
         designer.change(m -> m.withRelationship(new Relationship(cascade.name(), cascade.from(),
                 cascade.fromAttributes(), cascade.to(), cascade.toAttributes(), cascade.cardinality(), "RESTRICT",
                 null, null)));
-        check(window.limits().isEmpty() && window.ddl().contains("ON DELETE RESTRICT"),
+        check(!window.limits().contains("ON DELETE CASCADE") && window.ddl().contains("ON DELETE RESTRICT")
+                && window.ddl().contains("testo senza limite di lunghezza"),
                 "ddl duckdb: cambiata la relazione resta " + window.limits() + "\n" + window.ddl());
         check(designer.undo(), "ddl duckdb: la relazione non torna com'era");
     }

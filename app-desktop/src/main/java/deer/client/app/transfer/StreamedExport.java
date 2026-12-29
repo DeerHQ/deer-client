@@ -1,5 +1,7 @@
 package deer.client.app.transfer;
 
+import deer.client.app.Fx;
+import deer.client.app.I18n;
 import deer.client.db.ColumnInfo;
 import deer.client.db.RowSink;
 import deer.client.engine.DatabaseSession;
@@ -7,6 +9,7 @@ import deer.client.engine.ExecutionOptions;
 import deer.client.transfer.PartialFile;
 import deer.client.transfer.RowWriter;
 import java.io.IOException;
+import java.nio.file.AccessDeniedException;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.concurrent.CancellationException;
@@ -112,7 +115,7 @@ public final class StreamedExport {
                 throw e;
             }
         } catch (IOException e) {
-            result.completeExceptionally(e);
+            failWrite(e);
             return;
         }
         if (!begin(session)) {
@@ -201,7 +204,17 @@ public final class StreamedExport {
         if (failure == null) {
             result.complete(written);
         } else {
-            result.completeExceptionally(failure);
+            failWrite(failure);
         }
+    }
+
+    private void failWrite(Throwable failure) {
+        result.completeExceptionally(Fx.unwrap(failure) instanceof AccessDeniedException denied
+                ? writeDenied(denied) : failure);
+    }
+
+    /** Aggiunge il motivo al percorso riportato dal file system. */
+    static IOException writeDenied(AccessDeniedException denied) {
+        return new IOException(I18n.t("export.writeDenied") + "\n" + Fx.message(denied), denied);
     }
 }

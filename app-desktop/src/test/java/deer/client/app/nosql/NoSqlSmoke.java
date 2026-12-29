@@ -15,6 +15,7 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.function.BiConsumer;
 import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
@@ -263,6 +264,8 @@ public final class NoSqlSmoke {
     }
 
     private void grid() {
+        check(deer.client.app.shell.ShellSettings.current().get().lastUsed().containsKey(docProfile.id()),
+                "aperta, la connessione resta «Mai aperta»");
         check(doc.documents().size() == 12, "12 ordini, trovati " + doc.documents().size());
         check(doc.columns().containsAll(List.of("_id", "cliente", "stato", "totale", "righe", "indirizzo")),
                 "colonne di primo livello: " + doc.columns());
@@ -434,8 +437,39 @@ public final class NoSqlSmoke {
         }
         doc.showPage(0);
         doc.setQuery("{\"stato\": \"aperto\"}", "", "");
-        doc.exportTo(exported);
-        idle(doc, this::exportedFile);
+        doc.setLimit(2);
+        doc.find();
+        idle(doc, () -> exportLimited(() -> {
+            doc.setLimit(100);
+            doc.find();
+            idle(doc, () -> {
+                int asked = confirm.exports.size();
+                check(doc.exportLimit().equals(Optional.of(0)) && confirm.exports.size() == asked,
+                        "sotto il limite l'export non chiede niente");
+                doc.exportTo(exported);
+                idle(doc, this::exportedFile);
+            });
+        }));
+    }
+
+    /** Al limite del modulo l'export chiede se scrivere tutto o solo i primi. */
+    private void exportLimited(Runnable next) {
+        check(doc.documents().size() == 2, "limite di due documenti: " + doc.documents().size());
+        check(doc.exportLimit().equals(Optional.of(0)) && confirm.exports.equals(List.of(2)), "tutti i documenti");
+        confirm.answerExportAll = Optional.empty();
+        check(doc.exportLimit().isEmpty(), "export annullato");
+        confirm.answerExportAll = Optional.of(false);
+        doc.exportTo(exported, doc.exportLimit().orElseThrow());
+        idle(doc, () -> {
+            try {
+                int n = deer.client.db.nosql.JsonDocumentFiles.split(Files.readString(exported)).size();
+                check(n == 2, "export dei soli primi due: " + n);
+                Files.delete(exported);
+            } catch (Exception e) {
+                failures.add("export limitato: " + e);
+            }
+            next.run();
+        });
     }
 
     private void exportedFile() {
@@ -566,6 +600,108 @@ public final class NoSqlSmoke {
         });
     }
 
+    /** Un campo hash con byte non testuali si mostra in sola lettura. */
+    private void binaryHash() {
+        var fields = new java.util.LinkedHashMap<>(Map.of("foto", "A\ufffdB"));
+        fields.put("\ufffd", "testuale");
+        keyValues.data.put("immagine", fields);
+        keyValues.lossy.add("foto");
+        keyValues.binaryFields.put("immagine", Map.of("ff", "binario"));
+        kv.openKey("immagine");
+        idle(kv, () -> {
+            int writes = confirm.writes.size();
+            kv.selectRow(0);
+            kv.press(I18n.t("nosql.kv.put"));
+            check(confirm.writes.size() == writes && "A\ufffdB".equals(fields.get("foto")),
+                    "il campo hash binario non si riscrive");
+            check(kv.rowList().size() == 3 && kv.rowList().get(2).binaryName(),
+                    "il nome binario è distinto dal nome testuale");
+            kv.selectRow(2);
+            kv.press(I18n.t("nosql.kv.remove"));
+            check(confirm.writes.size() == writes && "testuale".equals(fields.get("\ufffd"))
+                    && kv.statusText().equals(I18n.t("nosql.kv.binaryReadOnly")),
+                    "Togli su un nome binario si ferma prima della conferma");
+            kv.setEditFields("nota", "testo");
+            kv.press(I18n.t("nosql.kv.put"));
+            idle(kv, () -> {
+                check("testo".equals(fields.get("nota")), "accanto a un campo binario se ne aggiunge uno nuovo");
+                kv.selectRow(1);
+                kv.press(I18n.t("nosql.kv.remove"));
+                idle(kv, () -> {
+                    check(!fields.containsKey("\ufffd") && kv.rowList().stream().anyMatch(r -> r.binaryName()
+                            && r.value().equals("binario")), "Togli rimuove solo il campo testuale selezionato");
+                    keyValues.data.remove("immagine");
+                    keyValues.lossy.clear();
+                    keyValues.binaryFields.remove("immagine");
+                    replaceInList("via Po 12\nRoma", true, () -> replaceInList("via Po 12\r\nRoma", false,
+                            () -> replaceInList("A\ufffdB", false, this::expired)));
+                });
+            });
+        });
+    }
+
+    /** Una chiave scaduta non si rifà da sola e senza scadenza salvando il valore vecchio. */
+    private void expired() {
+        keyValues.data.put("k:tempo", "data");
+        kv.setPattern("k:tempo");
+        kv.scan(true);
+        idle(kv, () -> {
+            kv.selectKey("k:tempo");
+            idle(kv, () -> {
+                keyValues.data.remove("k:tempo");
+                kv.scan(true);
+                idle(kv, () -> {
+                    check(kv.keyList().isEmpty() && kv.currentValue().isEmpty(),
+                            "cercata di nuovo, la chiave scaduta non è più modificabile");
+                    expiredWhileOpen();
+                });
+            });
+        });
+    }
+
+    private void expiredWhileOpen() {
+        keyValues.data.put("k:tempo", "data");
+        kv.selectKey("k:tempo");
+        idle(kv, () -> {
+            keyValues.data.remove("k:tempo");
+            kv.typeText("dopo");
+            kv.press(I18n.t("nosql.kv.save"));
+            idle(kv, () -> {
+                check(!keyValues.data.containsKey("k:tempo") && kv.keyList().isEmpty(),
+                        "la chiave scaduta non si ricrea da «Salva»");
+                kv.newKey(KeyType.STRING, "k:tempo", "nuova");
+                idle(kv, () -> {
+                    check("nuova".equals(keyValues.data.remove("k:tempo")), "«Nuova chiave…» la rifà");
+                    removeFromList();
+                });
+            });
+        });
+    }
+
+    /** «Sostituisci» senza toccare il testo non cambia la voce; se l'area non la conserva, non parte. */
+    private void replaceInList(String original, boolean writable, Runnable next) {
+        List<String> list = new ArrayList<>(List.of("x", original));
+        keyValues.data.put("indirizzi", list);
+        kv.openKey("indirizzi");
+        idle(kv, () -> {
+            int writes = confirm.writes.size();
+            kv.selectRow(1);
+            kv.press(I18n.t("nosql.kv.replace"));
+            idle(kv, () -> {
+                check(list.equals(List.of("x", original)), "la voce della lista è cambiata: " + list);
+                check(confirm.writes.size() == writes + (writable ? 1 : 0), "scritture della voce " + original);
+                kv.selectRow(1);
+                kv.setEditFields("", "via Roma 1\nBari");
+                kv.press(I18n.t("nosql.kv.replace"));
+                idle(kv, () -> {
+                    check(list.equals(List.of("x", "via Roma 1\nBari")), "la voce nuova su due righe: " + list);
+                    keyValues.data.remove("indirizzi");
+                    next.run();
+                });
+            });
+        });
+    }
+
     /** Apre una chiave di ogni tipo e controlla l'editor giusto. */
     private void types(List<String> left) {
         if (left.isEmpty()) {
@@ -577,7 +713,7 @@ public final class NoSqlSmoke {
                 kv.press(deer.client.app.I18n.t("nosql.kv.save"));
                 check(confirm.writes.size() == writes && original.equals(keyValues.data.remove("righe")),
                         "il testo con ritorni a capo non rappresentabili va protetto");
-                multilineHash("via Po 12\nRoma", () -> multilineHash("via Po 12\r\nRoma", this::removeFromList));
+                multilineHash("via Po 12\nRoma", () -> multilineHash("via Po 12\r\nRoma", this::binaryHash));
             });
             return;
         }

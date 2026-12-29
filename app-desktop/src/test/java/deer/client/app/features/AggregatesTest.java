@@ -4,6 +4,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import deer.client.app.features.Aggregates.Result;
+import deer.client.engine.ValueFormatter;
 import java.math.BigDecimal;
 import java.math.BigInteger;
 import java.time.LocalDate;
@@ -81,5 +82,36 @@ class AggregatesTest {
         assertEquals("1.3333333333", Aggregates.format(r.average().orElseThrow()));
         assertEquals("100", Aggregates.format(new BigDecimal("1E+2")));
         assertEquals("2.5", Aggregates.format(new BigDecimal("2.500")));
+    }
+
+    /** Il tipo del numero e l'array che porta i byte non fanno un valore diverso. */
+    @Test
+    void iDistintiSiContanoSulValore() {
+        assertEquals(1, Aggregates.compute(List.of(1, 1.0, 1L, new BigDecimal("1.00"))).distinct());
+        assertEquals(2, Aggregates.compute(List.of(1, "1")).distinct());
+        assertEquals(1, Aggregates.compute(List.of(binary(2, 1, 2), binary(2, 1, 2), new byte[] {1, 2})).distinct());
+        assertEquals(2, Aggregates.compute(List.of(binary(2, 1, 2), binary(2, 1, 3))).distinct());
+        assertEquals(2, Aggregates.compute(List.of(binary(9, 1, 2), binary(9, 1, 2))).distinct(), "letti in parte");
+    }
+
+    private static ValueFormatter.Binary binary(long length, int... head) {
+        byte[] b = new byte[head.length];
+        for (int i = 0; i < b.length; i++) {
+            b[i] = (byte) head[i];
+        }
+        return new ValueFormatter.Binary(b, length);
+    }
+
+    /** Il limite dei decimali è della sola media, e non fa zero una media piccola. */
+    @Test
+    void iValoriPiccoliNonDiventanoZero() {
+        Aggregates.Result r = Aggregates.compute(List.of(new BigDecimal("0.000000000001"),
+                new BigDecimal("0.000000000002")));
+        assertEquals("0.000000000003", Aggregates.format(r.sum().orElseThrow()));
+        assertEquals("0.000000000001", Aggregates.format(r.min().orElseThrow()));
+        assertEquals("0.000000000002", Aggregates.format(r.max().orElseThrow()));
+        assertEquals("0.0000000000015", Aggregates.format(r.average().orElseThrow()));
+        Aggregates.Result third = Aggregates.compute(List.of(new BigDecimal("0.000000000001"), 0, 0));
+        assertEquals("0.0000000000003333333333", Aggregates.format(third.average().orElseThrow()));
     }
 }

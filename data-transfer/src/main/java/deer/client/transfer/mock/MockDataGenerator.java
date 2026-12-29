@@ -12,6 +12,7 @@ import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.IdentityHashMap;
 import java.util.Iterator;
 import java.util.List;
 import java.util.Locale;
@@ -33,6 +34,8 @@ import java.util.SplittableRandom;
  */
 public final class MockDataGenerator implements Iterator<List<Object>> {
     private static final int MAX_UNIQUE_ATTEMPTS = 2_000;
+    private static final int MIN_EMAIL_LENGTH = 2 + WordLists.MAIL_DOMAINS.stream()
+            .mapToInt(String::length).max().orElseThrow();
 
     private final List<MockColumn> columns;
     private final List<SplittableRandom> randoms = new ArrayList<>();
@@ -40,9 +43,12 @@ public final class MockDataGenerator implements Iterator<List<Object>> {
     private final List<Set<Object>> seen = new ArrayList<>();
     private final List<long[]> sequences = new ArrayList<>();
     private final Map<String, ParentKeys> parentByColumn = new HashMap<>();
-    private final Map<ParentKeys, SplittableRandom> parentRandoms = new HashMap<>();
+    private final Map<ParentKeys, SplittableRandom> parentRandoms = new IdentityHashMap<>();
+    private final Map<ParentKeys, List<UniqueForeignColumn>> uniqueParents = new IdentityHashMap<>();
     private final long total;
     private long produced;
+
+    private record UniqueForeignColumn(int column, int position) {}
 
     /**
      * @param columns tutte le colonne della tabella, anche quelle saltate
@@ -68,6 +74,15 @@ public final class MockDataGenerator implements Iterator<List<Object>> {
             seen.add(s.unique() ? new HashSet<>() : null);
             sequences.add(new long[] {s.kind() == GeneratorKind.SEQUENCE ? parseLong(s.from(), 1) : 0});
             validate(c);
+            if (s.kind() == GeneratorKind.FOREIGN_KEY && s.unique()) {
+                ParentKeys parent = parentByColumn.get(c.name().toLowerCase(Locale.ROOT));
+                int position = indexOfIgnoreCase(parent.columns(), c.name());
+                if (s.nullPercent() == 0 && rows > parent.tuples().stream().map(t -> t.get(position))
+                        .distinct().count()) {
+                    throw notEnoughParentKeys(i);
+                }
+                uniqueParents.computeIfAbsent(parent, p -> new ArrayList<>()).add(new UniqueForeignColumn(i, position));
+            }
         }
     }
 
@@ -96,10 +111,24 @@ public final class MockDataGenerator implements Iterator<List<Object>> {
         if (!hasNext()) {
             throw new NoSuchElementException();
         }
-        Map<ParentKeys, List<Object>> tuples = new HashMap<>();
+        Map<ParentKeys, List<Object>> tuples = new IdentityHashMap<>();
+        boolean[] nullKeys = new boolean[columns.size()];
+        uniqueParents.forEach((parent, keys) -> {
+            List<UniqueForeignColumn> active = new ArrayList<>(keys.size());
+            for (UniqueForeignColumn key : keys) {
+                int i = key.column();
+                nullKeys[i] = isNull(columns.get(i).spec(), randoms.get(i));
+                if (!nullKeys[i]) {
+                    active.add(key);
+                }
+            }
+            if (!active.isEmpty()) {
+                tuples.put(parent, uniqueTuple(parent, active));
+            }
+        });
         List<Object> row = new ArrayList<>(columns.size());
         for (int i = 0; i < columns.size(); i++) {
-            row.add(value(i, tuples));
+            row.add(nullKeys[i] ? null : value(i, tuples));
         }
         produced++;
         return row;
@@ -120,14 +149,14 @@ public final class MockDataGenerator implements Iterator<List<Object>> {
         SplittableRandom r = randoms.get(i);
         if (s.kind() == GeneratorKind.FOREIGN_KEY) {
             ParentKeys p = parentByColumn.get(c.name().toLowerCase(Locale.ROOT));
-            if (s.nullPercent() > 0 && r.nextInt(100) < s.nullPercent()) {
+            if (!s.unique() && isNull(s, r)) {
                 return null;
             }
             List<Object> tuple = tuples.computeIfAbsent(p, k -> k.tuples().get(parentRandoms.get(k)
                     .nextInt(k.tuples().size())));
             return tuple.get(indexOfIgnoreCase(p.columns(), c.name()));
         }
-        if (s.nullPercent() > 0 && r.nextInt(100) < s.nullPercent()) {
+        if (isNull(s, r)) {
             return null;
         }
         Set<Object> used = seen.get(i);
@@ -138,6 +167,29 @@ public final class MockDataGenerator implements Iterator<List<Object>> {
             }
         }
         throw new ExplainedStateException(Explanation.of(MockProblem.NOT_ENOUGH_UNIQUE, c.name(), produced));
+    }
+
+    /** Sceglie una sola tupla padre per riga, anche per una chiave esterna composta. */
+    private List<Object> uniqueTuple(ParentKeys parent, List<UniqueForeignColumn> keys) {
+        List<List<Object>> candidates = parent.tuples();
+        int start = parentRandoms.get(parent).nextInt(candidates.size());
+        for (int i = 0; i < candidates.size(); i++) {
+            List<Object> tuple = candidates.get((start + i) % candidates.size());
+            if (keys.stream().noneMatch(k -> seen.get(k.column()).contains(tuple.get(k.position())))) {
+                keys.forEach(k -> seen.get(k.column()).add(tuple.get(k.position())));
+                return tuple;
+            }
+        }
+        throw notEnoughParentKeys(keys.getFirst().column());
+    }
+
+    private ExplainedStateException notEnoughParentKeys(int column) {
+        return new ExplainedStateException(
+                Explanation.of(MockProblem.NOT_ENOUGH_PARENT_KEYS, columns.get(column).name(), total));
+    }
+
+    private static boolean isNull(GeneratorSpec spec, SplittableRandom random) {
+        return spec.nullPercent() > 0 && random.nextInt(100) < spec.nullPercent();
     }
 
     private Object generate(int i, MockColumn c, GeneratorSpec s, SplittableRandom r) {
@@ -161,7 +213,7 @@ public final class MockDataGenerator implements Iterator<List<Object>> {
                 int scale = Math.clamp(s.step(), 0, 10);
                 BigDecimal span = hi.subtract(lo);
                 yield lo.add(span.multiply(BigDecimal.valueOf(r.nextDouble()))).setScale(scale, RoundingMode.HALF_UP)
-                        .min(hi.setScale(scale, RoundingMode.DOWN)).max(lo.setScale(scale, RoundingMode.UP));
+                        .min(hi.setScale(scale, RoundingMode.FLOOR)).max(lo.setScale(scale, RoundingMode.CEILING));
             }
             case DATE -> {
                 LocalDate lo = parseDate(s.from(), LocalDate.of(2020, 1, 1));
@@ -186,18 +238,38 @@ public final class MockDataGenerator implements Iterator<List<Object>> {
             case CITY -> pick(WordLists.cities(lang), r);
             case STREET -> WordLists.english(lang) ? (1 + r.nextInt(250)) + " " + pick(WordLists.streets(lang), r)
                     : pick(WordLists.streets(lang), r) + " " + (1 + r.nextInt(250));
-            case EMAIL -> email(pick(WordLists.first(lang), r), pick(WordLists.last(lang), r), r);
-            case PHONE -> WordLists.english(lang)
-                    // L'intervallo 07700 900000-900999 è riservato alle finzioni: nessun numero vero.
-                    ? "+44 7700 900" + String.format(Locale.ROOT, "%03d", r.nextInt(1000))
-                    : "+39 3" + r.nextInt(10) + r.nextInt(10) + " " + String.format(Locale.ROOT, "%07d",
-                            r.nextInt(10_000_000));
+            case EMAIL -> email(pick(WordLists.first(lang), r), pick(WordLists.last(lang), r), r, c.size());
+            case PHONE -> phone(WordLists.english(lang), r, c.size());
         };
     }
 
-    private static String email(String first, String last, SplittableRandom r) {
+    private static String email(String first, String last, SplittableRandom r, int size) {
         String local = (ascii(first) + "." + ascii(last)).toLowerCase(Locale.ROOT).replaceAll("[^a-z0-9.]", "");
-        return local + (r.nextInt(100)) + "@" + pick(WordLists.MAIL_DOMAINS, r);
+        String number = Integer.toString(r.nextInt(100));
+        String domain = "@" + pick(WordLists.MAIL_DOMAINS, r);
+        if (size > 0) {
+            int available = size - domain.length();
+            number = number.substring(0, Math.min(available, number.length()));
+            local = local.substring(0, Math.min(available - number.length(), local.length()));
+        }
+        return local + number + domain;
+    }
+
+    private static String phone(boolean english, SplittableRandom r, int size) {
+        // L'intervallo 07700 900000-900999 è riservato alle finzioni: nessun numero vero.
+        String formatted = english
+                ? "+44 7700 900" + String.format(Locale.ROOT, "%03d", r.nextInt(1000))
+                : "+39 3" + r.nextInt(10) + r.nextInt(10) + " " + String.format(Locale.ROOT, "%07d",
+                        r.nextInt(10_000_000));
+        if (size <= 0 || formatted.length() <= size) {
+            return formatted;
+        }
+        String compact = formatted.replace(" ", "");
+        if (compact.length() <= size) {
+            return compact;
+        }
+        String national = compact.substring(3);
+        return english ? "0" + national : national;
     }
 
     private static String ascii(String s) {
@@ -219,9 +291,14 @@ public final class MockDataGenerator implements Iterator<List<Object>> {
                     }
                 }
                 case DECIMAL -> {
-                    if (parseDecimal(s.from(), BigDecimal.ZERO).compareTo(parseDecimal(s.to(),
-                            BigDecimal.valueOf(1000))) > 0) {
+                    BigDecimal lo = parseDecimal(s.from(), BigDecimal.ZERO);
+                    BigDecimal hi = parseDecimal(s.to(), BigDecimal.valueOf(1000));
+                    if (lo.compareTo(hi) > 0) {
                         throw new ExplainedArgumentException(Explanation.of(MockProblem.REVERSED_RANGE));
+                    }
+                    int scale = Math.clamp(s.step(), 0, 10);
+                    if (lo.setScale(scale, RoundingMode.CEILING).compareTo(hi.setScale(scale, RoundingMode.FLOOR)) > 0) {
+                        throw new ExplainedArgumentException(Explanation.of(MockProblem.EMPTY_DECIMAL_RANGE));
                     }
                 }
                 case DATE -> {
@@ -241,6 +318,8 @@ public final class MockDataGenerator implements Iterator<List<Object>> {
                         throw new ExplainedArgumentException(Explanation.of(MockProblem.EMPTY_LIST));
                     }
                 }
+                case EMAIL -> requireLength(c.size(), MIN_EMAIL_LENGTH);
+                case PHONE -> requireLength(c.size(), WordLists.english(s.language()) ? 11 : 10);
                 case FOREIGN_KEY -> {
                     ParentKeys p = parentByColumn.get(c.name().toLowerCase(Locale.ROOT));
                     if (p == null || p.tuples().isEmpty()) {
@@ -252,6 +331,12 @@ public final class MockDataGenerator implements Iterator<List<Object>> {
         } catch (IllegalArgumentException | DateTimeParseException e) {
             throw new ExplainedArgumentException(Explanation.of(MockProblem.IN_COLUMN, c.name(),
                     Explanation.detail(e)), e);
+        }
+    }
+
+    private static void requireLength(int size, int minimum) {
+        if (size > 0 && size < minimum) {
+            throw new ExplainedArgumentException(Explanation.of(MockProblem.COLUMN_TOO_SHORT, minimum, size));
         }
     }
 

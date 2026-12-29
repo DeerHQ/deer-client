@@ -28,10 +28,29 @@ public final class SqlKeywords {
             "RAW", "READ", "REAL", "RULE", "SAVE", "SEMI", "SHOW", "SIZE", "SQL", "SSL", "TOP", "TRAN", "UID",
             "UNDO", "USE", "USER", "XOR", "YEAR");
 
+    // Senza virgolette non danno un errore: rendono un altro valore, senza dirlo.
+    private static final Set<String> VALUES = Set.of(
+            "CURRENT_CATALOG", "CURRENT_DATE", "CURRENT_ROLE", "CURRENT_SCHEMA", "CURRENT_TIME",
+            "CURRENT_TIMESTAMP", "CURRENT_USER", "LOCALTIME", "LOCALTIMESTAMP", "SESSION_USER", "SYSTEM_USER");
+    private static final Set<String> MYSQL_VALUES = Set.of("UTC_DATE", "UTC_TIME", "UTC_TIMESTAMP");
+    private static final Set<String> ORACLE_VALUES = Set.of("LEVEL", "ROWID", "ROWNUM", "SYSDATE", "SYSTIMESTAMP",
+            "UID", "USER");
+
     private SqlKeywords() {}
 
     public static boolean isKeyword(String word) {
         return KEYWORDS.contains(word.toUpperCase(Locale.ROOT));
+    }
+
+    /**
+     * Vero se la parola, senza virgolette, è un valore del server come {@code CURRENT_DATE} e non il nome di
+     * una colonna.
+     */
+    public static boolean isServerValue(String word, SqlFlavor flavor) {
+        String upper = word.toUpperCase(Locale.ROOT);
+        return VALUES.contains(upper) || flavor.hashComments() && MYSQL_VALUES.contains(upper)
+                || flavor.qQuotes() && ORACLE_VALUES.contains(upper)
+                || !flavor.backtickIdentifiers() && upper.equals("USER");
     }
 
     /** Vero se la parola non si può scrivere senza virgolette come alias di una tabella. */

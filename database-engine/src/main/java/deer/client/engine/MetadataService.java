@@ -123,6 +123,11 @@ public final class MetadataService implements AutoCloseable {
         return submit(() -> plugin.tableInfo(connection(), table));
     }
 
+    /** Gli indici dell'oggetto, sulla stessa connessione dei metadati. */
+    public CompletableFuture<List<IndexDef>> indexes(MetaNode table) {
+        return submit(() -> plugin.indexes(connection(), table));
+    }
+
     /**
      * Come {@link #tableInfo}, per chi della tabella o vista sa solo il nome: il
      * tipo del nodo dato non conta, e quello del risultato è del catalogo.
@@ -182,6 +187,11 @@ public final class MetadataService implements AutoCloseable {
     /** Ciò che il confronto di schemi dice senza migrarlo: vedi {@link DatabasePlugin#unmigratedTraits}. */
     public CompletableFuture<java.util.Map<String, String>> unmigratedTraits(String catalog, String schema) {
         return submit(() -> plugin.unmigratedTraits(connection(), catalog, schema));
+    }
+
+    /** Le dipendenze per colonna delle viste, con {@link DatabasePlugin#viewColumnUsage}. */
+    public CompletableFuture<List<deer.client.db.ViewColumnUsage>> viewColumnUsage(String schema) {
+        return submit(() -> plugin.viewColumnUsage(connection(), schema));
     }
 
     /** Il numero di righe di una tabella o vista, con {@code SELECT COUNT(*)}. */
@@ -323,8 +333,10 @@ public final class MetadataService implements AutoCloseable {
                     var md = rs.getMetaData();
                     int n = md.getColumnCount();
                     List<String> columns = new ArrayList<>(n);
+                    List<Integer> types = new ArrayList<>(n);
                     for (int i = 1; i <= n; i++) {
                         columns.add(md.getColumnLabel(i));
+                        types.add(md.getColumnType(i));
                     }
                     List<List<String>> rows = new ArrayList<>();
                     while (rows.size() < maxRows && rs.next()) {
@@ -334,7 +346,7 @@ public final class MetadataService implements AutoCloseable {
                         }
                         rows.add(java.util.Collections.unmodifiableList(row));
                     }
-                    return new TextRows(columns, rows);
+                    return new TextRows(columns, rows, types);
                 }
             }
         });
@@ -793,12 +805,15 @@ public final class MetadataService implements AutoCloseable {
                 if (!plugin.listsMetadataFunctions()) {
                     return out;
                 }
+                var signatures = plugin.functionSignatures(connection(), schema);
                 try (ResultSet rs = md.getFunctions(catalog, JdbcNames.pattern(schema), "%")) {
                     while (rs.next()) {
                         if (owner.matches(rs, "FUNCTION_CAT", "FUNCTION_SCHEM")) {
+                            String signature = signatures.isEmpty() ? ""
+                                    : signatures.getOrDefault(rs.getString("SPECIFIC_NAME"), "");
                             plugin.routineName(MetaKind.FUNCTION, rs.getString("FUNCTION_NAME"))
                                     .ifPresent(name -> out.add(new MetaNode(MetaKind.FUNCTION, name, catalog,
-                                            schema, null, null, "", true)));
+                                            schema, null, null, signature, true)));
                         }
                     }
                 } catch (SQLException | UnsupportedOperationException e) {
@@ -886,8 +901,9 @@ public final class MetadataService implements AutoCloseable {
                 }
                 String name = rs.getString("COLUMN_NAME");
                 boolean nullable = rs.getInt("NULLABLE") != DatabaseMetaData.columnNoNulls;
-                String type = plugin.shownType(new ColumnDef(name, rs.getString("TYPE_NAME"), rs.getInt("DATA_TYPE"),
-                        rs.getInt("COLUMN_SIZE"), rs.getInt("DECIMAL_DIGITS"), nullable, null, false, null, 0));
+                String type = plugin.shownType(plugin.driverColumn(new ColumnDef(name, rs.getString("TYPE_NAME"),
+                        rs.getInt("DATA_TYPE"), rs.getInt("COLUMN_SIZE"), rs.getInt("DECIMAL_DIGITS"), nullable,
+                        null, false, null, 0)));
                 String detail = type + (nullable ? "" : " NOT NULL");
                 out.add(new MetaNode(MetaKind.COLUMN, name, table.catalog(), table.schema(),
                         table.name(), null, detail, true));

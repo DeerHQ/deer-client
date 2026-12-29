@@ -1,5 +1,6 @@
 package deer.client.app.automation;
 
+import deer.client.app.cli.CliArgs;
 import deer.client.platform.common.DirectoryResolver;
 import java.nio.file.Path;
 import java.util.ArrayList;
@@ -36,10 +37,10 @@ public final class CliCommand {
         return out;
     }
 
-    /** Il comando che esegue un'attività. */
-    public static List<String> runTask(String task, boolean yesIKnow) {
-        List<String> out = new ArrayList<>(base());
-        out.addAll(List.of("run", "--task", task));
+    /** Il comando che esegue un'attività di quel tipo, anche se una dell'altro tipo ha lo stesso nome. */
+    public static List<String> runTask(CliArgs.TaskType type, String task, boolean yesIKnow) {
+        List<String> out = runTarget("--task", task);
+        out.addAll(List.of("--type", type.text()));
         if (yesIKnow) {
             out.add("--yes-i-know");
         }
@@ -48,8 +49,17 @@ public final class CliCommand {
 
     /** Il comando che esegue un insieme di regole di qualità. */
     public static List<String> runQuality(String ruleSet) {
+        return runTarget("--quality", ruleSet);
+    }
+
+    private static List<String> runTarget(String option, String name) {
         List<String> out = new ArrayList<>(base());
-        out.addAll(List.of("run", "--quality", ruleSet));
+        out.add("run");
+        if (name.startsWith("--")) {
+            out.add(option + "=" + name);
+        } else {
+            out.addAll(List.of(option, name));
+        }
         return out;
     }
 

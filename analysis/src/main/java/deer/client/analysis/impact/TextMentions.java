@@ -11,6 +11,10 @@ import java.util.regex.Pattern;
  * anche qualificato ({@code schema.tabella}). I commenti non contano.
  */
 public final class TextMentions {
+    /** Un nome prima di un punto, anche tra i segni di quotatura dei dialetti. */
+    private static final String QUALIFIER =
+            "((?<![\\p{L}\\p{N}_$#@])[\\p{L}\\p{N}_$#@]+|\"[^\"]+\"|`[^`]+`|\\[[^\\]]+\\])";
+
     private TextMentions() {}
 
     /**
@@ -41,6 +45,29 @@ public final class TextMentions {
             }
         }
         return out;
+    }
+
+    /**
+     * Le righe (da 1) che nominano una tabella, senza contare le omonime di un altro schema.
+     *
+     * @param container lo schema della tabella, o il database per i motori senza schemi; {@code null} se non si sa
+     * @param table il nome della tabella, senza virgolette
+     */
+    static List<Integer> tableLines(String text, String container, String table) {
+        return lines(container == null || container.isBlank() || text == null ? text
+                : withoutOthers(withoutComments(text), container, table), table);
+    }
+
+    /** Il testo con gli {@code altro.tabella} coperti da spazi: le righe restano le stesse. */
+    private static String withoutOthers(String clean, String container, String table) {
+        Matcher m = Pattern.compile(QUALIFIER + "\\s*\\.\\s*(?:" + pattern(table).pattern() + ")",
+                Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE).matcher(clean);
+        return m.replaceAll(r -> {
+            String name = r.group(1);
+            String bare = "\"`[".indexOf(name.charAt(0)) < 0 ? name : name.substring(1, name.length() - 1);
+            return Matcher.quoteReplacement(bare.equalsIgnoreCase(container) ? r.group()
+                    : r.group().replaceAll("[^\\n]", " "));
+        });
     }
 
     /** Vero se l'identificatore compare fuori dai commenti. */

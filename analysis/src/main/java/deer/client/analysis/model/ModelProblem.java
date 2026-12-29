@@ -35,6 +35,8 @@ public enum ModelProblem implements Explanation.Code {
     /** Due problemi, uno per riga. */
     LINES("{0}\n{1}"),
     NO_ABSTRACT_TYPE("«{0}.{1}»: il tipo {2} non ha un tipo astratto, diventa text"),
+    GENERATION_UNAVAILABLE("«{0}.{1}»: il catalogo non descrive la generazione del valore, omessa nel modello"),
+    GENERATION_OTHER_ENGINE("«{0}.{1}»: la generazione del valore non è disponibile con {2}"),
     FOREIGN_KEY_OUTSIDE("La chiave esterna di «{0}» punta a «{1}», fuori dallo schema: non entra nel modello"),
     INDEX_OUTSIDE("L'indice «{0}» di «{1}» non entra nel modello, che non sa descriverlo: {2}");
 

@@ -12,6 +12,7 @@ import deer.client.app.shell.FileDialogs;
 import deer.client.app.ui.OpenWindows;
 import deer.client.connections.NetworkProfileStore;
 import deer.client.core.ConnectionProfile;
+import deer.client.core.Explanation;
 import deer.client.core.JsonFileStore;
 import deer.client.core.Secret;
 import deer.client.db.DatabaseException;
@@ -24,9 +25,11 @@ import deer.client.platform.CredentialException;
 import java.io.File;
 import java.io.IOException;
 import java.io.UncheckedIOException;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Optional;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
 import java.util.function.Function;
@@ -93,6 +96,8 @@ public final class BackupDialog {
             }
         });
         TextField file = new TextField();
+        // Il percorso per cui la finestra di sistema ha già chiesto se sostituire il file.
+        String[] agreed = {null};
         Button chooseFile = new Button(I18n.t("conn.browse"));
         chooseFile.setOnAction(e -> {
             FileChooser chooser = new FileChooser();
@@ -100,6 +105,7 @@ public final class BackupDialog {
                     : FileDialogs.save(FileDialogs.Kind.EXPORT, chooser, Fx.owner());
             if (f != null) {
                 file.setText(f.getAbsolutePath());
+                agreed[0] = f.getAbsolutePath();
             }
         });
         HBox.setHgrow(folder, Priority.ALWAYS);
@@ -168,7 +174,7 @@ public final class BackupDialog {
             Fx.on(CompletableFuture.supplyAsync(() -> {
                 NativeTool used = restore ? toolFor(plugin, profile, tool.get(), path) : tool.get();
                 return new Found(used, NativeCommand.locate(used, chosen.isEmpty() ? null : Path.of(chosen)),
-                        restore && interrupted(plugin, Path.of(path)));
+                        restore && interrupted(plugin, Path.of(path)), !restore && Files.isRegularFile(Path.of(path)));
             }, app.background()), found -> {
                 Optional<Path> exe = found.executable();
                 // Il nome trovato: uno strumento si può installare con nomi diversi.
@@ -193,6 +199,13 @@ public final class BackupDialog {
                         : "") + I18n.t("tools.restore.confirm", path, profile.name()))) {
                     return;
                 }
+                // Un percorso scritto a mano non è passato dalla finestra che chiede se sostituire il file.
+                if (found.exists() && !path.equals(agreed[0])
+                        && !Fx.confirm(title, I18n.t("tools.backup.replace", path))) {
+                    return;
+                }
+                // Il sì vale per questo backup: il prossimo sostituirebbe quello appena fatto.
+                agreed[0] = null;
                 // La strada è quella della connessione o del suo profilo di rete, con jump host e proxy.
                 NetworkProfileStore.Resolved resolved;
                 try {
@@ -215,14 +228,25 @@ public final class BackupDialog {
                     NativeToolRunner runner = new NativeToolRunner();
                     current[0] = runner;
                     cancel.setDisable(false);
+                    AtomicReference<Explanation> problem = new AtomicReference<>();
                     Function<Path, CompletableFuture<Integer>> tooling = to -> start(app, runner, found.tool(), exe.get(),
-                            resolved.profile(), plugin.defaultPort(), to, needed.get(),
-                            line -> Fx.later(() -> output.appendText(line + "\n")));
+                            resolved.profile(), plugin.defaultPort(), to, needed.get(), line -> {
+                                if (!restore) {
+                                    plugin.backupToolProblem(line).ifPresent(problem::set);
+                                }
+                                Fx.later(() -> output.appendText(line + "\n"));
+                            });
                     if (!restore) {
                         Fx.on(BackupFile.write(target, tooling, app.background()), result -> {
                             run.setDisable(false);
                             cancel.setDisable(true);
-                            status.setText(outcome(result, runner.cancelled()));
+                            boolean cancelled = runner.cancelled();
+                            String message = outcome(result, cancelled);
+                            Explanation detail = problem.get();
+                            if (!cancelled && result.error() == null && !result.ok() && detail != null) {
+                                message += "\n" + ExplanationTexts.text(detail);
+                            }
+                            status.setText(message);
                             if (result.error() != null && !runner.cancelled()) {
                                 Fx.error(title, result.error());
                             }
@@ -268,10 +292,10 @@ public final class BackupDialog {
     }
 
     /**
-     * Lo strumento da usare, il suo eseguibile, se si trova, e se il file da
-     * ripristinare è un backup interrotto.
+     * Lo strumento da usare, il suo eseguibile, se si trova, se il file da
+     * ripristinare è un backup interrotto e se quello da scrivere c'è già.
      */
-    private record Found(NativeTool tool, Optional<Path> executable, boolean interrupted) {}
+    private record Found(NativeTool tool, Optional<Path> executable, boolean interrupted, boolean exists) {}
 
     private static boolean interrupted(DatabasePlugin plugin, Path file) {
         try {

@@ -8,6 +8,8 @@ import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.function.IntUnaryOperator;
+import org.fxmisc.richtext.model.PlainTextChange;
 
 /**
  * Gli a capo di un testo entrato nell'editor con dei {@code \r}.
@@ -17,16 +19,51 @@ import java.util.Map;
  * e si esegue.
  *
  * <p>Una riga non toccata tiene il suo a capo; una nuova prende quello più
- * usato nel testo. Un frammento incollato porta i suoi: chi incolla riparte dal
+ * usato nel testo. Le modifiche dell'area dicono quali righe sono rimaste ({@link #changed}): dal solo
+ * contenuto due righe uguali non si distinguono. Un frammento incollato porta i suoi: chi incolla riparte dal
  * testo che {@link #replace} ne compone.
  */
 final class LineEndings {
-    private final List<String> lines = new ArrayList<>();
-    private final List<String> ends = new ArrayList<>();
+    private final List<String> lines;
+    private final List<String> ends;
     private final String usual;
+    /** Quali a capo di adesso sono quelli di partenza. */
+    private final Kept kept;
+
+    /** Una serie di a capo rimasti: da {@code now} nell'editor, da {@code old} in quelli di partenza. */
+    private record Run(int now, int old, int length) {}
+
+    /**
+     * Gli a capo rimasti dopo le modifiche, in ordine; gli altri si cercano dal contenuto delle righe.
+     *
+     * @param count quanti a capo ha ora il testo dell'editor
+     */
+    record Kept(List<Run> runs, int count) {
+        static Kept all(int count) {
+            return new Kept(count == 0 ? List.of() : List.of(new Run(0, 0, count)), count);
+        }
+
+        /** Gli a capo da {@code from} in poi: ne spariscono {@code removed} e ne arrivano {@code added}. */
+        Kept changed(int from, int removed, int added) {
+            List<Run> out = new ArrayList<>(runs.size() + 1);
+            for (Run r : runs) {
+                int before = Math.min(r.length(), from - r.now());
+                if (before > 0) {
+                    out.add(new Run(r.now(), r.old(), before));
+                }
+                int skip = Math.max(0, from + removed - r.now());
+                if (skip < r.length()) {
+                    out.add(new Run(r.now() + skip - removed + added, r.old() + skip, r.length() - skip));
+                }
+            }
+            return new Kept(List.copyOf(out), count - removed + added);
+        }
+    }
 
     /** @param usual l'a capo delle righe nuove; {@code null} per il più usato in {@code text} */
     private LineEndings(String text, String usual) {
+        lines = new ArrayList<>();
+        ends = new ArrayList<>();
         int start = 0;
         int crlf = 0;
         int cr = 0;
@@ -46,12 +83,76 @@ final class LineEndings {
         lines.add(text.substring(start));
         int lf = ends.size() - crlf - cr;
         this.usual = usual != null ? usual : crlf >= lf && crlf >= cr ? "\r\n" : cr > lf ? "\r" : "\n";
+        this.kept = Kept.all(ends.size());
     }
 
-    private LineEndings(List<String> lines, List<String> ends, String usual) {
-        this.lines.addAll(lines);
-        this.ends.addAll(ends);
+    private LineEndings(List<String> lines, List<String> ends, String usual, Kept kept) {
+        this.lines = lines;
+        this.ends = ends;
         this.usual = usual;
+        this.kept = kept;
+    }
+
+    /** @return gli a capo rimasti, da ridare con {@link #with} */
+    Kept kept() {
+        return kept;
+    }
+
+    /** Gli stessi, con gli a capo rimasti di un altro momento. */
+    LineEndings with(Kept then) {
+        return new LineEndings(lines, ends, usual, then);
+    }
+
+    /**
+     * Gli stessi dopo una modifica dell'area.
+     *
+     * @param changes le sostituzioni, nell'ordine in cui sono avvenute: ognuna sposta le successive
+     * @param lineAt la riga, da zero, di una posizione nel testo di adesso
+     */
+    LineEndings changed(List<PlainTextChange> changes, IntUnaryOperator lineAt) {
+        if (changes.stream().allMatch(c -> newlines(c.getRemoved()) == 0 && newlines(c.getInserted()) == 0)) {
+            return this;
+        }
+        boolean up = true;
+        boolean down = true;
+        for (int i = 1; i < changes.size(); i++) {
+            up &= changes.get(i).getRemovalEnd() <= changes.get(i - 1).getPosition();
+            down &= changes.get(i).getPosition() >= changes.get(i - 1).getPosition();
+        }
+        if (!up && !down) {
+            // Un ordine che l'editor non usa: non si sa più che cosa è rimasto, vale il contenuto.
+            int count = kept.count();
+            for (PlainTextChange c : changes) {
+                count += newlines(c.getInserted()) - newlines(c.getRemoved());
+            }
+            return with(new Kept(List.of(), count));
+        }
+        // La riga di ogni modifica nel testo di quel momento: quelle dopo contano solo se stanno più in alto.
+        int[] at = new int[changes.size()];
+        int shift = 0;
+        int shiftedLines = 0;
+        for (int i = changes.size() - 1; i >= 0; i--) {
+            PlainTextChange c = changes.get(i);
+            at[i] = lineAt.applyAsInt(c.getPosition() + shift) - shiftedLines;
+            if (!down) {
+                shift += c.getInserted().length() - c.getRemoved().length();
+                shiftedLines += newlines(c.getInserted()) - newlines(c.getRemoved());
+            }
+        }
+        Kept now = kept;
+        for (int i = 0; i < at.length; i++) {
+            PlainTextChange c = changes.get(i);
+            now = now.changed(at[i], newlines(c.getRemoved()), newlines(c.getInserted()));
+        }
+        return with(now);
+    }
+
+    private static int newlines(String text) {
+        int count = 0;
+        for (int i = text.indexOf('\n'); i >= 0; i = text.indexOf('\n', i + 1)) {
+            count++;
+        }
+        return count;
     }
 
     /** Gli a capo di un testo che ha solo {@code \n}, quando servono anche le sue righe. */
@@ -105,11 +206,15 @@ final class LineEndings {
         }
 
         LineEndings forward(LineEndings before) {
-            return new LineEndings(lines.forward(before.lines), ends.forward(before.ends), usualAfter);
+            return of(lines.forward(before.lines), ends.forward(before.ends), usualAfter);
         }
 
         LineEndings back(LineEndings after) {
-            return new LineEndings(lines.back(after.lines), ends.back(after.ends), usualBefore);
+            return of(lines.back(after.lines), ends.back(after.ends), usualBefore);
+        }
+
+        private static LineEndings of(List<String> lines, List<String> ends, String usual) {
+            return new LineEndings(lines, ends, usual, Kept.all(ends.size()));
         }
     }
 
@@ -145,34 +250,63 @@ final class LineEndings {
      */
     String restore(String edited) {
         String[] now = edited.split("\n", -1);
-        int old = lines.size();
-        int head = 0;
-        while (head < Math.min(old, now.length) && lines.get(head).equals(now[head])) {
-            head++;
-        }
-        int tail = 0;
-        while (tail < Math.min(old, now.length) - head && lines.get(old - 1 - tail).equals(now[now.length - 1 - tail])) {
-            tail++;
-        }
-        // Righe aggiunte o tolte in mezzo: quelle rimaste si ritrovano dal contenuto, in ordine.
-        Map<String, List<Integer>> middle = new HashMap<>();
-        if (old != now.length) {
-            for (int i = head; i < old - tail; i++) {
-                middle.computeIfAbsent(lines.get(i), k -> new ArrayList<>()).add(i);
+        int[] from = new int[now.length - 1];
+        Arrays.fill(from, -1);
+        int atNow = 0;
+        int atOld = 0;
+        // Se i conti non tornano il testo non è quello seguito fin qui: tutto si cerca dal contenuto.
+        for (Run r : kept.count() == from.length ? kept.runs() : List.<Run>of()) {
+            match(now, atNow, r.now(), atOld, r.old(), from);
+            for (int i = 0; i < r.length(); i++) {
+                from[r.now() + i] = r.old() + i;
             }
+            atNow = r.now() + r.length();
+            atOld = r.old() + r.length();
         }
+        match(now, atNow, now.length, atOld, lines.size(), from);
         StringBuilder out = new StringBuilder(edited.length() + ends.size());
-        int next = head;
         for (int i = 0; i < now.length; i++) {
             out.append(now[i]);
             if (i == now.length - 1) {
                 break;
             }
-            int from = -1;
-            if (i < head || old == now.length) {
-                from = i;
-            } else if (i >= now.length - tail) {
-                from = i - now.length + old;
+            String end = from[i] >= 0 && from[i] < ends.size() ? ends.get(from[i]) : usual;
+            // Un «\r» e, dopo una riga vuota, un «\n» si leggerebbero come un a capo solo.
+            boolean joins = end.equals("\n") && !out.isEmpty() && out.charAt(out.length() - 1) == '\r';
+            out.append(joins ? "\r" : end);
+        }
+        return out.toString();
+    }
+
+    /**
+     * Cerca dal contenuto da quali righe di partenza, fra {@code oldStart} e {@code oldEnd}, vengono quelle
+     * di adesso fra {@code start} e {@code end}, e lo scrive in {@code from}.
+     */
+    private void match(String[] now, int start, int end, int oldStart, int oldEnd, int[] from) {
+        int count = end - start;
+        int old = oldEnd - oldStart;
+        int head = 0;
+        while (head < Math.min(old, count) && lines.get(oldStart + head).equals(now[start + head])) {
+            head++;
+        }
+        int tail = 0;
+        while (tail < Math.min(old, count) - head
+                && lines.get(oldEnd - 1 - tail).equals(now[end - 1 - tail])) {
+            tail++;
+        }
+        // Righe aggiunte o tolte in mezzo: quelle rimaste si ritrovano dal contenuto, in ordine.
+        Map<String, List<Integer>> middle = new HashMap<>();
+        if (old != count) {
+            for (int i = oldStart + head; i < oldEnd - tail; i++) {
+                middle.computeIfAbsent(lines.get(i), k -> new ArrayList<>()).add(i);
+            }
+        }
+        int next = oldStart + head;
+        for (int i = start; i < Math.min(end, from.length); i++) {
+            if (i < start + head || old == count) {
+                from[i] = i - start + oldStart;
+            } else if (i >= end - tail) {
+                from[i] = i - end + oldEnd;
             } else {
                 List<Integer> same = middle.get(now[i]);
                 if (same != null) {
@@ -180,17 +314,12 @@ final class LineEndings {
                     int at = Collections.binarySearch(same, next);
                     at = at < 0 ? -at - 1 : at;
                     if (at < same.size()) {
-                        from = same.get(at);
-                        next = from + 1;
+                        from[i] = same.get(at);
+                        next = from[i] + 1;
                     }
                 }
             }
-            String end = from >= 0 && from < ends.size() ? ends.get(from) : usual;
-            // Un «\r» e, dopo una riga vuota, un «\n» si leggerebbero come un a capo solo.
-            boolean joins = end.equals("\n") && !out.isEmpty() && out.charAt(out.length() - 1) == '\r';
-            out.append(joins ? "\r" : end);
         }
-        return out.toString();
     }
 
     /**

@@ -49,14 +49,14 @@ public record VirtualKey(String schema, String table, List<String> columns, Stri
         return foreignKeyName != null && foreignKeyName.startsWith(NAME_PREFIX);
     }
 
-    /** Vero se la chiave parte dalla tabella data. */
-    public boolean from(String schemaName, String tableName) {
-        return same(table, tableName) && sameSchema(schema, schemaName);
+    /** Vero se la chiave parte dalla tabella data, secondo le regole del motore sulle maiuscole. */
+    public boolean from(String schemaName, String tableName, boolean caseSensitive) {
+        return same(table, tableName, caseSensitive) && sameSchema(schema, schemaName, caseSensitive);
     }
 
-    /** Vero se la chiave punta alla tabella data. */
-    public boolean to(String schemaName, String tableName) {
-        return same(refTable, tableName) && sameSchema(refSchema, schemaName);
+    /** Vero se la chiave punta alla tabella data, secondo le regole del motore sulle maiuscole. */
+    public boolean to(String schemaName, String tableName, boolean caseSensitive) {
+        return same(refTable, tableName, caseSensitive) && sameSchema(refSchema, schemaName, caseSensitive);
     }
 
     /** La chiave come chiave esterna del catalogo, con il nome che la distingue. */
@@ -64,12 +64,13 @@ public record VirtualKey(String schema, String table, List<String> columns, Stri
         return new ForeignKeyDef(name(), columns, refSchema, refTable, refColumns, null, null);
     }
 
-    private static boolean same(String a, String b) {
-        return a != null && b != null && a.toLowerCase(Locale.ROOT).equals(b.toLowerCase(Locale.ROOT));
+    private static boolean same(String a, String b, boolean caseSensitive) {
+        return b != null && (caseSensitive ? a.equals(b)
+                : a.toLowerCase(Locale.ROOT).equals(b.toLowerCase(Locale.ROOT)));
     }
 
     /** Uno schema mancante vale per qualunque schema: i database senza schemi non lo danno. */
-    private static boolean sameSchema(String a, String b) {
-        return a == null || b == null || b.isEmpty() || same(a, b);
+    private static boolean sameSchema(String a, String b, boolean caseSensitive) {
+        return a == null || b == null || b.isEmpty() || same(a, b, caseSensitive);
     }
 }

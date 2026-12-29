@@ -1,6 +1,7 @@
 package deer.client.engine;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import deer.client.core.ConnectionProfile;
@@ -17,6 +18,8 @@ import deer.client.sql.SqlFlavor;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CompletionException;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -186,6 +189,52 @@ class OggettiDelNavigatorTest {
                 s.execute(st, ExecutionOptions.DEFAULT.confirm()).join();
             }
             assertTrue(s.metadata().source(grandi).join().contains("500"));
+        }
+    }
+
+    @Test
+    void laVistaSegueLaRinominaNonConfermataAncheInAnteprima(@TempDir Path dir) throws Exception {
+        try (var s = open(dir)) {
+            MetaNode view = node(MetaKind.VIEW, null, "grandi");
+            var options = ExecutionOptions.DEFAULT.confirm();
+            var original = s.sourceDefinition(view).join();
+            s.setAutoCommit(false).join();
+            s.execute("ALTER TABLE ordini RENAME TO acquisti", options).join();
+            var preview = s.sourceDefinition(view).join();
+            assertTrue(preview.text().contains("acquisti"));
+            var swap = s.plugin().sourceSwap(view, preview.text().replace("100", "500"), preview).orElseThrow();
+            StatementRun.replace(swap, options).start(CompletableFuture.completedFuture(s)).join();
+            assertTrue(s.sourceDefinition(view).join().text().contains("500"));
+            assertTrue(s.transactionPending());
+            s.rollback().join();
+            assertEquals(original, s.sourceDefinition(view).join());
+        }
+    }
+
+    @Test
+    void salvareUnaVistaSqliteConservaITriggerEVerificaLAnteprima(@TempDir Path dir) throws Exception {
+        try (var s = open(dir)) {
+            MetaNode view = node(MetaKind.VIEW, null, "grandi");
+            var options = ExecutionOptions.DEFAULT.confirm();
+            s.execute("CREATE TRIGGER aggiungi INSTEAD OF INSERT ON grandi BEGIN "
+                    + "INSERT INTO ordini VALUES (NEW.id, NEW.cliente_id, NEW.importo); END", options).join();
+            String source = "CREATE VIEW grandi AS SELECT * FROM ordini WHERE importo > 500;";
+            var definition = s.metadata().definition(view).join();
+            var swap = s.plugin().sourceSwap(view, source, definition).orElseThrow();
+            assertTrue(swap.script().contains("CREATE TRIGGER aggiungi"));
+            assertEquals(3, StatementRun.replace(swap, options).start(CompletableFuture.completedFuture(s)).join());
+            assertEquals(definition.complete(), s.metadata().definition(view).join().complete());
+            s.execute("INSERT INTO grandi VALUES (1, 1, 600)", options).join();
+            assertTrue(s.metadata().source(view).join().contains("500"));
+
+            var stale = s.plugin().sourceSwap(view, source.replace("500", "900"),
+                    s.metadata().definition(view).join()).orElseThrow();
+            s.execute("CREATE TRIGGER togli INSTEAD OF DELETE ON grandi BEGIN "
+                    + "DELETE FROM ordini WHERE id = OLD.id; END", options).join();
+            assertThrows(CompletionException.class,
+                    () -> StatementRun.replace(stale, options).start(CompletableFuture.completedFuture(s)).join());
+            assertEquals(2, s.metadata().definition(view).join().complete().size());
+            assertTrue(s.metadata().source(view).join().contains("500"));
         }
     }
 

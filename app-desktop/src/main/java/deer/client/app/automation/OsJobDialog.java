@@ -5,10 +5,12 @@ import deer.client.analysis.schedule.ScheduledJob;
 import deer.client.app.AppContext;
 import deer.client.app.Fx;
 import deer.client.app.I18n;
+import deer.client.app.cli.CliArgs;
 import deer.client.app.ui.A11y;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.Arrays;
 import java.util.List;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.Executor;
@@ -165,9 +167,21 @@ public final class OsJobDialog {
         });
     }
 
-    /** Vero se i file del job ci sono tutti, dopo le scritture già in coda. */
+    /**
+     * Vero se i file del job sono sul disco come li mostra l'anteprima, dopo le
+     * scritture già in coda: cambiata l'ora, quelli di prima hanno lo stesso
+     * nome e registrerebbero l'orario vecchio.
+     */
     static CompletableFuture<Boolean> written(FileQueue files, OsJobs.OsJob j) {
-        return files.submit(() -> j.files().stream().allMatch(f -> Files.exists(f.path())));
+        return files.submit(() -> {
+            for (OsJobs.GeneratedFile f : j.files()) {
+                if (!Files.exists(f.path())
+                        || !Arrays.equals(Files.readAllBytes(f.path()), f.content().getBytes(f.charset()))) {
+                    return false;
+                }
+            }
+            return true;
+        });
     }
 
     /** Il job per il sistema dato. */
@@ -179,7 +193,9 @@ public final class OsJobDialog {
         }
         OsJobs.JobSpec spec = new OsJobs.JobSpec(id, job.targetName(),
                 job.target() == ScheduledJob.Target.QUALITY ? CliCommand.runQuality(job.targetName())
-                        : CliCommand.runTask(job.targetName(), job.allowProtectedWrites()), job.schedule(),
+                        : CliCommand.runTask(job.target() == ScheduledJob.Target.COMPOSITE
+                                ? CliArgs.TaskType.COMPOSITE : CliArgs.TaskType.SAVED, job.targetName(),
+                                job.allowProtectedWrites()), job.schedule(),
                 dirs.logs().resolve("job-" + id + ".log"));
         return OsJobs.generate(os, spec, Path.of(System.getProperty("user.home")), dirs.config());
     }

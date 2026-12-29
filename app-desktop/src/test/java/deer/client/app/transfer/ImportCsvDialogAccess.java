@@ -11,6 +11,6 @@ public final class ImportCsvDialogAccess {
 
     /** Il lettore del file secondo l'estensione, come nella finestra d'importazione. */
     public static RecordReader open(AppContext app, Path file) throws IOException {
-        return ImportCsvDialog.open(app, file, null, null);
+        return ImportCsvDialog.open(app, file, null, null, null);
     }
 }

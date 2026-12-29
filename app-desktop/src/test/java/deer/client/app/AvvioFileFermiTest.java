@@ -20,6 +20,7 @@ import deer.client.app.readonly.ReadOnlySwitch;
 import deer.client.app.save.WriteBehind;
 import deer.client.app.shell.ShellSettings;
 import deer.client.core.Explanation;
+import deer.client.core.JsonFileStore;
 import deer.client.core.ReadOnlyMode;
 import deer.client.db.SqlComment;
 import deer.client.platform.common.DirectoryResolver;
@@ -93,6 +94,23 @@ class AvvioFileFermiTest {
             System.clearProperty(DirectoryResolver.HOME_PROPERTY);
         } else {
             System.setProperty(DirectoryResolver.HOME_PROPERTY, home);
+        }
+    }
+
+    @Test
+    void salvareLaGeometriaConservaLePreferenzeRecuperabiliDaUnFileTroncato() throws Exception {
+        Path file = config.resolve("settings.json");
+        String partial = "{\"theme\":\"dark\",\"language\":\"it\",\"pageSize\":535,\"editor\":{";
+        Files.writeString(file, partial);
+        app = new AppContext();
+        app.updateSettings(app.settings().withWindow(1100, 900, false, 0.3));
+
+        assertTrue(app.writes().drain(LIMIT));
+        assertEquals(1100, new JsonFileStore<>(file, Settings.class).read().orElseThrow().width());
+        try (var files = Files.list(config)) {
+            var backups = files.filter(path -> path.getFileName().toString().endsWith(".recovery.json")).toList();
+            assertEquals(1, backups.size());
+            assertEquals(partial, Files.readString(backups.getFirst()));
         }
     }
 

@@ -1,5 +1,6 @@
 package deer.client.analysis.dashboard;
 
+import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.ArrayDeque;
 import java.util.Deque;
@@ -65,6 +66,23 @@ public final class TileHistory {
             return Double.parseDouble(text.strip());
         } catch (NumberFormatException e) {
             return Double.NaN;
+        }
+    }
+
+    /**
+     * Un numero letto come testo, con tutte le sue cifre: un intero a 64 bit in un {@code double} non ci sta.
+     *
+     * @return {@code null} se manca, non è un numero o non è finito
+     */
+    public static BigDecimal exact(String text) {
+        double d = number(text);
+        if (Double.isNaN(d) || Double.isInfinite(d)) {
+            return null;
+        }
+        try {
+            return d == 0 ? BigDecimal.ZERO : new BigDecimal(text.strip());
+        } catch (NumberFormatException e) {
+            return BigDecimal.valueOf(d);
         }
     }
 }

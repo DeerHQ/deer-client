@@ -237,7 +237,7 @@ public final class SqlFormatter {
                 lineComment = last.type() == TokenType.COMMENT && isLineComment(last.text());
             } else {
                 List<Atom> atoms = atoms(sql, s);
-                Printer p = new Printer(options, atoms, flavor.slashTerminator());
+                Printer p = new Printer(options, atoms, flavor.slashTerminator(), flavor.batches());
                 p.run();
                 out.append(p.out);
                 lineComment = atoms.getLast().lineComment();
@@ -486,11 +486,14 @@ public final class SqlFormatter {
         final boolean neverClauses;
         /** Nel dialetto con lo {@code /} terminatore, uno {@code /} da solo su una riga chiuderebbe l'istruzione. */
         final boolean slashTerminator;
+        /** In SQL Server un {@code go} da solo su una riga chiuderebbe il lotto. */
+        final boolean batches;
 
-        Printer(FormatOptions options, List<Atom> atoms, boolean slashTerminator) {
+        Printer(FormatOptions options, List<Atom> atoms, boolean slashTerminator, boolean batches) {
             this.options = options;
             this.atoms = atoms;
             this.slashTerminator = slashTerminator;
+            this.batches = batches;
             Atom first = firstWord(atoms);
             String start = first == null ? "" : first.upper();
             this.neverClauses = start.equals("GRANT") || start.equals("REVOKE");
@@ -822,7 +825,10 @@ public final class SqlFormatter {
 
         /** Stampa un elemento con lo spazio giusto prima, andando a capo se serve. */
         private void emit(Atom a) {
-            boolean division = slashTerminator && a.text.equals("/");
+            boolean division = slashTerminator && a.text.equals("/") || aloneGo(a);
+            if (division && batches) {
+                pendingBreak = -1;
+            }
             if (pendingBreak >= 0 && !division) {
                 newline(pendingBreak, false, false);
             } else if (forceNewline && !(division && !afterLineComment)) {
@@ -848,6 +854,16 @@ public final class SqlFormatter {
             prevUnary = unary;
             afterComment = false;
             afterLineComment = false;
+        }
+
+        /** Vero per un nome {@code go} che, messo a capo, resterebbe da solo sulla riga. */
+        private boolean aloneGo(Atom a) {
+            if (!batches || !a.text.equalsIgnoreCase("GO")) {
+                return false;
+            }
+            int i = atoms.indexOf(a) + 1;
+            String next = i < atoms.size() ? atoms.get(i).text : "";
+            return !(next.equals(".") || next.equals("(") || next.equals(",") && !options.leadingCommas());
         }
 
         private static boolean startsWithOperator(Atom a) {
@@ -968,6 +984,9 @@ public final class SqlFormatter {
 
         private void newline(int indent, boolean wrap, boolean keepPending) {
             if (slashTerminator && !lineEmpty && out.substring(lineStart).strip().equals("/")) {
+                return;
+            }
+            if (batches && !lineEmpty && out.substring(lineStart).strip().equalsIgnoreCase("GO")) {
                 return;
             }
             if (!lineEmpty) {

@@ -1,3 +1,5 @@
+import java.nio.file.Files
+import java.nio.file.StandardCopyOption
 import java.util.concurrent.TimeUnit
 import java.util.jar.JarFile
 import org.gradle.internal.os.OperatingSystem
@@ -362,7 +364,7 @@ fun cdsOptions(path: String): List<String> = listOf(
     "-Xshare:auto", "-Xlog:cds*=off", "-Xlog:aot*=off",
 )
 
-fun jpackageArgs(type: String): List<String> {
+fun jpackageArgs(type: String, destination: File): List<String> {
     val os = OperatingSystem.current()
     val args = mutableListOf(
         "--type", type,
@@ -374,7 +376,7 @@ fun jpackageArgs(type: String): List<String> {
         "--main-jar", tasks.jar.get().archiveFileName.get(),
         "--main-class", "deer.client.app.Launcher",
         "--runtime-image", packageDir.get().dir("runtime").asFile.absolutePath,
-        "--dest", packageDir.get().dir(if (type == "app-image") "image" else "installer").asFile.absolutePath,
+        "--dest", destination.absolutePath,
         "--java-options", "-Dfile.encoding=UTF-8",
     )
     // Le librerie native di SQLite e JNA dalla cartella dell'app, non estratte in quella temporanea.
@@ -421,9 +423,10 @@ val jpackageImage = tasks.register<Exec>("jpackageImage") {
     group = "distribution"
     description = "Crea l'applicazione nativa (app-image) per il sistema corrente."
     dependsOn(packageInput, jlinkRuntime)
-    doFirst { delete(packageDir.map { it.dir("image") }) }
+    val output = packageDir.map { it.dir("image") }
+    doFirst { delete(output) }
     executable = jdkHome.get() + "/bin/jpackage"
-    argumentProviders.add(CommandLineArgumentProvider { jpackageArgs("app-image") })
+    argumentProviders.add(CommandLineArgumentProvider { jpackageArgs("app-image", output.get().asFile) })
 }
 
 // ---------------------------------------------------------------------------
@@ -619,20 +622,26 @@ val jpackageInstaller = tasks.register<Exec>("jpackageInstaller") {
             else -> "deb"
         }
     )
-    executable = jdkHome.get() + "/bin/jpackage"
-    argumentProviders.add(CommandLineArgumentProvider { jpackageArgs(type.get()) })
-    // jpackage dà all'installer il nome della versione del bundle: lo si
-    // rinomina con la versione vera, il sistema e l'architettura.
+    // jpackage scrive in una cartella vuota. Solo il pacchetto appena prodotto va nella cartella finale,
+    // con la versione vera, il sistema e l'architettura nel nome.
+    val staging = temporaryDir.resolve("installer")
     val installerDir = packageDir.map { it.dir("installer").asFile }
     val finalName = type.map { "deer-client-$appVersion-$osName-$archName.$it" }
+    executable = jdkHome.get() + "/bin/jpackage"
+    argumentProviders.add(CommandLineArgumentProvider { jpackageArgs(type.get(), staging) })
+    doFirst {
+        delete(staging)
+        Files.createDirectories(staging.toPath())
+    }
     doLast {
-        val dir = installerDir.get()
-        val ext = "." + type.get()
-        dir.listFiles { f -> f.name.endsWith(ext) && f.name != finalName.get() }?.forEach { f ->
-            val target = dir.resolve(finalName.get())
-            target.delete()
-            check(f.renameTo(target)) { "Impossibile rinominare ${f.name}" }
+        val extension = type.get()
+        val packages = staging.listFiles { file -> file.isFile && file.extension == extension }.orEmpty()
+        check(packages.size == 1) {
+            "Atteso un installer .$extension da jpackage, trovati: ${packages.joinToString { it.name }}"
         }
+        val target = installerDir.get().resolve(finalName.get()).toPath()
+        Files.createDirectories(target.parent)
+        Files.move(packages.single().toPath(), target, StandardCopyOption.REPLACE_EXISTING)
     }
 }
 

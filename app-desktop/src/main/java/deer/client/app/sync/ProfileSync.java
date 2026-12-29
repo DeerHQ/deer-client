@@ -35,7 +35,8 @@ public final class ProfileSync {
 
     /** Le cartelle dell'app. */
     public static ProfileStores.Dirs dirs(AppContext app) {
-        return new ProfileStores.Dirs(app.platform().directories().config(), app.platform().directories().data());
+        var directories = app.platform().directories();
+        return new ProfileStores.Dirs(directories.config(), directories.data(), directories.portable());
     }
 
     /**
@@ -187,7 +188,7 @@ public final class ProfileSync {
             // La sincronizzazione legge e scrive i file: prima quelli ancora in scrittura. Mai dal
             // thread JavaFX, che non aspetta un file.
             app.writes().drain(java.time.Duration.ofSeconds(5));
-            return call.call();
+            return app.withWorkspaceFiles(call::call);
         } finally {
             RUNNING.set(false);
         }

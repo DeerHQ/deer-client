@@ -2,6 +2,8 @@ package deer.client.app.model;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import deer.client.analysis.model.DataModel;
@@ -9,6 +11,7 @@ import deer.client.analysis.model.DataModel.Attribute;
 import deer.client.analysis.model.DataModel.Cardinality;
 import deer.client.analysis.model.DataModel.Entity;
 import deer.client.analysis.model.DataModel.Relationship;
+import deer.client.analysis.model.ModelFile;
 import deer.client.analysis.model.ModelReverse;
 import deer.client.analysis.model.ModelSchema;
 import deer.client.core.Explanation;
@@ -22,6 +25,7 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
 import java.sql.Connection;
 import java.sql.DriverManager;
+import java.sql.SQLException;
 import java.sql.Statement;
 import java.util.ArrayList;
 import java.util.List;
@@ -172,6 +176,33 @@ class ModelloDdlTest {
     }
 
     @Test
+    void sqliteApplicaEntrambeLeChiaviEsterneDiUnCiclo() throws Exception {
+        DatabasePlugin sqlite = plugin("sqlite");
+        LogicalType integer = LogicalType.of(LogicalType.Kind.INTEGER);
+        Attribute id = Attribute.of("id", integer, true);
+        DataModel model = DataModel.empty("Ciclo")
+                .withEntity(Entity.of("a", List.of(id, Attribute.of("b_id", integer, false)), List.of("id")))
+                .withEntity(Entity.of("b", List.of(id, Attribute.of("a_id", integer, false)), List.of("id")))
+                .withRelationship(Relationship.oneToMany("fk_a_b", "a", List.of("b_id"), "b", List.of("id")))
+                .withRelationship(Relationship.oneToMany("fk_b_a", "b", List.of("a_id"), "a", List.of("id")));
+
+        String ddl = ModelSchema.ddl(model, sqlite, null, null);
+        String migration = ModelCompare.compare(model, List.of(), sqlite, null, null, false).script();
+        for (String script : List.of(ddl, migration)) {
+            try (Connection c = DriverManager.getConnection("jdbc:sqlite::memory:");
+                    Statement st = c.createStatement()) {
+                st.execute("PRAGMA foreign_keys = ON");
+                run(c, script);
+                assertThrows(SQLException.class, () -> st.execute("INSERT INTO a VALUES (1, 999)"), script);
+                assertThrows(SQLException.class, () -> st.execute("INSERT INTO b VALUES (1, 999)"), script);
+                ModelCompare.Comparison comparison = ModelCompare.compare(model, read(c, sqlite), sqlite,
+                        null, null, false);
+                assertTrue(comparison.isEmpty(), comparison.result().differences().toString());
+            }
+        }
+    }
+
+    @Test
     void loScriptDiAllineamentoPortaIlDatabaseAlModello(@TempDir Path dir) throws Exception {
         DatabasePlugin sqlite = plugin("sqlite");
         DataModel model = negozio();
@@ -205,6 +236,39 @@ class ModelloDdlTest {
                     .type());
             ModelCompare.Comparison cmp = ModelCompare.compare(model, read(c, sqlite), sqlite, null, null, false);
             assertTrue(cmp.isEmpty(), cmp.result().differences().toString());
+        }
+    }
+
+    @Test
+    void ilModelloSqliteConservaLeChiaviPrimarieConValoriNulli(@TempDir Path dir) throws Exception {
+        DatabasePlugin sqlite = plugin("sqlite");
+        try (Connection source = DriverManager.getConnection("jdbc:sqlite:" + dir.resolve("sedi.db"));
+                Connection target = DriverManager.getConnection("jdbc:sqlite:" + dir.resolve("copia.db"))) {
+            run(source, """
+                    CREATE TABLE personale(id INTEGER PRIMARY KEY, cognome TEXT UNIQUE);
+                    INSERT INTO personale VALUES(1, 'Blu');
+                    CREATE TABLE sedi(via TEXT, civico INTEGER, PRIMARY KEY(via, civico));
+                    INSERT INTO sedi VALUES('Via Blu', NULL);
+                    CREATE TABLE codici(codice TEXT NOT NULL PRIMARY KEY);
+                    """);
+            List<TableInfo> tables = read(source, sqlite);
+            DataModel model = ModelReverse.fromTables("sedi", tables, sqlite).model();
+            model = ModelFile.fromJson(ModelFile.toJson(model));
+            var comparison = ModelCompare.compare(model, tables, sqlite, null, null, false);
+            assertTrue(comparison.isEmpty(), comparison.script());
+            String postgresDdl = ModelSchema.ddl(model, plugin("postgresql"), null, null);
+            assertTrue(postgresDdl.contains("\"civico\" INTEGER NOT NULL"), postgresDdl);
+            run(target, ModelSchema.ddl(model, sqlite, null, null));
+            run(target, "INSERT INTO sedi VALUES('Via Blu', NULL); INSERT INTO personale(cognome) VALUES('Blu');");
+            SQLException required = assertThrows(SQLException.class,
+                    () -> run(target, "INSERT INTO codici VALUES(NULL);"));
+            assertTrue(required.getMessage().contains("NOT NULL constraint failed: codici.codice"));
+            try (Statement query = target.createStatement();
+                    var rows = query.executeQuery("SELECT civico, id FROM sedi CROSS JOIN personale")) {
+                assertTrue(rows.next());
+                assertNull(rows.getObject("civico"));
+                assertEquals(1, rows.getInt("id"));
+            }
         }
     }
 

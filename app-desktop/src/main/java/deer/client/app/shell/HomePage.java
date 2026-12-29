@@ -105,6 +105,7 @@ public final class HomePage extends ScrollPane {
     private final AppContext app;
     private final Host host;
     private final GridPane grid = new GridPane();
+    private final GridPane keyRows = new GridPane();
     private final VBox page = new VBox(18);
     private final Label greeting = new Label();
     private final Label tipText = new Label();
@@ -118,7 +119,8 @@ public final class HomePage extends ScrollPane {
     private Set<String> missing = Set.of();
     /** Le voci dei file recenti, per file. */
     private final Map<String, Button> recentItems = new HashMap<>();
-    private Node keys;
+    private final Node keys;
+    private final Runnable keymapListener = this::refreshShortcuts;
     /** Per profilo, che cosa rileggere nella sua carta quando la connessione cambia stato. */
     private final Map<String, Runnable> connectionStates = new HashMap<>();
     private final Consumer<String> sessionsListener = id -> {
@@ -155,9 +157,10 @@ public final class HomePage extends ScrollPane {
         center.setAlignment(Pos.TOP_CENTER);
         center.getStyleClass().add("home-background");
         setContent(center);
+        keys = shortcuts();
         widthProperty().addListener((o, a, w) -> arrange(w.doubleValue()));
         refresh();
-        // Si ascoltano le sessioni solo finché la pagina è in scena: una scheda chiusa non resta nell'elenco.
+        // Una scheda chiusa smette di ascoltare le sessioni e la mappa dei tasti.
         sceneProperty().addListener((o, a, scene) -> listen(scene != null));
     }
 
@@ -173,10 +176,13 @@ public final class HomePage extends ScrollPane {
         listening = on;
         if (on) {
             app.sessions().addListener(sessionsListener);
+            Keymap.addListener(keymapListener);
+            refreshShortcuts();
             // Ciò che è successo mentre non ascoltava.
             connectionStates.values().forEach(Runnable::run);
         } else {
             app.sessions().removeListener(sessionsListener);
+            Keymap.removeListener(keymapListener);
         }
     }
 
@@ -198,7 +204,7 @@ public final class HomePage extends ScrollPane {
         actions = quickActions();
         scripts = recentScripts();
         favorites = favoriteQueries();
-        keys = shortcuts();
+        refreshShortcuts();
         tipText.setText(TipsDialog.tips().get(tip));
         columns = -1;
         arrange(getWidth());
@@ -522,23 +528,26 @@ public final class HomePage extends ScrollPane {
     }
 
     private Node shortcuts() {
-        GridPane rows = new GridPane();
-        rows.setHgap(12);
-        rows.setVgap(6);
-        rows.getStyleClass().add("home-keys");
+        keyRows.setHgap(12);
+        keyRows.setVgap(6);
+        keyRows.getStyleClass().add("home-keys");
+        ColumnConstraints label = new ColumnConstraints();
+        label.setHgrow(Priority.ALWAYS);
+        keyRows.getColumnConstraints().addAll(label, new ColumnConstraints());
+        return card("home-shortcuts", Icon.PALETTE, I18n.t("home.shortcuts"), keyRows);
+    }
+
+    private void refreshShortcuts() {
+        keyRows.getChildren().clear();
         int r = 0;
         for (String id : SHORTCUTS) {
             KeyCombination k = Keymap.effective(id);
             if (k == null) {
                 continue;
             }
-            r = keyRow(rows, r, plain(I18n.t(id)), KeyText.of(k));
+            r = keyRow(keyRows, r, plain(I18n.t(id)), KeyText.of(k));
         }
-        keyRow(rows, r, plain(I18n.t("home.shortcut.searchEverywhere")), I18n.t("home.shortcut.doubleShift"));
-        ColumnConstraints label = new ColumnConstraints();
-        label.setHgrow(Priority.ALWAYS);
-        rows.getColumnConstraints().addAll(label, new ColumnConstraints());
-        return card("home-shortcuts", Icon.PALETTE, I18n.t("home.shortcuts"), rows);
+        keyRow(keyRows, r, plain(I18n.t("home.shortcut.searchEverywhere")), I18n.t("home.shortcut.doubleShift"));
     }
 
     private static int keyRow(GridPane rows, int r, String text, String combination) {

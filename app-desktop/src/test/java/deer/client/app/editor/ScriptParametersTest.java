@@ -27,8 +27,8 @@ class ScriptParametersTest {
         try (var db = DriverManager.getConnection("jdbc:sqlite::memory:"); var statement = db.createStatement()) {
             statement.execute("CREATE TABLE clienti(id INTEGER PRIMARY KEY, nome TEXT)");
             statement.execute("INSERT INTO clienti VALUES(1,'Luca'),(2,'Clara')");
-            assertEquals(1, statement.executeUpdate(first.substitute(answers)));
-            assertEquals(1, statement.executeUpdate(second.substitute(answers)));
+            assertEquals(1, statement.executeUpdate(first.substitute(answers).sql()));
+            assertEquals(1, statement.executeUpdate(second.substitute(answers).sql()));
             try (var rows = statement.executeQuery("SELECT nome FROM clienti ORDER BY id")) {
                 assertTrue(rows.next());
                 assertEquals("Primo", rows.getString(1));
@@ -49,8 +49,8 @@ class ScriptParametersTest {
         assertEquals(List.of("nome", "3"), second.names());
         var answers = Map.of("1", ParamValue.number("10"), "2", ParamValue.nullValue(),
                 "3", ParamValue.number("30"), "nome", ParamValue.string("D'Ada"));
-        assertEquals("SELECT 10, 'D''Ada', NULL, 1", first.substitute(answers));
-        assertEquals("SELECT 'D''Ada', 30, 2, 'D''Ada'", second.substitute(answers));
+        assertEquals("SELECT 10, 'D''Ada', NULL, 1", first.substitute(answers).sql());
+        assertEquals("SELECT 'D''Ada', 30, 2, 'D''Ada'", second.substitute(answers).sql());
     }
 
     @Test
@@ -66,8 +66,22 @@ class ScriptParametersTest {
     @Test
     void senzaSostituzioneRestanoISegnapostoMaSiApplicanoISet() {
         String sql = "SELECT ?, :nome, ${id}";
-        assertEquals(sql, script.prepare(sql, variables).substitute(Map.of()));
+        assertEquals(sql, script.prepare(sql, variables).substitute(Map.of()).sql());
         variables.apply("@set id = 9");
-        assertEquals("SELECT ?, :nome, 9", script.prepare(sql, variables).substitute(Map.of()));
+        assertEquals("SELECT ?, :nome, 9", script.prepare(sql, variables).substitute(Map.of()).sql());
+    }
+
+    @Test
+    void unaVariabileCheCominciaConIlTrattinoBassoValeConTutteEDueLeForme() throws SQLException {
+        variables.apply("@set _anno = 2026");
+        var query = script.prepare("SELECT :_anno AS a, ${_anno} AS b", variables);
+        assertTrue(query.names().isEmpty());
+        try (var db = DriverManager.getConnection("jdbc:sqlite::memory:"); var statement = db.createStatement();
+                var rows = statement.executeQuery(query.substitute(Map.of()).sql())) {
+            assertTrue(rows.next());
+            assertEquals("2026", rows.getString("a"));
+            assertEquals("2026", rows.getString("b"));
+        }
+        assertEquals(List.of("_mese"), script.prepare("SELECT :_mese", variables).names());
     }
 }

@@ -119,7 +119,7 @@ public final class TypeGuess {
     }
 
     /** Vero per i numeri come {@code 007} o {@code 01.5}: hanno uno zero iniziale superfluo. */
-    private static boolean leadingZero(String s) {
+    static boolean leadingZero(String s) {
         String digits = s.startsWith("-") || s.startsWith("+") ? s.substring(1) : s;
         return digits.length() > 1 && digits.charAt(0) == '0' && Character.isDigit(digits.charAt(1));
     }

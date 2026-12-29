@@ -314,9 +314,15 @@ public final class ChartPanel extends BorderPane {
                 ChartModel.Categories data = ChartModel.categories(rows, xi, ys, yNames(fn), fn,
                         I18n.t("grid.analysis.rows"));
                 setChart(categoryChart(k, data), scope + (data.truncated()
-                        ? " · " + I18n.t("grid.chart.truncated", ChartModel.MAX_CATEGORIES) : ""));
+                        ? " · " + I18n.t("grid.chart.truncated", ChartModel.MAX_CATEGORIES) : "") + excluded(k, data));
             }
         }
+    }
+
+    /** Che cosa manca da una torta, o niente. */
+    private static String excluded(ChartKind k, ChartModel.Categories data) {
+        int n = k == ChartKind.PIE ? ChartModel.negatives(data) : 0;
+        return n > 0 ? " · " + I18n.t("grid.chart.negative", n) : "";
     }
 
     private static String sampled(List<ChartModel.Points> points) {
@@ -480,7 +486,8 @@ public final class ChartPanel extends BorderPane {
                 setChart(scatterChart(ChartModel.timeSeries(got, 0, ys, names, Aggregation.SUM, names.getFirst()),
                         zone(got, 0)), text);
             } else {
-                setChart(categoryChart(k, ChartModel.aggregated(got, names)), text);
+                ChartModel.Categories data = ChartModel.aggregated(got, names);
+                setChart(categoryChart(k, data), text + excluded(k, data));
             }
         }, e -> {
             status.setText("✗ " + Fx.message(e));

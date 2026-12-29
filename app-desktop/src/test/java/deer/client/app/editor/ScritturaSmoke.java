@@ -63,6 +63,7 @@ import org.fxmisc.richtext.CodeArea;
  */
 public final class ScritturaSmoke {
     private static final boolean MAC = System.getProperty("os.name", "").toLowerCase(Locale.ROOT).contains("mac");
+    private static final String FAVORITE_NAME = "Preferita con a capo";
 
     private final Stage stage;
     private final AppContext app;
@@ -129,6 +130,9 @@ public final class ScritturaSmoke {
             }
             for (ButtonType t : pane.getButtonTypes()) {
                 if (t.getButtonData() == ButtonBar.ButtonData.OK_DONE && pane.lookupButton(t) instanceof Button b) {
+                    if (pane.getStyleClass().contains("favorite-dialog")) {
+                        ((TextField) pane.lookup(".text-field")).setText(FAVORITE_NAME);
+                    }
                     System.out.println("SMOKE scrittura dialogo: " + pane.getHeaderText() + " → " + t.getText());
                     Platform.runLater(b::fire);
                     answered.add(pane);
@@ -457,6 +461,8 @@ public final class ScritturaSmoke {
         check(code.getText().equals("uno, due"), "Maiusc+Ins, una riga per cursore: " + code.getText());
         code.undo();
         check(code.getText().equals("id, id"), "un solo passo annulla l'incolla: " + code.getText());
+        check(multi.count() == 2, "annullando l'incolla tornano i due cursori: " + multi.count());
+        press(KeyCode.ESCAPE, false, false);
         code.moveTo(0);
         press(KeyCode.D, true, false);
         press(KeyCode.D, true, false);
@@ -469,6 +475,37 @@ public final class ScritturaSmoke {
         code.undo();
         check(tab.text().equals("id, id"), "annullando tornano gli a capo di prima: " + tab.text());
         multi.clear();
+        // Annulla e Ripeti rimettono i cursori insieme al testo.
+        code.replaceText("SELECT id, id");
+        code.moveTo(7);
+        press(KeyCode.D, true, false);
+        press(KeyCode.D, true, false);
+        type("x");
+        type("y");
+        code.undo();
+        code.undo();
+        check(code.getText().equals("SELECT id, id") && multi.count() == 2 && code.getSelectedText().equals("id"),
+                "annullando tornano le due selezioni: " + code.getText() + " " + multi.count());
+        code.redo();
+        check(code.getText().equals("SELECT x, x") && multi.count() == 2, "ripetendo tornano i due cursori: "
+                + code.getText() + " " + multi.count());
+        type("z");
+        check(code.getText().equals("SELECT xz, xz"), "dopo Ripeti si scrive a tutti e due: " + code.getText());
+        multi.clear();
+        // Dopo Ctrl+A c'è una selezione sola: le righe incollate ci sono tutte.
+        code.replaceText("SELECT 11;\nSELECT 22;");
+        code.moveTo(0);
+        multi.add(11, 11);
+        type("-");
+        check(multi.count() == 2 && code.getText().equals("-SELECT 11;\n-SELECT 22;"), "due cursori: " + code.getText());
+        code.selectAll();
+        clipboard("SELECT 33;\nSELECT 44;");
+        code.paste();
+        check(code.getText().equals("SELECT 33;\nSELECT 44;"), "incollare su tutto il testo: " + code.getText());
+        multi.clear();
+        multi.add(0, 0);
+        press(KeyCode.A, true, false);
+        check(!multi.active(), "Ctrl+A torna a un cursore");
         // Due incolla danno lo stesso testo del primo stato con altri a capo: due Annulla tornano a quello.
         code.replaceText("");
         clipboard("13 'A\r\nB'");
@@ -906,19 +943,42 @@ public final class ScritturaSmoke {
         });
     }
 
-    /** Una preferita con un parametro: il modulo chiede il valore, poi si esegue. */
+    /** La preferita di uno script conserva gli a capo nei valori e i parametri. */
     private void favorites() {
-        FavoriteQueries store = FavoritesUi.store(app);
-        FavoriteQueries.Favorite f = new FavoriteQueries.Favorite(null, "Ordini di un cliente", "",
-                "SELECT id, importo FROM ordini WHERE cliente_id = :cliente", sqlite.id());
+        String sql = "SELECT 'A\r\nB', 'C\rD', 'caffè 😀', :cliente;";
+        Path file = app.scriptsFolder().resolve("scrittura-preferita.sql");
         try {
-            store.put(f);
+            Files.createDirectories(file.getParent());
+            Files.writeString(file, sql);
         } catch (Exception e) {
-            failures.add("preferita: " + e);
+            failures.add("file da salvare come preferita: " + e);
+            search();
+            return;
         }
-        check(store.forConnection(sqlite.id()).stream().anyMatch(x -> x.id().equals(f.id())), "preferita salvata");
+        openFileAt.accept(file, 1);
+        until(() -> selected() != null && file.equals(selected().file()), 10, "file da salvare come preferita", () -> {
+            SqlEditorTab opened = selected();
+            if (opened == null || !file.equals(opened.file())) {
+                search();
+                return;
+            }
+            FavoritesUi.saveFromEditor(app, opened);
+            var store = FavoritesUi.store(app);
+            until(() -> store.all().stream().anyMatch(f -> f.name().equals(FAVORITE_NAME)), 10,
+                    "preferita salvata", () -> runFavorite(store, sql));
+        });
+    }
+
+    private void runFavorite(FavoriteQueries store, String sql) {
+        FavoriteQueries.Favorite f = store.all().stream().filter(x -> x.name().equals(FAVORITE_NAME))
+                .findFirst().orElse(null);
+        if (f == null) {
+            search();
+            return;
+        }
+        check(f.sql().equals(sql), "testo della preferita con CRLF e CR");
         AtomicReference<String> ran = new AtomicReference<>();
-        Platform.runLater(() -> FavoritesUi.run(app, f, Optional.of(sqlite), (p, sql) -> ran.set(sql)));
+        Platform.runLater(() -> FavoritesUi.run(app, f, Optional.of(sqlite), (p, text) -> ran.set(text)));
         until(() -> ran.get() != null, 10, "preferita eseguita", () -> {
             check(ran.get() != null && !ran.get().contains(":cliente"), "parametro sostituito: " + ran.get());
             try {
@@ -995,6 +1055,7 @@ public final class ScritturaSmoke {
                 } catch (Exception ex) {
                     failures.add("file dopo le sostituzioni: " + ex);
                 }
+                replaceCaret(bar, area);
                 wrongGroup(bar, area);
                 tabs();
             }));
@@ -1005,7 +1066,32 @@ public final class ScritturaSmoke {
         return area.getText(Math.max(0, area.getLength() - 60), area.getLength());
     }
 
+    /** Dopo Annulla e Ripeti il cursore è dove l'aveva lasciato «Sostituisci tutto». */
+    private void replaceCaret(FindReplaceBar bar, CodeArea area) {
+        area.replaceText("SELECT id, id");
+        area.moveTo(3);
+        ((TextField) bar.lookup(".replace-field")).setText("codice");
+        bar.findField().setText("id");
+        bar.replaceAll();
+        area.undo();
+        check(area.getText().equals("SELECT id, id") && area.getCaretPosition() == 3,
+                "annullare le sostituzioni: " + area.getText() + " " + area.getCaretPosition());
+        area.redo();
+        check(area.getText().equals("SELECT codice, codice") && area.getCaretPosition() == 7,
+                "ripetere le sostituzioni: " + area.getText() + " " + area.getCaretPosition());
+    }
+
     private void wrongGroup(FindReplaceBar bar, CodeArea area) {
+        // Sostituita l'ultima, la barra dice che non ne restano.
+        area.replaceText("SELECT id, id");
+        area.moveTo(0);
+        ((TextField) bar.lookup(".replace-field")).setText("codice");
+        bar.findField().setText("id");
+        bar.replace();
+        bar.replace();
+        String left = ((Label) bar.lookup(".find-count")).getText();
+        check(area.getText().equals("SELECT codice, codice") && left.equals(I18n.t("widgets.find.none")),
+                "conteggio dopo l'ultima sostituzione: " + area.getText() + " " + left);
         area.replaceText("SELECT nome FROM clienti");
         ((ToggleButton) bar.lookup(".find-regex")).setSelected(true);
         ((TextField) bar.lookup(".replace-field")).setText("$2");

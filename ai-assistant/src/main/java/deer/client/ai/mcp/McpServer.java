@@ -5,6 +5,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import deer.client.ai.AiProblem;
+import deer.client.ai.mcp.McpBackend.Confirmation;
 import deer.client.core.ExplainedArgumentException;
 import deer.client.core.Explanation;
 import java.io.IOException;
@@ -204,14 +205,15 @@ public final class McpServer {
         boolean ask = c.protectedEnvironment() || !c.alwaysAllowed();
         // Una risposta che arriva quando il client non aspetta più vale come un no: la query
         // non gira per nessuno. Il futuro completato non cambia più, anche se poi si consente.
-        CompletableFuture<Boolean> allowed = ask
+        CompletableFuture<Confirmation> confirmation = ask
                 ? bounded(backend.confirm(c.name(), sql), CONFIRM_MINUTES, TimeUnit.MINUTES)
-                : done(true);
-        return allowed.thenCompose(ok -> {
-            if (!Boolean.TRUE.equals(ok)) {
-                backend.log(c.name(), "-- MCP\n" + sql, took(start), false, -1,
-                        Explanation.of(AiProblem.MCP_REFUSED_BY_USER));
-                return done(toolError("L'utente non ha consentito la query"));
+                : done(Confirmation.ALLOWED);
+        return confirmation.thenCompose(decision -> {
+            if (decision != Confirmation.ALLOWED) {
+                boolean busy = decision == Confirmation.BUSY;
+                Explanation why = Explanation.of(busy ? AiProblem.MCP_CONFIRMATION_BUSY : AiProblem.MCP_REFUSED_BY_USER);
+                backend.log(c.name(), "-- MCP\n" + sql, took(start), false, -1, why);
+                return done(toolError(busy ? why.message() : "L'utente non ha consentito la query"));
             }
             return backend.query(c.name(), sql, max).handle((rows, e) -> {
                 if (e != null) {
@@ -225,10 +227,10 @@ public final class McpServer {
     }
 
     /** La conferma, che diventa un no se non arriva entro il tempo dato; dopo non cambia più. */
-    static CompletableFuture<Boolean> bounded(CompletableFuture<Boolean> answer, long amount, TimeUnit unit) {
-        CompletableFuture<Boolean> out = new CompletableFuture<>();
-        answer.whenComplete((ok, e) -> out.complete(e == null && Boolean.TRUE.equals(ok)));
-        return out.completeOnTimeout(false, amount, unit);
+    static CompletableFuture<Confirmation> bounded(CompletableFuture<Confirmation> answer, long amount,
+            TimeUnit unit) {
+        return answer.exceptionally(e -> Confirmation.DENIED)
+                .completeOnTimeout(Confirmation.DENIED, amount, unit);
     }
 
     /** Le righe come JSON: colonne, righe e se ce n'erano altre. */

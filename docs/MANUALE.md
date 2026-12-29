@@ -455,7 +455,8 @@ spazio di lavoro.
   `aggregate([…])`, `countDocuments(…)`, le scritture e gli indici. La
   pagina Indici li elenca, li crea e li toglie (non `_id_`). Importa ed
   esporta leggono e scrivono JSON: un array, oppure un documento per riga
-  (`.jsonl`, `.ndjson`). «Modifica…» e «Cancella» agiscono sulla collezione da
+  (`.jsonl`, `.ndjson`). Se la griglia si è fermata al limite, l'export chiede se
+  scrivere tutti i documenti del filtro o solo quelli del limite. «Modifica…» e «Cancella» agiscono sulla collezione da
   cui viene il documento in griglia; con una proiezione «Modifica…» rilegge
   prima il documento intero. I risultati calcolati da un'aggregazione, o senza
   `_id`, si possono solo leggere.
@@ -755,7 +756,7 @@ Limite: la ricerca nei dati legge molte tabelle e può durare a lungo.
 
 La finestra parte dallo schema scelto nel navigator. Numeri, date, enum e
 JSON si cercano come testo, nella forma che dà il database; le colonne binarie
-non si cercano. «100+» vuol dire che il conteggio si è fermato al limite.
+non si cercano. Il testo vale alla lettera, anche `%` e `_`. «100+» vuol dire che il conteggio si è fermato al limite.
 
 Su SQL Server, se un blocco impedisce la lettura, la ricerca salta la tabella
 e mostra l’errore nella sua riga. I risultati sono parziali. Riprova quando
@@ -894,6 +895,12 @@ minuscole:
 SELECT * FROM ordini WHERE cliente_id = ${cliente};
 ```
 
+Il valore di un `@set` può usare le variabili definite prima, anche dentro un
+testo tra apici: dopo `@set anno = 2026`, `@set inizio = '${anno}-01-01'` vale
+`'2026-01-01'`. In un'istruzione, invece, ciò che sta tra apici resta com'è
+scritto: usa `${inizio}` senza apici. In un `@set` un nome non ancora definito
+resta com'è scritto.
+
 Limite: parametri e variabili si sostituiscono nel testo prima
 dell'esecuzione. Non sono parametri del driver.
 
@@ -949,6 +956,9 @@ Ctrl+Maiusc+E) misura davvero. Il client avvisa e chiede conferma, perché:
 - esegue davvero l'istruzione;
 - se l'istruzione modifica dati, le modifiche vengono annullate alla fine;
 - ciò che non è transazionale, come una sequenza, non si annulla.
+
+Su SQLite e sugli altri motori che offrono solo un piano stimato,
+il comando mostra un avviso in «Output». Per il piano stimato usa «Piano».
 
 L'albero c'è quando il database dà un piano strutturato. Altrimenti resta
 il testo.
@@ -1136,7 +1146,8 @@ esegue niente: vedi i risultati salvati, con la loro data.
 **Variabili.** `${top.nome}` in una cella diventa il valore della colonna
 `nome` nella prima riga della cella `top`, già come letterale SQL: un
 numero com'è, un testo tra apici. Scrivi quindi `WHERE nome = ${top.nome}`,
-senza apici. Per i testi oltre 2.000 caratteri il file conserva solo
+senza apici: dentro un testo tra apici, un nome tra virgolette o un
+commento `${…}` resta com'è. Per i testi oltre 2.000 caratteri il file conserva solo
 un'anteprima che termina con «…». Dopo la riapertura, se il valore è
 mascherato o abbreviato, riesegui prima la cella `top`.
 
@@ -1256,6 +1267,10 @@ Nella pagina «Dati» di una tabella:
    per la parola del database usa il tasto destro.
    Nell'elenco di un array, per cambiare un elemento NULL in un testo vuoto scrivi
    un testo qualsiasi, conferma con Invio, poi riaprilo e svuotalo.
+   Se le righe incollate hanno più campi delle colonne, il client chiede dove
+   va ognuno: puoi scegliere quali tenere o annullare.
+   Se la prima riga somiglia solo in parte ai nomi delle colonne, chiede se è
+   un'intestazione o un dato.
 2. Premi «Mostra SQL» per vedere le istruzioni che il salvataggio eseguirà.
 3. Premi «Salva». «Annulla modifiche» scarta tutto, e Ctrl+Z riporta le
    modifiche scartate. I due pulsanti sono accesi solo con modifiche da
@@ -1266,6 +1281,9 @@ da solo. Un errore resta in una finestra.
 
 Come funziona il salvataggio:
 - tutte le modifiche vanno in una sola transazione, se il database le ha;
+- prima di scrivere rilegge le righe da modificare. Se una è cambiata da quando
+  l'hai letta, o se la sua chiave ora è di un'altra riga, dice quale valore è
+  diverso e chiede prima di sovrascriverlo;
 - ogni `UPDATE` e ogni `DELETE` deve toccare esattamente una riga. Se non è
   così, nessuna modifica è applicata e il messaggio dice quale;
 - negli ambienti protetti chiede conferma;
@@ -1436,9 +1454,15 @@ Limiti:
 
 Le righe si inseriscono in una transazione. Quelle che non
 si convertono si scartano e si elencano alla fine.
+Il riepilogo conta le righe che il database dice di aver inserito, e dice a parte
+quelle che ha ignorato senza un errore, per esempio con `ON CONFLICT IGNORE`.
 
 Un binario si scrive in esadecimale, `0x…` o `\x…`. Per una colonna array di
 PostgreSQL va bene sia `{a,"b,c"}` sia un array JSON, `["a","b,c"]`.
+
+Un CSV si legge in UTF-8, o nella codifica che dichiara il suo BOM. Se il file
+non è UTF-8, prima dell'anteprima il client chiede con quale codifica leggerlo
+e mostra come verrebbe un pezzo del testo.
 
 ## 6. Transazioni
 
@@ -1699,7 +1723,8 @@ finestra dice quale.
 
 L'uscita dello strumento compare nella finestra. La password gli passa
 nell'ambiente, non negli argomenti. Un ripristino può sovrascrivere i dati
-esistenti.
+esistenti. Se il file del backup
+c'è già, il client chiede prima di sostituirlo.
 
 Se la connessione è aperta e la password è ancora in memoria, non viene
 chiesta di nuovo. Altrimenti la finestra che la chiede dice perché.
@@ -1960,7 +1985,13 @@ verso il tuo stesso computer.
 
 ### Generare e spiegare
 
-Per generare una query:
+Nella barra **AI** dell'editor scrivi una domanda e premi «Chiedi». La barra
+sceglie automaticamente le tabelle da descrivere e mostra la domanda e lo
+schema nell'anteprima. Solo «Invia» manda il testo al provider. La barra
+invia la struttura delle tabelle e le relative note, senza righe di dati.
+
+«Avanzate…» apre una richiesta separata. Per generare una query
+nella finestra avanzata:
 
 1. In un editor scegli **Editor SQL › Assistente AI…** (Cmd+Maiusc+I,
    Ctrl+Maiusc+I).
@@ -1980,7 +2011,7 @@ richiesta in corso.
 
 ### Che cosa parte e che cosa non parte mai
 
-Parte solo ciò che vedi nell'anteprima:
+Nella finestra avanzata parte solo ciò che vedi nell'anteprima:
 - le istruzioni per il modello;
 - la tua richiesta, o la query da spiegare;
 - il nome del dialetto SQL;
@@ -1991,7 +2022,6 @@ Parte solo ciò che vedi nell'anteprima:
 
 Non partono mai:
 - commenti, valori predefiniti e statistiche delle tabelle;
-- le tabelle che non hai spuntato;
 - le password dei database;
 - righe di dati, se non lo chiedi.
 
@@ -2290,7 +2320,7 @@ Su macOS «Alt» è il tasto Opzione.
 | Modifica | Formatta SQL | Cmd+Maiusc+F | Ctrl+Maiusc+F |
 | Modifica | Commenta/scommenta | Cmd+/ | Ctrl+/ |
 | Modifica | Completa | Ctrl+Spazio | Ctrl+Spazio |
-| Modifica | Command palette… | Cmd+Maiusc+P | Ctrl+Maiusc+P |
+| Modifica | Comandi… | Cmd+Maiusc+P | Ctrl+Maiusc+P |
 | Modifica | Preferenze… | Cmd+, | Ctrl+, |
 | Modifica | Trova successivo | F3 | F3 |
 | Modifica | Trova precedente | Maiusc+F3 | Maiusc+F3 |

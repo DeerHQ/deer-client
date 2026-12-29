@@ -3,6 +3,7 @@ package deer.client.engine;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import deer.client.core.ConnectionProfile;
@@ -15,6 +16,7 @@ import deer.client.db.MetaNode;
 import deer.client.db.RowSink;
 import deer.client.drivers.DriverLibrary;
 import java.io.IOException;
+import java.math.BigDecimal;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -71,6 +73,21 @@ class ModificheDatiTest {
     }
 
     @Test
+    void gliImportiInteriRestanoEsattiInUnaColonnaNumericaDiSqlite(@TempDir Path dir) throws Exception {
+        prepare(dir);
+        try (var s = open(dir, true, false, Environment.DEV)) {
+            List<List<Object>> values = List.of(List.of(3, "Carla", new BigDecimal("9007199254740993.00")),
+                    List.of(4, "Dario", new BigDecimal("-9223372036854775808.00")),
+                    List.of(5, "Elena", new BigDecimal("12.25")));
+            assertEquals(3, s.insertBatch(CLIENTI, List.of("id", "nome", "saldo"), values.iterator(), 1,
+                    ExecutionOptions.DEFAULT).join());
+            assertEquals(List.of(List.of("9007199254740993", "integer"), List.of("-9223372036854775808", "integer"),
+                    List.of("12.25", "real")), rows(s, "SELECT CAST(saldo AS TEXT), typeof(saldo) FROM clienti"
+                            + " WHERE id >= 3 ORDER BY id"));
+        }
+    }
+
+    @Test
     void leModificheDellaGrigliaSiApplicanoInUnaTransazione(@TempDir Path dir) throws Exception {
         prepare(dir);
         try (var s = open(dir, true, false, Environment.DEV)) {
@@ -84,6 +101,104 @@ class ModificheDatiTest {
             assertTrue(s.isAutoCommit());
             assertEquals(List.of(List.of(1, "Ada L.", "1991-02-03"), List.of(3, "Carla", "")),
                     rows(s, "SELECT id, nome, COALESCE(nato, '') FROM clienti ORDER BY id"));
+        }
+    }
+
+    @Test
+    void unInfinitoSuSqliteEUgualeInMostraSqlEInSalva(@TempDir Path dir) throws Exception {
+        try (var s = open(dir, true, false, Environment.DEV)) {
+            s.execute("CREATE TABLE clienti (id INTEGER PRIMARY KEY, quantita REAL)", ExecutionOptions.DEFAULT).join();
+            s.execute("INSERT INTO clienti VALUES (1, 0), (2, 0)", ExecutionOptions.DEFAULT).join();
+            for (String text : List.of("Infinity", "-Infinity")) {
+                var saved = editor(s).statements(List.of(
+                        new RowChange.Update(Map.of("id", 1), Map.of("quantita", text))));
+                assertEquals(1, s.apply(saved, ExecutionOptions.DEFAULT).join());
+                var shown = editor(s).statements(List.of(
+                        new RowChange.Update(Map.of("id", 2), Map.of("quantita", text))));
+                s.execute(DataEditor.preview(shown, s.plugin()::shownLiteral), ExecutionOptions.DEFAULT).join();
+                assertEquals(1, count(s, "SELECT COUNT(DISTINCT quote(quantita)) FROM clienti"), text);
+                assertEquals(2, count(s, "SELECT COUNT(*) FROM clienti WHERE typeof(quantita) = 'real'"), text);
+            }
+        }
+    }
+
+    @Test
+    void unNaNSuSqliteSiRifiutaInveceDiDiventareNull(@TempDir Path dir) throws Exception {
+        prepare(dir);
+        try (var s = open(dir, true, false, Environment.DEV)) {
+            s.execute("ALTER TABLE clienti ADD COLUMN quantita REAL", ExecutionOptions.DEFAULT).join();
+            DataEditor e = editor(s);
+            var t = org.junit.jupiter.api.Assertions.assertThrows(DatabaseException.class, () -> e.statements(
+                    List.of(new RowChange.Update(Map.of("id", 1), Map.of("quantita", "NaN")))));
+            assertTrue(t.getMessage().contains("«NaN»") && t.getMessage().contains("«quantita»"), t.getMessage());
+        }
+    }
+
+    @Test
+    void unaRigaDuplicataSuSqliteTieneITipiDeiValori(@TempDir Path dir) throws Exception {
+        String[] values = {"10", "'10'", "10.5", "X'00FF'", "'0x00ff'", "''", "X''", "9007199254740993", "NULL"};
+        // Il driver dice il tipo della colonna dalla prima riga: si prova con ognuno dei valori davanti.
+        for (int first = 0; first < values.length; first++) {
+            Path file = java.nio.file.Files.createDirectory(dir.resolve("giro" + first));
+            try (var s = open(file, true, false, Environment.DEV)) {
+                s.execute("CREATE TABLE clienti (id INTEGER PRIMARY KEY, valore, nota TEXT, saldo INTEGER, giorno DATE)",
+                        ExecutionOptions.DEFAULT).join();
+                for (int i = 0; i < values.length; i++) {
+                    String v = values[(first + i) % values.length];
+                    s.execute("INSERT INTO clienti VALUES (" + (i + 1) + ", " + v + ", " + v + ", " + v + ", " + v + ")",
+                            ExecutionOptions.DEFAULT).join();
+                }
+                List<RowChange> copies = new ArrayList<>();
+                for (List<Object> row : rows(s, "SELECT * FROM clienti ORDER BY id")) {
+                    Map<String, Object> copy = new java.util.HashMap<>();
+                    List<String> names = List.of("id", "valore", "nota", "saldo", "giorno");
+                    for (int c = 1; c < names.size(); c++) {
+                        copy.put(names.get(c), row.get(c) == null ? null : new CopiedValue(row.get(c)));
+                    }
+                    copies.add(new RowChange.Insert(copy));
+                }
+                var statements = editor(s).statements(copies);
+                assertEquals(values.length, s.apply(statements, ExecutionOptions.DEFAULT).join());
+                String same = "SELECT a.id, quote(a.valore), quote(b.valore), quote(a.nota), quote(b.nota), "
+                        + "quote(a.saldo), quote(b.saldo), quote(a.giorno), quote(b.giorno) FROM clienti a "
+                        + "JOIN clienti b ON b.id = a.id + " + values.length + " WHERE NOT (a.valore IS b.valore AND "
+                        + "a.nota IS b.nota AND a.saldo IS b.saldo AND a.giorno IS b.giorno)";
+                assertEquals(List.of(), rows(s, same), "prima riga " + values[first]);
+                // Anche lo script di «Mostra SQL» dà gli stessi valori.
+                s.execute("DELETE FROM clienti WHERE id > " + values.length, ExecutionOptions.DEFAULT.confirm()).join();
+                for (String sql : DataEditor.preview(statements, s.plugin()::shownLiteral).split(";\n")) {
+                    s.execute(sql, ExecutionOptions.DEFAULT).join();
+                }
+                assertEquals(List.of(), rows(s, same), "script, prima riga " + values[first]);
+            }
+        }
+    }
+
+    @Test
+    void unaRigaConLaChiaveBinariaSiModificaESiElimina(@TempDir Path dir) throws Exception {
+        try (var s = open(dir, true, false, Environment.DEV)) {
+            // La chiave di «clienti» ha anche un testo e un numero: SQLite tiene il tipo di ogni valore.
+            s.execute("CREATE TABLE clienti (codice BLOB PRIMARY KEY NOT NULL, prodotto TEXT, quantita INTEGER)",
+                    ExecutionOptions.DEFAULT).join();
+            s.execute("INSERT INTO clienti VALUES (X'31', 'pera', 11), (X'32', 'mela', 12), (X'', 'kiwi', 13), "
+                    + "('1', 'uva', 14), (zeroblob(70000), 'noce', 15), (X'33', 'fico', 16)",
+                    ExecutionOptions.DEFAULT).join();
+            DataEditor e = editor(s);
+            Map<Object, Object> keys = new java.util.HashMap<>();
+            rows(s, "SELECT prodotto, codice FROM clienti").forEach(r -> keys.put(r.get(0), r.get(1)));
+            var statements = e.statements(List.of(
+                    new RowChange.Update(Map.of("codice", keys.get("pera")), Map.of("quantita", "37")),
+                    new RowChange.Update(Map.of("codice", keys.get("kiwi")), Map.of("quantita", "38")),
+                    new RowChange.Delete(Map.of("codice", keys.get("mela")))));
+            String shown = DataEditor.preview(statements, s.plugin()::shownLiteral);
+            assertTrue(shown.contains("WHERE \"codice\" = X'31'"), shown);
+            assertEquals(3, s.apply(statements, ExecutionOptions.DEFAULT).join());
+            assertEquals(List.of(List.of("fico", 16), List.of("kiwi", 38), List.of("noce", 15), List.of("pera", 37),
+                    List.of("uva", 14)), rows(s, "SELECT prodotto, quantita FROM clienti ORDER BY prodotto"));
+            // Di una chiave letta solo in parte non si sa quale riga sia: resta il rifiuto.
+            assertTrue(ValueFormatter.isPreview(keys.get("noce")));
+            assertThrows(DatabaseException.class, () -> e.statements(List.of(
+                    new RowChange.Delete(Map.of("codice", keys.get("noce"))))));
         }
     }
 
@@ -242,6 +357,24 @@ class ModificheDatiTest {
                     ExecutionOptions.DEFAULT).join());
             assertTrue(t.getMessage().contains("Riga 2"), t.getMessage());
             assertEquals(2, count(s, "SELECT count(*) FROM clienti"));
+        }
+    }
+
+    @Test
+    void lImportazioneNonContaLeRigheCheIlDatabaseIgnora(@TempDir Path dir) throws Exception {
+        prepare(dir);
+        try (var s = open(dir, true, false, Environment.DEV)) {
+            s.execute("CREATE TABLE scorte (id INTEGER PRIMARY KEY ON CONFLICT IGNORE, qta INTEGER)",
+                    ExecutionOptions.DEFAULT).join();
+            MetaNode scorte = new MetaNode(MetaKind.TABLE, "scorte", null, null, null, null, "", false);
+            List<List<Object>> data = List.of(List.of(1, 5), List.of(1, 9), List.of(2, 7));
+            InsertedRows out = s.insertRows(scorte, List.of("id", "qta"), data.iterator(), 2,
+                    ExecutionOptions.DEFAULT, null).join();
+            assertEquals(new InsertedRows(2, 3, true), out);
+            assertEquals(1, out.ignored());
+            assertEquals(2, count(s, "SELECT count(*) FROM scorte"));
+            assertEquals(0, s.insertBatch(scorte, List.of("id", "qta"), data.iterator(), 500,
+                    ExecutionOptions.DEFAULT).join());
         }
     }
 }

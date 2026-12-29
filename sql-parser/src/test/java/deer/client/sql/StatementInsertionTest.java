@@ -20,6 +20,18 @@ class StatementInsertionTest {
         assertEquals("select * from clienti;\n\n-- proposta\nselect 2\n", insert(script, script.length()));
     }
 
+    /** Le istruzioni della cronologia sono senza punto e virgola: riprese due volte restano due. */
+    @Test
+    void dueRipreseDallaCronologiaRestanoDueIstruzioni() {
+        String query = StatementInsertion.terminated("select 81 -- nota", SqlFlavor.STANDARD);
+        assertEquals("select 81; -- nota", query);
+        String once = StatementInsertion.plan("", 0, query, SqlFlavor.STANDARD).block();
+        StatementInsertion again = StatementInsertion.plan(once, once.length(), query, SqlFlavor.STANDARD);
+        assertEquals(-1, again.terminatorAt());
+        assertEquals("select 81; -- nota\n\nselect 81; -- nota\n", once + again.block());
+        assertEquals(query, StatementInsertion.terminated(query, SqlFlavor.STANDARD));
+    }
+
     @Test
     void ilPuntoEVirgolaVaPrimaDelCommentoFinale() {
         String script = "select 1 -- nota\n/* altra */";

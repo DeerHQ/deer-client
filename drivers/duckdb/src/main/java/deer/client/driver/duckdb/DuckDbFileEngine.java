@@ -72,7 +72,8 @@ final class DuckDbFileEngine implements DataFileEngine {
 
     @Override
     public String scan(Path file, Format format) {
-        String path = plugin.stringLiteral(file.toAbsolutePath().toString());
+        // DuckDB usa il percorso di una struttura «filename» alla lettera, senza espandere i glob.
+        String path = "[{filename: " + plugin.stringLiteral(file.toAbsolutePath().toString()) + "}]";
         return switch (format) {
             case CSV -> "read_csv_auto(" + path + ")";
             case TSV -> "read_csv_auto(" + path + ", delim = '\\t')";

@@ -97,6 +97,28 @@ class SchemaComparisonTest {
         return new PluginDdlDialect(deer.client.engine.PluginRegistry.load().byId(plugin).orElseThrow());
     }
 
+    @Test
+    void loScriptConservaIlTestoPredefinitoSuPiuRighe() {
+        String defaultValue = "'Prima riga  \n\nSeconda riga;\nTerza riga'";
+        ColumnDef body = new ColumnDef("corpo", "text", Types.VARCHAR, 0, 0, true, defaultValue, false, "", 1);
+        TableInfo source = new TableInfo(Fixtures.table("a", "avvisi"), List.of(body),
+                List.of(), List.of(), List.of(), "");
+        Result result = SchemaComparison.compare(List.of(source), List.of(), Options.DEFAULT);
+        String script = DdlScript.join(SchemaComparison.migration(result, dialect("postgresql"), "a", null, "b", false));
+        assertTrue(script.contains("DEFAULT " + defaultValue), script);
+    }
+
+    @Test
+    void loScriptToglieLaChiavePrimariaConIlNomeDelCatalogo() {
+        var columns = List.of(Fixtures.integer("a", false, 1), Fixtures.integer("b", false, 2));
+        var source = new TableInfo(Fixtures.table("a", "voci"), columns, List.of("b", "a"), List.of(), List.of(), "");
+        var target = new TableInfo(Fixtures.table("b", "voci"), columns, List.of("a", "b"), List.of(), List.of(), "",
+                false, "pk_voci");
+        assertEquals(List.of("ALTER TABLE \"b\".\"voci\" DROP CONSTRAINT \"pk_voci\"",
+                "ALTER TABLE \"b\".\"voci\" ADD PRIMARY KEY (\"b\", \"a\")"),
+                migrate(source, target, "postgresql"));
+    }
+
     /** {@code DEFAULT 10} e {@code GENERATED ALWAYS AS (10)} non sono uguali. */
     @Test
     void unaColonnaCalcolataNonEUgualeAUnPredefinito() {
@@ -354,6 +376,24 @@ class SchemaComparisonTest {
         Result r = SchemaComparison.compare(List.of(a), List.of(b), new Options(false, false, true));
         assertTrue(DdlScript.join(SchemaComparison.migration(r, sql, "a", null, "b", false))
                 .contains("PRIMARY KEY (\"ID\", \"id\")"));
+    }
+
+    @Test
+    void tabelleDistinteSoloPerMaiuscoleFermanoIlConfrontoAmbiguo() {
+        ColumnDef id = Fixtures.integer("id", false, 1);
+        TableInfo source = new TableInfo(Fixtures.table("origine", "registro"), List.of(id),
+                List.of(), List.of(), List.of(), "");
+        TableInfo exact = new TableInfo(Fixtures.table("copia", "registro"), List.of(id),
+                List.of(), List.of(), List.of(), "");
+        TableInfo other = new TableInfo(Fixtures.table("copia", "Registro"),
+                List.of(id, Fixtures.varchar("stato", 30, true, 2)), List.of(), List.of(), List.of(), "");
+        var error = assertThrows(IllegalStateException.class,
+                () -> SchemaComparison.compare(List.of(source), List.of(other, exact), Options.DEFAULT));
+        assertTrue(error.getMessage().contains("«Registro»") && error.getMessage().contains("«registro»"));
+        Result strict = SchemaComparison.compare(List.of(source), List.of(other, exact),
+                new Options(false, false, true));
+        assertEquals(List.of("-- DROP TABLE \"copia\".\"Registro\";"),
+                SchemaComparison.migration(strict, sql, "origine", null, "copia", false));
     }
 
     @Test

@@ -1,5 +1,7 @@
 package deer.client.app.objects;
 
+import deer.client.analysis.keys.VirtualKey;
+import deer.client.analysis.keys.VirtualKeyStore;
 import deer.client.app.Fx;
 import deer.client.app.I18n;
 import deer.client.app.editor.SqlHighlighter;
@@ -222,21 +224,24 @@ final class ObjectPages {
 
     /**
      * Le tabelle del diagramma di una tabella: lei, quelle a cui punta e
-     * quelle che la puntano, con colonne e chiavi.
+     * quelle che la puntano, con colonne e chiavi vere e virtuali.
      */
-    static CompletableFuture<List<TableInfo>> neighbourhood(MetadataService md, MetaNode table) {
+    static CompletableFuture<List<TableInfo>> neighbourhood(MetadataService md, MetaNode table,
+            List<VirtualKey> keys, boolean caseSensitive) {
         return md.tableInfo(table).thenCombine(md.references(table), (info, refs) -> {
+            TableInfo centre = VirtualKeyStore.withVirtualKeys(info, keys, caseSensitive);
             Map<String, MetaNode> others = new LinkedHashMap<>();
-            for (ForeignKeyDef fk : info.foreignKeys()) {
+            for (ForeignKeyDef fk : centre.foreignKeys()) {
                 MetaNode n = fk.target(table);
                 others.putIfAbsent(place(n), n);
             }
-            for (ReferenceDef r : refs) {
+            for (ReferenceDef r : VirtualKeyStore.withVirtualReferences(refs,
+                    table.schema(), table.name(), keys, caseSensitive)) {
                 MetaNode n = table.otherTable(r.schema(), r.table());
                 others.putIfAbsent(place(n), n);
             }
             others.remove(place(table));
-            return new Neighbours(info, List.copyOf(others.values()));
+            return new Neighbours(centre, List.copyOf(others.values()));
         }).thenCompose(nb -> {
             List<CompletableFuture<TableInfo>> parts = new ArrayList<>();
             for (MetaNode n : nb.others()) {
@@ -246,6 +251,7 @@ final class ObjectPages {
                 List<TableInfo> out = new ArrayList<>();
                 out.add(nb.info());
                 parts.stream().map(CompletableFuture::join).filter(i -> i != null && !i.columns().isEmpty())
+                        .map(i -> VirtualKeyStore.withVirtualKeys(i, keys, caseSensitive))
                         .forEach(out::add);
                 return out;
             });

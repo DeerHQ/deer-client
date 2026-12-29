@@ -226,4 +226,12 @@ class SqlParametersTest {
         assertEquals("select x NULL", SqlParameters.substitute("select x${v}", SqlFlavor.STANDARD,
                 Map.of("v", ParamValue.nullValue())));
     }
+
+    @Test
+    void ilTrattinoBassoInizialeEUnNomeMaNonDopoUnCastOInUnaCoppiaJson() {
+        assertEquals(List.of("_anno"), SqlParameters.find("SELECT :_anno", SqlFlavor.SQLITE).stream()
+                .map(Parameter::name).toList());
+        assertEquals(List.of(), SqlParameters.find("SELECT x::_int4 FROM t", SqlFlavor.POSTGRESQL));
+        assertEquals(List.of(), SqlParameters.find("SELECT JSON_OBJECT('k':_col) FROM t", SqlFlavor.ORACLE));
+    }
 }

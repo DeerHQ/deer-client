@@ -78,6 +78,10 @@ Per il runtime Java è nella cartella `legal` del runtime.
   SIL Open Font License 1.1, Copyright (c) 2012 Red Hat, Inc.
   https://pdfbox.apache.org
 
+- **Noto Emoji** (carattere, usato su Linux): SIL Open Font License 1.1.
+  Copyright 2013 Google LLC. https://github.com/google/fonts/tree/main/ofl/notoemoji
+  Testo: `META-INF/licenses/noto-emoji` nel jar di `platform-linux`.
+
 **Il modello deer-ai-sql-1 e llama.cpp** non sono inclusi. Se l'utente li
 scarica da Preferenze › Assistente AI, il modello è sotto la Apache License
 2.0 (deriva da Gemma 4 E2B-it di Google; Gemma è un marchio di Google LLC;

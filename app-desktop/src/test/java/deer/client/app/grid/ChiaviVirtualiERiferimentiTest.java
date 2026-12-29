@@ -45,9 +45,10 @@ class ChiaviVirtualiERiferimentiTest {
         VirtualKey k = ordiniClienti();
         assertTrue(VirtualKey.isVirtual(k.toForeignKey().name()));
         assertFalse(VirtualKey.isVirtual("fk_ordini"));
-        assertTrue(k.from("main", "ORDINI"), "senza schema vale per ogni schema");
-        assertTrue(k.to(null, "clienti"));
-        assertFalse(k.to(null, "ordini"));
+        boolean caseSensitive = SQLITE.namesDifferByCase();
+        assertTrue(k.from("main", "ORDINI", caseSensitive), "senza schema vale per ogni schema");
+        assertTrue(k.to(null, "clienti", caseSensitive));
+        assertFalse(k.to(null, "ordini", caseSensitive));
         assertThrows(IllegalArgumentException.class, () -> new VirtualKey(null, "a", List.of("x", "y"), null, "b",
                 List.of("id")));
         assertThrows(IllegalArgumentException.class, () -> new VirtualKey(null, "a", List.of(), null, "b",
@@ -91,13 +92,14 @@ class ChiaviVirtualiERiferimentiTest {
     void leChiaviVirtualiSiUnisconoAlCatalogoInUscitaEInEntrata() {
         TableInfo ordini = table("ordini", List.of(col("id", Types.INTEGER, "INTEGER"),
                 col("cliente_id", Types.INTEGER, "INTEGER")), List.of("id"));
-        TableInfo merged = VirtualKeyStore.withVirtualKeys(ordini, List.of(ordiniClienti()));
+        boolean caseSensitive = SQLITE.namesDifferByCase();
+        TableInfo merged = VirtualKeyStore.withVirtualKeys(ordini, List.of(ordiniClienti()), caseSensitive);
         assertEquals(1, merged.foreignKeys().size());
         assertEquals("clienti", merged.foreignKeys().getFirst().refTable());
         TableInfo clienti = table("clienti", List.of(), List.of());
-        assertTrue(VirtualKeyStore.withVirtualKeys(clienti, List.of(ordiniClienti())) == clienti);
+        assertTrue(VirtualKeyStore.withVirtualKeys(clienti, List.of(ordiniClienti()), caseSensitive) == clienti);
         List<ReferenceDef> in = VirtualKeyStore.withVirtualReferences(List.of(), null, "clienti",
-                List.of(ordiniClienti()));
+                List.of(ordiniClienti()), caseSensitive);
         assertEquals(1, in.size());
         assertEquals("ordini", in.getFirst().table());
         assertEquals(List.of("cliente_id"), in.getFirst().key().columns());

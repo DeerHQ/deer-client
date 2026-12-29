@@ -4,6 +4,7 @@ import java.time.Clock;
 import java.time.Instant;
 import java.time.ZonedDateTime;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
@@ -38,6 +39,8 @@ public final class SchedulerCore {
     private final Clock clock;
     private final Instant startedAt;
     private final Set<String> running = ConcurrentHashMap.newKeySet();
+    /** Gli ultimi avvii di questo pianificatore: valgono anche se il file non si è potuto scrivere. */
+    private final Map<String, Long> started = new ConcurrentHashMap<>();
     private final Consumer<Exception> errors;
 
     /**
@@ -68,7 +71,8 @@ public final class SchedulerCore {
 
     /** La prossima esecuzione, contando dall'avvio di questo pianificatore. */
     public Optional<ZonedDateTime> nextRun(ScheduledJob job) {
-        return nextRun(job, startedAt, clock.getZone());
+        long ran = started.getOrDefault(job.id(), 0L);
+        return nextRun(ran > job.lastRunMillis() ? job.withLastRun(ran) : job, startedAt, clock.getZone());
     }
 
     /** Vero se l'attività sta girando. */
@@ -94,6 +98,7 @@ public final class SchedulerCore {
                 .filter(j -> nextRun(j).map(t -> !t.toInstant().isAfter(now)).orElse(false)).toList();
         for (ScheduledJob job : due) {
             running.add(job.id());
+            started.put(job.id(), now.toEpochMilli());
             try {
                 jobs.started(job, now);
             } catch (Exception e) {

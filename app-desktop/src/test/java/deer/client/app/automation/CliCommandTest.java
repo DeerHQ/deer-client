@@ -3,6 +3,7 @@ package deer.client.app.automation;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import deer.client.app.cli.CliArgs;
 import deer.client.platform.common.DirectoryResolver;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -31,7 +32,7 @@ class CliCommandTest {
 
     /** In una JVM separata scegliamo la variabile senza cambiare l'ambiente delle altre prove. */
     public static void main(String[] args) {
-        CliCommand.runTask("Copia", false).stream().filter(arg -> arg.startsWith("-Ddeerclient.home="))
+        CliCommand.runTask(CliArgs.TaskType.SAVED, "Copia", false).stream().filter(arg -> arg.startsWith("-Ddeerclient.home="))
                 .forEach(System.out::println);
     }
 }

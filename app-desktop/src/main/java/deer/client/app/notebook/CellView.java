@@ -57,6 +57,9 @@ abstract sealed class CellView extends VBox permits CellView.Sql, CellView.Markd
         /** La cella ha cambiato connessione: il suo vecchio risultato non è più utilizzabile. */
         void connectionChanged(Sql cell);
 
+        /** Una cella SQL ha un nuovo nome valido da usare nei grafici. */
+        void sqlRenamed(String before, String after);
+
         List<ConnectionProfile> profiles();
 
         /** I nomi delle celle SQL, nell'ordine. */
@@ -139,11 +142,14 @@ abstract sealed class CellView extends VBox permits CellView.Sql, CellView.Markd
         private Notebook.Result result;
         private boolean outdated;
         private String lastLabel;
+        /** L'ultimo nome valido durante l'inserimento, anche prima che il campo perda il fuoco. */
+        private String chartLabel;
 
         Sql(AppContext app, Host host, Notebook.Cell cell) {
             super(cell.id(), host, I18n.t("notebook.kind.sql"), "nb-sql");
             label.setText(cell.label());
             lastLabel = cell.label();
+            chartLabel = cell.label();
             label.setPrefColumnCount(8);
             A11y.name(label, I18n.t("notebook.cell.label"));
             label.setTooltip(new javafx.scene.control.Tooltip(I18n.t("notebook.cell.labelTip")));
@@ -153,6 +159,10 @@ abstract sealed class CellView extends VBox permits CellView.Sql, CellView.Markd
                 label.getStyleClass().remove("nb-invalid");
                 if (!ok) {
                     label.getStyleClass().add("nb-invalid");
+                } else if (!b.equals(chartLabel)) {
+                    String previous = chartLabel;
+                    chartLabel = b;
+                    host.sqlRenamed(previous, b);
                 }
                 host.changed();
             });
@@ -441,15 +451,24 @@ abstract sealed class CellView extends VBox permits CellView.Sql, CellView.Markd
 
         /** Aggiorna l'elenco delle celle SQL da cui si può disegnare. */
         void refreshSources() {
+            refreshSources(source.getValue());
+        }
+
+        /** Segue una rinomina senza azzerare le impostazioni del grafico. */
+        void sourceRenamed(String before, String after) {
+            String current = source.getValue();
+            refreshSources(current != null && current.equalsIgnoreCase(before) ? after : current);
+        }
+
+        private void refreshSources(String current) {
             loading = true;
             try {
-                String v = source.getValue();
                 List<String> labels = new ArrayList<>(host.sqlLabels());
-                if (v != null && !labels.contains(v)) {
-                    labels.add(v);
+                if (current != null && !labels.contains(current)) {
+                    labels.add(current);
                 }
                 source.getItems().setAll(labels);
-                source.setValue(v);
+                source.setValue(current);
             } finally {
                 loading = false;
             }

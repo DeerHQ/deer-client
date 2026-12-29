@@ -59,6 +59,79 @@ class DuckDbModelloSchemaTest {
         return new ConnectionFactory(PluginRegistry.load(), DuckDbConformanceTest.library(dir)).open(profile, null);
     }
 
+    /** Il driver dà la formula come valore predefinito: solo il catalogo dice che la colonna non si scrive. */
+    @Test
+    void unaColonnaCalcolataNonEUnValorePredefinito(@TempDir Path dir) throws Exception {
+        try (DatabaseSession s = open(dir)) {
+            for (String sql : List.of("CREATE SCHEMA altro", "CREATE TABLE altro.cifre (doppio INTEGER DEFAULT 7)",
+                    "CREATE TABLE cifre (id INTEGER PRIMARY KEY, qta INTEGER DEFAULT 3, "
+                            + "doppio INTEGER GENERATED ALWAYS AS (qta * 2))", "CREATE VIEW v AS SELECT * FROM cifre")) {
+                s.execute(sql, ExecutionOptions.DEFAULT).join();
+            }
+            MetaNode node = new MetaNode(MetaKind.TABLE, "cifre", null, "main", null, null, "", false);
+            TableInfo one = s.metadata().tableInfo(node).join();
+            TableInfo model = s.metadata().schemaModel(null, "main").join().getFirst();
+            for (TableInfo t : List.of(one, model)) {
+                assertEquals(List.of(false, false, true), t.columns().stream().map(ColumnDef::generated).toList());
+                assertEquals("CAST((qta * 2) AS INTEGER)", t.columns().get(2).defaultValue());
+            }
+            assertEquals(List.of(false), s.metadata().schemaModel(null, "altro").join().getFirst().columns().stream()
+                    .map(ColumnDef::generated).toList(), "un'omonima in un altro schema");
+
+            MetaNode copy = new MetaNode(MetaKind.TABLE, "copia", null, "main", null, null, "", false);
+            s.execute(s.plugin().createTableSql(new TableInfo(copy, one.columns(), one.primaryKey(), List.of(),
+                    List.of(), "")).strip().replaceAll(";$", ""), ExecutionOptions.DEFAULT).join();
+            s.execute("INSERT INTO copia (id, qta) VALUES (42, 6)", ExecutionOptions.DEFAULT).join();
+            assertEquals(12, s.metadata().read(c -> {
+                try (var st = c.createStatement(); var rs = st.executeQuery("SELECT doppio FROM copia")) {
+                    rs.next();
+                    return rs.getInt(1);
+                }
+            }).join());
+        }
+    }
+
+    private static List<List<Object>> comments(DatabaseSession s, String schema) throws Exception {
+        return s.metadata().read(c -> {
+            List<List<Object>> out = new java.util.ArrayList<>();
+            try (var st = c.createStatement(); var rs = st.executeQuery("SELECT table_name, '', comment FROM "
+                    + "duckdb_tables() WHERE schema_name = '" + schema + "' UNION ALL SELECT table_name, column_name, "
+                    + "comment FROM duckdb_columns() WHERE schema_name = '" + schema + "' UNION ALL SELECT table_name, "
+                    + "index_name, comment FROM duckdb_indexes() WHERE schema_name = '" + schema + "' ORDER BY ALL")) {
+                while (rs.next()) {
+                    out.add(java.util.Arrays.asList(rs.getString(1), rs.getString(2), rs.getString(3)));
+                }
+            }
+            return out;
+        }).join();
+    }
+
+    /** Il testo che DuckDB dà di una tabella non ha i commenti: il DDL li aggiunge. */
+    @Test
+    void ilDdlRicreaAncheICommenti(@TempDir Path dir) throws Exception {
+        try (DatabaseSession s = open(dir)) {
+            s.execute("CREATE SCHEMA altro", ExecutionOptions.DEFAULT).join();
+            for (String schema : List.of("main", "altro")) {
+                String t = schema + ".\"Le sedi\"";
+                for (String sql : List.of("CREATE TABLE " + t + " (id INTEGER PRIMARY KEY, nome VARCHAR, \"q ta\" INT)",
+                        "CREATE INDEX i ON " + t + " (nome)", "COMMENT ON TABLE " + t + " IS 'L''elenco; delle sedi'",
+                        "COMMENT ON COLUMN " + t + ".\"q ta\" IS 'Quante\nne restano'",
+                        "COMMENT ON INDEX " + schema + ".i IS 'Per nome'")) {
+                    s.execute(sql, ExecutionOptions.DEFAULT).join();
+                }
+                List<List<Object>> before = comments(s, schema);
+                assertEquals(3, before.stream().filter(r -> r.get(2) != null).count(), before.toString());
+                String ddl = s.metadata().ddl(new MetaNode(MetaKind.TABLE, "Le sedi", null, schema, null, null, "",
+                        false)).join();
+                s.execute("DROP TABLE " + t, ExecutionOptions.DEFAULT.confirm()).join();
+                for (String sql : deer.client.engine.ScriptRunner.statements(ddl, s.plugin().flavor())) {
+                    s.execute(sql, ExecutionOptions.DEFAULT).join();
+                }
+                assertEquals(before, comments(s, schema), ddl);
+            }
+        }
+    }
+
     /** Un'omonima nello schema corrente non è il padre: la chiave resta nello schema della sua tabella. */
     @Test
     void laChiaveEsternaSenzaSchemaPuntaAlloSchemaDellaTabella(@TempDir Path dir) throws Exception {

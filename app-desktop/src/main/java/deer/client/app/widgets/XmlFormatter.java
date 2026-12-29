@@ -13,6 +13,7 @@ import javax.xml.transform.TransformerFactory;
 import javax.xml.transform.dom.DOMSource;
 import javax.xml.transform.stream.StreamResult;
 import org.w3c.dom.Document;
+import org.w3c.dom.Element;
 import org.w3c.dom.Node;
 import org.w3c.dom.NodeList;
 import org.xml.sax.ErrorHandler;
@@ -31,13 +32,17 @@ public final class XmlFormatter {
     /**
      * Riscrive l'XML indentato di {@code indent} spazi per livello. La
      * dichiarazione {@code <?xml ...?>} resta solo se c'era.
+     * Un documento con contenuto misto conserva il testo originale.
      *
      * @throws IllegalArgumentException se il testo non è XML ben formato o
      *     contiene una DTD
      */
     public static String format(String xml, int indent) {
         Document doc = parse(xml);
-        stripWhitespace(doc.getDocumentElement());
+        if (hasMixedContent(doc.getDocumentElement())) {
+            return xml;
+        }
+        stripWhitespace(doc.getDocumentElement(), false);
         try {
             TransformerFactory tf = TransformerFactory.newInstance();
             tf.setFeature(XMLConstants.FEATURE_SECURE_PROCESSING, true);
@@ -98,15 +103,43 @@ public final class XmlFormatter {
         }
     }
 
-    /** Toglie i nodi di testo fatti solo di spazi, che altrimenti rovinano l'indentazione. */
-    private static void stripWhitespace(Node node) {
+    /** Vero quando il testo e altri nodi convivono nello stesso elemento. */
+    private static boolean hasMixedContent(Node element) {
+        boolean text = false;
+        boolean markup = false;
+        for (Node child = element.getFirstChild(); child != null; child = child.getNextSibling()) {
+            switch (child.getNodeType()) {
+                case Node.TEXT_NODE -> text |= child.getNodeValue().chars()
+                        .anyMatch(c -> c != ' ' && c != '\t' && c != '\r' && c != '\n');
+                case Node.CDATA_SECTION_NODE -> text = true;
+                default -> {
+                    markup = true;
+                    if (child.getNodeType() == Node.ELEMENT_NODE && hasMixedContent(child)) {
+                        return true;
+                    }
+                }
+            }
+            if (text && markup) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** Toglie i nodi di solo spazio dove {@code xml:space} permette l'indentazione. */
+    private static void stripWhitespace(Element node, boolean inheritedPreserve) {
+        boolean preserve = switch (node.getAttributeNS(XMLConstants.XML_NS_URI, "space")) {
+            case "preserve" -> true;
+            case "default" -> false;
+            default -> inheritedPreserve;
+        };
         NodeList children = node.getChildNodes();
         for (int i = children.getLength() - 1; i >= 0; i--) {
             Node child = children.item(i);
-            if (child.getNodeType() == Node.TEXT_NODE && child.getTextContent().isBlank()) {
+            if (!preserve && child.getNodeType() == Node.TEXT_NODE && child.getTextContent().isBlank()) {
                 node.removeChild(child);
-            } else if (child.getNodeType() == Node.ELEMENT_NODE) {
-                stripWhitespace(child);
+            } else if (child instanceof Element element) {
+                stripWhitespace(element, preserve);
             }
         }
     }

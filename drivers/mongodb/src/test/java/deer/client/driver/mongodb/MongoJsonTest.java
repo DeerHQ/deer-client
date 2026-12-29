@@ -43,6 +43,20 @@ class MongoJsonTest {
         assertEquals("null", t.rows().getFirst().get(t.columns().indexOf("nulla")));
     }
 
+    /** Uno zero negativo non sta in un {@link BigDecimal}: fermava la lettura di tutta la pagina. */
+    @Test
+    void loZeroNegativoRestaConIlSuoSegno() {
+        BsonDocument d = BsonDocument.parse("{a: NumberDecimal('-0.00'), b: NumberDecimal('-0E+3'),"
+                + " c: NumberDecimal('0.00'), d: NumberDecimal('-1.50')}");
+        StoredDocument s = MongoStore.stored(d);
+        assertEquals(new TypedValue("decimal", "-0.00"), s.fields().get("a"));
+        assertEquals(new TypedValue("decimal", "-0E+3"), s.fields().get("b"));
+        assertEquals(new BigDecimal("0.00"), s.fields().get("c"));
+        assertEquals(new BigDecimal("-1.50"), s.fields().get("d"));
+        assertEquals(d, BsonDocument.parse(s.json()));
+        assertEquals("-0.00", DocumentTable.of(List.of(s)).rows().getFirst().getFirst());
+    }
+
     @Test
     void gliIndiciSiDescrivonoConChiaviEOpzioni() {
         IndexInfo i = MongoStore.index(BsonDocument.parse("{v: 2, key: {email: 1, data: -1}, name: 'email_1_data_-1',"

@@ -1,5 +1,6 @@
 package deer.client.app.ui;
 
+import deer.client.app.shell.Keymap.FixedShortcut;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Supplier;
@@ -607,7 +608,7 @@ public final class A11y {
      */
     public static void regionCycle(Scene scene, List<Region> regions) {
         scene.addEventFilter(KeyEvent.KEY_PRESSED, e -> {
-            if (e.getCode() != KeyCode.F6 || e.isControlDown() || e.isAltDown() || e.isMetaDown()) {
+            if (!FixedShortcut.NEXT_REGION.key().match(e) && !FixedShortcut.PREVIOUS_REGION.key().match(e)) {
                 return;
             }
             e.consume();

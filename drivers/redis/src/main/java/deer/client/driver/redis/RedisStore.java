@@ -15,6 +15,8 @@ import deer.client.db.nosql.KeyValueStore;
 import deer.client.db.nosql.NoSqlReadOnlyException;
 import deer.client.db.nosql.ScanPage;
 import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.HexFormat;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -69,14 +71,20 @@ final class RedisStore implements KeyValueStore {
     @Override
     public ScanPage scan(String pattern, String cursor, int batch) throws DatabaseException {
         String from = cursor == null || cursor.isEmpty() ? "0" : cursor;
-        String match = pattern == null || pattern.isBlank() ? "*" : pattern.strip();
-        List<?> reply = list(call("SCAN", from, "MATCH", match, "COUNT", Integer.toString(Math.max(1, batch))));
+        String match = pattern == null || pattern.isEmpty() ? "*" : pattern;
+        List<?> reply = list(bytes("SCAN", from, "MATCH", match, "COUNT", Integer.toString(Math.max(1, batch))));
         String next = text(reply.get(0));
         List<String> keys = new ArrayList<>();
-        for (Object o : list(reply.get(1))) {
-            keys.add(text(o));
+        List<String> binaryKeys = new ArrayList<>();
+        for (Object raw : list(reply.get(1))) {
+            KeyValue.Text key = stringValue(raw);
+            if (key.lossless()) {
+                keys.add(key.value());
+            } else {
+                binaryKeys.add(HexFormat.of().formatHex((byte[]) raw));
+            }
         }
-        return new ScanPage(keys, next, next.equals("0"));
+        return new ScanPage(keys, next, next.equals("0"), binaryKeys);
     }
 
     @Override
@@ -114,21 +122,35 @@ final class RedisStore implements KeyValueStore {
         int max = Math.max(1, limit);
         String typeName = text(call("TYPE", key));
         return switch (type(typeName)) {
-            case STRING -> stringValue(transport.get(key));
+            case STRING -> stringValue(bytes("GET", key));
             case HASH -> {
                 long total = number(call("HLEN", key));
                 Map<String, String> fields = new LinkedHashMap<>();
-                List<String> flat = total <= max ? strings(call("HGETALL", key)) : scanAll("HSCAN", key, max * 2);
-                for (int i = 0; i + 1 < flat.size() && fields.size() < max; i += 2) {
-                    fields.put(flat.get(i), flat.get(i + 1));
+                Map<String, String> binaryFields = new LinkedHashMap<>();
+                Set<String> lossy = new HashSet<>();
+                List<Object> flat = total <= max ? new ArrayList<>(list(bytes("HGETALL", key)))
+                        : scanAll("HSCAN", key, max * 2);
+                for (int i = 0; i + 1 < flat.size() && fields.size() + binaryFields.size() < max; i += 2) {
+                    Object raw = flat.get(i);
+                    KeyValue.Text field = stringValue(raw);
+                    KeyValue.Text content = stringValue(flat.get(i + 1));
+                    if (!field.lossless()) {
+                        binaryFields.put(HexFormat.of().formatHex((byte[]) raw), content.value());
+                        continue;
+                    }
+                    fields.put(field.value(), content.value());
+                    if (!content.lossless()) {
+                        lossy.add(field.value());
+                    }
                 }
-                yield new KeyValue.Hash(fields, total);
+                yield new KeyValue.Hash(fields, total, lossy, binaryFields);
             }
             case LIST -> new KeyValue.Items(strings(call("LRANGE", key, "0", Integer.toString(max - 1))),
                     number(call("LLEN", key)));
             case SET -> {
                 long total = number(call("SCARD", key));
-                List<String> members = total <= max ? strings(call("SMEMBERS", key)) : scanAll("SSCAN", key, max);
+                List<String> members = total <= max ? strings(call("SMEMBERS", key))
+                        : strings(scanAll("SSCAN", key, max));
                 Set<String> unique = new LinkedHashSet<>(members);
                 List<String> sorted = new ArrayList<>(unique);
                 sorted.sort(null);
@@ -161,13 +183,13 @@ final class RedisStore implements KeyValueStore {
     }
 
     /** Gli elementi di una scansione {@code HSCAN}/{@code SSCAN}, fino a circa {@code max}. */
-    private List<String> scanAll(String command, String key, int max) throws DatabaseException {
-        List<String> out = new ArrayList<>();
+    private List<Object> scanAll(String command, String key, int max) throws DatabaseException {
+        List<Object> out = new ArrayList<>();
         String cursor = "0";
         do {
-            List<?> reply = list(call(command, key, cursor, "COUNT", Integer.toString(Math.min(1000, max))));
+            List<?> reply = list(bytes(command, key, cursor, "COUNT", Integer.toString(Math.min(1000, max))));
             cursor = text(reply.get(0));
-            out.addAll(strings(reply.get(1)));
+            out.addAll(list(reply.get(1)));
         } while (!cursor.equals("0") && out.size() < max);
         return out;
     }
@@ -295,6 +317,10 @@ final class RedisStore implements KeyValueStore {
         return transport.call(List.of(command));
     }
 
+    private Object bytes(String... command) throws DatabaseException {
+        return transport.bytes(List.of(command));
+    }
+
     static KeyValue.Text stringValue(Object reply) throws DatabaseException {
         if (reply instanceof byte[] bytes) {
             String value = new String(bytes, java.nio.charset.StandardCharsets.UTF_8);
@@ -311,6 +337,9 @@ final class RedisStore implements KeyValueStore {
         }
         if (o instanceof String s) {
             return s;
+        }
+        if (o instanceof byte[] b) {
+            return new String(b, java.nio.charset.StandardCharsets.UTF_8);
         }
         if (o instanceof Long n) {
             return n.toString();

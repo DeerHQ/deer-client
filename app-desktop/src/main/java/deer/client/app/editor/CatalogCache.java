@@ -9,6 +9,7 @@ import deer.client.db.ColumnDef;
 import deer.client.db.DatabaseException;
 import deer.client.db.DatabasePlugin;
 import deer.client.db.ForeignKeyDef;
+import deer.client.db.IndexDef;
 import deer.client.db.MetaKind;
 import deer.client.db.MetaNode;
 import deer.client.db.TableInfo;
@@ -68,6 +69,10 @@ final class CatalogCache implements CatalogView {
 
         CompletableFuture<List<TableInfo>> model(MetadataCache cache, String catalog, String schema,
                 Consumer<List<MetaNode>> onTables);
+
+        default CompletableFuture<List<IndexDef>> indexes(MetadataCache cache, MetaNode table) {
+            return CompletableFuture.completedFuture(List.of());
+        }
     }
 
     /** Ciò che la cache chiede all'applicazione; le prove ne mettono uno loro. */
@@ -101,6 +106,8 @@ final class CatalogCache implements CatalogView {
     private final NameIndex<Set<String>> nullableColumns = new NameIndex<>();
     /** Per tabella: le prime colonne degli indici e della chiave primaria; assente se il catalogo non li dice. */
     private final NameIndex<Set<String>> indexedColumns = new NameIndex<>();
+    /** Le letture di indici da segnalare all'editor quando finiscono. */
+    private final Set<IndexRead> pendingIndexes = ConcurrentHashMap.newKeySet();
     /** Gli schemi la cui ultima lettura è fallita, e {@link #ROOTS}. */
     private final Set<String> failed = ConcurrentHashMap.newKeySet();
     /** Per schema, con che testo l'analisi lo ha chiesto l'ultima volta: vedi {@link #requestMissing}. */
@@ -157,6 +164,11 @@ final class CatalogCache implements CatalogView {
                     public CompletableFuture<List<TableInfo>> model(MetadataCache cache, String catalog,
                             String schema, Consumer<List<MetaNode>> onTables) {
                         return cache.schemaModelWithViews(md, catalog, schema, onTables);
+                    }
+
+                    @Override
+                    public CompletableFuture<List<IndexDef>> indexes(MetadataCache cache, MetaNode table) {
+                        return cache.indexes(md, table);
                     }
                 });
             }
@@ -283,6 +295,11 @@ final class CatalogCache implements CatalogView {
     }
 
     @Override
+    public boolean namesDifferByCase() {
+        return plugin != null && plugin.namesDifferByCase();
+    }
+
+    @Override
     public Optional<List<TableRef>> loadedTables(String schemaOrNull) {
         String key = schemaOrNull == null ? defaultKey() : resolveSchema(schemaOrNull);
         return key == null ? Optional.empty() : Optional.ofNullable(tables.get(key));
@@ -328,7 +345,38 @@ final class CatalogCache implements CatalogView {
 
     @Override
     public Optional<Boolean> indexed(TableRef table, String column) {
-        return lookup(indexedColumns, table).map(set -> set.contains(column));
+        if (lookup(indexedColumns, table).filter(set -> set.contains(column)).isPresent()) {
+            return Optional.of(true);
+        }
+        return node(table).filter(t -> t.kind() == MetaKind.TABLE || t.kind() == MetaKind.MATERIALIZED_VIEW)
+                .flatMap(t -> host.reader().flatMap(reader -> indexed(reader, t, column)));
+    }
+
+    private record IndexRead(CompletableFuture<List<IndexDef>> future, long generation) {}
+
+    /** Gli indici si chiedono solo per le tabelle che servono al linter, senza aspettarne la lettura. */
+    private Optional<Boolean> indexed(Reader reader, MetaNode table, String column) {
+        MetadataCache cache = host.cache();
+        long generation = cache.generation();
+        var read = reader.indexes(cache, table);
+        if (!read.isDone()) {
+            IndexRead waiting = new IndexRead(read, generation);
+            if (pendingIndexes.add(waiting)) {
+                read.whenComplete((indexes, error) -> host.ui(() -> {
+                    pendingIndexes.remove(waiting);
+                    if (error == null && !stale(cache, generation)) {
+                        revision.incrementAndGet();
+                        onLoaded.run();
+                    }
+                }));
+            }
+            return Optional.empty();
+        }
+        if (read.isCompletedExceptionally() || stale(cache, generation)) {
+            return Optional.empty();
+        }
+        return Optional.of(read.getNow(List.of()).stream().anyMatch(i -> !i.columns().isEmpty()
+                && i.columns().getFirst().equalsIgnoreCase(column)));
     }
 
     /** Vero se dello schema ci sono i nomi delle tabelle, ma non ancora colonne e chiavi. */
@@ -579,12 +627,21 @@ final class CatalogCache implements CatalogView {
     }
 
     private String resolveSchema(String name) {
-        for (String s : schemas) {
+        String found = schemaNamed(schemas, name);
+        return found == null ? name : found;
+    }
+
+    /** Lo schema scritto uguale, altrimenti uno che differisce solo per le maiuscole, o null. */
+    private static String schemaNamed(List<String> all, String name) {
+        if (all.contains(name)) {
+            return name;
+        }
+        for (String s : all) {
             if (s.equalsIgnoreCase(name)) {
                 return s;
             }
         }
-        return name;
+        return null;
     }
 
     /** Lo schema degli oggetti nominati senza schema: quello attivo, public, quello dell'utente, o il primo. */
@@ -592,17 +649,15 @@ final class CatalogCache implements CatalogView {
         List<String> all = schemas;
         String p = preferred;
         if (p != null) {
-            for (String s : all) {
-                if (s.equalsIgnoreCase(p)) {
-                    return s;
-                }
+            String found = schemaNamed(all, p);
+            if (found != null) {
+                return found;
             }
         }
         for (String candidate : List.of("public", profile.user(), "main", "dbo")) {
-            for (String s : all) {
-                if (!candidate.isEmpty() && s.equalsIgnoreCase(candidate)) {
-                    return s;
-                }
+            String found = candidate.isEmpty() ? null : schemaNamed(all, candidate);
+            if (found != null) {
+                return found;
             }
         }
         return all.isEmpty() ? null : all.getFirst();
@@ -753,12 +808,15 @@ final class CatalogCache implements CatalogView {
     /** Riempie le mappe delle colonne, delle chiavi e degli indici; dà le tabelle dello schema. */
     private List<TableRef> index(String schema, boolean byCatalog, List<TableInfo> infos) {
         List<TableRef> refs = new ArrayList<>();
+        Set<String> present = new java.util.HashSet<>();
         // Le chiavi esterne virtuali valgono come le vere per completare i JOIN.
         List<VirtualKey> virtual = host.virtualKeys();
+        boolean caseSensitive = namesDifferByCase();
         for (TableInfo catalogInfo : infos) {
-            TableInfo info = VirtualKeyStore.withVirtualKeys(catalogInfo, virtual);
+            TableInfo info = VirtualKeyStore.withVirtualKeys(catalogInfo, virtual, caseSensitive);
             MetaNode t = info.table();
             refs.add(ref(schema, byCatalog, t));
+            present.add(key(schema, t.name()));
             nodes.put(key(schema, t.name()), t);
             List<ForeignKeyRef> fks = new ArrayList<>();
             for (ForeignKeyDef fk : info.foreignKeys()) {
@@ -791,13 +849,19 @@ final class CatalogCache implements CatalogView {
                 if (!info.primaryKey().isEmpty()) {
                     indexed.add(info.primaryKey().getFirst());
                 }
-                for (deer.client.db.IndexDef index : info.indexes()) {
+                for (IndexDef index : info.indexes()) {
                     if (!index.columns().isEmpty()) {
                         indexed.add(index.columns().getFirst());
                     }
                 }
                 indexedColumns.put(key(schema, t.name()), indexed);
+            } else {
+                indexedColumns.remove(key(schema, t.name()));
             }
+        }
+        // Di una tabella eliminata non resta niente da proporre.
+        for (NameIndex<?> known : List.of(nodes, columns, foreignKeys, nullableColumns, indexedColumns)) {
+            known.keepOnly(key(schema, ""), present);
         }
         return List.copyOf(refs);
     }

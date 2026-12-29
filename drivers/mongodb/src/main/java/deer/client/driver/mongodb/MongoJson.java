@@ -114,8 +114,12 @@ final class MongoJson {
             case BOOLEAN -> v.asBoolean().getValue();
             case DECIMAL128 -> {
                 var d = v.asDecimal128().getValue();
-                yield d.isNaN() || d.isInfinite() ? new TypedValue("decimal", d.toString()) : (Object) new BigDecimal(
-                        d.bigDecimalValue().toString());
+                if (d.isNaN() || d.isInfinite()) {
+                    yield new TypedValue("decimal", d.toString());
+                }
+                BigDecimal n = new BigDecimal(d.toString());
+                // Lo zero negativo in BigDecimal non c'è: resta il testo, con il segno.
+                yield d.isNegative() && n.signum() == 0 ? new TypedValue("decimal", d.toString()) : (Object) n;
             }
             case OBJECT_ID -> new TypedValue("objectId", v.asObjectId().getValue().toHexString());
             case DATE_TIME -> new TypedValue("date", Instant.ofEpochMilli(v.asDateTime().getValue()).toString());

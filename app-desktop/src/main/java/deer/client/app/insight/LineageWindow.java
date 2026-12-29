@@ -293,7 +293,13 @@ public final class LineageWindow {
         long uses = right.size();
         String text = left.isEmpty() && right.isEmpty() ? I18n.t("lineage.alone", root.label())
                 : I18n.t("lineage.status", root.label(), left.size(), origins, uses);
-        status.setText(graph.unreadable() > 0 ? text + " " + I18n.t("lineage.unreadable", graph.unreadable()) : text);
+        if (graph.unreadable() > 0) {
+            text += " " + I18n.t("lineage.unreadable", graph.unreadable());
+        }
+        if (graph.skipped() > 0) {
+            text += " " + I18n.t("lineage.skipped", graph.skipped());
+        }
+        status.setText(text);
     }
 
     private Map<ColumnKey, Button> side(List<LineageGraph.Step> steps, LineageGraph.Trace trace, boolean left,

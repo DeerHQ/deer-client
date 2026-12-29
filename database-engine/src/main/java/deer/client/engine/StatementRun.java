@@ -1,6 +1,7 @@
 package deer.client.engine;
 
 import deer.client.db.DatabasePlugin.SourceDefinition;
+import deer.client.db.DatabasePlugin.SourceSwap;
 import java.util.List;
 import java.util.concurrent.CancellationException;
 import java.util.concurrent.CompletableFuture;
@@ -32,6 +33,7 @@ public final class StatementRun {
     private final ExecutionOptions options;
     private final SourceDefinition restore;
     private final boolean whole;
+    private final SourceSwap checkedSwap;
     private volatile Restored restored = Restored.NOT_NEEDED;
     private volatile Throwable restoreError;
     /** Vero quando lo script è finito, bene o male: ciò che segue non si ferma. */
@@ -42,19 +44,27 @@ public final class StatementRun {
 
     /** @param restore ciò che la prima istruzione toglie, o {@code null} */
     public StatementRun(List<String> statements, ExecutionOptions options, SourceDefinition restore) {
-        this(statements, options, restore, false);
+        this(statements, options, restore, false, null);
     }
 
-    private StatementRun(List<String> statements, ExecutionOptions options, SourceDefinition restore, boolean whole) {
+    private StatementRun(List<String> statements, ExecutionOptions options, SourceDefinition restore, boolean whole,
+            SourceSwap checkedSwap) {
         this.statements = List.copyOf(statements);
         this.options = options;
         this.restore = restore;
         this.whole = whole;
+        this.checkedSwap = checkedSwap;
     }
 
     /** Le istruzioni riescono tutte o nessuna resta fatta: {@link DatabaseSession#executeWhole}. */
     public static StatementRun whole(List<String> statements, ExecutionOptions options) {
-        return new StatementRun(statements, options, null, true);
+        return new StatementRun(statements, options, null, true, null);
+    }
+
+    /** Sostituisce un oggetto, con verifica nella transazione se richiesta dal driver. */
+    public static StatementRun replace(SourceSwap swap, ExecutionOptions options) {
+        return swap.checkedNode() == null ? new StatementRun(swap.statements(), options, swap.restore())
+                : new StatementRun(swap.statements(), options, null, true, swap);
     }
 
     /** Esegue; il risultato è quante istruzioni. L'errore arriva a ripristino finito. */
@@ -82,8 +92,12 @@ public final class StatementRun {
     }
 
     private CompletableFuture<Integer> all(DatabaseSession s) {
-        CompletableFuture<Integer> run = cancelled ? CompletableFuture.failedFuture(new CancellationException())
-                : s.executeWhole(statements, options, n -> executed = n);
+        if (cancelled) {
+            return CompletableFuture.failedFuture(new CancellationException());
+        }
+        java.util.function.IntConsumer progress = n -> executed = n;
+        CompletableFuture<Integer> run = checkedSwap == null ? s.executeWhole(statements, options, progress)
+                : s.executeSourceSwap(checkedSwap, options, progress);
         return run.exceptionallyCompose(e -> s.clearFailure().handle((x, ignored) -> e)
                 .thenCompose(CompletableFuture::<Integer>failedFuture));
     }

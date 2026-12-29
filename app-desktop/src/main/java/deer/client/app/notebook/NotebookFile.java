@@ -10,6 +10,7 @@ import com.fasterxml.jackson.databind.ObjectWriter;
 import com.fasterxml.jackson.databind.SerializationFeature;
 import com.fasterxml.jackson.databind.json.JsonMapper;
 import deer.client.app.I18n;
+import deer.client.app.editor.FileStamp;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.AtomicMoveNotSupportedException;
@@ -81,23 +82,42 @@ public final class NotebookFile {
         return normalize(nb);
     }
 
+    /**
+     * Un notebook letto da un file.
+     *
+     * @param stamp com'era il file ({@link FileStamp})
+     */
+    public record Stored(Notebook notebook, String stamp) {}
+
     /** Legge un notebook da disco. */
     public static Notebook read(Path file) throws IOException {
-        return fromJson(Files.readString(file, StandardCharsets.UTF_8));
+        return open(file).notebook();
     }
 
-    /** Scrive un notebook su disco, in modo atomico. */
-    public static void write(Notebook notebook, Path file) throws IOException {
+    /** Come {@link #read}, con l'impronta del file per accorgersi di un cambio da fuori. */
+    public static Stored open(Path file) throws IOException {
+        String text = Files.readString(file, StandardCharsets.UTF_8);
+        return new Stored(fromJson(text), FileStamp.of(text));
+    }
+
+    /**
+     * Scrive un notebook su disco, in modo atomico.
+     *
+     * @return l'impronta del file scritto
+     */
+    public static String write(Notebook notebook, Path file) throws IOException {
         Path dir = file.toAbsolutePath().getParent();
         Files.createDirectories(dir);
         Path tmp = Files.createTempFile(dir, file.getFileName().toString(), ".tmp");
         try {
-            Files.writeString(tmp, toJson(notebook), StandardCharsets.UTF_8);
+            String text = toJson(notebook);
+            Files.writeString(tmp, text, StandardCharsets.UTF_8);
             try {
                 Files.move(tmp, file, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
             } catch (AtomicMoveNotSupportedException e) {
                 Files.move(tmp, file, StandardCopyOption.REPLACE_EXISTING);
             }
+            return FileStamp.of(text);
         } finally {
             Files.deleteIfExists(tmp);
         }

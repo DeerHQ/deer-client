@@ -5,6 +5,7 @@ import deer.client.app.Fx;
 import deer.client.app.I18n;
 import deer.client.app.UnsavedTabs;
 import deer.client.app.SessionManager;
+import deer.client.app.features.QueryLogEntry;
 import deer.client.app.grid.SqlLiterals;
 import deer.client.app.save.DocumentSaving;
 import deer.client.app.shell.FileDialogs;
@@ -12,11 +13,13 @@ import deer.client.app.ui.A11y;
 import deer.client.app.ui.Icon;
 import deer.client.app.ui.Icons;
 import deer.client.core.ConnectionProfile;
+import deer.client.core.ExplainedArgumentException;
 import deer.client.db.ColumnInfo;
 import deer.client.db.DatabasePlugin;
 import deer.client.db.ExecutionResult;
 import deer.client.engine.DatabaseSession;
 import deer.client.engine.ExecutionOptions;
+import deer.client.engine.ScriptRunner;
 import deer.client.sql.SqlClassifier;
 import deer.client.sql.SqlFlavor;
 import deer.client.sql.SqlScriptSplitter;
@@ -24,6 +27,7 @@ import deer.client.sql.SqlStatement;
 import java.io.File;
 import java.net.URI;
 import java.nio.file.Path;
+import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -54,6 +58,7 @@ import javafx.scene.layout.Priority;
 import javafx.scene.layout.Region;
 import javafx.scene.layout.VBox;
 import javafx.stage.FileChooser;
+import org.slf4j.LoggerFactory;
 
 /**
  * Un notebook SQL in una scheda: celle SQL, di testo Markdown e di
@@ -91,18 +96,17 @@ public final class NotebookTab extends Tab implements UnsavedTabs.Item, CellView
     /** La prima riga vera dell'ultima esecuzione di ogni cella, per identificativo: in memoria, mai su disco. */
     private final Map<String, NotebookVariables.FirstRow> live = new HashMap<>();
     private Path file;
+    private Runnable onEdited = () -> {};
     private boolean dirty;
     /** Cresce a ogni modifica: una scrittura finita dice «salvato» solo se non ce ne sono state dopo. */
     private long version;
     /** L'ultimo salvataggio chiesto e la versione che porta. */
     private CompletableFuture<Boolean> lastSave;
     private long lastSaveVersion;
-    private final DocumentSaving<Snapshot> saving;
+    private final NotebookSaving writer = new NotebookSaving();
+    private final DocumentSaving<NotebookSaving.Snapshot> saving;
 
     private final DocumentSaving<NotebookExport.Job> exporting;
-
-    /** Il notebook da scrivere, com'era alla versione data. */
-    private record Snapshot(Notebook notebook, long version) {}
     private boolean loading;
     private boolean running;
     private boolean stopRequested;
@@ -122,8 +126,7 @@ public final class NotebookTab extends Tab implements UnsavedTabs.Item, CellView
         this.file = file;
         this.defaultProfile = defaultProfile;
         this.onSaved = onSaved == null ? p -> {} : onSaved;
-        this.saving = new DocumentSaving<>(app.writes(), javafx.application.Platform::runLater,
-                (snapshot, target) -> NotebookFile.write(snapshot.notebook(), target));
+        this.saving = new DocumentSaving<>(app.writes(), javafx.application.Platform::runLater, writer);
         this.exporting = NotebookExport.exporting(app.writes(), javafx.application.Platform::runLater);
         setGraphic(Icons.get(Icon.RECORD));
         BorderPane root = new BorderPane();
@@ -340,6 +343,12 @@ public final class NotebookTab extends Tab implements UnsavedTabs.Item, CellView
             dirty = true;
             updateTitle();
         }
+        onEdited.run();
+    }
+
+    /** Che cosa fare a ogni modifica, sul thread JavaFX: arriva a ogni tasto. */
+    public void setOnEdited(Runnable handler) {
+        onEdited = handler;
     }
 
     @Override
@@ -402,6 +411,15 @@ public final class NotebookTab extends Tab implements UnsavedTabs.Item, CellView
     @Override
     public void connectionChanged(CellView.Sql cell) {
         setResult(cell, null, null);
+    }
+
+    @Override
+    public void sqlRenamed(String before, String after) {
+        for (CellView v : views()) {
+            if (v instanceof CellView.Chart chart) {
+                chart.sourceRenamed(before, after);
+            }
+        }
     }
 
     @Override
@@ -535,21 +553,25 @@ public final class NotebookTab extends Tab implements UnsavedTabs.Item, CellView
         if (profile.isEmpty()) {
             return failed(cell, I18n.t("notebook.error.noConnection"), now);
         }
-        String sql;
-        String text = cell.editor.text();
-        try {
-            sql = NotebookVariables.substitute(text, cell.label(), this::firstRow, app.plugins()
-                    .byId(profile.get().driverId()).map(SqlLiterals.Dialect::of).orElse(SqlLiterals.Dialect.STANDARD));
-        } catch (NotebookVariables.VariableException e) {
-            return failed(cell, Fx.message(e), now);
-        }
         SqlFlavor flavor = app.plugins().byId(profile.get().driverId()).map(DatabasePlugin::flavor)
                 .orElse(SqlFlavor.STANDARD);
-        List<String> statements = new SqlScriptSplitter(flavor).split(sql).stream().map(SqlStatement::text)
-                .filter(s -> !s.isBlank()).toList();
+        List<String> statements;
+        String text = cell.editor.text();
+        try {
+            String sql = NotebookVariables.substitute(text, cell.label(), this::firstRow, app.plugins()
+                    .byId(profile.get().driverId()).map(SqlLiterals.Dialect::of).orElse(SqlLiterals.Dialect.STANDARD),
+                    flavor);
+            statements = ScriptRunner.statements(sql, flavor);
+        } catch (NotebookVariables.VariableException | ExplainedArgumentException e) {
+            return failed(cell, Fx.message(e), now);
+        }
         if (statements.isEmpty()) {
             return failed(cell, I18n.t("notebook.error.empty"), now);
         }
+        // Nella cronologia va il testo della cella: al posto di una variabile non si scrive il valore letto dai dati.
+        List<String> written = split(text, flavor);
+        List<String> recorded = written.size() == statements.size() ? written
+                : java.util.Collections.nCopies(statements.size(), text.strip());
         boolean modifies = statements.stream().anyMatch(s -> SqlClassifier.classify(s, flavor).modifies());
         ExecutionOptions options = new ExecutionOptions(PAGE, PAGE, false);
         if (modifies) {
@@ -568,7 +590,7 @@ public final class NotebookTab extends Tab implements UnsavedTabs.Item, CellView
         CompletableFuture<Outcome> work = app.sessions().connectEditor(owner, p).thenCompose(s -> {
             current = s;
             cell.editor.connectionChanged();
-            return execute(s, statements, 0, opts, null);
+            return execute(s, statements, recorded, 0, opts, null);
         });
         CompletableFuture<Boolean> out = new CompletableFuture<>();
         Fx.on(work, outcome -> {
@@ -598,22 +620,48 @@ public final class NotebookTab extends Tab implements UnsavedTabs.Item, CellView
     /** L'esito di una cella: le righe dell'ultima query, o le righe toccate. */
     private record Outcome(ExecutionResult.Rows rows, List<List<Object>> data, boolean more, long updated) {}
 
-    private CompletableFuture<Outcome> execute(DatabaseSession s, List<String> statements, int index,
-            ExecutionOptions options, Outcome last) {
+    private static List<String> split(String sql, SqlFlavor flavor) {
+        return new SqlScriptSplitter(flavor).split(sql).stream().map(SqlStatement::text).filter(s -> !s.isBlank())
+                .toList();
+    }
+
+    /** @param recorded il testo di ogni istruzione per il log e la cronologia */
+    private CompletableFuture<Outcome> execute(DatabaseSession s, List<String> statements, List<String> recorded,
+            int index, ExecutionOptions options, Outcome last) {
         if (index >= statements.size()) {
             return CompletableFuture.completedFuture(last == null ? new Outcome(null, List.of(), false, 0) : last);
         }
-        return s.execute(statements.get(index), options).thenCompose(result -> {
+        long start = System.nanoTime();
+        return s.execute(statements.get(index), options).whenComplete((result, e) -> record(app, s.profile(),
+                recorded.get(index), Duration.ofNanos(System.nanoTime() - start), result, e)).thenCompose(result -> {
             if (result instanceof ExecutionResult.Rows rows) {
                 List<List<Object>> data = new ArrayList<>(rows.rows());
-                return readMore(s, rows, data, rows.hasMore()).thenCompose(o -> execute(s, statements, index + 1,
+                return readMore(s, rows, data, rows.hasMore()).thenCompose(o -> execute(s, statements, recorded, index + 1,
                         options, o));
             }
             long count = result instanceof ExecutionResult.Update u ? u.count() : 0;
             Outcome o = last != null && last.rows() != null ? last : new Outcome(null, List.of(), false,
                     (last == null ? 0 : last.updated()) + Math.max(0, count));
-            return execute(s, statements, index + 1, options, o);
+            return execute(s, statements, recorded, index + 1, options, o);
         });
+    }
+
+    /** Un'istruzione eseguita va nel log delle query e nella cronologia, come dall'editor. */
+    private static void record(AppContext app, ConnectionProfile p, String sql, Duration took, ExecutionResult result,
+            Throwable error) {
+        long rows = result instanceof ExecutionResult.Rows r ? r.rows().size()
+                : result instanceof ExecutionResult.Update u ? u.count() : -1;
+        String message = error == null ? null : Fx.message(error);
+        QueryLogEntry entry = error == null ? QueryLogEntry.ok(Instant.now(), p.name(), sql, took, rows)
+                : QueryLogEntry.failed(Instant.now(), p.name(), sql, took, message);
+        Fx.later(() -> app.queryExecuted(entry));
+        app.history().ifPresent(h -> app.background().execute(() -> {
+            try {
+                h.add(p.id(), p.name(), sql, took.toMillis(), error == null, message, rows);
+            } catch (java.sql.SQLException e) {
+                LoggerFactory.getLogger(NotebookTab.class).warn("Cronologia: {}", e.getMessage());
+            }
+        }));
     }
 
     private CompletableFuture<Outcome> readMore(DatabaseSession s, ExecutionResult.Rows rows,
@@ -685,6 +733,18 @@ public final class NotebookTab extends Tab implements UnsavedTabs.Item, CellView
         return saving.pending().orElse(file);
     }
 
+    /** Dice com'era il file quando questo notebook è stato letto ({@link NotebookFile.Stored#stamp()}). */
+    public void readAs(String stamp) {
+        if (file != null) {
+            writer.know(file, stamp);
+        }
+    }
+
+    /** L'impronta del file di {@link #destination()} come questa scheda lo conosce, vuota se non si sa. */
+    public String fileStamp() {
+        return writer.stamp(destination());
+    }
+
     /**
      * Salva il notebook; con {@code as}, o senza file, chiede dove. Il file si
      * scrive fuori dal thread JavaFX.
@@ -711,23 +771,48 @@ public final class NotebookTab extends Tab implements UnsavedTabs.Item, CellView
             if (!NotebookFile.isNotebook(target)) {
                 target = target.resolveSibling(target.getFileName() + "." + NotebookFile.EXTENSION);
             }
+            return saveTo(target, true, null);
         }
         return saveTo(target);
     }
 
-    /** Salva nel file dato, senza chiedere. */
+    /** Salva nel file dato; chiede solo se è cambiato da quando la scheda lo ha letto o scritto. */
     public CompletableFuture<Boolean> saveTo(Path target) {
+        return saveTo(target, false, null);
+    }
+
+    private CompletableFuture<Boolean> saveTo(Path target, boolean chosen, String approved) {
         commitSavedRows();
         // La scrittura non deve tenere viva la scheda chiusa; il suo errore si dice comunque.
         var tab = new java.lang.ref.WeakReference<>(this);
         lastSaveVersion = version;
-        lastSave = saving.save(target, new Snapshot(notebook(), version), (written, snapshot) -> {
+        var changed = new java.util.concurrent.atomic.AtomicReference<NotebookSaving.ChangedOutside>();
+        var snapshot = new NotebookSaving.Snapshot(notebook(), version, chosen, approved);
+        lastSave = saving.save(target, snapshot, (written, done) -> {
             NotebookTab open = tab.get();
             if (open != null) {
-                open.saved(written, snapshot.version());
+                open.saved(written, done.version());
             }
-        }, e -> Fx.error(I18n.t("notebook.save"), e));
+        }, e -> {
+            if (e instanceof NotebookSaving.ChangedOutside c && tab.get() != null) {
+                changed.set(c);
+            } else {
+                Fx.error(I18n.t("notebook.save"), e);
+            }
+        }).thenCompose(ok -> {
+            NotebookTab open = tab.get();
+            return changed.get() == null || open == null ? CompletableFuture.completedFuture(ok)
+                    : open.overwrite(target, changed.get());
+        });
         return lastSave;
+    }
+
+    /** Il file è cambiato da fuori: si sovrascrive, com'è adesso, solo con un sì. */
+    private CompletableFuture<Boolean> overwrite(Path target, NotebookSaving.ChangedOutside changed) {
+        String question = I18n.t(changed.missing() ? "save.external.recreate" : "save.external.overwrite",
+                target.toString());
+        return Fx.confirm(I18n.t("save.external.title"), question) ? saveTo(target, false, changed.found)
+                : CompletableFuture.completedFuture(false);
     }
 
     /** Prende il numero scritto in «Righe salvate» anche se il cursore è ancora lì: vale per questo salvataggio. */

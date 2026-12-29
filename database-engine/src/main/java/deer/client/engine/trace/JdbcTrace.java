@@ -11,6 +11,7 @@ import java.sql.ResultSet;
 import java.sql.Statement;
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -148,6 +149,9 @@ public final class JdbcTrace {
         private final Statement target;
         private final String prepared;
         private final Map<Integer, Object> parameters = new TreeMap<>();
+        private final Set<ResultSetHandler> openResults = new LinkedHashSet<>();
+        private ResultSetHandler current;
+        private String executedSql;
         private long batches;
 
         StatementHandler(ConnectionHandler connection, Statement target, String prepared) {
@@ -191,6 +195,8 @@ public final class JdbcTrace {
             }
             long nanos = System.nanoTime() - start;
             if (execution) {
+                finishCurrent();
+                executedSql = TraceMasking.sql(sql);
                 long rows = switch (result) {
                     case Integer i -> i;
                     case Long l -> l;
@@ -202,12 +208,41 @@ public final class JdbcTrace {
                 if (name.equals("executeBatch")) {
                     batches = 0;
                 }
-                connection.emit(call, TraceMasking.sql(sql), shown, nanos, rows, "");
+                connection.emit(call, executedSql, shown, nanos, rows, "");
+            } else if (name.equals("close")) {
+                // Lo Statement ha già chiuso i risultati nel driver.
+                finishOpenResults();
+            } else if (name.equals("getMoreResults")) {
+                int mode = args == null ? Statement.CLOSE_CURRENT_RESULT : (Integer) args[0];
+                switch (mode) {
+                    case Statement.CLOSE_ALL_RESULTS -> finishOpenResults();
+                    case Statement.KEEP_CURRENT_RESULT -> current = null;
+                    default -> finishCurrent();
+                }
             }
             if (result instanceof ResultSet rs && !(Proxy.isProxyClass(rs.getClass()))) {
-                return proxy(ResultSet.class, new ResultSetHandler(connection, rs, sql));
+                if (name.equals("getResultSet") || name.equals("executeQuery")) {
+                    if (current == null || current.target != rs) {
+                        current = new ResultSetHandler(this, rs, executedSql);
+                        openResults.add(current);
+                    }
+                    return current.self;
+                }
+                return new ResultSetHandler(this, rs, TraceMasking.sql(sql)).self;
             }
             return result;
+        }
+
+        private void finishCurrent() {
+            if (current != null) {
+                current.finish();
+                current = null;
+            }
+        }
+
+        private void finishOpenResults() {
+            List.copyOf(openResults).forEach(ResultSetHandler::finish);
+            current = null;
         }
 
         private List<String> shownParameters(String sql) {
@@ -242,17 +277,26 @@ public final class JdbcTrace {
     }
 
     private static final class ResultSetHandler implements InvocationHandler {
-        private final ConnectionHandler connection;
+        private final StatementHandler statement;
         private final ResultSet target;
         private final String sql;
+        private final ResultSet self;
         private final long opened = System.nanoTime();
         private final AtomicBoolean closed = new AtomicBoolean();
         private long rows;
 
-        ResultSetHandler(ConnectionHandler connection, ResultSet target, String sql) {
-            this.connection = connection;
+        ResultSetHandler(StatementHandler statement, ResultSet target, String sql) {
+            this.statement = statement;
             this.target = target;
             this.sql = sql;
+            this.self = proxy(ResultSet.class, this);
+        }
+
+        void finish() {
+            if (closed.compareAndSet(false, true)) {
+                statement.openResults.remove(this);
+                statement.connection.emit("ResultSet", sql, List.of(), System.nanoTime() - opened, rows, "");
+            }
         }
 
         @Override
@@ -264,8 +308,8 @@ public final class JdbcTrace {
             Object result = call(target, method, args);
             if (method.getName().equals("next") && Boolean.TRUE.equals(result)) {
                 rows++;
-            } else if (method.getName().equals("close") && closed.compareAndSet(false, true)) {
-                connection.emit("ResultSet", TraceMasking.sql(sql), List.of(), System.nanoTime() - opened, rows, "");
+            } else if (method.getName().equals("close")) {
+                finish();
             }
             return result;
         }

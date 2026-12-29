@@ -67,6 +67,19 @@ class ScriptVariablesTest {
     }
 
     @Test
+    void unaCopiaNonToccaLeVariabiliDellaSchedaFincheNonLeSostituisce() {
+        ScriptVariables tab = new ScriptVariables();
+        tab.apply("@set cliente = 12");
+        ScriptVariables script = tab.copy();
+        script.apply("@set CLIENTE = 419");
+        assertEquals("12", tab.asMap().get("cliente"));
+        tab.replaceWith(script);
+        assertEquals("419", tab.asMap().get("cliente"));
+        script.clear();
+        assertEquals(1, tab.asMap().size());
+    }
+
+    @Test
     void leVariabiliSiSostituisconoNeiParametri() {
         ScriptVariables vars = new ScriptVariables();
         vars.apply("@set soglia = 10");
@@ -97,6 +110,18 @@ class ScriptVariablesTest {
                 }
             }
         }
+    }
+
+    @Test
+    void ilSetComponeUnTestoTraApiciEIstruzioneLoLasciaComE() {
+        // La regola del manuale.
+        ScriptVariables vars = new ScriptVariables();
+        vars.apply("@set anno = 2026");
+        vars.apply("@set inizio = '${anno}-01-01'");
+        String sql = "SELECT ${inizio}, '${anno}'";
+        var names = SqlParameters.find(sql, SqlFlavor.SQLITE).stream().map(Parameter::name).toList();
+        assertEquals("SELECT '2026-01-01', '${anno}'",
+                SqlParameters.substitute(sql, SqlFlavor.SQLITE, vars.valuesFor(names)));
     }
 
     @Test

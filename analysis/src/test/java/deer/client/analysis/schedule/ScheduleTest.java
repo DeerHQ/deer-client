@@ -9,6 +9,7 @@ import java.nio.file.Path;
 import java.time.Clock;
 import java.time.DayOfWeek;
 import java.time.Instant;
+import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.time.ZoneId;
 import java.time.ZonedDateTime;
@@ -17,9 +18,12 @@ import java.util.List;
 import java.util.Optional;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 class ScheduleTest {
     private static final ZoneId ROMA = ZoneId.of("Europe/Rome");
+    private static final ZoneId UTC = ZoneId.of("UTC");
 
     private static ZonedDateTime t(String local) {
         return ZonedDateTime.of(java.time.LocalDateTime.parse(local), ROMA);
@@ -61,12 +65,37 @@ class ScheduleTest {
 
     @Test
     void ogniPianificazioneHaIlSuoCronQuandoEsiste() {
-        assertEquals("15 3 * * *", Schedule.daily(LocalTime.of(3, 15)).asCron().orElseThrow());
+        assertEquals("15 3 * * *", Schedule.daily(LocalTime.of(3, 15)).asCron(UTC).orElseThrow());
         assertEquals("0 8 * * 1,5", Schedule.weekly(List.of(DayOfWeek.MONDAY, DayOfWeek.FRIDAY), LocalTime.of(8, 0))
-                .asCron().orElseThrow());
-        assertEquals("*/20 * * * *", Schedule.everyMinutes(20).asCron().orElseThrow());
-        assertEquals("0 */2 * * *", Schedule.everyMinutes(120).asCron().orElseThrow());
-        assertTrue(Schedule.everyMinutes(7).asCron().isEmpty());
+                .asCron(UTC).orElseThrow());
+        assertEquals("*/20 * * * *", Schedule.everyMinutes(20).asCron(UTC).orElseThrow());
+        assertEquals("0 */2 * * *", Schedule.everyMinutes(120).asCron(UTC).orElseThrow());
+        assertEquals("0 0 * * *", Schedule.everyMinutes(1440).asCron(UTC).orElseThrow());
+        assertTrue(Schedule.everyMinutes(7).asCron(UTC).isEmpty());
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"UTC", "Europe/Rome", "Asia/Kolkata", "Asia/Tokyo", "America/New_York"})
+    void ilCronDiOgniNMinutiSiProponeSoloSeCoincideNelFuso(String id) {
+        ZoneId zone = ZoneId.of(id);
+        for (int minutes : List.of(5, 20, 30, 60, 120, 180, 360, 720, 1440)) {
+            Schedule every = Schedule.everyMinutes(minutes);
+            every.asCron(zone).ifPresent(cron -> {
+                Schedule same = Schedule.cron(cron);
+                for (String from : List.of("2027-01-15T00:05", "2027-07-15T00:05")) {
+                    ZonedDateTime t = LocalDateTime.parse(from).atZone(zone);
+                    for (int i = 0; i < 300; i++) {
+                        ZonedDateTime next = every.next(t);
+                        assertEquals(next, same.next(t), id + ", ogni " + minutes + " minuti");
+                        t = next;
+                    }
+                }
+            });
+        }
+        // Dove l'ora locale è sfasata, meglio nessuna riga che una a un'altra ora.
+        assertEquals(id.equals("UTC"), Schedule.everyMinutes(1440).asCron(zone).isPresent());
+        assertEquals(!id.equals("Asia/Kolkata"), Schedule.everyMinutes(60).asCron(zone).isPresent());
+        assertEquals("*/30 * * * *", Schedule.everyMinutes(30).asCron(zone).orElseThrow());
     }
 
     @Test
@@ -84,7 +113,8 @@ class ScheduleTest {
 
     @Test
     void lAvvioRegistratoNonSovrascriveUnaModificaNeRicreaUnJobTolto(@TempDir Path dir) throws Exception {
-        ScheduleStore store = new ScheduleStore(dir);
+        ManualClock clock = new ManualClock(Instant.ofEpochMilli(6000));
+        ScheduleStore store = new ScheduleStore(dir, clock);
         ScheduledJob read = new ScheduledJob("a1", ScheduledJob.Target.COMPOSITE, "Notte",
                 Schedule.everyMinutes(5), true, false, 1000, 0);
         store.save(read);
@@ -94,7 +124,7 @@ class ScheduleTest {
         assertEquals(List.of(read.withEnabled(false).withLastRun(5000)), store.all());
         // Un salvataggio preparato prima dell'avvio non riporta indietro l'ultimo avvio.
         store.save(read);
-        assertEquals(List.of(read.withLastRun(5000)), store.all());
+        assertEquals(List.of(read.withCreated(6000).withLastRun(5000)), store.all());
         store.delete("a1");
         store.started("a1", 9000);
         assertEquals(List.of(), store.all());

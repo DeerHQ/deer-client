@@ -6,6 +6,8 @@ import deer.client.app.Fx;
 import deer.client.app.I18n;
 import deer.client.app.automation.Automation;
 import deer.client.app.automation.FileQueue;
+import deer.client.app.notes.NoteBook;
+import deer.client.app.notes.ObjectNotes;
 import deer.client.app.objects.ConnectionFilter;
 import deer.client.app.objects.NavigatorStore;
 import deer.client.connections.ConnectionImport;
@@ -145,9 +147,6 @@ public final class ProjectOpen {
         if (!o.notes().isEmpty()) {
             text.append("\n\n").append(String.join("\n", o.notes()));
         }
-        if (!o.imported().isEmpty() || !o.skipped().isEmpty()) {
-            text.append("\n").append(I18n.t("project.notes", deer.client.app.notes.NoteBook.PROJECT_FILE));
-        }
         text.append("\n\n").append(I18n.t("project.readOnly"));
         Fx.info(I18n.t("project.title"), text.toString());
     }
@@ -218,9 +217,15 @@ public final class ProjectOpen {
         List<ConnectionProfile> chosen = new ArrayList<>();
         List<String> skipped = new ArrayList<>();
         List<String> notes = new ArrayList<>();
+        List<String> noteLinks = new ArrayList<>();
         for (ConnectionImport.Candidate c : candidates) {
-            if (existing.contains(c.profile().id())) {
+            String id = c.profile().id();
+            if (existing.contains(id)) {
                 skipped.add(c.profile().name());
+                if (c.importable() && services.connections().byId(id).filter(c.profile()::equals).isPresent()
+                        && ObjectNotes.project(id).isEmpty()) {
+                    noteLinks.add(id);
+                }
                 continue;
             }
             if (!c.importable()) {
@@ -250,9 +255,12 @@ public final class ProjectOpen {
                 filters++;
             }
         }
-        // Le note sugli oggetti delle connessioni del progetto si scrivono nel suo file delle note, con Git.
-        deer.client.app.notes.ObjectNotes.linkProject(project.folder(),
-                candidates.stream().map(c -> c.profile().id()).toList());
+        // Collega le nuove connessioni o quelle uguali ancora senza progetto.
+        noteLinks.addAll(imported.stream().map(ConnectionProfile::id).toList());
+        if (!noteLinks.isEmpty()) {
+            ObjectNotes.linkProject(project.folder(), noteLinks);
+            notes.add(I18n.t("project.notes", NoteBook.PROJECT_FILE));
+        }
         Path scripts = project.scripts().filter(Files::isDirectory).orElse(null);
         Path quality = project.quality().filter(Files::isDirectory).orElse(null);
         if (quality != null && quality.equals(new QualitySettings(services.config()).folder())) {

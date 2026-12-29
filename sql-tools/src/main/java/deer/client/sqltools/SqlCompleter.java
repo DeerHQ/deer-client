@@ -1,6 +1,7 @@
 package deer.client.sqltools;
 
 import deer.client.sql.CompletionContext;
+import deer.client.sql.IdentifierCase;
 import deer.client.sql.SqlAnalyzer;
 import deer.client.sql.SqlFlavor;
 import deer.client.sql.SqlKeywords;
@@ -104,10 +105,11 @@ public final class SqlCompleter {
      * tabella derivata le colonne sono quelle note dal testo, più tutte quelle
      * delle sorgenti in {@code expands}.
      */
-    private record SourceRef(String schema, String name, String alias, List<String> columns,
+    private record SourceRef(String schema, String name, String alias, String aliasSql, TableReference.Kind kind,
+            List<String> columns,
             List<SourceRef> expands) {
-        SourceRef(String schema, String name, String alias) {
-            this(schema, name, alias, List.of(), List.of());
+        boolean aliasQuoted() {
+            return TableReference.aliasQuoted(aliasSql);
         }
 
         boolean known() {
@@ -119,7 +121,7 @@ public final class SqlCompleter {
         }
 
         static SourceRef of(TableReference t) {
-            return new SourceRef(t.schema(), t.name(), t.alias(), t.columns(),
+            return new SourceRef(t.schema(), t.name(), t.alias(), t.aliasSql(), t.kind(), t.columns(),
                     t.expands().stream().map(SourceRef::of).toList());
         }
     }
@@ -212,19 +214,20 @@ public final class SqlCompleter {
         List<SourceRef> sources = sources(sig, replaceStart, replaceEnd);
         int n = before.size();
         if (n >= 2 && before.get(n - 1).text().equals(".") && isName(before.get(n - 2))) {
-            String qualifier = name(before.get(n - 2));
+            Token qualifier = before.get(n - 2);
             String outer = n >= 4 && before.get(n - 3).text().equals(".") && isName(before.get(n - 4))
                     ? name(before.get(n - 4))
                     : null;
             boolean tableContext = n >= 3 && isTableKeyword(before.get(n - 3));
-            qualified(found, catalog, sources, outer, qualifier, tableContext, quoting, replaceStart, replaceEnd);
+            qualified(found, catalog, sources, outer, name(qualifier), qualifier.type() == TokenType.QUOTED_IDENTIFIER,
+                    tableContext, quoting, replaceStart, replaceEnd);
         } else {
             Context context = context(before);
             Casing casing = Casing.of(prefix);
             switch (context) {
                 case TABLE -> {
-                    if (!userQuoted && upper(before.getLast()).equals("JOIN")) {
-                        addJoins(found, catalog, sources, quoting, replaceStart, replaceEnd);
+                    if (!userQuoted && upper(before.getLast()).equals("JOIN") && !hasCteDeclaration(before)) {
+                        addJoins(found, catalog, sources, List.of(), quoting, replaceStart, replaceEnd);
                     }
                     addTables(found, catalog, null, quoting, replaceStart, replaceEnd);
                     for (String schema : catalog.schemas()) {
@@ -288,11 +291,14 @@ public final class SqlCompleter {
                 }
                 if (!qualifier.isEmpty()) {
                     String outer = qualifier.size() == 2 ? qualifier.getFirst() : null;
-                    qualified(found, catalog, table ? List.of() : visible, outer, qualifier.getLast(), table, quoting,
-                            start, end);
+                    int qualifierIndex = before.size() - 2;
+                    boolean quoted = qualifierIndex >= 0
+                            && before.get(qualifierIndex).type() == TokenType.QUOTED_IDENTIFIER;
+                    qualified(found, catalog, table ? List.of() : visible, outer, qualifier.getLast(), quoted, table,
+                            quoting, start, end);
                 } else if (table) {
                     if (!userQuoted && !before.isEmpty() && upper(before.getLast()).equals("JOIN")) {
-                        addJoins(found, catalog, innermost, quoting, start, end);
+                        addJoins(found, catalog, innermost, context.ctes(), quoting, start, end);
                     }
                     for (TableReference cte : context.ctes()) {
                         add(found, new Completion(cte.name(), quoting.quote(cte.name()), Completion.Kind.TABLE, "CTE",
@@ -499,6 +505,24 @@ public final class SqlCompleter {
         return t.type() == TokenType.KEYWORD && TABLE_KEYWORDS.contains(upper(t));
     }
 
+    /** Senza l'ambito della grammatica, un probabile WITH rende incerta l'origine delle chiavi. */
+    private static boolean hasCteDeclaration(List<Token> tokens) {
+        for (int i = 0; i + 2 < tokens.size(); i++) {
+            Token token = tokens.get(i);
+            if (token.type() != TokenType.KEYWORD || !upper(token).equals("WITH")) {
+                continue;
+            }
+            int name = upper(tokens.get(i + 1)).equals("RECURSIVE") ? i + 2 : i + 1;
+            if (name + 1 < tokens.size() && isName(tokens.get(name))) {
+                String next = upper(tokens.get(name + 1));
+                if (next.equals("AS") || next.equals("(")) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
     /** Le tabelle nominate dopo FROM, JOIN, UPDATE e INTO, con i loro alias, in tutta l'istruzione. */
     private static List<SourceRef> sources(List<Token> sig, int skipStart, int skipEnd) {
         List<Token> tokens = new ArrayList<>();
@@ -547,20 +571,21 @@ public final class SqlCompleter {
             name = name(tokens.get(j + 1));
             j += 2;
         }
-        String alias = null;
+        Token alias = null;
         if (j < tokens.size() && tokens.get(j).type() == TokenType.KEYWORD && upper(tokens.get(j)).equals("AS")) {
             if (j + 1 < tokens.size() && isName(tokens.get(j + 1))) {
-                alias = name(tokens.get(j + 1));
+                alias = tokens.get(j + 1);
                 j += 2;
             } else {
                 j++;
             }
         } else if (j < tokens.size() && (tokens.get(j).type() == TokenType.IDENTIFIER
                 || tokens.get(j).type() == TokenType.QUOTED_IDENTIFIER)) {
-            alias = name(tokens.get(j));
+            alias = tokens.get(j);
             j++;
         }
-        refs.add(new SourceRef(schema, name, alias));
+        refs.add(new SourceRef(schema, name, alias == null ? null : name(alias),
+                alias == null ? null : alias.text(), TableReference.Kind.TABLE, List.of(), List.of()));
         return j;
     }
 
@@ -571,7 +596,8 @@ public final class SqlCompleter {
     // --- Proposte ---------------------------------------------------------------------------------
 
     private static void qualified(Map<String, Completion> found, CatalogView catalog, List<SourceRef> sources,
-            String outer, String qualifier, boolean tableContext, Quoting quoting, int start, int end) {
+            String outer, String qualifier, boolean qualifierQuoted, boolean tableContext, Quoting quoting,
+            int start, int end) {
         if (outer != null) {
             TableRef table = findTable(catalog, outer, qualifier);
             if (table != null) {
@@ -584,7 +610,7 @@ public final class SqlCompleter {
             addTables(found, catalog, schema, quoting, start, end);
             return;
         }
-        SourceRef source = resolve(sources, qualifier);
+        SourceRef source = resolve(sources, qualifier, qualifierQuoted, quoting.flavor());
         if (source != null && source.known()) {
             addKnownColumns(found, catalog, source, quoting, start, end, new HashSet<>());
             return;
@@ -608,9 +634,17 @@ public final class SqlCompleter {
     }
 
     /** L'alias o il nome di tabella dell'istruzione; prima gli alias, poi i nomi. */
-    private static SourceRef resolve(List<SourceRef> sources, String qualifier) {
+    private static SourceRef resolve(List<SourceRef> sources, String qualifier, boolean quoted, SqlFlavor flavor) {
+        boolean postgres = SqlFlavor.POSTGRESQL.name().equals(flavor.name());
+        String storedQualifier = postgres ? IdentifierCase.LOWER.stored(qualifier, quoted).orElseThrow() : qualifier;
         for (SourceRef s : sources) {
-            if (s.alias() != null && s.alias().equalsIgnoreCase(qualifier)) {
+            if (s.alias() == null) {
+                continue;
+            }
+            boolean matches = postgres
+                    ? IdentifierCase.LOWER.stored(s.alias(), s.aliasQuoted()).orElseThrow().equals(storedQualifier)
+                    : s.alias().equalsIgnoreCase(qualifier);
+            if (matches) {
                 return s;
             }
         }
@@ -727,69 +761,90 @@ public final class SqlCompleter {
      * verso quella nominata.
      */
     private static void addJoins(Map<String, Completion> found, CatalogView catalog, List<SourceRef> sources,
-            Quoting quoting, int start, int end) {
+            List<TableReference> ctes, Quoting quoting, int start, int end) {
+        boolean caseSensitive = catalog.namesDifferByCase();
         Set<String> used = new HashSet<>();
         for (SourceRef s : sources) {
             used.add((s.alias() != null ? s.alias() : s.name()).toLowerCase(Locale.ROOT));
         }
         for (SourceRef s : sources) {
+            if (s.kind() != TableReference.Kind.TABLE) {
+                continue;
+            }
             TableRef table = findTable(catalog, s.schema(), s.name());
             if (table == null) {
                 continue;
             }
-            String sourceName = s.alias() != null ? quoting.quote(s.alias()) : quoting.quote(s.name());
+            String sourceName = s.aliasSql() != null ? s.aliasSql() : quoting.quote(s.visibleName());
             for (ForeignKeyRef fk : catalog.foreignKeys(table)) {
                 String schema = fk.refSchema() == null ? table.schema() : fk.refSchema();
-                TableRef target = findTable(catalog, schema, fk.refTable());
+                // La chiave ha già il nome del catalogo, con le maiuscole che distinguono la tabella.
+                TableRef target = caseSensitive ? null : findTable(catalog, schema, fk.refTable());
                 if (target == null) {
                     target = new TableRef(schema, fk.refTable(), TableRef.Kind.TABLE);
                 }
-                addJoin(found, table, target, s.schema(), sourceName, fk.refColumns(), fk.columns(), used, quoting,
-                        start, end);
+                addJoin(found, table, target, s.schema(), sourceName, fk.refColumns(), fk.columns(), true, used,
+                        ctes, quoting, start, end, caseSensitive);
             }
             for (TableRef other : catalog.tables(table.schema())) {
                 for (ForeignKeyRef fk : catalog.foreignKeys(other)) {
                     // Senza schema la tabella sta dove sta l'altra: un nome diverso è un altro database.
                     String here = table.schema() == null ? other.schema() : table.schema();
-                    boolean sameSchema = fk.refSchema() == null || fk.refSchema().equalsIgnoreCase(here);
-                    if (sameSchema && fk.refTable().equalsIgnoreCase(table.name())) {
-                        addJoin(found, table, other, s.schema(), sourceName, fk.columns(), fk.refColumns(), used,
-                                quoting, start, end);
+                    boolean sameSchema = fk.refSchema() == null || sameCatalogName(fk.refSchema(), here, caseSensitive);
+                    if (sameSchema && sameCatalogName(fk.refTable(), table.name(), caseSensitive)) {
+                        addJoin(found, table, other, s.schema(), sourceName, fk.columns(), fk.refColumns(), false,
+                                used, ctes, quoting, start, end, caseSensitive);
                     }
                 }
             }
         }
     }
 
+    private static boolean sameCatalogName(String catalogName, String other, boolean caseSensitive) {
+        return caseSensitive ? catalogName.equals(other) : catalogName.equalsIgnoreCase(other);
+    }
+
     /**
      * Una proposta di JOIN: {@code target alias ON alias.targetColumns = source.sourceColumns}.
      *
+     * @param targetFirst vero se la chiave punta a {@code target}. La colonna puntata sta a sinistra: SQLite
+     *     confronta con la collazione di quella, la stessa con cui controlla la chiave
      * @param written lo schema scritto davanti alla tabella di partenza, o {@code null}: se c'è, il solo nome
      *     dell'altra può essere una tabella omonima di un altro schema, anche se le due stanno insieme
      */
     private static void addJoin(Map<String, Completion> found, TableRef source, TableRef target, String written,
-            String sourceName, List<String> targetColumns, List<String> sourceColumns, Set<String> used,
-            Quoting quoting, int start, int end) {
+            String sourceName, List<String> targetColumns, List<String> sourceColumns,
+            boolean targetFirst, Set<String> used, List<TableReference> ctes, Quoting quoting, int start, int end,
+            boolean caseSensitive) {
         if (targetColumns.isEmpty()) {
             return;
         }
+        // Dove il catalogo non dice lo schema, l'altra tabella sta in quello scritto.
+        String home = target.schema() != null ? target.schema() : written;
+        boolean shadowed = ctes.stream().anyMatch(cte -> cte.name().equalsIgnoreCase(target.name()));
+        if (shadowed && home == null) {
+            return;
+        }
         String alias = alias(target.name(), new HashSet<>(used));
-        boolean otherSchema = target.schema() != null && !target.schema().equalsIgnoreCase(source.schema());
+        boolean otherSchema = target.schema() != null && !sameCatalogName(target.schema(), source.schema(), caseSensitive);
+        String qualifier = home != null && (otherSchema || written != null || shadowed) ? quoting.quote(home) + "." : "";
         StringBuilder sb = new StringBuilder();
         sb.append(quoting.quote(target.name())).append(' ').append(alias).append(" ON ");
         for (int i = 0; i < targetColumns.size(); i++) {
             if (i > 0) {
                 sb.append(" AND ");
             }
-            sb.append(alias).append('.').append(quoting.quote(targetColumns.get(i))).append(" = ")
-                    .append(sourceName).append('.').append(quoting.quote(sourceColumns.get(i)));
+            String theirs = alias + "." + quoting.quote(targetColumns.get(i));
+            String ours = sourceName + "." + quoting.quote(sourceColumns.get(i));
+            sb.append(targetFirst ? theirs + " = " + ours : ours + " = " + theirs);
         }
         // L'etichetta comincia con il nome della tabella, così la parola scritta la filtra.
         String label = sb.toString();
-        // Dove il catalogo non dice lo schema, l'altra tabella sta in quello scritto.
-        String home = target.schema() != null ? target.schema() : written;
-        String text = home != null && (otherSchema || written != null) ? quoting.quote(home) + "." + label : label;
-        add(found, new Completion(label, text, Completion.Kind.JOIN, "join · " + source.name(), start, end));
+        String detail = "join · " + source.name();
+        if (shadowed) {
+            detail += " · " + qualifier + quoting.quote(target.name());
+        }
+        add(found, new Completion(label, qualifier + label, Completion.Kind.JOIN, detail, start, end));
     }
 
     /** Un alias breve e libero: le iniziali delle parti del nome, con un numero se serve. */
@@ -921,7 +976,7 @@ public final class SqlCompleter {
                 // Lo standard e PostgreSQL li portano in minuscolo.
                 plain = PLAIN_LOWER.matcher(name).matches();
             }
-            return !plain || SqlKeywords.isKeyword(name);
+            return !plain || SqlKeywords.isKeyword(name) || SqlKeywords.isServerValue(name, flavor);
         }
     }
 

@@ -8,6 +8,8 @@ import deer.client.db.IndexDef;
 import deer.client.db.SqlComment;
 import deer.client.db.SqlNames;
 import deer.client.db.TableInfo;
+import deer.client.db.ViewColumnUsage;
+import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
@@ -20,6 +22,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.TreeMap;
 import java.util.function.Function;
+import java.util.stream.Collectors;
 
 /**
  * Il confronto di due schemi letti dal catalogo, senza interfaccia. La
@@ -94,11 +97,17 @@ public final class SchemaComparison {
      *
      * @param tables tutte le tabelle, in ordine di nome, uguali comprese
      * @param options le opzioni usate
+     * @param viewColumnUsage le viste che usano colonne nella destinazione
      */
-    public record Result(List<TableDifference> tables, Options options) {
+    public record Result(List<TableDifference> tables, Options options, List<ViewColumnUsage> viewColumnUsage) {
         /** Copia la lista. */
         public Result {
             tables = List.copyOf(tables);
+            viewColumnUsage = List.copyOf(viewColumnUsage);
+        }
+
+        public Result(List<TableDifference> tables, Options options) {
+            this(tables, options, List.of());
         }
 
         /** Le tabelle che non sono uguali. */
@@ -117,8 +126,7 @@ public final class SchemaComparison {
      *
      * @throws IllegalStateException con il motivo nella lingua dell'interfaccia, se una tabella da creare o da
      *     cambiare è stata letta in un modo che non può essere vero (una colonna due volte, una chiave su una
-     *     colonna che non c'è): uno script scritto su quella lettura toglierebbe una chiave senza poterla
-     *     ricreare
+     *     colonna che non c'è), o se «Ignora maiuscole» rende indistinguibili due nomi nello stesso schema
      */
     public static Result compare(List<TableInfo> source, List<TableInfo> target, Options options) {
         return compare(source, target, Map.of(), Map.of(), options);
@@ -143,7 +151,7 @@ public final class SchemaComparison {
             TableInfo s = src.get(key);
             TableInfo d = dst.get(key);
             if (d == null) {
-                requireSound(s, false, true);
+                requireSound(s, true);
                 String traits = sourceTraits.getOrDefault(s.table().name(), "");
                 out.add(new TableDifference(s.table().name(), Change.ADDED, s, null, traits.isEmpty() ? List.of()
                         : List.of(structure(traits, ""))));
@@ -158,8 +166,8 @@ public final class SchemaComparison {
                 }
                 if (!items.isEmpty()) {
                     boolean keyChanges = items.stream().anyMatch(i -> i.type() == ItemType.PRIMARY_KEY);
-                    requireSound(s, options.ignoreCase(), keyChanges);
-                    requireSound(d, options.ignoreCase(), keyChanges);
+                    requireSound(s, keyChanges);
+                    requireSound(d, keyChanges);
                 }
                 out.add(new TableDifference(s.table().name(), items.isEmpty() ? Change.SAME : Change.CHANGED, s, d,
                         items));
@@ -190,18 +198,14 @@ public final class SchemaComparison {
     /**
      * Si ferma se la tabella, com'è stata letta, non può esistere.
      *
-     * @param ignoreCase due colonne che cambiano solo per le maiuscole sono la stessa
      * @param key vero se lo script scrive la chiave primaria
      */
-    private static void requireSound(TableInfo info, boolean ignoreCase, boolean key) {
+    private static void requireSound(TableInfo info, boolean key) {
         String table = info.table().qualifiedName();
-        Map<String, String> seen = new HashMap<>();
+        Set<String> seen = new HashSet<>();
         for (ColumnDef c : info.columns()) {
-            String other = seen.putIfAbsent(ignoreCase ? c.name().toLowerCase(Locale.ROOT) : c.name(), c.name());
-            if (other != null) {
-                throw new IllegalStateException(other.equals(c.name())
-                        ? I18n.t("features.compare.repeatedColumn", table, other)
-                        : I18n.t("features.compare.caseColumns", table, other, c.name()));
+            if (!seen.add(c.name())) {
+                throw new IllegalStateException(I18n.t("features.compare.repeatedColumn", table, c.name()));
             }
         }
         if (!key) {
@@ -223,12 +227,12 @@ public final class SchemaComparison {
         Map<String, ColumnDef> sc = byKey(columns(source), ColumnDef::name, options);
         Map<String, ColumnDef> tc = byKey(columns(target), ColumnDef::name, options);
         for (var e : sc.entrySet()) {
+            ColumnDef s = e.getValue();
             ColumnDef t = tc.get(e.getKey());
-            String s = describe(e.getValue(), options);
             if (t == null) {
-                out.add(new ItemDifference(ItemType.COLUMN, e.getValue().name(), Change.ADDED, s, ""));
-            } else if (!SqlNames.foldCase(s).equals(SqlNames.foldCase(describe(t, options)))) {
-                out.add(new ItemDifference(ItemType.COLUMN, e.getValue().name(), Change.CHANGED, s,
+                out.add(new ItemDifference(ItemType.COLUMN, s.name(), Change.ADDED, describe(s, options), ""));
+            } else if (!sameColumn(s, t, options)) {
+                out.add(new ItemDifference(ItemType.COLUMN, s.name(), Change.CHANGED, describe(s, options),
                         describe(t, options)));
             }
         }
@@ -246,7 +250,7 @@ public final class SchemaComparison {
                     source.primaryKey()), String.join(", ", target.primaryKey())));
         }
         if (options.compareIndexes()) {
-            compareNamed(out, ItemType.INDEX, indexes(source), indexes(target), options);
+            compareNamed(out, ItemType.INDEX, indexes(source, options), indexes(target, options), options);
         }
         compareNamed(out, ItemType.FOREIGN_KEY, foreignKeys(source, options), foreignKeys(target, options), options);
         if (!options.ignoreComments() && !source.comment().equals(target.comment())) {
@@ -288,13 +292,15 @@ public final class SchemaComparison {
                 .toList();
     }
 
-    /** Gli indici senza quello che coincide con la chiave primaria. */
-    private static List<Named<String>> indexes(TableInfo info) {
+    /** Gli indici senza quello che implementa la chiave primaria. */
+    private static List<Named<String>> indexes(TableInfo info, Options options) {
         // Un tipo o una funzione dello schema stesso è la stessa cosa nei due schemi: il nome dello schema non conta.
         String schema = info.table().schema();
-        return info.indexes().stream().map(i -> i.detail() == null ? i : i.withDetail(i.detail().moved(schema, null)))
-                .filter(i -> !(i.uniqueEverywhere() && i.columns().equals(info.primaryKey())))
-                .map(SchemaComparison::index).toList();
+        Set<String> columnNames = new HashSet<>();
+        info.columns().forEach(column -> columnNames.add(column.name()));
+        return info.indexes().stream().filter(i -> !i.isPrimaryKey(info.primaryKey()))
+                .map(i -> i.detail() == null ? i : i.withDetail(i.detail().moved(schema, null)))
+                .map(i -> index(i, columnNames, options)).toList();
     }
 
     /**
@@ -324,8 +330,19 @@ public final class SchemaComparison {
         return fk.name().isEmpty() ? "(" + String.join(", ", fk.columns()) + ")" : fk.name();
     }
 
+    private static boolean sameColumn(ColumnDef source, ColumnDef target, Options options) {
+        return (options.ignoreComments() || source.comment().equals(target.comment()))
+                && SqlNames.foldCase(definition(source), options.ignoreCase())
+                        .equals(SqlNames.foldCase(definition(target), options.ignoreCase()));
+    }
+
     /** Il testo che descrive una colonna: tipo, NOT NULL, default, generazione, commento. */
     static String describe(ColumnDef c, Options options) {
+        String definition = definition(c);
+        return options.ignoreComments() || c.comment().isEmpty() ? definition : definition + " -- " + c.comment();
+    }
+
+    private static String definition(ColumnDef c) {
         StringBuilder sb = new StringBuilder(SqlNames.foldCase(DdlWriter.typeOf(c)));
         if (!c.nullable()) {
             sb.append(" NOT NULL");
@@ -345,15 +362,20 @@ public final class SchemaComparison {
                 sb.append(" AUTO");
             }
         }
-        if (!options.ignoreComments() && !c.comment().isEmpty()) {
-            sb.append(" -- ").append(c.comment());
-        }
         return sb.toString();
     }
 
-    private static Named<String> index(IndexDef i) {
-        String text = (i.unique() ? "UNIQUE " : "") + i.description();
-        return new Named<>(i.name(), text, text);
+    private static Named<String> index(IndexDef i, Set<String> columnNames, Options options) {
+        String unique = i.unique() ? "UNIQUE " : "";
+        String description = unique + i.description();
+        if (!options.ignoreCase() || i.detail() != null && !i.detail().body().isEmpty()) {
+            return new Named<>(i.name(), description, description);
+        }
+        // Si normalizzano i nomi delle colonne, mentre il testo SQL può contenere espressioni o letterali.
+        List<String> columns = i.columns().stream()
+                .map(name -> columnNames.contains(name) ? normalize(name, options) : name).toList();
+        IndexDef normalized = new IndexDef(i.name(), i.unique(), columns, i.detail(), i.constraint());
+        return new Named<>(i.name(), unique + normalized.description(), description);
     }
 
     private static String describe(ForeignKeyDef fk, String schema) {
@@ -376,7 +398,15 @@ public final class SchemaComparison {
     private static <T> Map<String, T> byKey(List<T> items, Function<T, String> name, Options options) {
         Map<String, T> out = new LinkedHashMap<>();
         for (T item : items) {
-            out.putIfAbsent(normalize(name.apply(item), options), item);
+            String original = name.apply(item);
+            T previous = out.putIfAbsent(normalize(original, options), item);
+            if (previous != null) {
+                String other = name.apply(previous);
+                if (!other.equals(original)) {
+                    throw new IllegalStateException(I18n.t("features.compare.caseNames", other, original,
+                            I18n.t("features.compare.ignoreCase")));
+                }
+            }
         }
         return out;
     }
@@ -404,6 +434,9 @@ public final class SchemaComparison {
         List<String> creates = new ArrayList<>();
         List<String> foreignKeys = new ArrayList<>();
         List<String> alters = new ArrayList<>();
+        boolean altersForeignKeys = dialect.altersForeignKeys();
+        Map<String, List<ViewColumnUsage>> views = result.viewColumnUsage().stream()
+                .collect(Collectors.groupingBy(ViewColumnUsage::table));
         for (TableDifference t : result.tables()) {
             switch (t.change()) {
                 // Le tabelle nuove si scrivono insieme: il loro ordine può dipendere dalle chiavi esterne.
@@ -417,19 +450,35 @@ public final class SchemaComparison {
                     TableSpec after = retarget(TableSpec.fromTableInfo(t.source()), ref, sourceSchema, targetSchema);
                     after = keepUnwritable(before, align(before, after, result.options()), dialect, alters);
                     notMigrated(t, alters);
-                    alters.addAll(TableDiff.alterStatements(before, after, dialect));
+                    warnAboutViews(before, after, views.getOrDefault(ref.name(), List.of()), dialect, alters);
+                    alters.addAll(TableDiff.alterStatements(before, after, dialect,
+                            altersForeignKeys ? foreignKeys : null));
                 }
                 case SAME -> { }
             }
         }
         creates(result, dialect, sourceSchema, targetCatalog, targetSchema, creates, foreignKeys);
-        // Con le chiavi dentro il CREATE, la tabella puntata deve avere già la forma nuova, e dopo il motore può
-        // rifiutarsi di cambiarla. Altrove sono le modifiche ad aggiungere chiavi verso le tabelle nuove.
-        List<String> out = new ArrayList<>(dialect.altersForeignKeys() ? creates : alters);
-        out.addAll(dialect.altersForeignKeys() ? alters : creates);
+        // Con le chiavi dentro il CREATE, la tabella puntata deve avere già la forma nuova.
+        // Le chiavi aggiunte con ALTER vengono dopo tutte le tabelle, le chiavi primarie e gli indici.
+        List<String> out = new ArrayList<>(altersForeignKeys ? creates : alters);
+        out.addAll(altersForeignKeys ? alters : creates);
         out.addAll(foreignKeys);
         out.addAll(drops(result, dialect, targetCatalog, targetSchema, includeDrops, alters));
         return out;
+    }
+
+    /** Le viste sono un ostacolo solo per le colonne di cui lo script cambia il tipo. */
+    private static void warnAboutViews(TableSpec before, TableSpec after, List<ViewColumnUsage> views,
+            DdlDialect dialect, List<String> out) {
+        for (ViewColumnUsage usage : views) {
+            ColumnSpec oldColumn = before.column(usage.column()).orElse(null);
+            ColumnSpec newColumn = after.column(usage.column()).orElse(null);
+            if (oldColumn != null && newColumn != null && !oldColumn.sameType(newColumn)) {
+                String view = dialect.qualified(new TableRef(null, usage.viewSchema(), usage.view()));
+                String column = dialect.qualified(before.table()) + "." + dialect.quote(usage.column());
+                out.add(SqlComment.text(I18n.t("features.compare.viewBlocksTypeChange", view, column)));
+            }
+        }
     }
 
     /**
@@ -492,7 +541,8 @@ public final class SchemaComparison {
 
     /**
      * I {@code DROP TABLE}, con le tabelle che puntano prima di quelle puntate. Le chiavi che si puntano a giro si
-     * tolgono prima; quelle di tabelle che restano, se lo script non le ha già tolte, si segnalano.
+     * tolgono prima. Le chiavi delle tabelle che restano si segnalano se lo script non le ha tolte. Se il motore
+     * applica le azioni {@code ON DELETE}, si commentano i DROP che potrebbero toccare le righe rimaste.
      *
      * @param alters le modifiche alle tabelle che restano, eseguite prima dei {@code DROP}
      */
@@ -502,6 +552,7 @@ public final class SchemaComparison {
         result.tables().stream().filter(t -> t.change() == Change.REMOVED)
                 .forEach(t -> removed.put(t.target().table().name(), t.target()));
         List<String> out = new ArrayList<>();
+        Set<String> blocked = new LinkedHashSet<>();
         for (TableDifference t : result.tables()) {
             if (t.change() == Change.ADDED || t.change() == Change.REMOVED) {
                 continue;
@@ -509,12 +560,19 @@ public final class SchemaComparison {
             TableRef ref = new TableRef(targetCatalog, targetSchema, t.target().table().name());
             List<ForeignKeySpec> specs = TableSpec.fromTableInfo(t.target()).foreignKeys();
             for (int i = 0; i < specs.size(); i++) {
-                var parent = TableOrder.referenced(t.target(), t.target().foreignKeys().get(i), removed.keySet());
+                ForeignKeyDef key = t.target().foreignKeys().get(i);
+                var parent = TableOrder.referenced(t.target(), key, removed.keySet());
                 if (parent.isPresent() && !written(alters, dialect.dropForeignKey(ref, specs.get(i)))) {
-                    out.add("-- " + I18n.t("features.compare.dropReferenced", ref.name(), parent.get()));
+                    if (dialect.dropTableAppliesDeleteActions()) {
+                        blocked.add(parent.get());
+                        out.add(blockedDropNotice(ref.name(), parent.get(), key));
+                    } else {
+                        out.add(SqlComment.text(I18n.t("features.compare.dropReferenced", ref.name(), parent.get())));
+                    }
                 }
             }
         }
+        blockReferencedDrops(removed, blocked, out);
         TableOrder order = new TableOrder(List.copyOf(removed.values()));
         List<String> cyclic = new ArrayList<>();
         Set<String> inCycle = new LinkedHashSet<>();
@@ -533,14 +591,38 @@ public final class SchemaComparison {
         if (!inCycle.isEmpty()) {
             out.add("-- " + I18n.t("features.compare.dropCycle", String.join(", ", inCycle)));
         }
-        List<String> statements = new ArrayList<>(cyclic);
+        cyclic.forEach(s -> out.add(dropStatement(s, includeDrops)));
         for (String name : order.referencingFirst()) {
-            statements.addAll(dialect.dropTable(new TableRef(targetCatalog, targetSchema, name)));
-        }
-        for (String s : statements) {
-            out.add(includeDrops || s.startsWith("--") ? s : SqlComment.text(s) + ";");
+            boolean execute = includeDrops && !blocked.contains(name);
+            for (String s : dialect.dropTable(new TableRef(targetCatalog, targetSchema, name))) {
+                out.add(dropStatement(s, execute));
+            }
         }
         return out;
+    }
+
+    /** Una tabella che non verrà tolta mantiene anche le proprie chiavi esterne. */
+    private static void blockReferencedDrops(Map<String, TableInfo> removed, Set<String> blocked, List<String> out) {
+        var pending = new ArrayDeque<>(blocked);
+        while (!pending.isEmpty()) {
+            String name = pending.removeFirst();
+            TableInfo table = removed.get(name);
+            for (ForeignKeyDef key : table.foreignKeys()) {
+                var parent = TableOrder.referenced(table, key, removed.keySet());
+                if (parent.isPresent() && blocked.add(parent.get())) {
+                    pending.addLast(parent.get());
+                    out.add(blockedDropNotice(name, parent.get(), key));
+                }
+            }
+        }
+    }
+
+    private static String blockedDropNotice(String child, String parent, ForeignKeyDef key) {
+        return SqlComment.text(I18n.t("features.compare.dropReferencedByDeleteAction", child, parent, key.onDelete()));
+    }
+
+    private static String dropStatement(String statement, boolean execute) {
+        return execute || statement.startsWith("--") ? statement : SqlComment.text(statement) + ";";
     }
 
     /** Vero se lo script ha già le istruzioni, e non sono solo il commento che il motore non sa farlo. */
@@ -607,9 +689,9 @@ public final class SchemaComparison {
     private static TableSpec align(TableSpec before, TableSpec after, Options options) {
         List<ColumnSpec> columns = new ArrayList<>();
         Map<String, String> names = new LinkedHashMap<>();
+        Map<String, ColumnSpec> existing = byKey(before.columns(), ColumnSpec::name, options);
         for (ColumnSpec c : after.columns()) {
-            ColumnSpec old = before.columns().stream().filter(b -> options.ignoreCase()
-                    ? b.name().equalsIgnoreCase(c.name()) : b.name().equals(c.name())).findFirst().orElse(null);
+            ColumnSpec old = existing.get(normalize(c.name(), options));
             if (old == null) {
                 columns.add(c.withOriginalName(null));
                 continue;

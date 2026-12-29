@@ -66,6 +66,19 @@ class OsJobsTest {
         assertEquals(3, OsJobs.calendarEntries(Schedule.cron("0 8 1,15 * SAT")).size());
     }
 
+    /** Con {@code /F} lo stesso nome sostituirebbe la prima registrazione, e toglierne una le toglierebbe tutte e due. */
+    @Test
+    void duePianificazioniDellaStessaAttivitaHannoNomiWindowsDiversi() {
+        OsJobs.OsJob morning = OsJobs.generate(OsJobs.Os.WINDOWS, new OsJobs.JobSpec("a1", "Pausa", COMMAND,
+                Schedule.daily(LocalTime.of(8, 0)), null), HOME, CONFIG);
+        OsJobs.OsJob evening = OsJobs.generate(OsJobs.Os.WINDOWS, new OsJobs.JobSpec("b2", "Pausa", COMMAND,
+                Schedule.daily(LocalTime.of(18, 0)), null), HOME, CONFIG);
+        assertEquals("Deer Client\\Pausa a1", morning.install().getFirst().get(3));
+        assertEquals("Deer Client\\Pausa b2", evening.install().getFirst().get(3));
+        assertEquals(List.of("schtasks", "/Delete", "/TN", "Deer Client\\Pausa a1", "/F"),
+                morning.uninstall().getFirst());
+    }
+
     @Test
     void lXmlDiWindowsHaIlTriggerEGliArgomentiQuotati() throws Exception {
         OsJobs.OsJob job = OsJobs.generate(OsJobs.Os.WINDOWS, spec(Schedule.daily(LocalTime.of(3, 5))), HOME, CONFIG);
@@ -78,7 +91,7 @@ class OsJobsTest {
         assertEquals("/opt/Deer Client/bin/deer-client", d.getElementsByTagName("Command").item(0).getTextContent());
         assertEquals("--cli run --task \"Notte \\\"grande\\\" & 100%\"",
                 d.getElementsByTagName("Arguments").item(0).getTextContent());
-        assertEquals(List.of("schtasks", "/Create", "/TN", "Deer Client\\Notte & giorno", "/XML",
+        assertEquals(List.of("schtasks", "/Create", "/TN", "Deer Client\\Notte & giorno a1b2", "/XML",
                 file.path().toString(), "/F"), job.install().getFirst());
         Document weekly = xml(OsJobs.generate(OsJobs.Os.WINDOWS, spec(Schedule.cron("15 6,18 * * MON,FRI")), HOME,
                 CONFIG).files().getFirst().content());
@@ -134,6 +147,16 @@ class OsJobsTest {
                 OsJobs.onCalendar(s));
         assertThrows(IllegalArgumentException.class, () -> OsJobs.calendarEntries(s));
         assertThrows(IllegalArgumentException.class, () -> OsJobs.windowsTriggers(s));
+    }
+
+    /** Lo schema di Windows ammette 48 trigger: oltre si dice subito, non quando si registra. */
+    @Test
+    void suWindowsOltreQuarantottoOrariAlGiornoIlJobSiRifiuta() {
+        assertEquals(48, OsJobs.windowsTriggers(Schedule.cron("*/30 * * * *")).size());
+        var e = assertThrows(IllegalArgumentException.class,
+                () -> OsJobs.windowsTriggers(Schedule.cron("*/15 * * * *")));
+        assertTrue(e.getMessage().contains("96") && e.getMessage().contains("48"), e.getMessage());
+        assertEquals(1, OsJobs.windowsTriggers(Schedule.everyMinutes(15)).size());
     }
 
     @Test

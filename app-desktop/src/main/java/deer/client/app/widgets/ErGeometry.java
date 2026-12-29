@@ -1,7 +1,9 @@
 package deer.client.app.widgets;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 
 /**
  * Geometria dei collegamenti del diagramma ER, senza interfaccia: da quale
@@ -58,6 +60,41 @@ final class ErGeometry {
     record Route(double x1, double y1, Side side1, double c1x, double c1y, double c2x, double c2y, double x2,
             double y2, Side side2) {}
 
+    private record TablePair(String first, String second) {
+        static TablePair of(ErLink link) {
+            String from = link.fromTableId();
+            String to = link.toTableId();
+            return from.compareTo(to) < 0 ? new TablePair(from, to) : new TablePair(to, from);
+        }
+    }
+
+    record Lane(int index, int count) {
+        double offset(double sideLength) {
+            double spacing = Math.min(20, (sideLength - 2 * (FOOT_SPREAD + 1)) / (count - 1));
+            return (index - (count - 1) / 2.0) * spacing;
+        }
+    }
+
+    /** Le relazioni in entrambi i versi occupano punti distinti, nello stesso ordine sui due box. */
+    static Map<ErLink, Lane> reciprocalLanes(List<ErLink> links) {
+        Map<TablePair, List<ErLink>> byPair = new HashMap<>();
+        for (ErLink link : links) {
+            if (!link.fromTableId().equals(link.toTableId())) {
+                byPair.computeIfAbsent(TablePair.of(link), key -> new ArrayList<>()).add(link);
+            }
+        }
+        Map<ErLink, Lane> lanes = new HashMap<>();
+        for (List<ErLink> pair : byPair.values()) {
+            String firstSource = pair.getFirst().fromTableId();
+            if (pair.stream().anyMatch(link -> !link.fromTableId().equals(firstSource))) {
+                for (int i = 0; i < pair.size(); i++) {
+                    lanes.put(pair.get(i), new Lane(i, pair.size()));
+                }
+            }
+        }
+        return lanes;
+    }
+
     /**
      * Segni di un'estremità: segmenti {@code {x1, y1, x2, y2}}, cerchi vuoti
      * e pallini pieni {@code {cx, cy, r}}.
@@ -80,7 +117,7 @@ final class ErGeometry {
 
     /**
      * Il lato della tabella con la chiave esterna di un collegamento: «uno»
-     * (zero o uno) per le relazioni 1:1 del modello logico in crow's foot.
+     * (zero o uno) in crow's foot quando la relazione ammette al massimo un figlio.
      */
     static Marks childEnd(ErNotation notation, ErLink link, double x, double y, Side side) {
         return notation == ErNotation.CROWS_FOOT && link.childOne() ? oneEnd(x, y, side, true)
@@ -128,6 +165,10 @@ final class ErGeometry {
      * collegamento esce dai lati sinistro o destro.
      */
     static Route route(Rect from, double fromOffset, Rect to, double toOffset, boolean self) {
+        return route(from, fromOffset, to, toOffset, self, null);
+    }
+
+    static Route route(Rect from, double fromOffset, Rect to, double toOffset, boolean self, Lane lane) {
         if (self) {
             double x = from.maxX();
             double y1 = anchorY(from, fromOffset);
@@ -164,8 +205,8 @@ final class ErGeometry {
             s1 = Side.RIGHT;
             s2 = Side.RIGHT;
         }
-        double[] a = anchor(from, s1, fromOffset);
-        double[] b = anchor(to, s2, toOffset);
+        double[] a = anchor(from, s1, fromOffset, lane);
+        double[] b = anchor(to, s2, toOffset, lane);
         double c1x;
         double c1y;
         double c2x;
@@ -195,12 +236,14 @@ final class ErGeometry {
         return Math.clamp(r.y() + offset, r.y() + ErMetrics.HEADER_HEIGHT / 2, r.maxY() - 4);
     }
 
-    private static double[] anchor(Rect r, Side side, double offset) {
+    private static double[] anchor(Rect r, Side side, double offset, Lane lane) {
+        double y = lane == null ? anchorY(r, offset) : r.centerY() + lane.offset(r.h());
+        double x = lane == null ? r.centerX() : r.centerX() + lane.offset(r.w());
         return switch (side) {
-            case LEFT -> new double[] {r.x(), anchorY(r, offset)};
-            case RIGHT -> new double[] {r.maxX(), anchorY(r, offset)};
-            case TOP -> new double[] {r.centerX(), r.y()};
-            case BOTTOM -> new double[] {r.centerX(), r.maxY()};
+            case LEFT -> new double[] {r.x(), y};
+            case RIGHT -> new double[] {r.maxX(), y};
+            case TOP -> new double[] {x, r.y()};
+            case BOTTOM -> new double[] {x, r.maxY()};
         };
     }
 

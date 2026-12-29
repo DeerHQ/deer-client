@@ -79,6 +79,7 @@ final class CommandPalette {
             @Override
             protected void updateItem(String item, boolean empty) {
                 super.updateItem(item, empty);
+                A11y.name(this, empty ? null : item);
                 if (empty || item == null) {
                     setGraphic(null);
                     return;

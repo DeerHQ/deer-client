@@ -395,8 +395,9 @@ public final class LocalAi implements AutoCloseable {
         long deadline = System.nanoTime() + START_TIMEOUT.toNanos();
         while (System.nanoTime() < deadline) {
             if (!server.isAlive()) {
-                server = null;
-                throw new ExplainedIOException(Explanation.of(AiProblem.ENGINE_STOPPED, exitCode(),
+                int exitCode = server.exitValue();
+                stopQuietly();
+                throw new ExplainedIOException(Explanation.of(AiProblem.ENGINE_STOPPED, exitCode,
                         directory.resolve("llama-server.log")));
             }
             if (healthy(base)) {
@@ -407,14 +408,6 @@ public final class LocalAi implements AutoCloseable {
         }
         stopQuietly();
         throw new ExplainedIOException(Explanation.of(AiProblem.MODEL_TOO_SLOW, START_TIMEOUT.toSeconds()));
-    }
-
-    private int exitCode() {
-        try {
-            return server == null ? -1 : server.exitValue();
-        } catch (IllegalThreadStateException e) {
-            return -1;
-        }
     }
 
     private boolean healthy(String base) {

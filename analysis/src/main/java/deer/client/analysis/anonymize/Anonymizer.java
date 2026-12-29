@@ -1,5 +1,7 @@
 package deer.client.analysis.anonymize;
 
+import deer.client.core.ExplainedArgumentException;
+import deer.client.core.Explanation;
 import java.math.BigDecimal;
 import java.math.BigInteger;
 import java.nio.ByteBuffer;
@@ -50,6 +52,8 @@ public final class Anonymizer implements AutoCloseable {
     private static final int ATTEMPTS = 200;
     private static final long DAY_MS = 86_400_000L;
     private static final List<String> DOMAINS = List.of("example.com", "example.org", "example.net");
+    private static final int MIN_EMAIL_LENGTH = DOMAINS.getFirst().length() + 2;
+    private static final String EMAIL_CHARACTERS = "abcdefghijklmnopqrstuvwxyz0123456789";
     private static final List<String> FIRST_NAMES = List.of("Alba", "Bruno", "Carla", "Dario", "Elena", "Fabio",
             "Gaia", "Ivo", "Lara", "Livio", "Marta", "Nadia", "Oreste", "Paola", "Quinto", "Rita", "Sergio", "Tea",
             "Ugo", "Vera", "Zeno", "Ada", "Bianca", "Cesare", "Delia", "Ennio", "Flora", "Guido", "Ilaria", "Lino",
@@ -72,6 +76,7 @@ public final class Anonymizer implements AutoCloseable {
     private final Map<String, Object> memo = new HashMap<>();
     private final Map<MaskStrategy, Set<String>> produced = new EnumMap<>(MaskStrategy.class);
     private final Map<MaskStrategy, Set<String>> originals = new EnumMap<>(MaskStrategy.class);
+    private final Map<String, Integer> emailLimits = new HashMap<>();
     private boolean closed;
 
     /** Con un segreto nuovo, casuale, che vive solo in questo oggetto. */
@@ -117,6 +122,16 @@ public final class Anonymizer implements AutoCloseable {
         }
     }
 
+    /** Registra il limite di un indirizzo prima di scriverne ogni occorrenza. */
+    void limitEmail(Object value, int maxLength) {
+        if (maxLength > 0 && value != null && !(value instanceof byte[])) {
+            if (maxLength < MIN_EMAIL_LENGTH) {
+                throw new ExplainedArgumentException(Explanation.of(AnonymizeProblem.EMAIL_UNAVAILABLE));
+            }
+            emailLimits.merge(normalize(value), maxLength, Math::min);
+        }
+    }
+
     /**
      * Il valore finto.
      *
@@ -141,9 +156,13 @@ public final class Anonymizer implements AutoCloseable {
             return null;
         }
         MaskStrategy s = effective(strategy, value);
-        Object out = maskOnce(s, value);
+        if (s == MaskStrategy.EMAIL) {
+            limitEmail(value, maxLength);
+            return maskOnce(s, value, emailLimits.getOrDefault(normalize(value), 0));
+        }
+        Object out = maskOnce(s, value, 0);
         if (maxLength > 0 && out instanceof String text && text.length() > maxLength && s != MaskStrategy.TEXT) {
-            out = maskOnce(MaskStrategy.TEXT, value);
+            out = maskOnce(MaskStrategy.TEXT, value, 0);
         }
         return out;
     }
@@ -162,10 +181,13 @@ public final class Anonymizer implements AutoCloseable {
         return s;
     }
 
-    private Object maskOnce(MaskStrategy s, Object value) {
+    private Object maskOnce(MaskStrategy s, Object value, int emailLimit) {
         String key = s.name() + "\u0000" + normalize(value);
         Object known = memo.get(key);
         if (known != null) {
+            if (emailLimit > 0 && ((String) known).length() > emailLimit) {
+                throw new ExplainedArgumentException(Explanation.of(AnonymizeProblem.EMAIL_UNAVAILABLE));
+            }
             return known;
         }
         Set<String> avoid = originals.getOrDefault(s, Set.of());
@@ -173,7 +195,7 @@ public final class Anonymizer implements AutoCloseable {
         String original = normalize(value);
         Object out = null;
         for (int attempt = 0; attempt < ATTEMPTS; attempt++) {
-            Object candidate = generate(s, value, random(key, attempt), attempt);
+            Object candidate = generate(s, value, random(key, attempt), attempt, emailLimit);
             if (candidate == null) {
                 continue;
             }
@@ -184,9 +206,12 @@ public final class Anonymizer implements AutoCloseable {
             out = candidate;
             break;
         }
+        if (out == null && s == MaskStrategy.EMAIL) {
+            throw new ExplainedArgumentException(Explanation.of(AnonymizeProblem.EMAIL_UNAVAILABLE));
+        }
         if (out == null && s != MaskStrategy.TEXT) {
             // Formato troppo stretto per un valore nuovo: si ripiega sul testo, più lungo se serve.
-            out = maskOnce(MaskStrategy.TEXT, value);
+            out = maskOnce(MaskStrategy.TEXT, value, 0);
         } else if (out == null) {
             out = "x" + HexFormat.of().formatHex(bytes(key, ATTEMPTS)).substring(0, 16);
         }
@@ -195,9 +220,9 @@ public final class Anonymizer implements AutoCloseable {
         return out;
     }
 
-    private Object generate(MaskStrategy s, Object value, SplittableRandom r, int attempt) {
+    private Object generate(MaskStrategy s, Object value, SplittableRandom r, int attempt, int emailLimit) {
         return switch (s) {
-            case EMAIL -> email(String.valueOf(value), r, attempt);
+            case EMAIL -> email(r, attempt, emailLimit);
             case FIRST_NAME -> styled(String.valueOf(value), name(FIRST_NAMES, r, attempt));
             case LAST_NAME -> styled(String.valueOf(value), name(LAST_NAMES, r, attempt));
             case FULL_NAME -> fullName(String.valueOf(value), r, attempt);
@@ -212,16 +237,21 @@ public final class Anonymizer implements AutoCloseable {
 
     // ------------------------------------------------------------- strategie
 
-    private static String email(String in, SplittableRandom r, int attempt) {
-        int at = in.lastIndexOf('@');
-        if (at <= 0) {
-            return text(in, r, attempt / 20);
-        }
+    private static String email(SplittableRandom r, int attempt, int maxLength) {
         String first = FIRST_NAMES.get(r.nextInt(FIRST_NAMES.size())).toLowerCase(Locale.ROOT);
         String last = LAST_NAMES.get(r.nextInt(LAST_NAMES.size())).toLowerCase(Locale.ROOT);
         int n = r.nextInt(attempt < 20 ? 100 : 100_000);
-        String domain = DOMAINS.get(r.nextInt(DOMAINS.size()));
-        return first + "." + last + n + "@" + domain;
+        String domain = "@" + DOMAINS.get(r.nextInt(DOMAINS.size()));
+        String local = first + "." + last + n;
+        if (maxLength > 0 && local.length() + domain.length() > maxLength) {
+            int length = maxLength - domain.length();
+            StringBuilder shortLocal = new StringBuilder(length);
+            for (int i = 0; i < length; i++) {
+                shortLocal.append(EMAIL_CHARACTERS.charAt(r.nextInt(EMAIL_CHARACTERS.length())));
+            }
+            local = shortLocal.toString();
+        }
+        return local + domain;
     }
 
     private static String name(List<String> pool, SplittableRandom r, int attempt) {
@@ -498,5 +528,6 @@ public final class Anonymizer implements AutoCloseable {
         memo.clear();
         produced.clear();
         originals.clear();
+        emailLimits.clear();
     }
 }

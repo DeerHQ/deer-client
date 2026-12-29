@@ -3,6 +3,45 @@
 Il formato segue [Keep a Changelog](https://keepachangelog.com/it/1.1.0/);
 le versioni seguono il versionamento semantico.
 
+## [Non rilasciato]
+
+### Corretto
+
+- **Dati al sicuro.** «Salva» non sovrascrive una riga cambiata da altri e chiede prima di procedere. Un
+  export fallito non rovina il file di prima, e il backup chiede prima di sostituire un file che c'è già.
+  Una tabella sostituita da un'altra con lo stesso nome non si modifica per sbaglio.
+- **Griglia.** «Duplica riga» conserva LOB vuoti, documenti JSON, intervalli e tipi. Le colonne con lo
+  stesso nome restano distinte. «Incolla righe» chiede quando i campi o l'intestazione non tornano.
+  «Carica altre righe» funziona con più tipi di chiave e di filtro.
+- **Chiusura e ripristino.** Uscendo si possono salvare le modifiche nelle griglie, anche nei risultati
+  staccati, e per i sorgenti modificati si chiede conferma prima di scartarli. Dopo una
+  chiusura improvvisa tornano anche le ultime modifiche. Due copie aperte sugli stessi dati non si
+  cancellano la sessione.
+- **Editor SQL.** Meno errori segnalati a torto su PostgreSQL, Oracle e SQLite. Completamento e
+  suggerimenti dei JOIN più precisi, più cursori e modalità Vim corretti, errori indicati nel punto giusto.
+- **Script.** MySQL e MariaDB interpretano `DELIMITER` e mostrano tutti i risultati di una `CALL`.
+  `RETURN` termina il lotto di SQL Server. Un `GO` con conteggio si ferma prima di scrivere.
+- **Transazioni.** «Disconnetti» non ferma più la finestra. Una connessione chiusa dal server non resta
+  «aperta», e una risposta persa non fa ripetere una SELECT.
+- **Confronto di schemi e di dati.** Script nell'ordine giusto per le chiavi, avvisi quando un cambio può
+  perdere valori, viste che bloccano un cambio di tipo, date, fusi orari e testi confrontati meglio.
+- **Progettista, DDL e diagramma ER.** Restano ordine delle chiavi, vincoli, indici, commenti e chiavi
+  cicliche. Le relazioni seguono le rinomine.
+- **Lineage e analisi d'impatto.** Seguono filtri, CTE, trigger e indici parziali, senza fermarsi a 400 oggetti.
+- **Import ed export.** I CSV che non sono in UTF-8 si leggono con la codifica scelta. Excel conserva gli
+  zeri iniziali e le date del 1900. L'importazione conta le righe inserite davvero.
+- **Notebook, dashboard e qualità dei dati.** I notebook esportano tutte le righe salvate. Le dashboard
+  tengono tutte le cifre e mostrano i contatori al secondo. «Freschezza» confronta gli
+  istanti anche nelle colonne di testo e nei timestamp Unix.
+- **Pianificatore e riga di comando.** Orari giusti ai cambi d'ora. Un nome ambiguo non fa più eseguire
+  l'attività o la connessione sbagliata: `--type` sceglie fra salvate e composte.
+- **Redis, MongoDB e ClickHouse.** I nomi e i valori binari di Redis restano distinti, le tuple e gli array
+  di ClickHouse si leggono e si ricaricano, MongoDB dice quando un export va oltre il limite.
+- **Assistente AI.** Dice quando una risposta è interrotta, mostra lo schema prima di inviarlo e non
+  aspetta all'infinito un servizio fermo.
+- **Simulazione e dati di prova.** Rispettano vincoli unici, lunghezze e limiti dei numeri.
+- **Interfaccia.** Le scorciatoie già usate o riservate vengono segnalate. Su Linux si vedono le emoji.
+
 ## [0.1.1] - 2026-12-28
 
 ### Corretto

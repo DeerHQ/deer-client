@@ -2,10 +2,12 @@ package deer.client.app.grid;
 
 import deer.client.engine.ValueFormatter;
 import java.math.BigDecimal;
+import java.nio.ByteBuffer;
 import java.sql.Types;
 import java.util.Comparator;
 import java.util.HexFormat;
 import java.util.Locale;
+import java.util.Objects;
 
 /**
  * Confronti e conversioni dei valori della griglia, condivisi da filtri,
@@ -38,10 +40,15 @@ public final class GridValues {
         return text(a).compareToIgnoreCase(text(b));
     }
 
-    /** Vero se i due valori sono uguali: numerici se lo sono entrambi, altrimenti come testo esatto. */
+    /** Uguaglianza numerica, binaria per lunghezza e byte letti, o testuale esatta. */
     public static boolean same(Object a, Object b) {
         if (a == null || b == null) {
             return a == b;
+        }
+        BinaryIdentity left = binaryIdentity(a);
+        BinaryIdentity right = binaryIdentity(b);
+        if (left != null || right != null) {
+            return Objects.equals(left, right);
         }
         BigDecimal x = number(a);
         BigDecimal y = number(b);
@@ -49,6 +56,17 @@ public final class GridValues {
             return x.compareTo(y) == 0;
         }
         return text(a).equals(text(b));
+    }
+
+    /** La lunghezza e tutti i byte letti, anche oltre l'anteprima mostrata. */
+    record BinaryIdentity(long length, ByteBuffer bytes) {}
+
+    static BinaryIdentity binaryIdentity(Object value) {
+        return switch (value) {
+            case byte[] bytes -> new BinaryIdentity(bytes.length, ByteBuffer.wrap(bytes));
+            case ValueFormatter.Binary b -> new BinaryIdentity(b.length(), ByteBuffer.wrap(b.head()));
+            case null, default -> null;
+        };
     }
 
     /** Il numero rappresentato dal valore, o {@code null} se non è un numero finito. */

@@ -290,6 +290,24 @@ class TransazioniSmartTest {
     }
 
     @Test
+    void dopoLeQueryDAvvioLeScrittureSeguonoLAutoCommitDelProfilo(@TempDir Path dir) throws Exception {
+        var factory = factory(dir);
+        for (boolean autoCommit : List.of(false, true)) {
+            Path database = dir.resolve(autoCommit ? "automatico" : "manuale");
+            var options = ConnectionOptions.DEFAULTS.withStartup(
+                    List.of("SET AUTOCOMMIT " + (autoCommit ? "FALSE" : "TRUE")), "", "");
+            try (var s = factory.open(h2(database, autoCommit, options), null);
+                    var other = factory.open(h2(database, true, ConnectionOptions.DEFAULTS), null)) {
+                s.execute("CREATE TABLE t (id INT)", ExecutionOptions.DEFAULT).join();
+                s.execute("INSERT INTO t VALUES (1)", ExecutionOptions.DEFAULT).join();
+                assertEquals(autoCommit, s.isAutoCommit());
+                assertEquals(!autoCommit, s.transactionPending());
+                assertEquals(autoCommit ? 1 : 0, count(other, "SELECT COUNT(*) FROM t"));
+            }
+        }
+    }
+
+    @Test
     void unaQueryDAvvioSbagliataDiceQualeEChiudeLaConnessione(@TempDir Path dir) throws Exception {
         var options = ConnectionOptions.DEFAULTS.withStartup(List.of("SELEC sbagliata"), "", "");
         var e = catchIt(() -> factory(dir).open(sqlite(dir.resolve("b.db"), true, options), null));

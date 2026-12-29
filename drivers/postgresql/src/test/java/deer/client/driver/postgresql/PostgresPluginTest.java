@@ -86,6 +86,34 @@ class PostgresPluginTest {
     }
 
     @Test
+    void laRiduzioneDellaScalaNumericaAvvertePrimaDellaConversione() {
+        var plugin = new PostgresPlugin();
+        var table = new MetaNode(MetaKind.TABLE, "tariffe", null, "c6_dst", null, null, "", false);
+        var before = new ColumnDef("prezzo", "numeric", Types.NUMERIC, 10, 4, true, null, false, "", 2);
+        var after = new ColumnDef("prezzo", "numeric(10,2)", Types.OTHER, 0, 0, true, null, false, "", 2);
+        var negative = new ColumnDef("prezzo", "numeric", Types.NUMERIC, 10, 2046, true, null, false, "", 2);
+        String warning = "-- Ridurre la scala di «prezzo» può arrotondare i valori esistenti.\n";
+        String alter = "ALTER TABLE \"c6_dst\".\"tariffe\" ALTER COLUMN \"prezzo\" TYPE ";
+        assertEquals(warning + alter + "numeric(10,2) USING \"prezzo\"::numeric(10,2);",
+                plugin.alterColumnSql(table, before, after));
+        assertEquals(alter + "numeric(10,4) USING \"prezzo\"::numeric(10,4);",
+                plugin.alterColumnSql(table, after, before));
+        assertEquals(warning + alter + "numeric(10,-2) USING \"prezzo\"::numeric(10,-2);",
+                plugin.alterColumnSql(table, after, negative));
+    }
+
+    @Test
+    void ilCambioDiLunghezzaDeiBitLasciaAlServerIlControllo() {
+        var plugin = new PostgresPlugin();
+        var table = new MetaNode(MetaKind.TABLE, "eventi", null, "public", null, null, "", false);
+        for (String type : List.of("bit", "bit(3)", "varbit(3)")) {
+            var column = new ColumnDef("codice", type, Types.OTHER, 0, 0, true, null, false, "", 1);
+            assertEquals("ALTER TABLE \"public\".\"eventi\" ALTER COLUMN \"codice\" TYPE " + type
+                    + " USING \"codice\"::varbit;", plugin.alterColumnTypeSql(table, column));
+        }
+    }
+
+    @Test
     void ilTempoDAperturaArrivaAlDriverInSecondi() {
         assertEquals(Map.of("connectTimeout", "7", "loginTimeout", "7"),
                 new PostgresPlugin().connectTimeoutProperties(7));

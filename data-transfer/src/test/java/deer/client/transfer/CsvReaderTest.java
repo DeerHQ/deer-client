@@ -3,6 +3,7 @@ package deer.client.transfer;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
@@ -107,6 +108,36 @@ class CsvReaderTest {
             assertEquals('\t', r.delimiter());
             assertEquals(List.of("è", "à"), r.next());
         }
+    }
+
+    /** Il primo carattere non ASCII è oltre il campione: prima diventava «\ufffd» senza un avviso. */
+    @Test
+    void unFileWindows1252NonSiLeggeComeUtf8MaNellaSuaCodifica(@TempDir Path dir) throws Exception {
+        Path file = dir.resolve("prezzi.csv");
+        String text = "id;testo\r\n" + "1;Roma\r\n".repeat(20_000) + "21;Caffè €\r\n";
+        Files.write(file, text.getBytes("windows-1252"));
+
+        List<CsvEncoding> choices = CsvEncoding.choices(file);
+        assertEquals("windows-1252", choices.getFirst().charset().name());
+        assertEquals("21;Caffè €", choices.getFirst().sample());
+        try (CsvReader r = CsvReader.open(file, choices.getFirst().charset(), null)) {
+            assertEquals(List.of("21", "Caffè €"), readAll(r).getLast());
+        }
+        try (CsvReader r = CsvReader.open(file, StandardCharsets.UTF_8, null)) {
+            assertTrue(assertThrows(IOException.class, () -> readAll(r)).getMessage().contains("UTF-8"));
+        }
+    }
+
+    /** Un byte che la codifica scelta non ha la esclude: in windows-1252 0x81 non è un carattere. */
+    @Test
+    void siPropongonoSoloLeCodificheCheLeggonoTuttoIlFile(@TempDir Path dir) throws Exception {
+        Path dos = Files.write(dir.resolve("dos.csv"), "a;b\n1;Müller\n".getBytes("IBM850"));
+        List<String> names = CsvEncoding.choices(dos).stream().map(e -> e.charset().name()).toList();
+        assertTrue(names.contains("IBM850") && !names.contains("windows-1252"), names.toString());
+
+        assertEquals(List.of(), CsvEncoding.choices(Files.writeString(dir.resolve("utf8.csv"), "a\nCaffè €\n")));
+        assertEquals(List.of(), CsvEncoding.choices(Files.write(dir.resolve("utf16.csv"),
+                "\ufeffa\nCaffè\n".getBytes(StandardCharsets.UTF_16LE))));
     }
 
     @Test

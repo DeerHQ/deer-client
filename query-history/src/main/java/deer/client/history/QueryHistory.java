@@ -13,6 +13,7 @@ import java.sql.Statement;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.regex.Pattern;
 
 /**
  * La cronologia delle query eseguite, in {@code history.db}. Conserva il
@@ -325,23 +326,59 @@ public final class QueryHistory implements AutoCloseable {
      * averne milioni, e un elenco ne mostra l'inizio. Il testo intero lo dà {@link #sql(long)}.
      */
     public synchronized List<Entry> recent(int limit, String filter, int maxSql) throws SQLException {
-        String like = "%" + (filter == null ? "" : filter.replace("\\", "\\\\").replace("%", "\\%")
-                .replace("_", "\\_")) + "%";
-        try (PreparedStatement ps = connection.prepareStatement("SELECT id, executed_at, connection_id, "
-                + "connection_name, substr(sql, 1, ?), duration_ms, success, message FROM history "
-                + "WHERE sql LIKE ? ESCAPE '\\' ORDER BY executed_at DESC, id DESC LIMIT ?")) {
+        String wanted = filter == null ? "" : filter;
+        if (wanted.codePoints().anyMatch(c -> c >= 128)) {
+            return recentUnicode(limit, wanted, maxSql);
+        }
+        try (PreparedStatement ps = connection.prepareStatement(recentSql("substr(sql, 1, ?)") + " LIMIT ?")) {
             ps.setInt(1, maxSql);
-            ps.setString(2, like);
+            ps.setString(2, "%" + likeLiteral(wanted) + "%");
             ps.setInt(3, limit);
             List<Entry> out = new ArrayList<>();
             try (ResultSet rs = ps.executeQuery()) {
                 while (rs.next()) {
-                    out.add(new Entry(rs.getLong(1), Instant.ofEpochMilli(rs.getLong(2)), rs.getString(3),
-                            rs.getString(4), rs.getString(5), rs.getLong(6), rs.getInt(7) == 1, rs.getString(8)));
+                    out.add(entry(rs, rs.getString(5)));
                 }
             }
             return out;
         }
+    }
+
+    /**
+     * Il {@code LIKE} di SQLite ignora le maiuscole solo nelle lettere ASCII: qui trova i testi che
+     * possono andare bene, con un carattere qualunque al posto di ogni altra lettera, e il confronto lo fa Java.
+     */
+    private List<Entry> recentUnicode(int limit, String filter, int maxSql) throws SQLException {
+        StringBuilder like = new StringBuilder("%");
+        filter.codePoints().forEach(c -> like.append(c < 128 ? likeLiteral(Character.toString(c)) : "_"));
+        Pattern same = Pattern.compile(filter, Pattern.LITERAL | Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE);
+        try (PreparedStatement ps = connection.prepareStatement(recentSql("sql"))) {
+            ps.setString(1, like.append('%').toString());
+            List<Entry> out = new ArrayList<>();
+            try (ResultSet rs = ps.executeQuery()) {
+                while (out.size() < limit && rs.next()) {
+                    String sql = rs.getString(5);
+                    if (same.matcher(sql).find()) {
+                        out.add(entry(rs, sql.substring(0, Math.min(sql.length(), maxSql))));
+                    }
+                }
+            }
+            return out;
+        }
+    }
+
+    private static String recentSql(String text) {
+        return "SELECT id, executed_at, connection_id, connection_name, " + text + ", duration_ms, success, message "
+                + "FROM history WHERE sql LIKE ? ESCAPE '\\' ORDER BY executed_at DESC, id DESC";
+    }
+
+    private static String likeLiteral(String text) {
+        return text.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_");
+    }
+
+    private static Entry entry(ResultSet rs, String sql) throws SQLException {
+        return new Entry(rs.getLong(1), Instant.ofEpochMilli(rs.getLong(2)), rs.getString(3), rs.getString(4), sql,
+                rs.getLong(6), rs.getInt(7) == 1, rs.getString(8));
     }
 
     /** Il testo intero di una voce, vuoto se non c'è più. */

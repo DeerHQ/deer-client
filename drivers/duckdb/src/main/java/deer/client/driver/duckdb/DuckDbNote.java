@@ -10,6 +10,8 @@ enum DuckDbNote implements Explanation.Code {
     ADD_FOREIGN_KEY("aggiungere la chiave esterna ({0}) verso «{1}»"),
     DROP_FOREIGN_KEY("togliere la chiave esterna ({0}) verso «{1}»"),
     DROP_PRIMARY_KEY("togliere la chiave primaria"),
+    TEXT_LENGTH_IGNORED("DuckDB tratta «{0}».«{1}» come testo senza limite di lunghezza. "
+            + "Il limite di {2} caratteri resta nel modello."),
     MACRO_DEFAULTS("Non riesco a leggere i valori predefiniti dei parametri di «{0}».\n"
             + "Senza, salvare questo testo cambierebbe la macro: non lo scrivo.");
 

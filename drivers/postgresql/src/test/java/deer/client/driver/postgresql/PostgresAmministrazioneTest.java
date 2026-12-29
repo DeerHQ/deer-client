@@ -176,6 +176,18 @@ class PostgresAmministrazioneTest {
         assertEquals(List.of("b"), redundant(index("a", true, "attivo", "zona"), index("b", true, "attivo", "zona")));
     }
 
+    /** Un indice unico e quello del vincolo hanno le stesse colonne: li distingue solo il catalogo. */
+    @Test
+    void lIndiceDiUnVincoloResta() {
+        IndexDetail plain = new IndexDetail("postgresql", "", "", "");
+        IndexDef key = new IndexDef("t_pkey", true, List.of("id"), plain, true);
+        assertEquals(List.of("a"), redundant(index("a", true, "", "id"), key));
+        assertEquals(List.of("a"), redundant(key, index("a", true, "", "id")));
+        assertEquals(List.of(), redundant(key, new IndexDef("t_key", true, List.of("id"), plain, true)));
+        assertEquals(List.of(), redundant(index("a", true, "", "id"),
+                new IndexDef("t_fk", false, List.of("id"), plain, true)), "l'indice unico impone di più");
+    }
+
     @Test
     void unIndiceMaiUsatoNonSiToglieDueVolteNeAlPostoDiUnAltro() {
         MetaNode t = new MetaNode(MetaKind.TABLE, "t", null, "public", null, null, "", false);

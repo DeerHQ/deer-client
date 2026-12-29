@@ -56,6 +56,23 @@ class DuckDbTipiTest {
         return new MetaNode(MetaKind.TABLE, "t", null, "main", null, null, "", false);
     }
 
+    @Test
+    void le_etichette_enum_con_emoji_si_leggono_intere_e_si_possono_duplicare() throws Exception {
+        try (DatabaseSession s = open()) {
+            run(s, "CREATE TABLE t (id INTEGER PRIMARY KEY, v ENUM('blu', 'è', '😀', 'è😀', 'ð', '😁'))");
+            run(s, "INSERT INTO t VALUES (1, 'blu'), (2, 'è'), (3, '😀'), (4, 'è😀'), (5, 'ð'), (6, '😁'), (7, NULL)");
+            var rows = run(s, "SELECT v, CAST(v AS VARCHAR) FROM t ORDER BY id");
+            assertEquals(List.of("blu", "è", "😀", "è😀", "ð", "😁"),
+                    rows.subList(0, 6).stream().map(List::getFirst).toList());
+            assertEquals(rows.stream().map(row -> row.get(1)).toList(), rows.stream().map(List::getFirst).toList());
+
+            var editor = new DataEditor(new DuckDbPlugin(), table(s));
+            s.apply(editor.statements(List.of(new RowChange.Insert(Map.of("id", 8, "v", rows.get(3).getFirst())))),
+                    YES).join();
+            assertEquals("è😀", run(s, "SELECT CAST(v AS VARCHAR) FROM t WHERE id = 8").getFirst().getFirst());
+        }
+    }
+
     @ParameterizedTest
     @CsvSource(delimiter = '|', quoteCharacter = '`', value = {
         "JSON | '{\"a\":  1, \"b\": [\"x\", null]}'",

@@ -71,7 +71,7 @@ class SqlCompleterJoinTest {
     @Test
     void dopoJoinProponeAncheLeTabelleCheLaPuntano() {
         List<String> joins = joins(at("select * from clienti c join |"));
-        assertEquals(List.of("ordini o ON o.cliente_id = c.id"), joins);
+        assertEquals(List.of("ordini o ON c.id = o.cliente_id"), joins);
     }
 
     @Test
@@ -148,7 +148,7 @@ class SqlCompleterJoinTest {
                     lotti, new ForeignKeyRef(List.of("prodotto"), refSchema, "prodotti", List.of("id")));
             assertEquals(List.of("magazzino.prodotti p ON p.id = l.prodotto"),
                     joins(in(catalog, "select * from magazzino.lotti l join |")));
-            assertEquals(List.of("magazzino.lotti l ON l.prodotto = p.id"),
+            assertEquals(List.of("magazzino.lotti l ON p.id = l.prodotto"),
                     joins(in(catalog, "select * from magazzino.prodotti p join |")));
             assertEquals(List.of(), joins(in(catalog, "select * from prodotti p join |")));
         }

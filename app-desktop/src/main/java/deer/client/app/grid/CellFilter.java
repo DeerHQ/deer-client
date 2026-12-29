@@ -17,8 +17,10 @@ import java.util.function.UnaryOperator;
  * @param operator l'operatore
  * @param values i valori: uno per gli operatori di confronto, nessuno per
  *     {@code IS NULL} e {@code IS NOT NULL}, uno o più per {@code IN}
+ * @param likeColumn l'espressione SQL del motore per cercare il testo, o {@code null} per usare la colonna
  */
-public record CellFilter(String column, int columnIndex, int jdbcType, Operator operator, List<Object> values) {
+public record CellFilter(String column, int columnIndex, int jdbcType, Operator operator, List<Object> values,
+        String likeColumn) {
 
     /** Gli operatori del filtro. */
     public enum Operator {
@@ -78,6 +80,10 @@ public record CellFilter(String column, int columnIndex, int jdbcType, Operator 
         values = Collections.unmodifiableList(new ArrayList<>(values == null ? List.of() : values));
     }
 
+    public CellFilter(String column, int columnIndex, int jdbcType, Operator operator, List<Object> values) {
+        this(column, columnIndex, jdbcType, operator, values, null);
+    }
+
     /**
      * La condizione SQL, con l'identificatore quotato da {@code quoter} e i
      * valori come letterali sicuri ({@link SqlLiterals}).
@@ -108,7 +114,8 @@ public record CellFilter(String column, int columnIndex, int jdbcType, Operator 
                 }
                 yield col + " " + operator.sql() + " " + SqlLiterals.literal(first, jdbcType, dialect);
             }
-            case CONTAINS -> like(col, first == null ? "" : GridValues.text(first), dialect);
+            case CONTAINS -> like(likeColumn == null ? col : likeColumn, first == null ? "" : GridValues.text(first),
+                    dialect);
             case IN -> in(col, dialect);
         };
     }
