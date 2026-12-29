@@ -3,6 +3,15 @@
 Il formato segue [Keep a Changelog](https://keepachangelog.com/it/1.1.0/);
 le versioni seguono il versionamento semantico.
 
+## [Non rilasciato]
+
+### Corretto
+
+- **Il codice SQL si vede a colori.** I colori c'erano ma una regola di stile li copriva. Ora si vedono
+  nell'editor, nelle celle dei notebook, nei sorgenti, nel DDL e nelle anteprime a colori, nel tema chiaro e in
+  quello scuro. Hanno un colore loro anche i tipi di dato, le funzioni e i valori fissi come `NULL`, e il corpo
+  `$$ … $$` di una funzione PostgreSQL si colora come codice.
+
 ## [0.1.2] - 2026-12-29
 
 ### Corretto
