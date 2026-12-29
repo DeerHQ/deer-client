@@ -2,7 +2,7 @@ Preview of **Deer Client**, a desktop client for the databases you work with. Ja
 
 ## What changed in 0.1.2
 
-This version is all about fixes, several hundred of them. If you use 0.1.0 or 0.1.1, please update.
+This version is all about fixes. If you use 0.1.0 or 0.1.1, please update.
 
 - **Safer saves.** Before saving, the grid rereads the rows and asks if someone else changed them. A failed export no longer damages the previous file, and a backup asks before replacing one.
 - **Data grid.** Duplicated rows keep empty LOBs, JSON and intervals. Columns with the same name stay separate. "Load more rows" works with more kinds of keys and filters.

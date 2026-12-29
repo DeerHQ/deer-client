@@ -27,7 +27,7 @@ It keeps you in control. You can review the SQL of your changes before saving th
 > **Deer Client is an MVP, not a finished product.** We are sharing it early so that people can help us test it. Expect bugs and missing pieces, and use it on test databases, not in production. See the [known issues](#known-issues), and [tell us what you find](https://github.com/DeerHQ/deer-client/issues).
 
 > [!NOTE]
-> The current preview, 0.1.1, is ready to [download](#download). Version 0.1.0 was verified by hand on macOS (Apple silicon) and Windows x64. The 0.1.1 packages have been installed or opened automatically on each system, not used by hand yet.
+> The current preview, 0.1.2, is ready to [download](#download). Version 0.1.0 was verified by hand on macOS (Apple silicon) and Windows x64. The 0.1.2 packages have been installed or opened automatically on each system, not used by hand yet.
 
 ## What you can do
 
@@ -104,16 +104,16 @@ What each one supports, and what has not been tested, is in [PLATFORM-COMPATIBIL
 
 ## Download
 
-Java is included: there is nothing else to install. All the files are on the [0.1.1 release page](https://github.com/DeerHQ/deer-client/releases/tag/v0.1.1).
+Java is included: there is nothing else to install. All the files are on the [0.1.2 release page](https://github.com/DeerHQ/deer-client/releases/tag/v0.1.2).
 
 | System | Installer | Portable |
 | --- | --- | --- |
-| **macOS**, Apple silicon | [`.dmg`](https://github.com/DeerHQ/deer-client/releases/download/v0.1.1/deer-client-0.1.1-macos-arm64.dmg) | [`.zip`](https://github.com/DeerHQ/deer-client/releases/download/v0.1.1/deer-client-0.1.1-macos-arm64-portable.zip) |
-| **macOS**, Intel | [`.dmg`](https://github.com/DeerHQ/deer-client/releases/download/v0.1.1/deer-client-0.1.1-macos-x64.dmg) | [`.zip`](https://github.com/DeerHQ/deer-client/releases/download/v0.1.1/deer-client-0.1.1-macos-x64-portable.zip) |
-| **Windows** x64 | [`.msi`](https://github.com/DeerHQ/deer-client/releases/download/v0.1.1/deer-client-0.1.1-windows-x64.msi) | [`.zip`](https://github.com/DeerHQ/deer-client/releases/download/v0.1.1/deer-client-0.1.1-windows-x64-portable.zip) |
-| **Linux** x64 | [`.deb`](https://github.com/DeerHQ/deer-client/releases/download/v0.1.1/deer-client-0.1.1-linux-x64.deb) or [`.rpm`](https://github.com/DeerHQ/deer-client/releases/download/v0.1.1/deer-client-0.1.1-linux-x64.rpm) | [`.zip`](https://github.com/DeerHQ/deer-client/releases/download/v0.1.1/deer-client-0.1.1-linux-x64-portable.zip) |
+| **macOS**, Apple silicon | [`.dmg`](https://github.com/DeerHQ/deer-client/releases/download/v0.1.2/deer-client-0.1.2-macos-arm64.dmg) | [`.zip`](https://github.com/DeerHQ/deer-client/releases/download/v0.1.2/deer-client-0.1.2-macos-arm64-portable.zip) |
+| **macOS**, Intel | [`.dmg`](https://github.com/DeerHQ/deer-client/releases/download/v0.1.2/deer-client-0.1.2-macos-x64.dmg) | [`.zip`](https://github.com/DeerHQ/deer-client/releases/download/v0.1.2/deer-client-0.1.2-macos-x64-portable.zip) |
+| **Windows** x64 | [`.msi`](https://github.com/DeerHQ/deer-client/releases/download/v0.1.2/deer-client-0.1.2-windows-x64.msi) | [`.zip`](https://github.com/DeerHQ/deer-client/releases/download/v0.1.2/deer-client-0.1.2-windows-x64-portable.zip) |
+| **Linux** x64 | [`.deb`](https://github.com/DeerHQ/deer-client/releases/download/v0.1.2/deer-client-0.1.2-linux-x64.deb) or [`.rpm`](https://github.com/DeerHQ/deer-client/releases/download/v0.1.2/deer-client-0.1.2-linux-x64.rpm) | [`.zip`](https://github.com/DeerHQ/deer-client/releases/download/v0.1.2/deer-client-0.1.2-linux-x64-portable.zip) |
 
-The packages are not signed yet, so macOS and Windows may warn you or block the app the first time. Check your file against [`SHA256SUMS`](https://github.com/DeerHQ/deer-client/releases/download/v0.1.1/SHA256SUMS), then allow it: on macOS in System Settings › Privacy & Security. Linux needs GTK 3, and the `.deb` targets Ubuntu 24.04 or later.
+The packages are not signed yet, so macOS and Windows may warn you or block the app the first time. Check your file against [`SHA256SUMS`](https://github.com/DeerHQ/deer-client/releases/download/v0.1.2/SHA256SUMS), then allow it: on macOS in System Settings › Privacy & Security. Linux needs GTK 3, and the `.deb` targets Ubuntu 24.04 or later.
 
 To look around without a database of your own, choose **Try the sample database** on the start page.
 
@@ -153,7 +153,7 @@ Issues and pull requests are welcome. [CONTRIBUTING.md](CONTRIBUTING.md) explain
 ## Known issues
 
 - **Version 0.1.0 only: blank lines end a statement.** In `DELETE FROM orders`, a blank line, then `WHERE id = 1`, version 0.1.0 sees two statements, and the first one has no `WHERE`. This is fixed in 0.1.1: if you still use 0.1.0, please update.
-- **MySQL and MariaDB triggers and procedures that contain `END IF`** are cut at that point, so in 0.1.1 they cannot be created from the editor. From the next version a `DELIMITER //` line before them solves it.
+- **MySQL and MariaDB triggers and procedures that contain `END IF`** are cut at that point. Put a `DELIMITER //` line before them, as in the `mysql` client: from 0.1.2 the editor understands it.
 
 Found something else? [Open an issue](https://github.com/DeerHQ/deer-client/issues) with your system, your database and the steps to repeat it. Leave out passwords and real data. For a security problem, follow [SECURITY.md](SECURITY.md) instead.
 
