@@ -3,7 +3,7 @@
 Il formato segue [Keep a Changelog](https://keepachangelog.com/it/1.1.0/);
 le versioni seguono il versionamento semantico.
 
-## [Non rilasciato]
+## [0.1.2] - 2026-12-29
 
 ### Corretto
 

@@ -1,9 +1,18 @@
 Preview of **Deer Client**, a desktop client for the databases you work with. Java is included: there is nothing else to install.
 
-## What changed in 0.1.1
+## What changed in 0.1.2
 
-- **A blank line inside a statement no longer splits it.** `DELETE FROM orders`, a blank line, then `WHERE id = 1` is now one statement. In 0.1.0 it was two, and the first one had no `WHERE`: if you use 0.1.0, please update.
-- Two statements separated by a blank line are still two, even without a semicolon.
+This version is all about fixes, several hundred of them. If you use 0.1.0 or 0.1.1, please update.
+
+- **Safer saves.** Before saving, the grid rereads the rows and asks if someone else changed them. A failed export no longer damages the previous file, and a backup asks before replacing one.
+- **Data grid.** Duplicated rows keep empty LOBs, JSON and intervals. Columns with the same name stay separate. "Load more rows" works with more kinds of keys and filters.
+- **SQL editor and scripts.** Fewer false errors on PostgreSQL, Oracle and SQLite, and more precise completion. MySQL and MariaDB scripts understand `DELIMITER`, and a `CALL` shows all its results.
+- **Closing and restoring.** On exit you can save changes left in the grids. After a crash, your latest edits come back too.
+- **Schema and data comparison, ER diagrams, lineage.** Scripts create keys in the right order and warn before a change that can lose data.
+- **Import, export and scheduling.** CSV files that are not UTF-8 open with the encoding you choose. Schedules stay correct when the clocks change.
+- **Linux.** Emoji are now displayed.
+
+The full list, in Italian, is in the [changelog](https://github.com/DeerHQ/deer-client/blob/main/CHANGELOG.md).
 
 > [!IMPORTANT]
 > **This is an MVP, not a finished product.** We are sharing it early so that people can help us test it. Expect bugs, use it on test databases, not in production, and [tell us what you find](https://github.com/DeerHQ/deer-client/issues).
