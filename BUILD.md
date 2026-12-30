@@ -111,7 +111,7 @@ Linux: come si compilano è scritto in testa a ciascun file.
 | `WindowsCredentialStoreTest` | solo su Windows |
 | `SecretServiceCredentialStoreTest` (parte con il servizio vero) | con `DEER_CLIENT_TEST_SECRET_SERVICE=1` su Linux, dentro una sessione D-Bus con un portachiavi sbloccato |
 | `PostgresIntegrationTest`, `PostgresConsigliereIntegrationTest` | con `DEER_CLIENT_TEST_PG` e `DEER_CLIENT_TEST_PG_PASSWORD`, da `serviceTest`; la prova ipotetica dell'indice vuole l'estensione `hypopg`, altrimenti si salta |
-| `OracleIntegrationTest` | con `DEER_CLIENT_TEST_ORA` (`oracle://utente@host:porta/servizio`), `DEER_CLIENT_TEST_ORA_PASSWORD` e, per il SID, `DEER_CLIENT_TEST_ORA_SID`; scarica `ojdbc17` da Maven Central |
+| `OracleIntegrationTest`, `OracleConsigliereIntegrationTest` | con `DEER_CLIENT_TEST_ORA` (`oracle://utente@host:porta/servizio`), `DEER_CLIENT_TEST_ORA_PASSWORD` e, per il SID, `DEER_CLIENT_TEST_ORA_SID`; scarica `ojdbc17` da Maven Central |
 | I test di `drivers/live-tests` | su un motore vero in un container |
 
 Queste variabili sono input dei task di test: cambiarle rilancia i test invece

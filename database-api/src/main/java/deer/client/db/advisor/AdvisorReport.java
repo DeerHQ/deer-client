@@ -1,16 +1,10 @@
 package deer.client.db.advisor;
 
-import deer.client.db.ColumnDef;
 import deer.client.db.DatabasePlugin;
-import deer.client.db.MetaKind;
-import deer.client.db.MetaNode;
-import deer.client.db.TableInfo;
 import java.sql.Connection;
 import java.sql.SQLException;
 import java.util.ArrayList;
-import java.util.HashMap;
 import java.util.List;
-import java.util.Map;
 import java.util.Optional;
 
 /**
@@ -65,25 +59,12 @@ public record AdvisorReport(String sql, PlanStep plan, List<Finding> findings, S
             throws SQLException {
         QueryPlans plans = plugin.admin().queryPlans().orElseThrow(() -> new UnsupportedOperationException(
                 "Il consigliere non legge i piani di " + plugin.displayName() + "."));
-        PlanStep plan = plans.plan(connection, sql, measure);
-        Map<String, TableFacts> facts = new HashMap<>();
-        for (PlanStep scan : QueryAdvisor.tables(plan)) {
-            MetaNode node = new MetaNode(MetaKind.TABLE, scan.table(), null,
-                    scan.schema().isEmpty() ? null : scan.schema(), null, null, "", false);
-            try {
-                TableInfo info = plugin.tableInfo(connection, node);
-                facts.put(QueryAdvisor.key(scan.schema(), scan.table()), new TableFacts(node,
-                        plans.tableRows(connection, node).orElse(-1),
-                        info.columns().stream().map(ColumnDef::name).toList(), info.indexes()));
-            } catch (SQLException e) {
-                // Una tabella che non si legge (permessi, tabella temporanea di un'altra sessione) resta sconosciuta.
-                continue;
-            }
-        }
+        QueryFacts read = QueryFacts.read(connection, plugin, sql, measure);
+        PlanStep plan = read.plan();
         List<Finding> findings = new ArrayList<>();
         String problem = "";
         boolean tryHypothetical = true;
-        for (QueryAdvice a : QueryAdvisor.analyze(plugin, plan, facts, plans)) {
+        for (QueryAdvice a : QueryAdvisor.analyze(plugin, plan, read.tables(), plans)) {
             Optional<HypotheticalPlan> trial = Optional.empty();
             if (a.createsIndex() && tryHypothetical) {
                 try {

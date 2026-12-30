@@ -90,14 +90,14 @@ public final class PlanCompareWindow {
      * @param sql l'istruzione
      * @param nodes le radici del piano
      */
-    record PinnedPlan(String sql, List<PlanTree.Node> nodes) {
-        PinnedPlan {
+    public record PinnedPlan(String sql, List<PlanTree.Node> nodes) {
+        public PinnedPlan {
             nodes = List.copyOf(nodes);
         }
     }
 
     /** Apre la finestra del confronto. */
-    static PlanCompareWindow show(PinnedPlan pinned, PinnedPlan current) {
+    public static PlanCompareWindow show(PinnedPlan pinned, PinnedPlan current) {
         PlanCompareWindow w = new PlanCompareWindow(pinned, current);
         w.stage.show();
         return w;

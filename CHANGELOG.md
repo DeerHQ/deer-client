@@ -10,6 +10,21 @@ le versioni seguono il versionamento semantico.
 - **SQL Server.** Prima di un `UPDATE`, un `DELETE` o un `MERGE` l'editor legge dal piano stimato quante
   righe toccherà e, oltre la soglia di Preferenze › Esecuzione, chiede conferma, come già su PostgreSQL,
   MySQL e MariaDB.
+- **Oracle.** «Consigli per questa query» legge anche i piani di Oracle: dice quale tabella grande viene letta
+  per intero, quale join ripassa le stesse righe e quale indice aiuterebbe, senza eseguire la query. Si apre
+  anche da «Query lente».
+- **Ottimizza con l'AI.** L'assistente spiega perché una query è lenta e propone versioni più veloci o indici,
+  partendo dal piano, dagli indici e dal numero di righe delle tabelle (piano su PostgreSQL e Oracle). Prima
+  di inviare si vede il testo esatto, e nessuna proposta si esegue da sola.
+  Il database controlla ogni proposta senza eseguirla: si vedono costo stimato, colonne diverse ed errori
+  accanto alla query originale.
+- **Tempi delle proposte.** «Prova i tempi…» esegue, dopo una conferma, la query originale e le versioni scelte: più
+  giri a turno, tempo mediano, righe e confronto dei risultati. Una versione che restituisce altro è segnata come
+  non equivalente.
+- **Query lente.** «Analizza tutte» legge i piani delle query dell'elenco, senza eseguirle, e propone una volta sola
+  l'indice che ne aiuta più d'una. Il risultato si esporta.
+- **Effetto di un indice.** Prima di creare un indice proposto si vede che cosa farebbe alle query lente: su
+  PostgreSQL con `hypopg` il costo prima e dopo, altrove le query che può aiutare. L'indice non si crea mai.
 
 ## [0.1.2] - 2026-12-29
 

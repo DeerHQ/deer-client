@@ -10,6 +10,7 @@ import deer.client.core.ConnectionProfile;
 import deer.client.db.DatabasePlugin;
 import deer.client.db.admin.SlowQueries;
 import deer.client.engine.MetadataService;
+import deer.client.engine.SlowQueryAnalysis;
 import deer.client.engine.TextRows;
 import java.util.Comparator;
 import java.util.List;
@@ -42,6 +43,7 @@ public final class SlowQueriesPane extends VBox {
     private final DatabasePlugin plugin;
     private final Consumer<String> openInEditor;
     private final TableView<List<String>> table = A11y.name(new TableView<>(), I18n.t("admin.slow.title"));
+    private final Button analyzeAll = new Button(I18n.t("admin.analysis.button"));
     private final Label status = new Label();
     private final Label help = new Label();
     private CompletableFuture<TextRows> last = CompletableFuture.completedFuture(new TextRows(List.of(), List.of()));
@@ -65,6 +67,8 @@ public final class SlowQueriesPane extends VBox {
         // Le query delle statistiche hanno i segnaposto al posto dei valori: il consigliere le spiega lo stesso.
         advise.setDisable(plugin.admin().queryPlans().isEmpty());
         advise.setOnAction(e -> selected().ifPresent(this::advise));
+        analyzeAll.setDisable(true);
+        analyzeAll.setOnAction(e -> analyzeAll());
         table.setPlaceholder(new Label(I18n.t("admin.slow.empty")));
         textColumn(I18n.t("admin.slow.query"), 0, 460);
         numberColumn(I18n.t("admin.slow.calls"), 1);
@@ -74,13 +78,19 @@ public final class SlowQueriesPane extends VBox {
         status.getStyleClass().add("muted");
         help.setWrapText(true);
         help.getStyleClass().add("muted");
-        getChildren().addAll(new HBox(8, refresh, open, explain, advise), table, status, help);
+        getChildren().addAll(new HBox(8, refresh, open, explain, advise, analyzeAll), table, status, help);
         VBox.setVgrow(table, Priority.ALWAYS);
     }
 
     /** Apre il consigliere su una query delle statistiche. */
     public QueryAdvisorPane advise(String query) {
         return QueryAdvisorPane.show(app, profile, plugin, query, query, openInEditor, null);
+    }
+
+    /** Legge i piani di tutte le query dell'elenco, senza eseguirle, e raggruppa gli indici che aiuterebbero. */
+    public SlowAnalysisWindow analyzeAll() {
+        return SlowAnalysisWindow.show(app, profile, plugin, SlowQueryAnalysis.read(
+                new TextRows(List.of(), table.getItems())), openInEditor);
     }
 
     /** L'ultima lettura, per le prove. */
@@ -131,10 +141,12 @@ public final class SlowQueriesPane extends VBox {
         last = work;
         Fx.on(work, rows -> {
             table.getItems().setAll(rows.rows());
+            analyzeAll.setDisable(rows.rows().isEmpty() || plugin.admin().queryPlans().isEmpty());
             status.setText(I18n.t("admin.slow.count", rows.rows().size()));
             help.setText(ExplanationTexts.text(slow.permissionHelp()));
         }, e -> {
             table.getItems().clear();
+            analyzeAll.setDisable(true);
             Throwable cause = Fx.unwrap(e);
             if (cause instanceof MissingStatistics m) {
                 status.setText(m.getMessage());
