@@ -166,7 +166,7 @@ class RepositoryTest(unittest.TestCase):
     @classmethod
     def keyring(cls, name, armored: bytes) -> Path:
         path = cls.work / f"{name}.gpg"
-        path.write_bytes(call(["gpg", "--homedir", str(cls.work / "chiave"), "--batch", "--deermor"], armored))
+        path.write_bytes(call(["gpg", "--homedir", str(cls.work / "chiave"), "--batch", "--dearmor"], armored))
         return path
 
     def signature_holds(self, keyring, *files) -> bool:
