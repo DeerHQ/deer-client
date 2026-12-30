@@ -95,7 +95,7 @@ class OracleConsigliereIntegrationTest {
                 assertEquals(QueryAdvice.Kind.FULL_SCAN, a.kind(), before.toString());
                 assertEquals(100_000, a.tableRows());
                 assertEquals(List.of("CLIENTE_ID"), a.columns());
-                assertTrue(a.script().startsWith("CREATE INDEX \"DC_MOV_CLIENTE_ID_IDX\" ON "), a.script());
+                assertTrue(a.script().matches("CREATE INDEX \"\\w+\"\\.\"DC_MOV_CLIENTE_ID_IDX\" ON .*"), a.script());
 
                 run(s, a.script().replaceAll(";$", ""));
                 AdvisorReport after = advise(s, SLOW);

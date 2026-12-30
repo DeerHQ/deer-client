@@ -114,6 +114,16 @@ public final class OraclePlugin implements DatabasePlugin {
         return deer.client.sql.IdentifierCase.UPPER;
     }
 
+    /** Il nome dell'indice porta lo schema della tabella: senza, l'indice nascerebbe in quello di chi è connesso. */
+    @Override
+    public String createIndexSql(MetaNode table, deer.client.db.IndexDef index) {
+        String sql = DatabasePlugin.super.createIndexSql(table, index);
+        String name = "INDEX " + quoteIdentifier(index.name()) + " ON ";
+        return table.schema() == null || table.schema().isEmpty() ? sql : sql.replaceFirst(
+                java.util.regex.Pattern.quote(name), java.util.regex.Matcher.quoteReplacement(
+                        "INDEX " + quoteIdentifier(table.schema()) + "." + quoteIdentifier(index.name()) + " ON "));
+    }
+
     @Override
     public boolean describesWithoutRunning() {
         return true;

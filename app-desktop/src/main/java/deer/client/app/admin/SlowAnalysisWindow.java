@@ -201,6 +201,8 @@ public final class SlowAnalysisWindow {
         Analyzed a = results.get(queries.getSelectionModel().getSelectedItem());
         // I consigli sono già letti, e nello schema giusto: non si richiede il piano.
         QueryAdvisorPane.open(app, profile, plugin, a.query().sql(), a.query().sql(), openInEditor, null)
+                .inSchema(a.query().schema().isEmpty() ? null
+                        : plugin.setSchemaSql(a.query().schema()).orElse(null))
                 .show(a.report().orElseThrow());
     }
 

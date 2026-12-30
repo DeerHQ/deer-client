@@ -17,6 +17,7 @@ import deer.client.sql.SqlClassifier;
 import deer.client.sql.StatementKind;
 import deer.client.sqltools.rewrite.QueryRewrites;
 import deer.client.sqltools.rewrite.Rewrite;
+import deer.client.engine.QueryCheck;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
@@ -59,6 +60,7 @@ public final class QueryAdvisorPane extends VBox {
     private final List<Rewrite> rewrites;
     private final List<String> shown = new ArrayList<>();
     private Stage stage;
+    private String schemaSql;
     private AdvisorReport report;
     private CompletableFuture<AdvisorReport> last = new CompletableFuture<>();
 
@@ -188,6 +190,9 @@ public final class QueryAdvisorPane extends VBox {
         }
         status.setText(I18n.t("advisor.running"));
         CompletableFuture<AdvisorReport> work = app.sessions().connect(profile).thenCompose(s -> {
+            if (schemaSql != null) {
+                return QueryCheck.aside(s, schemaSql, conn -> AdvisorReport.of(conn, plugin, sql, measured));
+            }
             try {
                 return s.metadata().read(conn -> AdvisorReport.of(conn, plugin, sql, measured));
             } catch (DatabaseException e) {
@@ -199,6 +204,12 @@ public final class QueryAdvisorPane extends VBox {
             status.setText(I18n.t("advisor.failed", Fx.message(e)));
         });
         return work;
+    }
+
+    /** Le letture dopo si fanno nello schema in cui è girata la query, e non in quello della connessione. */
+    QueryAdvisorPane inSchema(String command) {
+        this.schemaSql = command;
+        return this;
     }
 
     /** Mostra un'analisi già fatta. */

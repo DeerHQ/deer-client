@@ -121,7 +121,7 @@ class OracleConsigliereTest {
         QueryAdvice a = advice.getFirst();
         assertEquals(QueryAdvice.Kind.FULL_SCAN, a.kind());
         assertEquals(List.of("CLIENTE_ID", "CREATO"), a.columns());
-        assertEquals("CREATE INDEX \"MOV_CLIENTE_ID_CREATO_IDX\" ON \"PROVA\".\"MOV\" (\"CLIENTE_ID\", \"CREATO\");",
+        assertEquals("CREATE INDEX \"PROVA\".\"MOV_CLIENTE_ID_CREATO_IDX\" ON \"PROVA\".\"MOV\" (\"CLIENTE_ID\", \"CREATO\");",
                 a.script());
     }
 
