@@ -43,10 +43,20 @@ class QueryCheckTest {
     }
 
     @Test
+    void ilPuntoEVirgolaContaSoloFuoriDaTestiECommenti() {
+        var pg = deer.client.sql.SqlFlavor.POSTGRESQL;
+        assertTrue(InstanceQuery.nothingAfterSemicolon("SELECT ';' -- a; b\n; -- fine", pg));
+        assertTrue(InstanceQuery.nothingAfterSemicolon("SELECT $x$ a; b $x$", pg));
+        assertFalse(InstanceQuery.nothingAfterSemicolon("SELECT 1; COMMIT", pg));
+        assertFalse(InstanceQuery.accepts("SELECT 'a\\'; DROP TABLE t; -- '", pg));
+    }
+
+    @Test
     void cioCheScriveEUnaSecondaIstruzioneNonArrivanoAlServer(@TempDir Path dir) throws Exception {
         try (DatabaseSession s = sqlite(dir)) {
             for (String sql : List.of("DELETE FROM t", "INSERT INTO t VALUES (1, 'a')", "DROP TABLE t",
-                    "SELECT 1; DROP TABLE t", "SELECT 1; SELECT 2", "CREATE INDEX i ON t (id)", " ")) {
+                    "SELECT 1; DROP TABLE t", "SELECT 1; SELECT 2",
+                    "SELECT 1 AS begin, 2; DROP TABLE t", "SELECT 1 AS begin, 2; DO $x$ BEGIN END $x$; COMMIT", "CREATE INDEX i ON t (id)", " ")) {
                 assertThrows(CompletionException.class, QueryCheck.run(s, sql, null)::join, sql);
             }
             assertEquals(2, QueryCheck.run(s, "SELECT * FROM t", null).join().columns().orElseThrow().size());

@@ -103,6 +103,7 @@ public final class HelpContext {
             entry("params.title", HelpTopic.PARAMETERS),
             entry("exec.repeat.title", HelpTopic.RUN),
             entry("exec.plan.compareTitle", HelpTopic.PLAN),
+            entry("ai.variants.title", HelpTopic.ADVISOR),
             entry("sqleditor.goToLine", HelpTopic.FIND_REPLACE),
             entry("features.templates.title", HelpTopic.TEMPLATES),
             entry("grid.bulk.title", HelpTopic.EDIT_ROWS),

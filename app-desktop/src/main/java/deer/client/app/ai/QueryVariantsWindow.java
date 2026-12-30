@@ -14,7 +14,6 @@ import deer.client.app.editor.PlanCompareWindow;
 import deer.client.app.ui.A11y;
 import deer.client.app.ui.JavaFxTexts;
 import deer.client.core.ConnectionProfile;
-import deer.client.db.DatabaseException;
 import deer.client.db.DatabasePlugin;
 import deer.client.db.advisor.HypotheticalPlan;
 import deer.client.db.advisor.PlanStep;
@@ -26,7 +25,6 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import java.util.concurrent.CompletableFuture;
-import java.util.concurrent.CompletionException;
 import java.util.function.BiConsumer;
 import java.util.function.Consumer;
 import java.util.function.Function;
@@ -219,11 +217,7 @@ public final class QueryVariantsWindow {
     }
 
     private CompletableFuture<Optional<HypotheticalPlan>> tryIndex(DatabaseSession s, QueryPlans plans, Proposal p) {
-        try {
-            return s.metadata().read(c -> plans.planWithIndex(c, query.sql(), p.sql()));
-        } catch (DatabaseException e) {
-            throw new CompletionException(e);
-        }
+        return QueryCheck.aside(s, query.schemaSql(), c -> plans.planWithIndex(c, query.sql(), p.sql()));
     }
 
     private void refreshTable() {

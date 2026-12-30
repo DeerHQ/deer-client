@@ -770,19 +770,21 @@ public final class EditorAi {
     /** Il piano letto, o perché manca; {@code problem} vuoto se questo database non lo dà. */
     private record PlanRead(Optional<deer.client.db.advisor.QueryFacts> facts, String problem) {}
 
+    /** Il comando che porta un'altra connessione nello schema dell'editor; {@code null} se non ne ha scelto uno. */
+    private String schemaSql(DatabasePlugin plugin) {
+        return tab.activeSchema().flatMap(plugin::setSchemaSql).orElse(null);
+    }
+
     private CompletableFuture<PlanRead> facts(String sql) {
         DatabasePlugin plugin = plugin().orElse(null);
         ConnectionProfile profile = tab.profile().orElse(null);
         if (plugin == null || profile == null || plugin.admin().queryPlans().isEmpty()) {
             return CompletableFuture.completedFuture(new PlanRead(Optional.empty(), ""));
         }
-        return app.sessions().connect(profile).thenCompose(s -> {
-            try {
-                return s.metadata().read(c -> deer.client.db.advisor.QueryFacts.read(c, plugin, sql, false));
-            } catch (deer.client.db.DatabaseException e) {
-                throw new java.util.concurrent.CompletionException(e);
-            }
-        }).thenApply(f -> new PlanRead(Optional.of(f), ""));
+        String schemaSql = schemaSql(plugin);
+        return app.sessions().connect(profile).thenCompose(s -> deer.client.engine.QueryCheck.aside(s, schemaSql,
+                c -> deer.client.db.advisor.QueryFacts.read(c, plugin, sql, false)))
+                .thenApply(f -> new PlanRead(Optional.of(f), ""));
     }
 
     /** Chiede al database il piano di ogni proposta, senza eseguirla, e le mostra accanto all'originale. */
@@ -795,9 +797,8 @@ public final class EditorAi {
             Fx.info(I18n.t("ai.optimize.title"), I18n.t("ai.optimize.nothing"));
             return;
         }
-        String schemaSql = tab.activeSchema().flatMap(plugin::setSchemaSql).orElse(null);
         variants = QueryVariantsWindow.show(app, new QueryVariantsWindow.Query(profile, plugin, st.text(),
-                filled.sql(), filled.fill(), schemaSql, context), all,
+                filled.sql(), filled.fill(), schemaSql(plugin), context), all,
                 (window, sql) -> showRewrite(st, window, sql), tab::openSql);
     }
 

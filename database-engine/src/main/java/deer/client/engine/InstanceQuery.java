@@ -6,8 +6,12 @@ import deer.client.db.ColumnInfo;
 import deer.client.db.DatabaseException;
 import deer.client.db.ExplainedDatabaseException;
 import deer.client.sql.SqlClassifier;
+import deer.client.sql.SqlFlavor;
+import deer.client.sql.SqlLexer;
 import deer.client.sql.SqlWrites;
 import deer.client.sql.StatementKind;
+import deer.client.sql.Token;
+import deer.client.sql.TokenType;
 import java.sql.Connection;
 import java.sql.ResultSet;
 import java.sql.SQLException;
@@ -77,6 +81,29 @@ public final class InstanceQuery {
                 && !SqlWrites.writes(sql);
     }
 
+    /**
+     * Come {@link #accepts(String)}, nel dialetto del server, e solo se dopo un punto e virgola non c'è altro.
+     * Chi divide lo script può prendere due istruzioni per un blocco solo; un driver che le divide per conto suo
+     * eseguirebbe la seconda.
+     */
+    public static boolean accepts(String sql, SqlFlavor flavor) {
+        return sql != null && !sql.isBlank() && SqlClassifier.classify(sql, flavor) == StatementKind.QUERY
+                && !SqlWrites.writes(sql, flavor) && nothingAfterSemicolon(sql, flavor);
+    }
+
+    /** Vero se il testo non ha altro che spazi e commenti dopo il primo punto e virgola. */
+    public static boolean nothingAfterSemicolon(String sql, SqlFlavor flavor) {
+        boolean ended = false;
+        for (Token t : new SqlLexer(flavor).tokenize(sql)) {
+            if (t.type() == TokenType.SEMICOLON) {
+                ended = true;
+            } else if (ended && t.type() != TokenType.WHITESPACE && t.type() != TokenType.COMMENT) {
+                return false;
+            }
+        }
+        return true;
+    }
+
     /** Dall'invio all'ultima riga letta o all'errore; vuoto prima che ci sia un esito della query. */
     public Optional<Duration> elapsed() {
         return Optional.ofNullable(elapsed);
@@ -84,7 +111,7 @@ public final class InstanceQuery {
 
     /** Lancia la query, una volta sola per oggetto; un'istruzione che non è una lettura non parte. */
     public CompletableFuture<Rows> run(DatabaseSession session) {
-        if (!accepts(sql)) {
+        if (!accepts(sql) || !accepts(sql, session.plugin().flavor())) {
             out.completeExceptionally(new ExplainedDatabaseException(Explanation.of(EngineProblem.COMPARE_ONLY_READS,
                     TraceMasking.carriesSecret(sql) ? "•••" : sql)));
             return out;

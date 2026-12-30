@@ -6,6 +6,7 @@ import deer.client.db.DatabaseException;
 import deer.client.db.DatabasePlugin;
 import deer.client.db.ExplainedDatabaseException;
 import deer.client.engine.trace.TraceMasking;
+import deer.client.sql.SqlFlavor;
 import deer.client.sql.SqlScriptSplitter;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
@@ -51,17 +52,30 @@ public final class QueryCheck {
      * @return il piano e le colonne, o l'errore con cui il database rifiuta la query
      */
     public static CompletableFuture<Result> run(DatabaseSession session, String sql, String schemaSql) {
-        // L'istruzione si divide col dialetto del server: una seconda, dopo, partirebbe davvero.
-        if (!InstanceQuery.accepts(sql) || new SqlScriptSplitter(session.plugin().flavor()).split(sql).size() != 1) {
+        SqlFlavor flavor = session.plugin().flavor();
+        // Tutti e due i controlli: chi divide lo script conosce i blocchi, l'altro non si fa ingannare da un alias.
+        if (!InstanceQuery.accepts(sql) || !InstanceQuery.accepts(sql, flavor)
+                || new SqlScriptSplitter(flavor).split(sql).size() != 1) {
             return CompletableFuture.failedFuture(new ExplainedDatabaseException(Explanation.of(
                     EngineProblem.COMPARE_ONLY_READS, TraceMasking.carriesSecret(sql) ? "•••" : sql)));
         }
-        CompletableFuture<Result> out = new CompletableFuture<>();
+        return aside(session, schemaSql, c -> check(session.plugin(), c, DatabasePlugin.stripTerminator(sql)));
+    }
+
+    /**
+     * Una lettura breve sulla connessione laterale, nello schema dato: non tocca la transazione dell'editor.
+     *
+     * @param schemaSql il comando che sceglie lo schema, o {@code null} per quello della connessione
+     * @param read ciò che si legge; non deve lasciare una transazione aperta né chiudere la connessione
+     */
+    public static <T> CompletableFuture<T> aside(DatabaseSession session, String schemaSql,
+            MetadataService.ConnectionRead<T> read) {
+        CompletableFuture<T> out = new CompletableFuture<>();
         Thread.ofVirtual().name("query-prova").start(() -> {
             try (SideConnection.Lease lease = session.leaseSideConnection()) {
                 try {
                     lease.useSchema(session.plugin(), schemaSql);
-                    out.complete(check(session.plugin(), lease.connection(), DatabasePlugin.stripTerminator(sql)));
+                    out.complete(read.read(lease.connection()));
                 } catch (SQLException | RuntimeException e) {
                     lease.failed(e);
                     throw e;
