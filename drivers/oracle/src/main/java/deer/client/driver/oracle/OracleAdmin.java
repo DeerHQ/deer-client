@@ -388,4 +388,9 @@ final class OracleAdmin implements AdminDialect {
                 OracleText.SLOW_HOWTO.text(),
                 OracleText.SLOW_PERMISSION.text()));
     }
+
+    @Override
+    public Optional<deer.client.db.advisor.QueryPlans> queryPlans() {
+        return Optional.of(new OraclePlans(plugin));
+    }
 }

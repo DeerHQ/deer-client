@@ -1088,7 +1088,7 @@ queda el texto.
 ### Consejos para una consulta
 
 El consejero lee el plan y dice con palabras sencillas por qué una consulta
-es lenta y qué hacer. Hoy lee los planes de PostgreSQL.
+es lenta y qué hacer. Lee los planes de PostgreSQL y de Oracle.
 
 1. Pon el cursor en la sentencia.
 2. Elige **Editor SQL › Consejos para esta consulta…**, o la misma opción
@@ -1113,6 +1113,11 @@ usaría. Sin `hypopg` la estimación sale de las filas leídas y conservadas.
 Las estimaciones erróneas y las ordenaciones en disco solo se ven
 midiendo: «Medir ejecutando la consulta» la ejecuta de verdad, tras una
 confirmación, y solo vale para las consultas que leen.
+
+En Oracle el consejero solo lee el plan estimado (`EXPLAIN PLAN`): «Medir
+ejecutando la consulta» está desactivado y los índices no se prueban antes de
+crearlos. El número de filas viene de las estadísticas: si una tabla no las
+tiene, recógelas; si no, una lectura completa puede no señalarse.
 
 Una reescritura, por ejemplo `NOT IN` con una subconsulta que se convierte
 en `NOT EXISTS`, aparece como diferencia. «Proponer en el editor» la lleva

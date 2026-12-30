@@ -89,7 +89,7 @@ public final class QueryAdvisorPane extends VBox {
         analyze.setDefaultButton(true);
         analyze.setOnAction(e -> analyze(false));
         // Misurare esegue la query: si offre solo per quelle che leggono soltanto.
-        measure.setDisable(SqlClassifier.classify(sql) != StatementKind.QUERY);
+        measure.setDisable(SqlClassifier.classify(sql) != StatementKind.QUERY || !canMeasure());
         measure.setOnAction(e -> {
             if (Fx.confirm(I18n.t("advisor.measure"), I18n.t("advisor.measureConfirm"))) {
                 analyze(true);
@@ -197,7 +197,8 @@ public final class QueryAdvisorPane extends VBox {
         List<AdvisorReport.Finding> found = r.findings();
         String cost = number(r.plan().cost());
         status.setText((found.isEmpty() ? I18n.t("advisor.none") : I18n.t("advisor.found", found.size(), cost))
-                + (r.measured() ? "" : " " + I18n.t("advisor.hintMeasure")));
+                + (r.measured() ? "" : " " + (canMeasure() ? I18n.t("advisor.hintMeasure")
+                        : I18n.t("advisor.cannotMeasure", PluginNames.of(plugin)))));
         QueryPlans plans = plugin.admin().queryPlans().orElse(null);
         boolean proposesIndex = found.stream().anyMatch(f -> f.advice().createsIndex());
         List<String> notes = new ArrayList<>();
@@ -212,6 +213,10 @@ public final class QueryAdvisorPane extends VBox {
         }
         help.setText(String.join("\n", notes.stream().filter(n -> !n.isBlank()).toList()));
         render();
+    }
+
+    private boolean canMeasure() {
+        return plugin.admin().queryPlans().map(QueryPlans::canMeasure).orElse(false);
     }
 
     private void render() {

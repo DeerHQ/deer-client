@@ -1056,7 +1056,7 @@ contrário fica o texto.
 ### Conselhos para uma consulta
 
 O conselheiro lê o plano e diz em palavras simples por que uma consulta é
-lenta e o que fazer. Hoje ele lê os planos do PostgreSQL.
+lenta e o que fazer. Ele lê os planos do PostgreSQL e do Oracle.
 
 1. Ponha o cursor na instrução.
 2. Escolha **Editor SQL › Conselhos para esta consulta…**, ou o mesmo item
@@ -1081,6 +1081,11 @@ ocuparia, ou então que o banco de dados não o usaria. Sem
 As estimativas erradas e as ordenações em disco só aparecem medindo:
 «Medir executando a consulta» a executa de verdade, depois de uma
 confirmação, e só vale para as consultas que leem.
+
+No Oracle o conselheiro lê apenas o plano estimado (`EXPLAIN PLAN`): «Medir
+executando a consulta» fica desativado e os índices não são testados antes de
+criados. O número de linhas vem das estatísticas: se uma tabela não as tiver,
+colete-as; caso contrário, uma leitura completa pode não ser sinalizada.
 
 Uma reescrita, por exemplo `NOT IN` com uma subconsulta que vira
 `NOT EXISTS`, aparece como diferença. «Propor no editor» a leva

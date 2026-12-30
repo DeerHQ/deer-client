@@ -3,6 +3,14 @@
 Il formato segue [Keep a Changelog](https://keepachangelog.com/it/1.1.0/);
 le versioni seguono il versionamento semantico.
 
+## [0.1.3] - 2026-12-30
+
+### Aggiunto
+
+- **Oracle.** «Consigli per questa query» legge anche i piani di Oracle: dice quale tabella grande viene letta
+  per intero, quale join ripassa le stesse righe e quale indice aiuterebbe, senza eseguire la query. Si apre
+  anche da «Query lente».
+
 ## [0.1.2] - 2026-12-29
 
 ### Corretto

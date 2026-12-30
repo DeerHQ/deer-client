@@ -1130,7 +1130,7 @@ Sinon, il reste le texte.
 ### Conseils pour une requête
 
 Le conseiller lit le plan et explique simplement pourquoi une requête est
-lente et quoi faire. Aujourd'hui, il lit les plans de PostgreSQL.
+lente et quoi faire. Il lit les plans de PostgreSQL et d'Oracle.
 
 1. Placez le curseur sur l'instruction.
 2. Choisissez **Éditeur SQL › Conseils pour cette requête…**, ou la même
@@ -1156,6 +1156,11 @@ conservées.
 Les estimations fausses et les tris sur disque ne se voient qu'en mesurant :
 « Mesurer en exécutant la requête » l'exécute réellement, après une
 confirmation, et ne vaut que pour les requêtes qui lisent.
+
+Avec Oracle, le conseiller lit seulement le plan estimé (`EXPLAIN PLAN`) :
+«Mesurer en exécutant la requête» est désactivé et les index ne sont pas essayés
+avant d'être créés. Le nombre de lignes vient des statistiques : si une table
+n'en a pas, collectez-les, sinon une lecture complète peut ne pas être signalée.
 
 Une réécriture, par exemple `NOT IN` avec une sous-requête qui devient
 `NOT EXISTS`, apparaît comme une différence. « Proposer dans l'éditeur » la

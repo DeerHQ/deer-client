@@ -1039,7 +1039,7 @@ the text is shown.
 ### Advice for a query
 
 The advisor reads the plan and says in plain words why a query is slow and
-what to do. Today it reads PostgreSQL plans.
+what to do. It reads PostgreSQL and Oracle plans.
 
 1. Put the cursor on the statement.
 2. Choose **SQL Editor › Advice for this query…**, or the same item in the
@@ -1063,6 +1063,11 @@ Without `hypopg` the estimate comes from the rows read and kept.
 Wrong estimates and sorts on disk can only be seen by measuring: «Measure
 by running the query» really runs it, after a confirmation, and applies
 only to queries that read.
+
+On Oracle the advisor reads only the estimated plan (`EXPLAIN PLAN`): «Measure
+by running the query» is off and indexes are not tried before you create them.
+Row counts come from the statistics: if a table has none, gather them,
+otherwise a full read may not be reported.
 
 A rewrite, for example `NOT IN` with a subquery that becomes `NOT EXISTS`,
 appears as a diff. «Propose in the editor» brings it onto the statement: it

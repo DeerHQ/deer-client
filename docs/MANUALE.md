@@ -966,7 +966,7 @@ il testo.
 ### Consigli per una query
 
 Il consigliere legge il piano e dice in parole semplici perché una query è
-lenta e che cosa fare. Oggi legge i piani di PostgreSQL.
+lenta e che cosa fare. Legge i piani di PostgreSQL e di Oracle.
 
 1. Metti il cursore sull'istruzione.
 2. Scegli **Editor SQL › Consigli per questa query…**, o la stessa voce nel
@@ -990,6 +990,11 @@ occuperebbe l'indice, oppure che il database non lo userebbe. Senza
 Le stime sbagliate e gli ordinamenti su disco si vedono solo misurando:
 «Misura eseguendo la query» la esegue davvero, dopo una conferma, e vale
 solo per le query che leggono.
+
+Su Oracle il consigliere legge solo il piano stimato (`EXPLAIN PLAN`): «Misura
+eseguendo la query» è spento e gli indici non si provano prima di crearli. Il
+numero di righe viene dalle statistiche: se una tabella non le ha, raccoglile,
+altrimenti una lettura completa può non essere segnalata.
 
 Una riscrittura, per esempio `NOT IN` con una sottoquery che diventa
 `NOT EXISTS`, compare come differenza. «Proponi nell'editor» la porta

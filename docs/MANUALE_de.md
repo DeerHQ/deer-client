@@ -1138,7 +1138,7 @@ Andernfalls bleibt der Text.
 ### Ratschläge für eine Abfrage
 
 Der Ratgeber liest den Plan und sagt in einfachen Worten, warum eine Abfrage
-langsam ist und was zu tun ist. Derzeit liest er die Pläne von PostgreSQL.
+langsam ist und was zu tun ist. Er liest die Pläne von PostgreSQL und Oracle.
 
 1. Setzen Sie den Cursor auf die Anweisung.
 2. Wählen Sie **SQL-Editor › Ratschläge für diese Abfrage…** oder denselben
@@ -1165,6 +1165,12 @@ stammt die Schätzung aus den gelesenen und behaltenen Zeilen.
 Falsche Schätzungen und Sortierungen auf der Festplatte sieht man nur durch
 Messen: „Messen durch Ausführen der Abfrage“ führt sie nach einer
 Bestätigung wirklich aus und gilt nur für lesende Abfragen.
+
+Bei Oracle liest der Ratgeber nur den geschätzten Plan (`EXPLAIN PLAN`): «Messen
+durch Ausführen der Abfrage» ist deaktiviert, und Indizes werden vor dem Anlegen
+nicht ausprobiert. Die Zeilenzahlen kommen aus den Statistiken: Fehlen sie bei
+einer Tabelle, sammeln Sie sie, sonst wird ein vollständiges Lesen
+möglicherweise nicht gemeldet.
 
 Eine Umformulierung, zum Beispiel `NOT IN` mit einer Unterabfrage, die zu
 `NOT EXISTS` wird, erscheint als Unterschied. „Im Editor vorschlagen“ bringt
