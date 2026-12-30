@@ -2291,6 +2291,15 @@ as a difference on the statement: Tab accepts it, Esc rejects it. If instead
 the simulation cannot start until it is set up, for example with no model
 chosen, «Settings…» takes its place.
 
+To look at them all together open **Slow queries** and press «Analyse all»: Deer
+Client reads the plan of each query in the list, without running it, for the 100
+most expensive at most. At the top are the proposed indexes, each one only once
+with the queries it would help; below are the queries by total time. Those whose
+plan cannot be read stay in the list with the reason. «Cancel» keeps what has
+already been read, «Export…» saves everything to a Markdown file. On Oracle the
+plan is asked for in the schema the query ran in; PostgreSQL does not say it, so
+the schema of the connection applies.
+
 <a id="ottimizza-con-lai"></a>
 
 ### Optimize with AI

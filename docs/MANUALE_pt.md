@@ -2335,6 +2335,15 @@ apresenta a correção como diferença sobre a instrução: Tab a aceita, Esc a
 recusa. Se em vez disso a simulação não começa porque falta configurá-la, por
 exemplo sem um modelo escolhido, no lugar aparece «Configurações…».
 
+Para ver todas juntas abra **Consultas lentas** e clique em «Analisar todas»: o
+Deer Client lê o plano de cada consulta da lista, sem executá-la, no máximo das
+100 mais caras. No alto ficam os índices propostos, cada um uma única vez com as
+consultas que ajudaria; abaixo, as consultas por tempo total. Aquelas cujo plano
+não pode ser lido ficam na lista com o motivo. «Cancelar» mantém o que já foi
+lido, «Exportar…» salva tudo em um arquivo Markdown. No Oracle o plano é pedido
+no esquema em que a consulta rodou; o PostgreSQL não o informa, então vale o
+esquema da conexão.
+
 <a id="ottimizza-con-lai"></a>
 
 ### Otimizar com IA

@@ -355,7 +355,7 @@ public final class QueryAdvisorPane extends VBox {
 
     // ------------------------------------------------------------------ i testi
 
-    private static String kindLabel(QueryAdvice.Kind kind) {
+    static String kindLabel(QueryAdvice.Kind kind) {
         return switch (kind) {
             case FULL_SCAN -> I18n.t("advisor.kind.FULL_SCAN");
             case WRONG_ESTIMATE -> I18n.t("advisor.kind.WRONG_ESTIMATE");

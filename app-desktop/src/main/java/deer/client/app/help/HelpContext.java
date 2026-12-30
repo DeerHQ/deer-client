@@ -58,6 +58,7 @@ public final class HelpContext {
             entry("anonymize.confirm.title", HelpTopic.ANONYMIZE),
             entry("quality.title", HelpTopic.QUALITY),
             entry("advisor.title", HelpTopic.ADVISOR),
+            entry("admin.analysis.title", HelpTopic.ADVISOR),
             entry("quality.set.new", HelpTopic.QUALITY),
             entry("conn.title", HelpTopic.NEW_CONNECTION),
             entry("conn.driverChooser.title", HelpTopic.NEW_CONNECTION),

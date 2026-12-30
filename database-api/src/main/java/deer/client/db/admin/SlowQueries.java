@@ -8,7 +8,7 @@ import deer.client.db.DbText;
  *
  * @param sql la query, senza parametri, con le colonne in quest'ordine: testo
  *     della query, intero se il motore lo tiene, chiamate, tempo totale in millisecondi, tempo medio in
- *     millisecondi, righe; ordinata per tempo totale decrescente
+ *     millisecondi, righe e, se il motore lo dice, lo schema in cui è girata; ordinata per tempo totale decrescente
  * @param precheckSql una query che restituisce una riga con un testo non
  *     vuoto nella prima colonna se le statistiche non ci sono (il nome di ciò
  *     che manca, non una frase da mostrare); vuota se non serve

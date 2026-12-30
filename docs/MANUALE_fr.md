@@ -2503,6 +2503,16 @@ sur l'instruction : Tab l'accepte, Échap la rejette. Si en revanche la
 simulation ne démarre pas faute de réglages, par exemple sans modèle choisi,
 « Paramètres… » prend sa place.
 
+Pour les voir toutes ensemble, ouvrez **Requêtes lentes** et cliquez sur « Tout
+analyser » : Deer Client lit le plan de chaque requête de la liste, sans
+l'exécuter, pour les 100 plus coûteuses au maximum. En haut figurent les index
+proposés, chacun une seule fois avec les requêtes qu'il aiderait ; en dessous,
+les requêtes par temps total. Celles dont le plan ne peut pas être lu restent
+dans la liste avec la raison. « Annuler » garde ce qui est déjà lu, « Exporter… »
+enregistre tout dans un fichier Markdown. Sur Oracle, le plan est demandé dans le
+schéma où la requête s'est exécutée ; PostgreSQL ne le dit pas, c'est donc le
+schéma de la connexion qui vaut.
+
 <a id="ottimizza-con-lai"></a>
 
 ### Optimiser avec l'IA

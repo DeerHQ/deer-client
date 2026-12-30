@@ -2141,6 +2141,15 @@ accetta, Esc la rifiuta. Se invece la simulazione non parte perché è da
 impostare, per esempio senza un modello scelto, al suo posto c'è
 «Impostazioni…».
 
+Per guardarle tutte insieme apri **Query lente** e premi «Analizza tutte»: Deer
+Client legge il piano di ogni query dell'elenco, senza eseguirla, al massimo
+delle 100 più costose. In alto ci sono gli indici proposti, ognuno una volta
+sola con le query che aiuterebbe; sotto le query per tempo totale. Quelle di cui
+non si può leggere il piano restano nell'elenco con il motivo. «Annulla» tiene
+ciò che è già stato letto, «Esporta…» salva tutto in un file Markdown. Su Oracle
+il piano si chiede nello schema in cui la query è girata; PostgreSQL non lo
+dice, quindi vale lo schema della connessione.
+
 ### Ottimizza con l'AI
 
 **Editor SQL › Ottimizza con l'AI…** chiede all'assistente perché una query è

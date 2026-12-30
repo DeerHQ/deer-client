@@ -2394,6 +2394,15 @@ sentencia: Tab la acepta, Esc la rechaza. Si en cambio la simulación no
 arranca porque falta configurarla, por ejemplo sin un modelo elegido, en su
 lugar está «Ajustes…».
 
+Para verlas todas juntas abre **Consultas lentas** y pulsa «Analizar todas»: Deer
+Client lee el plan de cada consulta de la lista, sin ejecutarla, como máximo de
+las 100 más costosas. Arriba están los índices propuestos, cada uno una sola vez
+con las consultas a las que ayudaría; debajo, las consultas por tiempo total.
+Aquellas cuyo plan no se puede leer quedan en la lista con el motivo. «Cancelar»
+conserva lo ya leído, «Exportar…» guarda todo en un archivo Markdown. En Oracle
+el plan se pide en el esquema en que se ejecutó la consulta; PostgreSQL no lo
+dice, así que vale el esquema de la conexión.
+
 <a id="ottimizza-con-lai"></a>
 
 ### Optimizar con IA

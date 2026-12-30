@@ -226,4 +226,33 @@ class OracleConsigliereIntegrationTest {
             }
         }
     }
+
+    @Test
+    void perPiuQueryLenteLIndiceComuneSiProponeUnaVoltaSola() throws Exception {
+        try (DatabaseSession s = prepared()) {
+            try {
+                String schema = s.metadata().read(c -> c.getSchema()).join();
+                var slow = deer.client.engine.SlowQueryAnalysis.read(new deer.client.engine.TextRows(
+                        List.of("q", "n", "t", "m", "r", "s"), List.of(
+                        List.of("SELECT * FROM dc_mov WHERE cliente_id = :1", "10", "900", "90", "50", schema),
+                        List.of("SELECT nota FROM dc_mov WHERE cliente_id = 7", "1", "300", "300", "1", schema),
+                        List.of("SELECT nota FROM dc_mov WHERE cliente_id = 7", "1", "250", "250", "1", schema),
+                        List.of("DELETE FROM dc_mov WHERE cliente_id = 7", "1", "200", "200", "5", schema),
+                        List.of("BEGIN NULL; END;", "5", "100", "1", "0", schema),
+                        List.of("SELECT * FROM dc_mov WHERE cliente_id = 8", "1", "50", "50", "0", "SYS"))));
+                assertEquals(5, slow.size(), "la stessa query con due piani è una sola");
+                var all = new deer.client.engine.SlowQueryAnalysis(slow, r -> {}).run(s).join();
+                // Nello schema SYS la tabella non c'è: la query resta, con il motivo.
+                assertEquals("[DONE, DONE, DONE, NO_PLAN, FAILED]",
+                        all.stream().map(a -> a.state()).toList().toString(), all.toString());
+                var indexes = deer.client.engine.SlowQueryAnalysis.indexes(all, plugin);
+                assertEquals(1, indexes.size(), indexes.toString());
+                assertEquals(List.of("CLIENTE_ID"), indexes.getFirst().columns());
+                assertEquals(List.of(0, 1, 2), indexes.getFirst().queries());
+                assertEquals(100_000, count(s, "SELECT COUNT(*) FROM dc_mov"), "una query è stata eseguita");
+            } finally {
+                OracleIntegrationTest.drop(s, TABLES);
+            }
+        }
+    }
 }

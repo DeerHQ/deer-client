@@ -18,6 +18,8 @@ le versioni seguono il versionamento semantico.
 - **Tempi delle proposte.** «Prova i tempi…» esegue, dopo una conferma, la query originale e le versioni scelte: più
   giri a turno, tempo mediano, righe e confronto dei risultati. Una versione che restituisce altro è segnata come
   non equivalente.
+- **Query lente.** «Analizza tutte» legge i piani delle query dell'elenco, senza eseguirle, e propone una volta sola
+  l'indice che ne aiuta più d'una. Il risultato si esporta.
 
 ## [0.1.2] - 2026-12-29
 

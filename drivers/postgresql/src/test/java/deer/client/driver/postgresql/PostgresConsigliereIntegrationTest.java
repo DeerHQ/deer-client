@@ -322,4 +322,35 @@ class PostgresConsigliereIntegrationTest {
             }
         }
     }
+
+    @Test
+    void perPiuQueryLenteLIndiceComuneSiProponeUnaVoltaSola(@TempDir Path dir) throws Exception {
+        assumeTrue(System.getenv("DEER_CLIENT_TEST_PG") != null);
+        try (Secret pw = PostgresIntegrationTest.password();
+                DatabaseSession s = PostgresIntegrationTest.open(profile(), pw, dir)) {
+            prepare(s);
+            try {
+                String t = SCHEMA + ".movimenti";
+                var slow = deer.client.engine.SlowQueryAnalysis.read(new deer.client.engine.TextRows(
+                        List.of("q", "n", "t", "m", "r"), List.of(
+                        List.of("SELECT * FROM " + t + " WHERE cliente_id = $1", "10", "900.5", "90", "50"),
+                        List.of("SELECT count(*) FROM " + t + " WHERE cliente_id = 7", "1", "500", "500", "1"),
+                        List.of("DELETE FROM " + t + " WHERE cliente_id = 7", "1", "700", "700", "5"),
+                        List.of("BEGIN", "5", "300", "1", "0"),
+                        List.of("SELECT manca FROM " + t, "1", "200", "200", "0"),
+                        List.of("SELECT 1 AS begin, 2; DELETE FROM " + t, "1", "100", "100", "0"))));
+                assertEquals(900.5, slow.getFirst().totalMillis());
+                var all = new deer.client.engine.SlowQueryAnalysis(slow, r -> {}).run(s).join();
+                assertEquals("[DONE, DONE, DONE, NO_PLAN, FAILED, NO_PLAN]",
+                        all.stream().map(a -> a.state()).toList().toString(), all.toString());
+                var indexes = deer.client.engine.SlowQueryAnalysis.indexes(all, plugin);
+                assertEquals(1, indexes.size(), indexes.toString());
+                assertEquals(List.of("cliente_id"), indexes.getFirst().columns());
+                assertEquals(List.of(0, 1, 2), indexes.getFirst().queries());
+                assertEquals(100_000, number(s, "SELECT count(*) FROM " + t), "una query è stata eseguita");
+            } finally {
+                run(s, "DROP SCHEMA " + SCHEMA + " CASCADE");
+            }
+        }
+    }
 }

@@ -381,7 +381,8 @@ final class OracleAdmin implements AdminDialect {
     public Optional<SlowQueries> slowQueries() {
         return Optional.of(new SlowQueries(
                 "SELECT sql_fulltext, executions, ROUND(elapsed_time / 1000, 2), "
-                        + "ROUND(elapsed_time / 1000 / NULLIF(executions, 0), 2), rows_processed FROM v$sql "
+                        + "ROUND(elapsed_time / 1000 / NULLIF(executions, 0), 2), rows_processed, "
+                        + "parsing_schema_name FROM v$sql "
                         + "WHERE executions > 0 ORDER BY elapsed_time DESC FETCH FIRST 200 ROWS ONLY",
                 "",
                 DbText.NONE.text(),

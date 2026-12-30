@@ -2514,6 +2514,16 @@ Anweisung dar: Tab nimmt sie an, Esc lehnt sie ab. Kann die Simulation
 dagegen erst nach dem Einrichten starten, etwa ohne gewähltes Modell, steht
 dort stattdessen „Einstellungen…“.
 
+Um alle zusammen zu betrachten, öffnen Sie **Langsame Abfragen** und klicken Sie
+auf „Alle analysieren“: Deer Client liest den Plan jeder Abfrage der Liste, ohne
+sie auszuführen, höchstens für die 100 teuersten. Oben stehen die
+vorgeschlagenen Indizes, jeder nur einmal mit den Abfragen, denen er hilft;
+darunter die Abfragen nach Gesamtzeit. Abfragen, deren Plan nicht gelesen werden
+kann, bleiben mit dem Grund in der Liste. „Abbrechen“ behält das bereits
+Gelesene, „Exportieren…“ speichert alles in einer Markdown-Datei. Bei Oracle wird
+der Plan in dem Schema angefordert, in dem die Abfrage lief; PostgreSQL nennt es
+nicht, daher gilt das Schema der Verbindung.
+
 <a id="ottimizza-con-lai"></a>
 
 ### Mit KI optimieren
