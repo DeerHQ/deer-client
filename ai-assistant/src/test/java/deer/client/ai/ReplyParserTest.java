@@ -2,6 +2,7 @@ package deer.client.ai;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
+import java.util.List;
 import org.junit.jupiter.api.Test;
 
 class ReplyParserTest {
@@ -37,5 +38,20 @@ class ReplyParserTest {
         assertEquals("", ReplyParser.extractSql(null));
         assertEquals("", ReplyParser.extractSql("   "));
         assertEquals("spiega", ReplyParser.explanation("  spiega \n"));
+    }
+
+    @Test
+    void ogniPropostaHaIlSuoMotivo() {
+        String reply = "La query legge tutta la tabella.\n\nSenza funzione l'indice si usa.\n```sql\nSELECT 1\n```\n"
+                + "Un indice evita la lettura.\n\n```SQL\nCREATE INDEX i ON t (a);\n```\n```text\nnota\n```\nFine.";
+        assertEquals(List.of(new Proposal("Senza funzione l'indice si usa.", "SELECT 1"),
+                new Proposal("Un indice evita la lettura.", "CREATE INDEX i ON t (a);")),
+                ReplyParser.proposals(reply));
+    }
+
+    @Test
+    void unaSpiegazioneSenzaBlocchiNonPropone() {
+        assertEquals(List.of(), ReplyParser.proposals("La query va già bene."));
+        assertEquals(List.of(), ReplyParser.proposals(null));
     }
 }

@@ -16,7 +16,9 @@ import java.util.regex.Pattern;
  * si appaiano per nome: cambiano a ogni esecuzione e non sono operazioni.
  */
 public final class PlanComparison {
-    private static final Pattern NUMBER = Pattern.compile("[0-9]+(?:\\.[0-9]+)?(?:[eE][+-]?[0-9]+)?");
+    private static final Pattern NUMBER = Pattern.compile(
+            "([0-9]+(?:\\.[0-9]+)?(?:[eE][+-]?[0-9]+)?)(?:([KMG])\\b)?");
+    private static final Pattern CPU_PERCENT = Pattern.compile("(?<=[0-9KMG])\\s*\\(\\s*[0-9]+\\s*\\)\\s*$");
 
     private PlanComparison() {}
 
@@ -49,7 +51,9 @@ public final class PlanComparison {
 
     /**
      * Il costo di un nodo come numero: l'ultimo numero del testo, che per
-     * {@code 0.00..35.50} è il costo totale.
+     * {@code 0.00..35.50} è il costo totale. La percentuale di CPU tra parentesi
+     * che segue il costo, come in {@code 12K  (1)}, non conta; {@code K}, {@code M}
+     * e {@code G} dopo il numero valgono mille, un milione e un miliardo.
      *
      * @param cost il costo come lo mostra il piano
      * @return il numero, vuoto se non c'è
@@ -58,13 +62,20 @@ public final class PlanComparison {
         if (cost == null || cost.isBlank()) {
             return Optional.empty();
         }
-        Matcher m = NUMBER.matcher(cost);
+        Matcher m = NUMBER.matcher(CPU_PERCENT.matcher(cost).replaceFirst(""));
         String last = null;
+        String unit = null;
         while (m.find()) {
-            last = m.group();
+            last = m.group(1);
+            unit = m.group(2);
         }
         try {
-            return last == null ? Optional.empty() : Optional.of(Double.parseDouble(last));
+            return last == null ? Optional.empty() : Optional.of(Double.parseDouble(last) * (unit == null ? 1
+                    : switch (unit) {
+                        case "K" -> 1e3;
+                        case "M" -> 1e6;
+                        default -> 1e9;
+                    }));
         } catch (NumberFormatException e) {
             return Optional.empty();
         }

@@ -84,4 +84,25 @@ class PromptBuilderTest {
         assertTrue(text.contains("  -- note: In euro.\n  --   IVA inclusa.\n  importo real"), text);
         assertFalse(text.contains("--   \n"), text);
     }
+
+    @Test
+    void ottimizzareMandaPianoEIndiciMaNonLeRighe() {
+        AiPrompt p = builder.optimize(new SchemaContext("DialettoX", List.of(CLIENTI), ESEMPI, false),
+                "SELECT * FROM clienti WHERE nome = :n", "Seq Scan on clienti (cost=9)",
+                "clienti: about 900 rows\n  INDEX i_nome (nome)");
+        assertTrue(p.system().contains("DialettoX"));
+        assertTrue(p.system().contains("Italian"));
+        assertTrue(p.user().contains("TABLE vendite.clienti"));
+        assertTrue(p.user().contains("SELECT * FROM clienti WHERE nome = :n"));
+        assertTrue(p.user().contains("INDEX i_nome (nome)"));
+        assertTrue(p.user().endsWith("Estimated execution plan:\nSeq Scan on clienti (cost=9)"));
+        assertFalse(p.preview().contains("Rossi Mario"));
+    }
+
+    @Test
+    void senzaPianoLoSiDiceAlModello() {
+        AiPrompt p = builder.optimize(new SchemaContext("X", List.of(CLIENTI), Map.of(), false), "SELECT 1", "", "");
+        assertTrue(p.user().endsWith("Estimated execution plan:\nnot available"));
+        assertFalse(p.user().contains("Rows and indexes"));
+    }
 }

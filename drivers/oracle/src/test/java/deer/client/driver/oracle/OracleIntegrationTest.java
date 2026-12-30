@@ -84,14 +84,14 @@ class OracleIntegrationTest {
         return Secret.of(System.getenv().getOrDefault("DEER_CLIENT_TEST_ORA_PASSWORD", ""));
     }
 
-    private static ConnectionProfile profile(URI u, boolean sid) {
+    static ConnectionProfile profile(URI u, boolean sid) {
         String user = u.getUserInfo() == null ? "" : u.getUserInfo();
         Map<String, String> props = sid ? Map.of(OraclePlugin.SID_PROPERTY, "true") : Map.of();
         return new ConnectionProfile("ora", "prova", "oracle", u.getHost(), u.getPort(), u.getPath().substring(1),
                 user, "", props, Environment.DEV, "", false, true, false);
     }
 
-    private static DatabaseSession open(ConnectionProfile p) throws Exception {
+    static DatabaseSession open(ConnectionProfile p) throws Exception {
         return new ConnectionFactory(PluginRegistry.load(), library).open(p, password());
     }
 
@@ -112,7 +112,7 @@ class OracleIntegrationTest {
      * Toglie gli oggetti di prova, uno per uno. Se la prova si è fermata a metà
      * qualcuno manca: «non esiste» si ignora, ogni altro errore no.
      */
-    private static void drop(DatabaseSession s, String... statements) {
+    static void drop(DatabaseSession s, String... statements) {
         for (String sql : statements) {
             try {
                 // Un DROP è distruttivo: il motore lo esegue solo confermato.

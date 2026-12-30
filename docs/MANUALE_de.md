@@ -276,6 +276,14 @@ In jeder Umgebung, auch in DEV, verlangen Anweisungen, die löschen können,
 eine Bestätigung: `DROP`, `TRUNCATE`, `ALTER … DROP` sowie `DELETE` oder
 `UPDATE` ohne `WHERE`.
 
+Vor einem `UPDATE`, `DELETE` oder `MERGE` fragt der Editor den Plan der
+Datenbank, wie viele Zeilen betroffen sind, ohne die Anweisung auszuführen.
+Sind es mehr als **Einstellungen › Ausführung › Warnen ab betroffenen Zeilen**
+(10.000, wenn du es nicht änderst; 0 schaltet die Warnung aus), verlangt er
+eine Bestätigung und zeigt die Schätzung. PostgreSQL, MySQL, MariaDB und SQL
+Server liefern die Schätzung; kommt sie nicht innerhalb von 2 Sekunden, fragt
+der Editor trotzdem.
+
 <a id="sola-lettura"></a>
 
 ### Schreibschutz
@@ -1138,7 +1146,7 @@ Andernfalls bleibt der Text.
 ### Ratschläge für eine Abfrage
 
 Der Ratgeber liest den Plan und sagt in einfachen Worten, warum eine Abfrage
-langsam ist und was zu tun ist. Derzeit liest er die Pläne von PostgreSQL.
+langsam ist und was zu tun ist. Er liest die Pläne von PostgreSQL und Oracle.
 
 1. Setzen Sie den Cursor auf die Anweisung.
 2. Wählen Sie **SQL-Editor › Ratschläge für diese Abfrage…** oder denselben
@@ -1165,6 +1173,12 @@ stammt die Schätzung aus den gelesenen und behaltenen Zeilen.
 Falsche Schätzungen und Sortierungen auf der Festplatte sieht man nur durch
 Messen: „Messen durch Ausführen der Abfrage“ führt sie nach einer
 Bestätigung wirklich aus und gilt nur für lesende Abfragen.
+
+Bei Oracle liest der Ratgeber nur den geschätzten Plan (`EXPLAIN PLAN`): «Messen
+durch Ausführen der Abfrage» ist deaktiviert, und Indizes werden vor dem Anlegen
+nicht ausprobiert. Die Zeilenzahlen kommen aus den Statistiken: Fehlen sie bei
+einer Tabelle, sammeln Sie sie, sonst wird ein vollständiges Lesen
+möglicherweise nicht gemeldet.
 
 Eine Umformulierung, zum Beispiel `NOT IN` mit einer Unterabfrage, die zu
 `NOT EXISTS` wird, erscheint als Unterschied. „Im Editor vorschlagen“ bringt
@@ -2373,7 +2387,8 @@ Im erweiterten Dialog wird nur gesendet, was Sie in der Vorschau sehen:
   maskierten Spalten.
 
 Nie gesendet werden:
-- Kommentare, Standardwerte und Statistiken der Tabellen;
+- Kommentare, Standardwerte und Statistiken der Tabellen; nur „Mit KI
+  optimieren“ sendet Zeilenzahlen und Indizes;
 - die Passwörter der Datenbanken;
 - Datenzeilen, sofern Sie es nicht verlangen.
 
@@ -2506,6 +2521,79 @@ Fehlermeldung und die Struktur der Tabellen, die die Anweisung nennt. Nach
 Anweisung dar: Tab nimmt sie an, Esc lehnt sie ab. Kann die Simulation
 dagegen erst nach dem Einrichten starten, etwa ohne gewähltes Modell, steht
 dort stattdessen „Einstellungen…“.
+
+Um alle zusammen zu betrachten, öffnen Sie **Langsame Abfragen** und klicken Sie
+auf „Alle analysieren“: Deer Client liest den Plan jeder Abfrage der Liste, ohne
+sie auszuführen, höchstens für die 100 teuersten. Oben stehen die
+vorgeschlagenen Indizes, jeder nur einmal mit den Abfragen, denen er hilft;
+darunter die Abfragen nach Gesamtzeit. Abfragen, deren Plan nicht gelesen werden
+kann, bleiben mit dem Grund in der Liste. „Abbrechen“ behält das bereits
+Gelesene, „Exportieren…“ speichert alles in einer Markdown-Datei. Bei Oracle wird
+der Plan in dem Schema angefordert, in dem die Abfrage lief; PostgreSQL nennt es
+nicht, daher gilt das Schema der Verbindung.
+
+Wählen Sie einen Index und klicken Sie auf „Auswirkung auf die Abfragen…“, um vor
+dem Erstellen zu sehen, was er bewirken würde. Auf PostgreSQL mit der Erweiterung
+`hypopg` fordert Deer Client den Plan jeder Abfrage mit und ohne Index an: Sie
+sehen die Kosten vorher und nachher und wie viele Abfragen besser oder schlechter
+werden oder gleich bleiben. Entfernen Sie das Häkchen „Zählen“ bei denen, die
+nicht mitzählen sollen. Auf den anderen Datenbanken, auch Oracle, zeigt die Liste
+die Abfragen, denen der Index helfen kann, und die, die in seine Tabelle
+schreiben, ohne Kosten „nachher“. In keinem Fall
+wird der Index erstellt oder eine Abfrage ausgeführt. Der Mehraufwand beim
+Schreiben ist nicht enthalten.
+
+<a id="ottimizza-con-lai"></a>
+
+### Mit KI optimieren
+
+**SQL-Editor › Mit KI optimieren…** fragt den Assistenten, warum eine Abfrage langsam
+ist und wie sie schneller wird. Der Eintrag steht auch im Kontextmenü, die
+Schaltfläche im Fenster der [Ratschläge](#consigli-per-una-query), wenn es aus
+dem Editor geöffnet wurde.
+
+1. Setzen Sie den Cursor auf die Anweisung und wählen Sie den Eintrag. Bei
+   PostgreSQL und Oracle liest Deer Client den geschätzten Plan, ohne die
+   Abfrage auszuführen; bei den anderen Datenbanken geht die Anfrage ohne Plan
+   hinaus, und das Fenster sagt es.
+2. Prüfen Sie den Text: Er enthält die Abfrage, die Struktur der Tabellen, den
+   Plan, die Indizes und die Zeilenzahlen der Tabellen. Datenzeilen sind nicht
+   dabei, aber die Werte der Abfrage samt Parametern stehen im Plan.
+3. Klicken Sie auf „Senden“. Die Antwort erklärt das Problem und schlägt
+   höchstens drei Änderungen vor: umgeschriebene Abfragen oder Indizes.
+4. „Prüfen und vergleichen“ fragt die Datenbank nach dem Plan jedes Vorschlags,
+   ohne ihn auszuführen, und zeigt alle neben der ursprünglichen Abfrage:
+   geschätzte Kosten, Unterschied und Ergebnis. Oben stehen die günstigeren;
+   unten die teureren, die mit anderen Spalten und die von der Datenbank
+   abgelehnten.
+5. Wählen Sie eine Zeile. „Im Editor anzeigen“ stellt sie als Unterschied dar:
+   Tab nimmt sie an, Esc lehnt sie ab. „Pläne vergleichen“ stellt beide Pläne
+   nebeneinander. „Mit KI korrigieren“ schickt einen abgelehnten Vorschlag mit
+   seinem Fehler ein einziges Mal zurück. „Alle Vorschläge öffnen“ im Fenster
+   der Antwort legt sie in einen neuen Editor, jeden mit seiner Begründung.
+
+Die Kosten sind eine Schätzung: Niedrigere garantieren keine schnellere
+Abfrage. Der Plan beweist nicht, dass das Ergebnis gleich ist; prüfen Sie es
+also, bevor Sie eine neue Version verwenden. Ein Index wird nicht angelegt: Bei
+PostgreSQL mit `hypopg` wird seine Wirkung ausprobiert, sonst nicht. Die Prüfung
+nutzt eine eigene Verbindung: Sie berührt die offene Transaktion nicht und sieht
+die temporären Tabellen des Editors nicht.
+
+Für echte Zeiten klicken Sie auf „Zeiten messen…“: Wählen Sie die Vorschläge,
+die Zahl der Durchläufe und das Zeitlimit pro Abfrage. **Hier werden die
+Abfragen ausgeführt**; deshalb nennt eine Rückfrage ihre Zahl und die
+Verbindung, und bei UAT und PROD warnt sie auch vor der Last. Die Versionen
+laufen einzeln und abwechselnd, es zählt die Medianzeit. Daneben stehen die
+Zeilen, der Vergleich mit dem ursprünglichen Ergebnis und, bei Oracle mit dem
+Recht auf `V$MYSTAT`, CPU und Lesevorgänge. Die Reihenfolge der Zeilen zählt nur,
+wenn die ursprüngliche Abfrage ein `ORDER BY` hat. Ein Vorschlag mit anderem
+Ergebnis wird als nicht gleichwertig markiert. „Abbrechen“ hält alles an und
+behält die bisherigen Messungen. Es laufen nur Lesezugriffe: `SELECT … FOR
+UPDATE` und Abfragen, die eine Sequenz weiterzählen, werden abgelehnt, aber eine
+schreibende Funktion wird vielleicht nicht erkannt.
+
+Kein Vorschlag wird von selbst ausgeführt. Deer AI SQL ist auf PostgreSQL,
+SQLite, MySQL und MariaDB trainiert: Bei anderen Dialekten warnt das Fenster.
 
 <a id="descrivi-con-lai"></a>
 

@@ -258,6 +258,7 @@ final class AdminSmoke {
         check(texts.contains("+ SELECT * FROM clienti WHERE NOT EXISTS (SELECT 1 FROM ordini "
                 + "WHERE ordini.cliente_id = clienti.id)"), "consigliere, differenza: " + texts);
         System.out.println("SMOKE admin consigliere: " + pane.shownTexts());
+        slowAnalysis(pg, report);
         later(0.4, () -> {
             UiSmoke.snapshot(pane.stage(), base + "-admin-consigliere.png");
             if (!pane.rewrites().isEmpty()) {
@@ -278,6 +279,66 @@ final class AdminSmoke {
                 realAdvisor();
             });
         });
+    }
+
+    /** «Analizza tutte»: un indice comune a due query appare una volta sola, e chi non ha un piano dice perché. */
+    private void slowAnalysis(deer.client.db.DatabasePlugin pg, deer.client.db.advisor.AdvisorReport report) {
+        List<String> opened = new ArrayList<>();
+        var w = deer.client.app.admin.SlowAnalysisWindow.open(app, copy, pg, 200, opened::add);
+        List<deer.client.engine.SlowQueryAnalysis.Analyzed> all = new ArrayList<>();
+        for (String sql : List.of("SELECT * FROM ordini WHERE cliente_id = $1",
+                "SELECT count(*) FROM ordini WHERE cliente_id = $1", "VACUUM ordini")) {
+            boolean plan = sql.startsWith("SELECT");
+            all.add(new deer.client.engine.SlowQueryAnalysis.Analyzed(new deer.client.engine.SlowQueryAnalysis.Slow(
+                    sql, "", 10, plan ? 900 : 200), plan ? deer.client.engine.SlowQueryAnalysis.State.DONE
+                    : deer.client.engine.SlowQueryAnalysis.State.NO_PLAN,
+                    plan ? java.util.Optional.of(report) : java.util.Optional.empty(), null));
+        }
+        w.apply(all);
+        check(w.indexes().size() == 1 && w.indexes().getFirst().queries().equals(List.of(0, 1)),
+                "analisi, indici: " + w.indexes());
+        check(w.detailOfIndex(0).contains("count(*)"), "analisi, query dell'indice: " + w.detailOfIndex(0));
+        check(opened.isEmpty(), "l'analisi ha aperto un editor da sola");
+        w.stage().getScene().getRoot().applyCss();
+        w.stage().getScene().getRoot().layout();
+        UiSmoke.snapshot(w.stage(), base + "-admin-analisi.png");
+        indexEffect(pg, w.indexes().getFirst(), all);
+        w.stage().close();
+    }
+
+    /** L'effetto di un indice: con la prova ipotetica i costi prima e dopo, senza solo le query che può aiutare. */
+    private void indexEffect(deer.client.db.DatabasePlugin pg, deer.client.db.advisor.IndexProposal index,
+            List<deer.client.engine.SlowQueryAnalysis.Analyzed> all) {
+        List<String> opened = new ArrayList<>();
+        for (boolean trial : List.of(true, false)) {
+            var w = deer.client.app.admin.IndexEffectWindow.open(pg, index, all, opened::add);
+            List<deer.client.engine.IndexEffect.Effect> effects = new ArrayList<>();
+            for (int i = 0; i < all.size(); i++) {
+                var outcome = i == 2 ? deer.client.engine.IndexEffect.Outcome.NO_PLAN
+                        : !trial ? i == 0 ? deer.client.engine.IndexEffect.Outcome.MAY_HELP
+                                : deer.client.engine.IndexEffect.Outcome.NOT_PROPOSED
+                        : i == 0 ? deer.client.engine.IndexEffect.Outcome.BETTER
+                                : deer.client.engine.IndexEffect.Outcome.SAME;
+                effects.add(new deer.client.engine.IndexEffect.Effect(all.get(i).query(), outcome, i == 2 ? -1 : 1_000,
+                        trial && i < 2 ? i == 0 ? 40 : 1_000 : -1, trial && i < 2 ? 2_000_000 : -1, i == 1,
+                        null));
+            }
+            w.apply(effects);
+            String text = w.text();
+            check(w.rows() == (trial ? 3 : 2), "effetto, righe: " + w.rows());
+            check(text.contains("45%") == trial, "effetto, conto: " + text);
+            check(text.contains(deer.client.app.I18n.t("admin.effect.writes", 1)), "effetto, scritture: " + text);
+            check(text.contains("hypopg") != trial, "effetto, che cosa serve per la prova: " + text);
+            w.stage().getScene().getRoot().applyCss();
+            w.stage().getScene().getRoot().layout();
+            UiSmoke.snapshot(w.stage(), base + "-admin-effetto-" + (trial ? "prova" : "stima") + ".png");
+            if (trial) {
+                w.choose(1, false);
+                check(w.text().contains("82%"), "effetto, conto senza una query: " + w.text());
+            }
+            w.stage().close();
+        }
+        check(opened.isEmpty(), "l'effetto ha aperto un editor da solo");
     }
 
     /**

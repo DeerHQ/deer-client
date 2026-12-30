@@ -1,16 +1,8 @@
 Preview of **Deer Client**, a desktop client for the databases you work with. Java is included: there is nothing else to install.
 
-## What changed in 0.1.2
+## What changed in 0.1.3
 
-This version is all about fixes. If you use 0.1.0 or 0.1.1, please update.
-
-- **Safer saves.** Before saving, the grid rereads the rows and asks if someone else changed them. A failed export no longer damages the previous file, and a backup asks before replacing one.
-- **Data grid.** Duplicated rows keep empty LOBs, JSON and intervals. Columns with the same name stay separate. "Load more rows" works with more kinds of keys and filters.
-- **SQL editor and scripts.** Fewer false errors on PostgreSQL, Oracle and SQLite, and more precise completion. MySQL and MariaDB scripts understand `DELIMITER`, and a `CALL` shows all its results.
-- **Closing and restoring.** On exit you can save changes left in the grids. After a crash, your latest edits come back too.
-- **Schema and data comparison, ER diagrams, lineage.** Scripts create keys in the right order and warn before a change that can lose data.
-- **Import, export and scheduling.** CSV files that are not UTF-8 open with the encoding you choose. Schedules stay correct when the clocks change.
-- **Linux.** Emoji are now displayed.
+- **SQL Server: a warning before large changes.** Before an `UPDATE`, `DELETE` or `MERGE`, the editor reads the estimated plan and tells you how many rows the statement will affect. Above the threshold in Preferences › Execution (10,000 by default) it asks before running, as it already did on PostgreSQL, MySQL and MariaDB.
 
 The full list, in Italian, is in the [changelog](https://github.com/DeerHQ/deer-client/blob/main/CHANGELOG.md).
 

@@ -100,6 +100,9 @@ class EsecuzioneLogicaTest {
         assertEquals(PlanComparison.Change.HIGHER, back.get(0).change());
         assertEquals(Optional.of(35.5), PlanComparison.cost("cost=0.00..35.50"));
         assertTrue(PlanComparison.cost("").isEmpty());
+        assertEquals(Optional.of(3.0), PlanComparison.cost("3   (0)"));
+        assertEquals(Optional.of(12_000.0), PlanComparison.cost("12K  (1)"));
+        assertEquals(Optional.of(2_000_000.0), PlanComparison.cost("2M(100)"));
     }
 
     /** Due piani di PostgreSQL con una sola operazione: il costo si confronta, i tempi del piano no. */

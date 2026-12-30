@@ -255,6 +255,13 @@ In every environment, DEV included, statements that can delete ask for
 confirmation: `DROP`, `TRUNCATE`, `ALTER … DROP`, and `DELETE` or `UPDATE`
 without `WHERE`.
 
+Before an `UPDATE`, `DELETE` or `MERGE` the editor asks the database plan how
+many rows it will affect, without running the statement. If there are more
+than **Preferences › Execution › Warn above affected rows** (10,000 unless you
+change it; 0 turns the warning off), it asks for confirmation and shows the
+estimate. PostgreSQL, MySQL, MariaDB and SQL Server give the estimate; if it
+does not arrive within 2 seconds, the editor asks anyway.
+
 <a id="sola-lettura"></a>
 
 ### Read-only
@@ -1039,7 +1046,7 @@ the text is shown.
 ### Advice for a query
 
 The advisor reads the plan and says in plain words why a query is slow and
-what to do. Today it reads PostgreSQL plans.
+what to do. It reads PostgreSQL and Oracle plans.
 
 1. Put the cursor on the statement.
 2. Choose **SQL Editor › Advice for this query…**, or the same item in the
@@ -1063,6 +1070,11 @@ Without `hypopg` the estimate comes from the rows read and kept.
 Wrong estimates and sorts on disk can only be seen by measuring: «Measure
 by running the query» really runs it, after a confirmation, and applies
 only to queries that read.
+
+On Oracle the advisor reads only the estimated plan (`EXPLAIN PLAN`): «Measure
+by running the query» is off and indexes are not tried before you create them.
+Row counts come from the statistics: if a table has none, gather them,
+otherwise a full read may not be reported.
 
 A rewrite, for example `NOT IN` with a subquery that becomes `NOT EXISTS`,
 appears as a diff. «Propose in the editor» brings it onto the statement: it
@@ -2162,7 +2174,8 @@ In the advanced dialog, only what you see in the preview is sent:
   columns.
 
 These are never sent:
-- comments, default values and statistics of the tables;
+- comments, default values and statistics of the tables; only «Optimize with
+  AI» sends row counts and indexes;
 - database passwords;
 - rows of data, unless you ask.
 
@@ -2284,6 +2297,74 @@ tables the statement names. After «Send», «Show in editor» presents the fix
 as a difference on the statement: Tab accepts it, Esc rejects it. If instead
 the simulation cannot start until it is set up, for example with no model
 chosen, «Settings…» takes its place.
+
+To look at them all together open **Slow queries** and press «Analyse all»: Deer
+Client reads the plan of each query in the list, without running it, for the 100
+most expensive at most. At the top are the proposed indexes, each one only once
+with the queries it would help; below are the queries by total time. Those whose
+plan cannot be read stay in the list with the reason. «Cancel» keeps what has
+already been read, «Export…» saves everything to a Markdown file. On Oracle the
+plan is asked for in the schema the query ran in; PostgreSQL does not say it, so
+the schema of the connection applies.
+
+Choose an index and press «Effect on the queries…» to know what it would do
+before creating it. On PostgreSQL with the `hypopg` extension Deer Client asks
+for the plan of every query with and without the index: you see the cost before
+and after, and how many queries get better, get worse or do not change. Clear
+«Count» for the ones you do not want in the count. On the other databases, Oracle
+included, the list shows the queries the index can help and those that write
+to its table, without a cost «after».
+In no case is the index created or are the queries run. The extra cost on writes
+is not included.
+
+<a id="ottimizza-con-lai"></a>
+
+### Optimize with AI
+
+**SQL Editor › Optimize with AI…** asks the assistant why a query is slow and
+how to make it faster. The item is also in the right-click menu, and the
+button is in the [advice](#consigli-per-una-query) window opened from the
+editor.
+
+1. Put the cursor on the statement and choose the item. On PostgreSQL and
+   Oracle Deer Client reads the estimated plan without running the query; on
+   the other databases the request goes without a plan, and the window says so.
+2. Check the text: it has the query, the structure of the tables, the plan,
+   the indexes and the row counts of the tables. There are no rows of data,
+   but the values used in the query, parameters included, appear in the plan.
+3. Press «Send». The answer explains the problem and proposes at most three
+   changes: rewritten queries or indexes.
+4. «Verify and compare» asks the database for the plan of each proposal,
+   without running it, and shows them beside the original query: estimated
+   cost, difference and outcome. The cheaper ones are at the top; at the bottom
+   are the costlier ones, those that return other columns and those the
+   database rejects.
+5. Choose a row. «Show in editor» presents it as a difference: Tab accepts it,
+   Esc rejects it. «Compare plans» puts the two plans side by side. «Fix with
+   AI» sends a rejected proposal back, with its error, only once. «Open all
+   proposals», in the window of the answer, puts them in a new editor, each
+   with its reason.
+
+The cost is an estimate: a lower one does not guarantee a faster query. The
+plan does not prove that the result is the same, so check it before using a
+new version. An index is not created: on PostgreSQL with `hypopg` its effect
+is tried, elsewhere it is not. The check uses a separate connection: it does
+not touch the open transaction and does not see the editor's temporary tables.
+
+For real timings press «Time them…»: choose the proposals, how many rounds to
+run and the time limit of each query. **Here the queries do run**, so a
+confirmation says how many there are and on which connection; on UAT and PROD it
+also warns about the load. The versions run one at a time, in turn, and the
+median time counts. Beside it are the rows, the comparison with the original
+result and, on Oracle if you may read `V$MYSTAT`, CPU and reads. The order of
+the rows matters only if the original query has an `ORDER BY`. A proposal with a
+different result is marked as not equivalent. «Cancel» stops everything and
+keeps the measurements already taken. Only reads run: `SELECT … FOR UPDATE` and
+queries that advance a sequence are refused, but a function that writes may not
+be recognised.
+
+No proposal ever runs by itself. Deer AI SQL is trained on PostgreSQL, SQLite,
+MySQL and MariaDB: on other dialects the window warns you.
 
 <a id="descrivi-con-lai"></a>
 
