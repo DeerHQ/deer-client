@@ -10,10 +10,8 @@ import tempfile
 import unittest
 
 SCRIPTS = Path(__file__).resolve().parent
-# Lo stesso elenco di finestre-rapide.sh.
-SCENARIOS = ("cambio-workspace", "chiusura", "transazione-scheda", "riapertura", "griglia", "salvataggi",
-             "finestre-ferme", "spazi-fermi", "export-fermi", "attesa-completamento", "assistente-fermo",
-             "connessione-in-uso", "finestre-sql", "simulazione-interna", "bottoni")
+sys.path.insert(0, str(SCRIPTS))
+from scelta import SCENARIOS  # noqa: E402
 
 
 @unittest.skipUnless(sys.platform.startswith("linux"), "finestre-rapide.sh si usa su Linux")

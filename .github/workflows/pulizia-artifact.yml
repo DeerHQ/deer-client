@@ -1,0 +1,44 @@
+# Pulizia manuale degli artifact delle pull request, se occupano troppo.
+# Non parte automaticamente, e senza cambiare gli ingressi elenca soltanto.
+name: pulizia-artifact
+
+on:
+  workflow_dispatch:
+    inputs:
+      soglia-mb:
+        description: "Soglia in MB (vuoto: la variabile ARTIFACT_SOGLIA_MB, o 300)"
+        type: string
+        default: ""
+      prova:
+        description: "Solo elenco, senza cancellare"
+        type: boolean
+        default: true
+
+permissions:
+  actions: write
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}
+  cancel-in-progress: false
+
+jobs:
+  pulizia:
+    name: pulizia-artifact
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          # La cartella intera, mai singoli file: il lavoro dopo troverebbe la copia senza gli altri.
+          sparse-checkout: scripts
+      - name: Artifact delle pull request oltre la soglia
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          SOGLIA_MB: ${{ inputs.soglia-mb || vars.ARTIFACT_SOGLIA_MB || '300' }}
+          PROVA: ${{ github.event_name == 'workflow_dispatch' && inputs.prova }}
+        run: |
+          set -- --repo "$GITHUB_REPOSITORY" --soglia-mb "$SOGLIA_MB"
+          if [ "$PROVA" = true ]; then set -- "$@" --prova; fi
+          python3 -I scripts/pulizia-artifact.py "$@" | tee -a "$GITHUB_STEP_SUMMARY"
+        shell: bash

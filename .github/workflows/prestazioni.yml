@@ -1,0 +1,372 @@
+# Prestazioni, sui runner di GitHub.
+# - Su una pull request: la pull request e il commit di main su cui è stata
+#   unita per la prova, alternati sulla stessa macchina nella stessa corsa;
+#   fallisce se una misura peggiora con certezza (intervallo bootstrap al 95%)
+#   e oltre un minimo pratico. La tabella va nel riepilogo e in un commento.
+# - Su main, di notte se è cambiato: lo stesso confronto, con l'ultimo
+#   commit di main la cui corsa è riuscita (scripts/riferimento.py); il
+#   rapporto, dalle stesse prove, va nel ramo dei dati prestazioni-storico.
+#   Non a ogni unione: il confronto copre comunque tutto ciò che è entrato
+#   dall'ultima corsa riuscita, e il banco occupa un runner per un quarto d'ora.
+# - Di notte: il profilo completo (1 GB di CSV, 10.000 tabelle), confrontato
+#   nella stessa corsa con l'ultimo notturno riuscito, e la sessione lunga.
+# La procedura è in BUILD.md («La CI»).
+name: prestazioni
+run-name: >-
+  ${{ github.event_name == 'schedule' &&
+      (github.event.schedule == '30 0 * * *' && 'Prestazioni complete' || 'Prestazioni leggere') ||
+      github.event.pull_request.title || 'Prestazioni' }}
+
+on:
+  pull_request:
+    # Su una pull request il banco di prova gira solo con l'etichetta
+    # «prestazioni»: «labeled» lo lancia quando la si mette.
+    types: [opened, synchronize, reopened, labeled]
+  schedule:
+    # Ogni notte alle 00:30 UTC: l'01:30 a Roma con l'ora solare, le 02:30
+    # con l'ora legale. GitHub lancia i lavori a orario solo dal ramo main.
+    # L'orario è scritto anche nelle condizioni di «serve» e «notturno».
+    - cron: "30 0 * * *"
+    # Banco leggero su main, dopo il banco completo.
+    - cron: "43 3 * * *"
+  workflow_dispatch:
+    inputs:
+      notturno:
+        description: "Il profilo notturno (completo e sessione lunga) invece di quello leggero"
+        type: boolean
+        default: false
+      riferimento:
+        description: "Commit con cui confrontare (vuoto: l'ultimo di main riuscito). Vedi BUILD.md"
+        type: string
+        default: ""
+
+permissions:
+  contents: read
+
+# Una corsa nuova annulla la precedente solo su una pull request. Su main una
+# corsa cominciata finisce sempre: è lei che scrive lo storico. (Se più unioni
+# arrivano insieme, GitHub tiene in attesa solo l'ultima.)
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.ref }}${{ github.event.action == 'labeled' && github.event.label.name != 'prestazioni' && format('-{0}', github.run_id) || '' }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  # Banco leggero: se main è lo stesso dell'ultima corsa riuscita non si rimisura.
+  serve:
+    name: prestazioni-serve
+    if: github.event_name == 'schedule' && github.event.schedule != '30 0 * * *'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      serve: ${{ steps.serve.outputs.serve }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          sparse-checkout: scripts
+      - id: serve
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          serve="$(python3 -I scripts/riferimento.py --da-misurare --repo "$GITHUB_REPOSITORY")"
+          echo "Da misurare: $serve"
+          echo "serve=$serve" >> "$GITHUB_OUTPUT"
+
+  bench:
+    name: prestazioni-linux-x64
+    # Mai per un fork: commenta la pull request con un token che può scrivere.
+    needs: serve
+    if: >-
+      !cancelled() && !inputs.notturno &&
+      (github.event_name != 'schedule' || needs.serve.outputs.serve == 'true') &&
+      (github.event_name != 'pull_request' ||
+       (github.event.pull_request.head.repo.full_name == github.repository &&
+        contains(github.event.pull_request.labels.*.name, 'prestazioni'))) &&
+      (github.event.action != 'labeled' || github.event.label.name == 'prestazioni')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    permissions:
+      contents: read
+      # Le corse precedenti di main, per scegliere il riferimento.
+      actions: read
+      # Il commento prima/dopo sulla pull request.
+      pull-requests: write
+    outputs:
+      bench: ${{ steps.rapporto.outputs.bench }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          # Il riferimento del confronto è un altro commit della storia.
+          fetch-depth: 0
+
+      - uses: ./.github/actions/banco-prepara
+
+      # Gli scenari della latenza interattiva in versione corta:
+      # SQLite, 1 giro di riscaldamento e 3 misure per scenario. Fallisce se
+      # a un'esecuzione manca una fase; i numeri vanno nel riepilogo, senza
+      # soglie (la versione completa si lancia a mano: BUILD.md).
+      - name: Latenza interattiva, versione corta
+        if: ${{ !cancelled() && github.event_name != 'pull_request' }}
+        run: |
+          xvfb-run -a python3 -I scripts/bench.py --latenza --misure 3 --riscaldamenti 1 \
+            --uscita "$RUNNER_TEMP/latenza"
+
+      # Il budget del thread JavaFX in versione leggera: 2.000
+      # tabelle e 20.000 righe. Il budget è ancora superato in più punti: finché
+      # non sono corretti il passo non ferma il lavoro, ma il log dice quali
+      # blocchi ci sono e dove. Non giudica nulla, quindi gira solo su main:
+      # sulle pull request costava da 42 a 164 secondi dei 15 minuti.
+      - name: Budget del thread JavaFX, versione leggera
+        if: ${{ !cancelled() && github.event_name != 'pull_request' }}
+        continue-on-error: true
+        shell: bash
+        run: |
+          python3 -I scripts/perf-home.py "$RUNNER_TEMP/budget" 2000 100000
+          DEER_CLIENT_HOME="$RUNNER_TEMP/budget/home" DEER_PERF_TABLES=2000 DEER_PERF_ROWS_WANTED=20000 \
+            xvfb-run -a ./gradlew :app-desktop:uiSmoke -PsmokeArgs=budget \
+              -PsmokePng="$RUNNER_TEMP/budget/budget.png" --no-daemon | tee "$RUNNER_TEMP/budget/budget.log"
+
+      # Prima e dopo nella stessa corsa: il riferimento in una seconda
+      # copia, compilato a parte; poi le prove si alternano tra le due copie.
+      # Il riferimento è il commit di main su cui GitHub ha unito la pull
+      # request per questa prova (il primo genitore del commit di unione), non
+      # la punta di main di adesso: se main è andato avanti mentre la corsa
+      # aspettava, le sue modifiche non contano né a favore né contro.
+      - name: Riferimento della pull request
+        if: github.event_name == 'pull_request'
+        shell: bash
+        run: |
+          if git rev-parse -q --verify 'HEAD^2' >/dev/null; then
+            base="$(git rev-parse 'HEAD^1')"
+          else
+            base="$(git merge-base HEAD "origin/$GITHUB_BASE_REF")"
+          fi
+          echo "Riferimento: $base"
+          rm -rf "$RUNNER_TEMP/riferimento" && git worktree prune
+          git worktree add --detach "$RUNNER_TEMP/riferimento" "$base"
+          cd "$RUNNER_TEMP/riferimento" && ./gradlew :app-desktop:testClasses --no-daemon
+
+      - name: Prima e dopo nella stessa corsa
+        id: ab
+        if: github.event_name == 'pull_request'
+        run: |
+          xvfb-run -a python3 -I scripts/bench.py --profilo ci --prove 4 \
+            --con-latenza --misure 3 --riscaldamenti 1 \
+            --alterna "$RUNNER_TEMP/riferimento" --uscita "$RUNNER_TEMP/ab"
+
+      # Su main i runner sono macchine diverse: anche qui il giudizio
+      # viene da un confronto nella stessa corsa, con l'ultimo commit di main
+      # la cui corsa è riuscita. Un peggioramento quindi non sfugge se GitHub
+      # salta delle corse, e il rosso resta finché non si corregge. Questi
+      # passi girano anche se uno prima è caduto, come il banco di prima.
+      - name: Riferimento di main
+        id: riferimento
+        if: ${{ !cancelled() && github.event_name != 'pull_request' }}
+        shell: bash
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          RIFERIMENTO: ${{ inputs.riferimento }}
+        run: |
+          base="$(python3 -I scripts/riferimento.py --repo "$GITHUB_REPOSITORY" --commit "$RIFERIMENTO")"
+          echo "commit=$base" >> "$GITHUB_OUTPUT"
+
+      # A parte, così la compilazione non vede il token.
+      - name: Copia del riferimento di main
+        id: copia
+        if: ${{ !cancelled() && steps.riferimento.outcome == 'success' }}
+        shell: bash
+        env:
+          BASE: ${{ steps.riferimento.outputs.commit }}
+        run: |
+          rm -rf "$RUNNER_TEMP/riferimento" && git worktree prune
+          git worktree add --detach "$RUNNER_TEMP/riferimento" "$BASE"
+          cd "$RUNNER_TEMP/riferimento"
+          if ! ./gradlew :app-desktop:testClasses --no-daemon; then
+            echo "::error::il riferimento $BASE non compila: nessun confronto (scegline un altro con l'ingresso «riferimento»)"
+            exit 1
+          fi
+
+      # Le stesse prove danno anche il rapporto per lo storico (bench.json):
+      # niente si misura due volte. La latenza su main resta senza giudizio
+      # (il passo sopra).
+      - name: Main e riferimento nella stessa corsa
+        if: ${{ !cancelled() && steps.copia.outcome == 'success' }}
+        run: |
+          xvfb-run -a python3 -I scripts/bench.py --profilo ci --prove 4 --su-main \
+            --alterna "$RUNNER_TEMP/riferimento" --uscita "$RUNNER_TEMP/bench"
+
+      # Il rapporto passa al lavoro dello storico come uscita di questo: così
+      # non dipende dallo spazio degli artifact. Anche se il confronto fallisce.
+      - name: Rapporto per lo storico
+        id: rapporto
+        if: ${{ !cancelled() && github.event_name != 'pull_request' }}
+        run: python3 -I scripts/storico.py uscita --rapporto "$RUNNER_TEMP/bench/bench.json"
+
+      # La stessa tabella in un commento sulla pull request: uno solo, che si
+      # aggiorna a ogni corsa. Una pull request da un fork ha il token in sola
+      # lettura: lì il passo si salta, e la tabella resta nel riepilogo. Un
+      # commento non scritto non fa mai cadere il lavoro.
+      - name: Commento prima e dopo sulla pull request
+        if: ${{ !cancelled() && github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository }}
+        continue-on-error: true
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
+          PR_COMMIT: ${{ github.event.pull_request.head.sha }}
+          ESITO: ${{ steps.ab.outcome }}
+        run: |
+          python3 -I scripts/commento_pr.py --repo "$GITHUB_REPOSITORY" --pr "$PR" \
+            --rapporto "$RUNNER_TEMP/ab/confronto.md" --commit "$PR_COMMIT" --esito "$ESITO" \
+            --corsa "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+
+      # Il rapporto intero anche nel log: la base si riscrive da qui quando
+      # l'artifact non c'è (spazio degli artifact esaurito, BUILD.md).
+      - name: Rapporto JSON
+        if: always()
+        run: |
+          echo "::group::bench.json"
+          cat "$RUNNER_TEMP/bench/bench.json" || true
+          echo "::endgroup::"
+
+      # Il rapporto resta nel log e nel riepilogo anche se l'archivio non si carica.
+      - uses: actions/upload-artifact@v5
+        if: always()
+        continue-on-error: true
+        with:
+          name: deer-client-prestazioni
+          if-no-files-found: warn
+          path: |
+            ${{ runner.temp }}/bench/bench.json
+            ${{ runner.temp }}/bench/bench.md
+            ${{ runner.temp }}/bench/confronto.md
+            ${{ runner.temp }}/bench/bench-pr.json
+            ${{ runner.temp }}/bench/bench-riferimento.json
+            ${{ runner.temp }}/latenza/latenza.json
+            ${{ runner.temp }}/latenza/latenza.md
+            ${{ runner.temp }}/budget/budget.log
+            ${{ runner.temp }}/ab/confronto.md
+            ${{ runner.temp }}/ab/bench-pr.json
+            ${{ runner.temp }}/ab/bench-riferimento.json
+
+  # Il profilo notturno: il banco completo e la sessione lunga. Il banco si giudica come su main: nella stessa corsa e
+  # sulla stessa macchina, con l'ultimo commit il cui notturno è riuscito, e
+  # con la conferma dei sospetti.
+  notturno:
+    name: prestazioni-notturno-linux-x64
+    if: github.event.schedule == '30 0 * * *' || (github.event_name == 'workflow_dispatch' && inputs.notturno)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 180
+    permissions:
+      contents: read
+      # Le corse precedenti di main, per scegliere il riferimento.
+      actions: read
+    outputs:
+      bench: ${{ steps.rapporto.outputs.bench }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          # Il riferimento del confronto è un altro commit della storia.
+          fetch-depth: 0
+
+      - uses: ./.github/actions/banco-prepara
+
+      - name: Riferimento del notturno
+        id: riferimento
+        shell: bash
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          RIFERIMENTO: ${{ inputs.riferimento }}
+        run: |
+          base="$(python3 -I scripts/riferimento.py --notturno --repo "$GITHUB_REPOSITORY" --commit "$RIFERIMENTO")"
+          echo "commit=$base" >> "$GITHUB_OUTPUT"
+
+      # A parte, così la compilazione non vede il token.
+      - name: Copia del riferimento del notturno
+        id: copia
+        shell: bash
+        env:
+          BASE: ${{ steps.riferimento.outputs.commit }}
+        run: |
+          rm -rf "$RUNNER_TEMP/riferimento" && git worktree prune
+          git worktree add --detach "$RUNNER_TEMP/riferimento" "$BASE"
+          cd "$RUNNER_TEMP/riferimento"
+          if ! ./gradlew :app-desktop:testClasses --no-daemon; then
+            echo "::error::il riferimento $BASE non compila: nessun confronto (scegline un altro con l'ingresso «riferimento»)"
+            exit 1
+          fi
+
+      - name: Banco di prova completo, con il riferimento
+        run: |
+          xvfb-run -a python3 -I scripts/bench.py --profilo completo --su-main \
+            --alterna "$RUNNER_TEMP/riferimento" --uscita "$RUNNER_TEMP/bench"
+
+      - name: Rapporto per lo storico
+        id: rapporto
+        if: ${{ !cancelled() }}
+        run: python3 -I scripts/storico.py uscita --rapporto "$RUNNER_TEMP/bench/bench.json"
+
+      # La sessione lunga: 30 schede aperte e chiuse, 300 esecuzioni,
+      # 30 secondi di riposo per parte, in italiano. Fallisce se una scheda
+      # chiusa resta in memoria; le righe MEMORIA vanno nel riepilogo.
+      - name: Sessione lunga
+        if: ${{ !cancelled() }}
+        shell: bash
+        run: |
+          set -o pipefail
+          mkdir -p "$RUNNER_TEMP/sessione"
+          export JAVA_TOOL_OPTIONS="${JAVA_TOOL_OPTIONS:-} -Duser.language=it -Duser.country=IT"
+          DEER_CLIENT_HOME="$(python3 -I scripts/smoke-home.py "$RUNNER_TEMP/sessione")" \
+            xvfb-run -a ./gradlew :app-desktop:uiSmoke -PsmokeArgs="sessione-lunga 30 300 30" -PfileRule=off \
+              -PsmokePng="$RUNNER_TEMP/sessione/sessione.png" --no-daemon | tee "$RUNNER_TEMP/sessione/sessione.log"
+          {
+            echo "## Sessione lunga (30 schede, 300 esecuzioni, 30 s di riposo)"
+            echo
+            echo '```'
+            grep -E '^(MEMORIA|SMOKE) ' "$RUNNER_TEMP/sessione/sessione.log" || true
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - uses: actions/upload-artifact@v5
+        if: always()
+        continue-on-error: true
+        with:
+          name: deer-client-prestazioni-notturno
+          if-no-files-found: warn
+          path: |
+            ${{ runner.temp }}/bench/bench.json
+            ${{ runner.temp }}/bench/bench.md
+            ${{ runner.temp }}/bench/confronto.md
+            ${{ runner.temp }}/bench/bench-pr.json
+            ${{ runner.temp }}/bench/bench-riferimento.json
+            ${{ runner.temp }}/sessione/sessione.log
+
+  # Lo storico: il rapporto della corsa su main, o del profilo
+  # notturno, diventa un file nel ramo dei dati prestazioni-storico, con la
+  # tendenza ridisegnata. È l'unico lavoro che può scrivere nel repository, e
+  # scrive solo quel ramo. Si spegne con la variabile del repository
+  # PRESTAZIONI_STORICO=spento. Se il ramo non si può pubblicare (una regola
+  # sui rami, il token senza permesso) il lavoro avvisa e non fa cadere main.
+  storico:
+    name: prestazioni-storico
+    needs: [bench, notturno]
+    if: ${{ !cancelled() && github.ref == 'refs/heads/main' && (github.event_name == 'schedule' || inputs.notturno) && (needs.bench.outputs.bench || needs.notturno.outputs.bench) && vars.PRESTAZIONI_STORICO != 'spento' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    concurrency:
+      group: prestazioni-storico
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          sparse-checkout: scripts
+      - name: Rapporto nel ramo dei dati
+        continue-on-error: true
+        env:
+          RAPPORTO: ${{ needs.bench.outputs.bench || needs.notturno.outputs.bench }}
+          SERIE: ${{ needs.bench.outputs.bench && 'corse' || 'notturno' }}
+        run: |
+          python3 -I scripts/storico.py aggiungi --da-ambiente RAPPORTO --serie "$SERIE" --corsa "$GITHUB_RUN_ID"

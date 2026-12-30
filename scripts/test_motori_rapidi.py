@@ -70,7 +70,7 @@ class MotoriRapidiTest(unittest.TestCase):
         self.addCleanup(temp.cleanup)
         self.root = Path(temp.name)
         (self.root / "scripts").mkdir()
-        for file in ("live-engine.sh", "motori-rapidi.py", "live-results.py"):
+        for file in ("live-engine.sh", "motori-rapidi.py", "live-results.py", "scelta.py"):
             shutil.copyfile(SCRIPTS / file, self.root / "scripts" / file)
         for file, body in (("docker", DOCKER), ("gradlew", GRADLE)):
             command = self.root / file

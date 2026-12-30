@@ -1,0 +1,73 @@
+name: Java 25 e Gradle
+description: Prepara Temurin 25 e la cache di Gradle. Va dopo il checkout.
+# Sui runner di GitHub la cache la tiene setup-gradle. Una macchina con un volume che
+# resta tra un job e l'altro può indicarlo in DEER_CACHE: dipendenze, wrapper e cache
+# di build restano lì, e Gradle riprende i test dei moduli che una modifica non raggiunge.
+#
+# Una cache la scrive anche il ramo di una pull request: chi prova tutto da zero,
+# cioè la notturna e un tag, passa `cache: "false"`.
+inputs:
+  architecture:
+    description: L'architettura della JVM; vuota per quella del runner
+    default: ""
+  cache:
+    description: '"false" per compilare da zero, senza leggere né scrivere cache'
+    default: "true"
+runs:
+  using: composite
+  steps:
+    # DEER_CACHE è una variabile del runner. Sul volume conserviamo la home di
+    # Gradle e solo l'archivio verificabile del JDK. Per svuotarlo si cambia v1.
+    - id: cache
+      shell: bash
+      env:
+        CACHE: ${{ inputs.cache }}
+        FORK: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository }}
+      run: |
+        quale=github
+        if [ "$CACHE" != true ] || [[ "$GITHUB_REF" == refs/tags/* ]]; then
+          quale=nessuna
+          # Anche su un runner persistente si parte da una home vuota.
+          home=$(mktemp -d "$RUNNER_TEMP/gradle.XXXXXXXX")
+          echo "GRADLE_USER_HOME=$home" >> "$GITHUB_ENV"
+        elif [ "$FORK" = true ]; then
+          echo "Fork, solo cache di GitHub in lettura."
+        elif [ -z "${DEER_CACHE:-}" ]; then
+          echo "DEER_CACHE non impostata."
+        elif [ ! -d "$DEER_CACHE" ]; then
+          echo "Volume della cache assente."
+        else
+          casa="$DEER_CACHE/${GITHUB_REPOSITORY##*/}"
+          # Il runner libera spazio a partire dalla cartella ferma da più tempo.
+          if mkdir -p "$casa/v1/gradle" && [ -w "$casa/v1/gradle" ] && touch "$casa"; then
+            quale=runner
+            echo "GRADLE_USER_HOME=$casa/v1/gradle" >> "$GITHUB_ENV"
+            echo "jdk=$casa/v1" >> "$GITHUB_OUTPUT"
+          else
+            echo "Volume della cache non scrivibile."
+          fi
+        fi
+        echo "Cache di Gradle: $quale."
+        echo "quale=$quale" >> "$GITHUB_OUTPUT"
+
+    # Una versione fissa, con la sua impronta scritta in temurin.sh: il JDK compila i
+    # pacchetti e ci finisce dentro. Non passa dal catalogo di Adoptium, che può
+    # restare fermo per ore.
+    - id: temurin
+      shell: bash
+      env:
+        ARCHITETTURA: ${{ inputs.architecture }}
+        JDK_CACHE: ${{ steps.cache.outputs.jdk }}
+      run: '"$GITHUB_WORKSPACE/.github/actions/java/temurin.sh" "$ARCHITETTURA"'
+    - uses: actions/setup-java@v5
+      with:
+        distribution: jdkfile
+        jdk-file: ${{ steps.temurin.outputs.file }}
+        java-version: "25"
+        architecture: ${{ inputs.architecture }}
+
+    - if: steps.cache.outputs.quale != 'runner'
+      uses: gradle/actions/setup-gradle@v5
+      with:
+        cache-disabled: ${{ steps.cache.outputs.quale == 'nessuna' }}
+        cache-read-only: ${{ github.event_name == 'pull_request' || github.ref_name != github.event.repository.default_branch }}

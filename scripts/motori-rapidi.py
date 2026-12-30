@@ -19,8 +19,8 @@ import tempfile
 import time
 
 ROOT = Path(__file__).resolve().parents[1]
-ENGINES = ("mysql", "mariadb", "postgresql-13", "postgresql-14", "postgresql-15", "postgresql-16", "postgresql-17",
-           "sqlserver", "oracle", "clickhouse", "trino", "cockroachdb", "h2-server")
+sys.path.insert(0, str(ROOT / "scripts"))
+from scelta import ENGINES  # noqa: E402
 
 ESSENTIAL = ("LiveConformanceTest", "LiveNavigatorTest", "LiveTransferTest",
              "LiveOpenTransactionTest", "LiveTypesTest")

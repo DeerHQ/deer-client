@@ -84,4 +84,13 @@ class ScriptParametersTest {
         }
         assertEquals(List.of("_mese"), script.prepare("SELECT :_mese", variables).names());
     }
+
+    /** I valori valgono anche per una query con gli stessi segnaposto in un altro ordine, o ripetuti. */
+    @Test
+    void iValoriDiUnaQueryValgonoAnchePerUnaSuaVariante() {
+        String variant = new ScriptParameters(SqlFlavor.STANDARD).prepare(
+                "SELECT 1 FROM t WHERE b = :b AND a = :a OR a > :a", new ScriptVariables())
+                .substitute(Map.of("a", ParamValue.raw("7"), "b", ParamValue.raw("8"))).sql();
+        assertEquals("SELECT 1 FROM t WHERE b = 8 AND a = 7 OR a > 7", variant);
+    }
 }

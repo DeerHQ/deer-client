@@ -23,9 +23,7 @@ bundle con versione che inizia per 0: fino alla 1.0 il bundle dichiara `1.x.y`
 al posto di `0.x.y`. Il nome dei file e la finestra Informazioni mostrano la
 versione vera.
 
-La CI ([.github/workflows/build.yml](.github/workflows/build.yml)) parte dalle
-pull request e a mano: su Linux esegue `build`, la finestra vera con una query e
-le prove degli script.
+Che cosa prova la CI è in [La CI](#la-ci).
 
 ## Prove delle finestre
 
@@ -102,6 +100,45 @@ DEER_CLIENT_HOME=$H ./gradlew :app-desktop:uiSmoke -PsmokeArgs=perf
 server. `scripts/finto-schermo.c` (fotogrammi) e `scripts/slow-open.c` (file
 lenti, per i modi `*-lenti`) sono librerie da usare con `LD_PRELOAD`, solo su
 Linux: come si compilano è scritto in testa a ciascun file.
+
+## La CI
+
+[.github/workflows/build.yml](.github/workflows/build.yml) prova ciò che una
+modifica può rompere. Lo sceglie [scripts/scelta.py](scripts/scelta.py) dai file
+cambiati e dal grafo dei moduli di Gradle; il riepilogo del job `scelta` dice che
+cosa ha scelto e si rifà in locale:
+
+```sh
+git fetch origin main
+python3 -I scripts/scelta.py --livello pull --base "$(git merge-base origin/main HEAD)"
+```
+
+| Quando | Che cosa prova |
+| --- | --- |
+| Pull request | i moduli toccati e chi li usa; la finestra vera con una query, se la modifica raggiunge l'app; gli script, se cambiano |
+| Push su `main` | build intera se cambia il codice, tutti gli scenari della finestra, i pacchetti, i motori interessati |
+| Notte (`notturna.yml`), tag `v*`, lancio a mano | tutto da zero: 13 motori, integrazioni, sessione lunga, installer, repository Linux. Su un tag e con «piattaforme» anche macOS, Windows e Linux ARM |
+
+- **Il controllo richiesto** da `main` si chiama `linux` e ripete il job `esito`,
+  verde se tutto ciò che andava provato è passato. Un job nuovo di `build.yml` va
+  aggiunto ai `needs` e allo script di `esito`.
+- **I runner sono solo quelli di GitHub**: il codice di una pull request non deve
+  mai girare su macchine nostre (`scripts/test_fork.py` lo controlla).
+- **Le etichette** di una pull request: `motori` prova tutti i motori,
+  `prestazioni` confronta i tempi con `main` nella stessa corsa.
+- **Un motore, uno script o una lettura fra moduli nuovi** vogliono una regola in
+  `scripts/scelta.py` e un caso in `scripts/test_scelta.py`.
+- **Java** è una versione fissa di Temurin con le impronte scritte in
+  `.github/actions/java/temurin.sh`: per aggiornarla si cambiano versione e impronte.
+- **La notte rossa** apre una issue `notturna rossa`, che si chiude al primo
+  successo (`avviso-notturna.yml`).
+- **Le prestazioni** (`prestazioni.yml`) si misurano di notte su `main`; i rapporti
+  vanno nel ramo `prestazioni-storico`, salvo `PRESTAZIONI_STORICO=spento`.
+- `oracle.yml` e `postgresql.yml` provano già sulla pull request, su un database
+  vero, le modifiche a quei due driver.
+
+La coda che unisce le pull request è in
+[CONTRIBUTING.md](CONTRIBUTING.md#merge-automatico).
 
 ## Test che richiedono qualcosa in più
 

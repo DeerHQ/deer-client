@@ -1,51 +1,810 @@
-# Compila, prova e apre la finestra con una query su Linux. Parte dalle pull
-# request e a mano; non pubblica niente e non usa segreti.
+# La prova di deer client: compila, prova e impacchetta ciò che una modifica può
+# rompere. Che cosa, lo sceglie scripts/scelta.py; i livelli sono in BUILD.md
+# («La CI»). Produce artifact, non rilasci: un rilascio pubblico si fa solo con
+# l'autorizzazione del proprietario.
+#
+# - Pull request: ciò che la modifica tocca.
+# - Coda: ciò che main sta per diventare. La lancia auto_merge.py su un lotto di
+#   pull request, e main riceve solo ciò che è passato di qui.
+# - Push a mano su main e coda manuale: verifica estesa della combinazione nuova.
+# - Tag di versione, lancio a mano, notte (notturna.yml): tutto.
 name: build
+# auto_merge.py riconosce dal titolo la base e il lotto di una corsa della coda.
+run-name: "${{ inputs.lotto && format('Coda {0}: {1}', inputs.base, inputs.lotto) || '' }}"
 
 on:
+  push:
+    branches: [main]
+    # Un tag di versione è il controllo prima del rilascio: lì girano tutte le piattaforme.
+    tags: ["v*"]
   pull_request:
+    # «labeled»: l'etichetta «motori» su una pull request lancia anche i motori.
+    types: [opened, synchronize, reopened, labeled]
   workflow_dispatch:
+    inputs:
+      livello:
+        description: "Quanto provare: tutto, o ciò che è cambiato dalla base"
+        type: choice
+        options: [completo, coda]
+        default: completo
+      piattaforme:
+        description: "Tutte le piattaforme (macOS, Windows, Linux ARM): il controllo prima del rilascio"
+        type: boolean
+        default: true
+      base:
+        description: "Il commit di main da cui partire (lo scrive il bot)"
+        type: string
+        default: ""
+      lotto:
+        description: "Le pull request da provare insieme, #numero@commit (lo scrive il bot)"
+        type: string
+        default: ""
+  # La notturna.
+  workflow_call:
+    inputs:
+      livello:
+        type: string
+        default: completo
+      piattaforme:
+        type: boolean
+        default: false
+      base:
+        type: string
+        default: ""
+      lotto:
+        type: string
+        default: ""
 
 permissions:
   contents: read
 
+# Un commit nuovo annulla la prova del precedente, un lotto nuovo quella del lotto
+# di prima. Un'etichetta diversa da «motori» non deve annullare la corsa in atto:
+# quella corsa ha un gruppo tutto suo e non fa niente (scelta salta). La notturna
+# e i lanci a mano non si annullano con nessuno.
 concurrency:
-  group: build-${{ github.ref }}
+  group: >-
+    build-${{ inputs.lotto && 'coda' || github.event_name == 'pull_request' && github.ref || github.event_name == 'push' && github.ref || github.run_id }}${{ github.event.action == 'labeled' && github.event.label.name != 'motori' && format('-{0}', github.run_id) || '' }}
   cancel-in-progress: true
 
+env:
+  # Il livello di questa corsa. Un tag prova tutto; un push su main come la coda.
+  LIVELLO: ${{ github.event_name == 'pull_request' && 'pull' || startsWith(github.ref, 'refs/tags/') && 'completo' || inputs.livello || 'coda' }}
+
 jobs:
-  linux:
-    runs-on: ubuntu-latest
-    timeout-minutes: 45
+  # Che cosa provare, e su quali piattaforme. Di solito solo Linux x64. macOS, Windows
+  # e Linux ARM girano solo prima di un rilascio: su un tag v* o lanciando il workflow
+  # a mano con «piattaforme» acceso.
+  #
+  # Tutti i job usano i runner di GitHub: il repository è pubblico e il codice di una
+  # pull request non deve mai girare su macchine nostre (BUILD.md, «La CI»).
+  scelta:
+    name: scelta
+    if: github.event.action != 'labeled' || github.event.label.name == 'motori'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      percorso: ${{ steps.scelta.outputs.percorso }}
+      classi: ${{ steps.scelta.outputs.classi }}
+      codice: ${{ steps.scelta.outputs.codice }}
+      finestra: ${{ steps.scelta.outputs.finestra }}
+      scenari: ${{ steps.scelta.outputs.scenari }}
+      pacchetti: ${{ steps.scelta.outputs.pacchetti }}
+      gradle: ${{ steps.scelta.outputs.gradle }}
+      suite: ${{ steps.scelta.outputs.suite }}
+      sessione: ${{ steps.scelta.outputs.sessione }}
+      installer: ${{ steps.scelta.outputs.installer }}
+      repository: ${{ steps.scelta.outputs.repository }}
+      postgres: ${{ steps.scelta.outputs.postgres }}
+      oracle: ${{ steps.scelta.outputs.oracle }}
+      strumenti: ${{ steps.scelta.outputs.strumenti }}
+      motori: ${{ steps.scelta.outputs.motori }}
+      piattaforme: ${{ steps.piattaforme.outputs.include }}
+      livello: ${{ env.LIVELLO }}
+      cache: ${{ steps.cache.outputs.cache }}
     steps:
-      - uses: actions/checkout@v5
-
-      # Xvfb e le librerie di JavaFX (senza libXtst la finestra non si apre),
-      # più gli strumenti dei pacchetti e delle prove dei repository Linux.
-      - name: Pacchetti di sistema
-        run: |
-          sudo apt-get update -q
-          sudo apt-get install -yq xvfb xauth fontconfig fonts-dejavu-core binutils \
-            libgtk-3-0 libxtst6 libgl1 libxxf86vm1 \
-            fakeroot dpkg gnupg gpgv apt-utils rpm createrepo-c
-
-      - uses: actions/setup-java@v5
-        with:
-          distribution: temurin
-          java-version: "25"
-          cache: gradle
-
-      - name: Compila e prova
-        run: ./gradlew build
-
-      # uiSmokeBatch avvia da sé xvfb-run e scripts/finestre-rapide.sh; con
-      # l'elenco vuoto prova solo la query.
-      - name: Finestra vera con una query
+      # Sulla PR basta il primo genitore del merge. Per unire il lotto serve la storia.
+      - &codice
+        uses: actions/checkout@v5
+        with: &checkout
+          ref: ${{ inputs.lotto && inputs.base || github.sha }}
+          fetch-depth: ${{ github.event_name == 'pull_request' && 2 || 0 }}
+          filter: blob:none
+      - &lotto
+        name: Le pull request del lotto
+        if: inputs.lotto
+        shell: bash
         env:
-          SCENARI: "[]"
-        run: ./gradlew :app-desktop:uiSmokeBatch
+          LOTTO: ${{ inputs.lotto }}
+        run: scripts/lotto.sh
+      - id: scelta
+        name: Che cosa può rompere questa modifica
+        env:
+          # Sulla pull request il commit di prova è l'unione con main: il primo
+          # genitore è main.
+          BASE: ${{ github.event_name == 'pull_request' && 'HEAD^1' || inputs.base || github.event.before }}
+          ESTESA: ${{ github.event_name == 'push' || (inputs.livello == 'coda' && !inputs.lotto) }}
+          ETICHETTA: ${{ contains(github.event.pull_request.labels.*.name, 'motori') }}
+        run: |
+          opzioni=(--livello "$LIVELLO" --base "$BASE" --uscita "$GITHUB_OUTPUT")
+          if [ "$ESTESA" = true ]; then opzioni+=(--esteso); fi
+          if [ "$ETICHETTA" = true ]; then opzioni+=(--motori); fi
+          python3 -I scripts/scelta.py "${opzioni[@]}"
+      # Di notte e prima di un rilascio si riparte da zero: ciò che una cache
+      # nasconde si vede lì, e ciò che si pubblica non viene da una cache che
+      # scrive anche il ramo di una pull request.
+      - id: cache
+        run: |
+          if [ "$LIVELLO" = completo ]; then cache=false; else cache=true; fi
+          echo "cache=$cache" >> "$GITHUB_OUTPUT"
+      - id: piattaforme
+        env:
+          TUTTE: ${{ startsWith(github.ref, 'refs/tags/v') || (inputs.livello == 'completo' && inputs.piattaforme) }}
+        run: |
+          linux='{"name":"linux-x64","os":"ubuntu-24.04","arch":"x64","installer":"deb"}'
+          altre='{"name":"linux-arm64","os":"ubuntu-24.04-arm","arch":"aarch64","installer":"deb"},
+            {"name":"macos-x64","os":"macos-15-intel","arch":"x64","installer":"dmg"},
+            {"name":"macos-arm64","os":"macos-15","arch":"aarch64","installer":"dmg"},
+            {"name":"windows-x64","os":"windows-2025","arch":"x64","installer":"msi"},
+            {"name":"windows-arm64-x64","os":"windows-11-arm","arch":"x64","installer":"msi"}'
+          # Su Windows ARM64 si costruisce e si prova la build x64 in emulazione (ADR 0004).
+          if [ "$TUTTE" = true ]; then lista="[$linux,$altre]"; else lista="[$linux]"; fi
+          echo "include=$(echo "$lista" | jq -c .)" >> "$GITHUB_OUTPUT"
+          echo "Piattaforme: $(echo "$lista" | jq -r 'map(.name) | join(", ")')"
 
+  # Gli script della CI, del bot e delle misure: solo se cambiano.
+  strumenti:
+    name: strumenti
+    needs: scelta
+    if: needs.scelta.outputs.strumenti == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - *codice
+      - *lotto
+      # Con gli strumenti di apt e rpm nessuna prova dei repository Linux si salta.
+      - uses: ./.github/actions/pacchetti
       - name: Prove degli script
         env:
           DEER_REQUIRE_REPO_TOOLS: "1"
-        run: python3 -I -m unittest discover -s scripts -p 'test_*.py'
+        run: |
+          python3 -I -m unittest discover -s .github/actions/java
+          python3 -I -m unittest discover -s scripts -p 'test_*.py'
+
+  build:
+    name: ${{ matrix.name }}
+    needs: scelta
+    if: needs.scelta.outputs.percorso == 'esteso' && (needs.scelta.outputs.codice == 'true' || needs.scelta.outputs.finestra == 'true' || needs.scelta.outputs.repository == 'true')
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: ${{ needs.scelta.outputs.livello == 'completo' && 90 || 45 }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJSON(needs.scelta.outputs.piattaforme) }}
+    env:
+      # Su Linux x64 i passi si dividono un solo demone di Gradle: ognuno
+      # risparmia l'avvio e la configurazione. La macchina finisce con il job.
+      GRADLE_OPTS: -Dorg.gradle.daemon=${{ matrix.name == 'linux-x64' }}
+    steps:
+      - *codice
+      - *lotto
+
+      # Come nel banco delle prestazioni: apt lavora mentre arrivano il JDK
+      # e la cache. Nessun test può partire senza il suo esito.
+      - uses: ./.github/actions/pacchetti
+        if: runner.os == 'Linux'
+        with:
+          momento: avvio
+          profilo: ${{ needs.scelta.outputs.repository == 'true' && 'repository' || needs.scelta.outputs.installer == 'true' && 'installer' || 'finestra' }}
+      - uses: ./.github/actions/java
+        with:
+          architecture: ${{ matrix.arch }}
+          cache: ${{ needs.scelta.outputs.cache }}
+      - uses: ./.github/actions/pacchetti
+        if: runner.os == 'Linux'
+        with:
+          momento: attesa
+
+      # Un solo Gradle per tutti i moduli interessati. I task vengono dal
+      # grafo di scelta, mai da nomi di file incollati nella shell.
+      - name: Build e test
+        id: build
+        if: needs.scelta.outputs.codice == 'true'
+        shell: bash
+        env:
+          TASKS: ${{ needs.scelta.outputs.gradle }}
+        run: &compila |
+          if [ "$LIVELLO" = completo ]; then
+            ./gradlew build
+          else
+            tasks=$(jq -er 'if type == "array" and length > 0 and
+              all(.[]; . == "build" or test("^(:[a-zA-Z0-9_-]+)+:build$"))
+              then join(" ") else error("Scelta Gradle non valida") end' <<< "$TASKS")
+            read -ra selected <<< "$tasks"
+            ./gradlew "${selected[@]}"
+          fi
+
+      # I repository apt e rpm firmati (ADR 0031): chiavi usa e getta, pacchetti
+      # finti, niente rete. L'installazione vera (repo-linux-e2e.sh) si lancia a mano.
+      # Di notte e su un tag questo passo e la finestra girano anche con «Build e test»
+      # rosso, così una corsa dice tutto ciò che non va. Non se manca Java: allora
+      # «Build e test» non è partito.
+      - name: Prove del repository di pacchetti (Linux)
+        if: ${{ !cancelled() && (success() || (needs.scelta.outputs.livello == 'completo' && steps.build.outcome != 'skipped')) && runner.os == 'Linux' && needs.scelta.outputs.repository == 'true' }}
+        shell: bash
+        env:
+          DEER_REQUIRE_REPO_TOOLS: "1"
+        run: python3 -I -m unittest discover -s scripts -p 'test_repo_linux.py' -v
+
+      # Le prove della finestra falliscono anche se il thread JavaFX accede a un file in un punto
+      # che non è nell'elenco. Il giro completo raccoglie anche gli errori successivi.
+      # Di giorno al primo rosso si risparmiano le prove successive sullo stesso runner.
+      - name: Prova della finestra (Linux, sotto Xvfb)
+        id: finestra
+        if: ${{ !cancelled() && (success() || (needs.scelta.outputs.livello == 'completo' && steps.build.outcome != 'skipped')) && runner.os == 'Linux' && needs.scelta.outputs.finestra == 'true' }}
+        shell: bash
+        env:
+          SCENARI: ${{ needs.scelta.outputs.scenari }}
+        run: |
+          # Di giorno anche la matrice usa un solo Gradle. Di notte i passi
+          # indipendenti proseguono dopo un errore e producono tutti i rapporti.
+          if [ "$LIVELLO" != completo ]; then
+            ./gradlew :app-desktop:uiSmokeBatch
+            exit 0
+          fi
+          HOME_DIR=$(python3 -I scripts/smoke-home.py "$RUNNER_TEMP/smoke")
+          DEER_CLIENT_HOME="$HOME_DIR" xvfb-run -a ./gradlew :app-desktop:uiSmoke
+
+      # Cambiare workspace con script da salvare: durante le domande la sessione
+      # li ha ancora tutti, e al ritorno hanno il loro testo.
+      - name: Cambio di workspace con testo non salvato (Linux, sotto Xvfb)
+        if: ${{ !cancelled() && needs.scelta.outputs.livello == 'completo' && steps.finestra.outcome != 'skipped' && runner.os == 'Linux' && contains(fromJSON(needs.scelta.outputs.scenari || '[]'), 'cambio-workspace') }}
+        shell: bash
+        run: |
+          HOME_DIR=$(python3 -I scripts/smoke-home.py "$RUNNER_TEMP/cambio-workspace")
+          DEER_CLIENT_HOME="$HOME_DIR" xvfb-run -a ./gradlew :app-desktop:uiSmoke -PsmokeArgs=cambio-workspace
+
+      # Chiudere script con modifiche: «Salva», «Non salvare», «Annulla», una domanda sola
+      # per più schede, e la scheda resta se il salvataggio non riesce.
+      - name: Chiusura di schede con testo non salvato (Linux, sotto Xvfb)
+        if: ${{ !cancelled() && needs.scelta.outputs.livello == 'completo' && steps.finestra.outcome != 'skipped' && runner.os == 'Linux' && contains(fromJSON(needs.scelta.outputs.scenari || '[]'), 'chiusura') }}
+        shell: bash
+        run: |
+          HOME_DIR=$(python3 -I scripts/smoke-home.py "$RUNNER_TEMP/chiusura")
+          DEER_CLIENT_HOME="$HOME_DIR" xvfb-run -a ./gradlew :app-desktop:uiSmoke -PsmokeArgs=chiusura
+
+      # Commit manuale nella scheda di una tabella: la transazione aperta si vede in tutte
+      # le schede della connessione, e Commit e Rollback funzionano da lì e dal menu.
+      - name: Commit manuale nella scheda di una tabella (Linux, sotto Xvfb)
+        if: ${{ !cancelled() && needs.scelta.outputs.livello == 'completo' && steps.finestra.outcome != 'skipped' && runner.os == 'Linux' && contains(fromJSON(needs.scelta.outputs.scenari || '[]'), 'transazione-scheda') }}
+        shell: bash
+        run: |
+          HOME_DIR=$(python3 -I scripts/smoke-home.py "$RUNNER_TEMP/transazione-scheda")
+          DEER_CLIENT_HOME="$HOME_DIR" xvfb-run -a ./gradlew :app-desktop:uiSmoke -PsmokeArgs=transazione-scheda
+
+      # La riapertura dopo un processo terminato: notebook mai salvato, salvato e modificato,
+      # tabella ed editor tornano nell'ordine di prima, e la tabella non apre la connessione da sola.
+      - name: Riapertura di notebook e tabelle (Linux, sotto Xvfb)
+        if: ${{ !cancelled() && needs.scelta.outputs.livello == 'completo' && steps.finestra.outcome != 'skipped' && runner.os == 'Linux' && contains(fromJSON(needs.scelta.outputs.scenari || '[]'), 'riapertura') }}
+        shell: bash
+        run: |
+          HOME_DIR=$(python3 -I scripts/smoke-home.py "$RUNNER_TEMP/riapertura")
+          DEER_CLIENT_HOME="$HOME_DIR" xvfb-run -a ./gradlew :app-desktop:uiSmoke -PsmokeArgs=riapertura
+
+      # La griglia dei risultati e la vista a testo: colonne riusate, testo
+      # intero scritto fuori dal thread JavaFX, righe in attesa, valori illeggibili.
+      - name: Griglia e vista a testo (Linux, sotto Xvfb)
+        if: ${{ !cancelled() && needs.scelta.outputs.livello == 'completo' && steps.finestra.outcome != 'skipped' && runner.os == 'Linux' && contains(fromJSON(needs.scelta.outputs.scenari || '[]'), 'griglia') }}
+        shell: bash
+        run: |
+          HOME_DIR=$(python3 -I scripts/smoke-home.py "$RUNNER_TEMP/griglia")
+          DEER_CLIENT_HOME="$HOME_DIR" xvfb-run -a ./gradlew :app-desktop:uiSmoke -PsmokeArgs=griglia
+
+      # I salvataggi di script, sessione e preferenze con i loro file fermi:
+      # il thread JavaFX non li aspetta e il testo arriva intero e in ordine.
+      - name: Salvataggi con file fermi (Linux, sotto Xvfb)
+        if: ${{ !cancelled() && needs.scelta.outputs.livello == 'completo' && steps.finestra.outcome != 'skipped' && runner.os == 'Linux' && contains(fromJSON(needs.scelta.outputs.scenari || '[]'), 'salvataggi') }}
+        shell: bash
+        run: |
+          HOME_DIR=$(python3 -I scripts/smoke-home.py "$RUNNER_TEMP/salvataggi")
+          DEER_CLIENT_HOME="$HOME_DIR" xvfb-run -a ./gradlew :app-desktop:uiSmoke -PsmokeArgs=salvataggi
+
+      # Dashboard, preferenze e impostazioni della simulazione con i loro file fermi
+      #: la finestra risponde, e una risposta superata non la cambia.
+      - name: Dashboard, preferenze e simulazione con file fermi (Linux, sotto Xvfb)
+        if: ${{ !cancelled() && needs.scelta.outputs.livello == 'completo' && steps.finestra.outcome != 'skipped' && runner.os == 'Linux' && contains(fromJSON(needs.scelta.outputs.scenari || '[]'), 'finestre-ferme') }}
+        shell: bash
+        run: |
+          HOME_DIR=$(python3 -I scripts/smoke-home.py "$RUNNER_TEMP/finestre-ferme")
+          DEER_CLIENT_HOME="$HOME_DIR" xvfb-run -a ./gradlew :app-desktop:uiSmoke -PsmokeArgs=finestre-ferme
+
+      # Workspace, preferenze della finestra, sola lettura e profilo con i loro file
+      # fermi: la finestra risponde, «Annulla» non perde schede e una modifica
+      # fatta durante una rilettura resta.
+      - name: Workspace e profilo con file fermi (Linux, sotto Xvfb)
+        if: ${{ !cancelled() && needs.scelta.outputs.livello == 'completo' && steps.finestra.outcome != 'skipped' && runner.os == 'Linux' && contains(fromJSON(needs.scelta.outputs.scenari || '[]'), 'spazi-fermi') }}
+        shell: bash
+        run: |
+          HOME_DIR=$(python3 -I scripts/smoke-home.py "$RUNNER_TEMP/spazi-fermi")
+          DEER_CLIENT_HOME="$HOME_DIR" xvfb-run -a ./gradlew :app-desktop:uiSmoke -PsmokeArgs=spazi-fermi
+
+      # Export, import e file del pannello del valore con i loro file fermi:
+      # la finestra risponde, e nel file ci sono le righe del clic.
+      - name: Export e import con file fermi (Linux, sotto Xvfb)
+        if: ${{ !cancelled() && needs.scelta.outputs.livello == 'completo' && steps.finestra.outcome != 'skipped' && runner.os == 'Linux' && contains(fromJSON(needs.scelta.outputs.scenari || '[]'), 'export-fermi') }}
+        shell: bash
+        run: |
+          HOME_DIR=$(python3 -I scripts/smoke-home.py "$RUNNER_TEMP/export-fermi")
+          DEER_CLIENT_HOME="$HOME_DIR" xvfb-run -a ./gradlew :app-desktop:uiSmoke -PsmokeArgs=export-fermi
+
+      # L'elenco del completamento chiesto mentre il catalogo si sta leggendo:
+      # il popup vero con la sua attesa di tre secondi.
+      - name: Attesa del completamento (Linux, sotto Xvfb)
+        if: ${{ !cancelled() && needs.scelta.outputs.livello == 'completo' && steps.finestra.outcome != 'skipped' && runner.os == 'Linux' && contains(fromJSON(needs.scelta.outputs.scenari || '[]'), 'attesa-completamento') }}
+        shell: bash
+        run: |
+          HOME_DIR=$(python3 -I scripts/smoke-home.py "$RUNNER_TEMP/attesa-completamento")
+          DEER_CLIENT_HOME="$HOME_DIR" xvfb-run -a ./gradlew :app-desktop:uiSmoke -PsmokeArgs=attesa-completamento
+
+      # Conversazioni, allegati, note, preferenze AI e server MCP con i loro file fermi
+      #: la finestra risponde, e non parte niente che l'anteprima non mostri.
+      - name: Assistente e server MCP con file fermi (Linux, sotto Xvfb)
+        if: ${{ !cancelled() && needs.scelta.outputs.livello == 'completo' && steps.finestra.outcome != 'skipped' && runner.os == 'Linux' && contains(fromJSON(needs.scelta.outputs.scenari || '[]'), 'assistente-fermo') }}
+        shell: bash
+        run: |
+          HOME_DIR=$(python3 -I scripts/smoke-home.py "$RUNNER_TEMP/assistente-fermo")
+          DEER_CLIENT_HOME="$HOME_DIR" xvfb-run -a ./gradlew :app-desktop:uiSmoke -PsmokeArgs=assistente-fermo
+
+      # Navigator e schede su connessioni diverse: backup, ripristino e file di script
+      # agiscono sull'ultimo posto usato.
+      - name: Connessione in uso nei comandi del menu (Linux, sotto Xvfb)
+        if: ${{ !cancelled() && needs.scelta.outputs.livello == 'completo' && steps.finestra.outcome != 'skipped' && runner.os == 'Linux' && contains(fromJSON(needs.scelta.outputs.scenari || '[]'), 'connessione-in-uso') }}
+        shell: bash
+        run: |
+          HOME_DIR=$(python3 -I scripts/smoke-home.py "$RUNNER_TEMP/connessione-in-uso")
+          DEER_CLIENT_HOME="$HOME_DIR" xvfb-run -a ./gradlew :app-desktop:uiSmoke -PsmokeArgs=connessione-in-uso
+
+      # Rinomina, elimina e copia di una tabella: un errore lascia la
+      # finestra com'era, e la conferma c'è solo dove serve.
+      - name: Finestre che eseguono SQL (Linux, sotto Xvfb)
+        if: ${{ !cancelled() && needs.scelta.outputs.livello == 'completo' && steps.finestra.outcome != 'skipped' && runner.os == 'Linux' && contains(fromJSON(needs.scelta.outputs.scenari || '[]'), 'finestre-sql') }}
+        shell: bash
+        run: |
+          HOME_DIR=$(python3 -I scripts/smoke-home.py "$RUNNER_TEMP/finestre-sql")
+          DEER_CLIENT_HOME="$HOME_DIR" xvfb-run -a ./gradlew :app-desktop:uiSmoke -PsmokeArgs=finestre-sql
+
+      # La simulazione senza configurazione, con un modello e un motore finti: consenso
+      # negato e dato, avvio, righe simulate, risposta non valida, servizio dell'utente.
+      - name: Simulazione con il modello interno (Linux, sotto Xvfb)
+        if: ${{ !cancelled() && needs.scelta.outputs.livello == 'completo' && steps.finestra.outcome != 'skipped' && runner.os == 'Linux' && contains(fromJSON(needs.scelta.outputs.scenari || '[]'), 'simulazione-interna') }}
+        shell: bash
+        run: |
+          HOME_DIR=$(python3 -I scripts/smoke-home.py "$RUNNER_TEMP/simulazione-interna")
+          DEER_CLIENT_HOME="$HOME_DIR" xvfb-run -a ./gradlew :app-desktop:uiSmoke -PsmokeArgs=simulazione-interna
+
+      # I testi di JavaFX (Annulla, Chiudi, …) nella lingua delle preferenze, con il
+      # sistema in un'altra: un avvio vero per caso, in tutte e sei le lingue.
+      - name: Bottoni nelle sei lingue (Linux, sotto Xvfb)
+        if: ${{ !cancelled() && needs.scelta.outputs.livello == 'completo' && steps.finestra.outcome != 'skipped' && runner.os == 'Linux' && contains(fromJSON(needs.scelta.outputs.scenari || '[]'), 'bottoni') }}
+        shell: bash
+        run: xvfb-run -a ./gradlew :app-desktop:uiSmoke -PsmokeArgs=bottoni
+
+      # La sessione lunga in versione corta: schede di ogni tipo (editor
+      # SQL, oggetti, notebook, non SQL e le altre), connessioni proprie,
+      # finestre in più, finestre di dialogo e finestre a parte aperte e chiuse
+      # non devono restare in memoria (WeakReference e istanze nell'heap dopo
+      # il GC), e l'heap non deve crescere oltre il budget. Le misure vere sono
+      # in BUILD.md. Dura sette minuti: gira di notte e su un tag.
+      - name: Sessione lunga, versione corta (Linux, sotto Xvfb)
+        if: ${{ !cancelled() && (success() || steps.finestra.outcome != 'skipped') && runner.os == 'Linux' && needs.scelta.outputs.sessione == 'true' }}
+        shell: bash
+        run: |
+          HOME_DIR=$(python3 -I scripts/smoke-home.py "$RUNNER_TEMP/sessione-lunga")
+          DEER_CLIENT_HOME="$HOME_DIR" xvfb-run -a ./gradlew :app-desktop:uiSmoke -PsmokeArgs="sessione-lunga 10 20 2"
+
+      - name: Prova della finestra (macOS e Windows)
+        if: runner.os != 'Linux'
+        shell: bash
+        run: |
+          PY=$(command -v python3 || command -v python)
+          HOME_DIR=$("$PY" -I scripts/smoke-home.py "$RUNNER_TEMP/smoke")
+          # Su macOS JavaFX dice quale pipeline grafica sceglie: serve a capire un crash all'avvio.
+          if [ "$RUNNER_OS" = "macOS" ]; then export JAVA_TOOL_OPTIONS="-Dprism.verbose=true"; fi
+          # La macchina macos-15-intel non ha una scheda grafica: OpenGL (es2) non
+          # parte, JavaFX ripiega su Metal (mtl) e la JVM cade con SIGABRT mentre
+          # crea i primi shader. Lì la finestra si prova con la pipeline software.
+          if [ "$RUNNER_OS" = "macOS" ] && [ "$RUNNER_ARCH" = "X64" ]; then
+            export JAVA_TOOL_OPTIONS="-Dprism.verbose=true -Dprism.order=sw"
+          fi
+          DEER_CLIENT_HOME="$HOME_DIR" ./gradlew :app-desktop:uiSmoke
+
+      # Se la finestra fa cadere la JVM (su macOS x64 esce con 134, SIGABRT, senza
+      # scrivere nulla), il motivo sta nel rapporto del sistema e nel file hs_err
+      # della JVM: si stampano qui e finiscono negli artifact.
+      - name: Rapporti del crash della finestra (macOS)
+        if: failure() && runner.os == 'macOS'
+        shell: bash
+        run: |
+          sleep 20 # il rapporto .ips arriva qualche secondo dopo il crash
+          mkdir -p app-desktop/build/crash
+          cp ~/Library/Logs/DiagnosticReports/java* app-desktop/build/crash/ 2>/dev/null || true
+          cp app-desktop/hs_err_pid*.log hs_err_pid*.log app-desktop/build/crash/ 2>/dev/null || true
+          ls -l app-desktop/build/crash
+          for f in app-desktop/build/crash/*; do
+            [ -f "$f" ] || continue
+            echo "::group::$f"
+            head -n 250 "$f"
+            echo "::endgroup::"
+          done
+
+      - name: Strumenti per l'installer MSI
+        if: runner.os == 'Windows'
+        shell: bash
+        run: |
+          dotnet tool install --global wix --version 5.0.2
+          wix extension add --global WixToolset.Util.wixext/5.0.2 WixToolset.UI.wixext/5.0.2
+
+      # L'archivio portatile passa già da jlink e jpackage. L'installer si costruisce
+      # di notte, su un tag, e in coda se cambiano il packaging o la build.
+      - name: Pacchetti
+        if: needs.scelta.outputs.pacchetti == 'true' || needs.scelta.outputs.installer == 'true'
+        shell: bash
+        env:
+          INSTALLER: ${{ needs.scelta.outputs.installer }}
+        run: |
+          compiti=(:app-desktop:portableArchive cyclonedxBom)
+          if [ "$INSTALLER" = true ]; then
+            compiti+=(:app-desktop:jpackageInstaller -PinstallerType=${{ matrix.installer }})
+          fi
+          ./gradlew "${compiti[@]}"
+
+      # L'archivio CDS dinamico dell'avvio: l'app-image vera, con il launcher
+      # dei pacchetti, lo scrive al primo avvio, lo usa al secondo e lo rifà dopo
+      # che un jar è cambiato. Su macOS e Windows si prova a mano (BUILD.md).
+      - name: Archivio CDS dell'avvio (Linux, sotto Xvfb)
+        if: runner.os == 'Linux' && needs.scelta.outputs.pacchetti == 'true'
+        shell: bash
+        run: xvfb-run -a ./gradlew :app-desktop:cdsCheck
+
+      # Il programma che apre l'app è lo stesso su Windows, dove però prima la installa.
+      - name: App impacchettata (Linux, sotto Xvfb)
+        if: runner.os == 'Linux' && needs.scelta.outputs.pacchetti == 'true'
+        run: xvfb-run -a python3 -I scripts/app_installata.py --app app-desktop/build/package/image/deer-client
+
+      - name: App installata dal .msi (Windows)
+        if: runner.os == 'Windows' && needs.scelta.outputs.installer == 'true'
+        shell: bash
+        run: |
+          PY=$(command -v python3 || command -v python)
+          "$PY" -I scripts/app_installata.py app-desktop/build/package/installer
+
+      # I pacchetti si conservano di notte, su un tag o a mano. Su un tag v* devono
+      # arrivare; altrove un errore dello storage non rende rosso un lavoro già passato.
+      - uses: actions/upload-artifact@v5
+        if: ${{ !cancelled() && needs.scelta.outputs.livello == 'completo' }}
+        continue-on-error: ${{ !startsWith(github.ref, 'refs/tags/') }}
+        with:
+          name: deer-client-${{ matrix.name }}-pacchetti
+          if-no-files-found: ${{ startsWith(github.ref, 'refs/tags/') && 'error' || 'warn' }}
+          retention-days: 14
+          path: |
+            app-desktop/build/package/installer/*
+            app-desktop/build/package/portable/*
+
+      # I rapporti dettagliati servono per i rossi e per le prove complete.
+      - uses: actions/upload-artifact@v5
+        if: ${{ !cancelled() && (failure() || needs.scelta.outputs.livello == 'completo') }}
+        continue-on-error: true
+        with:
+          name: deer-client-${{ matrix.name }}
+          if-no-files-found: warn
+          retention-days: 14
+          path: |
+            app-desktop/build/ui-smoke*.png
+            app-desktop/build/crash/
+            app-desktop/build/reports/cyclonedx*/bom.*
+            **/build/reports/tests/test/
+            !**/node_modules/**
+
+  postgres:
+    name: integrazione-postgresql
+    needs: scelta
+    if: needs.scelta.outputs.postgres == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: ada
+          POSTGRES_PASSWORD: ${{ github.run_id }}-prova
+          POSTGRES_DB: negozio
+        ports: ["55432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U ada -d negozio"
+          --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      DEER_CLIENT_TEST_PG: postgres://ada@127.0.0.1:55432/negozio
+      DEER_CLIENT_TEST_PG_PASSWORD: ${{ github.run_id }}-prova
+    steps:
+      - *codice
+      - *lotto
+      - uses: ./.github/actions/java
+        with:
+          cache: ${{ needs.scelta.outputs.cache }}
+      # pg_dump e psql della stessa versione del server: pg_dump rifiuta un
+      # server più nuovo di lui. L'immagine dei runner ha la 17; dove manca viene
+      # dal repository di PostgreSQL (PGDG). I programmi della 17 vanno in testa
+      # al PATH, così non decide pg_wrapper.
+      - name: Strumenti client di PostgreSQL 17
+        run: |
+          if [ ! -x /usr/lib/postgresql/17/bin/pg_dump ]; then
+            sudo apt-get update -q
+            sudo apt-get install -yq postgresql-common
+            sudo /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y
+            sudo apt-get install -yq postgresql-client-17
+          fi
+          echo "/usr/lib/postgresql/17/bin" >> "$GITHUB_PATH"
+          /usr/lib/postgresql/17/bin/pg_dump --version
+      - name: Database di prova
+        run: PGPASSWORD="$DEER_CLIENT_TEST_PG_PASSWORD" psql -h 127.0.0.1 -p 55432 -U ada -d negozio -v ON_ERROR_STOP=1 -f docs/negozio.sql
+      # I test con un servizio vero hanno il tag «servizio»: li esegue serviceTest, non test.
+      - name: Test d'integrazione
+        run: ./gradlew :drivers:postgresql:serviceTest --no-daemon
+
+  # Oracle Database Free in un container: il plugin Oracle su un database vero,
+  # con il driver ojdbc scaricato davvero da Maven Central e verificato.
+  oracle:
+    name: integrazione-oracle
+    needs: scelta
+    if: needs.scelta.outputs.oracle == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    services:
+      oracle:
+        image: gvenzl/oracle-free:23-slim
+        env:
+          ORACLE_PASSWORD: ${{ github.run_id }}-Prova1
+          APP_USER: ada
+          APP_USER_PASSWORD: ${{ github.run_id }}-Prova1
+        ports: ["1521:1521"]
+        options: >-
+          --health-cmd healthcheck.sh
+          --health-interval 10s --health-timeout 5s --health-retries 30
+    env:
+      DEER_CLIENT_TEST_ORA: oracle://ada@127.0.0.1:1521/FREEPDB1
+      DEER_CLIENT_TEST_ORA_SID: oracle://system@127.0.0.1:1521/FREE
+      DEER_CLIENT_TEST_ORA_PASSWORD: ${{ github.run_id }}-Prova1
+    steps:
+      - *codice
+      - *lotto
+      - uses: ./.github/actions/java
+        with:
+          cache: ${{ needs.scelta.outputs.cache }}
+      - name: Test d'integrazione
+        run: ./gradlew :drivers:oracle:serviceTest --no-daemon
+      # Solo i rapporti dei test: l'esito resta quello del passo prima.
+      - uses: actions/upload-artifact@v5
+        if: ${{ !cancelled() && (failure() || needs.scelta.outputs.livello == 'completo') }}
+        continue-on-error: true
+        with:
+          name: deer-client-integrazione-oracle
+          retention-days: 14
+          path: drivers/oracle/build/reports/tests/serviceTest/
+
+  # Ogni motore dichiarato, in un container usa e getta: la stessa batteria
+  # (conformità dei plugin, navigator, amministrazione, export e import, editor
+  # dei tipi speciali) su un server vero. Lo script avvia il container, aspetta
+  # che risponda ed esegue i test con il tag «servizio»; il riepilogo del job è
+  # la fonte della tabella dei motori in PLATFORM-COMPATIBILITY.md.
+  engines:
+    name: motore-${{ matrix.engine }}
+    needs: scelta
+    if: needs.scelta.outputs.percorso == 'esteso' && needs.scelta.outputs.motori != '[]'
+    runs-on: ubuntu-24.04
+    timeout-minutes: ${{ needs.scelta.outputs.suite == 'completa' && 60 || 30 }}
+    strategy:
+      fail-fast: false
+      # Pochi server alla volta: gli altri runner restano liberi per le pull request.
+      max-parallel: 4
+      matrix:
+        # La lista la sceglie scelta (tutti, o quelli che servono a una pull request).
+        engine: ${{ fromJSON(needs.scelta.outputs.motori) }}
+    steps:
+      - *codice
+      - *lotto
+      - uses: ./.github/actions/java
+        with:
+          cache: ${{ needs.scelta.outputs.cache }}
+      - name: Prove su ${{ matrix.engine }}
+        shell: bash
+        env:
+          ENGINE: ${{ matrix.engine }}
+          SUITE: ${{ needs.scelta.outputs.suite }}
+          CLASSI_EXTRA: ${{ needs.scelta.outputs.classi }}
+        run: |
+          case "$SUITE" in
+            rapida)
+              extra=$(jq -er 'if type == "array" and all(.[]; test("^Live[A-Za-z0-9_]+Test$"))
+                then join(" ") else error("Classi non valide") end' <<< "$CLASSI_EXTRA")
+              read -ra classes <<< "$extra"
+              filters=()
+              for class in "${classes[@]}"; do filters+=(--tests "*$class"); done
+              scripts/live-engine.sh "$ENGINE" --tests '*LiveConformanceTest' --tests '*LiveNavigatorTest' \
+                --tests '*LiveTransferTest' --tests '*LiveOpenTransactionTest' --tests '*LiveTypesTest' "${filters[@]}" ;;
+            completa) scripts/live-engine.sh "$ENGINE" ;;
+            *) echo "::error::suite motori non valida"; exit 1 ;;
+          esac
+      - name: Riepilogo
+        if: always()
+        shell: bash
+        run: python3 -I scripts/live-results.py "${{ matrix.engine }}" | tee -a "$GITHUB_STEP_SUMMARY" > "motore-${{ matrix.engine }}.md"
+      # Solo i rapporti dei test: l'esito resta quello del passo prima.
+      - uses: actions/upload-artifact@v5
+        if: ${{ !cancelled() && (failure() || needs.scelta.outputs.livello == 'completo') }}
+        continue-on-error: true
+        with:
+          name: deer-client-motore-${{ matrix.engine }}
+          retention-days: 14
+          path: |
+            motore-${{ matrix.engine }}.md
+            drivers/live-tests/build/reports/tests/serviceTest/
+
+  # Il solo controllo che conta per entrare in main: ciò che andava provato è
+  # passato, e ciò che non è girato non andava provato.
+  esito:
+    name: esito
+    needs: [scelta, strumenti, build, postgres, oracle, engines]
+    if: ${{ !cancelled() && (github.event.action != 'labeled' || github.event.label.name == 'motori') }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: ${{ needs.scelta.outputs.percorso == 'rapido' && 60 || 5 }}
+    env:
+      GRADLE_OPTS: -Dorg.gradle.daemon=true
+      MOTORI: ${{ needs.scelta.outputs.motori }}
+      CLASSI_EXTRA: ${{ needs.scelta.outputs.classi }}
+    steps:
+      - name: Tutto ciò che andava provato è passato
+        shell: bash
+        env:
+          JOB: ${{ toJSON(needs) }}
+        run: |
+          jq -r '
+            . as $job
+            | $job.scelta.outputs as $scelto
+            | ($scelto.percorso == "rapido") as $rapido
+            | if ([$scelto.strumenti, $scelto.codice, $scelto.finestra, $scelto.repository,
+                   $scelto.postgres, $scelto.oracle, $scelto.pacchetti, $scelto.sessione, $scelto.installer]
+                  | all(. == "true" or . == "false")) and
+                 ($scelto.gradle | fromjson | type == "array" and ((length > 0) == ($scelto.codice == "true"))) and
+                 ($scelto.motori | fromjson | type == "array") and
+                 ($scelto.scenari | fromjson | type == "array") and
+                 ($scelto.classi | fromjson | type == "array") and
+                 ($scelto.suite == "rapida" or $scelto.suite == "completa") and
+                 ($scelto.percorso == "esteso" or
+                   ($rapido and $scelto.suite == "rapida" and
+                    ($scelto.codice == "true" or $scelto.finestra == "true") and
+                    ($scelto.motori | fromjson | length <= 1) and
+                    ([$scelto.repository, $scelto.postgres, $scelto.oracle, $scelto.pacchetti,
+                      $scelto.sessione, $scelto.installer] | all(. == "false"))))
+              then . else error("Piano dei controlli incompleto") end
+            | { strumenti: ($scelto.strumenti == "true"),
+                build: (($rapido | not) and ($scelto.codice == "true" or $scelto.finestra == "true" or $scelto.repository == "true")),
+                postgres: ($scelto.postgres == "true"),
+                oracle: ($scelto.oracle == "true"),
+                engines: (($rapido | not) and ($scelto.motori | fromjson | length > 0)) }
+            | to_entries
+            | map({nome: .key, esito: $job[.key].result,
+                   va: ($job[.key].result == (if .value then "success" else "skipped" end))})
+            | [{nome: "scelta", esito: $job.scelta.result, va: ($job.scelta.result == "success")}] + .
+            | .[] | "\(if .va then "va " else "NO " end) \(.nome): \(.esito)"
+          ' <<< "$JOB" | tee "$RUNNER_TEMP/esito.txt"
+          ! grep -q '^NO' "$RUNNER_TEMP/esito.txt"
+
+      # Il controllo richiesto da main esegue direttamente il giro ordinario.
+      # Così evita una seconda coda alla fine e conserva i compilati tra i passi.
+      - uses: actions/checkout@v5
+        if: needs.scelta.outputs.percorso == 'rapido'
+        with: *checkout
+      - name: Le pull request del lotto
+        if: needs.scelta.outputs.percorso == 'rapido' && inputs.lotto
+        shell: bash
+        env:
+          LOTTO: ${{ inputs.lotto }}
+        run: scripts/lotto.sh
+      - uses: ./.github/actions/pacchetti
+        if: needs.scelta.outputs.percorso == 'rapido' && needs.scelta.outputs.finestra == 'true'
+        with:
+          momento: avvio
+          profilo: finestra
+      - uses: ./.github/actions/java
+        if: needs.scelta.outputs.percorso == 'rapido'
+        with:
+          cache: ${{ needs.scelta.outputs.cache }}
+      - name: Avvia i server durante la compilazione
+        id: avvio_motori
+        if: needs.scelta.outputs.percorso == 'rapido' && env.MOTORI != '[]'
+        run: python3 -I scripts/motori-rapidi.py avvio
+      - uses: ./.github/actions/pacchetti
+        if: needs.scelta.outputs.percorso == 'rapido' && needs.scelta.outputs.finestra == 'true'
+        with:
+          momento: attesa
+      - name: Build e test dei moduli
+        id: moduli
+        if: needs.scelta.outputs.percorso == 'rapido' && needs.scelta.outputs.codice == 'true'
+        shell: bash
+        env:
+          TASKS: ${{ needs.scelta.outputs.gradle }}
+        run: *compila
+      - name: Query e prove della finestra
+        id: finestre
+        if: needs.scelta.outputs.percorso == 'rapido' && needs.scelta.outputs.finestra == 'true'
+        env:
+          SCENARI: ${{ needs.scelta.outputs.scenari }}
+        run: ./gradlew :app-desktop:uiSmokeBatch
+      - name: Prove sui server
+        id: prove_motori
+        if: needs.scelta.outputs.percorso == 'rapido' && env.MOTORI != '[]'
+        run: python3 -I scripts/motori-rapidi.py prove
+      - name: Spegni i server anche se la build fallisce
+        if: ${{ always() && needs.scelta.outputs.percorso == 'rapido' && steps.avvio_motori.outcome != 'skipped' && steps.prove_motori.outcome != 'success' }}
+        run: python3 -I scripts/motori-rapidi.py pulizia
+      - name: Controlla i passi rapidi richiesti
+        if: needs.scelta.outputs.percorso == 'rapido'
+        shell: bash
+        env:
+          CODICE: ${{ needs.scelta.outputs.codice }}
+          FINESTRA: ${{ needs.scelta.outputs.finestra }}
+          MODULI: ${{ steps.moduli.outcome }}
+          FINESTRE: ${{ steps.finestre.outcome }}
+          SERVER: ${{ steps.prove_motori.outcome }}
+        run: |
+          if [ "$CODICE" = true ]; then test "$MODULI" = success; fi
+          if [ "$FINESTRA" = true ]; then test "$FINESTRE" = success; fi
+          if [ "$MOTORI" != '[]' ]; then test "$SERVER" = success; fi
+      - uses: actions/upload-artifact@v5
+        if: ${{ failure() && !cancelled() && needs.scelta.outputs.percorso == 'rapido' }}
+        continue-on-error: true
+        with:
+          name: deer-client-rapido
+          if-no-files-found: warn
+          retention-days: 14
+          path: |
+            app-desktop/build/ui-smoke-*.png
+            **/build/reports/tests/test/
+            drivers/live-tests/build/reports/tests/serviceTest/
+            !**/node_modules/**
+
+  # Le regole di main chiedono il controllo «linux» (.github/ruleset-main.json): qui
+  # ripete l'esito. Un job saltato per GitHub vale come passato, quindi questo gira
+  # sempre e fallisce se esito non è verde.
+  linux:
+    name: linux
+    needs: esito
+    if: ${{ always() && (github.event.action != 'labeled' || github.event.label.name == 'motori') }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: L'esito è verde
+        env:
+          ESITO: ${{ needs.esito.result }}
+        run: test "$ESITO" = success
+
+  # Una corsa lanciata con il token di GitHub non ne sveglia altre: lo dice lei
+  # al bot. È a parte perché il bot legge l'esito dal job qui sopra.
+  coda:
+    name: avviso alla coda
+    needs: esito
+    if: ${{ !cancelled() && inputs.lotto && github.ref == 'refs/heads/main' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      actions: write
+    steps:
+      # Il token arriva a curl da stdin, mai negli argomenti.
+      - shell: bash
+        run: |
+          printf 'Authorization: Bearer %s\n' "$GH_TOKEN" |
+            curl --fail --silent --show-error -H @- -H 'Content-Type: application/json' \
+              --data '{"ref":"main"}' "$GITHUB_API_URL/repos/$GITHUB_REPOSITORY/actions/workflows/auto-merge.yml/dispatches"
+        env:
+          GH_TOKEN: ${{ github.token }}

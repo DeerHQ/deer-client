@@ -1,0 +1,82 @@
+name: Pacchetti di sistema
+description: Il display virtuale, GTK, i caratteri e i programmi che impacchettano, su Linux.
+# Si chiama apt solo per gli strumenti che servono al job e mancano al runner.
+inputs:
+  profilo:
+    description: >-
+      «finestra» prepara JavaFX e l'immagine portatile. «installer» aggiunge il
+      necessario per il .deb. «repository» include anche le prove di apt e rpm.
+    default: repository
+  momento:
+    description: >-
+      Vuoto: installa e aspetta. «avvio»: installa in sottofondo e torna subito.
+      «attesa»: aspetta quello avviato, ne stampa il log e fallisce se è fallito.
+    default: ""
+runs:
+  using: composite
+  steps:
+    - shell: bash
+      env:
+        MOMENTO: ${{ inputs.momento }}
+        PROFILE: ${{ inputs.profilo }}
+      run: |
+        installa() {
+          # JavaFX usa i caratteri già nei test. L'immagine di jlink usa
+          # objcopy per --strip-debug anche quando non si costruisce il .deb.
+          tools=(xvfb-run:xvfb xauth:xauth fc-list:fontconfig objcopy:binutils)
+          case "$PROFILE" in
+            finestra) ;;
+            installer|repository) tools+=(fakeroot:fakeroot dpkg-deb:dpkg) ;;
+            *) echo "::error::Profilo sconosciuto $PROFILE"; exit 1 ;;
+          esac
+          if [ "$PROFILE" = repository ]; then
+            tools+=(gpg:gnupg gpgv:gpgv gpgconf:gnupg gpg-connect-agent:gnupg apt-ftparchive:apt-utils
+                    rpm:rpm rpmbuild:rpm rpmsign:rpm rpmkeys:rpm createrepo_c:createrepo-c)
+          fi
+          mancano=()
+          for voce in "${tools[@]}"; do
+            command -v "${voce%%:*}" >/dev/null || mancano+=("${voce#*:}")
+          done
+          # Il nome del pacchetto di GTK cambia con Ubuntu: si guarda la libreria.
+          # Le altre tre le collega JavaFX e GTK non le porta con sé: senza
+          # libXtst la finestra non si apre («no glassgtk3»).
+          for voce in libgtk-3.so.0:libgtk-3-0 libXtst.so.6:libxtst6 \
+                      libGL.so.1:libgl1 libXxf86vm.so.1:libxxf86vm1; do
+            ldconfig -p | grep -F "${voce%%:*} " >/dev/null || mancano+=("${voce#*:}")
+          done
+          [ -e /usr/share/fonts/truetype/dejavu/DejaVuSans.ttf ] || mancano+=(fonts-dejavu-core)
+          if [ "${#mancano[@]}" -eq 0 ]; then
+            echo "I pacchetti di sistema ci sono già."
+          else
+            echo "Mancano: ${mancano[*]}"
+            sudo apt-get update -q
+            sudo apt-get install -yq "${mancano[@]}"
+          fi
+        }
+        esito="$RUNNER_TEMP/pacchetti.esito"
+        case "$MOMENTO" in
+          "")
+            installa
+            ;;
+          avvio)
+            rm -f "$esito"
+            # L'uscita va in un file: così il passo finisce senza aspettare.
+            ( trap 'echo $? > "$esito"' EXIT; installa ) > "$RUNNER_TEMP/pacchetti.log" 2>&1 < /dev/null &
+            echo $! > "$RUNNER_TEMP/pacchetti.pid"
+            ;;
+          attesa)
+            pid="$(cat "$RUNNER_TEMP/pacchetti.pid")"
+            while [ ! -s "$esito" ] && kill -0 "$pid" 2>/dev/null; do sleep 2; done
+            cat "$RUNNER_TEMP/pacchetti.log"
+            # Senza esito il processo è stato ucciso: vale come fallito.
+            codice="$(cat "$esito" 2>/dev/null || echo 1)"
+            if [ "$codice" != 0 ]; then
+              echo "::error::pacchetti di sistema non installati (codice $codice): il log di apt è qui sopra"
+            fi
+            exit "$codice"
+            ;;
+          *)
+            echo "::error::momento sconosciuto: $MOMENTO"
+            exit 1
+            ;;
+        esac

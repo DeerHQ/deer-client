@@ -1,0 +1,85 @@
+# La coda prima di main (CONTRIBUTING.md, «Merge automatico»). Un giro guarda le
+# pull request pronte, unisce il lotto verde e ne prova un altro.
+#
+# È spenta: unisce da sola in main, quindi la accende una persona, con la variabile
+# del repository AUTO_MERGE=acceso.
+name: auto-merge
+
+on:
+  workflow_run:
+    workflows: [build, prestazioni, revisione]
+    types: [completed]
+  schedule:
+    # Recupera anche una PR rimasta in attesa senza altri eventi.
+    - cron: '7,22,37,52 * * * *'
+  # Lo lancia build.yml quando finisce un lotto. A mano serve a rifare un giro.
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# Un giro alla volta. Ne aspetta uno solo: guarda tutto da capo, quindi vale
+# anche per quelli che ha sostituito.
+concurrency:
+  group: auto-merge-main
+  cancel-in-progress: false
+
+jobs:
+  coda:
+    if: >-
+      vars.AUTO_MERGE == 'acceso' &&
+      github.ref == 'refs/heads/main' &&
+      (github.event_name != 'workflow_run' ||
+       ((github.event.workflow_run.event == 'pull_request' || github.event.workflow_run.event == 'pull_request_review') &&
+        github.event.workflow_run.head_repository.full_name == github.repository &&
+        github.event.workflow_run.conclusion == 'success'))
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: write
+      pull-requests: write
+      issues: write
+      actions: write
+      checks: read
+      statuses: read
+    steps:
+      # Con permessi di scrittura si usa solo il codice fidato di main.
+      - uses: actions/checkout@v5
+        with:
+          ref: refs/heads/main
+          persist-credentials: false
+          # La storia serve a vedere quali pull request sono in conflitto tra loro:
+          # si uniscono i loro alberi, senza tirarne fuori i file né eseguirli.
+          fetch-depth: 0
+          filter: blob:none
+          # La cartella intera, mai singoli file: il lavoro dopo troverebbe la copia senza gli altri.
+          sparse-checkout: scripts
+      - name: Un giro della coda
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: python3 -I scripts/auto_merge.py
+
+      # GitHub fa partire le corse a orario con ore di ritardo: la prova notturna
+      # cadrebbe di giorno, quando i runner servono. La lancia il primo giro dopo
+      # mezzanotte UTC, una volta per notte. Se non ci riesce riprova il prossimo.
+      - name: La prova notturna, se è ora
+        run: |
+          if [ "$(date -u +%-H)" -ge 5 ]; then echo "Non è notte."; exit 0; fi
+          notturna="$GITHUB_API_URL/repos/$GITHUB_REPOSITORY/actions/workflows/notturna.yml"
+          api() {
+            printf 'Authorization: Bearer %s\n' "$GH_TOKEN" | curl --fail --silent --show-error -H @- "$@"
+          }
+          if ! corse=$(api -G "$notturna/runs" --data-urlencode branch=main \
+              --data-urlencode "created=>=$(date -u +%F)" | jq -er '.total_count'); then
+            echo "::warning::Non so se la prova notturna è già partita."
+          elif [ "$corse" -gt 0 ]; then
+            echo "Stanotte è già partita."
+          elif api "$notturna/dispatches" -H 'Content-Type: application/json' \
+              --data '{"ref":"main","inputs":{"di_notte":true}}'; then
+            echo "Lanciata."
+          else
+            echo "::warning::La prova notturna non è partita."
+          fi
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}

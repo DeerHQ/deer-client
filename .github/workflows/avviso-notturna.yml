@@ -1,0 +1,47 @@
+# L'avviso deve poter partire anche se GitHub annulla la notturna intera.
+name: avviso-notturna
+
+on:
+  workflow_run:
+    workflows: [notturna, prestazioni]
+    branches: [main]
+    types: [completed]
+  # Riserva per una notturna lanciata dal bot senza evento workflow_run.
+  schedule:
+    - cron: "17 5 * * *"
+
+permissions: {}
+
+jobs:
+  avviso:
+    if: >-
+      github.ref == 'refs/heads/main' &&
+      (github.event_name == 'schedule' ||
+       (github.event.workflow_run.head_repository.full_name == github.repository &&
+        ((github.event.workflow_run.path == '.github/workflows/notturna.yml' &&
+          (github.event.workflow_run.event == 'schedule' || github.event.workflow_run.event == 'workflow_dispatch')) ||
+         (github.event.workflow_run.path == '.github/workflows/prestazioni.yml' &&
+          (github.event.workflow_run.event == 'schedule' ||
+           (github.event.workflow_run.event == 'workflow_dispatch' &&
+            github.event.workflow_run.conclusion == 'success'))))))
+    concurrency:
+      group: avviso-notturna-main
+      cancel-in-progress: false
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      actions: read
+      contents: read
+      issues: write
+    steps:
+      # Della prova conclusa leggiamo solo i dati dell'evento e dei job.
+      - uses: actions/checkout@v5
+        with:
+          ref: refs/heads/main
+          persist-credentials: false
+          # La cartella intera, mai singoli file: il lavoro dopo troverebbe la copia senza gli altri.
+          sparse-checkout: scripts
+      - name: Apre, aggiorna o chiude la segnalazione
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: python3 -I scripts/notturna.py

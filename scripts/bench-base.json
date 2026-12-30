@@ -1,0 +1,118 @@
+{
+ "formato": 1,
+ "nota": "Le basi delle soglie in CI, una chiave per macchina, scritte con scripts/bench.py --base-da da un rapporto misurato su quella macchina: bench.json, oppure il log del lavoro (docs/PRESTAZIONI.md). «corsa» è la corsa del workflow prestazioni da cui vengono i numeri.",
+ "chiavi": {
+  "linux-x64-ci": {
+   "profilo": "ci",
+   "misurata": "2026-12-18T14:44:25Z",
+   "commit": "d94ccea",
+   "macchina": {
+    "processore": "Intel Core Processor (Haswell, no TSX)",
+    "core": 8,
+    "memoria_gb": 23,
+    "architettura": "x86_64"
+   },
+   "sistema": "Ubuntu 26.04.1 LTS x86_64",
+   "jdk": "25.0.5.1+2-LTS",
+   "metriche": {
+    "avvio.finestra_ms": {
+     "statistica": "mediana",
+     "valore": 2904.0,
+     "tolleranza": 0.5,
+     "margine": 300
+    },
+    "memoria.riposo_heap_mb": {
+     "statistica": "mediana",
+     "valore": 45.0,
+     "tolleranza": 0.25,
+     "margine": 20
+    },
+    "memoria.riposo_rss_mb": {
+     "statistica": "mediana",
+     "valore": 324.0,
+     "tolleranza": 0.25,
+     "margine": 60
+    },
+    "navigator.tabelle_ms": {
+     "statistica": "mediana",
+     "valore": 157.0,
+     "tolleranza": 0.5,
+     "margine": 100
+    },
+    "tabella.prima_pagina_ms": {
+     "statistica": "mediana",
+     "valore": 502.0,
+     "tolleranza": 0.5,
+     "margine": 100
+    },
+    "griglia.prima_pagina_ms": {
+     "statistica": "mediana",
+     "valore": 762.0,
+     "tolleranza": 0.5,
+     "margine": 100
+    },
+    "griglia.pagine_ms": {
+     "statistica": "mediana",
+     "valore": 1128.0,
+     "tolleranza": 0.5,
+     "margine": 200
+    },
+    "scorrimento.fotogramma_ms": {
+     "statistica": "mediana",
+     "valore": 16.1,
+     "tolleranza": 1.0,
+     "margine": 10
+    },
+    "scorrimento.fotogrammi_lenti": {
+     "statistica": "mediana",
+     "valore": 1.0,
+     "tolleranza": 0.0,
+     "margine": 30
+    },
+    "memoria.carico_heap_mb": {
+     "statistica": "mediana",
+     "valore": 74.0,
+     "tolleranza": 0.25,
+     "margine": 30
+    },
+    "memoria.carico_rss_mb": {
+     "statistica": "mediana",
+     "valore": 571.0,
+     "tolleranza": 0.25,
+     "margine": 100
+    },
+    "export.csv_ms": {
+     "statistica": "mediana",
+     "valore": 1309.0,
+     "tolleranza": 0.5,
+     "margine": 500
+    },
+    "import.csv_ms": {
+     "statistica": "mediana",
+     "valore": 1540.0,
+     "tolleranza": 0.5,
+     "margine": 500
+    },
+    "completamento.catalogo_ms": {
+     "statistica": "mediana",
+     "valore": 1100.0,
+     "tolleranza": 0.5,
+     "margine": 200
+    },
+    "completamento.tabelle_ms": {
+     "statistica": "p95",
+     "valore": 3.98,
+     "tolleranza": 1.0,
+     "margine": 5
+    },
+    "completamento.colonne_ms": {
+     "statistica": "p95",
+     "valore": 0.67,
+     "tolleranza": 1.0,
+     "margine": 5
+    }
+   },
+   "corsa": "50316023173"
+  }
+ }
+}

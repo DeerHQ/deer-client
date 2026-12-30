@@ -1,0 +1,51 @@
+# Presa in carico delle issue con `/prendo` e `/lascio` (scripts/presa.py).
+# Chiude anche la madre «diviso per sistema» quando l'ultima figlia si chiude, e
+# le issue che una pull request unita nomina con «Chiude #n» o «Closes #n».
+name: presa
+
+on:
+  issue_comment:
+    types: [created]
+  issues:
+    types: [closed]
+  # pull_request_target: lo script viene da main, non dal ramo della pull
+  # request, e il token può chiudere le issue anche per una pull request da un
+  # fork. Del ramo non si esegue nulla: si legge solo il testo della pull request.
+  pull_request_target:
+    types: [closed]
+
+permissions:
+  issues: write
+  contents: read
+
+# Un comando alla volta per issue: due `/prendo` ravvicinati non prendono
+# entrambi.
+concurrency:
+  group: presa-${{ github.event.issue.number || format('pr-{0}', github.event.pull_request.number) }}
+  cancel-in-progress: false
+
+jobs:
+  presa:
+    name: presa
+    # Solo issue, per i commenti solo quelli che cominciano con un comando, per
+    # le pull request solo quelle unite.
+    if: >-
+      (github.event_name == 'pull_request_target' && github.event.pull_request.merged) ||
+      (!github.event.issue.pull_request &&
+      (github.event_name == 'issues' ||
+       startsWith(github.event.comment.body, '/prendo') ||
+       startsWith(github.event.comment.body, '/lascio') ||
+       startsWith(github.event.comment.body, '/Prendo') ||
+       startsWith(github.event.comment.body, '/Lascio')))
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          # La cartella intera, mai singoli file: il lavoro dopo troverebbe la copia senza gli altri.
+          sparse-checkout: scripts
+      - name: Presa, rilascio o chiusura della madre
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: python3 -I scripts/presa.py
+        shell: bash

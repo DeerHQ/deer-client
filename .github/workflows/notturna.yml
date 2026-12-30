@@ -1,0 +1,95 @@
+# La prova notturna: tutto, da zero, su main.
+#
+# Di giorno la CI prova ciò che una modifica può raggiungere e riprende dalla
+# cache ciò che non è cambiato (BUILD.md, «La CI»). Se la scelta sbagliasse, o se
+# una cache nascondesse un errore, qui si vede: tutti i test, tutti i motori, la
+# sessione lunga, l'installer, compilati senza cache.
+#
+# Se main è lo stesso dell'ultima notte verde non si riprova, salvo una volta alla
+# settimana: le immagini dei motori cambiano anche quando il codice è fermo.
+#
+# La fa partire il bot, al primo giro dopo mezzanotte UTC (auto-merge.yml). L'orario
+# qui sotto è la riserva, per una notte senza giri: GitHub lo rispetta con ore di
+# ritardo, e da solo porterebbe la prova in pieno giorno.
+#
+# Una notte rossa o incompleta non ferma le unioni. Anche se la corsa viene
+# annullata, avviso-notturna.yml può segnalarla alla fine.
+name: notturna
+
+on:
+  schedule:
+    - cron: "47 2 * * *"
+  workflow_dispatch:
+    inputs:
+      di_notte:
+        description: La lancia il bot, di notte. A mano si lascia spento, e si prova sempre.
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: notturna-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  serve:
+    name: serve
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      actions: read
+      checks: read
+    outputs:
+      serve: ${{ steps.serve.outputs.serve }}
+    steps:
+      # A mano si prova sempre.
+      - name: main è cambiato dall'ultima notte verde
+        id: serve
+        shell: bash
+        env:
+          EVENTO: ${{ github.event_name }}
+          DI_NOTTE: ${{ inputs.di_notte }}
+          # Il job qui sotto, e dentro di lui quello che riassume la CI.
+          CONTROLLO: tutto / esito
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          serve=true
+          if [ "$EVENTO" = schedule ] || [ "$DI_NOTTE" = true ]; then
+            settimana_fa=$(date -u -d '6 days ago' +%FT%TZ)
+            api() {
+              printf 'Authorization: Bearer %s\n' "$GH_TOKEN" |
+                curl --fail --silent --show-error -G -H @- "$GITHUB_API_URL/repos/$GITHUB_REPOSITORY/$1" "${@:2}"
+            }
+            verdi=$(api "commits/$GITHUB_SHA/check-runs" \
+              --data-urlencode "check_name=$CONTROLLO" --data-urlencode filter=all |
+              jq --arg da "$settimana_fa" \
+                '[.check_runs[] | select(.conclusion == "success" and .completed_at > $da)] | length')
+            # Una volta per notte: se il bot l'ha già lanciata, quella a orario non
+            # la rifà di giorno. Nemmeno due lanci vicini la fanno due volte.
+            prima=$(api "actions/workflows/notturna.yml/runs" --data-urlencode branch=main \
+              --data-urlencode "created=>=$(date -u +%F)" --data-urlencode per_page=100 |
+              jq --argjson questa "$GITHUB_RUN_ID" \
+                '[.workflow_runs[] | select(.id < $questa and .conclusion != "cancelled")] | length')
+            if [ "$verdi" -gt 0 ] || [ "$prima" -gt 0 ]; then serve=false; fi
+          fi
+          echo "Serve: $serve."
+          echo "serve=$serve" >> "$GITHUB_OUTPUT"
+      # L'osservatore vede i passi eseguiti, ma non le uscite del job.
+      - name: Notturna già coperta
+        if: steps.serve.outputs.serve == 'false'
+        run: echo "Non serve ripetere la prova."
+
+  tutto:
+    name: tutto
+    needs: serve
+    if: needs.serve.outputs.serve == 'true'
+    permissions:
+      contents: read
+      # Lo chiede il job di build.yml che avvisa la coda, che di notte non gira.
+      actions: write
+    uses: ./.github/workflows/build.yml
+    with:
+      livello: completo
+    secrets: inherit

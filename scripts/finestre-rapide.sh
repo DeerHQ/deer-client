@@ -11,11 +11,10 @@ scripts=$(cd "$(dirname "$0")" && pwd)
 modes=$(python3 -I - "$scripts" <<'PY'
 import json
 import os
+import sys
 
-# Gli scenari che si possono aggiungere alla query, sempre presente.
-SCENARIOS = ("cambio-workspace", "chiusura", "transazione-scheda", "riapertura", "griglia", "salvataggi",
-             "finestre-ferme", "spazi-fermi", "export-fermi", "attesa-completamento", "assistente-fermo",
-             "connessione-in-uso", "finestre-sql", "simulazione-interna", "bottoni")
+sys.path.insert(0, sys.argv[1])
+from scelta import SCENARIOS
 
 modes = json.loads(os.environ["SCENARI"])
 if (not isinstance(modes, list) or not all(mode in SCENARIOS for mode in modes)

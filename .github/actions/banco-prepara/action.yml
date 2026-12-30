@@ -1,0 +1,25 @@
+# I passi comuni ai lavori del workflow prestazioni: JDK 25, Gradle, il
+# display virtuale e le classi compilate. Si usa dopo actions/checkout.
+name: banco-prepara
+description: Prepara un runner per il banco di prova delle prestazioni
+
+runs:
+  using: composite
+  steps:
+    # apt parte per primo e va avanti mentre arrivano il JDK e la cache di Gradle:
+    # sui runner che non hanno i pacchetti nell'immagine costa minuti. Si
+    # aspetta prima di compilare, quindi non gira mai insieme a una misura.
+    - uses: ./.github/actions/pacchetti
+      with:
+        momento: avvio
+        profilo: finestra
+    - uses: ./.github/actions/java
+    - uses: ./.github/actions/pacchetti
+      with:
+        momento: attesa
+
+    # Le classi si compilano prima, così il tempo della compilazione non
+    # finisce in nessuna misura (le misure partono comunque dentro la JVM).
+    - name: Compilazione
+      shell: bash
+      run: ./gradlew :app-desktop:testClasses --no-daemon

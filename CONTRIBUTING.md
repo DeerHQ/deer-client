@@ -20,7 +20,8 @@ immagini. Una vulnerabilità non va in una issue pubblica: vedi
 3. Tieni la modifica piccola, su un argomento solo. Se chiude una issue scrivi
    `Closes #` seguito dal suo numero.
 4. Di' che cosa hai provato e su quale sistema.
-5. La CI compila e prova su Linux; per un contributo esterno un maintainer può
+5. La CI prova su Linux ciò che la modifica raggiunge
+   ([BUILD.md](BUILD.md#la-ci)); per un contributo esterno un maintainer può
    dover far partire il controllo. Le correzioni chieste in revisione vanno
    nello stesso ramo.
 
@@ -33,6 +34,21 @@ says what you tested and on which system. English is fine for issues and pull
 requests, and we can help with the Italian texts. Never include passwords,
 tokens or real data. Report vulnerabilities privately:
 [SECURITY.md](SECURITY.md).
+
+## Prendere una issue
+
+Chi lavora al repository scrive `/prendo` in un commento: il workflow `presa`
+assegna la issue e mette l'etichetta `presa`, o risponde chi la tiene già.
+`/lascio`, con il motivo, la libera.
+
+## Merge automatico
+
+La coda (`auto-merge.yml`) è **spenta** finché un maintainer non imposta la
+variabile Actions `AUTO_MERGE` ad `acceso`. Accesa, unisce da sola in `main` le
+pull request interne non in bozza, con i controlli verdi, senza revisioni in
+attesa o contrarie e senza conflitti: ne prova fino a quattro insieme sopra
+l'ultimo `main` e unisce solo ciò che passa. Una pull request rossa da sola esce
+dalla coda finché non cambia. L'etichetta `no-auto-merge` ne tiene fuori una.
 
 ## Prove richieste
 
