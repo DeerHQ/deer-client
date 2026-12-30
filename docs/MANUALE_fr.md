@@ -2513,6 +2513,15 @@ enregistre tout dans un fichier Markdown. Sur Oracle, le plan est demandé dans 
 schéma où la requête s'est exécutée ; PostgreSQL ne le dit pas, c'est donc le
 schéma de la connexion qui vaut.
 
+Choisissez un index et cliquez sur « Effet sur les requêtes… » pour savoir ce
+qu'il ferait avant de le créer. Sur PostgreSQL avec l'extension `hypopg`, Deer
+Client demande le plan de chaque requête avec et sans l'index : vous voyez le coût
+avant et après, et combien de requêtes s'améliorent, se dégradent ou ne changent
+pas. Décochez « Compter » pour celles que vous ne voulez pas dans le compte. Sur
+les autres bases de données, Oracle compris, la liste montre les requêtes que
+l'index peut aider et celles qui écrivent dans sa table, sans coût « après ». En aucun cas l'index n'est créé ni les
+requêtes exécutées. Le coût supplémentaire des écritures n'est pas compris.
+
 <a id="ottimizza-con-lai"></a>
 
 ### Optimiser avec l'IA

@@ -20,6 +20,7 @@ import java.util.Set;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionException;
 import java.util.function.Consumer;
+import java.util.stream.IntStream;
 
 /**
  * I consigli per tutte le query lente, uno dopo l'altro: di ognuna si legge il
@@ -111,14 +112,16 @@ public final class SlowQueryAnalysis {
         CompletableFuture<List<Analyzed>> out = new CompletableFuture<>();
         Thread.ofVirtual().name("query-lente").start(() -> {
             try {
-                // Un gruppo per schema: cambiarlo a ogni query aprirebbe ogni volta una connessione.
-                Map<String, List<Integer>> bySchema = new LinkedHashMap<>();
-                for (int i = 0; i < queries.size(); i++) {
-                    bySchema.computeIfAbsent(queries.get(i).schema(), k -> new ArrayList<>()).add(i);
-                }
-                for (Map.Entry<String, List<Integer>> e : bySchema.entrySet()) {
-                    schema(session, e.getKey(), e.getValue());
-                }
+                DatabasePlugin plugin = session.plugin();
+                SchemaRounds.run(session, queries.stream().map(Slow::schema).toList(),
+                        IntStream.range(0, queries.size()).boxed().toList(), () -> cancelled, (connection, q) -> {
+                            String sql = queries.get(q).sql();
+                            if (explainable(sql, plugin)) {
+                                set(q, State.DONE, AdvisorReport.of(connection, plugin, sql, false), null);
+                            } else {
+                                set(q, State.NO_PLAN, null, null);
+                            }
+                        }, (q, e) -> set(q, State.FAILED, null, e));
                 out.complete(List.copyOf(results));
             } catch (SQLException e) {
                 out.completeExceptionally(new CompletionException(DatabaseException.of(e)));
@@ -137,46 +140,6 @@ public final class SlowQueryAnalysis {
     /** Vero se è stata annullata. */
     public boolean isCancelled() {
         return cancelled;
-    }
-
-    private void schema(DatabaseSession session, String schema, List<Integer> positions)
-            throws SQLException, DatabaseException {
-        if (cancelled) {
-            return;
-        }
-        DatabasePlugin plugin = session.plugin();
-        try (SideConnection.Lease lease = session.leaseSideConnection()) {
-            try {
-                lease.useSchema(plugin, schema.isEmpty() ? null : plugin.setSchemaSql(schema).orElse(null));
-            } catch (SQLException e) {
-                lease.failed(e);
-                // Uno schema che non si può usare non ferma gli altri: il motivo resta accanto alle sue query.
-                positions.forEach(i -> set(i, State.FAILED, null, e));
-                return;
-            }
-            for (int i : positions) {
-                if (cancelled) {
-                    return;
-                }
-                String sql = queries.get(i).sql();
-                if (!explainable(sql, plugin)) {
-                    set(i, State.NO_PLAN, null, null);
-                    continue;
-                }
-                try {
-                    set(i, State.DONE, AdvisorReport.of(lease.connection(), plugin, sql, false), null);
-                } catch (SQLException e) {
-                    if (ConnectionHealth.isConnectionError(e)) {
-                        lease.failed(e);
-                        throw e;
-                    }
-                    set(i, State.FAILED, null, e);
-                } catch (RuntimeException e) {
-                    // Un piano che non si sa leggere ferma solo la sua query.
-                    set(i, State.FAILED, null, e);
-                }
-            }
-        }
     }
 
     /** Vero per una sola istruzione di cui si può chiedere il piano: la seconda partirebbe davvero. */

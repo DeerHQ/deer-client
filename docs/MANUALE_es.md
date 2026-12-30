@@ -2403,6 +2403,16 @@ conserva lo ya leído, «Exportar…» guarda todo en un archivo Markdown. En Or
 el plan se pide en el esquema en que se ejecutó la consulta; PostgreSQL no lo
 dice, así que vale el esquema de la conexión.
 
+Elige un índice y pulsa «Efecto en las consultas…» para saber qué haría antes de
+crearlo. En PostgreSQL con la extensión `hypopg` Deer Client pide el plan de cada
+consulta con y sin el índice: ves el coste antes y después y cuántas consultas
+mejoran, empeoran o no cambian. Quita la marca «Contar» a las que no quieras en
+la cuenta. En las demás bases de datos, Oracle incluido, la lista muestra las
+consultas que el índice puede ayudar y las que escriben en su tabla, sin un
+coste «después». En ningún caso se
+crea el índice ni se ejecutan las consultas. El coste añadido en las escrituras
+no está incluido.
+
 <a id="ottimizza-con-lai"></a>
 
 ### Optimizar con IA

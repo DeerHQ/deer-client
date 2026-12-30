@@ -356,4 +356,74 @@ class PostgresConsigliereIntegrationTest {
             }
         }
     }
+
+    /** L'effetto di un indice su più query: con hypopg i costi, senza le sole query che può aiutare. Non resta niente. */
+    @Test
+    void lEffettoDiUnIndiceSuPiuQueryNonLasciaIndici(@TempDir Path dir) throws Exception {
+        assumeTrue(System.getenv("DEER_CLIENT_TEST_PG") != null);
+        try (Secret pw = PostgresIntegrationTest.password();
+                DatabaseSession s = PostgresIntegrationTest.open(profile(), pw, dir)) {
+            prepare(s);
+            boolean installed = number(s, "SELECT count(*) FROM pg_extension WHERE extname = 'hypopg'") > 0;
+            boolean available = number(s, "SELECT count(*) FROM pg_available_extensions WHERE name = 'hypopg'") > 0;
+            try {
+                String t = SCHEMA + ".movimenti";
+                var slow = java.util.stream.Stream.of("SELECT * FROM " + t + " WHERE cliente_id = $1",
+                        "SELECT * FROM " + t + " WHERE id = 7",
+                        "INSERT INTO " + t + " SELECT 200000, 1, 1, 'x'",
+                        "BEGIN").map(q -> new deer.client.engine.SlowQueryAnalysis.Slow(q, "", 1, 100)).toList();
+                var all = new deer.client.engine.SlowQueryAnalysis(slow, r -> {}).run(s).join();
+                var index = deer.client.engine.SlowQueryAnalysis.indexes(all, plugin).getFirst();
+                if (!installed) {
+                    assertEquals("[MAY_HELP, NOT_PROPOSED, NOT_PROPOSED, NO_PLAN]", outcomes(s, index, all));
+                    if (available) {
+                        run(s, "CREATE EXTENSION hypopg");
+                    }
+                }
+                if (installed || available) {
+                    assertEquals("[BETTER, SAME, SAME, NO_PLAN]", outcomes(s, index, all));
+                    var effects = new deer.client.engine.IndexEffect(plugin, index, all, e -> {}).run(s).join();
+                    assertTrue(effects.getFirst().after() < effects.getFirst().before() / 10, effects.toString());
+                    assertTrue(effects.getFirst().indexBytes() > 0, effects.toString());
+                    assertEquals(List.of(false, false, true, false), effects.stream().map(e -> e.writes()).toList());
+                    // hypopg tiene gli indici nella connessione: si conta su quella che ha fatto la prova.
+                    long pid = aside(s, "SELECT pg_backend_pid()");
+                    outcomes(s, index, all);
+                    assertEquals(pid, aside(s, "SELECT pg_backend_pid()"), "la prova usa la stessa connessione");
+                    assertEquals(0, aside(s, "SELECT count(*) FROM hypopg_list_indexes"), "resta un indice ipotetico");
+
+                    // La connessione cade con un indice ipotetico ancora aperto: nel catalogo, sotto, non c'è niente.
+                    try (DatabaseSession other = PostgresIntegrationTest.open(profile(), pw, dir)) {
+                        long lost = aside(other, "SELECT pg_backend_pid() FROM hypopg_create_index('CREATE INDEX ON "
+                                + t + " (nota)')");
+                        assertEquals(1, number(s, "SELECT pg_terminate_backend(" + lost + ")::int"));
+                    }
+                }
+                assertEquals(1, number(s, "SELECT count(*) FROM pg_indexes WHERE schemaname = '" + SCHEMA
+                        + "' AND tablename = 'movimenti'"), "resta solo la chiave primaria");
+                assertEquals(100_000, number(s, "SELECT count(*) FROM " + t), "una query è stata eseguita");
+            } finally {
+                if (!installed) {
+                    run(s, "DROP EXTENSION IF EXISTS hypopg");
+                }
+                run(s, "DROP SCHEMA " + SCHEMA + " CASCADE");
+            }
+        }
+    }
+
+    private String outcomes(DatabaseSession s, deer.client.db.advisor.IndexProposal index,
+            List<deer.client.engine.SlowQueryAnalysis.Analyzed> all) {
+        return new deer.client.engine.IndexEffect(plugin, index, all, e -> {}).run(s).join().stream()
+                .map(e -> e.outcome()).toList().toString();
+    }
+
+    /** Un numero letto dalla connessione laterale, la stessa delle prove. */
+    private static long aside(DatabaseSession s, String sql) {
+        return deer.client.engine.QueryCheck.aside(s, null, conn -> {
+            try (var st = conn.createStatement(); var rs = st.executeQuery(sql)) {
+                rs.next();
+                return rs.getLong(1);
+            }
+        }).join();
+    }
 }

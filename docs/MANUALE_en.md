@@ -2300,6 +2300,16 @@ already been read, «Export…» saves everything to a Markdown file. On Oracle 
 plan is asked for in the schema the query ran in; PostgreSQL does not say it, so
 the schema of the connection applies.
 
+Choose an index and press «Effect on the queries…» to know what it would do
+before creating it. On PostgreSQL with the `hypopg` extension Deer Client asks
+for the plan of every query with and without the index: you see the cost before
+and after, and how many queries get better, get worse or do not change. Clear
+«Count» for the ones you do not want in the count. On the other databases, Oracle
+included, the list shows the queries the index can help and those that write
+to its table, without a cost «after».
+In no case is the index created or are the queries run. The extra cost on writes
+is not included.
+
 <a id="ottimizza-con-lai"></a>
 
 ### Optimize with AI

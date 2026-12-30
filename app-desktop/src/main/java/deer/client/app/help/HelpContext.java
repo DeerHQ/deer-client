@@ -59,6 +59,7 @@ public final class HelpContext {
             entry("quality.title", HelpTopic.QUALITY),
             entry("advisor.title", HelpTopic.ADVISOR),
             entry("admin.analysis.title", HelpTopic.ADVISOR),
+            entry("admin.effect.title", HelpTopic.ADVISOR),
             entry("quality.set.new", HelpTopic.QUALITY),
             entry("conn.title", HelpTopic.NEW_CONNECTION),
             entry("conn.driverChooser.title", HelpTopic.NEW_CONNECTION),

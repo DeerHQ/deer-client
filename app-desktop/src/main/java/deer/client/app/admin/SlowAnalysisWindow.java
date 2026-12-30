@@ -60,6 +60,7 @@ public final class SlowAnalysisWindow {
     private final Button cancel = new Button(I18n.t("ai.trial.cancel"));
     private final Button openScript = new Button(I18n.t("advisor.openAll"));
     private final Button advice = new Button(I18n.t("advisor.slow.advise"));
+    private final Button effect = new Button(I18n.t("admin.effect.button"));
     private final Button export = new Button(I18n.t("admin.analysis.export"));
     private SlowQueryAnalysis analysis;
     private List<Analyzed> results = List.of();
@@ -85,6 +86,7 @@ public final class SlowAnalysisWindow {
         indexes.setPrefHeight(150);
         indexes.setMinHeight(90);
         indexes.getSelectionModel().selectedItemProperty().addListener((o, a, p) -> {
+            effect.setDisable(p == null || analysis != null);
             if (p != null) {
                 queries.getSelectionModel().clearSelection();
                 detail.setText(describe(p, results));
@@ -107,6 +109,9 @@ public final class SlowAnalysisWindow {
         openScript.setOnAction(e -> openInEditor.accept(script()));
         advice.setDisable(true);
         advice.setOnAction(e -> openAdvice());
+        effect.setDisable(true);
+        effect.setOnAction(e -> IndexEffectWindow.show(app, profile, plugin,
+                indexes.getSelectionModel().getSelectedItem(), results, openInEditor));
         export.setOnAction(e -> export());
         Button close = new Button(I18n.t("ai.close"));
         Label nothing = new Label(I18n.t("admin.analysis.nothingExecuted"));
@@ -116,7 +121,7 @@ public final class SlowAnalysisWindow {
         top.setAlignment(Pos.CENTER_LEFT);
         VBox root = new VBox(8, top, new Label(I18n.t("admin.analysis.indexes")), indexes,
                 new Label(I18n.t("admin.slow.title")), queries, detail, nothing,
-                new HBox(8, openScript, advice, export, close));
+                new HBox(8, openScript, effect, advice, export, close));
         root.setPadding(new Insets(10));
         VBox.setVgrow(queries, Priority.ALWAYS);
         stage = AdminWindows.open(I18n.t("admin.analysis.title"), root, 940, 720);
@@ -195,6 +200,7 @@ public final class SlowAnalysisWindow {
                 ? text + " " + I18n.t("admin.analysis.limit", SlowQueryAnalysis.MAX_QUERIES, available) : text);
         openScript.setDisable(indexes.getItems().isEmpty());
         export.setDisable(running || results.isEmpty());
+        effect.setDisable(running || indexes.getSelectionModel().getSelectedItem() == null);
     }
 
     private void openAdvice() {

@@ -2524,6 +2524,17 @@ Gelesene, „Exportieren…“ speichert alles in einer Markdown-Datei. Bei Orac
 der Plan in dem Schema angefordert, in dem die Abfrage lief; PostgreSQL nennt es
 nicht, daher gilt das Schema der Verbindung.
 
+Wählen Sie einen Index und klicken Sie auf „Auswirkung auf die Abfragen…“, um vor
+dem Erstellen zu sehen, was er bewirken würde. Auf PostgreSQL mit der Erweiterung
+`hypopg` fordert Deer Client den Plan jeder Abfrage mit und ohne Index an: Sie
+sehen die Kosten vorher und nachher und wie viele Abfragen besser oder schlechter
+werden oder gleich bleiben. Entfernen Sie das Häkchen „Zählen“ bei denen, die
+nicht mitzählen sollen. Auf den anderen Datenbanken, auch Oracle, zeigt die Liste
+die Abfragen, denen der Index helfen kann, und die, die in seine Tabelle
+schreiben, ohne Kosten „nachher“. In keinem Fall
+wird der Index erstellt oder eine Abfrage ausgeführt. Der Mehraufwand beim
+Schreiben ist nicht enthalten.
+
 <a id="ottimizza-con-lai"></a>
 
 ### Mit KI optimieren

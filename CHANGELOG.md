@@ -20,6 +20,8 @@ le versioni seguono il versionamento semantico.
   non equivalente.
 - **Query lente.** «Analizza tutte» legge i piani delle query dell'elenco, senza eseguirle, e propone una volta sola
   l'indice che ne aiuta più d'una. Il risultato si esporta.
+- **Effetto di un indice.** Prima di creare un indice proposto si vede che cosa farebbe alle query lente: su
+  PostgreSQL con `hypopg` il costo prima e dopo, altrove le query che può aiutare. L'indice non si crea mai.
 
 ## [0.1.2] - 2026-12-29
 
