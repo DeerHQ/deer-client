@@ -121,8 +121,10 @@ class QueryTrialTest {
                 "SELECT pg_try_advisory_lock(1)", "SELECT get_lock('a', 1)")) {
             assertFalse(QueryTrial.accepts(sql, SqlFlavor.POSTGRESQL), sql);
         }
-        assertTrue(QueryTrial.accepts("SELECT 'for update', substring(a for 3) FROM t -- for update",
+        assertTrue(QueryTrial.accepts("SELECT 'for update', substring(a for 3) FROM t -- righe",
                 SqlFlavor.POSTGRESQL));
+        // Una parola che scrive dentro un commento si rifiuta: non tutti i dialetti lo leggono come commento.
+        assertFalse(QueryTrial.accepts("SELECT a FROM t -- for update", SqlFlavor.POSTGRESQL));
     }
 
     @Test
