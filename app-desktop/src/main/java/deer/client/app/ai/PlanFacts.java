@@ -8,6 +8,9 @@ import deer.client.sql.SqlFlavor;
 import deer.client.sql.SqlLexer;
 import deer.client.sql.Token;
 import deer.client.sql.TokenType;
+import java.util.Comparator;
+import java.util.HashSet;
+import java.util.List;
 import java.util.Locale;
 import java.util.Set;
 import java.util.regex.Pattern;
@@ -25,7 +28,7 @@ public final class PlanFacts {
     private PlanFacts() {}
 
     private static final Pattern LITERAL = Pattern.compile(
-            "'(?:[^']|'')*+'|(?<![\\w$\"])\\d++(?:\\.\\d++)?+(?![\\w\"])");
+            "'(?:[^']|'')*+'|(?<![\\w$\"])\\d++(?:\\.\\d++)?+(?:[eE][+-]?\\d++)?+(?![\\w\"])");
 
     /**
      * Come {@link #plan(PlanStep)}, senza i valori delle condizioni: quelli scritti nel dialogo dei parametri non
@@ -50,12 +53,19 @@ public final class PlanFacts {
         }
         SqlLexer lexer = new SqlLexer(flavor);
         Set<String> known = lexer.tokenize(written).stream().map(Token::text).collect(Collectors.toSet());
-        String out = message;
+        Set<String> hidden = new HashSet<>();
         for (Token t : lexer.tokenize(sent)) {
-            String value = t.text().replaceAll("^\\w?'|'$", "").replace("''", "'");
-            if (t.significant() && t.type() != TokenType.OPERATOR && !value.isBlank() && !known.contains(t.text())) {
-                out = Pattern.compile("(?<!\\w)" + Pattern.quote(value) + "(?!\\w)").matcher(out).replaceAll("?");
+            if (t.significant() && t.type() != TokenType.OPERATOR && !known.contains(t.text())) {
+                // Il messaggio può ripetere l'SQL o citare il solo valore, con gli apici raddoppiati o no.
+                String value = t.text().replaceAll("^\\w?'|'$", "");
+                hidden.addAll(List.of(t.text(), value, value.replace("''", "'")));
             }
+        }
+        String out = message;
+        // Prima i più lunghi: togliendo «Mario» da «Mario Rossi» il resto si leggerebbe ancora.
+        for (String value : hidden.stream().filter(v -> !v.isBlank())
+                .sorted(Comparator.comparingInt(String::length).reversed()).toList()) {
+            out = Pattern.compile("(?<!\\w)" + Pattern.quote(value) + "(?!\\w)").matcher(out).replaceAll("?");
         }
         return out;
     }

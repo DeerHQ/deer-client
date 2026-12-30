@@ -57,11 +57,30 @@ class QueryCheckTest {
     }
 
     @Test
+    void cioCheUnDialettoLeggeInModoDiversoNonNascondeUnaScrittura() {
+        for (var flavor : List.of(deer.client.sql.SqlFlavor.STANDARD, deer.client.sql.SqlFlavor.POSTGRESQL,
+                deer.client.sql.SqlFlavor.MYSQL, deer.client.sql.SqlFlavor.SQLSERVER,
+                deer.client.sql.SqlFlavor.ORACLE)) {
+            for (String sql : List.of("SELECT 1 // '\n; DROP TABLE t //'", "SELECT 1eDELETE FROM t",
+                    "SELECT 0xTRUNCATE TABLE t", "SELECT 1 /* /* */ INTO OUTFILE '/tmp/f' -- */",
+                    "SELECT 1 --1 INTO OUTFILE '/tmp/f'", "SELECT 1 /*M! INTO OUTFILE '/tmp/f' */",
+                    "SELECT 1 FROM t /* /* */ FOR UPDATE -- */", "SELECT * FROM OLD TABLE (DELETE FROM t)",
+                    "WITH a AS (SELECT 1) --\rDELETE FROM t")) {
+                assertFalse(InstanceQuery.accepts(sql, flavor), flavor.name() + ": " + sql);
+            }
+            for (String sql : List.of("SELECT updated_at, created FROM t -- le più recenti", "SELECT 1; /* fine */",
+                    "SELECT 'update' AS a, 1e5, 0xFF FROM t", "SELECT città FROM t;")) {
+                assertTrue(InstanceQuery.accepts(sql, flavor), flavor.name() + ": " + sql);
+            }
+        }
+    }
+
+    @Test
     void doveIlServerEsegueUnLottoLaSecondaIstruzioneNonVuoleIlPuntoEVirgola() {
         var ms = deer.client.sql.SqlFlavor.SQLSERVER;
         assertFalse(InstanceQuery.accepts("SELECT 1 AS a DELETE FROM t COMMIT", ms));
         assertFalse(InstanceQuery.accepts("SELECT 1 EXEC sp_who", ms));
-        assertTrue(InstanceQuery.accepts("SELECT [delete], 'drop' FROM t ORDER BY 1 OFFSET 0 ROWS -- update", ms));
+        assertTrue(InstanceQuery.accepts("SELECT [nome], 'x' FROM t ORDER BY 1 OFFSET 0 ROWS -- tutti", ms));
     }
 
     @Test

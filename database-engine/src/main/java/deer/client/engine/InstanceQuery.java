@@ -106,16 +106,35 @@ public final class InstanceQuery {
     public static boolean accepts(String sql, SqlFlavor flavor) {
         return sql != null && !sql.isBlank() && SqlClassifier.classify(sql, flavor) == StatementKind.QUERY
                 && !SqlWrites.writes(sql, flavor) && nothingAfterSemicolon(sql, flavor)
-                && !SqlWrites.startsAnother(sql, flavor);
+                && !SqlWrites.startsAnother(sql, flavor) && !mayHideWrite(sql);
+    }
+
+    /**
+     * Vero se il testo ha una parola che scrive e qualcosa che i dialetti leggono in modo diverso: ciò che per noi è
+     * un commento o una stringa per il server può essere un'istruzione. Rifiuta anche qualche lettura innocua, come
+     * una con «update» in un commento.
+     */
+    static boolean mayHideWrite(String sql) {
+        return NESTED.matcher(sql).find() || GLUED.matcher(sql).find()
+                || AMBIGUOUS.matcher(sql).find() && WRITING.matcher(sql).find();
     }
 
     /** Dopo un punto e virgola: solo spazi e commenti fino a fine riga, senza un altro punto e virgola. */
-    private static final Pattern ONLY_COMMENTS = Pattern.compile("\\s*+(?:--[ \\t][^\\r\\n;]*+(?:[\\r\\n]\\s*+|$))*+");
+    private static final Pattern ONLY_COMMENTS = Pattern.compile("\\s*+(?:(?:--[ \\t][^\\r\\n;]*+(?:[\\r\\n]|$)|/\\*[ \\t][^*/;]*+\\*/)\\s*+)*+");
     /**
      * Ciò che i dialetti leggono in modo diverso: caratteri non ASCII, che per alcuni fanno parte di un nome, dollari,
      * barre inverse, cancelletti, apici inversi, parentesi quadre e commenti.
      */
-    private static final Pattern AMBIGUOUS = Pattern.compile("[^\\x00-\\x7F]|[$\\\\#`\\[]|--|/\\*");
+    private static final Pattern AMBIGUOUS = Pattern.compile("[^\\x00-\\x7F]|[$\\\\#`\\[]|--|/\\*|//");
+    /** Le parole che scrivono, confermano o bloccano. */
+    private static final String WRITES = "(?:INSERT|UPDATE|DELETE|MERGE|TRUNCATE|CREATE|ALTER|DROP|EXEC|EXECUTE|CALL|COPY"
+            + "|GRANT|REVOKE|COMMIT|ROLLBACK|INTO|OUTFILE|DUMPFILE|SHUTDOWN|SHARE|NEXTVAL)(?![a-z0-9_])";
+    private static final Pattern WRITING = Pattern.compile("(?i)(?<![a-z0-9_])" + WRITES);
+    /** Un numero lasciato a metà e una parola attaccata, come {@code 1eDELETE}: c'è chi legge due pezzi. */
+    private static final Pattern GLUED = Pattern.compile("(?i)[0-9.][ex]" + WRITES);
+    /** Una modifica dentro le parentesi, come {@code FINAL TABLE (DELETE …)}. */
+    private static final Pattern NESTED = Pattern.compile("(?i)\\(\\s*+(?:INSERT|UPDATE|DELETE|MERGE)\\s");
+    
 
     /**
      * Vero se dopo il primo punto e virgola non c'è un'altra istruzione. Chi divide il testo è il driver, e le sue
