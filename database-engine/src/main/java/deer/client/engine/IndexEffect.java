@@ -4,14 +4,17 @@ import deer.client.db.DatabaseException;
 import deer.client.db.DatabasePlugin;
 import deer.client.db.advisor.HypotheticalPlan;
 import deer.client.db.advisor.IndexProposal;
-import deer.client.db.advisor.PlanStep;
 import deer.client.db.advisor.QueryPlans;
 import deer.client.engine.SlowQueryAnalysis.Analyzed;
 import deer.client.engine.SlowQueryAnalysis.Slow;
-import deer.client.sql.SqlWrites;
+import deer.client.sql.SqlFlavor;
+import deer.client.sql.SqlLexer;
+import deer.client.sql.Token;
+import deer.client.sql.TokenType;
 import java.sql.SQLException;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 import java.util.Optional;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionException;
@@ -42,9 +45,11 @@ public final class IndexEffect {
         MAY_HELP,
         /** Il motore non fa prove ipotetiche, e l'indice non è stato proposto per questa query. */
         NOT_PROPOSED,
-        /** Della query non c'è un piano. */
+        /** Non è un'istruzione di cui si possa chiedere il piano. */
         NO_PLAN,
-        /** Il database ha rifiutato la prova. */
+        /** L'analisi si è fermata prima di leggerne il piano. */
+        NOT_READ,
+        /** Il database ha rifiutato il piano o la prova. */
         FAILED
     }
 
@@ -86,11 +91,13 @@ public final class IndexEffect {
         this.index = index;
         this.queries = List.copyOf(queries);
         this.onChange = onChange;
-        this.effects = new ArrayList<>(this.queries.stream().map(q -> new Effect(q.query(),
-                q.report().isPresent() ? Outcome.WAITING : Outcome.NO_PLAN,
-                q.report().map(r -> r.plan().cost()).orElse(-1.0), -1, -1,
-                q.report().isPresent() && writes(q.query().sql(), q.report().get().plan(), index, plugin), null))
-                .toList());
+        this.effects = new ArrayList<>(this.queries.stream().map(q -> new Effect(q.query(), switch (q.state()) {
+            case DONE -> Outcome.WAITING;
+            case NO_PLAN -> Outcome.NO_PLAN;
+            case FAILED -> Outcome.FAILED;
+            case WAITING -> Outcome.NOT_READ;
+        }, q.report().map(r -> r.plan().cost()).orElse(-1.0), -1, -1, writes(q.query(), index, plugin.flavor()),
+                q.error())).toList());
     }
 
     /** Gli effetti noti finora, nell'ordine delle query. */
@@ -159,18 +166,62 @@ public final class IndexEffect {
         return after < before ? Outcome.BETTER : Outcome.WORSE;
     }
 
-    /** Vero se la query scrive nella tabella dell'indice: in cima al suo piano c'è quella tabella. */
-    static boolean writes(String sql, PlanStep plan, IndexProposal index, DatabasePlugin plugin) {
-        if (!SqlWrites.writes(sql, plugin.flavor())) {
+    /**
+     * Vero se la query scrive nella tabella dell'indice. Si guarda il testo e non il piano: Oracle non dice la
+     * tabella nei passi che scrivono, e in cima al piano di {@code INSERT … SELECT} può esserci quella che si legge.
+     */
+    static boolean writes(Slow query, IndexProposal index, SqlFlavor flavor) {
+        List<Token> tokens = new SqlLexer(flavor).tokenize(query.sql()).stream().filter(Token::significant).toList();
+        boolean into = false;
+        for (int i = 0; i < tokens.size(); i++) {
+            String before = i == 0 ? "" : word(tokens.get(i - 1));
+            int name = switch (word(tokens.get(i))) {
+                case "INSERT", "MERGE" -> {
+                    into = true;
+                    yield -1;
+                }
+                // INSERT ALL di Oracle ha più INTO; quello di SELECT … INTO crea un'altra tabella.
+                case "INTO" -> into ? i + 1 : -1;
+                // FOR UPDATE, DO UPDATE e ON UPDATE non cominciano una modifica.
+                case "UPDATE" -> List.of("FOR", "KEY", "DO", "ON").contains(before) ? -1 : i + 1;
+                case "DELETE" -> i + 1 < tokens.size() && word(tokens.get(i + 1)).equals("FROM") ? i + 2 : i + 1;
+                default -> -1;
+            };
+            if (name >= 0 && names(tokens, name, query.schema(), index)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** Vero se in {@code i} c'è il nome della tabella dell'indice, con o senza schema. */
+    private static boolean names(List<Token> tokens, int i, String current, IndexProposal index) {
+        int at = i < tokens.size() && word(tokens.get(i)).equals("ONLY") ? i + 1 : i;
+        if (at >= tokens.size()) {
             return false;
         }
-        PlanStep step = plan;
-        while (step.table().isEmpty() && step.children().size() == 1) {
-            step = step.children().getFirst();
+        List<Token> parts = new ArrayList<>(List.of(tokens.get(at)));
+        while (at + 2 < tokens.size() && tokens.get(at + 1).text().equals(".")) {
+            at += 2;
+            parts.add(tokens.get(at));
         }
-        String schema = index.table().schema();
-        return step.table().equals(index.table().name())
-                && (step.schema().isEmpty() || schema == null || step.schema().equals(schema));
+        String schema = index.table().schema() == null ? "" : index.table().schema();
+        return same(parts.getLast(), index.table().name()) && (schema.isEmpty()
+                || (parts.size() > 1 ? same(parts.get(parts.size() - 2), schema)
+                        : current.isEmpty() || current.equals(schema)));
+    }
+
+    /** Tra apici un nome vale com'è scritto, altrimenti a meno delle maiuscole. */
+    private static boolean same(Token written, String name) {
+        String text = written.text();
+        return written.type() == TokenType.QUOTED_IDENTIFIER
+                ? text.length() > 1 && text.substring(1, text.length() - 1).replace("\"\"", "\"").equals(name)
+                : text.equalsIgnoreCase(name);
+    }
+
+    private static String word(Token t) {
+        return t.type() == TokenType.KEYWORD || t.type() == TokenType.IDENTIFIER
+                ? t.text().toUpperCase(Locale.ROOT) : "";
     }
 
     /** Il conto sulle query scelte. */
@@ -192,7 +243,7 @@ public final class IndexEffect {
                 }
                 case WORSE -> worse++;
                 case SAME, NOT_PROPOSED -> same++;
-                case WAITING, NO_PLAN, FAILED -> unknown++;
+                case WAITING, NO_PLAN, NOT_READ, FAILED -> unknown++;
             }
         }
         return new Summary(better, worse, same, unknown, writes, millisBetter, millis);

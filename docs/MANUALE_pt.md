@@ -2349,7 +2349,8 @@ antes de criá-lo. No PostgreSQL com a extensão `hypopg` o Deer Client pede o p
 de cada consulta com e sem o índice: você vê o custo antes e depois e quantas
 consultas melhoram, pioram ou não mudam. Desmarque «Contar» nas que não quer na
 conta. Nos outros bancos de dados, inclusive no Oracle, a lista mostra as
-consultas que o índice pode ajudar, sem um custo «depois». Em nenhum caso o índice
+consultas que o índice pode ajudar e as que escrevem na tabela dele, sem um
+custo «depois». Em nenhum caso o índice
 é criado ou as consultas são executadas. O custo a mais nas escritas não está
 incluído.
 

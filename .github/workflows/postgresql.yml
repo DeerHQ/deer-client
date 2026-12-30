@@ -43,7 +43,7 @@ jobs:
           scripts/live-engine.sh postgresql-17 -- bash -c '
             export DEER_CLIENT_TEST_PG="$DEER_CLIENT_TEST_ENGINE_URL"
             export DEER_CLIENT_TEST_PG_PASSWORD="$DEER_CLIENT_TEST_ENGINE_PASSWORD"
-            ./gradlew :drivers:postgresql:test --tests "*PostgresConsigliereIntegrationTest" --no-daemon'
+            ./gradlew :drivers:postgresql:test --tests "*PostgresConsigliereIntegrationTest" --no-daemon --no-build-cache'
 
       # Una prova saltata vorrebbe dire che hypopg non c'era.
       - name: Nessuna prova saltata

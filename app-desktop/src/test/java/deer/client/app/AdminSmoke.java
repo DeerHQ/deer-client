@@ -320,12 +320,14 @@ final class AdminSmoke {
                         : i == 0 ? deer.client.engine.IndexEffect.Outcome.BETTER
                                 : deer.client.engine.IndexEffect.Outcome.SAME;
                 effects.add(new deer.client.engine.IndexEffect.Effect(all.get(i).query(), outcome, i == 2 ? -1 : 1_000,
-                        trial && i < 2 ? i == 0 ? 40 : 1_000 : -1, trial && i < 2 ? 2_000_000 : -1, false, null));
+                        trial && i < 2 ? i == 0 ? 40 : 1_000 : -1, trial && i < 2 ? 2_000_000 : -1, i == 1,
+                        null));
             }
             w.apply(effects);
             String text = w.text();
             check(w.rows() == (trial ? 3 : 2), "effetto, righe: " + w.rows());
             check(text.contains("45%") == trial, "effetto, conto: " + text);
+            check(text.contains(deer.client.app.I18n.t("admin.effect.writes", 1)), "effetto, scritture: " + text);
             check(text.contains("hypopg") != trial, "effetto, che cosa serve per la prova: " + text);
             w.stage().getScene().getRoot().applyCss();
             w.stage().getScene().getRoot().layout();

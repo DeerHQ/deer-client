@@ -386,22 +386,17 @@ class PostgresConsigliereIntegrationTest {
                     assertTrue(effects.getFirst().after() < effects.getFirst().before() / 10, effects.toString());
                     assertTrue(effects.getFirst().indexBytes() > 0, effects.toString());
                     assertEquals(List.of(false, false, true, false), effects.stream().map(e -> e.writes()).toList());
-                    assertEquals(0, hypothetical(s), "è rimasto un indice ipotetico");
+                    // hypopg tiene gli indici nella connessione: si conta su quella che ha fatto la prova.
+                    long pid = aside(s, "SELECT pg_backend_pid()");
+                    outcomes(s, index, all);
+                    assertEquals(pid, aside(s, "SELECT pg_backend_pid()"), "la prova usa la stessa connessione");
+                    assertEquals(0, aside(s, "SELECT count(*) FROM hypopg_list_indexes"), "resta un indice ipotetico");
 
-                    // Se la connessione cade a metà prova, l'indice ipotetico sparisce con lei.
+                    // La connessione cade con un indice ipotetico ancora aperto: nel catalogo, sotto, non c'è niente.
                     try (DatabaseSession other = PostgresIntegrationTest.open(profile(), pw, dir)) {
-                        long pid = other.metadata().read(conn -> {
-                            try (var st = conn.createStatement();
-                                    var rs = st.executeQuery("SELECT pg_backend_pid() FROM hypopg_create_index('"
-                                            + "CREATE INDEX ON " + t + " (nota)')")) {
-                                rs.next();
-                                return rs.getLong(1);
-                            }
-                        }).join();
-                        assertEquals(1, number(s, "SELECT pg_terminate_backend(" + pid + ")::int"));
-                    }
-                    try (DatabaseSession again = PostgresIntegrationTest.open(profile(), pw, dir)) {
-                        assertEquals(0, hypothetical(again));
+                        long lost = aside(other, "SELECT pg_backend_pid() FROM hypopg_create_index('CREATE INDEX ON "
+                                + t + " (nota)')");
+                        assertEquals(1, number(s, "SELECT pg_terminate_backend(" + lost + ")::int"));
                     }
                 }
                 assertEquals(1, number(s, "SELECT count(*) FROM pg_indexes WHERE schemaname = '" + SCHEMA
@@ -422,10 +417,10 @@ class PostgresConsigliereIntegrationTest {
                 .map(e -> e.outcome()).toList().toString();
     }
 
-    private static long hypothetical(DatabaseSession s) throws Exception {
-        return s.metadata().read(conn -> {
-            try (var st = conn.createStatement();
-                    var rs = st.executeQuery("SELECT count(*) FROM hypopg_list_indexes")) {
+    /** Un numero letto dalla connessione laterale, la stessa delle prove. */
+    private static long aside(DatabaseSession s, String sql) {
+        return deer.client.engine.QueryCheck.aside(s, null, conn -> {
+            try (var st = conn.createStatement(); var rs = st.executeQuery(sql)) {
                 rs.next();
                 return rs.getLong(1);
             }

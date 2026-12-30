@@ -2530,7 +2530,8 @@ dem Erstellen zu sehen, was er bewirken würde. Auf PostgreSQL mit der Erweiteru
 sehen die Kosten vorher und nachher und wie viele Abfragen besser oder schlechter
 werden oder gleich bleiben. Entfernen Sie das Häkchen „Zählen“ bei denen, die
 nicht mitzählen sollen. Auf den anderen Datenbanken, auch Oracle, zeigt die Liste
-die Abfragen, denen der Index helfen kann, ohne Kosten „nachher“. In keinem Fall
+die Abfragen, denen der Index helfen kann, und die, die in seine Tabelle
+schreiben, ohne Kosten „nachher“. In keinem Fall
 wird der Index erstellt oder eine Abfrage ausgeführt. Der Mehraufwand beim
 Schreiben ist nicht enthalten.
 

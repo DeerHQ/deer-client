@@ -2519,7 +2519,7 @@ Client demande le plan de chaque requête avec et sans l'index : vous voyez le c
 avant et après, et combien de requêtes s'améliorent, se dégradent ou ne changent
 pas. Décochez « Compter » pour celles que vous ne voulez pas dans le compte. Sur
 les autres bases de données, Oracle compris, la liste montre les requêtes que
-l'index peut aider, sans coût « après ». En aucun cas l'index n'est créé ni les
+l'index peut aider et celles qui écrivent dans sa table, sans coût « après ». En aucun cas l'index n'est créé ni les
 requêtes exécutées. Le coût supplémentaire des écritures n'est pas compris.
 
 <a id="ottimizza-con-lai"></a>

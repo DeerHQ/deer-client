@@ -77,7 +77,12 @@ public final class IndexEffectWindow {
         this.queries = List.copyOf(queries);
         TableColumn<Row, Boolean> choose = new TableColumn<>(I18n.t("admin.effect.colCount"));
         choose.setCellValueFactory(d -> d.getValue().selected);
-        choose.setCellFactory(CheckBoxTableCell.forTableColumn(choose));
+        choose.setCellFactory(c -> {
+            CheckBoxTableCell<Row, Boolean> cell = new CheckBoxTableCell<>(choose::getCellObservableValue);
+            return A11y.checkCell(cell, () -> cell.getTableRow() == null || cell.getTableRow().getItem() == null
+                    ? choose.getText() : choose.getText() + " " + (cell.getTableRow().getItem().position + 1) + ", "
+                    + SlowQueriesPane.preview(queries.get(cell.getTableRow().getItem().position).query().sql()));
+        });
         choose.setPrefWidth(60);
         choose.setSortable(false);
         table.getColumns().add(choose);
@@ -89,6 +94,7 @@ public final class IndexEffectWindow {
         delta = column("ai.variants.colDelta", 90, IndexEffectWindow::delta);
         column("ai.variants.colVerdict", 300, IndexEffectWindow::outcome);
         table.setEditable(true);
+        table.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY_FLEX_LAST_COLUMN);
         table.getSelectionModel().selectedItemProperty().addListener((o, a, r) -> refreshDetail());
         detail.setEditable(false);
         detail.setWrapText(true);
@@ -158,9 +164,12 @@ public final class IndexEffectWindow {
                 table.getItems().add(r);
             }
         }
-        // Senza una prova ipotetica l'elenco è quello delle query che l'indice può aiutare.
+        // Senza una prova ipotetica restano le query che l'indice può aiutare e quelle che lo dovrebbero aggiornare.
         if (estimated()) {
-            table.getItems().removeIf(r -> effects.get(r.position).outcome() == Outcome.NOT_PROPOSED);
+            table.getItems().removeIf(r -> !index.queries().contains(r.position) && !effects.get(r.position).writes());
+        }
+        if (table.getSelectionModel().isEmpty()) {
+            table.getSelectionModel().selectFirst();
         }
         table.refresh();
         refresh();
@@ -182,12 +191,15 @@ public final class IndexEffectWindow {
         long done = effects.stream().filter(e -> e.outcome() != Outcome.WAITING).count();
         progress.setProgress(effects.isEmpty() ? 0 : (double) done / effects.size());
         boolean estimated = estimated();
-        after.setVisible(!estimated);
-        delta.setVisible(!estimated);
+        // Finché non arriva il primo esito non si sa se il motore fa prove: niente costo «dopo» né conto.
+        boolean tried = effects.stream().anyMatch(e -> e.after() >= 0);
+        after.setVisible(tried);
+        delta.setVisible(tried);
         IndexEffect.Summary s = IndexEffect.summary(table.getItems().stream().filter(r -> r.selected.get())
                 .map(r -> effects.get(r.position)).toList());
         long share = s.millis() <= 0 ? 0 : Math.round(s.millisBetter() * 100 / s.millis());
         status.setText(!problem.isEmpty() ? problem
+                : running && !estimated && !tried ? I18n.t("advisor.running")
                 : estimated ? I18n.t("admin.effect.estimated", s.better())
                 : I18n.t("admin.effect.summary", s.better(), s.worse(), s.same(), s.unknown(), share));
         List<String> lines = new ArrayList<>();
@@ -245,10 +257,14 @@ public final class IndexEffectWindow {
             case SAME -> I18n.t("admin.effect.same");
             case MAY_HELP -> I18n.t("admin.effect.mayHelp");
             case NOT_PROPOSED -> "";
+            case NOT_READ -> I18n.t("admin.effect.notRead");
             case NO_PLAN -> I18n.t("admin.analysis.noPlan");
             case FAILED -> I18n.t("admin.analysis.failed", Fx.message(e.error()));
         };
-        return e.writes() && !text.isEmpty() ? text + ". " + I18n.t("admin.effect.writesHere") : text;
+        if (!e.writes()) {
+            return text;
+        }
+        return (text.isEmpty() ? "" : text + ". ") + I18n.t("admin.effect.writesHere");
     }
 
     private TableColumn<Row, String> column(String key, double width, Function<Effect, String> value) {
