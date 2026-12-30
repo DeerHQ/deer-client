@@ -68,6 +68,8 @@ public final class InstanceQuery {
     private final Duration limit;
     private volatile SessionWork work;
     private final CountDownLatch ended = new CountDownLatch(1);
+    /** Zero quando la query sta per partire, o quando si sa che non partirà. */
+    private final CountDownLatch ready = new CountDownLatch(1);
     private Statement running;
     private boolean cancelled;
 
@@ -168,6 +170,7 @@ public final class InstanceQuery {
     /** Lancia la query, una volta sola per oggetto; un'istruzione che non è una lettura non parte. */
     public CompletableFuture<Rows> run(DatabaseSession session) {
         if (!accepts(sql) || !accepts(sql, session.plugin().flavor())) {
+            ready.countDown();
             ended.countDown();
             out.completeExceptionally(new ExplainedDatabaseException(Explanation.of(EngineProblem.COMPARE_ONLY_READS,
                     TraceMasking.carriesSecret(sql) ? "•••" : sql)));
@@ -201,6 +204,7 @@ public final class InstanceQuery {
                 out.completeExceptionally(new CompletionException(e));
                 return;
             } finally {
+                ready.countDown();
                 ended.countDown();
             }
             out.complete(rows);
@@ -211,6 +215,11 @@ public final class InstanceQuery {
     /** CPU e letture della query, se chieste e se il database le dà. */
     Optional<SessionWork> work() {
         return Optional.ofNullable(work);
+    }
+
+    /** Aspetta, al massimo {@code limit}, che la connessione sia aperta: non fa parte del tempo della query. */
+    void awaitReady(Duration limit) throws InterruptedException {
+        ready.await(limit.toMillis(), TimeUnit.MILLISECONDS);
     }
 
     /** Aspetta, al massimo {@code limit}, che la lettura lasci la connessione: dopo un annullamento può tardare. */
@@ -229,6 +238,7 @@ public final class InstanceQuery {
             cancelled = true;
             st = running;
         }
+        ready.countDown();
         out.completeExceptionally(new ExplainedDatabaseException(Explanation.of(EngineProblem.COMPARE_CANCELLED)));
         if (st != null) {
             Thread.ofVirtual().name("query-istanza-annulla").start(() -> {
@@ -279,6 +289,7 @@ public final class InstanceQuery {
             throw new ExplainedDatabaseException(Explanation.of(EngineProblem.COMPARE_CANCELLED));
         }
         running = st;
+        ready.countDown();
     }
 
     private Rows read(DatabaseSession session, Connection c) throws SQLException, DatabaseException {

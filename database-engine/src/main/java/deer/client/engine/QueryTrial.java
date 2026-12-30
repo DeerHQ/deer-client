@@ -37,6 +37,9 @@ public final class QueryTrial {
     /** Quanto si aspetta che il server smetta davvero, prima di far partire la query dopo. */
     private static final Duration STOPPING = Duration.ofSeconds(5);
 
+    /** Quanto si aspetta la connessione, prima che cominci a contare il tempo della query. */
+    private static final Duration OPENING = Duration.ofSeconds(60);
+
     /** A che punto è una versione. */
     public enum State {
         /** Non ha ancora un tempo. */
@@ -235,7 +238,9 @@ public final class QueryTrial {
         }
         Measure m = measures.get(i);
         try {
-            InstanceQuery.Rows rows = q.run(session).get(limit.toMillis(), TimeUnit.MILLISECONDS);
+            CompletableFuture<InstanceQuery.Rows> answer = q.run(session);
+            q.awaitReady(OPENING);
+            InstanceQuery.Rows rows = answer.get(limit.toMillis(), TimeUnit.MILLISECONDS);
             List<Duration> times = new ArrayList<>(m.times());
             times.add(rows.elapsed());
             boolean first = m.times().isEmpty();

@@ -115,6 +115,14 @@ public final class QueryTrialWindow {
         rounds.setPrefWidth(80);
         seconds.setEditable(true);
         seconds.setPrefWidth(90);
+        // Un campo svuotato darebbe un valore mancante: resta quello di prima.
+        for (Spinner<Integer> field : List.of(rounds, seconds)) {
+            field.getValueFactory().valueProperty().addListener((o, before, now) -> {
+                if (now == null) {
+                    field.getValueFactory().setValue(before);
+                }
+            });
+        }
         start.getStyleClass().add("accent");
         start.setOnAction(e -> confirm());
         cancel.setOnAction(e -> cancel());
