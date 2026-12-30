@@ -89,10 +89,12 @@
     -dc-current-line: #f6f7fd;
     -dc-er-header: #e6edfc;
     -dc-keyword: #0033b3;
+    -dc-type: #0b7285;
+    -dc-function: #6f42c1;
     -dc-string: #067d17;
-    -dc-number: #1750eb;
+    -dc-number: #b0480a;
     -dc-comment: #717171;
-    -dc-quoted: #871094;
+    -dc-quoted: #7a5c00;
     -dc-parameter: #c4314b;
 
     /* Modena, per i controlli che non ridisegniamo. */

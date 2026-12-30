@@ -544,6 +544,10 @@ public final class UiSmoke extends Application {
             new AperturaSmoke(window, profile).run(ok -> finish(app, window, ok));
             return;
         }
+        if (mode.equals("colori-sql")) {
+            new ColoriSqlSmoke(stage, window, profile, png).run(ok -> finish(app, window, ok));
+            return;
+        }
         if (mode.equals("dettagli")) {
             new DettagliSmoke(app, stage, window, profile).run(ok -> finish(app, window, ok));
             return;
@@ -1054,8 +1058,9 @@ public final class UiSmoke extends Application {
             System.out.println("SMOKE query: righe nei risultati=" + rows);
             new SchedeSmoke(stage, window, connection, 6).run(ok -> new AperturaSmoke(window, connection)
                     .run(opened -> new ScriptLungoSmoke(app, window)
-                            .run(fast -> IntroSmoke.run(png, shown -> finish(app, window,
-                                    ok && opened && fast && shown && rows == 3)))));
+                            .run(fast -> new ColoriSqlSmoke(stage, window, connection, png)
+                                    .run(colored -> IntroSmoke.run(png, shown -> finish(app, window,
+                                            ok && opened && fast && colored && shown && rows == 3))))));
         });
     }
 
