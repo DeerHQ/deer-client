@@ -967,6 +967,8 @@ public final class SqlEditorTab extends Tab implements UnsavedTabs.Item, deer.cl
                 item("editor.explain", "Shortcut+E", () -> explain(false)),
                 item("editor.explainAnalyze", "Shortcut+Shift+E", () -> explain(true)),
                 item("editor.advise", null, this::advise),
+                deer.client.app.tools.AdminGuard.block(item("editor.optimizeAi", null, this::optimizeWithAi),
+                        deer.client.app.tools.AdminGuard.aiForbidden()),
                 new SeparatorMenuItem(),
                 item("sqleditor.undo", "Shortcut+Z", this::undo),
                 item("sqleditor.redo", "Shortcut+Shift+Z", this::redo),
@@ -1389,7 +1391,9 @@ public final class SqlEditorTab extends Tab implements UnsavedTabs.Item, deer.cl
         if (ai != null) {
             // La barra AI lavora sul testo dell'editor, che ha i soli \n.
             String shown = statement.text().replace("\r\n", "\n").replace('\r', '\n');
-            ai.statementFailed(shown, statement.start(), statement.end(), message);
+            String error = message == null ? "" : message;
+            ai.statementFailed(shown, statement.start(), statement.end(), error, executed.changed()
+                    ? deer.client.app.ai.PlanFacts.withoutValues(error, original, executed.sql(), flavor()) : error);
         }
     }
 
@@ -2461,16 +2465,11 @@ public final class SqlEditorTab extends Tab implements UnsavedTabs.Item, deer.cl
         for (Prepared s : statements) {
             names.addAll(s.parameters().names());
         }
-        Map<String, ParamValue> asked = Map.of();
-        if (!names.isEmpty()) {
-            Optional<ParametersDialog.Answer> answer = ParametersDialog.ask(List.copyOf(names), parameterMemory);
-            if (answer.isEmpty()) {
-                return Optional.empty();
-            }
-            if (answer.get() instanceof ParametersDialog.Answer.Values(Map<String, ParamValue> values)) {
-                asked = values;
-            }
+        Optional<Map<String, ParamValue>> answers = askParameters(names);
+        if (answers.isEmpty()) {
+            return Optional.empty();
         }
+        Map<String, ParamValue> asked = answers.get();
         List<Substitution> out = new ArrayList<>();
         try {
             for (Prepared s : statements) {
@@ -2481,6 +2480,43 @@ public final class SqlEditorTab extends Tab implements UnsavedTabs.Item, deer.cl
             return Optional.empty();
         }
         return Optional.of(out);
+    }
+
+    /** I valori scelti dall'utente; nessuno se esegue senza sostituire, vuoto se annulla. */
+    private Optional<Map<String, ParamValue>> askParameters(java.util.Collection<String> names) {
+        if (names.isEmpty()) {
+            return Optional.of(Map.of());
+        }
+        return ParametersDialog.ask(List.copyOf(names), parameterMemory).map(answer ->
+                answer instanceof ParametersDialog.Answer.Values(Map<String, ParamValue> values) ? values : Map.of());
+    }
+
+    /**
+     * L'istruzione corrente con i suoi valori, e come metterli in una versione riscritta.
+     *
+     * @param sql l'istruzione con variabili e parametri riempiti
+     * @param fill mette gli stessi valori in un'altra istruzione; fallisce se non si sa quale va dove
+     */
+    public record Filled(String sql, java.util.function.UnaryOperator<String> fill) {}
+
+    private Optional<Filled> currentFilled(SqlStatement statement) {
+        Preparation prepared = prepare(asWritten(List.of(statement)));
+        if (prepared.statements().isEmpty()) {
+            assign(prepared, 0);
+            return Optional.empty();
+        }
+        ScriptParameters.Statement original = prepared.statements().getFirst().parameters();
+        return askParameters(original.names()).map(asked -> {
+            assign(prepared, 0);
+            ScriptVariables known = variables.copy();
+            return new Filled(original.substitute(asked).sql(), text -> {
+                ScriptParameters.Statement other = new ScriptParameters(flavor()).prepare(text, known);
+                if (original.positional() > 1 && other.positional() > 0) {
+                    throw new IllegalArgumentException(I18n.t("ai.variants.positional"));
+                }
+                return other.substitute(asked).sql();
+            });
+        });
     }
 
     /** L'istruzione corrente pronta da eseguire, con variabili e parametri; vuota se non c'è o se si annulla. */
@@ -3345,13 +3381,13 @@ public final class SqlEditorTab extends Tab implements UnsavedTabs.Item, deer.cl
             return;
         }
         // Prima dei parametri: non si chiedono valori per un'istruzione che non partirà.
-        if (!deer.client.engine.InstanceQuery.accepts(statements.get().getFirst().text())) {
+        if (!deer.client.engine.InstanceQuery.accepts(statements.get().getFirst().text(), flavor())) {
             refuse(I18n.t("multi.onlyReads"));
             return;
         }
         currentPrepared().ifPresent(sql -> {
             // Un parametro può contenere SQL: si ricontrolla ciò che parte davvero.
-            if (!deer.client.engine.InstanceQuery.accepts(sql)
+            if (!deer.client.engine.InstanceQuery.accepts(sql, flavor())
                     || new SqlScriptSplitter(flavor()).split(sql).size() != 1) {
                 refuse(I18n.t("multi.onlyReads"));
                 return;
@@ -3537,21 +3573,45 @@ public final class SqlEditorTab extends Tab implements UnsavedTabs.Item, deer.cl
             bottom.getSelectionModel().select(outputTab);
             return Optional.empty();
         }
-        Optional<String> prepared = currentPrepared();
+        SqlStatement statement = statements.get().getFirst();
+        Optional<Filled> prepared = currentFilled(statement);
         if (prepared.isEmpty()) {
             return Optional.empty();
         }
-        SqlStatement statement = statements.get().getFirst();
-        ConnectionProfile profile = p.get();
-        advisor = deer.client.app.admin.QueryAdvisorPane.show(app, profile, plugin.get(), prepared.get(),
-                statement.text(), sql -> {
-                    if (onOpenSql != null) {
-                        onOpenSql.accept(profile, sql);
-                    } else {
-                        insert("\n" + sql);
-                    }
-                }, rewrite -> proposeRewrite(statement, rewrite));
+        advisor = deer.client.app.admin.QueryAdvisorPane.show(app, p.get(), plugin.get(), prepared.get().sql(),
+                statement.text(), this::openSql, rewrite -> proposeRewrite(statement, rewrite));
+        advisor.offerAi(() -> ai.optimize(statement, prepared.get()));
         return Optional.of(advisor);
+    }
+
+    /** Apre un testo in un editor nuovo sulla stessa connessione, senza eseguirlo. */
+    public void openSql(String sql) {
+        Optional<ConnectionProfile> profile = profile();
+        if (onOpenSql != null && profile.isPresent()) {
+            onOpenSql.accept(profile.get(), sql);
+        } else {
+            insert("\n" + sql);
+        }
+    }
+
+    /**
+     * «Ottimizza con l'AI» per l'istruzione corrente: apre la richiesta con il
+     * piano, senza mandarla e senza eseguire la query.
+     *
+     * @return finisce con la finestra aperta; vuoto se non c'è un'istruzione o una connessione
+     */
+    public Optional<java.util.concurrent.CompletableFuture<deer.client.app.ai.AiRequestDialog>> optimizeWithAi() {
+        Optional<List<SqlStatement>> statements = current();
+        if (statements.isEmpty() || statements.get().isEmpty()) {
+            return Optional.empty();
+        }
+        if (profile().isEmpty() || plugin().isEmpty()) {
+            log("✗ " + I18n.t("ai.optimize.title") + ": " + I18n.t("editor.noConnection"));
+            bottom.getSelectionModel().select(outputTab);
+            return Optional.empty();
+        }
+        SqlStatement statement = statements.get().getFirst();
+        return currentFilled(statement).map(filled -> ai.optimize(statement, filled));
     }
 
     /**
@@ -4025,9 +4085,14 @@ public final class SqlEditorTab extends Tab implements UnsavedTabs.Item, deer.cl
 
     /**
      * Verifica un'istruzione chiedendo il piano, senza eseguirla: vuoto se il
-     * database la accetta, altrimenti il suo messaggio d'errore.
+     * database la accetta, altrimenti il suo messaggio d'errore. Un testo con
+     * più istruzioni non arriva al database: la seconda partirebbe davvero.
+     * Dove il server tiene insieme i lotti il piano vale per tutto il lotto.
      */
     public CompletableFuture<Optional<String>> validate(String sql) {
+        if (!flavor().batches() && !deer.client.engine.InstanceQuery.nothingAfterSemicolon(sql, flavor())) {
+            return CompletableFuture.completedFuture(Optional.of(I18n.t("ai.ask.oneStatement")));
+        }
         return session().thenCompose(s -> s.explain(sql, false, options(false)))
                 .handle((rows, e) -> e == null ? Optional.<String>empty() : Optional.of(Fx.message(Fx.unwrap(e))));
     }

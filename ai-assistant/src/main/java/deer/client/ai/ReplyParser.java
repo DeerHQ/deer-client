@@ -1,5 +1,7 @@
 package deer.client.ai;
 
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Locale;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -41,6 +43,29 @@ public final class ReplyParser {
             text = nl < 0 ? "" : text.substring(nl + 1).strip();
         }
         return text;
+    }
+
+    /**
+     * Le modifiche proposte in una risposta: ogni blocco di SQL, con il
+     * paragrafo che lo precede come motivo. Senza blocchi non ce ne sono: il
+     * testo è solo una spiegazione.
+     */
+    public static List<Proposal> proposals(String reply) {
+        List<Proposal> out = new ArrayList<>();
+        if (reply == null) {
+            return out;
+        }
+        Matcher m = FENCE.matcher(reply);
+        int from = 0;
+        while (m.find()) {
+            String lang = m.group(1).toLowerCase(Locale.ROOT);
+            String[] before = reply.substring(from, m.start()).strip().split("\\R\\s*\\R");
+            from = m.end();
+            if ((lang.isEmpty() || lang.endsWith("sql")) && !m.group(2).isBlank()) {
+                out.add(new Proposal(before[before.length - 1], m.group(2)));
+            }
+        }
+        return out;
     }
 
     /** Il testo di una spiegazione, senza spazi ai lati. */

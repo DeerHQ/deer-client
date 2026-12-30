@@ -20,6 +20,9 @@ import deer.client.app.ai.AiPromptsPage;
 import deer.client.app.ai.AiRequestDialog;
 import deer.client.app.ai.AiSettings;
 import deer.client.app.ai.AiSuggestion;
+import deer.client.app.ai.QueryTrialWindow;
+import deer.client.app.ai.QueryVariants;
+import deer.client.app.ai.QueryVariantsWindow;
 import deer.client.app.ai.mcp.McpPreferencesPage;
 import deer.client.app.ai.mcp.McpService;
 import deer.client.app.ai.mcp.McpSettings;
@@ -308,11 +311,71 @@ final class AiSmoke {
                         editor.ai().suggestion().get().accept();
                         check(editor.code().getText().contains("SELECT id, nome FROM clienti"),
                                 "correzione non applicata: " + editor.code().getText());
-                        guard(this::describe);
+                        guard(this::optimize);
                     });
                 });
             });
         });
+    }
+
+    private void optimize() {
+        String sql = "SELECT id, nome FROM clienti";
+        editor.code().replaceText(sql);
+        editor.code().moveTo(3);
+        CompletableFuture<AiRequestDialog> opened = editor.optimizeWithAi().orElseThrow();
+        waitFor("finestra «Ottimizza con l'AI»", opened::isDone, 15, () -> {
+            AiRequestDialog d = opened.join();
+            check(d.previewText().contains(sql) && d.previewText().contains("TABLE")
+                    && d.previewText().contains("not available") && !d.previewText().contains("Grace"),
+                    "l'anteprima di «Ottimizza» non ha query e struttura, o ha righe: " + d.previewText());
+            int before = fake.requests().size();
+            check(!d.busy(), "«Ottimizza» è partita da sola");
+            d.send();
+            waitFor("risposta di «Ottimizza»", () -> !d.busy() && fake.requests().size() > before
+                    && !d.reply().isBlank(), 20, () -> {
+                d.runAction(1);
+                String all = window.currentEditor().map(t -> t.code().getText()).orElse("");
+                check(all.contains(FakeAiProvider.SQL + ";") && all.contains("-- In ordine di nome."),
+                        "le proposte non si aprono in un editor col motivo: " + all);
+                d.runAction(0);
+                waitFor("proposte verificate", () -> editor.ai().variants().map(QueryVariantsWindow::done)
+                        .orElse(false), 20, () -> guard(() -> variants(sql)));
+            });
+        });
+    }
+
+    private void variants(String sql) {
+        QueryVariantsWindow w = editor.ai().variants().orElseThrow();
+        List<QueryVariants.Verdict> verdicts = w.shown().stream().map(QueryVariants.Checked::verdict).toList();
+        check(verdicts.equals(List.of(QueryVariants.Verdict.UNKNOWN_COST, QueryVariants.Verdict.INDEX,
+                QueryVariants.Verdict.DIFFERENT_COLUMNS, QueryVariants.Verdict.REJECTED)),
+                "esiti delle proposte: " + w.shown());
+        UiSmoke.snapshot(w.stage(), dir.resolve("ai2-proposte.png").toString());
+        QueryTrialWindow t = w.openTrial();
+        check(t.measures().size() == 3 && t.measures().stream().allMatch(java.util.Optional::isEmpty),
+                "la prova dei tempi è partita da sola: " + t.measures());
+        check(t.question().contains("6") && t.question().contains(profile.name()), "conferma: " + t.question());
+        t.run();
+        waitFor("tempi delle proposte", () -> !t.running(), 30, () -> {
+            check(t.measures().get(1).orElseThrow().times().size() == 3 && t.measures().get(2).isEmpty(),
+                    "tempi: " + t.measures());
+            UiSmoke.snapshot(t.stage(), dir.resolve("ai2-tempi.png").toString());
+            t.stage().close();
+            guard(() -> showVariant(w, sql));
+        });
+    }
+
+    private void showVariant(QueryVariantsWindow w, String sql) {
+        w.showInEditor(0);
+        waitFor("diff di «Ottimizza»", () -> editor.ai().suggestion().map(AiSuggestion::isReady).orElse(false), 10,
+                () -> {
+                    check(editor.code().getText().equals(sql), "la proposta è entrata senza essere accettata");
+                    check(window.currentEditor().orElse(null) == editor, "la differenza è in un editor che non si vede");
+                    editor.ai().suggestion().get().accept();
+                    check(editor.code().getText().equals(FakeAiProvider.SQL),
+                            "proposta non applicata: " + editor.code().getText());
+                    guard(this::describe);
+                });
     }
 
     private void describe() {

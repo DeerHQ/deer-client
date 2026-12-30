@@ -259,4 +259,171 @@ class PostgresConsigliereIntegrationTest {
             }
         }
     }
+
+    /** Le versioni proposte dall'assistente si provano senza eseguirle: la sequenza chiamata da una non si muove. */
+    @Test
+    void unaVersioneSiProvaSenzaEseguirla(@TempDir Path dir) throws Exception {
+        assumeTrue(System.getenv("DEER_CLIENT_TEST_PG") != null);
+        try (Secret pw = PostgresIntegrationTest.password();
+                DatabaseSession s = PostgresIntegrationTest.open(profile(), pw, dir)) {
+            prepare(s);
+            try {
+                run(s, "CREATE SEQUENCE " + SCHEMA + ".conta");
+                String schema = plugin.setSchemaSql(SCHEMA).orElseThrow();
+                var original = deer.client.engine.QueryCheck.run(s, SLOW, null).join();
+                var same = deer.client.engine.QueryCheck.run(s, "SELECT id, cliente_id, importo, nota FROM movimenti "
+                        + "WHERE cliente_id = 4242", schema).join();
+                assertEquals(original.columns().orElseThrow().stream().map(c -> c.label() + c.typeName()).toList(),
+                        same.columns().orElseThrow().stream().map(c -> c.label() + c.typeName()).toList());
+                assertTrue(String.valueOf(same.plan()).contains("cost="), same.plan().toString());
+                deer.client.engine.QueryCheck.run(s, "SELECT nextval('conta')", schema).join();
+                assertThrows(CompletionException.class, deer.client.engine.QueryCheck.run(s,
+                        "WITH d AS (DELETE FROM movimenti RETURNING *) SELECT * FROM d", schema)::join);
+                assertThrows(CompletionException.class, deer.client.engine.QueryCheck.run(s,
+                        "SELECT manca FROM movimenti", schema)::join);
+                // «begin» usato come alias confonde chi divide lo script: il DO dopo partirebbe davvero.
+                assertThrows(CompletionException.class, deer.client.engine.QueryCheck.run(s,
+                        "SELECT 1 AS begin, 2; DO $x$ BEGIN DELETE FROM movimenti; END $x$; COMMIT", schema)::join);
+                // Per il server «€» fa parte del nome, quindi «$$» non apre un testo.
+                assertThrows(CompletionException.class, deer.client.engine.QueryCheck.run(s,
+                        "SELECT 1 AS a€$$; DELETE FROM movimenti; COMMIT; --$$", schema)::join);
+                assertEquals(1, number(s, "SELECT nextval('" + SCHEMA + ".conta')"), "la sequenza non è andata avanti");
+                assertEquals(100_000, number(s, "SELECT count(*) FROM " + SCHEMA + ".movimenti"));
+            } finally {
+                run(s, "DROP SCHEMA " + SCHEMA + " CASCADE");
+            }
+        }
+    }
+
+    @Test
+    void iTempiDelleVersioniSiMisuranoEseguendole(@TempDir Path dir) throws Exception {
+        assumeTrue(System.getenv("DEER_CLIENT_TEST_PG") != null);
+        try (Secret pw = PostgresIntegrationTest.password();
+                DatabaseSession s = PostgresIntegrationTest.open(profile(), pw, dir)) {
+            prepare(s);
+            try {
+                run(s, "CREATE FUNCTION " + SCHEMA + ".svuota() RETURNS int LANGUAGE sql AS "
+                        + "'DELETE FROM " + SCHEMA + ".movimenti; SELECT 1'");
+                String schema = plugin.setSchemaSql(SCHEMA).orElseThrow();
+                var all = new deer.client.engine.QueryTrial(List.of(
+                        "SELECT id, pg_sleep(0.3)::text AS p FROM movimenti WHERE id <= 2",
+                        "SELECT id, ''::text AS p FROM movimenti WHERE id <= 2",
+                        "SELECT id, ''::text AS p FROM movimenti WHERE id <= 3",
+                        "SELECT id, pg_sleep(30)::text AS p FROM movimenti WHERE id <= 2",
+                        "SELECT svuota() AS id"), schema, 3, java.time.Duration.ofSeconds(3), m -> {}).run(s).join();
+                assertEquals("[MEASURED, MEASURED, MEASURED, TIMED_OUT, FAILED]",
+                        all.stream().map(m -> m.state()).toList().toString(), all.toString());
+                assertEquals(deer.client.engine.QueryTrial.Result.EQUAL, all.get(1).result());
+                assertEquals(deer.client.engine.QueryTrial.Result.DIFFERENT, all.get(2).result());
+                assertTrue(all.get(0).median().orElseThrow().compareTo(all.get(1).median().orElseThrow()) > 0,
+                        all.toString());
+                assertEquals(100_000, number(s, "SELECT count(*) FROM " + SCHEMA + ".movimenti"));
+                assertEquals(0, number(s, "SELECT count(*) FROM pg_stat_activity WHERE state = 'active' "
+                        + "AND query LIKE '%pg_sleep(30)%' AND pid <> pg_backend_pid()"));
+            } finally {
+                run(s, "DROP SCHEMA " + SCHEMA + " CASCADE");
+            }
+        }
+    }
+
+    @Test
+    void perPiuQueryLenteLIndiceComuneSiProponeUnaVoltaSola(@TempDir Path dir) throws Exception {
+        assumeTrue(System.getenv("DEER_CLIENT_TEST_PG") != null);
+        try (Secret pw = PostgresIntegrationTest.password();
+                DatabaseSession s = PostgresIntegrationTest.open(profile(), pw, dir)) {
+            prepare(s);
+            try {
+                String t = SCHEMA + ".movimenti";
+                var slow = deer.client.engine.SlowQueryAnalysis.read(new deer.client.engine.TextRows(
+                        List.of("q", "n", "t", "m", "r"), List.of(
+                        List.of("SELECT * FROM " + t + " WHERE cliente_id = $1", "10", "900.5", "90", "50"),
+                        List.of("SELECT count(*) FROM " + t + " WHERE cliente_id = 7", "1", "500", "500", "1"),
+                        List.of("DELETE FROM " + t + " WHERE cliente_id = 7", "1", "700", "700", "5"),
+                        List.of("BEGIN", "5", "300", "1", "0"),
+                        List.of("SELECT manca FROM " + t, "1", "200", "200", "0"),
+                        List.of("SELECT 1 AS begin, 2; DELETE FROM " + t, "1", "100", "100", "0"))));
+                assertEquals(900.5, slow.getFirst().totalMillis());
+                var all = new deer.client.engine.SlowQueryAnalysis(slow, r -> {}).run(s).join();
+                assertEquals("[DONE, DONE, DONE, NO_PLAN, FAILED, NO_PLAN]",
+                        all.stream().map(a -> a.state()).toList().toString(), all.toString());
+                var indexes = deer.client.engine.SlowQueryAnalysis.indexes(all, plugin);
+                assertEquals(1, indexes.size(), indexes.toString());
+                assertEquals(List.of("cliente_id"), indexes.getFirst().columns());
+                assertEquals(List.of(0, 1, 2), indexes.getFirst().queries());
+                assertEquals(100_000, number(s, "SELECT count(*) FROM " + t), "una query è stata eseguita");
+            } finally {
+                run(s, "DROP SCHEMA " + SCHEMA + " CASCADE");
+            }
+        }
+    }
+
+    /** L'effetto di un indice su più query: con hypopg i costi, senza le sole query che può aiutare. Non resta niente. */
+    @Test
+    void lEffettoDiUnIndiceSuPiuQueryNonLasciaIndici(@TempDir Path dir) throws Exception {
+        assumeTrue(System.getenv("DEER_CLIENT_TEST_PG") != null);
+        try (Secret pw = PostgresIntegrationTest.password();
+                DatabaseSession s = PostgresIntegrationTest.open(profile(), pw, dir)) {
+            prepare(s);
+            boolean installed = number(s, "SELECT count(*) FROM pg_extension WHERE extname = 'hypopg'") > 0;
+            boolean available = number(s, "SELECT count(*) FROM pg_available_extensions WHERE name = 'hypopg'") > 0;
+            try {
+                String t = SCHEMA + ".movimenti";
+                var slow = java.util.stream.Stream.of("SELECT * FROM " + t + " WHERE cliente_id = $1",
+                        "SELECT * FROM " + t + " WHERE id = 7",
+                        "INSERT INTO " + t + " SELECT 200000, 1, 1, 'x'",
+                        "BEGIN").map(q -> new deer.client.engine.SlowQueryAnalysis.Slow(q, "", 1, 100)).toList();
+                var all = new deer.client.engine.SlowQueryAnalysis(slow, r -> {}).run(s).join();
+                var index = deer.client.engine.SlowQueryAnalysis.indexes(all, plugin).getFirst();
+                if (!installed) {
+                    assertEquals("[MAY_HELP, NOT_PROPOSED, NOT_PROPOSED, NO_PLAN]", outcomes(s, index, all));
+                    if (available) {
+                        run(s, "CREATE EXTENSION hypopg");
+                    }
+                }
+                if (installed || available) {
+                    assertEquals("[BETTER, SAME, SAME, NO_PLAN]", outcomes(s, index, all));
+                    var effects = new deer.client.engine.IndexEffect(plugin, index, all, e -> {}).run(s).join();
+                    assertTrue(effects.getFirst().after() < effects.getFirst().before() / 10, effects.toString());
+                    assertTrue(effects.getFirst().indexBytes() > 0, effects.toString());
+                    assertEquals(List.of(false, false, true, false), effects.stream().map(e -> e.writes()).toList());
+                    // hypopg tiene gli indici nella connessione: si conta su quella che ha fatto la prova.
+                    long pid = aside(s, "SELECT pg_backend_pid()");
+                    outcomes(s, index, all);
+                    assertEquals(pid, aside(s, "SELECT pg_backend_pid()"), "la prova usa la stessa connessione");
+                    assertEquals(0, aside(s, "SELECT count(*) FROM hypopg_list_indexes"), "resta un indice ipotetico");
+
+                    // La connessione cade con un indice ipotetico ancora aperto: nel catalogo, sotto, non c'è niente.
+                    try (DatabaseSession other = PostgresIntegrationTest.open(profile(), pw, dir)) {
+                        long lost = aside(other, "SELECT pg_backend_pid() FROM hypopg_create_index('CREATE INDEX ON "
+                                + t + " (nota)')");
+                        assertEquals(1, number(s, "SELECT pg_terminate_backend(" + lost + ")::int"));
+                    }
+                }
+                assertEquals(1, number(s, "SELECT count(*) FROM pg_indexes WHERE schemaname = '" + SCHEMA
+                        + "' AND tablename = 'movimenti'"), "resta solo la chiave primaria");
+                assertEquals(100_000, number(s, "SELECT count(*) FROM " + t), "una query è stata eseguita");
+            } finally {
+                if (!installed) {
+                    run(s, "DROP EXTENSION IF EXISTS hypopg");
+                }
+                run(s, "DROP SCHEMA " + SCHEMA + " CASCADE");
+            }
+        }
+    }
+
+    private String outcomes(DatabaseSession s, deer.client.db.advisor.IndexProposal index,
+            List<deer.client.engine.SlowQueryAnalysis.Analyzed> all) {
+        return new deer.client.engine.IndexEffect(plugin, index, all, e -> {}).run(s).join().stream()
+                .map(e -> e.outcome()).toList().toString();
+    }
+
+    /** Un numero letto dalla connessione laterale, la stessa delle prove. */
+    private static long aside(DatabaseSession s, String sql) {
+        return deer.client.engine.QueryCheck.aside(s, null, conn -> {
+            try (var st = conn.createStatement(); var rs = st.executeQuery(sql)) {
+                rs.next();
+                return rs.getLong(1);
+            }
+        }).join();
+    }
 }

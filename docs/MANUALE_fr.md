@@ -275,6 +275,14 @@ Dans tous les environnements, même DEV, les instructions qui peuvent
 supprimer demandent une confirmation : `DROP`, `TRUNCATE`, `ALTER … DROP`,
 et `DELETE` ou `UPDATE` sans `WHERE`.
 
+Avant un `UPDATE`, un `DELETE` ou un `MERGE`, l'éditeur demande au plan de la
+base de données combien de lignes seront touchées, sans exécuter l'instruction.
+Au-delà de **Préférences › Exécution › Avertir au-dessus de ce nombre de lignes
+affectées** (10 000 par défaut ; 0 désactive l'avertissement), il demande une
+confirmation et affiche l'estimation. PostgreSQL, MySQL, MariaDB et SQL Server
+fournissent l'estimation ; si elle n'arrive pas en 2 secondes, l'éditeur
+demande quand même.
+
 <a id="sola-lettura"></a>
 
 ### Lecture seule
@@ -1130,7 +1138,7 @@ Sinon, il reste le texte.
 ### Conseils pour une requête
 
 Le conseiller lit le plan et explique simplement pourquoi une requête est
-lente et quoi faire. Aujourd'hui, il lit les plans de PostgreSQL.
+lente et quoi faire. Il lit les plans de PostgreSQL et d'Oracle.
 
 1. Placez le curseur sur l'instruction.
 2. Choisissez **Éditeur SQL › Conseils pour cette requête…**, ou la même
@@ -1156,6 +1164,11 @@ conservées.
 Les estimations fausses et les tris sur disque ne se voient qu'en mesurant :
 « Mesurer en exécutant la requête » l'exécute réellement, après une
 confirmation, et ne vaut que pour les requêtes qui lisent.
+
+Avec Oracle, le conseiller lit seulement le plan estimé (`EXPLAIN PLAN`) :
+«Mesurer en exécutant la requête» est désactivé et les index ne sont pas essayés
+avant d'être créés. Le nombre de lignes vient des statistiques : si une table
+n'en a pas, collectez-les, sinon une lecture complète peut ne pas être signalée.
 
 Une réécriture, par exemple `NOT IN` avec une sous-requête qui devient
 `NOT EXISTS`, apparaît comme une différence. « Proposer dans l'éditeur » la
@@ -2362,6 +2375,7 @@ Dans la fenêtre avancée, seul le contenu de l’aperçu est envoyé :
 
 Ne sont jamais envoyés :
 - les commentaires, les valeurs par défaut et les statistiques des tables ;
+  seul « Optimiser avec l'IA » envoie le nombre de lignes et les index ;
 - les mots de passe des bases de données ;
 - des lignes de données, sauf si vous le demandez.
 
@@ -2496,6 +2510,79 @@ d'erreur et la structure des tables que l'instruction nomme. Après « Envoyer
 sur l'instruction : Tab l'accepte, Échap la rejette. Si en revanche la
 simulation ne démarre pas faute de réglages, par exemple sans modèle choisi,
 « Paramètres… » prend sa place.
+
+Pour les voir toutes ensemble, ouvrez **Requêtes lentes** et cliquez sur « Tout
+analyser » : Deer Client lit le plan de chaque requête de la liste, sans
+l'exécuter, pour les 100 plus coûteuses au maximum. En haut figurent les index
+proposés, chacun une seule fois avec les requêtes qu'il aiderait ; en dessous,
+les requêtes par temps total. Celles dont le plan ne peut pas être lu restent
+dans la liste avec la raison. « Annuler » garde ce qui est déjà lu, « Exporter… »
+enregistre tout dans un fichier Markdown. Sur Oracle, le plan est demandé dans le
+schéma où la requête s'est exécutée ; PostgreSQL ne le dit pas, c'est donc le
+schéma de la connexion qui vaut.
+
+Choisissez un index et cliquez sur « Effet sur les requêtes… » pour savoir ce
+qu'il ferait avant de le créer. Sur PostgreSQL avec l'extension `hypopg`, Deer
+Client demande le plan de chaque requête avec et sans l'index : vous voyez le coût
+avant et après, et combien de requêtes s'améliorent, se dégradent ou ne changent
+pas. Décochez « Compter » pour celles que vous ne voulez pas dans le compte. Sur
+les autres bases de données, Oracle compris, la liste montre les requêtes que
+l'index peut aider et celles qui écrivent dans sa table, sans coût « après ». En aucun cas l'index n'est créé ni les
+requêtes exécutées. Le coût supplémentaire des écritures n'est pas compris.
+
+<a id="ottimizza-con-lai"></a>
+
+### Optimiser avec l'IA
+
+**Éditeur SQL › Optimiser avec l'IA…** demande à l'assistant pourquoi une requête est
+lente et comment la rendre plus rapide. L'entrée figure aussi dans le menu du
+clic droit, et le bouton dans la fenêtre des
+[conseils](#consigli-per-una-query) ouverte depuis l'éditeur.
+
+1. Placez le curseur sur l'instruction et choisissez l'entrée. Avec PostgreSQL
+   et Oracle, Deer Client lit le plan estimé sans exécuter la requête ; avec
+   les autres bases de données, la demande part sans plan et la fenêtre le dit.
+2. Vérifiez le texte : il contient la requête, la structure des tables, le
+   plan, les index et le nombre de lignes des tables. Il n'y a aucune ligne de
+   données, mais les valeurs utilisées dans la requête, paramètres compris,
+   figurent dans le plan.
+3. Cliquez sur « Envoyer ». La réponse explique le problème et propose au plus
+   trois modifications : requêtes réécrites ou index.
+4. « Vérifier et comparer » demande à la base de données le plan de chaque
+   proposition, sans l'exécuter, et les affiche à côté de la requête d'origine :
+   coût estimé, différence et résultat. Les moins coûteuses sont en haut ; en
+   bas se trouvent les plus coûteuses, celles qui renvoient d'autres colonnes et
+   celles que la base de données refuse.
+5. Choisissez une ligne. « Afficher dans l'éditeur » la présente comme une
+   différence : Tab l'accepte, Échap la rejette. « Comparer les plans » met les
+   deux plans côte à côte. « Corriger avec l'IA » renvoie une proposition
+   refusée, avec son erreur, une seule fois. « Ouvrir toutes les propositions »,
+   dans la fenêtre de la réponse, les place dans un nouvel éditeur, chacune avec
+   sa raison.
+
+Le coût est une estimation : un coût plus bas ne garantit pas une requête plus
+rapide. Le plan ne prouve pas que le résultat est le même, vérifiez-le donc
+avant d'utiliser une nouvelle version. Un index n'est pas créé : avec PostgreSQL
+et `hypopg` son effet est essayé, ailleurs non. La vérification utilise une
+connexion à part : elle ne touche pas la transaction ouverte et ne voit pas les
+tables temporaires de l'éditeur.
+
+Pour obtenir les temps réels, cliquez sur « Mesurer les temps… » : choisissez les
+propositions, le nombre de tours et le temps maximal de chaque requête. **Ici les
+requêtes s'exécutent**, donc une confirmation indique combien il y en a et sur
+quelle connexion ; sur UAT et PROD elle avertit aussi de la charge. Les versions
+s'exécutent une à la fois, à tour de rôle, et c'est le temps médian qui compte. À
+côté figurent les lignes, la comparaison avec le résultat d'origine et, sur
+Oracle si vous pouvez lire `V$MYSTAT`, le CPU et les lectures. L'ordre des lignes
+ne compte que si la requête d'origine a un `ORDER BY`. Une proposition au
+résultat différent est marquée comme non équivalente. « Annuler » arrête tout et
+garde les mesures déjà prises. Seules des lectures s'exécutent : `SELECT … FOR
+UPDATE` et les requêtes qui font avancer une séquence sont refusées, mais une
+fonction qui écrit peut ne pas être reconnue.
+
+Aucune proposition ne s'exécute d'elle-même. Deer AI SQL est entraîné sur
+PostgreSQL, SQLite, MySQL et MariaDB : avec les autres dialectes, la fenêtre
+vous avertit.
 
 <a id="descrivi-con-lai"></a>
 

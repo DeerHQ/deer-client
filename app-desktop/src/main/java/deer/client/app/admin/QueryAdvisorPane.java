@@ -17,6 +17,7 @@ import deer.client.sql.SqlClassifier;
 import deer.client.sql.StatementKind;
 import deer.client.sqltools.rewrite.QueryRewrites;
 import deer.client.sqltools.rewrite.Rewrite;
+import deer.client.engine.QueryCheck;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
@@ -54,10 +55,12 @@ public final class QueryAdvisorPane extends VBox {
     private final VBox cards = new VBox(10);
     private final Label status = new Label();
     private final Label help = new Label();
+    private final HBox top = new HBox(8);
     private final Button measure = new Button(I18n.t("advisor.measure"));
     private final List<Rewrite> rewrites;
     private final List<String> shown = new ArrayList<>();
     private Stage stage;
+    private String schemaSql;
     private AdvisorReport report;
     private CompletableFuture<AdvisorReport> last = new CompletableFuture<>();
 
@@ -89,7 +92,7 @@ public final class QueryAdvisorPane extends VBox {
         analyze.setDefaultButton(true);
         analyze.setOnAction(e -> analyze(false));
         // Misurare esegue la query: si offre solo per quelle che leggono soltanto.
-        measure.setDisable(SqlClassifier.classify(sql) != StatementKind.QUERY);
+        measure.setDisable(SqlClassifier.classify(sql) != StatementKind.QUERY || !canMeasure());
         measure.setOnAction(e -> {
             if (Fx.confirm(I18n.t("advisor.measure"), I18n.t("advisor.measureConfirm"))) {
                 analyze(true);
@@ -102,7 +105,7 @@ public final class QueryAdvisorPane extends VBox {
                 openInEditor.accept(script);
             }
         });
-        HBox top = new HBox(8, analyze, measure, openAll);
+        top.getChildren().addAll(analyze, measure, openAll);
         if (plugin.admin().slowQueries().isPresent()) {
             Button slow = new Button(I18n.t("admin.slow.title"));
             slow.setOnAction(e -> AdminWindow.show(app, profile, AdminWindow.Section.SLOW_QUERIES, openInEditor,
@@ -138,6 +141,15 @@ public final class QueryAdvisorPane extends VBox {
                 proposeInEditor);
         pane.stage = AdminWindows.open(I18n.t("advisor.title"), pane, 860, 640);
         return pane;
+    }
+
+    /** Aggiunge «Ottimizza con l'AI», che passa la query all'assistente. */
+    public void offerAi(Runnable optimize) {
+        if (!deer.client.app.tools.AdminGuard.aiForbidden()) {
+            Button ai = new Button(I18n.t("ai.optimize.title"));
+            ai.setOnAction(e -> optimize.run());
+            top.getChildren().add(ai);
+        }
     }
 
     /** La finestra, se il consigliere è stato aperto con {@link #show}. */
@@ -178,6 +190,9 @@ public final class QueryAdvisorPane extends VBox {
         }
         status.setText(I18n.t("advisor.running"));
         CompletableFuture<AdvisorReport> work = app.sessions().connect(profile).thenCompose(s -> {
+            if (schemaSql != null) {
+                return QueryCheck.aside(s, schemaSql, conn -> AdvisorReport.of(conn, plugin, sql, measured));
+            }
             try {
                 return s.metadata().read(conn -> AdvisorReport.of(conn, plugin, sql, measured));
             } catch (DatabaseException e) {
@@ -191,13 +206,20 @@ public final class QueryAdvisorPane extends VBox {
         return work;
     }
 
+    /** Le letture dopo si fanno nello schema in cui è girata la query, e non in quello della connessione. */
+    QueryAdvisorPane inSchema(String command) {
+        this.schemaSql = command;
+        return this;
+    }
+
     /** Mostra un'analisi già fatta. */
     public void show(AdvisorReport r) {
         this.report = r;
         List<AdvisorReport.Finding> found = r.findings();
         String cost = number(r.plan().cost());
         status.setText((found.isEmpty() ? I18n.t("advisor.none") : I18n.t("advisor.found", found.size(), cost))
-                + (r.measured() ? "" : " " + I18n.t("advisor.hintMeasure")));
+                + (r.measured() ? "" : " " + (canMeasure() ? I18n.t("advisor.hintMeasure")
+                        : I18n.t("advisor.cannotMeasure", PluginNames.of(plugin)))));
         QueryPlans plans = plugin.admin().queryPlans().orElse(null);
         boolean proposesIndex = found.stream().anyMatch(f -> f.advice().createsIndex());
         List<String> notes = new ArrayList<>();
@@ -212,6 +234,10 @@ public final class QueryAdvisorPane extends VBox {
         }
         help.setText(String.join("\n", notes.stream().filter(n -> !n.isBlank()).toList()));
         render();
+    }
+
+    private boolean canMeasure() {
+        return plugin.admin().queryPlans().map(QueryPlans::canMeasure).orElse(false);
     }
 
     private void render() {
@@ -340,7 +366,7 @@ public final class QueryAdvisorPane extends VBox {
 
     // ------------------------------------------------------------------ i testi
 
-    private static String kindLabel(QueryAdvice.Kind kind) {
+    static String kindLabel(QueryAdvice.Kind kind) {
         return switch (kind) {
             case FULL_SCAN -> I18n.t("advisor.kind.FULL_SCAN");
             case WRONG_ESTIMATE -> I18n.t("advisor.kind.WRONG_ESTIMATE");

@@ -9,11 +9,16 @@ import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.sql.Statement;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.OptionalLong;
 
-/** Il limite di righe nella sintassi di SQL Server e le righe stimate di una tabella. */
+/**
+ * Il limite di righe nella sintassi di SQL Server, le righe stimate di una
+ * tabella e quelle che una modifica toccherebbe.
+ */
 final class SqlServerExecution {
     private SqlServerExecution() {}
 
@@ -79,5 +84,66 @@ final class SqlServerExecution {
             }
         }
         return OptionalLong.empty();
+    }
+
+    /** Una riga del piano di {@code SET SHOWPLAN_ALL}: operatore fisico, tipo e righe stimate. */
+    record PlanRow(String physicalOp, String type, Double estimateRows) {}
+
+    /** Gli operatori che scrivono: le loro righe stimate sono quelle toccate. */
+    private static final List<String> WRITE_OPERATORS = List.of("DELETE", "UPDATE", "MERGE");
+
+    /**
+     * Le righe che un {@code UPDATE}, {@code DELETE} o {@code MERGE} toccherebbe,
+     * dal piano stimato di {@code SET SHOWPLAN_ALL ON}: l'istruzione non si
+     * esegue. L'impostazione si spegne sempre, anche dopo un errore.
+     *
+     * @param connection una connessione a parte, non quella dell'editor
+     * @param sql l'istruzione
+     * @return la stima, vuota se il piano non la dà
+     * @throws SQLException se il piano non si legge
+     */
+    static OptionalLong affectedRows(Connection connection, String sql) throws SQLException {
+        try (Statement st = connection.createStatement()) {
+            st.execute("SET SHOWPLAN_ALL ON");
+            try {
+                List<PlanRow> rows = new ArrayList<>();
+                if (st.execute(DatabasePlugin.stripTerminator(sql))) {
+                    try (ResultSet rs = st.getResultSet()) {
+                        while (rs.next()) {
+                            double est = rs.getDouble("EstimateRows");
+                            rows.add(new PlanRow(rs.getString("PhysicalOp"), rs.getString("Type"),
+                                    rs.wasNull() ? null : est));
+                        }
+                    }
+                }
+                return affectedRows(rows);
+            } finally {
+                st.execute("SET SHOWPLAN_ALL OFF");
+            }
+        }
+    }
+
+    /**
+     * Le righe toccate secondo il piano: quelle del primo operatore che scrive
+     * ({@code Clustered Index Delete}, {@code Table Update}, ...), cioè la
+     * tabella dell'istruzione e non quelle toccate a cascata; se manca, quelle
+     * della riga dell'istruzione.
+     *
+     * @param plan le righe del piano, in ordine
+     * @return la stima arrotondata, vuota se il piano non la dà
+     */
+    static OptionalLong affectedRows(List<PlanRow> plan) {
+        Double statement = null;
+        for (PlanRow r : plan) {
+            String type = r.type() == null ? "" : r.type().toUpperCase(Locale.ROOT);
+            String op = r.physicalOp() == null ? "" : r.physicalOp().toUpperCase(Locale.ROOT);
+            if (statement == null && WRITE_OPERATORS.contains(type)) {
+                statement = r.estimateRows();
+            }
+            if (r.estimateRows() != null && WRITE_OPERATORS.stream().anyMatch(w -> op.endsWith(" " + w))) {
+                return OptionalLong.of(Math.round(Math.max(0, r.estimateRows())));
+            }
+        }
+        return statement == null ? OptionalLong.empty() : OptionalLong.of(Math.round(Math.max(0, statement)));
     }
 }

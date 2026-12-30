@@ -133,6 +133,11 @@ public final class SqlitePlugin implements DatabasePlugin {
     }
 
     @Override
+    public boolean describesWithoutRunning() {
+        return true;
+    }
+
+    @Override
     public SqlFlavor flavor() {
         return SqlFlavor.SQLITE;
     }

@@ -226,6 +226,13 @@ In ogni ambiente, anche DEV, chiedono conferma le istruzioni che possono
 cancellare: `DROP`, `TRUNCATE`, `ALTER … DROP`, e `DELETE` o `UPDATE` senza
 `WHERE`.
 
+Prima di un `UPDATE`, un `DELETE` o un `MERGE` l'editor chiede al piano del
+database quante righe toccherà, senza eseguire l'istruzione. Se sono più di
+**Preferenze › Esecuzione › Avvisa oltre righe toccate** (10.000 se non la
+cambi; 0 spegne l'avviso), chiede conferma con il numero stimato. La stima la
+danno PostgreSQL, MySQL, MariaDB e SQL Server; se non arriva entro 2 secondi,
+l'editor chiede conferma lo stesso.
+
 ### Sola lettura
 
 Spunta «Sola lettura» nella scheda «Principale». Il client rifiuta ogni
@@ -966,7 +973,7 @@ il testo.
 ### Consigli per una query
 
 Il consigliere legge il piano e dice in parole semplici perché una query è
-lenta e che cosa fare. Oggi legge i piani di PostgreSQL.
+lenta e che cosa fare. Legge i piani di PostgreSQL e di Oracle.
 
 1. Metti il cursore sull'istruzione.
 2. Scegli **Editor SQL › Consigli per questa query…**, o la stessa voce nel
@@ -990,6 +997,11 @@ occuperebbe l'indice, oppure che il database non lo userebbe. Senza
 Le stime sbagliate e gli ordinamenti su disco si vedono solo misurando:
 «Misura eseguendo la query» la esegue davvero, dopo una conferma, e vale
 solo per le query che leggono.
+
+Su Oracle il consigliere legge solo il piano stimato (`EXPLAIN PLAN`): «Misura
+eseguendo la query» è spento e gli indici non si provano prima di crearli. Il
+numero di righe viene dalle statistiche: se una tabella non le ha, raccoglile,
+altrimenti una lettura completa può non essere segnalata.
 
 Una riscrittura, per esempio `NOT IN` con una sottoquery che diventa
 `NOT EXISTS`, compare come differenza. «Proponi nell'editor» la porta
@@ -2021,7 +2033,8 @@ Nella finestra avanzata parte solo ciò che vedi nell'anteprima:
   mascherate.
 
 Non partono mai:
-- commenti, valori predefiniti e statistiche delle tabelle;
+- commenti, valori predefiniti e statistiche delle tabelle; solo «Ottimizza
+  con l'AI» manda il numero di righe e gli indici;
 - le password dei database;
 - righe di dati, se non lo chiedi.
 
@@ -2134,6 +2147,73 @@ nell'editor» presenta la correzione come differenza sull'istruzione: Tab la
 accetta, Esc la rifiuta. Se invece la simulazione non parte perché è da
 impostare, per esempio senza un modello scelto, al suo posto c'è
 «Impostazioni…».
+
+Per guardarle tutte insieme apri **Query lente** e premi «Analizza tutte»: Deer
+Client legge il piano di ogni query dell'elenco, senza eseguirla, al massimo
+delle 100 più costose. In alto ci sono gli indici proposti, ognuno una volta
+sola con le query che aiuterebbe; sotto le query per tempo totale. Quelle di cui
+non si può leggere il piano restano nell'elenco con il motivo. «Annulla» tiene
+ciò che è già stato letto, «Esporta…» salva tutto in un file Markdown. Su Oracle
+il piano si chiede nello schema in cui la query è girata; PostgreSQL non lo
+dice, quindi vale lo schema della connessione.
+
+Scegli un indice e premi «Effetto sulle query…» per sapere che cosa farebbe
+prima di crearlo. Su PostgreSQL con l'estensione `hypopg` Deer Client chiede il
+piano di ogni query con e senza l'indice: vedi il costo prima e dopo e quante
+query migliorano, peggiorano o non cambiano. Togli la spunta «Conta» a quelle
+che non vuoi nel conto. Sugli altri database, Oracle compreso, l'elenco mostra
+le query che l'indice può aiutare e quelle che scrivono nella sua tabella, senza
+un costo «dopo». In nessun caso l'indice si crea o le query si eseguono. Il costo
+in più sulle scritture non è compreso.
+
+### Ottimizza con l'AI
+
+**Editor SQL › Ottimizza con l'AI…** chiede all'assistente perché una query è
+lenta e come renderla più veloce. La voce c'è anche nel menu del tasto
+destro, e il pulsante nella finestra dei
+[consigli](#consigli-per-una-query) aperta dall'editor.
+
+1. Metti il cursore sull'istruzione e scegli la voce. Su PostgreSQL e Oracle
+   Deer Client legge il piano stimato, senza eseguire la query; sugli altri
+   database la richiesta parte senza piano, e la finestra lo dice.
+2. Controlla il testo: ci sono la query, la struttura delle tabelle, il
+   piano, gli indici e il numero di righe delle tabelle. Non ci sono righe di
+   dati, ma i valori usati nella query, parametri compresi, compaiono nel
+   piano.
+3. Premi «Invia». La risposta spiega il problema e propone al massimo tre
+   modifiche: query riscritte o indici.
+4. «Verifica e confronta» chiede al database il piano di ogni proposta, senza
+   eseguirla, e le mostra accanto alla query originale: costo stimato,
+   differenza ed esito. Quelle più economiche stanno in alto; in fondo ci sono
+   quelle più costose, quelle che restituiscono altre colonne e quelle che il
+   database rifiuta.
+5. Scegli una riga. «Mostra nell'editor» la presenta come differenza: Tab la
+   accetta, Esc la rifiuta. «Confronta i piani» affianca i due piani.
+   «Correggi con l'AI» rimanda una proposta rifiutata, con il suo errore, una
+   volta sola. «Apri tutte le proposte», nella finestra della risposta, le
+   mette in un editor nuovo, ognuna col suo motivo.
+
+Il costo è una stima: uno più basso non garantisce una query più veloce. Il
+piano non dimostra che il risultato sia lo stesso, quindi controllalo prima di
+usare una versione nuova. Un indice non viene creato: su PostgreSQL con
+`hypopg` se ne prova l'effetto, altrove no. La verifica usa una connessione a
+parte: non tocca la transazione aperta e non vede le tabelle temporanee
+dell'editor.
+
+Per avere i tempi veri premi «Prova i tempi…»: scegli le proposte, quanti giri
+fare e il tempo massimo di ogni query. **Qui le query si eseguono**, quindi una
+conferma dice quante sono e su quale connessione; su UAT e PROD avvisa anche del
+carico. Le versioni girano una alla volta, a turno, e conta il tempo mediano.
+Accanto ci sono le righe, il confronto con il risultato originale e, su Oracle
+se hai il permesso di leggere `V$MYSTAT`, CPU e letture. L'ordine delle righe
+conta solo se la query originale ha un `ORDER BY`. Una proposta con un risultato
+diverso è segnata come non equivalente. «Annulla» ferma tutto e tiene le misure
+già prese. Partono solo letture: `SELECT … FOR UPDATE` e le query che muovono
+una sequenza sono rifiutate, ma una funzione che scrive può non essere
+riconosciuta.
+
+Nessuna proposta si esegue da sola. Deer AI SQL è addestrato su PostgreSQL,
+SQLite, MySQL e MariaDB: sugli altri dialetti la finestra ti avvisa.
 
 ### Descrivi con l'AI
 

@@ -107,6 +107,11 @@ public final class SqlServerPlugin implements DatabasePlugin {
     }
 
     @Override
+    public boolean describesWithoutRunning() {
+        return true;
+    }
+
+    @Override
     public SqlFlavor flavor() {
         return SqlFlavor.SQLSERVER;
     }
@@ -354,6 +359,12 @@ public final class SqlServerPlugin implements DatabasePlugin {
     public List<deer.client.db.ServerMessage> serverOutput(Connection connection, java.sql.Statement statement)
             throws SQLException {
         return deer.client.db.ServerMessage.fromWarnings(statement.getWarnings());
+    }
+
+    /** Le righe stimate dell'operatore che scrive, dal piano di {@code SET SHOWPLAN_ALL}. */
+    @Override
+    public java.util.OptionalLong estimateAffectedRows(Connection connection, String sql) throws SQLException {
+        return SqlServerExecution.affectedRows(connection, sql);
     }
 
     /** Le righe dell'heap o dell'indice cluster in {@code sys.partitions}. */

@@ -12,7 +12,9 @@ enum OracleProblem implements Explanation.Code {
     SOURCE_NO_ORIGINAL("Non riesco a leggere la definizione attuale di «{0}» (permessi?): senza una copia da "
             + "rimettere non la tolgo."),
     SOURCE_OTHER("Il testo deve cominciare con CREATE MATERIALIZED VIEW {0}: non tocco nulla. Per una vista nuova "
-            + "apri il testo nell'editor SQL.");
+            + "apri il testo nell'editor SQL."),
+    NO_MEASURE("Su Oracle il consigliere legge il piano stimato: non misura la query eseguendola."),
+    NO_PLAN("Oracle non ha dato un piano per questa istruzione.");
 
     private final String italian;
 
