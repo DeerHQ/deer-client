@@ -3,6 +3,14 @@
 Il formato segue [Keep a Changelog](https://keepachangelog.com/it/1.1.0/);
 le versioni seguono il versionamento semantico.
 
+## [0.1.3] - 2026-12-30
+
+### Aggiunto
+
+- **SQL Server.** Prima di un `UPDATE`, un `DELETE` o un `MERGE` l'editor legge dal piano stimato quante
+  righe toccherà e, oltre la soglia di Preferenze › Esecuzione, chiede conferma, come già su PostgreSQL,
+  MySQL e MariaDB.
+
 ## [0.1.2] - 2026-12-29
 
 ### Corretto
