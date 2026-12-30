@@ -58,6 +58,8 @@ class ThemeContrastTest {
             -dc-purple -dc-bg,-dc-surface,-dc-row-alt
             -dc-link -dc-bg,-dc-surface,-dc-popup
             -dc-keyword -dc-editor-bg,-dc-current-line
+            -dc-type -dc-editor-bg,-dc-current-line
+            -dc-function -dc-editor-bg,-dc-current-line
             -dc-string -dc-editor-bg,-dc-current-line
             -dc-number -dc-editor-bg,-dc-current-line
             -dc-comment -dc-editor-bg,-dc-current-line
