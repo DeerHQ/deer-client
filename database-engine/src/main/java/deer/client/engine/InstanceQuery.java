@@ -136,7 +136,6 @@ public final class InstanceQuery {
     private static final Pattern GLUED = Pattern.compile("(?i)[0-9.][ex]" + WRITES);
     /** Una modifica dentro le parentesi, come {@code FINAL TABLE (DELETE …)}. */
     private static final Pattern NESTED = Pattern.compile("(?i)\\(\\s*+(?:INSERT|UPDATE|DELETE|MERGE)\\s");
-    
 
     /**
      * Vero se dopo il primo punto e virgola non c'è un'altra istruzione. Chi divide il testo è il driver, e le sue
