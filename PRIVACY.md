@@ -23,6 +23,11 @@ delle credenziali del sistema e viaggia solo nell'intestazione della
 richiesta, o viene da una variabile d'ambiente che imposti tu. Che cosa ne
 fa il provider lo decide la sua informativa.
 
+«Ottimizza con l'AI» manda anche il piano stimato della query, gli indici e
+il numero di righe delle tabelle che legge: nel piano compaiono i valori
+usati nella query, parametri compresi. Righe di dati e valori delle
+statistiche non partono, e il testo esatto si vede prima di inviare.
+
 Nel pannello AI parte ciò che metti nel contesto (struttura delle tabelle
 trascinate, file e immagini allegati) e la conversazione; «Che cosa parte»
 lo mostra. Se il modello chiede uno strumento, parte solo dopo il tuo clic

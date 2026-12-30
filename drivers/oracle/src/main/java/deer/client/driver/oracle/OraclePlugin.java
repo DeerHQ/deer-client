@@ -114,6 +114,36 @@ public final class OraclePlugin implements DatabasePlugin {
         return deer.client.sql.IdentifierCase.UPPER;
     }
 
+    /** Il nome dell'indice porta lo schema della tabella: senza, l'indice nascerebbe in quello di chi è connesso. */
+    @Override
+    public String createIndexSql(MetaNode table, deer.client.db.IndexDef index) {
+        String sql = DatabasePlugin.super.createIndexSql(table, index);
+        String name = "INDEX " + quoteIdentifier(index.name()) + " ON ";
+        return table.schema() == null || table.schema().isEmpty() ? sql : sql.replaceFirst(
+                java.util.regex.Pattern.quote(name), java.util.regex.Matcher.quoteReplacement(
+                        "INDEX " + quoteIdentifier(table.schema()) + "." + quoteIdentifier(index.name()) + " ON "));
+    }
+
+    @Override
+    public boolean describesWithoutRunning() {
+        return true;
+    }
+
+    /** Da {@code V$MYSTAT}: serve il permesso di leggerla, e la CPU è in centesimi di secondo. */
+    @Override
+    public Optional<deer.client.db.SessionWork> sessionWork(java.sql.Connection connection) {
+        try (java.sql.Statement st = connection.createStatement();
+                java.sql.ResultSet rs = st.executeQuery("SELECT SUM(CASE WHEN n.name = 'CPU used by this session' "
+                        + "THEN s.value END) * 10, SUM(CASE WHEN n.name = 'session logical reads' THEN s.value END) "
+                        + "FROM v$mystat s JOIN v$statname n ON n.statistic# = s.statistic# "
+                        + "WHERE n.name IN ('CPU used by this session', 'session logical reads')")) {
+            return rs.next() ? Optional.of(new deer.client.db.SessionWork(rs.getLong(1), rs.getLong(2)))
+                    : Optional.empty();
+        } catch (java.sql.SQLException e) {
+            return Optional.empty();
+        }
+    }
+
     @Override
     public SqlFlavor flavor() {
         return SqlFlavor.ORACLE;

@@ -1161,6 +1161,23 @@ public interface DatabasePlugin extends ConnectionTraits {
         return List.of();
     }
 
+    /**
+     * Vero se {@link java.sql.PreparedStatement#getMetaData()} dice le colonne
+     * di una query senza eseguirla. Il predefinito è falso: ci sono driver che
+     * per rispondere la eseguono, e chi chiede si affida a questa risposta.
+     */
+    default boolean describesWithoutRunning() {
+        return false;
+    }
+
+    /**
+     * CPU e letture della sessione di questa connessione, da quando è aperta; vuoto se il motore non le dà o se
+     * all'utente manca il permesso. Si chiede prima e dopo una query per sapere quanto è costata.
+     */
+    default Optional<SessionWork> sessionWork(java.sql.Connection connection) {
+        return Optional.empty();
+    }
+
     // ---------------------------------------------------------------------
     // Esecuzione: output del server, stime e prove
 

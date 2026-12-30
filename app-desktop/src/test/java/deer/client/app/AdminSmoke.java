@@ -258,6 +258,7 @@ final class AdminSmoke {
         check(texts.contains("+ SELECT * FROM clienti WHERE NOT EXISTS (SELECT 1 FROM ordini "
                 + "WHERE ordini.cliente_id = clienti.id)"), "consigliere, differenza: " + texts);
         System.out.println("SMOKE admin consigliere: " + pane.shownTexts());
+        slowAnalysis(pg, report);
         later(0.4, () -> {
             UiSmoke.snapshot(pane.stage(), base + "-admin-consigliere.png");
             if (!pane.rewrites().isEmpty()) {
@@ -278,6 +279,30 @@ final class AdminSmoke {
                 realAdvisor();
             });
         });
+    }
+
+    /** «Analizza tutte»: un indice comune a due query appare una volta sola, e chi non ha un piano dice perché. */
+    private void slowAnalysis(deer.client.db.DatabasePlugin pg, deer.client.db.advisor.AdvisorReport report) {
+        List<String> opened = new ArrayList<>();
+        var w = deer.client.app.admin.SlowAnalysisWindow.open(app, copy, pg, 200, opened::add);
+        List<deer.client.engine.SlowQueryAnalysis.Analyzed> all = new ArrayList<>();
+        for (String sql : List.of("SELECT * FROM ordini WHERE cliente_id = $1",
+                "SELECT count(*) FROM ordini WHERE cliente_id = $1", "VACUUM ordini")) {
+            boolean plan = sql.startsWith("SELECT");
+            all.add(new deer.client.engine.SlowQueryAnalysis.Analyzed(new deer.client.engine.SlowQueryAnalysis.Slow(
+                    sql, "", 10, plan ? 900 : 200), plan ? deer.client.engine.SlowQueryAnalysis.State.DONE
+                    : deer.client.engine.SlowQueryAnalysis.State.NO_PLAN,
+                    plan ? java.util.Optional.of(report) : java.util.Optional.empty(), null));
+        }
+        w.apply(all);
+        check(w.indexes().size() == 1 && w.indexes().getFirst().queries().equals(List.of(0, 1)),
+                "analisi, indici: " + w.indexes());
+        check(w.detailOfIndex(0).contains("count(*)"), "analisi, query dell'indice: " + w.detailOfIndex(0));
+        check(opened.isEmpty(), "l'analisi ha aperto un editor da sola");
+        w.stage().getScene().getRoot().applyCss();
+        w.stage().getScene().getRoot().layout();
+        UiSmoke.snapshot(w.stage(), base + "-admin-analisi.png");
+        w.stage().close();
     }
 
     /**

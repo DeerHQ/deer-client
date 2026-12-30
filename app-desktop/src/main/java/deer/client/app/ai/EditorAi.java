@@ -66,6 +66,8 @@ public final class EditorAi {
     private AiSuggestion suggestion;
     private Failure failure;
     private AiRequestDialog fixDialog;
+    private AiRequestDialog optimizeDialog;
+    private QueryVariantsWindow variants;
     /** La barra «Chiedi all'AI»: una domanda, Invio, la query nell'editor. */
     private final VBox askBar = new VBox();
     private final TextField askField = new TextField();
@@ -645,9 +647,10 @@ public final class EditorAi {
     // ------------------------------------------------------------- correzione
 
     /** Un'istruzione è fallita: la barra propone la correzione. */
-    public void statementFailed(String sql, int start, int end, String message) {
-        failure = new Failure(sql, start, end, message == null ? "" : message);
-        showBar(failure.message(), fix);
+    public void statementFailed(String sql, int start, int end, String message, String forAssistant) {
+        // Nella barra il messaggio è intero; all'assistente va senza i valori scritti nel dialogo dei parametri.
+        failure = new Failure(sql, start, end, forAssistant);
+        showBar(message, fix);
     }
 
     /**
@@ -723,6 +726,128 @@ public final class EditorAi {
         }, e -> Fx.error(I18n.t("ai.fix.title"), e));
     }
 
+    /**
+     * «Ottimizza con l'AI»: legge il piano dell'istruzione senza eseguirla e
+     * apre la richiesta con istruzione, piano, struttura, righe e indici delle
+     * tabelle. Prima di partire si vede il testo esatto. Se il piano non si
+     * può leggere la richiesta parte senza, e la finestra lo dice.
+     *
+     * @param st l'istruzione nell'editor
+     * @param filled la stessa istruzione con i parametri riempiti, per chiederne il piano
+     * @return finisce quando la finestra è aperta
+     */
+    public CompletableFuture<AiRequestDialog> optimize(deer.client.sql.SqlStatement st,
+            SqlEditorTab.Filled filled) {
+        String sql = st.text();
+        CompletableFuture<SchemaContext> schema = schemaFor(sql);
+        CompletableFuture<AiRequestDialog> opened = new CompletableFuture<>();
+        Fx.on(facts(filled.sql()).handle((f, e) -> e == null ? f : new PlanRead(Optional.empty(), Fx.message(e)))
+                .thenCombine(schema, (read, ctx) -> Map.entry(read, ctx)), both -> {
+            PlanRead read = both.getKey();
+            AiPrompt prompt = AiCalls.builder().optimize(both.getValue(), sql,
+                    read.facts().map(f -> filled.sql().equals(sql) ? PlanFacts.plan(f.plan())
+                            : PlanFacts.planWithoutValues(f.plan())).orElse(""),
+                    read.facts().map(PlanFacts::tables).orElse(""));
+            List<String> header = new ArrayList<>(List.of(I18n.t("ai.optimize.header")));
+            if (read.facts().isEmpty()) {
+                header.add(read.problem().isBlank() ? I18n.t("ai.optimize.noPlan")
+                        : I18n.t("ai.optimize.planFailed", read.problem()));
+            }
+            if (AiSettings.load(app).presetOrDefault() == deer.client.ai.ProviderPreset.DEER_AI
+                    && !deer.client.ai.local.LocalModel.DEER_AI_SQL_1.knows(dialect())) {
+                header.add(I18n.t("ai.optimize.unknownDialect", dialect()));
+            }
+            optimizeDialog = AiRequestDialog.show(app, I18n.t("ai.optimize.title"), String.join("\n", header), prompt,
+                    List.of(new AiRequestDialog.Action(I18n.t("ai.optimize.verify"),
+                                    reply -> verify(st, filled, both.getValue(), reply), false),
+                            new AiRequestDialog.Action(I18n.t("ai.optimize.openAll"), this::openProposals, false)));
+            opened.complete(optimizeDialog);
+        }, e -> {
+            Fx.error(I18n.t("ai.optimize.title"), e);
+            opened.completeExceptionally(e);
+        });
+        return opened;
+    }
+
+    /** Il piano letto, o perché manca; {@code problem} vuoto se questo database non lo dà. */
+    private record PlanRead(Optional<deer.client.db.advisor.QueryFacts> facts, String problem) {}
+
+    /** Il comando che porta un'altra connessione nello schema dell'editor; {@code null} se non ne ha scelto uno. */
+    private String schemaSql(DatabasePlugin plugin) {
+        return tab.activeSchema().flatMap(plugin::setSchemaSql).orElse(null);
+    }
+
+    private CompletableFuture<PlanRead> facts(String sql) {
+        DatabasePlugin plugin = plugin().orElse(null);
+        ConnectionProfile profile = tab.profile().orElse(null);
+        if (plugin == null || profile == null || plugin.admin().queryPlans().isEmpty()) {
+            return CompletableFuture.completedFuture(new PlanRead(Optional.empty(), ""));
+        }
+        String schemaSql = schemaSql(plugin);
+        return app.sessions().connect(profile).thenCompose(s -> deer.client.engine.QueryCheck.aside(s, schemaSql,
+                c -> deer.client.db.advisor.QueryFacts.read(c, plugin, sql, false)))
+                .thenApply(f -> new PlanRead(Optional.of(f), ""));
+    }
+
+    /** Chiede al database il piano di ogni proposta, senza eseguirla, e le mostra accanto all'originale. */
+    private void verify(deer.client.sql.SqlStatement st, SqlEditorTab.Filled filled, SchemaContext context,
+            String reply) {
+        List<deer.client.ai.Proposal> all = ReplyParser.proposals(reply);
+        ConnectionProfile profile = tab.profile().orElse(null);
+        DatabasePlugin plugin = plugin().orElse(null);
+        if (all.isEmpty() || profile == null || plugin == null) {
+            Fx.info(I18n.t("ai.optimize.title"), I18n.t("ai.optimize.nothing"));
+            return;
+        }
+        variants = QueryVariantsWindow.show(app, new QueryVariantsWindow.Query(profile, plugin, st.text(),
+                filled.sql(), filled.fill(), schemaSql(plugin), context), all,
+                (window, sql) -> showRewrite(st, window, sql), tab::openSql);
+    }
+
+    /** Una versione riscritta come differenza sull'istruzione: entra solo se l'utente la accetta. */
+    private void showRewrite(deer.client.sql.SqlStatement st, QueryVariantsWindow window, String sql) {
+        window.stage().close();
+        optimizeDialog.stage().close();
+        // «Apri tutte le proposte» può aver portato davanti un altro editor.
+        if (tab.getTabPane() != null) {
+            tab.getTabPane().getSelectionModel().select(tab);
+        }
+        show(new Failure(st.text(), st.start(), st.end(), ""), sameEnding(st.text(), sql),
+                I18n.t("ai.optimize.heading"));
+        if (code().getScene() != null && code().getScene().getWindow() instanceof javafx.stage.Stage main) {
+            main.toFront();
+            main.requestFocus();
+        }
+        code().requestFocus();
+    }
+
+    /** Tutte le proposte in un editor nuovo, ognuna col suo motivo come commento. Non si eseguono. */
+    private void openProposals(String reply) {
+        List<deer.client.ai.Proposal> all = ReplyParser.proposals(reply);
+        if (all.isEmpty()) {
+            Fx.info(I18n.t("ai.optimize.title"), I18n.t("ai.optimize.nothing"));
+            return;
+        }
+        StringBuilder script = new StringBuilder();
+        for (deer.client.ai.Proposal p : all) {
+            StringBuilder reason = new StringBuilder();
+            p.reason().lines().filter(l -> !l.isBlank()).forEach(l -> reason.append("-- ").append(l).append('\n'));
+            script.append(reason).append(GeneratedSql.mark(p.sql(), AiSettings.describe(AiSettings.load(app))))
+                    .append(p.sql().endsWith(";") || p.sql().endsWith("/") ? "\n\n" : ";\n\n");
+        }
+        tab.openSql(script.toString());
+    }
+
+    /** L'ultima finestra delle proposte verificate, per le prove. */
+    public Optional<QueryVariantsWindow> variants() {
+        return Optional.ofNullable(variants);
+    }
+
+    /** L'ultima finestra di «Ottimizza con l'AI», per le prove. */
+    public Optional<AiRequestDialog> optimizeDialog() {
+        return Optional.ofNullable(optimizeDialog);
+    }
+
     /** Mostra la correzione come differenza sull'istruzione fallita. */
     private void propose(Failure f, String reply) {
         String fixed = ReplyParser.extractSql(reply);
@@ -730,8 +855,13 @@ public final class EditorAi {
             Fx.error(I18n.t("ai.fix.title"), I18n.t("ai.emptyReply"));
             return;
         }
+        show(f, fixed, I18n.t("ai.fix.heading"));
+    }
+
+    /** Una proposta al posto di un'istruzione: entra nel testo solo se l'utente la accetta. */
+    private void show(Failure f, String fixed, String heading) {
         dismiss();
-        AiSuggestion s = new AiSuggestion(code(), I18n.t("ai.fix.heading"), "");
+        AiSuggestion s = new AiSuggestion(code(), heading, "");
         suggestion = s;
         s.show(f.start());
         s.ready(f.sql(), fixed, () -> {

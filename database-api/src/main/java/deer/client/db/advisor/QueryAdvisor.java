@@ -262,11 +262,14 @@ public final class QueryAdvisor {
                 .findFirst();
     }
 
-    /** Il nome proposto per un indice: {@code tabella_colonne_idx}, senza caratteri strani. */
+    /** Il nome proposto per un indice: {@code tabella_colonne_idx}, senza caratteri strani, in maiuscolo se lo è la tabella. */
     static String indexName(String table, List<String> columns) {
         String raw = table + "_" + String.join("_", columns) + "_idx";
         String clean = raw.toLowerCase(Locale.ROOT).replaceAll("[^a-z0-9_]", "_");
-        return clean.length() > 60 ? clean.substring(0, 60) : clean;
+        String name = clean.length() > 60 ? clean.substring(0, 60) : clean;
+        // Dove i nomi stanno in maiuscolo (Oracle), l'indice si toglie poi senza doverlo citare tra virgolette.
+        return table.equals(table.toUpperCase(Locale.ROOT)) && !table.equals(table.toLowerCase(Locale.ROOT))
+                ? name.toUpperCase(Locale.ROOT) : name;
     }
 
     private static List<String> distinct(List<String> columns) {

@@ -93,6 +93,12 @@ final class FakeAiProvider implements AutoCloseable {
                 chunks.add("parola" + i + " ");
             }
             pause = 150;
+        } else if (!english && user.contains("Estimated execution plan")) {
+            // Una con altre colonne, una sbagliata, un indice e una buona, in quest'ordine.
+            chunks.addAll(List.of("Legge tutta la tabella.\n\nSolo i nomi.\n```sql\nSELECT nome FROM clienti\n```\n",
+                    "Un nome più corto.\n```sql\nSELECT id, nme FROM clienti\n```\n",
+                    "Un indice sul nome.\n```sql\nCREATE INDEX i_nome ON clienti (nome);\n```\n",
+                    "In ordine di nome.\n```sql\n", SQL, "\n```\n"));
         } else if (english && user.contains("nme")) {
             chunks.addAll(List.of("The column is called name:", "\n```sql\n",
                     "SELECT name, city, credit\nFROM customers\nORDER BY credit DESC", "\n```\n"));

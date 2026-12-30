@@ -24,6 +24,11 @@ public interface QueryPlans {
      */
     PlanStep plan(Connection connection, String sql, boolean measure) throws SQLException;
 
+    /** Vero se {@link #plan} sa anche eseguire l'istruzione per misurarla. */
+    default boolean canMeasure() {
+        return true;
+    }
+
     /**
      * Le righe di una tabella secondo le statistiche del motore, senza contarle.
      *
