@@ -89,7 +89,8 @@ public final class SlowQueriesPane extends VBox {
 
     /** Legge i piani di tutte le query dell'elenco, senza eseguirle, e raggruppa gli indici che aiuterebbero. */
     public SlowAnalysisWindow analyzeAll() {
-        return SlowAnalysisWindow.show(app, profile, plugin, SlowQueryAnalysis.read(last.join()), openInEditor);
+        return SlowAnalysisWindow.show(app, profile, plugin, SlowQueryAnalysis.read(
+                new TextRows(List.of(), table.getItems())), openInEditor);
     }
 
     /** L'ultima lettura, per le prove. */

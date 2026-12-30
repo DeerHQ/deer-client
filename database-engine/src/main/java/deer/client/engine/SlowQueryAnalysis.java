@@ -171,6 +171,9 @@ public final class SlowQueryAnalysis {
                         throw e;
                     }
                     set(i, State.FAILED, null, e);
+                } catch (RuntimeException e) {
+                    // Un piano che non si sa leggere ferma solo la sua query.
+                    set(i, State.FAILED, null, e);
                 }
             }
         }
