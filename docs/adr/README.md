@@ -37,3 +37,4 @@ I numeri non sono consecutivi: quelli mancanti non sono in uso.
 | [0032](0032-simulazione-modello-interno.md) | Simulazione con il modello interno: una tabella per richiesta, schema JSON, chiavi assegnate dal motore | Accettata |
 | [0033](0033-pdf-con-pdfbox.md) | Pagine dei PDF nel pannello «Valore» con Apache PDFBox, con limiti e fuori dal thread JavaFX | Accettata |
 | [0034](0034-licenza-apache-2-0.md) | Licenza Apache 2.0 per codice e documentazione | Accettata |
+| [0035](0035-effetto-di-un-indice-senza-ddl.md) | L'effetto di un indice si stima senza eseguire DDL | Proposta |
