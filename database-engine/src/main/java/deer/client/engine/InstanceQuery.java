@@ -68,6 +68,8 @@ public final class InstanceQuery {
     private final Duration limit;
     private volatile SessionWork work;
     private final CountDownLatch ended = new CountDownLatch(1);
+    /** Zero quando la query sta per partire, o quando si sa che non partirà. */
+    private final CountDownLatch ready = new CountDownLatch(1);
     private Statement running;
     private boolean cancelled;
 
@@ -106,16 +108,35 @@ public final class InstanceQuery {
     public static boolean accepts(String sql, SqlFlavor flavor) {
         return sql != null && !sql.isBlank() && SqlClassifier.classify(sql, flavor) == StatementKind.QUERY
                 && !SqlWrites.writes(sql, flavor) && nothingAfterSemicolon(sql, flavor)
-                && !SqlWrites.startsAnother(sql, flavor);
+                && !SqlWrites.startsAnother(sql, flavor) && !mayHideWrite(sql);
+    }
+
+    /**
+     * Vero se il testo ha una parola che scrive e qualcosa che i dialetti leggono in modo diverso: ciò che per noi è
+     * un commento o una stringa per il server può essere un'istruzione. Rifiuta anche qualche lettura innocua, come
+     * una con «update» in un commento.
+     */
+    static boolean mayHideWrite(String sql) {
+        return NESTED.matcher(sql).find() || GLUED.matcher(sql).find()
+                || AMBIGUOUS.matcher(sql).find() && WRITING.matcher(sql).find();
     }
 
     /** Dopo un punto e virgola: solo spazi e commenti fino a fine riga, senza un altro punto e virgola. */
-    private static final Pattern ONLY_COMMENTS = Pattern.compile("\\s*+(?:--[ \\t][^\\r\\n;]*+(?:[\\r\\n]\\s*+|$))*+");
+    private static final Pattern ONLY_COMMENTS = Pattern.compile("\\s*+(?:(?:--[ \\t][^\\r\\n;]*+(?:[\\r\\n]|$)|/\\*[ \\t][^*/;]*+\\*/)\\s*+)*+");
     /**
      * Ciò che i dialetti leggono in modo diverso: caratteri non ASCII, che per alcuni fanno parte di un nome, dollari,
      * barre inverse, cancelletti, apici inversi, parentesi quadre e commenti.
      */
-    private static final Pattern AMBIGUOUS = Pattern.compile("[^\\x00-\\x7F]|[$\\\\#`\\[]|--|/\\*");
+    private static final Pattern AMBIGUOUS = Pattern.compile("[^\\x00-\\x7F]|[$\\\\#`\\[]|--|/\\*|//");
+    /** Le parole che scrivono, confermano o bloccano. */
+    private static final String WRITES = "(?:INSERT|UPDATE|DELETE|MERGE|TRUNCATE|CREATE|ALTER|DROP|EXEC|EXECUTE|CALL|COPY"
+            + "|GRANT|REVOKE|COMMIT|ROLLBACK|INTO|OUTFILE|DUMPFILE|SHUTDOWN|SHARE|NEXTVAL)(?![a-z0-9_])";
+    private static final Pattern WRITING = Pattern.compile("(?i)(?<![a-z0-9_])" + WRITES);
+    /** Un numero lasciato a metà e una parola attaccata, come {@code 1eDELETE}: c'è chi legge due pezzi. */
+    private static final Pattern GLUED = Pattern.compile("(?i)[0-9.][ex]" + WRITES);
+    /** Una modifica dentro le parentesi, come {@code FINAL TABLE (DELETE …)}. */
+    private static final Pattern NESTED = Pattern.compile("(?i)\\(\\s*+(?:INSERT|UPDATE|DELETE|MERGE)\\s");
+    
 
     /**
      * Vero se dopo il primo punto e virgola non c'è un'altra istruzione. Chi divide il testo è il driver, e le sue
@@ -149,6 +170,7 @@ public final class InstanceQuery {
     /** Lancia la query, una volta sola per oggetto; un'istruzione che non è una lettura non parte. */
     public CompletableFuture<Rows> run(DatabaseSession session) {
         if (!accepts(sql) || !accepts(sql, session.plugin().flavor())) {
+            ready.countDown();
             ended.countDown();
             out.completeExceptionally(new ExplainedDatabaseException(Explanation.of(EngineProblem.COMPARE_ONLY_READS,
                     TraceMasking.carriesSecret(sql) ? "•••" : sql)));
@@ -182,6 +204,7 @@ public final class InstanceQuery {
                 out.completeExceptionally(new CompletionException(e));
                 return;
             } finally {
+                ready.countDown();
                 ended.countDown();
             }
             out.complete(rows);
@@ -192,6 +215,11 @@ public final class InstanceQuery {
     /** CPU e letture della query, se chieste e se il database le dà. */
     Optional<SessionWork> work() {
         return Optional.ofNullable(work);
+    }
+
+    /** Aspetta, al massimo {@code limit}, che la connessione sia aperta: non fa parte del tempo della query. */
+    void awaitReady(Duration limit) throws InterruptedException {
+        ready.await(limit.toMillis(), TimeUnit.MILLISECONDS);
     }
 
     /** Aspetta, al massimo {@code limit}, che la lettura lasci la connessione: dopo un annullamento può tardare. */
@@ -210,6 +238,7 @@ public final class InstanceQuery {
             cancelled = true;
             st = running;
         }
+        ready.countDown();
         out.completeExceptionally(new ExplainedDatabaseException(Explanation.of(EngineProblem.COMPARE_CANCELLED)));
         if (st != null) {
             Thread.ofVirtual().name("query-istanza-annulla").start(() -> {
@@ -260,6 +289,7 @@ public final class InstanceQuery {
             throw new ExplainedDatabaseException(Explanation.of(EngineProblem.COMPARE_CANCELLED));
         }
         running = st;
+        ready.countDown();
     }
 
     private Rows read(DatabaseSession session, Connection c) throws SQLException, DatabaseException {

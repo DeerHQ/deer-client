@@ -647,9 +647,10 @@ public final class EditorAi {
     // ------------------------------------------------------------- correzione
 
     /** Un'istruzione è fallita: la barra propone la correzione. */
-    public void statementFailed(String sql, int start, int end, String message) {
-        failure = new Failure(sql, start, end, message == null ? "" : message);
-        showBar(failure.message(), fix);
+    public void statementFailed(String sql, int start, int end, String message, String forAssistant) {
+        // Nella barra il messaggio è intero; all'assistente va senza i valori scritti nel dialogo dei parametri.
+        failure = new Failure(sql, start, end, forAssistant);
+        showBar(message, fix);
     }
 
     /**
