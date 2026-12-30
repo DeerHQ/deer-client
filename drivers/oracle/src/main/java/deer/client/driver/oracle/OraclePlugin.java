@@ -115,6 +115,11 @@ public final class OraclePlugin implements DatabasePlugin {
     }
 
     @Override
+    public boolean describesWithoutRunning() {
+        return true;
+    }
+
+    @Override
     public SqlFlavor flavor() {
         return SqlFlavor.ORACLE;
     }

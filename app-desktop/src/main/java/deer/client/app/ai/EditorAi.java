@@ -67,6 +67,7 @@ public final class EditorAi {
     private Failure failure;
     private AiRequestDialog fixDialog;
     private AiRequestDialog optimizeDialog;
+    private QueryVariantsWindow variants;
     /** La barra «Chiedi all'AI»: una domanda, Invio, la query nell'editor. */
     private final VBox askBar = new VBox();
     private final TextField askField = new TextField();
@@ -731,14 +732,15 @@ public final class EditorAi {
      * può leggere la richiesta parte senza, e la finestra lo dice.
      *
      * @param st l'istruzione nell'editor
-     * @param prepared la stessa istruzione con i parametri riempiti, per chiederne il piano
+     * @param filled la stessa istruzione con i parametri riempiti, per chiederne il piano
      * @return finisce quando la finestra è aperta
      */
-    public CompletableFuture<AiRequestDialog> optimize(deer.client.sql.SqlStatement st, String prepared) {
+    public CompletableFuture<AiRequestDialog> optimize(deer.client.sql.SqlStatement st,
+            SqlEditorTab.Filled filled) {
         String sql = st.text();
         CompletableFuture<SchemaContext> schema = schemaFor(sql);
         CompletableFuture<AiRequestDialog> opened = new CompletableFuture<>();
-        Fx.on(facts(prepared).handle((f, e) -> e == null ? f : new PlanRead(Optional.empty(), Fx.message(e)))
+        Fx.on(facts(filled.sql()).handle((f, e) -> e == null ? f : new PlanRead(Optional.empty(), Fx.message(e)))
                 .thenCombine(schema, (read, ctx) -> Map.entry(read, ctx)), both -> {
             PlanRead read = both.getKey();
             AiPrompt prompt = AiCalls.builder().optimize(both.getValue(), sql,
@@ -754,7 +756,8 @@ public final class EditorAi {
                 header.add(I18n.t("ai.optimize.unknownDialect", dialect()));
             }
             optimizeDialog = AiRequestDialog.show(app, I18n.t("ai.optimize.title"), String.join("\n", header), prompt,
-                    List.of(new AiRequestDialog.Action(I18n.t("ai.fix.show"), reply -> showRewrite(st, reply), false),
+                    List.of(new AiRequestDialog.Action(I18n.t("ai.optimize.verify"),
+                                    reply -> verify(st, filled, both.getValue(), reply), false),
                             new AiRequestDialog.Action(I18n.t("ai.optimize.openAll"), this::openProposals, false)));
             opened.complete(optimizeDialog);
         }, e -> {
@@ -782,26 +785,35 @@ public final class EditorAi {
         }).thenApply(f -> new PlanRead(Optional.of(f), ""));
     }
 
-    /** La prima query riscritta come differenza sull'istruzione; un indice proposto non prende il suo posto. */
-    private void showRewrite(deer.client.sql.SqlStatement st, String reply) {
-        Optional<String> rewritten = ReplyParser.proposals(reply).stream().map(deer.client.ai.Proposal::sql)
-                .filter(s -> deer.client.sql.SqlClassifier.classify(s, flavor())
-                        == deer.client.sql.SqlClassifier.classify(st.text(), flavor()))
-                .findFirst();
-        if (rewritten.isEmpty()) {
-            Fx.info(I18n.t("ai.optimize.title"), I18n.t("ai.optimize.noRewrite"));
+    /** Chiede al database il piano di ogni proposta, senza eseguirla, e le mostra accanto all'originale. */
+    private void verify(deer.client.sql.SqlStatement st, SqlEditorTab.Filled filled, SchemaContext context,
+            String reply) {
+        List<deer.client.ai.Proposal> all = ReplyParser.proposals(reply);
+        ConnectionProfile profile = tab.profile().orElse(null);
+        DatabasePlugin plugin = plugin().orElse(null);
+        if (all.isEmpty() || profile == null || plugin == null) {
+            Fx.info(I18n.t("ai.optimize.title"), I18n.t("ai.optimize.nothing"));
             return;
         }
+        String schemaSql = tab.activeSchema().flatMap(plugin::setSchemaSql).orElse(null);
+        variants = QueryVariantsWindow.show(app, new QueryVariantsWindow.Query(profile, plugin, st.text(),
+                filled.sql(), filled.fill(), schemaSql, context), all,
+                (window, sql) -> showRewrite(st, window, sql), tab::openSql);
+    }
+
+    /** Una versione riscritta come differenza sull'istruzione: entra solo se l'utente la accetta. */
+    private void showRewrite(deer.client.sql.SqlStatement st, QueryVariantsWindow window, String sql) {
+        window.stage().close();
         optimizeDialog.stage().close();
         // «Apri tutte le proposte» può aver portato davanti un altro editor.
         if (tab.getTabPane() != null) {
             tab.getTabPane().getSelectionModel().select(tab);
         }
-        show(new Failure(st.text(), st.start(), st.end(), ""), sameEnding(st.text(), rewritten.get()),
+        show(new Failure(st.text(), st.start(), st.end(), ""), sameEnding(st.text(), sql),
                 I18n.t("ai.optimize.heading"));
-        if (code().getScene() != null && code().getScene().getWindow() instanceof javafx.stage.Stage window) {
-            window.toFront();
-            window.requestFocus();
+        if (code().getScene() != null && code().getScene().getWindow() instanceof javafx.stage.Stage main) {
+            main.toFront();
+            main.requestFocus();
         }
         code().requestFocus();
     }
@@ -821,6 +833,11 @@ public final class EditorAi {
                     .append(p.sql().endsWith(";") || p.sql().endsWith("/") ? "\n\n" : ";\n\n");
         }
         tab.openSql(script.toString());
+    }
+
+    /** L'ultima finestra delle proposte verificate, per le prove. */
+    public Optional<QueryVariantsWindow> variants() {
+        return Optional.ofNullable(variants);
     }
 
     /** L'ultima finestra di «Ottimizza con l'AI», per le prove. */

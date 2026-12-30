@@ -20,6 +20,8 @@ import deer.client.app.ai.AiPromptsPage;
 import deer.client.app.ai.AiRequestDialog;
 import deer.client.app.ai.AiSettings;
 import deer.client.app.ai.AiSuggestion;
+import deer.client.app.ai.QueryVariants;
+import deer.client.app.ai.QueryVariantsWindow;
 import deer.client.app.ai.mcp.McpPreferencesPage;
 import deer.client.app.ai.mcp.McpService;
 import deer.client.app.ai.mcp.McpSettings;
@@ -316,7 +318,7 @@ final class AiSmoke {
     }
 
     private void optimize() {
-        String sql = "SELECT nome, id FROM clienti";
+        String sql = "SELECT id, nome FROM clienti";
         editor.code().replaceText(sql);
         editor.code().moveTo(3);
         CompletableFuture<AiRequestDialog> opened = editor.optimizeWithAi().orElseThrow();
@@ -332,11 +334,25 @@ final class AiSmoke {
                     && !d.reply().isBlank(), 20, () -> {
                 d.runAction(1);
                 String all = window.currentEditor().map(t -> t.code().getText()).orElse("");
-                check(all.contains(FakeAiProvider.SQL + ";") && all.contains("-- Ecco la query:"),
+                check(all.contains(FakeAiProvider.SQL + ";") && all.contains("-- In ordine di nome."),
                         "le proposte non si aprono in un editor col motivo: " + all);
                 d.runAction(0);
-                waitFor("diff di «Ottimizza»", () -> editor.ai().suggestion().map(AiSuggestion::isReady)
-                        .orElse(false), 10, () -> {
+                waitFor("proposte verificate", () -> editor.ai().variants().map(QueryVariantsWindow::done)
+                        .orElse(false), 20, () -> guard(() -> variants(sql)));
+            });
+        });
+    }
+
+    private void variants(String sql) {
+        QueryVariantsWindow w = editor.ai().variants().orElseThrow();
+        List<QueryVariants.Verdict> verdicts = w.shown().stream().map(QueryVariants.Checked::verdict).toList();
+        check(verdicts.equals(List.of(QueryVariants.Verdict.UNKNOWN_COST, QueryVariants.Verdict.INDEX,
+                QueryVariants.Verdict.DIFFERENT_COLUMNS, QueryVariants.Verdict.REJECTED)),
+                "esiti delle proposte: " + w.shown());
+        UiSmoke.snapshot(w.stage(), dir.resolve("ai2-proposte.png").toString());
+        w.showInEditor(0);
+        waitFor("diff di «Ottimizza»", () -> editor.ai().suggestion().map(AiSuggestion::isReady).orElse(false), 10,
+                () -> {
                     check(editor.code().getText().equals(sql), "la proposta è entrata senza essere accettata");
                     check(window.currentEditor().orElse(null) == editor, "la differenza è in un editor che non si vede");
                     editor.ai().suggestion().get().accept();
@@ -344,8 +360,6 @@ final class AiSmoke {
                             "proposta non applicata: " + editor.code().getText());
                     guard(this::describe);
                 });
-            });
-        });
     }
 
     private void describe() {

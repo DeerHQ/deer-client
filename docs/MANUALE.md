@@ -2157,14 +2157,26 @@ destro, e il pulsante nella finestra dei
    piano.
 3. Premi «Invia». La risposta spiega il problema e propone al massimo tre
    modifiche: query riscritte o indici.
-4. «Mostra nell'editor» presenta la prima query riscritta come differenza:
-   Tab la accetta, Esc la rifiuta. «Apri tutte le proposte» le mette in un
-   editor nuovo, ognuna col suo motivo.
+4. «Verifica e confronta» chiede al database il piano di ogni proposta, senza
+   eseguirla, e le mostra accanto alla query originale: costo stimato,
+   differenza ed esito. Quelle più economiche stanno in alto; in fondo ci sono
+   quelle più costose, quelle che restituiscono altre colonne e quelle che il
+   database rifiuta.
+5. Scegli una riga. «Mostra nell'editor» la presenta come differenza: Tab la
+   accetta, Esc la rifiuta. «Confronta i piani» affianca i due piani.
+   «Correggi con l'AI» rimanda una proposta rifiutata, con il suo errore, una
+   volta sola. «Apri tutte le proposte», nella finestra della risposta, le
+   mette in un editor nuovo, ognuna col suo motivo.
 
-Nessuna proposta si esegue da sola. L'assistente può sbagliare: prima di usare
-una query riscritta controlla che dia lo stesso risultato. Deer AI SQL è
-addestrato su PostgreSQL, SQLite, MySQL e MariaDB: sugli altri dialetti la
-finestra ti avvisa.
+Il costo è una stima: uno più basso non garantisce una query più veloce. Il
+piano non dimostra che il risultato sia lo stesso, quindi controllalo prima di
+usare una versione nuova. Un indice non viene creato: su PostgreSQL con
+`hypopg` se ne prova l'effetto, altrove no. La verifica usa una connessione a
+parte: non tocca la transazione aperta e non vede le tabelle temporanee
+dell'editor.
+
+Nessuna proposta si esegue da sola. Deer AI SQL è addestrato su PostgreSQL,
+SQLite, MySQL e MariaDB: sugli altri dialetti la finestra ti avvisa.
 
 ### Descrivi con l'AI
 

@@ -2521,14 +2521,28 @@ clic droit, et le bouton dans la fenêtre des
    figurent dans le plan.
 3. Cliquez sur « Envoyer ». La réponse explique le problème et propose au plus
    trois modifications : requêtes réécrites ou index.
-4. « Afficher dans l'éditeur » présente la première requête réécrite comme une
-   différence : Tab l'accepte, Échap la rejette. « Ouvrir toutes les
-   propositions » les place dans un nouvel éditeur, chacune avec sa raison.
+4. « Vérifier et comparer » demande à la base de données le plan de chaque
+   proposition, sans l'exécuter, et les affiche à côté de la requête d'origine :
+   coût estimé, différence et résultat. Les moins coûteuses sont en haut ; en
+   bas se trouvent les plus coûteuses, celles qui renvoient d'autres colonnes et
+   celles que la base de données refuse.
+5. Choisissez une ligne. « Afficher dans l'éditeur » la présente comme une
+   différence : Tab l'accepte, Échap la rejette. « Comparer les plans » met les
+   deux plans côte à côte. « Corriger avec l'IA » renvoie une proposition
+   refusée, avec son erreur, une seule fois. « Ouvrir toutes les propositions »,
+   dans la fenêtre de la réponse, les place dans un nouvel éditeur, chacune avec
+   sa raison.
 
-Aucune proposition ne s'exécute d'elle-même. L'assistant peut se tromper :
-avant d'utiliser une requête réécrite, vérifiez qu'elle donne le même
-résultat. Deer AI SQL est entraîné sur PostgreSQL, SQLite, MySQL et MariaDB :
-avec les autres dialectes, la fenêtre vous avertit.
+Le coût est une estimation : un coût plus bas ne garantit pas une requête plus
+rapide. Le plan ne prouve pas que le résultat est le même, vérifiez-le donc
+avant d'utiliser une nouvelle version. Un index n'est pas créé : avec PostgreSQL
+et `hypopg` son effet est essayé, ailleurs non. La vérification utilise une
+connexion à part : elle ne touche pas la transaction ouverte et ne voit pas les
+tables temporaires de l'éditeur.
+
+Aucune proposition ne s'exécute d'elle-même. Deer AI SQL est entraîné sur
+PostgreSQL, SQLite, MySQL et MariaDB : avec les autres dialectes, la fenêtre
+vous avertit.
 
 <a id="descrivi-con-lai"></a>
 

@@ -2308,14 +2308,25 @@ editor.
    but the values used in the query, parameters included, appear in the plan.
 3. Press «Send». The answer explains the problem and proposes at most three
    changes: rewritten queries or indexes.
-4. «Show in editor» presents the first rewritten query as a difference: Tab
-   accepts it, Esc rejects it. «Open all proposals» puts them in a new editor,
-   each with its reason.
+4. «Verify and compare» asks the database for the plan of each proposal,
+   without running it, and shows them beside the original query: estimated
+   cost, difference and outcome. The cheaper ones are at the top; at the bottom
+   are the costlier ones, those that return other columns and those the
+   database rejects.
+5. Choose a row. «Show in editor» presents it as a difference: Tab accepts it,
+   Esc rejects it. «Compare plans» puts the two plans side by side. «Fix with
+   AI» sends a rejected proposal back, with its error, only once. «Open all
+   proposals», in the window of the answer, puts them in a new editor, each
+   with its reason.
 
-No proposal ever runs by itself. The assistant can be wrong: before using a
-rewritten query, check that it gives the same result. Deer AI SQL is trained
-on PostgreSQL, SQLite, MySQL and MariaDB: on other dialects the window warns
-you.
+The cost is an estimate: a lower one does not guarantee a faster query. The
+plan does not prove that the result is the same, so check it before using a
+new version. An index is not created: on PostgreSQL with `hypopg` its effect
+is tried, elsewhere it is not. The check uses a separate connection: it does
+not touch the open transaction and does not see the editor's temporary tables.
+
+No proposal ever runs by itself. Deer AI SQL is trained on PostgreSQL, SQLite,
+MySQL and MariaDB: on other dialects the window warns you.
 
 <a id="descrivi-con-lai"></a>
 

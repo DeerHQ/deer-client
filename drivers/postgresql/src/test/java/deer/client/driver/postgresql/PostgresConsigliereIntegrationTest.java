@@ -259,4 +259,33 @@ class PostgresConsigliereIntegrationTest {
             }
         }
     }
+
+    /** Le versioni proposte dall'assistente si provano senza eseguirle: la sequenza chiamata da una non si muove. */
+    @Test
+    void unaVersioneSiProvaSenzaEseguirla(@TempDir Path dir) throws Exception {
+        assumeTrue(System.getenv("DEER_CLIENT_TEST_PG") != null);
+        try (Secret pw = PostgresIntegrationTest.password();
+                DatabaseSession s = PostgresIntegrationTest.open(profile(), pw, dir)) {
+            prepare(s);
+            try {
+                run(s, "CREATE SEQUENCE " + SCHEMA + ".conta");
+                String schema = plugin.setSchemaSql(SCHEMA).orElseThrow();
+                var original = deer.client.engine.QueryCheck.run(s, SLOW, null).join();
+                var same = deer.client.engine.QueryCheck.run(s, "SELECT id, cliente_id, importo, nota FROM movimenti "
+                        + "WHERE cliente_id = 4242", schema).join();
+                assertEquals(original.columns().orElseThrow().stream().map(c -> c.label() + c.typeName()).toList(),
+                        same.columns().orElseThrow().stream().map(c -> c.label() + c.typeName()).toList());
+                assertTrue(String.valueOf(same.plan()).contains("cost="), same.plan().toString());
+                deer.client.engine.QueryCheck.run(s, "SELECT nextval('conta')", schema).join();
+                assertThrows(CompletionException.class, deer.client.engine.QueryCheck.run(s,
+                        "WITH d AS (DELETE FROM movimenti RETURNING *) SELECT * FROM d", schema)::join);
+                assertThrows(CompletionException.class, deer.client.engine.QueryCheck.run(s,
+                        "SELECT manca FROM movimenti", schema)::join);
+                assertEquals(1, number(s, "SELECT nextval('" + SCHEMA + ".conta')"), "la sequenza non è andata avanti");
+                assertEquals(100_000, number(s, "SELECT count(*) FROM " + SCHEMA + ".movimenti"));
+            } finally {
+                run(s, "DROP SCHEMA " + SCHEMA + " CASCADE");
+            }
+        }
+    }
 }

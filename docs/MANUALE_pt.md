@@ -2351,14 +2351,24 @@ botão na janela dos [conselhos](#consigli-per-una-query) aberta pelo editor.
    valores usados na consulta, inclusive os parâmetros, aparecem no plano.
 3. Clique em «Enviar». A resposta explica o problema e propõe no máximo três
    mudanças: consultas reescritas ou índices.
-4. «Mostrar no editor» apresenta a primeira consulta reescrita como diferença:
-   Tab a aceita, Esc a recusa. «Abrir todas as propostas» as coloca em um
+4. «Verificar e comparar» pede ao banco de dados o plano de cada proposta, sem
+   executá-la, e as mostra ao lado da consulta original: custo estimado,
+   diferença e resultado. As mais baratas ficam no alto; no fim ficam as mais
+   caras, as que retornam outras colunas e as que o banco de dados recusa.
+5. Escolha uma linha. «Mostrar no editor» a apresenta como diferença: Tab a
+   aceita, Esc a recusa. «Comparar os planos» põe os dois planos lado a lado.
+   «Corrigir com IA» devolve uma proposta recusada, com o seu erro, uma única
+   vez. «Abrir todas as propostas», na janela da resposta, as coloca em um
    editor novo, cada uma com o seu motivo.
 
-Nenhuma proposta é executada sozinha. O assistente pode errar: antes de usar
-uma consulta reescrita, confira se ela dá o mesmo resultado. O Deer AI SQL foi
-treinado em PostgreSQL, SQLite, MySQL e MariaDB: em outros dialetos a janela
-avisa.
+O custo é uma estimativa: um custo menor não garante uma consulta mais rápida.
+O plano não prova que o resultado seja o mesmo, então confira antes de usar uma
+versão nova. Um índice não é criado: no PostgreSQL com `hypopg` o efeito dele é
+testado, nos outros não. A verificação usa uma conexão à parte: não toca na
+transação aberta e não vê as tabelas temporárias do editor.
+
+Nenhuma proposta é executada sozinha. O Deer AI SQL foi treinado em PostgreSQL,
+SQLite, MySQL e MariaDB: em outros dialetos a janela avisa.
 
 <a id="descrivi-con-lai"></a>
 

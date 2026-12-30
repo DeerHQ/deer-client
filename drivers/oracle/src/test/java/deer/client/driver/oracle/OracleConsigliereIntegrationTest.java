@@ -10,6 +10,7 @@ import deer.client.db.advisor.PlanStep;
 import deer.client.db.advisor.QueryAdvice;
 import deer.client.engine.DatabaseSession;
 import deer.client.engine.ExecutionOptions;
+import deer.client.engine.QueryCheck;
 import java.net.URI;
 import java.sql.Connection;
 import java.sql.ResultSet;
@@ -176,6 +177,27 @@ class OracleConsigliereIntegrationTest {
                         () -> s.metadata().read(conn -> AdvisorReport.of(conn, plugin, "SELECT * FROM dc_manca",
                                 false)).join());
                 assertTrue(String.valueOf(e.getCause()).contains("ORA-00942"), String.valueOf(e.getCause()));
+            } finally {
+                OracleIntegrationTest.drop(s, TABLES);
+            }
+        }
+    }
+
+    /** Le versioni proposte dall'assistente si provano senza eseguirle: piano, colonne e sequenza ferma. */
+    @Test
+    void unaVersioneSiProvaSenzaEseguirla() throws Exception {
+        try (DatabaseSession s = prepared()) {
+            try {
+                var original = QueryCheck.run(s, SLOW, null).join();
+                var same = QueryCheck.run(s, "SELECT id, cliente_id, stato, codice, nota FROM dc_mov "
+                        + "WHERE cliente_id = 42;", null).join();
+                assertEquals(original.columns().orElseThrow().stream().map(c -> c.label() + c.typeName()).toList(),
+                        same.columns().orElseThrow().stream().map(c -> c.label() + c.typeName()).toList());
+                assertTrue(String.valueOf(same.plan()).contains("Cost (%CPU)"), same.plan().toString());
+                assertEquals(List.of("NEXTVAL"), QueryCheck.run(s, "SELECT dc_conta.NEXTVAL FROM DUAL", null).join()
+                        .columns().orElseThrow().stream().map(c -> c.label()).toList());
+                assertThrows(CompletionException.class, QueryCheck.run(s, "SELECT manca FROM dc_mov", null)::join);
+                assertEquals(1, count(s, "SELECT dc_conta.NEXTVAL FROM DUAL"), "la sequenza non è andata avanti");
             } finally {
                 OracleIntegrationTest.drop(s, TABLES);
             }

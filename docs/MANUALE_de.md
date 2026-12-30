@@ -2532,14 +2532,26 @@ dem Editor geöffnet wurde.
    dabei, aber die Werte der Abfrage samt Parametern stehen im Plan.
 3. Klicken Sie auf „Senden“. Die Antwort erklärt das Problem und schlägt
    höchstens drei Änderungen vor: umgeschriebene Abfragen oder Indizes.
-4. „Im Editor anzeigen“ stellt die erste umgeschriebene Abfrage als Unterschied
-   dar: Tab nimmt sie an, Esc lehnt sie ab. „Alle Vorschläge öffnen“ legt sie
-   in einen neuen Editor, jeden mit seiner Begründung.
+4. „Prüfen und vergleichen“ fragt die Datenbank nach dem Plan jedes Vorschlags,
+   ohne ihn auszuführen, und zeigt alle neben der ursprünglichen Abfrage:
+   geschätzte Kosten, Unterschied und Ergebnis. Oben stehen die günstigeren;
+   unten die teureren, die mit anderen Spalten und die von der Datenbank
+   abgelehnten.
+5. Wählen Sie eine Zeile. „Im Editor anzeigen“ stellt sie als Unterschied dar:
+   Tab nimmt sie an, Esc lehnt sie ab. „Pläne vergleichen“ stellt beide Pläne
+   nebeneinander. „Mit KI korrigieren“ schickt einen abgelehnten Vorschlag mit
+   seinem Fehler ein einziges Mal zurück. „Alle Vorschläge öffnen“ im Fenster
+   der Antwort legt sie in einen neuen Editor, jeden mit seiner Begründung.
 
-Kein Vorschlag wird von selbst ausgeführt. Der Assistent kann sich irren:
-Prüfen Sie vor dem Verwenden einer umgeschriebenen Abfrage, ob sie dasselbe
-Ergebnis liefert. Deer AI SQL ist auf PostgreSQL, SQLite, MySQL und MariaDB
-trainiert: Bei anderen Dialekten warnt das Fenster.
+Die Kosten sind eine Schätzung: Niedrigere garantieren keine schnellere
+Abfrage. Der Plan beweist nicht, dass das Ergebnis gleich ist; prüfen Sie es
+also, bevor Sie eine neue Version verwenden. Ein Index wird nicht angelegt: Bei
+PostgreSQL mit `hypopg` wird seine Wirkung ausprobiert, sonst nicht. Die Prüfung
+nutzt eine eigene Verbindung: Sie berührt die offene Transaktion nicht und sieht
+die temporären Tabellen des Editors nicht.
+
+Kein Vorschlag wird von selbst ausgeführt. Deer AI SQL ist auf PostgreSQL,
+SQLite, MySQL und MariaDB trainiert: Bei anderen Dialekten warnt das Fenster.
 
 <a id="descrivi-con-lai"></a>
 

@@ -1161,6 +1161,15 @@ public interface DatabasePlugin extends ConnectionTraits {
         return List.of();
     }
 
+    /**
+     * Vero se {@link java.sql.PreparedStatement#getMetaData()} dice le colonne
+     * di una query senza eseguirla. Il predefinito è falso: ci sono driver che
+     * per rispondere la eseguono, e chi chiede si affida a questa risposta.
+     */
+    default boolean describesWithoutRunning() {
+        return false;
+    }
+
     // ---------------------------------------------------------------------
     // Esecuzione: output del server, stime e prove
 
