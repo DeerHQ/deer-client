@@ -116,11 +116,30 @@ class QueryTrialTest {
         }
         for (String sql : List.of("SELECT * FROM t FOR UPDATE", "SELECT * FROM t FOR NO KEY UPDATE",
                 "SELECT * FROM (SELECT * FROM t FOR SHARE) x", "SELECT * FROM t LOCK IN SHARE MODE",
-                "SELECT * FROM t WITH (UPDLOCK)", "SELECT s.NEXTVAL FROM dual", "SELECT nextval('s')")) {
+                "SELECT * FROM t WITH (UPDLOCK)", "SELECT s.NEXTVAL FROM dual", "SELECT nextval('s')",
+                "SELECT \"nextval\"('s')", "SELECT NEXT VALUE FOR dbo.s", "SELECT pg_advisory_lock(1)",
+                "SELECT pg_try_advisory_lock(1)", "SELECT get_lock('a', 1)")) {
             assertFalse(QueryTrial.accepts(sql, SqlFlavor.POSTGRESQL), sql);
         }
         assertTrue(QueryTrial.accepts("SELECT 'for update', substring(a for 3) FROM t -- for update",
                 SqlFlavor.POSTGRESQL));
+    }
+
+    @Test
+    void ogniGiroSiConfrontaEVinceLEsitoPeggiore(@TempDir Path dir) throws Exception {
+        try (DatabaseSession s = sqlite(dir)) {
+            // Uguale solo quando random() è pari: in venti giri capita quasi certamente anche il contrario.
+            assertEquals(List.of(Result.DIFFERENT), results(run(s, 20, LONG, "SELECT 0 AS n",
+                    "SELECT abs(random() % 2) AS n")));
+        }
+    }
+
+    @Test
+    void seLOrdineDellaPrimaNonEStabileUnAltroOrdineNonSiDiceUguale() {
+        assertEquals(Result.UNDECIDED, QueryTrial.judged(Result.OTHER_ORDER, Result.OTHER_ORDER));
+        assertEquals(Result.DIFFERENT, QueryTrial.judged(Result.DIFFERENT, Result.OTHER_ORDER));
+        assertEquals(Result.OTHER_ORDER, QueryTrial.judged(Result.OTHER_ORDER, Result.EQUAL));
+        assertEquals(Result.EQUAL, QueryTrial.judged(Result.EQUAL, Result.DIFFERENT));
     }
 
     @Test

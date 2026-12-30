@@ -126,6 +126,9 @@ public record InstanceComparison(Verdict verdict, List<String> common, List<Stri
             }
         }
         boolean[] local = new boolean[left.size()];
+        for (int c = 0; c < local.length; c++) {
+            local[c] = zoned(reference.rows(), left.get(c)) != zoned(instance.rows(), right.get(c));
+        }
         if (reference.rows().size() != instance.rows().size()) {
             return false;
         }

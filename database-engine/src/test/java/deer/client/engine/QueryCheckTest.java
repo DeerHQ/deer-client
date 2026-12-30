@@ -45,10 +45,23 @@ class QueryCheckTest {
     @Test
     void ilPuntoEVirgolaContaSoloFuoriDaTestiECommenti() {
         var pg = deer.client.sql.SqlFlavor.POSTGRESQL;
-        assertTrue(InstanceQuery.nothingAfterSemicolon("SELECT ';' -- a; b\n; -- fine", pg));
-        assertTrue(InstanceQuery.nothingAfterSemicolon("SELECT $x$ a; b $x$", pg));
-        assertFalse(InstanceQuery.nothingAfterSemicolon("SELECT 1; COMMIT", pg));
-        assertFalse(InstanceQuery.accepts("SELECT 'a\\'; DROP TABLE t; -- '", pg));
+        for (String one : List.of("SELECT 1", "SELECT 1;", "SELECT ';' AS a", "SELECT 'a;b' FROM t; ",
+                "SELECT 'città'; -- fine\n -- altro\n", "SELECT a€ FROM t;")) {
+            assertTrue(InstanceQuery.nothingAfterSemicolon(one, pg), one);
+        }
+        for (String two : List.of("SELECT 1; COMMIT", "SELECT 1 AS a€$$; DELETE FROM t; COMMIT; --$$",
+                "SELECT 1 AS a\u2003$$; DELETE FROM t --$$", "SELECT 1; -- a; b\nCOMMIT", "SELECT 1; -- a\nCOMMIT",
+                "SELECT 1 /* /* */ ; DELETE FROM t --*/ */", "SELECT 'a\\'; DROP TABLE t; -- '", "SELECT 1;; COMMIT")) {
+            assertFalse(InstanceQuery.nothingAfterSemicolon(two, pg), two);
+        }
+    }
+
+    @Test
+    void doveIlServerEsegueUnLottoLaSecondaIstruzioneNonVuoleIlPuntoEVirgola() {
+        var ms = deer.client.sql.SqlFlavor.SQLSERVER;
+        assertFalse(InstanceQuery.accepts("SELECT 1 AS a DELETE FROM t COMMIT", ms));
+        assertFalse(InstanceQuery.accepts("SELECT 1 EXEC sp_who", ms));
+        assertTrue(InstanceQuery.accepts("SELECT [delete], 'drop' FROM t ORDER BY 1 OFFSET 0 ROWS -- update", ms));
     }
 
     @Test

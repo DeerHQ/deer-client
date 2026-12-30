@@ -286,7 +286,8 @@ public final class QueryVariantsWindow {
 
     /** Rimanda all'assistente una proposta rifiutata, con l'errore: il testo si vede prima di inviarlo. */
     private void askFix(Checked c) {
-        AiPrompt prompt = AiCalls.builder().fixError(query.context(), c.proposal().sql(), c.detail());
+        AiPrompt prompt = AiCalls.builder().fixError(query.context(), c.proposal().sql(),
+                PlanFacts.withoutValues(c.detail(), query.source(), query.sql(), query.plugin().flavor()));
         fixDialog = AiRequestDialog.show(app, I18n.t("ai.fix.title"), I18n.t("ai.fix.header"), prompt,
                 List.of(new AiRequestDialog.Action(I18n.t("ai.optimize.verify"), reply -> replace(c, reply), true)));
     }

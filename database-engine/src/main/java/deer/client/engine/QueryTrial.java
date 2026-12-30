@@ -177,6 +177,8 @@ public final class QueryTrial {
             }
         }
         boolean ordered = ordered(queries.getFirst(), flavor);
+        // L'esito peggiore di ogni versione in tutti i giri; quello della prima dice se il suo risultato è stabile.
+        List<Result> worst = new ArrayList<>(Collections.nCopies(queries.size(), Result.UNKNOWN));
         InstanceQuery.Rows reference = null;
         for (int round = 0; round < rounds; round++) {
             for (int k = 0; k < queries.size(); k++) {
@@ -185,48 +187,46 @@ public final class QueryTrial {
                 }
                 // A ogni giro comincia un'altra versione, così nessuna trova sempre la cache lasciata dalla stessa.
                 int i = (round + k) % queries.size();
-                Measure before = measures.get(i);
-                if (before.state() == State.TIMED_OUT || before.state() == State.FAILED) {
+                State before = measures.get(i).state();
+                if (before == State.TIMED_OUT || before == State.FAILED) {
                     continue;
                 }
                 InstanceQuery.Rows rows = once(session, i);
                 if (rows != null && i == 0 && reference == null) {
                     reference = rows;
-                } else if (rows != null && i == 0 && round == 1) {
-                    ordered = steady(compare(reference, rows, ordered), ordered);
-                } else if (rows != null && i > 0 && before.times().isEmpty() && reference != null) {
-                    measures.set(i, measures.get(i).with(compare(reference, rows, ordered)));
+                } else if (rows != null && reference != null) {
+                    worst.set(i, worse(worst.get(i), compare(reference, rows, ordered)));
+                }
+                for (int v = 1; v < measures.size(); v++) {
+                    measures.set(v, measures.get(v).with(judged(worst.get(v), worst.getFirst())));
                 }
                 onChange.accept(List.copyOf(measures));
             }
         }
     }
 
-    /**
-     * La prima versione rifatta dice se il suo risultato è stabile: con {@code now()} o a parità di ordinamento
-     * cambia da sola, e una differenza non è colpa delle altre.
-     *
-     * @return se l'ordine conta ancora
-     */
-    private boolean steady(Result again, boolean ordered) {
-        if (again == Result.OTHER_ORDER) {
-            replace(Result.OTHER_ORDER, Result.EQUAL);
-            return false;
-        }
-        if (again == Result.DIFFERENT || again == Result.UNDECIDED) {
-            replace(Result.DIFFERENT, Result.UNDECIDED);
-            replace(Result.OTHER_ORDER, Result.UNDECIDED);
-        }
-        return ordered;
+    /** Dal migliore al peggiore: ogni giro si confronta, e una versione che cambia una volta sola non è uguale. */
+    private static final List<Result> SEVERITY = List.of(Result.UNKNOWN, Result.EQUAL, Result.EQUAL_AS_READ,
+            Result.UNDECIDED, Result.OTHER_ORDER, Result.DIFFERENT);
+
+    private static Result worse(Result a, Result b) {
+        return SEVERITY.indexOf(a) >= SEVERITY.indexOf(b) ? a : b;
     }
 
-    private void replace(Result from, Result to) {
-        measures.replaceAll(m -> m.result() == from ? m.with(to) : m);
+    /**
+     * L'esito da mostrare. Se la prima versione cambia da sola da un giro all'altro, con {@code now()} o a parità di
+     * ordinamento, una differenza non è per forza colpa dell'altra: non si può dire, e nemmeno che siano uguali.
+     */
+    static Result judged(Result result, Result first) {
+        boolean rowsChange = first == Result.DIFFERENT || first == Result.UNDECIDED;
+        boolean orderChanges = rowsChange || first == Result.OTHER_ORDER;
+        return result == Result.DIFFERENT && rowsChange || result == Result.OTHER_ORDER && orderChanges
+                ? Result.UNDECIDED : result;
     }
 
     /** Esegue una versione e ne segna il tempo; {@code null} se non è arrivata in fondo. */
     private InstanceQuery.Rows once(DatabaseSession session, int i) {
-        InstanceQuery q = new InstanceQuery(queries.get(i), schemaSql, MAX_ROWS, true);
+        InstanceQuery q = new InstanceQuery(queries.get(i), schemaSql, MAX_ROWS, limit);
         synchronized (this) {
             if (cancelled) {
                 return null;
@@ -239,6 +239,7 @@ public final class QueryTrial {
             List<Duration> times = new ArrayList<>(m.times());
             times.add(rows.elapsed());
             boolean first = m.times().isEmpty();
+            // L'esito dei risultati lo mette chi chiama, dopo il confronto.
             measures.set(i, new Measure(State.MEASURED, times, first ? rows.rows().size() : m.rows(),
                     first ? rows.more() : m.more(), q.work().or(m::work), m.result(), null));
             return rows;

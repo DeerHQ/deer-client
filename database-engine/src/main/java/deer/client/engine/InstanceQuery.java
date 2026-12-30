@@ -27,6 +27,7 @@ import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionException;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
+import java.util.regex.Pattern;
 
 /**
  * Una query lanciata su una delle istanze scelte, quando la stessa query va su
@@ -64,7 +65,7 @@ public final class InstanceQuery {
     private final int maxRows;
     private final CompletableFuture<Rows> out = new CompletableFuture<>();
     private volatile Duration elapsed;
-    private final boolean measureWork;
+    private final Duration limit;
     private volatile SessionWork work;
     private final CountDownLatch ended = new CountDownLatch(1);
     private Statement running;
@@ -76,12 +77,16 @@ public final class InstanceQuery {
      * @param maxRows le righe da leggere al massimo
      */
     public InstanceQuery(String sql, String schemaSql, int maxRows) {
-        this(sql, schemaSql, maxRows, false);
+        this(sql, schemaSql, maxRows, null);
     }
 
-    /** @param measureWork vero per chiedere al server anche CPU e letture, prima e dopo la query */
-    InstanceQuery(String sql, String schemaSql, int maxRows, boolean measureWork) {
-        this.measureWork = measureWork;
+    /**
+     * Una query da misurare: al server si chiedono anche CPU e letture, prima e dopo.
+     *
+     * @param limit il tempo massimo, che si dà anche al driver: vale pure se un annullamento si perde
+     */
+    InstanceQuery(String sql, String schemaSql, int maxRows, Duration limit) {
+        this.limit = limit;
         this.sql = sql;
         this.schemaSql = schemaSql;
         this.maxRows = Math.max(1, maxRows);
@@ -100,16 +105,36 @@ public final class InstanceQuery {
      */
     public static boolean accepts(String sql, SqlFlavor flavor) {
         return sql != null && !sql.isBlank() && SqlClassifier.classify(sql, flavor) == StatementKind.QUERY
-                && !SqlWrites.writes(sql, flavor) && nothingAfterSemicolon(sql, flavor);
+                && !SqlWrites.writes(sql, flavor) && nothingAfterSemicolon(sql, flavor)
+                && !SqlWrites.startsAnother(sql, flavor);
     }
 
-    /** Vero se il testo non ha altro che spazi e commenti dopo il primo punto e virgola. */
+    /** Dopo un punto e virgola: solo spazi e commenti fino a fine riga, senza un altro punto e virgola. */
+    private static final Pattern ONLY_COMMENTS = Pattern.compile("\\s*+(?:--[ \\t][^\\r\\n;]*+(?:[\\r\\n]\\s*+|$))*+");
+    /**
+     * Ciò che i dialetti leggono in modo diverso: caratteri non ASCII, che per alcuni fanno parte di un nome, dollari,
+     * barre inverse, cancelletti, apici inversi, parentesi quadre e commenti.
+     */
+    private static final Pattern AMBIGUOUS = Pattern.compile("[^\\x00-\\x7F]|[$\\\\#`\\[]|--|/\\*");
+
+    /**
+     * Vero se dopo il primo punto e virgola non c'è un'altra istruzione. Chi divide il testo è il driver, e le sue
+     * regole possono non essere le nostre: un punto e virgola in mezzo si accetta solo dentro un testo tra apici, e
+     * solo se nella query non c'è niente che i dialetti leggano in modo diverso. Nel dubbio è falso.
+     */
     public static boolean nothingAfterSemicolon(String sql, SqlFlavor flavor) {
+        int first = sql.indexOf(';');
+        if (first < 0 || ONLY_COMMENTS.matcher(sql).region(first + 1, sql.length()).matches()) {
+            return true;
+        }
+        if (AMBIGUOUS.matcher(sql).find()) {
+            return false;
+        }
         boolean ended = false;
         for (Token t : new SqlLexer(flavor).tokenize(sql)) {
             if (t.type() == TokenType.SEMICOLON) {
                 ended = true;
-            } else if (ended && t.type() != TokenType.WHITESPACE && t.type() != TokenType.COMMENT) {
+            } else if (ended && t.type() != TokenType.WHITESPACE) {
                 return false;
             }
         }
@@ -240,7 +265,6 @@ public final class InstanceQuery {
     private Rows read(DatabaseSession session, Connection c) throws SQLException, DatabaseException {
         boolean auto = SideConnection.beginRead(c);
         try (Statement st = c.createStatement()) {
-            started(st);
             int fetch = session.plugin().fetchStrategy().streamFetchSize(FETCH);
             st.setFetchSize(fetch);
             if (fetch != 0) {
@@ -248,8 +272,11 @@ public final class InstanceQuery {
                 // portale a metà, e la transazione non accetta altro («multiple active portals»).
                 limit(st);
             }
-            Optional<SessionWork> before = measureWork ? session.plugin().sessionWork(c) : Optional.empty();
+            Optional<SessionWork> before = limit != null ? session.plugin().sessionWork(c) : Optional.empty();
+            timeout(st);
             Rows read;
+            // Subito prima di eseguire: un annullamento arrivato durante la preparazione non farebbe niente.
+            started(st);
             long start = System.nanoTime();
             try (ResultSet rs = st.executeQuery(sql)) {
                 List<ColumnInfo> columns = DatabaseSession.columns(rs.getMetaData(), session.plugin());
@@ -294,6 +321,16 @@ public final class InstanceQuery {
         Duration duration = Duration.ofNanos(System.nanoTime() - start);
         elapsed = duration;
         return duration;
+    }
+
+    private void timeout(Statement st) {
+        if (limit != null) {
+            try {
+                st.setQueryTimeout((int) Math.min(Integer.MAX_VALUE, limit.toSeconds() + 1));
+            } catch (SQLException | RuntimeException e) {
+                // Il driver non lo sa fare: resta l'annullamento.
+            }
+        }
     }
 
     /** Una riga più del limite, per sapere se ce ne sono altre: un driver che tiene tutto in memoria legge solo quelle. */

@@ -4,7 +4,14 @@ import deer.client.db.IndexDef;
 import deer.client.db.advisor.PlanStep;
 import deer.client.db.advisor.QueryFacts;
 import deer.client.db.advisor.TableFacts;
+import deer.client.sql.SqlFlavor;
+import deer.client.sql.SqlLexer;
+import deer.client.sql.Token;
+import deer.client.sql.TokenType;
 import java.util.Locale;
+import java.util.Set;
+import java.util.regex.Pattern;
+import java.util.stream.Collectors;
 
 /**
  * Il piano e le tabelle di una query come testo per l'assistente. Le
@@ -17,18 +24,54 @@ public final class PlanFacts {
 
     private PlanFacts() {}
 
+    private static final Pattern LITERAL = Pattern.compile(
+            "'(?:[^']|'')*+'|(?<![\\w$\"])\\d++(?:\\.\\d++)?+(?![\\w\"])");
+
+    /**
+     * Come {@link #plan(PlanStep)}, senza i valori delle condizioni: quelli scritti nel dialogo dei parametri non
+     * stanno nella query che l'utente vede.
+     */
+    public static String planWithoutValues(PlanStep root) {
+        StringBuilder out = new StringBuilder();
+        int[] left = {MAX_STEPS};
+        step(out, root, 0, left, true);
+        return (left[0] < 0 ? out + "[… truncated]" : out.toString()).stripTrailing();
+    }
+
+    /**
+     * Un messaggio del database senza i valori dei parametri: può citarli anche fuori dagli apici.
+     *
+     * @param written la query com'è nell'editor
+     * @param sent la stessa con i parametri riempiti
+     */
+    public static String withoutValues(String message, String written, String sent, SqlFlavor flavor) {
+        if (written.equals(sent)) {
+            return message;
+        }
+        SqlLexer lexer = new SqlLexer(flavor);
+        Set<String> known = lexer.tokenize(written).stream().map(Token::text).collect(Collectors.toSet());
+        String out = message;
+        for (Token t : lexer.tokenize(sent)) {
+            String value = t.text().replaceAll("^\\w?'|'$", "").replace("''", "'");
+            if (t.significant() && t.type() != TokenType.OPERATOR && !value.isBlank() && !known.contains(t.text())) {
+                out = Pattern.compile("(?<!\\w)" + Pattern.quote(value) + "(?!\\w)").matcher(out).replaceAll("?");
+            }
+        }
+        return out;
+    }
+
     /** Il piano, un passo per riga, rientrato secondo l'albero. */
     public static String plan(PlanStep root) {
         StringBuilder out = new StringBuilder();
         int[] left = {MAX_STEPS};
-        step(out, root, 0, left);
+        step(out, root, 0, left, false);
         if (left[0] < 0) {
             out.append("[… truncated]\n");
         }
         return out.toString().stripTrailing();
     }
 
-    private static void step(StringBuilder out, PlanStep s, int depth, int[] left) {
+    private static void step(StringBuilder out, PlanStep s, int depth, int[] left, boolean hide) {
         if (left[0] < 0 || --left[0] < 0) {
             return;
         }
@@ -48,14 +91,14 @@ public final class PlanFacts {
         }
         out.append(')');
         if (!s.joinText().isBlank()) {
-            out.append(" join: ").append(oneLine(s.joinText()));
+            out.append(" join: ").append(condition(s.joinText(), hide));
         }
         if (!s.filterText().isBlank()) {
-            out.append(" filter: ").append(oneLine(s.filterText()));
+            out.append(" filter: ").append(condition(s.filterText(), hide));
         }
         out.append('\n');
         for (PlanStep c : s.children()) {
-            step(out, c, depth + 1, left);
+            step(out, c, depth + 1, left, hide);
         }
     }
 
@@ -79,6 +122,10 @@ public final class PlanFacts {
             }
         }
         return out.toString().stripTrailing();
+    }
+
+    private static String condition(String text, boolean hide) {
+        return oneLine(hide ? LITERAL.matcher(text).replaceAll("?") : text);
     }
 
     private static String oneLine(String s) {
