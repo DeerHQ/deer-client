@@ -35,7 +35,8 @@ final class OraclePlanReader {
     private static final Pattern COLUMN = Pattern.compile("^" + COLUMN_TEXT + "$");
     private static final Pattern COMPARISON = Pattern.compile("^" + COLUMN_TEXT
             + "\\s*(<=|>=|=|<(?!>)|>)\\s*(?!ANY\\b|ALL\\b|SOME\\b)(.+)$", Pattern.DOTALL);
-    private static final Pattern STRING = Pattern.compile("'(?:[^']|'')*'");
+    /** Un pezzo di testo: un apice raddoppiato ne divide due, e per togliere ciò che c'è dentro basta. */
+    private static final Pattern STRING = Pattern.compile("'[^']*+'");
     private static final Pattern CASE = Pattern.compile("\\bCASE\\b");
     private static final Pattern QUALIFIED = Pattern.compile("(" + ID + ")\\.(" + ID + ")");
     private static final Pattern MAP_ROW = Pattern.compile("<row\\b[^>]*>");

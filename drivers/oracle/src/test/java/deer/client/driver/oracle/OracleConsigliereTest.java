@@ -99,6 +99,21 @@ class OracleConsigliereTest {
     }
 
     @Test
+    void unTestoLungoNonEsaurisceLoStack() throws InterruptedException {
+        List<List<PlanPredicate>> read = new java.util.concurrent.CopyOnWriteArrayList<>();
+        // Uno stack piccolo, come può averlo il thread di un altro sistema.
+        Thread small = new Thread(null, () -> {
+            for (String text : List.of("x".repeat(3900), "''".repeat(1900))) {
+                read.add(OraclePlanReader.predicates("\"A\"='" + text + "'"));
+            }
+        }, "stack-piccolo", 256 * 1024);
+        small.start();
+        small.join();
+        List<PlanPredicate> a = List.of(new PlanPredicate("", "A", PlanPredicate.Kind.EQUALITY));
+        assertEquals(List.of(a, a), read);
+    }
+
+    @Test
     void unaTabellaGrandeLettaTuttaPerPocheRigheChiedeUnIndiceSulFiltro() {
         List<QueryAdvice> advice = advise(row(0, -1, "SELECT STATEMENT", null, null, null, 10, null),
                 row(1, 0, "TABLE ACCESS", "FULL", "MOV", "MOV", 10, "\"CREATO\">SYSDATE@!-1 AND \"CLIENTE_ID\"=42"));
