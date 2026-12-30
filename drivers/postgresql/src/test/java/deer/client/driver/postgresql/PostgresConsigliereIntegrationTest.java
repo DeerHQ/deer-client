@@ -356,4 +356,79 @@ class PostgresConsigliereIntegrationTest {
             }
         }
     }
+
+    /** L'effetto di un indice su più query: con hypopg i costi, senza le sole query che può aiutare. Non resta niente. */
+    @Test
+    void lEffettoDiUnIndiceSuPiuQueryNonLasciaIndici(@TempDir Path dir) throws Exception {
+        assumeTrue(System.getenv("DEER_CLIENT_TEST_PG") != null);
+        try (Secret pw = PostgresIntegrationTest.password();
+                DatabaseSession s = PostgresIntegrationTest.open(profile(), pw, dir)) {
+            prepare(s);
+            boolean installed = number(s, "SELECT count(*) FROM pg_extension WHERE extname = 'hypopg'") > 0;
+            boolean available = number(s, "SELECT count(*) FROM pg_available_extensions WHERE name = 'hypopg'") > 0;
+            try {
+                String t = SCHEMA + ".movimenti";
+                var slow = java.util.stream.Stream.of("SELECT * FROM " + t + " WHERE cliente_id = $1",
+                        "SELECT * FROM " + t + " WHERE id = 7",
+                        "INSERT INTO " + t + " SELECT 200000, 1, 1, 'x'",
+                        "BEGIN").map(q -> new deer.client.engine.SlowQueryAnalysis.Slow(q, "", 1, 100)).toList();
+                var all = new deer.client.engine.SlowQueryAnalysis(slow, r -> {}).run(s).join();
+                var index = deer.client.engine.SlowQueryAnalysis.indexes(all, plugin).getFirst();
+                if (!installed) {
+                    assertEquals("[MAY_HELP, NOT_PROPOSED, NOT_PROPOSED, NO_PLAN]", outcomes(s, index, all));
+                    if (available) {
+                        run(s, "CREATE EXTENSION hypopg");
+                    }
+                }
+                if (installed || available) {
+                    assertEquals("[BETTER, SAME, SAME, NO_PLAN]", outcomes(s, index, all));
+                    var effects = new deer.client.engine.IndexEffect(plugin, index, all, e -> {}).run(s).join();
+                    assertTrue(effects.getFirst().after() < effects.getFirst().before() / 10, effects.toString());
+                    assertTrue(effects.getFirst().indexBytes() > 0, effects.toString());
+                    assertEquals(List.of(false, false, true, false), effects.stream().map(e -> e.writes()).toList());
+                    assertEquals(0, hypothetical(s), "è rimasto un indice ipotetico");
+
+                    // Se la connessione cade a metà prova, l'indice ipotetico sparisce con lei.
+                    try (DatabaseSession other = PostgresIntegrationTest.open(profile(), pw, dir)) {
+                        long pid = other.metadata().read(conn -> {
+                            try (var st = conn.createStatement();
+                                    var rs = st.executeQuery("SELECT pg_backend_pid() FROM hypopg_create_index('"
+                                            + "CREATE INDEX ON " + t + " (nota)')")) {
+                                rs.next();
+                                return rs.getLong(1);
+                            }
+                        }).join();
+                        assertEquals(1, number(s, "SELECT pg_terminate_backend(" + pid + ")::int"));
+                    }
+                    try (DatabaseSession again = PostgresIntegrationTest.open(profile(), pw, dir)) {
+                        assertEquals(0, hypothetical(again));
+                    }
+                }
+                assertEquals(1, number(s, "SELECT count(*) FROM pg_indexes WHERE schemaname = '" + SCHEMA
+                        + "' AND tablename = 'movimenti'"), "resta solo la chiave primaria");
+                assertEquals(100_000, number(s, "SELECT count(*) FROM " + t), "una query è stata eseguita");
+            } finally {
+                if (!installed) {
+                    run(s, "DROP EXTENSION IF EXISTS hypopg");
+                }
+                run(s, "DROP SCHEMA " + SCHEMA + " CASCADE");
+            }
+        }
+    }
+
+    private String outcomes(DatabaseSession s, deer.client.db.advisor.IndexProposal index,
+            List<deer.client.engine.SlowQueryAnalysis.Analyzed> all) {
+        return new deer.client.engine.IndexEffect(plugin, index, all, e -> {}).run(s).join().stream()
+                .map(e -> e.outcome()).toList().toString();
+    }
+
+    private static long hypothetical(DatabaseSession s) throws Exception {
+        return s.metadata().read(conn -> {
+            try (var st = conn.createStatement();
+                    var rs = st.executeQuery("SELECT count(*) FROM hypopg_list_indexes")) {
+                rs.next();
+                return rs.getLong(1);
+            }
+        }).join();
+    }
 }

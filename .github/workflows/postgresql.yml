@@ -1,0 +1,61 @@
+# Prova il consigliere su un PostgreSQL vero con l'estensione hypopg, in un
+# container usa e getta. Parte solo se una pull request tocca ciò che lo
+# riguarda, o a mano.
+name: postgresql
+
+on:
+  pull_request:
+    paths:
+      - "drivers/postgresql/**"
+      - "database-api/src/main/**/advisor/**"
+      - "database-engine/src/main/java/deer/client/engine/IndexEffect.java"
+      - "database-engine/src/main/java/deer/client/engine/SchemaRounds.java"
+      - "database-engine/src/main/java/deer/client/engine/SlowQueryAnalysis.java"
+      - "scripts/live-engine.sh"
+      - ".github/workflows/postgresql.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: postgresql-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  hypopg:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: "25"
+          cache: gradle
+
+      # live-engine.sh genera la password e la passa solo con l'ambiente.
+      - name: Prove su un PostgreSQL con hypopg
+        env:
+          DEER_LIVE_HYPOPG: "1"
+        run: |
+          scripts/live-engine.sh postgresql-17 -- bash -c '
+            export DEER_CLIENT_TEST_PG="$DEER_CLIENT_TEST_ENGINE_URL"
+            export DEER_CLIENT_TEST_PG_PASSWORD="$DEER_CLIENT_TEST_ENGINE_PASSWORD"
+            ./gradlew :drivers:postgresql:test --tests "*PostgresConsigliereIntegrationTest" --no-daemon'
+
+      # Una prova saltata vorrebbe dire che hypopg non c'era.
+      - name: Nessuna prova saltata
+        run: |
+          python3 -I - <<'PY'
+          import glob, sys, xml.etree.ElementTree as ET
+          found = 0
+          for f in glob.glob("drivers/postgresql/build/test-results/test/*Consigliere*.xml"):
+              s = ET.parse(f).getroot()
+              print(s.get("name"), "prove", s.get("tests"), "saltate", s.get("skipped"))
+              found += int(s.get("tests"))
+              if s.get("skipped") != "0":
+                  sys.exit("prove saltate")
+          sys.exit(0 if found else "nessuna prova trovata")
+          PY

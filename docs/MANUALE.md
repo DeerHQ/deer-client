@@ -2150,6 +2150,14 @@ ciò che è già stato letto, «Esporta…» salva tutto in un file Markdown. Su
 il piano si chiede nello schema in cui la query è girata; PostgreSQL non lo
 dice, quindi vale lo schema della connessione.
 
+Scegli un indice e premi «Effetto sulle query…» per sapere che cosa farebbe
+prima di crearlo. Su PostgreSQL con l'estensione `hypopg` Deer Client chiede il
+piano di ogni query con e senza l'indice: vedi il costo prima e dopo e quante
+query migliorano, peggiorano o non cambiano. Togli la spunta «Conta» a quelle
+che non vuoi nel conto. Sugli altri database, Oracle compreso, l'elenco mostra
+le query che l'indice può aiutare, senza un costo «dopo». In nessun caso l'indice
+si crea o le query si eseguono. Il costo in più sulle scritture non è compreso.
+
 ### Ottimizza con l'AI
 
 **Editor SQL › Ottimizza con l'AI…** chiede all'assistente perché una query è

@@ -7,7 +7,7 @@ scrittura. Prima di crearlo si vorrebbe sapere l'effetto su un insieme di
 query, per esempio quelle di «Query lente». Il database su cui lo si chiede è
 spesso quello vero, con altri che ci lavorano.
 
-## Decisione proposta
+## Decisione
 
 - **Il programma non crea nessun indice di prova**, nemmeno invisibile o senza
   segmento, e non cambia parametri nascosti.
@@ -40,5 +40,5 @@ spesso quello vero, con altri che ci lavorano.
 - Nessun indice di prova da ripulire su Oracle: non se ne crea.
 - Su Oracle non c'è il costo «dopo». Chi lo vuole apre lo script proposto e lo
   prova dove può farlo.
-- Da fare dopo l'accettazione: la vista su più query e un test, su PostgreSQL con
-  `hypopg`, che alla fine non resti nessun indice ipotetico.
+- La vista su più query si apre da «Analizza tutte». Un test, su PostgreSQL con
+  `hypopg`, controlla che alla fine non resti nessun indice ipotetico.

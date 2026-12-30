@@ -186,6 +186,10 @@ GRANT DBA TO ada;
 GRANT SELECT ANY DICTIONARY TO ada;
 SQL
 fi
+if [ -n "${DEER_LIVE_HYPOPG:-}" ]; then
+  # hypopg prova un indice senza crearlo: il pacchetto sta nel repository di PostgreSQL che l'immagine ha già.
+  docker exec "$name" sh -c 'apt-get update -qq && apt-get install -y -qq --no-install-recommends "postgresql-$PG_MAJOR-hypopg"' >/dev/null
+fi
 if [ "$engine" = clickhouse ]; then
   # Il tetto di memoria conta anche ciò che il server prende da solo: se le prove ricominciano a superarlo, si vede qui.
   echo "memoria di ClickHouse appena avviato:"
