@@ -40,6 +40,9 @@ class PlanFactsTest {
         assertEquals("invalid input syntax for type integer: \"?\" in t1", PlanFacts.withoutValues(
                 "invalid input syntax for type integer: \"segreto\" in t1", "SELECT * FROM t1 WHERE a = :a",
                 "SELECT * FROM t1 WHERE a = 'segreto'", pg));
+        assertEquals("bad value \"?\" in WHERE n = ?", PlanFacts.withoutValues(
+                "bad value \"Mario Rossi\" in WHERE n = 'O''Brien'", "SELECT :a, :b, :c",
+                "SELECT 'Mario', 'Mario Rossi', 'O''Brien'", pg));
         assertEquals("manca x", PlanFacts.withoutValues("manca x", "SELECT x", "SELECT x", pg));
     }
 

@@ -1391,7 +1391,9 @@ public final class SqlEditorTab extends Tab implements UnsavedTabs.Item, deer.cl
         if (ai != null) {
             // La barra AI lavora sul testo dell'editor, che ha i soli \n.
             String shown = statement.text().replace("\r\n", "\n").replace('\r', '\n');
-            ai.statementFailed(shown, statement.start(), statement.end(), message);
+            String error = message == null ? "" : message;
+            ai.statementFailed(shown, statement.start(), statement.end(), error, executed.changed()
+                    ? deer.client.app.ai.PlanFacts.withoutValues(error, original, executed.sql(), flavor()) : error);
         }
     }
 
