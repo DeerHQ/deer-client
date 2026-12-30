@@ -256,11 +256,12 @@ public final class QueryTrialWindow {
         if (m == null) {
             return "";
         }
-        return switch (m.state()) {
+        String key = switch (m.state()) {
             case WAITING -> "";
-            case TIMED_OUT, FAILED -> I18n.t("ai.trial.state." + m.state().name());
-            case MEASURED -> m.result() == QueryTrial.Result.UNKNOWN ? "" : I18n.t("ai.trial.result." + m.result().name());
+            case TIMED_OUT, FAILED -> "ai.trial.state." + m.state().name();
+            case MEASURED -> m.result() == QueryTrial.Result.UNKNOWN ? "" : "ai.trial.result." + m.result().name();
         };
+        return key.isEmpty() ? "" : I18n.t(key);
     }
 
     private static String work(Row r, Function<SessionWork, String> text) {
