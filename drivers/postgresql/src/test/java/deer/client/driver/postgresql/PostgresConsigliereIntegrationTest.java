@@ -284,6 +284,9 @@ class PostgresConsigliereIntegrationTest {
                 // «begin» usato come alias confonde chi divide lo script: il DO dopo partirebbe davvero.
                 assertThrows(CompletionException.class, deer.client.engine.QueryCheck.run(s,
                         "SELECT 1 AS begin, 2; DO $x$ BEGIN DELETE FROM movimenti; END $x$; COMMIT", schema)::join);
+                // Per il server «€» fa parte del nome, quindi «$$» non apre un testo.
+                assertThrows(CompletionException.class, deer.client.engine.QueryCheck.run(s,
+                        "SELECT 1 AS a€$$; DELETE FROM movimenti; COMMIT; --$$", schema)::join);
                 assertEquals(1, number(s, "SELECT nextval('" + SCHEMA + ".conta')"), "la sequenza non è andata avanti");
                 assertEquals(100_000, number(s, "SELECT count(*) FROM " + SCHEMA + ".movimenti"));
             } finally {

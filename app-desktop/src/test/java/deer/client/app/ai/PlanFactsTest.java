@@ -30,6 +30,20 @@ class PlanFactsTest {
     }
 
     @Test
+    void iValoriDeiParametriNonVannoAllAssistente() {
+        PlanStep scan = new PlanStep(PlanStep.Kind.FULL_SCAN, "Seq Scan", "", "t1", "t1", "", "((cf = 'RSS''M'::text) "
+                + "AND (n > 12.5) AND (col2 = 7))", List.of(), "", List.of(), List.of(), 1, 1, -1, 1, -1, -1, false, -1,
+                List.of());
+        assertTrue(PlanFacts.planWithoutValues(scan).endsWith("filter: ((cf = ?::text) AND (n > ?) AND (col2 = ?))"),
+                PlanFacts.planWithoutValues(scan));
+        var pg = deer.client.sql.SqlFlavor.POSTGRESQL;
+        assertEquals("invalid input syntax for type integer: \"?\" in t1", PlanFacts.withoutValues(
+                "invalid input syntax for type integer: \"segreto\" in t1", "SELECT * FROM t1 WHERE a = :a",
+                "SELECT * FROM t1 WHERE a = 'segreto'", pg));
+        assertEquals("manca x", PlanFacts.withoutValues("manca x", "SELECT x", "SELECT x", pg));
+    }
+
+    @Test
     void unPianoLunghissimoSiTroncaELoDice() {
         PlanStep big = PlanStep.of(PlanStep.Kind.OTHER, "Append", 1, 1,
                 java.util.Collections.nCopies(PlanFacts.MAX_STEPS + 5, SCAN));

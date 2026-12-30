@@ -24,6 +24,7 @@ import java.util.List;
 import java.util.Optional;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionException;
+import java.util.regex.Pattern;
 
 /**
  * Una query lanciata su una delle istanze scelte, quando la stessa query va su
@@ -88,16 +89,36 @@ public final class InstanceQuery {
      */
     public static boolean accepts(String sql, SqlFlavor flavor) {
         return sql != null && !sql.isBlank() && SqlClassifier.classify(sql, flavor) == StatementKind.QUERY
-                && !SqlWrites.writes(sql, flavor) && nothingAfterSemicolon(sql, flavor);
+                && !SqlWrites.writes(sql, flavor) && nothingAfterSemicolon(sql, flavor)
+                && !SqlWrites.startsAnother(sql, flavor);
     }
 
-    /** Vero se il testo non ha altro che spazi e commenti dopo il primo punto e virgola. */
+    /** Dopo un punto e virgola: solo spazi e commenti fino a fine riga, senza un altro punto e virgola. */
+    private static final Pattern ONLY_COMMENTS = Pattern.compile("\\s*+(?:--[ \\t][^\\r\\n;]*+(?:[\\r\\n]\\s*+|$))*+");
+    /**
+     * Ciò che i dialetti leggono in modo diverso: caratteri non ASCII, che per alcuni fanno parte di un nome, dollari,
+     * barre inverse, cancelletti, apici inversi, parentesi quadre e commenti.
+     */
+    private static final Pattern AMBIGUOUS = Pattern.compile("[^\\x00-\\x7F]|[$\\\\#`\\[]|--|/\\*");
+
+    /**
+     * Vero se dopo il primo punto e virgola non c'è un'altra istruzione. Chi divide il testo è il driver, e le sue
+     * regole possono non essere le nostre: un punto e virgola in mezzo si accetta solo dentro un testo tra apici, e
+     * solo se nella query non c'è niente che i dialetti leggano in modo diverso. Nel dubbio è falso.
+     */
     public static boolean nothingAfterSemicolon(String sql, SqlFlavor flavor) {
+        int first = sql.indexOf(';');
+        if (first < 0 || ONLY_COMMENTS.matcher(sql).region(first + 1, sql.length()).matches()) {
+            return true;
+        }
+        if (AMBIGUOUS.matcher(sql).find()) {
+            return false;
+        }
         boolean ended = false;
         for (Token t : new SqlLexer(flavor).tokenize(sql)) {
             if (t.type() == TokenType.SEMICOLON) {
                 ended = true;
-            } else if (ended && t.type() != TokenType.WHITESPACE && t.type() != TokenType.COMMENT) {
+            } else if (ended && t.type() != TokenType.WHITESPACE) {
                 return false;
             }
         }
