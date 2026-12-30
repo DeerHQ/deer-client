@@ -249,4 +249,12 @@ class OraclePluginTest {
         assertEquals("TIMESTAMP '2026-10-25 00:15:59 +00:00'",
                 plugin.valueLiteral(java.time.OffsetDateTime.parse("2026-10-25T00:15:59Z"), type));
     }
+
+    @Test
+    void lIndiceNasceNelloSchemaDellaTabella() {
+        var hr = new deer.client.db.MetaNode(deer.client.db.MetaKind.TABLE, "ORDERS", null, "HR", null, null, "", false);
+        var index = new deer.client.db.IndexDef("ORDERS_I", false, java.util.List.of("STATUS"));
+        assertEquals("CREATE INDEX \"HR\".\"ORDERS_I\" ON \"HR\".\"ORDERS\" (\"STATUS\");",
+                new OraclePlugin().createIndexSql(hr, index));
+    }
 }

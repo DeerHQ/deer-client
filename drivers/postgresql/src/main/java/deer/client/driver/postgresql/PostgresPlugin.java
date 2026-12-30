@@ -142,6 +142,11 @@ public class PostgresPlugin implements DatabasePlugin {
     }
 
     @Override
+    public boolean describesWithoutRunning() {
+        return true;
+    }
+
+    @Override
     public SqlFlavor flavor() {
         return SqlFlavor.POSTGRESQL;
     }

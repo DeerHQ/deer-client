@@ -107,6 +107,11 @@ public final class SqlServerPlugin implements DatabasePlugin {
     }
 
     @Override
+    public boolean describesWithoutRunning() {
+        return true;
+    }
+
+    @Override
     public SqlFlavor flavor() {
         return SqlFlavor.SQLSERVER;
     }

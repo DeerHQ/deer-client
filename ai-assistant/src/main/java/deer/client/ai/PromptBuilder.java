@@ -102,6 +102,36 @@ public final class PromptBuilder {
         return new AiPrompt(system, user, AiPrompt.DEFAULT_MAX_TOKENS);
     }
 
+    /** Le modifiche al massimo che si chiedono per una query lenta. */
+    public static final int MAX_PROPOSALS = 3;
+
+    /**
+     * Il prompt che chiede di rendere più veloce una query, con ciò che il
+     * database ne sa. La risposta si legge con {@link ReplyParser#proposals}.
+     *
+     * @param plan il piano stimato, un passo per riga; vuoto se non si può leggere
+     * @param tables righe e indici delle tabelle lette; vuoto se non si sanno
+     */
+    public AiPrompt optimize(SchemaContext context, String sql, String plan, String tables) {
+        String system = "You make SQL queries written in the " + context.dialect() + " dialect faster. "
+                + "Answer in " + answerLanguage + ". First say in a few plain sentences why the query is slow, "
+                + "referring to the execution plan if there is one. Then propose at most " + MAX_PROPOSALS
+                + " alternative changes, the most useful first: a rewritten query or a CREATE INDEX statement. "
+                + "Before each one write one sentence with its reason, then exactly one statement inside a "
+                + "```sql code block. A rewritten query must return the same columns and the same rows as the "
+                + "original, duplicates and NULLs included, must be complete, and keeps bind parameters as they are. Do not propose an index that "
+                + "already exists. Use only the tables and columns you are given. If the query is already fine, "
+                + "say so and write no code block. Nothing is executed: the user reviews every change.";
+        StringBuilder user = new StringBuilder(schema(context)).append("\n\nQuery:\n```sql\n")
+                .append(sql == null ? "" : sql.strip()).append("\n```");
+        if (tables != null && !tables.isBlank()) {
+            user.append("\n\nRows and indexes:\n").append(tables.strip());
+        }
+        user.append("\n\nEstimated execution plan:\n")
+                .append(plan == null || plan.isBlank() ? "not available" : plan.strip());
+        return new AiPrompt(system, user.toString(), AiPrompt.DEFAULT_MAX_TOKENS);
+    }
+
     /**
      * Il prompt che chiede di spiegare un oggetto del database dal suo DDL.
      *

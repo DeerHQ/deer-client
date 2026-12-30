@@ -20,7 +20,22 @@ public final class SqlWrites {
     private static final Set<String> EXECUTED_BY_ANALYZE = Set.of("INSERT", "UPDATE", "DELETE", "MERGE", "UPSERT",
             "REPLACE", "CREATE", "DROP", "ALTER", "TRUNCATE", "CALL", "EXECUTE", "REFRESH", "COPY");
 
+    /** Parole riservate che cominciano un'istruzione: in una lettura non possono comparire fuori dagli apici. */
+    private static final Set<String> STARTS_IN_BATCH = Set.of("INSERT", "UPDATE", "DELETE", "MERGE", "TRUNCATE",
+            "CREATE", "ALTER", "DROP", "EXEC", "EXECUTE", "GRANT", "REVOKE", "DENY", "COMMIT", "ROLLBACK", "SAVE",
+            "BEGIN", "DECLARE", "SET", "IF", "WHILE", "GOTO", "WAITFOR", "PRINT", "RAISERROR", "USE", "KILL",
+            "SHUTDOWN", "BACKUP", "RESTORE", "DBCC", "RECONFIGURE", "CHECKPOINT", "BULK", "WRITETEXT", "UPDATETEXT");
+
     private SqlWrites() {}
+
+    /**
+     * Vero se, dove il server esegue un lotto intero, una seconda istruzione segue la prima: lì non serve un punto e
+     * virgola per separarle. Altrove è sempre falso.
+     */
+    public static boolean startsAnother(String statement, SqlFlavor flavor) {
+        return flavor.batches() && SqlClassifier.lexer(flavor).tokenize(statement).stream()
+                .filter(Token::significant).map(SqlWrites::word).anyMatch(STARTS_IN_BATCH::contains);
+    }
 
     /** Come {@link #writes(String, SqlFlavor)}, quando il dialetto non si sa. */
     public static boolean writes(String statement) {
@@ -59,6 +74,32 @@ public final class SqlWrites {
                 } else if (depth == 0 && word(t).equals("INTO")) {
                     return true;
                 }
+            }
+        }
+        return false;
+    }
+
+    /**
+     * Vero se una lettura lascia comunque un segno: blocca righe ({@code FOR UPDATE}, {@code LOCK IN SHARE MODE}, i
+     * suggerimenti come {@code UPDLOCK}) o manda avanti una sequenza. Una funzione che lo fa dentro di sé non si vede.
+     */
+    public static boolean locks(String statement, SqlFlavor flavor) {
+        // Anche tra apici un nome chiama la stessa funzione.
+        List<String> words = SqlClassifier.lexer(flavor).tokenize(statement).stream().filter(Token::significant)
+                .map(t -> t.type() == TokenType.QUOTED_IDENTIFIER
+                        ? t.text().replaceAll("^.|.$", "").toUpperCase(Locale.ROOT) : word(t)).toList();
+        for (int i = 0; i < words.size(); i++) {
+            String next = i + 1 < words.size() ? words.get(i + 1) : "";
+            boolean found = switch (words.get(i)) {
+                case "FOR" -> Set.of("UPDATE", "SHARE", "NO", "KEY").contains(next);
+                case "LOCK" -> next.equals("IN");
+                case "NEXT" -> next.equals("VALUE");
+                case "UPDLOCK", "XLOCK", "TABLOCK", "TABLOCKX", "HOLDLOCK", "NEXTVAL", "SETVAL" -> true;
+                // I blocchi con un nome restano alla connessione anche dopo il rollback.
+                default -> words.get(i).contains("ADVISORY_") || words.get(i).equals("GET_LOCK");
+            };
+            if (found) {
+                return true;
             }
         }
         return false;

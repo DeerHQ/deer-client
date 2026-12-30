@@ -276,7 +276,7 @@ def verify(tree: Path, work: Path) -> None:
     """Ricontrolla le firme scritte con la sola chiave pubblica, come farà il client."""
     public = tree / PUBLIC_KEY
     keyring = work / "public.gpg"
-    run(["gpg", "--batch", "--no-tty", "--homedir", str(work), "--deermor", "--output", str(keyring), str(public)])
+    run(["gpg", "--batch", "--no-tty", "--homedir", str(work), "--dearmor", "--output", str(keyring), str(public)])
     check = ["gpgv", "--keyring", str(keyring)]
     for release in tree.glob("apt/dists/*/Release"):
         run([*check, str(release.with_name("InRelease"))])

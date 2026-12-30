@@ -225,8 +225,8 @@ public final class SqlLexer {
             } else if (Character.isDigit(c) || (c == '.' && Character.isDigit(peek(text, i + 1)))) {
                 i = numberEnd(text, i);
                 type = TokenType.NUMBER;
-            } else if (isIdentifierStart(c)) {
-                while (i < n && isIdentifierPart(text.charAt(i)) && !hashAfterName(text, i)) {
+            } else if (isIdentifierStart(c) || foreignLetter(c)) {
+                while (i < n && (isIdentifierPart(text.charAt(i)) || foreignLetter(text.charAt(i))) && !hashAfterName(text, i)) {
                     i++;
                 }
                 type = SqlKeywords.isKeyword(text.substring(start, i)) ? TokenType.KEYWORD : TokenType.IDENTIFIER;
@@ -395,6 +395,11 @@ public final class SqlLexer {
             i++;
         }
         return true;
+    }
+
+    /** Dove ci sono le stringhe tra dollari ogni carattere non ASCII fa parte di un nome: {@code a€$$} è un nome. */
+    private boolean foreignLetter(char c) {
+        return c > 0x7F && flavor.dollarQuotes();
     }
 
     private static boolean isIdentifierStart(char c) {

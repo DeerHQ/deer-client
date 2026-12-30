@@ -1088,7 +1088,7 @@ queda el texto.
 ### Consejos para una consulta
 
 El consejero lee el plan y dice con palabras sencillas por qué una consulta
-es lenta y qué hacer. Hoy lee los planes de PostgreSQL.
+es lenta y qué hacer. Lee los planes de PostgreSQL y de Oracle.
 
 1. Pon el cursor en la sentencia.
 2. Elige **Editor SQL › Consejos para esta consulta…**, o la misma opción
@@ -1113,6 +1113,11 @@ usaría. Sin `hypopg` la estimación sale de las filas leídas y conservadas.
 Las estimaciones erróneas y las ordenaciones en disco solo se ven
 midiendo: «Medir ejecutando la consulta» la ejecuta de verdad, tras una
 confirmación, y solo vale para las consultas que leen.
+
+En Oracle el consejero solo lee el plan estimado (`EXPLAIN PLAN`): «Medir
+ejecutando la consulta» está desactivado y los índices no se prueban antes de
+crearlos. El número de filas viene de las estadísticas: si una tabla no las
+tiene, recógelas; si no, una lectura completa puede no señalarse.
 
 Una reescritura, por ejemplo `NOT IN` con una subconsulta que se convierte
 en `NOT EXISTS`, aparece como diferencia. «Proponer en el editor» la lleva
@@ -2261,7 +2266,8 @@ En el diálogo avanzado solo se envía lo que ves en la vista previa:
   columnas enmascaradas.
 
 No se envían nunca:
-- comentarios, valores predeterminados y estadísticas de las tablas;
+- comentarios, valores predeterminados y estadísticas de las tablas; solo
+  «Optimizar con IA» envía el número de filas y los índices;
 - las contraseñas de las bases de datos;
 - filas de datos, si no lo pides.
 
@@ -2387,6 +2393,65 @@ estructura de las tablas que la sentencia nombra. Después de «Enviar»,
 sentencia: Tab la acepta, Esc la rechaza. Si en cambio la simulación no
 arranca porque falta configurarla, por ejemplo sin un modelo elegido, en su
 lugar está «Ajustes…».
+
+Para verlas todas juntas abre **Consultas lentas** y pulsa «Analizar todas»: Deer
+Client lee el plan de cada consulta de la lista, sin ejecutarla, como máximo de
+las 100 más costosas. Arriba están los índices propuestos, cada uno una sola vez
+con las consultas a las que ayudaría; debajo, las consultas por tiempo total.
+Aquellas cuyo plan no se puede leer quedan en la lista con el motivo. «Cancelar»
+conserva lo ya leído, «Exportar…» guarda todo en un archivo Markdown. En Oracle
+el plan se pide en el esquema en que se ejecutó la consulta; PostgreSQL no lo
+dice, así que vale el esquema de la conexión.
+
+<a id="ottimizza-con-lai"></a>
+
+### Optimizar con IA
+
+**Editor SQL › Optimizar con IA…** pregunta al asistente por qué una consulta es lenta
+y cómo hacerla más rápida. La opción está también en el menú del botón
+derecho, y el botón en la ventana de los
+[consejos](#consigli-per-una-query) abierta desde el editor.
+
+1. Pon el cursor en la sentencia y elige la opción. En PostgreSQL y Oracle
+   Deer Client lee el plan estimado, sin ejecutar la consulta; en las demás
+   bases de datos la solicitud sale sin plan, y la ventana lo dice.
+2. Revisa el texto: están la consulta, la estructura de las tablas, el plan,
+   los índices y el número de filas de las tablas. No hay filas de datos, pero
+   los valores usados en la consulta, incluidos los parámetros, aparecen en el
+   plan.
+3. Pulsa «Enviar». La respuesta explica el problema y propone como máximo tres
+   cambios: consultas reescritas o índices.
+4. «Verificar y comparar» pide a la base de datos el plan de cada propuesta, sin
+   ejecutarla, y las muestra junto a la consulta original: coste estimado,
+   diferencia y resultado. Las más baratas están arriba; al final están las más
+   costosas, las que devuelven otras columnas y las que la base de datos
+   rechaza.
+5. Elige una fila. «Mostrar en el editor» la presenta como diferencia: Tab la
+   acepta, Esc la rechaza. «Comparar los planes» pone los dos planes uno al
+   lado del otro. «Corregir con IA» devuelve una propuesta rechazada, con su
+   error, una sola vez. «Abrir todas las propuestas», en la ventana de la
+   respuesta, las pone en un editor nuevo, cada una con su motivo.
+
+El coste es una estimación: uno más bajo no garantiza una consulta más rápida.
+El plan no demuestra que el resultado sea el mismo, así que compruébalo antes
+de usar una versión nueva. Un índice no se crea: en PostgreSQL con `hypopg` se
+prueba su efecto, en los demás no. La verificación usa una conexión aparte: no
+toca la transacción abierta y no ve las tablas temporales del editor.
+
+Para tener los tiempos reales pulsa «Probar los tiempos…»: elige las propuestas,
+cuántas rondas hacer y el tiempo máximo de cada consulta. **Aquí las consultas
+se ejecutan**, así que una confirmación dice cuántas son y en qué conexión; en
+UAT y PROD avisa también de la carga. Las versiones se ejecutan una por una, por
+turnos, y cuenta el tiempo mediano. Al lado están las filas, la comparación con
+el resultado original y, en Oracle si puedes leer `V$MYSTAT`, CPU y lecturas. El
+orden de las filas cuenta solo si la consulta original tiene un `ORDER BY`. Una
+propuesta con un resultado distinto se marca como no equivalente. «Cancelar»
+detiene todo y conserva las medidas ya tomadas. Solo se ejecutan lecturas:
+`SELECT … FOR UPDATE` y las consultas que avanzan una secuencia se rechazan, pero
+una función que escribe puede no reconocerse.
+
+Ninguna propuesta se ejecuta sola. Deer AI SQL está entrenado en PostgreSQL,
+SQLite, MySQL y MariaDB: con otros dialectos la ventana te avisa.
 
 <a id="descrivi-con-lai"></a>
 

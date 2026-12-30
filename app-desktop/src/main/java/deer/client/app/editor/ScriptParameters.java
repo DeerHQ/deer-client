@@ -29,6 +29,11 @@ final class ScriptParameters {
             return fields.values().stream().map(Field::name).toList();
         }
 
+        /** Quanti {@code ?} senza nome ci sono: il valore di ognuno dipende dalla posizione. */
+        long positional() {
+            return fields.values().stream().filter(f -> f.placeholder().equals("?")).count();
+        }
+
         Substitution substitute(Map<String, ParamValue> answers) {
             if (known.isEmpty() && (fields.isEmpty() || answers.isEmpty())) {
                 return Substitution.unchanged(text);
