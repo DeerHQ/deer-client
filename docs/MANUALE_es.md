@@ -268,6 +268,13 @@ En todos los entornos, también en DEV, piden confirmación las sentencias que
 pueden borrar: `DROP`, `TRUNCATE`, `ALTER … DROP`, y `DELETE` o `UPDATE` sin
 `WHERE`.
 
+Antes de un `UPDATE`, un `DELETE` o un `MERGE` el editor pregunta al plan de la
+base de datos cuántas filas afectará, sin ejecutar la sentencia. Si son más de
+**Preferencias › Ejecución › Avisar por encima de filas afectadas** (10.000 si
+no lo cambias; 0 desactiva el aviso), pide confirmación con la estimación. La
+estimación la dan PostgreSQL, MySQL, MariaDB y SQL Server; si no llega en 2
+segundos, el editor pide confirmación igualmente.
+
 <a id="sola-lettura"></a>
 
 ### Solo lectura

@@ -260,6 +260,13 @@ Em todo ambiente, inclusive DEV, pedem confirmação as instruções que podem
 apagar: `DROP`, `TRUNCATE`, `ALTER … DROP`, e `DELETE` ou `UPDATE` sem
 `WHERE`.
 
+Antes de um `UPDATE`, um `DELETE` ou um `MERGE` o editor pergunta ao plano do
+banco de dados quantas linhas serão afetadas, sem executar a instrução. Se
+forem mais que **Preferências › Execução › Avisar acima de linhas afetadas**
+(10.000 se você não mudar; 0 desativa o aviso), pede confirmação com a
+estimativa. PostgreSQL, MySQL, MariaDB e SQL Server dão a estimativa; se ela
+não chegar em 2 segundos, o editor pede confirmação mesmo assim.
+
 <a id="sola-lettura"></a>
 
 ### Somente leitura

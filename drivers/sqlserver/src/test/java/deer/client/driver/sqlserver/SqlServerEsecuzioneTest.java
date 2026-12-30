@@ -3,6 +3,9 @@ package deer.client.driver.sqlserver;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import deer.client.driver.sqlserver.SqlServerExecution.PlanRow;
+import java.util.List;
+import java.util.OptionalLong;
 import org.junit.jupiter.api.Test;
 
 /** Il limite di righe di SQL Server: TOP dove si può, OFFSET ... FETCH dopo un ORDER BY. */
@@ -23,5 +26,27 @@ class SqlServerEsecuzioneTest {
         assertEquals("SELECT * FROM t ORDER BY id\nOFFSET 0 ROWS FETCH NEXT 10 ROWS ONLY",
                 plugin.limitQuery("SELECT * FROM t ORDER BY id", 10));
         assertTrue(plugin.transactionalDdl());
+    }
+
+    @Test
+    void leRigheToccateSonoQuelleDelPrimoOperatoreCheScrive() {
+        // Un DELETE con una cascata: conta la tabella dell'istruzione, non l'altra.
+        List<PlanRow> plan = List.of(
+                new PlanRow(null, "DELETE", 1800.0),
+                new PlanRow("Clustered Index Delete", "PLAN_ROW", 1799.6),
+                new PlanRow("Clustered Index Scan", "PLAN_ROW", 2000.0),
+                new PlanRow("Clustered Index Delete", "PLAN_ROW", 5400.0));
+        assertEquals(OptionalLong.of(1800), SqlServerExecution.affectedRows(plan));
+        assertEquals(OptionalLong.of(12), SqlServerExecution.affectedRows(List.of(
+                new PlanRow(null, "UPDATE", 12.0), new PlanRow("Table Update", "PLAN_ROW", 12.0))));
+    }
+
+    @Test
+    void senzaOperatoreCheScriveValeLaRigaDellIstruzioneOppureNiente() {
+        assertEquals(OptionalLong.of(40), SqlServerExecution.affectedRows(List.of(
+                new PlanRow(null, "MERGE", 40.2), new PlanRow("Index Seek", "PLAN_ROW", 40.0))));
+        assertEquals(OptionalLong.empty(), SqlServerExecution.affectedRows(List.of(
+                new PlanRow(null, "SELECT", 10.0), new PlanRow("Index Seek", "PLAN_ROW", 10.0))));
+        assertEquals(OptionalLong.empty(), SqlServerExecution.affectedRows(List.of()));
     }
 }

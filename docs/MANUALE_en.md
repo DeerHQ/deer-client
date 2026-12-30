@@ -255,6 +255,13 @@ In every environment, DEV included, statements that can delete ask for
 confirmation: `DROP`, `TRUNCATE`, `ALTER … DROP`, and `DELETE` or `UPDATE`
 without `WHERE`.
 
+Before an `UPDATE`, `DELETE` or `MERGE` the editor asks the database plan how
+many rows it will affect, without running the statement. If there are more
+than **Preferences › Execution › Warn above affected rows** (10,000 unless you
+change it; 0 turns the warning off), it asks for confirmation and shows the
+estimate. PostgreSQL, MySQL, MariaDB and SQL Server give the estimate; if it
+does not arrive within 2 seconds, the editor asks anyway.
+
 <a id="sola-lettura"></a>
 
 ### Read-only
