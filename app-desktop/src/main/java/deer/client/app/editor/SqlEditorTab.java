@@ -967,6 +967,8 @@ public final class SqlEditorTab extends Tab implements UnsavedTabs.Item, deer.cl
                 item("editor.explain", "Shortcut+E", () -> explain(false)),
                 item("editor.explainAnalyze", "Shortcut+Shift+E", () -> explain(true)),
                 item("editor.advise", null, this::advise),
+                deer.client.app.tools.AdminGuard.block(item("editor.optimizeAi", null, this::optimizeWithAi),
+                        deer.client.app.tools.AdminGuard.aiForbidden()),
                 new SeparatorMenuItem(),
                 item("sqleditor.undo", "Shortcut+Z", this::undo),
                 item("sqleditor.redo", "Shortcut+Shift+Z", this::redo),
@@ -3542,16 +3544,40 @@ public final class SqlEditorTab extends Tab implements UnsavedTabs.Item, deer.cl
             return Optional.empty();
         }
         SqlStatement statement = statements.get().getFirst();
-        ConnectionProfile profile = p.get();
-        advisor = deer.client.app.admin.QueryAdvisorPane.show(app, profile, plugin.get(), prepared.get(),
-                statement.text(), sql -> {
-                    if (onOpenSql != null) {
-                        onOpenSql.accept(profile, sql);
-                    } else {
-                        insert("\n" + sql);
-                    }
-                }, rewrite -> proposeRewrite(statement, rewrite));
+        advisor = deer.client.app.admin.QueryAdvisorPane.show(app, p.get(), plugin.get(), prepared.get(),
+                statement.text(), this::openSql, rewrite -> proposeRewrite(statement, rewrite));
+        advisor.offerAi(() -> ai.optimize(statement, prepared.get()));
         return Optional.of(advisor);
+    }
+
+    /** Apre un testo in un editor nuovo sulla stessa connessione, senza eseguirlo. */
+    public void openSql(String sql) {
+        Optional<ConnectionProfile> profile = profile();
+        if (onOpenSql != null && profile.isPresent()) {
+            onOpenSql.accept(profile.get(), sql);
+        } else {
+            insert("\n" + sql);
+        }
+    }
+
+    /**
+     * «Ottimizza con l'AI» per l'istruzione corrente: apre la richiesta con il
+     * piano, senza mandarla e senza eseguire la query.
+     *
+     * @return finisce con la finestra aperta; vuoto se non c'è un'istruzione o una connessione
+     */
+    public Optional<java.util.concurrent.CompletableFuture<deer.client.app.ai.AiRequestDialog>> optimizeWithAi() {
+        Optional<List<SqlStatement>> statements = current();
+        if (statements.isEmpty() || statements.get().isEmpty()) {
+            return Optional.empty();
+        }
+        if (profile().isEmpty() || plugin().isEmpty()) {
+            log("✗ " + I18n.t("ai.optimize.title") + ": " + I18n.t("editor.noConnection"));
+            bottom.getSelectionModel().select(outputTab);
+            return Optional.empty();
+        }
+        SqlStatement statement = statements.get().getFirst();
+        return currentPrepared().map(prepared -> ai.optimize(statement, prepared));
     }
 
     /**

@@ -308,8 +308,41 @@ final class AiSmoke {
                         editor.ai().suggestion().get().accept();
                         check(editor.code().getText().contains("SELECT id, nome FROM clienti"),
                                 "correzione non applicata: " + editor.code().getText());
-                        guard(this::describe);
+                        guard(this::optimize);
                     });
+                });
+            });
+        });
+    }
+
+    private void optimize() {
+        String sql = "SELECT nome, id FROM clienti";
+        editor.code().replaceText(sql);
+        editor.code().moveTo(3);
+        CompletableFuture<AiRequestDialog> opened = editor.optimizeWithAi().orElseThrow();
+        waitFor("finestra «Ottimizza con l'AI»", opened::isDone, 15, () -> {
+            AiRequestDialog d = opened.join();
+            check(d.previewText().contains(sql) && d.previewText().contains("TABLE")
+                    && d.previewText().contains("not available") && !d.previewText().contains("Grace"),
+                    "l'anteprima di «Ottimizza» non ha query e struttura, o ha righe: " + d.previewText());
+            int before = fake.requests().size();
+            check(!d.busy(), "«Ottimizza» è partita da sola");
+            d.send();
+            waitFor("risposta di «Ottimizza»", () -> !d.busy() && fake.requests().size() > before
+                    && !d.reply().isBlank(), 20, () -> {
+                d.runAction(1);
+                String all = window.currentEditor().map(t -> t.code().getText()).orElse("");
+                check(all.contains(FakeAiProvider.SQL + ";") && all.contains("-- Ecco la query:"),
+                        "le proposte non si aprono in un editor col motivo: " + all);
+                d.runAction(0);
+                waitFor("diff di «Ottimizza»", () -> editor.ai().suggestion().map(AiSuggestion::isReady)
+                        .orElse(false), 10, () -> {
+                    check(editor.code().getText().equals(sql), "la proposta è entrata senza essere accettata");
+                    check(window.currentEditor().orElse(null) == editor, "la differenza è in un editor che non si vede");
+                    editor.ai().suggestion().get().accept();
+                    check(editor.code().getText().equals(FakeAiProvider.SQL),
+                            "proposta non applicata: " + editor.code().getText());
+                    guard(this::describe);
                 });
             });
         });

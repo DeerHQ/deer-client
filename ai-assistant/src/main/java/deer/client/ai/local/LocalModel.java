@@ -52,6 +52,14 @@ public record LocalModel(String id, long size, String sha256, List<Part> parts, 
                             "41de0cb3290e2e6716ce7bb33c84971f4c8d740bc1ceb8f4f4eb1194a7a602c0")),
             "Apache-2.0", URI.create("https://github.com/DeerHQ/deer-ai-models"));
 
+    /** I dialetti degli esempi con cui è stato addestrato il modello, col nome che hanno nei prompt. */
+    private static final java.util.Set<String> DIALECTS = java.util.Set.of("PostgreSQL", "SQLite", "MySQL", "MariaDB");
+
+    /** Vero se il modello è stato addestrato su questo dialetto. */
+    public boolean knows(String dialect) {
+        return DIALECTS.contains(dialect);
+    }
+
     /** Il nome del file sul disco. */
     public String fileName() {
         return id + ".gguf";

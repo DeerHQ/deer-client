@@ -54,6 +54,7 @@ public final class QueryAdvisorPane extends VBox {
     private final VBox cards = new VBox(10);
     private final Label status = new Label();
     private final Label help = new Label();
+    private final HBox top = new HBox(8);
     private final Button measure = new Button(I18n.t("advisor.measure"));
     private final List<Rewrite> rewrites;
     private final List<String> shown = new ArrayList<>();
@@ -102,7 +103,7 @@ public final class QueryAdvisorPane extends VBox {
                 openInEditor.accept(script);
             }
         });
-        HBox top = new HBox(8, analyze, measure, openAll);
+        top.getChildren().addAll(analyze, measure, openAll);
         if (plugin.admin().slowQueries().isPresent()) {
             Button slow = new Button(I18n.t("admin.slow.title"));
             slow.setOnAction(e -> AdminWindow.show(app, profile, AdminWindow.Section.SLOW_QUERIES, openInEditor,
@@ -138,6 +139,15 @@ public final class QueryAdvisorPane extends VBox {
                 proposeInEditor);
         pane.stage = AdminWindows.open(I18n.t("advisor.title"), pane, 860, 640);
         return pane;
+    }
+
+    /** Aggiunge «Ottimizza con l'AI», che passa la query all'assistente. */
+    public void offerAi(Runnable optimize) {
+        if (!deer.client.app.tools.AdminGuard.aiForbidden()) {
+            Button ai = new Button(I18n.t("ai.optimize.title"));
+            ai.setOnAction(e -> optimize.run());
+            top.getChildren().add(ai);
+        }
     }
 
     /** La finestra, se il consigliere è stato aperto con {@link #show}. */

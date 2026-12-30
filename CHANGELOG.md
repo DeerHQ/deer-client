@@ -10,6 +10,9 @@ le versioni seguono il versionamento semantico.
 - **Oracle.** «Consigli per questa query» legge anche i piani di Oracle: dice quale tabella grande viene letta
   per intero, quale join ripassa le stesse righe e quale indice aiuterebbe, senza eseguire la query. Si apre
   anche da «Query lente».
+- **Ottimizza con l'AI.** L'assistente spiega perché una query è lenta e propone versioni più veloci o indici,
+  partendo dal piano, dagli indici e dal numero di righe delle tabelle (piano su PostgreSQL e Oracle). Prima
+  di inviare si vede il testo esatto, e nessuna proposta si esegue da sola.
 
 ## [0.1.2] - 2026-12-29
 

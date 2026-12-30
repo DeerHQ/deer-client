@@ -2367,6 +2367,7 @@ Dans la fenêtre avancée, seul le contenu de l’aperçu est envoyé :
 
 Ne sont jamais envoyés :
 - les commentaires, les valeurs par défaut et les statistiques des tables ;
+  seul « Optimiser avec l'IA » envoie le nombre de lignes et les index ;
 - les mots de passe des bases de données ;
 - des lignes de données, sauf si vous le demandez.
 
@@ -2501,6 +2502,33 @@ d'erreur et la structure des tables que l'instruction nomme. Après « Envoyer
 sur l'instruction : Tab l'accepte, Échap la rejette. Si en revanche la
 simulation ne démarre pas faute de réglages, par exemple sans modèle choisi,
 « Paramètres… » prend sa place.
+
+<a id="ottimizza-con-lai"></a>
+
+### Optimiser avec l'IA
+
+**Éditeur SQL › Optimiser avec l'IA…** demande à l'assistant pourquoi une requête est
+lente et comment la rendre plus rapide. L'entrée figure aussi dans le menu du
+clic droit, et le bouton dans la fenêtre des
+[conseils](#consigli-per-una-query) ouverte depuis l'éditeur.
+
+1. Placez le curseur sur l'instruction et choisissez l'entrée. Avec PostgreSQL
+   et Oracle, Deer Client lit le plan estimé sans exécuter la requête ; avec
+   les autres bases de données, la demande part sans plan et la fenêtre le dit.
+2. Vérifiez le texte : il contient la requête, la structure des tables, le
+   plan, les index et le nombre de lignes des tables. Il n'y a aucune ligne de
+   données, mais les valeurs utilisées dans la requête, paramètres compris,
+   figurent dans le plan.
+3. Cliquez sur « Envoyer ». La réponse explique le problème et propose au plus
+   trois modifications : requêtes réécrites ou index.
+4. « Afficher dans l'éditeur » présente la première requête réécrite comme une
+   différence : Tab l'accepte, Échap la rejette. « Ouvrir toutes les
+   propositions » les place dans un nouvel éditeur, chacune avec sa raison.
+
+Aucune proposition ne s'exécute d'elle-même. L'assistant peut se tromper :
+avant d'utiliser une requête réécrite, vérifiez qu'elle donne le même
+résultat. Deer AI SQL est entraîné sur PostgreSQL, SQLite, MySQL et MariaDB :
+avec les autres dialectes, la fenêtre vous avertit.
 
 <a id="descrivi-con-lai"></a>
 

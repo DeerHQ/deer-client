@@ -2266,7 +2266,8 @@ En el diálogo avanzado solo se envía lo que ves en la vista previa:
   columnas enmascaradas.
 
 No se envían nunca:
-- comentarios, valores predeterminados y estadísticas de las tablas;
+- comentarios, valores predeterminados y estadísticas de las tablas; solo
+  «Optimizar con IA» envía el número de filas y los índices;
 - las contraseñas de las bases de datos;
 - filas de datos, si no lo pides.
 
@@ -2392,6 +2393,33 @@ estructura de las tablas que la sentencia nombra. Después de «Enviar»,
 sentencia: Tab la acepta, Esc la rechaza. Si en cambio la simulación no
 arranca porque falta configurarla, por ejemplo sin un modelo elegido, en su
 lugar está «Ajustes…».
+
+<a id="ottimizza-con-lai"></a>
+
+### Optimizar con IA
+
+**Editor SQL › Optimizar con IA…** pregunta al asistente por qué una consulta es lenta
+y cómo hacerla más rápida. La opción está también en el menú del botón
+derecho, y el botón en la ventana de los
+[consejos](#consigli-per-una-query) abierta desde el editor.
+
+1. Pon el cursor en la sentencia y elige la opción. En PostgreSQL y Oracle
+   Deer Client lee el plan estimado, sin ejecutar la consulta; en las demás
+   bases de datos la solicitud sale sin plan, y la ventana lo dice.
+2. Revisa el texto: están la consulta, la estructura de las tablas, el plan,
+   los índices y el número de filas de las tablas. No hay filas de datos, pero
+   los valores usados en la consulta, incluidos los parámetros, aparecen en el
+   plan.
+3. Pulsa «Enviar». La respuesta explica el problema y propone como máximo tres
+   cambios: consultas reescritas o índices.
+4. «Mostrar en el editor» presenta la primera consulta reescrita como
+   diferencia: Tab la acepta, Esc la rechaza. «Abrir todas las propuestas» las
+   pone en un editor nuevo, cada una con su motivo.
+
+Ninguna propuesta se ejecuta sola. El asistente puede equivocarse: antes de
+usar una consulta reescrita comprueba que dé el mismo resultado. Deer AI SQL
+está entrenado en PostgreSQL, SQLite, MySQL y MariaDB: con otros dialectos la
+ventana te avisa.
 
 <a id="descrivi-con-lai"></a>
 

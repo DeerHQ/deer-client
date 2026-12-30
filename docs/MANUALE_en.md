@@ -2167,7 +2167,8 @@ In the advanced dialog, only what you see in the preview is sent:
   columns.
 
 These are never sent:
-- comments, default values and statistics of the tables;
+- comments, default values and statistics of the tables; only «Optimize with
+  AI» sends row counts and indexes;
 - database passwords;
 - rows of data, unless you ask.
 
@@ -2289,6 +2290,32 @@ tables the statement names. After «Send», «Show in editor» presents the fix
 as a difference on the statement: Tab accepts it, Esc rejects it. If instead
 the simulation cannot start until it is set up, for example with no model
 chosen, «Settings…» takes its place.
+
+<a id="ottimizza-con-lai"></a>
+
+### Optimize with AI
+
+**SQL Editor › Optimize with AI…** asks the assistant why a query is slow and
+how to make it faster. The item is also in the right-click menu, and the
+button is in the [advice](#consigli-per-una-query) window opened from the
+editor.
+
+1. Put the cursor on the statement and choose the item. On PostgreSQL and
+   Oracle Deer Client reads the estimated plan without running the query; on
+   the other databases the request goes without a plan, and the window says so.
+2. Check the text: it has the query, the structure of the tables, the plan,
+   the indexes and the row counts of the tables. There are no rows of data,
+   but the values used in the query, parameters included, appear in the plan.
+3. Press «Send». The answer explains the problem and proposes at most three
+   changes: rewritten queries or indexes.
+4. «Show in editor» presents the first rewritten query as a difference: Tab
+   accepts it, Esc rejects it. «Open all proposals» puts them in a new editor,
+   each with its reason.
+
+No proposal ever runs by itself. The assistant can be wrong: before using a
+rewritten query, check that it gives the same result. Deer AI SQL is trained
+on PostgreSQL, SQLite, MySQL and MariaDB: on other dialects the window warns
+you.
 
 <a id="descrivi-con-lai"></a>
 

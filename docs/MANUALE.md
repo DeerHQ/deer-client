@@ -2026,7 +2026,8 @@ Nella finestra avanzata parte solo ciò che vedi nell'anteprima:
   mascherate.
 
 Non partono mai:
-- commenti, valori predefiniti e statistiche delle tabelle;
+- commenti, valori predefiniti e statistiche delle tabelle; solo «Ottimizza
+  con l'AI» manda il numero di righe e gli indici;
 - le password dei database;
 - righe di dati, se non lo chiedi.
 
@@ -2139,6 +2140,31 @@ nell'editor» presenta la correzione come differenza sull'istruzione: Tab la
 accetta, Esc la rifiuta. Se invece la simulazione non parte perché è da
 impostare, per esempio senza un modello scelto, al suo posto c'è
 «Impostazioni…».
+
+### Ottimizza con l'AI
+
+**Editor SQL › Ottimizza con l'AI…** chiede all'assistente perché una query è
+lenta e come renderla più veloce. La voce c'è anche nel menu del tasto
+destro, e il pulsante nella finestra dei
+[consigli](#consigli-per-una-query) aperta dall'editor.
+
+1. Metti il cursore sull'istruzione e scegli la voce. Su PostgreSQL e Oracle
+   Deer Client legge il piano stimato, senza eseguire la query; sugli altri
+   database la richiesta parte senza piano, e la finestra lo dice.
+2. Controlla il testo: ci sono la query, la struttura delle tabelle, il
+   piano, gli indici e il numero di righe delle tabelle. Non ci sono righe di
+   dati, ma i valori usati nella query, parametri compresi, compaiono nel
+   piano.
+3. Premi «Invia». La risposta spiega il problema e propone al massimo tre
+   modifiche: query riscritte o indici.
+4. «Mostra nell'editor» presenta la prima query riscritta come differenza:
+   Tab la accetta, Esc la rifiuta. «Apri tutte le proposte» le mette in un
+   editor nuovo, ognuna col suo motivo.
+
+Nessuna proposta si esegue da sola. L'assistente può sbagliare: prima di usare
+una query riscritta controlla che dia lo stesso risultato. Deer AI SQL è
+addestrato su PostgreSQL, SQLite, MySQL e MariaDB: sugli altri dialetti la
+finestra ti avvisa.
 
 ### Descrivi con l'AI
 

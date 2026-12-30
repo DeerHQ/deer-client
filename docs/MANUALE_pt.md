@@ -2210,7 +2210,8 @@ Na janela avançada, só é enviado o que você vê na pré-visualização:
   mascaradas.
 
 Nunca são enviados:
-- comentários, valores padrão e estatísticas das tabelas;
+- comentários, valores padrão e estatísticas das tabelas; só «Otimizar com
+  IA» envia o número de linhas e os índices;
 - as senhas dos bancos de dados;
 - linhas de dados, se você não pedir.
 
@@ -2333,6 +2334,31 @@ das tabelas que a instrução menciona. Depois de «Enviar», «Mostrar no edito
 apresenta a correção como diferença sobre a instrução: Tab a aceita, Esc a
 recusa. Se em vez disso a simulação não começa porque falta configurá-la, por
 exemplo sem um modelo escolhido, no lugar aparece «Configurações…».
+
+<a id="ottimizza-con-lai"></a>
+
+### Otimizar com IA
+
+**Editor SQL › Otimizar com IA…** pergunta ao assistente por que uma consulta é lenta e
+como torná-la mais rápida. O item também está no menu do botão direito, e o
+botão na janela dos [conselhos](#consigli-per-una-query) aberta pelo editor.
+
+1. Coloque o cursor na instrução e escolha o item. No PostgreSQL e no Oracle o
+   Deer Client lê o plano estimado, sem executar a consulta; nos outros bancos
+   de dados a solicitação segue sem plano, e a janela avisa.
+2. Confira o texto: ele tem a consulta, a estrutura das tabelas, o plano, os
+   índices e o número de linhas das tabelas. Não há linhas de dados, mas os
+   valores usados na consulta, inclusive os parâmetros, aparecem no plano.
+3. Clique em «Enviar». A resposta explica o problema e propõe no máximo três
+   mudanças: consultas reescritas ou índices.
+4. «Mostrar no editor» apresenta a primeira consulta reescrita como diferença:
+   Tab a aceita, Esc a recusa. «Abrir todas as propostas» as coloca em um
+   editor novo, cada uma com o seu motivo.
+
+Nenhuma proposta é executada sozinha. O assistente pode errar: antes de usar
+uma consulta reescrita, confira se ela dá o mesmo resultado. O Deer AI SQL foi
+treinado em PostgreSQL, SQLite, MySQL e MariaDB: em outros dialetos a janela
+avisa.
 
 <a id="descrivi-con-lai"></a>
 

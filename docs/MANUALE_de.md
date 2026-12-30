@@ -2379,7 +2379,8 @@ Im erweiterten Dialog wird nur gesendet, was Sie in der Vorschau sehen:
   maskierten Spalten.
 
 Nie gesendet werden:
-- Kommentare, Standardwerte und Statistiken der Tabellen;
+- Kommentare, Standardwerte und Statistiken der Tabellen; nur „Mit KI
+  optimieren“ sendet Zeilenzahlen und Indizes;
 - die Passwörter der Datenbanken;
 - Datenzeilen, sofern Sie es nicht verlangen.
 
@@ -2512,6 +2513,33 @@ Fehlermeldung und die Struktur der Tabellen, die die Anweisung nennt. Nach
 Anweisung dar: Tab nimmt sie an, Esc lehnt sie ab. Kann die Simulation
 dagegen erst nach dem Einrichten starten, etwa ohne gewähltes Modell, steht
 dort stattdessen „Einstellungen…“.
+
+<a id="ottimizza-con-lai"></a>
+
+### Mit KI optimieren
+
+**SQL-Editor › Mit KI optimieren…** fragt den Assistenten, warum eine Abfrage langsam
+ist und wie sie schneller wird. Der Eintrag steht auch im Kontextmenü, die
+Schaltfläche im Fenster der [Ratschläge](#consigli-per-una-query), wenn es aus
+dem Editor geöffnet wurde.
+
+1. Setzen Sie den Cursor auf die Anweisung und wählen Sie den Eintrag. Bei
+   PostgreSQL und Oracle liest Deer Client den geschätzten Plan, ohne die
+   Abfrage auszuführen; bei den anderen Datenbanken geht die Anfrage ohne Plan
+   hinaus, und das Fenster sagt es.
+2. Prüfen Sie den Text: Er enthält die Abfrage, die Struktur der Tabellen, den
+   Plan, die Indizes und die Zeilenzahlen der Tabellen. Datenzeilen sind nicht
+   dabei, aber die Werte der Abfrage samt Parametern stehen im Plan.
+3. Klicken Sie auf „Senden“. Die Antwort erklärt das Problem und schlägt
+   höchstens drei Änderungen vor: umgeschriebene Abfragen oder Indizes.
+4. „Im Editor anzeigen“ stellt die erste umgeschriebene Abfrage als Unterschied
+   dar: Tab nimmt sie an, Esc lehnt sie ab. „Alle Vorschläge öffnen“ legt sie
+   in einen neuen Editor, jeden mit seiner Begründung.
+
+Kein Vorschlag wird von selbst ausgeführt. Der Assistent kann sich irren:
+Prüfen Sie vor dem Verwenden einer umgeschriebenen Abfrage, ob sie dasselbe
+Ergebnis liefert. Deer AI SQL ist auf PostgreSQL, SQLite, MySQL und MariaDB
+trainiert: Bei anderen Dialekten warnt das Fenster.
 
 <a id="descrivi-con-lai"></a>
 
