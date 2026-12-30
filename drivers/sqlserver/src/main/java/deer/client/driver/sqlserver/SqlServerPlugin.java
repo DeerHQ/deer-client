@@ -361,6 +361,12 @@ public final class SqlServerPlugin implements DatabasePlugin {
         return deer.client.db.ServerMessage.fromWarnings(statement.getWarnings());
     }
 
+    /** Le righe stimate dell'operatore che scrive, dal piano di {@code SET SHOWPLAN_ALL}. */
+    @Override
+    public java.util.OptionalLong estimateAffectedRows(Connection connection, String sql) throws SQLException {
+        return SqlServerExecution.affectedRows(connection, sql);
+    }
+
     /** Le righe dell'heap o dell'indice cluster in {@code sys.partitions}. */
     @Override
     public java.util.OptionalLong estimateTableRows(Connection connection, MetaNode table) throws SQLException {

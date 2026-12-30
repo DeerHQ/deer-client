@@ -7,6 +7,9 @@ le versioni seguono il versionamento semantico.
 
 ### Aggiunto
 
+- **SQL Server.** Prima di un `UPDATE`, un `DELETE` o un `MERGE` l'editor legge dal piano stimato quante
+  righe toccherà e, oltre la soglia di Preferenze › Esecuzione, chiede conferma, come già su PostgreSQL,
+  MySQL e MariaDB.
 - **Oracle.** «Consigli per questa query» legge anche i piani di Oracle: dice quale tabella grande viene letta
   per intero, quale join ripassa le stesse righe e quale indice aiuterebbe, senza eseguire la query. Si apre
   anche da «Query lente».

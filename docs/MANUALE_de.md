@@ -276,6 +276,14 @@ In jeder Umgebung, auch in DEV, verlangen Anweisungen, die löschen können,
 eine Bestätigung: `DROP`, `TRUNCATE`, `ALTER … DROP` sowie `DELETE` oder
 `UPDATE` ohne `WHERE`.
 
+Vor einem `UPDATE`, `DELETE` oder `MERGE` fragt der Editor den Plan der
+Datenbank, wie viele Zeilen betroffen sind, ohne die Anweisung auszuführen.
+Sind es mehr als **Einstellungen › Ausführung › Warnen ab betroffenen Zeilen**
+(10.000, wenn du es nicht änderst; 0 schaltet die Warnung aus), verlangt er
+eine Bestätigung und zeigt die Schätzung. PostgreSQL, MySQL, MariaDB und SQL
+Server liefern die Schätzung; kommt sie nicht innerhalb von 2 Sekunden, fragt
+der Editor trotzdem.
+
 <a id="sola-lettura"></a>
 
 ### Schreibschutz

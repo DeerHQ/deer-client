@@ -275,6 +275,14 @@ Dans tous les environnements, même DEV, les instructions qui peuvent
 supprimer demandent une confirmation : `DROP`, `TRUNCATE`, `ALTER … DROP`,
 et `DELETE` ou `UPDATE` sans `WHERE`.
 
+Avant un `UPDATE`, un `DELETE` ou un `MERGE`, l'éditeur demande au plan de la
+base de données combien de lignes seront touchées, sans exécuter l'instruction.
+Au-delà de **Préférences › Exécution › Avertir au-dessus de ce nombre de lignes
+affectées** (10 000 par défaut ; 0 désactive l'avertissement), il demande une
+confirmation et affiche l'estimation. PostgreSQL, MySQL, MariaDB et SQL Server
+fournissent l'estimation ; si elle n'arrive pas en 2 secondes, l'éditeur
+demande quand même.
+
 <a id="sola-lettura"></a>
 
 ### Lecture seule

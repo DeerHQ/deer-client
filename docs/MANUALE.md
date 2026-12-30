@@ -226,6 +226,13 @@ In ogni ambiente, anche DEV, chiedono conferma le istruzioni che possono
 cancellare: `DROP`, `TRUNCATE`, `ALTER … DROP`, e `DELETE` o `UPDATE` senza
 `WHERE`.
 
+Prima di un `UPDATE`, un `DELETE` o un `MERGE` l'editor chiede al piano del
+database quante righe toccherà, senza eseguire l'istruzione. Se sono più di
+**Preferenze › Esecuzione › Avvisa oltre righe toccate** (10.000 se non la
+cambi; 0 spegne l'avviso), chiede conferma con il numero stimato. La stima la
+danno PostgreSQL, MySQL, MariaDB e SQL Server; se non arriva entro 2 secondi,
+l'editor chiede conferma lo stesso.
+
 ### Sola lettura
 
 Spunta «Sola lettura» nella scheda «Principale». Il client rifiuta ogni
