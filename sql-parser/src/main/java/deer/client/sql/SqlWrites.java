@@ -64,6 +64,28 @@ public final class SqlWrites {
         return false;
     }
 
+    /**
+     * Vero se una lettura lascia comunque un segno: blocca righe ({@code FOR UPDATE}, {@code LOCK IN SHARE MODE}, i
+     * suggerimenti come {@code UPDLOCK}) o manda avanti una sequenza. Una funzione che lo fa dentro di sé non si vede.
+     */
+    public static boolean locks(String statement, SqlFlavor flavor) {
+        List<String> words = SqlClassifier.lexer(flavor).tokenize(statement).stream().filter(Token::significant)
+                .map(SqlWrites::word).toList();
+        for (int i = 0; i < words.size(); i++) {
+            String next = i + 1 < words.size() ? words.get(i + 1) : "";
+            boolean found = switch (words.get(i)) {
+                case "FOR" -> Set.of("UPDATE", "SHARE", "NO", "KEY").contains(next);
+                case "LOCK" -> next.equals("IN");
+                case "UPDLOCK", "XLOCK", "TABLOCK", "TABLOCKX", "HOLDLOCK", "NEXTVAL", "SETVAL" -> true;
+                default -> false;
+            };
+            if (found) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     private static String word(Token t) {
         return t.type() == TokenType.KEYWORD || t.type() == TokenType.IDENTIFIER
                 ? t.text().toUpperCase(Locale.ROOT) : "";

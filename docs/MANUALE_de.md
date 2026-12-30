@@ -2550,6 +2550,19 @@ PostgreSQL mit `hypopg` wird seine Wirkung ausprobiert, sonst nicht. Die Prüfun
 nutzt eine eigene Verbindung: Sie berührt die offene Transaktion nicht und sieht
 die temporären Tabellen des Editors nicht.
 
+Für echte Zeiten klicken Sie auf „Zeiten messen…“: Wählen Sie die Vorschläge,
+die Zahl der Durchläufe und das Zeitlimit pro Abfrage. **Hier werden die
+Abfragen ausgeführt**; deshalb nennt eine Rückfrage ihre Zahl und die
+Verbindung, und bei UAT und PROD warnt sie auch vor der Last. Die Versionen
+laufen einzeln und abwechselnd, es zählt die Medianzeit. Daneben stehen die
+Zeilen, der Vergleich mit dem ursprünglichen Ergebnis und, bei Oracle mit dem
+Recht auf `V$MYSTAT`, CPU und Lesevorgänge. Die Reihenfolge der Zeilen zählt nur,
+wenn die ursprüngliche Abfrage ein `ORDER BY` hat. Ein Vorschlag mit anderem
+Ergebnis wird als nicht gleichwertig markiert. „Abbrechen“ hält alles an und
+behält die bisherigen Messungen. Es laufen nur Lesezugriffe: `SELECT … FOR
+UPDATE` und Abfragen, die eine Sequenz weiterzählen, werden abgelehnt, aber eine
+schreibende Funktion wird vielleicht nicht erkannt.
+
 Kein Vorschlag wird von selbst ausgeführt. Deer AI SQL ist auf PostgreSQL,
 SQLite, MySQL und MariaDB trainiert: Bei anderen Dialekten warnt das Fenster.
 

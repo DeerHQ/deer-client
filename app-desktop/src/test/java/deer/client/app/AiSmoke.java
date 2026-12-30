@@ -20,6 +20,7 @@ import deer.client.app.ai.AiPromptsPage;
 import deer.client.app.ai.AiRequestDialog;
 import deer.client.app.ai.AiSettings;
 import deer.client.app.ai.AiSuggestion;
+import deer.client.app.ai.QueryTrialWindow;
 import deer.client.app.ai.QueryVariants;
 import deer.client.app.ai.QueryVariantsWindow;
 import deer.client.app.ai.mcp.McpPreferencesPage;
@@ -350,6 +351,21 @@ final class AiSmoke {
                 QueryVariants.Verdict.DIFFERENT_COLUMNS, QueryVariants.Verdict.REJECTED)),
                 "esiti delle proposte: " + w.shown());
         UiSmoke.snapshot(w.stage(), dir.resolve("ai2-proposte.png").toString());
+        QueryTrialWindow t = w.openTrial();
+        check(t.measures().size() == 3 && t.measures().stream().allMatch(java.util.Optional::isEmpty),
+                "la prova dei tempi è partita da sola: " + t.measures());
+        check(t.question().contains("6") && t.question().contains(profile.name()), "conferma: " + t.question());
+        t.run();
+        waitFor("tempi delle proposte", () -> !t.running(), 30, () -> {
+            check(t.measures().get(1).orElseThrow().times().size() == 3 && t.measures().get(2).isEmpty(),
+                    "tempi: " + t.measures());
+            UiSmoke.snapshot(t.stage(), dir.resolve("ai2-tempi.png").toString());
+            t.stage().close();
+            guard(() -> showVariant(w, sql));
+        });
+    }
+
+    private void showVariant(QueryVariantsWindow w, String sql) {
         w.showInEditor(0);
         waitFor("diff di «Ottimizza»", () -> editor.ai().suggestion().map(AiSuggestion::isReady).orElse(false), 10,
                 () -> {

@@ -2325,6 +2325,18 @@ new version. An index is not created: on PostgreSQL with `hypopg` its effect
 is tried, elsewhere it is not. The check uses a separate connection: it does
 not touch the open transaction and does not see the editor's temporary tables.
 
+For real timings press «Time them…»: choose the proposals, how many rounds to
+run and the time limit of each query. **Here the queries do run**, so a
+confirmation says how many there are and on which connection; on UAT and PROD it
+also warns about the load. The versions run one at a time, in turn, and the
+median time counts. Beside it are the rows, the comparison with the original
+result and, on Oracle if you may read `V$MYSTAT`, CPU and reads. The order of
+the rows matters only if the original query has an `ORDER BY`. A proposal with a
+different result is marked as not equivalent. «Cancel» stops everything and
+keeps the measurements already taken. Only reads run: `SELECT … FOR UPDATE` and
+queries that advance a sequence are refused, but a function that writes may not
+be recognised.
+
 No proposal ever runs by itself. Deer AI SQL is trained on PostgreSQL, SQLite,
 MySQL and MariaDB: on other dialects the window warns you.
 

@@ -203,4 +203,27 @@ class OracleConsigliereIntegrationTest {
             }
         }
     }
+
+    @Test
+    void iTempiDelleVersioniSiMisuranoEseguendole() throws Exception {
+        try (DatabaseSession s = prepared()) {
+            try {
+                var all = new deer.client.engine.QueryTrial(List.of("SELECT id, nota FROM dc_mov WHERE cliente_id = 42",
+                        "SELECT m.id, m.nota FROM dc_mov m WHERE m.cliente_id = 42 ORDER BY m.id DESC",
+                        "SELECT id, nota FROM dc_mov WHERE cliente_id = 43",
+                        "SELECT id, nota FROM dc_mov WHERE cliente_id = 42 FOR UPDATE",
+                        "SELECT COUNT(*) AS id, 'x' AS nota FROM dc_mov a, dc_mov b, dc_mov c, dc_mov d"), null, 2,
+                        java.time.Duration.ofSeconds(5), m -> {}).run(s).join();
+                assertEquals("[MEASURED, MEASURED, MEASURED, FAILED, TIMED_OUT]",
+                        all.stream().map(m -> m.state()).toList().toString(), all.toString());
+                assertEquals(deer.client.engine.QueryTrial.Result.EQUAL, all.get(1).result());
+                assertEquals(deer.client.engine.QueryTrial.Result.DIFFERENT, all.get(2).result());
+                // Senza il permesso su V$MYSTAT CPU e letture mancano, e la prova va avanti lo stesso.
+                System.out.println("lavoro della sessione: " + all.getFirst().work());
+                all.getFirst().work().ifPresent(w -> assertTrue(w.reads() > 0, w.toString()));
+            } finally {
+                OracleIntegrationTest.drop(s, TABLES);
+            }
+        }
+    }
 }

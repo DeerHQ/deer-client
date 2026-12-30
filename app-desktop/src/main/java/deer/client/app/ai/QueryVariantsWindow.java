@@ -74,6 +74,7 @@ public final class QueryVariantsWindow {
     private final Label status = new Label();
     private final Button show = new Button(I18n.t("ai.fix.show"));
     private final Button compare = new Button(I18n.t("ai.variants.compare"));
+    private final Button time = new Button(I18n.t("ai.trial.button"));
     private final Button open = new Button(I18n.t("ai.variants.open"));
     private final Button fix = new Button(I18n.t("ai.fix.button"));
     /** Le proposte nell'ordine della risposta, con l'esito quando c'è. */
@@ -116,12 +117,13 @@ public final class QueryVariantsWindow {
         show.getStyleClass().add("accent");
         show.setOnAction(e -> selected().ifPresent(c -> showInEditor.accept(this, c.proposal().sql())));
         compare.setOnAction(e -> comparePlans());
+        time.setOnAction(e -> openTrial());
         open.setOnAction(e -> selected().ifPresent(c -> openInEditor.accept(c.proposal().sql())));
         fix.setOnAction(e -> selected().ifPresent(this::askFix));
         Button close = new Button(I18n.t("ai.close"));
         close.setOnAction(e -> stage.close());
         table.getSelectionModel().selectedItemProperty().addListener((o, a, b) -> refreshSelection());
-        VBox root = new VBox(8, status, table, detail, text, limits, new HBox(8, show, compare, open, fix, close));
+        VBox root = new VBox(8, status, table, detail, text, limits, new HBox(8, show, compare, time, open, fix, close));
         VBox.setVgrow(table, Priority.ALWAYS);
         root.setPadding(new Insets(10));
         root.getStyleClass().add("tool-window");
@@ -247,6 +249,7 @@ public final class QueryVariantsWindow {
         show.setDisable(c.isEmpty() || index || rejected);
         compare.setDisable(original.isEmpty() || c.flatMap(Checked::plan).isEmpty());
         open.setDisable(c.isEmpty());
+        time.setDisable(!done() || results.stream().noneMatch(QueryVariantsWindow::runnable));
         // Una volta sola: se nemmeno la correzione va, altri giri non aiutano.
         fix.setDisable(!rejected || !done() || fixed.contains(c.orElseThrow().proposal()) || AiCalls.problem(app).isPresent());
     }
@@ -260,6 +263,25 @@ public final class QueryVariantsWindow {
         selected().flatMap(Checked::plan).ifPresent(plan -> PlanCompareWindow.show(
                 new PlanCompareWindow.PinnedPlan(query.source(), original.orElseThrow().nodes()),
                 new PlanCompareWindow.PinnedPlan(selected().orElseThrow().proposal().sql(), plan.nodes())));
+    }
+
+    /** Vero se il database ne ha accettato il piano: solo quelle si possono eseguire per misurarle. */
+    private static boolean runnable(Checked c) {
+        return c.plan().isPresent() && c.verdict() != Verdict.INDEX && c.verdict() != Verdict.REJECTED;
+    }
+
+    /** Apre la prova dei tempi sulle proposte accettate; niente parte prima della conferma. */
+    public QueryTrialWindow openTrial() {
+        List<QueryTrialWindow.Version> versions = new ArrayList<>();
+        versions.add(new QueryTrialWindow.Version(I18n.t("ai.variants.original"), query.sql(), true));
+        for (Checked c : QueryVariants.sorted(results)) {
+            if (runnable(c)) {
+                versions.add(new QueryTrialWindow.Version(
+                        I18n.t("ai.variants.proposal", proposals.indexOf(c.proposal()) + 1),
+                        query.fill().apply(c.proposal().sql()), c.verdict() != Verdict.DIFFERENT_COLUMNS));
+            }
+        }
+        return QueryTrialWindow.show(app, query.profile(), query.schemaSql(), versions, stage);
     }
 
     /** Rimanda all'assistente una proposta rifiutata, con l'errore: il testo si vede prima di inviarlo. */

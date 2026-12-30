@@ -2540,6 +2540,19 @@ et `hypopg` son effet est essayé, ailleurs non. La vérification utilise une
 connexion à part : elle ne touche pas la transaction ouverte et ne voit pas les
 tables temporaires de l'éditeur.
 
+Pour obtenir les temps réels, cliquez sur « Mesurer les temps… » : choisissez les
+propositions, le nombre de tours et le temps maximal de chaque requête. **Ici les
+requêtes s'exécutent**, donc une confirmation indique combien il y en a et sur
+quelle connexion ; sur UAT et PROD elle avertit aussi de la charge. Les versions
+s'exécutent une à la fois, à tour de rôle, et c'est le temps médian qui compte. À
+côté figurent les lignes, la comparaison avec le résultat d'origine et, sur
+Oracle si vous pouvez lire `V$MYSTAT`, le CPU et les lectures. L'ordre des lignes
+ne compte que si la requête d'origine a un `ORDER BY`. Une proposition au
+résultat différent est marquée comme non équivalente. « Annuler » arrête tout et
+garde les mesures déjà prises. Seules des lectures s'exécutent : `SELECT … FOR
+UPDATE` et les requêtes qui font avancer une séquence sont refusées, mais une
+fonction qui écrit peut ne pas être reconnue.
+
 Aucune proposition ne s'exécute d'elle-même. Deer AI SQL est entraîné sur
 PostgreSQL, SQLite, MySQL et MariaDB : avec les autres dialectes, la fenêtre
 vous avertit.

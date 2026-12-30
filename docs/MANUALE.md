@@ -2175,6 +2175,18 @@ usare una versione nuova. Un indice non viene creato: su PostgreSQL con
 parte: non tocca la transazione aperta e non vede le tabelle temporanee
 dell'editor.
 
+Per avere i tempi veri premi «Prova i tempi…»: scegli le proposte, quanti giri
+fare e il tempo massimo di ogni query. **Qui le query si eseguono**, quindi una
+conferma dice quante sono e su quale connessione; su UAT e PROD avvisa anche del
+carico. Le versioni girano una alla volta, a turno, e conta il tempo mediano.
+Accanto ci sono le righe, il confronto con il risultato originale e, su Oracle
+se hai il permesso di leggere `V$MYSTAT`, CPU e letture. L'ordine delle righe
+conta solo se la query originale ha un `ORDER BY`. Una proposta con un risultato
+diverso è segnata come non equivalente. «Annulla» ferma tutto e tiene le misure
+già prese. Partono solo letture: `SELECT … FOR UPDATE` e le query che muovono
+una sequenza sono rifiutate, ma una funzione che scrive può non essere
+riconosciuta.
+
 Nessuna proposta si esegue da sola. Deer AI SQL è addestrato su PostgreSQL,
 SQLite, MySQL e MariaDB: sugli altri dialetti la finestra ti avvisa.
 

@@ -113,6 +113,31 @@ public record InstanceComparison(Verdict verdict, List<String> common, List<Stri
                 common, onlyLeft, onlyRight, equal, onlyReference, onlyInstance);
     }
 
+    /** Vero se le righe lette sono uguali anche nell'ordine, nelle colonne in comune. */
+    static boolean sameOrder(InstanceQuery.Rows reference, InstanceQuery.Rows instance) {
+        int[] pair = pair(reference.columns().stream().map(ColumnInfo::label).toList(),
+                instance.columns().stream().map(ColumnInfo::label).toList());
+        List<Integer> left = new ArrayList<>();
+        List<Integer> right = new ArrayList<>();
+        for (int i = 0; i < pair.length; i++) {
+            if (pair[i] >= 0) {
+                left.add(i);
+                right.add(pair[i]);
+            }
+        }
+        boolean[] local = new boolean[left.size()];
+        if (reference.rows().size() != instance.rows().size()) {
+            return false;
+        }
+        for (int r = 0; r < reference.rows().size(); r++) {
+            if (!canonical(reference.rows().get(r), left, local).equals(canonical(instance.rows().get(r), right,
+                    local))) {
+                return false;
+            }
+        }
+        return true;
+    }
+
     /**
      * La colonna di {@code right} per ognuna di {@code left}, o -1. Prima i nomi identici, poi quelli che
      * cambiano solo nelle maiuscole: con {@code "m"} e {@code "M"} insieme non si scambiano. Due

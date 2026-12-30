@@ -1170,6 +1170,14 @@ public interface DatabasePlugin extends ConnectionTraits {
         return false;
     }
 
+    /**
+     * CPU e letture della sessione di questa connessione, da quando è aperta; vuoto se il motore non le dà o se
+     * all'utente manca il permesso. Si chiede prima e dopo una query per sapere quanto è costata.
+     */
+    default Optional<SessionWork> sessionWork(java.sql.Connection connection) {
+        return Optional.empty();
+    }
+
     // ---------------------------------------------------------------------
     // Esecuzione: output del server, stime e prove
 

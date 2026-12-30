@@ -15,6 +15,9 @@ le versioni seguono il versionamento semantico.
   di inviare si vede il testo esatto, e nessuna proposta si esegue da sola.
   Il database controlla ogni proposta senza eseguirla: si vedono costo stimato, colonne diverse ed errori
   accanto alla query originale.
+- **Tempi delle proposte.** «Prova i tempi…» esegue, dopo una conferma, la query originale e le versioni scelte: più
+  giri a turno, tempo mediano, righe e confronto dei risultati. Una versione che restituisce altro è segnata come
+  non equivalente.
 
 ## [0.1.2] - 2026-12-29
 

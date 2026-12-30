@@ -2429,6 +2429,18 @@ de usar una versión nueva. Un índice no se crea: en PostgreSQL con `hypopg` se
 prueba su efecto, en los demás no. La verificación usa una conexión aparte: no
 toca la transacción abierta y no ve las tablas temporales del editor.
 
+Para tener los tiempos reales pulsa «Probar los tiempos…»: elige las propuestas,
+cuántas rondas hacer y el tiempo máximo de cada consulta. **Aquí las consultas
+se ejecutan**, así que una confirmación dice cuántas son y en qué conexión; en
+UAT y PROD avisa también de la carga. Las versiones se ejecutan una por una, por
+turnos, y cuenta el tiempo mediano. Al lado están las filas, la comparación con
+el resultado original y, en Oracle si puedes leer `V$MYSTAT`, CPU y lecturas. El
+orden de las filas cuenta solo si la consulta original tiene un `ORDER BY`. Una
+propuesta con un resultado distinto se marca como no equivalente. «Cancelar»
+detiene todo y conserva las medidas ya tomadas. Solo se ejecutan lecturas:
+`SELECT … FOR UPDATE` y las consultas que avanzan una secuencia se rechazan, pero
+una función que escribe puede no reconocerse.
+
 Ninguna propuesta se ejecuta sola. Deer AI SQL está entrenado en PostgreSQL,
 SQLite, MySQL y MariaDB: con otros dialectos la ventana te avisa.
 

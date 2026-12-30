@@ -291,4 +291,35 @@ class PostgresConsigliereIntegrationTest {
             }
         }
     }
+
+    @Test
+    void iTempiDelleVersioniSiMisuranoEseguendole(@TempDir Path dir) throws Exception {
+        assumeTrue(System.getenv("DEER_CLIENT_TEST_PG") != null);
+        try (Secret pw = PostgresIntegrationTest.password();
+                DatabaseSession s = PostgresIntegrationTest.open(profile(), pw, dir)) {
+            prepare(s);
+            try {
+                run(s, "CREATE FUNCTION " + SCHEMA + ".svuota() RETURNS int LANGUAGE sql AS "
+                        + "'DELETE FROM " + SCHEMA + ".movimenti; SELECT 1'");
+                String schema = plugin.setSchemaSql(SCHEMA).orElseThrow();
+                var all = new deer.client.engine.QueryTrial(List.of(
+                        "SELECT id, pg_sleep(0.3)::text AS p FROM movimenti WHERE id <= 2",
+                        "SELECT id, ''::text AS p FROM movimenti WHERE id <= 2",
+                        "SELECT id, ''::text AS p FROM movimenti WHERE id <= 3",
+                        "SELECT id, pg_sleep(30)::text AS p FROM movimenti WHERE id <= 2",
+                        "SELECT svuota() AS id"), schema, 3, java.time.Duration.ofSeconds(3), m -> {}).run(s).join();
+                assertEquals("[MEASURED, MEASURED, MEASURED, TIMED_OUT, FAILED]",
+                        all.stream().map(m -> m.state()).toList().toString(), all.toString());
+                assertEquals(deer.client.engine.QueryTrial.Result.EQUAL, all.get(1).result());
+                assertEquals(deer.client.engine.QueryTrial.Result.DIFFERENT, all.get(2).result());
+                assertTrue(all.get(0).median().orElseThrow().compareTo(all.get(1).median().orElseThrow()) > 0,
+                        all.toString());
+                assertEquals(100_000, number(s, "SELECT count(*) FROM " + SCHEMA + ".movimenti"));
+                assertEquals(0, number(s, "SELECT count(*) FROM pg_stat_activity WHERE state = 'active' "
+                        + "AND query LIKE '%pg_sleep(30)%' AND pid <> pg_backend_pid()"));
+            } finally {
+                run(s, "DROP SCHEMA " + SCHEMA + " CASCADE");
+            }
+        }
+    }
 }

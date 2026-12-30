@@ -5,6 +5,7 @@ import deer.client.engine.trace.TraceMasking;
 import deer.client.db.ColumnInfo;
 import deer.client.db.DatabaseException;
 import deer.client.db.ExplainedDatabaseException;
+import deer.client.db.SessionWork;
 import deer.client.sql.SqlClassifier;
 import deer.client.sql.SqlFlavor;
 import deer.client.sql.SqlLexer;
@@ -24,6 +25,8 @@ import java.util.List;
 import java.util.Optional;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionException;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
 
 /**
  * Una query lanciata su una delle istanze scelte, quando la stessa query va su
@@ -61,6 +64,9 @@ public final class InstanceQuery {
     private final int maxRows;
     private final CompletableFuture<Rows> out = new CompletableFuture<>();
     private volatile Duration elapsed;
+    private final boolean measureWork;
+    private volatile SessionWork work;
+    private final CountDownLatch ended = new CountDownLatch(1);
     private Statement running;
     private boolean cancelled;
 
@@ -70,6 +76,12 @@ public final class InstanceQuery {
      * @param maxRows le righe da leggere al massimo
      */
     public InstanceQuery(String sql, String schemaSql, int maxRows) {
+        this(sql, schemaSql, maxRows, false);
+    }
+
+    /** @param measureWork vero per chiedere al server anche CPU e letture, prima e dopo la query */
+    InstanceQuery(String sql, String schemaSql, int maxRows, boolean measureWork) {
+        this.measureWork = measureWork;
         this.sql = sql;
         this.schemaSql = schemaSql;
         this.maxRows = Math.max(1, maxRows);
@@ -112,6 +124,7 @@ public final class InstanceQuery {
     /** Lancia la query, una volta sola per oggetto; un'istruzione che non è una lettura non parte. */
     public CompletableFuture<Rows> run(DatabaseSession session) {
         if (!accepts(sql) || !accepts(sql, session.plugin().flavor())) {
+            ended.countDown();
             out.completeExceptionally(new ExplainedDatabaseException(Explanation.of(EngineProblem.COMPARE_ONLY_READS,
                     TraceMasking.carriesSecret(sql) ? "•••" : sql)));
             return out;
@@ -143,10 +156,26 @@ public final class InstanceQuery {
             } catch (DatabaseException | RuntimeException e) {
                 out.completeExceptionally(new CompletionException(e));
                 return;
+            } finally {
+                ended.countDown();
             }
             out.complete(rows);
         });
         return out;
+    }
+
+    /** CPU e letture della query, se chieste e se il database le dà. */
+    Optional<SessionWork> work() {
+        return Optional.ofNullable(work);
+    }
+
+    /** Aspetta, al massimo {@code limit}, che la lettura lasci la connessione: dopo un annullamento può tardare. */
+    void awaitEnd(Duration limit) {
+        try {
+            ended.await(limit.toMillis(), TimeUnit.MILLISECONDS);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+        }
     }
 
     /** Ferma questa istanza: chi aspetta lo sa subito, anche se il server ci mette di più. */
@@ -219,6 +248,8 @@ public final class InstanceQuery {
                 // portale a metà, e la transazione non accetta altro («multiple active portals»).
                 limit(st);
             }
+            Optional<SessionWork> before = measureWork ? session.plugin().sessionWork(c) : Optional.empty();
+            Rows read;
             long start = System.nanoTime();
             try (ResultSet rs = st.executeQuery(sql)) {
                 List<ColumnInfo> columns = DatabaseSession.columns(rs.getMetaData(), session.plugin());
@@ -241,11 +272,13 @@ public final class InstanceQuery {
                     }
                     rows.add(row);
                 }
-                return new Rows(columns, rows, more, measureElapsed(start));
+                read = new Rows(columns, rows, more, measureElapsed(start));
             } catch (SQLException | RuntimeException e) {
                 measureElapsed(start);
                 throw e;
             }
+            before.ifPresent(b -> work = session.plugin().sessionWork(c).map(a -> a.since(b)).orElse(null));
+            return read;
         } finally {
             synchronized (this) {
                 running = null;

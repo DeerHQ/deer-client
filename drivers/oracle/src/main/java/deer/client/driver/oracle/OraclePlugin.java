@@ -119,6 +119,21 @@ public final class OraclePlugin implements DatabasePlugin {
         return true;
     }
 
+    /** Da {@code V$MYSTAT}: serve il permesso di leggerla, e la CPU è in centesimi di secondo. */
+    @Override
+    public Optional<deer.client.db.SessionWork> sessionWork(java.sql.Connection connection) {
+        try (java.sql.Statement st = connection.createStatement();
+                java.sql.ResultSet rs = st.executeQuery("SELECT SUM(CASE WHEN n.name = 'CPU used by this session' "
+                        + "THEN s.value END) * 10, SUM(CASE WHEN n.name = 'session logical reads' THEN s.value END) "
+                        + "FROM v$mystat s JOIN v$statname n ON n.statistic# = s.statistic# "
+                        + "WHERE n.name IN ('CPU used by this session', 'session logical reads')")) {
+            return rs.next() ? Optional.of(new deer.client.db.SessionWork(rs.getLong(1), rs.getLong(2)))
+                    : Optional.empty();
+        } catch (java.sql.SQLException e) {
+            return Optional.empty();
+        }
+    }
+
     @Override
     public SqlFlavor flavor() {
         return SqlFlavor.ORACLE;
