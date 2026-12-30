@@ -744,7 +744,8 @@ public final class EditorAi {
                 .thenCombine(schema, (read, ctx) -> Map.entry(read, ctx)), both -> {
             PlanRead read = both.getKey();
             AiPrompt prompt = AiCalls.builder().optimize(both.getValue(), sql,
-                    read.facts().map(f -> PlanFacts.plan(f.plan())).orElse(""),
+                    read.facts().map(f -> filled.sql().equals(sql) ? PlanFacts.plan(f.plan())
+                            : PlanFacts.planWithoutValues(f.plan())).orElse(""),
                     read.facts().map(PlanFacts::tables).orElse(""));
             List<String> header = new ArrayList<>(List.of(I18n.t("ai.optimize.header")));
             if (read.facts().isEmpty()) {
