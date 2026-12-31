@@ -8,6 +8,7 @@ import deer.client.db.MetaKind;
 import deer.client.engine.DatabaseSession;
 import deer.client.engine.ExecutionEstimates;
 import deer.client.engine.ExecutionOptions;
+import deer.client.sql.SqlScriptSplitter;
 import java.util.OptionalLong;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -66,6 +67,29 @@ class LiveSqlServerAffectedRowsTest {
         assertEquals(ROWS, count(ORDERS), "il DELETE non è stato eseguito");
         assertEquals(3 * ROWS, count(LINES), "né la sua cascata");
         assertEquals(0, count(ORDERS + " WHERE stato = 9"), "né UPDATE e MERGE");
+    }
+
+    @Test
+    void unMergeSiEsegueAncheSeLoScriptGliToglieIlPuntoEVirgola() throws Exception {
+        String merge = "MERGE " + ORDERS + " AS d USING (VALUES (1), (2)) AS s(id) ON d.id = s.id "
+                + "WHEN MATCHED THEN UPDATE SET stato = 9";
+        // Il motivo della correzione: SQL Server rifiuta un MERGE senza punto e virgola.
+        int refused = session.metadata().read((java.sql.Connection c) -> {
+            try (var st = c.createStatement()) {
+                st.execute(merge);
+                return 0;
+            } catch (java.sql.SQLException e) {
+                return e.getErrorCode();
+            }
+        }).join();
+        assertEquals(10713, refused);
+        assertEquals(0, count(ORDERS + " WHERE stato = 9"));
+
+        // Come dall'editor: lo script si divide e ogni istruzione parte da sola.
+        for (var st : new SqlScriptSplitter(session.plugin().flavor()).split(merge + ";\nSELECT 1;")) {
+            run(st.text());
+        }
+        assertEquals(2, count(ORDERS + " WHERE stato = 9"));
     }
 
     @Test

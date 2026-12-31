@@ -7,6 +7,10 @@ on:
     paths:
       - "drivers/sqlserver/**"
       - "drivers/live-tests/**"
+      - "database-api/src/main/java/deer/client/db/DatabasePlugin.java"
+      - "database-engine/src/main/java/deer/client/engine/DatabaseSession.java"
+      - "database-engine/src/main/java/deer/client/engine/ExecutionEstimates.java"
+      - "database-engine/src/main/java/deer/client/engine/SideConnection.java"
       - "scripts/live-engine.sh"
       - ".github/workflows/sqlserver.yml"
   workflow_dispatch:
@@ -52,5 +56,5 @@ jobs:
                       if line.startswith("MISURA righe-toccate"):
                           print(" ", line)
           # Le prove scritte per SQL Server qui non si possono saltare.
-          sys.exit(0 if own == 3 else "le prove delle righe toccate non sono state eseguite tutte")
+          sys.exit(0 if own == 4 else "le prove delle righe toccate non sono state eseguite tutte")
           PY

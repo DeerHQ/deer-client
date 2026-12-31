@@ -5,17 +5,18 @@ Preview of **Deer Client**, a desktop client for the databases you work with. Ja
 **Find out why a query is slow, and what would fix it**
 
 - **Query advice on Oracle.** *Advice for this query* now reads Oracle plans too: which large table is read in full, which join goes over the same rows again, and which index would help. The query is not run.
-- **Optimize with AI.** The assistant explains why a query is slow and proposes up to three changes, rewritten queries or indexes. It starts from the indexes and row counts of your tables and, on PostgreSQL and Oracle, from the plan. You see the exact text before it is sent, and *Verify and compare* has the database check each proposal without running it.
+- **Optimize with AI.** The assistant explains why a query is slow and proposes up to three changes, rewritten queries or indexes. It starts from the structure of your tables and, on PostgreSQL and Oracle, also from the plan, the indexes and the row counts. You see the exact text before it is sent, and *Verify and compare* has the database check each proposal without running it.
 - **Timings you can compare.** *Time them…* asks first, then runs the original query and the versions you choose in turn. You get the median time and the rows of each one, and a version that returns a different result is marked as not equivalent.
-- **All the slow queries at once.** *Analyse all*, in Slow queries, reads the plans of the whole list and proposes each index once, with the queries it would help. You can export the result.
-- **The effect of an index, before you create it.** On PostgreSQL with the `hypopg` extension you see the estimated cost of your slow queries before and after. On the other databases you see which queries the index can help.
+- **All the slow queries at once.** On PostgreSQL and Oracle, *Analyse all* in Slow queries reads the plans of up to 100 of the most expensive queries and proposes each index once, with the queries it would help. You can export the result.
+- **The effect of an index, before you create it.** On PostgreSQL with the `hypopg` extension you see the estimated cost of your slow queries before and after. Without it, and on Oracle, you see which queries the index can help.
 
-None of this runs a query by itself: only the timings do, after you confirm. Proposed indexes are never created for you.
+None of this runs a query by itself: measuring and timing do, only after you confirm. Proposed indexes are never created for you.
 
 **Also new**
 
 - **SQL Server: a warning before large changes.** Before an `UPDATE`, `DELETE` or `MERGE`, the editor reads the estimated plan and tells you how many rows the statement will affect. Above the threshold in Preferences › Execution (10,000 by default) it asks before running, as it already did on PostgreSQL, MySQL and MariaDB.
 - **SQL in color.** Syntax colors were there but hidden by a style rule. They now show in the editor, notebooks, sources and DDL, in the light and dark themes.
+- **`MERGE` on SQL Server.** Run from the editor, a `MERGE` lost its final semicolon and the server refused it. It now runs.
 
 The full list, in Italian, is in the [changelog](https://github.com/DeerHQ/deer-client/blob/main/CHANGELOG.md).
 

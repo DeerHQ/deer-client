@@ -2597,7 +2597,7 @@ public final class DatabaseSession implements AutoCloseable {
             running.set(st);
             st.setFetchSize(plugin.fetchStrategy().streamFetchSize(options.fetchSize()));
             boolean several = SqlScriptSplitter.severalResults(sql, plugin.flavor());
-            boolean isRows = st.execute(sql);
+            boolean isRows = st.execute(plugin.serverText(sql));
             while (several && !isRows && st.getUpdateCount() != -1) {
                 isRows = st.getMoreResults();
             }
@@ -3732,7 +3732,7 @@ public final class DatabaseSession implements AutoCloseable {
      */
     private boolean executeInReadTransaction(Statement statement, String sql) throws SQLException {
         try {
-            return statement.execute(sql);
+            return statement.execute(plugin.serverText(sql));
         } catch (SQLException e) {
             if (plugin.refusedReadTransaction(e)) {
                 // La connessione è persa con la transazione: decide run().
@@ -3753,7 +3753,7 @@ public final class DatabaseSession implements AutoCloseable {
 
     private boolean executeStatement(Statement statement, String sql, StatementKind kind) throws SQLException {
         if (!smartQuery(kind) || !connection.getAutoCommit()) {
-            return statement.execute(sql);
+            return statement.execute(plugin.serverText(sql));
         }
         // Il server deve eseguire tutta la query prima del controllo, anche se la griglia mostra una pagina.
         statement.setFetchSize(0);
@@ -3761,7 +3761,7 @@ public final class DatabaseSession implements AutoCloseable {
         autoCommitState = false;
         boolean settled = false;
         try {
-            boolean rows = statement.execute(sql);
+            boolean rows = statement.execute(plugin.serverText(sql));
             settleSmartQuery(sql);
             settled = true;
             return rows;
