@@ -92,7 +92,7 @@
     -fx-border-width: 0 0 1 0;
 }
 .grid-find-bar .muted:error {
-    -fx-text-fill: -dc-parameter;
+    -fx-text-fill: -dc-red;
 }
 
 /* Colonne bloccate: sfondo pieno, sopra le altre mentre la griglia scorre. */

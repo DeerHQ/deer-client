@@ -22,11 +22,11 @@
     -fx-padding: 0 4 0 4;
 }
 .find-replace-bar .find-count:error {
-    -fx-text-fill: -dc-parameter;
+    -fx-text-fill: -dc-red;
 }
 .find-replace-bar .text-field:error {
-    -fx-text-box-border: -dc-parameter;
-    -fx-focus-color: -dc-parameter;
+    -fx-text-box-border: -dc-red;
+    -fx-focus-color: -dc-red;
 }
 
 /* ---------------------------------------------------------------- Completamento */
@@ -104,7 +104,7 @@
     -fx-text-fill: -dc-muted;
 }
 .value-viewer .value-problem {
-    -fx-text-fill: -dc-parameter;
+    -fx-text-fill: -dc-red;
 }
 .value-viewer .value-mode {
     -fx-padding: 2 8 2 8;

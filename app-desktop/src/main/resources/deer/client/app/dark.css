@@ -88,14 +88,15 @@
     -dc-lineno: #91959d;
     -dc-current-line: #24262d;
     -dc-er-header: #2c3a55;
-    -dc-keyword: #cf8e6d;
-    -dc-type: #d9bd6a;
-    -dc-function: #6cb2f7;
-    -dc-string: #6aab73;
-    -dc-number: #2aacb8;
-    -dc-comment: #8d9096;
-    -dc-quoted: #c77dbb;
-    -dc-parameter: #f2777a;
+    /* Codice SQL: i colori di DBeaver; il commento è appena più chiaro del suo #669768, per il contrasto. */
+    -dc-keyword: #739eca;
+    -dc-type: #c1aa6c;
+    -dc-function: #c1aa6c;
+    -dc-string: #cac580;
+    -dc-number: #c0c0c0;
+    -dc-comment: #6a9b6c;
+    -dc-quoted: #c1aa6c;
+    -dc-parameter: #7ebad3;
 
     /* Modena, per i controlli che non ridisegniamo. */
     -fx-base: #272830;

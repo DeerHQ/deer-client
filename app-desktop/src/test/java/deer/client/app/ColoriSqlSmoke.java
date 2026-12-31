@@ -6,15 +6,20 @@ import static deer.client.app.ProvaFile.fx;
 import deer.client.app.editor.SqlEditorTab;
 import deer.client.app.ui.Theme;
 import deer.client.core.ConnectionProfile;
+import java.io.IOException;
+import java.io.InputStream;
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
-import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Consumer;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 import javafx.scene.Node;
 import javafx.scene.control.Tab;
+import javafx.scene.paint.Color;
 import javafx.scene.paint.Paint;
 import javafx.scene.text.Text;
 import javafx.stage.Stage;
@@ -38,22 +43,24 @@ final class ColoriSqlSmoke {
             ORDER BY totale DESC;
             """;
 
-    private static final String CONSTANT = "valore fisso";
+    private static final String PLAIN = "nome semplice";
 
-    /** Una parola del testo per ogni colore atteso; il valore fisso ha quello del numero. */
-    private static final Map<String, String> WORDS = new LinkedHashMap<>();
+    /** Una parola del testo e la variabile del tema che le dà il colore. */
+    private record Word(String text, String variable) {}
+
+    private static final Map<String, Word> WORDS = new LinkedHashMap<>();
 
     static {
-        WORDS.put("nome semplice", "clienti");
-        WORDS.put("parola chiave", "SELECT");
-        WORDS.put("tipo", "VARCHAR");
-        WORDS.put("funzione", "ROUND");
-        WORDS.put("stringa", "'Roma'");
-        WORDS.put("numero", "100.50");
-        WORDS.put("commento", "-- Clienti con più ordini");
-        WORDS.put("nome tra virgolette", "\"Totale\"");
-        WORDS.put("parametro", ":cliente");
-        WORDS.put(CONSTANT, "NULL");
+        WORDS.put(PLAIN, new Word("clienti", "-dc-text"));
+        WORDS.put("parola chiave", new Word("SELECT", "-dc-keyword"));
+        WORDS.put("valore fisso", new Word("NULL", "-dc-keyword"));
+        WORDS.put("tipo", new Word("VARCHAR", "-dc-type"));
+        WORDS.put("funzione", new Word("ROUND", "-dc-function"));
+        WORDS.put("stringa", new Word("'Roma'", "-dc-string"));
+        WORDS.put("numero", new Word("100.50", "-dc-number"));
+        WORDS.put("commento", new Word("-- Clienti con più ordini", "-dc-comment"));
+        WORDS.put("nome tra virgolette", new Word("\"Totale\"", "-dc-quoted"));
+        WORDS.put("parametro", new Word(":cliente", "-dc-parameter"));
     }
 
     private final ProvaFile t = new ProvaFile("colori-sql");
@@ -82,6 +89,9 @@ final class ColoriSqlSmoke {
         });
         try {
             for (String name : List.of("light", "dark")) {
+                Map<String, Paint> expected = expected(name);
+                long plain = expected.values().stream().filter(expected.get(PLAIN)::equals).count();
+                t.check(plain == 1, name + ": il tema dà a una parola il colore di un nome semplice: " + expected);
                 fx(() -> {
                     MainWindow.applyTheme(stage.getScene(), name);
                     Theme.install(name);
@@ -93,13 +103,14 @@ final class ColoriSqlSmoke {
                 boolean colored = await(() -> fx(() -> {
                     Map<String, Paint> now = colors(tab);
                     seen.set(now);
-                    if (!distinct(now)) {
+                    if (!now.equals(expected)) {
                         return false;
                     }
                     UiSmoke.snapshot(stage, base + "-colori-" + name + ".png");
                     return true;
                 }));
-                t.check(colored, name + ": parole che mancano o con lo stesso colore: " + seen.get());
+                t.check(colored, name + ": parole che mancano o con un altro colore: " + seen.get() + ", attesi "
+                        + expected);
             }
         } finally {
             fx(() -> {
@@ -112,12 +123,20 @@ final class ColoriSqlSmoke {
         }
     }
 
-    /** Vero se ci sono tutte le parole, ognuna di un colore suo, e {@code NULL} ha quello dei valori. */
-    private static boolean distinct(Map<String, Paint> colors) {
-        Map<String, Paint> words = new LinkedHashMap<>(colors);
-        Paint constant = words.remove(CONSTANT);
-        return words.size() == WORDS.size() - 1 && new HashSet<>(words.values()).size() == words.size()
-                && words.get("numero").equals(constant);
+    /** Il colore che il foglio del tema dà a ogni parola. */
+    private static Map<String, Paint> expected(String theme) throws IOException {
+        String css;
+        try (InputStream in = MainWindow.class.getResourceAsStream(theme + ".css")) {
+            css = new String(in.readAllBytes(), StandardCharsets.UTF_8);
+        }
+        Map<String, Paint> out = new LinkedHashMap<>();
+        WORDS.forEach((what, word) -> {
+            Matcher m = Pattern.compile(word.variable() + ":\\s*(#[0-9a-fA-F]{6});").matcher(css);
+            if (m.find()) {
+                out.put(what, Color.web(m.group(1)));
+            }
+        });
+        return out;
     }
 
     /** Il colore a schermo di ogni parola di {@link #WORDS} che c'è. */
@@ -125,7 +144,7 @@ final class ColoriSqlSmoke {
         tab.code().applyCss();
         Map<String, Paint> out = new LinkedHashMap<>();
         WORDS.forEach((what, word) -> {
-            Text node = text(tab, word);
+            Text node = text(tab, word.text());
             if (node != null) {
                 out.put(what, node.getFill());
             }

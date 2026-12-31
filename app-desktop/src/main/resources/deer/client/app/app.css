@@ -896,13 +896,13 @@
 .sql-editor .selection { -fx-fill: -dc-selection; }
 .sql-editor .paragraph-box:has-caret { -fx-background-color: -dc-current-line; }
 /* Con «.sql-editor .text» davanti: una regola meno specifica perderebbe contro quella del testo. */
-.sql-editor .text.sql-keyword { -fx-fill: -dc-keyword; -fx-font-weight: bold; }
-.sql-editor .text.sql-type { -fx-fill: -dc-type; }
-.sql-editor .text.sql-function { -fx-fill: -dc-function; }
+.sql-editor .text.sql-keyword, .sql-editor .text.sql-constant { -fx-fill: -dc-keyword; -fx-font-weight: bold; }
+.sql-editor .text.sql-type { -fx-fill: -dc-type; -fx-font-weight: bold; }
+.sql-editor .text.sql-function { -fx-fill: -dc-function; -fx-font-weight: bold; }
 .sql-editor .text.sql-string { -fx-fill: -dc-string; }
-.sql-editor .text.sql-number, .sql-editor .text.sql-constant { -fx-fill: -dc-number; }
+.sql-editor .text.sql-number { -fx-fill: -dc-number; }
 .sql-editor .text.sql-comment { -fx-fill: -dc-comment; -fx-font-style: italic; }
-.sql-editor .text.sql-quoted { -fx-fill: -dc-quoted; }
+.sql-editor .text.sql-quoted { -fx-fill: -dc-quoted; -fx-font-weight: bold; }
 .sql-editor .text.sql-parameter { -fx-fill: -dc-parameter; -fx-font-weight: bold; }
 .sql-editor .text.sql-terminator, .sql-editor .text.sql-operator { -fx-fill: -dc-muted; }
 .virtualized-scroll-pane { -fx-background-color: -dc-editor-bg; }

@@ -3,6 +3,13 @@
 Il formato segue [Keep a Changelog](https://keepachangelog.com/it/1.1.0/);
 le versioni seguono il versionamento semantico.
 
+## [Non rilasciato]
+
+### Cambiato
+
+- **Colori del codice SQL.** Nell'editor le parole chiave, i tipi, le funzioni, le stringhe e i numeri hanno i colori
+  di DBeaver, nel tema chiaro e in quello scuro. `NULL`, `TRUE` e `FALSE` si vedono come le altre parole chiave.
+
 ## [0.1.3] - 2026-12-30
 
 ### Aggiunto
