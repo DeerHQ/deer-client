@@ -1,0 +1,56 @@
+# Prova il plugin di SQL Server su un SQL Server vero in un container usa e
+# getta. Parte solo se una pull request tocca ciò che lo riguarda, o a mano.
+name: sqlserver
+
+on:
+  pull_request:
+    paths:
+      - "drivers/sqlserver/**"
+      - "drivers/live-tests/**"
+      - "scripts/live-engine.sh"
+      - ".github/workflows/sqlserver.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: sqlserver-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  sqlserver:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: "25"
+          cache: gradle
+
+      # live-engine.sh genera la password e la passa solo con l'ambiente.
+      - name: Prove su un SQL Server vero
+        run: scripts/live-engine.sh sqlserver --no-build-cache
+
+      - name: Esito delle prove
+        if: always()
+        run: |
+          python3 -I - <<'PY'
+          import glob, sys, xml.etree.ElementTree as ET
+          own = 0
+          for f in sorted(glob.glob("drivers/live-tests/build/test-results/serviceTest/*.xml")):
+              s = ET.parse(f).getroot()
+              name, skipped = s.get("name"), int(s.get("skipped"))
+              print(name, "prove", s.get("tests"), "fallite", s.get("failures"),
+                    "errori", s.get("errors"), "saltate", skipped)
+              if name.endswith("LiveSqlServerAffectedRowsTest"):
+                  own = int(s.get("tests")) - skipped
+                  for line in (s.findtext("system-out") or "").splitlines():
+                      if line.startswith("MISURA righe-toccate"):
+                          print(" ", line)
+          # Le prove scritte per SQL Server qui non si possono saltare.
+          sys.exit(0 if own == 3 else "le prove delle righe toccate non sono state eseguite tutte")
+          PY
