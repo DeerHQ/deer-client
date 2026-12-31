@@ -7,7 +7,7 @@ I pacchetti includono il runtime Java: non serve installare Java.
 
 ## macOS
 
-**dmg**: apri `deer-client-<versione>-macos-<arch>.dmg` e trascina
+**dmg**: apri `deer-client-<versione>-macos-arm64.dmg` e trascina
 `deer-client.app` in Applicazioni. Al primo avvio macOS blocca un'app non
 firmata: tasto destro su deer-client → Apri → Apri, oppure Impostazioni di
 Sistema → Privacy e sicurezza → «Apri comunque».
@@ -16,7 +16,8 @@ Sistema → Privacy e sicurezza → «Apri comunque».
 `deer-client-portable/`, dove finiscono configurazione, cronologia e log. Le
 password restano nel Portachiavi.
 
-Versioni di macOS: provato solo su macOS 27 arm64.
+Serve un Mac con Apple Silicon: per i Mac Intel non ci sono pacchetti dalla
+0.1.3. Provato solo su macOS 27.
 
 ## Windows
 

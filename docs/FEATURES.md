@@ -111,7 +111,7 @@ Every image comes from the real app on sample data, except the answers of the AI
 ## Good to know
 
 **Which platforms does it run on?**
-It is built for Windows, macOS and Linux, x64 and ARM64, but so far it has been verified only on macOS arm64 and Windows x64 (with Smart App Control off). Windows on ARM64 runs the x64 build under emulation, because JavaFX has no native build for it. The current state of each platform and database is in [PLATFORM-COMPATIBILITY.md](../PLATFORM-COMPATIBILITY.md).
+It is built for Windows x64, macOS on Apple silicon and Linux x64 and ARM64, but so far it has been verified only on macOS arm64 and Windows x64 (with Smart App Control off). Windows on ARM64 runs the x64 build under emulation, because JavaFX has no native build for it. The current state of each platform and database is in [PLATFORM-COMPATIBILITY.md](../PLATFORM-COMPATIBILITY.md).
 
 **Why does the system warn me when I open the app?**
 The packages are not signed yet, so Gatekeeper and SmartScreen ask for confirmation the first time.
@@ -124,4 +124,3 @@ Also worth knowing:
 - **Every declared engine has been tested against a real server.** MySQL, MariaDB, PostgreSQL 13–17, SQL Server, Oracle, ClickHouse, Trino and CockroachDB each ran the same suite in a throwaway container (`scripts/live-engine.sh`) covering plugin conformance, navigator, administration, export/import, special-type editors; SQLite, H2 and DuckDB pass the conformance suite on real files. What each engine does not support, and what is still untested there (the UI against those servers, native backup tools, SSL, the lock monitor and the server dashboard), is in [PLATFORM-COMPATIBILITY.md](../PLATFORM-COMPATIBILITY.md#motori-provati-in-container). Snowflake has no container image and is not tested against a real server.
 - **Excel files** are written as standard XLSX but have not been opened in Excel itself yet.
 - **Schema compare and the table designer** follow each database's `ALTER TABLE` limits: where SQLite or DuckDB cannot change something, the script carries a comment that says so.
-- **DuckDB on Intel Macs.** The DuckDB 2.0 driver has no native library for macOS x64: the connection is refused with a message that says so.

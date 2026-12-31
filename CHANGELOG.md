@@ -35,6 +35,10 @@ le versioni seguono il versionamento semantico.
 - **`MERGE` su SQL Server.** Dall'editor partiva senza il punto e virgola finale e il server lo rifiutava. Ora si
   esegue, e se ne legge il piano.
 
+### Tolto
+
+- **Mac Intel.** Non ci sono più pacchetti per i Mac con processore Intel: l'ultima versione che li ha è la 0.1.2.
+
 ## [0.1.2] - 2026-12-29
 
 ### Corretto
