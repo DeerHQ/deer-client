@@ -1149,6 +1149,18 @@ public interface DatabasePlugin extends ConnectionTraits {
     default void onConnect(Connection connection, ConnectionProfile profile) throws SQLException {}
 
     /**
+     * Il testo di un'istruzione come il server lo vuole ricevere. Chi divide uno
+     * script toglie il terminatore, ma qualche istruzione senza non è valida:
+     * qui il plugin lo rimette. Il predefinito non cambia niente.
+     *
+     * @param sql l'istruzione, con o senza terminatore
+     * @return il testo da mandare al server
+     */
+    default String serverText(String sql) {
+        return sql;
+    }
+
+    /**
      * Le istruzioni da eseguire dopo il piano di esecuzione, sulla stessa
      * connessione e anche se il piano è fallito, per rimettere la sessione
      * com'era: per esempio {@code SET SHOWPLAN_ALL OFF} dopo un

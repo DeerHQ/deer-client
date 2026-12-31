@@ -428,7 +428,7 @@ public final class ConnectionFactory {
                 try (Statement st = connection.createStatement()) {
                     run.begin(st, sql);
                     try {
-                        if (st.execute(sql)) {
+                        if (st.execute(plugin.serverText(sql))) {
                             st.getResultSet().close();
                         }
                     } finally {

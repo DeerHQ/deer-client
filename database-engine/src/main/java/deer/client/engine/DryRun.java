@@ -218,7 +218,7 @@ public final class DryRun {
         StatementKind kind = SqlClassifier.classify(sql, session.plugin().flavor());
         try (Statement st = c.createStatement()) {
             session.running(st);
-            boolean rows = st.execute(sql);
+            boolean rows = st.execute(session.plugin().serverText(sql));
             long count = -1;
             if (!rows) {
                 count = session.plugin().statementUpdateCount(st, sql);

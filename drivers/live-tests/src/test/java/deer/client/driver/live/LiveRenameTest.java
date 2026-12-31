@@ -35,7 +35,7 @@ class LiveRenameTest {
                 assertEquals(List.of(List.of(table, "番号", "索引")), LiveEngine.rows(s, "SELECT t.name, c.name, i.name "
                         + "FROM sys.tables t JOIN sys.columns c ON c.object_id = t.object_id "
                         + "JOIN sys.indexes i ON i.object_id = t.object_id AND i.name IS NOT NULL "
-                        + "WHERE t.name LIKE N'dc[_]1256%'"));
+                        + "WHERE t.name LIKE N'dc[_]rinomina%'"));
             } finally {
                 for (String name : List.of("dc_rinomina", table, "dc_rinomina_??")) {
                     LiveEngine.attempt(s, "DROP TABLE IF EXISTS dbo.[" + name + "]");
