@@ -17,7 +17,7 @@ sessione; pacchetti `.app`, `.dmg` e zip portatile.
 
 Manca per chiuderla:
 
-- provare a mano l'MVP su Linux x64 e arm64, macOS x64 e
+- provare a mano l'MVP su Linux x64 e arm64 e
   Windows ARM64 (build x64 in emulazione), e annotarlo in
   PLATFORM-COMPATIBILITY.md: la CI compila e prova solo su Linux, e una
   piattaforma è verificata solo quando una persona ha installato il pacchetto.
