@@ -109,7 +109,6 @@ Java is included: there is nothing else to install. All the files are on the [0.
 | System | Installer | Portable |
 | --- | --- | --- |
 | **macOS**, Apple silicon | [`.dmg`](https://github.com/DeerHQ/deer-client/releases/download/v0.1.2/deer-client-0.1.2-macos-arm64.dmg) | [`.zip`](https://github.com/DeerHQ/deer-client/releases/download/v0.1.2/deer-client-0.1.2-macos-arm64-portable.zip) |
-| **macOS**, Intel | [`.dmg`](https://github.com/DeerHQ/deer-client/releases/download/v0.1.2/deer-client-0.1.2-macos-x64.dmg) | [`.zip`](https://github.com/DeerHQ/deer-client/releases/download/v0.1.2/deer-client-0.1.2-macos-x64-portable.zip) |
 | **Windows** x64 | [`.msi`](https://github.com/DeerHQ/deer-client/releases/download/v0.1.2/deer-client-0.1.2-windows-x64.msi) | [`.zip`](https://github.com/DeerHQ/deer-client/releases/download/v0.1.2/deer-client-0.1.2-windows-x64-portable.zip) |
 | **Linux** x64 | [`.deb`](https://github.com/DeerHQ/deer-client/releases/download/v0.1.2/deer-client-0.1.2-linux-x64.deb) or [`.rpm`](https://github.com/DeerHQ/deer-client/releases/download/v0.1.2/deer-client-0.1.2-linux-x64.rpm) | [`.zip`](https://github.com/DeerHQ/deer-client/releases/download/v0.1.2/deer-client-0.1.2-linux-x64-portable.zip) |
 

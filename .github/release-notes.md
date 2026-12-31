@@ -17,6 +17,7 @@ None of this runs a query by itself: measuring and timing do, only after you con
 - **SQL Server: a warning before large changes.** Before an `UPDATE`, `DELETE` or `MERGE`, the editor reads the estimated plan and tells you how many rows the statement will affect. Above the threshold in Preferences › Execution (10,000 by default) it asks before running, as it already did on PostgreSQL, MySQL and MariaDB.
 - **SQL in color.** Syntax colors were there but hidden by a style rule. They now show in the editor, notebooks, sources and DDL, in the light and dark themes.
 - **`MERGE` on SQL Server.** Run from the editor, a `MERGE` lost its final semicolon and the server refused it. It now runs.
+- **Apple silicon only on macOS.** There is no package for Intel Macs any more: 0.1.2 is the last version that has one.
 
 The full list, in Italian, is in the [changelog](https://github.com/DeerHQ/deer-client/blob/main/CHANGELOG.md).
 
@@ -28,7 +29,6 @@ The full list, in Italian, is in the [changelog](https://github.com/DeerHQ/deer-
 | System | Installer | Portable (no installation) |
 | --- | --- | --- |
 | **macOS**, Apple silicon | `…-macos-arm64.dmg` | `…-macos-arm64-portable.zip` |
-| **macOS**, Intel | `…-macos-x64.dmg` | `…-macos-x64-portable.zip` |
 | **Windows** x64 | `…-windows-x64.msi` | `…-windows-x64-portable.zip` |
 | **Linux** x64 | `…-linux-x64.deb` or `.rpm` | `…-linux-x64-portable.zip` |
 | **Linux** arm64 | `…-linux-arm64.deb` or `.rpm` | `…-linux-arm64-portable.zip` |
@@ -44,7 +44,6 @@ These packages are **not signed** with an Apple or Microsoft certificate, so the
 ## Good to know
 
 - This is a preview: keep a backup of the data you work on.
-- DuckDB is not available on Intel Macs.
 - What has been tried on each system is in `PLATFORM-COMPATIBILITY.md`.
 
 ## Known issues
