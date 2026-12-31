@@ -345,7 +345,13 @@ public final class SqlServerPlugin implements DatabasePlugin {
     @Override
     public List<String> explain(String sql, boolean analyze) {
         return List.of(analyze ? "SET STATISTICS PROFILE ON" : "SET SHOWPLAN_ALL ON",
-                DatabasePlugin.stripTerminator(sql));
+                serverText(DatabasePlugin.stripTerminator(sql)));
+    }
+
+    /** Un {@code MERGE} senza il punto e virgola finale è un errore (10713). */
+    @Override
+    public String serverText(String sql) {
+        return SqlServerExecution.terminated(sql);
     }
 
     /** {@code SET SHOWPLAN_ALL OFF} o {@code SET STATISTICS PROFILE OFF}. */

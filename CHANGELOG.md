@@ -14,7 +14,7 @@ le versioni seguono il versionamento semantico.
   per intero, quale join ripassa le stesse righe e quale indice aiuterebbe, senza eseguire la query. Si apre
   anche da «Query lente».
 - **Ottimizza con l'AI.** L'assistente spiega perché una query è lenta e propone versioni più veloci o indici,
-  partendo dal piano, dagli indici e dal numero di righe delle tabelle (piano su PostgreSQL e Oracle). Prima
+  partendo dalla struttura delle tabelle e, su PostgreSQL e Oracle, da piano, indici e numero di righe. Prima
   di inviare si vede il testo esatto, e nessuna proposta si esegue da sola.
   Il database controlla ogni proposta senza eseguirla: si vedono costo stimato, colonne diverse ed errori
   accanto alla query originale.
@@ -24,7 +24,7 @@ le versioni seguono il versionamento semantico.
 - **Query lente.** «Analizza tutte» legge i piani delle query dell'elenco, senza eseguirle, e propone una volta sola
   l'indice che ne aiuta più d'una. Il risultato si esporta.
 - **Effetto di un indice.** Prima di creare un indice proposto si vede che cosa farebbe alle query lente: su
-  PostgreSQL con `hypopg` il costo prima e dopo, altrove le query che può aiutare. L'indice non si crea mai.
+  PostgreSQL con `hypopg` il costo prima e dopo, senza `hypopg` e su Oracle le query che può aiutare. L'indice non si crea mai.
 
 ### Corretto
 
@@ -32,6 +32,8 @@ le versioni seguono il versionamento semantico.
   nell'editor, nelle celle dei notebook, nei sorgenti, nel DDL e nelle anteprime a colori, nel tema chiaro e in
   quello scuro. Hanno un colore loro anche i tipi di dato, le funzioni e i valori fissi come `NULL`, e il corpo
   `$$ … $$` di una funzione PostgreSQL si colora come codice.
+- **`MERGE` su SQL Server.** Dall'editor partiva senza il punto e virgola finale e il server lo rifiutava. Ora si
+  esegue, e se ne legge il piano.
 
 ## [0.1.2] - 2026-12-29
 

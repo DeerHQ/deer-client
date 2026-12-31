@@ -14,6 +14,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.OptionalLong;
+import java.util.regex.Pattern;
 
 /**
  * Il limite di righe nella sintassi di SQL Server, le righe stimate di una
@@ -86,6 +87,31 @@ final class SqlServerExecution {
         return OptionalLong.empty();
     }
 
+    /**
+     * L'istruzione con il punto e virgola finale, se contiene un {@code MERGE}
+     * che ne è privo. Il testo di un {@code CREATE} o di un {@code ALTER} resta
+     * com'è: il server conserva il sorgente così come arriva.
+     *
+     * @param sql l'istruzione
+     * @return il testo per il server
+     */
+    static String terminated(String sql) {
+        if (sql == null || !MERGE.matcher(sql).find()) {
+            return sql;
+        }
+        List<Token> tokens = new SqlLexer(SqlFlavor.SQLSERVER).tokenize(sql).stream().filter(Token::significant)
+                .toList();
+        if (tokens.isEmpty() || tokens.getLast().type() == TokenType.SEMICOLON
+                || List.of("CREATE", "ALTER").contains(tokens.getFirst().text().toUpperCase(Locale.ROOT))
+                || tokens.stream().noneMatch(t -> t.text().equalsIgnoreCase("MERGE"))) {
+            return sql;
+        }
+        // A capo, perché dopo un commento di riga farebbe parte del commento.
+        return sql + "\n;";
+    }
+
+    private static final Pattern MERGE = Pattern.compile("(?i)\\bMERGE\\b");
+
     /** Una riga del piano di {@code SET SHOWPLAN_ALL}: operatore fisico, tipo e righe stimate. */
     record PlanRow(String physicalOp, String type, Double estimateRows) {}
 
@@ -107,7 +133,7 @@ final class SqlServerExecution {
             st.execute("SET SHOWPLAN_ALL ON");
             try {
                 List<PlanRow> rows = new ArrayList<>();
-                if (st.execute(DatabasePlugin.stripTerminator(sql))) {
+                if (st.execute(terminated(DatabasePlugin.stripTerminator(sql)))) {
                     try (ResultSet rs = st.getResultSet()) {
                         while (rs.next()) {
                             double est = rs.getDouble("EstimateRows");
