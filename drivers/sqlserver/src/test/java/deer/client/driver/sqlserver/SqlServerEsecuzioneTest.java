@@ -49,4 +49,21 @@ class SqlServerEsecuzioneTest {
                 new PlanRow(null, "SELECT", 10.0), new PlanRow("Index Seek", "PLAN_ROW", 10.0))));
         assertEquals(OptionalLong.empty(), SqlServerExecution.affectedRows(List.of()));
     }
+
+    @Test
+    void unMergeArrivaAlServerConIlPuntoEVirgola() {
+        var plugin = new SqlServerPlugin();
+        String merge = "MERGE t AS d USING s ON d.id = s.id WHEN MATCHED THEN DELETE";
+        assertEquals(merge + "\n;", plugin.serverText(merge));
+        assertEquals(merge + " -- fine\n;", plugin.serverText(merge + " -- fine"));
+        assertEquals("WITH s AS (SELECT 1 AS id) " + merge + "\n;",
+                plugin.serverText("WITH s AS (SELECT 1 AS id) " + merge));
+        assertEquals(List.of("SET SHOWPLAN_ALL ON", merge + "\n;"), plugin.explain(merge + ";", false));
+        // Il resto non cambia: già chiuso, un nome o un testo che contiene la parola, un sorgente.
+        for (String same : List.of(merge + ";", merge + "; -- fine", "DELETE FROM t", "SELECT 'merge'",
+                "SELECT 1 -- merge", "SELECT [merge] FROM t",
+                "CREATE PROCEDURE p AS BEGIN " + merge + "; END")) {
+            assertEquals(same, plugin.serverText(same));
+        }
+    }
 }
