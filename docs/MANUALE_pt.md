@@ -1190,8 +1190,11 @@ escritas.
 Cmd+/ (Ctrl+/) comenta ou descomenta as linhas; Cmd+Alt+/ (Ctrl+Alt+/) faz
 isso em bloco. «Maiúsculas» e «Minúsculas» estão no botão direito.
 
-Limite: a opção das vírgulas «no início da linha» é lembrada, mas o
-formatador ainda não a usa.
+Com uma conexão Oracle também são recuados blocos, procedimentos, funções, pacotes, corpos de tipo e gatilhos; blocos de outros motores ficam como estão. Se não for possível provar que o resultado é igual, ou o código estiver incompleto, o texto não muda e o registro indica a linha. Entre `-- @formatter:off` e `-- @formatter:on` nada é alterado.
+
+Na mesma página você alinha parâmetros e atribuições, altera apenas maiúsculas e minúsculas, testa as escolhas no seu código e salva perfis com nome. «Salvar no projeto» grava `.deer-format.properties` na pasta de scripts: vale para toda a equipe e na linha de comando ([CLI.md](CLI.md)).
+
+**Editar › Formatar arquivos…** recebe arquivos ou uma pasta, mostra cada arquivo como está e como ficará, e só grava com «Gravar» e a confirmação.
 
 <a id="piano-di-esecuzione"></a>
 

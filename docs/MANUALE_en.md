@@ -1172,8 +1172,11 @@ The lines of the `@set`, `@include` and `@export` commands stay as written.
 Cmd+/ (Ctrl+/) comments or uncomments the lines; Cmd+Alt+/ (Ctrl+Alt+/) does
 it as a block. «Upper case» and «Lower case» are in the right-click menu.
 
-Limit: the «at line start» comma option is remembered, but the formatter
-does not use it yet.
+With an Oracle connection, blocks, procedures, functions, packages, type bodies and triggers are indented too; blocks of other engines stay as written. If the result cannot be proven identical, or the code is incomplete, the text stays as it was and the log gives the line. Nothing between `-- @formatter:off` and `-- @formatter:on` is touched.
+
+On the same page you align parameters and assignments, change letter case only, try the choices on your own code and save named profiles. «Save to project» writes `.deer-format.properties` in the scripts folder: it applies to the whole team and to the command line ([CLI.md](CLI.md)).
+
+**Edit › Format files…** takes files or a folder, shows each file as it is and as it would become, and writes only with «Write» and the confirmation.
 
 <a id="piano-di-esecuzione"></a>
 

@@ -1015,8 +1015,31 @@ public final class ScritturaSmoke {
                 } catch (Exception e) {
                     failures.add("pulizia: " + e);
                 }
-                replaceAll();
+                formatFiles();
             });
+        });
+    }
+
+    /** La formattazione di più file mostra l'anteprima e, chiusa senza scrivere, non cambia niente. */
+    private void formatFiles() {
+        Path file = app.scriptsFolder().resolve("scrittura-formatta.sql");
+        String original = "select a,b from t;\n";
+        try {
+            Files.writeString(file, original);
+        } catch (Exception e) {
+            failures.add("file da formattare: " + e);
+        }
+        FormatFilesWindow w = FormatFilesWindow.show(app, deer.client.sql.SqlFlavor.STANDARD);
+        w.scan(java.util.List.of(file));
+        until(() -> !w.preview().isEmpty(), 10, "anteprima della formattazione", () -> {
+            w.stage().close();
+            try {
+                check(Files.readString(file).equals(original), "senza «Scrivi» il file resta com'era");
+                Files.deleteIfExists(file);
+            } catch (Exception e) {
+                failures.add("pulizia: " + e);
+            }
+            replaceAll();
         });
     }
 

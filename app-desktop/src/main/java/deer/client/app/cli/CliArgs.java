@@ -1,6 +1,7 @@
 package deer.client.app.cli;
 
 import deer.client.app.automation.TaskEngine;
+import deer.client.sql.SqlFlavor;
 import deer.client.transfer.ExportFormat;
 import java.nio.file.Path;
 import java.util.ArrayList;
@@ -23,7 +24,7 @@ import java.util.stream.Collectors;
  */
 public final class CliArgs {
     /** Un comando letto. */
-    public sealed interface Command permits RunTask, RunQuality, RunScript, Analyze, RunTests, ListItems, Help {}
+    public sealed interface Command permits RunTask, RunQuality, RunScript, Analyze, RunTests, CheckFormat, ListItems, Help {}
 
     /** Esegue un'attività salvata o composta; senza il tipo, quella con quel nome se è una sola. */
     public record RunTask(String task, Optional<TaskType> type, boolean yesIKnow) implements Command {}
@@ -76,6 +77,9 @@ public final class CliArgs {
     public record RunTests(Path suite, String connection, Optional<Path> report, boolean yesIKnow)
             implements Command {}
 
+    /** Segnala i file SQL da formattare, senza scriverli. */
+    public record CheckFormat(List<Path> paths, Optional<SqlFlavor> dialect) implements Command {}
+
     /** Elenca connessioni o attività. */
     public record ListItems(What what) implements Command {}
 
@@ -117,6 +121,9 @@ public final class CliArgs {
               test --suite <file.json> --connection <nome|id> [--report <file.xml>] [--yes-i-know]
                   esegue i test delle routine; i valori riservati vengono dalle variabili
                   d'ambiente DEER_SECRET_<nome>
+              format-check [--dialect <nome>] <file o cartella>...
+                  segnala i file SQL da formattare senza scriverli (esce con 1 se ce ne sono); le scelte
+                  vengono da .deer-format.properties nelle cartelle dei file
               list connections|tasks
                   elenca le connessioni, o le attività e gli insiemi di regole
               help
@@ -153,6 +160,7 @@ public final class CliArgs {
             case "run" -> run(rest);
             case "analyze" -> analyze(rest);
             case "test" -> test(rest);
+            case "format-check" -> formatCheck(rest);
             default -> throw new UsageException("Comando sconosciuto: «" + verb + "»");
         };
     }
@@ -212,6 +220,33 @@ public final class CliArgs {
         }
         return new RunTests(Path.of(values.get("--suite")), values.get("--connection"),
                 Optional.ofNullable(values.get("--report")).map(Path::of), yes);
+    }
+
+    private static Command formatCheck(List<String> rest) throws UsageException {
+        List<Path> paths = new ArrayList<>();
+        Optional<SqlFlavor> dialect = Optional.empty();
+        for (int i = 0; i < rest.size(); i++) {
+            String arg = rest.get(i);
+            if (arg.equals("--dialect") || arg.startsWith("--dialect=")) {
+                if (arg.equals("--dialect") && i + 1 >= rest.size()) {
+                    throw new UsageException("--dialect vuole un valore");
+                }
+                String value = arg.equals("--dialect") ? rest.get(++i) : arg.substring("--dialect=".length());
+                List<SqlFlavor> known = List.of(SqlFlavor.STANDARD, SqlFlavor.ORACLE, SqlFlavor.POSTGRESQL,
+                        SqlFlavor.MYSQL, SqlFlavor.SQLITE, SqlFlavor.SQLSERVER);
+                dialect = Optional.of(known.stream().filter(f -> f.name().equals(value)).findFirst()
+                        .orElseThrow(() -> new UsageException("--dialect " + known.stream().map(SqlFlavor::name)
+                                .collect(Collectors.joining("|")) + ", non «" + value + "»")));
+            } else if (arg.startsWith("--")) {
+                throw new UsageException("Opzione sconosciuta: «" + arg + "»");
+            } else {
+                paths.add(Path.of(arg));
+            }
+        }
+        if (paths.isEmpty()) {
+            throw new UsageException("format-check vuole almeno un file o una cartella");
+        }
+        return new CheckFormat(paths, dialect);
     }
 
     private static Command run(List<String> rest) throws UsageException {

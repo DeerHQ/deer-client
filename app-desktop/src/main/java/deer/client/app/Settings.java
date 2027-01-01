@@ -89,10 +89,20 @@ public record Settings(String theme, String language, int fetchSize, int pageSiz
      * @param maxLineLength lunghezza massima delle righe; 0 senza limite
      * @param conditionsOnNewLine AND e OR su righe nuove
      * @param indentJoins JOIN rientrate sotto il FROM
+     * @param caseOnly cambia solo maiuscole e minuscole
+     * @param alignParameters parametri allineati nei blocchi
+     * @param alignAssignments assegnazioni allineate nei blocchi
      */
     public record Format(Boolean uppercaseKeywords, int indent, boolean leadingCommas, String keywordCase,
             String identifierCase, Boolean useTabs, Integer maxLineLength, Boolean conditionsOnNewLine,
-            Boolean indentJoins) {
+            Boolean indentJoins, Boolean caseOnly, Boolean alignParameters, Boolean alignAssignments) {
+
+        public Format(Boolean uppercaseKeywords, int indent, boolean leadingCommas, String keywordCase,
+                String identifierCase, Boolean useTabs, Integer maxLineLength, Boolean conditionsOnNewLine,
+                Boolean indentJoins) {
+            this(uppercaseKeywords, indent, leadingCommas, keywordCase, identifierCase, useTabs, maxLineLength,
+                    conditionsOnNewLine, indentJoins, null, null, null);
+        }
 
         /** Le opzioni di una versione precedente: le altre prendono il valore predefinito. */
         public Format(Boolean uppercaseKeywords, int indent, boolean leadingCommas) {
@@ -104,7 +114,7 @@ public record Settings(String theme, String language, int fetchSize, int pageSiz
             FormatOptions d = FormatOptions.DEFAULT;
             return new Format(d.uppercaseKeywords(), d.indent(), d.leadingCommas(), name(d.keywordCase()),
                     name(d.identifierCase()), d.useTabs(), d.maxLineLength(), d.conditionsOnNewLine(),
-                    d.indentJoins());
+                    d.indentJoins(), d.caseOnly(), d.alignParameters(), d.alignAssignments());
         }
 
         private static String name(FormatOptions.Case c) {
@@ -121,7 +131,15 @@ public record Settings(String theme, String language, int fetchSize, int pageSiz
             return new Format(kw == FormatOptions.Case.UPPER, indent >= 1 && indent <= 8 ? indent : 4, leadingCommas,
                     name(kw), name(id), useTabs != null && useTabs, width,
                     conditionsOnNewLine == null ? d.conditionsOnNewLine() : conditionsOnNewLine,
-                    indentJoins != null && indentJoins);
+                    indentJoins != null && indentJoins, caseOnly != null && caseOnly,
+                    alignParameters != null && alignParameters, alignAssignments != null && alignAssignments);
+        }
+
+        /** Le scelte di un profilo, come impostazioni. */
+        public static Format of(FormatOptions o) {
+            return new Format(o.uppercaseKeywords(), o.indent(), o.leadingCommas(), name(o.keywordCase()),
+                    name(o.identifierCase()), o.useTabs(), o.maxLineLength(), o.conditionsOnNewLine(),
+                    o.indentJoins(), o.caseOnly(), o.alignParameters(), o.alignAssignments());
         }
 
         /** Le opzioni per il formatter di sql-tools. */
@@ -129,7 +147,8 @@ public record Settings(String theme, String language, int fetchSize, int pageSiz
             Format n = normalized();
             return new FormatOptions(n.indent, FormatOptions.Case.parse(n.keywordCase, FormatOptions.Case.UPPER),
                     FormatOptions.Case.parse(n.identifierCase, FormatOptions.Case.KEEP), n.maxLineLength,
-                    n.useTabs, n.leadingCommas, n.conditionsOnNewLine, n.indentJoins);
+                    n.useTabs, n.leadingCommas, n.conditionsOnNewLine, n.indentJoins, n.caseOnly, n.alignParameters,
+                    n.alignAssignments);
         }
     }
 

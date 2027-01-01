@@ -733,6 +733,8 @@ final class MainWindow implements NavigatorPane.Actions {
                 action("editor.replace", "Shortcut+Alt+F", () -> current().ifPresent(SqlEditorTab::showReplace)),
                 new SeparatorMenuItem(),
                 action("editor.format", "Shortcut+Shift+F", () -> current().ifPresent(SqlEditorTab::formatSql)),
+                action("menu.formatFiles", (String) null, () -> deer.client.app.editor.FormatFilesWindow.show(app,
+                        current().map(SqlEditorTab::flavor).orElse(deer.client.sql.SqlFlavor.STANDARD))),
                 action("editor.toggleComment", "Shortcut+Slash",
                         () -> current().ifPresent(SqlEditorTab::toggleComment)),
                 action("sqleditor.toggleBlockComment", "Shortcut+Alt+Slash",

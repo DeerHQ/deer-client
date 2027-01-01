@@ -1264,8 +1264,11 @@ Cmd+/ (Ctrl+/) commente ou décommente les lignes ; Cmd+Alt+/ (Ctrl+Alt+/) le
 fait par bloc. « Majuscules » et « Minuscules » sont dans le menu du clic
 droit.
 
-Limite : le choix des virgules « en début de ligne » est mémorisé, mais le
-formateur ne l'utilise pas encore.
+Avec une connexion Oracle, les blocs, procédures, fonctions, packages, corps de type et déclencheurs sont aussi indentés ; les blocs des autres moteurs restent tels quels. Si le résultat ne peut pas être prouvé identique, ou si le code est incomplet, le texte ne change pas et le journal indique la ligne. Rien n'est touché entre `-- @formatter:off` et `-- @formatter:on`.
+
+Sur la même page, on aligne paramètres et affectations, on change uniquement la casse, on essaie les choix sur son code et on enregistre des profils nommés. « Enregistrer dans le projet » écrit `.deer-format.properties` dans le dossier des scripts : il vaut pour toute l'équipe et en ligne de commande ([CLI.md](CLI.md)).
+
+**Édition › Formater des fichiers…** prend des fichiers ou un dossier, montre chaque fichier avant et après, et n'écrit qu'avec « Écrire » et la confirmation.
 
 <a id="piano-di-esecuzione"></a>
 

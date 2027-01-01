@@ -118,6 +118,8 @@ public final class HelpContext {
             entry("writing.diff.title", HelpTopic.HISTORY),
             entry("versions.title", HelpTopic.HISTORY),
             entry("searchFiles.title", HelpTopic.HISTORY),
+            entry("formatFiles.title", HelpTopic.FORMAT),
+            entry("prefs.formatProfile", HelpTopic.FORMAT),
             entry("git.commit", HelpTopic.HISTORY),
             entry("repo.clone", HelpTopic.HISTORY),
             entry("repo.clone.parent", HelpTopic.HISTORY),
