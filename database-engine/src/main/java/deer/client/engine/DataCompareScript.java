@@ -51,6 +51,11 @@ public final class DataCompareScript {
         return statements(result, target, info, LongBinaries.Statement::sql);
     }
 
+    /** Le istruzioni nella forma di uno script da salvare; le {@code DELETE} vengono per prime. */
+    static List<String> scriptStatements(DataCompare.Result result, DatabasePlugin target, TableInfo info) {
+        return statements(result, target, info, LongBinaries.Statement::script);
+    }
+
     /** @param form come si completa un'istruzione, dati i suoi binari */
     private static List<String> statements(DataCompare.Result result, DatabasePlugin target, TableInfo info,
             BiFunction<LongBinaries.Statement, String, String> form) {

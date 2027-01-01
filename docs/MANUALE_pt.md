@@ -2072,6 +2072,16 @@ As colunas calculadas pelo banco são comparadas, mas o script não as escreve
 e as lista no início. Se uma linha difere só nelas, nenhum script pode
 deixá-la igual, e a janela diz isso antes de mostrá-lo.
 
+<a id="più-insiemi-di-righe-e-prove-collegate"></a>
+
+### Esquemas inteiros e amostras relacionadas
+
+**Ferramentas > Comparar várias tabelas** compara um grupo de tabelas de duas conexões. **Carregar tabelas** associa-as pelo nome; a associação pode ser corrigida e cada tabela tem chave, filtro, colunas excluídas e tolerâncias. As linhas são contadas e depois os valores lidos na ordem da chave. O resultado geral só é «igual» se todas as tabelas forem comparadas e iguais. **Retomar** continua uma comparação cancelada sem reler as tabelas concluídas, enquanto a janela estiver aberta. O script abrange as tabelas marcadas, segue a ordem das chaves estrangeiras e só é executado após confirmação.
+
+Datas e horas são comparadas no formato ISO, números pelo valor e textos exatamente: um texto vazio e NULL são diferentes, exceto nos motores que os tratam como iguais.
+
+**Ferramentas > Dados de teste para tabelas relacionadas** preenche várias tabelas, primeiro as pai. Para cada tabela indica-se o número de linhas, ou quantas por linha pai (no total: a distribuição é aleatória). Veja o script e confirme a inserção. O projeto pode ser salvo e reaberto: com a mesma semente e as mesmas tabelas de partida saem as mesmas linhas. Numa conexão de produção nada é gerado.
+
 <a id="eseguire-una-query-su-più-connessioni"></a>
 ### Executar uma consulta em várias conexões
 

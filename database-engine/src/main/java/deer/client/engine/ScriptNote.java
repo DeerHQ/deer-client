@@ -29,7 +29,14 @@ enum ScriptNote implements Explanation.Code {
     AMBIGUOUS_COLUMNS("Script non scritto: queste colonne differiscono solo per le maiuscole e non si sa quale "
             + "corrisponda a quale: {0}. Confronta due query che le chiamano con nomi diversi."),
     KEY_ONLY("In comune c'è solo la chiave: si è confrontata solo la presenza delle righe."),
-    ROWS("{0} righe");
+    ROWS("{0} righe"),
+    TABLE_CYCLE("ATTENZIONE: queste tabelle si riferiscono fra loro in cerchio e nessun ordine va bene: {0}. "
+            + "Disattiva o rinvia i vincoli prima di eseguire."),
+    TABLE_SELF("ATTENZIONE: queste tabelle si riferiscono a se stesse: le righe seguono la chiave, non "
+            + "l'ordine dei riferimenti: {0}."),
+    TABLE_DELETES("Righe da togliere, prima dalle tabelle figlie"),
+    TABLE_CHANGES("Righe da aggiornare e da inserire, prima nelle tabelle padri"),
+    TABLE_LEFT_OUT("ATTENZIONE: tabelle scelte senza script, perché non confrontabili o non lette: {0}");
 
     private final String italian;
 

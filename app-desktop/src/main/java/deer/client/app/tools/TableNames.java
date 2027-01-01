@@ -20,7 +20,7 @@ final class TableNames {
         }
         String catalog = table.catalog();
         boolean many = catalog != null && !catalog.isEmpty()
-                && tables.stream().anyMatch(t -> !Objects.equals(t.catalog(), catalog));
+                && tables.stream().anyMatch(t -> t != null && !Objects.equals(t.catalog(), catalog));
         return many ? catalog + "." + table.qualifiedName() : table.qualifiedName();
     }
 

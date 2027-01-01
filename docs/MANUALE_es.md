@@ -2124,6 +2124,16 @@ Las columnas calculadas por la base de datos se comparan, pero el script no
 las escribe y las enumera al principio. Si una fila solo difiere ahí, ningún
 script puede igualarla, y la ventana lo dice antes de mostrarlo.
 
+<a id="più-insiemi-di-righe-e-prove-collegate"></a>
+
+### Esquemas completos y muestras relacionadas
+
+**Herramientas > Comparar varias tablas** compara un grupo de tablas de dos conexiones. **Cargar tablas** las empareja por nombre; el emparejamiento se puede corregir y cada tabla tiene su clave, filtro, columnas excluidas y tolerancias. Se cuentan las filas y luego se leen los valores ordenados por clave. El resultado global es «igual» solo si todas las tablas se han comparado y son iguales. **Reanudar** continúa una comparación cancelada sin releer las tablas terminadas, mientras la ventana siga abierta. El script abarca las tablas marcadas, sigue el orden de las claves externas y solo se ejecuta tras confirmar.
+
+Las fechas y horas se comparan en formato ISO, los números por valor y los textos exactamente: un texto vacío y NULL son distintos, salvo en los motores que los tratan igual.
+
+**Herramientas > Datos de prueba para tablas relacionadas** rellena varias tablas, primero las padre. Para cada tabla se indica cuántas filas, o cuántas por fila padre (en total: el reparto es aleatorio). Revisa el script y confirma la inserción. El proyecto se guarda y se vuelve a abrir: con la misma semilla y las mismas tablas de partida salen las mismas filas. En una conexión de producción no se genera nada.
+
 <a id="eseguire-una-query-su-più-connessioni"></a>
 ### Ejecutar una consulta en varias conexiones
 
