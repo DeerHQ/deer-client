@@ -26,6 +26,7 @@ import java.util.concurrent.TimeUnit;
 public final class DebugRun implements AutoCloseable {
     /** Quanto si aspetta un comando in corso prima di chiudere le connessioni comunque. */
     private static final int CLOSE_SECONDS = 5;
+    private static final int DEPTH = 3;
 
     /** Dove ci si è fermati; {@code finished} se la routine è terminata. */
     public record State(boolean finished, List<Frame> stack, List<Variable> variables, String source,
@@ -138,6 +139,36 @@ public final class DebugRun implements AutoCloseable {
         return submit(() -> advance(step));
     }
 
+    /**
+     * Continua fino alla riga indicata, con un punto di interruzione che vale solo per questa volta.
+     * Se la routine finisce, dalla riga non è passata.
+     */
+    public CompletableFuture<State> runTo(RoutineDebugger.Breakpoint point) {
+        return submit(() -> {
+            boolean temporary = !breakpoints.contains(point);
+            if (temporary) {
+                session.setBreakpoint(point);
+                breakpoints.add(point);
+            }
+            State state = advance(Step.CONTINUE);
+            if (temporary && !state.finished()) {
+                session.removeBreakpoint(point);
+                breakpoints.remove(point);
+            }
+            return state;
+        });
+    }
+
+    /** Le variabili di un livello, con campi ed elementi fino a {@link #DEPTH} livelli. */
+    private List<Variable> expanded(List<Variable> variables, int depth) throws SQLException {
+        List<Variable> out = new java.util.ArrayList<>();
+        for (Variable v : variables) {
+            List<Variable> children = depth < DEPTH && v.value() != null ? session.children(v) : List.of();
+            out.add(new Variable(v.name(), v.type(), v.value(), v.argument(), expanded(children, depth + 1)));
+        }
+        return out;
+    }
+
     /** Continua finché la routine corrente torna al chiamante, o incontra un punto di interruzione. */
     public CompletableFuture<State> stepOut() {
         return submit(() -> {
@@ -182,7 +213,7 @@ public final class DebugRun implements AutoCloseable {
             return new State(false, stack, List.of(), "", false);
         }
         Frame top = stack.getFirst();
-        return new State(false, stack, session.variables(top.level()), session.source(top.routineId()), false);
+        return new State(false, stack, expanded(session.variables(top.level()), 0), session.source(top.routineId()), false);
     }
 
     /** La routine è finita, o il comando è fallito: l'errore vero è quello della routine, se c'è. */
@@ -211,7 +242,7 @@ public final class DebugRun implements AutoCloseable {
 
     /** I valori di un livello della pila e il suo sorgente. */
     public CompletableFuture<State> frame(State at, Frame frame) {
-        return submit(() -> new State(false, at.stack(), session.variables(frame.level()),
+        return submit(() -> new State(false, at.stack(), expanded(session.variables(frame.level()), 0),
                 session.source(frame.routineId()), false));
     }
 

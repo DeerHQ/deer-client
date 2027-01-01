@@ -373,7 +373,8 @@ final class SourcePage extends BorderPane {
 
     private boolean debuggable() {
         return plugin.debugger().isPresent()
-                && (node.kind() == deer.client.db.MetaKind.FUNCTION || node.kind() == deer.client.db.MetaKind.PROCEDURE);
+                && (node.kind() == deer.client.db.MetaKind.FUNCTION || node.kind() == deer.client.db.MetaKind.PROCEDURE
+                        || node.triggerTable() != null);
     }
 
     private boolean debugForbidden() {

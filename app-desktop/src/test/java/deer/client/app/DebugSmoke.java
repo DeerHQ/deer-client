@@ -32,7 +32,8 @@ final class DebugSmoke {
 
     void run() {
         DebugRun run = new DebugRun(engine(), () -> connection(), () -> connection());
-        DebugWindow window = new DebugWindow(stage, run, "finta", Set.of(), 60, s -> { });
+        DebugWindow window = new DebugWindow(stage, run, "finta", Set.of(), 60, s -> { },
+                List.of("x", "assente"), w -> { });
         window.show();
         window.start("1", "SELECT finta()", false);
         later(() -> {
@@ -40,11 +41,16 @@ final class DebugSmoke {
             later(() -> {
                 press(window, KeyCode.F10);
                 later(() -> {
+                    Event.fireEvent(window.stage().getScene().getRoot(), new KeyEvent(KeyEvent.KEY_PRESSED, "", "",
+                            KeyCode.F10, false, true, false, false));
+                    later(() -> {
                     window.close();
                     later(() -> {
-                        boolean ok = calls.contains("INTO") && calls.contains("OVER") && calls.contains("abort");
+                        boolean ok = calls.contains("INTO") && calls.contains("OVER") && calls.contains("CONTINUE")
+                                && calls.contains("abort");
                         System.out.println("SMOKE debug: comandi=" + calls + " ok=" + ok);
                         done.accept(ok);
+                    });
                     });
                 });
             });

@@ -702,6 +702,8 @@ Sous Oracle, l'espace des tables d'un autre schéma demande de pouvoir lire
 
 Sur PostgreSQL avec l'extension pldebugger, « Déboguer » dans la page « Source » exécute pas à pas une fonction ou une procédure PL/pgSQL. F9 ou un clic dans la marge pose un point d'arrêt, F5 lance et continue, F10 passe par-dessus, F11 entre, Maj+F11 sort, Maj+F5 arrête. À la fin la transaction est annulée, sauf choix contraire. S'il manque un composant ou un droit, la commande à transmettre à l'administrateur du serveur s'affiche. En PROD le débogage est désactivé, sauf autorisation dans la stratégie. Les points conditionnels n'existent pas.
 
+Pendant une pause, le pointeur sur un nom, ou F2 au curseur, montre sa valeur ; les enregistrements et les tableaux s'ouvrent champ par champ et les valeurs modifiées depuis la dernière pause sont mises en évidence et marquées d'un point. F8 ajoute le nom sous le curseur aux expressions observées, que l'on retrouve en rouvrant le même objet : on observe des variables, des champs et des éléments, pas des expressions SQL. Ctrl+F10 exécute jusqu'à la ligne du curseur. Un trigger se débogue depuis sa page ou celle de sa fonction, avec un INSERT, UPDATE ou DELETE d'essai toujours annulé.
+
 Limite : toutes les bases de données ne décrivent pas les déclencheurs, les
 dépendances ou les privilèges. Dans ce cas, la page l'indique.
 Avec MariaDB, les dépendances sont tirées du texte des vues : sans le privilège

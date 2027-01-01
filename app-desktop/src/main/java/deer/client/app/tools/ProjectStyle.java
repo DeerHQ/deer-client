@@ -39,7 +39,10 @@ public record ProjectStyle(List<String> disabledRules, Settings.Format format, L
                     f.path("keywordCase").asText(d.keywordCase()), f.path("identifierCase").asText(d.identifierCase()),
                     f.path("useTabs").asBoolean(d.useTabs()), f.path("maxLineLength").asInt(d.maxLineLength()),
                     f.path("conditionsOnNewLine").asBoolean(d.conditionsOnNewLine()),
-                    f.path("indentJoins").asBoolean(d.indentJoins()));
+                    f.path("indentJoins").asBoolean(d.indentJoins()),
+                    f.path("caseOnly").asBoolean(d.caseOnly()),
+                    f.path("alignParameters").asBoolean(d.alignParameters()),
+                    f.path("alignAssignments").asBoolean(d.alignAssignments()));
         }
         List<SqlTemplate> snippets = new ArrayList<>();
         for (JsonNode n : root.path("snippets")) {

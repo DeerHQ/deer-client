@@ -16,8 +16,17 @@ public interface DebugSession {
     /** Un elemento della pila: livello 0 il più interno. */
     record Frame(int level, String routineId, String name, int line) {}
 
-    /** Una variabile o un argomento con il valore corrente. */
-    record Variable(String name, String type, String value, boolean argument) {}
+    /** Una variabile o un argomento con il valore corrente; i figli sono i campi o gli elementi. */
+    record Variable(String name, String type, String value, boolean argument, List<Variable> children) {
+        public Variable(String name, String type, String value, boolean argument) {
+            this(name, type, value, argument, List.of());
+        }
+    }
+
+    /** I campi di un record o gli elementi di una collezione; vuoto per i valori semplici. */
+    default List<Variable> children(Variable variable) throws SQLException {
+        return List.of();
+    }
 
     /** Aspetta che la routine, appena lanciata sul bersaglio, si fermi all'ingresso. */
     void awaitEntry() throws SQLException;
