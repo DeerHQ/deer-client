@@ -58,6 +58,7 @@ public final class HelpContext {
             entry("anonymize.confirm.title", HelpTopic.ANONYMIZE),
             entry("quality.title", HelpTopic.QUALITY),
             entry("advisor.title", HelpTopic.ADVISOR),
+            entry("debug.title", HelpTopic.OBJECT_PAGES),
             entry("admin.analysis.title", HelpTopic.ADVISOR),
             entry("admin.effect.title", HelpTopic.ADVISOR),
             entry("quality.set.new", HelpTopic.QUALITY),

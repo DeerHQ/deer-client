@@ -609,6 +609,8 @@ read the preview and press «Run».
 On Oracle, the size of tables in another schema requires read access to
 `DBA_SEGMENTS`.
 
+On PostgreSQL with the pldebugger extension, «Debug» on the «Source» page runs a PL/pgSQL function or procedure step by step. F9 or a click in the margin sets a breakpoint, F5 starts and continues, F10 steps over, F11 steps into, Shift+F11 steps out, Shift+F5 stops. At the end the transaction is rolled back unless you choose otherwise. If a component or permission is missing, you get the command to hand to the server administrator. On PROD debugging is off unless the policy allows it. Conditional breakpoints are not available.
+
 Limit: not every database describes triggers, dependencies or privileges.
 In that case the page says so.
 With MariaDB, dependencies are derived from the text of the views: without the

@@ -527,4 +527,10 @@ public final class CockroachPlugin extends PostgresPlugin {
     public deer.client.db.FetchStrategy fetchStrategy() {
         return COCKROACH_FETCH;
     }
+
+    /** CockroachDB non ha pldebugger. */
+    @Override
+    public java.util.Optional<deer.client.db.debug.RoutineDebugger> debugger() {
+        return java.util.Optional.empty();
+    }
 }

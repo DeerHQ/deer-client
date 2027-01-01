@@ -666,6 +666,8 @@ Une vue a « Propriétés », « Dépendances », « Privilèges », « Statisti
 Sous Oracle, l'espace des tables d'un autre schéma demande de pouvoir lire
 `DBA_SEGMENTS`.
 
+Sur PostgreSQL avec l'extension pldebugger, « Déboguer » dans la page « Source » exécute pas à pas une fonction ou une procédure PL/pgSQL. F9 ou un clic dans la marge pose un point d'arrêt, F5 lance et continue, F10 passe par-dessus, F11 entre, Maj+F11 sort, Maj+F5 arrête. À la fin la transaction est annulée, sauf choix contraire. S'il manque un composant ou un droit, la commande à transmettre à l'administrateur du serveur s'affiche. En PROD le débogage est désactivé, sauf autorisation dans la stratégie. Les points conditionnels n'existent pas.
+
 Limite : toutes les bases de données ne décrivent pas les déclencheurs, les
 dépendances ou les privilèges. Dans ce cas, la page l'indique.
 Avec MariaDB, les dépendances sont tirées du texte des vues : sans le privilège

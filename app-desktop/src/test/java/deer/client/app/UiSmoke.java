@@ -415,6 +415,10 @@ public final class UiSmoke extends Application {
                     UiSmoke::snapshot).run();
             return;
         }
+        if (mode.equals("debug")) {
+            new DebugSmoke(stage, ok -> finish(app, window, ok)).run();
+            return;
+        }
         if (mode.equals("note")) {
             new NoteSmoke(stage, app, window, profile, png).run();
             return;

@@ -50,6 +50,7 @@ Ogni campo è facoltativo; un campo assente vale `false`.
 | `forbidAiAssistant` | `true` / `false` | L'assistente AI non si apre, da nessun menu né scorciatoia. |
 | `forbidPlugins` | `true` / `false` | I plugin esterni della cartella `plugins` non si caricano; nel gestore dei plugin non si apre la cartella, non si dà fiducia a un firmatario e non si attiva un plugin. Restano i plugin inclusi nell'applicazione. |
 | `forceConfirmations` | `true` / `false` | Le conferme delle modifiche nelle connessioni UAT e PROD non si possono spegnere. Oggi il client non ha un'impostazione per spegnerle: il campo garantisce che non lo farà neanche una versione futura. |
+| `allowProductionDebug` | `true` / `false` | Permette il debug delle routine nelle connessioni PROD. Senza il campo è spento; con due file di policy serve in entrambi. La sola lettura resta più forte. |
 
 ## File non valido: tutto chiuso
 

@@ -2258,6 +2258,11 @@ public final class DatabaseSession implements AutoCloseable {
                 lost ? Explanation.of(EngineProblem.AND_CHANGES_LOST, closed) : closed, error);
     }
 
+    /** Un debug con due connessioni sue: quella che esegue la routine si apre come quella dell'editor. */
+    public DebugRun debugRun(deer.client.db.debug.RoutineDebugger debugger) {
+        return new DebugRun(debugger, metadataOpener, mainOpener);
+    }
+
     /**
      * Chi esegue le istruzioni dell'amministrazione (utenti, privilegi,
      * manutenzione) su una connessione sua, fuori dalle transazioni

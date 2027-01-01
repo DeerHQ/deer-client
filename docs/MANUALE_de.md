@@ -672,6 +672,8 @@ klicken Sie auf „Ausführen“.
 Unter Oracle erfordert die Größe von Tabellen eines anderen Schemas
 Lesezugriff auf `DBA_SEGMENTS`.
 
+Bei PostgreSQL mit der Erweiterung pldebugger führt «Debuggen» auf der Seite «Quelltext» eine PL/pgSQL-Funktion oder -Prozedur schrittweise aus. F9 oder ein Klick in den Rand setzt einen Haltepunkt, F5 startet und setzt fort, F10 überspringt, F11 springt hinein, Umschalt+F11 heraus, Umschalt+F5 hält an. Am Ende wird die Transaktion zurückgerollt, sofern du nichts anderes wählst. Fehlt eine Komponente oder Berechtigung, erscheint der Befehl für die Serveradministration. Auf PROD ist das Debuggen aus, sofern die Richtlinie es nicht erlaubt. Bedingte Haltepunkte gibt es nicht.
+
 Einschränkung: Nicht alle Datenbanken beschreiben Trigger, Abhängigkeiten
 oder Berechtigungen. In diesem Fall weist die Seite darauf hin.
 Bei MariaDB werden die Abhängigkeiten aus dem Text der Views ermittelt: Ohne die

@@ -164,6 +164,11 @@ public interface DatabasePlugin extends ConnectionTraits {
         return List.of();
     }
 
+    /** Il debugger delle routine; vuoto dove non c'è. */
+    default Optional<deer.client.db.debug.RoutineDebugger> debugger() {
+        return Optional.empty();
+    }
+
     /**
      * L'amministrazione del motore: utenti e ruoli, privilegi, manutenzione,
      * partizioni, oggetti del server, indici e query lente. Il predefinito

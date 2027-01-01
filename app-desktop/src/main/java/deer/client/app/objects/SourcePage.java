@@ -3,6 +3,8 @@ package deer.client.app.objects;
 import deer.client.app.AppContext;
 import deer.client.app.Fx;
 import deer.client.app.I18n;
+import deer.client.app.debug.DebugGutter;
+import deer.client.app.debug.DebugLauncher;
 import deer.client.app.editor.SqlHighlighter;
 import deer.client.app.ui.A11y;
 import deer.client.app.ui.Icon;
@@ -56,6 +58,8 @@ final class SourcePage extends BorderPane {
     private boolean saving;
     /** Vero se l'oggetto è stato eliminato o rinominato mentre qui c'era un testo non salvato. */
     private boolean gone;
+    /** Le righe, da 0, con un punto di interruzione. */
+    private java.util.Set<Integer> breakpoints = new java.util.HashSet<>();
 
     SourcePage(AppContext app, ConnectionProfile profile, MetaNode node, DatabasePlugin plugin,
             Supplier<CompletableFuture<MetadataService>> metadata, Consumer<String> openSql, Runnable saved) {
@@ -98,8 +102,50 @@ final class SourcePage extends BorderPane {
         if (profile.readOnly()) {
             bar.getItems().remove(save);
         }
+        if (plugin.debugger().isPresent()
+                && (node.kind() == deer.client.db.MetaKind.FUNCTION || node.kind() == deer.client.db.MetaKind.PROCEDURE)) {
+            addDebug(bar);
+        }
         setTop(bar);
         setCenter(new VirtualizedScrollPane<>(code));
+    }
+
+    /** «Debug» e i punti di interruzione (F9 o clic sul margine); in PROD è spento, scorciatoie comprese. */
+    private void addDebug(ToolBar bar) {
+        Button debug = Icons.with(new Button(I18n.t("debug.start")), Icon.RUN);
+        boolean forbidden = DebugLauncher.forbidden(profile) || profile.readOnly();
+        debug.setDisable(forbidden);
+        debug.setOnAction(e -> debug());
+        bar.getItems().add(bar.getItems().indexOf(state) - 1, debug);
+        if (forbidden) {
+            return;
+        }
+        DebugGutter.install(code, line -> breakpoints.contains(line), this::toggleBreakpoint);
+        code.addEventFilter(javafx.scene.input.KeyEvent.KEY_PRESSED, e -> {
+            if (e.getCode() == javafx.scene.input.KeyCode.F9) {
+                toggleBreakpoint(code.getCurrentParagraph());
+                e.consume();
+            } else if (e.getCode() == javafx.scene.input.KeyCode.F5 && !e.isShiftDown()) {
+                debug();
+                e.consume();
+            }
+        });
+    }
+
+    private void toggleBreakpoint(int line) {
+        breakpoints = DebugGutter.toggled(breakpoints, line);
+        DebugGutter.refresh(code);
+    }
+
+    private void debug() {
+        if (loading || gone) {
+            return;
+        }
+        if (isDirty()) {
+            Fx.info(I18n.t("debug.title"), I18n.t("debug.saveFirst"));
+            return;
+        }
+        DebugLauncher.launch(app, getScene().getWindow(), profile, plugin, node, code.getText(), breakpoints);
     }
 
     /** Vero se il testo è diverso da quello letto dal database. */
@@ -118,6 +164,7 @@ final class SourcePage extends BorderPane {
     /** Legge la definizione dal database. */
     void load() {
         loading = true;
+        breakpoints.clear();
         code.replaceText("-- " + I18n.t("nav.loading"));
         Fx.on(readDefinition(), read -> {
             definition = read;
