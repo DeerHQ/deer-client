@@ -228,6 +228,11 @@ public final class MetadataService implements AutoCloseable {
         return submit(() -> read.read(connection()));
     }
 
+    /** Il segno delle modifiche di uno schema ({@link DatabasePlugin#catalogStamp}), vuoto se il motore non lo dà. */
+    public CompletableFuture<String> catalogStamp(String catalog, String schema) {
+        return read(c -> plugin.catalogStamp(c, catalog, schema));
+    }
+
     /** Una lettura con la connessione dei metadati, che non va chiusa. */
     @FunctionalInterface
     public interface ConnectionRead<T> {

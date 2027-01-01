@@ -527,4 +527,9 @@ public final class CockroachPlugin extends PostgresPlugin {
     public deer.client.db.FetchStrategy fetchStrategy() {
         return COCKROACH_FETCH;
     }
+
+    @Override
+    public String catalogStamp(java.sql.Connection connection, String catalog, String schema) {
+        return "";
+    }
 }

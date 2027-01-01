@@ -2969,4 +2969,14 @@ public interface DatabasePlugin extends ConnectionTraits {
     default Optional<String> databaseSizeQuery() {
         return Optional.empty();
     }
+
+    /**
+     * Un segno che cambia quando cambia la struttura dello schema: la copia
+     * locale del catalogo rilegge solo gli schemi con un segno nuovo. Vuoto se
+     * il motore non sa dirlo in modo affidabile: si rilegge tutto.
+     */
+    default String catalogStamp(java.sql.Connection connection, String catalog, String schema)
+            throws java.sql.SQLException {
+        return "";
+    }
 }

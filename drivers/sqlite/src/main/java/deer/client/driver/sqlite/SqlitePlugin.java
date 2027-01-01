@@ -997,4 +997,17 @@ public final class SqlitePlugin implements DatabasePlugin {
         }
         return DatabasePlugin.super.statementUpdateCount(statement, sql);
     }
+
+    @Override
+    public String catalogStamp(java.sql.Connection connection, String catalog, String schema)
+            throws java.sql.SQLException {
+        // Conta solo il database principale: gli altri collegati si rileggono sempre.
+        if (schema != null || catalog != null && !"main".equalsIgnoreCase(catalog)) {
+            return "";
+        }
+        try (var statement = connection.createStatement();
+                var rows = statement.executeQuery("pragma schema_version")) {
+            return rows.next() ? rows.getString(1) : "";
+        }
+    }
 }

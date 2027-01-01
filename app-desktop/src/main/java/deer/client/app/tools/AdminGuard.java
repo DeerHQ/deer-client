@@ -125,6 +125,9 @@ public final class AdminGuard {
         if (p.forbidPlugins()) {
             out.add(I18n.t("admin.rule.plugins"));
         }
+        if (p.forbidCatalogIndex()) {
+            out.add(I18n.t("admin.rule.catalogIndex"));
+        }
         if (p.forceConfirmations()) {
             out.add(I18n.t("admin.rule.confirmations"));
         }

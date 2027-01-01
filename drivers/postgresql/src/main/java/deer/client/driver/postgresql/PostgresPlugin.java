@@ -1931,4 +1931,28 @@ public class PostgresPlugin implements DatabasePlugin {
     public deer.client.db.FetchStrategy fetchStrategy() {
         return FETCH;
     }
+
+    @Override
+    public String catalogStamp(java.sql.Connection connection, String catalog, String schema)
+            throws java.sql.SQLException {
+        try (var statement = connection.prepareStatement("""
+                select count(*) || ':' || coalesce(sum(x), 0) from (
+                  select c.xmin::text::bigint as x from pg_catalog.pg_class c
+                    join pg_catalog.pg_namespace n on n.oid = c.relnamespace where n.nspname = ?
+                  union all select a.xmin::text::bigint from pg_catalog.pg_attribute a
+                    join pg_catalog.pg_class c on c.oid = a.attrelid
+                    join pg_catalog.pg_namespace n on n.oid = c.relnamespace where n.nspname = ?
+                  union all select k.xmin::text::bigint from pg_catalog.pg_constraint k
+                    join pg_catalog.pg_namespace n on n.oid = k.connamespace where n.nspname = ?
+                  union all select p.xmin::text::bigint from pg_catalog.pg_proc p
+                    join pg_catalog.pg_namespace n on n.oid = p.pronamespace where n.nspname = ?
+                ) t""")) {
+            for (int i = 1; i <= 4; i++) {
+                statement.setString(i, schema);
+            }
+            try (var rows = statement.executeQuery()) {
+                return rows.next() ? String.valueOf(rows.getString(1)) : "";
+            }
+        }
+    }
 }

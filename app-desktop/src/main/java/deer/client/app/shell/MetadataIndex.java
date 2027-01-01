@@ -24,8 +24,9 @@ import java.util.concurrent.ConcurrentHashMap;
  * ({@link #load}).
  */
 public final class MetadataIndex {
-    /** Quanti oggetti al massimo per connessione. */
-    public static final int LIMIT = 20_000;
+    /** Quanta memoria si conta per ogni oggetto, per tradurre lo spazio concesso in oggetti. */
+    private static final int BYTES_PER_OBJECT = 100;
+    private final Set<String> truncated = ConcurrentHashMap.newKeySet();
     private static final Map<AppContext, MetadataIndex> INDEXES = Collections.synchronizedMap(
             new java.util.WeakHashMap<>());
 
@@ -73,6 +74,18 @@ public final class MetadataIndex {
         }
     }
 
+    private int limit() {
+        int megabytes = app == null || app.settings() == null
+                ? deer.client.app.Settings.Connections.DEFAULT_CATALOG_INDEX_MEGABYTES
+                : Math.max(1, app.settings().connections().catalogMegabytes());
+        return megabytes * (1024 * 1024 / BYTES_PER_OBJECT);
+    }
+
+    /** Vero se degli oggetti di questa connessione ne sono stati lasciati fuori. */
+    public boolean truncated(String profileId) {
+        return truncated.contains(profileId);
+    }
+
     /** Gli oggetti già letti di una connessione; vuoto se non sono ancora stati letti. */
     public List<SearchHit> cached(String profileId) {
         return hits.getOrDefault(profileId, List.of());
@@ -112,7 +125,8 @@ public final class MetadataIndex {
         // La ricerca parte fuori da putIfAbsent: può finire subito, e chi finisce toglie la voce.
         List<SearchHit> found = Collections.synchronizedList(new ArrayList<>());
         SearchQuery query = new SearchQuery("*", Set.of(MetaKind.TABLE, MetaKind.VIEW, MetaKind.COLUMN), false,
-                LIMIT);
+                limit());
+        int limit = query.limit();
         CompletableFuture<Void> search;
         try {
             search = searcher.search(profile, query, new SearchProvider.Sink() {
@@ -122,7 +136,7 @@ public final class MetadataIndex {
                         return false;
                     }
                     found.add(hit);
-                    return found.size() < LIMIT;
+                    return found.size() < limit;
                 }
 
                 @Override
@@ -147,6 +161,11 @@ public final class MetadataIndex {
         } else {
             List<SearchHit> copy = List.copyOf(found);
             hits.put(id, copy);
+            if (copy.size() >= limit()) {
+                truncated.add(id);
+            } else {
+                truncated.remove(id);
+            }
             fresh.result.complete(copy);
         }
     }

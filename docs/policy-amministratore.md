@@ -36,6 +36,7 @@ può togliere una restrizione accesa dall'altro.
   "forbidExport": true,
   "forbidAiAssistant": true,
   "forbidPlugins": true,
+  "forbidCatalogIndex": true,
   "forceConfirmations": true
 }
 ```
@@ -49,6 +50,7 @@ Ogni campo è facoltativo; un campo assente vale `false`.
 | `forbidExport` | `true` / `false` | Niente export dei dati su file (griglia dei risultati, «esporta dalla query», tabelle dal navigator, export di più tabelle, attività salvate e pianificate) e niente backup. Il ripristino resta. Copiare negli appunti non è bloccato. |
 | `forbidAiAssistant` | `true` / `false` | L'assistente AI non si apre, da nessun menu né scorciatoia. |
 | `forbidPlugins` | `true` / `false` | I plugin esterni della cartella `plugins` non si caricano; nel gestore dei plugin non si apre la cartella, non si dà fiducia a un firmatario e non si attiva un plugin. Restano i plugin inclusi nell'applicazione. |
+| `forbidCatalogIndex` | `true` / `false` | Nessuna copia locale del catalogo: non si scrive e quella che c'era si cancella. |
 | `forceConfirmations` | `true` / `false` | Le conferme delle modifiche nelle connessioni UAT e PROD non si possono spegnere. Oggi il client non ha un'impostazione per spegnerle: il campo garantisce che non lo farà neanche una versione futura. |
 
 ## File non valido: tutto chiuso

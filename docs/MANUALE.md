@@ -769,6 +769,12 @@ Su SQL Server, se un blocco impedisce la lettura, la ricerca salta la tabella
 e mostra l’errore nella sua riga. I risultati sono parziali. Riprova quando
 la transazione che blocca la lettura è terminata.
 
+### La copia locale del catalogo
+
+Deer Client tiene per ogni connessione una copia locale dei nomi di schemi, tabelle, colonne, chiavi e routine. Serve al completamento e a «Cerca ovunque» subito dopo l'avvio, anche a connessione chiusa e senza password, per esempio per sapere dove esiste la colonna `codice_cliente`. Ciò che non è ancora stato riletto porta scritto «non verificato» e da quanto è; l'analisi delle query non se ne fida.
+
+Lo spazio per connessione si imposta in Preferenze › Avanzate; se qualcosa resta fuori, la ricerca lo dice. Dal menu della connessione la copia si spegne o si cancella. Dentro non ci sono dati delle tabelle né password.
+
 ### Note sugli oggetti
 
 Una nota spiega a che cosa serve un oggetto, da dove vengono i dati, che

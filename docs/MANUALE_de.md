@@ -912,6 +912,14 @@ die Tabelle und zeigt den Fehler in der betreffenden Zeile an. Die Ergebnisse
 sind unvollständig. Suche erneut, sobald die blockierende Transaktion beendet
 ist.
 
+<a id="la-copia-locale-del-catalogo"></a>
+
+### Die lokale Kopie des Katalogs
+
+Deer Client hält für jede Verbindung eine lokale Kopie der Namen von Schemas, Tabellen, Spalten, Schlüsseln und Routinen. Vervollständigung und Suche überall nutzen sie gleich nach dem Start, auch bei geschlossener Verbindung und ohne Kennwort, etwa um zu finden, wo die Spalte `codice_cliente` vorkommt. Was noch nicht neu gelesen wurde, ist als „nicht geprüft“ mit seinem Alter markiert; die Abfrageanalyse verlässt sich nicht darauf.
+
+Den Platz je Verbindung legen Sie unter Einstellungen › Erweitert fest; bleibt etwas außen vor, sagt es die Suche. Im Menü der Verbindung lässt sich die Kopie abschalten oder löschen. Sie enthält weder Tabellendaten noch Kennwörter.
+
 <a id="note-sugli-oggetti"></a>
 
 ### Notizen zu Objekten

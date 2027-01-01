@@ -217,7 +217,22 @@ public record Settings(String theme, String language, int fetchSize, int pageSiz
      *     {@link #DEFAULT_METADATA_CACHE_MINUTES}
      */
     public record Connections(int connectTimeoutSeconds, boolean editorConnection, Integer historyRetentionDays,
-            Integer metadataCacheMinutes) {
+            Integer metadataCacheMinutes, Integer catalogIndexMegabytes) {
+
+        /** Lo spazio della copia locale del catalogo di una connessione, prima di comprimere. */
+        public static final int DEFAULT_CATALOG_INDEX_MEGABYTES = 64;
+        public static final int MAX_CATALOG_INDEX_MEGABYTES = 1024;
+
+        public Connections(int connectTimeoutSeconds, boolean editorConnection, Integer historyRetentionDays,
+                Integer metadataCacheMinutes) {
+            this(connectTimeoutSeconds, editorConnection, historyRetentionDays, metadataCacheMinutes, null);
+        }
+
+        /** Mai {@code null}; 0 spegne la copia locale. */
+        public int catalogMegabytes() {
+            return catalogIndexMegabytes == null ? DEFAULT_CATALOG_INDEX_MEGABYTES
+                    : Math.max(0, Math.min(MAX_CATALOG_INDEX_MEGABYTES, catalogIndexMegabytes));
+        }
 
         /** Dopo quanti minuti si rileggono i metadati, se l'utente non sceglie: quelli di {@code MetadataCache}. */
         public static final int DEFAULT_METADATA_CACHE_MINUTES =
@@ -273,7 +288,8 @@ public record Settings(String theme, String language, int fetchSize, int pageSiz
 
         Connections normalized() {
             return new Connections(connectTimeoutSeconds < 1 ? 20 : Math.min(connectTimeoutSeconds,
-                    MAX_CONNECT_TIMEOUT_SECONDS), editorConnection, historyDays(), metadataMinutes());
+                    MAX_CONNECT_TIMEOUT_SECONDS), editorConnection, historyDays(), metadataMinutes(),
+                    catalogMegabytes());
         }
     }
 
