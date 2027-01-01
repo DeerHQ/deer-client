@@ -160,6 +160,7 @@ public final class HelpContext {
             entry("builder.fromSql", HelpTopic.QUERY_BUILDER),
             entry("datacompare.title", HelpTopic.DATA_COMPARE),
             entry("multi.title", HelpTopic.MULTI_RUN),
+            entry("why.title", HelpTopic.PLAN),
             entry("datacompare.scriptTitle", HelpTopic.DATA_COMPARE),
             entry("dash.title", HelpTopic.DASHBOARDS),
             entry("dash.new", HelpTopic.DASHBOARDS),

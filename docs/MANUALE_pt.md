@@ -1058,6 +1058,12 @@ comando mostra um aviso em «Saída». Use «Plano» para ver o plano estimado.
 A árvore existe quando o banco de dados fornece um plano estruturado. Caso
 contrário fica o texto.
 
+<a id="perché-queste-righe"></a>
+
+### Por que estas linhas?
+
+«Executar → Por que estas linhas?» decompõe o SELECT atual em passos: tabela inicial, JOIN, condições do WHERE, agrupamento, DISTINCT e limite; as CTEs são escolhidas na lista suspensa. O SQL de cada contagem aparece antes de começar. «Contar» lê em uma segunda conexão dentro do limite de tempo e «Parar» mantém os passos já contados. O passo que elimina todas as linhas e os que as multiplicam ficam em negrito, com as possíveis causas e seu SQL; «Linhas de exemplo» mostra o que é descartado ou repetido. Não são decompostas consultas com UNION, CTEs recursivas, tabelas separadas por vírgulas ou funções que possam modificar dados.
+
 <a id="consigli-per-una-query"></a>
 
 ### Conselhos para uma consulta
