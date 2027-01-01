@@ -201,7 +201,9 @@ class CostruttoreQueryTest {
     void orAnnidatiHavingESottoqueryTornanoUguali() {
         String where = "t WHERE (t.\"a\" = 1 OR (t.\"b\" = 2 AND t.\"c\" IS NULL))"
                 + " AND t.\"d\" IN (SELECT d FROM u WHERE x IN (1, 2))";
-        assertEquals(where, again("SELECT a FROM " + where, SqlFlavor.SQLITE).replaceAll("\\s+", " "));
+        // Come in ogni query del costruttore, il nome della tabella torna fra virgolette.
+        assertEquals("\"t\"" + where.substring(1),
+                again("SELECT a FROM " + where, SqlFlavor.SQLITE).replaceAll("\\s+", " "));
         String sql = QuerySql.generate(QueryParser.parse("SELECT a, COUNT(*) FROM t GROUP BY a "
                 + "HAVING (COUNT(*) > 1 OR SUM(b) < 3)", SqlFlavor.SQLITE).model().orElseThrow(),
                 QueryDialect.standard());
