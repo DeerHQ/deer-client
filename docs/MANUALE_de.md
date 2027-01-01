@@ -410,6 +410,23 @@ Der Tab „Start“ enthält die übrigen Optionen: „Startabfragen“,
 Standardkatalog und Standardschema, „Keep-Alive“, „Automatisch neu
 verbinden, wenn die Verbindung abbricht“.
 
+<a id="durata-massima-delle-istruzioni"></a>
+
+### Maximale Dauer der Anweisungen
+
+Eine zu lange Anweisung kann automatisch angehalten werden. Das Limit in Sekunden
+wird festgelegt:
+- je Umgebung, **Einstellungen › Erweitert**, «Maximale Dauer der Anweisungen
+  (Sekunden)». 0 für kein Limit;
+- für eine einzelne Verbindung, Reiter «Start», «Maximale Dauer der
+  Anweisungen». 0 nutzt den Wert der Umgebung, -1 hebt das Limit auf.
+
+Gezählt wird bis zur ersten Seite mit Zeilen. Nach Ablauf sagt die Meldung, ob die
+Transaktion noch offen ist, und der Editor fragt, ob die Anweisung nur dieses Mal
+ohne Limit erneut laufen soll. COMMIT und ROLLBACK werden nie angehalten. Importe
+und Exporte haben dieses Limit nicht. Ein Limit des Administrators lässt sich
+nicht überschreiten.
+
 <a id="tempo-dapertura-e-annullare-unapertura"></a>
 
 ### Verbindungs-Timeout und Abbrechen eines Verbindungsaufbaus
@@ -669,8 +686,16 @@ Eine Ansicht hat „Eigenschaften“, „Abhängigkeiten“, „Berechtigungen�
 Ändern Sie den Text, klicken Sie auf „Speichern“, lesen Sie die Vorschau und
 klicken Sie auf „Ausführen“.
 
+**Kompilierungsfehler.** Oracle speichert eine Prozedur, ein Package, einen Trigger
+oder eine View auch mit Fehlern. Dann meldet die Seite „Quelltext“, dass das Objekt
+ungültig ist, und listet die Fehler unter dem Text auf: Ein Klick führt zur Zeile.
+
+Bei Oracle markiert der Navigator ungültige Objekte. „Ungültige Objekte…“ am Schema listet sie mit Grund auf und kompiliert sie in Abhängigkeitsreihenfolge neu, nach Anzeige des SQL; nach einem DDL nennt ein Hinweis die beschädigten Objekte. Ein Klick auf einen Übersetzungsfehler in der Editor-Ausgabe springt zur Zeile.
+
 Unter Oracle erfordert die Größe von Tabellen eines anderen Schemas
 Lesezugriff auf `DBA_SEGMENTS`.
+
+Bei PostgreSQL mit der Erweiterung pldebugger führt «Debuggen» auf der Seite «Quelltext» eine PL/pgSQL-Funktion oder -Prozedur schrittweise aus. F9 oder ein Klick in den Rand setzt einen Haltepunkt, F5 startet und setzt fort, F10 überspringt, F11 springt hinein, Umschalt+F11 heraus, Umschalt+F5 hält an. Am Ende wird die Transaktion zurückgerollt, sofern du nichts anderes wählst. Fehlt eine Komponente oder Berechtigung, erscheint der Befehl für die Serveradministration. Auf PROD ist das Debuggen aus, sofern die Richtlinie es nicht erlaubt. Bedingte Haltepunkte gibt es nicht.
 
 Einschränkung: Nicht alle Datenbanken beschreiben Trigger, Abhängigkeiten
 oder Berechtigungen. In diesem Fall weist die Seite darauf hin.
@@ -720,6 +745,12 @@ Einschränkungen:
 - wo eine Datenbank eine Änderung nicht beherrscht, enthält das Skript einen
   Kommentar, der darauf hinweist.
 
+<a id="eseguire-procedure-e-funzioni"></a>
+
+### Prozeduren und Funktionen ausführen
+
+Im Navigator öffnet **Ausführen…** auf einer Prozedur, Funktion oder einem Package (PostgreSQL, Oracle, SQL Server, MySQL und MariaDB) ein Formular mit den Parametern. Für jeden wählt man einen Wert, NULL, leeren Text oder den Standardwert. Der Aufruf wird vor der Ausführung angezeigt und kann im Editor geöffnet werden. „Ohne Speichern testen“ setzt alles zurück, außer einem COMMIT innerhalb der Routine. Ausgaben, Cursor und Meldungen erscheinen gemeinsam. Letzte Werte und Testfälle werden gemerkt; als „Vertraulich“ markierte Werte werden nicht gespeichert.
+
 <a id="il-diagramma-er"></a>
 
 ### Das ER-Diagramm
@@ -737,6 +768,12 @@ Einschränkungen:
 Von Hand verschobene Tabellen und die Notizen werden pro Schema gespeichert.
 „Automatische Anordnung“ verwirft die gespeicherten Positionen und behält
 die Notizen.
+
+<a id="versioni-precedenti"></a>
+
+### Frühere Versionen
+
+Nach einer Schreibpause und vor einer Änderung, die viel Text entfernt, wird der Text jedes Editors (auch ohne Datei; Konsolen nicht) auf dem Computer gespeichert. **Frühere Versionen…** (Menü Datei oder Editormenü) listet sie mit Datum und Verbindung auf, durchsucht den Text, vergleicht sie nebeneinander und stellt alles oder den markierten Teil in einem einzigen Rückgängig-Schritt wieder her. Standardmäßig bleiben sie 30 Tage innerhalb von 20 MB; dort ändert man die Grenzen, schließt einen Tab oder eine Verbindung aus und löscht die Versionen. Erkannte Passwörter werden maskiert gespeichert und kommen als `***` zurück.
 
 <a id="confrontare-due-schemi"></a>
 
@@ -762,6 +799,15 @@ ausgeführt: Öffnen Sie es im Editor und prüfen Sie es.
 Schema des verglichenen Ziels. „Im SQL-Editor öffnen“ öffnet es dort, nie auf
 einer anderen Verbindung. Wenn Sie eine Verbindung, ein Schema oder eine Option
 ändern, wird das Ergebnis entfernt: Klicken Sie erneut auf „Vergleichen“.
+
+Auch Views, materialisierte Views, Prozeduren, Funktionen, Packages,
+Trigger, Sequenzen und Synonyme werden verglichen, soweit die Datenbank sie
+kennt. Der Code steht Zeile für Zeile nebeneinander; Leerraum, Kommentare
+und Schemaname lassen sich ignorieren, der Inhalt von Texten in
+Anführungszeichen nie. Das Kästchen neben einem Objekt (oder die Leertaste)
+wählt, ob es ins Ziel übernommen wird. Das Skript folgt der Reihenfolge der
+Abhängigkeiten und meldet zirkuläre. Was nicht gelesen werden konnte, wird
+aufgelistet, und der Vergleich gilt als unvollständig.
 
 In PostgreSQL zählen Vererbung (`INHERITS`), Partitionen und `UNLOGGED`-Tabellen:
 Tabellen, die sich darin unterscheiden, gelten unter `STRUCTURE` als geändert.
@@ -911,6 +957,14 @@ Wenn eine Sperre in SQL Server das Lesen verhindert, überspringt die Suche
 die Tabelle und zeigt den Fehler in der betreffenden Zeile an. Die Ergebnisse
 sind unvollständig. Suche erneut, sobald die blockierende Transaktion beendet
 ist.
+
+<a id="la-copia-locale-del-catalogo"></a>
+
+### Die lokale Kopie des Katalogs
+
+Deer Client hält für jede Verbindung eine lokale Kopie der Namen von Schemas, Tabellen, Spalten, Schlüsseln und Routinen. Vervollständigung und Suche überall nutzen sie gleich nach dem Start, auch bei geschlossener Verbindung und ohne Kennwort, etwa um zu finden, wo die Spalte `codice_cliente` vorkommt. Was noch nicht neu gelesen wurde, ist als „nicht geprüft“ mit seinem Alter markiert; die Abfrageanalyse verlässt sich nicht darauf.
+
+Den Platz je Verbindung legen Sie unter Einstellungen › Erweitert fest; bleibt etwas außen vor, sagt es die Suche. Im Menü der Verbindung lässt sich die Kopie abschalten oder löschen. Sie enthält weder Tabellendaten noch Kennwörter.
 
 <a id="note-sugli-oggetti"></a>
 
@@ -1099,6 +1153,19 @@ standardmäßig eingeschaltet: Zum Ausschalten entfernen Sie den Haken bei
 Der Mauszeiger auf einer Tabelle zeigt deren Spalten. Cmd+Klick (Strg+Klick)
 öffnet sie.
 
+<a id="correzioni-rapide-e-rinomina"></a>
+
+### Schnellkorrekturen und Umbenennen
+
+Alt+Eingabe (oder das Zeichen `*` am Rand) zeigt die Korrekturen an der Cursorposition. Sie ändern nur den Text, werden mit einem einzigen Rückgängig aufgehoben und führen nichts auf der Datenbank aus.
+
+- `*` ausschreiben, Spalten qualifizieren (die Spalten des Katalogs müssen geladen sein), Alias hinzufügen.
+- «= NULL» wird zu «IS NULL»: das Ergebnis kann sich ändern, und die App sagt es.
+- Durch Komma getrennte Tabellen werden zu JOIN; die Nummer im ORDER BY wird zum Spaltennamen.
+- F2 benennt einen Alias, eine CTE oder einen Spaltenalias um, nur an den echten Verwendungen.
+
+Bei mehr als einer Änderung werden zuerst die Unterschiede gezeigt. In anderen Dialekten als PostgreSQL, Oracle und SQLite bleiben nur Alias hinzufügen, «IS NULL» und die Nummer im ORDER BY.
+
 <a id="formattare"></a>
 
 ### Formatieren
@@ -1140,6 +1207,12 @@ zeigt der Befehl einen Hinweis in „Ausgabe“. Über „Plan“ sehen Sie die 
 
 Den Baum gibt es, wenn die Datenbank einen strukturierten Plan liefert.
 Andernfalls bleibt der Text.
+
+<a id="perché-queste-righe"></a>
+
+### Warum diese Zeilen?
+
+„Ausführen → Warum diese Zeilen?“ zerlegt das aktuelle SELECT in Schritte: Ausgangstabelle, JOINs, WHERE-Bedingungen, Gruppierung, DISTINCT und Begrenzung; CTEs werden in der Auswahlliste gewählt. Das SQL jeder Zählung ist vor dem Start sichtbar. „Zählen“ liest über eine zweite Verbindung innerhalb des Zeitlimits, und „Anhalten“ behält die bereits gezählten Schritte. Der Schritt, der alle Zeilen entfernt, und die vervielfachenden Schritte sind fett, mit den möglichen Ursachen und ihrem SQL; „Beispielzeilen“ zeigt, was verworfen oder wiederholt wird. UNION, rekursive CTEs, durch Kommas getrennte Tabellen und Abfragen mit Funktionen, die Daten ändern könnten, werden nicht zerlegt.
 
 <a id="consigli-per-una-query"></a>
 
@@ -1318,6 +1391,8 @@ Grund, und das automatische Speichern versucht es weiter. Der Tab liest die Date
 selbst neu: Um beide Texte zu behalten, verwenden Sie „Speichern unter…“ mit
 einer anderen Datei.
 
+„Wie vorher herstellen“ macht ein bereits bestätigtes UPDATE oder DELETE rückgängig. Sie schalten es je Verbindung über „Wiederherstellungskopien…“ ein und wählen Höchstzahl der Zeilen, Speicherplatz und Aufbewahrung: Vor einem UPDATE oder DELETE auf einer einzelnen Tabelle mit Primärschlüssel und vor dem Speichern im Raster werden die betroffenen Zeilen verschlüsselt auf diesen Computer kopiert. Ist keine Kopie möglich, erfahren Sie es vor dem Ausführen. Im Verlauf oder im Kopienfenster vergleicht „Wie vorher herstellen…“ die aktuellen Zeilen, markiert die von anderen geänderten und öffnet das Skript im Editor, ohne es auszuführen. Kaskaden- und Trigger-Effekte, berechnete Spalten, Zeilen über dem Limit und eingefügte Zeilen werden nicht wiederhergestellt; bei SQL Server und SQLite werden die Zeilen beim Kopieren nicht gesperrt.
+
 <a id="notebook-sql"></a>
 
 ### SQL-Notebooks
@@ -1384,6 +1459,14 @@ erneuten Öffnen zeigen sie die gespeicherten.
 **Exportieren.** „Exportieren › HTML“ schreibt eine einzige Datei, mit Stil
 und Diagrammen darin; „Exportieren › PDF“ ein PDF im Format A4. Im PDF
 werden Zeichen, die nicht zum lateinischen Alphabet gehören, zu `?`.
+
+<a id="blocchi-dei-ddl"></a>
+
+### DDL-Sperren
+
+Vor `ALTER TABLE`, `CREATE INDEX`, `DROP INDEX`, `DROP TABLE` oder `TRUNCATE` sagt deer client, was gesperrt wird, ob die Tabelle neu geschrieben wird, wie groß sie ist und wie viele Sitzungen sie benutzen, soweit der Server es meldet. In geschützten Umgebungen öffnet sich ein Fenster; sonst steht der Hinweis in der Ausgabe. Regeln gibt es für PostgreSQL und SQL Server; sonst ist die Wirkung unbekannt.
+
+Die Variante mit weniger Sperren und die maximale Wartezeit sind vorgeschlagenes SQL: Es öffnet sich in einem neuen Editor und läuft nur, wenn du es ausführst. Derselbe Hinweis erscheint im Tabellendesigner und im Schemavergleich.
 
 <a id="5-risultati-e-dati"></a>
 
@@ -1537,6 +1620,12 @@ So funktioniert das Speichern:
 Einschränkung: Eine Tabelle ohne Schlüssel oder mit einem Schlüssel, der wie bei
 ClickHouse Doppelte erlaubt, zeigt „Kein Schlüssel: Zeilen können nur
 hinzugefügt werden“.
+
+<a id="effetto-a-catena-di-un-delete"></a>
+
+### Kaskadeneffekt eines DELETE
+
+Vor dem Löschen können Sie „Kaskadeneffekt anzeigen“ wählen: im Menü des Editors oder der Tabelle, in „SQL anzeigen“ und in den Bestätigungsfenstern. Ein Baum zeigt die kaskadiert gelöschten Zeilen, die auf NULL gesetzten Verweise, die Einschränkungen, an denen die Anweisung scheitern würde, und die Trigger, die ausgelöst werden können und deren Wirkung nicht berechnet wird. Es wird nur gelesen; hält eine Grenze die Zählung an, steht dort „mindestens N“ oder „nicht gezählt“. Gilt für ein DELETE auf einer einzigen Tabelle; virtuelle Schlüssel zählen nicht.
 
 <a id="quando-un-risultato-sql-è-modificabile"></a>
 
@@ -1868,6 +1957,19 @@ Mit „Abbrechen“ wird der Vorgang angehalten, und alles bleibt offen.
 Gut zu wissen: Bricht die Verbindung bei offener Transaktion ab und öffnet
 der Client sie neu, sind die nicht festgeschriebenen Änderungen verloren.
 Der Client weist darauf hin und führt die Anweisung nicht aus.
+
+<a id="quando-una-query-è-ferma"></a>
+
+### Wenn eine Abfrage hängt
+
+Läuft eine Anweisung länger als die Schwelle (Einstellungen, Seite
+„Ausführung“, 5 Sekunden; 0 schaltet ab), nennt der Tab die Sitzung, auf die
+gewartet wird, wie lange deren Transaktion offen ist und, soweit die Rechte es
+erlauben, Programm und letzte Anweisung. Dort gibt es „Meine abbrechen“, „Jene
+beenden“ (nach Bestätigung) und „Kette anzeigen“. Hält eine offene Transaktion
+andere auf, erscheint „Sie blockieren … Sitzungen“ mit Commit und Rollback.
+Fortschritt wird nur angezeigt, wenn der Server ihn meldet. Die Prüfung nutzt
+eine eigene Verbindung (PostgreSQL, MySQL, MariaDB, SQL Server, Oracle, H2).
 
 <a id="7-strumenti"></a>
 
@@ -2510,6 +2612,16 @@ Abfrage erscheint unter der Zeile als Vorschlag: Tab nimmt sie an, Esc lehnt
 sie ab. Gesendet werden die Anfrage, der Dialekt und der Kontext des
 KI-Bereichs für diese Verbindung. Nichts wird ausgeführt.
 
+<a id="query-nel-tempo"></a>
+
+### Abfragen im Zeitverlauf
+
+**Langsame Abfragen › Im Zeitverlauf…** vergleicht zwei Zeiträume, um zu finden, was sich geändert hat.
+
+Aktivieren Sie «Momentaufnahmen dieser Verbindung erstellen»: Deer Client liest die Zähler in Abständen, nur solange er geöffnet und die Verbindung aktiv ist, und speichert sie auf diesem Computer ohne die in den Abfragen stehenden Werte. Wo der Server einen Verlauf führt (SQL Server mit Query Store, Oracle mit AWR, lizenzpflichtig), kann er statt der Aufnahmen genutzt werden.
+
+Wählen Sie die Zeiträume und drücken Sie «Vergleichen»: Sie sehen langsamer gewordene, neue, im Plan geänderte und häufiger ausgeführte Abfragen. Das Diagramm kennzeichnet Neustarts und Abschnitte ohne Daten. Höchstalter und Speicher stellen Sie oben ein; «Alles löschen» entfernt die Aufnahmen.
+
 <a id="correggi-con-lai"></a>
 
 ### Mit KI korrigieren
@@ -2806,6 +2918,7 @@ Unter macOS ist „Alt“ die Wahltaste (Option).
 | Datei | Alle speichern | Cmd+Alt+S | Strg+Alt+S |
 | Datei | Tab schließen | Cmd+W | Strg+W |
 | Datei | Alle Tabs schließen | Cmd+Umschalt+W | Strg+Umschalt+W |
+| Datei | Geschlossenen Tab wieder öffnen | Cmd+Umschalt+T | Strg+Umschalt+T |
 | Datei | Beenden | Cmd+Q | Alt+F4 |
 | Bearbeiten | Rückgängig | Cmd+Z | Strg+Z |
 | Bearbeiten | Wiederholen | Cmd+Umschalt+Z | Strg+Y |

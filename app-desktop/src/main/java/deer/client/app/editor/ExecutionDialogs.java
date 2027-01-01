@@ -59,9 +59,10 @@ final class ExecutionDialogs {
     /**
      * Una modifica che toccherebbe più righe della soglia.
      *
+     * @param cascade apre l'effetto a catena, o {@code null} se non è un DELETE semplice
      * @return vero per eseguire
      */
-    static boolean confirmAffectedRows(String sql, long estimate, long threshold) {
+    static boolean confirmAffectedRows(String sql, long estimate, long threshold, Runnable cascade) {
         Alert alert = alert(Alert.AlertType.WARNING, "exec-affected-dialog", I18n.t("exec.affected.title"),
                 I18n.t("exec.affected.header", estimate, threshold));
         ButtonType run = new ButtonType(I18n.t("exec.affected.run"), ButtonBar.ButtonData.OK_DONE);
@@ -69,6 +70,9 @@ final class ExecutionDialogs {
         alert.getDialogPane().setContent(new VBox(8, new Label(I18n.t("exec.affected.text")), sqlArea(sql)));
         ((Button) alert.getDialogPane().lookupButton(run)).setDefaultButton(false);
         ((Button) alert.getDialogPane().lookupButton(ButtonType.CANCEL)).setDefaultButton(true);
+        if (cascade != null) {
+            CascadeDialog.addButton(alert, cascade);
+        }
         return alert.showAndWait().filter(b -> b == run).isPresent();
     }
 
@@ -95,7 +99,7 @@ final class ExecutionDialogs {
      *
      * @return vero per eseguire; chiudere la finestra vale «Annulla»
      */
-    static boolean confirmWithoutEstimate(String sql, long seconds) {
+    static boolean confirmWithoutEstimate(String sql, long seconds, Runnable cascade) {
         Alert alert = alert(Alert.AlertType.WARNING, "exec-affected-dialog", I18n.t("exec.affected.title"),
                 I18n.t("exec.affected.headerSlow", seconds));
         ButtonType run = new ButtonType(I18n.t("exec.affected.run"), ButtonBar.ButtonData.OK_DONE);
@@ -103,7 +107,40 @@ final class ExecutionDialogs {
         alert.getDialogPane().setContent(new VBox(8, new Label(I18n.t("exec.affected.text")), sqlArea(sql)));
         ((Button) alert.getDialogPane().lookupButton(run)).setDefaultButton(false);
         ((Button) alert.getDialogPane().lookupButton(ButtonType.CANCEL)).setDefaultButton(true);
+        if (cascade != null) {
+            CascadeDialog.addButton(alert, cascade);
+        }
         return alert.showAndWait().filter(b -> b == run).isPresent();
+    }
+
+    /** Che cosa fare con un DDL che può bloccare una tabella. */
+    enum LockChoice {
+        RUN,
+        PROPOSAL,
+        CANCEL
+    }
+
+    /** Un DDL in un ambiente protetto; la proposta si apre in un editor, non si esegue. */
+    static LockChoice askLock(String sql, String environment, String notice, Optional<String> proposal) {
+        Alert alert = alert(Alert.AlertType.WARNING, "exec-lock-dialog", I18n.t("lock.title"),
+                I18n.t("lock.header", environment));
+        ButtonType run = new ButtonType(I18n.t("lock.run"), ButtonBar.ButtonData.OK_DONE);
+        ButtonType propose = new ButtonType(I18n.t("lock.propose"), ButtonBar.ButtonData.OTHER);
+        alert.getButtonTypes().setAll(run, ButtonType.CANCEL);
+        TextArea text = sqlArea(notice);
+        A11y.name(text, I18n.t("lock.title"));
+        text.setPrefRowCount(9);
+        VBox box = new VBox(8, sqlArea(sql), text);
+        if (proposal.isPresent()) {
+            alert.getButtonTypes().add(1, propose);
+            box.getChildren().add(sqlArea(proposal.get()));
+        }
+        box.setPrefWidth(700);
+        alert.getDialogPane().setContent(box);
+        ((Button) alert.getDialogPane().lookupButton(run)).setDefaultButton(false);
+        ((Button) alert.getDialogPane().lookupButton(ButtonType.CANCEL)).setDefaultButton(true);
+        ButtonType answer = alert.showAndWait().orElse(ButtonType.CANCEL);
+        return answer == run ? LockChoice.RUN : answer == propose ? LockChoice.PROPOSAL : LockChoice.CANCEL;
     }
 
     private static LimitChoice askLimit(String header, String limited) {

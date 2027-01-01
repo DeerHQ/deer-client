@@ -119,6 +119,8 @@ public final class DatabaseSession implements AutoCloseable {
     private final DatabasePlugin plugin;
     /** Cambia solo sul thread della sessione, quando la connessione si riapre. */
     private volatile Connection connection;
+    /** L'identificatore sul server della connessione dell'editor; vuoto se non si sa. */
+    private volatile String serverSessionId;
     private final ConnectionFactory.Opener mainOpener;
     private final ConnectionFactory.Opener metadataOpener;
     /** Apre la connessione del {@link MetadataService}: quella dei metadati, con le proprietà del catalogo. */
@@ -377,6 +379,7 @@ public final class DatabaseSession implements AutoCloseable {
         this.plugin = plugin;
         this.connection = connection;
         this.homeCatalog = catalogOf(connection);
+        this.serverSessionId = readSessionId(plugin, connection);
         this.mainOpener = mainOpener;
         this.metadataOpener = metadataOpener;
         this.side = new SideConnection(metadataOpener,
@@ -397,6 +400,87 @@ public final class DatabaseSession implements AutoCloseable {
         if (every > 0) {
             startKeepAlive(every);
         }
+    }
+
+    /** Si legge appena aperta la connessione: dopo, il controllo non la tocca più. Vuoto se non si può. */
+    private static String readSessionId(DatabasePlugin plugin, Connection connection) {
+        Optional<String> query = plugin.sessionIdQuery();
+        if (query.isEmpty()) {
+            return "";
+        }
+        try (Statement st = connection.createStatement(); java.sql.ResultSet rs = st.executeQuery(query.get())) {
+            String id = rs.next() ? rs.getString(1) : null;
+            if (!connection.getAutoCommit()) {
+                connection.rollback();
+            }
+            return id == null ? "" : id;
+        } catch (SQLException | RuntimeException e) {
+            LOG.debug("Identificatore della sessione non letto: {}", e.getMessage());
+            return "";
+        }
+    }
+
+    /** Vero se il motore sa dire chi aspetta chi. */
+    public boolean reportsWaits() {
+        return plugin.waitsQuery().isPresent();
+    }
+
+    /**
+     * Legge le attese, e se richiesto l'avanzamento, sulla connessione laterale: mai su quella dell'editor.
+     * Un rifiuto del server non è un errore della chiamata, ma il motivo nel risultato.
+     */
+    public CompletableFuture<BlockingSnapshot> blocking(boolean progress) {
+        String self = serverSessionId;
+        CompletableFuture<BlockingSnapshot> result = new CompletableFuture<>();
+        Thread.ofVirtual().name("attese").start(() -> {
+            try (SideConnection.Lease lease = side.lease()) {
+                Connection c = lease.connection();
+                java.util.List<deer.client.db.LockWait> waits = new java.util.ArrayList<>();
+                try (Statement st = c.createStatement()) {
+                    st.setQueryTimeout(5);
+                    try (java.sql.ResultSet rs = st.executeQuery(plugin.waitsQuery().orElseThrow())) {
+                        while (rs.next()) {
+                            long seconds = rs.getLong(6);
+                            long open = rs.wasNull() ? -1 : seconds;
+                            waits.add(new deer.client.db.LockWait(rs.getString(1), rs.getString(2), rs.getString(3),
+                                    rs.getString(4), rs.getString(5), open));
+                        }
+                    }
+                } catch (SQLException e) {
+                    lease.failed(e);
+                    result.complete(new BlockingSnapshot(String.valueOf(e.getMessage()), self,
+                            new WaitGraph(java.util.List.of()), java.util.OptionalInt.empty()));
+                    return;
+                }
+                result.complete(new BlockingSnapshot(self.isEmpty() ? "session id" : "", self, new WaitGraph(waits),
+                        progress && !self.isEmpty() ? readProgress(c, self) : java.util.OptionalInt.empty()));
+            } catch (DatabaseException | RuntimeException e) {
+                result.completeExceptionally(e);
+            }
+        });
+        return result;
+    }
+
+    private java.util.OptionalInt readProgress(Connection c, String self) {
+        Optional<String> query = plugin.progressQuery(self);
+        if (query.isEmpty()) {
+            return java.util.OptionalInt.empty();
+        }
+        try (Statement st = c.createStatement()) {
+            st.setQueryTimeout(5);
+            try (java.sql.ResultSet rs = st.executeQuery(query.get())) {
+                if (rs.next()) {
+                    int percent = rs.getInt(1);
+                    if (!rs.wasNull() && percent >= 0 && percent <= 100) {
+                        return java.util.OptionalInt.of(percent);
+                    }
+                }
+            }
+        } catch (SQLException e) {
+            // Senza permessi o su un server vecchio non si mostra alcuna stima.
+            LOG.debug("Avanzamento non letto: {}", e.getMessage());
+        }
+        return java.util.OptionalInt.empty();
     }
 
     private static String catalogOf(Connection connection) {
@@ -885,7 +969,7 @@ public final class DatabaseSession implements AutoCloseable {
             boolean pendingBefore = transactionPending;
             boolean switched = smartBegin(kind);
             try {
-                ExecutionResult result = runLocating(sql, kind, options);
+                ExecutionResult result = runCopied(sql, kind, options);
                 if (movesSchema(sql)) {
                     rememberSchema();
                 }
@@ -964,7 +1048,9 @@ public final class DatabaseSession implements AutoCloseable {
                         if ((i > 0 || swap != null) && cancelRequested) {
                             throw new CancelledBeforeRun();
                         }
-                        run(list.get(i), SqlClassifier.classify(list.get(i), plugin.flavor()), options);
+                        int at = i;
+                        copying(list.get(i), () -> run(list.get(at),
+                                SqlClassifier.classify(list.get(at), plugin.flavor()), options));
                         if (movesSchema(list.get(i))) {
                             rememberSchema();
                         }
@@ -997,6 +1083,187 @@ public final class DatabaseSession implements AutoCloseable {
                 }
             }
         });
+    }
+
+    /** Chi tiene le copie di ripristino di questa sessione. */
+    private volatile RestoreCopies restoreCopies;
+
+    /** Accende le copie di ripristino; {@code null} per spegnerle. */
+    public void restoreCopies(RestoreCopies copies) {
+        this.restoreCopies = copies;
+    }
+
+    /**
+     * Confronta una copia con le righe di adesso. Legge soltanto.
+     *
+     * @param copy la copia
+     * @return il confronto, da cui scrivere lo script
+     */
+    public CompletableFuture<RestorePreview> restorePreview(RestoreCopy copy) {
+        return onConnection(c -> {
+            var t = copy;
+            deer.client.db.TableInfo info = MetadataService.tableToEdit(plugin, c, new MetaNode(
+                    deer.client.db.MetaKind.TABLE, t.table(), t.catalog(), t.schema(), null, null, "", false));
+            if (info.columns().isEmpty()) {
+                throw new ExplainedDatabaseException(Explanation.of(EngineProblem.RESTORE_NOT_SIMPLE));
+            }
+            return RestorePreview.of(copy, info, RestoreCapture.current(plugin, c, info, copy));
+        });
+    }
+
+    private static boolean rewritesRows(String sql) {
+        String verb = DataChange.firstWord(sql);
+        return verb.equals("UPDATE") || verb.equals("DELETE");
+    }
+
+    /** Come {@link #runLocating}, con la copia delle righe nella stessa transazione. */
+    private ExecutionResult runCopied(String sql, StatementKind kind, ExecutionOptions options)
+            throws SQLException {
+        RestoreCopies copies = restoreCopies;
+        if (copies == null || copies.limits().isEmpty() || !rewritesRows(sql)) {
+            return runLocating(sql, kind, options);
+        }
+        boolean auto = connection.getAutoCommit() && supportsTransactions();
+        boolean pendingBefore = transactionPending;
+        int logged = transactionLog.total();
+        if (auto) {
+            connection.setAutoCommit(false);
+        }
+        boolean ok = false;
+        try {
+            ExecutionResult result = copying(sql, () -> runLocating(sql, kind, options));
+            if (auto) {
+                connection.commit();
+            }
+            ok = true;
+            return result;
+        } finally {
+            if (auto) {
+                try {
+                    if (!ok) {
+                        connection.rollback();
+                    }
+                } finally {
+                    connection.setAutoCommit(true);
+                    transactionPending = pendingBefore;
+                    transactionLog.keepFirst(logged);
+                }
+            }
+        }
+    }
+
+    private interface Work<T> {
+        T run() throws SQLException;
+    }
+
+    /** Copia le righe, esegue e conserva la copia; se non si può copiare, prima chiede. */
+    private <T> T copying(String sql, Work<T> work) throws SQLException {
+        RestoreCopies copies = restoreCopies;
+        var limits = copies == null ? Optional.<RestoreCopies.Limits>empty() : copies.limits();
+        if (limits.isEmpty() || !rewritesRows(sql)) {
+            return work.run();
+        }
+        RestoreCapture capture = null;
+        Explanation why = null;
+        Savepoint mark = mark();
+        try {
+            capture = RestoreCapture.before(plugin, connection, sql, List.of(), limits.get().maxRows());
+            why = overLimit(capture, limits.get());
+        } catch (RestoreCapture.Refused e) {
+            why = e.why;
+        } catch (SQLException | RuntimeException e) {
+            why = Explanation.of(EngineProblem.RESTORE_READ_FAILED, Explanation.detail(e));
+        }
+        if (why != null) {
+            // Si annulla la lettura, e con lei i blocchi sulle righe, prima di aspettare la risposta.
+            if (mark != null) {
+                connection.rollback(mark);
+            }
+            if (!copies.proceedWithout(why)) {
+                throw new CancellationException();
+            }
+            return work.run();
+        }
+        T result = work.run();
+        keep(capture, sql);
+        return result;
+    }
+
+    private Savepoint mark() {
+        try {
+            return connection.getAutoCommit() ? null : connection.setSavepoint();
+        } catch (SQLException e) {
+            LOG.debug("Savepoint non disponibile: {}", e.getMessage());
+            return null;
+        }
+    }
+
+    private static Explanation overLimit(RestoreCapture capture, RestoreCopies.Limits limits) {
+        if (capture.rows() > limits.maxRows()) {
+            return Explanation.of(EngineProblem.RESTORE_TOO_MANY_ROWS, limits.maxRows());
+        }
+        return capture.bytes() > limits.maxBytes()
+                ? Explanation.of(EngineProblem.RESTORE_TOO_BIG, limits.maxBytes() / (1024 * 1024)) : null;
+    }
+
+    /** Le righe di un salvataggio della griglia: la condizione di ogni istruzione con i suoi parametri. */
+    private RestoreCapture captureGrid(List<BoundStatement> list) throws SQLException {
+        RestoreCopies copies = restoreCopies;
+        var limits = copies == null ? Optional.<RestoreCopies.Limits>empty() : copies.limits();
+        List<BoundStatement> changing = list.stream().filter(s -> rewritesRows(s.sql())).toList();
+        if (limits.isEmpty() || changing.isEmpty()) {
+            return null;
+        }
+        Explanation why = changing.size() > limits.get().maxRows()
+                ? Explanation.of(EngineProblem.RESTORE_TOO_MANY_ROWS, limits.get().maxRows()) : null;
+        RestoreCapture all = null;
+        Savepoint mark = mark();
+        try {
+            for (int i = 0; why == null && i < changing.size(); i++) {
+                BoundStatement st = changing.get(i);
+                var target = deer.client.sql.DmlTarget.parse(st.sql(), plugin.flavor()).orElse(null);
+                int inWhere = target == null ? 0 : (int) new deer.client.sql.SqlLexer(plugin.flavor())
+                        .tokenize(target.where()).stream().filter(t -> t.text().equals("?")).count();
+                RestoreCapture one = RestoreCapture.before(plugin, connection, st.sql(),
+                        st.params().subList(st.params().size() - inWhere, st.params().size()),
+                        limits.get().maxRows());
+                if (all == null) {
+                    all = one;
+                } else if (!all.merge(one)) {
+                    why = Explanation.of(EngineProblem.RESTORE_NOT_SIMPLE);
+                }
+            }
+            if (why == null) {
+                why = overLimit(all, limits.get());
+            }
+        } catch (RestoreCapture.Refused e) {
+            why = e.why;
+        } catch (SQLException | RuntimeException e) {
+            why = Explanation.of(EngineProblem.RESTORE_READ_FAILED, Explanation.detail(e));
+        }
+        if (why == null) {
+            return all;
+        }
+        if (mark != null) {
+            connection.rollback(mark);
+        }
+        if (!copies.proceedWithout(why)) {
+            throw new CancellationException();
+        }
+        return null;
+    }
+
+    /** Una copia che non si riesce a scrivere non annulla la modifica già fatta: lo si registra. */
+    private void keep(RestoreCapture capture, String sql) {
+        RestoreCopies copies = restoreCopies;
+        if (copies == null || capture.rows() == 0) {
+            return;
+        }
+        try {
+            copies.save(capture.after(profile.id(), sql));
+        } catch (SQLException | RuntimeException e) {
+            LOG.warn("Copia di ripristino non conservata: {}", e.getClass().getSimpleName());
+        }
     }
 
     /**
@@ -1418,6 +1685,11 @@ public final class DatabaseSession implements AutoCloseable {
      */
     private <T> T afterFailure(SQLException error, boolean pendingBefore, SqlCall<T> retry)
             throws SQLException, DatabaseException {
+        if (TimeLimit.isExpired(error)) {
+            // Non si ripete: ricomincerebbe da capo. La connessione si prova prima dell'istruzione dopo.
+            suspect = true;
+            throw error;
+        }
         if (forced || !reconnectEnabled() || !ConnectionHealth.isLost(error, connection)) {
             // Dopo una chiusura forzata non si ripete nulla, nemmeno una lettura: la riapre submit().
             throw error;
@@ -1516,6 +1788,7 @@ public final class DatabaseSession implements AutoCloseable {
             restoreDefaultIsolation(fresh);
         }
         connection = fresh;
+        serverSessionId = readSessionId(plugin, fresh);
         explicitTransaction = false;
         autoCommitState = auto;
         changesUndone |= transactionPending;
@@ -2258,6 +2531,11 @@ public final class DatabaseSession implements AutoCloseable {
                 lost ? Explanation.of(EngineProblem.AND_CHANGES_LOST, closed) : closed, error);
     }
 
+    /** Un debug con due connessioni sue: quella che esegue la routine si apre come quella dell'editor. */
+    public DebugRun debugRun(deer.client.db.debug.RoutineDebugger debugger) {
+        return new DebugRun(debugger, metadataOpener, mainOpener);
+    }
+
     /**
      * Chi esegue le istruzioni dell'amministrazione (utenti, privilegi,
      * manutenzione) su una connessione sua, fuori dalle transazioni
@@ -2321,7 +2599,8 @@ public final class DatabaseSession implements AutoCloseable {
                 }
             }
             try {
-                return explainRows(statements, start);
+                return analyze ? limited(kind, options, () -> explainRows(statements, start))
+                        : explainRows(statements, start);
             } finally {
                 explainCleanup(analyze);
                 if (undo) {
@@ -2470,6 +2749,7 @@ public final class DatabaseSession implements AutoCloseable {
             if (checks != null) {
                 checks.run(connection, running::set);
             }
+            RestoreCapture copy = captureGrid(list);
             int total = 0;
             for (int i = 0; i < list.size(); i++) {
                 BoundStatement st = list.get(i);
@@ -2491,6 +2771,9 @@ public final class DatabaseSession implements AutoCloseable {
                 } finally {
                     running.set(null);
                 }
+            }
+            if (copy != null) {
+                keep(copy, DataEditor.preview(list, plugin::valueLiteral));
             }
             if (manual) {
                 for (BoundStatement st : list) {
@@ -3171,6 +3454,11 @@ public final class DatabaseSession implements AutoCloseable {
         guard(kind == StatementKind.QUERY ? StatementKind.DML : kind, options);
     }
 
+    /** Una routine può scrivere qualunque cosa: si tratta come una modifica. */
+    void checkRoutine(ExecutionOptions options) throws DatabaseException {
+        guard(StatementKind.DML, options);
+    }
+
     private void guard(StatementKind kind, ExecutionOptions options) throws DatabaseException {
         // Con la simulazione accesa nessuna istruzione parte, nemmeno una lettura.
         SimulationBarrier.check(profile.id());
@@ -3206,6 +3494,71 @@ public final class DatabaseSession implements AutoCloseable {
 
     /** {@link #run} con il cursore di prima già chiuso, senza dimenticare un annullamento già arrivato. */
     private ExecutionResult runNow(String sql, StatementKind kind, ExecutionOptions options) throws SQLException {
+        return limited(kind, options, () -> runUnlimited(sql, kind, options));
+    }
+
+    /** Vero se l'errore viene dalla durata massima della connessione e non dal database. */
+    public static boolean isTimeLimit(Throwable error) {
+        return TimeLimit.isExpired(error);
+    }
+
+    /**
+     * Esegue entro la durata massima. Vale fino alla prima pagina: la lettura del resto non conta. Un
+     * COMMIT o un ROLLBACK non si fermano mai: a metà l'esito sarebbe incerto.
+     */
+    private <T> T limited(StatementKind kind, ExecutionOptions options, LimitedWork<T> work)
+            throws SQLException {
+        int seconds = options.timeLimitSeconds() == ExecutionOptions.CONNECTION_LIMIT
+                ? profile.options().statementTimeoutSeconds() : options.timeLimitSeconds();
+        if (seconds <= 0 || kind == StatementKind.TRANSACTION) {
+            return work.call();
+        }
+        try (TimeLimit limit = new TimeLimit(seconds, this::stopRunning)) {
+            try {
+                return work.call();
+            } catch (SQLException e) {
+                throw limit.expired() && !(e instanceof CancelledBeforeRun) ? timeLimit(seconds, e) : e;
+            }
+        }
+    }
+
+    /** Ferma l'istruzione in corso come {@link #cancel()}, senza contarla fra gli annullamenti dell'utente. */
+    private boolean stopRunning() {
+        Statement statement = running.get();
+        if (statement == null) {
+            return false;
+        }
+        CompletableFuture<Void> previous = cancelling;
+        cancelling = CompletableFuture.allOf(previous, CompletableFuture.runAsync(() -> {
+            if (running.get() == statement) {
+                cancelOnDriver(statement);
+            }
+        }));
+        return true;
+    }
+
+    /** L'errore della durata massima, con lo stato in cui resta la transazione. */
+    private SQLException timeLimit(int seconds, SQLException cause) {
+        EngineProblem problem;
+        try {
+            if (connection.isClosed()) {
+                problem = EngineProblem.TIME_LIMIT_LOST;
+            } else if (connection.getAutoCommit() && !explicitTransaction) {
+                problem = EngineProblem.TIME_LIMIT;
+            } else {
+                problem = plugin.transactionFailed(connection) ? EngineProblem.TIME_LIMIT_FAILED
+                        : EngineProblem.TIME_LIMIT_OPEN;
+            }
+        } catch (SQLException e) {
+            cause.addSuppressed(e);
+            problem = EngineProblem.TIME_LIMIT_LOST;
+        }
+        return new ExplainedSQLException(Explanation.of(problem, seconds), cause);
+    }
+
+    /** {@link #runNow} senza guardare la durata massima. */
+    private ExecutionResult runUnlimited(String sql, StatementKind kind, ExecutionOptions options)
+            throws SQLException {
         if (kind != StatementKind.QUERY) {
             // Una modifica, un DDL o la fine di una transazione: le stime tenute non valgono più.
             forgetEstimates();
@@ -4584,6 +4937,11 @@ public final class DatabaseSession implements AutoCloseable {
     @FunctionalInterface
     private interface SqlCall<T> {
         T call() throws SQLException, DatabaseException;
+    }
+
+    /** Un lavoro con una durata massima ({@link #limited}). */
+    private interface LimitedWork<T> {
+        T call() throws SQLException;
     }
 
     private <T> CompletableFuture<T> submit(SqlCall<T> call) {

@@ -407,6 +407,23 @@ L'onglet « Démarrage » contient les autres options : « Requêtes de
 démarrage », catalogue et schéma par défaut, « Keep-alive », « Se
 reconnecter automatiquement si la connexion est coupée ».
 
+<a id="durata-massima-delle-istruzioni"></a>
+
+### Durée maximale des instructions
+
+Une instruction trop longue peut s'arrêter toute seule. La limite, en secondes, se
+choisit :
+- par environnement, **Préférences › Avancé**, «Durée maximale des instructions
+  (secondes)». 0 pour aucune limite ;
+- pour une seule connexion, onglet «Démarrage», «Durée maximale des
+  instructions». 0 utilise la valeur de l'environnement, -1 retire la limite.
+
+Le temps est compté jusqu'à la première page de lignes. À l'échéance, le message
+dit si la transaction est encore ouverte, et l'éditeur demande s'il faut relancer
+l'instruction sans limite, seulement cette fois. COMMIT et ROLLBACK ne sont jamais
+arrêtés. Les importations et les exportations n'ont pas cette limite. Si
+l'administrateur en impose une, elle ne peut pas être dépassée.
+
 <a id="tempo-dapertura-e-annullare-unapertura"></a>
 
 ### Délai de connexion et annulation d'une ouverture
@@ -663,8 +680,16 @@ Une vue a « Propriétés », « Dépendances », « Privilèges », « Statisti
 « Dépendances ». La source est modifiable : changez le texte, appuyez sur
 « Enregistrer », lisez l'aperçu et appuyez sur « Exécuter ».
 
+**Erreurs de compilation.** Oracle enregistre une procédure, un package, un trigger
+ou une vue même avec des erreurs. Dans ce cas, la page « Source » indique que l'objet
+n'est pas valide et liste les erreurs sous le texte : un clic mène à la ligne.
+
+Avec Oracle, le navigateur signale les objets non valides. « Objets non valides… » sur le schéma les liste avec la raison et les recompile dans l’ordre des dépendances, après avoir montré le SQL ; après un DDL, un avis nomme les objets cassés. Dans la sortie de l’éditeur, un clic sur une erreur de compilation mène à la ligne.
+
 Sous Oracle, l'espace des tables d'un autre schéma demande de pouvoir lire
 `DBA_SEGMENTS`.
+
+Sur PostgreSQL avec l'extension pldebugger, « Déboguer » dans la page « Source » exécute pas à pas une fonction ou une procédure PL/pgSQL. F9 ou un clic dans la marge pose un point d'arrêt, F5 lance et continue, F10 passe par-dessus, F11 entre, Maj+F11 sort, Maj+F5 arrête. À la fin la transaction est annulée, sauf choix contraire. S'il manque un composant ou un droit, la commande à transmettre à l'administrateur du serveur s'affiche. En PROD le débogage est désactivé, sauf autorisation dans la stratégie. Les points conditionnels n'existent pas.
 
 Limite : toutes les bases de données ne décrivent pas les déclencheurs, les
 dépendances ou les privilèges. Dans ce cas, la page l'indique.
@@ -714,6 +739,12 @@ Limites :
 - lorsqu'une base de données ne sait pas faire une modification, le script
   contient un commentaire qui l'indique.
 
+<a id="eseguire-procedure-e-funzioni"></a>
+
+### Exécuter des procédures et des fonctions
+
+Dans le navigateur, **Exécuter…** sur une procédure, une fonction ou un package (PostgreSQL, Oracle, SQL Server, MySQL et MariaDB) ouvre un formulaire avec les paramètres. Pour chacun on choisit une valeur, NULL, un texte vide ou la valeur par défaut. L'appel est affiché avant l'exécution et peut être ouvert dans l'éditeur. « Essayer sans enregistrer » annule tout, sauf un COMMIT interne à la routine. Les sorties, les curseurs et les messages sont affichés ensemble. Les dernières valeurs et les cas de test sont mémorisés ; les valeurs « Confidentiel » ne sont pas enregistrées.
+
 <a id="il-diagramma-er"></a>
 
 ### Le diagramme ER
@@ -731,6 +762,12 @@ Limites :
 Les tables déplacées à la main et les notes sont enregistrées par schéma.
 « Disposition automatique » oublie les positions enregistrées et conserve
 les notes.
+
+<a id="versioni-precedenti"></a>
+
+### Versions précédentes
+
+Après une pause dans la saisie, et avant une modification qui retire beaucoup de texte, le texte de chaque éditeur (même sans fichier ; les consoles non) est enregistré sur l'ordinateur. **Versions précédentes…** (menu Fichier ou menu de l'éditeur) les liste avec date et connexion, cherche dans le texte, les compare côte à côte et restaure tout ou la partie sélectionnée en une seule annulation. Par défaut elles durent 30 jours dans la limite de 20 Mo ; on y change les limites, exclut un onglet ou une connexion et supprime les versions. Les mots de passe reconnus sont enregistrés masqués et reviennent sous la forme `***`.
 
 <a id="confrontare-due-schemi"></a>
 
@@ -757,6 +794,15 @@ connexion, la base de données et le schéma de la cible comparée. « Ouvrir da
 l'éditeur SQL » l'ouvre là, jamais sur une autre connexion. Si vous changez une
 connexion, un schéma ou une option, le résultat est retiré : appuyez de nouveau
 sur « Comparer ».
+
+Les vues, vues matérialisées, procédures, fonctions, packages, déclencheurs,
+séquences et synonymes sont aussi comparés, quand le moteur les a. Le code
+est affiché côte à côte, ligne par ligne ; on peut ignorer les espaces, les
+commentaires et le nom du schéma, jamais le contenu des textes entre
+apostrophes. La case à côté d'un objet (ou la barre d'espace) choisit de
+l'appliquer ou non à la cible. Le script suit l'ordre des dépendances et
+signale les circulaires. Ce qui n'a pas pu être lu est listé, et la
+comparaison est signalée comme incomplète.
 
 Dans PostgreSQL, l'héritage (`INHERITS`), les partitions et les tables `UNLOGGED`
 comptent : des tables qui diffèrent sur ces points apparaissent modifiées, sous
@@ -902,6 +948,14 @@ Sur SQL Server, si un verrou empêche la lecture, la recherche ignore la table
 et affiche l’erreur sur la ligne correspondante. Les résultats sont partiels.
 Relancez la recherche une fois la transaction bloquante
 terminée.
+
+<a id="la-copia-locale-del-catalogo"></a>
+
+### La copie locale du catalogue
+
+Deer Client garde pour chaque connexion une copie locale des noms de schémas, tables, colonnes, clés et routines. La complétion et la recherche globale s'en servent dès le démarrage, même connexion fermée et sans mot de passe, par exemple pour savoir où existe la colonne `codice_cliente`. Ce qui n'a pas encore été relu est marqué « non vérifié » avec son âge ; l'analyse des requêtes ne s'y fie pas.
+
+L'espace par connexion se règle dans Préférences › Avancé ; s'il manque quelque chose, la recherche le dit. Le menu de la connexion permet de désactiver ou de supprimer la copie. Elle ne contient ni données des tables ni mots de passe.
 
 <a id="note-sugli-oggetti"></a>
 
@@ -1091,6 +1145,19 @@ pour le désactiver, décochez « Ouvrir la complétion pendant la saisie » dan
 La souris sur une table en affiche les colonnes. Cmd+clic (Ctrl+clic)
 l'ouvre.
 
+<a id="correzioni-rapide-e-rinomina"></a>
+
+### Corrections rapides et renommage
+
+Alt+Entrée (ou la marque `*` en marge) affiche les corrections disponibles au curseur. Elles ne changent que le texte, s'annulent avec un seul Annuler et n'exécutent rien sur la base.
+
+- Développer `*`, qualifier les colonnes (les colonnes du catalogue doivent être chargées), ajouter un alias.
+- «= NULL» devient «IS NULL» : le résultat peut changer, et l'application le signale.
+- Les tables séparées par une virgule deviennent des JOIN ; le numéro de l'ORDER BY devient le nom de la colonne.
+- F2 renomme un alias, une CTE ou un alias de colonne, seulement aux vrais emplois.
+
+Avec plus d'une modification, les différences sont montrées d'abord. Dans les dialectes autres que PostgreSQL, Oracle et SQLite il ne reste que l'ajout d'alias, «IS NULL» et le numéro de l'ORDER BY.
+
 <a id="formattare"></a>
 
 ### Formater
@@ -1132,6 +1199,12 @@ la commande affiche un avis dans « Sortie ». Utilisez « Plan » pour le consu
 
 L'arborescence existe lorsque la base de données fournit un plan structuré.
 Sinon, il reste le texte.
+
+<a id="perché-queste-righe"></a>
+
+### Pourquoi ces lignes ?
+
+« Exécuter → Pourquoi ces lignes ? » décompose le SELECT courant en étapes : table de départ, JOIN, conditions du WHERE, regroupement, DISTINCT et limite ; les CTE se choisissent dans la liste déroulante. Le SQL de chaque comptage est visible avant de lancer. « Compter » lit sur une seconde connexion dans la limite de temps et « Arrêter » conserve les étapes déjà comptées. L'étape qui supprime toutes les lignes et celles qui les multiplient sont en gras, avec les causes possibles et leur SQL ; « Lignes d'exemple » montre ce qui est écarté ou répété. Les UNION, les CTE récursives, les tables séparées par des virgules et les requêtes avec des fonctions pouvant modifier des données ne sont pas décomposées.
 
 <a id="consigli-per-una-query"></a>
 
@@ -1308,6 +1381,8 @@ donne la raison et l'enregistrement automatique réessaie de lui-même.
 L'onglet ne relit pas le fichier tout seul : pour garder les deux textes,
 utilisez « Enregistrer sous… » avec un autre fichier.
 
+« Remettre comme avant » annule un UPDATE ou un DELETE déjà validé. On l'active par connexion depuis « Copies de restauration… », en choisissant le nombre de lignes, l'espace et la durée maximaux : avant un UPDATE ou un DELETE sur une seule table avec clé primaire, et avant d'enregistrer la grille, les lignes touchées sont copiées, chiffrées, sur l'ordinateur. Si la copie est impossible, on le dit avant d'exécuter. Depuis l'historique ou la fenêtre des copies, « Remettre comme avant… » compare les lignes actuelles, signale celles modifiées par d'autres et ouvre le script dans l'éditeur sans l'exécuter. Les effets en cascade et des triggers, les colonnes calculées, les lignes au-delà de la limite et les lignes insérées ne sont pas restaurés ; avec SQL Server et SQLite les lignes ne sont pas verrouillées pendant la copie.
+
 <a id="notebook-sql"></a>
 
 ### Notebook SQL
@@ -1373,6 +1448,14 @@ graphiques utilisent toutes les lignes lues (au maximum 1000 par cellule) ;
 **Exporter.** « Exporter › HTML » écrit un seul fichier, avec le style et les
 graphiques à l'intérieur ; « Exporter › PDF » un PDF A4. Dans le PDF, les
 caractères qui ne sont pas de l'alphabet latin deviennent `?`.
+
+<a id="blocchi-dei-ddl"></a>
+
+### Verrous des DDL
+
+Avant un `ALTER TABLE`, `CREATE INDEX`, `DROP INDEX`, `DROP TABLE` ou `TRUNCATE`, deer client indique ce qui sera verrouillé, si la table sera réécrite, sa taille et combien de sessions l’utilisent, quand le serveur le communique. En environnement protégé une fenêtre s’ouvre; ailleurs l’avis va dans la sortie. Les règles couvrent PostgreSQL et SQL Server; sinon l’effet est inconnu.
+
+La variante qui verrouille moins et l’attente maximale sont du SQL proposé: il s’ouvre dans un nouvel éditeur et ne s’exécute que si vous le lancez. Le même avis apparaît dans le concepteur de tables et la comparaison de schémas.
 
 <a id="5-risultati-e-dati"></a>
 
@@ -1524,6 +1607,12 @@ Comment fonctionne l'enregistrement :
 
 Limite : une table sans clé, ou avec une clé qui admet des doublons comme celle de
 ClickHouse, affiche « Pas de clé : seules des lignes peuvent être ajoutées ».
+
+<a id="effetto-a-catena-di-un-delete"></a>
+
+### Effet en cascade d'un DELETE
+
+Avant de supprimer, vous pouvez choisir « Afficher l'effet en cascade » : dans le menu de l'éditeur ou de la grille, dans « Afficher le SQL » et dans les fenêtres de confirmation. Un arbre indique les lignes supprimées en cascade, les références mises à NULL, les contraintes qui feraient échouer l'instruction et les déclencheurs susceptibles de se lancer, dont l'effet n'est pas calculé. Il ne fait que lire ; si une limite arrête le comptage, il écrit « au moins N » ou « non compté ». Cela vaut pour un DELETE sur une seule table ; les clés virtuelles ne comptent pas.
 
 <a id="quando-un-risultato-sql-è-modificabile"></a>
 
@@ -1858,6 +1947,20 @@ Avec « Annuler », l'opération s'arrête et tout reste ouvert.
 À savoir : si la connexion est coupée avec une transaction ouverte et que le
 client la rouvre, les modifications non validées sont perdues. Le client
 l'indique et n'exécute pas l'instruction.
+
+<a id="quando-una-query-è-ferma"></a>
+
+### Quand une requête est bloquée
+
+Si une instruction dépasse le seuil (préférences, page « Exécution », 5
+secondes ; 0 désactive), l'onglet indique la session attendue, depuis quand sa
+transaction est ouverte et, si les droits le permettent, le programme et la
+dernière instruction. De là : « Annuler la mienne », « Terminer celle-là »
+(après confirmation) et « Afficher la chaîne ». Si une transaction ouverte en
+retient d'autres, « Vous bloquez … sessions » apparaît, avec Commit et
+Rollback. La progression n'est affichée que si le serveur la donne. La
+vérification utilise une connexion séparée (PostgreSQL, MySQL, MariaDB, SQL
+Server, Oracle, H2).
 
 <a id="7-strumenti"></a>
 
@@ -2499,6 +2602,16 @@ apparaît sous la ligne comme suggestion : Tab l'accepte, Échap la rejette.
 Sont envoyés la demande, le dialecte et le contexte du panneau IA pour cette
 connexion. Rien n'est exécuté.
 
+<a id="query-nel-tempo"></a>
+
+### Requêtes dans le temps
+
+**Requêtes lentes › Dans le temps…** compare deux périodes pour trouver ce qui a changé.
+
+Cochez «Prendre des instantanés de cette connexion» : Deer Client lit les compteurs à intervalles, seulement tant qu'il est ouvert et la connexion active, et les enregistre sur cet ordinateur sans les valeurs écrites dans les requêtes. Quand le serveur conserve un historique (SQL Server avec Query Store, Oracle avec AWR, sous licence), vous pouvez l'utiliser à la place.
+
+Choisissez les périodes et appuyez sur «Comparer» : vous voyez les requêtes dégradées, nouvelles, au plan changé et plus exécutées. Le graphique signale les redémarrages et les périodes sans données. L'âge et l'espace maximaux se règlent en haut ; «Tout effacer» supprime les instantanés.
+
 <a id="correggi-con-lai"></a>
 
 ### Corriger avec l'IA
@@ -2794,6 +2907,7 @@ Sur macOS, « Alt » est la touche Option.
 | Fichier | Tout enregistrer | Cmd+Alt+S | Ctrl+Alt+S |
 | Fichier | Fermer l'onglet | Cmd+W | Ctrl+W |
 | Fichier | Fermer tous les onglets | Cmd+Maj+W | Ctrl+Maj+W |
+| Fichier | Rouvrir l'onglet fermé | Cmd+Maj+T | Ctrl+Maj+T |
 | Fichier | Quitter | Cmd+Q | Alt+F4 |
 | Édition | Annuler | Cmd+Z | Ctrl+Z |
 | Édition | Rétablir | Cmd+Maj+Z | Ctrl+Y |

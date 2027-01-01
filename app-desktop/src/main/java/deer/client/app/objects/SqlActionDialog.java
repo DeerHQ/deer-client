@@ -182,7 +182,9 @@ public final class SqlActionDialog {
                         script.cancel();
                     }
                 });
-                Fx.on(script.start(app.sessions().connect(profile)), n -> {
+                var connection = app.sessions().connect(profile);
+                Fx.on(ValidityWatch.around(connection, changesSchema(statements, flavor),
+                        () -> script.start(connection)), n -> {
                     task.done(script.outcome());
                     work.succeeded();
                     succeeded(request.title(), script, done);
@@ -262,11 +264,17 @@ public final class SqlActionDialog {
             return false;
         }
         SqlRun script = new SqlRun(statements, options(app));
-        Fx.on(script.start(app.sessions().connect(profile)), n -> succeeded(title, script, done), e -> {
+        var connection = app.sessions().connect(profile);
+        Fx.on(ValidityWatch.around(connection, changesSchema(statements, flavor(app, profile)),
+                () -> script.start(connection)), n -> succeeded(title, script, done), e -> {
             failed.accept(script.executed());
             Fx.error(title, e);
         });
         return true;
+    }
+
+    private static boolean changesSchema(List<String> statements, SqlFlavor flavor) {
+        return statements.stream().anyMatch(s -> deer.client.engine.DataChange.changesSchema(s, flavor));
     }
 
     /** L'esito è un avviso che sparisce da solo e resta nel centro notifiche. */

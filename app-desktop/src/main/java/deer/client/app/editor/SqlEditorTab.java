@@ -42,6 +42,8 @@ import deer.client.db.DatabasePlugin;
 import deer.client.db.ExecutionResult;
 import deer.client.db.MetaKind;
 import deer.client.db.MetaNode;
+import deer.client.engine.BoundStatement;
+import deer.client.engine.CascadeCount;
 import deer.client.engine.ConfirmationRequiredException;
 import deer.client.engine.DataChange;
 import deer.client.engine.DatabaseSession;
@@ -192,6 +194,9 @@ public final class SqlEditorTab extends Tab implements UnsavedTabs.Item, deer.cl
                     refreshTransaction();
                 }
             };
+    private static final java.util.regex.Pattern COMPILE_POSITION = java.util.regex.Pattern.compile("(\\d{1,7}):(\\d{1,7}) ");
+    private final java.util.Map<String, Integer> compileJumps = new java.util.HashMap<>();
+    private final List<int[]> compileMarks = new ArrayList<>();
     private final TextArea output = Fx.noIdleCaret(A11y.name(new TextArea(), I18n.t("access.editorOutput")));
     private int outputLength;
     /** Righe di Output non ancora scritte. TextArea a ogni aggiunta rimisura tutto il testo: più è lungo, più di rado. */
@@ -233,6 +238,7 @@ public final class SqlEditorTab extends Tab implements UnsavedTabs.Item, deer.cl
     private final Button aiButton = new Button();
     private final Button runScript = new Button();
     private final Button cancel = new Button();
+    private BlockingBar blocking;
     /**
      * Dopo quanto tempo dall'«Annulla», se l'istruzione gira ancora, l'editor
      * offre di chiudere la connessione. Gli annullamenti misurati sui
@@ -324,8 +330,18 @@ public final class SqlEditorTab extends Tab implements UnsavedTabs.Item, deer.cl
     private final ExecutionExtras extras;
     /** La scrittura: analisi, linter, variabili, snippet, più cursori, Vim, zoom, riga sopra le istruzioni. */
     private final EditorWriting writing;
+    private QuickFixUi quickFixes;
     /** Le istruzioni del testo, divise una volta per versione e condivise. */
     private final EditorScript script;
+
+    /** Lega le versioni del testo a questa scheda, anche dopo un riavvio. */
+    private String versionId = java.util.UUID.randomUUID().toString();
+    /** Vero per le schede di cui si salvano le versioni: le console no. */
+    private java.util.function.BooleanSupplier keepsVersions = () -> false;
+    /** Vero se il testo è cambiato dopo l'ultima versione salvata. */
+    private boolean unversioned;
+    /** Da quanti caratteri tolti in una volta si salva prima il testo di prima. */
+    private static final int BULK_CHANGE = 200;
 
     public SqlEditorTab(AppContext app, String title, ConnectionProfile profile, String text, Path file) {
         this.app = app;
@@ -335,6 +351,7 @@ public final class SqlEditorTab extends Tab implements UnsavedTabs.Item, deer.cl
         setText(title);
         script = new EditorScript(code, this::flavor, app.background());
         writing = new EditorWriting(this, app, code);
+        quickFixes = new QuickFixUi(this, code);
         writing.configure(completion);
         buildEditor(text == null ? "" : text);
         simulation = new deer.client.app.simulation.EditorSimulation(app, this::profile, this::simulationChanged);
@@ -362,7 +379,12 @@ public final class SqlEditorTab extends Tab implements UnsavedTabs.Item, deer.cl
         BorderPane editorPane = new BorderPane(new VirtualizedScrollPane<>(code));
         ai = new deer.client.app.ai.EditorAi(app, this);
         VBox bars = new VBox();
-        LateNodes.add(bars.getChildren(), buildExternalBanner(), simulation.banner(), findBar, ai.askBar(), ai.bar());
+        blocking = new BlockingBar(this::openSession,
+                () -> deer.client.app.sqleditor.ExecutionPreferences.load(app.platform().directories().config())
+                        .blockingThreshold(),
+                new BlockingBar.Actions(this::cancel, this::transaction));
+        LateNodes.add(bars.getChildren(), buildExternalBanner(), simulation.banner(), blocking, findBar, ai.askBar(),
+                ai.bar());
         editorPane.setTop(bars);
         writing.install(editorPane, bottom);
         installTableDrop(editorPane.getCenter());
@@ -413,6 +435,7 @@ public final class SqlEditorTab extends Tab implements UnsavedTabs.Item, deer.cl
         });
         // Chiusa senza passare dalla richiesta (per esempio «Chiudi tutti»): la connessione propria si chiude.
         setOnClosed(e -> {
+            keepVersion();
             closed = true;
             stopLoading();
             // I risultati non si mostrano più: le pagine in arrivo si buttano e i cursori si chiudono.
@@ -753,6 +776,58 @@ public final class SqlEditorTab extends Tab implements UnsavedTabs.Item, deer.cl
         return getTabPane() == null || getTabPane().getScene() == null ? null : getTabPane().getScene().getWindow();
     }
 
+    /** Di quali schede salvare le versioni: lo decide la finestra. */
+    public void setKeepsVersions(java.util.function.BooleanSupplier keeps) {
+        keepsVersions = keeps;
+    }
+
+    public String versionId() {
+        return versionId;
+    }
+
+    /** Rimette l'identificativo salvato nella sessione. */
+    public void restoreVersionId(String id) {
+        if (id != null && !id.isBlank()) {
+            versionId = id;
+        }
+    }
+
+    /** Apre «Versioni precedenti…». */
+    public void showVersions() {
+        VersionsWindow.show(app, this);
+    }
+
+    /** Rimette un testo di una versione, tutto o al posto della selezione: un solo passo di Annulla. */
+    void restoreText(String text, boolean atSelection) {
+        if (closed || !code.isEditable()) {
+            return;
+        }
+        keepVersion(code.getText());
+        code.getUndoManager().preventMerge();
+        if (atSelection) {
+            code.replaceSelection(text);
+        } else {
+            code.replaceText(text);
+        }
+        code.getUndoManager().preventMerge();
+    }
+
+    private void keepVersion() {
+        if (unversioned && !closed && (load == null || !load.appending())) {
+            unversioned = false;
+            keepVersion(code.getText());
+        }
+    }
+
+    private void keepVersion(String text) {
+        if (closed || !keepsVersions.getAsBoolean()) {
+            return;
+        }
+        app.textVersions().add(new deer.client.app.TextVersions.Version(versionId, editorTitle(),
+                profile().map(ConnectionProfile::id).orElse(""), activeSchema == null ? "" : activeSchema,
+                java.time.Instant.now(), text));
+    }
+
     /** Segna la scheda da salvare: il suo testo viene da una sessione, o da un salvataggio non ancora finito. */
     public void markUnsaved() {
         markDirty();
@@ -821,6 +896,22 @@ public final class SqlEditorTab extends Tab implements UnsavedTabs.Item, deer.cl
         code.multiPlainChanges().successionEnds(Duration.ofMillis(120)).subscribe(ignore -> highlight());
         code.multiPlainChanges().successionEnds(Duration.ofMillis(400)).subscribe(ignore -> refreshOutline());
         area.setHistoryStep(this::stepHistory);
+        code.multiPlainChanges().subscribe(changes -> {
+            if (load != null && load.appending()) {
+                return;
+            }
+            unversioned = true;
+            if (changes.stream().mapToInt(c -> c.getRemoved().length()).sum() >= BULK_CHANGE) {
+                // Il testo di prima si ricompone disfacendo le modifiche dall'ultima.
+                StringBuilder before = new StringBuilder(code.getText());
+                for (int i = changes.size() - 1; i >= 0; i--) {
+                    var c = changes.get(i);
+                    before.replace(c.getPosition(), c.getPosition() + c.getInserted().length(), c.getRemoved());
+                }
+                keepVersion(before.toString());
+            }
+        });
+        code.multiPlainChanges().successionEnds(Duration.ofSeconds(3)).subscribe(ignore -> keepVersion());
         // Non textProperty(): costruirebbe la stringa intera a ogni tasto.
         code.plainTextChanges().subscribe(c -> {
             if (load != null && load.appending()) {
@@ -836,6 +927,12 @@ public final class SqlEditorTab extends Tab implements UnsavedTabs.Item, deer.cl
             clearError();
         });
         code.caretPositionProperty().addListener((o, a, b) -> updateBrackets(false));
+        output.setOnMouseClicked(e -> jumpToCompileError());
+        output.setOnKeyPressed(e -> {
+            if (e.getCode() == javafx.scene.input.KeyCode.ENTER) {
+                jumpToCompileError();
+            }
+        });
         highlight();
         completion.setProvider(this::completions);
         // Una parola che è l'abbreviazione di un modello vince sul completamento aperto.
@@ -859,6 +956,10 @@ public final class SqlEditorTab extends Tab implements UnsavedTabs.Item, deer.cl
                 runScript();
             } else if (match("Shortcut+Enter", e)) {
                 runCurrent();
+            } else if (match("Alt+Enter", e)) {
+                quickFixes.show();
+            } else if (match("F2", e)) {
+                quickFixes.rename();
             } else if (match("Ctrl+Space", e)) {
                 completion.show();
             } else if (match("Shortcut+Shift+F", e)) {
@@ -954,7 +1055,10 @@ public final class SqlEditorTab extends Tab implements UnsavedTabs.Item, deer.cl
                 item("sqleditor.runOnConnections", null, this::runOnConnections),
                 new SeparatorMenuItem(),
                 item("sqleditor.countRows", "Shortcut+Alt+Shift+C", this::countRows),
+                item("sqleditor.whyRows", null, this::whyRows),
                 item("sqleditor.exportFromQuery", null, this::exportFromQuery));
+        MenuItem quickFix = item("quickfix.menu", "Alt+Enter", () -> quickFixes.show());
+        MenuItem rename = item("quickfix.rename", "F2", () -> quickFixes.rename());
         Menu viewMenu = new Menu(I18n.t("sqleditor.menu.view"), null,
                 item("sqleditor.toggleResults", "Shortcut+Shift+R", this::toggleResults),
                 item("sqleditor.maximizeResults", "Shortcut+Shift+M", this::maximizeResults),
@@ -966,6 +1070,7 @@ public final class SqlEditorTab extends Tab implements UnsavedTabs.Item, deer.cl
                 runMenu,
                 item("editor.explain", "Shortcut+E", () -> explain(false)),
                 item("editor.explainAnalyze", "Shortcut+Shift+E", () -> explain(true)),
+                item("cascade.menu", null, this::showCascade),
                 item("editor.advise", null, this::advise),
                 deer.client.app.tools.AdminGuard.block(item("editor.optimizeAi", null, this::optimizeWithAi),
                         deer.client.app.tools.AdminGuard.aiForbidden()),
@@ -975,6 +1080,8 @@ public final class SqlEditorTab extends Tab implements UnsavedTabs.Item, deer.cl
                 new SeparatorMenuItem(),
                 item("editor.complete", "Ctrl+Space", completion::show),
                 item("editor.format", "Shortcut+Shift+F", this::formatSql),
+                quickFix,
+                rename,
                 item("editor.toggleComment", "Shortcut+Slash", this::toggleComment),
                 item("sqleditor.toggleBlockComment", "Shortcut+Alt+Slash", this::toggleBlockComment),
                 item("editor.upper", upperCaseKeys(app.platform().os()), () -> changeCase(true)),
@@ -1065,6 +1172,9 @@ public final class SqlEditorTab extends Tab implements UnsavedTabs.Item, deer.cl
         forceCloseOffer.setOnFinished(e -> offerForceClose());
         running.addListener((o, was, now) -> {
             GridWarmup.running(this, now);
+            if (blocking != null) {
+                blocking.state(now, openSession().map(DatabaseSession::transactionPending).orElse(false));
+            }
             if (!now) {
                 withdrawForceClose();
             }
@@ -1231,7 +1341,9 @@ public final class SqlEditorTab extends Tab implements UnsavedTabs.Item, deer.cl
         int eAt = errorAt;
         int eAtEnd = errorAtEnd;
         List<deer.client.sqltools.check.Diagnostic> diagnostics = writing == null ? List.of() : writing.diagnostics();
-        highlighter.refresh(text -> styles(text, flavor, eStart, eEnd, eAt, eAtEnd, diagnostics));
+        List<int[]> marks = List.copyOf(compileMarks);
+        highlighter.refresh(text -> underline(
+                styles(text, flavor, eStart, eEnd, eAt, eAtEnd, diagnostics), text.length(), marks));
     }
 
     /** Gli stili di un testo: token, errore dell'ultima esecuzione e problemi dell'analisi. Funzione pura. */
@@ -1362,6 +1474,12 @@ public final class SqlEditorTab extends Tab implements UnsavedTabs.Item, deer.cl
                 tip.setMaxWidth(600);
                 mark.setTooltip(tip);
             }
+            if (mark.getText().isEmpty() && quickFixes != null && line == quickFixes.hintLine()) {
+                mark.setText("*");
+                mark.setTooltip(new Tooltip(I18n.t("quickfix.hint")));
+                mark.setAccessibleText(I18n.t("quickfix.hint"));
+                mark.setOnMouseClicked(e -> quickFixes.show());
+            }
             HBox box = new HBox(number, mark);
             box.setAlignment(Pos.CENTER_LEFT);
             box.getStyleClass().add("sql-gutter");
@@ -1397,10 +1515,73 @@ public final class SqlEditorTab extends Tab implements UnsavedTabs.Item, deer.cl
         }
     }
 
+    /** Sottolinea gli errori di compilazione «riga:colonna»; un clic sulla riga dell'output ci porta. */
+    private void markCompileErrors(SqlStatement statement, List<String> warnings) {
+        String original = statement.text();
+        String shown = original.replace("\r\n", "\n").replace('\r', '\n');
+        if (!code.getText().startsWith(shown, statement.start())) {
+            return;
+        }
+        List<String> lines = shown.lines().toList();
+        for (String warning : warnings) {
+            var position = COMPILE_POSITION.matcher(warning);
+            if (!position.lookingAt()) {
+                continue;
+            }
+            int line = Integer.parseInt(position.group(1)) - 1;
+            if (line < 0 || line >= lines.size()) {
+                continue;
+            }
+            int start = statement.start();
+            for (int i = 0; i < line; i++) {
+                start += lines.get(i).length() + 1;
+            }
+            int end = start + lines.get(line).length();
+            int at = Math.min(start + Math.max(0, Integer.parseInt(position.group(2)) - 1), end);
+            compileJumps.put("⚠ " + warning.lines().findFirst().orElse(""), at);
+            if (at < end) {
+                compileMarks.add(new int[] {at, end});
+            }
+        }
+        if (!compileMarks.isEmpty()) {
+            highlight();
+        }
+    }
+
+    private static StyleSpans<Collection<String>> underline(StyleSpans<Collection<String>> spans, int length,
+            List<int[]> marks) {
+        for (int[] mark : marks) {
+            if (mark[1] <= length) {
+                spans = spans.overlay(errorSpans(length, mark[0], mark[1], -1, -1), (a, b) -> {
+                    List<String> both = new ArrayList<>(a);
+                    both.addAll(b);
+                    return both;
+                });
+            }
+        }
+        return spans;
+    }
+
+    private void jumpToCompileError() {
+        String text = output.getText();
+        int caret = Math.min(output.getCaretPosition(), text.length());
+        int from = text.lastIndexOf('\n', caret - 1) + 1;
+        int to = text.indexOf('\n', caret);
+        String line = text.substring(from, to < 0 ? text.length() : to);
+        Integer at = caret == 0 ? null : compileJumps.get(line);
+        if (at != null && at <= code.getLength()) {
+            code.moveTo(at);
+            code.requestFollowCaret();
+            code.requestFocus();
+        }
+    }
+
     private void clearError() {
         if (ai != null) {
             ai.clear();
         }
+        compileJumps.clear();
+        compileMarks.clear();
         if (errorStart < 0 && errorMessage == null) {
             return;
         }
@@ -1621,6 +1802,9 @@ public final class SqlEditorTab extends Tab implements UnsavedTabs.Item, deer.cl
                 : !manual);
         boolean pending = session.map(DatabaseSession::transactionPending).orElse(false);
         txState.setText(pending ? I18n.t("tx.open") : "");
+        if (blocking != null) {
+            blocking.state(running.get(), pending);
+        }
     }
 
     // ------------------------------------------------------- autocompletamento
@@ -2755,7 +2939,10 @@ public final class SqlEditorTab extends Tab implements UnsavedTabs.Item, deer.cl
         long trace = perfId;
         PerfTrace.mark(trace, Phase.SAFETY);
         PerfTrace.describe(trace, sql);
-        ExecutionOptions options = extras.decorate(options(confirmed)).withTrace(trace)
+        boolean unlimited = withoutTimeLimit;
+        withoutTimeLimit = false;
+        ExecutionOptions options = extras.decorate(unlimited ? options(confirmed).withoutTimeLimit()
+                : options(confirmed)).withTrace(trace)
                 .withDeferredOrigin(deferOrigin()).withLocateTable(true);
         long start = System.nanoTime();
         if (lastShown != null && index > 0) {
@@ -2800,7 +2987,8 @@ public final class SqlEditorTab extends Tab implements UnsavedTabs.Item, deer.cl
         }
         boolean pending = session.transactionPending();
         var execution = extras.needsSafetyNet(sql) ? extras.executeWithSafetyNet(session, sql, options)
-                : session.execute(sql, options);
+                : deer.client.app.objects.ValidityWatch.around(java.util.concurrent.CompletableFuture.completedFuture(session),
+                        DataChange.changesSchema(sql, flavor()), () -> session.execute(sql, options));
         Fx.on(execution, result -> {
             PerfTrace.mark(trace, Phase.FX_RETURN);
             long ms = (System.nanoTime() - start) / 1_000_000;
@@ -2815,6 +3003,9 @@ public final class SqlEditorTab extends Tab implements UnsavedTabs.Item, deer.cl
             others.stream().filter(ExecutionResult.Update.class::isInstance)
                     .forEach(r -> report(session, r, shown, target, null));
             report(session, result, shown, target, statement.resultName());
+            if (DataChange.changesSchema(sql, flavor())) {
+                markCompileErrors(statement, result.warnings());
+            }
             if (pending && !session.transactionPending() && result.kind() != StatementKind.TRANSACTION) {
                 // Un DDL o una procedura: il motore ha confermato da solo.
                 log("⚠ " + I18n.t("editor.implicitCommit"));
@@ -2842,7 +3033,12 @@ public final class SqlEditorTab extends Tab implements UnsavedTabs.Item, deer.cl
             int index, int shown, Target target) {
         String sql = texts.get(index).sql();
         progress.now();
-        if (Fx.confirm(I18n.t("editor.confirm.title"), question + "\n\n" + sql)) {
+        boolean go = CascadeCount.supports(session.plugin(), sql)
+                ? CascadeDialog.confirm(I18n.t("editor.confirm.title"), question + "\n\n" + sql,
+                        () -> CompletableFuture.completedFuture(session),
+                        List.of(new BoundStatement(sql, List.of())))
+                : Fx.confirm(I18n.t("editor.confirm.title"), question + "\n\n" + sql);
+        if (go) {
             runNext(session, script, texts, index, shown, true, target);
         } else {
             log("⊘ " + I18n.t("editor.notExecuted") + ": " + firstLine(sql));
@@ -3027,6 +3223,9 @@ public final class SqlEditorTab extends Tab implements UnsavedTabs.Item, deer.cl
         }));
     }
 
+    /** Vero se la prossima istruzione parte senza durata massima: l'ha chiesto l'utente, una volta sola. */
+    private boolean withoutTimeLimit;
+
     /** Un'istruzione è fallita: si ferma lo script, o con «continua in caso di errore» si va avanti. */
     private void failed(DatabaseSession session, Preparation script, List<Substitution> texts, int index,
             int shown, Target target, long start, Throwable error) {
@@ -3043,6 +3242,15 @@ public final class SqlEditorTab extends Tab implements UnsavedTabs.Item, deer.cl
         if (continueAfterError(script, index + 1, () -> runNext(session, script, texts, index + 1, shown, false,
                 target))) {
             return;
+        }
+        if (DatabaseSession.isTimeLimit(error) && app.policy().maxStatementSeconds() == 0 && !scriptCancelled) {
+            progress.now();
+            if (Fx.confirm(I18n.t("exec.timeLimit.title"), Fx.message(error) + "\n\n"
+                    + I18n.t("exec.timeLimit.again") + "\n\n" + firstLine(sql))) {
+                withoutTimeLimit = true;
+                runNext(session, script, texts, index, shown, false, target);
+                return;
+            }
         }
         bottom.getSelectionModel().select(outputTab);
         runFinished(false);
@@ -3439,6 +3647,27 @@ public final class SqlEditorTab extends Tab implements UnsavedTabs.Item, deer.cl
         });
     }
 
+    /** Apre «Perché queste righe?» sull'istruzione corrente: i conteggi partono solo dalla finestra. */
+    public void whyRows() {
+        if (busy()) {
+            return;
+        }
+        Optional<String> sql = currentPrepared();
+        if (sql.isEmpty()) {
+            return;
+        }
+        ConnectionProfile p = connection.getValue();
+        if (p == null) {
+            refuse(I18n.t("editor.noConnection"));
+            return;
+        }
+        deer.client.app.tools.WhyRowsWindow.show(app, p, activeSchema, sql.get(), flavor(), text -> {
+            if (onOpenSql != null) {
+                onOpenSql.accept(p, text);
+            }
+        });
+    }
+
     /** Vero se la barra dice che lo script è troppo lungo per colori e schema. */
     public boolean largeNoteShown() {
         return largeNote.isVisible();
@@ -3501,6 +3730,20 @@ public final class SqlEditorTab extends Tab implements UnsavedTabs.Item, deer.cl
     /** Il testo mostrato accanto alla barra dopo «Conta righe», vuoto se non si è contato. */
     public String statusText() {
         return status.getText();
+    }
+
+    /** L'effetto a catena del DELETE corrente, senza eseguirlo. */
+    void showCascade() {
+        Optional<String> sql = currentPrepared();
+        if (sql.isEmpty()) {
+            return;
+        }
+        if (plugin().filter(p -> CascadeCount.supports(p, sql.get())).isEmpty()) {
+            log("⊘ " + I18n.t("cascade.unsupported"));
+            bottom.getSelectionModel().select(outputTab);
+            return;
+        }
+        CascadeDialog.show(this::session, List.of(new BoundStatement(sql.get(), List.of())));
     }
 
     /** Il piano dell'istruzione corrente, con esecuzione se il motore la supporta. */

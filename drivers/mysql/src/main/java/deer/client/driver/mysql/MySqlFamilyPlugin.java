@@ -42,6 +42,11 @@ import java.util.regex.Pattern;
  * uno, e perché il piano misurato si chiede in modi diversi.
  */
 abstract sealed class MySqlFamilyPlugin implements DatabasePlugin permits MySqlPlugin, MariaDbPlugin {
+    @Override
+    public java.util.Optional<deer.client.db.Routines> routines() {
+        return java.util.Optional.of(new MySqlRoutines(this));
+    }
+
     /** Un'istruzione, in maiuscolo, che crea o toglie una tabella temporanea: non chiude la transazione. */
     private static final Pattern TEMPORARY_TABLE = Pattern.compile("^(CREATE( OR REPLACE)?|DROP) TEMPORARY ");
 
@@ -433,6 +438,32 @@ abstract sealed class MySqlFamilyPlugin implements DatabasePlugin permits MySqlP
     }
 
     /** {@code KILL QUERY n}: interrompe l'istruzione e lascia aperta la connessione. */
+    @Override
+    public Optional<String> sessionIdQuery() {
+        return Optional.of("SELECT CAST(CONNECTION_ID() AS CHAR)");
+    }
+
+    @Override
+    public Optional<String> waitsQuery() {
+        return Optional.of("SELECT CAST(r.trx_mysql_thread_id AS CHAR), CAST(b.trx_mysql_thread_id AS CHAR), p.USER, '', "
+                + "COALESCE(b.trx_query, (SELECT s.SQL_TEXT FROM performance_schema.events_statements_current s "
+                + "JOIN performance_schema.threads t ON t.THREAD_ID = s.THREAD_ID "
+                + "WHERE t.PROCESSLIST_ID = b.trx_mysql_thread_id LIMIT 1)), "
+                + "TIMESTAMPDIFF(SECOND, b.trx_started, NOW()) FROM performance_schema.data_lock_waits w "
+                + "JOIN information_schema.INNODB_TRX r ON r.trx_id = w.REQUESTING_ENGINE_TRANSACTION_ID "
+                + "JOIN information_schema.INNODB_TRX b ON b.trx_id = w.BLOCKING_ENGINE_TRANSACTION_ID "
+                + "LEFT JOIN information_schema.PROCESSLIST p ON p.ID = b.trx_mysql_thread_id");
+    }
+
+    @Override
+    public Optional<String> progressQuery(String id) {
+        String thread = DatabasePlugin.numericSessionId(id);
+        return Optional.of("SELECT ROUND(100 * s.WORK_COMPLETED / s.WORK_ESTIMATED) "
+                + "FROM performance_schema.events_stages_current s "
+                + "JOIN performance_schema.threads t ON t.THREAD_ID = s.THREAD_ID "
+                + "WHERE t.PROCESSLIST_ID = " + thread + " AND s.WORK_ESTIMATED > 0");
+    }
+
     @Override
     public Optional<String> cancelSessionSql(String id) {
         return Optional.of("KILL QUERY " + DatabasePlugin.numericSessionId(id));
@@ -1049,5 +1080,10 @@ abstract sealed class MySqlFamilyPlugin implements DatabasePlugin permits MySqlP
     @Override
     public String renamedColumnsQuery(String query, java.util.List<String> names) {
         return deer.client.db.AnalysisSql.renamedWithCte(this, query, names);
+    }
+
+    @Override
+    public String lockedQuery(String select) {
+        return select + "\nFOR UPDATE";
     }
 }

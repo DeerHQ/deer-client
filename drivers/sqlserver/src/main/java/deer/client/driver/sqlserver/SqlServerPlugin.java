@@ -38,6 +38,11 @@ import java.util.Set;
  * esempio {@code encrypt} e {@code trustServerCertificate}.
  */
 public final class SqlServerPlugin implements DatabasePlugin {
+    @Override
+    public java.util.Optional<deer.client.db.Routines> routines() {
+        return java.util.Optional.of(new SqlServerRoutines(this));
+    }
+
     private static final String TIME_AS_DATETIME = "sendTimeAsDatetime";
     /** Una data come la tiene la griglia: il giorno e, se c'è, l'ora. */
     private static final java.util.regex.Pattern DATE_TIME = java.util.regex.Pattern.compile(
@@ -385,6 +390,22 @@ public final class SqlServerPlugin implements DatabasePlugin {
         return SqlServerExecution.limitQuery(select, limit);
     }
 
+    @Override
+    public java.util.List<deer.client.db.lock.LockRule> lockRules() {
+        return SqlServerLocks.RULES;
+    }
+
+    @Override
+    public deer.client.db.lock.TableState tableState(Connection connection, String object, boolean index)
+            throws SQLException {
+        return SqlServerLocks.state(connection, object, index);
+    }
+
+    @Override
+    public java.util.Optional<String> lockTimeoutStatement(int seconds) {
+        return java.util.Optional.of("SET LOCK_TIMEOUT " + seconds * 1000);
+    }
+
     /** In SQL Server il DDL sta nella transazione. */
     @Override
     public boolean transactionalDdl() {
@@ -454,6 +475,31 @@ public final class SqlServerPlugin implements DatabasePlugin {
     }
 
     /** SQL Server non interrompe l'istruzione di un'altra sessione senza chiuderla: nessuna istruzione. */
+    @Override
+    public Optional<String> sessionIdQuery() {
+        return Optional.of("SELECT CAST(@@SPID AS varchar(10))");
+    }
+
+    @Override
+    public Optional<String> waitsQuery() {
+        return Optional.of("SELECT CAST(r.session_id AS varchar(10)), CAST(r.blocking_session_id AS varchar(10)), "
+                + "s.login_name, s.program_name, t.text, DATEDIFF(SECOND, a.transaction_begin_time, GETDATE()) "
+                + "FROM sys.dm_exec_requests r "
+                + "LEFT JOIN sys.dm_exec_sessions s ON s.session_id = r.blocking_session_id "
+                + "LEFT JOIN sys.dm_exec_connections c ON c.session_id = r.blocking_session_id "
+                + "AND c.parent_connection_id IS NULL "
+                + "OUTER APPLY sys.dm_exec_sql_text(c.most_recent_sql_handle) t "
+                + "LEFT JOIN sys.dm_tran_session_transactions st ON st.session_id = r.blocking_session_id "
+                + "LEFT JOIN sys.dm_tran_active_transactions a ON a.transaction_id = st.transaction_id "
+                + "WHERE r.blocking_session_id > 0");
+    }
+
+    @Override
+    public Optional<String> progressQuery(String id) {
+        return Optional.of("SELECT CAST(percent_complete AS int) FROM sys.dm_exec_requests WHERE session_id = "
+                + DatabasePlugin.numericSessionId(id) + " AND percent_complete > 0");
+    }
+
     @Override
     public Optional<String> cancelSessionSql(String id) {
         DatabasePlugin.numericSessionId(id);
@@ -1037,5 +1083,18 @@ public final class SqlServerPlugin implements DatabasePlugin {
             }
         }
         return new deer.client.db.AssignedColumns(versions, identity, deer.client.db.IdentityInsert.SWITCHED);
+    }
+
+    @Override
+    public String catalogStamp(java.sql.Connection connection, String catalog, String schema)
+            throws java.sql.SQLException {
+        try (var statement = connection.prepareStatement("""
+                select concat(count(*), ':', convert(varchar(30), max(o.modify_date), 126))
+                from sys.objects o where o.schema_id = schema_id(?)""")) {
+            statement.setString(1, schema);
+            try (var rows = statement.executeQuery()) {
+                return rows.next() ? String.valueOf(rows.getString(1)) : "";
+            }
+        }
     }
 }

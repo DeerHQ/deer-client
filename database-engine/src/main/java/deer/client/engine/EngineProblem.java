@@ -65,6 +65,17 @@ public enum EngineProblem implements Explanation.Code {
             "Un'istruzione della transazione è fallita e il server rifiuta le altre: fai Rollback per ricominciare. "
             + "Le modifiche non confermate vanno perse. ({0})"),
     STATEMENT_CANCELLED("Istruzione annullata"),
+    TIME_LIMIT(
+            "Fermata da Deer Client: ha superato la durata massima di {0} secondi. Non c'è nessuna transazione aperta."),
+    TIME_LIMIT_OPEN(
+            "Fermata da Deer Client: ha superato la durata massima di {0} secondi. La transazione è ancora aperta, "
+            + "con le modifiche di prima: decidi fra Commit e Rollback."),
+    TIME_LIMIT_FAILED(
+            "Fermata da Deer Client: ha superato la durata massima di {0} secondi. La transazione va annullata: "
+            + "fai Rollback per continuare."),
+    TIME_LIMIT_LOST(
+            "Fermata da Deer Client: ha superato la durata massima di {0} secondi. La connessione si è chiusa e va "
+            + "riaperta: le modifiche non confermate sono perse."),
     SESSION_STATE_LOST(
             "La connessione è stata chiusa e va riaperta: impostazioni di sessione e tabelle temporanee sono perse. "
             + "L'istruzione non è stata eseguita."),
@@ -153,6 +164,12 @@ public enum EngineProblem implements Explanation.Code {
             "Il driver non permette i savepoint: la prova annullerebbe tutta la transazione aperta. Conferma o "
             + "annulla la transazione e riprova."),
     DRY_CANCELLED("Prova annullata"),
+    RESTORE_NOT_SIMPLE("Non è una modifica di una sola tabella che si possa copiare: dopo non si potrà rimettere com'era"),
+    RESTORE_NO_KEY("La tabella «{0}» non ha una chiave primaria: dopo non si potrà rimettere com'era"),
+    RESTORE_KEY_CHANGED("L'istruzione cambia la chiave primaria di «{0}»: dopo non si potrà rimettere com'era"),
+    RESTORE_TOO_MANY_ROWS("L'istruzione tocca più di {0} righe: dopo non si potrà rimettere com'era"),
+    RESTORE_TOO_BIG("Le righe toccate superano {0} MB: dopo non si potrà rimettere com'era"),
+    RESTORE_READ_FAILED("Le righe non si sono potute copiare ({0}): dopo non si potrà rimettere com'era"),
     KEYSET_NOT_IN_RESULT("La colonna chiave «{0}» non è nel risultato"),
     KEYSET_EMPTY("La colonna chiave «{0}» è vuota"),
     NATIVE_DATABASE_NAME("Il nome del database non può contenere «=» o «://» per uno strumento esterno"),

@@ -873,7 +873,9 @@ final class EditorWriting {
         compare.setOnAction(e -> ScriptDiffWindow.show(app, tab));
         MenuItem favorite = new MenuItem(I18n.t("writing.menu.saveFavorite"));
         favorite.setOnAction(e -> FavoritesUi.saveFromEditor(app, tab));
-        return List.of(compare, favorite);
+        MenuItem versions = new MenuItem(I18n.t("versions.menu"));
+        versions.setOnAction(e -> tab.showVersions());
+        return List.of(compare, versions, favorite);
     }
 
     /**

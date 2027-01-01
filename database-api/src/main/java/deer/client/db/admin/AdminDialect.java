@@ -52,6 +52,16 @@ public interface AdminDialect {
     }
 
     /**
+     * I nomi dei ruoli forniti dal motore, che {@link #roles} non elenca ma
+     * che si possono assegnare. In ordine di nome.
+     *
+     * @throws SQLException se il catalogo non si legge, per esempio per i permessi
+     */
+    default List<String> builtInRoles(Connection connection) throws SQLException {
+        return List.of();
+    }
+
+    /**
      * Crea un utente o un ruolo. La password, se c'è, compare solo in
      * {@link AdminStatement#sql()}.
      *
@@ -220,6 +230,11 @@ public interface AdminDialect {
 
     /** Le query più costose, vuoto se il motore non ne tiene le statistiche. */
     default Optional<SlowQueries> slowQueries() {
+        return Optional.empty();
+    }
+
+    /** Come si leggono i contatori delle query per confrontarli nel tempo, vuoto se il motore non li tiene. */
+    default Optional<QueryHistory> queryHistory() {
         return Optional.empty();
     }
 

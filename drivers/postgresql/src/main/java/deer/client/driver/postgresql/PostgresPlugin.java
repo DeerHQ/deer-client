@@ -50,6 +50,11 @@ import java.util.regex.Pattern;
  * driver e il dialetto e cambia ciò che in CockroachDB è diverso.
  */
 public class PostgresPlugin implements DatabasePlugin {
+    @Override
+    public java.util.Optional<deer.client.db.Routines> routines() {
+        return java.util.Optional.of(new PostgresRoutines(this));
+    }
+
     private static final Pattern NUMERIC_TYPE = Pattern.compile(
             "(?i)(?:numeric|decimal|dec)(?:\\s*\\(\\s*(\\d{1,4})\\s*(?:,\\s*([+-]?\\d{1,4})\\s*)?\\))?");
     private static final Pattern BIT_TYPE = Pattern.compile("(?i)(?:bit(?:\\s+varying)?|varbit)(?:\\s*\\(\\d+\\))?");
@@ -355,6 +360,11 @@ public class PostgresPlugin implements DatabasePlugin {
         return "TRUNCATE TABLE " + String.join(", ", tables.stream().map(this::qualified).toList()) + ";";
     }
 
+    @Override
+    public Optional<deer.client.db.debug.RoutineDebugger> debugger() {
+        return Optional.of(new PostgresDebugger());
+    }
+
     /** Ruoli, privilegi, manutenzione, partizioni, estensioni, replica logica e statistiche. */
     @Override
     public deer.client.db.admin.AdminDialect admin() {
@@ -391,6 +401,22 @@ public class PostgresPlugin implements DatabasePlugin {
     @Override
     public java.util.OptionalLong estimateTableRows(Connection connection, MetaNode table) throws SQLException {
         return PostgresExecution.tableRows(connection, table, qualified(table));
+    }
+
+    @Override
+    public java.util.List<deer.client.db.lock.LockRule> lockRules() {
+        return PostgresLocks.RULES;
+    }
+
+    @Override
+    public deer.client.db.lock.TableState tableState(Connection connection, String object, boolean index)
+            throws SQLException {
+        return PostgresLocks.state(connection, object, index);
+    }
+
+    @Override
+    public java.util.Optional<String> lockTimeoutStatement(int seconds) {
+        return java.util.Optional.of("SET lock_timeout = '" + seconds + "s'");
     }
 
     /** In PostgreSQL anche {@code CREATE} e {@code DROP} si annullano con il rollback. */
@@ -1080,6 +1106,31 @@ public class PostgresPlugin implements DatabasePlugin {
     }
 
     /** {@code pg_cancel_backend}: interrompe l'istruzione e lascia aperta la sessione. */
+    @Override
+    public Optional<String> sessionIdQuery() {
+        return Optional.of("SELECT pg_backend_pid()::text");
+    }
+
+    @Override
+    public Optional<String> waitsQuery() {
+        return Optional.of("SELECT w.pid::text, b.pid::text, a.usename, a.application_name, a.query, "
+                + "EXTRACT(EPOCH FROM (now() - a.xact_start))::bigint FROM pg_stat_activity w "
+                + "CROSS JOIN LATERAL unnest(pg_blocking_pids(w.pid)) AS b(pid) "
+                + "LEFT JOIN pg_stat_activity a ON a.pid = b.pid WHERE w.wait_event_type = 'Lock'");
+    }
+
+    @Override
+    public Optional<String> progressQuery(String id) {
+        String pid = DatabasePlugin.numericSessionId(id);
+        return Optional.of("SELECT 100 * done / total FROM ("
+                + "SELECT pid, heap_blks_scanned AS done, heap_blks_total AS total FROM pg_stat_progress_vacuum "
+                + "UNION ALL SELECT pid, blocks_done, blocks_total FROM pg_stat_progress_create_index "
+                + "UNION ALL SELECT pid, bytes_processed, bytes_total FROM pg_stat_progress_copy "
+                + "UNION ALL SELECT pid, sample_blks_scanned, sample_blks_total FROM pg_stat_progress_analyze "
+                + "UNION ALL SELECT pid, heap_blks_scanned, heap_blks_total FROM pg_stat_progress_cluster) p "
+                + "WHERE total > 0 AND pid = " + pid);
+    }
+
     @Override
     public Optional<String> cancelSessionSql(String id) {
         return Optional.of("SELECT pg_cancel_backend(" + DatabasePlugin.numericSessionId(id) + ")");
@@ -1930,5 +1981,34 @@ public class PostgresPlugin implements DatabasePlugin {
     @Override
     public deer.client.db.FetchStrategy fetchStrategy() {
         return FETCH;
+    }
+
+    @Override
+    public String lockedQuery(String select) {
+        return select + "\nFOR UPDATE";
+    }
+
+    @Override
+    public String catalogStamp(java.sql.Connection connection, String catalog, String schema)
+            throws java.sql.SQLException {
+        try (var statement = connection.prepareStatement("""
+                select count(*) || ':' || coalesce(sum(x), 0) from (
+                  select c.xmin::text::bigint as x from pg_catalog.pg_class c
+                    join pg_catalog.pg_namespace n on n.oid = c.relnamespace where n.nspname = ?
+                  union all select a.xmin::text::bigint from pg_catalog.pg_attribute a
+                    join pg_catalog.pg_class c on c.oid = a.attrelid
+                    join pg_catalog.pg_namespace n on n.oid = c.relnamespace where n.nspname = ?
+                  union all select k.xmin::text::bigint from pg_catalog.pg_constraint k
+                    join pg_catalog.pg_namespace n on n.oid = k.connamespace where n.nspname = ?
+                  union all select p.xmin::text::bigint from pg_catalog.pg_proc p
+                    join pg_catalog.pg_namespace n on n.oid = p.pronamespace where n.nspname = ?
+                ) t""")) {
+            for (int i = 1; i <= 4; i++) {
+                statement.setString(i, schema);
+            }
+            try (var rows = statement.executeQuery()) {
+                return rows.next() ? String.valueOf(rows.getString(1)) : "";
+            }
+        }
     }
 }

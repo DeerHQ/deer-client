@@ -16,6 +16,7 @@ import deer.client.db.admin.RoleFeatures;
 import deer.client.db.admin.RoleInfo;
 import deer.client.db.admin.RoleOption;
 import deer.client.db.admin.RoleSpec;
+import deer.client.db.admin.QueryHistory;
 import deer.client.db.admin.SlowQueries;
 import java.sql.CallableStatement;
 import java.sql.Connection;
@@ -117,6 +118,18 @@ final class OracleAdmin implements AdminDialect {
             out = withRoles;
         }
         out.sort(java.util.Comparator.comparing(RoleInfo::name));
+        return out;
+    }
+
+    @Override
+    public List<String> builtInRoles(Connection connection) throws SQLException {
+        List<String> out = new ArrayList<>();
+        try (var st = connection.createStatement(); ResultSet rs = st.executeQuery(
+                "SELECT role FROM dba_roles WHERE oracle_maintained = 'Y' ORDER BY 1")) {
+            while (rs.next()) {
+                out.add(rs.getString(1));
+            }
+        }
         return out;
     }
 
@@ -376,6 +389,28 @@ final class OracleAdmin implements AdminDialect {
     }
 
     // ------------------------------------------------------------------ query
+
+    @Override
+    public Optional<QueryHistory> queryHistory() {
+        return Optional.of(new QueryHistory(
+                "SELECT sql_id, sql_fulltext, executions, elapsed_time / 1000, rows_processed, parsing_schema_name, "
+                        + "TO_CHAR(plan_hash_value) FROM v$sql WHERE executions > 0 ORDER BY elapsed_time DESC "
+                        + "FETCH FIRST " + QueryHistory.MAX_COUNTERS + " ROWS ONLY",
+                "SELECT ROUND((startup_time - DATE '1970-01-01') * 86400) FROM v$instance",
+                "SELECT ROUND((CAST(SYS_EXTRACT_UTC(FROM_TZ(n.end_interval_time, TO_CHAR(SYSTIMESTAMP, 'TZR'))) "
+                        + "AS DATE) - DATE '1970-01-01') * 86400), s.sql_id, t.sql_text, s.executions_delta, "
+                        + "s.elapsed_time_delta / 1000, s.rows_processed_delta, s.parsing_schema_name, "
+                        + "TO_CHAR(s.plan_hash_value) FROM dba_hist_sqlstat s "
+                        + "JOIN dba_hist_snapshot n ON n.snap_id = s.snap_id AND n.dbid = s.dbid "
+                        + "AND n.instance_number = s.instance_number "
+                        + "JOIN dba_hist_sqltext t ON t.sql_id = s.sql_id AND t.dbid = s.dbid "
+                        + "WHERE s.executions_delta > 0 "
+                        + "AND n.end_interval_time >= CAST(FROM_TZ(TIMESTAMP '1970-01-01 00:00:00' "
+                        + "+ NUMTODSINTERVAL({from}, 'SECOND'), 'UTC') AT LOCAL AS TIMESTAMP) "
+                        + "AND n.end_interval_time < CAST(FROM_TZ(TIMESTAMP '1970-01-01 00:00:00' "
+                        + "+ NUMTODSINTERVAL({to}, 'SECOND'), 'UTC') AT LOCAL AS TIMESTAMP)",
+                OracleText.HISTORY_NOTICE.text()));
+    }
 
     @Override
     public Optional<SlowQueries> slowQueries() {

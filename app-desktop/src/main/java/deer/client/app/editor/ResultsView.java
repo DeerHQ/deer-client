@@ -2789,6 +2789,13 @@ public final class ResultsView extends BorderPane {
 
     // --------------------------------------------------------------- modifica
 
+    private Runnable cascadeAction;
+
+    /** L'azione «Mostra l'effetto a catena» sulle righe in attesa di eliminazione. */
+    public void setCascadeAction(Runnable action) {
+        this.cascadeAction = action;
+    }
+
     /** Attiva la modifica delle celle; {@code null} la spegne. */
     public void enableEditing(Editing editing) {
         // La struttura può arrivare mentre si rilegge: i comandi nuovi restano spenti fino alle righe nuove.
@@ -3576,6 +3583,9 @@ public final class ResultsView extends BorderPane {
             items.addAll(List.of(setNull, setDefault, item(I18n.t("data.addRow"), this::addRow),
                     item(I18n.t("grid.duplicateRow"), this::duplicateSelectedRows), paste,
                     item(I18n.t("data.deleteRow"), this::deleteSelectedRows)));
+            if (cascadeAction != null) {
+                items.add(item(I18n.t("cascade.menu"), cascadeAction));
+            }
         }
         items.addAll(features.contextItems());
         menu.getItems().setAll(items);

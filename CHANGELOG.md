@@ -3,6 +3,41 @@
 Il formato segue [Keep a Changelog](https://keepachangelog.com/it/1.1.0/);
 le versioni seguono il versionamento semantico.
 
+## [Non rilasciato]
+
+### Aggiunto
+
+- **Durata massima delle query.** Una connessione può fermare da sola le istruzioni che durano troppo. Il limite si
+  sceglie per connessione o per ambiente, l'amministratore può imporne uno, e il messaggio dice in che stato resta
+  la transazione. Vale anche nei notebook, nelle attività e da riga di comando.
+- Su Oracle: oggetti non validi segnati nel navigator, elenco e ricompilazione, avviso dopo un DDL che ne rompe
+  altri, errori di compilazione cliccabili.
+- Editor: «Riapri la scheda chiusa» e «Versioni precedenti…», con confronto, ricerca e ripristino del testo,
+  anche per gli script senza file.
+- «Esegui…» per procedure e funzioni: modulo dei parametri, casi di prova, prova senza salvare, cursori in
+  griglia.
+- L'editor dice quale sessione blocca la query e quante sessioni sta bloccando la propria transazione.
+- Avviso sui blocchi prima di un DDL, con variante che blocca meno e attesa massima proposte.
+- Effetto a catena di un DELETE, visibile prima di eseguirlo.
+- Il confronto schemi confronta anche viste, routine, trigger, sequenze e sinonimi, con differenze riga per riga
+  e script ordinato.
+- «Rimetti com'era…»: annulla un UPDATE o un DELETE già confermato con uno script preparato dalle copie locali
+  cifrate.
+- «Perché queste righe?»: l'imbuto dei passi di una SELECT per capire dove le righe spariscono o si
+  moltiplicano.
+- Editor: correzioni rapide (Alt+Invio) e rinomina (F2) di alias, CTE e alias di colonna.
+- Query nel tempo: confronto fra due periodi per trovare le query peggiorate, nuove o con un piano cambiato.
+- Copia locale del catalogo: completamento e ricerca pronti all'avvio, anche a connessione chiusa.
+- Debug delle funzioni e procedure PL/pgSQL, con punti di interruzione, variabili e pila delle chiamate.
+
+### Corretto
+
+- **Ruoli degli utenti.** Salvare un utente, anche solo per cambiargli la password, non prepara più la revoca dei
+  ruoli che la finestra non mostrava, come `DBA` su Oracle o quelli `pg_` su PostgreSQL. Ora si vedono e si
+  assegnano anche i ruoli forniti dal motore.
+- **Errori di compilazione su Oracle.** Se una procedura, un package, un trigger o una vista si salva con errori, la
+  pagina Sorgente li elenca: un clic porta alla riga. Prima diceva solo che il salvataggio era riuscito.
+
 ## [0.1.3] - 2026-12-30
 
 ### Aggiunto

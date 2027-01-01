@@ -244,7 +244,7 @@ final class MainWindow implements NavigatorPane.Actions {
             // Eliminato, il titolo resta e il testo sta solo nella sessione.
             saved = new WorkspaceState.Editor(titleOf(saved), saved.connectionId(), saved.text(), moved,
                     saved.result(), saved.unsaved() || to == null, to == null ? "" : saved.fileStamp(),
-                    saved.editorZoom(), saved.resultsZoom(), saved.resultsDivider());
+                    saved.editorZoom(), saved.resultsZoom(), saved.resultsDivider(), saved.id(), saved.schema());
             setText(asks() ? titleOf(saved) + SqlEditorTab.UNSAVED_MARK : titleOf(saved));
         }
     }
@@ -682,6 +682,9 @@ final class MainWindow implements NavigatorPane.Actions {
                 new SeparatorMenuItem(),
                 action("menu.closeTab", "Shortcut+W", this::closeCurrentTab),
                 action("menu.closeAll", "Shortcut+Shift+W", this::closeAllTabs),
+                action("menu.reopenClosed", "Shortcut+Shift+T", this::reopenClosed),
+                action("menu.forgetClosed", (String) null, this::forgetClosed),
+                action("versions.menu", (String) null, () -> current().ifPresent(SqlEditorTab::showVersions)),
                 new SeparatorMenuItem(),
                 submenu("menu.connections", () -> List.of(
                         action("menu.newNoSqlConnection", (String) null, () -> {
@@ -781,6 +784,8 @@ final class MainWindow implements NavigatorPane.Actions {
                 action("menu.transaction", (String) null, () -> withProfile(null, this::showTransaction)),
                 new SeparatorMenuItem(),
                 action("menu.history", "Shortcut+Shift+H", this::showHistory),
+                action("menu.restoreCopies", (String) null,
+                        () -> deer.client.app.restore.RestoreDialog.show(app, this::openRestoreScript)),
                 action("menu.queryLog", "Shortcut+Shift+L", this::openQueryLog),
                 action("menu.refreshData", "F5", this::refreshData),
                 action("menu.newTable", (String) null, () -> targetProfile().ifPresentOrElse(
@@ -909,6 +914,7 @@ final class MainWindow implements NavigatorPane.Actions {
                         action("sqleditor.runOnConnections", (String) null,
                                 () -> current().ifPresent(SqlEditorTab::runOnConnections)),
                         action("sqleditor.countRows", "Shortcut+Alt+Shift+C", () -> current().ifPresent(SqlEditorTab::countRows)),
+                        action("sqleditor.whyRows", (String) null, () -> current().ifPresent(SqlEditorTab::whyRows)),
                         deer.client.app.tools.AdminGuard.block(action("sqleditor.exportFromQuery", (String) null,
                                 () -> current().ifPresent(SqlEditorTab::exportFromQuery)), deer.client.app.tools.AdminGuard.exportForbidden()))),
                 new SeparatorMenuItem(),
@@ -1552,8 +1558,49 @@ final class MainWindow implements NavigatorPane.Actions {
         return !request.isConsumed();
     }
 
+    /** Falso mentre si cambia workspace: quelle schede restano nella loro sessione. */
+    private boolean remembersClosed = true;
+
+    /** Rimette l'ultimo editor chiuso, con il suo testo, la connessione e il cursore dov'era. */
+    void reopenClosed() {
+        app.closedTabs().takeLast().ifPresentOrElse(closed -> {
+            PendingEditor pending = new PendingEditor(closed.editor());
+            askOnClose(pending);
+            editors.getTabs().add(pending);
+            editors.getSelectionModel().select(pending);
+            current().ifPresent(e -> {
+                e.code().moveTo(Math.min(closed.caret(), e.code().getLength()));
+                e.code().requestFollowCaret();
+                focusWhenShown(e.code());
+                // Lo stesso comando che l'utente aveva scelto dal selettore.
+                e.setActiveSchema(closed.editor().schema());
+            });
+        }, () -> status.setText(I18n.t("tabs.noneClosed")));
+    }
+
+    private void forgetClosed() {
+        if (Fx.confirm(I18n.t("menu.forgetClosed"), I18n.t("tabs.forgetClosed"))) {
+            app.closedTabs().forget();
+        }
+    }
+
+    /** Ricorda un editor che si chiude. Una console è temporanea per scelta: non si ricorda. */
+    private void rememberClosed(SqlEditorTab e) {
+        if (!remembersClosed || !inSession(e)) {
+            return;
+        }
+        Path file = e.destination();
+        app.closedTabs().add(new WorkspaceState.Editor(e.title(), e.profile().map(ConnectionProfile::id).orElse(""),
+                e.text(), file == null ? "" : file.toString(), "", e.unsaved(), file == null ? "" : e.fileStamp(),
+                e.editorZoom(), e.resultsZoom(), e.resultsDivider(), e.versionId(), e.activeSchema().orElse("")),
+                e.code().getCaretPosition());
+    }
+
     /** Toglie una scheda che ha già accettato di chiudersi. */
     private void removeTab(Tab tab) {
+        if (remembersClosed && tab instanceof PendingEditor p) {
+            app.closedTabs().add(p.saved, 0);
+        }
         editors.getTabs().remove(tab);
         Event.fireEvent(tab, new Event(tab, tab, Tab.CLOSED_EVENT));
     }
@@ -1891,7 +1938,13 @@ final class MainWindow implements NavigatorPane.Actions {
     }
 
     private void showHistory() {
-        HistoryDialog.show(app, sql -> current().orElseGet(() -> openEditor(null, "", (Path) null)).insertExecuted(sql));
+        HistoryDialog.show(app, sql -> current().orElseGet(() -> openEditor(null, "", (Path) null)).insertExecuted(sql),
+                this::openRestoreScript);
+    }
+
+    /** Lo script inverso si apre in un editor nuovo e non parte da solo. */
+    private void openRestoreScript(ConnectionProfile profile, String script) {
+        openEditor(profile, script, false);
     }
 
     @Override
@@ -1931,6 +1984,13 @@ final class MainWindow implements NavigatorPane.Actions {
         SqlEditorTab tab = new SqlEditorTab(app, title, profile, sql, file);
         tab.setOnOpenObject((p, node) -> openObject(p, node, ObjectEditorTab.Page.PROPERTIES));
         tab.setOnOpenSql((p, text) -> openEditor(p, text, false));
+        // Prima di liberare la scheda, il suo testo va fra quelli che si possono riaprire.
+        tab.setKeepsVersions(() -> !Boolean.TRUE.equals(tab.getProperties().get(CONSOLE)));
+        var release = tab.getOnClosed();
+        tab.setOnClosed(e -> {
+            rememberClosed(tab);
+            release.handle(e);
+        });
         return tab;
     }
 
@@ -2423,6 +2483,7 @@ final class MainWindow implements NavigatorPane.Actions {
         }
         noSqlWorkbench().close(profile.id());
         app.connections().drop(profile.id());
+        deer.client.app.shell.LocalCatalog.of(app).delete(profile.id());
         app.saveConnections();
         app.saveCredentials(app.credentials().forgetting(profile), "conn.saveFailed");
         connectionsChanged();
@@ -2706,6 +2767,8 @@ final class MainWindow implements NavigatorPane.Actions {
      * riapre con molte schede non paga quelle che non guarda.
      */
     private void loadState(WorkspaceState state) {
+        // Si leggono adesso, fuori dal thread JavaFX: quando si chiede di riaprirne una ci sono già.
+        app.closedTabs();
         List<Tab> tabs = new ArrayList<>();
         for (WorkspaceState.Editor e : state.editors()) {
             PendingEditor pending = new PendingEditor(e);
@@ -2757,6 +2820,7 @@ final class MainWindow implements NavigatorPane.Actions {
 
     /** Ripristina lo stato dell’editor e, se richiesto dalle preferenze, l’ultimo risultato. */
     private void restoreEditor(WorkspaceState.Editor e, SqlEditorTab tab) {
+        tab.restoreVersionId(e.id());
         tab.restoreZoom(e.editorZoom(), e.resultsZoom());
         tab.restoreResultsDivider(e.resultsDivider());
         if (fileOf(e) != null) {
@@ -2898,7 +2962,7 @@ final class MainWindow implements NavigatorPane.Actions {
                 list.add(new WorkspaceState.Editor(titleOf(e), profile == null || nonSql(profile) ? "" : profile.id(),
                         e.text() == null ? "" : e.text(), e.file() == null ? "" : e.file(),
                         results && e.result() != null ? e.result() : "", e.unsaved(), e.fileStamp(),
-                        e.editorZoom(), e.resultsZoom(), e.resultsDivider()));
+                        e.editorZoom(), e.resultsZoom(), e.resultsDivider(), e.id(), e.schema()));
             } else if (t instanceof SqlEditorTab e && inSession(t)) {
                 if (t == selectedTab) {
                     selected = list.size();
@@ -2908,7 +2972,8 @@ final class MainWindow implements NavigatorPane.Actions {
                 Path file = e.destination();
                 list.add(new WorkspaceState.Editor(e.title(), e.profile().map(ConnectionProfile::id).orElse(""),
                         e.text(), file == null ? "" : file.toString(), result, e.unsaved(),
-                        file == null ? "" : e.fileStamp(), e.editorZoom(), e.resultsZoom(), e.resultsDivider()));
+                        file == null ? "" : e.fileStamp(), e.editorZoom(), e.resultsZoom(), e.resultsDivider(),
+                        e.versionId(), e.activeSchema().orElse("")));
             } else {
                 SessionTabs.saved(t, list.size() + others.size(), t == selectedTab).ifPresent(others::add);
             }
@@ -3564,7 +3629,12 @@ final class MainWindow implements NavigatorPane.Actions {
         // Un file ancora in lettura era per il workspace che si lascia.
         openings.leave();
         // Le schede di adesso: durante una domanda un editor può aver preso il posto della sua scheda in attesa.
-        closableTabs().forEach(this::removeTab);
+        remembersClosed = false;
+        try {
+            closableTabs().forEach(this::removeTab);
+        } finally {
+            remembersClosed = true;
+        }
         deer.client.app.shell.ShellSettings.current().update(p -> p.withWorkspace(name));
         // Come all'avvio: solo la scheda scelta prende il suo editor.
         WorkspaceState opened = read.join();

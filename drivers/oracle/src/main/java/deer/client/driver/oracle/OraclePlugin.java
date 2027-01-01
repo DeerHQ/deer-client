@@ -48,6 +48,11 @@ import java.util.Set;
  * scritto a mano, per TNS alias e wallet ({@code jdbc:oracle:thin:@alias?TNS_ADMIN=...}).
  */
 public final class OraclePlugin implements DatabasePlugin {
+    @Override
+    public java.util.Optional<deer.client.db.Routines> routines() {
+        return java.util.Optional.of(new OracleRoutines(this));
+    }
+
     /** Proprietà del profilo che fa usare il SID al posto del service name. */
     public static final String SID_PROPERTY = "deer.oracle.sid";
 
@@ -356,6 +361,29 @@ public final class OraclePlugin implements DatabasePlugin {
         return OracleCompilationDiagnostics.read(connection, sql, first);
     }
 
+    /** Da {@code ALL_ERRORS}, con le righe contate nel testo di {@link #ddl}. */
+    @Override
+    public List<deer.client.db.CompileError> compileErrors(Connection connection, MetaNode node, String source)
+            throws SQLException {
+        return OracleCompilationDiagnostics.read(connection, node, source);
+    }
+
+    @Override
+    public boolean tracksValidity() {
+        return true;
+    }
+
+    @Override
+    public List<deer.client.db.InvalidObject> invalidObjects(Connection connection, String schema)
+            throws SQLException {
+        return OracleValidity.read(connection, schema);
+    }
+
+    @Override
+    public List<String> recompileSql(MetaNode node) {
+        return OracleValidity.recompile(node);
+    }
+
     /** {@code LONG} e {@code LONG RAW}, che sulla connessione principale restano in streaming. */
     @Override
     public boolean streamsColumn(int jdbcType) {
@@ -631,6 +659,28 @@ public final class OraclePlugin implements DatabasePlugin {
     }
 
     /** {@code ALTER SYSTEM CANCEL SQL 'sid,serial#'} (Oracle 18c e successivi). */
+    @Override
+    public Optional<String> sessionIdQuery() {
+        return Optional.of("SELECT sid || ',' || serial# FROM v$session WHERE sid = SYS_CONTEXT('USERENV', 'SID')");
+    }
+
+    @Override
+    public Optional<String> waitsQuery() {
+        return Optional.of("SELECT w.sid || ',' || w.serial#, b.sid || ',' || b.serial#, b.username, b.program, q.sql_text, "
+                + "ROUND((SYSDATE - t.start_date) * 86400) FROM v$session w "
+                + "JOIN v$session b ON b.sid = w.blocking_session "
+                + "LEFT JOIN v$sqlarea q ON q.sql_id = NVL(b.sql_id, b.prev_sql_id) "
+                + "LEFT JOIN v$transaction t ON t.ses_addr = b.saddr");
+    }
+
+    @Override
+    public Optional<String> progressQuery(String id) {
+        String[] parts = sessionId(id).split(",");
+        return Optional.of("SELECT ROUND(100 * sofar / totalwork) FROM v$session_longops WHERE sid = " + parts[0]
+                + " AND serial# = " + parts[1] + " AND totalwork > 0 AND sofar < totalwork "
+                + "ORDER BY start_time DESC");
+    }
+
     @Override
     public Optional<String> cancelSessionSql(String id) {
         return Optional.of("ALTER SYSTEM CANCEL SQL '" + sessionId(id) + "'");
@@ -1137,5 +1187,23 @@ public final class OraclePlugin implements DatabasePlugin {
         return deer.client.db.AssignedColumns.read(connection, table, "SELECT COLUMN_NAME"
                 + " FROM ALL_TAB_IDENTITY_COLS WHERE OWNER = ? AND TABLE_NAME = ? AND GENERATION_TYPE = 'ALWAYS'",
                 deer.client.db.IdentityInsert.REFUSED);
+    }
+
+    @Override
+    public String lockedQuery(String select) {
+        return select + "\nFOR UPDATE";
+    }
+
+    @Override
+    public String catalogStamp(java.sql.Connection connection, String catalog, String schema)
+            throws java.sql.SQLException {
+        try (var statement = connection.prepareStatement("""
+                select count(*) || ':' || to_char(max(last_ddl_time), 'YYYYMMDDHH24MISS')
+                from all_objects where owner = ?""")) {
+            statement.setString(1, schema);
+            try (var rows = statement.executeQuery()) {
+                return rows.next() ? String.valueOf(rows.getString(1)) : "";
+            }
+        }
     }
 }

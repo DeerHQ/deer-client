@@ -164,6 +164,11 @@ public interface DatabasePlugin extends ConnectionTraits {
         return List.of();
     }
 
+    /** Il debugger delle routine; vuoto dove non c'è. */
+    default Optional<deer.client.db.debug.RoutineDebugger> debugger() {
+        return Optional.empty();
+    }
+
     /**
      * L'amministrazione del motore: utenti e ruoli, privilegi, manutenzione,
      * partizioni, oggetti del server, indici e query lente. Il predefinito
@@ -1272,6 +1277,42 @@ public interface DatabasePlugin extends ConnectionTraits {
         return java.util.OptionalLong.empty();
     }
 
+    /** Le regole dei blocchi dei DDL; vuote se per questo motore non ce ne sono di provate. */
+    default java.util.List<deer.client.db.lock.LockRule> lockRules() {
+        return java.util.List.of();
+    }
+
+    /** La versione maggiore del server, per scegliere la regola. */
+    default int majorVersion(Connection connection) throws SQLException {
+        return connection.getMetaData().getDatabaseMajorVersion();
+    }
+
+    /**
+     * Dimensione, righe e sessioni di una tabella. Su una connessione a parte.
+     *
+     * @param object il nome come è scritto nell'istruzione
+     * @param index vero se il nome è di un indice
+     */
+    default deer.client.db.lock.TableState tableState(Connection connection, String object, boolean index)
+            throws SQLException {
+        return deer.client.db.lock.TableState.UNKNOWN;
+    }
+
+    /** L'istruzione che limita l'attesa di un blocco, se il motore ne ha una. */
+    default java.util.Optional<String> lockTimeoutStatement(int seconds) {
+        return java.util.Optional.empty();
+    }
+
+    /**
+     * La lettura che blocca le righe lette fino alla fine della transazione, dove il motore lo permette.
+     *
+     * @param select la lettura di una tabella sola
+     * @return la lettura con il blocco; la stessa, se il motore non ne ha
+     */
+    default String lockedQuery(String select) {
+        return select;
+    }
+
     /**
      * La stessa lettura limitata a {@code limit} righe, nella sintassi del
      * dialetto. Il predefinito aggiunge {@code LIMIT n}.
@@ -1411,6 +1452,11 @@ public interface DatabasePlugin extends ConnectionTraits {
         return Optional.ofNullable(driverName);
     }
 
+    /** Procedure e funzioni eseguibili dal modulo; vuoto se il motore non le ha o non sono gestite. */
+    default Optional<Routines> routines() {
+        return Optional.empty();
+    }
+
     // ---------------------------------------------------------------------
     // Monitor delle sessioni
 
@@ -1448,6 +1494,36 @@ public interface DatabasePlugin extends ConnectionTraits {
      * @throws IllegalArgumentException se l'identificatore non ha la forma attesa
      */
     default Optional<String> terminateSessionSql(String id) {
+        return Optional.empty();
+    }
+
+    /**
+     * La query che dice l'identificatore della sessione su cui gira, nella forma di {@link #sessionsQuery()}.
+     *
+     * @return la query, vuota se il motore non sa dire le attese
+     */
+    default Optional<String> sessionIdQuery() {
+        return Optional.empty();
+    }
+
+    /**
+     * Le attese in corso nel server, una riga per coppia: chi aspetta, chi blocca, utente, programma e
+     * ultima istruzione di chi blocca, secondi dall'inizio della sua transazione (NULL se non si sa).
+     *
+     * @return la query, vuota se il motore non le dice
+     */
+    default Optional<String> waitsQuery() {
+        return Optional.empty();
+    }
+
+    /**
+     * L'avanzamento dichiarato dal server per l'istruzione in corso di una sessione: una riga con la
+     * percentuale, nessuna riga se il server non la conosce.
+     *
+     * @param id identificatore della sessione, da {@link #sessionIdQuery()}
+     * @return la query, vuota se il motore non dà percentuali
+     */
+    default Optional<String> progressQuery(String id) {
         return Optional.empty();
     }
 
@@ -1895,6 +1971,36 @@ public interface DatabasePlugin extends ConnectionTraits {
     /** La definizione attuale di un oggetto, da rimettere se la nuova non si crea ({@link #sourceSwap}). */
     default SourceDefinition definitionOf(Connection connection, MetaNode node) throws SQLException {
         return SourceDefinition.of(sourceOf(connection, node));
+    }
+
+    /**
+     * Gli errori di compilazione che il motore ricorda per un oggetto non valido. Vuoto se l'oggetto è valido o
+     * se il motore non accetta oggetti con errori.
+     *
+     * @param source il testo mostrato, quello di {@link #sourceOf}: le righe si contano lì
+     */
+    default List<CompileError> compileErrors(Connection connection, MetaNode node, String source)
+            throws SQLException {
+        return List.of();
+    }
+
+    /** Vero se il motore tiene per ogni oggetto uno stato di validità. */
+    default boolean tracksValidity() {
+        return false;
+    }
+
+    /**
+     * Gli oggetti non validi, letti con un numero fisso di query.
+     *
+     * @param schema lo schema, o {@code null} per tutti quelli dell'utente
+     */
+    default List<InvalidObject> invalidObjects(Connection connection, String schema) throws SQLException {
+        return List.of();
+    }
+
+    /** Le istruzioni che ricompilano l'oggetto; vuoto se il motore non le ha. */
+    default List<String> recompileSql(MetaNode node) {
+        return List.of();
     }
 
     /** Vero se per sostituire un oggetto di questo tipo lo si toglie: allora c'è {@link #sourceSwap}. */
@@ -2968,5 +3074,15 @@ public interface DatabasePlugin extends ConnectionTraits {
      */
     default Optional<String> databaseSizeQuery() {
         return Optional.empty();
+    }
+
+    /**
+     * Un segno che cambia quando cambia la struttura dello schema: la copia
+     * locale del catalogo rilegge solo gli schemi con un segno nuovo. Vuoto se
+     * il motore non sa dirlo in modo affidabile: si rilegge tutto.
+     */
+    default String catalogStamp(java.sql.Connection connection, String catalog, String schema)
+            throws java.sql.SQLException {
+        return "";
     }
 }

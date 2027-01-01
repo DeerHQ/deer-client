@@ -43,6 +43,8 @@ public final class AppContext implements AutoCloseable {
     private final ConnectionStore connections;
     private final CredentialService credentials;
     private final deer.client.connections.MasterPassword masterPassword;
+    private ClosedTabs closedTabs;
+    private TextVersions textVersions;
     private final deer.client.core.AdminPolicy policy;
     private final deer.client.connections.NetworkProfileStore networkProfiles;
     private final deer.client.connections.CommandApprovals commandApprovals;
@@ -496,6 +498,16 @@ public final class AppContext implements AutoCloseable {
         return credentials;
     }
 
+    private deer.client.app.restore.RestoreService restore;
+
+    /** Le copie di ripristino di questo computer. */
+    public synchronized deer.client.app.restore.RestoreService restore() {
+        if (restore == null) {
+            restore = new deer.client.app.restore.RestoreService(this, platform.directories().data());
+        }
+        return restore;
+    }
+
     /** La policy dell'amministratore di questa esecuzione: {@code AdminPolicy.NONE} senza file. */
     public deer.client.core.AdminPolicy policy() {
         return policy;
@@ -688,6 +700,24 @@ public final class AppContext implements AutoCloseable {
 
     public SessionManager sessions() {
         return sessions;
+    }
+
+    /** Gli editor chiusi da poco. Si leggono dal disco la prima volta che servono. */
+    public synchronized ClosedTabs closedTabs() {
+        if (closedTabs == null) {
+            closedTabs = new ClosedTabs(platform.directories().data().resolve("closed-tabs.json"), background(),
+                    this::ownsSession);
+        }
+        return closedTabs;
+    }
+
+    /** Le versioni del testo degli editor. */
+    public synchronized TextVersions textVersions() {
+        if (textVersions == null) {
+            textVersions = new TextVersions(platform.directories().data().resolve("text-versions.json"),
+                    background(), this::ownsSession);
+        }
+        return textVersions;
     }
 
     public ExecutorService background() {

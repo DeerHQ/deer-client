@@ -347,6 +347,19 @@ public final class H2Plugin implements DatabasePlugin {
 
     /** {@code CANCEL_SESSION}: interrompe l'istruzione in corso (diritti di amministratore). */
     @Override
+    public Optional<String> sessionIdQuery() {
+        return Optional.of("SELECT CAST(SESSION_ID() AS VARCHAR)");
+    }
+
+    @Override
+    public Optional<String> waitsQuery() {
+        return Optional.of("SELECT CAST(w.SESSION_ID AS VARCHAR), CAST(w.BLOCKER_ID AS VARCHAR), b.USER_NAME, '', "
+                + "b.EXECUTING_STATEMENT, CAST(NULL AS BIGINT) FROM INFORMATION_SCHEMA.SESSIONS w "
+                + "LEFT JOIN INFORMATION_SCHEMA.SESSIONS b ON b.SESSION_ID = w.BLOCKER_ID "
+                + "WHERE w.BLOCKER_ID IS NOT NULL");
+    }
+
+    @Override
     public Optional<String> cancelSessionSql(String id) {
         return Optional.of("CALL CANCEL_SESSION(" + DatabasePlugin.numericSessionId(id) + ")");
     }
@@ -615,5 +628,10 @@ public final class H2Plugin implements DatabasePlugin {
         return deer.client.db.AssignedColumns.read(connection, table, "SELECT COLUMN_NAME"
                 + " FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_SCHEMA = COALESCE(?, CURRENT_SCHEMA)"
                 + " AND TABLE_NAME = ? AND IDENTITY_GENERATION = 'ALWAYS'", deer.client.db.IdentityInsert.OVERRIDING);
+    }
+
+    @Override
+    public String lockedQuery(String select) {
+        return select + "\nFOR UPDATE";
     }
 }

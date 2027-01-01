@@ -286,6 +286,31 @@ final class PreferencesDialog {
         metadataMinutesLabel.setLabelFor(metadataMinutes);
         advanced.addRow(9, metadataMinutesLabel, metadataMinutes);
         advanced.add(hint(I18n.t("prefs.metadataCacheMinutesHint")), 1, 10);
+        Spinner<Integer> catalogMegabytes = new Spinner<>(0, Settings.Connections.MAX_CATALOG_INDEX_MEGABYTES,
+                cn.catalogMegabytes(), 16);
+        catalogMegabytes.setEditable(true);
+        Label catalogMegabytesLabel = new Label(I18n.t("prefs.catalogIndexMegabytes"));
+        catalogMegabytesLabel.setLabelFor(catalogMegabytes);
+        advanced.addRow(11, catalogMegabytesLabel, catalogMegabytes);
+        advanced.add(hint(I18n.t("prefs.catalogIndexMegabytesHint")), 1, 12);
+
+        java.util.Map<deer.client.core.Environment, Spinner<Integer>> timeouts =
+                new java.util.EnumMap<>(deer.client.core.Environment.class);
+        HBox timeoutBox = new HBox(6);
+        timeoutBox.setAlignment(javafx.geometry.Pos.CENTER_LEFT);
+        for (deer.client.core.Environment env : deer.client.core.Environment.values()) {
+            Spinner<Integer> seconds = new Spinner<>(0,
+                    deer.client.core.ConnectionOptions.MAX_STATEMENT_TIMEOUT_SECONDS,
+                    cn.statementTimeouts().getOrDefault(env, 0), 30);
+            seconds.setEditable(true);
+            seconds.setPrefWidth(90);
+            Label envLabel = new Label(env.name());
+            envLabel.setLabelFor(seconds);
+            timeouts.put(env, seconds);
+            timeoutBox.getChildren().addAll(envLabel, seconds);
+        }
+        advanced.addRow(11, new Label(I18n.t("prefs.statementTimeout")), timeoutBox);
+        advanced.add(hint(I18n.t("prefs.statementTimeoutHint")), 1, 12);
 
         ScrollPane advancedScroll = new ScrollPane(advanced);
         advancedScroll.setFitToWidth(true);
@@ -373,6 +398,9 @@ final class PreferencesDialog {
         }
         String lang = language.getValue() == null ? "" : language.getValue();
         boolean languageChanged = !lang.equals(s.language());
+        java.util.Map<deer.client.core.Environment, Integer> limits =
+                new java.util.EnumMap<>(deer.client.core.Environment.class);
+        timeouts.forEach((env, seconds) -> limits.put(env, seconds.getValue()));
         Settings next = s.withPreferences(fetch.getValue(), page.getValue())
                 .withLanguage(lang)
                 .withTheme(theme.getValue() == null ? s.theme() : theme.getValue())
@@ -383,7 +411,7 @@ final class PreferencesDialog {
                         maxChars.getValue(), memoryLimit.getValue()))
                 .withScriptsFolder(scripts.getText().strip())
                 .withConnections(new Settings.Connections(connectTimeout.getValue(), editorConnection.isSelected(),
-                        historyDays.getValue(), metadataMinutes.getValue()));
+                        historyDays.getValue(), metadataMinutes.getValue(), limits, catalogMegabytes.getValue()));
         app.updateSettings(next);
         if (restoreResults.isSelected() != shell.restoresResults()) {
             ShellSettings.current().update(sp -> sp.withRestoreResults(restoreResults.isSelected()));

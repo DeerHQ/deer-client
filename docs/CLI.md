@@ -69,6 +69,9 @@ Per un valore che inizia con `--`, puoi unirlo all'opzione con `=`. Per esempio,
   è rifiutato prima di eseguire lo script. Dopo un errore il messaggio
   dice se le modifiche sono state annullate o se alcune possono essere già
   salvate.
+- La durata massima delle istruzioni vale anche qui: quella della connessione, o
+  quella del suo ambiente nelle preferenze, entro il limite della policy
+  dell'amministratore. Un'istruzione fermata è un errore dello script.
 - `list connections` elenca le connessioni (nome, motore, ambiente, sola
   lettura) e, se il nome è di più d'una, anche l'id, la cartella e il
   database; `list tasks` le attività salvate e composte e gli insiemi di

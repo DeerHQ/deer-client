@@ -537,8 +537,24 @@ public final class EsecuzioneSmoke {
                             failures.add("stima lenta: modifica eseguita senza conferma");
                         }
                         answers.remove("exec-affected-dialog");
-                        dryRun();
+                        cascadeEffect();
                     }));
+        });
+    }
+
+    /** «Mostra l'effetto a catena»: la finestra si apre e si chiude, e il database resta com'era. */
+    private void cascadeEffect() {
+        answers.put("cascade-dialog", ButtonBar.ButtonData.CANCEL_CLOSE);
+        long before = sum();
+        SqlEditorTab tab = open(sqlite, "DELETE FROM ordini WHERE id <= 3");
+        seen.clear();
+        tab.showCascade();
+        until(() -> seen.stream().anyMatch(s -> s.startsWith("cascade-dialog")), 15, "effetto a catena", () -> {
+            if (before != sum()) {
+                failures.add("effetto a catena: il database è cambiato");
+            }
+            answers.remove("cascade-dialog");
+            dryRun();
         });
     }
 
@@ -740,7 +756,33 @@ public final class EsecuzioneSmoke {
                     if (before != after || held || !auto) {
                         failures.add("la rete di sicurezza non ha annullato la modifica");
                     }
-                    longQuery();
+                    lockNotice(prod);
+                }));
+    }
+
+    /** Un DDL in produzione avvisa: la proposta rifiutata e poi accettata, e in nessun caso il DDL gira. */
+    private void lockNotice(ConnectionProfile prod) {
+        String ddl = "ALTER TABLE ordini ADD COLUMN nota_blocco TEXT";
+        answers.put("exec-lock-dialog", ButtonBar.ButtonData.CANCEL_CLOSE);
+        SqlEditorTab refused = open(prod, ddl);
+        seen.clear();
+        refused.runCurrent();
+        until(() -> seen.stream().anyMatch(s -> s.startsWith("exec-lock-dialog")), 20, "avviso dei blocchi",
+                () -> idle(refused, "proposta rifiutata", () -> {
+                    answers.put("exec-lock-dialog", ButtonBar.ButtonData.OTHER);
+                    SqlEditorTab accepted = open(prod, ddl);
+                    seen.clear();
+                    accepted.runCurrent();
+                    until(() -> seen.stream().anyMatch(s -> s.startsWith("exec-lock-dialog")), 20,
+                            "proposta accettata", () -> idle(accepted, "proposta accettata", () -> {
+                                try {
+                                    main.execute("SELECT nota_blocco FROM ordini", ExecutionOptions.DEFAULT).get();
+                                    failures.add("l'avviso dei blocchi ha lasciato partire il DDL");
+                                } catch (Exception expected) {
+                                    System.out.println("SMOKE blocchi: DDL non eseguito");
+                                }
+                                longQuery();
+                            }));
                 }));
     }
 

@@ -51,16 +51,28 @@ public record WorkspaceState(List<Editor> editors, int selected, Layout layout, 
      * @param editorZoom lo zoom del testo in percentuale; 100 nelle sessioni di prima
      * @param resultsZoom lo zoom dei risultati in percentuale; 100 nelle sessioni di prima
      * @param resultsDivider posizione del divisore tra editor e risultati, o {@code null} nelle sessioni di prima
+     * @param id l'identificativo che lega le versioni del testo, o vuoto
+     * @param schema lo schema scelto nell'editor, o vuoto
      */
     public record Editor(String title, String connectionId, String text, String file, String result,
-            boolean unsaved, String fileStamp, int editorZoom, int resultsZoom, Double resultsDivider) {
+            boolean unsaved, String fileStamp, int editorZoom, int resultsZoom, Double resultsDivider,
+            String id, String schema) {
 
         public Editor {
             title = title == null ? "" : title;
+            id = id == null ? "" : id;
+            schema = schema == null ? "" : schema;
             text = text == null ? "" : text;
             // Nei file precedenti i campi non ci sono e il lettore JSON passa 0.
             editorZoom = editorZoom > 0 ? editorZoom : 100;
             resultsZoom = resultsZoom > 0 ? resultsZoom : 100;
+        }
+
+        /** Un editor senza identificativo né schema, come nelle sessioni di prima. */
+        public Editor(String title, String connectionId, String text, String file, String result,
+                boolean unsaved, String fileStamp, int editorZoom, int resultsZoom, Double resultsDivider) {
+            this(title, connectionId, text, file, result, unsaved, fileStamp, editorZoom, resultsZoom,
+                    resultsDivider, "", "");
         }
 
         /** Un editor senza zoom personalizzato. */

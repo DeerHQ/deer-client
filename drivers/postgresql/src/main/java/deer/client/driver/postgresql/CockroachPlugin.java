@@ -35,6 +35,11 @@ import java.util.regex.Pattern;
  * CockroachDB ha i suoi {@code BACKUP} e {@code RESTORE} in SQL.
  */
 public final class CockroachPlugin extends PostgresPlugin {
+    @Override
+    public java.util.Optional<deer.client.db.Routines> routines() {
+        return java.util.Optional.empty();
+    }
+
     private static final Set<String> SYSTEM_SCHEMAS = Set.of("information_schema", "pg_catalog", "crdb_internal",
             "pg_extension");
     /** Un identificatore di sessione di CockroachDB: 128 bit in esadecimale. */
@@ -359,6 +364,22 @@ public final class CockroachPlugin extends PostgresPlugin {
     }
 
     /** {@code CANCEL QUERIES} delle istruzioni in corso della sessione: la sessione resta aperta. */
+    // CockroachDB non ha pg_blocking_pids: le query di PostgreSQL non valgono.
+    @Override
+    public Optional<String> sessionIdQuery() {
+        return Optional.empty();
+    }
+
+    @Override
+    public Optional<String> waitsQuery() {
+        return Optional.empty();
+    }
+
+    @Override
+    public Optional<String> progressQuery(String id) {
+        return Optional.empty();
+    }
+
     @Override
     public Optional<String> cancelSessionSql(String id) {
         return Optional.of("CANCEL QUERIES IF EXISTS SELECT query_id FROM [SHOW CLUSTER QUERIES] WHERE session_id = '"
@@ -526,5 +547,32 @@ public final class CockroachPlugin extends PostgresPlugin {
     @Override
     public deer.client.db.FetchStrategy fetchStrategy() {
         return COCKROACH_FETCH;
+    }
+
+    /** Il DDL qui è online e ha altre regole: nessuna è provata. */
+    @Override
+    public java.util.List<deer.client.db.lock.LockRule> lockRules() {
+        return java.util.List.of();
+    }
+
+    @Override
+    public java.util.Optional<String> lockTimeoutStatement(int seconds) {
+        return java.util.Optional.empty();
+    }
+
+    @Override
+    public deer.client.db.lock.TableState tableState(java.sql.Connection connection, String object, boolean index) {
+        return deer.client.db.lock.TableState.UNKNOWN;
+    }
+
+    @Override
+    public String catalogStamp(java.sql.Connection connection, String catalog, String schema) {
+        return "";
+    }
+
+    /** CockroachDB non ha pldebugger. */
+    @Override
+    public java.util.Optional<deer.client.db.debug.RoutineDebugger> debugger() {
+        return java.util.Optional.empty();
     }
 }

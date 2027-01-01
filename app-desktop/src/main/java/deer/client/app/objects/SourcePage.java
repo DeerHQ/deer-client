@@ -3,21 +3,28 @@ package deer.client.app.objects;
 import deer.client.app.AppContext;
 import deer.client.app.Fx;
 import deer.client.app.I18n;
+import deer.client.app.debug.DebugGutter;
+import deer.client.app.debug.DebugLauncher;
 import deer.client.app.editor.SqlHighlighter;
 import deer.client.app.ui.A11y;
 import deer.client.app.ui.Icon;
 import deer.client.app.ui.Icons;
 import deer.client.app.ui.PlainCodeArea;
 import deer.client.core.ConnectionProfile;
+import deer.client.db.CompileError;
 import deer.client.db.DatabasePlugin;
 import deer.client.db.MetaNode;
 import deer.client.db.SqlComment;
 import deer.client.engine.MetadataService;
+import java.util.Collection;
+import java.util.List;
 import java.util.concurrent.CompletableFuture;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
 import javafx.scene.control.Button;
 import javafx.scene.control.Label;
+import javafx.scene.control.ListCell;
+import javafx.scene.control.ListView;
 import javafx.scene.control.ToolBar;
 import javafx.scene.input.Clipboard;
 import javafx.scene.input.ClipboardContent;
@@ -28,13 +35,16 @@ import javafx.scene.layout.Region;
 import org.fxmisc.flowless.VirtualizedScrollPane;
 import org.fxmisc.richtext.CodeArea;
 import org.fxmisc.richtext.LineNumberFactory;
+import org.fxmisc.richtext.model.StyleSpans;
+import org.fxmisc.richtext.model.StyleSpansBuilder;
 
 /**
  * La pagina Sorgente di una vista, procedura, funzione, trigger o package:
  * il testo della definizione, modificabile, con l'evidenziazione della
  * sintassi. «Salva» chiede al plugin le istruzioni che sostituiscono la
  * definizione ({@link DatabasePlugin#replaceSourceSql}), le mostra e le esegue
- * dopo la conferma; su una connessione in sola lettura «Salva» non c'è.
+ * dopo la conferma. Se il motore ha creato l'oggetto con errori di compilazione,
+ * li elenca sotto il testo: un clic porta alla riga. Su una connessione in sola lettura «Salva» non c'è.
  */
 final class SourcePage extends BorderPane {
     private final AppContext app;
@@ -49,6 +59,7 @@ final class SourcePage extends BorderPane {
     private final Label state = new Label();
     private final Button save = Icons.with(new Button(I18n.t("objects.saveSource")), Icon.SAVE);
     private final Button reload = Icons.with(new Button(I18n.t("nav.refresh")), Icon.REFRESH);
+    private final ListView<CompileError> errors = new ListView<>();
     private String loaded = "";
     private DatabasePlugin.SourceDefinition definition = DatabasePlugin.SourceDefinition.of("");
     private boolean loading;
@@ -56,6 +67,8 @@ final class SourcePage extends BorderPane {
     private boolean saving;
     /** Vero se l'oggetto è stato eliminato o rinominato mentre qui c'era un testo non salvato. */
     private boolean gone;
+    /** Le righe, da 0, con un punto di interruzione. */
+    private java.util.Set<Integer> breakpoints = new java.util.HashSet<>();
 
     SourcePage(AppContext app, ConnectionProfile profile, MetaNode node, DatabasePlugin plugin,
             Supplier<CompletableFuture<MetadataService>> metadata, Consumer<String> openSql, Runnable saved) {
@@ -72,7 +85,7 @@ final class SourcePage extends BorderPane {
         code.setEditable(!profile.readOnly());
         code.textProperty().addListener((o, a, b) -> {
             if (!b.isEmpty()) {
-                code.setStyleSpans(0, SqlHighlighter.highlight(b, plugin.flavor()));
+                highlight();
             }
             updateState();
         });
@@ -98,8 +111,136 @@ final class SourcePage extends BorderPane {
         if (profile.readOnly()) {
             bar.getItems().remove(save);
         }
+        if (plugin.debugger().isPresent()
+                && (node.kind() == deer.client.db.MetaKind.FUNCTION || node.kind() == deer.client.db.MetaKind.PROCEDURE)) {
+            addDebug(bar);
+        }
         setTop(bar);
         setCenter(new VirtualizedScrollPane<>(code));
+        A11y.name(errors, I18n.t("objects.compileErrors"));
+        errors.setPrefHeight(130);
+        errors.setCellFactory(list -> {
+            ListCell<CompileError> cell = new ListCell<>() {
+                @Override
+                protected void updateItem(CompileError error, boolean empty) {
+                    super.updateItem(error, empty);
+                    setText(empty || error == null ? null : error.line() == 0 ? error.text()
+                            : I18n.t("objects.compileErrorAt", String.valueOf(error.line()),
+                                    String.valueOf(Math.max(1, error.column())), error.text()));
+                }
+            };
+            // Anche un secondo clic sulla stessa voce riporta alla riga.
+            cell.setOnMouseClicked(e -> goTo(cell.getItem()));
+            return cell;
+        });
+        errors.setOnKeyPressed(e -> {
+            if (e.getCode() == javafx.scene.input.KeyCode.ENTER) {
+                goTo(errors.getSelectionModel().getSelectedItem());
+            }
+        });
+    }
+
+    /** Porta il cursore dove il motore ha trovato l'errore, se ha detto dove. */
+    private void goTo(CompileError error) {
+        if (error == null || error.line() == 0 || error.line() > code.getParagraphs().size()) {
+            return;
+        }
+        int line = error.line() - 1;
+        code.moveTo(line, Math.min(Math.max(0, error.column() - 1), code.getParagraphLength(line)));
+        code.requestFollowCaret();
+        code.requestFocus();
+    }
+
+    private void highlight() {
+        StyleSpans<Collection<String>> spans = SqlHighlighter.highlight(code.getText(), plugin.flavor());
+        if (!isDirty()) {
+            // Dopo una modifica le posizioni del motore non valgono più: resta solo l'elenco.
+            for (CompileError error : errors.getItems()) {
+                spans = underline(spans, error);
+            }
+        }
+        code.setStyleSpans(0, spans);
+    }
+
+    private StyleSpans<Collection<String>> underline(StyleSpans<Collection<String>> spans, CompileError error) {
+        if (error.line() == 0 || error.line() > code.getParagraphs().size()) {
+            return spans;
+        }
+        int line = error.line() - 1;
+        int length = code.getParagraphLength(line);
+        int column = Math.min(Math.max(0, error.column() - 1), Math.max(0, length - 1));
+        if (length == 0) {
+            return spans;
+        }
+        int start = code.getAbsolutePosition(line, column);
+        int end = code.getAbsolutePosition(line, length);
+        StyleSpansBuilder<Collection<String>> mark = new StyleSpansBuilder<>();
+        mark.add(List.of(), start);
+        mark.add(List.of("sql-error"), end - start);
+        mark.add(List.of(), code.getLength() - end);
+        return spans.overlay(mark.create(), (a, b) -> {
+            if (b.isEmpty() || a.containsAll(b)) {
+                return a;
+            }
+            List<String> both = new java.util.ArrayList<>(a);
+            both.addAll(b);
+            return both;
+        });
+    }
+
+    /** Chiede al motore se l'oggetto è rimasto con errori, e li mostra. */
+    private void readErrors() {
+        String shown = loaded;
+        Fx.on(metadata.get().thenCompose(md -> md.read(c -> plugin.compileErrors(c, node, shown))), found -> {
+            if (!shown.equals(loaded) || loading) {
+                return;
+            }
+            errors.getItems().setAll(found);
+            setBottom(found.isEmpty() ? null : errors);
+            if (!code.getText().isEmpty()) {
+                highlight();
+            }
+            updateState();
+        }, e -> org.slf4j.LoggerFactory.getLogger(SourcePage.class)
+                .warn("Errori di compilazione non letti: {}", e.getMessage()));
+    }
+
+    /** «Debug» e i punti di interruzione (F9 o clic sul margine); in PROD è spento, scorciatoie comprese. */
+    private void addDebug(ToolBar bar) {
+        Button debug = Icons.with(new Button(I18n.t("debug.start")), Icon.RUN);
+        boolean forbidden = DebugLauncher.forbidden(profile) || profile.readOnly();
+        debug.setDisable(forbidden);
+        debug.setOnAction(e -> debug());
+        bar.getItems().add(bar.getItems().indexOf(state) - 1, debug);
+        if (forbidden) {
+            return;
+        }
+        DebugGutter.install(code, line -> breakpoints.contains(line), this::toggleBreakpoint);
+        code.addEventFilter(javafx.scene.input.KeyEvent.KEY_PRESSED, e -> {
+            if (e.getCode() == javafx.scene.input.KeyCode.F9) {
+                toggleBreakpoint(code.getCurrentParagraph());
+                e.consume();
+            } else if (e.getCode() == javafx.scene.input.KeyCode.F5 && !e.isShiftDown()) {
+                debug();
+                e.consume();
+            }
+        });
+    }
+
+    private void toggleBreakpoint(int line) {
+        breakpoints = DebugGutter.toggled(breakpoints, line);
+        DebugGutter.refresh(code);
+    }
+
+    private void debug() {
+        if (loading || gone) {
+            return;
+        }
+        if (isDirty()) {
+            Fx.info(I18n.t("debug.title"), I18n.t("debug.saveFirst"));
+            return;
+        }
+        DebugLauncher.launch(app, getScene().getWindow(), profile, plugin, node, code.getText(), breakpoints);
     }
 
     /** Vero se il testo è diverso da quello letto dal database. */
@@ -118,6 +259,9 @@ final class SourcePage extends BorderPane {
     /** Legge la definizione dal database. */
     void load() {
         loading = true;
+        errors.getItems().clear();
+        setBottom(null);
+        breakpoints.clear();
         code.replaceText("-- " + I18n.t("nav.loading"));
         Fx.on(readDefinition(), read -> {
             definition = read;
@@ -127,6 +271,7 @@ final class SourcePage extends BorderPane {
             code.moveTo(0);
             loading = false;
             updateState();
+            readErrors();
         }, e -> {
             loaded = SqlComment.text("✗ " + Fx.message(e));
             code.replaceText(loaded);
@@ -138,7 +283,8 @@ final class SourcePage extends BorderPane {
     private void updateState() {
         boolean dirty = isDirty();
         save.setDisable(!dirty || saving || gone);
-        state.setText(gone ? I18n.t("objects.sourceGone") : dirty ? I18n.t("objects.sourceModified") : "");
+        state.setText(gone ? I18n.t("objects.sourceGone") : dirty ? I18n.t("objects.sourceModified")
+                : errors.getItems().isEmpty() ? "" : I18n.t("objects.sourceInvalid", errors.getItems().size()));
     }
 
     /** L'oggetto non c'è più con questo nome: il testo resta da copiare, e «Salva» e «Aggiorna» si spengono. */

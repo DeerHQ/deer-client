@@ -22,6 +22,8 @@ import deer.client.db.ExecutionResult;
 import deer.client.db.MetaNode;
 import deer.client.db.RowSink;
 import deer.client.db.ServerMessage;
+import deer.client.engine.BoundStatement;
+import deer.client.engine.CascadeCount;
 import deer.client.engine.DataChange;
 import deer.client.engine.DatabaseSession;
 import deer.client.engine.DryRun;
@@ -89,6 +91,7 @@ public final class ExecutionExtras {
     }
 
     private final AppContext app;
+    private final Tab editor;
     private final Host host;
     private final TabPane bottom;
     private final Tab outputTab;
@@ -114,6 +117,7 @@ public final class ExecutionExtras {
 
     ExecutionExtras(AppContext app, Host host, Tab editor, TabPane bottom, Tab outputTab, SplitPane split) {
         this.app = app;
+        this.editor = editor;
         this.host = host;
         this.bottom = bottom;
         this.outputTab = outputTab;
@@ -418,6 +422,13 @@ public final class ExecutionExtras {
         };
     }
 
+    private static Runnable cascade(DatabaseSession session, String sql) {
+        return CascadeCount.supports(session.plugin(), sql)
+                ? () -> CascadeDialog.show(() -> CompletableFuture.completedFuture(session),
+                        List.of(new BoundStatement(sql, List.of())))
+                : null;
+    }
+
     /**
      * I controlli prima di eseguire: righe toccate stimate per una modifica,
      * righe della tabella per una lettura senza limite. Il future finisce sul
@@ -425,6 +436,9 @@ public final class ExecutionExtras {
      * limite aggiunto), o vuoto se l'utente rinuncia.
      */
     CompletableFuture<Optional<String>> beforeStatement(DatabaseSession session, String sql) {
+        if (deer.client.db.lock.DdlStatement.parse(sql).isPresent()) {
+            return lockNotice(session, sql);
+        }
         ExecutionPreferences p = prefs();
         java.time.Duration timeout = estimateTimeout;
         CompletableFuture<Optional<String>> out = new CompletableFuture<>();
@@ -434,7 +448,7 @@ public final class ExecutionExtras {
                     .orTimeout(timeout.toMillis(), TimeUnit.MILLISECONDS), estimate -> {
                 if (RunSafety.exceeds(estimate, p.affectedRowsWarning())) {
                     boolean go = ExecutionDialogs.confirmAffectedRows(sql, estimate.getAsLong(),
-                            p.affectedRowsWarning());
+                            p.affectedRowsWarning(), cascade(session, sql));
                     out.complete(go ? Optional.of(sql) : Optional.empty());
                 } else {
                     out.complete(Optional.of(sql));
@@ -442,7 +456,8 @@ public final class ExecutionExtras {
             }, e -> {
                 // Una stima che non arriva in tempo non salta il controllo: si chiede.
                 boolean go = !RunSafety.timedOut(e)
-                        || ExecutionDialogs.confirmWithoutEstimate(sql, Math.max(1, (timeout.toMillis() + 999) / 1000));
+                        || ExecutionDialogs.confirmWithoutEstimate(sql, Math.max(1, (timeout.toMillis() + 999) / 1000),
+                        cascade(session, sql));
                 out.complete(go ? Optional.of(sql) : Optional.empty());
             });
             case TABLE_ROWS -> {
@@ -480,6 +495,30 @@ public final class ExecutionExtras {
                 });
             }
         }
+        return out;
+    }
+
+    /** L'avviso sui blocchi: finestra negli ambienti protetti, altrove una riga nell'output. */
+    private CompletableFuture<Optional<String>> lockNotice(DatabaseSession session, String sql) {
+        CompletableFuture<Optional<String>> out = new CompletableFuture<>();
+        Fx.on(deer.client.engine.LockAdvisor.advise(session, sql), answer -> {
+            var advice = answer.orElseThrow();
+            String notice = LockNotice.text(advice);
+            var environment = session.profile().environment();
+            if (!environment.isProtected()) {
+                host.log("⚠ " + notice);
+                out.complete(Optional.of(sql));
+                return;
+            }
+            switch (ExecutionDialogs.askLock(sql, environment.name(), notice, advice.proposal())) {
+                case RUN -> out.complete(Optional.of(sql));
+                case PROPOSAL -> {
+                    ((SqlEditorTab) editor).openSql(advice.proposal().orElseThrow());
+                    out.complete(Optional.empty());
+                }
+                case CANCEL -> out.complete(Optional.empty());
+            }
+        }, e -> out.complete(Optional.of(sql)));
         return out;
     }
 

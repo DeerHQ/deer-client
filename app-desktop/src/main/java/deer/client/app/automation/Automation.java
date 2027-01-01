@@ -68,6 +68,7 @@ public final class Automation {
     private final FileQueue growthFiles = new FileQueue("deer-growth-files");
     private GrowthStore growth;
     private final AtomicBoolean growthBusy = new AtomicBoolean();
+    private final QueryStats queryStats;
 
     private Automation(AppContext app) {
         this.app = app;
@@ -78,6 +79,7 @@ public final class Automation {
         this.growthSettings = new GrowthSettings(dirs.config());
         this.qualitySettings = new QualitySettings(dirs.config());
         this.qualityHistory = new QualityHistory(dirs.data());
+        this.queryStats = new QueryStats(app, workers);
         this.scheduler = new SchedulerCore(new SchedulerCore.Jobs() {
             @Override
             public List<ScheduledJob> all() throws IOException {
@@ -103,6 +105,13 @@ public final class Automation {
                     LOG.warn("Pianificatore: {}", e.getMessage());
                 }
             }, 5, 20, TimeUnit.SECONDS);
+            current.timer.scheduleAtFixedRate(() -> {
+                try {
+                    current.queryStats.tick();
+                } catch (RuntimeException e) {
+                    LOG.warn("Fotografie delle query: {}", e.getMessage());
+                }
+            }, 10, 60, TimeUnit.SECONDS);
             app.sessions().addListener(current::sessionChanged);
         }
         return current;
@@ -129,6 +138,7 @@ public final class Automation {
             if (!written) {
                 LOG.warn("Automazione: modifiche ai file non completate alla chiusura");
             }
+            current.queryStats.close();
             GrowthStore open = current.growth;
             if (open != null) {
                 // Come la cronologia in AppContext.close: non dal thread JavaFX, che chiude l'app.
@@ -173,6 +183,10 @@ public final class Automation {
 
     public SchedulerCore scheduler() {
         return scheduler;
+    }
+
+    public QueryStats queryStats() {
+        return queryStats;
     }
 
     public GrowthSettings growthSettings() {

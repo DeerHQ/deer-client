@@ -79,6 +79,11 @@ final class ScriptDiffWindow {
         return w;
     }
 
+    /** Il confronto con una sola versione scelta altrove. */
+    static void show(SqlEditorTab tab, Source source) {
+        new ScriptDiffWindow(tab).open(List.of(source));
+    }
+
     static List<Source> sources(AppContext app, SqlEditorTab tab) {
         List<Source> out = new ArrayList<>();
         Path file = tab.file();

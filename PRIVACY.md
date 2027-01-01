@@ -43,5 +43,16 @@ decide l'agente. Ogni richiesta finisce nella cronologia delle query.
 Sul disco il client tiene, nelle cartelle di [ARCHITECTURE.md](ARCHITECTURE.md#dove-stanno-i-dati):
 le connessioni senza password, la cronologia delle query (testo SQL, durata,
 esito; la cancelli da Cronologia → Svuota), la sessione con il testo degli
-editor e dei notebook aperti (senza i risultati) e i nomi degli oggetti aperti, le preferenze, i log e i driver scaricati. I log non
+editor e dei notebook aperti (senza i risultati), il testo degli ultimi editor
+chiusi (al massimo 20, con le password riconosciute mascherate; lo cancelli da
+File → Dimentica le schede chiuse), le versioni precedenti del testo degli
+editor (di serie 30 giorni entro 20 MB, con le password riconosciute
+mascherate; le cancelli da Versioni precedenti → Cancella le versioni) e i nomi degli oggetti aperti, le preferenze, i log e i driver scaricati. I log non
 contengono password né il testo dei risultati.
+
+Per ogni connessione tiene anche una copia locale del catalogo
+(`catalog-index/` nella cartella dei dati): nomi e tipi di schemi, tabelle,
+viste, colonne, chiavi e routine, che possono essere riservati. Non contiene
+dati delle tabelle, password, commenti o sorgenti. La spegni o la cancelli
+dal menu della connessione, o la vieta la policy (`forbidCatalogIndex`);
+eliminando la connessione si cancella.

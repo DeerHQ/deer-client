@@ -379,6 +379,23 @@ A aba «Inicialização» tem as outras opções: «Consultas de inicialização
 catálogo e esquema padrão, «Keep-alive», «Reconectar automaticamente se a
 conexão cair».
 
+<a id="durata-massima-delle-istruzioni"></a>
+
+### Duração máxima das instruções
+
+Uma instrução demorada demais pode ser interrompida automaticamente. O limite, em
+segundos, é definido:
+- por ambiente, **Preferências › Avançado**, «Duração máxima das instruções
+  (segundos)». 0 para nenhum limite;
+- para uma única conexão, aba «Inicialização», «Duração máxima das instruções».
+  0 usa o valor do ambiente, -1 remove o limite.
+
+O tempo é contado até a primeira página de linhas. Ao terminar, a mensagem diz se a
+transação continua aberta, e o editor pergunta se deve executar a instrução de novo
+sem limite, só daquela vez. COMMIT e ROLLBACK nunca são interrompidos. Importações
+e exportações não têm esse limite. Se o administrador impuser um, ele não pode ser
+ultrapassado.
+
 <a id="tempo-dapertura-e-annullare-unapertura"></a>
 
 ### Tempo limite de conexão e cancelar uma abertura
@@ -615,8 +632,16 @@ Uma visão tem «Propriedades», «Dependências», «Privilégios»,
 texto, pressione «Salvar», leia a pré-visualização e pressione
 «Executar».
 
+**Erros de compilação.** O Oracle salva um procedimento, um package, um trigger ou uma
+view mesmo com erros. Nesse caso, a página «Código-fonte» diz que o objeto é inválido
+e lista os erros abaixo do texto: um clique leva à linha.
+
+No Oracle o navegador marca os objetos inválidos. «Objetos inválidos…» no esquema lista-os com o motivo e recompila-os por ordem de dependências, mostrando antes o SQL; após um DDL um aviso indica o que se partiu. Na saída do editor, um clique num erro de compilação leva à linha.
+
 No Oracle, o espaço das tabelas de outro esquema exige acesso de leitura a
 `DBA_SEGMENTS`.
+
+No PostgreSQL com a extensão pldebugger, «Depurar» na página «Código-fonte» executa passo a passo uma função ou um procedimento PL/pgSQL. F9 ou um clique na margem cria um ponto de interrupção, F5 inicia e continua, F10 passa por cima, F11 entra, Shift+F11 sai, Shift+F5 para. No final a transação é desfeita, salvo escolha diferente. Se faltar um componente ou permissão, aparece o comando para quem administra o servidor. No PROD a depuração fica desligada, salvo se a política permitir. Não há pontos condicionais.
 
 Limite: nem todos os bancos de dados descrevem triggers, dependências ou
 privilégios. Nesse caso a página informa isso.
@@ -663,6 +688,12 @@ Limites:
 - onde um banco de dados não sabe fazer uma alteração, o script traz um
   comentário que diz isso.
 
+<a id="eseguire-procedure-e-funzioni"></a>
+
+### Executar procedimentos e funções
+
+No navegador, **Executar…** sobre um procedimento, uma função ou um pacote (PostgreSQL, Oracle, SQL Server, MySQL e MariaDB) abre um formulário com os parâmetros. Para cada um escolhe-se um valor, NULL, texto vazio ou o padrão. A chamada é mostrada antes de executar e pode ser aberta no editor. «Testar sem salvar» desfaz tudo, exceto um COMMIT dentro da rotina. Saídas, cursores e mensagens aparecem juntos. Os últimos valores e os casos de teste são lembrados; os marcados como «Reservado» não são salvos.
+
 <a id="il-diagramma-er"></a>
 
 ### O diagrama ER
@@ -677,6 +708,12 @@ Limites:
 
 As tabelas movidas à mão e as notas são salvas por esquema. «Layout
 automático» esquece as posições salvas e mantém as notas.
+
+<a id="versioni-precedenti"></a>
+
+### Versões anteriores
+
+Após uma pausa na digitação, e antes de uma alteração que remove muito texto, o texto de cada editor (mesmo sem arquivo; consoles não) é salvo no computador. **Versões anteriores…** (menu Arquivo ou menu do editor) lista as versões com data e conexão, pesquisa no texto, compara lado a lado e restaura tudo ou a parte selecionada em um único passo de Desfazer. Por padrão duram 30 dias dentro de 20 MB; ali se alteram os limites, se exclui uma aba ou conexão e se apagam as versões. As senhas reconhecidas são salvas mascaradas e voltam como `***`.
 
 <a id="confrontare-due-schemi"></a>
 
@@ -701,6 +738,14 @@ Acima do script você lê qual banco de dados ele altera: a conexão, o banco de
 dados e o esquema do destino comparado. «Abrir no editor SQL» o abre ali, nunca
 em outra conexão. Se você mudar uma conexão, um esquema ou uma opção, o
 resultado é retirado: pressione «Comparar» de novo.
+
+Também são comparadas views, views materializadas, procedures, funções,
+packages, triggers, sequências e sinônimos, quando o mecanismo os tem. O
+código aparece lado a lado, linha a linha; é possível ignorar espaços,
+comentários e o nome do esquema, nunca o conteúdo dos textos entre aspas. A
+caixa ao lado de um objeto (ou a barra de espaço) escolhe se ele vai para o
+destino. O script segue a ordem das dependências e avisa das circulares. O
+que não pôde ser lido é listado, e a comparação aparece como incompleta.
 
 No PostgreSQL a herança (`INHERITS`), as partições e as tabelas `UNLOGGED`
 contam: tabelas que diferem nisso aparecem alteradas, em `STRUCTURE`. O script
@@ -837,6 +882,14 @@ não são pesquisadas. O texto vale à letra, também `%` e `_`. «100+» quer d
 No SQL Server, se um bloqueio impedir a leitura, a pesquisa ignora a tabela e
 mostra o erro na linha correspondente. Os resultados são parciais. Repita a
 pesquisa quando a transação que bloqueia a leitura terminar.
+
+<a id="la-copia-locale-del-catalogo"></a>
+
+### A cópia local do catálogo
+
+O Deer Client mantém para cada conexão uma cópia local dos nomes de esquemas, tabelas, colunas, chaves e rotinas. O preenchimento automático e a busca geral usam essa cópia logo após a inicialização, mesmo com a conexão fechada e sem senha, por exemplo para saber onde existe a coluna `codice_cliente`. O que ainda não foi relido aparece como «não verificado» com a sua idade; a análise de consultas não confia nele.
+
+O espaço por conexão é definido em Preferências › Avançado; se algo ficar de fora, a busca avisa. No menu da conexão a cópia pode ser desativada ou excluída. Ela não contém dados das tabelas nem senhas.
 
 <a id="note-sugli-oggetti"></a>
 
@@ -1019,6 +1072,19 @@ para desligar, desmarque «Abrir o preenchimento automático ao digitar» em
 O mouse sobre uma tabela mostra as colunas dela. Cmd+clique (Ctrl+clique) a
 abre.
 
+<a id="correzioni-rapide-e-rinomina"></a>
+
+### Correções rápidas e renomeação
+
+Alt+Enter (ou a marca `*` na margem) mostra as correções disponíveis no cursor. Elas mudam só o texto, são desfeitas com um único Desfazer e não executam nada no banco de dados.
+
+- Expandir `*`, qualificar as colunas (as colunas do catálogo precisam estar carregadas), adicionar alias.
+- «= NULL» vira «IS NULL»: o resultado pode mudar, e o aplicativo avisa.
+- As tabelas separadas por vírgula viram JOIN; o número no ORDER BY vira o nome da coluna.
+- F2 renomeia um alias, uma CTE ou um alias de coluna, só nos usos reais.
+
+Com mais de uma alteração, as diferenças aparecem antes. Em dialetos diferentes de PostgreSQL, Oracle e SQLite restam só adicionar alias, «IS NULL» e o número do ORDER BY.
+
 <a id="formattare"></a>
 
 ### Formatar
@@ -1057,6 +1123,12 @@ comando mostra um aviso em «Saída». Use «Plano» para ver o plano estimado.
 
 A árvore existe quando o banco de dados fornece um plano estruturado. Caso
 contrário fica o texto.
+
+<a id="perché-queste-righe"></a>
+
+### Por que estas linhas?
+
+«Executar → Por que estas linhas?» decompõe o SELECT atual em passos: tabela inicial, JOIN, condições do WHERE, agrupamento, DISTINCT e limite; as CTEs são escolhidas na lista suspensa. O SQL de cada contagem aparece antes de começar. «Contar» lê em uma segunda conexão dentro do limite de tempo e «Parar» mantém os passos já contados. O passo que elimina todas as linhas e os que as multiplicam ficam em negrito, com as possíveis causas e seu SQL; «Linhas de exemplo» mostra o que é descartado ou repetido. Não são decompostas consultas com UNION, CTEs recursivas, tabelas separadas por vírgulas ou funções que possam modificar dados.
 
 <a id="consigli-per-una-query"></a>
 
@@ -1224,6 +1296,8 @@ e o salvamento automático continua tentando. A
 aba não relê o arquivo sozinha: para manter os dois textos, use «Salvar como…»
 com outro arquivo.
 
+«Voltar como estava» desfaz um UPDATE ou DELETE já confirmado. Liga-se por conexão em «Cópias de restauração…», escolhendo o máximo de linhas, espaço e duração: antes de um UPDATE ou DELETE em uma única tabela com chave primária, e antes de salvar a grade, as linhas atingidas são copiadas, criptografadas, neste computador. Se a cópia não for possível, isso é dito antes de executar. No histórico ou na janela das cópias, «Voltar como estava…» compara as linhas atuais, marca as alteradas por outros e abre o script no editor sem executá-lo. Não são restaurados efeitos em cascata e de triggers, colunas calculadas, linhas além do limite nem linhas inseridas; no SQL Server e no SQLite as linhas não são bloqueadas durante a cópia.
+
 <a id="notebook-sql"></a>
 
 ### Notebook SQL
@@ -1285,6 +1359,14 @@ mostram as salvas.
 **Exportar.** «Exportar › HTML» grava um único arquivo, com o estilo e os
 gráficos dentro; «Exportar › PDF» um PDF A4. No PDF os caracteres que não são
 do alfabeto latino viram `?`.
+
+<a id="blocchi-dei-ddl"></a>
+
+### Bloqueios de DDL
+
+Antes de um `ALTER TABLE`, `CREATE INDEX`, `DROP INDEX`, `DROP TABLE` ou `TRUNCATE`, o deer client diz o que será bloqueado, se a tabela será reescrita, o tamanho e quantas sessões a usam, quando o servidor informa. Em ambientes protegidos abre uma janela; nos outros o aviso vai para a saída. Há regras para PostgreSQL e SQL Server; nos outros casos o efeito é desconhecido.
+
+A variante que bloqueia menos e a espera máxima são SQL proposto: abre num editor novo e só é executado se você o executar. O mesmo aviso aparece no designer de tabelas e na comparação de esquemas.
 
 <a id="5-risultati-e-dati"></a>
 
@@ -1424,6 +1506,12 @@ Como funciona o salvamento:
 
 Limite: uma tabela sem chave, ou com uma chave que admite duplicados como a do
 ClickHouse, mostra «Sem chave: só é possível adicionar linhas».
+
+<a id="effetto-a-catena-di-un-delete"></a>
+
+### Efeito em cascata de um DELETE
+
+Antes de excluir você pode escolher «Mostrar o efeito em cascata»: no menu do editor ou da grade, em «Mostrar SQL» e nas janelas de confirmação. Uma árvore indica as linhas excluídas em cascata, as referências anuladas, as restrições que fariam a instrução falhar e os gatilhos que podem disparar, cujo efeito não é calculado. Só lê; se um limite parar a contagem, escreve «pelo menos N» ou «não contado». Vale para um DELETE em uma única tabela; as chaves virtuais não contam.
 
 <a id="quando-un-risultato-sql-è-modificabile"></a>
 
@@ -1734,6 +1822,19 @@ Com «Cancelar» a operação para e tudo continua aberto.
 O que convém saber: se a conexão cai com uma transação aberta e o client a
 reabre, as alterações não confirmadas são perdidas. O client avisa e não
 executa a instrução.
+
+<a id="quando-una-query-è-ferma"></a>
+
+### Quando uma consulta está parada
+
+Se uma instrução passa do limite (preferências, página «Execução», 5 segundos;
+0 desativa), a aba diz qual sessão ela aguarda, há quanto tempo a transação
+dela está aberta e, se as permissões deixarem, o programa e a última
+instrução. Dali: «Cancelar a minha», «Encerrar aquela» (com confirmação) e
+«Mostrar a cadeia». Com uma transação aberta que segura outras sessões aparece
+«Você está bloqueando … sessões», com Commit e Rollback. O progresso só é
+mostrado se o servidor o informar. A verificação usa uma conexão separada
+(PostgreSQL, MySQL, MariaDB, SQL Server, Oracle, H2).
 
 <a id="7-strumenti"></a>
 
@@ -2331,6 +2432,16 @@ abaixo da linha como sugestão: Tab a aceita, Esc a recusa. São enviados o
 pedido, o dialeto e o contexto do painel de IA para aquela conexão. Nada é
 executado.
 
+<a id="query-nel-tempo"></a>
+
+### Consultas ao longo do tempo
+
+**Consultas lentas › Ao longo do tempo…** compara dois períodos para encontrar o que mudou.
+
+Marque «Tirar instantâneos desta conexão»: o Deer Client lê os contadores em intervalos, só enquanto está aberto e a conexão ativa, e os grava neste computador sem os valores escritos nas consultas. Onde o servidor guarda um histórico (SQL Server com Query Store, Oracle com AWR, que exige licença) você pode usá-lo no lugar dos instantâneos.
+
+Escolha os períodos e pressione «Comparar»: você vê as consultas pioradas, novas, com plano alterado e mais executadas. O gráfico marca os reinícios do servidor e os trechos sem dados. A idade e o espaço máximos são escolhidos no topo; «Apagar tudo» remove os instantâneos.
+
 <a id="correggi-con-lai"></a>
 
 ### Corrigir com IA
@@ -2605,6 +2716,7 @@ No macOS «Alt» é a tecla Option.
 | Arquivo | Salvar tudo | Cmd+Alt+S | Ctrl+Alt+S |
 | Arquivo | Fechar aba | Cmd+W | Ctrl+W |
 | Arquivo | Fechar todas as abas | Cmd+Shift+W | Ctrl+Shift+W |
+| Arquivo | Reabrir a aba fechada | Cmd+Shift+T | Ctrl+Shift+T |
 | Arquivo | Sair | Cmd+Q | Alt+F4 |
 | Editar | Desfazer | Cmd+Z | Ctrl+Z |
 | Editar | Refazer | Cmd+Shift+Z | Ctrl+Y |

@@ -74,6 +74,7 @@ final class SqlGeneratoSmoke {
             execute(profile, "CREATE TABLE " + TABLE + " (codice VARCHAR(32) PRIMARY KEY, quantita INT NOT NULL)");
             fill(profile);
             editor(profile);
+            whyRows(profile);
             manyConnections(profile, twin);
             if (app.plugins().byId(profile.driverId()).orElseThrow().flavor().batches()) {
                 batches(profile);
@@ -153,6 +154,26 @@ final class SqlGeneratoSmoke {
         } finally {
             fx(() -> {
                 window.close();
+                return null;
+            });
+        }
+    }
+
+    /** «Perché queste righe?»: l'ultimo passo conta come la query. */
+    private void whyRows(ConnectionProfile profile) throws Exception {
+        var w = fx(() -> deer.client.app.tools.WhyRowsWindow.show(app, profile, null,
+                "SELECT codice FROM " + TABLE + " WHERE quantita > 10",
+                app.plugins().byId(profile.driverId()).orElseThrow().flavor(), s -> { }));
+        try {
+            fx(() -> {
+                w.count();
+                return null;
+            });
+            prova.check(await(() -> fx(() -> !w.busy() && w.counts().equals(List.of(3L, 2L)))),
+                    "perché queste righe: " + fx(w::counts));
+        } finally {
+            fx(() -> {
+                w.stage().close();
                 return null;
             });
         }

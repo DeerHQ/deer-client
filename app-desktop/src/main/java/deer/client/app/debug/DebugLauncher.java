@@ -1,0 +1,180 @@
+package deer.client.app.debug;
+
+import deer.client.app.AppContext;
+import deer.client.app.ExplanationTexts;
+import deer.client.app.Fx;
+import deer.client.app.I18n;
+import deer.client.app.tools.AdminGuard;
+import deer.client.app.ui.A11y;
+import deer.client.core.ConnectionProfile;
+import deer.client.core.Environment;
+import deer.client.core.Explanation;
+import deer.client.db.DatabasePlugin;
+import deer.client.db.MetaNode;
+import deer.client.db.debug.RoutineDebugger;
+import deer.client.engine.DebugRun;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.Set;
+import javafx.scene.control.ButtonType;
+import javafx.scene.control.CheckBox;
+import javafx.scene.control.ChoiceDialog;
+import javafx.scene.control.Dialog;
+import javafx.scene.control.Label;
+import javafx.scene.control.TextArea;
+import javafx.scene.layout.VBox;
+import javafx.stage.Window;
+
+/** L'avvio del debug: controlli, scelta dell'overload, chiamata da eseguire e finestra. */
+public final class DebugLauncher {
+    /** Le ultime chiamate scritte, per connessione e routine: restano in memoria finché l'app è aperta. */
+    private static final Map<String, String> CALLS = new HashMap<>();
+
+    private DebugLauncher() {}
+
+    /** In PROD il debug è spento, salvo il permesso esplicito nella policy. */
+    public static boolean forbidden(ConnectionProfile profile) {
+        return profile.environment() == Environment.PROD && !AdminGuard.policy().allowProductionDebug();
+    }
+
+    /**
+     * Avvia il debug di una routine.
+     *
+     * @param lines le righe del sorgente con un punto di interruzione, da 0
+     */
+    public static void launch(AppContext app, Window owner, ConnectionProfile profile, DatabasePlugin plugin,
+            MetaNode node, String source, Set<Integer> lines) {
+        Optional<RoutineDebugger> debugger = plugin.debugger();
+        if (debugger.isEmpty() || forbidden(profile) || deer.client.app.readonly.ReadOnlyNotice.blocked("ddl")) {
+            return;
+        }
+        if (profile.readOnly()) {
+            Fx.info(I18n.t("debug.title"), I18n.t("debug.readOnly"));
+            return;
+        }
+        Fx.on(app.sessions().connect(profile), session -> {
+            DebugRun run = session.debugRun(debugger.get());
+            Fx.on(run.targets(node), targets -> choose(app, owner, profile, run, node, source, lines, targets),
+                    e -> fail(run, e));
+        }, e -> Fx.error(I18n.t("debug.title"), e));
+    }
+
+    private static void fail(DebugRun run, Throwable e) {
+        run.close();
+        Fx.error(I18n.t("debug.title"), e);
+    }
+
+    private static void choose(AppContext app, Window owner, ConnectionProfile profile, DebugRun run, MetaNode node,
+            String source, Set<Integer> lines, List<RoutineDebugger.Target> targets) {
+        if (targets.isEmpty()) {
+            run.close();
+            Fx.info(I18n.t("debug.title"), I18n.t("debug.notFound"));
+            return;
+        }
+        RoutineDebugger.Target chosen = targets.getFirst();
+        if (targets.size() > 1) {
+            ChoiceDialog<String> choice = new ChoiceDialog<>(chosen.signature(),
+                    targets.stream().map(RoutineDebugger.Target::signature).toList());
+            choice.setTitle(I18n.t("debug.title"));
+            choice.setHeaderText(I18n.t("debug.overload"));
+            choice.initOwner(owner);
+            Optional<String> picked = choice.showAndWait();
+            if (picked.isEmpty()) {
+                run.close();
+                return;
+            }
+            chosen = targets.stream().filter(t -> t.signature().equals(picked.get())).findFirst().orElseThrow();
+        }
+        RoutineDebugger.Target target = chosen;
+        Set<RoutineDebugger.Breakpoint> points = breakpoints(run.debugger().bodyStarts(source), targets, lines);
+        Fx.on(run.check(target.id()), check -> {
+            if (!check.ready()) {
+                run.close();
+                explain(owner, check);
+                return;
+            }
+            start(app, owner, profile, run, node, target, points);
+        }, e -> fail(run, e));
+    }
+
+    /** Le righe del testo diventano righe nel corpo della definizione che le contiene. */
+    static Set<RoutineDebugger.Breakpoint> breakpoints(List<Integer> starts, List<RoutineDebugger.Target> targets,
+            Set<Integer> lines) {
+        Set<RoutineDebugger.Breakpoint> out = new HashSet<>();
+        for (int line : lines) {
+            for (int i = Math.min(starts.size(), targets.size()) - 1; i >= 0; i--) {
+                if (line >= starts.get(i)) {
+                    out.add(new RoutineDebugger.Breakpoint(targets.get(i).id(), line - starts.get(i) + 1));
+                    break;
+                }
+            }
+        }
+        return out;
+    }
+
+    private static void explain(Window owner, RoutineDebugger.Check check) {
+        StringBuilder text = new StringBuilder();
+        for (Explanation e : check.missing()) {
+            text.append("• ").append(ExplanationTexts.text(e)).append('\n');
+        }
+        Label what = new Label(text.toString());
+        what.setWrapText(true);
+        what.setMaxWidth(520);
+        TextArea command = A11y.name(new TextArea(check.adminCommand()), I18n.t("debug.adminCommand"));
+        command.setEditable(false);
+        command.setPrefRowCount(4);
+        Label label = new Label(I18n.t("debug.adminCommand"));
+        label.setLabelFor(command);
+        dialog(owner, I18n.t("debug.unavailable"), new VBox(8, what, label, command), ButtonType.CLOSE).showAndWait();
+    }
+
+    private static Dialog<ButtonType> dialog(Window owner, String header, VBox content, ButtonType... buttons) {
+        Dialog<ButtonType> d = new Dialog<>();
+        d.setTitle(I18n.t("debug.title"));
+        d.setHeaderText(header);
+        d.initOwner(owner);
+        d.getDialogPane().setContent(content);
+        d.getDialogPane().getButtonTypes().addAll(buttons);
+        return d;
+    }
+
+    private static void start(AppContext app, Window owner, ConnectionProfile profile, DebugRun run, MetaNode node,
+            RoutineDebugger.Target target, Set<RoutineDebugger.Breakpoint> points) {
+        String key = profile.id() + " " + target.signature();
+        TextArea call = A11y.name(new TextArea(CALLS.getOrDefault(key, target.callTemplate())), I18n.t("debug.call"));
+        call.setPrefRowCount(4);
+        Label label = new Label(I18n.t("debug.call"));
+        label.setLabelFor(call);
+        CheckBox commit = new CheckBox(I18n.t("debug.commit"));
+        StringBuilder kept = new StringBuilder(I18n.t("debug.notRolledBack")).append('\n');
+        for (Explanation e : run.debugger().notRolledBack()) {
+            kept.append("• ").append(ExplanationTexts.text(e)).append('\n');
+        }
+        Label list = new Label(kept.toString());
+        list.setWrapText(true);
+        list.setMaxWidth(520);
+        var ok = dialog(owner, I18n.t("debug.startHeader", node.qualifiedName()),
+                new VBox(8, label, call, commit, list), ButtonType.OK, ButtonType.CANCEL).showAndWait();
+        if (ok.orElse(ButtonType.CANCEL) != ButtonType.OK || call.getText().isBlank()) {
+            run.close();
+            return;
+        }
+        CALLS.put(key, call.getText());
+        var config = app.platform().directories().config();
+        Fx.on(java.util.concurrent.CompletableFuture.supplyAsync(() -> DebugPreferences.read(config)), prefs -> {
+            DebugWindow window = new DebugWindow(owner, run, node.qualifiedName(), points, prefs.warnSeconds(),
+                    seconds -> {
+                        var store = DebugPreferences.store(config);
+                        app.writes().save(store.file(), new DebugPreferences(seconds), value -> {
+                            store.write(value);
+                            return true;
+                        });
+                    });
+            window.show();
+            window.start(target.id(), call.getText(), commit.isSelected());
+        }, e -> fail(run, e));
+    }
+}

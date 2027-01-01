@@ -373,6 +373,23 @@ formats. For MySQL and SQL Server, certificates and keys go in a keystore.
 The «Startup» tab has the other options: «Startup queries», default catalog
 and schema, «Keep-alive», «Reconnect automatically if the connection drops».
 
+<a id="durata-massima-delle-istruzioni"></a>
+
+### Maximum statement duration
+
+A statement that takes too long can be stopped automatically. Set the limit, in
+seconds:
+- per environment, **Preferences › Advanced**, «Maximum statement duration
+  (seconds)». 0 for no limit;
+- for a single connection, «Startup» tab, «Maximum statement duration». 0 uses
+  the environment value, -1 removes the limit.
+
+Time is counted up to the first page of rows. When it runs out, the message says
+whether the transaction is still open, and the editor asks whether to run the
+statement again without a limit, just that once. COMMIT and ROLLBACK are never
+stopped. Imports and exports do not have this limit. If the administrator sets
+one, it cannot be exceeded.
+
 <a id="tempo-dapertura-e-annullare-unapertura"></a>
 
 ### Connect timeout and cancelling a connection attempt
@@ -606,8 +623,16 @@ A view has «Properties», «Dependencies», «Privileges», «Statistics»,
 «Dependencies». The source can be edited: change the text, press «Save»,
 read the preview and press «Run».
 
+**Compilation errors.** Oracle saves a procedure, package, trigger or view even when
+it has errors. In that case the «Source» page says the object is not valid and lists
+the errors below the text: a click takes you to the line.
+
+On Oracle the navigator marks invalid objects. “Invalid objects…” on the schema lists them with the reason and recompiles them in dependency order, showing the SQL first; after a DDL a notice names the objects that broke. In the editor output, clicking a compile error jumps to its line.
+
 On Oracle, the size of tables in another schema requires read access to
 `DBA_SEGMENTS`.
+
+On PostgreSQL with the pldebugger extension, «Debug» on the «Source» page runs a PL/pgSQL function or procedure step by step. F9 or a click in the margin sets a breakpoint, F5 starts and continues, F10 steps over, F11 steps into, Shift+F11 steps out, Shift+F5 stops. At the end the transaction is rolled back unless you choose otherwise. If a component or permission is missing, you get the command to hand to the server administrator. On PROD debugging is off unless the policy allows it. Conditional breakpoints are not available.
 
 Limit: not every database describes triggers, dependencies or privileges.
 In that case the page says so.
@@ -652,6 +677,12 @@ Limits:
 - where a database cannot make a change, the script carries a comment that
   says so.
 
+<a id="eseguire-procedure-e-funzioni"></a>
+
+### Running procedures and functions
+
+In the navigator, **Run…** on a procedure, function or package (PostgreSQL, Oracle, SQL Server, MySQL and MariaDB) opens a form with the parameters. For each one you choose a value, NULL, empty text or the default. The call is shown before it runs and can be opened in the editor. “Try without saving” rolls everything back, except a COMMIT inside the routine. Output values, cursors and messages are shown together. Last values and test cases are remembered; values marked “Secret” are not saved.
+
 <a id="il-diagramma-er"></a>
 
 ### The ER diagram
@@ -666,6 +697,12 @@ Limits:
 
 Tables moved by hand and notes are saved per schema. «Automatic layout»
 forgets the saved positions and keeps the notes.
+
+<a id="versioni-precedenti"></a>
+
+### Previous versions
+
+After a pause in typing, and before a change that removes a lot of text, the text of each editor (even without a file; consoles excluded) is saved on your computer. **Previous versions…** (File menu or editor menu) lists them with date and connection, searches their text, compares them side by side and restores all or the selected part as a single Undo step. By default they last 30 days within 20 MB; there you can change the limits, exclude a tab or a connection and delete the versions. Recognised passwords are stored masked, so they come back as `***`.
 
 <a id="confrontare-due-schemi"></a>
 
@@ -689,6 +726,14 @@ Above the script you read which database it changes: the connection, database
 and schema of the target that was compared. «Open in SQL editor» opens it
 there, never on another connection. If you change a connection, a schema or an
 option the outcome is removed: press «Compare» again.
+
+Views, materialized views, procedures, functions, packages, triggers,
+sequences and synonyms are compared too, where the engine has them. Code is
+shown side by side, line by line; whitespace, comments and schema name can
+be ignored, never the content of quoted text. The checkbox next to an object
+(or the space bar) chooses whether to apply it to the target. The script
+follows dependency order and reports circular ones. Whatever could not be
+read is listed, and the comparison is shown as incomplete.
 
 In PostgreSQL, inheritance (`INHERITS`), partitions and `UNLOGGED` tables count:
 tables that differ in them show as changed, under `STRUCTURE`. The script does
@@ -823,6 +868,14 @@ columns are not searched. The text is taken literally, `%` and `_` included.
 On SQL Server, if a lock prevents a read, the search skips the table and
 shows the error in its row. The results are incomplete. Try again once the
 blocking transaction ends.
+
+<a id="la-copia-locale-del-catalogo"></a>
+
+### The local copy of the catalogue
+
+Deer Client keeps a local copy of the names of schemas, tables, columns, keys and routines for each connection. Completion and Search everywhere use it right after startup, even with the connection closed and without a password, for example to find where the column `codice_cliente` exists. What has not been read again yet is marked “not verified” with its age; query analysis does not rely on it.
+
+The space per connection is set in Preferences › Advanced; if something is left out, the search says so. From the connection menu you can turn the copy off or delete it. It holds no table data and no passwords.
 
 <a id="note-sugli-oggetti"></a>
 
@@ -1002,6 +1055,19 @@ untick «Open completion while typing» in
 
 Hovering over a table shows its columns. Cmd+click (Ctrl+click) opens it.
 
+<a id="correzioni-rapide-e-rinomina"></a>
+
+### Quick fixes and rename
+
+Alt+Enter (or the `*` mark in the margin) shows the fixes available at the cursor. They change only the text, are undone with a single Undo and run nothing on the database.
+
+- Expand `*`, qualify columns (the catalog columns must be loaded), add an alias.
+- «= NULL» becomes «IS NULL»: the result may change, and the app says so.
+- Comma-separated tables become JOIN; the number in ORDER BY becomes the column name.
+- F2 renames an alias, a CTE or a column alias, only where it is really used.
+
+With more than one edit the differences are shown first. In dialects other than PostgreSQL, Oracle and SQLite only add alias, «IS NULL» and the ORDER BY number remain.
+
 <a id="formattare"></a>
 
 ### Formatting
@@ -1040,6 +1106,12 @@ shows a notice in «Output». Use «Plan» to view the estimated plan.
 
 You get the tree when the database gives a structured plan. Otherwise only
 the text is shown.
+
+<a id="perché-queste-righe"></a>
+
+### Why these rows?
+
+"Run → Why these rows?" breaks the current SELECT into steps: starting table, JOINs, WHERE conditions, grouping, DISTINCT and limit; CTEs are chosen from the drop-down list. The SQL of every count is shown before anything runs. "Count" reads on a second connection within the time limit and "Stop" keeps the steps already counted. The step that removes all rows and those that multiply them are in bold, with the possible causes and their SQL; "Sample rows" shows what is discarded or repeated. UNION, recursive CTEs, comma-separated tables and queries with functions that might change data are not broken down.
 
 <a id="consigli-per-una-query"></a>
 
@@ -1200,6 +1272,8 @@ write it and the notice says so. If the file cannot be
 written, a single notice gives the reason and autosave keeps trying. The tab does not read
 the file again by itself: to keep both texts use «Save as…» with another file.
 
+“Put back as it was” undoes an UPDATE or DELETE already committed. Turn it on per connection from “Restore copies…”, choosing maximum rows, space and retention: before an UPDATE or DELETE on a single table with a primary key, and before saving the grid, the affected rows are copied to this computer, encrypted. If a copy is not possible you are told before running. From the history or the copies window, “Put back as it was…” compares the current rows, marks those changed by others and opens the script in the editor without running it. Cascade and trigger effects, computed columns, rows beyond the limit and inserted rows are not restored; on SQL Server and SQLite rows are not locked while copying.
+
 <a id="notebook-sql"></a>
 
 ### SQL notebooks
@@ -1257,6 +1331,14 @@ rows read (at most 1000 per cell); on reopening they show the saved ones.
 **Exporting.** «Export › HTML» writes a single file, with the style and the
 charts inside; «Export › PDF» an A4 PDF. In the PDF the characters that are
 not in the Latin alphabet become `?`.
+
+<a id="blocchi-dei-ddl"></a>
+
+### DDL locks
+
+Before an `ALTER TABLE`, `CREATE INDEX`, `DROP INDEX`, `DROP TABLE` or `TRUNCATE`, deer client says what will be locked, whether the table will be rewritten, how big it is and how many sessions use it, when the server reports it. In protected environments a window opens; elsewhere the notice goes to the output tab. Rules exist for PostgreSQL and SQL Server; otherwise it says the effect is unknown.
+
+The variant that locks less and the maximum lock wait are proposed SQL: it opens in a new editor and runs only if you run it. The same notice appears in the table designer and in schema compare.
 
 <a id="5-risultati-e-dati"></a>
 
@@ -1393,6 +1475,12 @@ How saving works:
 
 Limit: a table without a key, or with a key that allows duplicates like the one
 in ClickHouse, shows «No key: rows can only be added».
+
+<a id="effetto-a-catena-di-un-delete"></a>
+
+### Cascade effect of a DELETE
+
+Before deleting you can choose «Show cascade effect»: in the editor or grid menu, in «Show SQL» and in the confirmation windows. A tree shows the rows deleted by cascade, the references set to null, the constraints that would make the statement fail and the triggers that may fire, whose effect is not computed. It only reads; if a limit stops the count it says «at least N» or «not counted». It works for a DELETE on a single table; virtual keys are not counted.
 
 <a id="quando-un-risultato-sql-è-modificabile"></a>
 
@@ -1700,6 +1788,20 @@ With «Cancel» the operation stops and everything stays open.
 Good to know: if the connection drops with an open transaction and the
 client reopens it, the uncommitted changes are lost. The client says so and
 does not run the statement.
+
+<a id="quando-una-query-è-ferma"></a>
+
+### When a query is stuck
+
+When a statement runs longer than the threshold (preferences, "Execution" page,
+5 seconds; 0 turns the check off), the tab says which session it is waiting
+for, how long that transaction has been open and, permissions allowing, its
+program and last statement. From there: "Cancel mine", "Terminate that one"
+(after confirmation) and "Show the chain". With an open transaction that holds
+others back, "You are blocking … sessions" appears, with Commit and Rollback.
+A progress percentage is shown only if the server reports it. The check uses a
+separate connection. Waits are read on PostgreSQL, MySQL, MariaDB, SQL Server,
+Oracle and H2.
 
 <a id="7-strumenti"></a>
 
@@ -2287,6 +2389,16 @@ the line as a suggestion: Tab accepts it, Esc rejects it. What is sent is
 the request, the dialect and the AI panel's context for that connection.
 Nothing is run.
 
+<a id="query-nel-tempo"></a>
+
+### Queries over time
+
+**Slow queries › Over time…** compares two periods to find what changed.
+
+Tick «Take snapshots of this connection»: Deer Client reads the counters at intervals, only while it is open and the connection is active, and saves them on this computer without the values written in queries. Where the server keeps a history (SQL Server with Query Store, Oracle with AWR, which needs a licence) you can use it instead of snapshots.
+
+Choose the periods and press «Compare»: you see regressed, new, plan changed and more frequently run queries. The chart marks server restarts and spans without data. Set the maximum age and space at the top; «Delete all» removes the snapshots.
+
 <a id="correggi-con-lai"></a>
 
 ### Fix with AI
@@ -2562,6 +2674,7 @@ On macOS «Alt» is the Option key.
 | File | Save all | Cmd+Alt+S | Ctrl+Alt+S |
 | File | Close tab | Cmd+W | Ctrl+W |
 | File | Close all tabs | Cmd+Shift+W | Ctrl+Shift+W |
+| File | Reopen closed tab | Cmd+Shift+T | Ctrl+Shift+T |
 | File | Quit | Cmd+Q | Alt+F4 |
 | Edit | Undo | Cmd+Z | Ctrl+Z |
 | Edit | Redo | Cmd+Shift+Z | Ctrl+Y |

@@ -1041,3 +1041,7 @@
 .editor-tabs > .tab-header-area > .headers-region > .tab.tab-simulation:selected {
     -fx-border-color: -dc-purple transparent transparent transparent;
 }
+
+.debug-breakpoint { -fx-text-fill: -dc-red; -fx-padding: 0 2 0 2; }
+.sql-editor .paragraph-box.debug-current, .sql-editor .paragraph-box:has-caret.debug-current { -fx-background-color: -dc-changed; }
+.debug-warning { -fx-text-fill: -dc-red; -fx-font-weight: bold; -fx-padding: 4 8 4 8; }

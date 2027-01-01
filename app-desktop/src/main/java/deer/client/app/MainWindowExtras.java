@@ -8,6 +8,7 @@ import deer.client.app.objects.NavigatorStore;
 import deer.client.app.privacy.Masking;
 import deer.client.app.privacy.Presentation;
 import deer.client.app.shell.GuidedTour;
+import deer.client.app.shell.LocalCatalog;
 import deer.client.app.shell.MetadataIndex;
 import deer.client.app.shell.PropertiesPanel;
 import deer.client.app.shell.ResultSnapshots;
@@ -260,8 +261,58 @@ final class MainWindowExtras {
         var history = CompletableFuture.supplyAsync(() -> recentHistory(app), app.background());
         List<CompletableFuture<?>> reads = new ArrayList<>(List.of(scripts, favorites, history));
         reads.addAll(MetadataIndex.of(app).refreshOpen());
-        return SearchEverywhere.show(() -> searchItems(w, folder, available(scripts),
-                available(favorites), available(history)), reads.toArray(CompletableFuture<?>[]::new));
+        var stored = CompletableFuture.supplyAsync(() -> storedItems(w), app.background());
+        reads.add(stored);
+        var stage = SearchEverywhere.show(() -> {
+            List<SearchEverywhere.Item> items = searchItems(w, folder, available(scripts),
+                    available(favorites), available(history));
+            if (stored.state() == java.util.concurrent.Future.State.SUCCESS) {
+                // Ciò che è stato letto adesso dal database vale più della copia.
+                stored.resultNow().forEach((id, list) -> {
+                    if (MetadataIndex.of(app).cached(id).isEmpty()) {
+                        items.addAll(list);
+                    }
+                });
+            }
+            return items;
+        }, reads.toArray(CompletableFuture<?>[]::new));
+        stored.thenRun(() -> Fx.later(() -> {
+            String partial = app.connections().all().stream()
+                    .filter(p -> MetadataIndex.of(app).truncated(p.id()) || LocalCatalog.of(app).snapshot(p)
+                            .map(s -> !s.complete()).orElse(false))
+                    .map(p -> Presentation.scrub(p.name())).collect(java.util.stream.Collectors.joining(", "));
+            if (!partial.isEmpty()) {
+                SearchEverywhere.warn(stage, I18n.t("everywhere.incomplete", partial));
+            }
+        }));
+        return stage;
+    }
+
+    /** Gli oggetti delle copie locali, per connessione: valgono anche a connessione chiusa. */
+    private static java.util.Map<String, List<SearchEverywhere.Item>> storedItems(MainWindow w) {
+        LocalCatalog catalog = LocalCatalog.of(w.app());
+        java.util.Map<String, List<SearchEverywhere.Item>> out = new java.util.LinkedHashMap<>();
+        catalog.all().forEach((profile, snapshot) -> {
+            String age = catalog.staleNote(profile.id(), snapshot.savedAt());
+            List<SearchEverywhere.Item> items = new ArrayList<>();
+            for (SearchHit hit : LocalCatalog.hits(profile, snapshot)) {
+                items.add(hitItem(w, hit, age));
+            }
+            out.put(profile.id(), items);
+        });
+        return out;
+    }
+
+    private static SearchEverywhere.Item hitItem(MainWindow w, SearchHit hit, String age) {
+        boolean column = hit.kind() == MetaKind.COLUMN;
+        boolean routine = hit.kind() == MetaKind.PROCEDURE || hit.kind() == MetaKind.FUNCTION;
+        String group = I18n.t(column ? "everywhere.columns" : routine ? "everywhere.routines" : "everywhere.tables");
+        String detail = Presentation.scrub(hit.connectionName())
+                + (hit.container().isEmpty() ? "" : " · " + hit.container())
+                + (column ? " · " + hit.tableName() : "") + (age.isEmpty() ? "" : " · " + age);
+        Runnable open = () -> w.openHit(hit);
+        return column ? SearchEverywhere.Item.column(group, hit.name(), detail, hit.tableName(), open)
+                : new SearchEverywhere.Item(group, hit.name(), detail, open);
     }
 
     /** Una lettura lenta o fallita lascia vuoto solo il suo gruppo. */
@@ -295,16 +346,8 @@ final class MainWindowExtras {
                 w.navigatorPane().selectConnection(p.id());
             }));
         }
-        String tables = I18n.t("everywhere.tables");
-        String columns = I18n.t("everywhere.columns");
         for (SearchHit hit : MetadataIndex.of(app).all()) {
-            boolean column = hit.kind() == MetaKind.COLUMN;
-            String detail = Presentation.scrub(hit.connectionName())
-                    + (hit.container().isEmpty() ? "" : " · " + hit.container())
-                    + (column ? " · " + hit.tableName() : "");
-            Runnable open = () -> w.openHit(hit);
-            items.add(column ? SearchEverywhere.Item.column(columns, hit.name(), detail, hit.tableName(), open)
-                    : new SearchEverywhere.Item(tables, hit.name(), detail, open));
+            items.add(hitItem(w, hit, ""));
         }
         String bookmarks = I18n.t("everywhere.bookmarks");
         for (NavigatorStore.Bookmark b : w.navigatorPane().store().bookmarks()) {
