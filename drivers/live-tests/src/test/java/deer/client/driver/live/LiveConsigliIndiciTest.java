@@ -31,7 +31,9 @@ class LiveConsigliIndiciTest {
                 exec(s, "CREATE TABLE " + TABLE + " (id int IDENTITY PRIMARY KEY, cliente int, nota char(200))");
                 exec(s, "INSERT INTO " + TABLE + " (cliente, nota) SELECT TOP (50000) "
                         + "ABS(CHECKSUM(NEWID())) % 5000, 'x' FROM sys.all_objects a CROSS JOIN sys.all_objects b");
-                String query = "SELECT id, nota FROM " + TABLE + " WHERE cliente = 7";
+                // Una query così semplice avrebbe un piano banale, senza indici mancanti né nel piano né
+                // nelle viste: la sottoquery costante obbliga il motore a ottimizzare per intero.
+                String query = "SELECT id, nota FROM " + TABLE + " WHERE cliente = 7 AND 1 = (SELECT 1)";
                 // La query corre una volta: le viste del server contano solo ciò che è girato.
                 exec(s, query);
                 AdvisorReport report = s.metadata()
