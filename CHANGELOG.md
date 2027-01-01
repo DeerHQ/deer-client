@@ -3,6 +3,13 @@
 Il formato segue [Keep a Changelog](https://keepachangelog.com/it/1.1.0/);
 le versioni seguono il versionamento semantico.
 
+## [Non rilasciato]
+
+### Aggiunto
+
+- **Riapri la scheda chiusa.** Un editor chiuso per sbaglio torna con testo, connessione e cursore, anche dopo il
+  riavvio e anche se il testo non era mai stato salvato. Si ricordano gli ultimi 20.
+
 ## [0.1.3] - 2026-12-30
 
 ### Aggiunto

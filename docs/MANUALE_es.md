@@ -2674,6 +2674,7 @@ En macOS, «Alt» es la tecla Opción.
 | Archivo | Guardar todo | Cmd+Alt+S | Ctrl+Alt+S |
 | Archivo | Cerrar pestaña | Cmd+W | Ctrl+W |
 | Archivo | Cerrar todas las pestañas | Cmd+Mayús+W | Ctrl+Mayús+W |
+| Archivo | Reabrir la pestaña cerrada | Cmd+Mayús+T | Ctrl+Mayús+T |
 | Archivo | Salir | Cmd+Q | Alt+F4 |
 | Edición | Deshacer | Cmd+Z | Ctrl+Z |
 | Edición | Rehacer | Cmd+Mayús+Z | Ctrl+Y |

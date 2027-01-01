@@ -2806,6 +2806,7 @@ Unter macOS ist „Alt“ die Wahltaste (Option).
 | Datei | Alle speichern | Cmd+Alt+S | Strg+Alt+S |
 | Datei | Tab schließen | Cmd+W | Strg+W |
 | Datei | Alle Tabs schließen | Cmd+Umschalt+W | Strg+Umschalt+W |
+| Datei | Geschlossenen Tab wieder öffnen | Cmd+Umschalt+T | Strg+Umschalt+T |
 | Datei | Beenden | Cmd+Q | Alt+F4 |
 | Bearbeiten | Rückgängig | Cmd+Z | Strg+Z |
 | Bearbeiten | Wiederholen | Cmd+Umschalt+Z | Strg+Y |

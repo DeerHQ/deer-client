@@ -2388,6 +2388,7 @@ Su macOS «Alt» è il tasto Opzione.
 | File | Salva tutto | Cmd+Alt+S | Ctrl+Alt+S |
 | File | Chiudi la scheda | Cmd+W | Ctrl+W |
 | File | Chiudi tutte le schede | Cmd+Maiusc+W | Ctrl+Maiusc+W |
+| File | Riapri la scheda chiusa | Cmd+Maiusc+T | Ctrl+Maiusc+T |
 | File | Esci | Cmd+Q | Alt+F4 |
 | Modifica | Annulla | Cmd+Z | Ctrl+Z |
 | Modifica | Ripeti | Cmd+Maiusc+Z | Ctrl+Y |

@@ -43,6 +43,7 @@ public final class AppContext implements AutoCloseable {
     private final ConnectionStore connections;
     private final CredentialService credentials;
     private final deer.client.connections.MasterPassword masterPassword;
+    private ClosedTabs closedTabs;
     private final deer.client.core.AdminPolicy policy;
     private final deer.client.connections.NetworkProfileStore networkProfiles;
     private final deer.client.connections.CommandApprovals commandApprovals;
@@ -688,6 +689,15 @@ public final class AppContext implements AutoCloseable {
 
     public SessionManager sessions() {
         return sessions;
+    }
+
+    /** Gli editor chiusi da poco. Si leggono dal disco la prima volta che servono. */
+    public synchronized ClosedTabs closedTabs() {
+        if (closedTabs == null) {
+            closedTabs = new ClosedTabs(platform.directories().data().resolve("closed-tabs.json"), background(),
+                    this::ownsSession);
+        }
+        return closedTabs;
     }
 
     public ExecutorService background() {

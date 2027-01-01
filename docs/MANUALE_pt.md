@@ -2605,6 +2605,7 @@ No macOS «Alt» é a tecla Option.
 | Arquivo | Salvar tudo | Cmd+Alt+S | Ctrl+Alt+S |
 | Arquivo | Fechar aba | Cmd+W | Ctrl+W |
 | Arquivo | Fechar todas as abas | Cmd+Shift+W | Ctrl+Shift+W |
+| Arquivo | Reabrir a aba fechada | Cmd+Shift+T | Ctrl+Shift+T |
 | Arquivo | Sair | Cmd+Q | Alt+F4 |
 | Editar | Desfazer | Cmd+Z | Ctrl+Z |
 | Editar | Refazer | Cmd+Shift+Z | Ctrl+Y |

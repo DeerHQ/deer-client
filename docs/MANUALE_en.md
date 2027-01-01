@@ -2562,6 +2562,7 @@ On macOS «Alt» is the Option key.
 | File | Save all | Cmd+Alt+S | Ctrl+Alt+S |
 | File | Close tab | Cmd+W | Ctrl+W |
 | File | Close all tabs | Cmd+Shift+W | Ctrl+Shift+W |
+| File | Reopen closed tab | Cmd+Shift+T | Ctrl+Shift+T |
 | File | Quit | Cmd+Q | Alt+F4 |
 | Edit | Undo | Cmd+Z | Ctrl+Z |
 | Edit | Redo | Cmd+Shift+Z | Ctrl+Y |

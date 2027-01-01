@@ -2794,6 +2794,7 @@ Sur macOS, « Alt » est la touche Option.
 | Fichier | Tout enregistrer | Cmd+Alt+S | Ctrl+Alt+S |
 | Fichier | Fermer l'onglet | Cmd+W | Ctrl+W |
 | Fichier | Fermer tous les onglets | Cmd+Maj+W | Ctrl+Maj+W |
+| Fichier | Rouvrir l'onglet fermé | Cmd+Maj+T | Ctrl+Maj+T |
 | Fichier | Quitter | Cmd+Q | Alt+F4 |
 | Édition | Annuler | Cmd+Z | Ctrl+Z |
 | Édition | Rétablir | Cmd+Maj+Z | Ctrl+Y |

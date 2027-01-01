@@ -682,6 +682,8 @@ final class MainWindow implements NavigatorPane.Actions {
                 new SeparatorMenuItem(),
                 action("menu.closeTab", "Shortcut+W", this::closeCurrentTab),
                 action("menu.closeAll", "Shortcut+Shift+W", this::closeAllTabs),
+                action("menu.reopenClosed", "Shortcut+Shift+T", this::reopenClosed),
+                action("menu.forgetClosed", (String) null, this::forgetClosed),
                 new SeparatorMenuItem(),
                 submenu("menu.connections", () -> List.of(
                         action("menu.newNoSqlConnection", (String) null, () -> {
@@ -1552,8 +1554,46 @@ final class MainWindow implements NavigatorPane.Actions {
         return !request.isConsumed();
     }
 
+    /** Falso mentre si cambia workspace: quelle schede restano nella loro sessione. */
+    private boolean remembersClosed = true;
+
+    /** Rimette l'ultimo editor chiuso, con il suo testo, la connessione e il cursore dov'era. */
+    void reopenClosed() {
+        app.closedTabs().takeLast().ifPresentOrElse(closed -> {
+            PendingEditor pending = new PendingEditor(closed.editor());
+            askOnClose(pending);
+            editors.getTabs().add(pending);
+            editors.getSelectionModel().select(pending);
+            current().ifPresent(e -> {
+                e.code().moveTo(Math.min(closed.caret(), e.code().getLength()));
+                e.code().requestFollowCaret();
+                focusWhenShown(e.code());
+            });
+        }, () -> status.setText(I18n.t("tabs.noneClosed")));
+    }
+
+    private void forgetClosed() {
+        if (Fx.confirm(I18n.t("menu.forgetClosed"), I18n.t("tabs.forgetClosed"))) {
+            app.closedTabs().forget();
+        }
+    }
+
+    /** Ricorda un editor che si chiude. Una console è temporanea per scelta: non si ricorda. */
+    private void rememberClosed(SqlEditorTab e) {
+        if (!remembersClosed || !inSession(e)) {
+            return;
+        }
+        Path file = e.destination();
+        app.closedTabs().add(new WorkspaceState.Editor(e.title(), e.profile().map(ConnectionProfile::id).orElse(""),
+                e.text(), file == null ? "" : file.toString(), "", e.unsaved(), file == null ? "" : e.fileStamp(),
+                e.editorZoom(), e.resultsZoom(), e.resultsDivider()), e.code().getCaretPosition());
+    }
+
     /** Toglie una scheda che ha già accettato di chiudersi. */
     private void removeTab(Tab tab) {
+        if (remembersClosed && tab instanceof PendingEditor p) {
+            app.closedTabs().add(p.saved, 0);
+        }
         editors.getTabs().remove(tab);
         Event.fireEvent(tab, new Event(tab, tab, Tab.CLOSED_EVENT));
     }
@@ -1931,6 +1971,12 @@ final class MainWindow implements NavigatorPane.Actions {
         SqlEditorTab tab = new SqlEditorTab(app, title, profile, sql, file);
         tab.setOnOpenObject((p, node) -> openObject(p, node, ObjectEditorTab.Page.PROPERTIES));
         tab.setOnOpenSql((p, text) -> openEditor(p, text, false));
+        // Prima di liberare la scheda, il suo testo va fra quelli che si possono riaprire.
+        var release = tab.getOnClosed();
+        tab.setOnClosed(e -> {
+            rememberClosed(tab);
+            release.handle(e);
+        });
         return tab;
     }
 
@@ -2706,6 +2752,8 @@ final class MainWindow implements NavigatorPane.Actions {
      * riapre con molte schede non paga quelle che non guarda.
      */
     private void loadState(WorkspaceState state) {
+        // Si leggono adesso, fuori dal thread JavaFX: quando si chiede di riaprirne una ci sono già.
+        app.closedTabs();
         List<Tab> tabs = new ArrayList<>();
         for (WorkspaceState.Editor e : state.editors()) {
             PendingEditor pending = new PendingEditor(e);
@@ -3564,7 +3612,12 @@ final class MainWindow implements NavigatorPane.Actions {
         // Un file ancora in lettura era per il workspace che si lascia.
         openings.leave();
         // Le schede di adesso: durante una domanda un editor può aver preso il posto della sua scheda in attesa.
-        closableTabs().forEach(this::removeTab);
+        remembersClosed = false;
+        try {
+            closableTabs().forEach(this::removeTab);
+        } finally {
+            remembersClosed = true;
+        }
         deer.client.app.shell.ShellSettings.current().update(p -> p.withWorkspace(name));
         // Come all'avvio: solo la scheda scelta prende il suo editor.
         WorkspaceState opened = read.join();
