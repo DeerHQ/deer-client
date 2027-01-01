@@ -342,6 +342,11 @@ public final class SqlServerPlugin implements DatabasePlugin {
     }
 
     @Override
+    public java.util.Optional<deer.client.db.events.EventSessions> eventSessions() {
+        return java.util.Optional.of(new SqlServerEventSessions(this));
+    }
+
+    @Override
     public List<ObjectFolder> extraFolders() {
         return List.of(
                 new ObjectFolder(MetaKind.SEQUENCE, DbText.SEQUENCES.text(),

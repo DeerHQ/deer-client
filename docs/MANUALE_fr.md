@@ -2418,6 +2418,20 @@ les actions destructrices restent désactivées tant que vous ne les activez pas
 dans la fenêtre. Une base restée en utilisateur unique est signalée, avec le
 bouton « Rouvrir à tous ».
 
+<a id="eventi-del-server"></a>
+
+### Événements du serveur
+
+**Outils → Surveillance → Événements du serveur** (moteurs T-SQL) enregistre sur le serveur ce qui arrive de toutes les applications. Le **Démarrage rapide** répond à une question : requêtes de plus d'une seconde, erreurs, blocages, instructions d'une session. **Nouvelle** et **Modifier** choisissent événements, champs, filtres, destination et limites.
+
+- Chaque commande est affichée puis confirmée ; en lecture seule elle ne part pas. Les sessions système ne se modifient ni ne se suppriment.
+- Un enregistrement s'arrête à la durée ou au nombre d'événements limite, ou à la fermeture de la fenêtre ; si la connexion tombe, la suivante affiche un avertissement avec la commande d'arrêt.
+- Les données sont relues toutes les 2 secondes ; elles se filtrent, se groupent et s'exportent en CSV. Si le serveur a écarté des événements, les totaux sont signalés incomplets.
+- Les valeurs écrites dans les instructions restent masquées tant qu'on ne choisit pas **Afficher les valeurs** ; elles restent pourtant dans la mémoire et les fichiers du serveur.
+- **Ouvrir un fichier du serveur** lit un fichier d'événements à travers le serveur.
+
+Les autorisations VIEW SERVER STATE et ALTER ANY EVENT SESSION sont requises. Azure SQL Database n'est pas géré.
+
 <a id="controlli-di-qualità-dei-dati"></a>
 
 ### Contrôles de qualité des données

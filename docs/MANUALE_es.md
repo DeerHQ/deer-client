@@ -2322,6 +2322,20 @@ PROD las acciones destructivas siguen desactivadas hasta que las habilitas en la
 ventana. Una base de datos que quedó en usuario único se señala, con el botón
 «Reabrir a todos».
 
+<a id="eventi-del-server"></a>
+
+### Eventos del servidor
+
+**Herramientas → Supervisión → Eventos del servidor** (motores con T-SQL) graba en el servidor lo que llega de todas las aplicaciones. El **Inicio rápido** responde a una pregunta: consultas de más de un segundo, errores, bloqueos, instrucciones de una sesión. **Nueva** y **Modificar** eligen eventos, campos, filtros, destino y límites.
+
+- Cada comando se muestra antes y se confirma; en solo lectura no se ejecuta. Las sesiones del sistema no se modifican ni se eliminan.
+- Una grabación se detiene al llegar al límite de duración o de eventos, o al cerrar la ventana; si la conexión se corta, la siguiente avisa con el comando para detenerla.
+- Los datos se releen cada 2 segundos; se filtran, se agrupan y se exportan a CSV. Si el servidor descartó eventos, los totales se marcan como incompletos.
+- Los valores escritos en las instrucciones siguen ocultos hasta elegir **Mostrar los valores**; aun así quedan en la memoria y en los archivos del servidor.
+- **Abrir un archivo del servidor** lee un archivo de eventos a través del servidor.
+
+Se necesitan los permisos VIEW SERVER STATE y ALTER ANY EVENT SESSION. Azure SQL Database no está gestionado.
+
 <a id="controlli-di-qualità-dei-dati"></a>
 
 ### Controles de calidad de los datos

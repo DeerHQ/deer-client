@@ -59,7 +59,9 @@ enum SqlServerText implements Explanation.Code {
     NO_CREATE("Manca il permesso CREATE ANY DATABASE."),
     NO_ALTER_DATABASE("Manca il permesso ALTER ANY DATABASE."),
     NO_ALTER_SETTINGS("Manca il permesso ALTER SETTINGS: i parametri del server non si modificano."),
-    NO_SERVER_STATE("Manca il permesso VIEW SERVER STATE: le sessioni da chiudere non si vedono tutte.");
+    NO_SERVER_STATE("Manca il permesso VIEW SERVER STATE: le sessioni da chiudere non si vedono tutte."),
+    EVENTS_PERMISSION("Servono i permessi VIEW SERVER STATE e ALTER ANY EVENT SESSION."),
+    EVENTS_AZURE("Azure SQL Database usa sessioni di eventi per singolo database, che qui non sono gestite.");
 
     private final String italian;
 

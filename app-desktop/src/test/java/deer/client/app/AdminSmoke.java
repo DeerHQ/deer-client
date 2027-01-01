@@ -74,6 +74,7 @@ final class AdminSmoke {
             return;
         }
         deer.client.app.admin.RuoliDelMotoreProbe.problems(app).forEach(this::fail);
+        events();
         databases();
     }
 
@@ -91,6 +92,28 @@ final class AdminSmoke {
         check(w.planText().contains("/b/full.bak"), "piano di ripristino: " + w.planText());
         UiSmoke.snapshot(w.stage(), base + "-admin-ripristino.png");
         w.stage().close();
+    }
+
+    /** Gli eventi del server con dati finti: valori nascosti, filtro per sessione, totali e avviso di incompletezza. */
+    private void events() {
+        var pane = new deer.client.app.events.EventDataPane(deer.client.sql.SqlFlavor.STANDARD);
+        Stage shown = new Stage();
+        shown.setScene(new javafx.scene.Scene(pane, 900, 400));
+        shown.show();
+        pane.show(new deer.client.db.events.Capture(List.of(
+                new deer.client.db.events.CapturedEvent("sql_batch_completed", "2027-01-01T10:00:00Z",
+                        Map.of("session_id", "55", "duration", "1500000", "batch_text", "SELECT 'SEGRETO42'")),
+                new deer.client.db.events.CapturedEvent("sql_batch_completed", "2027-01-01T10:00:01Z",
+                        Map.of("session_id", "60", "duration", "2000000", "batch_text", "SELECT 1"))), 5, 3, false));
+        if (pane.rows().size() != 2 || pane.rows().toString().contains("SEGRETO42")) {
+            fail("eventi: righe o valori non nascosti " + pane.rows());
+        }
+        pane.filterSession("55");
+        if (pane.rows().size() != 1 || !pane.totalRows().getFirst().get(1).equals("1")
+                || !pane.summaryText().contains("3")) {
+            fail("eventi: filtro, totali o avviso " + pane.totalRows() + " " + pane.summaryText());
+        }
+        shown.hide();
     }
 
     /** Una base con un indice doppio e una chiave esterna senza indice. */
