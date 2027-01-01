@@ -19,6 +19,7 @@ import deer.client.db.MetaNode;
 import deer.client.db.SqlComment;
 import deer.client.engine.MetadataService;
 import deer.client.sql.CodeStructure;
+import deer.client.sql.RoutineSignature;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.Collection;
@@ -570,6 +571,22 @@ final class SourcePage extends BorderPane {
             return;
         }
         Part part = current();
+        if (Callers.routine(node) && RoutineSignature.changed(part.loaded, part.code.getText(), plugin.flavor())) {
+            // La firma cambia: si dice prima chi chiama l'oggetto.
+            saving(true);
+            Fx.on(Callers.describe(app, profile, plugin, node), callers -> {
+                saving(false);
+                save(part, header() + "\n" + callers);
+            }, e -> {
+                saving(false);
+                Fx.error(I18n.t("objects.sourceTitle"), e);
+            });
+        } else {
+            save(part, header());
+        }
+    }
+
+    private void save(Part part, String header) {
         int index = parts.indexOf(part);
         String text = part.code.getText();
         boolean drop = plugin.replacesSourceByDrop(node.kind());
@@ -591,11 +608,11 @@ final class SourcePage extends BorderPane {
             }
             try {
                 if (drop) {
-                    show(SqlActionDialog.Request.swap(title(), header(),
+                    show(SqlActionDialog.Request.swap(title(), header,
                             plugin.sourceSwap(node, text, original).orElseThrow()), part);
                 } else {
                     // Più definizioni insieme: tutto o niente, dove il motore lo permette.
-                    show(SqlActionDialog.Request.of(title(), header(), plugin.replaceSourceSql(node, text))
+                    show(SqlActionDialog.Request.of(title(), header, plugin.replaceSourceSql(node, text))
                             .whole(plugin.transactionalDdl()), part);
                 }
             } catch (IllegalArgumentException e) {

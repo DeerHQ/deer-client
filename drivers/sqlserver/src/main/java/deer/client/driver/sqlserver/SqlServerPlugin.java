@@ -763,7 +763,7 @@ public final class SqlServerPlugin implements DatabasePlugin {
 
     @Override
     public Optional<String> dependenciesQuery() {
-        return Optional.of(STANDARD_DEPENDENCIES_QUERY);
+        return Optional.of(DEPENDENCIES_QUERY);
     }
 
     @Override
@@ -785,6 +785,32 @@ public final class SqlServerPlugin implements DatabasePlugin {
             default -> DatabasePlugin.super.dropSql(node, cascade);
         };
     }
+
+    @Override
+    public boolean readsRoutineDependencies() {
+        return true;
+    }
+
+    /** L'oggetto nominato: un nome non ancora risolto dal server si cerca nello schema di chi lo scrive. */
+    private static final String REFERENCED_ID = "COALESCE(d.referenced_id, OBJECT_ID(QUOTENAME("
+            + "COALESCE(d.referenced_schema_name, OBJECT_SCHEMA_NAME(d.referencing_id))) + N'.' "
+            + "+ QUOTENAME(d.referenced_entity_name)))";
+
+    private static final String OBJECT_TYPE = "CASE WHEN o.type IN ('P', 'PC', 'X', 'RF') THEN 'PROCEDURE' "
+            + "WHEN o.type IN ('FN', 'IF', 'TF', 'FS', 'FT', 'AF') THEN 'FUNCTION' WHEN o.type = 'V' THEN 'VIEW' "
+            + "WHEN o.type IN ('TR', 'TA') THEN 'TRIGGER' WHEN o.type = 'SN' THEN 'SYNONYM' "
+            + "WHEN o.type = 'SO' THEN 'SEQUENCE' ELSE 'TABLE' END";
+
+    /** Da {@code sys.sql_expression_dependencies}: viste, procedure, funzioni e trigger, nei due versi. */
+    private static final String DEPENDENCIES_QUERY = "SELECT DISTINCT OBJECT_SCHEMA_NAME(o.object_id), o.name, "
+            + OBJECT_TYPE + ", 'USED_BY' FROM sys.sql_expression_dependencies d "
+            + "JOIN sys.objects o ON o.object_id = d.referencing_id "
+            + "WHERE d.referencing_class = 1 AND d.referenced_database_name IS NULL "
+            + "AND " + REFERENCED_ID + " = OBJECT_ID(QUOTENAME(?) + N'.' + QUOTENAME(?)) "
+            + "UNION SELECT OBJECT_SCHEMA_NAME(o.object_id), o.name, " + OBJECT_TYPE + ", 'USES' "
+            + "FROM sys.sql_expression_dependencies d JOIN sys.objects o ON o.object_id = " + REFERENCED_ID + " "
+            + "WHERE d.referencing_class = 1 AND d.referenced_database_name IS NULL "
+            + "AND d.referencing_id = OBJECT_ID(QUOTENAME(?) + N'.' + QUOTENAME(?)) ORDER BY 4, 1, 2";
 
     /** {@code DROP} di SQL Server non ha {@code CASCADE}. */
     @Override

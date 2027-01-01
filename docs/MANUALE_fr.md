@@ -2595,6 +2595,18 @@ PostgreSQL, Oracle et SQLite ont leur propre grammaire, les autres bases de
 données sont lues avec la plus proche. Si un texte contient des erreurs de
 syntaxe, la fenêtre le dit : le lignage peut alors y être incomplet.
 
+<a id="mappa-delle-chiamate"></a>
+
+### Carte des appels
+
+Dans le navigateur, **Analyse › Carte des appels** sur une procédure, une fonction, un déclencheur, un package, une table ou une vue ouvre un arbre de ce que l’objet utilise ou de ce qui l’utilise ; la même carte s’ouvre depuis l’onglet **Dépendances**, où un double clic (ou Entrée) ouvre l’objet choisi.
+
+- Les branches se lisent niveau par niveau, quand on les ouvre ; « Annuler la lecture » abandonne celle en cours.
+- Un objet déjà présent au-dessus de lui-même est marqué comme cycle. Double clic ou Entrée ouvre l’objet, Suppr masque la branche, « Exporter… » enregistre les branches ouvertes dans un fichier texte.
+- « SQL dynamique » avertit que la routine exécute des instructions construites comme texte : ses dépendances peuvent être incomplètes.
+- Les dépendances entre routines existent dans Oracle, SQL Server et PostgreSQL (corps SQL standard seulement, depuis la 14) ; les autres moteurs le disent.
+- Avant d’enregistrer une signature modifiée ou de renommer une procédure ou une fonction, la confirmation liste ce qui l’utilise.
+
 <a id="costruttore-di-query"></a>
 
 ### Générateur de requêtes

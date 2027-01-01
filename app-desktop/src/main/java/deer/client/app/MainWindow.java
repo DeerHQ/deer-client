@@ -1751,7 +1751,9 @@ final class MainWindow implements NavigatorPane.Actions {
 
     /** La scheda di un oggetto, non ancora tra le schede. */
     ObjectEditorTab objectTab(ConnectionProfile profile, MetaNode node, ObjectEditorTab.Page page) {
-        return new ObjectEditorTab(app, profile, node, page, (p, sql) -> openEditor(p, sql, false));
+        ObjectEditorTab tab = new ObjectEditorTab(app, profile, node, page, (p, sql) -> openEditor(p, sql, false));
+        tab.setOnOpenObject(other -> openObject(profile, other, ObjectEditorTab.Page.PROPERTIES));
+        return tab;
     }
 
     @Override

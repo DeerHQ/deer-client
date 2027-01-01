@@ -1959,6 +1959,14 @@ public interface DatabasePlugin extends ConnectionTraits {
             + "ON t.TABLE_SCHEMA = u.TABLE_SCHEMA AND t.TABLE_NAME = u.TABLE_NAME "
             + "WHERE u.VIEW_SCHEMA = ? AND u.VIEW_NAME = ? ORDER BY 4, 1, 2";
 
+    /**
+     * Vero se il catalogo conserva anche chi chiama chi fra le routine. Dove è falso la mappa delle chiamate lo
+     * dice, invece di mostrarsi vuota.
+     */
+    default boolean readsRoutineDependencies() {
+        return false;
+    }
+
     /** Le dipendenze di un oggetto, con {@link #dependenciesQuery()}; vuoto se il plugin non le descrive. */
     default List<DependencyDef> dependenciesOf(Connection connection, MetaNode node) throws SQLException {
         Optional<String> sql = dependenciesQuery();

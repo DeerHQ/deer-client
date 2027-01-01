@@ -125,7 +125,8 @@ final class ObjectPages {
 
     // -------------------------------------------------------- dipendenze
 
-    static Node dependencies(List<DependencyDef> deps, boolean supported, Consumer<DependencyDef> open) {
+    static Node dependencies(List<DependencyDef> deps, boolean supported, Consumer<DependencyDef> open,
+            Runnable map) {
         if (!supported) {
             return message(I18n.t("objects.noDependencySupport"));
         }
@@ -151,7 +152,11 @@ final class ObjectPages {
                 open.accept(table.getSelectionModel().getSelectedItem());
             }
         });
-        return table;
+        javafx.scene.control.Button callMap = new javafx.scene.control.Button(I18n.t("insight.calls"));
+        callMap.setOnAction(e -> map.run());
+        javafx.scene.layout.VBox box = new javafx.scene.layout.VBox(6, callMap, table);
+        javafx.scene.layout.VBox.setVgrow(table, javafx.scene.layout.Priority.ALWAYS);
+        return box;
     }
 
     // ---------------------------------------------------------- permessi

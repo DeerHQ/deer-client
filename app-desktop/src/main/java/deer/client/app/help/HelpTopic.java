@@ -71,6 +71,7 @@ public enum HelpTopic {
     DEADLOCKS("deadlock", "Deadlock già avvenuti"),
     SERVER_PLANS("piani-server", "Piani del server"),
     LINEAGE("lineage", "Lineage delle colonne"),
+    CALL_MAP("mappa-chiamate", "Mappa delle chiamate"),
     QUALITY("qualita", "Controlli di qualità dei dati"),
     ADVISOR("consigli", "Consigli per una query"),
     QUERY_HISTORY("query-nel-tempo", "Query nel tempo"),

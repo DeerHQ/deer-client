@@ -1196,8 +1196,10 @@ public class PostgresPlugin implements DatabasePlugin {
             return DatabasePlugin.super.dependenciesOf(connection, node);
         }
         return switch (node.kind()) {
-            case FUNCTION -> JdbcObjects.dependencies(connection, FUNCTION_DEPENDENCIES_QUERY, node);
-            case PROCEDURE -> List.of();
+            // Fra routine il catalogo conserva le dipendenze solo dei corpi SQL standard, da PostgreSQL 14.
+            case FUNCTION, PROCEDURE -> JdbcObjects.dependencies(connection,
+                    connection.getMetaData().getDatabaseMajorVersion() >= 14 ? ROUTINE_DEPENDENCIES_QUERY
+                            : FUNCTION_DEPENDENCIES_QUERY, node);
             default -> DatabasePlugin.super.dependenciesOf(connection, node);
         };
     }
@@ -1229,6 +1231,35 @@ public class PostgresPlugin implements DatabasePlugin {
 
     private static final String FUNCTION_DEPENDENCIES_QUERY = DEPENDENT_VIEWS + FUNCTION_LINKS
             + "WHERE fn.nspname = ? AND f.proname = ? ORDER BY 4, 1, 2";
+
+    private static final String ROUTINE_LINKS = "FROM pg_catalog.pg_depend p "
+            + "JOIN pg_catalog.pg_proc s ON s.oid = p.objid "
+            + "AND p.classid = 'pg_catalog.pg_proc'::pg_catalog.regclass "
+            + "JOIN pg_catalog.pg_namespace sn ON sn.oid = s.pronamespace "
+            + "JOIN pg_catalog.pg_proc t ON t.oid = p.refobjid "
+            + "AND p.refclassid = 'pg_catalog.pg_proc'::pg_catalog.regclass "
+            + "JOIN pg_catalog.pg_namespace tn ON tn.oid = t.pronamespace ";
+
+    private static final String ROUTINE_DEPENDENCIES_QUERY = "(" + DEPENDENT_VIEWS + FUNCTION_LINKS
+            + "WHERE fn.nspname = ? AND f.proname = ?) "
+            + "UNION SELECT sn.nspname, s.proname, CASE s.prokind WHEN 'p' THEN 'PROCEDURE' ELSE 'FUNCTION' END, "
+            + "'USED_BY' " + ROUTINE_LINKS + "WHERE tn.nspname = ? AND t.proname = ? "
+            + "UNION SELECT tn.nspname, t.proname, CASE t.prokind WHEN 'p' THEN 'PROCEDURE' ELSE 'FUNCTION' END, "
+            + "'USES' " + ROUTINE_LINKS + "WHERE sn.nspname = ? AND s.proname = ? "
+            + "UNION SELECT cn.nspname, c.relname, CASE c.relkind WHEN 'v' THEN 'VIEW' "
+            + "WHEN 'm' THEN 'MATERIALIZED VIEW' WHEN 'S' THEN 'SEQUENCE' ELSE 'TABLE' END, 'USES' "
+            + "FROM pg_catalog.pg_depend p JOIN pg_catalog.pg_proc s ON s.oid = p.objid "
+            + "AND p.classid = 'pg_catalog.pg_proc'::pg_catalog.regclass "
+            + "JOIN pg_catalog.pg_namespace sn ON sn.oid = s.pronamespace "
+            + "JOIN pg_catalog.pg_class c ON c.oid = p.refobjid "
+            + "AND p.refclassid = 'pg_catalog.pg_class'::pg_catalog.regclass "
+            + "JOIN pg_catalog.pg_namespace cn ON cn.oid = c.relnamespace "
+            + "WHERE sn.nspname = ? AND s.proname = ? ORDER BY 4, 1, 2";
+
+    @Override
+    public boolean readsRoutineDependencies() {
+        return id().equals("postgresql");
+    }
 
     private static final String DEPENDENCIES_QUERY = DEPENDENT_VIEWS + RELATION_LINKS
             + RELATION_FILTER + "AND dn.nspname = ? AND d.relname = ? "

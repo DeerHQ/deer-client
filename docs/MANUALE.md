@@ -2220,6 +2220,16 @@ la loro grammatica, gli altri database si leggono con la più vicina. Se
 un testo ha errori di sintassi la finestra lo dice: lì il lineage può
 essere incompleto.
 
+### Mappa delle chiamate
+
+Nel navigator, **Analisi › Mappa delle chiamate** su una procedura, funzione, trigger, package, tabella o vista apre un albero di ciò che l’oggetto usa o di chi lo usa; la stessa mappa si apre dalla scheda **Dipendenze**, dove un doppio clic (o Invio) apre l’oggetto scelto.
+
+- I rami si leggono un livello alla volta, quando si aprono; «Annulla lettura» abbandona quella in corso.
+- Un oggetto già presente sopra di sé è segnato come ciclo. Il doppio clic o Invio apre l’oggetto, Canc nasconde il ramo, «Esporta…» salva i rami aperti in un file di testo.
+- «SQL dinamico» avvisa che la routine esegue istruzioni costruite come testo: le sue dipendenze possono essere incomplete.
+- Fra routine le dipendenze ci sono in Oracle, SQL Server e PostgreSQL (solo corpi SQL standard, dalla 14); gli altri motori lo dicono.
+- Prima di salvare una firma cambiata o di rinominare una procedura o funzione, la conferma elenca chi la usa.
+
 ### Costruttore di query
 
 Scegli **Strumenti › Costruttore di query**: si apre una scheda

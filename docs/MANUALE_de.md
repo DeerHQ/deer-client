@@ -2606,6 +2606,18 @@ Datenbanken werden mit der ähnlichsten gelesen. Enthält ein Text
 Syntaxfehler, sagt das Fenster es: Dort kann die Herkunft unvollständig
 sein.
 
+<a id="mappa-delle-chiamate"></a>
+
+### Aufrufkarte
+
+Im Navigator öffnet **Analyse › Aufrufkarte** bei einer Prozedur, Funktion, einem Trigger, Package, einer Tabelle oder Sicht einen Baum dessen, was das Objekt verwendet oder wer es verwendet; dieselbe Karte öffnet sich über den Reiter **Abhängigkeiten**, wo ein Doppelklick (oder Eingabe) das gewählte Objekt öffnet.
+
+- Zweige werden Ebene für Ebene beim Aufklappen gelesen; „Lesen abbrechen“ verwirft das laufende Lesen.
+- Ein Objekt, das schon weiter oben steht, ist als Zyklus markiert. Doppelklick oder Eingabe öffnet es, Entf blendet den Zweig aus, „Exportieren…“ speichert die offenen Zweige als Textdatei.
+- „Dynamisches SQL“ weist darauf hin, dass die Routine als Text gebaute Anweisungen ausführt: ihre Abhängigkeiten können unvollständig sein.
+- Abhängigkeiten zwischen Routinen gibt es in Oracle, SQL Server und PostgreSQL (nur SQL-Standard-Rümpfe, ab 14); andere Datenbanken sagen das.
+- Vor dem Speichern einer geänderten Signatur oder dem Umbenennen einer Prozedur oder Funktion nennt die Bestätigung, wer sie verwendet.
+
 <a id="costruttore-di-query"></a>
 
 ### Abfrage-Builder
