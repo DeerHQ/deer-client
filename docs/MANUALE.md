@@ -806,6 +806,18 @@ vede prima e parte solo con «Esegui». SQLite e SQL Server non
 hanno commenti; MySQL e MariaDB li hanno sulle tabelle ma non sulle colonne
 senza riscriverne la definizione, e lì la proposta non c'è.
 
+### Generare lo script di uno schema
+
+**Strumenti → Genera lo script…**, o la stessa voce su uno schema o un database del navigator, scrive lo script di uno schema o di tutti gli schemi: solo struttura, solo dati o entrambi. L'anteprima mostra il testo e un riepilogo di ciò che non si legge, è ricostruito in parte o dipende a giro; lo stesso elenco è nei commenti in testa allo script. Non si esegue nulla.
+
+- Si scelgono i tipi di oggetto, i permessi su tabelle e viste, **CREATE** o **DROP e CREATE**.
+- Il nome dello schema (con uno schema solo) e il tablespace o gruppo di file si lasciano, si tolgono o si sostituiscono.
+- **Salva…** scrive un file solo o, con un file per oggetto, una cartella con i file numerati in ordine di dipendenza e lo script principale `00_main.sql`, che li contiene tutti. I dati si leggono al salvataggio.
+- Con la sola struttura lo script si apre anche nell'editor. Due generazioni dello stesso schema danno file identici.
+- Utenti, ruoli, job, collegamenti ad altri database e permessi sulle routine non sono inclusi.
+
+Su un oggetto del navigator, **Script di creazione** scrive **CREATE** o **DROP e CREATE** nell'editor o direttamente su file. La documentazione del database elenca anche package, trigger, sequenze e sinonimi.
+
 ## 4. Editor SQL
 
 ### Aprire un editor

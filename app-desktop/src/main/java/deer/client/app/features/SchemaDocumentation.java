@@ -183,6 +183,17 @@ public final class SchemaDocumentation {
         }
     }
 
+    private static String kindName(MetaKind kind) {
+        return switch (kind) {
+            case PROCEDURE -> I18n.t("doc.procedure");
+            case PACKAGE -> I18n.t("script.kind.package");
+            case TRIGGER -> I18n.t("script.kind.trigger");
+            case SEQUENCE -> I18n.t("script.kind.sequence");
+            case SYNONYM -> I18n.t("script.kind.synonym");
+            default -> I18n.t("doc.function");
+        };
+    }
+
     /**
      * Scrive la documentazione. Per {@link Format#HTML_FILE} e
      * {@link Format#MARKDOWN} {@code target} è il file ({@code .html} o
@@ -428,7 +439,7 @@ public final class SchemaDocumentation {
             sb.append("<h2 id=\"routines\">").append(esc(I18n.t("doc.routines"))).append("</h2>\n");
             for (SourceObject r : m.routines()) {
                 sb.append("<section><h3>").append(esc(r.name())).append(" <small>")
-                        .append(esc(r.kind() == MetaKind.PROCEDURE ? I18n.t("doc.procedure") : I18n.t("doc.function")))
+                        .append(esc(kindName(r.kind())))
                         .append("</small></h3>\n");
                 if (!r.source().isBlank()) {
                     sb.append("<pre><code>").append(esc(r.source().strip())).append("</code></pre>\n");
@@ -510,7 +521,7 @@ public final class SchemaDocumentation {
             sb.append("## ").append(I18n.t("doc.routines")).append("\n\n");
             for (SourceObject r : m.routines()) {
                 sb.append("### ").append(md(r.name())).append(" (")
-                        .append(r.kind() == MetaKind.PROCEDURE ? I18n.t("doc.procedure") : I18n.t("doc.function"))
+                        .append(kindName(r.kind()))
                         .append(")\n\n");
                 if (!r.source().isBlank()) {
                     sb.append(fence(r.source())).append('\n');

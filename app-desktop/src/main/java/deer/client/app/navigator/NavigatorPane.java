@@ -1491,6 +1491,7 @@ public final class NavigatorPane extends BorderPane {
                     item(I18n.t("nav.open"), () -> actions.openObject(p, n, ObjectEditorTab.Page.PROPERTIES)),
                     item(I18n.t("nav.openData"), () -> actions.openObject(p, n, ObjectEditorTab.Page.DATA)),
                     item(I18n.t("nav.showDdl"), () -> actions.openObject(p, n, ObjectEditorTab.Page.DDL)),
+                    createMenu(m),
                     generateMenu(List.of(m)),
                     exportMenu(List.of(m)));
             if (n.kind() == MetaKind.TABLE && !p.readOnly()) {
@@ -1504,6 +1505,7 @@ public final class NavigatorPane extends BorderPane {
             menu.getItems().add(new SeparatorMenuItem());
         } else if (hasDdl(n.kind())) {
             menu.getItems().add(item(I18n.t("nav.showDdl"), () -> actions.openObject(p, n, ObjectEditorTab.Page.DDL)));
+            menu.getItems().add(createMenu(m));
         }
         if (deer.client.app.ai.AiDescribe.describable(n.kind())) {
             menu.getItems().add(item(I18n.t("ai.describe.menu"), () -> deer.client.app.ai.AiDescribe.show(app, p, n)));
@@ -1522,6 +1524,11 @@ public final class NavigatorPane extends BorderPane {
             menu.getItems().add(item(I18n.t("nav.compareSchemas"), () -> actions.compareSchemas(p, schema)));
             menu.getItems().addAll(deer.client.app.transfer.DataMenu.schemaItems(app, p, n.catalog(), schema,
                     changed(p, item, List.of())));
+        }
+        if (schemaLike || n.kind() == MetaKind.CATALOG) {
+            String schema = n.kind() == MetaKind.CATALOG ? null : n.schema();
+            menu.getItems().add(item(I18n.t("script.menu"), () -> deer.client.app.tools.SchemaScriptDialog.show(app,
+                    p, n.catalog(), schema, (target, sql) -> actions.openEditor(target, sql, false))));
         }
         if (writable && !bookmark) {
             Menu create = new Menu(I18n.t("navigator.create"));
@@ -1703,6 +1710,50 @@ public final class NavigatorPane extends BorderPane {
     }
 
     // ------------------------------------------------------- genera e copia
+
+    /** «CREATE» e «DROP e CREATE» di un oggetto, in un editor o direttamente su file; niente si esegue. */
+    private Menu createMenu(NavValue.Meta m) {
+        Menu menu = new Menu(I18n.t("script.object.menu"));
+        for (boolean drop : List.of(false, true)) {
+            String create = drop ? "script.object.dropCreate" : "script.object.create";
+            String toFile = drop ? "script.object.dropCreateFile" : "script.object.createFile";
+            menu.getItems().add(item(I18n.t(create), () -> withScript(m, drop,
+                    sql -> actions.openEditor(m.profile(), sql, false))));
+            menu.getItems().add(item(I18n.t(toFile), () -> withScript(m, drop, sql -> saveScript(m, sql))));
+        }
+        return menu;
+    }
+
+    private void withScript(NavValue.Meta m, boolean drop, Consumer<String> then) {
+        DatabasePlugin plugin = plugin(m.profile());
+        if (plugin == null) {
+            return;
+        }
+        withDdl(List.of(m), ddl -> {
+            String create = deer.client.engine.SchemaScript.closed(plugin, ddl);
+            then.accept(drop ? deer.client.engine.SchemaScript.closed(plugin, plugin.dropSql(m.node(), false))
+                    + "\n" + create : create);
+        });
+    }
+
+    private void saveScript(NavValue.Meta m, String sql) {
+        javafx.stage.FileChooser chooser = new javafx.stage.FileChooser();
+        chooser.setInitialFileName(m.node().name().replaceAll("[^\\p{L}\\p{N}._-]+", "-") + ".sql");
+        chooser.getExtensionFilters().add(new javafx.stage.FileChooser.ExtensionFilter("SQL", "*.sql"));
+        java.io.File file = deer.client.app.shell.FileDialogs.save(deer.client.app.shell.FileDialogs.Kind.EXPORT,
+                chooser, getScene().getWindow());
+        if (file == null) {
+            return;
+        }
+        CompletableFuture<Void> written = CompletableFuture.runAsync(() -> {
+            try {
+                java.nio.file.Files.writeString(file.toPath(), sql);
+            } catch (java.io.IOException e) {
+                throw new java.io.UncheckedIOException(e);
+            }
+        });
+        Fx.on(written, done -> { }, e -> Fx.error(I18n.t("script.object.menu"), e));
+    }
 
     private Menu generateMenu(List<NavValue.Meta> objects) {
         Menu menu = new Menu(I18n.t("nav.generateSql"));

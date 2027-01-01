@@ -953,6 +953,20 @@ ausgeführt. SQLite und SQL Server haben keine Kommentare;
 MySQL und MariaDB haben sie auf Tabellen, aber auf Spalten nur, wenn deren
 Definition neu geschrieben wird, und dort gibt es den Vorschlag nicht.
 
+<a id="generare-lo-script-di-uno-schema"></a>
+
+### Das Skript eines Schemas erzeugen
+
+**Werkzeuge → Skript erzeugen…**, oder derselbe Eintrag auf einem Schema oder einer Datenbank im Navigator, schreibt das Skript eines Schemas oder aller Schemas: nur Struktur, nur Daten oder beides. Die Vorschau zeigt den Text und eine Zusammenfassung dessen, was nicht lesbar ist, nur teilweise nachgebildet wird oder zirkulär abhängt; dieselbe Liste steht in den Kommentaren am Anfang des Skripts. Nichts wird ausgeführt.
+
+- Man wählt die Objekttypen, die Rechte auf Tabellen und Sichten, **CREATE** oder **DROP und CREATE**.
+- Der Schemaname (bei einem einzigen Schema) und der Tablespace oder die Dateigruppe werden beibehalten, entfernt oder ersetzt.
+- **Speichern…** schreibt eine einzige Datei oder, mit einer Datei pro Objekt, einen Ordner mit in Abhängigkeitsreihenfolge nummerierten Dateien und dem Hauptskript `00_main.sql`, das alle enthält. Die Daten werden beim Speichern gelesen.
+- Bei reiner Struktur lässt sich das Skript auch im Editor öffnen. Zweimaliges Erzeugen desselben Schemas ergibt identische Dateien.
+- Benutzer, Rollen, Jobs, Verbindungen zu anderen Datenbanken und Rechte auf Routinen sind nicht enthalten.
+
+Auf einem Objekt im Navigator schreibt **Erstellungsskript** **CREATE** oder **DROP und CREATE** in den Editor oder direkt in eine Datei. Die Datenbankdokumentation führt auch Packages, Trigger, Sequenzen und Synonyme auf.
+
 <a id="4-editor-sql"></a>
 
 ## 4. SQL-Editor

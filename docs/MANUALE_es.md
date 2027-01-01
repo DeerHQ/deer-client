@@ -909,6 +909,20 @@ SQLite y SQL Server no tienen comentarios; MySQL y MariaDB los tienen en
 las tablas pero no en las columnas sin reescribir su definición, y ahí no
 hay propuesta.
 
+<a id="generare-lo-script-di-uno-schema"></a>
+
+### Generar el script de un esquema
+
+**Herramientas → Generar script…**, o la misma entrada sobre un esquema o una base de datos del navegador, escribe el script de un esquema o de todos los esquemas: solo estructura, solo datos o ambos. La vista previa muestra el texto y un resumen de lo que no se puede leer, está reconstruido en parte o depende en círculo; la misma lista está en los comentarios al principio del script. No se ejecuta nada.
+
+- Se eligen los tipos de objeto, los permisos sobre tablas y vistas, **CREATE** o **DROP y CREATE**.
+- El nombre del esquema (con un solo esquema) y el tablespace o grupo de archivos se mantienen, se quitan o se sustituyen.
+- **Guardar…** escribe un solo archivo o, con un archivo por objeto, una carpeta con los archivos numerados por orden de dependencia y el script principal `00_main.sql`, que los contiene todos. Los datos se leen al guardar.
+- Con solo estructura el script también se abre en el editor. Dos generaciones del mismo esquema dan archivos idénticos.
+- Usuarios, roles, trabajos, enlaces a otras bases de datos y permisos sobre rutinas no se incluyen.
+
+Sobre un objeto del navegador, **Script de creación** escribe **CREATE** o **DROP y CREATE** en el editor o directamente en un archivo. La documentación de la base de datos incluye también paquetes, disparadores, secuencias y sinónimos.
+
 <a id="4-editor-sql"></a>
 
 ## 4. Editor SQL
