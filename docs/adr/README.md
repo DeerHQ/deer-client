@@ -42,3 +42,4 @@ I numeri non sono consecutivi: quelli mancanti non sono in uso.
 | [0037](0037-indice-locale-del-catalogo.md) | Copia locale del catalogo | Accettata |
 | [0038](0038-debug-delle-routine.md) | Debug delle routine | Accettata |
 | [0039](0039-segnalazione-nel-repository.md) | «Ci sto lavorando» come file nel repository | Accettata |
+| [0036](0036-progetti-di-database-e-pacchetti.md) | Progetti di database e pacchetti con strumenti installati | Accettata |

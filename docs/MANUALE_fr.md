@@ -940,6 +940,16 @@ pas.
 La barre du diagramme exporte aussi en « PDF… », vectoriel, en plus de PNG,
 SVG et GraphML.
 
+<a id="progetti-di-database-e-pacchetti"></a>
+
+### Projets de base de données et paquets
+
+**Outils › Projet de base de données…** ouvre un projet `.sqlproj` en arborescence de fichiers et d'objets ; Entrée ou un double clic ouvre le fichier dans l'éditeur. « Créer depuis la base… » écrit un nouveau projet à partir de la connexion en cours, un fichier par objet.
+
+« Vérifier les références » signale les objets nommés mais absents, les doublons et les fichiers manquants, avec saut à la ligne. « Construire » utilise le `dotnet` installé, après avoir montré la commande. « Comparer avec la base » liste les différences ; « Reporter dans le projet » n'écrit que les fichiers des objets choisis.
+
+L'onglet « Paquets » extrait, exporte, importe, compare et publie des paquets DACPAC et BACPAC avec le `sqlpackage` installé. Avant de publier on lit les risques, les modifications et le script ; perdre des données demande un choix explicite. Cela fonctionne avec l'authentification Windows intégrée ou Microsoft Entra interactive : avec un mot de passe l'opération ne démarre pas, faute de moyen sûr de le transmettre.
+
 <a id="cercare-oggetti-e-dati"></a>
 
 ### Rechercher des objets et des données

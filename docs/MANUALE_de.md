@@ -948,6 +948,16 @@ lässt ihn unberührt.
 Die Leiste des Diagramms exportiert auch nach „PDF…“, als Vektorgrafik,
 neben PNG, SVG und GraphML.
 
+<a id="progetti-di-database-e-pacchetti"></a>
+
+### Datenbankprojekte und Pakete
+
+**Werkzeuge › Datenbankprojekt…** öffnet ein `.sqlproj`-Projekt als Baum aus Dateien und Objekten; Eingabetaste oder Doppelklick öffnet die Datei im Editor. „Aus Datenbank erstellen…“ schreibt aus der aktuellen Verbindung ein neues Projekt, eine Datei pro Objekt.
+
+„Verweise prüfen“ meldet genannte, aber fehlende Objekte, Duplikate und fehlende Dateien, mit Sprung zur Zeile. „Erstellen“ nutzt das installierte `dotnet`, nachdem der Befehl gezeigt wurde. „Mit Datenbank vergleichen“ listet die Unterschiede; „Ins Projekt übernehmen“ schreibt nur die Dateien der gewählten Objekte.
+
+Der Reiter „Pakete“ extrahiert, exportiert, importiert, vergleicht und veröffentlicht DACPAC- und BACPAC-Pakete mit dem installierten `sqlpackage`. Vor dem Veröffentlichen liest man Risiken, Änderungen und Skript; Datenverlust braucht eine ausdrückliche Wahl. Es funktioniert mit integrierter Windows- oder interaktiver Microsoft-Entra-Anmeldung: mit einem Kennwort startet der Vorgang nicht, weil es sich nicht sicher übergeben lässt.
+
 <a id="cercare-oggetti-e-dati"></a>
 
 ### Objekte und Daten suchen

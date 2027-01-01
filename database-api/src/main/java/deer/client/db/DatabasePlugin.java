@@ -247,6 +247,11 @@ public interface DatabasePlugin extends ConnectionTraits {
         return Optional.empty();
     }
 
+    /** Gli strumenti per progetti di database e pacchetti; vuoto se il motore non ne ha. */
+    default Optional<ProjectPackages> projectPackages() {
+        return Optional.empty();
+    }
+
     /**
      * L'amministrazione del motore: utenti e ruoli, privilegi, manutenzione,
      * partizioni, oggetti del server, indici e query lente. Il predefinito

@@ -50,6 +50,7 @@ public final class HelpContext {
             entry("nosql.doc.createIndex", HelpTopic.NOSQL),
             entry("nosql.doc.export", HelpTopic.NOSQL),
             entry("nosql.kv.newKey", HelpTopic.NOSQL),
+            entry("proj.title", HelpTopic.DATABASE_PROJECTS),
             entry("model.title", HelpTopic.MODEL),
             entry("model.ddl.title", HelpTopic.MODEL),
             entry("model.ddl.runTitle", HelpTopic.MODEL),

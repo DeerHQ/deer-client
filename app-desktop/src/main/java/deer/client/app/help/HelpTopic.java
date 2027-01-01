@@ -36,6 +36,7 @@ public enum HelpTopic {
     SCHEMA_COMPARE("confronto-schemi", "Confrontare due schemi"),
     MODEL("modello", "Progettare un modello prima del database"),
     ROUTINE("eseguire-routine", "Eseguire procedure e funzioni"),
+    DATABASE_PROJECTS("progetti-database", "Progetti di database e pacchetti"),
     SEARCH("ricerca", "Cercare oggetti e dati"),
     NOTES("note", "Note sugli oggetti"),
     EDITOR("editor", "Aprire un editor"),
