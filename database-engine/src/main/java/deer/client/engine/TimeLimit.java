@@ -47,8 +47,15 @@ final class TimeLimit implements AutoCloseable {
 
     /** Vero se l'errore dice che è finito il tempo, non che il database ha rifiutato. */
     static boolean isExpired(Throwable error) {
-        return error instanceof deer.client.core.Explained e && e.explanation() != null
-                && e.explanation().code() instanceof EngineProblem p && EXPIRED.contains(p);
+        // La coda della sessione avvolge l'errore SQL: la spiegazione sta in una delle cause.
+        Throwable t = error;
+        for (int depth = 0; t != null && depth < 10; depth++, t = t.getCause()) {
+            if (t instanceof deer.client.core.Explained e && e.explanation() != null
+                    && e.explanation().code() instanceof EngineProblem p && EXPIRED.contains(p)) {
+                return true;
+            }
+        }
+        return false;
     }
 
     private static ScheduledThreadPoolExecutor clock() {

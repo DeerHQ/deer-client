@@ -29,6 +29,9 @@ class DurataMassimaTest {
     private static Object code(Supplier<?> work) {
         Throwable cause = assertThrows(CompletionException.class, work::get).getCause();
         assertTrue(DatabaseSession.isTimeLimit(cause), cause.toString());
+        while (!(cause instanceof Explained)) {
+            cause = cause.getCause();
+        }
         return ((Explained) cause).explanation().code();
     }
 
