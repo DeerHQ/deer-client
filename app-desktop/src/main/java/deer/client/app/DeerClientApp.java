@@ -109,10 +109,26 @@ public final class DeerClientApp extends Application {
             Notifications.notify(Notifications.Level.WARNING, I18n.t("prefs.title"),
                     I18n.t("prefs.recovery.blocked"));
         }
+        remindPlans();
         // Le cartelle delle finestre di scelta si controllano a finestra disegnata: l'avvio non le aspetta.
         Fx.afterFrame(() -> deer.client.app.shell.FileDialogs.refresh());
         // Solo se la build ha un feed, l'utente non l'ha spento e non è già stato fatto oggi.
         deer.client.app.tools.UpdateDialog.checkAtStartup(app);
+    }
+
+    /** Il promemoria dei piani fissati arrivati alla data del controllo, letto fuori dal thread JavaFX. */
+    private void remindPlans() {
+        var notes = new deer.client.app.admin.PlanNotes(app.platform().directories().data());
+        Fx.on(java.util.concurrent.CompletableFuture.supplyAsync(() -> notes.due(java.time.LocalDate.now())),
+                due -> {
+                    if (!due.isEmpty()) {
+                        String list = due.stream().map(n -> app.connections().byId(n.connectionId())
+                                .map(c -> c.name()).orElse(n.connectionId()) + ": " + n.queryId() + "/" + n.planId())
+                                .collect(java.util.stream.Collectors.joining(", "));
+                        Notifications.notify(Notifications.Level.WARNING, I18n.t("plans.title"),
+                                I18n.t("plans.reminder", due.size(), list));
+                    }
+                }, e -> LOG.warn("Note dei piani non lette: {}", e.getMessage()));
     }
 
     /** Il font predefinito, lo stile dei controlli e il primo suggerimento: li paga una volta il primo che li usa. */

@@ -65,6 +65,7 @@ public enum HelpTopic {
     BACKUP("backup", "Backup e ripristino"),
     SESSIONS("sessioni", "Sessioni, lock e dashboard"),
     DEADLOCKS("deadlock", "Deadlock già avvenuti"),
+    SERVER_PLANS("piani-server", "Piani del server"),
     LINEAGE("lineage", "Lineage delle colonne"),
     QUALITY("qualita", "Controlli di qualità dei dati"),
     ADVISOR("consigli", "Consigli per una query"),

@@ -45,7 +45,13 @@ enum SqlServerText implements Explanation.Code {
     DEADLOCK_OFFLINE("Senza connessione il nome non si può leggere."),
     DEADLOCK_NOT_FOUND("L'oggetto non esiste più, o i permessi non lasciano vederne il nome."),
     DEADLOCK_PERMISSION("Serve il permesso VIEW SERVER STATE (o VIEW SERVER PERFORMANCE STATE). Alcuni servizi "
-            + "gestiti non conservano la sessione di eventi da cui si legge.");
+            + "gestiti non conservano la sessione di eventi da cui si legge."),
+    PLANS_HELP("I piani vengono dal Query Store, che deve essere acceso: ALTER DATABASE CURRENT SET QUERY_STORE = "
+            + "ON. Per leggerlo serve VIEW DATABASE STATE, per fissare un piano ALTER sul database. Il motivo per cui "
+            + "un piano non si applica compare dopo che la query è girata di nuovo."),
+    PLANS_AUTO("Con la correzione automatica accesa il server, quando vede un piano peggiorato rispetto a uno "
+            + "precedente, fissa da sé quello precedente, misura l'effetto e toglie il vincolo se non migliora. "
+            + "Richiede il Query Store e un'edizione che la comprende (Enterprise, Developer o Azure).");
 
     private final String italian;
 

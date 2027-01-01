@@ -180,6 +180,7 @@ public final class HelpContext {
             entry("admin.perm.title", HelpTopic.SESSIONS),
             entry("admin.space.title", HelpTopic.SESSIONS),
             entry("admin.space.script", HelpTopic.SESSIONS),
+            entry("plans.note.title", HelpTopic.SERVER_PLANS),
             entry("admin.maintenance.title", HelpTopic.SESSIONS),
             entry("jobs.title", HelpTopic.SESSIONS),
             entry("jobs.form.title", HelpTopic.SESSIONS),
@@ -253,6 +254,7 @@ public final class HelpContext {
             entry(deer.client.app.features.QueryBuilderView.class, HelpTopic.QUERY_BUILDER),
             entry(deer.client.app.features.SchemaCompareView.class, HelpTopic.SCHEMA_COMPARE),
             entry(deer.client.app.features.SessionManagerView.class, HelpTopic.SESSIONS),
+            entry(deer.client.app.admin.ServerPlansPane.class, HelpTopic.SERVER_PLANS),
             entry(deer.client.app.features.QueryLogView.class, HelpTopic.HISTORY),
             entry(deer.client.app.ai.AiChatPanel.class, HelpTopic.AI_PANEL));
 

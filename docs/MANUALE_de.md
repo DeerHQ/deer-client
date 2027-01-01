@@ -2401,6 +2401,19 @@ Wählen Sie **Werkzeuge › Überwachung › Deadlocks…**, um zu sehen, wer we
 
 Grenze: Der Server behält nur die letzten Ereignisse, und zum Lesen ist die Berechtigung nötig, den Serverstatus zu sehen. Das Lesen ändert nichts.
 
+<a id="piani-del-server"></a>
+
+### Serverpläne
+
+Bei SQL Server zeigt der Reiter **Serverpläne** (Menü **Verwaltung** der Verbindung) die im Query Store gespeicherten Pläne, der eingeschaltet sein muss, mit Status, letzter Ausführung und Messwerten.
+
+- **Auf dem Server erzwingen** und **Bindung aufheben** zeigen die Anweisung und führen sie erst nach Bestätigung aus. **Prüfen** sagt, mit welchem Plan die Abfrage zuletzt lief.
+- Zu jedem erzwungenen Plan kann eine **Notiz** mit Grund, Messwerten und Prüfdatum geschrieben werden: An diesem Tag erinnert Deer Client beim Start daran. Die Notizen bleiben auf diesem Computer.
+- **Nur erzwungene Pläne** listet alle auf; die nicht anwendbaren stehen in Rot mit dem Grund, der erscheint, nachdem die Abfrage erneut gelaufen ist.
+- Die anderen Reiter wenden Hinweise auf eine Abfrage an, ohne ihren Text zu ändern (SQL Server 2022 oder Azure), verwalten Planhinweislisten und zeigen Empfehlungen mit dem vorgeschlagenen Skript. Die automatische Korrektur wird nur über ihre Schaltfläche eingeschaltet.
+
+Das Öffnen des Reiters ändert nichts; im Nur-Lese-Modus kann man nur nachsehen. Andere Systeme haben diesen Reiter noch nicht. Der Planvergleich im Editor, „Plan zum Vergleich behalten“, ändert nichts auf dem Server.
+
 <a id="controlli-di-qualità-dei-dati"></a>
 
 ### Prüfungen der Datenqualität

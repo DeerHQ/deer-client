@@ -2250,6 +2250,19 @@ Escolha **Ferramentas › Monitoramento › Deadlocks…** para saber quem travo
 
 Limite: o servidor guarda só os últimos eventos, e para lê-los é preciso a permissão de ver o estado do servidor. A leitura não altera nada.
 
+<a id="piani-del-server"></a>
+
+### Planos do servidor
+
+No SQL Server a aba **Planos do servidor** (menu **Administração** da conexão) mostra os planos guardados pelo Query Store, que precisa estar ligado, com estado, última execução e medidas.
+
+- **Forçar no servidor** e **Deixar de forçar** mostram a instrução e só a executam depois da confirmação. **Verificar** diz com qual plano a consulta rodou da última vez.
+- Para cada plano forçado você pode escrever uma **Nota** com motivo, medidas e data de revisão: nessa data o Deer Client lembra você ao iniciar. As notas ficam neste computador.
+- **Só planos forçados** lista todos; os que o servidor não consegue aplicar ficam em vermelho com o motivo, que aparece depois que a consulta roda de novo.
+- As outras abas aplicam dicas a uma consulta sem mudar o texto dela (SQL Server 2022 ou Azure), gerenciam as guias de plano e mostram as recomendações com o script proposto. A correção automática só é ligada pelo botão dela.
+
+Abrir a aba não modifica nada; em somente leitura só é possível consultar. Os outros motores ainda não têm esta aba. A comparação de planos no editor, «Guardar o plano para comparar», não muda nada no servidor.
+
 <a id="controlli-di-qualità-dei-dati"></a>
 
 ### Verificações de qualidade dos dados

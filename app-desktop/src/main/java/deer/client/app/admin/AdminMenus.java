@@ -74,6 +74,10 @@ public final class AdminMenus {
             menu.getItems().add(item(I18n.t("admin.menu.queryHistory"),
                     () -> ServerQueryHistoryWindow.show(app, p, editor)));
         }
+        if (admin.planStore().isPresent()) {
+            menu.getItems().add(item(I18n.t("plans.menu"),
+                    () -> AdminWindow.show(app, p, AdminWindow.Section.PLANS, editor, changed)));
+        }
         return Optional.of(menu);
     }
 

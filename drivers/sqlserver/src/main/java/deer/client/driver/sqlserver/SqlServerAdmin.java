@@ -24,6 +24,7 @@ import deer.client.db.admin.Permission;
 import deer.client.db.admin.PermissionAction;
 import deer.client.db.admin.PermissionLevel;
 import deer.client.db.admin.PermissionList;
+import deer.client.db.admin.PlanStore;
 import deer.client.db.admin.Securable;
 import deer.client.db.admin.ServerView;
 import deer.client.db.admin.RoleFeatures;
@@ -810,6 +811,11 @@ final class SqlServerAdmin implements AdminDialect {
     @Override
     public Optional<deer.client.db.admin.ServerQueryHistory> serverQueryHistory() {
         return Optional.of(new SqlServerQueryHistory());
+    }
+
+    @Override
+    public Optional<PlanStore> planStore() {
+        return Optional.of(new SqlServerPlanStore());
     }
 
     @Override

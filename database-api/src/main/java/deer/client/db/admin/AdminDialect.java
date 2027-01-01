@@ -361,6 +361,11 @@ public interface AdminDialect {
         return Optional.empty();
     }
 
+    /** I piani conservati dal server, se il motore li sa fissare. */
+    default Optional<PlanStore> planStore() {
+        return Optional.empty();
+    }
+
     /** Le query più costose, vuoto se il motore non ne tiene le statistiche. */
     default Optional<SlowQueries> slowQueries() {
         return Optional.empty();
