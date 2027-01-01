@@ -164,6 +164,119 @@ public final class GitRepo {
         return git("push");
     }
 
+    /** Un repository nuovo nella cartella. */
+    public static Output init(Path folder) throws IOException {
+        return run(folder, "init");
+    }
+
+    /**
+     * Clona {@code url} in una cartella nuova dentro {@code parent}. Un indirizzo con la password dentro è
+     * rifiutato: finirebbe negli argomenti del processo e nella configurazione del repository.
+     */
+    public static Output clone(String url, Path parent, String name) throws IOException {
+        if (hasPassword(url)) {
+            throw new IOException(I18n.t("git.urlPassword"));
+        }
+        return run(parent, "clone", "--", url.strip(), name);
+    }
+
+    /** Vero per un indirizzo {@code http(s)} con utente e password, o con un token al posto dell'utente. */
+    static boolean hasPassword(String url) {
+        String u = url == null ? "" : url.strip();
+        int scheme = u.indexOf("://");
+        if (scheme < 0) {
+            return false;
+        }
+        int slash = u.indexOf('/', scheme + 3);
+        String authority = u.substring(scheme + 3, slash < 0 ? u.length() : slash);
+        int at = authority.lastIndexOf('@');
+        if (at < 0) {
+            return u.matches("(?i).*[?&](token|password|access_token)=.*");
+        }
+        return u.toLowerCase(java.util.Locale.ROOT).startsWith("http") || authority.substring(0, at).contains(":");
+    }
+
+    private static Output run(Path folder, String... args) throws IOException {
+        Path git = Executables.find("git").orElseThrow(() -> new IOException(I18n.t("git.notRepo")));
+        List<String> command = new ArrayList<>();
+        command.add(git.toString());
+        command.addAll(List.of(args));
+        return output(ProcessRunner.run(command, folder, env(), null, TIMEOUT));
+    }
+
+    /** I rami locali. */
+    public List<String> branches() throws IOException {
+        return git("for-each-ref", "--format=%(refname:short)", "refs/heads").text().lines()
+                .filter(l -> !l.isBlank()).toList();
+    }
+
+    /** Passa a un ramo; con {@code create} lo crea dal punto in cui si è. Git rifiuta se perderebbe modifiche. */
+    public Output switchTo(String branch, boolean create) throws IOException {
+        if (branch == null || branch.isBlank() || branch.startsWith("-")) {
+            throw new IOException(I18n.t("git.badBranch"));
+        }
+        return create ? git("switch", "-c", branch.strip()) : git("switch", branch.strip());
+    }
+
+    /** Una voce della storia di un file. */
+    public record Revision(String hash, String date, String author, String subject) {
+        @Override
+        public String toString() {
+            return hash.substring(0, Math.min(8, hash.length())) + "  " + date + "  " + author + "  " + subject;
+        }
+    }
+
+    /** La storia di un file, dalla revisione più recente. */
+    public List<Revision> log(Path file) throws IOException {
+        Output o = git("log", "--format=%H%x09%ad%x09%an%x09%s", "--date=short", "-n", "200", "--", relative(file));
+        if (!o.ok()) {
+            throw new IOException(o.text());
+        }
+        return o.text().lines().map(l -> l.split("\t", 4)).filter(f -> f.length == 4)
+                .map(f -> new Revision(f[0], f[1], f[2], f[3])).toList();
+    }
+
+    /** Il contenuto del file in una revisione. */
+    public String show(String revision, Path file) throws IOException {
+        ProcessRunner.Result r = ProcessRunner.run(List.of(git.toString(), "show", revision + ":" + relative(file)),
+                root, env(), null, TIMEOUT);
+        if (!r.ok()) {
+            throw new IOException(r.stderr().strip());
+        }
+        return r.stdout();
+    }
+
+    /** Le differenze come le dà Git: da {@code from} al file di lavoro, o fra le due revisioni. */
+    public String diff(String from, String to, Path file) throws IOException {
+        List<String> args = new ArrayList<>(List.of("diff", "--no-color", from));
+        if (to != null) {
+            args.add(to);
+        }
+        args.addAll(List.of("--", relative(file)));
+        Output o = git(args.toArray(String[]::new));
+        if (!o.ok()) {
+            throw new IOException(o.text());
+        }
+        return o.text();
+    }
+
+    /** Mette un file nell'index, senza commit. */
+    public Output add(Path file) throws IOException {
+        return git("add", "--", relative(file));
+    }
+
+    /** Il nome con cui git firma, vuoto se non è configurato. */
+    public String userName() throws IOException {
+        Output o = git("config", "user.name");
+        return o.ok() ? o.text().strip() : "";
+    }
+
+    private String relative(Path file) throws IOException {
+        Path real = java.nio.file.Files.exists(file) ? file.toRealPath()
+                : file.getParent().toRealPath().resolve(file.getFileName());
+        return root.relativize(real).toString().replace('\\', '/');
+    }
+
     private Output git(String... args) throws IOException {
         List<String> command = new ArrayList<>();
         command.add(git.toString());

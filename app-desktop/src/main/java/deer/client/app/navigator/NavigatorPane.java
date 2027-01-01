@@ -1520,6 +1520,10 @@ public final class NavigatorPane extends BorderPane {
                 menu.getItems().add(item(I18n.t("nav.newTable"), () -> actions.newTable(p, n.catalog(), schema)));
             }
             menu.getItems().add(item(I18n.t("nav.compareSchemas"), () -> actions.compareSchemas(p, schema)));
+            if (schemaLike) {
+                menu.getItems().add(item(I18n.t("repo.link"), () -> deer.client.app.repo.SchemaRepoWindow.show(app, p,
+                        n.catalog(), schema, sql -> actions.openEditor(p, sql, false))));
+            }
             menu.getItems().addAll(deer.client.app.transfer.DataMenu.schemaItems(app, p, n.catalog(), schema,
                     changed(p, item, List.of())));
         }

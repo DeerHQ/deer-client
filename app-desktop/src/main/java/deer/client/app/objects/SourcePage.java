@@ -47,6 +47,7 @@ final class SourcePage extends BorderPane {
     private final Runnable saved;
     private final CodeArea code = A11y.name(deer.client.app.QuietCaret.install(new PlainCodeArea()), I18n.t("access.sourceCode"));
     private final Label state = new Label();
+    private final deer.client.app.repo.WorkingBanner banner;
     private final Button save = Icons.with(new Button(I18n.t("objects.saveSource")), Icon.SAVE);
     private final Button reload = Icons.with(new Button(I18n.t("nav.refresh")), Icon.REFRESH);
     private String loaded = "";
@@ -98,7 +99,8 @@ final class SourcePage extends BorderPane {
         if (profile.readOnly()) {
             bar.getItems().remove(save);
         }
-        setTop(bar);
+        banner = new deer.client.app.repo.WorkingBanner(app, profile, node);
+        setTop(new javafx.scene.layout.VBox(bar, banner));
         setCenter(new VirtualizedScrollPane<>(code));
     }
 
@@ -118,6 +120,7 @@ final class SourcePage extends BorderPane {
     /** Legge la definizione dal database. */
     void load() {
         loading = true;
+        banner.refresh();
         code.replaceText("-- " + I18n.t("nav.loading"));
         Fx.on(readDefinition(), read -> {
             definition = read;
@@ -209,6 +212,7 @@ final class SourcePage extends BorderPane {
         SqlActionDialog.show(app, profile, request, openSql, () -> {
             load();
             saved.run();
+            banner.saved();
         });
     }
 }

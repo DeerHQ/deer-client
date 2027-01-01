@@ -1318,6 +1318,34 @@ Grund, und das automatische Speichern versucht es weiter. Der Tab liest die Date
 selbst neu: Um beide Texte zu behalten, verwenden Sie „Speichern unter…“ mit
 einer anderen Datei.
 
+<a id="git-oggetti-e-file"></a>
+
+### Git, Objekte und Dateien
+
+Das Menü **Git** im Bereich «Skripte» klont oder erstellt ein Repository, legt
+Branches an und wechselt sie, zeigt den Verlauf der gewählten Datei
+(Unterschiede zum letzten Commit oder zwischen zwei Revisionen,
+Wiederherstellen einer Version) und führt zwei Dateien zusammen, mit oder ohne
+gemeinsame Ausgangsversion. Zugangsdaten bleiben bei git: Eine Adresse mit
+Passwort wird abgelehnt. Vor dem Branchwechsel wird vor nicht gespeicherten
+Editoren gewarnt.
+
+Um ein Schema mit einem Ordner zu verbinden, Rechtsklick auf das Schema, «Mit
+einem Repository-Ordner verbinden…». Jede Sicht, Prozedur, Funktion, jeder
+Trigger und jedes Package hat eine Datei; das Fenster zeigt, ob gleich, in der
+Datenbank, in der Datei oder in beiden geändert, und überträgt die Änderung in
+eine Richtung, nachdem die Unterschiede gezeigt wurden. Zur Datenbank läuft
+das SQL nur mit «Ausführen». Nach dem Speichern von der Quelltextseite wird
+angeboten, die Datei zu aktualisieren und den Commit vorzubereiten.
+
+Auf der Quelltextseite eines verbundenen Schemas schreibt «Ich arbeite daran»
+eine Markierung mit Ablauf, «Freigeben» entfernt sie. Sie warnt und sperrt
+nicht; andere sehen sie nach Commit und Push.
+
+In der Projektdatei `deer-client.project.json` enthalten `disabledRules`,
+`format` und `snippets` Regeln, Formatierung und Snippets: Beim Öffnen des
+Projekts wird gefragt, ob sie übernommen werden.
+
 <a id="notebook-sql"></a>
 
 ### SQL-Notebooks

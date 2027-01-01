@@ -1308,6 +1308,33 @@ donne la raison et l'enregistrement automatique réessaie de lui-même.
 L'onglet ne relit pas le fichier tout seul : pour garder les deux textes,
 utilisez « Enregistrer sous… » avec un autre fichier.
 
+<a id="git-oggetti-e-file"></a>
+
+### Git, objets et fichiers
+
+Le menu **Git** du panneau « Scripts » clone ou crée un dépôt, crée et change
+de branche, montre l'historique du fichier choisi (différences avec le dernier
+commit ou entre deux révisions, retour à une version) et fusionne deux
+fichiers, avec ou sans version de départ commune. Les identifiants restent
+chez git : une adresse contenant un mot de passe est refusée. Avant de changer
+de branche, il signale les éditeurs non enregistrés.
+
+Pour lier un schéma à un dossier, clic droit sur le schéma, « Lier à un
+dossier du dépôt… ». Chaque vue, procédure, fonction, trigger ou package a son
+fichier ; la fenêtre indique s'il est identique, modifié dans la base, dans le
+fichier ou des deux côtés, et porte la modification dans un sens ou dans
+l'autre après avoir montré les différences. Vers la base, le SQL ne part
+qu'avec « Exécuter ». Après un enregistrement depuis la page Source, elle
+propose de mettre à jour le fichier et de préparer le commit.
+
+Sur la page Source d'un schéma lié, « J'y travaille » écrit un signalement
+avec échéance, « Libérer » le retire. Il avertit sans bloquer ; les collègues
+le voient après commit et envoi.
+
+Dans le fichier de projet `deer-client.project.json`, les entrées
+`disabledRules`, `format` et `snippets` portent règles, formatage et extraits
+: à l'ouverture du projet, on demande s'il faut les adopter.
+
 <a id="notebook-sql"></a>
 
 ### Notebook SQL

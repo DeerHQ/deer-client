@@ -1224,6 +1224,33 @@ e o salvamento automático continua tentando. A
 aba não relê o arquivo sozinha: para manter os dois textos, use «Salvar como…»
 com outro arquivo.
 
+<a id="git-oggetti-e-file"></a>
+
+### Git, objetos e arquivos
+
+O menu **Git** do painel «Scripts» clona ou cria um repositório, cria e troca
+de branch, mostra o histórico do arquivo escolhido (diferenças do último
+commit ou entre duas revisões, volta a uma versão) e mescla dois arquivos, com
+ou sem uma versão inicial comum. As credenciais ficam com o git: um endereço
+com senha é recusado. Antes de trocar de branch, avisa sobre editores não
+salvos.
+
+Para vincular um esquema a uma pasta, clique com o botão direito no esquema,
+«Vincular a uma pasta do repositório…». Cada visão, procedimento, função,
+trigger ou package tem seu arquivo; a janela diz se está igual, alterado no
+banco, no arquivo ou nos dois, e leva a alteração em um sentido ou no outro
+depois de mostrar as diferenças. Para o banco, o SQL só é executado com
+«Executar». Depois de salvar pela página de código-fonte, propõe atualizar o
+arquivo e preparar o commit.
+
+Na página de código-fonte de um esquema vinculado, «Estou trabalhando nisso»
+grava um aviso com validade, «Liberar» o remove. Ele avisa e não bloqueia; os
+colegas o veem após commit e envio.
+
+No arquivo de projeto `deer-client.project.json`, as entradas `disabledRules`,
+`format` e `snippets` trazem regras, formatação e trechos: ao abrir o projeto,
+pergunta-se se devem ser adotados.
+
 <a id="notebook-sql"></a>
 
 ### Notebook SQL

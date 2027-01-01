@@ -1120,6 +1120,31 @@ scrivere, un avviso solo ne dice il motivo e il salvataggio automatico riprova
 da sé. La scheda non rilegge il file da sola: per tenere tutti e
 due i testi usa «Salva con nome…» con un altro file.
 
+### Git, oggetti e file
+
+Il menu **Git** del pannello «Script» clona o crea un repository, crea e
+cambia ramo, mostra la storia del file scelto (differenze con l'ultimo commit
+o fra due revisioni, ritorno a una versione) e unisce due file, con o senza
+una versione di partenza. Le credenziali restano a git: un indirizzo con la
+password dentro è rifiutato. Prima di cambiare ramo avvisa se ci sono editor
+non salvati.
+
+Per legare uno schema a una cartella, tasto destro sullo schema, «Collega a
+una cartella del repository…». Ogni vista, procedura, funzione, trigger o
+package ha il suo file; la finestra dice se è uguale, cambiato nel database,
+nel file o in entrambi, e porta la modifica in una direzione o nell'altra dopo
+aver mostrato le differenze. Verso il database l'SQL parte solo con «Esegui».
+Dopo un salvataggio dalla pagina Sorgente propone di aggiornare il file e di
+preparare il commit.
+
+Nella pagina Sorgente di uno schema collegato, «Ci sto lavorando» scrive una
+segnalazione con scadenza, «Libera» la toglie. Avvisa e non blocca; i colleghi
+la vedono dopo commit e invio.
+
+Nel file di progetto `deer-client.project.json` le voci `disabledRules`,
+`format` e `snippets` portano regole, formattazione e frammenti: aprendo il
+progetto si chiede se adottarli.
+
 ### Notebook SQL
 
 Un notebook mette in un file solo query, testo e grafici: utile per un
