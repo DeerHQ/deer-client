@@ -897,6 +897,11 @@ public final class SqlServerPlugin implements DatabasePlugin {
         return Optional.of("SELECT SUM(CAST(size AS BIGINT)) * 8192 FROM sys.database_files");
     }
 
+    @Override
+    public deer.client.db.monitor.ServerMonitor monitor() {
+        return new SqlServerMonitor();
+    }
+
     /**
      * Richieste in corso degli utenti, senza i processi interni del motore, e i contatori cumulativi di
      * transazioni e pagine lette.

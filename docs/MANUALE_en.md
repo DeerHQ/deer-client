@@ -2144,6 +2144,16 @@ Every statement is shown first and runs only after you confirm; nothing is resto
 - **Dashboard**: **Tools › Monitoring › Server dashboard…** shows «Active
   sessions», «Transactions per second» and «Reads per second» over
   time.
+- **Server health**: **Tools › Monitoring › Server health…** gathers a
+  connection overview, indicators with thresholds, waits, checks,
+  parameters and reports, a comparison between two servers and the error
+  log. Periodic readings are off until you turn them on; alerts only arrive
+  while the window is open. A check that cannot be done is shown as “not
+  run”, with the permission needed. Each check reports one problem per row
+  found: free space below 10 % (connections above 80 % of the maximum where
+  space cannot be read), safeguards turned off, administrators and weak
+  passwords, invalid objects, missing backup or older than 7 days, sessions
+  blocked for over a minute.
 
 Limit: not every database offers sessions, locks or statistics. In that case
 the client says so.

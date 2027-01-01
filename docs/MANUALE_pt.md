@@ -2183,6 +2183,17 @@ Cada instrução é mostrada antes e só é executada após a confirmação; em 
 - **Painel**: **Ferramentas › Monitoramento › Painel do servidor…** mostra
   ao longo do tempo «Sessões ativas», «Transações por segundo» e «Leituras
   por segundo».
+- **Saúde do servidor**: **Ferramentas › Monitoramento › Saúde do
+  servidor…** reúne a visão das conexões, indicadores com limites, esperas,
+  verificações, parâmetros e relatórios, a comparação entre dois servidores
+  e o registro de erros. As leituras periódicas ficam desligadas até você
+  ligá-las; os alertas só chegam com a janela aberta. Uma verificação
+  impossível aparece como “não executada”, com a permissão necessária. Cada
+  verificação aponta um problema por linha encontrada: espaço livre abaixo
+  de 10 % (conexões acima de 80 % do máximo onde o espaço não é lido),
+  proteções desligadas, administradores e senhas fracas, objetos inválidos,
+  backup ausente ou com mais de 7 dias, sessões bloqueadas há mais de um
+  minuto.
 
 Limite: nem todos os bancos de dados oferecem sessões, bloqueios ou
 estatísticas. Nesse caso o client avisa.

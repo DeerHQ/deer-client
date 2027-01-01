@@ -1361,6 +1361,11 @@ public class PostgresPlugin implements DatabasePlugin {
                 + "WHERE l.pid IS DISTINCT FROM pg_backend_pid() ORDER BY l.granted, l.pid");
     }
 
+    @Override
+    public deer.client.db.monitor.ServerMonitor monitor() {
+        return new PostgresMonitor();
+    }
+
     /** Sessioni attive, transazioni e blocchi letti (cache e disco) da {@code pg_stat_database}. */
     @Override
     public Optional<String> statsQuery() {

@@ -1087,6 +1087,11 @@ public final class OraclePlugin implements DatabasePlugin {
                 + "WHERE s.username IS NOT NULL ORDER BY l.block DESC, oggetto, l.sid");
     }
 
+    @Override
+    public deer.client.db.monitor.ServerMonitor monitor() {
+        return new OracleMonitor();
+    }
+
     /** Sessioni utente attive, commit e rollback, letture fisiche da {@code v$sysstat}. */
     @Override
     public Optional<String> statsQuery() {

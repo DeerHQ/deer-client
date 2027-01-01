@@ -175,6 +175,7 @@ public final class HelpContext {
             entry("blocking.chain.title", HelpTopic.SESSIONS),
             entry("deadlock.title", HelpTopic.DEADLOCKS),
             entry("tools.dashboard.title", HelpTopic.SESSIONS),
+            entry("health.title", HelpTopic.SESSIONS),
             entry("admin.window.title", HelpTopic.SESSIONS),
             entry("admin.perm.title", HelpTopic.SESSIONS),
             entry("admin.space.title", HelpTopic.SESSIONS),
