@@ -652,6 +652,16 @@ Altre azioni sugli oggetti, sempre con il comando mostrato prima:
 - **SQL Server**: tipi, trigger di database, funzioni e schemi di partizione, server collegati (crea, associa un accesso, prova, elimina); assembly, chiavi e certificati in sola lettura.
 - La password di un database link o di un server collegato si scrive nel modulo e nell'anteprima non compare.
 
+### Vincoli e trigger
+
+Su Oracle, SQL Server e PostgreSQL la scheda di una tabella ha la pagina «Vincoli»: elenca chiavi, CHECK, chiavi esterne e trigger, e dice se ognuno è attivo e verificato sulle righe già presenti.
+
+- Aggiungi un CHECK o un UNIQUE, elimina un vincolo, abilita e disabilita vincoli e trigger, uno alla volta o tutti.
+- Prima di aggiungere, abilitare o verificare un vincolo il programma cerca le righe che lo violano e le elenca sopra il comando.
+- PostgreSQL non disabilita i vincoli; SQL Server disabilita solo CHECK e chiavi esterne.
+
+Ogni comando si vede prima e parte solo con «Esegui»; la sola lettura e gli ambienti protetti valgono come altrove.
+
 ### Il diagramma ER
 
 ![Un diagramma ER](assets/er-light.png)

@@ -317,6 +317,11 @@ final class OracleAdmin implements AdminDialect {
 
     /** {@code HIGH_VALUE} è un {@code LONG}, che non si concatena: si mostrano posizione e righe. */
     @Override
+    public Optional<deer.client.db.admin.ConstraintSupport> constraints() {
+        return Optional.of(new OracleConstraints(plugin));
+    }
+
+    @Override
     public Optional<PartitionSupport> partitions() {
         return Optional.of(new PartitionSupport(
                 "SELECT 1 FROM all_part_tables WHERE owner = ? AND table_name = ?",

@@ -702,6 +702,18 @@ More actions on objects, always with the command shown first:
 - **SQL Server**: types, database triggers, partition functions and schemes, linked servers (create, map a login, test, drop); assemblies, keys and certificates are read-only.
 - The password of a database link or linked server is typed in the form and does not appear in the preview.
 
+<a id="vincoli-e-trigger"></a>
+
+### Constraints and triggers
+
+On Oracle, SQL Server and PostgreSQL a table tab has the “Constraints” page: it lists keys, CHECKs, foreign keys and triggers, and says whether each one is enabled and validated against existing rows.
+
+- Add a CHECK or a UNIQUE, drop a constraint, enable and disable constraints and triggers, one at a time or all of them.
+- Before adding, enabling or validating a constraint the program looks for the rows that violate it and lists them above the statement.
+- PostgreSQL does not disable constraints; SQL Server disables only CHECKs and foreign keys.
+
+Every statement is shown first and runs only with “Run”; read-only mode and protected environments apply as elsewhere.
+
 <a id="il-diagramma-er"></a>
 
 ### The ER diagram

@@ -770,6 +770,18 @@ Weitere Aktionen für Objekte, immer mit vorher angezeigtem Befehl:
 - **SQL Server**: Typen, Datenbanktrigger, Partitionsfunktionen und -schemas, Verbindungsserver (anlegen, Anmeldung zuordnen, testen, löschen); Assemblys, Schlüssel und Zertifikate nur lesend.
 - Das Kennwort eines Datenbank-Links oder Verbindungsservers wird im Formular eingegeben und erscheint nicht in der Vorschau.
 
+<a id="vincoli-e-trigger"></a>
+
+### Constraints und Trigger
+
+Bei Oracle, SQL Server und PostgreSQL hat die Registerkarte einer Tabelle die Seite „Constraints“: Sie listet Schlüssel, CHECKs, Fremdschlüssel und Trigger auf und zeigt, ob jeder aktiv und für vorhandene Zeilen geprüft ist.
+
+- Ein CHECK oder UNIQUE hinzufügen, einen Constraint löschen, Constraints und Trigger einzeln oder alle aktivieren und deaktivieren.
+- Vor dem Hinzufügen, Aktivieren oder Prüfen sucht das Programm die verletzenden Zeilen und listet sie über der Anweisung auf.
+- PostgreSQL deaktiviert keine Constraints; SQL Server deaktiviert nur CHECKs und Fremdschlüssel.
+
+Jede Anweisung wird zuerst angezeigt und läuft nur mit „Ausführen“; Nur-Lesen und geschützte Umgebungen gelten wie sonst.
+
 <a id="il-diagramma-er"></a>
 
 ### Das ER-Diagramm

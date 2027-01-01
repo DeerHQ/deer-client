@@ -159,6 +159,40 @@ public final class MetadataService implements AutoCloseable {
         return in(table.catalog(), () -> plugin.indexes(connection(), table));
     }
 
+    /** Vincoli e trigger di una tabella con il loro stato. */
+    public CompletableFuture<deer.client.db.admin.ConstraintSupport.State> constraints(
+            deer.client.db.admin.ConstraintSupport support, MetaNode table) {
+        return submit(() -> support.read(connection(), table));
+    }
+
+    /**
+     * Le prime righe di ogni query di sola lettura, scritte come {@code colonna=valore}: le righe che violano un
+     * vincolo.
+     */
+    public CompletableFuture<List<List<String>>> sampleRows(List<String> queries, int limit) {
+        return submit(() -> {
+            List<List<String>> results = new java.util.ArrayList<>();
+            for (String query : queries) {
+                List<String> rows = new java.util.ArrayList<>();
+                try (var st = connection().createStatement()) {
+                    st.setMaxRows(limit);
+                    try (var rs = st.executeQuery(query)) {
+                        var meta = rs.getMetaData();
+                        while (rs.next()) {
+                            var row = new java.util.StringJoiner(", ");
+                            for (int i = 1; i <= meta.getColumnCount(); i++) {
+                                row.add(meta.getColumnLabel(i) + "=" + rs.getString(i));
+                            }
+                            rows.add(row.toString());
+                        }
+                    }
+                }
+                results.add(rows);
+            }
+            return results;
+        });
+    }
+
     /**
      * Come {@link #tableInfo}, per chi della tabella o vista sa solo il nome: il
      * tipo del nodo dato non conta, e quello del risultato è del catalogo.

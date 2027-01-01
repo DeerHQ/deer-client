@@ -334,6 +334,11 @@ final class PostgresAdmin implements AdminDialect {
     // ------------------------------------------------------------------ partizioni
 
     @Override
+    public Optional<deer.client.db.admin.ConstraintSupport> constraints() {
+        return Optional.of(new PostgresConstraints(plugin));
+    }
+
+    @Override
     public Optional<PartitionSupport> partitions() {
         return Optional.of(new PartitionSupport(
                 "SELECT 1 FROM pg_partitioned_table pt JOIN pg_class c ON c.oid = pt.partrelid "

@@ -738,6 +738,18 @@ Más acciones sobre los objetos, siempre con la orden mostrada antes:
 - **SQL Server**: tipos, disparadores de base de datos, funciones y esquemas de partición, servidores vinculados (crear, asociar un inicio de sesión, probar, eliminar); ensamblados, claves y certificados en solo lectura.
 - La contraseña de un enlace de base de datos o de un servidor vinculado se escribe en el formulario y no aparece en la vista previa.
 
+<a id="vincoli-e-trigger"></a>
+
+### Restricciones y triggers
+
+En Oracle, SQL Server y PostgreSQL la pestaña de una tabla tiene la página «Restricciones»: lista claves, CHECK, claves ajenas y triggers, e indica si cada uno está activo y verificado en las filas existentes.
+
+- Añade un CHECK o un UNIQUE, elimina una restricción, activa y desactiva restricciones y triggers, de uno en uno o todos.
+- Antes de añadir, activar o verificar una restricción el programa busca las filas que la incumplen y las lista sobre la instrucción.
+- PostgreSQL no desactiva restricciones; SQL Server solo desactiva CHECK y claves ajenas.
+
+Cada instrucción se muestra antes y solo se ejecuta con «Ejecutar»; la solo lectura y los entornos protegidos valen como en el resto.
+
 <a id="il-diagramma-er"></a>
 
 ### El diagrama ER

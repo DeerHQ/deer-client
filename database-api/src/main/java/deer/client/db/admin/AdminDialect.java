@@ -132,6 +132,13 @@ public interface AdminDialect {
         throw new IllegalArgumentException("Operazione di manutenzione sconosciuta: " + task.id());
     }
 
+    // ------------------------------------------------------------------ vincoli e trigger
+
+    /** Vincoli e trigger con il loro stato, vuoto se il motore non li gestisce da qui. */
+    default Optional<ConstraintSupport> constraints() {
+        return Optional.empty();
+    }
+
     // ------------------------------------------------------------------ partizioni
 
     /** Come si leggono le partizioni, vuoto se il motore non le mostra. */

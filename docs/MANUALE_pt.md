@@ -713,6 +713,18 @@ Outras ações sobre os objetos, sempre com o comando mostrado antes:
 - **SQL Server**: tipos, gatilhos de banco de dados, funções e esquemas de partição, servidores vinculados (criar, associar um logon, testar, apagar); assemblies, chaves e certificados só para leitura.
 - A senha de um database link ou de um servidor vinculado é digitada no formulário e não aparece na prévia.
 
+<a id="vincoli-e-trigger"></a>
+
+### Restrições e triggers
+
+No Oracle, SQL Server e PostgreSQL a aba de uma tabela tem a página “Restrições”: lista chaves, CHECKs, chaves estrangeiras e triggers, e diz se cada um está ativo e verificado nas linhas existentes.
+
+- Adicione um CHECK ou um UNIQUE, exclua uma restrição, ative e desative restrições e triggers, um de cada vez ou todos.
+- Antes de adicionar, ativar ou verificar uma restrição o programa procura as linhas que a violam e as lista acima do comando.
+- O PostgreSQL não desativa restrições; o SQL Server desativa só CHECKs e chaves estrangeiras.
+
+Cada comando é mostrado antes e só é executado com “Executar”; somente leitura e ambientes protegidos valem como no resto.
+
 <a id="il-diagramma-er"></a>
 
 ### O diagrama ER
