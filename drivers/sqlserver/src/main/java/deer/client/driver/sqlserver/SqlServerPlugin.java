@@ -1,6 +1,7 @@
 package deer.client.driver.sqlserver;
 
 import deer.client.db.ScriptDialect;
+import deer.client.db.SyntaxProblem;
 import deer.client.db.ControlCharacters;
 import deer.client.db.DbText;
 import deer.client.db.SqlFunctionText;
@@ -1214,5 +1215,20 @@ public final class SqlServerPlugin implements DatabasePlugin {
                 return rows.next() ? String.valueOf(rows.getString(1)) : "";
             }
         }
+    }
+
+    @Override
+    public boolean checksSyntax() {
+        return true;
+    }
+
+    @Override
+    public Optional<String> syntaxCheckBlocker(String script) {
+        return SqlServerSyntaxCheck.blocker(script);
+    }
+
+    @Override
+    public List<SyntaxProblem> checkSyntax(Connection connection, String script) throws SQLException {
+        return SqlServerSyntaxCheck.run(connection, script);
     }
 }

@@ -1135,6 +1135,16 @@ Quando un'istruzione fallisce:
 - il margine segna la riga;
 - la scheda «Output» mostra il messaggio del database, dopo ✗.
 
+### Controllo del T-SQL
+
+Con una connessione SQL Server l'editor segnala mentre scrivi gli errori certi e dice che cosa si aspettava. Riconosce i lotti separati da `GO`, i blocchi, le variabili e le tabelle temporanee dello script. Non è una grammatica completa: ciò che non segnala può comunque essere rifiutato dal server.
+
+- Una variabile non dichiarata, o usata dopo un `GO`, è sottolineata dov'è.
+- Un'istruzione di forma sconosciuta ha solo la nota «forma non riconosciuta».
+- **Esecuzione › Controlla sul server** manda lo script su una connessione a parte con `SET PARSEONLY ON`: non esegue nulla, e gli errori tornano sulle righe.
+- Il server controlla la sola sintassi, non i nomi degli oggetti.
+- Uno script che contiene `PARSEONLY`, `NOEXEC` o `FMTONLY` non viene inviato.
+
 ### Simulazione
 
 Con la Simulazione accesa, ciò che esegui nell'editor non arriva al database: le risposte le dà un mondo simulato, con righe finte ma coerenti che un modello AI su questo computer inventa dal solo schema delle tabelle. Serve a provare query su un database di produzione senza vedere i dati, per demo e formazione, per scrivere query prima che ci siano i dati e per condividere schermate.

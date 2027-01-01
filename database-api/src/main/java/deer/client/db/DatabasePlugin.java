@@ -1251,6 +1251,30 @@ public interface DatabasePlugin extends ConnectionTraits {
         return List.of();
     }
 
+    /** Vero se il server sa controllare la sintassi di uno script senza eseguirlo. */
+    default boolean checksSyntax() {
+        return false;
+    }
+
+    /**
+     * La parola dello script che spegnerebbe il controllo senza esecuzione: con
+     * una di queste lo script non si invia.
+     */
+    default Optional<String> syntaxCheckBlocker(String script) {
+        return Optional.empty();
+    }
+
+    /**
+     * Gli errori di sintassi dello script, senza eseguire nulla. La connessione
+     * resta con il controllo acceso: chi chiama la chiude, comunque vada.
+     *
+     * @param connection una connessione a parte, mai quella dell'editor
+     * @param script lo script intero
+     */
+    default List<SyntaxProblem> checkSyntax(Connection connection, String script) throws SQLException {
+        throw new java.sql.SQLFeatureNotSupportedException();
+    }
+
     /**
      * Vero se {@link java.sql.PreparedStatement#getMetaData()} dice le colonne
      * di una query senza eseguirla. Il predefinito è falso: ci sono driver che

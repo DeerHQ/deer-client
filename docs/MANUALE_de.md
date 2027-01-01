@@ -1332,6 +1332,18 @@ Wenn eine Anweisung fehlschlägt:
 - der Rand markiert die Zeile;
 - der Tab „Ausgabe“ zeigt die Meldung der Datenbank nach ✗.
 
+<a id="controllo-del-t-sql"></a>
+
+### T-SQL-Prüfung
+
+Bei einer SQL-Server-Verbindung markiert der Editor beim Tippen sichere Fehler und sagt, was er erwartet hat. Er erkennt durch `GO` getrennte Stapel, Blöcke, Variablen und die temporären Tabellen des Skripts. Es ist keine vollständige Grammatik: Der Server kann auch Unmarkiertes ablehnen.
+
+- Eine nicht deklarierte oder nach einem `GO` verwendete Variable wird an Ort und Stelle unterstrichen.
+- Eine Anweisung unbekannter Form erhält nur den Hinweis „nicht erkannte Form“.
+- **Ausführung › Auf dem Server prüfen** sendet das Skript über eine eigene Verbindung mit `SET PARSEONLY ON`: Nichts wird ausgeführt, die Fehler erscheinen auf den Zeilen.
+- Der Server prüft nur die Syntax, nicht die Objektnamen.
+- Ein Skript mit `PARSEONLY`, `NOEXEC` oder `FMTONLY` wird nicht gesendet.
+
 <a id="simulazione"></a>
 
 ### Simulation

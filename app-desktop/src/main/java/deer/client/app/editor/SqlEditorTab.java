@@ -35,6 +35,7 @@ import deer.client.app.widgets.FindReplaceBar;
 import deer.client.core.ConnectionProfile;
 import deer.client.core.perf.PerfTrace;
 import deer.client.core.perf.Phase;
+import deer.client.db.SyntaxProblem;
 import deer.client.db.ColumnInfo;
 import deer.client.db.DatabaseException;
 import deer.client.db.DatabasePlugin;
@@ -626,6 +627,16 @@ public final class SqlEditorTab extends Tab implements UnsavedTabs.Item, deer.cl
             @Override
             public void refresh() {
                 refreshState();
+            }
+
+            @Override
+            public String script() {
+                return code.getText();
+            }
+
+            @Override
+            public int showServerProblems(String script, List<SyntaxProblem> problems) {
+                return writing.showServerProblems(script, problems);
             }
 
             @Override

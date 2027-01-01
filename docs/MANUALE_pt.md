@@ -1244,6 +1244,18 @@ Quando uma instrução falha:
 - a margem marca a linha;
 - a aba «Saída» mostra a mensagem do banco de dados, depois de ✗.
 
+<a id="controllo-del-t-sql"></a>
+
+### Verificação do T-SQL
+
+Com uma conexão SQL Server o editor marca enquanto você digita os erros certos e diz o que esperava. Reconhece os lotes separados por `GO`, os blocos, as variáveis e as tabelas temporárias do script. Não é uma gramática completa: o servidor ainda pode recusar algo não marcado.
+
+- Uma variável não declarada, ou usada depois de um `GO`, é sublinhada onde está.
+- Uma instrução de forma desconhecida tem apenas a nota «forma não reconhecida».
+- **Execução › Verificar no servidor** envia o script por uma conexão à parte com `SET PARSEONLY ON`: nada é executado, e os erros voltam nas linhas.
+- O servidor verifica somente a sintaxe, não os nomes dos objetos.
+- Um script que contém `PARSEONLY`, `NOEXEC` ou `FMTONLY` não é enviado.
+
 <a id="simulazione"></a>
 
 ### Simulação

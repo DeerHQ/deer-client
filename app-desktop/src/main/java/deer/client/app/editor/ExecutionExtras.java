@@ -29,6 +29,8 @@ import deer.client.engine.CascadeCount;
 import deer.client.engine.DataChange;
 import deer.client.engine.DatabaseSession;
 import deer.client.engine.DryRun;
+import deer.client.engine.SyntaxCheck;
+import deer.client.db.SyntaxProblem;
 import deer.client.engine.ExecutionEstimates;
 import deer.client.engine.ExecutionOptions;
 import deer.client.sql.SqlClassifier;
@@ -98,6 +100,12 @@ public final class ExecutionExtras {
 
         /** Mostra nella scheda «Piano» un piano riaperto da file. */
         void showPlan(List<PlanTree.Node> nodes, String text);
+
+        /** Il testo intero dell'editor. */
+        String script();
+
+        /** Mostra gli errori del server sulle righe; restituisce la posizione del primo, o -1. */
+        int showServerProblems(String script, List<SyntaxProblem> problems);
     }
 
     private final AppContext app;
@@ -224,6 +232,7 @@ public final class ExecutionExtras {
 
     private List<MenuItem> menuItems() {
         List<MenuItem> items = new ArrayList<>();
+        items.add(action("exec.syntaxCheck.action", this::checkSyntax));
         items.add(action("exec.dryRun.action", this::dryRun));
         items.add(action("exec.repeat.action", this::repeat));
         items.add(new SeparatorMenuItem());
@@ -665,6 +674,47 @@ public final class ExecutionExtras {
             host.log("✗ " + I18n.t("exec.dryRun.title") + ": " + Fx.message(e));
             host.refresh();
             Fx.error(I18n.t("exec.dryRun.title"), e);
+        });
+    }
+
+    /** «Controlla sul server»: la sintassi dello script, senza eseguire nulla. */
+    public void checkSyntax() {
+        Optional<DatabasePlugin> plugin = host.plugin();
+        if (host.profile().isEmpty() || plugin.isEmpty()) {
+            host.log("✗ " + I18n.t("editor.noConnection"));
+            return;
+        }
+        String title = I18n.t("exec.syntaxCheck.title");
+        String script = host.script();
+        String refused = null;
+        if (!plugin.get().checksSyntax()) {
+            refused = I18n.t("exec.syntaxCheck.unsupported");
+        } else {
+            Optional<String> blocker = plugin.get().syntaxCheckBlocker(script);
+            if (blocker.isPresent()) {
+                refused = I18n.t("exec.syntaxCheck.blocked", blocker.get());
+            }
+        }
+        if (refused != null) {
+            host.log("⊘ " + title + ": " + refused);
+            Fx.error(title, refused);
+            return;
+        }
+        Fx.on(host.session().thenCompose(s -> SyntaxCheck.run(s, script)), problems -> {
+            int first = host.showServerProblems(script, problems);
+            if (problems.isEmpty()) {
+                host.log("✓ " + title + ": " + I18n.t("exec.syntaxCheck.ok"));
+                return;
+            }
+            for (SyntaxProblem p : problems) {
+                host.log("✗ " + I18n.t("exec.syntaxCheck.line", p.line(), p.message()));
+            }
+            if (first >= 0) {
+                host.goTo(first);
+            }
+        }, e -> {
+            host.log("✗ " + title + ": " + Fx.message(e));
+            Fx.error(title, e);
         });
     }
 
