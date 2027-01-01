@@ -1614,6 +1614,8 @@ Einschränkungen:
   PDF ohne eigene Schriften wird mit ähnlichen gezeichnet; Bilder in JPEG 2000 und
   JBIG2 und Gitterverläufe in einem PDF sind nicht zu sehen.
 
+**Pivot.** Im Analysemenü des Gitters wählen Sie Zeilen, Spalten und einen oder mehrere Werte. Berechnet wird über die geladenen Zeilen oder, mit „In der Datenbank berechnen“, über das ganze Ergebnis, wobei zuerst das SQL gezeigt wird; der Text darunter sagt, welches von beiden. Ein Doppelklick (oder Enter) auf eine Zelle öffnet die Zeilen, aus denen sie besteht. „Pivot speichern…“ behält die Definition, nicht die Daten; Export nach CSV und Excel.
+
 <a id="colori-colonne-e-aggiornamento"></a>
 
 ### Farben, Spalten und Aktualisierung
@@ -2196,9 +2198,11 @@ Limit der Datenbank. „Im SQL-Editor öffnen“ bringt es in einen Editor: Der
 Builder führt nichts aus. „Aus SQL…“ tut das Gegenteil: Sie fügen ein
 `SELECT` ein, und wenn der Builder es zeichnen kann, kehrt es in die
 Zeichnung zurück; sonst bleibt es schreibgeschützt, und das Fenster sagt,
-warum (zum Beispiel `UNION`, Unterabfragen oder `HAVING`).
+warum (zum Beispiel `UNION`, `NOT`, `EXISTS` oder eine Unterabfrage im `FROM`).
 
 Solange kein Wert eingegeben ist, kommt eine Bedingung auf einer Nicht-Textspalte nicht ins SQL.
+
+**Bedingungen und Änderungen.** Jede Bedingung wird mit `AND` oder `OR` an die vorherige gebunden, Klammern öffnen und schließen an ihren Seiten, und mit einer Funktion (`SUM`, `COUNT`…) kommt sie ins `HAVING`. Eine Unterabfrage wird als Ausdruck geschrieben. „Sicht erstellen…“ bringt ein `CREATE VIEW` mit der gezeichneten Abfrage in den Editor. „Änderung vorbereiten…“ schreibt bei nur einer Tabelle `INSERT`, `UPDATE` oder `DELETE`, zeigt, wie viele Zeilen es jetzt betrifft, und öffnet es im Editor, wo die üblichen Bestätigungen gelten.
 
 <a id="confrontare-i-dati-di-due-tabelle"></a>
 

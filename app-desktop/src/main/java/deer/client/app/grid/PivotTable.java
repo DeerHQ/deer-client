@@ -105,6 +105,73 @@ public record PivotTable(List<List<Object>> rowKeys, List<List<Object>> columnKe
                 rows.isEmpty() ? null : grand.result());
     }
 
+    /**
+     * La pivot dai gruppi calcolati dal database. Ogni riga di {@code cells} ha le chiavi di riga, quelle di
+     * colonna e le misure; {@code byRow} le sole chiavi di riga e le misure, {@code byColumn} le sole chiavi di
+     * colonna e le misure; {@code grand} le sole misure.
+     *
+     * @throws TooLargeException se le combinazioni superano i limiti
+     */
+    static PivotTable fromGroups(List<List<Object>> cells, List<List<Object>> byRow, List<List<Object>> byColumn,
+            List<Object> grand, int rowCount, int columnCount, int measure) throws TooLargeException {
+        Map<List<String>, List<Object>> rowKeys = new LinkedHashMap<>();
+        Map<List<String>, List<Object>> colKeys = new LinkedHashMap<>();
+        Map<List<String>, Object> rowTotals = new HashMap<>();
+        Map<List<String>, Object> colTotals = new HashMap<>();
+        for (List<Object> g : byRow) {
+            List<String> id = new ArrayList<>();
+            List<Object> key = new ArrayList<>();
+            key(g, positions(0, rowCount), id, key);
+            rowKeys.put(id, key);
+            rowTotals.put(id, g.get(rowCount + measure));
+        }
+        for (List<Object> g : byColumn) {
+            List<String> id = new ArrayList<>();
+            List<Object> key = new ArrayList<>();
+            key(g, positions(0, columnCount), id, key);
+            colKeys.put(id, key);
+            colTotals.put(id, g.get(columnCount + measure));
+        }
+        if (rowKeys.size() > MAX_ROWS || colKeys.size() > MAX_COLUMNS) {
+            throw new TooLargeException("Troppe combinazioni nella pivot");
+        }
+        Map<List<String>, Map<List<String>, Object>> values = new HashMap<>();
+        for (List<Object> g : cells) {
+            List<String> rid = new ArrayList<>();
+            List<String> cid = new ArrayList<>();
+            key(g, positions(0, rowCount), rid, new ArrayList<>());
+            key(g, positions(rowCount, columnCount), cid, new ArrayList<>());
+            values.computeIfAbsent(rid, k -> new HashMap<>()).put(cid, g.get(rowCount + columnCount + measure));
+        }
+        List<List<String>> rids = sorted(rowKeys);
+        List<List<String>> cids = sorted(colKeys);
+        List<List<Object>> outCells = new ArrayList<>();
+        for (List<String> r : rids) {
+            List<Object> line = new ArrayList<>();
+            cids.forEach(c -> line.add(values.getOrDefault(r, Map.of()).get(c)));
+            outCells.add(Collections.unmodifiableList(line));
+        }
+        List<Object> rt = new ArrayList<>();
+        rids.forEach(r -> rt.add(rowTotals.get(r)));
+        List<Object> ct = new ArrayList<>();
+        cids.forEach(c -> ct.add(colTotals.get(c)));
+        return new PivotTable(rids.stream().map(rowKeys::get).toList(), cids.stream().map(colKeys::get).toList(),
+                outCells, Collections.unmodifiableList(rt), Collections.unmodifiableList(ct),
+                grand.isEmpty() ? null : grand.get(measure));
+    }
+
+    private static List<Integer> positions(int from, int count) {
+        return java.util.stream.IntStream.range(from, from + count).boxed().toList();
+    }
+
+    /** Un CSV (RFC 4180) da un'intestazione e dalle righe mostrate. */
+    static String csv(List<String> header, List<List<Object>> rows) {
+        StringBuilder sb = new StringBuilder();
+        line(sb, header);
+        rows.forEach(r -> line(sb, r.stream().map(PivotTable::text).toList()));
+        return sb.toString();
+    }
+
     private static void key(List<Object> row, List<Integer> dims, List<String> id, List<Object> key) {
         for (int d : dims) {
             Object v = d < row.size() ? row.get(d) : null;

@@ -1497,6 +1497,8 @@ Limites:
   suas fontes é desenhado com fontes parecidas; as imagens JPEG 2000 e JBIG2 e
   os degradês em malha dentro de um PDF não aparecem.
 
+**Pivot.** No menu de análise da grade escolha linhas, colunas e um ou mais valores. O cálculo é sobre as linhas carregadas ou, com «Calcular no banco de dados», sobre todo o resultado, mostrando antes o SQL; o texto abaixo diz qual dos dois. Um clique duplo (ou Enter) numa célula abre as linhas que a formam. «Salvar pivot…» guarda a definição, não os dados; exporta para CSV e Excel.
+
 <a id="colori-colonne-e-aggiornamento"></a>
 
 ### Cores, colunas e atualização
@@ -2037,9 +2039,11 @@ banco de dados. «Abrir no editor SQL» o leva para um editor: o construtor
 não executa nada. «A partir de SQL…» faz o contrário: você cola um `SELECT`
 e, se o construtor sabe desenhá-lo, ele volta para o desenho; caso contrário
 fica somente leitura e a janela diz por quê (por exemplo `UNION`,
-subconsultas ou `HAVING`).
+`NOT`, `EXISTS` ou uma subconsulta no `FROM`).
 
 Enquanto você não digitar o valor, uma condição em uma coluna que não é de texto não entra no SQL.
+
+**Condições e alterações.** Cada condição se liga à anterior com `AND` ou `OR`, os parênteses abrem e fecham nos lados e com uma função (`SUM`, `COUNT`…) ela vai para o `HAVING`. Uma subconsulta é escrita como expressão. «Criar visão…» leva para o editor um `CREATE VIEW` com a consulta desenhada. «Preparar alteração…», com uma única tabela, escreve `INSERT`, `UPDATE` ou `DELETE`, mostra quantas linhas afeta agora e o abre no editor, onde valem as confirmações habituais.
 
 <a id="confrontare-i-dati-di-due-tabelle"></a>
 
