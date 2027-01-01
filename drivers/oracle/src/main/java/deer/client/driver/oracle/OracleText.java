@@ -11,7 +11,18 @@ enum OracleText implements Explanation.Code {
     REBUILD("Ricostruisce l'indice. ONLINE (Enterprise Edition) non blocca le scritture."),
     SLOW_HOWTO("Le statistiche vengono dalla shared pool (V$SQL): le istruzioni uscite dalla cache non ci "
             + "sono più."),
-    SLOW_PERMISSION("Serve il permesso di leggere V$SQL, per esempio con il ruolo SELECT_CATALOG_ROLE.");
+    SLOW_PERMISSION("Serve il permesso di leggere V$SQL, per esempio con il ruolo SELECT_CATALOG_ROLE."),
+    ROW_POLICIES("Regole sulle righe"),
+    RULES_HELP("Si vede solo ciò che i permessi dell'utente lasciano vedere: un elenco vuoto non prova che non ci siano regole."),
+    REDACTION("Colonne oscurate"),
+    REDACTION_HELP("Serve il permesso di leggere REDACTION_COLUMNS. L'oscuramento non è una barriera completa: chi può scrivere query può dedurre alcuni valori."),
+    EXEMPT("Esenti da regole e oscuramento"),
+    CONTEXTS("Contesti applicativi"),
+    AUDIT_POLICIES("Regole di audit attive"),
+    FINE_AUDIT("Audit di dettaglio"),
+    AUDIT_PERMISSION("Serve il ruolo AUDIT_VIEWER o SELECT_CATALOG_ROLE; l'audit di dettaglio dipende dall'edizione."),
+    AUDIT_LOG("Registro di audit"),
+    AUDIT_COVERAGE("Contiene solo ciò che le regole di audit attive registrano, per il periodo conservato: un elenco vuoto non vuol dire che non ci siano stati accessi. Serve il ruolo AUDIT_VIEWER.");
 
     private final String italian;
 

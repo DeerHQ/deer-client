@@ -242,6 +242,61 @@ public final class AdminWindow {
         final TableView<List<String>> table = new TableView<>();
         final Label status = new Label();
 
+        private final TextField filter = new TextField();
+        private TextRows loaded;
+
+        private void showRows() {
+            if (loaded == null) {
+                return;
+            }
+            String wanted = filter.getText().strip().toLowerCase(java.util.Locale.ROOT);
+            if (wanted.isEmpty()) {
+                fill(table, loaded);
+                return;
+            }
+            fill(table, new TextRows(loaded.columns(), loaded.rows().stream().filter(r -> r.stream()
+                    .anyMatch(v -> v != null && v.toLowerCase(java.util.Locale.ROOT).contains(wanted))).toList()));
+        }
+
+        Optional<List<String>> selectedRow() {
+            return Optional.ofNullable(table.getSelectionModel().getSelectedItem());
+        }
+
+        private void runSql(String title, String header, String sql) {
+            AdminRunDialog.show(app, profile, AdminRunDialog.Request.of(title, header, List.of(sql)), openInEditor,
+                    this::loadAndNotify);
+        }
+
+        private void unmask(String user, boolean grant) {
+            if (!user.isBlank()) {
+                runSql(I18n.t(grant ? "admin.unmask.grant" : "admin.unmask.revoke"), I18n.t("admin.unmask.header"),
+                        admin.unmaskSql(user.strip(), grant));
+            }
+        }
+
+        private void newMask() {
+            TextField schema = new TextField("dbo");
+            TextField name = new TextField();
+            TextField column = new TextField();
+            javafx.scene.control.ComboBox<String> function = new javafx.scene.control.ComboBox<>();
+            function.getItems().addAll("default()", "email()", "random(1, 100)", "partial(1, \"xxx\", 1)");
+            function.setEditable(true);
+            function.getSelectionModel().selectFirst();
+            GridPane form = new GridPane();
+            form.setHgap(8);
+            form.setVgap(6);
+            form.addRow(0, new Label(I18n.t("admin.grants.schema")), schema);
+            form.addRow(1, new Label(I18n.t("sensitive.col.table")), name);
+            form.addRow(2, new Label(I18n.t("sensitive.col.column")), column);
+            form.addRow(3, new Label(I18n.t("admin.mask.function")), function);
+            AdminRunDialog.show(app, profile, new AdminRunDialog.Request(I18n.t("admin.mask.new"),
+                    I18n.t("admin.mask.header"), form, () -> name.getText().isBlank() || column.getText().isBlank()
+                            ? List.of() : List.of(AdminStatement.of(admin.maskSql(schema.getText().strip(),
+                                    name.getText().strip(), column.getText().strip(), function.getValue()))),
+                    List.of(schema.textProperty(), name.textProperty(), column.textProperty(),
+                            function.valueProperty())), openInEditor, this::loadAndNotify);
+        }
+
         ViewTab(ServerView view) {
             this.view = view;
             A11y.name(table, ExplanationTexts.text(view.title()));
@@ -271,10 +326,43 @@ public final class AdminWindow {
                     remove.setOnAction(e -> selectedName().ifPresent(this::dropReplication));
                     bar.getChildren().addAll(add, remove);
                 }
+                case ServerView.MASKED_COLUMNS -> {
+                    Button add = new Button(I18n.t("admin.mask.new"));
+                    add.setOnAction(e -> newMask());
+                    Button remove = new Button(I18n.t("admin.mask.drop"));
+                    remove.setOnAction(e -> selectedRow().ifPresent(r -> runSql(I18n.t("admin.mask.drop"),
+                            I18n.t("admin.mask.dropHeader"), admin.dropMaskSql(r.get(0), r.get(1), r.get(2)))));
+                    bar.getChildren().addAll(add, remove);
+                }
+                case ServerView.UNMASK -> {
+                    TextField user = new TextField();
+                    user.setPromptText(I18n.t("admin.unmask.user"));
+                    A11y.name(user, I18n.t("admin.unmask.user"));
+                    Button grant = new Button(I18n.t("admin.unmask.grant"));
+                    grant.setOnAction(e -> unmask(user.getText(), true));
+                    Button revoke = new Button(I18n.t("admin.unmask.revoke"));
+                    revoke.setOnAction(e -> unmask(user.getText().isBlank() ? selectedName().orElse("")
+                            : user.getText(), false));
+                    bar.getChildren().addAll(user, grant, revoke);
+                }
+                case ServerView.ROW_POLICIES -> {
+                    Button on = new Button(I18n.t("admin.policy.on"));
+                    on.setOnAction(e -> selectedRow().ifPresent(r -> runSql(I18n.t("admin.policy.on"),
+                            I18n.t("admin.policy.onHeader", r.get(1)), admin.rowPolicySql(r.get(0), r.get(1), true))));
+                    Button off = new Button(I18n.t("admin.policy.off"));
+                    off.setOnAction(e -> selectedRow().ifPresent(r -> runSql(I18n.t("admin.policy.off"),
+                            I18n.t("admin.policy.offHeader", r.get(1), r.get(3)),
+                            admin.rowPolicySql(r.get(0), r.get(1), false))));
+                    bar.getChildren().addAll(on, off);
+                }
                 default -> {
                     // Solo in lettura.
                 }
             }
+            filter.setPromptText(I18n.t("admin.view.filter"));
+            A11y.name(filter, I18n.t("admin.view.filter"));
+            filter.textProperty().addListener((o, a, b) -> showRows());
+            bar.getChildren().add(filter);
             status.getStyleClass().add("muted");
             status.setWrapText(true);
             root.getChildren().addAll(bar, table, status);
@@ -296,7 +384,8 @@ public final class AdminWindow {
                 }
             });
             Fx.on(f, rows -> {
-                fill(table, rows);
+                loaded = rows;
+                showRows();
                 status.setText(I18n.t("admin.view.count", rows.rows().size()) + (view.help().message().isEmpty() ? ""
                         : "\n" + ExplanationTexts.text(view.help())));
             }, e -> status.setText(Fx.message(e) + (view.help().message().isEmpty() ? ""

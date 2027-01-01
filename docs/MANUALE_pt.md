@@ -838,6 +838,18 @@ No SQL Server, se um bloqueio impedir a leitura, a pesquisa ignora a tabela e
 mostra o erro na linha correspondente. Os resultados são parciais. Repita a
 pesquisa quando a transação que bloqueia a leitura terminar.
 
+<a id="trovare-i-dati-personali-regole-e-audit"></a>
+
+### Dados pessoais, regras e auditoria
+
+**Banco de dados › Procurar dados pessoais…** lê, somente ao premer «Procurar», uma amostra de linhas de cada tabela do esquema (500 se não mudar o número) e reconhece e-mail, telefone, IBAN, cartões de pagamento e código fiscal italiano. Pode acrescentar regras suas, uma por linha, como `nome = expressão regular`.
+
+Para cada coluna vê o tipo provável, a percentagem e a confiança, nunca os valores. Uma coluna «não verificada» (permissões, tempo, tipo binário, cancelamento) não é uma coluna sem dados sensíveis, e as linhas fora da amostra não foram lidas.
+
+«Mascarar na aplicação» acrescenta as colunas ao mascaramento. «Guardar relatório…» escreve um CSV com quem tem permissão direta de leitura. No SQL Server «Guardar etiquetas no servidor…» mostra as instruções e só as executa após confirmação.
+
+Em **Administração**, SQL Server e Oracle listam regras sobre linhas, colunas ocultas, regras de auditoria e o registo de auditoria. O campo de filtro procura nas linhas lidas. Um registo vazio não significa que não houve acessos. No SQL Server também pode ocultar ou revelar uma coluna, conceder ou revogar UNMASK e ativar ou desativar uma regra sobre linhas: o comando é mostrado antes. O separador de dados avisa quando uma tabela tem regras.
+
 <a id="note-sugli-oggetti"></a>
 
 ### Notas sobre os objetos

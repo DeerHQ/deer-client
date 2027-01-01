@@ -912,6 +912,18 @@ die Tabelle und zeigt den Fehler in der betreffenden Zeile an. Die Ergebnisse
 sind unvollständig. Suche erneut, sobald die blockierende Transaktion beendet
 ist.
 
+<a id="trovare-i-dati-personali-regole-e-audit"></a>
+
+### Personenbezogene Daten, Regeln und Überwachung
+
+**Datenbank › Personenbezogene Daten suchen…** liest erst nach «Suchen» eine Stichprobe von Zeilen jeder Tabelle des Schemas (500, wenn nicht geändert) und erkennt E-Mail, Telefon, IBAN, Zahlungskarten und italienische Steuernummern. Eigene Regeln stehen je Zeile als `Name = regulärer Ausdruck`.
+
+Je Spalte sehen Sie den wahrscheinlichen Typ, den Anteil und die Sicherheit, nie die Werte. Eine «nicht geprüfte» Spalte (Rechte, Zeit, Binärtyp, Abbruch) ist keine Spalte ohne sensible Daten, und Zeilen außerhalb der Stichprobe wurden nicht gelesen.
+
+«In der App maskieren» nimmt die Spalten in die Maskierung auf. «Bericht speichern…» schreibt eine CSV mit den direkten Leserechten. Auf SQL Server zeigt «Bezeichnungen auf dem Server speichern…» die Anweisungen und führt sie erst nach Bestätigung aus.
+
+Unter **Verwaltung** listen SQL Server und Oracle Zeilenregeln, maskierte Spalten, Überwachungsregeln und das Überwachungsprotokoll. Das Filterfeld durchsucht die gelesenen Zeilen. Ein leeres Protokoll heißt nicht, dass es keine Zugriffe gab. Auf SQL Server können Sie auch Spalten maskieren oder freigeben, UNMASK erteilen oder entziehen und eine Zeilenregel ein- oder ausschalten: Der Befehl wird vorher gezeigt. Der Datenreiter warnt, wenn eine Tabelle Regeln hat.
+
 <a id="note-sugli-oggetti"></a>
 
 ### Notizen zu Objekten

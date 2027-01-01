@@ -903,6 +903,18 @@ et affiche l’erreur sur la ligne correspondante. Les résultats sont partiels.
 Relancez la recherche une fois la transaction bloquante
 terminée.
 
+<a id="trovare-i-dati-personali-regole-e-audit"></a>
+
+### Données personnelles, règles et audit
+
+**Base de données › Chercher des données personnelles…** lit, seulement après « Chercher », un échantillon de lignes de chaque table du schéma (500 sauf changement) et reconnaît adresse électronique, téléphone, IBAN, cartes de paiement et code fiscal italien. Vous pouvez ajouter vos règles, une par ligne, sous la forme `nom = expression régulière`.
+
+Pour chaque colonne on voit le type probable, le pourcentage et la fiabilité, jamais les valeurs. Une colonne « non contrôlée » (droits, délai, type binaire, annulation) n'est pas une colonne sans données sensibles, et les lignes hors de l'échantillon n'ont pas été lues.
+
+« Masquer dans l'application » ajoute les colonnes au masquage. « Enregistrer le rapport… » écrit un CSV avec les droits directs de lecture. Sur SQL Server « Enregistrer les étiquettes sur le serveur… » montre les instructions et ne les exécute qu'après confirmation.
+
+Dans **Administration**, SQL Server et Oracle listent les règles sur les lignes, les colonnes masquées, les règles d'audit et le journal d'audit. Le champ de filtre cherche dans les lignes lues. Un journal vide ne veut pas dire qu'il n'y a eu aucun accès. Sur SQL Server on peut aussi masquer ou démasquer une colonne, accorder ou révoquer UNMASK et activer ou désactiver une règle sur les lignes : la commande est montrée avant. L'onglet des données avertit quand une table a des règles.
+
 <a id="note-sugli-oggetti"></a>
 
 ### Notes sur les objets

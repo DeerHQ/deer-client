@@ -1,5 +1,6 @@
 package deer.client.driver.oracle;
 
+import deer.client.db.admin.ServerView;
 import deer.client.db.DbText;
 import deer.client.core.ExplainedArgumentException;
 import deer.client.core.Explanation;
@@ -393,5 +394,44 @@ final class OracleAdmin implements AdminDialect {
     @Override
     public Optional<deer.client.db.advisor.QueryPlans> queryPlans() {
         return Optional.of(new OraclePlans(plugin));
+    }
+
+    // ------------------------------------------------------------------ regole e audit, in sola lettura
+
+    @Override
+    public List<ServerView> serverViews() {
+        return List.of(
+                new ServerView("rowPolicies.oracle", OracleText.ROW_POLICIES.text(),
+                        "SELECT object_owner, object_name, policy_name, enable, sel, ins, upd, del, function, "
+                                + "package FROM all_policies ORDER BY 1, 2, 3", OracleText.RULES_HELP.text()),
+                new ServerView("redaction", OracleText.REDACTION.text(),
+                        "SELECT object_owner, object_name, column_name, function_type FROM redaction_columns "
+                                + "ORDER BY 1, 2, 3", OracleText.REDACTION_HELP.text()),
+                new ServerView("exemptUsers", OracleText.EXEMPT.text(),
+                        "SELECT grantee, privilege FROM dba_sys_privs WHERE privilege IN "
+                                + "('EXEMPT REDACTION POLICY', 'EXEMPT ACCESS POLICY') ORDER BY 2, 1",
+                        OracleText.RULES_HELP.text()),
+                new ServerView("contexts", OracleText.CONTEXTS.text(),
+                        "SELECT namespace, schema, package FROM all_context ORDER BY 1",
+                        OracleText.RULES_HELP.text()),
+                new ServerView("auditSpecs", OracleText.AUDIT_POLICIES.text(),
+                        "SELECT * FROM audit_unified_enabled_policies ORDER BY 1, 2",
+                        OracleText.AUDIT_PERMISSION.text()),
+                new ServerView("fineAudit", OracleText.FINE_AUDIT.text(),
+                        "SELECT object_schema, object_name, policy_name, policy_column, enabled, sel, ins, upd, del "
+                                + "FROM all_audit_policies ORDER BY 1, 2, 3", OracleText.AUDIT_PERMISSION.text()),
+                new ServerView("auditLog", OracleText.AUDIT_LOG.text(),
+                        "SELECT event_timestamp, dbusername, action_name, object_schema, object_name, return_code, "
+                                + "sql_text FROM unified_audit_trail ORDER BY event_timestamp DESC "
+                                + "FETCH FIRST 2000 ROWS ONLY", OracleText.AUDIT_COVERAGE.text()));
+    }
+
+    @Override
+    public List<String> rowRuleQueries(MetaNode table) {
+        String owner = plugin.stringLiteral(table.schema());
+        String name = plugin.stringLiteral(table.name());
+        return List.of("SELECT 1 FROM all_policies WHERE enable = 'YES' AND object_owner = " + owner
+                        + " AND object_name = " + name,
+                "SELECT 1 FROM redaction_columns WHERE object_owner = " + owner + " AND object_name = " + name);
     }
 }

@@ -20,7 +20,18 @@ enum SqlServerText implements Explanation.Code {
     SLOW_HOWTO("Le statistiche vengono dalla cache dei piani (sys.dm_exec_query_stats) e si perdono al "
             + "riavvio. Per una storia che resta, accendi il Query Store: ALTER DATABASE CURRENT SET "
             + "QUERY_STORE = ON."),
-    SLOW_PERMISSION("Serve il permesso VIEW SERVER STATE.");
+    SLOW_PERMISSION("Serve il permesso VIEW SERVER STATE."),
+    ROW_POLICIES("Regole sulle righe"),
+    RULES_HELP("Si vede solo ciò che i permessi dell'utente lasciano vedere: un elenco vuoto non prova che non ci siano regole."),
+    MASKED_COLUMNS("Colonne oscurate"),
+    MASK_HELP("L'oscuramento non è una barriera completa: chi può scrivere query può dedurre alcuni valori."),
+    UNMASK("Chi vede in chiaro"),
+    UNMASK_HELP("Oltre a questi, vedono in chiaro gli amministratori del server (sysadmin)."),
+    LABELS("Etichette di riservatezza"),
+    AUDIT_SPECS("Specifiche di audit"),
+    AUDIT_PERMISSION("Servono i permessi VIEW ANY DEFINITION o ALTER ANY SERVER AUDIT."),
+    AUDIT_LOG("Registro di audit (file)"),
+    AUDIT_COVERAGE("Contiene solo ciò che le specifiche di audit attive registrano, nei file ancora presenti: un elenco vuoto non vuol dire che non ci siano stati accessi. Serve il permesso CONTROL SERVER.");
 
     private final String italian;
 

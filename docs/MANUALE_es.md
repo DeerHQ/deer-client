@@ -868,6 +868,18 @@ En SQL Server, si un bloqueo impide la lectura, la búsqueda omite la tabla y
 muestra el error en su fila. Los resultados son parciales. Repite la búsqueda
 cuando termine la transacción que bloquea la lectura.
 
+<a id="trovare-i-dati-personali-regole-e-audit"></a>
+
+### Datos personales, reglas y auditoría
+
+**Base de datos › Buscar datos personales…** lee, solo al pulsar «Buscar», una muestra de filas de cada tabla del esquema (500 si no cambias el número) y reconoce correo, teléfono, IBAN, tarjetas de pago y código fiscal italiano. Puedes añadir reglas propias, una por línea, como `nombre = expresión regular`.
+
+Por cada columna ves el tipo probable, el porcentaje y la fiabilidad, nunca los valores. Una columna «sin comprobar» (permisos, tiempo, tipo binario, cancelación) no es una columna sin datos sensibles, y las filas fuera de la muestra no se han leído.
+
+«Enmascarar en la aplicación» añade las columnas al enmascaramiento. «Guardar informe…» escribe un CSV con quién tiene permiso directo de lectura. En SQL Server «Guardar etiquetas en el servidor…» muestra las sentencias y las ejecuta solo tras confirmar.
+
+En **Administración**, SQL Server y Oracle muestran reglas sobre filas, columnas ofuscadas, reglas de auditoría y el registro de auditoría. El campo de filtro busca en las filas leídas. Un registro vacío no significa que no haya habido accesos. En SQL Server también puedes ofuscar o descubrir una columna, conceder o revocar UNMASK y activar o desactivar una regla sobre filas: la orden se ve antes. La pestaña de datos avisa cuando una tabla tiene reglas.
+
 <a id="note-sugli-oggetti"></a>
 
 ### Notas sobre los objetos

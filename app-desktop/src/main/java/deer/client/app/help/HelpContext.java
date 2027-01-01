@@ -174,6 +174,7 @@ public final class HelpContext {
             entry("ai.describe.commentTitle", HelpTopic.AI_DESCRIBE),
             entry("mcp.confirm.title", HelpTopic.MCP),
             entry("masking.title", HelpTopic.SECURITY),
+            entry("sensitive.title", HelpTopic.SECURITY),
             entry("masking.exportTitle", HelpTopic.SECURITY),
             entry("tools.plugins.title", HelpTopic.PLUGINS),
             entry("updates.title", HelpTopic.UPDATES),

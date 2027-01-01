@@ -230,4 +230,39 @@ public interface AdminDialect {
     default Optional<deer.client.db.advisor.QueryPlans> queryPlans() {
         return Optional.empty();
     }
+
+    /** Le query che danno righe se la tabella ha regole che filtrano, bloccano o oscurano i dati. */
+    default List<String> rowRuleQueries(MetaNode table) {
+        return List.of();
+    }
+
+    /** Le etichette di riservatezza salvate: schema, tabella, colonna, etichetta, tipo; vuoto se il motore non le ha. */
+    default Optional<String> labelsQuery() {
+        return Optional.empty();
+    }
+
+    /** L'istruzione che salva l'etichetta di una colonna. */
+    default Optional<String> labelSql(MetaNode table, String column, String label, String informationType) {
+        return Optional.empty();
+    }
+
+    /** Oscura una colonna con una delle funzioni del motore. */
+    default String maskSql(String schema, String table, String column, String function) {
+        throw new UnsupportedOperationException();
+    }
+
+    /** Toglie l'oscuramento di una colonna. */
+    default String dropMaskSql(String schema, String table, String column) {
+        throw new UnsupportedOperationException();
+    }
+
+    /** Concede o revoca il permesso di vedere in chiaro. */
+    default String unmaskSql(String user, boolean grant) {
+        throw new UnsupportedOperationException();
+    }
+
+    /** Accende o spegne una regola sulle righe che esiste già. */
+    default String rowPolicySql(String schema, String policy, boolean enabled) {
+        throw new UnsupportedOperationException();
+    }
 }
