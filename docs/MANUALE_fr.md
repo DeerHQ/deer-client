@@ -1363,6 +1363,8 @@ Une réécriture, par exemple `NOT IN` avec une sous-requête qui devient
 place sur l'instruction : elle n'entre dans le texte que si vous l'acceptez
 avec Tab. Lisez l'avertissement sur les `NULL` avant de l'accepter.
 
+Outre `NOT IN`, le conseiller propose `IN` en `EXISTS` ou en `JOIN`, `EXISTS` en `IN` et `OR` en `UNION ALL`, et indique la règle de chaque variante ; `NOT IN` est signalée comme équivalence non certaine. « Comparer les temps » place à côté de l'originale les variantes et celle que vous écrivez dans « Variante écrite à la main », retire celles qui ont le même plan et ouvre l'essai des temps, qui n'exécute que des lectures et seulement après confirmation.
+
 Le conseiller n'exécute jamais une proposition. « Ouvrir dans l'éditeur »
 ouvre l'instruction dans un éditeur, et c'est vous qui l'exécutez. Depuis
 chaque fiche, vous passez à l'**Analyse des index** de la table.
@@ -1388,6 +1390,8 @@ Avec SQL Server 2016 et suivants et avec Azure SQL, **Administration → Histori
 - **Consommation dans le temps** : là où les données manquent, la ligne s'interrompt et l'intervalle est listé dessous. Un clic sur un point choisit cet intervalle, avec Maj on l'élargit.
 - **Attentes** (à partir de 2017) : les catégories dans le temps et les requêtes qui les causent.
 - **Évolution et plans** d'une requête (double clic) : les plans utilisés, le moment où le plus utilisé a changé et deux plans côte à côte.
+
+L'onglet **Utilisation des index** montre pour chaque index les recherches, les parcours, les accès à la table, les mises à jour et depuis quand on observe, pour autant que le moteur les compte (PostgreSQL, SQL Server, MySQL, MariaDB et Oracle). Avec Oracle aussi, les index sans accès sont proposés comme « Jamais utilisé ».
 
 <a id="errori"></a>
 

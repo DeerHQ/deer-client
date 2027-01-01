@@ -1171,6 +1171,8 @@ Una riscrittura, per esempio `NOT IN` con una sottoquery che diventa
 sull'istruzione: entra nel testo solo se la accetti con Tab. Leggi
 l'avvertenza sui `NULL` prima di accettarla.
 
+Oltre a `NOT IN`, il consigliere propone `IN` in `EXISTS` o in `JOIN`, `EXISTS` in `IN` e `OR` in `UNION ALL`, e dice la regola di ogni variante; `NOT IN` è segnata come equivalenza non certa. «Confronta i tempi» mette accanto all'originale le varianti e quella che scrivi tu in «Variante scritta a mano», toglie quelle con lo stesso piano e apre la prova dei tempi, che esegue solo letture e solo dopo la conferma.
+
 Il consigliere non esegue mai una proposta. «Apri nell'editor» apre
 l'istruzione in un editor, e la esegui tu. Da ogni scheda si passa
 all'**Analisi degli indici** della tabella.
@@ -1192,6 +1194,8 @@ Con SQL Server 2016 e successivi e con Azure SQL, **Amministrazione → Storia d
 - **Consumo nel tempo**: dove non ci sono dati la linea si interrompe e il tratto è elencato sotto. Un clic su un punto sceglie quell'intervallo, con Maiusc lo allarga.
 - **Attese** (dal 2017): le categorie nel tempo e le query che le causano.
 - **Andamento e piani** di una query (doppio clic): i piani usati, quando è cambiato il più usato e due piani a confronto.
+
+La scheda **Uso degli indici** mostra per ogni indice ricerche, scansioni, letture alla tabella, aggiornamenti e da quando si osserva, per quanto il motore li conta (PostgreSQL, SQL Server, MySQL, MariaDB e Oracle). Anche su Oracle gli indici senza accessi sono proposti come «Mai usato».
 
 ### Errori
 

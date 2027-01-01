@@ -1285,6 +1285,8 @@ Uma reescrita, por exemplo `NOT IN` com uma subconsulta que vira
 para a instrução: ela só entra no texto se você a aceita com Tab. Leia
 o aviso sobre os `NULL` antes de aceitá-la.
 
+Além de `NOT IN`, o conselheiro propõe `IN` para `EXISTS` ou `JOIN`, `EXISTS` para `IN` e `OR` para `UNION ALL`, e diz a regra de cada variante; `NOT IN` é marcada como equivalência não garantida. «Comparar tempos» coloca ao lado da original as variantes e a que você escrever em «Variante escrita à mão», retira as que têm o mesmo plano e abre o teste de tempos, que executa apenas leituras e só depois da confirmação.
+
 O conselheiro nunca executa uma proposta. «Abrir no editor» abre
 a instrução em um editor, e quem a executa é você. De cada cartão passa-se
 para a **Análise de índices** da tabela.
@@ -1309,6 +1311,8 @@ Com o SQL Server 2016 e posteriores e com o Azure SQL, **Administração → His
 - **Consumo ao longo do tempo**: onde não há dados a linha se interrompe e o trecho é listado abaixo. Um clique num ponto escolhe esse intervalo e com Shift o amplia.
 - **Esperas** (a partir de 2017): as categorias ao longo do tempo e as consultas que as causam.
 - **Evolução e planos** de uma consulta (duplo clique): os planos usados, quando o mais usado mudou e dois planos lado a lado.
+
+A aba **Uso dos índices** mostra para cada índice buscas, varreduras, leituras na tabela, atualizações e desde quando se observa, na medida em que o motor os conta (PostgreSQL, SQL Server, MySQL, MariaDB e Oracle). Também no Oracle os índices sem acessos são propostos como «Nunca usado».
 
 <a id="errori"></a>
 

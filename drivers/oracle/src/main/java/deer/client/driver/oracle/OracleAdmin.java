@@ -9,6 +9,8 @@ import deer.client.core.Explanation;
 import deer.client.db.DbProblem;
 import deer.client.db.MetaKind;
 import deer.client.db.MetaNode;
+import deer.client.db.admin.IndexUsage;
+import deer.client.db.admin.UnusedIndexes;
 import deer.client.db.admin.AdminDialect;
 import deer.client.db.admin.AdminStatement;
 import deer.client.db.admin.MaintenanceScope;
@@ -788,6 +790,31 @@ final class OracleAdmin implements AdminDialect {
                         + "AND n.end_interval_time < CAST(FROM_TZ(TIMESTAMP '1970-01-01 00:00:00' "
                         + "+ NUMTODSINTERVAL({to}, 'SECOND'), 'UTC') AT LOCAL AS TIMESTAMP)",
                 OracleText.HISTORY_NOTICE.text()));
+    }
+
+    @Override
+    public Optional<UnusedIndexes> unusedIndexes() {
+        return Optional.of(new UnusedIndexes(
+                "SELECT i.table_name, i.index_name, 0, NULL, TO_CHAR(o.created, 'YYYY-MM-DD HH24:MI') "
+                        + "FROM all_indexes i JOIN all_objects o ON o.owner = i.owner AND o.object_name = i.index_name "
+                        + "AND o.object_type = 'INDEX' "
+                        + "LEFT JOIN dba_index_usage u ON u.owner = i.owner AND u.name = i.index_name "
+                        + "WHERE i.table_owner = ? AND u.name IS NULL AND i.uniqueness <> 'UNIQUE' "
+                        + "AND i.index_type <> 'LOB' AND NOT EXISTS (SELECT 1 FROM all_constraints c "
+                        + "WHERE c.index_name = i.index_name AND c.owner = i.table_owner) ORDER BY 1, 2",
+                OracleText.UNUSED_INDEXES_HELP.text()));
+    }
+
+    @Override
+    public Optional<IndexUsage> indexUsage() {
+        return Optional.of(new IndexUsage(
+                "SELECT i.table_name, i.index_name, NULL, NVL(u.total_access_count, 0), NULL, NULL, "
+                        + "TO_CHAR(o.created, 'YYYY-MM-DD HH24:MI') "
+                        + "FROM all_indexes i JOIN all_objects o ON o.owner = i.owner AND o.object_name = i.index_name "
+                        + "AND o.object_type = 'INDEX' "
+                        + "LEFT JOIN dba_index_usage u ON u.owner = i.owner AND u.name = i.index_name "
+                        + "WHERE i.table_owner = ? AND i.index_type <> 'LOB' ORDER BY 1, 2",
+                OracleText.INDEX_USAGE_HELP.text()));
     }
 
     @Override

@@ -373,6 +373,11 @@ public interface AdminDialect {
         return Optional.empty();
     }
 
+    /** L'uso di ogni indice, vuoto se il motore non lo conta. */
+    default Optional<IndexUsage> indexUsage() {
+        return Optional.empty();
+    }
+
     /** Le query più costose, vuoto se il motore non ne tiene le statistiche. */
     default Optional<SlowQueries> slowQueries() {
         return Optional.empty();

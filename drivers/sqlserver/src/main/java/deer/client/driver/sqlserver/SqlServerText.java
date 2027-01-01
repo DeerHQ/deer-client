@@ -27,6 +27,8 @@ enum SqlServerText implements Explanation.Code {
     REORGANIZE("Compatta e riordina le pagine foglia degli indici, sempre online."),
     CHECKTABLE("Controlla l'integrità delle pagine e delle strutture della tabella."),
     CHECKDB("Controlla l'integrità di tutto il database. Può durare a lungo."),
+    INDEX_USAGE_HELP("Da sys.dm_db_index_usage_stats: i contatori ripartono a ogni riavvio del server. Serve il "
+            + "permesso VIEW SERVER STATE."),
     UNUSED_INDEXES_HELP("Da sys.dm_db_index_usage_stats: i contatori ripartono a ogni riavvio del server e quando "
             + "il database si chiude. Serve il permesso VIEW SERVER STATE."),
     SLOW_HOWTO("Le statistiche vengono dalla cache dei piani (sys.dm_exec_query_stats) e si perdono al "

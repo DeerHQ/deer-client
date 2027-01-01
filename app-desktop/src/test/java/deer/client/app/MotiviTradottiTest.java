@@ -520,6 +520,7 @@ class MotiviTradottiTest {
         admin.slowQueries().ifPresent(q -> out.addAll(
                 List.of(q.missingReason(), q.missingHelp(), q.permissionHelp())));
         admin.unusedIndexes().ifPresent(u -> out.add(u.help()));
+        admin.indexUsage().ifPresent(u -> out.add(u.help()));
         for (List<ObjectFolder> folders : List.of(plugin.extraFolders(), admin.serverFolders())) {
             folders.forEach(folder -> out.add(folder.label()));
         }

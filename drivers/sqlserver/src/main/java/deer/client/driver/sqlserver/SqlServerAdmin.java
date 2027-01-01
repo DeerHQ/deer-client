@@ -11,6 +11,7 @@ import deer.client.db.MetaKind;
 import deer.client.db.MetaNode;
 import deer.client.db.ObjectFolder;
 import deer.client.db.SqlComment;
+import deer.client.db.admin.IndexUsage;
 import deer.client.db.admin.AdminDialect;
 import deer.client.db.admin.AdminStatement;
 import deer.client.db.admin.MaintenanceScope;
@@ -769,7 +770,8 @@ final class SqlServerAdmin implements AdminDialect {
     public Optional<UnusedIndexes> unusedIndexes() {
         return Optional.of(new UnusedIndexes(
                 "SELECT o.name, i.name, COALESCE(us.user_seeks + us.user_scans + us.user_lookups, 0), "
-                        + "CAST(SUM(ps.used_page_count) * 8 AS varchar(20)) + ' KB' "
+                        + "CAST(SUM(ps.used_page_count) * 8 AS varchar(20)) + ' KB', "
+                        + "CONVERT(varchar(16), (SELECT sqlserver_start_time FROM sys.dm_os_sys_info), 120) "
                         + "FROM sys.indexes i JOIN sys.objects o ON o.object_id = i.object_id AND o.type = 'U' "
                         + "LEFT JOIN sys.dm_db_index_usage_stats us ON us.object_id = i.object_id "
                         + "AND us.index_id = i.index_id AND us.database_id = DB_ID() "
@@ -821,6 +823,19 @@ final class SqlServerAdmin implements AdminDialect {
     @Override
     public Optional<PlanStore> planStore() {
         return Optional.of(new SqlServerPlanStore());
+    }
+
+    @Override
+    public Optional<IndexUsage> indexUsage() {
+        return Optional.of(new IndexUsage(
+                "SELECT o.name, i.name, COALESCE(us.user_seeks, 0), COALESCE(us.user_scans, 0), "
+                        + "COALESCE(us.user_lookups, 0), COALESCE(us.user_updates, 0), "
+                        + "CONVERT(varchar(16), (SELECT sqlserver_start_time FROM sys.dm_os_sys_info), 120) "
+                        + "FROM sys.indexes i JOIN sys.objects o ON o.object_id = i.object_id AND o.type = 'U' "
+                        + "LEFT JOIN sys.dm_db_index_usage_stats us ON us.object_id = i.object_id "
+                        + "AND us.index_id = i.index_id AND us.database_id = DB_ID() "
+                        + "WHERE SCHEMA_NAME(o.schema_id) = ? AND i.type > 0 ORDER BY 1, 2",
+                SqlServerText.INDEX_USAGE_HELP.text()));
     }
 
     @Override
