@@ -812,7 +812,7 @@ final class OracleAdmin implements AdminDialect {
                         + "+ NUMTODSINTERVAL({from}, 'SECOND'), 'UTC') AT LOCAL AS TIMESTAMP) "
                         + "AND n.end_interval_time < CAST(FROM_TZ(TIMESTAMP '1970-01-01 00:00:00' "
                         + "+ NUMTODSINTERVAL({to}, 'SECOND'), 'UTC') AT LOCAL AS TIMESTAMP)",
-                OracleText.HISTORY_NOTICE.text()));
+                OracleText.HISTORY_NOTICE.text(), true));
     }
 
     @Override
@@ -851,6 +851,11 @@ final class OracleAdmin implements AdminDialect {
                 DbText.NONE.text(),
                 OracleText.SLOW_HOWTO.text(),
                 OracleText.SLOW_PERMISSION.text()));
+    }
+
+    @Override
+    public Optional<deer.client.db.history.PerformanceHistory> performanceHistory() {
+        return Optional.of(new OracleHistory(plugin::stringLiteral));
     }
 
     @Override

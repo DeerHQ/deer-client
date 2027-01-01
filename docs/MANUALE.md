@@ -1217,6 +1217,16 @@ Con SQL Server 2016 e successivi e con Azure SQL, **Amministrazione → Storia d
 
 La scheda **Uso degli indici** mostra per ogni indice ricerche, scansioni, letture alla tabella, aggiornamenti e da quando si osserva, per quanto il motore li conta (PostgreSQL, SQL Server, MySQL, MariaDB e Oracle). Anche su Oracle gli indici senza accessi sono proposti come «Mai usato».
 
+### Storia delle prestazioni
+
+Nel menu **Amministrazione** di una connessione Oracle, **Storia delle prestazioni…** mostra che cosa è successo prima. Al primo uso Deer Client chiede se il database ha la licenza Diagnostics Pack: senza un sì non legge nessuna vista che la richiede e usa solo Statspack, che deve essere già installato. La scelta si salva per la connessione, si cambia o si revoca con **Cambia fonte…**, e la policy dell'amministratore può vietarla.
+
+- Sulla linea del tempo trascina per scegliere l'intervallo, oppure usa i due elenchi. Un intervallo che attraversa un riavvio è rifiutato.
+- **Rapporto** mostra il rapporto AWR del server o, con Statspack, un riepilogo dei totali; **Salva…** lo scrive su file.
+- **Confronto** mette a fianco due intervalli, al secondo, con le differenze di tempo in testa.
+- Con la licenza, **Attività delle sessioni** raggruppa i campioni per attesa, query, utente, programma e oggetto, filtra a ogni passo e apre il piano di quel momento.
+- Con la licenza, **Diagnosi automatica** avvia ADDM e ne legge i risultati, e un intervallo si può proteggere come riferimento. Ogni comando si vede prima e chiede conferma; in sola lettura non c'è.
+
 ### Errori
 
 ![Un errore segnato nell'editor](assets/error-light.png)

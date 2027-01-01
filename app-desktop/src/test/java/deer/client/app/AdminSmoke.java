@@ -258,7 +258,7 @@ final class AdminSmoke {
             check(w.shown().getFirst().name().equals("notturno"), "job del server: " + w.shown());
             UiSmoke.snapshot(w.stage(), base + "-admin-job.png");
             w.stage().close();
-            navigator();
+            history();
         }));
     }
 
@@ -292,6 +292,29 @@ final class AdminSmoke {
                 && plan.indexOf("N'statistics'") < plan.indexOf("DBCC CHECKDB"), "ordine dei passi: " + plan);
         UiSmoke.snapshot(w.stage(), base + "-admin-manutenzione-misura.png");
         w.stage().close();
+    }
+
+    // ------------------------------------------------------------------ storia delle prestazioni
+
+    private void history() {
+        var history = app.plugins().byId("oracle").flatMap(p -> p.admin().performanceHistory()).orElse(null);
+        if (history == null) {
+            fail("storia delle prestazioni non dichiarata");
+            navigator();
+            return;
+        }
+        var rows = new deer.client.engine.TextRows(List.of(), List.of(
+                List.of("1", "7", "1", "2026-01-01 10:00:00", "2026-01-01 08:00:00", "0"),
+                List.of("2", "7", "1", "2026-01-01 11:00:00", "2026-01-01 08:00:00", "7200000000")));
+        var w = deer.client.app.admin.PerformanceWindow.preview(app, copy, history,
+                (sql, max) -> java.util.concurrent.CompletableFuture.completedFuture(rows),
+                deer.client.db.history.PerformanceHistory.Source.FREE);
+        waitFor(() -> w.snapshotCount() == 2, 50, () -> {
+            check(w.snapshotCount() == 2, "fotografie finte non mostrate");
+            UiSmoke.snapshot(w.stage(), base + "-admin-prestazioni.png");
+            w.stage().close();
+            navigator();
+        });
     }
 
     // ------------------------------------------------------------------ navigator

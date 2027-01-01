@@ -1426,6 +1426,18 @@ Mit SQL Server 2016 und neuer sowie mit Azure SQL liest **Verwaltung → Abfrage
 
 Die Registerkarte **Indexnutzung** zeigt je Index Suchvorgänge, Scans, Tabellenzugriffe, Aktualisierungen und seit wann beobachtet wird, soweit die Datenbank sie zählt (PostgreSQL, SQL Server, MySQL, MariaDB und Oracle). Auch bei Oracle werden Indizes ohne Zugriffe als «Nie verwendet» vorgeschlagen.
 
+<a id="storia-delle-prestazioni"></a>
+
+### Leistungsverlauf
+
+Im Menü **Administration** einer Oracle-Verbindung zeigt **Leistungsverlauf…**, was früher passiert ist. Beim ersten Mal fragt Deer Client, ob die Datenbank für das Diagnostics Pack lizenziert ist: ohne Ja wird keine View gelesen, die es erfordert, und nur Statspack verwendet, das bereits installiert sein muss. Die Wahl wird je Verbindung gespeichert, lässt sich mit **Quelle ändern…** ändern oder widerrufen, und die Administratorrichtlinie kann sie verbieten.
+
+- Ziehe auf der Zeitleiste, um das Intervall zu wählen, oder nutze die beiden Listen. Ein Intervall über einen Neustart hinweg wird abgelehnt.
+- **Bericht** zeigt den AWR-Bericht des Servers oder mit Statspack eine Zusammenfassung der Summen; **Speichern…** schreibt ihn in eine Datei.
+- **Vergleich** stellt zwei Intervalle je Sekunde gegenüber, die Zeitunterschiede zuerst.
+- Mit Lizenz gruppiert **Sitzungsaktivität** die Stichproben nach Wartezustand, Abfrage, Benutzer, Programm und Objekt, filtert bei jedem Schritt und öffnet den damaligen Plan.
+- Mit Lizenz startet **Automatische Diagnose** ADDM und liest die Ergebnisse, und ein Intervall lässt sich als Referenz schützen. Jeder Befehl wird zuerst gezeigt und muss bestätigt werden; im Nur-Lese-Modus gibt es ihn nicht.
+
 <a id="errori"></a>
 
 ### Fehler

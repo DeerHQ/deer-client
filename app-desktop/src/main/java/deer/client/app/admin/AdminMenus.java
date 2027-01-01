@@ -82,6 +82,8 @@ public final class AdminMenus {
             menu.getItems().add(item(I18n.t("plans.menu"),
                     () -> AdminWindow.show(app, p, AdminWindow.Section.PLANS, editor, changed)));
         }
+        admin.performanceHistory().ifPresent(history -> menu.getItems().add(item(I18n.t("admin.menu.history"),
+                () -> PerformanceWindow.show(app, p, history, editor))));
         return Optional.of(menu);
     }
 

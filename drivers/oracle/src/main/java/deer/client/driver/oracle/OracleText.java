@@ -38,7 +38,16 @@ enum OracleText implements Explanation.Code {
     FINE_AUDIT("Audit di dettaglio"),
     AUDIT_PERMISSION("Serve il ruolo AUDIT_VIEWER o SELECT_CATALOG_ROLE; l'audit di dettaglio dipende dall'edizione."),
     AUDIT_LOG("Registro di audit"),
-    AUDIT_COVERAGE("Contiene solo ciò che le regole di audit attive registrano, per il periodo conservato: un elenco vuoto non vuol dire che non ci siano stati accessi. Serve il ruolo AUDIT_VIEWER.");
+    AUDIT_COVERAGE("Contiene solo ciò che le regole di audit attive registrano, per il periodo conservato: un elenco vuoto non vuol dire che non ci siano stati accessi. Serve il ruolo AUDIT_VIEWER."),
+    HISTORY_LICENSED("AWR e ASH (richiedono il Diagnostics Pack)"),
+    HISTORY_FREE("Statspack"),
+    HISTORY_QUESTION("Questo database ha la licenza Oracle Diagnostics Pack? Serve per AWR, ASH e ADDM. Poterne "
+            + "leggere le viste non vuol dire avere la licenza. Senza, si usa solo Statspack."),
+    HISTORY_LICENSED_MISSING("Nessuna fotografia AWR da leggere. Serve il permesso sulle viste DBA_HIST, per "
+            + "esempio con il ruolo SELECT_CATALOG_ROLE, e che il server raccolga le fotografie."),
+    HISTORY_FREE_MISSING("Nessuna fotografia Statspack da leggere. Statspack va installato da chi amministra "
+            + "(script spcreate.sql), serve il permesso di lettura sulle tabelle di PERFSTAT e almeno due "
+            + "fotografie.");
 
     private final String italian;
 
