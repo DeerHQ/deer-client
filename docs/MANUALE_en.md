@@ -1139,6 +1139,22 @@ A query the simulated world cannot run, because it uses a function of the real e
 Cmd+L (Ctrl+L) goes to a line. Cmd+Alt+O (Ctrl+Alt+O) shows the «Script
 outline»: the list of statements. A click takes you to the statement.
 
+<a id="righe-blocchi-segnalibri-e-macro"></a>
+
+### Lines, blocks, bookmarks and macros
+
+The gestures are in the editor context menu, **Lines and blocks**. Each one is undone with a single Undo.
+
+- Tab and Shift+Tab indent and outdent the selected lines; new lines are indented automatically.
+- Alt+Up and Alt+Down move lines, Alt+Shift+Down duplicates them.
+- Cmd/Ctrl+Alt+J folds or unfolds a block, a comment, a statement or an area between `-- region` and `-- endregion`. When you run it, hidden text runs too and becomes visible.
+- Cmd/Ctrl+Shift+B jumps between the start and end of BEGIN, IF, LOOP and CASE; Cmd/Ctrl+Alt+W surrounds the lines with a block valid for the dialect.
+- Cmd/Ctrl+F2 sets a bookmark, F4 and Shift+F4 cycle through them; Cmd/Ctrl+Alt+1…9 sets numbered ones and Cmd/Ctrl+1…9 goes back to them. Bookmarks and folds stay with the tab.
+- Cmd/Ctrl+Alt+R records a macro and Cmd/Ctrl+Alt+P repeats it. A macro types and moves the cursor, it never runs anything.
+- **Copy as string** prepares the query for Java, C#, Python or JavaScript; **Paste query from code** does the opposite.
+
+A template can ask for values written as `<name, type, value>`: they appear when you expand it, or with **Fill in template parameters**. In **Preferences › Writing** you can turn off automatic indentation and block highlighting and write automatic replacements. In the favorites and history windows, **Export…** and **Import…** work on the chosen entries.
+
 <a id="modelli"></a>
 
 ### Templates

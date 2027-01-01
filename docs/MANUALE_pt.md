@@ -1158,6 +1158,22 @@ Uma consulta que o mundo simulado não sabe executar, porque usa uma função qu
 Cmd+L (Ctrl+L) vai para uma linha. Cmd+Alt+O (Ctrl+Alt+O) mostra a
 «Estrutura do script»: a lista das instruções. Um clique leva à instrução.
 
+<a id="righe-blocchi-segnalibri-e-macro"></a>
+
+### Linhas, blocos, marcadores e macros
+
+Os gestos ficam no menu de contexto do editor, **Linhas e blocos**. Cada um se desfaz com um único Desfazer.
+
+- Tab e Shift+Tab recuam e voltam as linhas selecionadas; ao mudar de linha o recuo é automático.
+- Alt+Cima e Alt+Baixo movem linhas, Alt+Shift+Baixo as duplica.
+- Cmd/Ctrl+Alt+J recolhe ou expande um bloco, um comentário, uma instrução ou uma área entre `-- region` e `-- endregion`. Ao executar, o texto oculto também é executado e volta a aparecer.
+- Cmd/Ctrl+Shift+B salta entre o início e o fim de BEGIN, IF, LOOP e CASE; Cmd/Ctrl+Alt+W envolve as linhas num bloco válido para o dialeto.
+- Cmd/Ctrl+F2 põe um marcador, F4 e Shift+F4 os percorrem; Cmd/Ctrl+Alt+1…9 põe os numerados e Cmd/Ctrl+1…9 volta a eles. Marcadores e recolhimentos ficam com a aba.
+- Cmd/Ctrl+Alt+R grava uma macro e Cmd/Ctrl+Alt+P a repete. Uma macro escreve e move o cursor, nunca executa.
+- **Copiar como string** prepara a consulta para Java, C#, Python ou JavaScript; **Colar a consulta do código** faz o contrário.
+
+Um modelo pode pedir valores escritos como `<nome, tipo, valor>`: aparecem ao expandi-lo ou com **Preencher os parâmetros do modelo**. Em **Preferências › Escrita** desligam-se o recuo automático e o destaque dos blocos e escrevem-se as substituições automáticas. Nas janelas de favoritas e histórico, **Exportar…** e **Importar…** atuam nas entradas escolhidas.
+
 <a id="modelli"></a>
 
 ### Modelos

@@ -95,7 +95,15 @@ final class HistoryDialog {
                 clear(app, history, loader);
             }
         });
-        HBox top = new HBox(8, filter, clear);
+        table.getSelectionModel().setSelectionMode(javafx.scene.control.SelectionMode.MULTIPLE);
+        Button export = new Button(I18n.t("exports.export"));
+        export.disableProperty().bind(javafx.beans.binding.Bindings.isEmpty(
+                table.getSelectionModel().getSelectedItems()));
+        export.setOnAction(e -> deer.client.app.editor.QueryExports.saveHistory(app, stage, history,
+                table.getSelectionModel().getSelectedItems()));
+        Button load = new Button(I18n.t("exports.import"));
+        load.setOnAction(e -> deer.client.app.editor.QueryExports.openHistory(app, stage, history, loader::load));
+        HBox top = new HBox(8, filter, export, load, clear);
         top.setPadding(new javafx.geometry.Insets(10));
         top.getStyleClass().add("pane-header");
         HBox.setHgrow(filter, Priority.ALWAYS);

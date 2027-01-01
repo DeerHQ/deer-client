@@ -219,6 +219,24 @@ final class EditorWriting {
         }
     }
 
+    /** Fa più modifiche come un passo solo di Annulla. */
+    void oneStep(Runnable edits) {
+        mirror();
+        code.getUndoManager().preventMerge();
+        history.hold();
+        try {
+            edits.run();
+        } finally {
+            history.release();
+            code.getUndoManager().preventMerge();
+        }
+    }
+
+    /** Un messaggio nella barra sotto l'editor. */
+    void message(String text) {
+        problems.setText(text);
+    }
+
     /** Un passo di Annulla che non cambia il testo: un incolla che cambia solo gli a capo. */
     void markStep() {
         history.mark();
@@ -714,7 +732,15 @@ final class EditorWriting {
         if (template.isEmpty()) {
             return false;
         }
-        insertSnippet(start, caret, template.get().text());
+        String body = template.get().text();
+        if (!deer.client.sqltools.editing.TemplateParameters.find(body).isEmpty()) {
+            var values = EditorGestures.askParameters(body);
+            if (values.isPresent()) {
+                values.get().replaceAll((name, value) -> value.replace("$", "$$"));
+                body = deer.client.sqltools.editing.TemplateParameters.fill(body, values.get());
+            }
+        }
+        insertSnippet(start, caret, body);
         return true;
     }
 

@@ -165,6 +165,38 @@ public final class QueryHistory implements AutoCloseable {
     }
 
     /**
+     * Rimette una voce esportata, con la sua data. Una voce uguale già presente non si ripete; le
+     * password si mascherano come per le esecuzioni.
+     */
+    public synchronized void restore(Entry entry) throws SQLException {
+        String sql = SecretStatements.mask(entry.sql());
+        String message = SecretStatements.mask(entry.message());
+        try (PreparedStatement same = connection.prepareStatement(
+                "SELECT 1 FROM history WHERE executed_at = ? AND sql = ?")) {
+            same.setLong(1, entry.executedAt().toEpochMilli());
+            same.setString(2, sql);
+            try (var found = same.executeQuery()) {
+                if (found.next()) {
+                    return;
+                }
+            }
+        }
+        try (PreparedStatement ps = connection.prepareStatement("INSERT INTO history (executed_at, connection_id, "
+                + "connection_name, sql, duration_ms, success, message, rows_count, sql_hash) "
+                + "VALUES (?, ?, ?, ?, ?, ?, ?, -1, ?)")) {
+            ps.setLong(1, entry.executedAt().toEpochMilli());
+            ps.setString(2, entry.connectionId());
+            ps.setString(3, entry.connectionName());
+            ps.setString(4, sql);
+            ps.setLong(5, entry.durationMillis());
+            ps.setInt(6, entry.success() ? 1 : 0);
+            ps.setString(7, message);
+            ps.setString(8, hash(sql));
+            ps.executeUpdate();
+        }
+    }
+
+    /**
      * L'impronta di un'istruzione: SHA-256 del testo con gli spazi ridotti a
      * uno e senza il punto e virgola finale, così la stessa istruzione scritta
      * su più righe ha la stessa impronta. Gli spazi nei valori e nei nomi tra

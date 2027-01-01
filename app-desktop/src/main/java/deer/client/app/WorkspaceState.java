@@ -51,9 +51,10 @@ public record WorkspaceState(List<Editor> editors, int selected, Layout layout, 
      * @param editorZoom lo zoom del testo in percentuale; 100 nelle sessioni di prima
      * @param resultsZoom lo zoom dei risultati in percentuale; 100 nelle sessioni di prima
      * @param resultsDivider posizione del divisore tra editor e risultati, o {@code null} nelle sessioni di prima
+     * @param marks segnalibri e blocchi piegati; vuoto nelle sessioni di prima
      */
     public record Editor(String title, String connectionId, String text, String file, String result,
-            boolean unsaved, String fileStamp, int editorZoom, int resultsZoom, Double resultsDivider) {
+            boolean unsaved, String fileStamp, int editorZoom, int resultsZoom, Double resultsDivider, String marks) {
 
         public Editor {
             title = title == null ? "" : title;
@@ -61,6 +62,14 @@ public record WorkspaceState(List<Editor> editors, int selected, Layout layout, 
             // Nei file precedenti i campi non ci sono e il lettore JSON passa 0.
             editorZoom = editorZoom > 0 ? editorZoom : 100;
             resultsZoom = resultsZoom > 0 ? resultsZoom : 100;
+            marks = marks == null ? "" : marks;
+        }
+
+        /** Un editor senza segnalibri né pieghe, come nei file delle versioni precedenti. */
+        public Editor(String title, String connectionId, String text, String file, String result,
+                boolean unsaved, String fileStamp, int editorZoom, int resultsZoom, Double resultsDivider) {
+            this(title, connectionId, text, file, result, unsaved, fileStamp, editorZoom, resultsZoom,
+                    resultsDivider, "");
         }
 
         /** Un editor senza zoom personalizzato. */

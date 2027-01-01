@@ -172,7 +172,10 @@ public final class ProfileReload {
                 ThreeWay.pick(before.acceptKeys(), now.acceptKeys(), read.acceptKeys()),
                 ThreeWay.pick(before.vim(), now.vim(), read.vim()),
                 ThreeWay.pick(before.codeLens(), now.codeLens(), read.codeLens()),
-                ThreeWay.pick(before.tabLayout(), now.tabLayout(), read.tabLayout()));
+                ThreeWay.pick(before.tabLayout(), now.tabLayout(), read.tabLayout()),
+                ThreeWay.pick(before.autoIndent(), now.autoIndent(), read.autoIndent()),
+                ThreeWay.pick(before.blockMatch(), now.blockMatch(), read.blockMatch()),
+                ThreeWay.pick(before.replacements(), now.replacements(), read.replacements()));
     }
 
     private static CompletableFuture<Void> shell(AppContext app) {

@@ -1059,6 +1059,20 @@ Una query che il mondo simulato non sa eseguire, perché usa una funzione del so
 Cmd+L (Ctrl+L) va a una riga. Cmd+Alt+O (Ctrl+Alt+O) mostra la «Struttura
 dello script»: l'elenco delle istruzioni. Un clic porta all'istruzione.
 
+### Righe, blocchi, segnalibri e macro
+
+I gesti stanno nel menu contestuale dell’editor, **Righe e blocchi**. Ognuno si annulla con un solo Annulla.
+
+- Tab e Maiusc+Tab rientrano e riportano indietro le righe selezionate; andando a capo il rientro è automatico.
+- Alt+Su e Alt+Giù spostano le righe, Alt+Maiusc+Giù le duplica.
+- Cmd/Ctrl+Alt+J piega o apre un blocco, un commento, un’istruzione o una zona fra `-- region` e `-- endregion`. Eseguendo, il testo nascosto si esegue e torna visibile.
+- Cmd/Ctrl+Maiusc+B salta fra l’inizio e la fine di BEGIN, IF, LOOP e CASE; Cmd/Ctrl+Alt+W avvolge le righe in un blocco valido per il dialetto.
+- Cmd/Ctrl+F2 mette un segnalibro, F4 e Maiusc+F4 li scorrono; Cmd/Ctrl+Alt+1…9 mette quelli numerati e Cmd/Ctrl+1…9 ci torna. Segnalibri e pieghe restano con la scheda.
+- Cmd/Ctrl+Alt+R registra una macro e Cmd/Ctrl+Alt+P la ripete. Una macro scrive e muove il cursore, non esegue.
+- **Copia come stringa** prepara la query per Java, C#, Python o JavaScript; **Incolla la query dal codice** fa il contrario.
+
+Un modello può chiedere valori scritti come `<nome, tipo, valore>`: compaiono quando lo espandi, o con **Compila i parametri del modello**. In **Preferenze › Scrittura** si spengono il rientro automatico e l’evidenziazione dei blocchi e si scrivono le sostituzioni automatiche. Nelle finestre delle preferite e della cronologia, **Esporta…** e **Importa…** lavorano sulle voci scelte.
+
 ### Modelli
 
 Un modello è un'abbreviazione che si espande: scrivi `sel` e premi Tab. I

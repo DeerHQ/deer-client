@@ -339,7 +339,19 @@ public final class FavoritesUi {
                 refillAfter(change(app, store -> store.remove(f.id())), app, list);
             }
         });
-        HBox buttons = new HBox(8, runButton, editButton, deleteButton);
+        list.getSelectionModel().setSelectionMode(javafx.scene.control.SelectionMode.MULTIPLE);
+        Button exportButton = new Button(I18n.t("exports.export"));
+        exportButton.disableProperty().bind(list.getSelectionModel().selectedItemProperty().isNull());
+        exportButton.setOnAction(e -> QueryExports.saveFavorites(app, list.getScene().getWindow(),
+                list.getSelectionModel().getSelectedItems()));
+        Button importButton = new Button(I18n.t("exports.import"));
+        importButton.setOnAction(e -> QueryExports.openFavorites(app, list.getScene().getWindow(),
+                read -> refillAfter(change(app, store -> {
+                    for (Favorite f : read) {
+                        store.put(f);
+                    }
+                }), app, list)));
+        HBox buttons = new HBox(8, runButton, editButton, deleteButton, exportButton, importButton);
         buttons.setPadding(new Insets(8));
         Label hint = new Label(I18n.t("favorites.manageHint"));
         hint.setWrapText(true);

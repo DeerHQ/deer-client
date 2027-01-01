@@ -1236,6 +1236,22 @@ Une requête que le monde simulé ne sait pas exécuter, parce qu'elle utilise u
 Cmd+L (Ctrl+L) va à une ligne. Cmd+Alt+O (Ctrl+Alt+O) affiche la « Structure
 du script » : la liste des instructions. Un clic mène à l'instruction.
 
+<a id="righe-blocchi-segnalibri-e-macro"></a>
+
+### Lignes, blocs, signets et macros
+
+Les gestes sont dans le menu contextuel de l’éditeur, **Lignes et blocs**. Chacun s’annule avec un seul Annuler.
+
+- Tab et Maj+Tab indentent et désindentent les lignes sélectionnées ; le retrait est automatique à la ligne.
+- Alt+Haut et Alt+Bas déplacent les lignes, Alt+Maj+Bas les duplique.
+- Cmd/Ctrl+Alt+J plie ou déplie un bloc, un commentaire, une instruction ou une zone entre `-- region` et `-- endregion`. À l’exécution, le texte masqué s’exécute aussi et redevient visible.
+- Cmd/Ctrl+Maj+B saute entre le début et la fin de BEGIN, IF, LOOP et CASE ; Cmd/Ctrl+Alt+W entoure les lignes d’un bloc valide pour le dialecte.
+- Cmd/Ctrl+F2 pose un signet, F4 et Maj+F4 les parcourent ; Cmd/Ctrl+Alt+1…9 pose les signets numérotés et Cmd/Ctrl+1…9 y revient. Signets et plis restent avec l’onglet.
+- Cmd/Ctrl+Alt+R enregistre une macro et Cmd/Ctrl+Alt+P la répète. Une macro écrit et déplace le curseur, elle n’exécute rien.
+- **Copier comme chaîne** prépare la requête pour Java, C#, Python ou JavaScript ; **Coller la requête depuis du code** fait l’inverse.
+
+Un modèle peut demander des valeurs écrites `<nom, type, valeur>` : elles apparaissent à l’expansion ou avec **Remplir les paramètres du modèle**. Dans **Préférences › Écriture**, on désactive le retrait automatique et le surlignage des blocs et on saisit les remplacements automatiques. Dans les fenêtres des favorites et de l’historique, **Exporter…** et **Importer…** agissent sur les entrées choisies.
+
 <a id="modelli"></a>
 
 ### Modèles
