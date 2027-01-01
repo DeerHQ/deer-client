@@ -847,6 +847,18 @@ incluidas. El script lo reescribe tal cual. Si el destino es otro motor y no
 sabe escribirlo, el script lo dice en un comentario y deja el índice que
 hay.
 
+<a id="test-delle-routine"></a>
+
+### Pruebas de rutinas
+
+«Pruebas de rutinas…» (menú Herramientas, o «Crear una prueba…» con clic derecho en un procedimiento o función) guarda pruebas que se pueden repetir. Cada caso tiene preparación, llamada, limpieza y comprobaciones de un valor, de las filas de un resultado, del contenido leído por una consulta o de un error esperado.
+
+«Grabar desde una ejecución…» ejecuta la llamada y propone qué comprobar. En la llamada `:out_nombre` es un valor de salida y `:cursor_nombre` un cursor; `${nombre}` es una variable, y los nombres reservados no se guardan.
+
+Todo se ejecuta en una transacción que al final se deshace. Un COMMIT dentro de la rutina no se puede deshacer: la aplicación avisa antes y, si lo detecta, también en el resultado, y después confirma la limpieza. Si cambia la firma de la rutina, el caso queda por actualizar. En solo lectura no se ejecuta; en producción pide una elección aparte.
+
+La suite se guarda en un archivo y también se ejecuta desde la línea de órdenes con `--cli test --suite file.json --connection nombre --report resultado.xml`; el informe es XML en formato JUnit y el código de salida no es cero si una prueba no pasa. Los valores reservados vienen de las variables de entorno `DEER_SECRET_nombre`.
+
 <a id="progettare-un-modello-prima-del-database"></a>
 
 ### Diseñar un modelo antes de la base de datos

@@ -1872,6 +1872,8 @@ final class MainWindow implements NavigatorPane.Actions {
                 action("menu.queryBuilder", (String) null, () -> withProfile(null, this::openQueryBuilder)),
                 action("menu.modelDesigner", (String) null,
                         () -> deer.client.app.model.ModelDesignerWindow.show(app)),
+                action("menu.routineTests", (String) null, () -> withProfile(null,
+                        p -> deer.client.app.routinetest.RoutineTestWindow.show(app, p, null))),
                 action("menu.schemaDoc", (String) null, () -> withProfile(null,
                         p -> deer.client.app.tools.SchemaDocDialog.show(app, p, null))),
                 action("menu.schemaScript", (String) null, () -> withProfile(null,

@@ -820,6 +820,18 @@ condição `WHERE`, as expressões, a ordem, as colunas incluídas. O script o
 reescreve como é. Se o destino é outro motor e não sabe escrevê-lo, o script
 diz isso em um comentário e mantém o índice que existe.
 
+<a id="test-delle-routine"></a>
+
+### Testes de rotinas
+
+“Testes de rotinas…” (menu Ferramentas, ou “Criar um teste…” com o botão direito em um procedimento ou função) salva verificações para executar de novo. Cada caso tem preparação, chamada, limpeza e verificações de um valor, das linhas de um resultado, do conteúdo lido por uma consulta ou de um erro esperado.
+
+“Gravar a partir de uma execução…” executa a chamada e propõe o que verificar. Na chamada `:out_nome` é um valor de saída e `:cursor_nome` um cursor; `${nome}` é uma variável, e os nomes reservados não são salvos.
+
+Tudo roda em uma transação desfeita no fim. Um COMMIT dentro da rotina não pode ser desfeito: o aplicativo avisa antes e, se o detectar, também no resultado, e depois confirma a limpeza. Se a assinatura da rotina mudar, o caso precisa ser atualizado. Em somente leitura não executa; em produção pede uma escolha à parte.
+
+A suíte é salva em um arquivo e também roda pela linha de comando com `--cli test --suite file.json --connection nome --report resultado.xml`; o relatório é XML no formato JUnit e o código de saída não é zero se um teste não passar. Os valores reservados vêm das variáveis de ambiente `DEER_SECRET_nome`.
+
 <a id="progettare-un-modello-prima-del-database"></a>
 
 ### Projetar um modelo antes do banco de dados

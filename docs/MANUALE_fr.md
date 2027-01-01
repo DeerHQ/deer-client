@@ -879,6 +879,18 @@ incluses. Le script le réécrit tel quel. Si la destination est un autre
 moteur qui ne sait pas l'écrire, le script le dit dans un commentaire et
 garde l'index existant.
 
+<a id="test-delle-routine"></a>
+
+### Tests de routines
+
+« Tests de routines… » (menu Outils, ou « Créer un test… » par clic droit sur une procédure ou une fonction) enregistre des vérifications à rejouer. Chaque cas a une préparation, un appel, un nettoyage et des vérifications sur une valeur, sur les lignes d'un résultat, sur le contenu lu par une requête ou sur une erreur attendue.
+
+« Enregistrer depuis une exécution… » exécute l'appel et propose quoi vérifier. Dans l'appel, `:out_nom` est une valeur de sortie et `:cursor_nom` un curseur ; `${nom}` est une variable, et les noms réservés ne sont pas enregistrés.
+
+Tout s'exécute dans une transaction annulée à la fin. Un COMMIT dans la routine ne peut pas être annulé : l'application prévient avant et, si elle le détecte, aussi dans le résultat, puis valide le nettoyage. Si la signature de la routine change, le cas est à mettre à jour. Rien ne s'exécute en lecture seule ; en production un choix à part est demandé.
+
+La suite s'enregistre dans un fichier et s'exécute aussi en ligne de commande avec `--cli test --suite file.json --connection nom --report resultat.xml` ; le rapport est un XML au format JUnit et le code de sortie n'est pas nul si un test échoue. Les valeurs réservées viennent des variables d'environnement `DEER_SECRET_nom`.
+
 <a id="progettare-un-modello-prima-del-database"></a>
 
 ### Concevoir un modèle avant la base de données

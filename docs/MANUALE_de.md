@@ -886,6 +886,18 @@ eingeschlossene Spalten. Das Skript schreibt ihn so, wie er ist. Ist das
 Ziel eine andere Datenbank, die ihn nicht schreiben kann, sagt das Skript es
 in einem Kommentar und behält den vorhandenen Index.
 
+<a id="test-delle-routine"></a>
+
+### Routinetests
+
+„Routinetests…“ (Menü Werkzeuge, oder „Test erstellen…“ per Rechtsklick auf eine Prozedur oder Funktion) speichert Prüfungen zum erneuten Ausführen. Jeder Fall hat Vorbereitung, Aufruf, Aufräumen und Prüfungen eines Werts, der Zeilen eines Ergebnisses, des Inhalts einer Abfrage oder eines erwarteten Fehlers.
+
+„Aus Ausführung aufzeichnen…“ führt den Aufruf aus und schlägt vor, was geprüft wird. Im Aufruf ist `:out_name` ein Ausgabewert und `:cursor_name` ein Cursor; `${name}` ist eine Variable, und geheime Namen werden nicht gespeichert.
+
+Alles läuft in einer Transaktion, die am Ende zurückgerollt wird. Ein COMMIT in der Routine lässt sich nicht rückgängig machen: Die App warnt vorher und, falls erkannt, auch im Ergebnis, und bestätigt dann das Aufräumen. Ändert sich die Signatur, ist der Fall zu aktualisieren. Im Nur-Lesen-Modus startet er nicht; in Produktion ist eine eigene Wahl nötig.
+
+Eine Suite wird in einer Datei gespeichert und läuft auch von der Befehlszeile mit `--cli test --suite file.json --connection name --report result.xml`; der Bericht ist XML im JUnit-Format, und der Exitcode ist ungleich null, wenn ein Test nicht besteht. Geheime Werte kommen aus den Umgebungsvariablen `DEER_SECRET_name`.
+
 <a id="progettare-un-modello-prima-del-database"></a>
 
 ### Ein Modell vor der Datenbank entwerfen
