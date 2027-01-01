@@ -1884,6 +1884,18 @@ this operation.
 Limit: not every database offers sessions, locks or statistics. In that case
 the client says so.
 
+<a id="deadlock-già-avvenuti"></a>
+
+### Past deadlocks
+
+Choose **Tools › Monitoring › Deadlocks…** to find out who blocked whom. With a SQL Server connection the client reads the deadlocks the server still keeps; with **Open file…** it reads an `.xdl` report, even without a connection.
+
+- Identical deadlocks form a single group, with how many times and over which period they recurred.
+- **Diagram** shows processes, resources and waits, with the cancelled session highlighted. **Text** tells the same story and suggests remedies to consider, never applied.
+- **Save file…** writes the report of the chosen occurrence. It contains the statements of the sessions: check it before sharing.
+
+Limit: the server keeps only the latest events, and reading them requires the permission to view the server state. Reading changes nothing.
+
 <a id="controlli-di-qualità-dei-dati"></a>
 
 ### Data quality checks

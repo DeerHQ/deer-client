@@ -54,6 +54,7 @@ final class FinestreStrumentiSmoke {
         Rectangle2D before = fx(() -> new Rectangle2D(main.getX(), main.getY(), main.getWidth(), main.getHeight()));
         place(new Rectangle2D(20, 30, 900, 620));
         opens(I18n.t("sched.title"), () -> SchedulerWindow.show(app));
+        opens(I18n.t("deadlock.title"), () -> deer.client.app.tools.DeadlockWindow.show(app, null));
         opens(I18n.t("doc.title", profile.name()), () -> SchemaDocDialog.show(app, profile, null));
         opens(I18n.t("mock.title", profile.name()), () -> MockDataDialog.show(app, profile));
         // Nell'angolo in basso a destra: centrata sull'app uscirebbe dallo schermo.

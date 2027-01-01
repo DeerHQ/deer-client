@@ -1759,6 +1759,16 @@ nativo per questa operazione.
 Limite: non tutti i database offrono sessioni, lock o statistiche. In quel
 caso il client lo dice.
 
+### Deadlock già avvenuti
+
+Scegli **Strumenti › Monitoraggio › Deadlock…** per sapere chi si è bloccato con chi. Con una connessione a SQL Server il client legge i deadlock che il server conserva ancora; con **Apri file…** legge un rapporto `.xdl`, anche senza connessione.
+
+- I deadlock uguali stanno in un solo gruppo, con quante volte e in quale periodo si sono ripetuti.
+- **Disegno** mostra processi, risorse e attese, con la sessione annullata in evidenza. **Testo** racconta le stesse cose e propone rimedi da valutare, mai applicati.
+- **Salva file…** scrive il rapporto del caso scelto. Contiene le istruzioni delle sessioni: controllalo prima di condividerlo.
+
+Limite: il server conserva solo gli ultimi eventi, e per leggerli serve il permesso di vedere lo stato del server. La lettura non modifica nulla.
+
 ### Controlli di qualità dei dati
 
 Le regole dicono che cosa deve essere vero nei dati; il client le controlla

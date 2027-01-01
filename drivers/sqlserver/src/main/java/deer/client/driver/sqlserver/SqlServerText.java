@@ -20,7 +20,12 @@ enum SqlServerText implements Explanation.Code {
     SLOW_HOWTO("Le statistiche vengono dalla cache dei piani (sys.dm_exec_query_stats) e si perdono al "
             + "riavvio. Per una storia che resta, accendi il Query Store: ALTER DATABASE CURRENT SET "
             + "QUERY_STORE = ON."),
-    SLOW_PERMISSION("Serve il permesso VIEW SERVER STATE.");
+    SLOW_PERMISSION("Serve il permesso VIEW SERVER STATE."),
+    DEADLOCK_NOT_A_REPORT("Il testo non è un rapporto di deadlock, o è rovinato."),
+    DEADLOCK_OFFLINE("Senza connessione il nome non si può leggere."),
+    DEADLOCK_NOT_FOUND("L'oggetto non esiste più, o i permessi non lasciano vederne il nome."),
+    DEADLOCK_PERMISSION("Serve il permesso VIEW SERVER STATE (o VIEW SERVER PERFORMANCE STATE). Alcuni servizi "
+            + "gestiti non conservano la sessione di eventi da cui si legge.");
 
     private final String italian;
 

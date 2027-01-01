@@ -684,6 +684,11 @@ public final class SqlServerPlugin implements DatabasePlugin {
      * {@code WAITFOR}, e non è contesa.
      */
     @Override
+    public Optional<deer.client.db.deadlock.DeadlockDialect> deadlocks() {
+        return Optional.of(new SqlServerDeadlocks());
+    }
+
+    @Override
     public Optional<String> locksQuery() {
         return Optional.of("SELECT l.request_session_id AS sessione, s.login_name AS utente, "
                 + "DB_NAME(l.resource_database_id) AS database_name, l.resource_type AS tipo, "
