@@ -55,6 +55,8 @@ public final class SessionManagerView extends BorderPane {
     private final Button cancelButton = deer.client.app.ui.Icons.with(new Button(I18n.t("features.sessions.cancelQuery")), deer.client.app.ui.Icon.STOP);
     private final Button terminateButton = deer.client.app.ui.Icons.with(new Button(I18n.t("features.sessions.terminate")), deer.client.app.ui.Icon.CLOSE);
     private final Label status = new Label();
+    private final Button livePlanButton = new Button(I18n.t("plan.live.menu"));
+    private java.util.function.Consumer<String> livePlan;
     /** Non una Timeline: finché gira tiene acceso l'impulso di JavaFX, 60 volte al secondo. */
     private FxPeriodic timer;
     private List<ColumnInfo> columns = List.of();
@@ -103,6 +105,13 @@ public final class SessionManagerView extends BorderPane {
         }
     }
 
+    /** Aggiunge il pulsante del piano dal vivo della sessione scelta, col suo identificatore. */
+    public void onLivePlan(java.util.function.Consumer<String> open) {
+        livePlan = open;
+        livePlanButton.setVisible(true);
+        livePlanButton.setManaged(true);
+    }
+
     /** Ferma l'aggiornamento automatico; da chiamare quando la vista si chiude. */
     public void dispose() {
         disposed = true;
@@ -123,6 +132,16 @@ public final class SessionManagerView extends BorderPane {
         terminateButton.setOnAction(e -> kill(true));
         terminateButton.getStyleClass().add("danger");
         status.getStyleClass().add("muted");
+        livePlanButton.setVisible(false);
+        livePlanButton.setManaged(false);
+        livePlanButton.setMinWidth(Region.USE_PREF_SIZE);
+        livePlanButton.setOnAction(e -> {
+            List<Object> row = table.getSelectionModel().getSelectedItem();
+            if (row != null && !row.isEmpty() && row.getFirst() != null) {
+                livePlan.accept(String.valueOf(row.getFirst()));
+            }
+        });
+        livePlanButton.disableProperty().bind(table.getSelectionModel().selectedItemProperty().isNull());
         Region spacer = new Region();
         HBox.setHgrow(spacer, Priority.ALWAYS);
         Label secondsLabel = new Label(I18n.t("features.sessions.seconds"));
@@ -134,8 +153,8 @@ public final class SessionManagerView extends BorderPane {
         }
         status.setMinWidth(0);
         HBox.setHgrow(filter, Priority.SOMETIMES);
-        HBox top = new HBox(8, refreshButton, auto, seconds, secondsLabel, filter, spacer, cancelButton,
-                terminateButton);
+        HBox top = new HBox(8, refreshButton, auto, seconds, secondsLabel, filter, spacer, livePlanButton,
+                cancelButton, terminateButton);
         top.setAlignment(Pos.CENTER_LEFT);
         VBox bar = new VBox(4, top, status);
         bar.setPadding(new Insets(4, 6, 4, 6));

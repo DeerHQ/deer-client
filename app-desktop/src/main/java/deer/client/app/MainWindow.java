@@ -1757,6 +1757,9 @@ final class MainWindow implements NavigatorPane.Actions {
             return;
         }
         SessionManagerView view = new SessionManagerView(new MetadataSessionSource(app, profile, plugin.get()));
+        if (plugin.get().livePlan().isPresent()) {
+            view.onLivePlan(id -> deer.client.app.editor.LivePlanWindow.show(app, profile, plugin.get(), id));
+        }
         Tab tab = new Tab(I18n.t("nav.sessions") + " · " + profile.name(), view);
         tab.setOnClosed(e -> view.dispose());
         addTab(withConnection(tab, profile), Icon.DATABASE);

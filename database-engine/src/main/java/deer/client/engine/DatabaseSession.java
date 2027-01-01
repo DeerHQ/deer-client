@@ -336,6 +336,8 @@ public final class DatabaseSession implements AutoCloseable {
     /** Vero se un DDL è dentro la transazione aperta: alla sua fine si avvisa di nuovo. Solo sul thread. */
     private boolean schemaChangeInTransaction;
 
+    private volatile String serverSessionId;
+
     DatabaseSession(ConnectionProfile profile, DatabasePlugin plugin, Connection connection,
             ConnectionFactory.Opener metadataOpener) {
         this(profile, plugin, connection, null, metadataOpener, null);
@@ -392,6 +394,9 @@ public final class DatabaseSession implements AutoCloseable {
                 .name("db-" + profile.name()).factory());
         if (opensElsewhere()) {
             executor.execute(this::readDatabase);
+        }
+        if (plugin.livePlan().isPresent()) {
+            executor.execute(this::readServerSession);
         }
         int every = profile.options().keepAliveSeconds();
         if (every > 0) {
@@ -1530,6 +1535,9 @@ public final class DatabaseSession implements AutoCloseable {
         if (restored == null && opensElsewhere()) {
             readDatabase();
         }
+        if (plugin.livePlan().isPresent()) {
+            readServerSession();
+        }
         LOG.info("Connessione {} riaperta", profile.name());
     }
 
@@ -1554,6 +1562,44 @@ public final class DatabaseSession implements AutoCloseable {
             LOG.debug("Il driver non dice il database di {}: {}", profile.name(), e.getMessage());
         }
         database = now == null || now.isBlank() ? null : now;
+    }
+
+    /** L'identificatore si legge prima: durante una query la connessione è occupata. */
+    private void readServerSession() {
+        serverSessionId = null;
+        try (Statement st = connection.createStatement();
+                ResultSet rs = st.executeQuery(plugin.livePlan().orElseThrow().sessionIdSql())) {
+            if (rs.next()) {
+                serverSessionId = rs.getString(1);
+            }
+        } catch (SQLException | RuntimeException e) {
+            LOG.debug("Identificatore di sessione di {} non letto: {}", profile.name(), e.getMessage());
+        }
+    }
+
+    /** @return l'identificatore sul server di questa sessione, se il motore dà il piano dal vivo */
+    public java.util.Optional<String> serverSessionId() {
+        return java.util.Optional.ofNullable(serverSessionId);
+    }
+
+    /**
+     * Legge il piano della query in esecuzione in una sessione, sulla connessione
+     * laterale: la query osservata non si ferma, nemmeno se è quella di questa sessione.
+     *
+     * @param sessionId la sessione del server da osservare
+     * @return le operazioni, vuote se non esegue nulla che si misuri
+     */
+    public CompletableFuture<List<deer.client.db.LivePlanSource.Step>> liveSteps(String sessionId) {
+        CompletableFuture<List<deer.client.db.LivePlanSource.Step>> result = new CompletableFuture<>();
+        Thread.ofVirtual().start(() -> {
+            try {
+                deer.client.db.LivePlanSource source = plugin.livePlan().orElseThrow();
+                result.complete(withSideConnection(c -> source.read(c, sessionId)));
+            } catch (SQLException | DatabaseException | RuntimeException e) {
+                result.completeExceptionally(e);
+            }
+        });
+        return result;
     }
 
     /** Vero se il database su cui si lavora dopo l'apertura può non essere quello del profilo. */

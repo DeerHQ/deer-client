@@ -1058,6 +1058,17 @@ comando mostra um aviso em «Saída». Use «Plano» para ver o plano estimado.
 A árvore existe quando o banco de dados fornece um plano estruturado. Caso
 contrário fica o texto.
 
+A aba «Diagrama» mostra as mesmas operações como caixas ligadas, com linhas
+mais grossas onde passam mais linhas. As setas do teclado levam ao pai, à filha
+e às irmãs; há zoom, pesquisa, «Mais custosa» e exportação para PNG. Avisos e
+custo aparecem como texto e borda. Se você selecionar várias instruções, o plano
+estimado tem um diagrama para cada uma, com o seu peso.
+
+No SQL Server «Plano ao vivo», no menu do editor e no monitor de sessões, lê por
+uma conexão separada as linhas de cada operação enquanto a consulta roda. Exige
+a permissão VIEW SERVER STATE. Fechar a janela interrompe as leituras, não a
+consulta.
+
 <a id="consigli-per-una-query"></a>
 
 ### Conselhos para uma consulta

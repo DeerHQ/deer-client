@@ -208,6 +208,7 @@ public final class SqlEditorTab extends Tab implements UnsavedTabs.Item, deer.cl
     private Runnable progressError;
     private boolean progressState;
     private final PlanTextView plan = new PlanTextView();
+    private final PlanDiagramView planDiagram = new PlanDiagramView();
     private final TreeTableView<PlanTree.Node> planTree = A11y.name(
             JavaFxTexts.placeholder(new TreeTableView<>()), I18n.t("access.planTree"));
     private final TabPane bottom = new TabPane();
@@ -349,7 +350,11 @@ public final class SqlEditorTab extends Tab implements UnsavedTabs.Item, deer.cl
         planSplit.setDividerPositions(0.62);
         resultsTab = new Tab(I18n.t("editor.results"));
         outputTab = new Tab(I18n.t("editor.output"), output);
-        planTab = new Tab(I18n.t("editor.plan"), planSplit);
+        Tab treeView = new Tab(I18n.t("plan.diagram.treeTab"), planSplit);
+        Tab diagramView = new Tab(I18n.t("plan.diagram.tab"), planDiagram);
+        TabPane planViews = new TabPane(treeView, diagramView);
+        planViews.setTabClosingPolicy(TabPane.TabClosingPolicy.UNAVAILABLE);
+        planTab = new Tab(I18n.t("editor.plan"), planViews);
         resultsTab.setClosable(false);
         outputTab.setClosable(false);
         planTab.setClosable(true);
@@ -966,6 +971,7 @@ public final class SqlEditorTab extends Tab implements UnsavedTabs.Item, deer.cl
                 runMenu,
                 item("editor.explain", "Shortcut+E", () -> explain(false)),
                 item("editor.explainAnalyze", "Shortcut+Shift+E", () -> explain(true)),
+                item("plan.live.menu", null, this::livePlan),
                 item("editor.advise", null, this::advise),
                 deer.client.app.tools.AdminGuard.block(item("editor.optimizeAi", null, this::optimizeWithAi),
                         deer.client.app.tools.AdminGuard.aiForbidden()),
@@ -3523,16 +3529,21 @@ public final class SqlEditorTab extends Tab implements UnsavedTabs.Item, deer.cl
                 return;
             }
         }
-        Optional<String> prepared = currentPrepared();
+        // Del solo piano stimato si può avere un diagramma per ogni istruzione del lotto.
+        List<String> prepared = analyze ? currentPrepared().stream().toList() : preparedBatch(statements.get());
         if (prepared.isEmpty()) {
             return;
         }
-        String sql = prepared.get();
+        String sql = String.join(";\n", prepared);
         running.set(true);
-        Fx.on(session().thenCompose(s -> s.explain(sql, analyze, options(analyze))), rows -> {
+        Fx.on(session().thenCompose(s -> explainEach(s, prepared, analyze)), results -> {
             running.set(false);
-            plan.setText(PlanText.render(rows));
-            extras.planShown(sql, showPlanTree(rows));
+            plan.setText(results.stream().map(PlanText::render)
+                    .collect(java.util.stream.Collectors.joining("\n")));
+            List<List<PlanTree.Node>> plans = results.stream().map(this::parsePlan).toList();
+            planDiagram.show(plans, prepared);
+            ExecutionResult.Rows first = results.getFirst();
+            extras.planShown(sql, showPlanTree(first, plans.stream().flatMap(List::stream).toList()));
             if (!bottom.getTabs().contains(planTab)) {
                 bottom.getTabs().add(planTab);
             }
@@ -3647,9 +3658,62 @@ public final class SqlEditorTab extends Tab implements UnsavedTabs.Item, deer.cl
         return s;
     }
 
-    private List<PlanTree.Node> showPlanTree(ExecutionResult.Rows rows) {
-        List<PlanTree.Node> nodes = PlanTree.parse(rows.columns().stream().map(ColumnInfo::label).toList(),
-                rows.rows());
+    private List<String> preparedBatch(List<SqlStatement> statements) {
+        if (statements.size() < 2) {
+            return currentPrepared().stream().toList();
+        }
+        Preparation prepared = prepare(asWritten(statements));
+        if (prepared.statements().isEmpty()) {
+            assign(prepared, 0);
+            return List.of();
+        }
+        Optional<List<Substitution>> texts = withParameters(prepared.statements());
+        texts.ifPresent(all -> {
+            for (int i = 0; i < all.size(); i++) {
+                assign(prepared, i);
+            }
+        });
+        return texts.map(all -> all.stream().map(Substitution::sql).toList()).orElse(List.of());
+    }
+
+    private CompletableFuture<List<ExecutionResult.Rows>> explainEach(DatabaseSession session, List<String> sqls,
+            boolean analyze) {
+        CompletableFuture<List<ExecutionResult.Rows>> all =
+                CompletableFuture.completedFuture(new ArrayList<>());
+        for (String sql : sqls) {
+            ExecutionOptions options = options(analyze);
+            all = all.thenCompose(list -> session.explain(sql, analyze, options).thenApply(rows -> {
+                list.add(rows);
+                return list;
+            }));
+        }
+        return all;
+    }
+
+    /** Apre il piano dal vivo di ciò che questo editor esegue. */
+    private void livePlan() {
+        Optional<ConnectionProfile> profile = profile();
+        Optional<DatabasePlugin> plugin = plugin();
+        if (profile.isEmpty() || plugin.isEmpty() || plugin.get().livePlan().isEmpty()) {
+            log("⊘ " + I18n.t("plan.live.unsupported"));
+            bottom.getSelectionModel().select(outputTab);
+            return;
+        }
+        Fx.on(session(), s -> s.serverSessionId().ifPresentOrElse(
+                id -> LivePlanWindow.show(app, profile.get(), plugin.get(), id),
+                () -> log("⊘ " + I18n.t("plan.live.notReady"))), e -> log("✗ " + Fx.message(e)));
+    }
+
+    /** @return il diagramma del piano, per le prove */
+    public PlanDiagramView planDiagram() {
+        return planDiagram;
+    }
+
+    private List<PlanTree.Node> parsePlan(ExecutionResult.Rows rows) {
+        return PlanTree.parse(rows.columns().stream().map(ColumnInfo::label).toList(), rows.rows());
+    }
+
+    private List<PlanTree.Node> showPlanTree(ExecutionResult.Rows rows, List<PlanTree.Node> nodes) {
         TreeItem<PlanTree.Node> rootItem = new TreeItem<>();
         for (PlanTree.Node n : nodes) {
             rootItem.getChildren().add(treeItem(n));

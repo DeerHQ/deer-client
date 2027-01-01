@@ -1090,6 +1090,18 @@ muestra un aviso en «Salida». Usa «Plan» para ver el plan estimado.
 El árbol aparece cuando la base de datos da un plan estructurado. Si no,
 queda el texto.
 
+La pestaña «Diagrama» muestra las mismas operaciones como recuadros unidos, con
+líneas más gruesas donde pasan más filas. Las flechas del teclado llevan al
+padre, a la hija y a las hermanas; hay zoom, búsqueda, «Más costosa» y
+exportación a PNG. Los avisos y el coste se leen como texto y borde. Si
+seleccionas varias instrucciones, el plan estimado tiene un diagrama para cada
+una, con su peso.
+
+En SQL Server «Plan en vivo», en el menú del editor y en el monitor de sesiones,
+lee desde una conexión aparte las filas de cada operación mientras la consulta
+se ejecuta. Requiere el permiso VIEW SERVER STATE. Cerrar la ventana detiene las
+lecturas, no la consulta.
+
 <a id="consigli-per-una-query"></a>
 
 ### Consejos para una consulta

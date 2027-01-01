@@ -1141,6 +1141,17 @@ zeigt der Befehl einen Hinweis in „Ausgabe“. Über „Plan“ sehen Sie die 
 Den Baum gibt es, wenn die Datenbank einen strukturierten Plan liefert.
 Andernfalls bleibt der Text.
 
+Der Reiter «Diagramm» zeigt dieselben Operationen als verbundene Kästen, mit
+dickeren Linien, wo mehr Zeilen fließen. Die Pfeiltasten führen zum Eltern-,
+Kind- und Geschwisterknoten; es gibt Zoom, Suche, «Teuerste» und PNG-Export.
+Warnungen und Kosten stehen als Text und Rahmen da. Sind mehrere Anweisungen
+markiert, hat der geschätzte Plan je ein Diagramm mit seinem Gewicht.
+
+Bei SQL Server liest «Live-Plan», im Menü des Editors und im Sitzungsmonitor,
+über eine eigene Verbindung die Zeilen jeder Operation, während die Abfrage
+läuft. Nötig ist die Berechtigung VIEW SERVER STATE. Das Schließen des Fensters
+beendet das Lesen, nicht die Abfrage.
+
 <a id="consigli-per-una-query"></a>
 
 ### Ratschläge für eine Abfrage

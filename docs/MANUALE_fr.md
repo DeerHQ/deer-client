@@ -1133,6 +1133,18 @@ la commande affiche un avis dans « Sortie ». Utilisez « Plan » pour le consu
 L'arborescence existe lorsque la base de données fournit un plan structuré.
 Sinon, il reste le texte.
 
+L'onglet «Diagramme» montre les mêmes opérations comme des cadres reliés, avec
+des traits plus épais là où passent plus de lignes. Les flèches du clavier vont
+au parent, à l'enfant et aux frères; il y a le zoom, la recherche, «La plus
+coûteuse» et l'export PNG. Les avertissements et le coût se lisent en texte et
+en bordure. Si vous sélectionnez plusieurs instructions, le plan estimé a un
+diagramme pour chacune, avec son poids.
+
+Sur SQL Server «Plan en direct», dans le menu de l'éditeur et dans le moniteur
+des sessions, lit depuis une connexion séparée les lignes de chaque opération
+pendant que la requête tourne. Il faut l'autorisation VIEW SERVER STATE. Fermer
+la fenêtre arrête les lectures, pas la requête.
+
 <a id="consigli-per-una-query"></a>
 
 ### Conseils pour une requête

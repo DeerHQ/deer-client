@@ -1041,6 +1041,17 @@ shows a notice in «Output». Use «Plan» to view the estimated plan.
 You get the tree when the database gives a structured plan. Otherwise only
 the text is shown.
 
+The "Diagram" tab shows the same operations as connected boxes, with thicker
+lines where more rows flow. The arrow keys move to the parent, the child and the
+siblings; there are zoom, search, "Most expensive" and PNG export. Warnings and
+cost are shown as text and border. If you select several statements, the
+estimated plan has one diagram for each, with its weight.
+
+On SQL Server "Live plan", in the editor menu and in the session monitor, reads
+the rows of every operation from a separate connection while the query runs. It
+needs the VIEW SERVER STATE permission. Closing the window stops the reads, not
+the query.
+
 <a id="consigli-per-una-query"></a>
 
 ### Advice for a query

@@ -348,6 +348,12 @@ public final class SqlServerPlugin implements DatabasePlugin {
                 serverText(DatabasePlugin.stripTerminator(sql)));
     }
 
+    /** Conteggi per operazione delle DMV, dal 2019 accesi senza altre impostazioni. */
+    @Override
+    public java.util.Optional<deer.client.db.LivePlanSource> livePlan() {
+        return java.util.Optional.of(new SqlServerLivePlan());
+    }
+
     /** Un {@code MERGE} senza il punto e virgola finale è un errore (10713). */
     @Override
     public String serverText(String sql) {

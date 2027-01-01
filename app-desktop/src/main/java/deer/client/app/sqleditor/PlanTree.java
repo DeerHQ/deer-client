@@ -159,12 +159,31 @@ public final class PlanTree {
     private static List<Node> byParent(List<String> labels, List<List<Object>> rows, int id, int parent,
             int detail) {
         int cost = index(labels, "cost", "totalsubtreecost", "total_cost");
-        int estimate = index(labels, "rows", "estimaterows", "estimate_rows");
+        // SQL Server con STATISTICS PROFILE dà sia «Rows» (le vere) sia «EstimateRows».
+        int estimate = index(labels, "estimaterows", "estimate_rows", "rows");
         int actual = index(labels, "actualrows", "actual_rows");
+        if (actual < 0 && estimate != index(labels, "rows")) {
+            actual = index(labels, "rows");
+        }
+        int executions = index(labels, "executes");
+        int warnings = index(labels, "warnings");
+        int argument = index(labels, "argument");
+        int defined = index(labels, "definedvalues");
         Map<String, Node> byId = new HashMap<>();
         List<Node> roots = new ArrayList<>();
         for (List<Object> r : rows) {
             Node n = new Node(text(r.get(detail)).strip(), cell(r, cost), cell(r, estimate), cell(r, actual));
+            if (!cell(r, warnings).isEmpty()) {
+                n.details.add("Warnings: " + cell(r, warnings));
+            }
+            for (int extra : new int[] {argument, defined}) {
+                if (!cell(r, extra).isEmpty()) {
+                    n.details.add(cell(r, extra));
+                }
+            }
+            if (!cell(r, executions).isEmpty() && !cell(r, executions).equals("1")) {
+                n.details.add("Executes: " + cell(r, executions));
+            }
             String self = text(r.get(id));
             Node up = byId.get(text(r.get(parent)));
             if (up == null) {

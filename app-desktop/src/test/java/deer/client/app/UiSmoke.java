@@ -691,6 +691,11 @@ public final class UiSmoke extends Application {
             if (plan.isEmpty()) {
                 failures.add("piano di esecuzione vuoto");
             }
+            var diagram = tab.planDiagram().graph();
+            System.out.println("SMOKE diagramma: operazioni=" + diagram.boxes().size());
+            if (diagram.boxes().isEmpty()) {
+                failures.add("diagramma del piano vuoto");
+            }
             snapshot(stage, base + "-plan.png");
             tab.runCurrent();
         });
