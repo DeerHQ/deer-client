@@ -326,9 +326,9 @@ public final class OraclePlugin implements DatabasePlugin {
     }
 
     /**
-     * {@code EXPLAIN PLAN FOR <sql>} e poi {@code DBMS_XPLAN.DISPLAY}. Il piano
-     * misurato chiederebbe di eseguire la query e i privilegi sulle viste
-     * {@code V$}: {@code analyze} si ignora.
+     * {@code EXPLAIN PLAN FOR <sql>} e poi {@code DBMS_XPLAN.DISPLAY}. Con {@code analyze}
+     * l'istruzione viene eseguita e misurata ({@link OracleMeasuredPlan}); un blocco PL/SQL
+     * o un DDL non si misurano.
      */
     @Override
     public List<String> explain(String sql, boolean analyze) {
@@ -336,7 +336,15 @@ public final class OraclePlugin implements DatabasePlugin {
         while (s.endsWith(";")) {
             s = s.substring(0, s.length() - 1).strip();
         }
-        return List.of("EXPLAIN PLAN FOR " + s, "SELECT plan_table_output FROM TABLE(DBMS_XPLAN.DISPLAY())");
+        Optional<String> measured = analyze ? OracleMeasuredPlan.hinted(s) : Optional.empty();
+        return measured.map(m -> List.of(OracleMeasuredPlan.CHECK, m, OracleMeasuredPlan.QUERY))
+                .orElseGet(() -> List.of("EXPLAIN PLAN FOR " + sql.strip().replaceFirst("[;\\s]+$", ""),
+                        "SELECT plan_table_output FROM TABLE(DBMS_XPLAN.DISPLAY())"));
+    }
+
+    @Override
+    public Optional<deer.client.db.plan.PlanReader> planReader() {
+        return Optional.of(new OracleMeasuredPlan());
     }
 
     /** {@code DBMS_OUTPUT.ENABLE(NULL)}: il buffer è spento finché non lo si accende. */

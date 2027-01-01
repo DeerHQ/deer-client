@@ -103,4 +103,13 @@ class PlanTreeTest {
         assertEquals("10", roots.getFirst().rows());
         assertEquals(2, PlanTree.parse(List.of("plan"), List.of(List.<Object>of("a\nb"))).size());
     }
+
+    @Test
+    void conStatisticsProfileLeRigheVereNonFinisconoFraLeStimate() {
+        var node = PlanTree.parse(List.of("Rows", "Executes", "StmtText", "NodeId", "Parent", "EstimateRows"),
+                List.of(List.<Object>of(500, 1, "Table Scan", 1, 0, 3))).getFirst();
+        assertEquals("3", node.rows());
+        assertEquals("500", node.actualRows());
+        assertEquals("⚠ ×167", node.deviation());
+    }
 }

@@ -1031,6 +1031,10 @@ il testo.
 
 «Esegui → Perché queste righe?» scompone la SELECT corrente in passi: tabella iniziale, JOIN, condizioni del WHERE, raggruppamento, DISTINCT e limite; le CTE si scelgono dal menu a tendina. Prima di partire si vede l'SQL di ogni conteggio. «Conta» legge su una seconda connessione entro il limite di tempo e «Ferma» lascia i passi già contati. Sono in grassetto il passo che azzera le righe e quelli che le moltiplicano, con le possibili cause e il loro SQL; «Righe di esempio» mostra ciò che si scarta o si ripete. Non si scompongono UNION, CTE ricorsive, tabelle separate da virgole e query con funzioni che potrebbero modificare dati.
 
+Su Oracle e SQL Server il piano misurato mostra per ogni operazione righe vere, esecuzioni, tempo e letture, dove il server le dà. «Scarto» segna le operazioni in cui le righe vere sono almeno dieci volte più o meno di quelle stimate. Su Oracle serve SELECT su V_$SESSION e V_$SQL_PLAN_STATISTICS_ALL.
+
+Nel menu delle funzioni di esecuzione, «Salva il piano…» conserva il piano con connessione e versione del server, togliendo se vuoi i valori scritti nella query; con SQL Server si può salvare anche il file XML del motore. «Apri un piano…» lo riapre senza connessione: con un piano fissato si apre il confronto, con le differenze di righe, tempi e proprietà.
+
 ### Consigli per una query
 
 Il consigliere legge il piano e dice in parole semplici perché una query è

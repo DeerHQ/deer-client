@@ -626,6 +626,12 @@ public final class SqlEditorTab extends Tab implements UnsavedTabs.Item, deer.cl
             public void needResults() {
                 mountResults();
             }
+
+            @Override
+            public void showPlan(List<PlanTree.Node> nodes, String text) {
+                mountResults();
+                SqlEditorTab.this.showPlan(nodes, text);
+            }
         };
     }
 
@@ -1252,6 +1258,13 @@ public final class SqlEditorTab extends Tab implements UnsavedTabs.Item, deer.cl
         planTree.getColumns().add(planColumn("sqleditor.plan.rows", PlanTree.Node::rows, 90));
         planTree.getColumns().add(planColumn("sqleditor.plan.actualRows", PlanTree.Node::actualRows, 90));
         planTree.getColumns().add(planColumn("sqleditor.plan.details", n -> String.join("; ", n.details()), 260));
+        planTree.getColumns().add(2, planColumn("sqleditor.plan.deviation", PlanTree.Node::deviation, 90));
+        planTree.getColumns().add(planColumn("sqleditor.plan.executions", PlanTree.Node::executions, 90));
+        planTree.getColumns().add(planColumn("sqleditor.plan.elapsed", PlanTree.Node::elapsed, 90));
+        planTree.getColumns().add(planColumn("sqleditor.plan.cpu", PlanTree.Node::cpu, 90));
+        planTree.getColumns().add(planColumn("sqleditor.plan.logicalReads", PlanTree.Node::logicalReads, 100));
+        planTree.getColumns().add(planColumn("sqleditor.plan.physicalReads", PlanTree.Node::physicalReads, 100));
+        planTree.getColumns().add(planColumn("sqleditor.plan.memory", PlanTree.Node::memory, 90));
     }
 
     private static TreeTableColumn<PlanTree.Node, String> planColumn(String key,
@@ -1260,6 +1273,9 @@ public final class SqlEditorTab extends Tab implements UnsavedTabs.Item, deer.cl
         c.setPrefWidth(width);
         c.setCellValueFactory(f -> new ReadOnlyStringWrapper(
                 f.getValue() == null || f.getValue().getValue() == null ? "" : value.apply(f.getValue().getValue())));
+        if (key.matches(".*\\.(deviation|executions|elapsed|cpu|logicalReads|physicalReads|memory)")) {
+            c.setUserData(value);
+        }
         return c;
     }
 
@@ -3772,19 +3788,20 @@ public final class SqlEditorTab extends Tab implements UnsavedTabs.Item, deer.cl
         }
         String sql = prepared.get();
         running.set(true);
-        Fx.on(session().thenCompose(s -> s.explain(sql, analyze, options(analyze))), rows -> {
+        Optional<deer.client.db.plan.PlanReader> reader = plugin().flatMap(DatabasePlugin::planReader);
+        Fx.on(session().thenCompose(s -> s.explain(sql, analyze, options(analyze)))
+                .thenApplyAsync(rows -> ReadPlan.of(rows, reader)), read -> {
             running.set(false);
-            plan.setText(PlanText.render(rows));
-            extras.planShown(sql, showPlanTree(rows));
-            if (!bottom.getTabs().contains(planTab)) {
-                bottom.getTabs().add(planTab);
-            }
-            bottom.getSelectionModel().select(planTab);
+            List<PlanTree.Node> nodes = read.nodes().isPresent() ? read.nodes().get() : parsePlan(read.rows());
+            showPlan(nodes, read.engineXml().isEmpty() ? PlanText.render(read.rows()) : read.engineXml());
+            extras.planShown(sql, nodes, read.engineXml());
             log("✓ " + I18n.t(analyze ? "editor.explainAnalyze" : "editor.explain") + ": " + firstLine(sql));
             refreshState();
         }, e -> {
             running.set(false);
-            log("✗ " + I18n.t("editor.explain") + ": " + Fx.message(e));
+            String message = Fx.message(e);
+            reader.flatMap(r -> r.failure(message)).ifPresent(why -> log("⊘ " + ExplanationTexts.text(why)));
+            log("✗ " + I18n.t("editor.explain") + ": " + message);
             bottom.getSelectionModel().select(outputTab);
             refreshState();
         });
@@ -3890,9 +3907,23 @@ public final class SqlEditorTab extends Tab implements UnsavedTabs.Item, deer.cl
         return s;
     }
 
-    private List<PlanTree.Node> showPlanTree(ExecutionResult.Rows rows) {
-        List<PlanTree.Node> nodes = PlanTree.parse(rows.columns().stream().map(ColumnInfo::label).toList(),
-                rows.rows());
+    /** Il risultato di explain letto fuori dal thread JavaFX. */
+    private record ReadPlan(ExecutionResult.Rows rows, Optional<List<PlanTree.Node>> nodes, String engineXml) {
+        static ReadPlan of(ExecutionResult.Rows rows, Optional<deer.client.db.plan.PlanReader> reader) {
+            Optional<List<PlanTree.Node>> nodes = reader
+                    .flatMap(r -> r.read(rows.columns().stream().map(ColumnInfo::label).toList(), rows.rows()))
+                    .map(roots -> roots.stream().map(PlanTree.Node::of).toList());
+            boolean xml = nodes.isPresent() && rows.columns().size() == 1;
+            return new ReadPlan(rows, nodes, xml ? rows.rows().getFirst().getFirst().toString() : "");
+        }
+    }
+
+    private static List<PlanTree.Node> parsePlan(ExecutionResult.Rows rows) {
+        return PlanTree.parse(rows.columns().stream().map(ColumnInfo::label).toList(), rows.rows());
+    }
+
+    private void showPlan(List<PlanTree.Node> nodes, String text) {
+        plan.setText(text);
         TreeItem<PlanTree.Node> rootItem = new TreeItem<>();
         for (PlanTree.Node n : nodes) {
             rootItem.getChildren().add(treeItem(n));
@@ -3901,10 +3932,23 @@ public final class SqlEditorTab extends Tab implements UnsavedTabs.Item, deer.cl
         // Le colonne che nessuna operazione riempie (SQLite non dà costi) si nascondono.
         List<java.util.function.Predicate<PlanTree.Node>> filled = List.of(n -> true, n -> !n.cost().isEmpty(),
                 n -> !n.rows().isEmpty(), n -> !n.actualRows().isEmpty(), n -> !n.details().isEmpty());
-        for (int i = 0; i < planTree.getColumns().size(); i++) {
-            planTree.getColumns().get(i).setVisible(anyNode(nodes, filled.get(i)));
+        for (int i = 0, j = 0; i < planTree.getColumns().size(); i++) {
+            var column = planTree.getColumns().get(i);
+            if (column.getUserData() instanceof java.util.function.Function<?, ?> value) {
+                column.setVisible(anyNode(nodes, n -> !planValue(value, n).isEmpty()));
+            } else {
+                column.setVisible(anyNode(nodes, filled.get(j++)));
+            }
         }
-        return nodes;
+        if (!bottom.getTabs().contains(planTab)) {
+            bottom.getTabs().add(planTab);
+        }
+        bottom.getSelectionModel().select(planTab);
+    }
+
+    @SuppressWarnings("unchecked")
+    private static String planValue(java.util.function.Function<?, ?> value, PlanTree.Node node) {
+        return ((java.util.function.Function<PlanTree.Node, String>) value).apply(node);
     }
 
     private static boolean anyNode(List<PlanTree.Node> nodes, java.util.function.Predicate<PlanTree.Node> test) {

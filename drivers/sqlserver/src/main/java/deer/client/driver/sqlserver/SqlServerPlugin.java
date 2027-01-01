@@ -343,14 +343,19 @@ public final class SqlServerPlugin implements DatabasePlugin {
     /**
      * Il piano stimato con {@code SET SHOWPLAN_ALL ON}, che restituisce il piano
      * senza eseguire l'istruzione; con {@code analyze}, {@code SET STATISTICS
-     * PROFILE ON}, che la esegue e restituisce dopo i suoi risultati le righe
-     * del piano con i conteggi veri. Sono impostazioni di sessione: le spegne
+     * XML ON}, che la esegue e restituisce dopo i suoi risultati il piano XML
+     * con i conteggi veri. Sono impostazioni di sessione: le spegne
      * {@link #explainCleanup(boolean)}.
      */
     @Override
     public List<String> explain(String sql, boolean analyze) {
-        return List.of(analyze ? "SET STATISTICS PROFILE ON" : "SET SHOWPLAN_ALL ON",
+        return List.of(analyze ? "SET STATISTICS XML ON" : "SET SHOWPLAN_ALL ON",
                 serverText(DatabasePlugin.stripTerminator(sql)));
+    }
+
+    @Override
+    public java.util.Optional<deer.client.db.plan.PlanReader> planReader() {
+        return java.util.Optional.of(new SqlServerPlanReader());
     }
 
     /** Un {@code MERGE} senza il punto e virgola finale è un errore (10713). */
@@ -359,10 +364,10 @@ public final class SqlServerPlugin implements DatabasePlugin {
         return SqlServerExecution.terminated(sql);
     }
 
-    /** {@code SET SHOWPLAN_ALL OFF} o {@code SET STATISTICS PROFILE OFF}. */
+    /** {@code SET SHOWPLAN_ALL OFF} o {@code SET STATISTICS XML OFF}. */
     @Override
     public List<String> explainCleanup(boolean analyze) {
-        return List.of(analyze ? "SET STATISTICS PROFILE OFF" : "SET SHOWPLAN_ALL OFF");
+        return List.of(analyze ? "SET STATISTICS XML OFF" : "SET SHOWPLAN_ALL OFF");
     }
 
     /** I {@code PRINT} e gli avvisi arrivano come catena di avvisi dello statement. */

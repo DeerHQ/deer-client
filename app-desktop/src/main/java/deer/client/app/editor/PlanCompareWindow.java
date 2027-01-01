@@ -6,6 +6,11 @@ import deer.client.app.sqleditor.PlanComparison;
 import deer.client.app.sqleditor.PlanTree;
 import deer.client.app.ui.A11y;
 import deer.client.app.ui.JavaFxTexts;
+import deer.client.db.plan.PlanNode;
+import java.util.ArrayList;
+import java.util.LinkedHashSet;
+import java.util.Objects;
+import java.util.Set;
 import java.util.List;
 import java.util.Locale;
 import java.util.function.Function;
@@ -44,6 +49,18 @@ public final class PlanCompareWindow {
                 r -> r.right() == null ? "" : r.right().cost(), 110));
         table.getColumns().add(column(I18n.t("exec.plan.delta"), PlanCompareWindow::delta, 110));
         table.getColumns().add(column(I18n.t("exec.plan.change"), PlanCompareWindow::change, 120));
+        TableColumn<PlanComparison.Row, String> differences = column(I18n.t("exec.plan.differences"),
+                PlanCompareWindow::differences, 320);
+        differences.setCellFactory(c -> new javafx.scene.control.TableCell<>() {
+            @Override
+            protected void updateItem(String value, boolean empty) {
+                super.updateItem(value, empty);
+                setText(empty ? null : value);
+                setTooltip(empty || value == null || value.isEmpty() ? null
+                        : new Tooltip(value.replace("; ", "\n")));
+            }
+        });
+        table.getColumns().add(differences);
         table.setRowFactory(t -> new TableRow<>() {
             @Override
             protected void updateItem(PlanComparison.Row row, boolean empty) {
@@ -133,6 +150,38 @@ public final class PlanCompareWindow {
 
     private static String delta(PlanComparison.Row r) {
         return r.delta().map(d -> (d > 0 ? "+" : "") + String.format(Locale.ROOT, "%.2f", d)).orElse("");
+    }
+
+    /** Righe, tempi, letture e proprietà che cambiano; un dato che manca è «—», non zero. */
+    private static String differences(PlanComparison.Row r) {
+        if (r.left() == null || r.right() == null) {
+            return "";
+        }
+        PlanNode a = r.left().toPlan();
+        PlanNode b = r.right().toPlan();
+        List<String> out = new ArrayList<>();
+        difference(out, I18n.t("sqleditor.plan.rows"), a.metrics().estimatedRows(), b.metrics().estimatedRows());
+        difference(out, I18n.t("sqleditor.plan.actualRows"), a.metrics().actualRows(), b.metrics().actualRows());
+        difference(out, I18n.t("sqleditor.plan.executions"), a.metrics().executions(), b.metrics().executions());
+        difference(out, I18n.t("sqleditor.plan.elapsed"), a.metrics().elapsedMillis(), b.metrics().elapsedMillis());
+        difference(out, I18n.t("sqleditor.plan.cpu"), a.metrics().cpuMillis(), b.metrics().cpuMillis());
+        difference(out, I18n.t("sqleditor.plan.logicalReads"), a.metrics().logicalReads(),
+                b.metrics().logicalReads());
+        difference(out, I18n.t("sqleditor.plan.physicalReads"), a.metrics().physicalReads(),
+                b.metrics().physicalReads());
+        Set<String> keys = new LinkedHashSet<>(a.properties().keySet());
+        keys.addAll(b.properties().keySet());
+        for (String key : keys) {
+            difference(out, key, a.properties().get(key), b.properties().get(key));
+        }
+        difference(out, "⚠", String.join(", ", a.warnings()), String.join(", ", b.warnings()));
+        return String.join("; ", out);
+    }
+
+    private static void difference(List<String> out, String name, Object before, Object after) {
+        if (!Objects.equals(before, after)) {
+            out.add(name + ": " + Objects.toString(before, "—") + " → " + Objects.toString(after, "—"));
+        }
     }
 
     private static String change(PlanComparison.Row r) {

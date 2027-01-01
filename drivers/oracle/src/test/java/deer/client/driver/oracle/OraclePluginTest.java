@@ -120,12 +120,17 @@ class OraclePluginTest {
     }
 
     @Test
-    void ilPianoPassaPerPlanTableEDbmsXplanEIgnoraAnalyze() {
+    void ilPianoStimatoPassaPerPlanTableEQuelloMisuratoAggiungeIlSuggerimento() {
         var plugin = new OraclePlugin();
-        List<String> plan = plugin.explain("SELECT * FROM dual;", true);
         assertEquals(List.of("EXPLAIN PLAN FOR SELECT * FROM dual",
-                "SELECT plan_table_output FROM TABLE(DBMS_XPLAN.DISPLAY())"), plan);
-        assertEquals(plan, plugin.explain("SELECT * FROM dual", false));
+                "SELECT plan_table_output FROM TABLE(DBMS_XPLAN.DISPLAY())"),
+                plugin.explain("SELECT * FROM dual;", false));
+        assertEquals("SELECT /*+ gather_plan_statistics */ * FROM dual",
+                plugin.explain("SELECT * FROM dual;", true).get(1));
+        assertEquals("SELECT /*+ gather_plan_statistics full(d) */ * FROM dual d",
+                plugin.explain("SELECT /*+ full(d) */ * FROM dual d", true).get(1));
+        // Un blocco PL/SQL non si misura: si torna alle istruzioni del piano stimato.
+        assertEquals(plugin.explain("BEGIN NULL; END", false), plugin.explain("BEGIN NULL; END", true));
     }
 
     @Test

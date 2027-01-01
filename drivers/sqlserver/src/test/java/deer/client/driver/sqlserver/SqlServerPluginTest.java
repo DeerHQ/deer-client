@@ -101,8 +101,8 @@ class SqlServerPluginTest {
         var plugin = new SqlServerPlugin();
         assertEquals(List.of("SET SHOWPLAN_ALL ON", "SELECT 1"), plugin.explain("SELECT 1;", false));
         assertEquals(List.of("SET SHOWPLAN_ALL OFF"), plugin.explainCleanup(false));
-        assertEquals(List.of("SET STATISTICS PROFILE ON", "SELECT 1"), plugin.explain("SELECT 1", true));
-        assertEquals(List.of("SET STATISTICS PROFILE OFF"), plugin.explainCleanup(true));
+        assertEquals(List.of("SET STATISTICS XML ON", "SELECT 1"), plugin.explain("SELECT 1", true));
+        assertEquals(List.of("SET STATISTICS XML OFF"), plugin.explainCleanup(true));
     }
 
     @Test
