@@ -224,7 +224,8 @@ final class CatalogCache implements CatalogView {
             return;
         }
         storedAsked = true;
-        host.stored().thenAccept(found -> found.ifPresent(snapshot -> {
+        // Async: una copia già pronta si elaborerebbe qui, e index() legge da disco le chiavi virtuali.
+        host.stored().thenAcceptAsync(found -> found.ifPresent(snapshot -> {
             storedAt = snapshot.savedAt();
             List<String> names = new ArrayList<>();
             Map<String, List<TableRef>> ready = new java.util.LinkedHashMap<>();
