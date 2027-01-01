@@ -56,6 +56,7 @@ import java.util.function.Consumer;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
+import org.slf4j.LoggerFactory;
 import javafx.application.Platform;
 import javafx.beans.property.ReadOnlyStringWrapper;
 import javafx.collections.FXCollections;
@@ -939,13 +940,45 @@ public final class ObjectEditorTab extends Tab implements TabOfObject {
         filterError.setWrapText(true);
         filterError.setPadding(new Insets(4, 8, 4, 8));
         showFilterError(null);
-        pane.setTop(new VBox(bar, filterError));
+        Label rulesWarning = new Label(I18n.t("grid.rowRules"));
+        rulesWarning.setWrapText(true);
+        rulesWarning.setPadding(new Insets(4, 8, 4, 8));
+        rulesWarning.setVisible(false);
+        rulesWarning.setManaged(false);
+        pane.setTop(new VBox(bar, rulesWarning, filterError));
         dataTab.setContent(pane);
+        warnRowRules(rulesWarning);
         data.setFileWork(app.fileWork());
         data.setExportLoaded(f -> ExportTask.exportLoaded(app, data, f));
         data.setExportAll(f -> ExportTask.exportQuery(app, profile, query(0), f, node.name(), node));
         linkGridFilter();
         awaitFilters();
+    }
+
+    /** Avvisa se il server filtra o oscura le righe di questa tabella. Senza permessi di catalogo non dice nulla. */
+    private void warnRowRules(Label warning) {
+        if (plugin.inOtherDatabase(profile, node)) {
+            // Le regole si leggono sul database del profilo.
+            return;
+        }
+        List<String> queries = plugin.admin().rowRuleQueries(node);
+        if (queries.isEmpty()) {
+            return;
+        }
+        app.sessions().connect(profile).thenAccept(s -> queries.forEach(sql -> {
+            try {
+                s.metadata().query(sql, 1).thenAccept(found -> {
+                    if (!found.rows().isEmpty()) {
+                        Fx.later(() -> {
+                            warning.setVisible(true);
+                            warning.setManaged(true);
+                        });
+                    }
+                });
+            } catch (deer.client.db.DatabaseException e) {
+                LoggerFactory.getLogger(ObjectEditorTab.class).debug("Regole sulle righe non lette", e);
+            }
+        }));
     }
 
     /**

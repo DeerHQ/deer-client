@@ -1239,6 +1239,7 @@ public final class UiSmoke extends Application {
                 () -> deer.client.app.tools.ServerHealthWindow.show(app, profile),
                 () -> deer.client.app.tools.DataSearchDialog.show(app, profile, null, null),
                 () -> new deer.client.app.features.SourceSearchDialog(app, profile, (p, n) -> { }).show(),
+                () -> deer.client.app.tools.SensitiveScanDialog.show(app, profile, null),
                 () -> deer.client.app.tools.SavedTasksDialog.show(app),
                 () -> deer.client.app.tools.UpdateDialog.show(app),
                 () -> deer.client.app.objects.InvalidObjectsDialog.show(app, profile,

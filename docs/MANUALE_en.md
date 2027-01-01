@@ -957,6 +957,18 @@ To find a text inside views, procedures, functions, packages, triggers and types
 
 "Status" and "Modified since" work on Oracle, SQL Server and, for routines, MySQL and MariaDB. Encrypted, obfuscated or unauthorized objects are listed under "Not checked". "Save…" keeps the search, not the sources; "Export…" writes the results as CSV. System objects are searched only if the navigator shows them.
 
+<a id="trovare-i-dati-personali-regole-e-audit"></a>
+
+### Finding personal data, rules and audit
+
+**Database › Find personal data…** reads, only when you press «Search», a sample of rows from each table of the schema (500 unless you change it) and recognises email, phone, IBAN, payment cards and Italian tax codes. You can add your own rules, one per line, as `name = regular expression`.
+
+For each column you see the likely type, the percentage and the confidence, never the values. A column «not checked» (permissions, time, binary type, cancellation) is not a column without sensitive data, and rows outside the sample were not read.
+
+«Mask in the app» adds the columns to masking. «Save report…» writes a CSV with who has direct read permission on the tables. On SQL Server «Save labels on the server…» shows the statements and runs them only after confirmation.
+
+In **Administration**, SQL Server and Oracle list row policies, masked columns, audit policies and the audit log. The filter field searches the rows read. An empty log does not mean there was no access. On SQL Server you can also mask or unmask a column, grant or revoke UNMASK and switch a row policy on or off: the command is shown first. The data tab warns when a table has rules.
+
 <a id="note-sugli-oggetti"></a>
 
 ### Notes on objects

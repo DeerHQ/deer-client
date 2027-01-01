@@ -27,7 +27,18 @@ enum OracleText implements Explanation.Code {
             + "sono più."),
     HISTORY_NOTICE("La storia viene da AWR (DBA_HIST): richiede la licenza Oracle Diagnostics Pack e il permesso di leggere le viste."),
     SLOW_PERMISSION("Serve il permesso di leggere V$SQL, per esempio con il ruolo SELECT_CATALOG_ROLE."),
-    NO_ALTER_SYSTEM("Manca il privilegio ALTER SYSTEM: i parametri non si modificano.");
+    NO_ALTER_SYSTEM("Manca il privilegio ALTER SYSTEM: i parametri non si modificano."),
+    ROW_POLICIES("Regole sulle righe"),
+    RULES_HELP("Si vede solo ciò che i permessi dell'utente lasciano vedere: un elenco vuoto non prova che non ci siano regole."),
+    REDACTION("Colonne oscurate"),
+    REDACTION_HELP("Serve il permesso di leggere REDACTION_COLUMNS. L'oscuramento non è una barriera completa: chi può scrivere query può dedurre alcuni valori."),
+    EXEMPT("Esenti da regole e oscuramento"),
+    CONTEXTS("Contesti applicativi"),
+    AUDIT_POLICIES("Regole di audit attive"),
+    FINE_AUDIT("Audit di dettaglio"),
+    AUDIT_PERMISSION("Serve il ruolo AUDIT_VIEWER o SELECT_CATALOG_ROLE; l'audit di dettaglio dipende dall'edizione."),
+    AUDIT_LOG("Registro di audit"),
+    AUDIT_COVERAGE("Contiene solo ciò che le regole di audit attive registrano, per il periodo conservato: un elenco vuoto non vuol dire che non ci siano stati accessi. Serve il ruolo AUDIT_VIEWER.");
 
     private final String italian;
 

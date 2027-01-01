@@ -800,6 +800,9 @@ final class MainWindow implements NavigatorPane.Actions {
                 new SeparatorMenuItem(),
                 action("menu.masking", (String) null, () -> withProfile(null,
                         p -> deer.client.app.privacy.MaskingDialog.show(app, p))),
+                action("menu.sensitiveScan", (String) null, () -> withProfile(null,
+                        p -> deer.client.app.tools.SensitiveScanDialog.show(app, p,
+                                navigator.selectedNode(p).orElse(null)))),
                 deer.client.app.readonly.ReadOnlySwitch.menuItem(),
                 deer.client.app.readonly.ReadOnlySwitch.withPresentationItem(),
                 submenu("menu.simulationMenu", () -> List.of(

@@ -741,4 +741,11 @@ final class PostgresAdmin implements AdminDialect {
     public Optional<deer.client.db.advisor.QueryPlans> queryPlans() {
         return Optional.of(new PostgresPlans(plugin));
     }
+
+    @Override
+    public List<String> rowRuleQueries(MetaNode table) {
+        return List.of("SELECT 1 FROM pg_catalog.pg_class c JOIN pg_catalog.pg_namespace n ON n.oid = c.relnamespace "
+                + "WHERE c.relrowsecurity AND n.nspname = " + plugin.stringLiteral(table.schema())
+                + " AND c.relname = " + plugin.stringLiteral(table.name()));
+    }
 }

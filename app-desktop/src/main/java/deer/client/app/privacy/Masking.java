@@ -115,7 +115,7 @@ public final class Masking {
     }
 
     /** Cambia i modelli di una connessione, in memoria: valgono subito, e il file non si aspetta. */
-    static synchronized void keep(String connectionId, List<String> patterns) {
+    public static synchronized void keep(String connectionId, List<String> patterns) {
         Map<String, List<String>> next = new LinkedHashMap<>(rules);
         List<String> clean = clean(patterns);
         if (clean.isEmpty()) {
@@ -137,7 +137,7 @@ public final class Masking {
     }
 
     /** Fa scrivere le regole a un altro thread; un errore si mostra. */
-    static void saveLater(WriteBehind writes) {
+    public static void saveLater(WriteBehind writes) {
         JsonFileStore<Rules> to = store;
         if (to != null) {
             Fx.on(FileTurns.submit(writes, to.file(), () -> {

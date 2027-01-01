@@ -1,7 +1,8 @@
 package deer.client.driver.sqlserver;
 
-import deer.client.db.admin.ObjectForm;
 import deer.client.db.admin.ObjectCommand;
+import deer.client.db.admin.ObjectForm;
+import deer.client.db.admin.ServerView;
 import deer.client.db.DbText;
 import deer.client.core.ExplainedArgumentException;
 import deer.client.core.Explanation;
@@ -27,13 +28,11 @@ import deer.client.db.admin.PermissionLevel;
 import deer.client.db.admin.PermissionList;
 import deer.client.db.admin.PlanStore;
 import deer.client.db.admin.Securable;
-import deer.client.db.admin.ServerView;
 import deer.client.db.admin.RoleFeatures;
 import deer.client.db.admin.RoleInfo;
 import deer.client.db.admin.RoleOption;
 import deer.client.db.admin.RoleSpec;
 import deer.client.db.admin.QueryHistory;
-import deer.client.db.admin.ServerView;
 import deer.client.db.jobs.JobText;
 import deer.client.db.admin.SlowQueries;
 import deer.client.db.admin.UnusedIndexes;
@@ -470,7 +469,50 @@ final class SqlServerAdmin implements AdminDialect {
                         + "ORDER BY a.name", JobText.VIEW_PERMISSION.text()),
                 new ServerView("mail-log", JobText.MAIL_LOG.text(), "SELECT TOP (500) send_request_date, sent_status, "
                         + "recipients, subject, sent_date FROM msdb.dbo.sysmail_allitems "
-                        + "ORDER BY send_request_date DESC", JobText.VIEW_PERMISSION.text()));
+                        + "ORDER BY send_request_date DESC", JobText.VIEW_PERMISSION.text()),
+                new ServerView(ServerView.ROW_POLICIES, SqlServerText.ROW_POLICIES.text(),
+                        "SELECT SCHEMA_NAME(p.schema_id) AS [schema], p.name AS policy, p.is_enabled AS enabled, "
+                                + "OBJECT_SCHEMA_NAME(pr.target_object_id) + '.' + OBJECT_NAME(pr.target_object_id) "
+                                + "AS target, pr.predicate_type_desc AS type, pr.operation_desc AS operation, "
+                                + "pr.predicate_definition AS predicate FROM sys.security_policies p "
+                                + "JOIN sys.security_predicates pr ON pr.object_id = p.object_id ORDER BY 1, 2",
+                        SqlServerText.RULES_HELP.text()),
+                new ServerView(ServerView.MASKED_COLUMNS, SqlServerText.MASKED_COLUMNS.text(),
+                        "SELECT OBJECT_SCHEMA_NAME(object_id) AS [schema], OBJECT_NAME(object_id) AS [table], "
+                                + "name AS [column], masking_function AS [function] FROM sys.masked_columns "
+                                + "WHERE is_masked = 1 ORDER BY 1, 2, 3",
+                        SqlServerText.MASK_HELP.text()),
+                new ServerView(ServerView.UNMASK, SqlServerText.UNMASK.text(),
+                        "SELECT USER_NAME(grantee_principal_id) AS principal, state_desc AS state, class_desc AS "
+                                + "scope, ISNULL(OBJECT_SCHEMA_NAME(major_id) + '.' + OBJECT_NAME(major_id), '') AS "
+                                + "[object] FROM sys.database_permissions WHERE permission_name = 'UNMASK' "
+                                + "UNION ALL SELECT USER_NAME(member_principal_id), 'db_owner', 'DATABASE', '' "
+                                + "FROM sys.database_role_members WHERE role_principal_id = USER_ID('db_owner') "
+                                + "ORDER BY 1",
+                        SqlServerText.UNMASK_HELP.text()),
+                new ServerView("labels", SqlServerText.LABELS.text(), LABELS, SqlServerText.RULES_HELP.text()),
+                new ServerView("auditSpecs", SqlServerText.AUDIT_SPECS.text(),
+                        "SELECT a.name AS audit, a.is_state_enabled AS audit_enabled, s.name AS specification, "
+                                + "s.is_state_enabled AS enabled, d.audit_action_name AS action, "
+                                + "ISNULL(OBJECT_SCHEMA_NAME(d.major_id) + '.' + OBJECT_NAME(d.major_id), '') AS "
+                                + "[object] FROM sys.database_audit_specifications s "
+                                + "JOIN sys.database_audit_specification_details d ON "
+                                + "d.database_specification_id = s.database_specification_id "
+                                + "JOIN sys.server_audits a ON a.audit_guid = s.audit_guid "
+                                + "UNION ALL SELECT a.name, a.is_state_enabled, s.name, s.is_state_enabled, "
+                                + "d.audit_action_name, '' FROM sys.server_audit_specifications s "
+                                + "JOIN sys.server_audit_specification_details d ON "
+                                + "d.server_specification_id = s.server_specification_id "
+                                + "JOIN sys.server_audits a ON a.audit_guid = s.audit_guid ORDER BY 1, 3",
+                        SqlServerText.AUDIT_PERMISSION.text()),
+                new ServerView("auditLog", SqlServerText.AUDIT_LOG.text(),
+                        "SELECT TOP (2000) f.event_time AS time_utc, f.server_principal_name AS [login], "
+                                + "f.database_principal_name AS [user], f.action_id AS action, f.database_name AS "
+                                + "[database], f.schema_name AS [schema], f.object_name AS [object], f.succeeded, "
+                                + "f.statement FROM sys.server_file_audits a CROSS APPLY "
+                                + "sys.fn_get_audit_file(a.log_file_path + '*.sqlaudit', DEFAULT, DEFAULT) f "
+                                + "ORDER BY f.event_time DESC",
+                        SqlServerText.AUDIT_COVERAGE.text()));
     }
 
     // ------------------------------------------------------------------ privilegi
@@ -851,5 +893,59 @@ final class SqlServerAdmin implements AdminDialect {
                 DbText.NONE.text(),
                 SqlServerText.SLOW_HOWTO.text(),
                 SqlServerText.SLOW_PERMISSION.text()));
+    }
+
+    // ------------------------------------------------------------------ regole, etichette e audit
+
+    private static final String LABELS = "SELECT OBJECT_SCHEMA_NAME(major_id) AS [schema], OBJECT_NAME(major_id) AS "
+            + "[table], COL_NAME(major_id, minor_id) AS [column], CAST(label AS nvarchar(256)) AS label, "
+            + "CAST(information_type AS nvarchar(256)) AS information_type "
+            + "FROM sys.sensitivity_classifications ORDER BY 1, 2, 3";
+
+    @Override
+    public Optional<String> labelsQuery() {
+        return Optional.of(LABELS);
+    }
+
+    @Override
+    public Optional<String> labelSql(MetaNode table, String column, String label, String informationType) {
+        return Optional.of("ADD SENSITIVITY CLASSIFICATION TO " + qualified(table.schema(), table.name()) + "."
+                + plugin.quoteIdentifier(column) + " WITH (LABEL = " + plugin.stringLiteral(label)
+                + ", INFORMATION_TYPE = " + plugin.stringLiteral(informationType) + ")");
+    }
+
+    private String qualified(String schema, String table) {
+        return plugin.quoteIdentifier(schema) + "." + plugin.quoteIdentifier(table);
+    }
+
+    @Override
+    public List<String> rowRuleQueries(MetaNode table) {
+        String object = "OBJECT_ID(" + plugin.stringLiteral(qualified(table.schema(), table.name())) + ")";
+        return List.of("SELECT 1 FROM sys.security_predicates pr JOIN sys.security_policies p ON "
+                        + "p.object_id = pr.object_id WHERE p.is_enabled = 1 AND pr.target_object_id = " + object,
+                "SELECT 1 FROM sys.masked_columns WHERE is_masked = 1 AND object_id = " + object);
+    }
+
+    @Override
+    public String maskSql(String schema, String table, String column, String function) {
+        return "ALTER TABLE " + qualified(schema, table) + " ALTER COLUMN " + plugin.quoteIdentifier(column)
+                + " ADD MASKED WITH (FUNCTION = " + plugin.stringLiteral(function) + ")";
+    }
+
+    @Override
+    public String dropMaskSql(String schema, String table, String column) {
+        return "ALTER TABLE " + qualified(schema, table) + " ALTER COLUMN " + plugin.quoteIdentifier(column)
+                + " DROP MASKED";
+    }
+
+    @Override
+    public String unmaskSql(String user, boolean grant) {
+        return (grant ? "GRANT UNMASK TO " : "REVOKE UNMASK FROM ") + plugin.quoteIdentifier(user);
+    }
+
+    @Override
+    public String rowPolicySql(String schema, String policy, boolean enabled) {
+        return "ALTER SECURITY POLICY " + qualified(schema, policy) + " WITH (STATE = " + (enabled ? "ON" : "OFF")
+                + ")";
     }
 }

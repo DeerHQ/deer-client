@@ -885,6 +885,16 @@ Per trovare un testo dentro viste, procedure, funzioni, package, trigger e tipi:
 
 «Stato» e «Modificati dal» valgono su Oracle, SQL Server e, per le routine, MySQL e MariaDB. Gli oggetti cifrati, offuscati o senza permesso sono in «Non controllati». «Salva…» tiene la ricerca, non i sorgenti; «Esporta…» scrive i risultati in CSV. Gli oggetti di sistema si cercano solo se il navigator li mostra.
 
+### Trovare i dati personali, regole e audit
+
+**Database › Cerca dati personali…** legge, solo quando premi «Cerca», un campione di righe di ogni tabella dello schema (500 se non cambi il numero) e riconosce email, telefono, IBAN, carte di pagamento e codice fiscale. Puoi aggiungere regole tue, una per riga, nella forma `nome = espressione regolare`.
+
+Per ogni colonna vedi il tipo probabile, la percentuale e la sicurezza, mai i valori. Una colonna «non controllata» (permessi, tempo, tipo binario, annullamento) non è una colonna senza dati sensibili, e le righe fuori dal campione non sono state lette.
+
+«Maschera nell’app» aggiunge le colonne al mascheramento. «Salva il rapporto…» scrive un CSV con chi ha permessi diretti di lettura sulle tabelle. Su SQL Server «Salva le etichette sul server…» mostra le istruzioni e le esegue solo su conferma.
+
+In **Amministrazione**, SQL Server e Oracle elencano regole sulle righe, colonne oscurate, regole di audit e registro di audit. Il campo di filtro cerca fra le righe lette. Un registro vuoto non vuol dire che non ci siano stati accessi. Su SQL Server puoi anche oscurare o scoprire una colonna, concedere o revocare UNMASK e accendere o spegnere una regola sulle righe: il comando si vede prima. La scheda dati avvisa quando una tabella ha regole.
+
 ### Note sugli oggetti
 
 Una nota spiega a che cosa serve un oggetto, da dove vengono i dati, che

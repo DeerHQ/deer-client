@@ -63,7 +63,18 @@ enum SqlServerText implements Explanation.Code {
     NO_ALTER_SETTINGS("Manca il permesso ALTER SETTINGS: i parametri del server non si modificano."),
     NO_SERVER_STATE("Manca il permesso VIEW SERVER STATE: le sessioni da chiudere non si vedono tutte."),
     EVENTS_PERMISSION("Servono i permessi VIEW SERVER STATE e ALTER ANY EVENT SESSION."),
-    EVENTS_AZURE("Azure SQL Database usa sessioni di eventi per singolo database, che qui non sono gestite.");
+    EVENTS_AZURE("Azure SQL Database usa sessioni di eventi per singolo database, che qui non sono gestite."),
+    ROW_POLICIES("Regole sulle righe"),
+    RULES_HELP("Si vede solo ciò che i permessi dell'utente lasciano vedere: un elenco vuoto non prova che non ci siano regole."),
+    MASKED_COLUMNS("Colonne oscurate"),
+    MASK_HELP("L'oscuramento non è una barriera completa: chi può scrivere query può dedurre alcuni valori."),
+    UNMASK("Chi vede in chiaro"),
+    UNMASK_HELP("Oltre a questi, vedono in chiaro gli amministratori del server (sysadmin)."),
+    LABELS("Etichette di riservatezza"),
+    AUDIT_SPECS("Specifiche di audit"),
+    AUDIT_PERMISSION("Servono i permessi VIEW ANY DEFINITION o ALTER ANY SERVER AUDIT."),
+    AUDIT_LOG("Registro di audit (file)"),
+    AUDIT_COVERAGE("Contiene solo ciò che le specifiche di audit attive registrano, nei file ancora presenti: un elenco vuoto non vuol dire che non ci siano stati accessi. Serve il permesso CONTROL SERVER.");
 
     private final String italian;
 
