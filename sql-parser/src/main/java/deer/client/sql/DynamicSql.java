@@ -62,7 +62,8 @@ public final class DynamicSql {
             return true;
         }
         // «EXEC @nome» chiama ciò che dice la variabile; «EXEC @esito = proc» no.
-        return next.startsWith("@") && !word(tokens, i + 2).equals("=");
+        // Il lessico separa la chiocciola dal nome: il segno di uguale sta un token più in là.
+        return next.equals("@") && !word(tokens, i + 3).equals("=");
     }
 
     private static String word(List<Token> tokens, int i) {
