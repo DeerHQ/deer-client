@@ -1,5 +1,6 @@
 package deer.client.app.features;
 
+import deer.client.app.shell.FileDialogs;
 import deer.client.app.AppContext;
 import deer.client.app.Fx;
 import deer.client.app.I18n;
@@ -174,7 +175,8 @@ public final class SourceSearchDialog {
         HBox.setHgrow(folder, Priority.ALWAYS);
         Button browse = new Button(I18n.t("sourceSearch.browse"));
         browse.setOnAction(e -> {
-            File chosen = new DirectoryChooser().showDialog(dialog.getDialogPane().getScene().getWindow());
+            File chosen = FileDialogs.directory(FileDialogs.Kind.SCRIPT, new DirectoryChooser(),
+                    dialog.getDialogPane().getScene().getWindow());
             if (chosen != null) {
                 folder.setText(chosen.getAbsolutePath());
             }
@@ -432,7 +434,8 @@ public final class SourceSearchDialog {
         FileChooser chooser = new FileChooser();
         chooser.getExtensionFilters().add(new FileChooser.ExtensionFilter("CSV", "*.csv"));
         chooser.setInitialFileName("search.csv");
-        File target = chooser.showSaveDialog(dialog.getDialogPane().getScene().getWindow());
+        File target = FileDialogs.save(FileDialogs.Kind.EXPORT, chooser,
+                dialog.getDialogPane().getScene().getWindow());
         if (target == null) {
             return;
         }
