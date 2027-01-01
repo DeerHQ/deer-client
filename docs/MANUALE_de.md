@@ -1869,7 +1869,7 @@ Gut zu wissen: Bricht die Verbindung bei offener Transaktion ab und öffnet
 der Client sie neu, sind die nicht festgeschriebenen Änderungen verloren.
 Der Client weist darauf hin und führt die Anweisung nicht aus.
 
-<a id="7-strumenti"></a>
+<a id="quando-una-query-è-ferma"></a>
 
 ### Wenn eine Abfrage hängt
 
@@ -1881,6 +1881,8 @@ beenden“ (nach Bestätigung) und „Kette anzeigen“. Hält eine offene Trans
 andere auf, erscheint „Sie blockieren … Sitzungen“ mit Commit und Rollback.
 Fortschritt wird nur angezeigt, wenn der Server ihn meldet. Die Prüfung nutzt
 eine eigene Verbindung (PostgreSQL, MySQL, MariaDB, SQL Server, Oracle, H2).
+
+<a id="7-strumenti"></a>
 
 ## 7. Werkzeuge
 

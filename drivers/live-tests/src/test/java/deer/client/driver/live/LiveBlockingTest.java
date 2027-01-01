@@ -45,7 +45,8 @@ class LiveBlockingTest {
             } finally {
                 holder.rollback().get(20, TimeUnit.SECONDS);
                 holder.setAutoCommit(true).get(20, TimeUnit.SECONDS);
-                run(holder, "DROP TABLE " + TABLE);
+                // Il DROP chiede conferma: senza, la tabella resta nel database di prova.
+                holder.execute("DROP TABLE " + TABLE, ExecutionOptions.DEFAULT.confirm()).get(60, TimeUnit.SECONDS);
             }
         }
     }

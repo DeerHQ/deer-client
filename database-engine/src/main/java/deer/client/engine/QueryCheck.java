@@ -72,14 +72,19 @@ public final class QueryCheck {
             MetadataService.ConnectionRead<T> read) {
         CompletableFuture<T> out = new CompletableFuture<>();
         Thread.ofVirtual().name("query-prova").start(() -> {
-            try (SideConnection.Lease lease = session.leaseSideConnection()) {
-                try {
-                    lease.useSchema(session.plugin(), schemaSql);
-                    out.complete(read.read(lease.connection()));
-                } catch (SQLException | RuntimeException e) {
-                    lease.failed(e);
-                    throw e;
+            try {
+                T value;
+                try (SideConnection.Lease lease = session.leaseSideConnection()) {
+                    try {
+                        lease.useSchema(session.plugin(), schemaSql);
+                        value = read.read(lease.connection());
+                    } catch (SQLException | RuntimeException e) {
+                        lease.failed(e);
+                        throw e;
+                    }
                 }
+                // Si risponde a connessione già restituita: chi legge subito dopo riusa la stessa.
+                out.complete(value);
             } catch (SQLException e) {
                 out.completeExceptionally(new CompletionException(DatabaseException.of(e)));
             } catch (DatabaseException | RuntimeException e) {

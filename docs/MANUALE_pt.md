@@ -1735,7 +1735,7 @@ O que convém saber: se a conexão cai com uma transação aberta e o client a
 reabre, as alterações não confirmadas são perdidas. O client avisa e não
 executa a instrução.
 
-<a id="7-strumenti"></a>
+<a id="quando-una-query-è-ferma"></a>
 
 ### Quando uma consulta está parada
 
@@ -1747,6 +1747,8 @@ instrução. Dali: «Cancelar a minha», «Encerrar aquela» (com confirmação)
 «Você está bloqueando … sessões», com Commit e Rollback. O progresso só é
 mostrado se o servidor o informar. A verificação usa uma conexão separada
 (PostgreSQL, MySQL, MariaDB, SQL Server, Oracle, H2).
+
+<a id="7-strumenti"></a>
 
 ## 7. Ferramentas
 

@@ -1859,7 +1859,7 @@ Avec « Annuler », l'opération s'arrête et tout reste ouvert.
 client la rouvre, les modifications non validées sont perdues. Le client
 l'indique et n'exécute pas l'instruction.
 
-<a id="7-strumenti"></a>
+<a id="quando-una-query-è-ferma"></a>
 
 ### Quand une requête est bloquée
 
@@ -1872,6 +1872,8 @@ retient d'autres, « Vous bloquez … sessions » apparaît, avec Commit et
 Rollback. La progression n'est affichée que si le serveur la donne. La
 vérification utilise une connexion séparée (PostgreSQL, MySQL, MariaDB, SQL
 Server, Oracle, H2).
+
+<a id="7-strumenti"></a>
 
 ## 7. Outils
 

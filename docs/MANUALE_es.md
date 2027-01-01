@@ -1775,7 +1775,7 @@ Conviene saber: si la conexión se pierde con una transacción abierta y el
 cliente la vuelve a abrir, los cambios sin confirmar se pierden. El cliente
 lo indica y no ejecuta la sentencia.
 
-<a id="7-strumenti"></a>
+<a id="quando-una-query-è-ferma"></a>
 
 ### Cuando una consulta está detenida
 
@@ -1787,6 +1787,8 @@ instrucción. Desde ahí: «Cancelar la mía», «Terminar esa» (con confirmaci
 «Está bloqueando … sesiones», con Commit y Rollback. El progreso se muestra
 solo si el servidor lo indica. La comprobación usa una conexión aparte
 (PostgreSQL, MySQL, MariaDB, SQL Server, Oracle, H2).
+
+<a id="7-strumenti"></a>
 
 ## 7. Herramientas
 
