@@ -20,7 +20,7 @@ class SqlServerLocksTest {
             new Case("ALTER TABLE t ALTER COLUMN a bigint", 16, LockBlock.BOTH, null),
             new Case("ALTER TABLE t ADD FOREIGN KEY (a) REFERENCES u", 16, LockBlock.BOTH, false),
             new Case("ALTER TABLE t ADD CHECK (a > 0)", 16, LockBlock.BOTH, false),
-            new Case("CREATE INDEX i ON t (a)", 16, LockBlock.WRITES, false),
+            new Case("CREATE INDEX i ON t (a)", 16, LockBlock.BOTH, false),
             new Case("CREATE CLUSTERED INDEX i ON t (a)", 16, LockBlock.BOTH, true),
             new Case("DROP INDEX i ON t", 16, LockBlock.BOTH, null),
             new Case("DROP TABLE t", 16, LockBlock.BOTH, false),

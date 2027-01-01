@@ -27,7 +27,9 @@ final class SqlServerLocks {
             rule(DdlOperation.ALTER_COLUMN_TYPE, LockBlock.BOTH, null, ALTER),
             rule(DdlOperation.ADD_FOREIGN_KEY, LockBlock.BOTH, false, ALTER),
             rule(DdlOperation.ADD_CHECK, LockBlock.BOTH, false, ALTER),
-            rule(DdlOperation.CREATE_INDEX, LockBlock.WRITES, false, CREATE)
+            // Mentre costruisce l'indice le letture passano, ma alla fine prende Sch-M e lo tiene fino alla
+            // conferma della transazione: anche le letture restano ferme, come vede LiveDdlLockTest.
+            rule(DdlOperation.CREATE_INDEX, LockBlock.BOTH, false, CREATE)
                     .with(LockVariant.ONLINE_INDEX, sql -> sql.toUpperCase(java.util.Locale.ROOT).contains("WITH")
                             ? null : sql + " WITH (ONLINE = ON)"),
             rule(DdlOperation.CREATE_CLUSTERED_INDEX, LockBlock.BOTH, true, INDEX),
