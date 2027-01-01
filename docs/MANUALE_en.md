@@ -2061,6 +2061,14 @@ if you close the application.
 Limit: for the other databases the client says there is no native tool for
 this operation.
 
+On T-SQL engines there is also point-in-time restore: in the navigator, from the connection menu, **Administration › Restore…**. Paths are the ones the server sees.
+
+- **Backups**: shows the history kept by the server, or reads a file or URL; checks that it is readable and lists the files it contains.
+- **Restore**: choose the point in time or the marked transaction. The client proposes full, differential and logs and, if one is missing, says which range is missing and how far you can get. By default it creates a new database with files in free paths. Overwriting saves the tail of the log first, lists the sessions, asks you to type the name and is off on PROD. You can also leave the database waiting for more logs, or restore only filegroups or pages (pages have not been tried on a real server yet).
+- **Snapshots**: create, drop and revert to a database snapshot. Reverting breaks the log backup chain: a full backup is needed afterwards.
+
+Every statement is shown first and runs only after you confirm; nothing is restored in read-only mode. On managed services that do not allow these commands the window says so and does not offer them.
+
 <a id="sessioni-lock-e-dashboard"></a>
 
 ### Sessions, locks and dashboard

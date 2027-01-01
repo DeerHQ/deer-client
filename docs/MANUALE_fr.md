@@ -2239,6 +2239,14 @@ fermez l'application.
 Limite : pour les autres bases de données, le client indique qu'il n'y a pas
 d'outil natif pour cette opération.
 
+Sur les moteurs T-SQL, il existe aussi la restauration à un instant précis : dans le navigateur, menu de la connexion, **Administration › Restaurer…**. Les chemins sont ceux vus par le serveur.
+
+- **Sauvegardes** : affiche l'historique conservé par le serveur, ou lit un fichier ou une URL ; vérifie la lisibilité et liste les fichiers contenus.
+- **Restauration** : choisissez l'instant ou la transaction marquée. Le client propose la complète, la différentielle et les journaux et, s'il en manque un, indique le tronçon manquant et jusqu'où l'on peut aller. Par défaut, une nouvelle base est créée avec des fichiers dans des chemins libres. L'écrasement sauvegarde d'abord la fin du journal, liste les sessions, demande de saisir le nom et est désactivé sur PROD. On peut aussi laisser la base en attente d'autres journaux, ou restaurer seulement des groupes de fichiers ou des pages (les pages n'ont pas encore été essayées sur un vrai serveur).
+- **Instantanés** : créer, supprimer et revenir à un instantané de base. Le retour rompt la chaîne des sauvegardes du journal : il faut ensuite une sauvegarde complète.
+
+Chaque instruction est montrée d'abord et ne s'exécute qu'après confirmation ; en lecture seule, rien n'est restauré. Sur les services gérés qui n'autorisent pas ces commandes, la fenêtre le dit et ne les propose pas.
+
 <a id="sessioni-lock-e-dashboard"></a>
 
 ### Sessions, verrous et tableau de bord

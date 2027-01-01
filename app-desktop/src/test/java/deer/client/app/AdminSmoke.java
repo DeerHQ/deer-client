@@ -76,6 +76,22 @@ final class AdminSmoke {
         indexes();
     }
 
+    /** La finestra del ripristino con backup finti: il piano si vede senza un server. */
+    private void restore() {
+        var at = java.time.LocalDateTime.of(2026, 1, 1, 10, 0);
+        var full = new deer.client.db.restore.BackupSet("negozio", deer.client.db.restore.BackupSet.Type.FULL, at, at,
+                "16.0", null, java.math.BigDecimal.TEN, null, null, "A", "A", java.util.List.of("/b/full.bak"), 1,
+                1024, false);
+        var server = new deer.client.db.restore.RestoreServer("/d/", "/d/", "/b", at.plusHours(1),
+                java.util.List.of(), java.util.List.of(), java.util.OptionalLong.empty(), true);
+        var w = deer.client.app.admin.RestoreWindow.preview(app, copy,
+                app.plugins().byId("sqlserver").orElseThrow().restore().orElseThrow(), server,
+                java.util.List.of(full));
+        check(w.planText().contains("/b/full.bak"), "piano di ripristino: " + w.planText());
+        UiSmoke.snapshot(w.stage(), base + "-admin-ripristino.png");
+        w.stage().close();
+    }
+
     /** Una base con un indice doppio e una chiave esterna senza indice. */
     private static ConnectionProfile copyDatabase(Path db) throws Exception {
         Files.deleteIfExists(db);
@@ -156,6 +172,7 @@ final class AdminSmoke {
             waitFor(() -> t.finished().isDone(), 100, () -> {
                 check(!t.finished().isCompletedExceptionally(), "manutenzione della tabella: " + t.outputText());
                 t.stage().close();
+                restore();
                 serverJobs();
             });
         }));

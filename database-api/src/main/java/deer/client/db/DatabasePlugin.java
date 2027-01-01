@@ -237,6 +237,11 @@ public interface DatabasePlugin extends ConnectionTraits {
         return java.util.Map.of();
     }
 
+    /** Lettura dei backup, ripristino e fotografie, se il motore li offre. */
+    default java.util.Optional<deer.client.db.restore.RestoreDialect> restore() {
+        return java.util.Optional.empty();
+    }
+
     /**
      * L'amministrazione del motore: utenti e ruoli, privilegi, manutenzione,
      * partizioni, oggetti del server, indici e query lente. Il predefinito

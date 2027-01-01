@@ -164,6 +164,7 @@ public final class HelpContext {
             entry("tools.restore.title", HelpTopic.BACKUP),
             entry("backup.server.title", HelpTopic.BACKUP),
             entry("backup.pump.title", HelpTopic.BACKUP),
+            entry("dbrestore.title", HelpTopic.BACKUP),
             entry("tools.locks.title", HelpTopic.SESSIONS),
             entry("blocking.chain.title", HelpTopic.SESSIONS),
             entry("tools.dashboard.title", HelpTopic.SESSIONS),

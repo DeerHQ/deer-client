@@ -1912,6 +1912,14 @@ Un lavoro Data Pump continua anche se chiudi l'applicazione.
 Limite: per gli altri database il client dice che non c'è uno strumento
 nativo per questa operazione.
 
+Sui motori con T-SQL c'è in più il ripristino a un momento preciso: dal menu della connessione nel navigator, **Amministrazione › Ripristino…**. I percorsi sono quelli visti dal server.
+
+- **Backup**: mostra la storia conservata dal server, oppure legge un file o un URL; verifica che si legga ed elenca i file che contiene.
+- **Ripristino**: scegli l'istante o la transazione contrassegnata. Il client propone completo, differenziale e log e, se ne manca uno, dice quale tratto manca e fin dove si arriva. La scelta predefinita crea un database nuovo con file in percorsi liberi. La sovrascrittura salva prima la coda del log, elenca le sessioni, chiede di scrivere il nome ed è spenta su PROD. Si può anche lasciare il database in attesa di altri log, o ripristinare solo gruppi di file o pagine (le pagine non sono ancora provate su un server vero).
+- **Fotografie**: crea, elimina e torna a una fotografia di database. Dopo il ritorno la catena dei backup del log è interrotta: serve un backup completo.
+
+Ogni istruzione si vede prima e parte solo dopo la conferma; in sola lettura non si ripristina. Nei servizi gestiti che non permettono questi comandi la finestra lo dice e non li offre.
+
 ### Sessioni, lock e dashboard
 
 - **Sessioni**: scegli **Strumenti › Monitoraggio › Sessioni del server**. «Aggiorna»
