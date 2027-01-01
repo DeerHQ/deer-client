@@ -17,6 +17,7 @@ import deer.client.db.SqlComment;
 import deer.client.db.TableInfo;
 import deer.client.engine.MetadataCache;
 import deer.client.engine.MetadataService;
+import deer.client.sqltools.diff.LineDiff;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -69,6 +70,17 @@ public final class SchemaCompareView extends BorderPane {
     private final CheckBox compareIndexes = new CheckBox(I18n.t("features.compare.compareIndexes"));
     private final CheckBox onlyDifferences = new CheckBox(I18n.t("features.compare.onlyDifferences"));
     private final CheckBox includeDrops = new CheckBox(I18n.t("features.compare.includeDrops"));
+    private final CheckBox compareObjects = new CheckBox(I18n.t("features.compare.compareObjects"));
+    private final CheckBox ignoreSpaces = new CheckBox(I18n.t("features.compare.ignoreSpaces"));
+    private final CheckBox ignoreSchema = new CheckBox(I18n.t("features.compare.ignoreSchema"));
+    private final Button cancelButton = new Button(I18n.t("features.compare.cancel"));
+    private java.util.concurrent.atomic.AtomicBoolean cancelled = new java.util.concurrent.atomic.AtomicBoolean();
+    private ObjectComparison.Result objects;
+    private deer.client.db.DatabasePlugin targetPlugin;
+    /** Gli oggetti che l'utente non vuole portare nella destinazione. */
+    private final java.util.Set<String> excluded = new java.util.HashSet<>();
+    private final javafx.scene.control.TableView<LineDiff.Row> lines = A11y.name(
+            new javafx.scene.control.TableView<>(), I18n.t("features.compare.lines"));
     private final Button compareButton = deer.client.app.ui.Icons.with(new Button(I18n.t("features.compare.run")), deer.client.app.ui.Icon.DIFF);
     private final ProgressIndicator progress = new ProgressIndicator();
     private final Label summary = new Label();
@@ -139,9 +151,35 @@ public final class SchemaCompareView extends BorderPane {
         if (result == null || compared == null) {
             return List.of();
         }
-        return SchemaComparison.migration(result, dialects.apply(compared.targetProfile()),
+        List<String> tables = SchemaComparison.migration(result, dialects.apply(compared.targetProfile()),
                 compared.sourceSchema().schema(), compared.targetSchema().catalog(), compared.targetSchema().schema(),
                 includeDrops.isSelected());
+        if (objects == null) {
+            return tables;
+        }
+        var script = ObjectScripts.script(objects,
+                objects.differences().stream().filter(d -> !excluded.contains(d.key())).toList(), targetPlugin,
+                compared.targetSchema(), includeDrops.isSelected());
+        List<String> all = new ArrayList<>(script.before());
+        all.addAll(tables);
+        all.addAll(script.after());
+        return all;
+    }
+
+    /** Le righe sugli oggetti da aggiungere al rapporto: differenze e cose non lette. */
+    List<String> objectReport() {
+        if (objects == null) {
+            return List.of();
+        }
+        List<String> out = new ArrayList<>();
+        objects.differences().forEach(d -> out.add(symbol(d.change()) + " " + d.kind() + " " + d.name()));
+        objects.unreadable().forEach(u -> out.add(unreadableText(u)));
+        return out;
+    }
+
+    private static String unreadableText(ObjectComparison.Unreadable u) {
+        return I18n.t("features.compare.notRead", u.side(), u.kind() + " " + u.name(),
+                String.valueOf(u.reason()));
     }
 
     /** I nomi di sorgente e destinazione dell'ultimo confronto, «connessione · schema». */
@@ -178,19 +216,35 @@ public final class SchemaCompareView extends BorderPane {
         clearResult();
         busy(true);
         summary.setText(I18n.t("features.compare.reading"));
-        CompletableFuture<Read> a = metadata(sp).thenCompose(md -> read(md, ss, options.compareIndexes()));
-        var comparison = metadata(tp).thenCompose(md ->
+        boolean withObjects = compareObjects.isSelected();
+        var objectOptions = new ObjectComparison.Options(ignoreSpaces.isSelected(), ignoreComments.isSelected(),
+                ignoreSchema.isSelected(), ignoreCase.isSelected());
+        var stop = cancelled = new java.util.concurrent.atomic.AtomicBoolean();
+        cancelButton.setVisible(true);
+        CompletableFuture<MetadataService> sm = metadata(sp);
+        CompletableFuture<MetadataService> tm = metadata(tp);
+        CompletableFuture<Read> a = sm.thenCompose(md -> read(md, ss, options.compareIndexes()));
+        var comparison = tm.thenCompose(md ->
                 a.thenCombine(read(md, ts, options.compareIndexes()), (x, y) ->
                         SchemaComparison.compare(x.tables(), y.tables(), x.traits(), y.traits(), options))
                         .thenCombine(md.viewColumnUsage(ts.schema()), (r, views) ->
                                 new SchemaComparison.Result(r.tables(), r.options(), views)));
-        Fx.on(comparison, r -> {
+        CompletableFuture<ObjectOutcome> compiled = comparison.thenCompose(r -> !withObjects
+                ? CompletableFuture.completedFuture(new ObjectOutcome(r, null, null))
+                : sm.thenCompose(md -> ObjectScripts.read(md, ss, sp.name(), stop))
+                        .thenCompose(x -> tm.thenCompose(md -> ObjectScripts.read(md, ts, tp.name(), stop))
+                                .thenApplyAsync(y -> new ObjectOutcome(r,
+                                        ObjectComparison.compare(x.side(), y.side(), objectOptions, stop::get),
+                                        y.plugin()))));
+        Fx.on(compiled, r -> {
             if (mine != request) {
                 return;
             }
             busy(false);
             compared = new Compared(sp, ss, tp, ts);
-            show(r);
+            objects = r.objects();
+            targetPlugin = r.plugin();
+            show(r.tables());
         }, e -> {
             if (mine != request) {
                 return;
@@ -236,13 +290,36 @@ public final class SchemaCompareView extends BorderPane {
         ignoreCase.setSelected(true);
         compareIndexes.setSelected(true);
         onlyDifferences.setSelected(true);
+        compareObjects.setSelected(true);
+        ignoreSpaces.setSelected(true);
+        ignoreSchema.setSelected(true);
+        cancelButton.setVisible(false);
+        cancelButton.setOnAction(e -> {
+            cancelled.set(true);
+            request++;
+            busy(false);
+            summary.setText(I18n.t("features.compare.cancelled"));
+        });
+        lines.setColumnResizePolicy(javafx.scene.control.TableView.CONSTRAINED_RESIZE_POLICY_FLEX_LAST_COLUMN);
+        lines.getColumns().add(lineColumn("features.compare.sourceDdl", true));
+        lines.getColumns().add(lineColumn("features.compare.targetDdl", false));
+        lines.setVisible(false);
+        tree.setOnKeyPressed(e -> {
+            var item = tree.getSelectionModel().getSelectedItem();
+            if (e.getCode() == javafx.scene.input.KeyCode.SPACE && item != null && item.getValue() != null
+                    && item.getValue().object() != null) {
+                include(item.getValue().object(), excluded.contains(item.getValue().object().key()));
+                tree.refresh();
+                e.consume();
+            }
+        });
         progress.setVisible(false);
         progress.setPrefSize(18, 18);
         compareButton.setDefaultButton(true);
         compareButton.setOnAction(e -> compare());
         summary.getStyleClass().add("muted");
-        FlowPane options = WholeButtons.row(ignoreCase, ignoreComments, compareIndexes, onlyDifferences,
-                compareButton, progress, summary);
+        FlowPane options = WholeButtons.row(ignoreCase, ignoreComments, compareIndexes, compareObjects,
+                ignoreSpaces, ignoreSchema, onlyDifferences, compareButton, progress, cancelButton, summary);
         options.setHgap(12);
         VBox top = new VBox(8, pickers, options);
         top.setPadding(new Insets(8));
@@ -250,7 +327,7 @@ public final class SchemaCompareView extends BorderPane {
         setTop(top);
 
         tree.setShowRoot(false);
-        tree.setCellFactory(t -> new DiffCell());
+        tree.setCellFactory(t -> new DiffCell(excluded, this::include));
         summary.setText(I18n.t("features.compare.empty"));
         tree.getSelectionModel().selectedItemProperty().addListener((o, a, b) -> showDetail(b));
         onlyDifferences.selectedProperty().addListener((o, a, b) -> {
@@ -284,7 +361,7 @@ public final class SchemaCompareView extends BorderPane {
         VBox scriptBox = new VBox(scriptBar, scriptTarget, scriptArea, lockNotice);
         showScriptTarget();
         VBox.setVgrow(scriptArea, Priority.ALWAYS);
-        SplitPane right = new SplitPane(ddl, scriptBox);
+        SplitPane right = new SplitPane(new javafx.scene.layout.StackPane(ddl, lines), scriptBox);
         right.setOrientation(Orientation.VERTICAL);
         right.setDividerPositions(0.55);
         SplitPane center = new SplitPane(tree, right);
@@ -298,7 +375,8 @@ public final class SchemaCompareView extends BorderPane {
         target.profile.valueProperty().addListener((o, a, b) -> choicesChanged());
         source.schema.valueProperty().addListener((o, a, b) -> choicesChanged());
         target.schema.valueProperty().addListener((o, a, b) -> choicesChanged());
-        for (CheckBox option : List.of(ignoreCase, ignoreComments, compareIndexes)) {
+        for (CheckBox option : List.of(ignoreCase, ignoreComments, compareIndexes, compareObjects,
+                ignoreSpaces, ignoreSchema)) {
             option.selectedProperty().addListener((o, a, b) -> choicesChanged());
         }
         source.profile.setItems(FXCollections.observableArrayList(profiles));
@@ -313,7 +391,36 @@ public final class SchemaCompareView extends BorderPane {
         return box;
     }
 
+    private void include(ObjectComparison.Difference d, boolean on) {
+        if (on) {
+            excluded.remove(d.key());
+        } else {
+            excluded.add(d.key());
+        }
+        refreshScript();
+    }
+
+    private static javafx.scene.control.TableColumn<LineDiff.Row, String> lineColumn(String key, boolean left) {
+        var column = new javafx.scene.control.TableColumn<LineDiff.Row, String>(I18n.t(key));
+        column.setSortable(false);
+        column.setCellValueFactory(v -> {
+            LineDiff.Row row = v.getValue();
+            String mark = switch (row.kind()) {
+                case EQUAL -> "  ";
+                case DELETED -> "− ";
+                case INSERTED -> "+ ";
+                case CHANGED -> "~ ";
+            };
+            boolean there = (left ? row.leftLine() : row.rightLine()) >= 0;
+            return new javafx.beans.property.SimpleStringProperty(there ? mark + (left ? row.left() : row.right()) : "");
+        });
+        return column;
+    }
+
     private void busy(boolean on) {
+        if (!on) {
+            cancelButton.setVisible(false);
+        }
         progress.setVisible(on);
         compareButton.setDisable(on);
     }
@@ -446,6 +553,10 @@ public final class SchemaCompareView extends BorderPane {
 
     private void clearResult() {
         result = null;
+        objects = null;
+        excluded.clear();
+        lines.getItems().clear();
+        lines.setVisible(false);
         compared = null;
         tree.setRoot(null);
         sourceDdl.clear();
@@ -470,7 +581,15 @@ public final class SchemaCompareView extends BorderPane {
 
     private void show(SchemaComparison.Result r) {
         result = r;
-        summary.setText(summaryOf(r));
+        String text = summaryOf(r);
+        if (objects != null) {
+            text += " · " + I18n.t("features.compare.objectsSummary", objects.count(Change.ADDED),
+                    objects.count(Change.REMOVED), objects.count(Change.CHANGED), objects.count(Change.SAME));
+            if (!objects.unreadable().isEmpty()) {
+                text += " · " + I18n.t("features.compare.incomplete", objects.unreadable().size());
+            }
+        }
+        summary.setText(text);
         fillTree(r);
         refreshScript();
         showScriptTarget();
@@ -489,6 +608,15 @@ public final class SchemaCompareView extends BorderPane {
             item.setExpanded(t.change() == Change.CHANGED);
             root.getChildren().add(item);
         }
+        if (objects != null) {
+            for (ObjectComparison.Difference d : objects.objects()) {
+                if (!onlyDifferences.isSelected() || d.change() != Change.SAME) {
+                    root.getChildren().add(new TreeItem<>(new DiffNode(null, null, d, null)));
+                }
+            }
+            objects.unreadable().forEach(u -> root.getChildren()
+                    .add(new TreeItem<>(new DiffNode(null, null, null, unreadableText(u)))));
+        }
         tree.setRoot(root);
         sourceDdl.clear();
         targetDdl.clear();
@@ -505,8 +633,10 @@ public final class SchemaCompareView extends BorderPane {
         lockNotice.show(() -> app.sessions().connect(target), migrationStatements(),
                 sql -> onOpenInEditor.accept(target, sql));
         // Senza istruzioni non vuol dire senza differenze: alcune lo script non le sa scrivere.
-        scriptArea.setText(!text.isEmpty() ? text : "-- " + I18n.t(result.differences().isEmpty()
-                ? "features.compare.noDifferences" : "features.compare.noStatements") + "\n");
+        String key = objects != null && !objects.unreadable().isEmpty() ? "features.compare.unreadableScript"
+                : result.differences().isEmpty() && (objects == null || objects.differences().isEmpty())
+                        ? "features.compare.noDifferences" : "features.compare.noStatements";
+        scriptArea.setText(!text.isEmpty() ? text : "-- " + I18n.t(key) + "\n");
     }
 
     private void showDetail(TreeItem<DiffNode> item) {
@@ -516,7 +646,20 @@ public final class SchemaCompareView extends BorderPane {
             targetDdl.clear();
             return;
         }
-        TableDifference t = item.getValue().table();
+        DiffNode node = item.getValue();
+        lines.setVisible(node.object() != null);
+        if (node.object() != null) {
+            var d = node.object();
+            lines.getItems().setAll(LineDiff.compare(d.source() == null ? "" : d.source().text(),
+                    d.target() == null ? "" : d.target().text()).rows());
+            return;
+        }
+        TableDifference t = node.table();
+        if (t == null) {
+            sourceDdl.setText(node.text());
+            targetDdl.clear();
+            return;
+        }
         loadDdl(token, compared.sourceProfile(), t.source(), sourceDdl);
         loadDdl(token, compared.targetProfile(), t.target(), targetDdl);
     }
@@ -559,9 +702,23 @@ public final class SchemaCompareView extends BorderPane {
     private record Compared(ConnectionProfile sourceProfile, SchemaRef sourceSchema, ConnectionProfile targetProfile,
             SchemaRef targetSchema) {}
 
-    /** Un nodo dell'albero: una tabella, o una differenza dentro una tabella. */
-    private record DiffNode(TableDifference table, ItemDifference item) {
+    private record ObjectOutcome(SchemaComparison.Result tables, ObjectComparison.Result objects,
+            deer.client.db.DatabasePlugin plugin) {}
+
+    /** Un nodo dell'albero: una tabella, una sua differenza, un oggetto o qualcosa che non si è letto. */
+    private record DiffNode(TableDifference table, ItemDifference item, ObjectComparison.Difference object,
+            String text) {
+        DiffNode(TableDifference table, ItemDifference item) {
+            this(table, item, null, null);
+        }
+
         Change change() {
+            if (object != null) {
+                return object.change();
+            }
+            if (table == null) {
+                return Change.CHANGED;
+            }
             return item == null ? table.change() : item.change();
         }
     }
@@ -571,6 +728,14 @@ public final class SchemaCompareView extends BorderPane {
         {
             // La riga è fatta di icone ed etichette: il lettore di schermo ne legge i testi.
             deer.client.app.ui.A11y.readGraphic(this);
+        }
+
+        private final java.util.Set<String> excluded;
+        private final BiConsumer<ObjectComparison.Difference, Boolean> include;
+
+        DiffCell(java.util.Set<String> excluded, BiConsumer<ObjectComparison.Difference, Boolean> include) {
+            this.excluded = excluded;
+            this.include = include;
         }
 
         private static final List<String> CLASSES = List.of("diff-added", "diff-removed", "diff-changed",
@@ -587,7 +752,24 @@ public final class SchemaCompareView extends BorderPane {
                 return;
             }
             getStyleClass().add(styleOf(node.change()));
-            if (node.item() == null) {
+            if (node.object() != null) {
+                var d = node.object();
+                var icon = deer.client.app.ui.Icons.get(deer.client.app.ui.Icons.forKind(d.kind()));
+                if (d.change() == Change.SAME) {
+                    setGraphic(icon);
+                } else {
+                    CheckBox box = A11y.name(new CheckBox(), I18n.t("features.compare.include") + " " + d.name());
+                    box.setSelected(!excluded.contains(d.key()));
+                    box.setOnAction(e -> include.accept(d, box.isSelected()));
+                    setGraphic(new HBox(4, box, icon));
+                }
+                setText(symbol(d.change()) + " " + d.name());
+                setTooltip(null);
+            } else if (node.text() != null) {
+                setGraphic(null);
+                setText("! " + node.text());
+                setTooltip(new javafx.scene.control.Tooltip(node.text()));
+            } else if (node.item() == null) {
                 TableDifference t = node.table();
                 String count = t.items().isEmpty() ? "" : "  (" + t.items().size() + ")";
                 setGraphic(deer.client.app.ui.Icons.get(deer.client.app.ui.Icons.forKind(MetaKind.TABLE)));

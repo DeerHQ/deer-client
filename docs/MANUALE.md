@@ -670,6 +670,15 @@ schema della destinazione confrontata. «Apri nell'editor SQL» lo apre lì, e
 mai su un'altra connessione. Se cambi una connessione, uno schema o
 un'opzione l'esito si toglie: premi di nuovo «Confronta».
 
+Si confrontano anche viste, viste materializzate, procedure, funzioni,
+package, trigger, sequenze e sinonimi, dove il motore li ha («Confronta
+viste, routine e altri oggetti»). Il codice è affiancato riga per riga; si
+possono ignorare spazi, commenti e nome dello schema, mai il contenuto dei
+testi fra apici. La casella accanto a un oggetto (o la barra spaziatrice)
+sceglie se portarlo nella destinazione. Lo script segue l'ordine delle
+dipendenze e segnala quelle circolari. Ciò che non si è potuto leggere è
+elencato, e il confronto risulta incompleto.
+
 In PostgreSQL ereditarietà (`INHERITS`), partizioni e tabelle `UNLOGGED` contano:
 due tabelle che le hanno diverse risultano cambiate, alla voce `STRUCTURE`. Lo
 script però non le scrive: un commento dice per quali tabelle farlo a mano.

@@ -24,7 +24,7 @@ public final class DdlScript {
             }
             previousMultiline = multiline;
             sb.append(st);
-            if (!st.startsWith("--") && !st.endsWith(";")) {
+            if (!st.startsWith("--") && !st.endsWith(";") && !st.endsWith("\nGO") && !st.endsWith("\n/")) {
                 sb.append(';');
             }
             sb.append('\n');
