@@ -1897,6 +1897,17 @@ public interface DatabasePlugin extends ConnectionTraits {
         return SourceDefinition.of(sourceOf(connection, node));
     }
 
+    /**
+     * Gli errori di compilazione che il motore ricorda per un oggetto non valido. Vuoto se l'oggetto è valido o
+     * se il motore non accetta oggetti con errori.
+     *
+     * @param source il testo mostrato, quello di {@link #sourceOf}: le righe si contano lì
+     */
+    default List<CompileError> compileErrors(Connection connection, MetaNode node, String source)
+            throws SQLException {
+        return List.of();
+    }
+
     /** Vero se per sostituire un oggetto di questo tipo lo si toglie: allora c'è {@link #sourceSwap}. */
     default boolean replacesSourceByDrop(MetaKind kind) {
         return false;

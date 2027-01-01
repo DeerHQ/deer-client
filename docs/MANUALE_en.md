@@ -606,6 +606,10 @@ A view has «Properties», «Dependencies», «Privileges», «Statistics»,
 «Dependencies». The source can be edited: change the text, press «Save»,
 read the preview and press «Run».
 
+**Compilation errors.** Oracle saves a procedure, package, trigger or view even when
+it has errors. In that case the «Source» page says the object is not valid and lists
+the errors below the text: a click takes you to the line.
+
 On Oracle, the size of tables in another schema requires read access to
 `DBA_SEGMENTS`.
 

@@ -561,6 +561,10 @@ Una vista ha «Proprietà», «Dipendenze», «Permessi», «Statistiche»,
 Il sorgente si modifica: cambia il testo, premi «Salva», leggi l'anteprima
 e premi «Esegui».
 
+**Errori di compilazione.** Oracle salva anche una procedura, un package, un trigger
+o una vista con errori. In quel caso la pagina «Sorgente» dice che l'oggetto non è
+valido ed elenca gli errori sotto il testo: un clic porta alla riga.
+
 Su Oracle lo spazio delle tabelle di un altro schema richiede la lettura di
 `DBA_SEGMENTS`.
 

@@ -3,6 +3,13 @@
 Il formato segue [Keep a Changelog](https://keepachangelog.com/it/1.1.0/);
 le versioni seguono il versionamento semantico.
 
+## [Non rilasciato]
+
+### Corretto
+
+- **Errori di compilazione su Oracle.** Se una procedura, un package, un trigger o una vista si salva con errori, la
+  pagina Sorgente li elenca: un clic porta alla riga. Prima diceva solo che il salvataggio era riuscito.
+
 ## [0.1.3] - 2026-12-30
 
 ### Aggiunto
