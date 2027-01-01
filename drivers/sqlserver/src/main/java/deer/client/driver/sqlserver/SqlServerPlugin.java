@@ -14,6 +14,7 @@ import deer.client.db.MavenArtifact;
 import deer.client.db.MetaKind;
 import deer.client.db.MetaNode;
 import deer.client.db.ObjectFolder;
+import deer.client.db.ServerDatabase;
 import deer.client.db.TableInfo;
 import deer.client.sql.SqlFlavor;
 import java.sql.Connection;
@@ -166,6 +167,51 @@ public final class SqlServerPlugin implements DatabasePlugin {
     /** Un valore tra graffe per l'URL di mssql-jdbc, con le graffe chiuse raddoppiate. */
     static String braced(String value) {
         return "{" + value.replace("}", "}}") + "}";
+    }
+
+    /** Stato, sola lettura, accesso e database di sistema, con una sola lettura di {@code sys.databases}. */
+    static final String DATABASES = "SELECT d.name, d.state_desc, d.is_read_only, HAS_DBACCESS(d.name), "
+            + "CASE WHEN d.database_id <= 4 OR d.is_distributor = 1 THEN 1 ELSE 0 END "
+            + "FROM sys.databases d ORDER BY d.name";
+
+    @Override
+    public boolean listsDatabases() {
+        return true;
+    }
+
+    @Override
+    public List<ServerDatabase> databases(Connection connection) throws SQLException {
+        List<ServerDatabase> out = new java.util.ArrayList<>();
+        try (java.sql.Statement st = connection.createStatement(); ResultSet rs = st.executeQuery(DATABASES)) {
+            while (rs.next()) {
+                out.add(new ServerDatabase(rs.getString(1),
+                        state(rs.getString(2), rs.getBoolean(3), rs.getInt(4) == 1), rs.getInt(5) == 1));
+            }
+        }
+        return out;
+    }
+
+    /** Lo stato viene prima del permesso: di un database fuori linea il server nega anche l'accesso. */
+    static ServerDatabase.State state(String described, boolean readOnly, boolean access) {
+        return switch (described == null ? "" : described) {
+            case "ONLINE" -> !access ? ServerDatabase.State.NO_ACCESS
+                    : readOnly ? ServerDatabase.State.READ_ONLY : ServerDatabase.State.ONLINE;
+            case "OFFLINE", "OFFLINE_SECONDARY" -> ServerDatabase.State.OFFLINE;
+            case "RESTORING" -> ServerDatabase.State.RESTORING;
+            default -> ServerDatabase.State.UNAVAILABLE;
+        };
+    }
+
+    /** Con il database, se il nodo lo dice: il nome a tre parti vale da qualunque database della sessione. */
+    @Override
+    public String qualified(MetaNode node) {
+        String name = DatabasePlugin.super.qualified(node);
+        String catalog = node.catalog();
+        if (catalog == null || catalog.isEmpty()) {
+            return name;
+        }
+        boolean schema = node.schema() != null && !node.schema().isEmpty();
+        return quoteIdentifier(catalog) + (schema ? "." : "..") + name;
     }
 
     @Override

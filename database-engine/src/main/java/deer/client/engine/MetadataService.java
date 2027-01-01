@@ -106,13 +106,44 @@ public final class MetadataService implements AutoCloseable {
         return submit(this::readRoots);
     }
 
+    /**
+     * Il nodo i cui figli sono i database del server ({@link DatabasePlugin#listsDatabases}). Non è in
+     * {@link #roots}: il completamento continua a leggere gli schemi del database del profilo.
+     */
+    public static final MetaNode DATABASES = MetaNode.folder(MetaKind.CATALOG, "databases", null, null, null);
+
     public CompletableFuture<List<MetaNode>> children(MetaNode parent) {
-        return submit(() -> readChildren(parent));
+        return in(parent.catalog(), () -> readChildren(parent));
+    }
+
+    /**
+     * Una lettura nel database dell'oggetto: la connessione dei metadati ci passa per il tempo della lettura
+     * e poi torna dov'era.
+     */
+    private <T> CompletableFuture<T> in(String catalog, SqlCall<T> call) {
+        return submit(() -> {
+            if (!plugin.listsDatabases() || catalog == null || catalog.isEmpty()) {
+                return call.call();
+            }
+            Connection c = connection();
+            String before = c.getCatalog();
+            if (catalog.equals(before)) {
+                return call.call();
+            }
+            c.setCatalog(catalog);
+            try {
+                return call.call();
+            } finally {
+                if (!c.isClosed()) {
+                    c.setCatalog(before);
+                }
+            }
+        });
     }
 
     /** Le colonne di una tabella, per l'autocompletamento e l'editor dati. */
     public CompletableFuture<List<MetaNode>> columns(MetaNode table) {
-        return submit(() -> readColumns(table));
+        return in(table.catalog(), () -> readColumns(table));
     }
 
     /**
@@ -120,12 +151,12 @@ public final class MetadataService implements AutoCloseable {
      * tabella, per il pannello delle proprietà e l'editor dati.
      */
     public CompletableFuture<TableInfo> tableInfo(MetaNode table) {
-        return submit(() -> plugin.tableInfo(connection(), table));
+        return in(table.catalog(), () -> plugin.tableInfo(connection(), table));
     }
 
     /** Gli indici dell'oggetto, sulla stessa connessione dei metadati. */
     public CompletableFuture<List<IndexDef>> indexes(MetaNode table) {
-        return submit(() -> plugin.indexes(connection(), table));
+        return in(table.catalog(), () -> plugin.indexes(connection(), table));
     }
 
     /**
@@ -133,13 +164,13 @@ public final class MetadataService implements AutoCloseable {
      * tipo del nodo dato non conta, e quello del risultato è del catalogo.
      */
     public CompletableFuture<TableInfo> tableOrViewInfo(MetaNode named) {
-        return submit(() -> plugin.tableInfo(connection(),
+        return in(named.catalog(), () -> plugin.tableInfo(connection(),
                 JdbcMetadata.withCatalogKind(connection().getMetaData(), named)));
     }
 
     /** Come {@link #tableInfo}, per chi poi la modifica: vedi {@link DatabasePlugin#editableTables}. */
     public CompletableFuture<TableInfo> tableToEdit(MetaNode table) {
-        return submit(() -> tableToEdit(plugin, connection(), table));
+        return in(table.catalog(), () -> tableToEdit(plugin, connection(), table));
     }
 
     static TableInfo tableToEdit(DatabasePlugin plugin, Connection connection, MetaNode table) throws SQLException {
@@ -153,7 +184,7 @@ public final class MetadataService implements AutoCloseable {
 
     /** Le colonne a cui il valore lo assegna il server: vedi {@link DatabasePlugin#assignedColumns}. */
     public CompletableFuture<AssignedColumns> assignedColumns(TableInfo table) {
-        return submit(() -> plugin.assignedColumns(connection(), table));
+        return in(table.table().catalog(), () -> plugin.assignedColumns(connection(), table));
     }
 
     /**
@@ -165,7 +196,7 @@ public final class MetadataService implements AutoCloseable {
      * @param schema schema, o {@code null} per i database senza schemi
      */
     public CompletableFuture<List<TableInfo>> schemaModel(String catalog, String schema) {
-        return submit(() -> plugin.schemaModel(connection(), catalog, schema));
+        return in(catalog, () -> plugin.schemaModel(connection(), catalog, schema));
     }
 
     /**
@@ -176,7 +207,7 @@ public final class MetadataService implements AutoCloseable {
      */
     public CompletableFuture<List<TableInfo>> schemaModelWithViews(String catalog, String schema,
             java.util.function.Consumer<List<MetaNode>> onNames) {
-        return submit(() -> plugin.schemaModelWithViews(connection(), catalog, schema, onNames));
+        return in(catalog, () -> plugin.schemaModelWithViews(connection(), catalog, schema, onNames));
     }
 
     /** Le tabelle già lette, come servono al confronto di schemi: vedi {@link DatabasePlugin#comparableTables}. */
@@ -186,7 +217,7 @@ public final class MetadataService implements AutoCloseable {
 
     /** Ciò che il confronto di schemi dice senza migrarlo: vedi {@link DatabasePlugin#unmigratedTraits}. */
     public CompletableFuture<java.util.Map<String, String>> unmigratedTraits(String catalog, String schema) {
-        return submit(() -> plugin.unmigratedTraits(connection(), catalog, schema));
+        return in(catalog, () -> plugin.unmigratedTraits(connection(), catalog, schema));
     }
 
     /** Le dipendenze per colonna delle viste, con {@link DatabasePlugin#viewColumnUsage}. */
@@ -196,7 +227,7 @@ public final class MetadataService implements AutoCloseable {
 
     /** Il numero di righe di una tabella o vista, con {@code SELECT COUNT(*)}. */
     public CompletableFuture<Long> rowCount(MetaNode table) {
-        return submit(() -> {
+        return in(table.catalog(), () -> {
             try (var st = connection().createStatement();
                     ResultSet rs = st.executeQuery(plugin.countQuery(table, ""))) {
                 return rs.next() ? rs.getLong(1) : 0L;
@@ -209,7 +240,7 @@ public final class MetadataService implements AutoCloseable {
      * di cui il database non dà la definizione è un commento SQL che lo dice.
      */
     public CompletableFuture<String> ddl(MetaNode node) {
-        return submit(() -> {
+        return in(node.catalog(), () -> {
             if (node.kind() == MetaKind.ROLE) {
                 return roleDdl(node);
             }
@@ -505,7 +536,7 @@ public final class MetadataService implements AutoCloseable {
      * {@link DatabasePlugin#enumValues}; vuoto se il motore non ne ha.
      */
     public CompletableFuture<java.util.Map<String, List<String>>> enumValues(MetaNode table) {
-        return submit(() -> plugin.enumValues(connection(), table));
+        return in(table.catalog(), () -> plugin.enumValues(connection(), table));
     }
 
     /**
@@ -546,22 +577,22 @@ public final class MetadataService implements AutoCloseable {
 
     /** Le chiavi esterne di altre tabelle che puntano a questa, con {@link DatabasePlugin#references}. */
     public CompletableFuture<List<deer.client.db.ReferenceDef>> references(MetaNode table) {
-        return submit(() -> plugin.references(connection(), table));
+        return in(table.catalog(), () -> plugin.references(connection(), table));
     }
 
     /** I trigger di una tabella, con {@link DatabasePlugin#triggersOf}; vuoto se il plugin non li descrive. */
     public CompletableFuture<List<deer.client.db.TriggerDef>> triggers(MetaNode table) {
-        return submit(() -> plugin.triggersOf(connection(), table));
+        return in(table.catalog(), () -> plugin.triggersOf(connection(), table));
     }
 
     /** Le dipendenze di un oggetto, con {@link DatabasePlugin#dependenciesOf}; vuoto se il plugin non le descrive. */
     public CompletableFuture<List<deer.client.db.DependencyDef>> dependencies(MetaNode node) {
-        return submit(() -> plugin.dependenciesOf(connection(), node));
+        return in(node.catalog(), () -> plugin.dependenciesOf(connection(), node));
     }
 
     /** I permessi su una tabella o vista, con {@link DatabasePlugin#grants}. */
     public CompletableFuture<List<deer.client.db.GrantDef>> grants(MetaNode table) {
-        return submit(() -> plugin.grants(connection(), table));
+        return in(table.catalog(), () -> plugin.grants(connection(), table));
     }
 
     /**
@@ -569,17 +600,17 @@ public final class MetadataService implements AutoCloseable {
      * {@link DatabasePlugin#tableSize}; vuoto se non si sa.
      */
     public CompletableFuture<java.util.Optional<Long>> tableSize(MetaNode table) {
-        return submit(() -> plugin.tableSize(connection(), table));
+        return in(table.catalog(), () -> plugin.tableSize(connection(), table));
     }
 
     /** Il testo modificabile di una vista, procedura o funzione, con {@link DatabasePlugin#sourceOf}. */
     public CompletableFuture<String> source(MetaNode node) {
-        return submit(() -> plugin.sourceOf(connection(), node));
+        return in(node.catalog(), () -> plugin.sourceOf(connection(), node));
     }
 
     /** Come {@link #source}, con ciò che serve per rimettere la definizione: {@link DatabasePlugin#definitionOf}. */
     public CompletableFuture<DatabasePlugin.SourceDefinition> definition(MetaNode node) {
-        return submit(() -> plugin.definitionOf(connection(), node));
+        return in(node.catalog(), () -> plugin.definitionOf(connection(), node));
     }
 
     private String sessionCommand(java.util.function.Supplier<java.util.Optional<String>> sql,
@@ -651,7 +682,24 @@ public final class MetadataService implements AutoCloseable {
         return out;
     }
 
+    /** I database del server e le cartelle del server; degli oggetti non si legge niente. */
+    private List<MetaNode> readDatabases() throws SQLException {
+        List<MetaNode> out = new ArrayList<>();
+        for (var db : plugin.databases(connection())) {
+            if (showSystemObjects || !db.system()) {
+                // Lo stato sta nel dettaglio; un database che non si apre è una foglia.
+                out.add(new MetaNode(MetaKind.CATALOG, db.name(), db.name(), null, null, null, db.state().name(),
+                        !db.state().openable()));
+            }
+        }
+        out.addAll(serverFolders());
+        return out;
+    }
+
     private List<MetaNode> readChildren(MetaNode parent) throws SQLException {
+        if (parent.equals(DATABASES)) {
+            return readDatabases();
+        }
         return switch (parent.kind()) {
             case CATALOG -> {
                 if (!plugin.usesSchemas()) {

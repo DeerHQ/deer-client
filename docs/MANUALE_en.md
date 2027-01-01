@@ -596,6 +596,10 @@ same table are two roles: the referenced table appears twice, with two aliases.
 The other keys left unused and the groups of tables not linked to each other
 (`CROSS JOIN`) are pointed out by a comment.
 
+Where the server has several databases with their schemas, the databases are listed under the connection, and the objects of each one are read only when you open it. A database that cannot be opened stays in the list with the reason: offline, restoring, unavailable, no access permission. System databases are shown with **Window › Show system objects**. In «Filter schemas and tables…» you choose which databases to show, or only the profile one.
+
+Each editor tab shows its database in a list: your choice, or a successful `USE`, applies to that tab only. With an open transaction the change asks for confirmation and does not close it. Completion proposes the objects of the profile database. For an object of another database the tree does not offer to create, change the structure, rename or drop, and the source cannot be edited.
+
 <a id="le-pagine-di-un-oggetto"></a>
 
 ### The pages of an object

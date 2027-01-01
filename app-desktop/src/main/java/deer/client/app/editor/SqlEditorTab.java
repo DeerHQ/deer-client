@@ -184,6 +184,10 @@ public final class SqlEditorTab extends Tab implements UnsavedTabs.Item, deer.cl
     private final CompletionPopup completion = new CompletionPopup(code);
     private final ComboBox<ConnectionProfile> connection = new ComboBox<>();
     private final ComboBox<String> schemaBox = new ComboBox<>();
+    private final ComboBox<String> databaseBox = new ComboBox<>();
+    /** Il database scelto in questa scheda, {@code null} per quello del profilo. */
+    private String tabDatabase;
+    private String tabDatabaseProfile;
     /** La griglia principale, costruita dopo che la scheda è a schermo o al primo che la chiede. */
     private final deer.client.app.ui.Lazy<ResultsView> results = new deer.client.app.ui.Lazy<>(this::buildResults);
     private final java.util.function.Consumer<String> sessionsListener = id -> refreshState();
@@ -1131,6 +1135,13 @@ public final class SqlEditorTab extends Tab implements UnsavedTabs.Item, deer.cl
         connection.setButtonCell(pickedCell());
         connection.setPrefWidth(210);
         connection.getStyleClass().add("connection-picker");
+        databaseBox.setTooltip(new Tooltip(I18n.t("sqleditor.database.tooltip")));
+        databaseBox.setAccessibleText(I18n.t("sqleditor.database.tooltip"));
+        databaseBox.setPrefWidth(150);
+        databaseBox.setVisible(false);
+        databaseBox.setManaged(false);
+        databaseBox.setOnShowing(e -> requestDatabaseChoices());
+        databaseBox.setOnAction(e -> pickDatabase(databaseBox.getValue()));
         schemaBox.setPromptText(I18n.t("sqleditor.schema.prompt"));
         schemaBox.setTooltip(new Tooltip(I18n.t("sqleditor.schema.tooltip")));
         schemaBox.getStyleClass().add("sql-schema-box");
@@ -1204,7 +1215,7 @@ public final class SqlEditorTab extends Tab implements UnsavedTabs.Item, deer.cl
         Region spacer = new Region();
         HBox.setHgrow(spacer, Priority.ALWAYS);
         ToolBar bar = new ToolBar();
-        LateNodes.add(bar.getItems(), connection, environment, schemaBox, new javafx.scene.control.Separator(), run,
+        LateNodes.add(bar.getItems(), connection, environment, databaseBox, schemaBox, new javafx.scene.control.Separator(), run,
                 runScript, cancel, forceClose, aiButton, new javafx.scene.control.Separator(), explain, format,
                 outlineToggle, simulation.toggle(), spacer,
                 largeNote, status, txState, autoCommit, commit, rollback);
@@ -1793,6 +1804,7 @@ public final class SqlEditorTab extends Tab implements UnsavedTabs.Item, deer.cl
             catalog = null;
             resetSchemaChoices();
         }
+        syncDatabase(session);
         simulation.refresh();
         if (session.isPresent()) {
             // Con la connessione aperta il catalogo comincia a caricare: completamento,
@@ -1925,6 +1937,89 @@ public final class SqlEditorTab extends Tab implements UnsavedTabs.Item, deer.cl
         }
         schemaBox.setVisible(false);
         schemaBox.setManaged(false);
+    }
+
+    /** Il database su cui parte la prossima istruzione di questa scheda; {@code null} se il server ne ha uno. */
+    private String database() {
+        if (!plugin().map(DatabasePlugin::listsDatabases).orElse(false)) {
+            return null;
+        }
+        return tabDatabase != null ? tabDatabase
+                : openSession().map(DatabaseSession::homeDatabase).orElse(null);
+    }
+
+    /** Il selettore del database, dove il server ne ha più d'uno: mostra dove partirà la prossima istruzione. */
+    private void syncDatabase(Optional<DatabaseSession> session) {
+        String id = profile().map(ConnectionProfile::id).orElse(null);
+        if (!Objects.equals(id, tabDatabaseProfile)) {
+            tabDatabaseProfile = id;
+            tabDatabase = null;
+            databaseBox.getItems().clear();
+        }
+        boolean shown = plugin().map(DatabasePlugin::listsDatabases).orElse(false);
+        databaseBox.setVisible(shown);
+        databaseBox.setManaged(shown);
+        if (!shown) {
+            return;
+        }
+        String name = tabDatabase != null ? tabDatabase : session.map(DatabaseSession::homeDatabase)
+                .orElse(profile().map(ConnectionProfile::database).orElse(""));
+        if (name != null && !name.equals(databaseBox.getValue())) {
+            if (!databaseBox.getItems().contains(name)) {
+                databaseBox.getItems().add(name);
+            }
+            databaseBox.setValue(name);
+        }
+    }
+
+    private void requestDatabaseChoices() {
+        Optional<DatabasePlugin> plugin = plugin();
+        if (plugin.isEmpty() || openSession().isEmpty()) {
+            return;
+        }
+        CompletableFuture<List<deer.client.db.ServerDatabase>> read = session().thenCompose(s -> {
+            try {
+                return s.metadata().read(plugin.get()::databases);
+            } catch (deer.client.db.DatabaseException e) {
+                return CompletableFuture.failedFuture(e);
+            }
+        });
+        Fx.on(read, found -> {
+            List<String> names = found.stream().filter(d -> d.state().openable())
+                    .map(deer.client.db.ServerDatabase::name).toList();
+            if (!names.equals(databaseBox.getItems())) {
+                String value = databaseBox.getValue();
+                databaseBox.getItems().setAll(names);
+                databaseBox.setValue(value);
+                if (databaseBox.isShowing()) {
+                    // L'elenco già aperto non si ridimensiona da sé.
+                    databaseBox.hide();
+                    databaseBox.show();
+                }
+            }
+        }, e -> log("✗ " + Fx.message(e)));
+    }
+
+    /** La scelta dal selettore. Con una transazione aperta si spiega che resta aperta, e si può rinunciare. */
+    private void pickDatabase(String name) {
+        Optional<DatabaseSession> session = openSession();
+        String now = tabDatabase != null ? tabDatabase : session.map(DatabaseSession::homeDatabase)
+                .orElse(profile().map(ConnectionProfile::database).orElse(""));
+        if (name == null || name.equals(now)) {
+            return;
+        }
+        if (session.map(DatabaseSession::transactionPending).orElse(false)) {
+            var alert = new javafx.scene.control.Alert(javafx.scene.control.Alert.AlertType.CONFIRMATION,
+                    I18n.t("sqleditor.database.transaction", name));
+            alert.initOwner(Fx.owner());
+            alert.setHeaderText(null);
+            if (alert.showAndWait().filter(javafx.scene.control.ButtonType.OK::equals).isEmpty()) {
+                databaseBox.setValue(now);
+                return;
+            }
+        }
+        tabDatabase = name;
+        log("✓ " + I18n.t("sqleditor.database.changed", name));
     }
 
     /** Carica gli schemi della connessione per il selettore, se la connessione è aperta. */
@@ -3013,6 +3108,13 @@ public final class SqlEditorTab extends Tab implements UnsavedTabs.Item, deer.cl
                 case ExecutionResult.Update u -> u.count();
             });
             extras.statementDone(statement, sql, result, ms);
+            if (result.kind() == StatementKind.OTHER && plugin().map(DatabasePlugin::listsDatabases).orElse(false)) {
+                // Una USE riuscita vale per questa scheda, dalle istruzioni dopo.
+                deer.client.engine.UsedDatabase.of(sql).ifPresent(name -> {
+                    tabDatabase = name;
+                    syncDatabase(Optional.of(session));
+                });
+            }
             boolean rows = result instanceof ExecutionResult.Rows;
             // Un lotto di SQL Server può dare più risultati: prima i conteggi, così resta in vista la griglia.
             List<ExecutionResult> others = result.following();
@@ -3295,7 +3397,8 @@ public final class SqlEditorTab extends Tab implements UnsavedTabs.Item, deer.cl
     }
 
     private ExecutionOptions options(boolean confirmed) {
-        return new ExecutionOptions(app.settings().fetchSize(), app.settings().pageSize(), confirmed);
+        return new ExecutionOptions(app.settings().fetchSize(), app.settings().pageSize(), confirmed)
+                .withDatabase(database());
     }
 
     /**
