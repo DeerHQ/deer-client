@@ -265,6 +265,11 @@ public final class SqlServerPlugin implements DatabasePlugin {
     }
 
     @Override
+    public java.util.Optional<deer.client.db.restore.RestoreDialect> restore() {
+        return java.util.Optional.of(new SqlServerRestore());
+    }
+
+    @Override
     public List<ObjectFolder> extraFolders() {
         return List.of(
                 new ObjectFolder(MetaKind.SEQUENCE, DbText.SEQUENCES.text(),

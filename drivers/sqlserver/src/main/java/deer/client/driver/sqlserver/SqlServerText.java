@@ -4,6 +4,7 @@ import deer.client.core.Explanation;
 
 /** I testi che il driver SQL Server dà all'interfaccia. */
 enum SqlServerText implements Explanation.Code {
+    RESTORE_MANAGED("In questo servizio gestito i comandi di ripristino non si possono usare."),
     ROLE_NOTE("Un utente nuovo ha un login del server con lo stesso nome. Togliere l'utente lascia il "
             + "login: si toglie a parte con DROP LOGIN."),
     CHECK_POLICY("Criteri delle password"),

@@ -1951,6 +1951,14 @@ pedir. Si no, la ventana que la pide indica el motivo.
 Límite: para las demás bases de datos el cliente indica que no hay una
 herramienta nativa para esta operación.
 
+En los motores con T-SQL existe además la restauración a un momento concreto: en el navegador, en el menú de la conexión, **Administración › Restaurar…**. Las rutas son las que ve el servidor.
+
+- **Copias**: muestra el historial del servidor o lee un archivo o una URL; comprueba que se puede leer y lista los archivos que contiene.
+- **Restauración**: elija el instante o la transacción marcada. El cliente propone copia completa, diferencial y registros y, si falta uno, dice qué tramo falta y hasta dónde se llega. Por defecto crea una base nueva con archivos en rutas libres. Al sobrescribir se guarda antes el final del registro, se listan las sesiones, hay que escribir el nombre y está desactivado en PROD. También puede dejar la base esperando más registros, o restaurar solo grupos de archivos o páginas (las páginas aún no se han probado en un servidor real).
+- **Instantáneas**: crear, eliminar y volver a una instantánea de la base.
+
+Cada instrucción se muestra antes y solo se ejecuta tras confirmar; en solo lectura no se restaura. En los servicios gestionados que no permiten estos comandos la ventana lo indica y no los ofrece.
+
 <a id="sessioni-lock-e-dashboard"></a>
 
 ### Sesiones, bloqueos y panel
