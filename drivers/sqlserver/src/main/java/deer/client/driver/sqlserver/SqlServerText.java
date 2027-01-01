@@ -40,7 +40,12 @@ enum SqlServerText implements Explanation.Code {
     BACKUP_NO_PART("Scegli il file o il gruppo di file."),
     BACKUP_NO_DESTINATION("Indica il database e dove scrivere il backup."),
     BACKUP_NO_COMPRESSION("Questa edizione del server non comprime i backup."),
-    BACKUP_COPY_ONLY("Un backup di sola copia non può essere differenziale.");
+    BACKUP_COPY_ONLY("Un backup di sola copia non può essere differenziale."),
+    DEADLOCK_NOT_A_REPORT("Il testo non è un rapporto di deadlock, o è rovinato."),
+    DEADLOCK_OFFLINE("Senza connessione il nome non si può leggere."),
+    DEADLOCK_NOT_FOUND("L'oggetto non esiste più, o i permessi non lasciano vederne il nome."),
+    DEADLOCK_PERMISSION("Serve il permesso VIEW SERVER STATE (o VIEW SERVER PERFORMANCE STATE). Alcuni servizi "
+            + "gestiti non conservano la sessione di eventi da cui si legge.");
 
     private final String italian;
 

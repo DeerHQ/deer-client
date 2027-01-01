@@ -1231,6 +1231,7 @@ public final class UiSmoke extends Application {
                 () -> app.plugins().byId("oracle").flatMap(p -> p.dataPump())
                         .ifPresent(b -> deer.client.app.tools.DataPumpDialog.show(app, profile, b, false)),
                 () -> deer.client.app.tools.LockMonitorDialog.show(app, profile),
+                () -> deer.client.app.tools.DeadlockWindow.show(app, profile),
                 () -> deer.client.app.tools.ServerDashboard.show(app, profile),
                 () -> deer.client.app.tools.DataSearchDialog.show(app, profile, null, null),
                 () -> new deer.client.app.features.SourceSearchDialog(app, profile, (p, n) -> { }).show(),

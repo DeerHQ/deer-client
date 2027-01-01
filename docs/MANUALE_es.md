@@ -2248,6 +2248,18 @@ Con un servidor que usa T-SQL, la entrada «Medición y plan de mantenimiento…
 
 Las pestañas «Estadísticas», «Compresión» y «Comprobaciones» listan las estadísticas con antigüedad, muestra, modificaciones e histograma, estiman la compresión y comprueban la integridad sin ofrecer reparaciones. La pestaña «Plan» compone los pasos, con orden, límite de tiempo y objetos excluidos, y los guarda como script, tarea de la aplicación o trabajo del servidor. Cada cambio muestra el SQL y pide confirmación; en solo lectura quedan solo las lecturas.
 
+<a id="deadlock-già-avvenuti"></a>
+
+### Interbloqueos pasados
+
+Elige **Herramientas › Supervisión › Interbloqueos…** para saber quién se bloqueó con quién. Con una conexión a SQL Server el cliente lee los interbloqueos que el servidor aún conserva; con **Abrir archivo…** lee un informe `.xdl`, incluso sin conexión.
+
+- Los interbloqueos iguales forman un solo grupo, con cuántas veces y en qué periodo se repitieron.
+- **Diagrama** muestra procesos, recursos y esperas, con la sesión anulada resaltada. **Texto** cuenta lo mismo y propone remedios que valorar, nunca aplicados.
+- **Guardar archivo…** escribe el informe del caso elegido. Contiene las instrucciones de las sesiones: revísalo antes de compartirlo.
+
+Límite: el servidor solo conserva los últimos eventos, y para leerlos se necesita el permiso de ver el estado del servidor. La lectura no modifica nada.
+
 <a id="controlli-di-qualità-dei-dati"></a>
 
 ### Controles de calidad de los datos

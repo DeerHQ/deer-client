@@ -1893,6 +1893,8 @@ final class MainWindow implements NavigatorPane.Actions {
                                 this::chooseConnectionFirst)),
                         action("menu.locks", (String) null, () -> withProfile(null,
                                 p -> deer.client.app.tools.LockMonitorDialog.show(app, p))),
+                        action("menu.deadlocks", (String) null,
+                                () -> deer.client.app.tools.DeadlockWindow.show(app, targetProfile().orElse(null))),
                         action("menu.dashboard", (String) null, () -> withProfile(null,
                                 p -> deer.client.app.tools.ServerDashboard.show(app, p))),
                         action("menu.customDashboards", (String) null, () -> withProfile(null,

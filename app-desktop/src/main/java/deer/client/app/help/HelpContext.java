@@ -172,6 +172,7 @@ public final class HelpContext {
             entry("dbrestore.title", HelpTopic.BACKUP),
             entry("tools.locks.title", HelpTopic.SESSIONS),
             entry("blocking.chain.title", HelpTopic.SESSIONS),
+            entry("deadlock.title", HelpTopic.DEADLOCKS),
             entry("tools.dashboard.title", HelpTopic.SESSIONS),
             entry("admin.window.title", HelpTopic.SESSIONS),
             entry("admin.perm.title", HelpTopic.SESSIONS),

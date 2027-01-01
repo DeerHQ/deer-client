@@ -2343,6 +2343,18 @@ Avec un serveur utilisant T-SQL, l'entrée « Mesure et plan de maintenance… �
 
 Les onglets « Statistiques », « Compression » et « Contrôles » listent les statistiques avec âge, échantillon, modifications et histogramme, estiment la compression et vérifient l'intégrité sans proposer de réparation. L'onglet « Plan » compose les étapes, avec ordre, limite de temps et objets exclus, et les enregistre en script, tâche de l'application ou travail du serveur. Chaque modification montre le SQL et demande confirmation ; en lecture seule il ne reste que les lectures.
 
+<a id="deadlock-già-avvenuti"></a>
+
+### Interblocages passés
+
+Choisissez **Outils › Surveillance › Interblocages…** pour savoir qui a bloqué qui. Avec une connexion SQL Server, le client lit les interblocages que le serveur conserve encore ; avec **Ouvrir un fichier…**, il lit un rapport `.xdl`, même sans connexion.
+
+- Les interblocages identiques forment un seul groupe, avec le nombre de répétitions et la période.
+- **Schéma** montre les processus, les ressources et les attentes, la session annulée mise en évidence. **Texte** raconte la même chose et propose des remèdes à évaluer, jamais appliqués.
+- **Enregistrer le fichier…** écrit le rapport du cas choisi. Il contient les instructions des sessions : vérifiez-le avant de le partager.
+
+Limite : le serveur ne garde que les derniers événements, et la lecture demande le droit de voir l’état du serveur. La lecture ne modifie rien.
+
 <a id="controlli-di-qualità-dei-dati"></a>
 
 ### Contrôles de qualité des données

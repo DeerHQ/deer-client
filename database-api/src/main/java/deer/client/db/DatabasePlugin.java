@@ -2719,6 +2719,14 @@ public interface DatabasePlugin extends ConnectionTraits {
     // Strumenti: lock, statistiche, backup e ripristino
 
     /**
+     * I deadlock che il server ricorda e i file che li descrivono; vuoto se il
+     * motore non dà un rapporto leggibile.
+     */
+    default Optional<deer.client.db.deadlock.DeadlockDialect> deadlocks() {
+        return Optional.empty();
+    }
+
+    /**
      * La query che elenca i lock del server, con le colonne che il motore
      * ha (qualunque numero e nome): la finestra le mostra come sono.
      *

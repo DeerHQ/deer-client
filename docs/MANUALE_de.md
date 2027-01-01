@@ -2352,6 +2352,18 @@ Bei einem Server mit T-SQL öffnet der Eintrag „Messung und Wartungsplan…“
 
 Die Reiter „Statistiken“, „Komprimierung“ und „Prüfungen“ listen Statistiken mit Alter, Stichprobe, Änderungen und Histogramm, schätzen die Komprimierung und prüfen die Integrität, ohne Reparaturen anzubieten. Der Reiter „Plan“ stellt die Schritte mit Reihenfolge, Zeitlimit und ausgeschlossenen Objekten zusammen und speichert sie als Skript, App-Aufgabe oder Serverjob. Jede Änderung zeigt das SQL und verlangt eine Bestätigung; bei Nur-Lese-Verbindungen bleibt nur das Lesen.
 
+<a id="deadlock-già-avvenuti"></a>
+
+### Vergangene Deadlocks
+
+Wählen Sie **Werkzeuge › Überwachung › Deadlocks…**, um zu sehen, wer wen blockiert hat. Mit einer SQL-Server-Verbindung liest der Client die Deadlocks, die der Server noch speichert; mit **Datei öffnen…** liest er einen `.xdl`-Bericht, auch ohne Verbindung.
+
+- Gleiche Deadlocks bilden eine einzige Gruppe, mit Anzahl und Zeitraum der Wiederholungen.
+- **Diagramm** zeigt Prozesse, Ressourcen und Wartebeziehungen, die abgebrochene Sitzung ist hervorgehoben. **Text** erzählt dasselbe und nennt mögliche Abhilfen, die nie angewendet werden.
+- **Datei speichern…** schreibt den Bericht des gewählten Falls. Er enthält die Anweisungen der Sitzungen: vor dem Weitergeben prüfen.
+
+Grenze: Der Server behält nur die letzten Ereignisse, und zum Lesen ist die Berechtigung nötig, den Serverstatus zu sehen. Das Lesen ändert nichts.
+
 <a id="controlli-di-qualità-dei-dati"></a>
 
 ### Prüfungen der Datenqualität

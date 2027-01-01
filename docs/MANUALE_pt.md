@@ -2201,6 +2201,18 @@ Com um servidor que usa T-SQL, a entrada «Medição e plano de manutenção…�
 
 As abas «Estatísticas», «Compressão» e «Verificações» listam as estatísticas com idade, amostra, modificações e histograma, estimam a compressão e verificam a integridade sem oferecer reparos. A aba «Plano» compõe os passos, com ordem, limite de tempo e objetos excluídos, e os salva como script, tarefa do aplicativo ou job do servidor. Cada alteração mostra o SQL e pede confirmação; em somente leitura restam apenas as leituras.
 
+<a id="deadlock-già-avvenuti"></a>
+
+### Deadlocks passados
+
+Escolha **Ferramentas › Monitoramento › Deadlocks…** para saber quem travou com quem. Com uma conexão SQL Server o cliente lê os deadlocks que o servidor ainda guarda; com **Abrir arquivo…** lê um relatório `.xdl`, mesmo sem conexão.
+
+- Deadlocks iguais formam um só grupo, com quantas vezes e em que período se repetiram.
+- **Diagrama** mostra processos, recursos e esperas, com a sessão cancelada em destaque. **Texto** conta o mesmo e propõe soluções a avaliar, nunca aplicadas.
+- **Salvar arquivo…** grava o relatório do caso escolhido. Ele contém as instruções das sessões: confira antes de compartilhar.
+
+Limite: o servidor guarda só os últimos eventos, e para lê-los é preciso a permissão de ver o estado do servidor. A leitura não altera nada.
+
 <a id="controlli-di-qualità-dei-dati"></a>
 
 ### Verificações de qualidade dos dados
