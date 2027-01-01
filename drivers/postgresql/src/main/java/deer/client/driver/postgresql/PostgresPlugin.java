@@ -178,6 +178,11 @@ public class PostgresPlugin implements DatabasePlugin {
     }
 
     @Override
+    public java.util.Set<deer.client.core.SignIn.Kind> signInKinds() {
+        return java.util.EnumSet.allOf(deer.client.core.SignIn.Kind.class);
+    }
+
+    @Override
     public java.util.Properties connectionProperties(deer.client.core.ConnectionProfile profile, char[] password) {
         java.util.Properties props = DatabasePlugin.super.connectionProperties(profile, password);
         if (profile.readOnly()) {

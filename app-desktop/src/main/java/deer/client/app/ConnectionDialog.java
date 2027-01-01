@@ -74,6 +74,7 @@ final class ConnectionDialog {
     private final Button browse = Icons.only(new Button(), Icon.FOLDER, I18n.t("conn.browse"));
     private final CheckBox oracleSid = new CheckBox(I18n.t("conn.oracleSid"));
     private final TextField user = new TextField();
+    private SignInPane signIn;
     private final PasswordField password = new PasswordField();
     private final CheckBox savePassword = new CheckBox(I18n.t("conn.savePassword"));
     private final CheckBox readOnly = new CheckBox(I18n.t("conn.readOnly"));
@@ -175,6 +176,7 @@ final class ConnectionDialog {
             password.clear();
             sshSecret.clear();
             proxyAuth.clearPassword();
+            signIn.discard();
             return Optional.empty();
         }
         ConnectionProfile built = build();
@@ -193,6 +195,7 @@ final class ConnectionDialog {
             }
         }
         proxyAuth.clearPassword();
+        signIn.keepSecret(built, true);
         Result r = new Result(built, Secret.of(password.getText()), passwordTouched);
         password.clear();
         return Optional.of(r);
@@ -282,10 +285,13 @@ final class ConnectionDialog {
         advanced.getStyleClass().add("form-grid");
 
         advancedPane.getStyleClass().add("card-pane");
+        signIn = new SignInPane(app, original.id(), this::build);
+        signIn.kindBox().valueProperty().addListener((o, a, b) -> adaptToDriver());
         VBox principal = new VBox(12, main, advancedPane);
         principal.setPadding(new Insets(12, 2, 4, 2));
         javafx.scene.control.TabPane tabs = new javafx.scene.control.TabPane(
                 tab(I18n.t("conn.tab.main"), principal),
+                tab(I18n.t("conn.tab.signIn"), signIn.node()),
                 tab("SSH", sshTab()),
                 tab("Proxy", proxyTab()),
                 tab("SSL", sslTab()),
@@ -633,6 +639,7 @@ final class ConnectionDialog {
         proxyAuth.fill(o.proxy());
         jumpHosts.setHops(o.ssh().jumpHosts());
         commands.fill(o.hooks());
+        signIn.fill(o.signIn());
         loadNetworks(o.networkProfile());
         sslMode.setValue(o.ssl().mode());
         sslCa.setText(o.ssl().caCertificate());
@@ -671,8 +678,9 @@ final class ConnectionDialog {
         hostLabel.setDisable(file);
         user.setDisable(!credentials);
         // Con il comando della password, la password la stampa il comando: il campo non serve.
-        password.setDisable(!credentials || commands.passwordFromCommand());
-        savePassword.setDisable(!credentials || commands.passwordFromCommand());
+        signIn.offer(p.signInKinds());
+        password.setDisable(!credentials || commands.passwordFromCommand() || signIn.token());
+        savePassword.setDisable(!credentials || commands.passwordFromCommand() || signIn.token());
         browse.setVisible(file);
         oracleSid.setVisible(p.id().equals("oracle"));
         databaseLabel.setText(file ? I18n.t("conn.file") : p.id().equals("oracle") ? I18n.t("conn.service")
@@ -826,7 +834,8 @@ final class ConnectionDialog {
                         Math.max(0, value(connectTimeout))))
                 .withEditorConnection(editorConnection.getValue())
                 .withHooks(commands.hooks())
-                .withNetworkProfile(selectedNetwork());
+                .withNetworkProfile(selectedNetwork())
+                .withSignIn(signIn.value());
     }
 
     private void test() {
@@ -853,6 +862,7 @@ final class ConnectionDialog {
             return;
         }
         testResult.setText(I18n.t("conn.testing"));
+        signIn.keepSecret(p, false);
         ConnectionProfile target = route.profile();
         DriverSource source = plugin.driverSource(p);
         // Ciò che c'è scritto ora: intanto la finestra può cambiare. Con un profilo di rete la strada è la sua.

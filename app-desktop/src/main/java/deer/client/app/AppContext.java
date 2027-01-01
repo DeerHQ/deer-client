@@ -42,6 +42,7 @@ public final class AppContext implements AutoCloseable {
     private volatile PluginSettings pluginSettings;
     private final ConnectionStore connections;
     private final CredentialService credentials;
+    private final deer.client.connections.SignInService signIn;
     private final deer.client.connections.MasterPassword masterPassword;
     private final deer.client.core.AdminPolicy policy;
     private final deer.client.connections.NetworkProfileStore networkProfiles;
@@ -162,6 +163,21 @@ public final class AppContext implements AutoCloseable {
         // Il modello di Deer Client sul computer: si scarica dalle preferenze e si accende alla prima richiesta.
         deer.client.ai.local.LocalAi.configure(platform.directories().data().resolve("ai"));
         this.connectionFactory = new ConnectionFactory(plugins, drivers);
+        this.signIn = new deer.client.connections.SignInService(credentials,
+                uri -> platform.desktop().browse(uri), I18n.t("signIn.done"));
+        this.connectionFactory.setTokenProvider(new ConnectionFactory.TokenProvider() {
+            @Override
+            public char[] token(deer.client.core.ConnectionProfile profile, boolean interactive,
+                    java.util.function.BooleanSupplier cancelled) throws deer.client.db.DatabaseException {
+                return signIn.token(profile, interactive, cancelled);
+            }
+
+            @Override
+            public String account(deer.client.core.ConnectionProfile profile) {
+                return signIn.status(profile.id()).map(deer.client.connections.SignInService.Status::account)
+                        .orElse("");
+            }
+        });
         // I comandi della shell si eseguono solo se l'utente ha approvato quel testo (CommandConfirm).
         this.connectionFactory.setCommandGate((kind, profile, command) ->
                 commandApprovals.approved(kind, profile.id(), command));
@@ -490,6 +506,10 @@ public final class AppContext implements AutoCloseable {
      */
     public java.util.List<deer.client.core.ConnectionProfile> sqlConnections() {
         return connections.all().stream().filter(p -> !noSql.handles(p.driverId())).toList();
+    }
+
+    public deer.client.connections.SignInService signIn() {
+        return signIn;
     }
 
     public CredentialService credentials() {

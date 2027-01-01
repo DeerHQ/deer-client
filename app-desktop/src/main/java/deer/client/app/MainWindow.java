@@ -1242,8 +1242,11 @@ final class MainWindow implements NavigatorPane.Actions {
         boolean open = session.isPresent();
         String tx = session.filter(DatabaseSession::transactionPending)
                 .map(s -> " · " + I18n.t("tx.open")).orElse("");
-        statusConnection.setText(p.map(x -> deer.client.app.privacy.Presentation.scrub(x.name()) + tx).orElse(""));
-        String full = p.map(x -> deer.client.app.privacy.Presentation.scrub(x.name()) + " · " + x.environment()
+        String account = p.flatMap(x -> app.signIn().status(x.id()))
+                .map(s -> " · " + deer.client.app.privacy.Presentation.scrub(s.account())).orElse("");
+        statusConnection.setText(p.map(x -> deer.client.app.privacy.Presentation.scrub(x.name()) + account + tx)
+                .orElse(""));
+        String full = p.map(x -> deer.client.app.privacy.Presentation.scrub(x.name()) + account + " · " + x.environment()
                 + " · " + (open ? I18n.t("status.connected") : I18n.t("status.disconnected")) + tx).orElse("");
         statusConnection.setAccessibleText(full.isEmpty() ? I18n.t("access.statusNoConnection")
                 : I18n.t("access.statusConnection", full));
@@ -2425,6 +2428,9 @@ final class MainWindow implements NavigatorPane.Actions {
         app.connections().drop(profile.id());
         app.saveConnections();
         app.saveCredentials(app.credentials().forgetting(profile), "conn.saveFailed");
+        app.saveCredentials(app.signIn().signOut(profile.id()), "conn.saveFailed");
+        app.saveCredentials(app.credentials().forgettingSecret(
+                deer.client.connections.CredentialKeys.signInSecret(profile.id())), "conn.saveFailed");
         connectionsChanged();
     }
 

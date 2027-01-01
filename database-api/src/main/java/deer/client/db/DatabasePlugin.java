@@ -72,6 +72,19 @@ public interface DatabasePlugin extends ConnectionTraits {
         return java.util.Map.of();
     }
 
+    /** I tipi di accesso che il motore accetta; di norma solo utente e password. */
+    default java.util.Set<deer.client.core.SignIn.Kind> signInKinds() {
+        return java.util.Set.of(deer.client.core.SignIn.Kind.PASSWORD);
+    }
+
+    /**
+     * Mette il gettone di accesso al posto della password. Si chiama dopo
+     * {@link #connectionProperties}, solo per i tipi di {@link #signInKinds()} con un gettone.
+     */
+    default void applyToken(Properties props, String token) {
+        props.setProperty("password", token);
+    }
+
     /** Proprietà JDBC: utente, password e proprietà del profilo. */
     default Properties connectionProperties(ConnectionProfile profile, char[] password) {
         Properties props = new Properties();

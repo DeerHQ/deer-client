@@ -760,7 +760,8 @@ public final class SessionManager {
     /** Falso se il database non ne vuole una, o se la stampa il comando della password all'apertura. */
     private static boolean needsPassword(ConnectionProfile profile, DatabasePlugin plugin) {
         return plugin.usesCredentials(profile.customUrl()) && !profile.user().isEmpty()
-                && !profile.options().hooks().credentialCommand().present();
+                && !profile.options().hooks().credentialCommand().present()
+                && !profile.options().signIn().token();
     }
 
     /**

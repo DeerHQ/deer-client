@@ -358,6 +358,18 @@ Limite : sur Linux, `secret-tool` est nécessaire. Sans lui, les mots de
 passe restent uniquement en mémoire et le client les demande à chaque
 démarrage ([INSTALLATION.md](../INSTALLATION.md)).
 
+<a id="accesso-con-lidentità-aziendale"></a>
+
+### Accès avec l'identité d'entreprise
+
+Dans l'onglet « Connexion au compte » de la connexion, choisissez comment entrer. PostgreSQL, SQL Server, Snowflake et Trino acceptent aussi un jeton ; les autres moteurs seulement utilisateur et mot de passe. Aucun type à jeton n'a encore été essayé avec un vrai service d'identité : il n'est pas considéré comme pris en charge.
+
+- « Identité d'entreprise dans le navigateur » : le navigateur du système s'ouvre et gère aussi le second facteur. L'application ne voit jamais le mot de passe.
+- « Identité de la machine » : le jeton vient du service de métadonnées de la machine, sans secrets.
+- « Service applicatif » : ID d'application et secret, conservé dans le coffre du système.
+
+Le jeton est renouvelé quand une nouvelle connexion est nécessaire ; une requête en cours n'est pas interrompue. Le compte utilisé figure dans la barre d'état. « Changer d'utilisateur » et « Se déconnecter » ferment d'abord les connexions ouvertes. En ligne de commande, un accès qui exige le navigateur se termine aussitôt par une erreur.
+
 <a id="tunnel-ssh-proxy-e-ssl"></a>
 
 ### Tunnel SSH, proxy et SSL

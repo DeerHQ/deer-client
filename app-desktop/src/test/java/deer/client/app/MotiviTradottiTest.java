@@ -154,6 +154,7 @@ class MotiviTradottiTest {
                 ProcessProblem.class, PolicyProblem.class,
                 PlatformProblem.class, Class.forName("deer.client.history.HistoryFault"),
                 Class.forName("deer.client.connections.ConnectionProblem"),
+                Class.forName("deer.client.connections.SignInProblem"),
                 Class.forName("deer.client.drivers.DriverProblem"), Class.forName("deer.client.updater.UpdateProblem"),
                 Class.forName("deer.client.ai.AiProblem"),
                 SimulationProblem.class, Class.forName("deer.client.driver.mongodb.MongoProblem"),

@@ -331,6 +331,18 @@ Limit: on Linux you need `secret-tool`. Without it, passwords stay in memory
 only and the client asks for them at every start
 ([INSTALLATION.md](../INSTALLATION.md)).
 
+<a id="accesso-con-lidentità-aziendale"></a>
+
+### Signing in with your company identity
+
+In the “Sign-in” tab of the connection choose how to get in. PostgreSQL, SQL Server, Snowflake and Trino also accept a token; the other engines only user and password. No token type has been tried against a real identity service yet: it is not considered supported.
+
+- “Company identity in the browser”: the system browser opens and handles the second factor too. The app never sees the password.
+- “Machine identity”: the token comes from the machine's metadata service, with no secrets.
+- “Application service”: application ID and secret, kept in the system store.
+
+The token is renewed when a new connection is needed; a running query is not interrupted. The account in use is shown in the status bar. “Switch user” and “Sign out” close the open connections first. From the command line, a sign-in that needs the browser ends at once with an error.
+
 <a id="tunnel-ssh-proxy-e-ssl"></a>
 
 ### SSH tunnel, proxy and SSL

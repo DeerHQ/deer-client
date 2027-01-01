@@ -296,6 +296,16 @@ Limite: su Linux serve `secret-tool`. Senza, le password restano solo in
 memoria e il client le chiede a ogni avvio
 ([INSTALLATION.md](../INSTALLATION.md)).
 
+### Accesso con l'identità aziendale
+
+Nella scheda «Accesso» della connessione scegli come entrare. PostgreSQL, SQL Server, Snowflake e Trino accettano anche un gettone; gli altri motori solo utente e password. Per ora nessun tipo con gettone è provato contro un servizio di identità vero: non si considera supportato.
+
+- «Identità aziendale nel browser»: si apre il browser del sistema, che gestisce anche il secondo fattore. L'app non vede la password.
+- «Identità della macchina»: il gettone arriva dal servizio dei metadati della macchina, senza segreti.
+- «Servizio applicativo»: ID dell'applicazione e segreto, conservato nell'archivio del sistema.
+
+Il gettone si rinnova quando serve una nuova connessione; una query in corso non si interrompe. L'account in uso è nella barra di stato. «Cambia utente» ed «Esci» chiudono prima le connessioni aperte. Dalla riga di comando un accesso che richiede il browser termina subito con un errore.
+
 ### Tunnel SSH, proxy e SSL
 
 ![La scheda SSH della connessione](assets/connection-ssh-light.png)
