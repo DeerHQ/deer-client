@@ -24,4 +24,16 @@ class SqlServerRecoveryTest {
         assertEquals("SELECT [id] FROM [dbo].[t] FOR SYSTEM_TIME AS OF '2026-07-01T08:30:00.000'",
                 new SqlServerRecovery().asOfQuery(plugin, table, Recovery.Point.at(instant)));
     }
+
+    @Test
+    void laStoriaLeggeAncheLeVersioniDiDurataNulla() {
+        MetaNode node = new MetaNode(MetaKind.TABLE, "t", null, "dbo", null, null, "", false);
+        Recovery.Table table = new Recovery.Table(node, List.of("id"), List.of("id"), ZoneOffset.UTC, null, null,
+                new Recovery.Versioning(true, "[dbo].[t_History]", false, "da", "a", ""));
+
+        assertEquals("SELECT [da], [a], NULL, [id] FROM (SELECT [da], [a], [id] FROM [dbo].[t]"
+                        + " UNION ALL SELECT [da], [a], [id] FROM [dbo].[t_History]) AS [v]"
+                        + " WHERE [id] = ? ORDER BY [da], [a]",
+                new SqlServerRecovery().versionsQuery(plugin, table));
+    }
 }

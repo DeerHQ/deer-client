@@ -102,10 +102,23 @@ final class SqlServerRecovery implements Recovery {
 
     @Override
     public String versionsQuery(DatabasePlugin plugin, Table table) {
-        String start = plugin.quoteIdentifier(table.versioning().startColumn());
-        String end = plugin.quoteIdentifier(table.versioning().endColumn());
-        return "SELECT " + start + ", " + end + ", NULL, " + Recovery.columnList(plugin, table) + " FROM "
-                + plugin.qualified(table.node()) + " FOR SYSTEM_TIME ALL WHERE "
+        Versioning v = table.versioning();
+        String start = plugin.quoteIdentifier(v.startColumn());
+        String end = plugin.quoteIdentifier(v.endColumn());
+        String columns = Recovery.columnList(plugin, table);
+        String select = "SELECT " + start + ", " + end + ", " + columns + " FROM ";
+        // Non FOR SYSTEM_TIME ALL: scarta le versioni con inizio uguale alla fine, cioè le modifiche
+        // cadute nello stesso istante dell'orologio del server. Nella tabella di storia ci sono tutte.
+        String source = v.historyTable().isEmpty()
+                ? plugin.qualified(table.node()) + " FOR SYSTEM_TIME ALL"
+                : plugin.qualified(table.node());
+        String rows = select + source;
+        if (!v.historyTable().isEmpty()) {
+            String catalog = table.node().catalog();
+            rows += " UNION ALL " + select + (catalog == null || catalog.isEmpty() ? ""
+                    : plugin.quoteIdentifier(catalog) + ".") + v.historyTable();
+        }
+        return "SELECT " + start + ", " + end + ", NULL, " + columns + " FROM (" + rows + ") AS [v] WHERE "
                 + Recovery.keyCondition(plugin, table) + " ORDER BY " + start + ", " + end;
     }
 
