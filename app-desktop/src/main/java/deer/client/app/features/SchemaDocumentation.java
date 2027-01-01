@@ -326,7 +326,7 @@ public final class SchemaDocumentation {
                     .append(m.views().size()).append(")</li>\n");
         }
         if (!m.routines().isEmpty()) {
-            sb.append("<li><a href=\"#routines\">").append(esc(I18n.t("doc.routines"))).append("</a> (")
+            sb.append("<li><a href=\"#routines\">").append(esc(I18n.t("doc.allRoutines"))).append("</a> (")
                     .append(m.routines().size()).append(")</li>\n");
         }
         sb.append("</ul></nav>\n");
@@ -436,7 +436,7 @@ public final class SchemaDocumentation {
             }
         }
         if (!m.routines().isEmpty()) {
-            sb.append("<h2 id=\"routines\">").append(esc(I18n.t("doc.routines"))).append("</h2>\n");
+            sb.append("<h2 id=\"routines\">").append(esc(I18n.t("doc.allRoutines"))).append("</h2>\n");
             for (SourceObject r : m.routines()) {
                 sb.append("<section><h3>").append(esc(r.name())).append(" <small>")
                         .append(esc(kindName(r.kind())))
@@ -518,7 +518,7 @@ public final class SchemaDocumentation {
             }
         }
         if (!m.routines().isEmpty()) {
-            sb.append("## ").append(I18n.t("doc.routines")).append("\n\n");
+            sb.append("## ").append(I18n.t("doc.allRoutines")).append("\n\n");
             for (SourceObject r : m.routines()) {
                 sb.append("### ").append(md(r.name())).append(" (")
                         .append(kindName(r.kind()))
