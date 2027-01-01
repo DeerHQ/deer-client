@@ -19,6 +19,7 @@ import deer.client.db.admin.RoleInfo;
 import deer.client.db.admin.RoleOption;
 import deer.client.db.admin.RoleSpec;
 import deer.client.db.admin.ServerView;
+import deer.client.db.admin.QueryHistory;
 import deer.client.db.admin.SlowQueries;
 import deer.client.db.admin.UnusedIndexes;
 import java.sql.Array;
@@ -543,6 +544,16 @@ final class PostgresAdmin implements AdminDialect {
                         + "WHERE s.schemaname = ? AND s.idx_scan = 0 AND NOT i.indisunique AND NOT i.indisprimary "
                         + "ORDER BY pg_relation_size(s.indexrelid) DESC, 1, 2",
                 PgText.UNUSED_INDEXES_HELP.text()));
+    }
+
+    @Override
+    public Optional<QueryHistory> queryHistory() {
+        return Optional.of(new QueryHistory(
+                "SELECT queryid::text, query, calls, total_exec_time, rows, '', '' FROM pg_stat_statements "
+                        + "WHERE dbid = (SELECT oid FROM pg_database WHERE datname = current_database()) "
+                        + "AND queryid IS NOT NULL ORDER BY total_exec_time DESC LIMIT " + QueryHistory.MAX_COUNTERS,
+                "SELECT extract(epoch FROM pg_postmaster_start_time())::bigint",
+                "", null));
     }
 
     @Override

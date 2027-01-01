@@ -9,9 +9,20 @@ import deer.client.engine.TextRows;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
-/** «Query lente» su Oracle dà la query com'è stata eseguita, anche oltre i 1000 caratteri. */
+/** I contatori delle query per il confronto; «Query lente» su Oracle dà la query intera. */
 @Tag(LiveEngine.TAG)
 class LiveSlowQueriesTest {
+    @Test
+    void iContatoriPerIlConfrontoSiLeggono() throws Exception {
+        LiveEngine engine = LiveEngine.require();
+        try (DatabaseSession s = engine.open()) {
+            var history = s.plugin().admin().queryHistory();
+            assumeTrue(history.isPresent(), "il motore non ha «Query lente»");
+            assertEquals(1, s.metadata().query(history.get().startSql(), 1).join().rows().size());
+            assertEquals(7, s.metadata().query(history.get().countersSql(), 10).join().columns().size());
+        }
+    }
+
     @Test
     void unaQueryLungaArrivaIntera() throws Exception {
         LiveEngine engine = LiveEngine.require();

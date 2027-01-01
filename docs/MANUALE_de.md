@@ -2510,6 +2510,16 @@ Abfrage erscheint unter der Zeile als Vorschlag: Tab nimmt sie an, Esc lehnt
 sie ab. Gesendet werden die Anfrage, der Dialekt und der Kontext des
 KI-Bereichs für diese Verbindung. Nichts wird ausgeführt.
 
+<a id="query-nel-tempo"></a>
+
+### Abfragen im Zeitverlauf
+
+**Langsame Abfragen › Im Zeitverlauf…** vergleicht zwei Zeiträume, um zu finden, was sich geändert hat.
+
+Aktivieren Sie «Momentaufnahmen dieser Verbindung erstellen»: Deer Client liest die Zähler in Abständen, nur solange er geöffnet und die Verbindung aktiv ist, und speichert sie auf diesem Computer ohne die in den Abfragen stehenden Werte. Wo der Server einen Verlauf führt (SQL Server mit Query Store, Oracle mit AWR, lizenzpflichtig), kann er statt der Aufnahmen genutzt werden.
+
+Wählen Sie die Zeiträume und drücken Sie «Vergleichen»: Sie sehen langsamer gewordene, neue, im Plan geänderte und häufiger ausgeführte Abfragen. Das Diagramm kennzeichnet Neustarts und Abschnitte ohne Daten. Höchstalter und Speicher stellen Sie oben ein; «Alles löschen» entfernt die Aufnahmen.
+
 <a id="correggi-con-lai"></a>
 
 ### Mit KI korrigieren

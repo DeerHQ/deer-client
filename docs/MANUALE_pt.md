@@ -2331,6 +2331,16 @@ abaixo da linha como sugestão: Tab a aceita, Esc a recusa. São enviados o
 pedido, o dialeto e o contexto do painel de IA para aquela conexão. Nada é
 executado.
 
+<a id="query-nel-tempo"></a>
+
+### Consultas ao longo do tempo
+
+**Consultas lentas › Ao longo do tempo…** compara dois períodos para encontrar o que mudou.
+
+Marque «Tirar instantâneos desta conexão»: o Deer Client lê os contadores em intervalos, só enquanto está aberto e a conexão ativa, e os grava neste computador sem os valores escritos nas consultas. Onde o servidor guarda um histórico (SQL Server com Query Store, Oracle com AWR, que exige licença) você pode usá-lo no lugar dos instantâneos.
+
+Escolha os períodos e pressione «Comparar»: você vê as consultas pioradas, novas, com plano alterado e mais executadas. O gráfico marca os reinícios do servidor e os trechos sem dados. A idade e o espaço máximos são escolhidos no topo; «Apagar tudo» remove os instantâneos.
+
 <a id="correggi-con-lai"></a>
 
 ### Corrigir com IA

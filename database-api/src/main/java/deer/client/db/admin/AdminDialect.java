@@ -223,6 +223,11 @@ public interface AdminDialect {
         return Optional.empty();
     }
 
+    /** Come si leggono i contatori delle query per confrontarli nel tempo, vuoto se il motore non li tiene. */
+    default Optional<QueryHistory> queryHistory() {
+        return Optional.empty();
+    }
+
     /**
      * Come si legge il piano di una query per il consigliere, vuoto se il
      * plugin non lo dà in una forma che il consigliere sa leggere.
