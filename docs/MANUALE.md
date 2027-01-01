@@ -1587,6 +1587,17 @@ Da sapere: se la connessione cade con una transazione aperta e il client la
 riapre, le modifiche non confermate sono perse. Il client lo dice e non
 esegue l'istruzione.
 
+### Quando una query è ferma
+
+Se un'istruzione supera la soglia (preferenze, pagina «Esecuzione», 5 secondi;
+0 spegne il controllo), la scheda dice quale sessione aspetta, da quanto è
+aperta la sua transazione e, se i permessi lo consentono, programma e ultima
+istruzione. Da lì: «Annulla la mia», «Termina quella» (dopo conferma) e
+«Mostra la catena». Con una transazione aperta che ferma altri compare «Stai
+bloccando … sessioni», con Commit e Rollback. La percentuale di avanzamento si
+vede solo se il server la dichiara. Il controllo usa una connessione separata.
+Le attese si leggono su PostgreSQL, MySQL, MariaDB, SQL Server, Oracle e H2.
+
 ## 7. Strumenti
 
 Gli strumenti sono in **Strumenti**. Lavorano sulla connessione

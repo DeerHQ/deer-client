@@ -1777,6 +1777,17 @@ lo indica y no ejecuta la sentencia.
 
 <a id="7-strumenti"></a>
 
+### Cuando una consulta está detenida
+
+Si una instrucción supera el umbral (preferencias, página «Ejecución», 5
+segundos; 0 lo desactiva), la pestaña dice a qué sesión espera, desde cuándo
+está abierta su transacción y, si los permisos lo permiten, programa y última
+instrucción. Desde ahí: «Cancelar la mía», «Terminar esa» (con confirmación) y
+«Mostrar la cadena». Con una transacción abierta que detiene a otros aparece
+«Está bloqueando … sesiones», con Commit y Rollback. El progreso se muestra
+solo si el servidor lo indica. La comprobación usa una conexión aparte
+(PostgreSQL, MySQL, MariaDB, SQL Server, Oracle, H2).
+
 ## 7. Herramientas
 
 Las herramientas están en **Herramientas**. Trabajan sobre

@@ -162,7 +162,8 @@ public final class ProfileReload {
                 ThreeWay.pick(before.selectLimit(), now.selectLimit(), read.selectLimit()),
                 ThreeWay.pick(before.longQuerySeconds(), now.longQuerySeconds(), read.longQuerySeconds()),
                 ThreeWay.pick(before.desktopNotifications(), now.desktopNotifications(),
-                        read.desktopNotifications()));
+                        read.desktopNotifications()),
+                ThreeWay.pick(before.blockingSeconds(), now.blockingSeconds(), read.blockingSeconds()));
     }
 
     static WritingPreferences merged(WritingPreferences before, WritingPreferences now, WritingPreferences read) {

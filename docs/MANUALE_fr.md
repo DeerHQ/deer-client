@@ -1861,6 +1861,18 @@ l'indique et n'exécute pas l'instruction.
 
 <a id="7-strumenti"></a>
 
+### Quand une requête est bloquée
+
+Si une instruction dépasse le seuil (préférences, page « Exécution », 5
+secondes ; 0 désactive), l'onglet indique la session attendue, depuis quand sa
+transaction est ouverte et, si les droits le permettent, le programme et la
+dernière instruction. De là : « Annuler la mienne », « Terminer celle-là »
+(après confirmation) et « Afficher la chaîne ». Si une transaction ouverte en
+retient d'autres, « Vous bloquez … sessions » apparaît, avec Commit et
+Rollback. La progression n'est affichée que si le serveur la donne. La
+vérification utilise une connexion séparée (PostgreSQL, MySQL, MariaDB, SQL
+Server, Oracle, H2).
+
 ## 7. Outils
 
 Les outils sont dans **Outils**. Ils agissent sur la

@@ -632,6 +632,28 @@ public final class OraclePlugin implements DatabasePlugin {
 
     /** {@code ALTER SYSTEM CANCEL SQL 'sid,serial#'} (Oracle 18c e successivi). */
     @Override
+    public Optional<String> sessionIdQuery() {
+        return Optional.of("SELECT sid || ',' || serial# FROM v$session WHERE sid = SYS_CONTEXT('USERENV', 'SID')");
+    }
+
+    @Override
+    public Optional<String> waitsQuery() {
+        return Optional.of("SELECT w.sid || ',' || w.serial#, b.sid || ',' || b.serial#, b.username, b.program, q.sql_text, "
+                + "ROUND((SYSDATE - t.start_date) * 86400) FROM v$session w "
+                + "JOIN v$session b ON b.sid = w.blocking_session "
+                + "LEFT JOIN v$sqlarea q ON q.sql_id = NVL(b.sql_id, b.prev_sql_id) "
+                + "LEFT JOIN v$transaction t ON t.ses_addr = b.saddr");
+    }
+
+    @Override
+    public Optional<String> progressQuery(String id) {
+        String[] parts = sessionId(id).split(",");
+        return Optional.of("SELECT ROUND(100 * sofar / totalwork) FROM v$session_longops WHERE sid = " + parts[0]
+                + " AND serial# = " + parts[1] + " AND totalwork > 0 AND sofar < totalwork "
+                + "ORDER BY start_time DESC");
+    }
+
+    @Override
     public Optional<String> cancelSessionSql(String id) {
         return Optional.of("ALTER SYSTEM CANCEL SQL '" + sessionId(id) + "'");
     }
