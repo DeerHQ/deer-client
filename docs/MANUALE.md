@@ -565,6 +565,8 @@ e premi «Esegui».
 o una vista con errori. In quel caso la pagina «Sorgente» dice che l'oggetto non è
 valido ed elenca gli errori sotto il testo: un clic porta alla riga.
 
+Su Oracle il navigator segna gli oggetti «non valido». «Oggetti non validi…» sullo schema li elenca con il motivo e li ricompila nell’ordine delle dipendenze, mostrando prima l’SQL; dopo un DDL un avviso dice quali oggetti si sono rotti. Nell’output dell’editor un clic su un errore di compilazione porta alla riga.
+
 Su Oracle lo spazio delle tabelle di un altro schema richiede la lettura di
 `DBA_SEGMENTS`.
 

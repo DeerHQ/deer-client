@@ -173,6 +173,8 @@ public final class NavigatorPane extends BorderPane {
                     () -> offerRefresh(e.connection(), t.schema())));
         }
     };
+    /** Gli oggetti non validi delle cartelle lette; si scrive fuori dal thread JavaFX. */
+    private final Set<String> invalid = java.util.concurrent.ConcurrentHashMap.newKeySet();
     /** Quando sono stati letti i figli di un nodo, o {@code null} durante la lettura. */
     private final Map<TreeItem<NavValue>, Long> loaded = new java.util.WeakHashMap<>();
     /** I nodi con un caricamento in corso: le voci non sono ancora tutte arrivate. */
@@ -544,6 +546,10 @@ public final class NavigatorPane extends BorderPane {
         };
     }
 
+    private static String invalidKey(ConnectionProfile p, MetaKind kind, String schema, String name) {
+        return p.id() + "\n" + kind + "\n" + schema + "\n" + name;
+    }
+
     private static TreeItem<NavValue> loadingItem() {
         return new TreeItem<>(new NavValue.Message(I18n.t("nav.loading"), false));
     }
@@ -569,7 +575,20 @@ public final class NavigatorPane extends BorderPane {
             MetadataCache cache = cache(profile);
             MetadataService service = metadata(session);
             var read = parent == null ? cache.roots(service) : cache.children(service, parent);
-            return read.thenApply(nodes -> new NodeRead(nodes, cache.readAt(read)));
+            var result = read.thenApply(nodes -> new NodeRead(nodes, cache.readAt(read)));
+            if (parent == null || parent.kind() != MetaKind.FOLDER || !session.plugin().tracksValidity()
+                    || !deer.client.db.InvalidObject.KINDS.contains(parent.folderOf())) {
+                return result;
+            }
+            // Una query per cartella, non una per oggetto.
+            return result.thenCombine(service.read(c -> session.plugin().invalidObjects(c, parent.schema()))
+                    .exceptionally(e -> List.of()), (nodes, bad) -> {
+                        String prefix = invalidKey(profile, parent.folderOf(), parent.schema(), "");
+                        invalid.removeIf(k -> k.startsWith(prefix));
+                        bad.forEach(o -> invalid.add(
+                                invalidKey(profile, o.node().kind(), o.node().schema(), o.node().name())));
+                        return nodes;
+                    });
         });
         if (item.getChildren().isEmpty()) {
             item.getChildren().add(loadingItem());
@@ -1523,6 +1542,23 @@ public final class NavigatorPane extends BorderPane {
             menu.getItems().addAll(deer.client.app.transfer.DataMenu.schemaItems(app, p, n.catalog(), schema,
                     changed(p, item, List.of())));
         }
+        DatabasePlugin engine = plugin(p);
+        if (engine != null && engine.tracksValidity()) {
+            if (schemaLike) {
+                menu.getItems().add(item(I18n.t("invalid.title") + "…", () -> deer.client.app.objects
+                        .InvalidObjectsDialog.show(app, p, engine, n.schema(), changed(p, item, List.of()))));
+            }
+            if (writable && deer.client.db.InvalidObject.KINDS.contains(n.kind())) {
+                menu.getItems().add(item(I18n.t("invalid.recompile") + "…", () -> deer.client.app.objects
+                        .SqlActionDialog.show(app, p, deer.client.app.objects.SqlActionDialog.Request.of(
+                                I18n.t("invalid.recompile"), n.qualifiedName(),
+                                String.join(";\n", engine.recompileSql(n)) + ";"), null, () -> {
+                                    changed(p, item.getParent(), List.of()).run();
+                                    deer.client.app.objects.InvalidObjectsDialog.show(app, p, engine, n.schema(),
+                                            () -> { });
+                                })));
+            }
+        }
         if (writable && !bookmark) {
             Menu create = new Menu(I18n.t("navigator.create"));
             if (n.kind() == MetaKind.CATALOG && usesSchemas(p)) {
@@ -2071,6 +2107,12 @@ public final class NavigatorPane extends BorderPane {
                     setTooltip(null);
                     getStyleClass().add(msg.error() ? "nav-error" : "nav-message");
                 }
+            }
+            if (value instanceof NavValue.Meta m && getGraphic() instanceof HBox box && invalid.contains(
+                    invalidKey(m.profile(), m.node().kind(), m.node().schema(), m.node().name()))) {
+                Label mark = new Label(I18n.t("invalid.mark"));
+                mark.getStyleClass().add("nav-filter-badge");
+                box.getChildren().add(mark);
             }
         }
     }

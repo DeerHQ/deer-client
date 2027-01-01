@@ -192,6 +192,9 @@ public final class SqlEditorTab extends Tab implements UnsavedTabs.Item, deer.cl
                     refreshTransaction();
                 }
             };
+    private static final java.util.regex.Pattern COMPILE_POSITION = java.util.regex.Pattern.compile("(\\d{1,7}):(\\d{1,7}) ");
+    private final java.util.Map<String, Integer> compileJumps = new java.util.HashMap<>();
+    private final List<int[]> compileMarks = new ArrayList<>();
     private final TextArea output = Fx.noIdleCaret(A11y.name(new TextArea(), I18n.t("access.editorOutput")));
     private int outputLength;
     /** Righe di Output non ancora scritte. TextArea a ogni aggiunta rimisura tutto il testo: più è lungo, più di rado. */
@@ -836,6 +839,12 @@ public final class SqlEditorTab extends Tab implements UnsavedTabs.Item, deer.cl
             clearError();
         });
         code.caretPositionProperty().addListener((o, a, b) -> updateBrackets(false));
+        output.setOnMouseClicked(e -> jumpToCompileError());
+        output.setOnKeyPressed(e -> {
+            if (e.getCode() == javafx.scene.input.KeyCode.ENTER) {
+                jumpToCompileError();
+            }
+        });
         highlight();
         completion.setProvider(this::completions);
         // Una parola che è l'abbreviazione di un modello vince sul completamento aperto.
@@ -1231,7 +1240,9 @@ public final class SqlEditorTab extends Tab implements UnsavedTabs.Item, deer.cl
         int eAt = errorAt;
         int eAtEnd = errorAtEnd;
         List<deer.client.sqltools.check.Diagnostic> diagnostics = writing == null ? List.of() : writing.diagnostics();
-        highlighter.refresh(text -> styles(text, flavor, eStart, eEnd, eAt, eAtEnd, diagnostics));
+        List<int[]> marks = List.copyOf(compileMarks);
+        highlighter.refresh(text -> underline(
+                styles(text, flavor, eStart, eEnd, eAt, eAtEnd, diagnostics), text.length(), marks));
     }
 
     /** Gli stili di un testo: token, errore dell'ultima esecuzione e problemi dell'analisi. Funzione pura. */
@@ -1397,10 +1408,73 @@ public final class SqlEditorTab extends Tab implements UnsavedTabs.Item, deer.cl
         }
     }
 
+    /** Sottolinea gli errori di compilazione «riga:colonna»; un clic sulla riga dell'output ci porta. */
+    private void markCompileErrors(SqlStatement statement, List<String> warnings) {
+        String original = statement.text();
+        String shown = original.replace("\r\n", "\n").replace('\r', '\n');
+        if (!code.getText().startsWith(shown, statement.start())) {
+            return;
+        }
+        List<String> lines = shown.lines().toList();
+        for (String warning : warnings) {
+            var position = COMPILE_POSITION.matcher(warning);
+            if (!position.lookingAt()) {
+                continue;
+            }
+            int line = Integer.parseInt(position.group(1)) - 1;
+            if (line < 0 || line >= lines.size()) {
+                continue;
+            }
+            int start = statement.start();
+            for (int i = 0; i < line; i++) {
+                start += lines.get(i).length() + 1;
+            }
+            int end = start + lines.get(line).length();
+            int at = Math.min(start + Math.max(0, Integer.parseInt(position.group(2)) - 1), end);
+            compileJumps.put("⚠ " + warning.lines().findFirst().orElse(""), at);
+            if (at < end) {
+                compileMarks.add(new int[] {at, end});
+            }
+        }
+        if (!compileMarks.isEmpty()) {
+            highlight();
+        }
+    }
+
+    private static StyleSpans<Collection<String>> underline(StyleSpans<Collection<String>> spans, int length,
+            List<int[]> marks) {
+        for (int[] mark : marks) {
+            if (mark[1] <= length) {
+                spans = spans.overlay(errorSpans(length, mark[0], mark[1], -1, -1), (a, b) -> {
+                    List<String> both = new ArrayList<>(a);
+                    both.addAll(b);
+                    return both;
+                });
+            }
+        }
+        return spans;
+    }
+
+    private void jumpToCompileError() {
+        String text = output.getText();
+        int caret = Math.min(output.getCaretPosition(), text.length());
+        int from = text.lastIndexOf('\n', caret - 1) + 1;
+        int to = text.indexOf('\n', caret);
+        String line = text.substring(from, to < 0 ? text.length() : to);
+        Integer at = caret == 0 ? null : compileJumps.get(line);
+        if (at != null && at <= code.getLength()) {
+            code.moveTo(at);
+            code.requestFollowCaret();
+            code.requestFocus();
+        }
+    }
+
     private void clearError() {
         if (ai != null) {
             ai.clear();
         }
+        compileJumps.clear();
+        compileMarks.clear();
         if (errorStart < 0 && errorMessage == null) {
             return;
         }
@@ -2800,7 +2874,8 @@ public final class SqlEditorTab extends Tab implements UnsavedTabs.Item, deer.cl
         }
         boolean pending = session.transactionPending();
         var execution = extras.needsSafetyNet(sql) ? extras.executeWithSafetyNet(session, sql, options)
-                : session.execute(sql, options);
+                : deer.client.app.objects.ValidityWatch.around(java.util.concurrent.CompletableFuture.completedFuture(session),
+                        DataChange.changesSchema(sql, flavor()), () -> session.execute(sql, options));
         Fx.on(execution, result -> {
             PerfTrace.mark(trace, Phase.FX_RETURN);
             long ms = (System.nanoTime() - start) / 1_000_000;
@@ -2815,6 +2890,9 @@ public final class SqlEditorTab extends Tab implements UnsavedTabs.Item, deer.cl
             others.stream().filter(ExecutionResult.Update.class::isInstance)
                     .forEach(r -> report(session, r, shown, target, null));
             report(session, result, shown, target, statement.resultName());
+            if (DataChange.changesSchema(sql, flavor())) {
+                markCompileErrors(statement, result.warnings());
+            }
             if (pending && !session.transactionPending() && result.kind() != StatementKind.TRANSACTION) {
                 // Un DDL o una procedura: il motore ha confermato da solo.
                 log("⚠ " + I18n.t("editor.implicitCommit"));

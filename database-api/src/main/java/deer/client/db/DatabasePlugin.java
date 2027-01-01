@@ -1908,6 +1908,25 @@ public interface DatabasePlugin extends ConnectionTraits {
         return List.of();
     }
 
+    /** Vero se il motore tiene per ogni oggetto uno stato di validità. */
+    default boolean tracksValidity() {
+        return false;
+    }
+
+    /**
+     * Gli oggetti non validi, letti con un numero fisso di query.
+     *
+     * @param schema lo schema, o {@code null} per tutti quelli dell'utente
+     */
+    default List<InvalidObject> invalidObjects(Connection connection, String schema) throws SQLException {
+        return List.of();
+    }
+
+    /** Le istruzioni che ricompilano l'oggetto; vuoto se il motore non le ha. */
+    default List<String> recompileSql(MetaNode node) {
+        return List.of();
+    }
+
     /** Vero se per sostituire un oggetto di questo tipo lo si toglie: allora c'è {@link #sourceSwap}. */
     default boolean replacesSourceByDrop(MetaKind kind) {
         return false;

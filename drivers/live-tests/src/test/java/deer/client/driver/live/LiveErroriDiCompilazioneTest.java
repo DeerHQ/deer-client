@@ -48,6 +48,8 @@ class LiveErroriDiCompilazioneTest {
                 run(s, "CREATE OR REPLACE TRIGGER dc_err_trigger\nBEFORE INSERT ON dc_err_tabella\nFOR EACH ROW\nBEGIN\n"
                         + "  NULL;\n  manca_tre;\nEND;");
                 check(s, MetaKind.TRIGGER, "DC_ERR_TRIGGER", "manca_tre");
+                var bad = s.metadata().read(c -> s.plugin().invalidObjects(c, null)).join();
+                assertTrue(bad.stream().anyMatch(o -> o.node().name().equals("DC_ERR_PROC")), bad.toString());
                 run(s, "CREATE OR REPLACE PROCEDURE dc_err_proc IS\nBEGIN\n  NULL;\nEND;");
                 MetaNode node = new MetaNode(MetaKind.PROCEDURE, "DC_ERR_PROC", null,
                         s.metadata().read(c -> c.getSchema()).join(), null, null, "", true);

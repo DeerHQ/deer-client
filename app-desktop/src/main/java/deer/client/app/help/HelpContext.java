@@ -51,6 +51,8 @@ public final class HelpContext {
             entry("model.ddl.title", HelpTopic.MODEL),
             entry("model.ddl.runTitle", HelpTopic.MODEL),
             entry("model.compare.title", HelpTopic.MODEL),
+            entry("invalid.title", HelpTopic.NAVIGATOR),
+            entry("invalid.recompile", HelpTopic.NAVIGATOR),
             entry("notes.title", HelpTopic.NOTES),
             entry("notes.commentTitle", HelpTopic.NOTES),
             entry("notebook.close.title", HelpTopic.NOTEBOOK),

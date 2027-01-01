@@ -44,9 +44,10 @@ final class OracleCompilationDiagnostics {
             statement.setString(3, object.type());
             try (var rows = statement.executeQuery()) {
                 while (rows.next()) {
-                    String position = rows.getInt(1) + ":" + rows.getInt(2);
-                    messages.add(new ServerMessage(ServerMessage.Kind.WARNING,
-                            position + " " + rows.getString(3).stripTrailing()));
+                    // La riga si conta nell'istruzione eseguita, quella che si vede nell'editor.
+                    CompileError at = placed(sql, object.type(), rows.getInt(1), rows.getInt(2), rows.getString(3));
+                    String position = at.line() == 0 ? "" : at.line() + ":" + at.column() + " ";
+                    messages.add(new ServerMessage(ServerMessage.Kind.WARNING, position + at.text()));
                 }
             }
         }

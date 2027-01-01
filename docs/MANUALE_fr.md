@@ -667,6 +667,8 @@ Une vue a « Propriétés », « Dépendances », « Privilèges », « Statisti
 ou une vue même avec des erreurs. Dans ce cas, la page « Source » indique que l'objet
 n'est pas valide et liste les erreurs sous le texte : un clic mène à la ligne.
 
+Avec Oracle, le navigateur signale les objets non valides. « Objets non valides… » sur le schéma les liste avec la raison et les recompile dans l’ordre des dépendances, après avoir montré le SQL ; après un DDL, un avis nomme les objets cassés. Dans la sortie de l’éditeur, un clic sur une erreur de compilation mène à la ligne.
+
 Sous Oracle, l'espace des tables d'un autre schéma demande de pouvoir lire
 `DBA_SEGMENTS`.
 
