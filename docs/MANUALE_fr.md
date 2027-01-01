@@ -1201,6 +1201,18 @@ Lorsqu'une instruction échoue :
 - la marge signale la ligne ;
 - l'onglet « Sortie » affiche le message de la base de données, après ✗.
 
+<a id="controllo-del-t-sql"></a>
+
+### Vérification du T-SQL
+
+Avec une connexion SQL Server, l'éditeur signale pendant la saisie les erreurs certaines et dit ce qu'il attendait. Il reconnaît les lots séparés par `GO`, les blocs, les variables et les tables temporaires du script. Ce n'est pas une grammaire complète : le serveur peut refuser ce qui n'est pas signalé.
+
+- Une variable non déclarée, ou utilisée après un `GO`, est soulignée à sa place.
+- Une instruction de forme inconnue reçoit seulement la note « forme non reconnue ».
+- **Exécution › Vérifier sur le serveur** envoie le script sur une connexion à part avec `SET PARSEONLY ON` : rien n'est exécuté, et les erreurs reviennent sur les lignes.
+- Le serveur ne vérifie que la syntaxe, pas les noms des objets.
+- Un script contenant `PARSEONLY`, `NOEXEC` ou `FMTONLY` n'est pas envoyé.
+
 <a id="simulazione"></a>
 
 ### Simulation

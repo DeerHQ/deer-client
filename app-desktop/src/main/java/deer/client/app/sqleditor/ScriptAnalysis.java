@@ -7,6 +7,8 @@ import deer.client.sql.SqlAnalyzer;
 import deer.client.sql.SqlFlavor;
 import deer.client.sql.StatementCache;
 import deer.client.sql.TableReference;
+import deer.client.sql.TsqlChecker;
+import deer.client.sql.TsqlProblem;
 import deer.client.sqltools.CatalogView;
 import deer.client.sqltools.check.Diagnostic;
 import deer.client.sqltools.check.LintCache;
@@ -228,6 +230,9 @@ public final class ScriptAnalysis {
                     semantic(request, masked, reading.facts(), found, schemas);
                 }
             }
+            if (request.semantic()) {
+                tsql(request, found);
+            }
             if (!request.rules().isEmpty()) {
                 check(cancelled);
                 SqlLinter.Reading lint = new SqlLinter(request.rules(), request.catalog())
@@ -269,6 +274,7 @@ public final class ScriptAnalysis {
                 parsed = statements;
                 check(cancelled);
                 semantic(request, masked, facts, found, schemas);
+                tsql(request, found);
             }
             if (!request.rules().isEmpty()) {
                 check(cancelled);
@@ -300,6 +306,18 @@ public final class ScriptAnalysis {
                     schemas.add(t.schema());
                 }
             }
+        }
+    }
+
+    /** Il controllo del T-SQL, per cui non c'è una grammatica: legge il testo dell'editor. */
+    private static void tsql(Request request, List<Diagnostic> found) {
+        if (!SqlFlavor.SQLSERVER.equals(request.flavor())) {
+            return;
+        }
+        for (TsqlProblem p : TsqlChecker.check(request.text())) {
+            found.add(new Diagnostic(p.start(), p.end(),
+                    p.certain() ? Diagnostic.Severity.ERROR : Diagnostic.Severity.INFO, Diagnostic.TSQL,
+                    List.of(p.code().name(), p.detail())));
         }
     }
 

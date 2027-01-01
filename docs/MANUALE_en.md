@@ -1106,6 +1106,18 @@ When a statement fails:
 - the margin marks the line;
 - the «Output» tab shows the database's message, after ✗.
 
+<a id="controllo-del-t-sql"></a>
+
+### T-SQL checking
+
+With a SQL Server connection the editor marks certain errors as you type and says what it expected. It recognises batches separated by `GO`, blocks, variables and the temporary tables of the script. It is not a complete grammar: the server may still reject something it does not mark.
+
+- A variable that is not declared, or is used after a `GO`, is underlined where it is.
+- A statement of an unknown form only gets the note "unrecognized form".
+- **Execution › Check on server** sends the script on a separate connection with `SET PARSEONLY ON`: nothing runs, and errors come back on the lines.
+- The server checks syntax only, not object names.
+- A script containing `PARSEONLY`, `NOEXEC` or `FMTONLY` is not sent.
+
 <a id="simulazione"></a>
 
 ### Simulation
