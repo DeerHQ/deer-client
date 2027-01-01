@@ -18,6 +18,7 @@ import java.util.Map;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
+// DuckDB si prova in drivers/duckdb (DuckDbCascataTest): il suo driver è nel classpath solo lì.
 class CascadeCountTest {
     private static final String[] SCHEMA = {
         "CREATE TABLE a (id INT PRIMARY KEY)",
@@ -109,20 +110,5 @@ class CascadeCountTest {
     @Test
     void contaLaCascataSuSqlite() throws Exception {
         cascade("sqlite", "jdbc:sqlite:" + dir.resolve("catena.db"));
-    }
-
-    @Test
-    void segnalaIlVincoloCheBloccaSuDuckdb() throws Exception {
-        String url = "jdbc:duckdb:" + dir.resolve("catena.duckdb");
-        try (DatabaseSession s = session("duckdb", url)) {
-            s.execute("CREATE TABLE a (id INT PRIMARY KEY)", ExecutionOptions.DEFAULT).join();
-            s.execute("CREATE TABLE b (id INT PRIMARY KEY, a_id INT REFERENCES a(id))", ExecutionOptions.DEFAULT)
-                    .join();
-            s.execute("INSERT INTO a VALUES (1)", ExecutionOptions.DEFAULT).join();
-            s.execute("INSERT INTO b VALUES (1, 1)", ExecutionOptions.DEFAULT).join();
-            CascadeCount.Report r = run(s, "DELETE FROM a");
-            assertTrue(r.blocked());
-            assertEquals(1, rows(r, "b", CascadeCount.Effect.BLOCK));
-        }
     }
 }
