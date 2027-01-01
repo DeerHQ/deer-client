@@ -1340,6 +1340,10 @@ Come funziona il salvataggio:
 Limite: una tabella senza chiave, o con una chiave che ammette doppioni come
 quella di ClickHouse, mostra «Nessuna chiave: si possono solo aggiungere righe».
 
+### Effetto a catena di un DELETE
+
+Prima di cancellare puoi scegliere «Mostra l'effetto a catena»: nel menu dell'editor o della griglia, in «Mostra SQL» e nelle finestre di conferma. Un albero indica le righe cancellate a cascata, i riferimenti azzerati, i vincoli che farebbero fallire l'istruzione e i trigger che possono partire, il cui effetto non è calcolato. Usa sole letture; se un limite ferma il conteggio scrive «almeno N» o «non contato». Vale per un DELETE su una sola tabella; le chiavi virtuali non contano.
+
 ### Quando un risultato SQL è modificabile
 
 Il risultato di un editor si modifica come la pagina «Dati» solo se:

@@ -1568,6 +1568,12 @@ Comment fonctionne l'enregistrement :
 Limite : une table sans clé, ou avec une clé qui admet des doublons comme celle de
 ClickHouse, affiche « Pas de clé : seules des lignes peuvent être ajoutées ».
 
+<a id="effetto-a-catena-di-un-delete"></a>
+
+### Effet en cascade d'un DELETE
+
+Avant de supprimer, vous pouvez choisir « Afficher l'effet en cascade » : dans le menu de l'éditeur ou de la grille, dans « Afficher le SQL » et dans les fenêtres de confirmation. Un arbre indique les lignes supprimées en cascade, les références mises à NULL, les contraintes qui feraient échouer l'instruction et les déclencheurs susceptibles de se lancer, dont l'effet n'est pas calculé. Il ne fait que lire ; si une limite arrête le comptage, il écrit « au moins N » ou « non compté ». Cela vaut pour un DELETE sur une seule table ; les clés virtuelles ne comptent pas.
+
 <a id="quando-un-risultato-sql-è-modificabile"></a>
 
 ### Quand un résultat SQL est modifiable

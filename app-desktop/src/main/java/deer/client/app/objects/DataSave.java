@@ -3,6 +3,7 @@ package deer.client.app.objects;
 import deer.client.app.AppContext;
 import deer.client.app.Fx;
 import deer.client.app.I18n;
+import deer.client.app.editor.CascadeDialog;
 import deer.client.app.editor.ResultsView;
 import deer.client.app.editor.Toast;
 import deer.client.app.ui.A11y;
@@ -48,9 +49,22 @@ public final class DataSave {
         RowChecks get() throws DatabaseException;
     }
 
+    /** L'effetto a catena delle righe che la griglia sta per eliminare. */
+    public static void showCascade(Supplier<CompletableFuture<DatabaseSession>> session, Statements statements) {
+        try {
+            CascadeDialog.show(session, deletes(statements.get()));
+        } catch (DatabaseException | RuntimeException e) {
+            Fx.error(I18n.t("cascade.title"), e);
+        }
+    }
+
+    private static List<BoundStatement> deletes(List<BoundStatement> statements) {
+        return statements.stream().filter(s -> s.sql().startsWith("DELETE FROM ")).toList();
+    }
+
     /** Mostra l'SQL delle modifiche, con «Apri nell'editor». */
     public static void showSql(Statements statements, DatabasePlugin plugin, String objectName,
-            Consumer<String> openInEditor) {
+            Consumer<String> openInEditor, Supplier<CompletableFuture<DatabaseSession>> session) {
         String text;
         try {
             List<BoundStatement> st = statements.get();
@@ -70,6 +84,9 @@ public final class DataSave {
         ButtonType open = new ButtonType(I18n.t("object.openInEditor"));
         dialog.getDialogPane().getButtonTypes().addAll(open, ButtonType.CLOSE);
         dialog.getDialogPane().setContent(area);
+        if (text.contains("DELETE FROM ")) {
+            CascadeDialog.addButton(dialog, () -> showCascade(session, statements));
+        }
         dialog.showAndWait().filter(b -> b == open).ifPresent(b -> openInEditor.accept(text));
     }
 
@@ -136,7 +153,9 @@ public final class DataSave {
         }, e -> {
             data.setSaving(false);
             if (e instanceof ConfirmationRequiredException c && !confirmed) {
-                if (Fx.confirm(I18n.t("editor.confirm.title"), Fx.message(c) + "\n\n" + preview(app, profile, st))) {
+                String question = Fx.message(c) + "\n\n" + preview(app, profile, st);
+                if (deletes(st).isEmpty() ? Fx.confirm(I18n.t("editor.confirm.title"), question)
+                        : CascadeDialog.confirm(I18n.t("editor.confirm.title"), question, session, deletes(st))) {
                     save(app, profile, session, statements, checks, data, reload, true, done);
                 } else {
                     done.complete(false);

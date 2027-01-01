@@ -1581,6 +1581,12 @@ Einschränkung: Eine Tabelle ohne Schlüssel oder mit einem Schlüssel, der wie 
 ClickHouse Doppelte erlaubt, zeigt „Kein Schlüssel: Zeilen können nur
 hinzugefügt werden“.
 
+<a id="effetto-a-catena-di-un-delete"></a>
+
+### Kaskadeneffekt eines DELETE
+
+Vor dem Löschen können Sie „Kaskadeneffekt anzeigen“ wählen: im Menü des Editors oder der Tabelle, in „SQL anzeigen“ und in den Bestätigungsfenstern. Ein Baum zeigt die kaskadiert gelöschten Zeilen, die auf NULL gesetzten Verweise, die Einschränkungen, an denen die Anweisung scheitern würde, und die Trigger, die ausgelöst werden können und deren Wirkung nicht berechnet wird. Es wird nur gelesen; hält eine Grenze die Zählung an, steht dort „mindestens N“ oder „nicht gezählt“. Gilt für ein DELETE auf einer einzigen Tabelle; virtuelle Schlüssel zählen nicht.
+
 <a id="quando-un-risultato-sql-è-modificabile"></a>
 
 ### Wann ein SQL-Ergebnis bearbeitbar ist

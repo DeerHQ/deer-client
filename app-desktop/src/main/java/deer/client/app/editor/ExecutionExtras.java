@@ -22,6 +22,8 @@ import deer.client.db.ExecutionResult;
 import deer.client.db.MetaNode;
 import deer.client.db.RowSink;
 import deer.client.db.ServerMessage;
+import deer.client.engine.BoundStatement;
+import deer.client.engine.CascadeCount;
 import deer.client.engine.DataChange;
 import deer.client.engine.DatabaseSession;
 import deer.client.engine.DryRun;
@@ -420,6 +422,13 @@ public final class ExecutionExtras {
         };
     }
 
+    private static Runnable cascade(DatabaseSession session, String sql) {
+        return CascadeCount.supports(session.plugin(), sql)
+                ? () -> CascadeDialog.show(() -> CompletableFuture.completedFuture(session),
+                        List.of(new BoundStatement(sql, List.of())))
+                : null;
+    }
+
     /**
      * I controlli prima di eseguire: righe toccate stimate per una modifica,
      * righe della tabella per una lettura senza limite. Il future finisce sul
@@ -439,7 +448,7 @@ public final class ExecutionExtras {
                     .orTimeout(timeout.toMillis(), TimeUnit.MILLISECONDS), estimate -> {
                 if (RunSafety.exceeds(estimate, p.affectedRowsWarning())) {
                     boolean go = ExecutionDialogs.confirmAffectedRows(sql, estimate.getAsLong(),
-                            p.affectedRowsWarning());
+                            p.affectedRowsWarning(), cascade(session, sql));
                     out.complete(go ? Optional.of(sql) : Optional.empty());
                 } else {
                     out.complete(Optional.of(sql));
@@ -447,7 +456,8 @@ public final class ExecutionExtras {
             }, e -> {
                 // Una stima che non arriva in tempo non salta il controllo: si chiede.
                 boolean go = !RunSafety.timedOut(e)
-                        || ExecutionDialogs.confirmWithoutEstimate(sql, Math.max(1, (timeout.toMillis() + 999) / 1000));
+                        || ExecutionDialogs.confirmWithoutEstimate(sql, Math.max(1, (timeout.toMillis() + 999) / 1000),
+                        cascade(session, sql));
                 out.complete(go ? Optional.of(sql) : Optional.empty());
             });
             case TABLE_ROWS -> {

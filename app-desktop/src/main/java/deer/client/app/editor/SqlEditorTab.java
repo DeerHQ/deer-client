@@ -42,6 +42,8 @@ import deer.client.db.DatabasePlugin;
 import deer.client.db.ExecutionResult;
 import deer.client.db.MetaKind;
 import deer.client.db.MetaNode;
+import deer.client.engine.BoundStatement;
+import deer.client.engine.CascadeCount;
 import deer.client.engine.ConfirmationRequiredException;
 import deer.client.engine.DataChange;
 import deer.client.engine.DatabaseSession;
@@ -1059,6 +1061,7 @@ public final class SqlEditorTab extends Tab implements UnsavedTabs.Item, deer.cl
                 runMenu,
                 item("editor.explain", "Shortcut+E", () -> explain(false)),
                 item("editor.explainAnalyze", "Shortcut+Shift+E", () -> explain(true)),
+                item("cascade.menu", null, this::showCascade),
                 item("editor.advise", null, this::advise),
                 deer.client.app.tools.AdminGuard.block(item("editor.optimizeAi", null, this::optimizeWithAi),
                         deer.client.app.tools.AdminGuard.aiForbidden()),
@@ -3013,7 +3016,12 @@ public final class SqlEditorTab extends Tab implements UnsavedTabs.Item, deer.cl
             int index, int shown, Target target) {
         String sql = texts.get(index).sql();
         progress.now();
-        if (Fx.confirm(I18n.t("editor.confirm.title"), question + "\n\n" + sql)) {
+        boolean go = CascadeCount.supports(session.plugin(), sql)
+                ? CascadeDialog.confirm(I18n.t("editor.confirm.title"), question + "\n\n" + sql,
+                        () -> CompletableFuture.completedFuture(session),
+                        List.of(new BoundStatement(sql, List.of())))
+                : Fx.confirm(I18n.t("editor.confirm.title"), question + "\n\n" + sql);
+        if (go) {
             runNext(session, script, texts, index, shown, true, target);
         } else {
             log("⊘ " + I18n.t("editor.notExecuted") + ": " + firstLine(sql));
@@ -3684,6 +3692,20 @@ public final class SqlEditorTab extends Tab implements UnsavedTabs.Item, deer.cl
     /** Il testo mostrato accanto alla barra dopo «Conta righe», vuoto se non si è contato. */
     public String statusText() {
         return status.getText();
+    }
+
+    /** L'effetto a catena del DELETE corrente, senza eseguirlo. */
+    void showCascade() {
+        Optional<String> sql = currentPrepared();
+        if (sql.isEmpty()) {
+            return;
+        }
+        if (plugin().filter(p -> CascadeCount.supports(p, sql.get())).isEmpty()) {
+            log("⊘ " + I18n.t("cascade.unsupported"));
+            bottom.getSelectionModel().select(outputTab);
+            return;
+        }
+        CascadeDialog.show(this::session, List.of(new BoundStatement(sql.get(), List.of())));
     }
 
     /** Il piano dell'istruzione corrente, con esecuzione se il motore la supporta. */

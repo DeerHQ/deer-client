@@ -537,8 +537,24 @@ public final class EsecuzioneSmoke {
                             failures.add("stima lenta: modifica eseguita senza conferma");
                         }
                         answers.remove("exec-affected-dialog");
-                        dryRun();
+                        cascadeEffect();
                     }));
+        });
+    }
+
+    /** «Mostra l'effetto a catena»: la finestra si apre e si chiude, e il database resta com'era. */
+    private void cascadeEffect() {
+        answers.put("cascade-dialog", ButtonBar.ButtonData.CANCEL_CLOSE);
+        long before = sum();
+        SqlEditorTab tab = open(sqlite, "DELETE FROM ordini WHERE id <= 3");
+        seen.clear();
+        tab.showCascade();
+        until(() -> seen.stream().anyMatch(s -> s.startsWith("cascade-dialog")), 15, "effetto a catena", () -> {
+            if (before != sum()) {
+                failures.add("effetto a catena: il database è cambiato");
+            }
+            answers.remove("cascade-dialog");
+            dryRun();
         });
     }
 
