@@ -1942,6 +1942,18 @@ Un CSV est lu en UTF-8, ou dans l'encodage que déclare son BOM. Si le fichier
 n'est pas en UTF-8, le client demande avant l'aperçu avec quel encodage le lire
 et montre ce que donnerait un morceau du texte.
 
+<a id="aggiornare-righe-e-creare-tabelle-da-un-file"></a>
+
+### Mettre à jour des lignes et créer des tables depuis un fichier
+
+- «Mode» choisit entre insérer, mettre à jour, insérer ou mettre à jour et ignorer les lignes existantes, reconnues par les colonnes de «Clé».
+- «Essai sans écrire» compte les lignes nouvelles, modifiées, identiques et rejetées et montre les valeurs qui changent et les instructions. Rien n'est écrit avant «Importer», dans une transaction. En lecture seule, seul l'essai est possible.
+- «Enregistrer les lignes rejetées…» crée un CSV avec le motif, à corriger et recharger.
+- Pour un fichier Excel on choisit la feuille ; pour un texte à largeur fixe, «Colonnes à largeur fixe…» permet de marquer les colonnes dans l'aperçu.
+- «Enregistrer les réglages…» et «Charger les réglages…» réutilisent mode, clé et correspondance sur un autre fichier.
+
+Sur un schéma, «Nouvelle table à partir d'un fichier…» propose noms et types en lisant tout le fichier ; on modifie noms, types, clé et colonnes obligatoires en voyant le `CREATE TABLE`. Sur une table avec clé primaire, «Exporter en MERGE…» écrit un fichier d'instructions qui peut être exécuté deux fois sans doublons.
+
 <a id="6-transazioni"></a>
 
 ## 6. Transactions

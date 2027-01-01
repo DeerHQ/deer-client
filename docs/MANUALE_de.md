@@ -1953,6 +1953,18 @@ Eine CSV-Datei wird in UTF-8 gelesen oder in der Kodierung, die ihr BOM angibt.
 Ist die Datei nicht in UTF-8, fragt der Client vor der Vorschau, mit welcher
 Kodierung er sie lesen soll, und zeigt, wie ein Stück des Textes aussähe.
 
+<a id="aggiornare-righe-e-creare-tabelle-da-un-file"></a>
+
+### Zeilen aktualisieren und Tabellen aus einer Datei anlegen
+
+- «Modus» wählt zwischen Einfügen, Aktualisieren, Einfügen oder Aktualisieren und dem Überspringen vorhandener Zeilen, erkannt an den «Schlüssel»-Spalten.
+- «Probelauf» zählt neue, geänderte, gleiche und abgelehnte Zeilen und zeigt die geänderten Werte und die Anweisungen. Geschrieben wird erst mit «Importieren», in einer Transaktion. Im Nur-Lese-Modus ist nur der Probelauf möglich.
+- «Abgelehnte Zeilen speichern…» erzeugt eine CSV mit dem Grund, zum Korrigieren und erneuten Laden.
+- Bei einer Excel-Datei wählst du das Blatt; bei einem Text mit fester Breite lassen sich mit «Spalten mit fester Breite…» die Spalten in der Vorschau markieren.
+- «Einstellungen speichern…» und «Einstellungen laden…» verwenden Modus, Schlüssel und Zuordnung für eine andere Datei.
+
+Auf einem Schema schlägt «Neue Tabelle aus einer Datei…» Namen und Typen nach dem Lesen der ganzen Datei vor; Namen, Typen, Schlüssel und Pflichtspalten lassen sich mit sichtbarem `CREATE TABLE` ändern. Auf einer Tabelle mit Primärschlüssel schreibt «Als MERGE exportieren…» eine Datei mit Anweisungen, die zweimal ohne Dubletten ausgeführt werden kann.
+
 <a id="6-transazioni"></a>
 
 ## 6. Transaktionen

@@ -79,13 +79,31 @@ public final class XlsxReader implements RecordReader {
      * @throws IOException se il file non è una cartella di lavoro valida
      */
     public static XlsxReader open(Path file) throws IOException {
+        return open(file, null);
+    }
+
+    /** I nomi dei fogli, nell'ordine della cartella di lavoro. */
+    public static List<String> sheetNames(Path file) throws IOException {
+        try (ZipFile zip = new ZipFile(file.toFile())) {
+            if (zip.size() > MAX_ENTRIES) {
+                throw new ExplainedIOException(Explanation.of(TransferProblem.EXCEL_TOO_MANY_ENTRIES, zip.size(),
+                        MAX_ENTRIES));
+            }
+            return List.copyOf(workbook(zip, null).names());
+        } catch (XMLStreamException e) {
+            throw new ExplainedIOException(Explanation.of(TransferProblem.EXCEL_INVALID, Explanation.detail(e)), e);
+        }
+    }
+
+    /** Come {@link #open(Path)}, per il foglio con quel nome; {@code null} per il primo. */
+    public static XlsxReader open(Path file, String sheetName) throws IOException {
         ZipFile zip = new ZipFile(file.toFile());
         try {
             if (zip.size() > MAX_ENTRIES) {
                 throw new ExplainedIOException(Explanation.of(TransferProblem.EXCEL_TOO_MANY_ENTRIES, zip.size(),
                         MAX_ENTRIES));
             }
-            Workbook wb = workbook(zip);
+            Workbook wb = workbook(zip, sheetName);
             List<String> shared = sharedStrings(zip);
             List<DateStyle> dates = dateStyles(zip);
             ZipEntry entry = zip.getEntry(wb.firstSheet());
@@ -165,16 +183,17 @@ public final class XlsxReader implements RecordReader {
         return f;
     }
 
-    private record Workbook(String firstSheet, boolean date1904) {}
+    private record Workbook(String firstSheet, boolean date1904, List<String> names) {}
 
     /** Il percorso del primo foglio, da {@code workbook.xml} e dalle sue relazioni. */
-    private static Workbook workbook(ZipFile zip) throws IOException, XMLStreamException {
+    private static Workbook workbook(ZipFile zip, String sheetName) throws IOException, XMLStreamException {
         ZipEntry wbEntry = zip.getEntry("xl/workbook.xml");
         if (wbEntry == null) {
             throw new ExplainedIOException(Explanation.of(TransferProblem.EXCEL_NOT_EXCEL));
         }
         String firstId = null;
         boolean date1904 = false;
+        List<String> names = new ArrayList<>();
         try (InputStream in = part(zip, wbEntry)) {
             XMLStreamReader r = factory().createXMLStreamReader(in, "UTF-8");
             while (r.hasNext()) {
@@ -183,8 +202,12 @@ public final class XlsxReader implements RecordReader {
                     if (name.equals("workbookPr")) {
                         String v = r.getAttributeValue(null, "date1904");
                         date1904 = "1".equals(v) || "true".equalsIgnoreCase(v);
-                    } else if (name.equals("sheet") && firstId == null) {
-                        firstId = r.getAttributeValue(REL, "id");
+                    } else if (name.equals("sheet")) {
+                        String sheet = r.getAttributeValue(null, "name");
+                        names.add(sheet);
+                        if (firstId == null && (sheetName == null || sheetName.equals(sheet))) {
+                            firstId = r.getAttributeValue(REL, "id");
+                        }
                     }
                 }
             }
@@ -207,7 +230,7 @@ public final class XlsxReader implements RecordReader {
                 r.close();
             }
         }
-        return new Workbook(target, date1904);
+        return new Workbook(target, date1904, names);
     }
 
     /** I testi condivisi, nell'ordine dell'indice usato dalle celle. */

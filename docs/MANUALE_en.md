@@ -1791,6 +1791,18 @@ A CSV is read as UTF-8, or in the encoding declared by its BOM. If the file is
 not UTF-8, before the preview the client asks which encoding to use and shows
 how a piece of the text would look.
 
+<a id="aggiornare-righe-e-creare-tabelle-da-un-file"></a>
+
+### Updating rows and creating tables from a file
+
+- «Mode» chooses between inserting, updating, inserting or updating, and skipping existing rows, recognised by the «Key» columns.
+- «Dry run» counts new, changed, unchanged and rejected rows and shows the values that change and the statements. Nothing is written until you press «Import», in one transaction. In read-only mode only the dry run is possible.
+- «Save rejected rows…» creates a CSV with the reason, to fix and load again.
+- For an Excel file you choose the sheet; for a fixed-width text «Fixed-width columns…» lets you mark the columns in the preview.
+- «Save settings…» and «Load settings…» reuse mode, key and mapping on another file.
+
+On a schema, «New table from a file…» suggests names and types after reading the whole file; you can change names, types, key and required columns while seeing the `CREATE TABLE`. On a table with a primary key, «Export as MERGE…» writes a file of statements that can run twice without duplicates.
+
 <a id="6-transazioni"></a>
 
 ## 6. Transactions

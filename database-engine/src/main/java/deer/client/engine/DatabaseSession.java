@@ -2783,6 +2783,17 @@ public final class DatabaseSession implements AutoCloseable {
      */
     public CompletableFuture<Integer> apply(List<BoundStatement> statements, RowChecks checks,
             ExecutionOptions options) {
+        return apply(statements, checks, options, () -> false);
+    }
+
+    /** Come sopra, per un'importazione: annullata tra un'istruzione e l'altra, non resta niente di quelle fatte. */
+    public CompletableFuture<Integer> apply(List<BoundStatement> statements, ExecutionOptions options,
+            BooleanSupplier cancelled) {
+        return apply(statements, null, options, cancelled);
+    }
+
+    private CompletableFuture<Integer> apply(List<BoundStatement> statements, RowChecks checks,
+            ExecutionOptions options, BooleanSupplier cancelled) {
         List<BoundStatement> list = List.copyOf(statements);
         try {
             ReadOnlyModeException.check("data", "la modifica dei dati");
@@ -2802,7 +2813,7 @@ public final class DatabaseSession implements AutoCloseable {
             boolean pendingBefore = transactionPending;
             boolean switched = smartBegin(StatementKind.DML);
             try {
-                return applyNow(list, checks);
+                return applyNow(list, checks, cancelled);
             } catch (SQLException e) {
                 smartUndo(switched);
                 return afterFailure(e, pendingBefore, null);
@@ -2813,7 +2824,7 @@ public final class DatabaseSession implements AutoCloseable {
         });
     }
 
-    private int applyNow(List<BoundStatement> list, RowChecks checks) throws SQLException, DatabaseException {
+    private int applyNow(List<BoundStatement> list, RowChecks checks, BooleanSupplier cancelled) throws SQLException, DatabaseException {
         forgetEstimates();
         // Prima di inTransaction: in auto-commit la transazione è sua, e a conferma fatta non resta da annotare.
         boolean manual = !connection.getAutoCommit();
@@ -2825,6 +2836,9 @@ public final class DatabaseSession implements AutoCloseable {
             int total = 0;
             for (int i = 0; i < list.size(); i++) {
                 BoundStatement st = list.get(i);
+                if (cancelled.getAsBoolean()) {
+                    throw new ExplainedDatabaseException(Explanation.of(EngineProblem.IMPORT_CANCELLED));
+                }
                 try (PreparedStatement ps = connection.prepareStatement(st.sql())) {
                     running.set(ps);
                     for (int p = 0; p < st.params().size(); p++) {

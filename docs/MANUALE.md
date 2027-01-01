@@ -1662,6 +1662,16 @@ Un CSV si legge in UTF-8, o nella codifica che dichiara il suo BOM. Se il file
 non è UTF-8, prima dell'anteprima il client chiede con quale codifica leggerlo
 e mostra come verrebbe un pezzo del testo.
 
+### Aggiornare righe e creare tabelle da un file
+
+- «Modo» sceglie tra inserire, aggiornare, inserire o aggiornare e saltare le righe presenti, riconosciute dalle colonne di «Chiave».
+- «Prova senza scrivere» conta le righe nuove, cambiate, uguali e scartate e mostra i valori che cambiano e le istruzioni. Si scrive solo premendo «Importa», in una transazione. In sola lettura si può fare solo la prova.
+- «Salva le righe scartate…» crea un CSV con il motivo, da correggere e ricaricare.
+- Di un file Excel si sceglie il foglio; per un testo a larghezza fissa «Colonne a larghezza fissa…» fa segnare le colonne nell'anteprima.
+- «Salva impostazioni…» e «Carica impostazioni…» riusano modo, chiave e abbinamento su un altro file.
+
+Su uno schema, «Nuova tabella da un file…» propone nomi e tipi leggendo tutto il file; si cambiano nomi, tipi, chiave e colonne obbligatorie vedendo il `CREATE TABLE`. Su una tabella con chiave primaria, «Esporta come MERGE…» scrive un file di istruzioni che si può eseguire due volte senza doppioni.
+
 ## 6. Transazioni
 
 ### Commit automatico o manuale

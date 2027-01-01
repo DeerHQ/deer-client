@@ -1866,6 +1866,18 @@ Un CSV se lee en UTF-8, o en la codificación que declara su BOM. Si el archivo
 no está en UTF-8, antes de la vista previa el cliente pregunta con qué
 codificación leerlo y muestra cómo quedaría un trozo del texto.
 
+<a id="aggiornare-righe-e-creare-tabelle-da-un-file"></a>
+
+### Actualizar filas y crear tablas desde un archivo
+
+- «Modo» elige entre insertar, actualizar, insertar o actualizar y omitir las filas existentes, reconocidas por las columnas de «Clave».
+- «Probar sin escribir» cuenta las filas nuevas, cambiadas, iguales y rechazadas y muestra los valores que cambian y las instrucciones. Solo se escribe al pulsar «Importar», en una transacción. En solo lectura solo se puede hacer la prueba.
+- «Guardar las filas rechazadas…» crea un CSV con el motivo, para corregir y volver a cargar.
+- En un archivo Excel se elige la hoja; para un texto de ancho fijo «Columnas de ancho fijo…» permite marcar las columnas en la vista previa.
+- «Guardar ajustes…» y «Cargar ajustes…» reutilizan modo, clave y asignación en otro archivo.
+
+En un esquema, «Nueva tabla desde un archivo…» propone nombres y tipos leyendo todo el archivo; se cambian nombres, tipos, clave y columnas obligatorias viendo el `CREATE TABLE`. En una tabla con clave primaria, «Exportar como MERGE…» escribe un archivo de instrucciones que se puede ejecutar dos veces sin duplicados.
+
 <a id="6-transazioni"></a>
 
 ## 6. Transacciones

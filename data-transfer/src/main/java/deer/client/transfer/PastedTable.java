@@ -30,7 +30,7 @@ import java.util.regex.Pattern;
  * @param emptyText vero se in una colonna di testo una cella vuota è un testo vuoto e non un NULL
  */
 public record PastedTable(List<String> columns, List<ImportType> types, List<List<String>> rows,
-        boolean emptyText) {
+        boolean emptyText, Set<Integer> key, Set<Integer> required) {
 
     /** Precisione e scala scritte nel nome di un tipo decimale, come {@code DECIMAL(18,2)}. */
     private static final Pattern DECIMAL_SIZE = Pattern.compile("\\((\\d+),\\s*(\\d+)\\)");
@@ -40,6 +40,31 @@ public record PastedTable(List<String> columns, List<ImportType> types, List<Lis
         columns = List.copyOf(columns);
         types = List.copyOf(types);
         rows = List.copyOf(rows);
+        key = Set.copyOf(key);
+        required = Set.copyOf(required);
+    }
+
+    /** Una tabella senza chiave né colonne obbligatorie. */
+    public PastedTable(List<String> columns, List<ImportType> types, List<List<String>> rows, boolean emptyText) {
+        this(columns, types, rows, emptyText, Set.of(), Set.of());
+    }
+
+    /**
+     * La tabella con le scelte dell'utente.
+     *
+     * @param key le posizioni delle colonne della chiave primaria
+     * @param required le posizioni delle colonne obbligatorie
+     * @throws IllegalArgumentException se due colonne hanno lo stesso nome
+     */
+    public PastedTable edited(List<String> names, List<ImportType> chosen, Set<Integer> key,
+            Set<Integer> required) {
+        Set<String> seen = new HashSet<>();
+        for (String name : names) {
+            if (name.isBlank() || !seen.add(name.toLowerCase(Locale.ROOT))) {
+                throw new IllegalArgumentException(name);
+            }
+        }
+        return new PastedTable(names, chosen, rows, emptyText, key, required);
     }
 
     /** Una tabella dove una cella vuota è un NULL. */
@@ -201,9 +226,11 @@ public record PastedTable(List<String> columns, List<ImportType> types, List<Lis
                 size = Integer.parseInt(declared.group(1));
                 scale = Integer.parseInt(declared.group(2));
             }
-            defs.add(new ColumnDef(columns.get(i), typeName, jdbc, size, scale, true, "", false, "", i + 1));
+            defs.add(new ColumnDef(columns.get(i), typeName, jdbc, size, scale, !key.contains(i) && !required.contains(i),
+                    "", false, "", i + 1));
         }
-        return new TableInfo(table, defs, List.of(), List.of(), List.of(), "");
+        return new TableInfo(table, defs, key.stream().sorted().map(columns::get).toList(), List.of(), List.of(),
+                "");
     }
 
     /**
