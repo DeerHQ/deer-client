@@ -153,6 +153,21 @@ public interface AdminDialect {
         throw new UnsupportedOperationException("Le partizioni non si tolgono da qui per questo database.");
     }
 
+    // ------------------------------------------------------------------ azioni sugli oggetti
+
+    /**
+     * I moduli di creazione o modifica per un nodo: la cartella di un tipo o
+     * un oggetto. Le istruzioni si mostrano prima di eseguirle.
+     */
+    default List<ObjectForm> forms(MetaNode node) {
+        return List.of();
+    }
+
+    /** Le azioni senza modulo su un oggetto, per esempio la prova di un collegamento. */
+    default List<ObjectCommand> commands(MetaNode node) {
+        return List.of();
+    }
+
     // ------------------------------------------------------------------ oggetti e viste del server
 
     /**

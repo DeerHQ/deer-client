@@ -714,6 +714,14 @@ Limites :
 - lorsqu'une base de données ne sait pas faire une modification, le script
   contient un commentaire qui l'indique.
 
+Autres actions sur les objets, toujours avec la commande affichée d'abord :
+
+- **Séquences** : minimum, maximum, cache et cycle à la création ; « Modifier la séquence… » et « Réaligner sur une colonne… », qui la fait reprendre après la plus grande valeur de la colonne.
+- **Synonymes** (Oracle et SQL Server) : « Créer un synonyme… » sur un ou plusieurs objets ; avec Oracle, aussi public.
+- **Oracle** : dossiers des types, journaux et groupes d'actualisation, et sous la connexion les répertoires et synonymes publics. Le menu permet de créer des liens de base de données, des répertoires et des vues matérialisées, de tester un lien, d'actualiser tout de suite une vue matérialisée et de supprimer une table avec PURGE, sans passer par la corbeille.
+- **SQL Server** : types, déclencheurs de base de données, fonctions et schémas de partition, serveurs liés (créer, associer une connexion, tester, supprimer) ; assemblys, clés et certificats en lecture seule.
+- Le mot de passe d'un lien de base de données ou d'un serveur lié se saisit dans le formulaire et n'apparaît pas dans l'aperçu.
+
 <a id="il-diagramma-er"></a>
 
 ### Le diagramme ER

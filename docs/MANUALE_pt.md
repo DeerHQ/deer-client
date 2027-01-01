@@ -663,6 +663,14 @@ Limites:
 - onde um banco de dados não sabe fazer uma alteração, o script traz um
   comentário que diz isso.
 
+Outras ações sobre os objetos, sempre com o comando mostrado antes:
+
+- **Sequências**: mínimo, máximo, cache e ciclo na criação; «Alterar sequência…» e «Realinhar a uma coluna…», que a faz recomeçar depois do maior valor da coluna.
+- **Sinônimos** (Oracle e SQL Server): «Criar sinônimo…» sobre um ou vários objetos; no Oracle também público.
+- **Oracle**: pastas de tipos, logs e grupos de atualização, e sob a conexão diretórios e sinônimos públicos. Pelo menu criam-se database links, diretórios e visões materializadas, testa-se um database link, atualiza-se agora uma visão materializada e apaga-se uma tabela com PURGE, sem passar pela lixeira.
+- **SQL Server**: tipos, gatilhos de banco de dados, funções e esquemas de partição, servidores vinculados (criar, associar um logon, testar, apagar); assemblies, chaves e certificados só para leitura.
+- A senha de um database link ou de um servidor vinculado é digitada no formulário e não aparece na prévia.
+
 <a id="il-diagramma-er"></a>
 
 ### O diagrama ER

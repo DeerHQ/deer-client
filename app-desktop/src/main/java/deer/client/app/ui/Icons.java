@@ -113,6 +113,14 @@ public final class Icons {
             case JOB -> Icon.HISTORY;
             case DB_LINK -> Icon.EXTERNAL;
             case QUEUE -> Icon.TASKS;
+            case DIRECTORY -> Icon.FOLDER;
+            case PUBLIC_SYNONYM -> Icon.SYNONYM;
+            case MVIEW_LOG, REFRESH_GROUP -> Icon.HISTORY;
+            case DATABASE_TRIGGER -> Icon.TRIGGER;
+            case LINKED_SERVER -> Icon.EXTERNAL;
+            case PARTITION_FUNCTION, PARTITION_SCHEME -> Icon.TABLE;
+            case ASSEMBLY -> Icon.PACKAGE;
+            case CRYPTO_KEY, CERTIFICATE -> Icon.PRIMARY_KEY;
         };
     }
 }

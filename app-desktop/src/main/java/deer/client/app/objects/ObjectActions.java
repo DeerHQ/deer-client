@@ -12,12 +12,15 @@ import deer.client.db.MetaKind;
 import deer.client.db.MetaNode;
 import deer.client.db.TableInfo;
 import java.util.ArrayList;
+import deer.client.db.SequenceOptions;
+import java.math.BigInteger;
 import java.util.List;
 import java.util.concurrent.CompletableFuture;
 import java.util.function.Consumer;
 import javafx.beans.Observable;
 import javafx.scene.control.ButtonType;
 import javafx.scene.control.CheckBox;
+import javafx.scene.control.ComboBox;
 import javafx.scene.control.Dialog;
 import javafx.scene.control.Label;
 import javafx.scene.control.ScrollPane;
@@ -92,6 +95,7 @@ public final class ObjectActions {
         row(form, 0, I18n.t("objects.name"), name);
         row(form, 1, I18n.t("objects.sequenceStart"), start);
         row(form, 2, I18n.t("objects.sequenceStep"), step);
+        SequenceFields more = new SequenceFields(form, 3);
         String in = container(catalog, schema);
         SqlActionDialog.show(app, profile, new SqlActionDialog.Request(I18n.t("objects.createSequence"),
                 I18n.t("objects.createIn", in == null ? profile.name() : in), form, () -> {
@@ -99,8 +103,135 @@ public final class ObjectActions {
                         return "";
                     }
                     return plugin.createSequenceSql(in, name.getText().strip(), number(start.getText(), 1),
-                            number(step.getText(), 1));
-                }, List.of(name.textProperty(), start.textProperty(), step.textProperty())), openInEditor, done);
+                            number(step.getText(), 1), more.options());
+                }, more.and(name.textProperty(), start.textProperty(), step.textProperty())), openInEditor, done);
+    }
+
+    /** I campi di una sequenza che si possono lasciare vuoti. */
+    private static final class SequenceFields {
+        private final TextField minimum = new TextField();
+        private final TextField maximum = new TextField();
+        private final TextField cache = new TextField();
+        private final ComboBox<String> cycle = new ComboBox<>();
+
+        SequenceFields(GridPane form, int first) {
+            cycle.getItems().addAll(I18n.t("objects.sequenceUnchanged"), I18n.t("objects.sequenceCycleYes"),
+                    I18n.t("objects.sequenceCycleNo"));
+            cycle.getSelectionModel().select(0);
+            row(form, first, I18n.t("objects.sequenceMin"), minimum);
+            row(form, first + 1, I18n.t("objects.sequenceMax"), maximum);
+            row(form, first + 2, I18n.t("objects.sequenceCache"), cache);
+            row(form, first + 3, I18n.t("objects.sequenceCycle"), cycle);
+        }
+
+        SequenceOptions options() {
+            int chosen = cycle.getSelectionModel().getSelectedIndex();
+            return new SequenceOptions(integer(minimum.getText()), integer(maximum.getText()),
+                    integer(cache.getText()), chosen <= 0 ? null : chosen == 1);
+        }
+
+        List<Observable> and(Observable... others) {
+            List<Observable> all = new ArrayList<>(List.of(others));
+            all.addAll(List.of(minimum.textProperty(), maximum.textProperty(), cache.textProperty(),
+                    cycle.valueProperty()));
+            return all;
+        }
+    }
+
+    /** Il numero intero scritto, o {@code null} se il campo è vuoto o non è un numero. */
+    private static BigInteger integer(String text) {
+        String s = text.strip();
+        return s.matches("-?[0-9]{1,38}") ? new BigInteger(s) : null;
+    }
+
+    /** Cambia incremento, minimo, massimo, cache e ciclo di una sequenza. */
+    public static void alterSequence(AppContext app, ConnectionProfile profile, MetaNode sequence,
+            Consumer<String> openInEditor, Runnable done) {
+        DatabasePlugin plugin = plugin(app, profile);
+        TextField step = new TextField();
+        GridPane form = form();
+        row(form, 0, I18n.t("objects.sequenceStep"), step);
+        SequenceFields more = new SequenceFields(form, 1);
+        SqlActionDialog.show(app, profile, new SqlActionDialog.Request(I18n.t("objects.alterSequence"),
+                sequence.qualifiedName(), form, () -> {
+                    BigInteger by = integer(step.getText());
+                    return plugin.alterSequenceSql(sequence, by == null ? null : by.longValue(), more.options());
+                }, more.and(step.textProperty())), openInEditor, done);
+    }
+
+    /** Porta la sequenza oltre il valore più alto di una colonna, scelta dall'utente. */
+    public static void realignSequence(AppContext app, ConnectionProfile profile, MetaNode sequence,
+            Consumer<String> openInEditor, Runnable done) {
+        DatabasePlugin plugin = plugin(app, profile);
+        TextField table = new TextField();
+        TextField column = new TextField();
+        GridPane form = form();
+        row(form, 0, I18n.t("objects.sequenceTable"), table);
+        row(form, 1, I18n.t("objects.sequenceColumn"), column);
+        Dialog<ButtonType> dialog = new Dialog<>();
+        dialog.initOwner(Fx.owner());
+        dialog.setTitle(I18n.t("objects.realignSequence"));
+        dialog.setHeaderText(I18n.t("objects.realignHeader", sequence.qualifiedName()));
+        dialog.getDialogPane().setContent(form);
+        dialog.getDialogPane().getButtonTypes().addAll(ButtonType.OK, ButtonType.CANCEL);
+        Fx.focusOnShow(dialog, table);
+        if (dialog.showAndWait().filter(b -> b == ButtonType.OK).isEmpty() || table.getText().isBlank()
+                || column.getText().isBlank()) {
+            return;
+        }
+        MetaNode from = new MetaNode(MetaKind.TABLE, table.getText().strip(), sequence.catalog(), sequence.schema(),
+                null, null, "", false);
+        String max = "SELECT MAX(" + plugin.quoteIdentifier(column.getText().strip()) + ") FROM "
+                + plugin.qualified(from);
+        Fx.on(app.sessions().connect(profile).thenCompose(s -> {
+            try {
+                return s.metadata().read(c -> {
+                    try (var st = c.createStatement(); var rs = st.executeQuery(max)) {
+                        java.math.BigDecimal value = rs.next() ? rs.getBigDecimal(1) : null;
+                        return value == null ? BigInteger.ONE : value.toBigInteger().add(BigInteger.ONE);
+                    }
+                });
+            } catch (DatabaseException e) {
+                return CompletableFuture.failedFuture(e);
+            }
+        }), next -> SqlActionDialog.show(app, profile, SqlActionDialog.Request.of(
+                I18n.t("objects.realignSequence"), sequence.qualifiedName(),
+                plugin.restartSequenceSql(sequence, next)), openInEditor, done),
+                e -> Fx.error(I18n.t("objects.realignSequence"), e));
+    }
+
+    /** Vero se dell'oggetto si può creare un sinonimo. */
+    public static boolean synonymTarget(DatabasePlugin plugin, MetaNode node) {
+        return plugin != null && plugin.supportsSynonyms() && switch (node.kind()) {
+            case TABLE, VIEW, MATERIALIZED_VIEW, SEQUENCE, PROCEDURE, FUNCTION, PACKAGE -> true;
+            default -> false;
+        };
+    }
+
+    /** Un sinonimo per ogni oggetto scelto: con uno solo si scrive il nome, con più di uno un prefisso. */
+    public static void createSynonyms(AppContext app, ConnectionProfile profile, List<MetaNode> targets,
+            Consumer<String> openInEditor, Runnable done) {
+        DatabasePlugin plugin = plugin(app, profile);
+        boolean one = targets.size() == 1;
+        TextField schema = new TextField(targets.getFirst().schema() == null ? "" : targets.getFirst().schema());
+        TextField name = new TextField(one ? targets.getFirst().name() : "");
+        CheckBox everyone = new CheckBox(I18n.t("objects.synonymPublic"));
+        GridPane form = form();
+        row(form, 0, I18n.t("objects.synonymSchema"), schema);
+        row(form, 1, I18n.t(one ? "objects.name" : "objects.synonymPrefix"), name);
+        if (plugin.supportsPublicSynonyms()) {
+            row(form, 2, "", everyone);
+        }
+        SqlActionDialog.show(app, profile, new SqlActionDialog.Request(I18n.t("objects.createSynonym"),
+                one ? targets.getFirst().qualifiedName() : I18n.t("objects.count", targets.size()), form, () -> {
+                    if (one && name.getText().isBlank()) {
+                        return "";
+                    }
+                    return String.join("\n", targets.stream().map(t -> plugin.createSynonymSql(
+                            schema.getText().strip(), one ? name.getText().strip() : name.getText().strip() + t.name(),
+                            t, everyone.isSelected())).toList());
+                }, List.of(schema.textProperty(), name.textProperty(), everyone.selectedProperty())), openInEditor,
+                done);
     }
 
     /** Crea un indice sulla tabella: legge le colonne e le propone da scegliere. */
@@ -189,11 +320,22 @@ public final class ObjectActions {
         if (plugin.supportsDropCascade() && nodes.stream().anyMatch(n -> n.kind() != MetaKind.COLUMN)) {
             form.getChildren().add(cascade);
         }
+        CheckBox purge = new CheckBox(I18n.t("objects.purge"));
+        if (plugin.supportsPurge() && nodes.stream().anyMatch(n -> n.kind() == MetaKind.TABLE)) {
+            Label bin = new Label(I18n.t("objects.purgeWarning"));
+            bin.getStyleClass().add("object-warning");
+            bin.setWrapText(true);
+            bin.visibleProperty().bind(purge.selectedProperty());
+            bin.managedProperty().bind(purge.selectedProperty());
+            form.getChildren().addAll(purge, bin);
+        }
         SqlActionDialog.show(app, profile, new SqlActionDialog.Request(I18n.t("objects.drop"),
                 I18n.t("objects.dropHeader", nodes.size() == 1 ? shownName(nodes.getFirst())
                         : I18n.t("objects.count", nodes.size())), form,
-                () -> String.join("\n", nodes.stream().map(n -> dropSql(plugin, n, cascade.isSelected())).toList()),
-                List.of(cascade.selectedProperty())), openInEditor, done);
+                () -> String.join("\n", nodes.stream().map(n -> purge.isSelected() && n.kind() == MetaKind.TABLE
+                        ? plugin.purgeDropSql(n, cascade.isSelected())
+                        : dropSql(plugin, n, cascade.isSelected())).toList()),
+                List.of(cascade.selectedProperty(), purge.selectedProperty())), openInEditor, done);
     }
 
     /** Il nome da mostrare: una colonna ha davanti la sua tabella. */

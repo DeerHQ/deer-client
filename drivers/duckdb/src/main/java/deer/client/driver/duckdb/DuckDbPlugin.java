@@ -852,4 +852,10 @@ public final class DuckDbPlugin implements DatabasePlugin {
         String name = quoteIdentifier(column.name());
         return Optional.of(DatabasePlugin.textType(column.jdbcType()) ? name : "CAST(" + name + " AS VARCHAR)");
     }
+
+    /** Non c'è {@code ALTER SEQUENCE ... RESTART}. */
+    @Override
+    public boolean supportsSequenceRestart() {
+        return false;
+    }
 }

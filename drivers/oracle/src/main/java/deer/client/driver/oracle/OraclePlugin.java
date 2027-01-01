@@ -224,13 +224,22 @@ public final class OraclePlugin implements DatabasePlugin {
                 new ObjectFolder(MetaKind.SYNONYM, DbText.SYNONYMS.text(),
                         "SELECT synonym_name, table_owner || '.' || table_name FROM all_synonyms WHERE owner = ? ORDER BY 1"),
                 new ObjectFolder(MetaKind.MATERIALIZED_VIEW, DbText.MATERIALIZED_VIEWS.text(),
-                        "SELECT mview_name, refresh_mode FROM all_mviews WHERE owner = ? ORDER BY 1"),
+                        "SELECT mview_name, refresh_mode || ' · ' || NVL(TO_CHAR(last_refresh_date, "
+                                + "'YYYY-MM-DD HH24:MI:SS'), '—') || ' · ' || LOWER(staleness) FROM all_mviews "
+                                + "WHERE owner = ? ORDER BY 1"),
                 new ObjectFolder(MetaKind.JOB, DbText.JOBS.text(),
                         "SELECT job_name, LOWER(state) FROM all_scheduler_jobs WHERE owner = ? ORDER BY 1"),
                 new ObjectFolder(MetaKind.DB_LINK, DbText.DB_LINKS.text(),
                         "SELECT db_link, username FROM all_db_links WHERE owner = ? ORDER BY 1"),
                 new ObjectFolder(MetaKind.QUEUE, DbText.QUEUES.text(),
-                        "SELECT name, LOWER(queue_type) FROM all_queues WHERE owner = ? ORDER BY 1"));
+                        "SELECT name, LOWER(queue_type) FROM all_queues WHERE owner = ? ORDER BY 1"),
+                new ObjectFolder(MetaKind.TYPE, DbText.TYPES.text(),
+                        "SELECT object_name, LOWER(status) FROM all_objects WHERE owner = ? AND object_type = 'TYPE' "
+                                + "AND object_name NOT LIKE 'SYS\\_%' ESCAPE '\\' ORDER BY 1"),
+                new ObjectFolder(MetaKind.MVIEW_LOG, DbText.MVIEW_LOGS.text(),
+                        "SELECT master, log_table FROM all_mview_logs WHERE log_owner = ? ORDER BY 1"),
+                new ObjectFolder(MetaKind.REFRESH_GROUP, DbText.REFRESH_GROUPS.text(),
+                        "SELECT rname, interval FROM all_refresh WHERE rowner = ? ORDER BY 1"));
     }
 
     /** Utenti e ruoli, privilegi, statistiche, partizioni, job, database link, code e V$SQL. */
@@ -762,6 +771,43 @@ public final class OraclePlugin implements DatabasePlugin {
         }
     }
 
+    @Override
+    public boolean supportsPurge() {
+        return true;
+    }
+
+    @Override
+    public boolean supportsSynonyms() {
+        return true;
+    }
+
+    @Override
+    public boolean supportsPublicSynonyms() {
+        return true;
+    }
+
+    /** Non c'è {@code ALTER MATERIALIZED VIEW ... RENAME}, e {@code RENAME} non vale per le viste materializzate. */
+    @Override
+    public boolean supportsRename(MetaNode node) {
+        return node.kind() != MetaKind.MATERIALIZED_VIEW;
+    }
+
+    @Override
+    public String noCacheClause() {
+        return "NOCACHE";
+    }
+
+    @Override
+    public String noCycleClause() {
+        return "NOCYCLE";
+    }
+
+    /** {@code RESTART START WITH}, da Oracle 18c. */
+    @Override
+    public String restartSequenceSql(MetaNode sequence, java.math.BigInteger next) {
+        return "ALTER SEQUENCE " + qualified(sequence) + " RESTART START WITH " + next + ";";
+    }
+
     /** {@code DROP TABLE ... CASCADE CONSTRAINTS}; gli altri oggetti non hanno {@code CASCADE}. */
     @Override
     public String dropSql(MetaNode node, boolean cascade) {
@@ -771,7 +817,32 @@ public final class OraclePlugin implements DatabasePlugin {
         if (node.kind() == MetaKind.SCHEMA) {
             return "DROP USER " + quoteIdentifier(node.name()) + (cascade ? " CASCADE;" : ";");
         }
-        return DatabasePlugin.super.dropSql(node, false);
+        return switch (node.kind()) {
+            case DB_LINK -> dropDatabaseLink(node);
+            case QUEUE -> {
+                String queue = stringLiteral(qualified(node));
+                yield "BEGIN\n  DBMS_AQADM.STOP_QUEUE(queue_name => " + queue + ");\n  DBMS_AQADM.DROP_QUEUE("
+                        + "queue_name => " + queue + ");\nEND;\n/";
+            }
+            case MVIEW_LOG -> "DROP MATERIALIZED VIEW LOG ON " + qualified(node) + ";";
+            case REFRESH_GROUP -> "BEGIN\n  DBMS_REFRESH.DESTROY(" + stringLiteral(qualified(node)) + ");\nEND;\n/";
+            default -> DatabasePlugin.super.dropSql(node, false);
+        };
+    }
+
+    /**
+     * {@code DROP DATABASE LINK} non accetta il proprietario: senza un controllo, dal link di un altro schema si
+     * toglierebbe il proprio con lo stesso nome. Un link {@code PUBLIC} si toglie con la sua parola.
+     */
+    private String dropDatabaseLink(MetaNode node) {
+        String name = OracleAdmin.linkName(node.name());
+        if (node.schema() == null || "PUBLIC".equals(node.schema())) {
+            return "DROP PUBLIC DATABASE LINK " + name + ";";
+        }
+        return "BEGIN\n  IF SYS_CONTEXT('USERENV', 'SESSION_USER') <> " + stringLiteral(node.schema()) + " THEN\n"
+                + "    RAISE_APPLICATION_ERROR(-20000, " + stringLiteral(node.schema() + "." + name)
+                + ");\n  END IF;\n  EXECUTE IMMEDIATE " + stringLiteral("DROP DATABASE LINK " + name)
+                + ";\nEND;\n/";
     }
 
     /** Viste e sequenze si rinominano con {@code RENAME}, solo nel proprio schema. */

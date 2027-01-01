@@ -652,6 +652,14 @@ Limits:
 - where a database cannot make a change, the script carries a comment that
   says so.
 
+More actions on objects, always with the command shown first:
+
+- **Sequences**: minimum, maximum, cache and cycle on creation; “Alter sequence…” and “Realign to a column…”, which restarts it after the highest value of the column.
+- **Synonyms** (Oracle and SQL Server): “Create synonym…” on one or more objects; on Oracle also public.
+- **Oracle**: folders for types, logs and refresh groups, and under the connection directories and public synonyms. From the menu you can create database links, directories and materialized views, test a database link, refresh a materialized view now and drop a table with PURGE, which skips the recycle bin.
+- **SQL Server**: types, database triggers, partition functions and schemes, linked servers (create, map a login, test, drop); assemblies, keys and certificates are read-only.
+- The password of a database link or linked server is typed in the form and does not appear in the preview.
+
 <a id="il-diagramma-er"></a>
 
 ### The ER diagram

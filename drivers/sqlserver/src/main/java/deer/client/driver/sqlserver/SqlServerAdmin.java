@@ -1,5 +1,7 @@
 package deer.client.driver.sqlserver;
 
+import deer.client.db.admin.ObjectForm;
+import deer.client.db.admin.ObjectCommand;
 import deer.client.db.DbText;
 import deer.client.core.ExplainedArgumentException;
 import deer.client.core.Explanation;
@@ -331,12 +333,110 @@ final class SqlServerAdmin implements AdminDialect {
     public List<ObjectFolder> serverFolders() {
         return List.of(new ObjectFolder(MetaKind.JOB, DbText.SQL_AGENT_JOBS.text(),
                 "SELECT j.name, CASE WHEN j.enabled = 1 THEN 'attivo' ELSE 'spento' END FROM msdb.dbo.sysjobs j "
-                        + "ORDER BY 1"));
+                        + "ORDER BY 1"),
+                new ObjectFolder(MetaKind.DATABASE_TRIGGER, DbText.DATABASE_TRIGGERS.text(),
+                        "SELECT name, CASE WHEN is_disabled = 1 THEN 'disabled' ELSE 'enabled' END "
+                                + "FROM sys.triggers WHERE parent_class = 0 ORDER BY 1"),
+                new ObjectFolder(MetaKind.PARTITION_FUNCTION, DbText.PARTITION_FUNCTIONS.text(),
+                        "SELECT name, CAST(fanout AS varchar(10)) FROM sys.partition_functions ORDER BY 1"),
+                new ObjectFolder(MetaKind.PARTITION_SCHEME, DbText.PARTITION_SCHEMES.text(),
+                        "SELECT s.name, f.name FROM sys.partition_schemes s JOIN sys.partition_functions f "
+                                + "ON f.function_id = s.function_id ORDER BY 1"),
+                new ObjectFolder(MetaKind.LINKED_SERVER, DbText.LINKED_SERVERS.text(),
+                        "SELECT name, data_source FROM sys.servers WHERE is_linked = 1 ORDER BY 1"),
+                new ObjectFolder(MetaKind.ASSEMBLY, DbText.ASSEMBLIES.text(),
+                        "SELECT name, permission_set_desc FROM sys.assemblies WHERE is_user_defined = 1 ORDER BY 1"),
+                new ObjectFolder(MetaKind.CRYPTO_KEY, DbText.KEYS.text(),
+                        "SELECT name, algorithm_desc FROM sys.symmetric_keys UNION ALL "
+                                + "SELECT name, algorithm_desc FROM sys.asymmetric_keys ORDER BY 1"),
+                new ObjectFolder(MetaKind.CERTIFICATE, DbText.CERTIFICATES.text(),
+                        "SELECT name, CONVERT(varchar(19), expiry_date, 120) FROM sys.certificates "
+                                + "WHERE name NOT LIKE '##%' ORDER BY 1"));
+    }
+
+    @Override
+    public List<ObjectForm> forms(MetaNode node) {
+        if (node.kind() == MetaKind.LINKED_SERVER) {
+            return List.of(loginForm(node.name()));
+        }
+        return node.kind() == MetaKind.FOLDER && node.folderOf() == MetaKind.LINKED_SERVER
+                ? List.of(linkedServerForm()) : List.of();
+    }
+
+    @Override
+    public List<ObjectCommand> commands(MetaNode node) {
+        return node.kind() != MetaKind.LINKED_SERVER ? List.of()
+                : List.of(new ObjectCommand(DbText.TEST_LINK.text(),
+                        List.of(AdminStatement.of("EXEC sp_testlinkedserver " + unicode(node.name())))));
+    }
+
+    ObjectForm linkedServerForm() {
+        return new ObjectForm(DbText.NEW_LINKED_SERVER.text(), List.of(
+                ObjectForm.Field.of("name", DbText.FIELD_NAME.text(), ObjectForm.Type.TEXT),
+                ObjectForm.Field.of("address", DbText.FIELD_ADDRESS.text(), ObjectForm.Type.TEXT),
+                ObjectForm.Field.of("provider", DbText.FIELD_PROVIDER.text(), ObjectForm.Type.TEXT),
+                ObjectForm.Field.of("user", DbText.FIELD_USER.text(), ObjectForm.Type.TEXT),
+                ObjectForm.Field.of("password", DbText.FIELD_PASSWORD.text(), ObjectForm.Type.PASSWORD)), v -> {
+                    if (v.get("name").isBlank() || v.get("address").isBlank()) {
+                        return List.of();
+                    }
+                    List<AdminStatement> out = new ArrayList<>();
+                    String provider = v.get("provider").isBlank() ? "MSOLEDBSQL" : v.get("provider").strip();
+                    out.add(AdminStatement.of("EXEC sp_addlinkedserver @server = " + unicode(v.get("name").strip())
+                            + ", @srvproduct = N'', @provider = " + unicode(provider) + ", @datasrc = "
+                            + unicode(v.get("address").strip())));
+                    if (!v.get("user").isBlank()) {
+                        out.add(login(v.get("name").strip(), "", v.get("user").strip(), v.get("password")));
+                    }
+                    return out;
+                });
+    }
+
+    private ObjectForm loginForm(String server) {
+        return new ObjectForm(DbText.MAP_LOGIN.text(), List.of(
+                ObjectForm.Field.of("local", DbText.FIELD_LOCAL_LOGIN.text(), ObjectForm.Type.TEXT),
+                ObjectForm.Field.of("user", DbText.FIELD_USER.text(), ObjectForm.Type.TEXT),
+                ObjectForm.Field.of("password", DbText.FIELD_PASSWORD.text(), ObjectForm.Type.PASSWORD)),
+                v -> v.get("user").isBlank() ? List.of()
+                        : List.of(login(server, v.get("local").strip(), v.get("user").strip(), v.get("password"))));
+    }
+
+    /** L'associazione di un accesso; la password compare solo nel testo che si esegue. */
+    private static AdminStatement login(String server, String local, String user, String password) {
+        String head = "EXEC sp_addlinkedsrvlogin @rmtsrvname = " + unicode(server) + ", @useself = 'FALSE'"
+                + (local.isEmpty() ? "" : ", @locallogin = " + unicode(local)) + ", @rmtuser = " + unicode(user)
+                + ", @rmtpassword = ";
+        if (password.isEmpty()) {
+            return AdminStatement.of(head + "NULL");
+        }
+        String literal = unicode(password);
+        // Nei messaggi del server può tornare il testo o il letterale: si tolgono tutti e due.
+        return new AdminStatement(head + literal, head + AdminStatement.MASK, List.of(literal, password));
     }
 
     /** Il DDL di un job dell'Agent: le chiamate che lo ricreano, con i suoi passi. */
     @Override
     public Optional<String> ddl(Connection connection, MetaNode node) throws SQLException {
+        String other = switch (node.kind()) {
+            case DATABASE_TRIGGER -> single(connection, "SELECT OBJECT_DEFINITION(object_id) FROM sys.triggers "
+                    + "WHERE parent_class = 0 AND name = ?", node.name());
+            case TYPE -> single(connection, "SELECT CASE WHEN t.is_table_type = 1 THEN NULL ELSE 'CREATE TYPE ' "
+                    + "+ QUOTENAME(SCHEMA_NAME(t.schema_id)) + '.' + QUOTENAME(t.name) + ' FROM ' "
+                    + "+ TYPE_NAME(t.system_type_id) + CASE WHEN TYPE_NAME(t.system_type_id) IN "
+                    + "('varchar', 'char', 'varbinary', 'binary', 'nvarchar', 'nchar') THEN '(' + CASE "
+                    + "WHEN t.max_length = -1 THEN 'max' ELSE CAST(CASE WHEN TYPE_NAME(t.system_type_id) "
+                    + "IN ('nvarchar', 'nchar') THEN t.max_length / 2 ELSE t.max_length END AS varchar(10)) END "
+                    + "+ ')' WHEN TYPE_NAME(t.system_type_id) IN ('decimal', 'numeric') THEN '(' "
+                    + "+ CAST(t.precision AS varchar(3)) + ', ' + CAST(t.scale AS varchar(3)) + ')' ELSE '' END "
+                    + "+ CASE WHEN t.is_nullable = 1 THEN ' NULL;' ELSE ' NOT NULL;' END END FROM sys.types t "
+                    + "WHERE t.is_user_defined = 1 AND t.name = ? AND SCHEMA_NAME(t.schema_id) = ?", node.name(),
+                    node.schema());
+            case PARTITION_FUNCTION, PARTITION_SCHEME, LINKED_SERVER, ASSEMBLY, CRYPTO_KEY, CERTIFICATE -> "";
+            default -> null;
+        };
+        if (other != null) {
+            return Optional.of(other.isBlank() ? DdlWriter.unavailable(node) : other.strip() + "\n");
+        }
         if (node.kind() != MetaKind.JOB) {
             return Optional.empty();
         }
@@ -367,6 +467,18 @@ final class SqlServerAdmin implements AdminDialect {
             }
         }
         return Optional.of(sb.isEmpty() ? DdlWriter.unavailable(node) : sb.toString());
+    }
+
+    /** La prima colonna della prima riga, o vuoto. */
+    private static String single(Connection connection, String sql, String... parameters) throws SQLException {
+        try (PreparedStatement ps = connection.prepareStatement(sql)) {
+            for (int i = 0; i < parameters.length; i++) {
+                ps.setString(i + 1, parameters[i]);
+            }
+            try (ResultSet rs = ps.executeQuery()) {
+                return rs.next() && rs.getString(1) != null ? rs.getString(1) : "";
+            }
+        }
     }
 
     // ------------------------------------------------------------------ indici e query

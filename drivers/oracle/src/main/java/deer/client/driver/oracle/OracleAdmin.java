@@ -1,5 +1,8 @@
 package deer.client.driver.oracle;
 
+import deer.client.db.admin.ObjectForm;
+import deer.client.db.admin.ObjectCommand;
+import deer.client.db.ObjectFolder;
 import deer.client.db.DbText;
 import deer.client.core.ExplainedArgumentException;
 import deer.client.core.Explanation;
@@ -324,17 +327,144 @@ final class OracleAdmin implements AdminDialect {
         return "ALTER TABLE " + plugin.qualified(table) + " DROP PARTITION " + q(partition.name()) + ";";
     }
 
-    /** Job e database link da {@code DBMS_METADATA}; una coda con i suoi dati principali. */
+    // ------------------------------------------------------------------ azioni sugli oggetti
+
+    @Override
+    public List<ObjectFolder> serverFolders() {
+        return List.of(
+                new ObjectFolder(MetaKind.DIRECTORY, DbText.DIRECTORIES.text(),
+                        "SELECT directory_name, directory_path FROM all_directories ORDER BY 1"),
+                new ObjectFolder(MetaKind.PUBLIC_SYNONYM, DbText.PUBLIC_SYNONYMS.text(),
+                        "SELECT synonym_name, table_owner || '.' || table_name FROM all_synonyms "
+                                + "WHERE owner = 'PUBLIC' AND table_owner NOT IN "
+                                + "(SELECT username FROM all_users WHERE oracle_maintained = 'Y') ORDER BY 1"));
+    }
+
+    /** Il nome di un database link va nell'istruzione senza virgolette: solo i caratteri che può avere. */
+    static String linkName(String name) {
+        String s = name.strip();
+        if (!s.matches("[\\p{L}][\\p{L}0-9_$#.@]*")) {
+            throw new IllegalArgumentException(s);
+        }
+        return s;
+    }
+
+    @Override
+    public List<ObjectForm> forms(MetaNode node) {
+        if (node.kind() != MetaKind.FOLDER) {
+            return List.of();
+        }
+        return switch (node.folderOf()) {
+            case DB_LINK -> List.of(databaseLinkForm());
+            case DIRECTORY -> List.of(directoryForm());
+            case MATERIALIZED_VIEW -> List.of(materializedViewForm(node.schema()));
+            default -> List.of();
+        };
+    }
+
+    ObjectForm databaseLinkForm() {
+        return new ObjectForm(DbText.NEW_DB_LINK.text(), List.of(
+                ObjectForm.Field.of("name", DbText.FIELD_NAME.text(), ObjectForm.Type.TEXT),
+                ObjectForm.Field.of("user", DbText.FIELD_USER.text(), ObjectForm.Type.TEXT),
+                ObjectForm.Field.of("password", DbText.FIELD_PASSWORD.text(), ObjectForm.Type.PASSWORD),
+                ObjectForm.Field.of("address", DbText.FIELD_ADDRESS.text(), ObjectForm.Type.TEXT),
+                ObjectForm.Field.of("public", DbText.FIELD_PUBLIC.text(), ObjectForm.Type.CHECK)), v -> {
+                    String password = v.get("password");
+                    // Fra virgolette la password non può contenerne altre.
+                    if (v.get("name").isBlank() || v.get("user").isBlank() || password.isEmpty()
+                            || password.indexOf('"') >= 0 || v.get("address").isBlank()) {
+                        return List.of();
+                    }
+                    String head = "CREATE " + ("true".equals(v.get("public")) ? "PUBLIC " : "") + "DATABASE LINK "
+                            + linkName(v.get("name")) + "\nCONNECT TO " + q(v.get("user").strip())
+                            + " IDENTIFIED BY \"";
+                    String tail = "\"\nUSING " + plugin.stringLiteral(v.get("address").strip());
+                    return List.of(new AdminStatement(head + password + tail, head + AdminStatement.MASK + tail,
+                            List.of(password)));
+                });
+    }
+
+    private ObjectForm directoryForm() {
+        return new ObjectForm(DbText.NEW_DIRECTORY.text(), List.of(
+                ObjectForm.Field.of("name", DbText.FIELD_NAME.text(), ObjectForm.Type.TEXT),
+                ObjectForm.Field.of("path", DbText.FIELD_PATH.text(), ObjectForm.Type.TEXT)),
+                v -> v.get("name").isBlank() || v.get("path").isBlank() ? List.of()
+                        : List.of(AdminStatement.of("CREATE DIRECTORY " + q(v.get("name").strip()) + " AS "
+                                + plugin.stringLiteral(v.get("path").strip()))));
+    }
+
+    private ObjectForm materializedViewForm(String schema) {
+        return new ObjectForm(DbText.NEW_MVIEW.text(), List.of(
+                ObjectForm.Field.of("name", DbText.FIELD_NAME.text(), ObjectForm.Type.TEXT),
+                new ObjectForm.Field("method", DbText.FIELD_METHOD.text(), ObjectForm.Type.CHOICE,
+                        List.of("FORCE", "FAST", "COMPLETE")),
+                new ObjectForm.Field("build", DbText.FIELD_BUILD.text(), ObjectForm.Type.CHOICE,
+                        List.of("IMMEDIATE", "DEFERRED")),
+                ObjectForm.Field.of("query", DbText.FIELD_QUERY.text(), ObjectForm.Type.MULTILINE)), v -> {
+                    String query = deer.client.db.DatabasePlugin.stripTerminator(v.get("query"));
+                    if (v.get("name").isBlank() || query.isBlank()) {
+                        return List.of();
+                    }
+                    MetaNode view = new MetaNode(MetaKind.MATERIALIZED_VIEW, v.get("name").strip(), null, schema,
+                            null, null, "", true);
+                    return List.of(AdminStatement.of("CREATE MATERIALIZED VIEW " + plugin.qualified(view)
+                            + "\nBUILD " + v.get("build") + "\nREFRESH " + v.get("method") + " ON DEMAND AS\n"
+                            + query));
+                });
+    }
+
+    @Override
+    public List<ObjectCommand> commands(MetaNode node) {
+        if (node.kind() == MetaKind.DB_LINK) {
+            return List.of(new ObjectCommand(DbText.TEST_LINK.text(),
+                    List.of(AdminStatement.of("SELECT 1 FROM DUAL@" + linkName(node.name())))));
+        }
+        if (node.kind() != MetaKind.MATERIALIZED_VIEW) {
+            return List.of();
+        }
+        return List.of(refresh(DbText.REFRESH_COMPLETE, node, "C"), refresh(DbText.REFRESH_FAST, node, "F"));
+    }
+
+    private ObjectCommand refresh(DbText label, MetaNode view, String method) {
+        return new ObjectCommand(label.text(), List.of(AdminStatement.of("BEGIN DBMS_MVIEW.REFRESH("
+                + plugin.stringLiteral(plugin.qualified(view)) + ", method => '" + method + "'); END;")));
+    }
+
+    /** I permessi sulla directory, come {@code GRANT}. */
+    private String directoryGrants(Connection c, MetaNode node) throws SQLException {
+        StringBuilder sb = new StringBuilder();
+        try (PreparedStatement ps = c.prepareStatement("SELECT privilege, grantee FROM all_tab_privs "
+                + "WHERE table_name = ? AND type = 'DIRECTORY' ORDER BY grantee, privilege")) {
+            ps.setString(1, node.name());
+            try (ResultSet rs = ps.executeQuery()) {
+                while (rs.next()) {
+                    sb.append("GRANT ").append(rs.getString(1)).append(" ON DIRECTORY ").append(q(node.name()))
+                            .append(" TO ").append(q(rs.getString(2))).append(";\n");
+                }
+            }
+        }
+        return sb.toString();
+    }
+
+    /** Gli oggetti dell'amministrazione da {@code DBMS_METADATA}; una coda con i suoi dati principali. */
     @Override
     public Optional<String> ddl(Connection connection, MetaNode node) throws SQLException {
         String type = switch (node.kind()) {
             case JOB -> "PROCOBJ";
             case DB_LINK -> "DB_LINK";
             case PARTITION -> "TABLE";
+            case TYPE -> "TYPE";
+            case DIRECTORY -> "DIRECTORY";
+            case PUBLIC_SYNONYM -> "SYNONYM";
+            case REFRESH_GROUP -> "REFGROUP";
             default -> null;
         };
         if (node.kind() == MetaKind.QUEUE) {
             return Optional.of(queueDdl(connection, node));
+        }
+        if (node.kind() == MetaKind.MVIEW_LOG) {
+            String log = OraclePlugin.dependentMetadata(connection, "MATERIALIZED_VIEW_LOG", node);
+            return Optional.of(log.isEmpty() ? deer.client.db.DdlWriter.unavailable(node) : log + "\n");
         }
         if (type == null) {
             return Optional.empty();
@@ -346,10 +476,11 @@ final class OracleAdmin implements AdminDialect {
         try (PreparedStatement ps = connection.prepareStatement("SELECT DBMS_METADATA.GET_DDL(?, ?, ?) FROM DUAL")) {
             ps.setString(1, type);
             ps.setString(2, node.kind() == MetaKind.PARTITION ? node.table() : node.name());
-            ps.setString(3, node.schema());
+            ps.setString(3, node.kind() == MetaKind.PUBLIC_SYNONYM ? "PUBLIC" : node.schema());
             try (ResultSet rs = ps.executeQuery()) {
                 if (rs.next() && rs.getString(1) != null) {
-                    return Optional.of(rs.getString(1).strip() + "\n");
+                    return Optional.of(rs.getString(1).strip() + "\n"
+                            + (node.kind() == MetaKind.DIRECTORY ? directoryGrants(connection, node) : ""));
                 }
             }
         }

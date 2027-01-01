@@ -606,6 +606,14 @@ Limiti:
 - dove un database non sa fare una modifica, lo script porta un commento che
   lo dice.
 
+Altre azioni sugli oggetti, sempre con il comando mostrato prima:
+
+- **Sequenze**: minimo, massimo, cache e ciclo in creazione; «Modifica sequenza…» e «Riallinea a una colonna…», che la fa ripartire dopo il valore più alto della colonna.
+- **Sinonimi** (Oracle e SQL Server): «Crea sinonimo…» su uno o più oggetti; su Oracle anche pubblico.
+- **Oracle**: cartelle di tipi, log e gruppi di aggiornamento, e sotto la connessione directory e sinonimi pubblici. Dal menu si creano database link, directory e viste materializzate, si prova un database link, si aggiorna adesso una vista materializzata e si elimina una tabella con PURGE, che non passa dal cestino.
+- **SQL Server**: tipi, trigger di database, funzioni e schemi di partizione, server collegati (crea, associa un accesso, prova, elimina); assembly, chiavi e certificati in sola lettura.
+- La password di un database link o di un server collegato si scrive nel modulo e nell'anteprima non compare.
+
 ### Il diagramma ER
 
 ![Un diagramma ER](assets/er-light.png)
