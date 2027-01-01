@@ -781,7 +781,7 @@ final class MainWindow implements NavigatorPane.Actions {
                 action("menu.transaction", (String) null, () -> withProfile(null, this::showTransaction)),
                 new SeparatorMenuItem(),
                 action("menu.history", "Shortcut+Shift+H", this::showHistory),
-                action("menu.restore", (String) null,
+                action("menu.restoreCopies", (String) null,
                         () -> deer.client.app.restore.RestoreDialog.show(app, this::openRestoreScript)),
                 action("menu.queryLog", "Shortcut+Shift+L", this::openQueryLog),
                 action("menu.refreshData", "F5", this::refreshData),
