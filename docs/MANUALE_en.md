@@ -2033,6 +2033,33 @@ Columns computed by the database are compared, but the script does not write
 them and lists them at the top. If a row differs only there, no script can
 make it equal, and the window says so before showing it.
 
+<a id="dati-di-prima-e-cestino"></a>
+
+### Past data and recycle bin
+
+From a table's menu, **Recovery: as it was at…** reads the data at a past
+moment. It works on Oracle and on SQL Server tables with system versioning.
+Reading changes nothing and also works on read-only connections.
+
+- Pick date and time and press “Show past data”. The window states the time
+  zone used, the matching time on the server and how far back you can go.
+  On Oracle you can also type an SCN.
+- “Compare with now” lists deleted, added and changed rows. “Script for
+  selected rows” opens in the editor the SQL that puts them back, without
+  running it.
+- “Row history” shows the versions of the selected row, with their time
+  and, on Oracle, the operation.
+- On SQL Server you can turn system versioning on, change it and turn it
+  off, with the months of retention. Turning it off stops point-in-time
+  reads and leaves a period without history.
+- On Oracle “Rewind the table…” checks edition and row movement and lists
+  the triggers and foreign keys involved.
+
+On Oracle a schema's menu has **Recycle bin…**: original name, date and
+space of dropped tables, restore even under a new name, permanent deletion
+of one or all. Foreign keys are not recovered. Every command is shown first
+and asks for confirmation.
+
 <a id="eseguire-una-query-su-più-connessioni"></a>
 ### Running a query on several connections
 

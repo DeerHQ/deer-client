@@ -68,6 +68,7 @@ public enum HelpTopic {
     ADVISOR("consigli", "Consigli per una query"),
     QUERY_BUILDER("costruttore", "Costruttore di query"),
     DATA_COMPARE("confronto-dati", "Confrontare i dati di due tabelle"),
+    RECOVERY("recupero", "Dati di prima e cestino"),
     MULTI_RUN("piu-connessioni", "Eseguire una query su più connessioni"),
     DASHBOARDS("dashboard", "Dashboard personali"),
     ANALYSIS("analisi", "Mappa, percorsi, impatto e crescita"),

@@ -1499,6 +1499,11 @@ public final class NavigatorPane extends BorderPane {
                         () -> deer.client.app.transfer.ImportCsvDialog.show(app, p, n)));
             }
             menu.getItems().addAll(deer.client.app.transfer.DataMenu.tableItems(app, p, n, this::refreshConnection));
+            DatabasePlugin engine = plugin(p);
+            if (n.kind() == MetaKind.TABLE && engine != null && engine.recovery().isPresent()) {
+                menu.getItems().add(item(I18n.t("nav.recovery"),
+                        () -> deer.client.app.recovery.RecoveryWindow.show(app, p, n, editor(p))));
+            }
             menu.getItems().addAll(item(I18n.t("nav.countRows"), () -> countRows(m)),
                     item(I18n.t("nav.erDiagram"), () -> actions.openErDiagram(p, n.catalog(), n.schema())));
             menu.getItems().add(new SeparatorMenuItem());
@@ -1520,6 +1525,12 @@ public final class NavigatorPane extends BorderPane {
                 menu.getItems().add(item(I18n.t("nav.newTable"), () -> actions.newTable(p, n.catalog(), schema)));
             }
             menu.getItems().add(item(I18n.t("nav.compareSchemas"), () -> actions.compareSchemas(p, schema)));
+            if (schema != null && plugin(p) != null
+                    && plugin(p).recovery().map(deer.client.db.Recovery::recycleBin).orElse(false)) {
+                menu.getItems().add(item(I18n.t("nav.recycleBin"),
+                        () -> deer.client.app.recovery.RecycleBinWindow.show(app, p, schema, editor(p),
+                                changed(p, item, List.of()))));
+            }
             menu.getItems().addAll(deer.client.app.transfer.DataMenu.schemaItems(app, p, n.catalog(), schema,
                     changed(p, item, List.of())));
         }

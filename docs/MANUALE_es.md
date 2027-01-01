@@ -2124,6 +2124,34 @@ Las columnas calculadas por la base de datos se comparan, pero el script no
 las escribe y las enumera al principio. Si una fila solo difiere ahí, ningún
 script puede igualarla, y la ventana lo dice antes de mostrarlo.
 
+<a id="dati-di-prima-e-cestino"></a>
+
+### Datos anteriores y papelera
+
+En el menú de una tabla, **Recuperación: cómo era a las…** lee los datos de
+un momento pasado. Vale para Oracle y para las tablas de SQL Server con
+versiones históricas. La lectura no modifica nada y funciona también en
+solo lectura.
+
+- Elige fecha y hora y pulsa «Mostrar cómo era». La ventana indica la zona
+  horaria, la hora correspondiente en el servidor y hasta dónde se puede
+  volver. En Oracle también se puede escribir un SCN.
+- «Comparar con ahora» enumera las filas eliminadas, añadidas y cambiadas.
+  «Script de las filas elegidas» abre en el editor el SQL que las deja como
+  estaban, sin ejecutarlo.
+- «Historial de la fila» muestra las versiones de la fila seleccionada, con
+  su momento y, en Oracle, la operación.
+- En SQL Server se activan, cambian y desactivan las versiones históricas,
+  con los meses de conservación. Al desactivarlas dejan de funcionar las
+  lecturas por instante y queda un periodo sin historial.
+- En Oracle «Devolver la tabla…» comprueba edición y movimiento de filas y
+  enumera los disparadores y las claves externas implicados.
+
+En Oracle el menú de un esquema tiene **Papelera…**: nombre original, fecha
+y espacio de las tablas eliminadas, restauración también con otro nombre,
+eliminación definitiva de una o de todas. Las claves externas no se
+recuperan. Cada comando se muestra antes y pide confirmación.
+
 <a id="eseguire-una-query-su-più-connessioni"></a>
 ### Ejecutar una consulta en varias conexiones
 

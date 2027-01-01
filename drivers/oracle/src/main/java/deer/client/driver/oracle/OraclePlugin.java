@@ -235,6 +235,11 @@ public final class OraclePlugin implements DatabasePlugin {
 
     /** Utenti e ruoli, privilegi, statistiche, partizioni, job, database link, code e V$SQL. */
     @Override
+    public java.util.Optional<deer.client.db.Recovery> recovery() {
+        return java.util.Optional.of(new OracleRecovery());
+    }
+
+    @Override
     public deer.client.db.admin.AdminDialect admin() {
         return new OracleAdmin(this);
     }

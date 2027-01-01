@@ -159,6 +159,8 @@ public final class HelpContext {
             entry("growth.pick", HelpTopic.ANALYSIS),
             entry("builder.fromSql", HelpTopic.QUERY_BUILDER),
             entry("datacompare.title", HelpTopic.DATA_COMPARE),
+            entry("recovery.title", HelpTopic.RECOVERY),
+            entry("recyclebin.title", HelpTopic.RECOVERY),
             entry("multi.title", HelpTopic.MULTI_RUN),
             entry("datacompare.scriptTitle", HelpTopic.DATA_COMPARE),
             entry("dash.title", HelpTopic.DASHBOARDS),
