@@ -35,6 +35,7 @@ public enum HelpTopic {
     ER_DIAGRAM("er", "Il diagramma ER"),
     SCHEMA_COMPARE("confronto-schemi", "Confrontare due schemi"),
     MODEL("modello", "Progettare un modello prima del database"),
+    ROUTINE("eseguire-routine", "Eseguire procedure e funzioni"),
     SEARCH("ricerca", "Cercare oggetti e dati"),
     NOTES("note", "Note sugli oggetti"),
     EDITOR("editor", "Aprire un editor"),

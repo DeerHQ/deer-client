@@ -48,6 +48,11 @@ import java.util.Set;
  * scritto a mano, per TNS alias e wallet ({@code jdbc:oracle:thin:@alias?TNS_ADMIN=...}).
  */
 public final class OraclePlugin implements DatabasePlugin {
+    @Override
+    public java.util.Optional<deer.client.db.Routines> routines() {
+        return java.util.Optional.of(new OracleRoutines(this));
+    }
+
     /** Proprietà del profilo che fa usare il SID al posto del service name. */
     public static final String SID_PROPERTY = "deer.oracle.sid";
 

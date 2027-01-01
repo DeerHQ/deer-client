@@ -1584,6 +1584,11 @@ public final class NavigatorPane extends BorderPane {
                     changed(p, n.kind() == MetaKind.FOLDER || item.getParent() == null ? item : item.getParent(),
                             List.of())));
         }
+        if ((n.kind() == MetaKind.PROCEDURE || n.kind() == MetaKind.FUNCTION || n.kind() == MetaKind.PACKAGE)
+                && app.plugins().byId(p.driverId()).flatMap(x -> x.routines()).isPresent()) {
+            menu.getItems().add(item(I18n.t("nav.runRoutine"), () -> deer.client.app.objects.RoutineWindow.show(app, p,
+                    n, (profile, sql) -> actions.openEditor(profile, sql, false), getScene().getWindow())));
+        }
         if (!n.leaf()) {
             menu.getItems().add(refreshMenuItem(item));
         }

@@ -42,6 +42,11 @@ import java.util.regex.Pattern;
  * uno, e perché il piano misurato si chiede in modi diversi.
  */
 abstract sealed class MySqlFamilyPlugin implements DatabasePlugin permits MySqlPlugin, MariaDbPlugin {
+    @Override
+    public java.util.Optional<deer.client.db.Routines> routines() {
+        return java.util.Optional.of(new MySqlRoutines(this));
+    }
+
     /** Un'istruzione, in maiuscolo, che crea o toglie una tabella temporanea: non chiude la transazione. */
     private static final Pattern TEMPORARY_TABLE = Pattern.compile("^(CREATE( OR REPLACE)?|DROP) TEMPORARY ");
 

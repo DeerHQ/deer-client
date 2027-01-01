@@ -3177,6 +3177,11 @@ public final class DatabaseSession implements AutoCloseable {
         guard(kind == StatementKind.QUERY ? StatementKind.DML : kind, options);
     }
 
+    /** Una routine può scrivere qualunque cosa: si tratta come una modifica. */
+    void checkRoutine(ExecutionOptions options) throws DatabaseException {
+        guard(StatementKind.DML, options);
+    }
+
     private void guard(StatementKind kind, ExecutionOptions options) throws DatabaseException {
         // Con la simulazione accesa nessuna istruzione parte, nemmeno una lettura.
         SimulationBarrier.check(profile.id());

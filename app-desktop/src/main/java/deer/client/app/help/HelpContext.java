@@ -54,6 +54,7 @@ public final class HelpContext {
             entry("invalid.title", HelpTopic.NAVIGATOR),
             entry("invalid.recompile", HelpTopic.NAVIGATOR),
             entry("notes.title", HelpTopic.NOTES),
+            entry("routine.title", HelpTopic.ROUTINE),
             entry("notes.commentTitle", HelpTopic.NOTES),
             entry("notebook.close.title", HelpTopic.NOTEBOOK),
             entry("anonymize.title", HelpTopic.ANONYMIZE),
