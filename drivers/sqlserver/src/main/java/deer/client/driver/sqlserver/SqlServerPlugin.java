@@ -735,6 +735,20 @@ public final class SqlServerPlugin implements DatabasePlugin {
         };
     }
 
+    @Override
+    public java.util.Optional<String> sourceTemplate(MetaKind kind, String schema, String name, String table) {
+        String n = inSchema(schema, name);
+        return java.util.Optional.ofNullable(switch (kind) {
+            case PROCEDURE -> "CREATE PROCEDURE " + n + "\n    @id int\nAS\nBEGIN\n    SET NOCOUNT ON;\n"
+                    + "    SELECT @id AS id;\nEND\n";
+            case FUNCTION -> "CREATE FUNCTION " + n + " (@id int)\nRETURNS int\nAS\nBEGIN\n    RETURN @id;\nEND\n";
+            case TRIGGER -> "CREATE TRIGGER " + n + "\nON "
+                    + inSchema(schema, table == null ? "my_table" : quoteIdentifier(table))
+                    + "\nAFTER INSERT\nAS\nBEGIN\n    SET NOCOUNT ON;\nEND\n";
+            default -> null;
+        });
+    }
+
     /** {@code CREATE OR ALTER}, da SQL Server 2016 SP1. */
     @Override
     public String replaceSourceSql(MetaNode node, String source) {

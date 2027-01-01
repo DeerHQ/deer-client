@@ -633,6 +633,13 @@ the errors below the text: a click takes you to the line.
 
 On Oracle the navigator marks invalid objects. “Invalid objects…” on the schema lists them with the reason and recompiles them in dependency order, showing the SQL first; after a DDL a notice names the objects that broke. In the editor output, clicking a compile error jumps to its line.
 
+In the source of procedures, functions, triggers and packages, the code outline is on the left.
+
+- The tree lists routines, variables, cursors and blocks; search by name, and a click or Enter goes to the line.
+- F12 or Ctrl/Cmd+click goes to the declaration, resting the mouse on a name describes it, Ctrl+Space completes the names in the code, and the signature of the call you are typing appears below the text.
+- With Oracle the specification and the body of a package are in two tabs: F4 switches between them and "Save" applies to the open one. "Compile…" chooses optimization, debug, warnings, PL/Scope and native compilation.
+- If the object has changed on the server, the two texts are compared before saving. From the "Create" menu of the navigator you start from a template or from an existing object, with a preview of the code.
+
 On Oracle, the size of tables in another schema requires read access to
 `DBA_SEGMENTS`.
 

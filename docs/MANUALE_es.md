@@ -667,6 +667,13 @@ objeto no es válido y muestra los errores bajo el texto: un clic lleva a la lí
 
 En Oracle el navegador marca los objetos no válidos. «Objetos no válidos…» en el esquema los muestra con el motivo y los recompila en orden de dependencias, enseñando antes el SQL; tras un DDL un aviso indica qué se ha roto. En la salida del editor, un clic en un error de compilación lleva a la línea.
 
+En el código de procedimientos, funciones, triggers y paquetes, a la izquierda está la estructura.
+
+- El árbol lista rutinas, variables, cursores y bloques; se busca por nombre y un clic o Intro lleva a la línea.
+- F12 o Ctrl/Cmd+clic va a la declaración, el ratón quieto sobre un nombre la describe, Ctrl+Espacio completa los nombres del código y bajo el texto aparece la firma de la llamada que escribes.
+- Con Oracle la especificación y el cuerpo de un paquete están en dos pestañas: F4 pasa de una a otra y «Guardar» afecta a la abierta. «Compilar…» elige optimización, depuración, avisos, PL/Scope y compilación nativa.
+- Si el objeto ha cambiado en el servidor, antes de guardar se comparan los dos textos. Desde el menú «Crear» del navegador se parte de un modelo o de un objeto existente, con vista previa del código.
+
 En Oracle, el espacio de las tablas de otro esquema requiere poder leer
 `DBA_SEGMENTS`.
 

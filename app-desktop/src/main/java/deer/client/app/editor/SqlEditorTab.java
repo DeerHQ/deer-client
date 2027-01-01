@@ -273,6 +273,7 @@ public final class SqlEditorTab extends Tab implements UnsavedTabs.Item, deer.cl
     private final ScriptVariables variables = new ScriptVariables();
     private final Popup hover = new Popup();
     private SqlCompleter completer = new SqlCompleter();
+    private final CodeAssist assist = new CodeAssist();
     private String completerDialect;
     private CatalogCache catalog;
     /** Vero dopo un DDL in una transazione non ancora confermata o annullata. */
@@ -1031,7 +1032,7 @@ public final class SqlEditorTab extends Tab implements UnsavedTabs.Item, deer.cl
             if (e.getButton() == MouseButton.PRIMARY && e.isShortcutDown()) {
                 CharacterHit hit = code.hit(e.getX(), e.getY());
                 int index = hit.getCharacterIndex().orElse(hit.getInsertionIndex());
-                if (openObjectAt(index)) {
+                if (goToCode(index) || openObjectAt(index)) {
                     e.consume();
                 }
             }
@@ -1898,7 +1899,7 @@ public final class SqlEditorTab extends Tab implements UnsavedTabs.Item, deer.cl
         }
         List<Completion> found = completer.complete(code.getText(), caret, flavor(),
                 c == null ? deer.client.sqltools.CatalogView.EMPTY : c);
-        List<CompletionItem> out = new ArrayList<>(Math.min(found.size(), 200));
+        List<CompletionItem> out = new ArrayList<>(assist.completions(code.getText(), flavor(), caret));
         for (Completion x : found) {
             if (out.size() >= 200) {
                 break;
@@ -2308,6 +2309,7 @@ public final class SqlEditorTab extends Tab implements UnsavedTabs.Item, deer.cl
             box.getChildren().add(error);
         }
         box.getChildren().addAll(writing.hover(index));
+        assist.hover(code.getText(), flavor(), index).ifPresent(text -> box.getChildren().add(new Label(text)));
         Optional<TableRef> table = tableAt(index);
         if (table.isPresent()) {
             TableRef t = table.get();
@@ -2343,9 +2345,23 @@ public final class SqlEditorTab extends Tab implements UnsavedTabs.Item, deer.cl
     /** Apre l'oggetto nominato alla posizione del cursore, come Shortcut+clic. */
     public void openDeclaration() {
         int caret = code.getCaretPosition();
+        if (goToCode(caret)) {
+            return;
+        }
         if (!openObjectAt(caret) && caret > 0) {
             openObjectAt(caret - 1);
         }
+    }
+
+    /** Porta alla dichiarazione scritta nello script: variabile, parametro o routine. */
+    private boolean goToCode(int index) {
+        var found = assist.structure(code.getText(), flavor()).declarationAt(index).filter(n -> n.start() > index
+                || index >= n.start() + n.name().length());
+        found.ifPresent(n -> {
+            code.moveTo(n.start());
+            code.requestFollowCaret();
+        });
+        return found.isPresent();
     }
 
     private boolean openObjectAt(int index) {

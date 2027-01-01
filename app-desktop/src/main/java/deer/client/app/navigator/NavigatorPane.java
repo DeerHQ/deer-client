@@ -1610,6 +1610,7 @@ public final class NavigatorPane extends BorderPane {
                 create.getItems().add(item(I18n.t("objects.createIndex") + "…", () -> ObjectActions.createIndex(app, p,
                         table, editor(p), changed(p, item, List.of()))));
             }
+            addSourceCreates(create, p, n, schemaLike, item);
             if (!create.getItems().isEmpty()) {
                 menu.getItems().add(create);
             }
@@ -1689,6 +1690,29 @@ public final class NavigatorPane extends BorderPane {
         if (plugin != null && plugin.supportsSequences()) {
             create.getItems().add(item(I18n.t("objects.createSequence") + "…", () -> ObjectActions.createSequence(app,
                     p, catalog, schema, editor(p), changed(p, item, List.of()))));
+        }
+    }
+
+    /** Routine, trigger, package e tipi: da un modello del motore, o a partire da quello selezionato. */
+    private void addSourceCreates(Menu create, ConnectionProfile p, MetaNode n, boolean schemaLike,
+            TreeItem<NavValue> item) {
+        DatabasePlugin plugin = plugin(p);
+        String schema = n.kind() == MetaKind.CATALOG ? null : n.schema();
+        for (MetaKind kind : List.of(MetaKind.PROCEDURE, MetaKind.FUNCTION, MetaKind.TRIGGER, MetaKind.PACKAGE,
+                MetaKind.TYPE)) {
+            boolean here = schemaLike || n.kind() == MetaKind.FOLDER && n.table() == null && n.folderOf() == kind
+                    || kind == MetaKind.TRIGGER && n.kind() == MetaKind.TABLE;
+            if (here && plugin.sourceTemplate(kind, schema, "x", null).isPresent()) {
+                String table = n.kind() == MetaKind.TABLE ? n.name() : null;
+                String key = "code.new." + kind.name().toLowerCase(java.util.Locale.ROOT);
+                create.getItems().add(item(I18n.t(key) + "…", () -> ObjectActions.createSource(app, p, kind, schema,
+                        table, editor(p), changed(p, item, List.of()))));
+            }
+        }
+        if (n.kind() == MetaKind.PROCEDURE || n.kind() == MetaKind.FUNCTION || n.kind() == MetaKind.TRIGGER
+                || n.kind() == MetaKind.PACKAGE) {
+            create.getItems().add(item(I18n.t("code.new.from") + "…", () -> ObjectActions.copySource(app, p, n,
+                    editor(p), changed(p, item, List.of()))));
         }
     }
 

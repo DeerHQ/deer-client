@@ -49,6 +49,51 @@ public final class ObjectActions {
 
     // ------------------------------------------------------------- crea
 
+    /** Un nome che si può scrivere senza virgolette. */
+    private static final java.util.regex.Pattern PLAIN_NAME =
+            java.util.regex.Pattern.compile("[A-Za-z_][A-Za-z0-9_$#]*");
+
+    /** Crea una routine, un trigger, un package o un tipo dal modello del motore. */
+    public static void createSource(AppContext app, ConnectionProfile profile, MetaKind kind, String schema,
+            String table, Consumer<String> openInEditor, Runnable done) {
+        String template = plugin(app, profile).sourceTemplate(kind, schema, "new_object", table).orElseThrow();
+        String key = "code.new." + kind.name().toLowerCase(java.util.Locale.ROOT);
+        sourceDialog(app, profile, I18n.t(key), template, "new_object", null, openInEditor, done);
+    }
+
+    /** Crea un oggetto nuovo a partire dal codice di uno che c'è, che resta com'è. */
+    public static void copySource(AppContext app, ConnectionProfile profile, MetaNode node,
+            Consumer<String> openInEditor, Runnable done) {
+        Fx.on(app.sessions().connect(profile).thenCompose(s -> s.sourceDefinition(node)),
+                read -> sourceDialog(app, profile, I18n.t("code.new.from"), read.text(), node.name() + "_copy",
+                        node.name(), openInEditor, done),
+                e -> Fx.error(I18n.t("code.new.from"), e));
+    }
+
+    private static void sourceDialog(AppContext app, ConnectionProfile profile, String title, String source,
+            String initial, String original, Consumer<String> openInEditor, Runnable done) {
+        var flavor = plugin(app, profile).flavor();
+        TextField name = new TextField(initial);
+        TextArea code = new TextArea(deer.client.sql.CodeStructure.renamed(source, initial, flavor));
+        code.getStyleClass().add("mono");
+        code.setPrefRowCount(14);
+        code.setPrefColumnCount(70);
+        name.textProperty().addListener((o, a, b) -> {
+            if (PLAIN_NAME.matcher(b).matches()) {
+                code.setText(deer.client.sql.CodeStructure.renamed(code.getText(), b, flavor));
+            }
+        });
+        GridPane form = form();
+        row(form, 0, I18n.t("objects.name"), name);
+        row(form, 1, I18n.t("objects.source"), code);
+        // Con il nome dell'originale, o senza un nome valido, non si esegue nulla.
+        SqlActionDialog.show(app, profile, new SqlActionDialog.Request(title,
+                I18n.t("code.new.header", profile.name()), form,
+                () -> !PLAIN_NAME.matcher(name.getText()).matches() || name.getText().equalsIgnoreCase(original)
+                        ? "" : code.getText(),
+                List.of(name.textProperty(), code.textProperty())), openInEditor, done);
+    }
+
     /** Crea uno schema (un database, per i motori in cui il database fa da schema). */
     public static void createSchema(AppContext app, ConnectionProfile profile, Consumer<String> openInEditor,
             Runnable done) {

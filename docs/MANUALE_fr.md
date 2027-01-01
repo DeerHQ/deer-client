@@ -690,6 +690,13 @@ n'est pas valide et liste les erreurs sous le texte : un clic mène à la ligne.
 
 Avec Oracle, le navigateur signale les objets non valides. « Objets non valides… » sur le schéma les liste avec la raison et les recompile dans l’ordre des dépendances, après avoir montré le SQL ; après un DDL, un avis nomme les objets cassés. Dans la sortie de l’éditeur, un clic sur une erreur de compilation mène à la ligne.
 
+Dans le source des procédures, fonctions, déclencheurs et packages, la structure du code est à gauche.
+
+- L'arbre liste routines, variables, curseurs et blocs ; on cherche par nom, un clic ou Entrée mène à la ligne.
+- F12 ou Ctrl/Cmd+clic va à la déclaration, la souris posée sur un nom la décrit, Ctrl+Espace complète les noms du code et la signature de l'appel saisi apparaît sous le texte.
+- Avec Oracle, la spécification et le corps d'un package sont dans deux onglets : F4 passe de l'un à l'autre et « Enregistrer » concerne celui qui est ouvert. « Compiler… » choisit optimisation, débogage, avertissements, PL/Scope et compilation native.
+- Si l'objet a changé sur le serveur, les deux textes sont comparés avant l'enregistrement. Le menu « Créer » du navigateur part d'un modèle ou d'un objet existant, avec l'aperçu du code.
+
 Sous Oracle, l'espace des tables d'un autre schéma demande de pouvoir lire
 `DBA_SEGMENTS`.
 

@@ -633,6 +633,63 @@ public final class OraclePlugin implements DatabasePlugin {
     }
 
     @Override
+    public Optional<String> sourceTemplate(MetaKind kind, String schema, String name, String table) {
+        String n = inSchema(schema, name);
+        return Optional.ofNullable(switch (kind) {
+            case PROCEDURE -> "CREATE OR REPLACE PROCEDURE " + n + " (p_id IN NUMBER) AS\nBEGIN\n    NULL;\nEND "
+                    + name + ";\n/\n";
+            case FUNCTION -> "CREATE OR REPLACE FUNCTION " + n + " (p_id IN NUMBER) RETURN NUMBER AS\nBEGIN\n"
+                    + "    RETURN p_id;\nEND " + name + ";\n/\n";
+            case TRIGGER -> "CREATE OR REPLACE TRIGGER " + n + "\nBEFORE INSERT ON "
+                    + inSchema(schema, table == null ? "my_table" : quoteIdentifier(table))
+                    + "\nFOR EACH ROW\nBEGIN\n    NULL;\nEND " + name + ";\n/\n";
+            case PACKAGE -> "CREATE OR REPLACE PACKAGE " + n + " AS\n    PROCEDURE run (p_id IN NUMBER);\nEND "
+                    + name + ";\n/\nCREATE OR REPLACE PACKAGE BODY " + n + " AS\n"
+                    + "    PROCEDURE run (p_id IN NUMBER) IS\n    BEGIN\n        NULL;\n    END run;\nEND "
+                    + name + ";\n/\n";
+            case TYPE -> "CREATE OR REPLACE TYPE " + n + " AS OBJECT (\n    id NUMBER,\n    name VARCHAR2(100)\n);\n/\n";
+            default -> null;
+        });
+    }
+
+    @Override
+    public boolean supportsCompileOptions(MetaKind kind) {
+        return switch (kind) {
+            case PROCEDURE, FUNCTION, PACKAGE, TRIGGER, TYPE -> true;
+            default -> false;
+        };
+    }
+
+    @Override
+    public String compileSql(MetaNode node, CompileOptions options) {
+        String keyword = node.kind() == MetaKind.TYPE ? "TYPE" : DatabasePlugin.objectKeyword(node.kind());
+        return "ALTER " + keyword + " " + qualified(node) + " COMPILE"
+                + " PLSQL_OPTIMIZE_LEVEL = " + options.optimizeLevel()
+                + " PLSQL_CODE_TYPE = " + (options.nativeCode() ? "NATIVE" : "INTERPRETED")
+                + " PLSQL_DEBUG = " + (options.debug() ? "TRUE" : "FALSE")
+                + " PLSQL_WARNINGS = '" + (options.warnings() ? "ENABLE:ALL" : "DISABLE:ALL") + "'"
+                + " PLSCOPE_SETTINGS = '" + (options.identifiers() ? "IDENTIFIERS:ALL" : "IDENTIFIERS:NONE") + "'"
+                + " REUSE SETTINGS;";
+    }
+
+    @Override
+    public Optional<CompileOptions> compileSettings(Connection connection, MetaNode node) throws SQLException {
+        String type = node.kind() == MetaKind.TYPE ? "TYPE" : DatabasePlugin.objectKeyword(node.kind());
+        try (PreparedStatement ps = connection.prepareStatement("SELECT plsql_optimize_level, plsql_code_type, "
+                + "plsql_debug, plsql_warnings, plscope_settings FROM all_plsql_object_settings "
+                + "WHERE owner = ? AND name = ? AND type = ?")) {
+            ps.setString(1, node.schema());
+            ps.setString(2, node.name());
+            ps.setString(3, type);
+            try (ResultSet rs = ps.executeQuery()) {
+                return rs.next() ? Optional.of(new CompileOptions(rs.getInt(1), "NATIVE".equals(rs.getString(2)),
+                        "TRUE".equals(rs.getString(3)), String.valueOf(rs.getString(4)).contains("ENABLE"),
+                        String.valueOf(rs.getString(5)).contains("IDENTIFIERS:ALL"))) : Optional.empty();
+            }
+        }
+    }
+
+    @Override
     public boolean replacesSourceByDrop(MetaKind kind) {
         return kind == MetaKind.MATERIALIZED_VIEW;
     }

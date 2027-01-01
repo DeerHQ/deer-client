@@ -586,6 +586,13 @@ valido ed elenca gli errori sotto il testo: un clic porta alla riga.
 
 Su Oracle il navigator segna gli oggetti «non valido». «Oggetti non validi…» sullo schema li elenca con il motivo e li ricompila nell’ordine delle dipendenze, mostrando prima l’SQL; dopo un DDL un avviso dice quali oggetti si sono rotti. Nell’output dell’editor un clic su un errore di compilazione porta alla riga.
 
+Nel sorgente di procedure, funzioni, trigger e package, a sinistra c'è la struttura del codice.
+
+- L'albero elenca routine, variabili, cursori e blocchi; si cerca per nome e un clic o Invio porta alla riga.
+- F12 o Ctrl/Cmd+clic va alla dichiarazione, il mouse fermo su un nome la descrive, Ctrl+Spazio completa i nomi del codice e sotto il testo compare la firma della chiamata che scrivi.
+- Con Oracle specifica e corpo di un package stanno in due schede: F4 passa dall'una all'altra e «Salva» riguarda quella aperta. «Compila…» sceglie ottimizzazione, debug, avvisi, PL/Scope e compilazione nativa.
+- Se l'oggetto è cambiato sul server, prima di salvare si confrontano i due testi. Dal menu «Crea» del navigator si parte da un modello o da un oggetto esistente, con l'anteprima del codice.
+
 Su Oracle lo spazio delle tabelle di un altro schema richiede la lettura di
 `DBA_SEGMENTS`.
 

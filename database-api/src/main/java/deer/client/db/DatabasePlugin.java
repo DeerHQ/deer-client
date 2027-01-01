@@ -2030,6 +2030,52 @@ public interface DatabasePlugin extends ConnectionTraits {
         return List.of();
     }
 
+    /**
+     * Il modello di una routine, un trigger, un package o un tipo nuovo: un {@code CREATE} che il server
+     * compila così com'è, salvo la tabella di un trigger quando non è data.
+     *
+     * @param kind il tipo di oggetto
+     * @param schema lo schema in cui crearlo, o {@code null}
+     * @param name il nome
+     * @param table la tabella di un trigger, o {@code null}
+     * @return il codice, vuoto se il motore non ha un modello per quel tipo
+     */
+    default Optional<String> sourceTemplate(MetaKind kind, String schema, String name, String table) {
+        return Optional.empty();
+    }
+
+    /** Il nome, con lo schema davanti se c'è. */
+    default String inSchema(String schema, String name) {
+        return schema == null || schema.isBlank() ? name : quoteIdentifier(schema) + "." + name;
+    }
+
+    /**
+     * Le opzioni con cui si compila un oggetto.
+     *
+     * @param optimizeLevel il livello di ottimizzazione, da 0 a 3
+     * @param nativeCode compilazione nativa
+     * @param debug informazioni di debug
+     * @param warnings avvisi del compilatore
+     * @param identifiers raccolta degli identificatori (PL/Scope)
+     */
+    record CompileOptions(int optimizeLevel, boolean nativeCode, boolean debug, boolean warnings,
+            boolean identifiers) {}
+
+    /** Vero se gli oggetti di questo tipo si ricompilano con {@link #compileSql}. */
+    default boolean supportsCompileOptions(MetaKind kind) {
+        return false;
+    }
+
+    /** L'istruzione che ricompila l'oggetto con le opzioni scelte. */
+    default String compileSql(MetaNode node, CompileOptions options) {
+        return "";
+    }
+
+    /** Le opzioni con cui l'oggetto è compilato sul server, se il motore le conserva. */
+    default Optional<CompileOptions> compileSettings(Connection connection, MetaNode node) throws SQLException {
+        return Optional.empty();
+    }
+
     /** Vero se per sostituire un oggetto di questo tipo lo si toglie: allora c'è {@link #sourceSwap}. */
     default boolean replacesSourceByDrop(MetaKind kind) {
         return false;
