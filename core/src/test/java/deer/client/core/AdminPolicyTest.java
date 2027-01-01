@@ -35,6 +35,23 @@ class AdminPolicyTest {
     }
 
     @Test
+    void laDurataMassimaNonSiSupera() {
+        AdminPolicy p = parse("{\"maxStatementSeconds\": 60}");
+        assertTrue(p.restricts());
+        ConnectionProfile c = ConnectionProfile.create("x", "d");
+        for (int wanted : new int[] {0, ConnectionOptions.NO_STATEMENT_TIMEOUT, 61, 60}) {
+            ConnectionProfile asked = c.withOptions(c.options().withStatementTimeout(wanted));
+            assertEquals(60, p.apply(asked).options().statementTimeoutSeconds(), "chiesti " + wanted);
+        }
+        assertEquals(5, p.apply(c.withOptions(c.options().withStatementTimeout(5))).options()
+                .statementTimeoutSeconds());
+        assertEquals(30, p.union(parse("{\"maxStatementSeconds\": 30}")).maxStatementSeconds());
+        assertEquals(60, p.union(parse("{\"forbidExport\": true}")).maxStatementSeconds());
+        assertTrue(allOn(parse("{\"maxStatementSeconds\": 0}")));
+        assertTrue(allOn(parse("{\"maxStatementSeconds\": \"60\"}")));
+    }
+
+    @Test
     void ogniCampoAccendeLaSuaRestrizione() {
         assertTrue(parse("{\"forbidExport\": true}").forbidExport());
         assertTrue(parse("{\"forbidAiAssistant\": true}").forbidAiAssistant());

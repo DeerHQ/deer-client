@@ -410,6 +410,23 @@ Der Tab „Start“ enthält die übrigen Optionen: „Startabfragen“,
 Standardkatalog und Standardschema, „Keep-Alive“, „Automatisch neu
 verbinden, wenn die Verbindung abbricht“.
 
+<a id="durata-massima-delle-istruzioni"></a>
+
+### Maximale Dauer der Anweisungen
+
+Eine zu lange Anweisung kann automatisch angehalten werden. Das Limit in Sekunden
+wird festgelegt:
+- je Umgebung, **Einstellungen › Erweitert**, «Maximale Dauer der Anweisungen
+  (Sekunden)». 0 für kein Limit;
+- für eine einzelne Verbindung, Reiter «Start», «Maximale Dauer der
+  Anweisungen». 0 nutzt den Wert der Umgebung, -1 hebt das Limit auf.
+
+Gezählt wird bis zur ersten Seite mit Zeilen. Nach Ablauf sagt die Meldung, ob die
+Transaktion noch offen ist, und der Editor fragt, ob die Anweisung nur dieses Mal
+ohne Limit erneut laufen soll. COMMIT und ROLLBACK werden nie angehalten. Importe
+und Exporte haben dieses Limit nicht. Ein Limit des Administrators lässt sich
+nicht überschreiten.
+
 <a id="tempo-dapertura-e-annullare-unapertura"></a>
 
 ### Verbindungs-Timeout und Abbrechen eines Verbindungsaufbaus

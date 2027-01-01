@@ -11,6 +11,14 @@ le versioni seguono il versionamento semantico.
   ruoli che la finestra non mostrava, come `DBA` su Oracle o quelli `pg_` su PostgreSQL. Ora si vedono e si
   assegnano anche i ruoli forniti dal motore.
 
+## [Non rilasciato]
+
+### Aggiunto
+
+- **Durata massima delle query.** Una connessione può fermare da sola le istruzioni che durano troppo. Il limite si
+  sceglie per connessione o per ambiente, l'amministratore può imporne uno, e il messaggio dice in che stato resta
+  la transazione. Vale anche nei notebook, nelle attività e da riga di comando.
+
 ## [0.1.3] - 2026-12-30
 
 ### Aggiunto
