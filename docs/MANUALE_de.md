@@ -1359,6 +1359,22 @@ Cmd+L (Strg+L) springt zu einer Zeile. Cmd+Alt+O (Strg+Alt+O) zeigt die
 „Skriptgliederung“: die Liste der Anweisungen. Ein Klick führt zur
 Anweisung.
 
+<a id="righe-blocchi-segnalibri-e-macro"></a>
+
+### Zeilen, Blöcke, Lesezeichen und Makros
+
+Die Aktionen stehen im Kontextmenü des Editors unter **Zeilen und Blöcke**. Jede lässt sich mit einem Rückgängig zurücknehmen.
+
+- Tab und Umschalt+Tab rücken die gewählten Zeilen ein und aus; neue Zeilen werden automatisch eingerückt.
+- Alt+Auf und Alt+Ab verschieben Zeilen, Alt+Umschalt+Ab dupliziert sie.
+- Cmd/Strg+Alt+J klappt einen Block, Kommentar, eine Anweisung oder einen Bereich zwischen `-- region` und `-- endregion` ein oder aus. Beim Ausführen läuft auch verborgener Text und wird sichtbar.
+- Cmd/Strg+Umschalt+B springt zwischen Anfang und Ende von BEGIN, IF, LOOP und CASE; Cmd/Strg+Alt+W umgibt die Zeilen mit einem für den Dialekt gültigen Block.
+- Cmd/Strg+F2 setzt ein Lesezeichen, F4 und Umschalt+F4 blättern; Cmd/Strg+Alt+1…9 setzt nummerierte und Cmd/Strg+1…9 kehrt dorthin zurück. Lesezeichen und Faltungen bleiben beim Tab.
+- Cmd/Strg+Alt+R zeichnet ein Makro auf, Cmd/Strg+Alt+P wiederholt es. Ein Makro schreibt und bewegt den Cursor, es führt nichts aus.
+- **Als Zeichenkette kopieren** bereitet die Abfrage für Java, C#, Python oder JavaScript auf; **Abfrage aus Code einfügen** macht das Gegenteil.
+
+Eine Vorlage kann Werte in der Form `<Name, Typ, Wert>` abfragen: beim Erweitern oder mit **Vorlagenparameter ausfüllen**. Unter **Einstellungen › Schreiben** lassen sich automatisches Einrücken und Blockhervorhebung abschalten und automatische Ersetzungen eintragen. In den Fenstern für Favoriten und Verlauf arbeiten **Exportieren…** und **Importieren…** mit den gewählten Einträgen.
+
 <a id="modelli"></a>
 
 ### Vorlagen

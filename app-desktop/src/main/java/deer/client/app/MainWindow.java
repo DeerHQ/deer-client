@@ -2830,6 +2830,7 @@ final class MainWindow implements NavigatorPane.Actions {
         tab.restoreVersionId(e.id());
         tab.restoreZoom(e.editorZoom(), e.resultsZoom());
         tab.restoreResultsDivider(e.resultsDivider());
+        tab.restoreMarks(e.marks());
         if (fileOf(e) != null) {
             // Il testo è della sessione, il file può non averlo: la scheda resta da salvare, e
             // il file si confronta con com'era allora.
@@ -2969,7 +2970,7 @@ final class MainWindow implements NavigatorPane.Actions {
                 list.add(new WorkspaceState.Editor(titleOf(e), profile == null || nonSql(profile) ? "" : profile.id(),
                         e.text() == null ? "" : e.text(), e.file() == null ? "" : e.file(),
                         results && e.result() != null ? e.result() : "", e.unsaved(), e.fileStamp(),
-                        e.editorZoom(), e.resultsZoom(), e.resultsDivider(), e.id(), e.schema()));
+                        e.editorZoom(), e.resultsZoom(), e.resultsDivider(), e.id(), e.schema(), e.marks()));
             } else if (t instanceof SqlEditorTab e && inSession(t)) {
                 if (t == selectedTab) {
                     selected = list.size();
@@ -2980,7 +2981,7 @@ final class MainWindow implements NavigatorPane.Actions {
                 list.add(new WorkspaceState.Editor(e.title(), e.profile().map(ConnectionProfile::id).orElse(""),
                         e.text(), file == null ? "" : file.toString(), result, e.unsaved(),
                         file == null ? "" : e.fileStamp(), e.editorZoom(), e.resultsZoom(), e.resultsDivider(),
-                        e.versionId(), e.activeSchema().orElse("")));
+                        e.versionId(), e.activeSchema().orElse(""), e.editorMarks()));
             } else {
                 SessionTabs.saved(t, list.size() + others.size(), t == selectedTab).ifPresent(others::add);
             }

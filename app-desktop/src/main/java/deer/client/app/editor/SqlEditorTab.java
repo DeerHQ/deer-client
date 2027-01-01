@@ -334,6 +334,7 @@ public final class SqlEditorTab extends Tab implements UnsavedTabs.Item, deer.cl
     /** La scrittura: analisi, linter, variabili, snippet, più cursori, Vim, zoom, riga sopra le istruzioni. */
     private final EditorWriting writing;
     private QuickFixUi quickFixes;
+    private final EditorGestures gestures;
     /** Le istruzioni del testo, divise una volta per versione e condivise. */
     private final EditorScript script;
 
@@ -356,6 +357,7 @@ public final class SqlEditorTab extends Tab implements UnsavedTabs.Item, deer.cl
         writing = new EditorWriting(this, app, code);
         quickFixes = new QuickFixUi(this, code);
         writing.configure(completion);
+        gestures = new EditorGestures(this, app, code, writing, completion);
         buildEditor(text == null ? "" : text);
         simulation = new deer.client.app.simulation.EditorSimulation(app, this::profile, this::simulationChanged);
         buildToolbar();
@@ -410,6 +412,7 @@ public final class SqlEditorTab extends Tab implements UnsavedTabs.Item, deer.cl
             code.getContextMenu().getItems().add(3, extras.contextMenu());
             code.getContextMenu().getItems().addAll(new SeparatorMenuItem());
             code.getContextMenu().getItems().addAll(writing.menuItems());
+            code.getContextMenu().getItems().add(gestures.menu());
         }
         connection.setItems(FXCollections.observableArrayList(app.sqlConnections()));
         if (profile != null) {
@@ -1430,6 +1433,7 @@ public final class SqlEditorTab extends Tab implements UnsavedTabs.Item, deer.cl
             }
         }
         bracketMarks = List.of();
+        gestures.paintBlock();
         if (length > LARGE_TEXT) {
             return;
         }
@@ -1507,7 +1511,9 @@ public final class SqlEditorTab extends Tab implements UnsavedTabs.Item, deer.cl
                 mark.setAccessibleText(I18n.t("quickfix.hint"));
                 mark.setOnMouseClicked(e -> quickFixes.show());
             }
-            HBox box = new HBox(number, mark);
+            Label place = new Label(gestures.gutterMark(line));
+            place.getStyleClass().add("sql-gutter-mark");
+            HBox box = new HBox(number, place, mark);
             box.setAlignment(Pos.CENTER_LEFT);
             box.getStyleClass().add("sql-gutter");
             return box;
@@ -1603,6 +1609,25 @@ public final class SqlEditorTab extends Tab implements UnsavedTabs.Item, deer.cl
         }
     }
 
+    /** Ridisegna il margine: segnalibri e pieghe sono cambiati. */
+    void refreshGutter() {
+        code.setParagraphGraphicFactory(gutter());
+    }
+
+    /** Un segnalibro messo o tolto: la sessione è da salvare. */
+    void markedChanged() {
+        onEdited.run();
+    }
+
+    /** I segnalibri e le pieghe, da conservare con la scheda. */
+    public String editorMarks() {
+        return gestures.marks();
+    }
+
+    public void restoreMarks(String marks) {
+        gestures.restore(marks);
+    }
+
     private void clearError() {
         if (ai != null) {
             ai.clear();
@@ -1645,6 +1670,7 @@ public final class SqlEditorTab extends Tab implements UnsavedTabs.Item, deer.cl
         load = null;
         code.setEditable(true);
         writing.restartUndo();
+        gestures.loaded();
     }
 
     /**
@@ -2879,6 +2905,7 @@ public final class SqlEditorTab extends Tab implements UnsavedTabs.Item, deer.cl
     }
 
     private void execute(List<SqlStatement> chosen, Target target) {
+        gestures.reveal(chosen);
         String text = code.getText();
         // I nomi dei risultati (-- @name) si leggono adesso, con il testo da cui vengono le istruzioni.
         List<SqlStatement> requested = asWritten(

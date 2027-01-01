@@ -1302,6 +1302,22 @@ Una consulta que el mundo simulado no sabe ejecutar, porque usa una función sol
 Cmd+L (Ctrl+L) va a una línea. Cmd+Alt+O (Ctrl+Alt+O) muestra el «Esquema
 del script»: la lista de las sentencias. Un clic lleva a la sentencia.
 
+<a id="righe-blocchi-segnalibri-e-macro"></a>
+
+### Líneas, bloques, marcadores y macros
+
+Los gestos están en el menú contextual del editor, **Líneas y bloques**. Cada uno se deshace con un solo Deshacer.
+
+- Tab y Mayús+Tab sangran y devuelven las líneas seleccionadas; al cambiar de línea la sangría es automática.
+- Alt+Arriba y Alt+Abajo mueven líneas, Alt+Mayús+Abajo las duplica.
+- Cmd/Ctrl+Alt+J pliega o despliega un bloque, un comentario, una instrucción o una zona entre `-- region` y `-- endregion`. Al ejecutar, el texto oculto también se ejecuta y vuelve a verse.
+- Cmd/Ctrl+Mayús+B salta entre el inicio y el final de BEGIN, IF, LOOP y CASE; Cmd/Ctrl+Alt+W envuelve las líneas en un bloque válido para el dialecto.
+- Cmd/Ctrl+F2 pone un marcador, F4 y Mayús+F4 los recorren; Cmd/Ctrl+Alt+1…9 pone los numerados y Cmd/Ctrl+1…9 vuelve a ellos. Marcadores y pliegues se conservan con la pestaña.
+- Cmd/Ctrl+Alt+R graba una macro y Cmd/Ctrl+Alt+P la repite. Una macro escribe y mueve el cursor, nunca ejecuta.
+- **Copiar como cadena** prepara la consulta para Java, C#, Python o JavaScript; **Pegar la consulta desde código** hace lo contrario.
+
+Una plantilla puede pedir valores escritos como `<nombre, tipo, valor>`: aparecen al expandirla o con **Rellenar los parámetros de la plantilla**. En **Preferencias › Escritura** se desactivan la sangría automática y el resaltado de bloques y se escriben las sustituciones automáticas. En las ventanas de favoritas e historial, **Exportar…** e **Importar…** trabajan sobre las entradas elegidas.
+
 <a id="modelli"></a>
 
 ### Plantillas

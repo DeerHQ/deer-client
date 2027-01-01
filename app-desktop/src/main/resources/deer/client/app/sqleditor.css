@@ -1,7 +1,8 @@
 /* Stile del blocco sqleditor: usa solo le variabili -dc-* di light.css e dark.css. */
 
 /* Parentesi corrispondenti al cursore. */
-.sql-bracket {
+.sql-bracket,
+.sql-bracket-match {
     -rtfx-background-color: -dc-selection-dim;
     -rtfx-border-stroke-color: -dc-accent;
     -rtfx-border-stroke-width: 1;
