@@ -903,6 +903,19 @@ et affiche l’erreur sur la ligne correspondante. Les résultats sont partiels.
 Relancez la recherche une fois la transaction bloquante
 terminée.
 
+<a id="cercare-nel-sorgente"></a>
+
+### Chercher dans le code source
+
+Pour trouver un texte dans les vues, procédures, fonctions, packages, déclencheurs et types :
+
+1. Choisissez **Naviguer › Chercher dans le code source…**.
+2. Saisissez le texte. Vous pouvez demander une expression régulière, le mot entier, la casse, et ignorer les commentaires ou le texte entre apostrophes.
+3. Cochez « Base de données » et choisissez la connexion, le schéma et les types ; indiquez aussi un « Dossier de scripts » pour chercher le même texte dans les fichiers.
+4. Appuyez sur « Chercher ». Chaque ligne indique l'origine, l'objet, le numéro de ligne et le contexte ; le code à cet endroit apparaît en dessous. « Ouvrir l’objet », ou un double clic, ouvre l'objet.
+
+« État » et « Modifiés depuis » fonctionnent sur Oracle, SQL Server et, pour les routines, MySQL et MariaDB. Les objets chiffrés, brouillés ou sans autorisation figurent dans « Non contrôlés ». « Enregistrer… » conserve la recherche, pas le code ; « Exporter… » écrit les résultats en CSV. Les objets système ne sont examinés que si le navigateur les affiche.
+
 <a id="note-sugli-oggetti"></a>
 
 ### Notes sur les objets

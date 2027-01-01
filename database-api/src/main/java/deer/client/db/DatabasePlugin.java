@@ -164,6 +164,26 @@ public interface DatabasePlugin extends ConnectionTraits {
         return List.of();
     }
 
+    /** I tipi di oggetto il cui sorgente si può cercare. */
+    default java.util.Set<MetaKind> sourceKinds() {
+        return java.util.Set.of(MetaKind.VIEW, MetaKind.MATERIALIZED_VIEW, MetaKind.PROCEDURE, MetaKind.FUNCTION,
+                MetaKind.TRIGGER, MetaKind.PACKAGE, MetaKind.TYPE);
+    }
+
+    /** Falso per un oggetto il cui sorgente sta in un altro, come una procedura di un package. */
+    default boolean hasOwnSource(MetaNode node) {
+        return true;
+    }
+
+    /**
+     * Stato e data di modifica degli oggetti di uno schema (o catalogo), per
+     * {@link ObjectState#key}. Vuota se il motore non li conosce.
+     */
+    default java.util.Map<String, ObjectState> objectStates(Connection connection, String container)
+            throws SQLException {
+        return java.util.Map.of();
+    }
+
     /**
      * L'amministrazione del motore: utenti e ruoli, privilegi, manutenzione,
      * partizioni, oggetti del server, indici e query lente. Il predefinito

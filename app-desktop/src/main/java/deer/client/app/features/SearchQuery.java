@@ -34,6 +34,7 @@ public record SearchQuery(String text, Set<MetaKind> kinds, boolean caseSensitiv
             case VIEW, MATERIALIZED_VIEW -> kinds.contains(MetaKind.VIEW);
             case PROCEDURE, FUNCTION -> kinds.contains(MetaKind.PROCEDURE);
             case COLUMN -> kinds.contains(MetaKind.COLUMN);
+            case SEQUENCE, SYNONYM, TRIGGER, PACKAGE, TYPE -> kinds.contains(kind);
             default -> false;
         };
     }

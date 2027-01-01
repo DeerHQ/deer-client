@@ -868,6 +868,19 @@ En SQL Server, si un bloqueo impide la lectura, la búsqueda omite la tabla y
 muestra el error en su fila. Los resultados son parciales. Repite la búsqueda
 cuando termine la transacción que bloquea la lectura.
 
+<a id="cercare-nel-sorgente"></a>
+
+### Buscar en el código fuente
+
+Para encontrar un texto en vistas, procedimientos, funciones, packages, triggers y tipos:
+
+1. Elige **Navegar › Buscar en el código fuente…**.
+2. Escribe el texto. Puedes pedir expresión regular, palabra completa, mayúsculas, y excluir comentarios o textos entre comillas.
+3. Marca «Base de datos» y elige la conexión, el esquema y los tipos; indica también una «Carpeta de scripts» para buscar el mismo texto en los archivos.
+4. Pulsa «Buscar». Cada fila muestra origen, objeto, número de línea y contexto; debajo aparece el código en ese punto. «Abrir el objeto», o el doble clic, abre el objeto.
+
+«Estado» y «Modificados desde» funcionan en Oracle, SQL Server y, para las rutinas, MySQL y MariaDB. Los objetos cifrados, ofuscados o sin permiso aparecen en «No comprobados». «Guardar…» conserva la búsqueda, no el código; «Exportar…» escribe los resultados en CSV. Los objetos de sistema se buscan solo si el navegador los muestra.
+
 <a id="note-sugli-oggetti"></a>
 
 ### Notas sobre los objetos

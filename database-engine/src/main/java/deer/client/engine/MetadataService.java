@@ -219,6 +219,33 @@ public final class MetadataService implements AutoCloseable {
     }
 
     /**
+     * Gli oggetti di cui si può leggere il sorgente, per la ricerca di un
+     * testo. Gli oggetti di sistema seguono l'impostazione del navigator.
+     */
+    public CompletableFuture<List<MetaNode>> sourceObjects(Set<MetaKind> kinds) {
+        var wanted = new java.util.HashSet<>(plugin.sourceKinds());
+        wanted.retainAll(kinds);
+        if (wanted.isEmpty()) {
+            return CompletableFuture.completedFuture(List.of());
+        }
+        return search("*", wanted, 0).thenApply(all -> all.stream()
+                .filter(n -> wanted.contains(n.kind()) && plugin.hasOwnSource(n)).toList());
+    }
+
+    /**
+     * Il sorgente di un oggetto, o vuoto se il motore non lo dà in chiaro:
+     * cifrato, offuscato o senza permesso.
+     */
+    public CompletableFuture<java.util.Optional<String>> readableSource(MetaNode node) {
+        return ddl(node).thenApply(text -> SourceText.readable(node, text));
+    }
+
+    /** Stato e data di modifica degli oggetti di uno schema o catalogo, dove il motore li conosce. */
+    public CompletableFuture<java.util.Map<String, deer.client.db.ObjectState>> objectStates(String container) {
+        return submit(() -> plugin.objectStates(connection(), container));
+    }
+
+    /**
      * Una lettura qualunque sulla connessione dei metadati, per gli elenchi
      * dell'amministrazione (utenti, privilegi, statistiche). La connessione è
      * in sola lettura dove il driver lo permette: le modifiche passano da

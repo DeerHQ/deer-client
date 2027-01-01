@@ -212,9 +212,25 @@ public final class OraclePlugin implements DatabasePlugin {
         return SYSTEM_SCHEMAS.contains(s) || s.startsWith("APEX_") || s.startsWith("FLOWS_");
     }
 
+    /** Le procedure di un package arrivano dal driver con il package come catalogo: stanno nel suo sorgente. */
+    @Override
+    public boolean hasOwnSource(MetaNode node) {
+        return node.kind() != MetaKind.PROCEDURE && node.kind() != MetaKind.FUNCTION
+                || node.catalog() == null || node.catalog().isEmpty();
+    }
+
+    @Override
+    public java.util.Map<String, deer.client.db.ObjectState> objectStates(Connection connection, String container)
+            throws SQLException {
+        return deer.client.db.ObjectState.read(connection, "SELECT object_name, CASE WHEN status = 'VALID' THEN 0 "
+                + "ELSE 1 END, last_ddl_time FROM all_objects WHERE owner = ?", container);
+    }
+
     @Override
     public List<ObjectFolder> extraFolders() {
         return List.of(
+                new ObjectFolder(MetaKind.TYPE, DbText.TYPES.text(),
+                        "SELECT type_name, typecode FROM all_types WHERE owner = ? ORDER BY 1"),
                 new ObjectFolder(MetaKind.PACKAGE, DbText.PACKAGES.text(),
                         "SELECT object_name, status FROM all_objects WHERE owner = ? AND object_type = 'PACKAGE' ORDER BY 1"),
                 new ObjectFolder(MetaKind.SEQUENCE, DbText.SEQUENCES.text(),
@@ -495,6 +511,7 @@ public final class OraclePlugin implements DatabasePlugin {
             case PACKAGE -> "PACKAGE";
             case SEQUENCE -> "SEQUENCE";
             case TRIGGER -> "TRIGGER";
+            case TYPE -> "TYPE";
             case SYNONYM -> "SYNONYM";
             case INDEX -> "INDEX";
             default -> null;

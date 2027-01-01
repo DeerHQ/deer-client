@@ -209,7 +209,10 @@ final class MetadataSearch {
                 while (rs.next()) {
                     String name = rs.getString(1);
                     if (name != null && regex.matcher(name).matches()) {
-                        found.putIfAbsent(folder.kind() + "\u0000" + key(catalog, schema, name), new MetaNode(
+                        // Due tabelle possono avere trigger con lo stesso nome: li distingue la tabella.
+                        String owner = folder.kind() == MetaKind.TRIGGER && twoColumns
+                                ? "\u0000" + rs.getString(2) : "";
+                        found.putIfAbsent(folder.kind() + "\u0000" + key(catalog, schema, name) + owner, new MetaNode(
                                 folder.kind(), name, catalog, schema, null, null,
                                 twoColumns ? nullToEmpty(rs.getString(2)) : "", true));
                     }

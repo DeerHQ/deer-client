@@ -93,6 +93,7 @@ public final class HelpContext {
             entry("er.edit.relationTitle", HelpTopic.ER_DIAGRAM),
             entry("er.edit.ddlTitle", HelpTopic.ER_DIAGRAM),
             entry("features.search.title", HelpTopic.SEARCH),
+            entry("sourceSearch.title", HelpTopic.SEARCH),
             entry("tools.search.title", HelpTopic.SEARCH),
             entry("everywhere.title", HelpTopic.SEARCH),
             entry("history.title", HelpTopic.HISTORY),

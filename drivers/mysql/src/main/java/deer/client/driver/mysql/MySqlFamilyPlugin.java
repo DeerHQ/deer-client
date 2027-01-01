@@ -283,6 +283,21 @@ abstract sealed class MySqlFamilyPlugin implements DatabasePlugin permits MySqlP
         return node.catalog() != null && !node.catalog().isEmpty() ? node.catalog() : node.schema();
     }
 
+    /** Anche gli eventi, che per questo plugin sono gli oggetti «altro». */
+    @Override
+    public java.util.Set<MetaKind> sourceKinds() {
+        var kinds = new java.util.HashSet<>(DatabasePlugin.super.sourceKinds());
+        kinds.add(MetaKind.OTHER);
+        return kinds;
+    }
+
+    @Override
+    public java.util.Map<String, deer.client.db.ObjectState> objectStates(Connection connection, String container)
+            throws SQLException {
+        return deer.client.db.ObjectState.read(connection, "SELECT ROUTINE_NAME, 0, LAST_ALTERED "
+                + "FROM information_schema.ROUTINES WHERE ROUTINE_SCHEMA = ?", container);
+    }
+
     @Override
     public List<ObjectFolder> extraFolders() {
         return List.of(
