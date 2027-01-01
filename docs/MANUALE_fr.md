@@ -714,6 +714,18 @@ Limites :
 - lorsqu'une base de données ne sait pas faire une modification, le script
   contient un commentaire qui l'indique.
 
+<a id="vincoli-e-trigger"></a>
+
+### Contraintes et triggers
+
+Avec Oracle, SQL Server et PostgreSQL, l'onglet d'une table a la page « Contraintes » : elle liste clés, CHECK, clés étrangères et triggers, et dit si chacun est actif et vérifié sur les lignes existantes.
+
+- Ajouter un CHECK ou un UNIQUE, supprimer une contrainte, activer et désactiver contraintes et triggers, un à un ou tous.
+- Avant d'ajouter, d'activer ou de vérifier une contrainte, le programme cherche les lignes qui la violent et les liste au-dessus de l'instruction.
+- PostgreSQL ne désactive pas les contraintes ; SQL Server ne désactive que les CHECK et les clés étrangères.
+
+Chaque instruction est d'abord affichée et ne part qu'avec « Exécuter » ; la lecture seule et les environnements protégés s'appliquent comme ailleurs.
+
 <a id="il-diagramma-er"></a>
 
 ### Le diagramme ER

@@ -311,6 +311,11 @@ final class SqlServerAdmin implements AdminDialect {
 
     /** Solo in lettura: le partizioni di SQL Server nascono da funzioni e schemi di partizione. */
     @Override
+    public Optional<deer.client.db.admin.ConstraintSupport> constraints() {
+        return Optional.of(new SqlServerConstraints(plugin));
+    }
+
+    @Override
     public Optional<PartitionSupport> partitions() {
         String from = "FROM sys.tables t JOIN sys.indexes i ON i.object_id = t.object_id AND i.index_id IN (0, 1) "
                 + "JOIN sys.partition_schemes ps ON ps.data_space_id = i.data_space_id ";

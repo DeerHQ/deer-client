@@ -606,6 +606,16 @@ Limiti:
 - dove un database non sa fare una modifica, lo script porta un commento che
   lo dice.
 
+### Vincoli e trigger
+
+Su Oracle, SQL Server e PostgreSQL la scheda di una tabella ha la pagina «Vincoli»: elenca chiavi, CHECK, chiavi esterne e trigger, e dice se ognuno è attivo e verificato sulle righe già presenti.
+
+- Aggiungi un CHECK o un UNIQUE, elimina un vincolo, abilita e disabilita vincoli e trigger, uno alla volta o tutti.
+- Prima di aggiungere, abilitare o verificare un vincolo il programma cerca le righe che lo violano e le elenca sopra il comando.
+- PostgreSQL non disabilita i vincoli; SQL Server disabilita solo CHECK e chiavi esterne.
+
+Ogni comando si vede prima e parte solo con «Esegui»; la sola lettura e gli ambienti protetti valgono come altrove.
+
 ### Il diagramma ER
 
 ![Un diagramma ER](assets/er-light.png)
