@@ -122,6 +122,7 @@ public final class HelpContext {
             entry("parquet.title", HelpTopic.EXPORT),
             entry("import.title", HelpTopic.IMPORT),
             entry("paste.title", HelpTopic.IMPORT),
+            entry("paste.fileTitle", HelpTopic.IMPORT),
             entry("paste.map.title", HelpTopic.IMPORT),
             entry("federation.new", HelpTopic.IMPORT),
             entry("federation.import", HelpTopic.IMPORT),

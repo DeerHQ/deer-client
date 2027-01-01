@@ -7,6 +7,8 @@ import deer.client.app.editor.Toast;
 import deer.client.app.ui.A11y;
 import deer.client.app.ui.DialogWork;
 import deer.client.app.ui.JavaFxTexts;
+import deer.client.core.Explanation;
+import deer.client.engine.EngineProblem;
 import deer.client.core.ConnectionProfile;
 import deer.client.db.DatabasePlugin;
 import deer.client.db.MetaKind;
@@ -73,6 +75,12 @@ public final class PasteTableDialog {
     /** Apre la finestra con ciò che c'era negli appunti. */
     public static void show(AppContext app, ConnectionProfile profile, String catalog, String schema,
             CopiedTable copied, Runnable created) {
+        show(app, profile, catalog, schema, copied, "appunti", false, created);
+    }
+
+    /** Come sopra, con il nome proposto per la tabella; serve anche a «Nuova tabella da un file». */
+    static void show(AppContext app, ConnectionProfile profile, String catalog, String schema, CopiedTable copied,
+            String proposed, boolean fromFile, Runnable created) {
         List<List<String>> rows = copied.allRows();
         if (deer.client.app.readonly.ReadOnlyNotice.blocked("transfer")) {
             return;
@@ -88,12 +96,14 @@ public final class PasteTableDialog {
         DatabasePlugin plugin = app.plugins().byId(profile.driverId()).orElseThrow();
         Dialog<ButtonType> dialog = new Dialog<>();
         dialog.initOwner(Fx.owner());
-        dialog.setTitle(I18n.t("paste.title"));
-        dialog.setHeaderText(I18n.t("paste.header", rows.size(), profile.name()));
+        String titleKey = fromFile ? "paste.fileTitle" : "paste.title";
+        String headingKey = fromFile ? "paste.fileHeader" : "paste.header";
+        dialog.setTitle(I18n.t(titleKey));
+        dialog.setHeaderText(I18n.t(headingKey, rows.size(), profile.name()));
         dialog.setResizable(true);
         ButtonType ok = new ButtonType(I18n.t("paste.run"), ButtonBar.ButtonData.OK_DONE);
         dialog.getDialogPane().getButtonTypes().addAll(ok, ButtonType.CANCEL);
-        TextField name = A11y.name(new TextField("appunti"), I18n.t("paste.name"));
+        TextField name = A11y.name(new TextField(proposed), I18n.t("paste.name"));
         CheckBox header = new CheckBox(I18n.t("paste.firstRowHeader"));
         // L'intestazione certa si usa; delle celle esatte senza intestazione la prima è un dato.
         header.setSelected(copied.hasHeader() || !copied.exact() && PastedTable.looksLikeHeader(rows));
@@ -104,8 +114,21 @@ public final class PasteTableDialog {
         sql.setPrefRowCount(10);
         Label status = new Label();
         status.setWrapText(true);
+        ColumnEditor editor = new ColumnEditor();
+        Runnable[] again = new Runnable[1];
+        editor.load(PastedTable.of(copied, header.isSelected()), () -> again[0].run());
+        header.selectedProperty().addListener((o, a, v) -> editor.load(PastedTable.of(copied, v),
+                () -> again[0].run()));
         Runnable refresh = () -> {
-            PastedTable t = PastedTable.of(copied, header.isSelected());
+            PastedTable t;
+            try {
+                t = editor.table();
+            } catch (IllegalArgumentException e) {
+                sql.setText("");
+                status.setText(I18n.t("paste.badName", e.getMessage()));
+                dialog.getDialogPane().lookupButton(ok).setDisable(true);
+                return;
+            }
             preview.getColumns().clear();
             for (int i = 0; i < t.columns().size(); i++) {
                 int index = i;
@@ -133,7 +156,9 @@ public final class PasteTableDialog {
         };
         name.textProperty().addListener((o, a, v) -> refresh.run());
         header.selectedProperty().addListener((o, a, v) -> refresh.run());
+        again[0] = refresh;
         VBox form = new VBox(8, new HBox(8, new Label(I18n.t("paste.name")), name, header), preview,
+                editor.pane(),
                 new Label(I18n.t("paste.sql")), sql, status);
         VBox box = new VBox(8, form);
         box.setPrefWidth(720);
@@ -143,7 +168,7 @@ public final class PasteTableDialog {
         dialog.getDialogPane().lookupButton(ok).addEventFilter(ActionEvent.ACTION, e -> {
             // La finestra si chiude solo a lavoro riuscito.
             e.consume();
-            PastedTable t = PastedTable.of(copied, header.isSelected());
+            PastedTable t = editor.table();
             MetaNode table = node(catalog, schema, name.getText().strip());
             String lossy = lossWarning(plugin, t, table);
             if (lossy.isEmpty() || Fx.confirm(I18n.t("paste.title"), lossy)) {
@@ -256,6 +281,10 @@ public final class PasteTableDialog {
                 // La tabella c'è anche se le righe non sono entrate: il navigator la mostra.
                 created.run();
                 message += "\n" + I18n.t("copyTable.created", table.qualifiedName(), profile.name());
+                // L'inserimento è una transazione sola: se non è finito, di righe non ne resta nessuna.
+                if (Explanation.find(e).map(Explanation::code).orElse(null) != EngineProblem.CANCELLED_ROWS_KEPT) {
+                    message += "\n" + I18n.t("paste.noRows");
+                }
             }
             work.failed(withTransaction(creation, message));
         });

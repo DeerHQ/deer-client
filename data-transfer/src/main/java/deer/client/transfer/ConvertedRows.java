@@ -32,6 +32,8 @@ public final class ConvertedRows implements Iterator<List<Object>> {
     private long convertedRows;
     private List<Object> nextRow;
     private boolean done;
+    private List<String> lastFields;
+    private java.util.function.Consumer<ImportComparison.Rejected> rejected = r -> { };
 
     ConvertedRows(RecordReader reader, List<Integer> sources, List<ImportType> types, List<String> names,
             ImportOptions options) {
@@ -40,6 +42,21 @@ public final class ConvertedRows implements Iterator<List<Object>> {
         this.types = List.copyOf(types);
         this.names = List.copyOf(names);
         this.options = options;
+    }
+
+    /** Chi riceve ogni riga scartata, con il primo motivo; da chiamare prima di leggere. */
+    public void onRejected(java.util.function.Consumer<ImportComparison.Rejected> listener) {
+        this.rejected = listener;
+    }
+
+    /** I campi, com'erano scritti, dell'ultima riga uscita da {@link #next()}. */
+    public List<String> fields() {
+        return lastFields;
+    }
+
+    /** La riga del file dell'ultima riga uscita da {@link #next()}. */
+    public long line() {
+        return reader.lineNumber();
     }
 
     @Override
@@ -54,6 +71,7 @@ public final class ConvertedRows implements Iterator<List<Object>> {
             if (fields == null) {
                 done = true;
             } else {
+                lastFields = fields;
                 nextRow = convert(fields);
             }
         }
@@ -74,6 +92,7 @@ public final class ConvertedRows implements Iterator<List<Object>> {
     private List<Object> convert(List<String> fields) {
         List<Object> row = new ArrayList<>(sources.size());
         boolean ok = true;
+        Explanation first = null;
         for (int i = 0; i < sources.size(); i++) {
             int s = sources.get(i);
             String text = s < fields.size() ? fields.get(s) : null;
@@ -92,6 +111,10 @@ public final class ConvertedRows implements Iterator<List<Object>> {
             } catch (IllegalArgumentException e) {
                 ok = false;
                 errorCount++;
+                if (first == null) {
+                    first = Explanation.of(TransferProblem.CELL, reader.lineNumber(), names.get(i),
+                            Explanation.of(type.mismatch()));
+                }
                 if (errors.size() < MAX_KEPT_ERRORS) {
                     String shown = text.length() > 100 ? text.substring(0, 100) + "…" : text;
                     errors.add(new ConversionError(reader.lineNumber(), names.get(i), shown,
@@ -101,6 +124,7 @@ public final class ConvertedRows implements Iterator<List<Object>> {
         }
         if (!ok) {
             rejectedRows++;
+            rejected.accept(new ImportComparison.Rejected(reader.lineNumber(), fields, first));
             return null;
         }
         return java.util.Collections.unmodifiableList(row);

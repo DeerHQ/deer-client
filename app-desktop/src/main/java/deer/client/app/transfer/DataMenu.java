@@ -113,7 +113,7 @@ public final class DataMenu {
             return List.of(copy);
         }
         return List.of(copy, item(I18n.t("anonymize.menu"), () -> deer.client.app.anonymize.AnonymizeDialog.show(
-                app, p, node)));
+                app, p, node)), item(I18n.t("merge.export"), () -> MergeExport.export(app, p, node)));
     }
 
     /**
@@ -127,7 +127,8 @@ public final class DataMenu {
         if (p.readOnly()) {
             return List.of();
         }
-        return List.of(item(I18n.t("paste.menu"), () -> PasteTableDialog.show(app, p, catalog, schema, created)));
+        return List.of(item(I18n.t("paste.menu"), () -> PasteTableDialog.show(app, p, catalog, schema, created)),
+                item(I18n.t("paste.fileMenu"), () -> FileTable.show(app, p, catalog, schema, created)));
     }
 
     /** La voce Parquet del menu «Esporta dati» del navigator. */

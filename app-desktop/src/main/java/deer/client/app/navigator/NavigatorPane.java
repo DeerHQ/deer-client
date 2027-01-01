@@ -1495,6 +1495,8 @@ public final class NavigatorPane extends BorderPane {
                     exportMenu(List.of(m)));
             if (n.kind() == MetaKind.TABLE && !p.readOnly()) {
                 menu.getItems().add(bookmark ? 3 : 1, item(I18n.t("nav.editTable"), () -> actions.editTable(p, n)));
+            }
+            if (n.kind() == MetaKind.TABLE) {
                 menu.getItems().add(item(I18n.t("nav.importCsv"),
                         () -> deer.client.app.transfer.ImportCsvDialog.show(app, p, n)));
             }
