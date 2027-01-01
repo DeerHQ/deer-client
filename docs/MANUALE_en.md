@@ -961,6 +961,20 @@ Server have no comments; MySQL and MariaDB have them on tables but not on
 columns without rewriting their definition, and there the proposal is not
 offered.
 
+<a id="generare-lo-script-di-uno-schema"></a>
+
+### Generating the script of a schema
+
+**Tools → Generate script…**, or the same entry on a schema or database in the navigator, writes the script of one schema or of all schemas: structure only, data only or both. The preview shows the text and a summary of what cannot be read, is only partly rebuilt or depends in a circle; the same list is in the comments at the top of the script. Nothing is executed.
+
+- You choose the object types, the permissions on tables and views, **CREATE** or **DROP and CREATE**.
+- The schema name (with a single schema) and the tablespace or filegroup can be kept, removed or replaced.
+- **Save…** writes a single file or, with one file per object, a folder with files numbered in dependency order and the main script `00_main.sql`, which contains them all. Data is read when saving.
+- With structure only the script can also be opened in the editor. Generating the same schema twice gives identical files.
+- Users, roles, jobs, links to other databases and permissions on routines are not included.
+
+On a navigator object, **Creation script** writes **CREATE** or **DROP and CREATE** in the editor or straight to a file. The database documentation also lists packages, triggers, sequences and synonyms.
+
 <a id="4-editor-sql"></a>
 
 ## 4. SQL editor

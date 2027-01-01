@@ -1043,6 +1043,20 @@ SQLite et SQL Server n'ont pas de commentaires ; MySQL et
 MariaDB en ont sur les tables, mais pas sur les colonnes sans en réécrire la
 définition, et là, la proposition n'existe pas.
 
+<a id="generare-lo-script-di-uno-schema"></a>
+
+### Générer le script d'un schéma
+
+**Outils → Générer le script…**, ou la même entrée sur un schéma ou une base du navigateur, écrit le script d'un schéma ou de tous les schémas : structure seule, données seules ou les deux. L'aperçu montre le texte et un récapitulatif de ce qui est illisible, reconstruit en partie ou en dépendance circulaire ; la même liste figure dans les commentaires en tête du script. Rien n'est exécuté.
+
+- On choisit les types d'objet, les droits sur les tables et les vues, **CREATE** ou **DROP et CREATE**.
+- Le nom du schéma (avec un seul schéma) et le tablespace ou groupe de fichiers sont conservés, retirés ou remplacés.
+- **Enregistrer…** écrit un seul fichier ou, avec un fichier par objet, un dossier de fichiers numérotés dans l'ordre des dépendances et le script principal `00_main.sql`, qui les contient tous. Les données sont lues à l'enregistrement.
+- Avec la structure seule, le script s'ouvre aussi dans l'éditeur. Deux générations du même schéma donnent des fichiers identiques.
+- Les utilisateurs, rôles, tâches, liens vers d'autres bases et droits sur les routines ne sont pas inclus.
+
+Sur un objet du navigateur, **Script de création** écrit **CREATE** ou **DROP et CREATE** dans l'éditeur ou directement dans un fichier. La documentation de la base liste aussi les packages, déclencheurs, séquences et synonymes.
+
 <a id="4-editor-sql"></a>
 
 ## 4. Éditeur SQL

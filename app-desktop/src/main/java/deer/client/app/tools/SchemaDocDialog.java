@@ -231,7 +231,8 @@ public final class SchemaDocDialog {
             boolean withSources) {
         CompletableFuture<List<TableInfo>> relations = md.schemaModelWithViews(ref.catalog(), ref.schema(),
                 names -> { });
-        CompletableFuture<List<MetaNode>> routines = md.search("*", Set.of(MetaKind.PROCEDURE, MetaKind.FUNCTION), 0)
+        CompletableFuture<List<MetaNode>> routines = md.search("*", Set.of(MetaKind.PROCEDURE, MetaKind.FUNCTION,
+                MetaKind.PACKAGE, MetaKind.TRIGGER, MetaKind.SEQUENCE, MetaKind.SYNONYM), 0)
                 .thenApply(nodes -> nodes.stream().filter(n -> Objects.equals(n.schema(), ref.schema())
                         && (ref.catalog() == null || Objects.equals(n.catalog(), ref.catalog()))).toList());
         return relations.thenCombine(routines, Pair::new).thenCompose(p -> {
@@ -261,7 +262,12 @@ public final class SchemaDocDialog {
     }
 
     private static CompletableFuture<String> source(MetadataService md, MetaNode node, boolean withSources) {
-        return withSources ? md.source(node).exceptionally(e -> "") : CompletableFuture.completedFuture("");
+        if (!withSources) {
+            return CompletableFuture.completedFuture("");
+        }
+        // Sequenze e sinonimi non hanno un sorgente: vale il DDL.
+        boolean definition = node.kind() == MetaKind.SEQUENCE || node.kind() == MetaKind.SYNONYM;
+        return (definition ? md.ddl(node) : md.source(node)).exceptionally(e -> "");
     }
 
     private record Pair(List<TableInfo> relations, List<MetaNode> routines) {}

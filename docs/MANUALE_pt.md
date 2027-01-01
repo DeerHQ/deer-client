@@ -974,6 +974,20 @@ mostrada antes e só é executada com «Executar». SQLite e SQL
 Server não têm comentários; MySQL e MariaDB os têm nas tabelas, mas não nas
 colunas sem reescrever a definição delas, e ali a proposta não aparece.
 
+<a id="generare-lo-script-di-uno-schema"></a>
+
+### Gerar o script de um esquema
+
+**Ferramentas → Gerar script…**, ou a mesma opção em um esquema ou banco do navegador, grava o script de um esquema ou de todos os esquemas: somente estrutura, somente dados ou ambos. A pré-visualização mostra o texto e um resumo do que não pode ser lido, foi reconstruído em parte ou depende em círculo; a mesma lista está nos comentários no início do script. Nada é executado.
+
+- Escolhem-se os tipos de objeto, as permissões em tabelas e visões, **CREATE** ou **DROP e CREATE**.
+- O nome do esquema (com um único esquema) e o tablespace ou grupo de arquivos são mantidos, removidos ou substituídos.
+- **Salvar…** grava um único arquivo ou, com um arquivo por objeto, uma pasta com os arquivos numerados em ordem de dependência e o script principal `00_main.sql`, que contém todos. Os dados são lidos ao salvar.
+- Com somente a estrutura o script também abre no editor. Duas gerações do mesmo esquema dão arquivos idênticos.
+- Usuários, papéis, jobs, ligações a outros bancos e permissões em rotinas não são incluídos.
+
+Em um objeto do navegador, **Script de criação** grava **CREATE** ou **DROP e CREATE** no editor ou diretamente em um arquivo. A documentação do banco lista também pacotes, gatilhos, sequências e sinônimos.
+
 <a id="4-editor-sql"></a>
 
 ## 4. Editor SQL
