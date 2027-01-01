@@ -1085,6 +1085,17 @@ Su Oracle e SQL Server il piano misurato mostra per ogni operazione righe vere, 
 
 Nel menu delle funzioni di esecuzione, «Salva il piano…» conserva il piano con connessione e versione del server, togliendo se vuoi i valori scritti nella query; con SQL Server si può salvare anche il file XML del motore. «Apri un piano…» lo riapre senza connessione: con un piano fissato si apre il confronto, con le differenze di righe, tempi e proprietà.
 
+La scheda «Diagramma» mostra le stesse operazioni come riquadri collegati, con
+le linee più spesse dove passano più righe. Le frecce della tastiera portano al
+padre, alla figlia e alle sorelle; ci sono zoom, ricerca, «Più costosa» ed
+esportazione in PNG. Avvisi e costo si leggono come testo e bordo. Se selezioni
+più istruzioni, il piano stimato ha un diagramma per ciascuna, con il suo peso.
+
+Su SQL Server «Piano dal vivo», nel menu dell'editor e nel monitor delle
+sessioni, legge da una connessione separata le righe di ogni operazione mentre
+la query gira. Serve il permesso VIEW SERVER STATE. Chiudere la finestra ferma
+le letture, non la query.
+
 ### Consigli per una query
 
 Il consigliere legge il piano e dice in parole semplici perché una query è

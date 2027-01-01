@@ -1863,6 +1863,31 @@ public final class DatabaseSession implements AutoCloseable {
         database = now == null || now.isBlank() ? null : now;
     }
 
+    /** @return l'identificatore sul server di questa sessione, se si conosce */
+    public java.util.Optional<String> serverSessionId() {
+        return java.util.Optional.of(serverSessionId).filter(id -> !id.isEmpty());
+    }
+
+    /**
+     * Legge il piano della query in esecuzione in una sessione, sulla connessione
+     * laterale: la query osservata non si ferma, nemmeno se è quella di questa sessione.
+     *
+     * @param sessionId la sessione del server da osservare
+     * @return le operazioni, vuote se non esegue nulla che si misuri
+     */
+    public CompletableFuture<List<deer.client.db.LivePlanSource.Step>> liveSteps(String sessionId) {
+        CompletableFuture<List<deer.client.db.LivePlanSource.Step>> result = new CompletableFuture<>();
+        Thread.ofVirtual().start(() -> {
+            try {
+                deer.client.db.LivePlanSource source = plugin.livePlan().orElseThrow();
+                result.complete(withSideConnection(c -> source.read(c, sessionId)));
+            } catch (SQLException | DatabaseException | RuntimeException e) {
+                result.completeExceptionally(e);
+            }
+        });
+        return result;
+    }
+
     /** Vero se il database su cui si lavora dopo l'apertura può non essere quello del profilo. */
     private boolean opensElsewhere() {
         return profile.database().isBlank() || !profile.options().defaultCatalog().isBlank()

@@ -1266,6 +1266,18 @@ Sur Oracle et SQL Server, le plan mesuré affiche pour chaque opération les lig
 
 Dans le menu des fonctions d'exécution, « Enregistrer le plan… » conserve le plan avec la connexion et la version du serveur, en retirant si vous le souhaitez les valeurs écrites dans la requête ; avec SQL Server on peut aussi enregistrer le fichier XML du moteur. « Ouvrir un plan… » le rouvre sans connexion : avec un plan épinglé la comparaison s'ouvre, avec les différences de lignes, de temps et de propriétés.
 
+L'onglet «Diagramme» montre les mêmes opérations comme des cadres reliés, avec
+des traits plus épais là où passent plus de lignes. Les flèches du clavier vont
+au parent, à l'enfant et aux frères; il y a le zoom, la recherche, «La plus
+coûteuse» et l'export PNG. Les avertissements et le coût se lisent en texte et
+en bordure. Si vous sélectionnez plusieurs instructions, le plan estimé a un
+diagramme pour chacune, avec son poids.
+
+Sur SQL Server «Plan en direct», dans le menu de l'éditeur et dans le moniteur
+des sessions, lit depuis une connexion séparée les lignes de chaque opération
+pendant que la requête tourne. Il faut l'autorisation VIEW SERVER STATE. Fermer
+la fenêtre arrête les lectures, pas la requête.
+
 <a id="consigli-per-una-query"></a>
 
 ### Conseils pour une requête

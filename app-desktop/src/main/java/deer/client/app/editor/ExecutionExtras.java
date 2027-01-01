@@ -99,7 +99,7 @@ public final class ExecutionExtras {
         void needResults();
 
         /** Mostra nella scheda «Piano» un piano riaperto da file. */
-        void showPlan(List<PlanTree.Node> nodes, String text);
+        void showPlan(List<PlanTree.Node> nodes, String sql, String text);
 
         /** Il testo intero dell'editor. */
         String script();
@@ -845,7 +845,8 @@ public final class ExecutionExtras {
             String about = String.join(" · ", java.util.stream.Stream
                     .of(saved.name(), saved.date(), saved.connection(), saved.serverVersion())
                     .filter(s -> !s.isEmpty()).toList());
-            host.showPlan(nodes, saved.engineXml().isEmpty() ? about + "\n\n" + saved.sql() : saved.engineXml());
+            host.showPlan(nodes, saved.sql(),
+                    saved.engineXml().isEmpty() ? about + "\n\n" + saved.sql() : saved.engineXml());
             host.log("✓ " + I18n.t("exec.plan.open") + ": " + about);
             planShown(saved.sql().isEmpty() ? saved.name() : saved.sql(), nodes, saved.engineXml());
         }, e -> Fx.error(I18n.t("exec.plan.open"), e));

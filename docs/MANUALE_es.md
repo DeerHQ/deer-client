@@ -1223,6 +1223,18 @@ En Oracle y SQL Server el plan medido muestra para cada operación filas reales,
 
 En el menú de las funciones de ejecución, «Guardar el plan…» conserva el plan con la conexión y la versión del servidor, quitando si quieres los valores escritos en la consulta; con SQL Server también se puede guardar el archivo XML del motor. «Abrir un plan…» lo reabre sin conexión: con un plan fijado se abre la comparación, con las diferencias de filas, tiempos y propiedades.
 
+La pestaña «Diagrama» muestra las mismas operaciones como recuadros unidos, con
+líneas más gruesas donde pasan más filas. Las flechas del teclado llevan al
+padre, a la hija y a las hermanas; hay zoom, búsqueda, «Más costosa» y
+exportación a PNG. Los avisos y el coste se leen como texto y borde. Si
+seleccionas varias instrucciones, el plan estimado tiene un diagrama para cada
+una, con su peso.
+
+En SQL Server «Plan en vivo», en el menú del editor y en el monitor de sesiones,
+lee desde una conexión aparte las filas de cada operación mientras la consulta
+se ejecuta. Requiere el permiso VIEW SERVER STATE. Cerrar la ventana detiene las
+lecturas, no la consulta.
+
 <a id="consigli-per-una-query"></a>
 
 ### Consejos para una consulta

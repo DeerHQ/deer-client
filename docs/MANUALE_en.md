@@ -1173,6 +1173,17 @@ On Oracle and SQL Server the measured plan shows for each operation actual rows,
 
 In the execution functions menu, “Save plan…” keeps the plan with connection and server version, removing if you wish the values written in the query; with SQL Server you can also save the engine XML file. “Open plan…” reopens it without a connection: with a pinned plan the comparison opens, with the differences in rows, times and properties.
 
+The "Diagram" tab shows the same operations as connected boxes, with thicker
+lines where more rows flow. The arrow keys move to the parent, the child and the
+siblings; there are zoom, search, "Most expensive" and PNG export. Warnings and
+cost are shown as text and border. If you select several statements, the
+estimated plan has one diagram for each, with its weight.
+
+On SQL Server "Live plan", in the editor menu and in the session monitor, reads
+the rows of every operation from a separate connection while the query runs. It
+needs the VIEW SERVER STATE permission. Closing the window stops the reads, not
+the query.
+
 <a id="consigli-per-una-query"></a>
 
 ### Advice for a query

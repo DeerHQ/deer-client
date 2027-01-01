@@ -1190,6 +1190,17 @@ No Oracle e no SQL Server o plano medido mostra para cada operação linhas reai
 
 No menu das funções de execução, «Salvar o plano…» guarda o plano com a conexão e a versão do servidor, retirando se quiser os valores escritos na consulta; no SQL Server também se pode salvar o arquivo XML do motor. «Abrir um plano…» reabre-o sem conexão: com um plano fixado abre-se a comparação, com as diferenças de linhas, tempos e propriedades.
 
+A aba «Diagrama» mostra as mesmas operações como caixas ligadas, com linhas
+mais grossas onde passam mais linhas. As setas do teclado levam ao pai, à filha
+e às irmãs; há zoom, pesquisa, «Mais custosa» e exportação para PNG. Avisos e
+custo aparecem como texto e borda. Se você selecionar várias instruções, o plano
+estimado tem um diagrama para cada uma, com o seu peso.
+
+No SQL Server «Plano ao vivo», no menu do editor e no monitor de sessões, lê por
+uma conexão separada as linhas de cada operação enquanto a consulta roda. Exige
+a permissão VIEW SERVER STATE. Fechar a janela interrompe as leituras, não a
+consulta.
+
 <a id="consigli-per-una-query"></a>
 
 ### Conselhos para uma consulta

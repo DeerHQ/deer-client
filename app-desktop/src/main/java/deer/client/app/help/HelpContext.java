@@ -126,6 +126,8 @@ public final class HelpContext {
             entry("exec.plan.compareTitle", HelpTopic.PLAN),
             entry("exec.plan.open", HelpTopic.PLAN),
             entry("exec.plan.save", HelpTopic.PLAN),
+            entry("plan.live.title", HelpTopic.PLAN),
+            entry("plan.diagram.export", HelpTopic.PLAN),
             entry("ai.variants.title", HelpTopic.ADVISOR),
             entry("ai.trial.title", HelpTopic.ADVISOR),
             entry("sqleditor.goToLine", HelpTopic.FIND_REPLACE),

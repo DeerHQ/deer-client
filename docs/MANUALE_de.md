@@ -1274,6 +1274,17 @@ Bei Oracle und SQL Server zeigt der gemessene Plan für jede Operation echte Zei
 
 Im Menü der Ausführungsfunktionen bewahrt „Plan speichern…“ den Plan mit Verbindung und Serverversion auf und entfernt auf Wunsch die in der Abfrage geschriebenen Werte; bei SQL Server lässt sich auch die XML-Datei der Engine speichern. „Plan öffnen…“ öffnet ihn ohne Verbindung: mit einem fixierten Plan öffnet sich der Vergleich mit den Unterschieden bei Zeilen, Zeiten und Eigenschaften.
 
+Der Reiter «Diagramm» zeigt dieselben Operationen als verbundene Kästen, mit
+dickeren Linien, wo mehr Zeilen fließen. Die Pfeiltasten führen zum Eltern-,
+Kind- und Geschwisterknoten; es gibt Zoom, Suche, «Teuerste» und PNG-Export.
+Warnungen und Kosten stehen als Text und Rahmen da. Sind mehrere Anweisungen
+markiert, hat der geschätzte Plan je ein Diagramm mit seinem Gewicht.
+
+Bei SQL Server liest «Live-Plan», im Menü des Editors und im Sitzungsmonitor,
+über eine eigene Verbindung die Zeilen jeder Operation, während die Abfrage
+läuft. Nötig ist die Berechtigung VIEW SERVER STATE. Das Schließen des Fensters
+beendet das Lesen, nicht die Abfrage.
+
 <a id="consigli-per-una-query"></a>
 
 ### Ratschläge für eine Abfrage

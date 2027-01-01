@@ -609,6 +609,11 @@ public interface DatabasePlugin extends ConnectionTraits {
         return Optional.empty();
     }
 
+    /** @return come si legge il piano di una query in esecuzione; vuoto se il motore non lo pubblica */
+    default java.util.Optional<LivePlanSource> livePlan() {
+        return java.util.Optional.empty();
+    }
+
     /**
      * Le informazioni strutturate di una tabella: colonne, chiavi, indici,
      * commento. L'implementazione predefinita usa {@link DatabaseMetaData}.
