@@ -585,6 +585,8 @@ Su Oracle il navigator segna gli oggetti «non valido». «Oggetti non validi…
 Su Oracle lo spazio delle tabelle di un altro schema richiede la lettura di
 `DBA_SEGMENTS`.
 
+Su PostgreSQL con l'estensione pldebugger, «Debug» nella pagina «Sorgente» esegue una funzione o una procedura PL/pgSQL passo passo. F9 o un clic sul margine mette un punto di interruzione, F5 avvia e continua, F10 scavalca, F11 entra, Maiusc+F11 esce, Maiusc+F5 ferma. Alla fine la transazione si annulla, salvo scelta diversa. Se manca un componente o un permesso, compare il comando da passare a chi amministra il server. In PROD il debug è spento, salvo permesso nella policy. I punti condizionati non ci sono.
+
 Limite: non tutti i database descrivono trigger, dipendenze o permessi. In
 quel caso la pagina lo dice.
 Con MariaDB le dipendenze si ricavano dal testo delle viste: senza il permesso

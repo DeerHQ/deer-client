@@ -569,4 +569,10 @@ public final class CockroachPlugin extends PostgresPlugin {
     public String catalogStamp(java.sql.Connection connection, String catalog, String schema) {
         return "";
     }
+
+    /** CockroachDB non ha pldebugger. */
+    @Override
+    public java.util.Optional<deer.client.db.debug.RoutineDebugger> debugger() {
+        return java.util.Optional.empty();
+    }
 }

@@ -4,6 +4,15 @@ import deer.client.core.Explanation;
 
 /** I testi che il driver PostgreSQL dà all'interfaccia. */
 enum PgText implements Explanation.Code {
+    DEBUG_EXTENSION("L'estensione pldbgapi non è creata in questo database."),
+    DEBUG_PACKAGE("Sul server non c'è il componente pldebugger (pacchetto postgresql-NN-pldebugger)."),
+    DEBUG_PRELOAD("Il server non carica plugin_debugger: va aggiunto a shared_preload_libraries e il server riavviato."),
+    DEBUG_LANGUAGE("Si fa il debug solo delle routine PL/pgSQL."),
+    DEBUG_PERMISSION("Serve essere superutente o proprietario della routine."),
+    DEBUG_KEEP_SEQUENCES("I valori presi dalle sequenze restano consumati."),
+    DEBUG_KEEP_EXTERNAL("Chiamate fuori dal database (dblink, tabelle esterne, programmi, rete) restano fatte."),
+    DEBUG_KEEP_FILES("I file scritti sul server (COPY TO, lo_export) restano scritti."),
+    DEBUG_KEEP_LOG("I messaggi già scritti nel log del server restano."),
     ROLE_NOTE("La password diventa un verificatore SCRAM-SHA-256 calcolato sul client: il server non la "
             + "riceve in chiaro."),
     SUPERUSER("Superutente"),

@@ -40,3 +40,4 @@ I numeri non sono consecutivi: quelli mancanti non sono in uso.
 | [0035](0035-effetto-di-un-indice-senza-ddl.md) | L'effetto di un indice si stima senza eseguire DDL | Accettata |
 | [0036](0036-copie-di-ripristino.md) | Copie locali per rimettere com'era | Accettata |
 | [0036](0036-indice-locale-del-catalogo.md) | Copia locale del catalogo | Accettata |
+| [0036](0036-debug-delle-routine.md) | Debug delle routine | Accettata |

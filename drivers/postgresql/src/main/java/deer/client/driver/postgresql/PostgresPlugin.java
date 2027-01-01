@@ -360,6 +360,11 @@ public class PostgresPlugin implements DatabasePlugin {
         return "TRUNCATE TABLE " + String.join(", ", tables.stream().map(this::qualified).toList()) + ";";
     }
 
+    @Override
+    public Optional<deer.client.db.debug.RoutineDebugger> debugger() {
+        return Optional.of(new PostgresDebugger());
+    }
+
     /** Ruoli, privilegi, manutenzione, partizioni, estensioni, replica logica e statistiche. */
     @Override
     public deer.client.db.admin.AdminDialect admin() {

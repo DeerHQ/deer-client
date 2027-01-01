@@ -64,6 +64,7 @@ public final class HelpContext {
             entry("quality.title", HelpTopic.QUALITY),
             entry("advisor.title", HelpTopic.ADVISOR),
             entry("queryhistory.title", HelpTopic.QUERY_HISTORY),
+            entry("debug.title", HelpTopic.OBJECT_PAGES),
             entry("admin.analysis.title", HelpTopic.ADVISOR),
             entry("admin.effect.title", HelpTopic.ADVISOR),
             entry("quality.set.new", HelpTopic.QUALITY),
