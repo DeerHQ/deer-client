@@ -1,5 +1,6 @@
 package deer.client.driver.oracle;
 
+import deer.client.db.ScriptDialect;
 import deer.client.db.ControlCharacters;
 import deer.client.db.DbText;
 import deer.client.db.SqlFunctionText;
@@ -152,6 +153,47 @@ public final class OraclePlugin implements DatabasePlugin {
     @Override
     public SqlFlavor flavor() {
         return SqlFlavor.ORACLE;
+    }
+
+    @Override
+    public ScriptDialect scriptDialect() {
+        return new ScriptDialect(ScriptDialect.Style.SQLPLUS, Set.of("@", "@@", "START", "DEFINE", "UNDEFINE",
+                "ACCEPT", "PROMPT", "SET", "SPOOL", "EXECUTE", "DESCRIBE", "SHOW", "WHENEVER", "REMARK", "CONNECT",
+                "EXIT", "QUIT"));
+    }
+
+    @Override
+    public Optional<String> describeQuery(String name) {
+        String[] parts = ownerAndName(name);
+        return Optional.of("SELECT column_name AS \"Name\", nullable AS \"Null\", data_type || CASE "
+                + "WHEN data_type LIKE '%CHAR%' THEN '(' || char_length || ')' "
+                + "WHEN data_type = 'NUMBER' AND data_precision IS NOT NULL THEN '(' || data_precision || ',' "
+                + "|| data_scale || ')' END AS \"Type\" FROM all_tab_columns WHERE owner = " + parts[0]
+                + " AND table_name = " + parts[1] + " ORDER BY column_id");
+    }
+
+    @Override
+    public Optional<String> compileErrorsQuery(String type, String name) {
+        String[] parts = ownerAndName(name);
+        return Optional.of("SELECT line AS \"Line\", position AS \"Col\", text AS \"Error\" FROM all_errors "
+                + "WHERE owner = " + parts[0] + " AND name = " + parts[1] + " AND type = " + stringLiteral(type)
+                + " ORDER BY sequence");
+    }
+
+    /** Proprietario e nome come espressioni SQL: senza virgolette il nome è maiuscolo. */
+    private String[] ownerAndName(String written) {
+        int dot = written.indexOf('.');
+        String owner = dot < 0 ? null : written.substring(0, dot);
+        String name = dot < 0 ? written : written.substring(dot + 1);
+        return new String[] {
+            owner == null ? "SYS_CONTEXT('USERENV', 'CURRENT_SCHEMA')" : stringLiteral(folded(owner)),
+            stringLiteral(folded(name))};
+    }
+
+    private static String folded(String identifier) {
+        return identifier.length() > 1 && identifier.startsWith("\"") && identifier.endsWith("\"")
+                ? identifier.substring(1, identifier.length() - 1)
+                : identifier.toUpperCase(Locale.ROOT);
     }
 
     @Override

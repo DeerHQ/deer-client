@@ -1,5 +1,19 @@
 package deer.client.app.cli;
 
+import java.util.Map;
+import java.util.Locale;
+import java.util.LinkedHashMap;
+import java.util.ArrayList;
+import deer.client.engine.script.ScriptProgram;
+import deer.client.engine.script.ScriptInterpreter;
+import deer.client.engine.ExecutionOptions;
+import deer.client.engine.EngineProblem;
+import deer.client.engine.DatabaseSession;
+import deer.client.db.ScriptDialect;
+import deer.client.db.DatabasePlugin;
+import deer.client.core.Explanation;
+import deer.client.app.automation.WriteGuard;
+import deer.client.app.ExplanationTexts;
 import deer.client.app.shell.ScriptFiles;
 import deer.client.analysis.composite.CompositeRunner;
 import deer.client.analysis.composite.CompositeTask;
@@ -155,6 +169,12 @@ public final class Cli {
         err.println("deer-client: script " + r.script() + " su «" + profile.name() + "» ("
                 + profile.environment() + ")");
         try {
+            var plugin = ctx.plugin(profile);
+            var style = plugin.scriptDialect().style();
+            if (r.sqlcmd() || !r.defines().isEmpty() || style == ScriptDialect.Style.SQLPLUS
+                    && ScriptProgram.hasClientCommands(script)) {
+                return interpret(ctx, r, profile, plugin, script);
+            }
             TaskEngine.ScriptResult result = engine(ctx, r.yesIKnow()).runScript(profile, script,
                     r.export().orElse(null), line -> err.println("  " + line));
             if (result.failed() > 0) {
@@ -176,6 +196,98 @@ public final class Cli {
             err.println("deer-client: errore: " + message(e));
             return FAILED;
         }
+    }
+
+    /** Uno script con i comandi del client: lo stesso interprete della finestra. */
+    private int interpret(CliContext ctx, CliArgs.RunScript r, ConnectionProfile profile, DatabasePlugin plugin,
+            String script) throws Exception {
+        if (r.export().isPresent()) {
+            err.println("deer-client: --export non va con i comandi di script: usa SPOOL o :out");
+            return USAGE;
+        }
+        ScriptProgram program = ScriptProgram.parse(script, new ScriptProgram.Options(plugin.scriptDialect(),
+                plugin.flavor(), r.sqlcmd(), r.script(), ScriptFiles::read));
+        for (ScriptProgram.Issue i : program.issues()) {
+            err.println("  " + i.file() + ":" + i.line() + " " + ExplanationTexts.text(i.what()));
+        }
+        Map<String, String> values = new LinkedHashMap<>();
+        r.defines().forEach((k, v) -> values.put(k.toUpperCase(Locale.ROOT), v));
+        List<String> missing = program.variables().keySet().stream().filter(k -> !values.containsKey(k)).toList();
+        if (!missing.isEmpty()) {
+            err.println("deer-client: variabili senza valore, passale con --define: " + String.join(", ", missing));
+            return USAGE;
+        }
+        Map<String, ConnectionProfile> targets = new LinkedHashMap<>();
+        for (String name : program.connections()) {
+            List<ConnectionProfile> found = ctx.connections(name);
+            if (found.size() != 1) {
+                err.println("deer-client: " + ExplanationTexts.text(
+                        Explanation.of(EngineProblem.SCRIPT_UNKNOWN_CONNECTION, name)));
+                return MISSING;
+            }
+            targets.put(name, found.getFirst());
+        }
+        if (program.blocked()) {
+            return FAILED;
+        }
+        // Prima di qualunque scrittura, su ogni connessione in cui lo script passa.
+        List<ConnectionProfile> all = new ArrayList<>(targets.values());
+        all.add(profile);
+        for (ConnectionProfile p : all) {
+            var refusal = WriteGuard.refusal(p, program.statements(), plugin.flavor(), r.yesIKnow());
+            if (refusal.isPresent()) {
+                err.println("deer-client: rifiutato: " + refusal.get());
+                return REFUSED;
+            }
+        }
+        var exec = new ExecutionOptions(ctx.settings().fetchSize(), ctx.settings().pageSize(), r.yesIKnow());
+        var runner = new ScriptInterpreter(program, ctx.open(profile), values, true, exec,
+                new ScriptInterpreter.Host() {
+                    @Override
+                    public DatabaseSession connect(String name) throws Exception {
+                        return ctx.open(targets.get(name));
+                    }
+
+                    @Override
+                    public void check(DatabaseSession session, String sql) throws Exception {
+                        var refusal = WriteGuard.refusal(session.profile(), List.of(sql), plugin.flavor(),
+                                r.yesIKnow());
+                        if (refusal.isPresent()) {
+                            throw new TaskEngine.RefusedException(refusal.get());
+                        }
+                    }
+
+                    @Override
+                    public void step(deer.client.engine.ScriptRunner.Step step) {
+                        err.println("  [" + step.index() + "/" + step.total() + "] " + (step.ok() ? "OK"
+                                : step.reason() == null ? step.error() : ExplanationTexts.text(step.reason())));
+                    }
+
+                    @Override
+                    public void message(String text) {
+                        out.println(text);
+                    }
+
+                    @Override
+                    public void message(Explanation reason) {
+                        out.println(ExplanationTexts.text(reason));
+                    }
+                });
+        var outcome = runner.run();
+        DatabaseSession last = outcome.session();
+        if (!last.isAutoCommit() && last.hasOpenTransaction()) {
+            if (outcome.failed() == 0) {
+                last.commit().join();
+            } else {
+                last.rollback().join();
+            }
+        }
+        if (outcome.failed() > 0) {
+            err.println("deer-client: script finito con errori");
+            return FAILED;
+        }
+        err.println("deer-client: fatto");
+        return OK;
     }
 
     private static String fate(ScriptChanges.State changes) {

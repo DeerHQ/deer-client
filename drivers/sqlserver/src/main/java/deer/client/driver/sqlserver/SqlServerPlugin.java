@@ -1,5 +1,6 @@
 package deer.client.driver.sqlserver;
 
+import deer.client.db.ScriptDialect;
 import deer.client.db.ControlCharacters;
 import deer.client.db.DbText;
 import deer.client.db.SqlFunctionText;
@@ -120,6 +121,12 @@ public final class SqlServerPlugin implements DatabasePlugin {
     @Override
     public SqlFlavor flavor() {
         return SqlFlavor.SQLSERVER;
+    }
+
+    @Override
+    public ScriptDialect scriptDialect() {
+        return new ScriptDialect(ScriptDialect.Style.SQLCMD,
+                Set.of(":SETVAR", ":R", ":CONNECT", ":ON", ":OUT", ":EXIT", ":QUIT"));
     }
 
     @Override

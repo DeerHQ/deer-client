@@ -23,6 +23,8 @@ import java.util.regex.Pattern;
  */
 public final class SqlScriptSplitter {
     private static final String DELIMITER = "DELIMITER";
+    /** Istruzioni al massimo dopo le ripetizioni di {@code GO}. */
+    private static final int MAX_REPEAT = 100_000;
     private static final Pattern DELIMITER_LINE = Pattern.compile(
             "(?i)\\h*" + DELIMITER + "\\h+('[^'\\r\\n]+'|\"[^\"\\r\\n]+\"|`[^`\\r\\n]+`|[^\\s'\"`]+)");
 
@@ -64,12 +66,67 @@ public final class SqlScriptSplitter {
             }
         };
         scan(script, 0, sink);
-        if (selection && statements.size() <= 1 && !sink.containsDelimiter && !script.isBlank()) {
+        if (selection && statements.size() <= 1 && !sink.containsDelimiter && !script.isBlank()
+                && batchEnds(script).isEmpty()) {
             String body = script.strip();
             int start = script.length() - script.stripLeading().length();
             return List.of(new SqlStatement(body, start, start + body.length()));
         }
         return statements;
+    }
+
+    /** Un {@code GO}: dov'è e quante volte fa eseguire il lotto che chiude. */
+    private record BatchEnd(int start, int times) {}
+
+    private List<BatchEnd> batchEnds(String script) {
+        List<BatchEnd> ends = new ArrayList<>();
+        if (!flavor.batches()) {
+            return ends;
+        }
+        SqlLexer.Cursor t = lexer.cursor(script, 0);
+        while (t.next()) {
+            if (t.type() != TokenType.SLASH_TERMINATOR || !script.regionMatches(true, t.start(), "GO", 0, 2)) {
+                continue;
+            }
+            String count = script.substring(t.start() + 2, t.end()).strip();
+            int times = 1;
+            if (!count.isEmpty()) {
+                times = count.length() > 6 ? MAX_REPEAT : Math.min(MAX_REPEAT, Integer.parseInt(count));
+            }
+            ends.add(new BatchEnd(t.start(), times));
+        }
+        return ends;
+    }
+
+    /**
+     * Ripete i lotti chiusi da un {@code GO} con un numero: le istruzioni di ogni lotto compaiono tante
+     * volte quante ne chiede, nessuna per {@code GO 0}.
+     *
+     * @param script il testo da cui vengono le posizioni delle istruzioni
+     * @param statements le istruzioni da eseguire, in ordine
+     * @return l'elenco da eseguire
+     */
+    public List<SqlStatement> repeated(String script, List<SqlStatement> statements) {
+        List<BatchEnd> ends = batchEnds(script);
+        if (ends.stream().allMatch(e -> e.times() == 1)) {
+            return statements;
+        }
+        List<SqlStatement> out = new ArrayList<>();
+        int i = 0;
+        for (BatchEnd end : ends) {
+            int from = i;
+            while (i < statements.size() && statements.get(i).start() < end.start()) {
+                i++;
+            }
+            for (int n = 0; n < end.times() && from < i; n++) {
+                out.addAll(statements.subList(from, i));
+                if (out.size() > MAX_REPEAT) {
+                    throw new IllegalArgumentException("GO " + end.times());
+                }
+            }
+        }
+        out.addAll(statements.subList(i, statements.size()));
+        return out;
     }
 
     /** Chi riceve le istruzioni mentre {@link #scan} le trova. */

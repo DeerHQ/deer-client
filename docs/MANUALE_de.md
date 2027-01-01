@@ -1143,6 +1143,18 @@ aus, und `@export ordini.csv` schreibt das Ergebnis der nächsten Anweisung in
 die Datei. Ein relativer Pfad beginnt im Ordner der Datei, die den Befehl
 enthält, auch wenn diese Datei von einer anderen eingebunden wird.
 
+<a id="script-di-sqlplus-e-di-sqlcmd"></a>
+
+### Skripte von SQL*Plus und sqlcmd
+
+Für Oracle oder SQL Server geschriebene Skripte laufen ohne Nachbearbeitung, mit «Als Skript ausführen…» im Kontextmenü des Editors oder aus dem Fenster zum Ausführen eines Skripts. Unter Oracle öffnet auch «Skript ausführen» dieses Fenster, wenn der Text Befehle oder Variablen von SQL*Plus enthält.
+
+- Oracle: `@`, `@@`, `START`, `DEFINE`, `UNDEFINE`, `&name`, `&&name`, `ACCEPT`, `PROMPT`, `SET` (DEFINE, SERVEROUTPUT, ECHO, FEEDBACK), `SPOOL`, `EXEC`, `DESC`, `SHOW ERRORS`, `WHENEVER SQLERROR`, `REM`, `CONNECT`, `EXIT`.
+- SQL Server, mit eingeschaltetem «sqlcmd-Modus»: `:setvar`, `$(name)`, `:r`, `:connect`, `:on error`, `:out`, `:exit`. `GO 5` wiederholt den Stapel fünfmal, auch ohne den Modus.
+- Vor dem Start sieht man mit Zeilennummer fehlende Dateien, nicht unterstützte Befehle, Dateien, die überschrieben werden, und auszufüllende Variablen. `CONNECT` verwendet nur den Namen einer gespeicherten Verbindung: ein Kennwort im Text wird verworfen. `HOST` und `!!` werden nie ausgeführt.
+
+Auf der Kommandozeile laufen dieselben Skripte mit `--sqlcmd` und `--define name=wert`. Grenzen: `VARIABLE` und `PRINT` werden nicht unterstützt; `COLUMN`, `BREAK` und `TTITLE` werden gemeldet und haben keine Wirkung.
+
 <a id="completamento"></a>
 
 ### Vervollständigung

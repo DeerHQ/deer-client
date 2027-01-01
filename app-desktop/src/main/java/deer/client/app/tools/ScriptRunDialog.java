@@ -11,14 +11,24 @@ import deer.client.app.shell.ScriptFiles;
 import deer.client.app.ui.A11y;
 import deer.client.app.ui.OpenWindows;
 import deer.client.core.ConnectionProfile;
-import deer.client.core.ExplainedArgumentException;
+import deer.client.core.Explanation;
+import deer.client.db.ScriptDialect;
+import deer.client.engine.EngineProblem;
+import deer.client.engine.script.ScriptInterpreter;
+import deer.client.engine.script.ScriptProgram;
+import deer.client.sql.SqlWrites;
 import deer.client.engine.DatabaseSession;
 import deer.client.engine.ExecutionOptions;
 import deer.client.engine.ScriptRunner;
 import java.io.File;
+import java.io.IOException;
+import java.io.UncheckedIOException;
+import java.nio.file.Files;
 import java.nio.file.InvalidPathException;
 import java.nio.file.Path;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.concurrent.CancellationException;
 import java.util.concurrent.CompletableFuture;
 import java.util.function.Consumer;
@@ -29,6 +39,7 @@ import javafx.scene.control.Label;
 import javafx.scene.control.ListView;
 import javafx.scene.control.ProgressBar;
 import javafx.scene.control.TextField;
+import javafx.scene.control.TextInputDialog;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
 import javafx.scene.layout.VBox;
@@ -47,17 +58,28 @@ public final class ScriptRunDialog {
      * salvataggio in coda fallisce non si legge il testo di prima.
      */
     static CompletableFuture<String> readScript(WriteBehind writes, Path file) {
-        return FileTurns.submitAfterSaves(writes, java.util.Map.of(), file, () -> ScriptFiles.read(file));
+        return FileTurns.submitAfterSaves(writes, Map.of(), file, () -> ScriptFiles.read(file));
     }
 
     /** Apre la finestra; il file si sceglie dentro. */
     public static void show(AppContext app, ConnectionProfile profile) {
-        String title = I18n.t("tools.script.title", profile.name());
-        Fx.on(app.sessions().connect(profile), s -> open(app, s, title), e -> Fx.error(title, e));
+        show(app, profile, null, null);
     }
 
-    private static void open(AppContext app, DatabaseSession session, String title) {
-        if (OpenWindows.front(ScriptRunDialog.class, session)) {
+    /**
+     * Apre la finestra sul testo di un editor.
+     *
+     * @param text il testo, o {@code null} per scegliere un file
+     * @param source il file dell'editor, da cui partono i percorsi relativi; {@code null} se non è salvato
+     */
+    public static void show(AppContext app, ConnectionProfile profile, String text, Path source) {
+        String title = I18n.t("tools.script.title", profile.name());
+        Fx.on(app.sessions().connect(profile), s -> open(app, s, title, text, source), e -> Fx.error(title, e));
+    }
+
+    private static void open(AppContext app, DatabaseSession session, String title, String editorText, Path source) {
+        // Il testo di un editor non si confonde con la finestra già aperta per un file.
+        if (editorText == null && OpenWindows.front(ScriptRunDialog.class, session)) {
             return;
         }
         TextField file = new TextField();
@@ -74,6 +96,15 @@ public final class ScriptRunDialog {
         HBox.setHgrow(file, Priority.ALWAYS);
         CheckBox stop = new CheckBox(I18n.t("tools.script.stopOnError"));
         stop.setSelected(true);
+        CheckBox sqlcmd = new CheckBox(I18n.t("tools.script.sqlcmd"));
+        boolean hasSqlcmd = session.plugin().scriptDialect().style() == ScriptDialect.Style.SQLCMD;
+        sqlcmd.setVisible(hasSqlcmd);
+        sqlcmd.setManaged(hasSqlcmd);
+        if (editorText != null) {
+            file.setText(source == null ? I18n.t("tools.script.editorText") : source.toString());
+            file.setEditable(false);
+            browse.setDisable(true);
+        }
         ProgressBar bar = new ProgressBar(0);
         bar.setMaxWidth(Double.MAX_VALUE);
         ListView<String> log = A11y.name(new ListView<>(), I18n.t("access.scriptLog"));
@@ -85,38 +116,36 @@ public final class ScriptRunDialog {
         cancel.setDisable(true);
         VBox root = new VBox(10, new HBox(6, new Label(I18n.t("tools.connection")),
                 new Label(session.profile().name())),
-                new HBox(6, new Label(I18n.t("tools.script.file")), file, browse), stop, bar, log,
-                new HBox(8, run, cancel), status);
+                new HBox(6, new Label(I18n.t("tools.script.file")), file, browse), stop, sqlcmd, bar, log,
+                new HBox(8, run, cancel, saveLog(app, log, title)), status);
         VBox.setVgrow(log, Priority.ALWAYS);
         root.setPadding(new Insets(12));
         Stage stage = ToolWindow.open(title, root, 720, 520);
-        OpenWindows.opened(stage, ScriptRunDialog.class, session);
+        if (editorText == null) {
+            OpenWindows.opened(stage, ScriptRunDialog.class, session);
+        }
         // Il file si legge fuori dal thread JavaFX. Il future non tiene la finestra: ciò che fa
         // con il testo sta tra le sue proprietà.
         Consumer<String> ready = text -> {
-            List<String> statements;
-            try {
-                statements = ScriptRunner.statements(text, session.plugin().flavor());
-            } catch (ExplainedArgumentException ex) {
-                Fx.error(title, ex);
-                return;
-            } catch (RuntimeException ex) {
+            Path written = editorText != null ? source : Path.of(file.getText().strip());
+            var options = new ScriptProgram.Options(session.plugin().scriptDialect(), session.plugin().flavor(),
+                    sqlcmd.isSelected(), written, called -> readScript(app.writes(), called).join());
+            log.getItems().clear();
+            run.setDisable(true);
+            // I file chiamati si leggono fuori dal thread JavaFX.
+            var reading = CompletableFuture.supplyAsync(() -> {
+                ScriptProgram program = ScriptProgram.parse(text, options);
+                return new Checked(program, program.overwritten());
+            }, app.background());
+            Fx.on(reading, checked -> {
+                run.setDisable(false);
+                if (stage.isShowing()) {
+                    check(app, session, checked, stop.isSelected(), run, cancel, bar, log, status, title);
+                }
+            }, ex -> {
+                run.setDisable(false);
                 Fx.error(title, I18n.t("tools.err.file", Fx.message(ex)));
-                return;
-            }
-            if (statements.isEmpty()) {
-                Fx.error(title, I18n.t("tools.script.empty"));
-                return;
-            }
-            if (statements.stream().anyMatch(deer.client.sql.SqlWrites::writes)
-                    && deer.client.app.readonly.ReadOnlyNotice.blocked("script")) {
-                return;
-            }
-            // Lo script si conferma una volta sola, prima di partire: dentro può cancellare o modificare dati.
-            if (!Fx.confirm(title, I18n.t("tools.script.confirm", statements.size(), session.profile().name()))) {
-                return;
-            }
-            start(app, session, statements, stop.isSelected(), run, cancel, bar, log, status, title);
+            });
         };
         stage.getProperties().put(READY, ready);
         Runnable idle = () -> {
@@ -125,6 +154,10 @@ public final class ScriptRunDialog {
         };
         stage.getProperties().put(IDLE, idle);
         run.setOnAction(e -> {
+            if (editorText != null) {
+                ready.accept(editorText);
+                return;
+            }
             String written = file.getText().strip();
             CompletableFuture<String> read;
             try {
@@ -171,20 +204,155 @@ public final class ScriptRunDialog {
         }
     }
 
-    private static void start(AppContext app, DatabaseSession session, List<String> statements, boolean stopOnError,
+    /** Lo script letto e i file di uscita che esistono già. */
+    private record Checked(ScriptProgram program, List<Path> overwritten) {}
+
+    private static Button saveLog(AppContext app, ListView<String> log, String title) {
+        Button save = new Button(I18n.t("tools.script.saveLog"));
+        save.setOnAction(e -> {
+            FileChooser chooser = new FileChooser();
+            chooser.getExtensionFilters().add(new FileChooser.ExtensionFilter("Log", "*.log", "*.txt"));
+            File target = FileDialogs.save(FileDialogs.Kind.SCRIPT, chooser, save.getScene().getWindow());
+            if (target == null) {
+                return;
+            }
+            String text = String.join(System.lineSeparator(), log.getItems()) + System.lineSeparator();
+            Fx.on(CompletableFuture.runAsync(() -> {
+                try {
+                    Files.writeString(target.toPath(), text);
+                } catch (IOException ex) {
+                    throw new UncheckedIOException(ex);
+                }
+            }, app.background()), done -> { }, ex -> Fx.error(title, ex));
+        });
+        return save;
+    }
+
+    /** Il controllo prima di partire: errori e avvisi nel registro, variabili e conferme. */
+    private static void check(AppContext app, DatabaseSession session, Checked checked, boolean stopOnError,
             Button run, Button cancel, ProgressBar bar, ListView<String> log, Label status, String title) {
-        ScriptRunner runner = new ScriptRunner(session);
+        ScriptProgram program = checked.program();
+        for (ScriptProgram.Issue issue : program.issues()) {
+            log.getItems().add(I18n.t("tools.script.issue", issue.file(), issue.line(),
+                    ExplanationTexts.text(issue.what())));
+        }
+        Map<String, ConnectionProfile> targets = new LinkedHashMap<>();
+        boolean blocked = program.blocked();
+        for (String name : program.connections()) {
+            var found = app.connections().all().stream().filter(p -> p.name().equals(name)).toList();
+            if (found.size() == 1) {
+                targets.put(name, found.getFirst());
+            } else {
+                log.getItems().add(ExplanationTexts.text(
+                        Explanation.of(EngineProblem.SCRIPT_UNKNOWN_CONNECTION, name)));
+                blocked = true;
+            }
+        }
+        if (blocked) {
+            Fx.error(title, I18n.t("tools.script.blocked"));
+            return;
+        }
+        List<String> statements = program.statements();
+        if (program.nodes().isEmpty()) {
+            Fx.error(title, I18n.t("tools.script.empty"));
+            return;
+        }
+        var flavor = session.plugin().flavor();
+        boolean writes = statements.stream().anyMatch(s -> SqlWrites.writes(s, flavor));
+        if (writes && deer.client.app.readonly.ReadOnlyNotice.blocked("script")) {
+            return;
+        }
+        Map<String, String> values = new LinkedHashMap<>();
+        for (var variable : program.variables().entrySet()) {
+            TextInputDialog ask = new TextInputDialog();
+            ask.initOwner(run.getScene().getWindow());
+            ask.setTitle(title);
+            ask.setHeaderText(variable.getValue().isEmpty()
+                    ? I18n.t("tools.script.variable", variable.getKey()) : variable.getValue());
+            A11y.name(ask.getEditor(), I18n.t("tools.script.variable", variable.getKey()));
+            var answer = ask.showAndWait();
+            if (answer.isEmpty()) {
+                return;
+            }
+            values.put(variable.getKey(), answer.get());
+        }
+        // Lo script si conferma prima di partire: dentro può cancellare o modificare dati.
+        StringBuilder question = new StringBuilder(I18n.t("tools.script.confirm", statements.size(),
+                session.profile().name()));
+        if (!checked.overwritten().isEmpty()) {
+            question.append("\n\n").append(I18n.t("tools.script.overwrite",
+                    String.join(", ", checked.overwritten().stream().map(Path::toString).toList())));
+        }
+        if (!targets.isEmpty()) {
+            question.append("\n\n").append(I18n.t("tools.script.connects", String.join(", ", targets.keySet())));
+        }
+        program.issues().forEach(i -> question.append("\n").append(I18n.t("tools.script.issue", i.file(), i.line(),
+                ExplanationTexts.text(i.what()))));
+        if (!Fx.confirm(title, question.toString())) {
+            return;
+        }
+        // La conferma vale per la connessione: ogni ambiente protetto in cui si passa la chiede di nuovo.
+        for (ConnectionProfile target : targets.values()) {
+            if (writes && target.environment().isProtected() && !Fx.confirm(title,
+                    I18n.t("tools.script.confirm", statements.size(), target.name()))) {
+                return;
+            }
+        }
+        start(app, session, program, targets, values, stopOnError, run, cancel, bar, log, status, title);
+    }
+
+    private static void start(AppContext app, DatabaseSession session, ScriptProgram program,
+            Map<String, ConnectionProfile> targets, Map<String, String> values, boolean stopOnError, Button run,
+            Button cancel, ProgressBar bar, ListView<String> log, Label status, String title) {
+        ExecutionOptions exec = new ExecutionOptions(app.settings().fetchSize(), app.settings().pageSize(), true);
+        Consumer<String> line = text -> Fx.later(() -> {
+            log.getItems().add(text);
+            log.scrollTo(log.getItems().size() - 1);
+        });
+        ScriptInterpreter runner = new ScriptInterpreter(program, session, values, stopOnError, exec,
+                new ScriptInterpreter.Host() {
+                    @Override
+                    public DatabaseSession connect(String name) {
+                        CompletableFuture<DatabaseSession> opened = new CompletableFuture<>();
+                        Fx.later(() -> app.sessions().connect(targets.get(name)).whenComplete((s, e) -> {
+                            if (e == null) {
+                                opened.complete(s);
+                            } else {
+                                opened.completeExceptionally(e);
+                            }
+                        }));
+                        return opened.join();
+                    }
+
+                    @Override
+                    public void step(ScriptRunner.Step step) {
+                        Fx.later(() -> bar.setProgress((double) step.index() / Math.max(1, step.total())));
+                        line.accept(line(step));
+                    }
+
+                    @Override
+                    public void message(String text) {
+                        line.accept(text);
+                    }
+
+                    @Override
+                    public void message(Explanation reason) {
+                        Fx.later(() -> log.getItems().add(ExplanationTexts.text(reason)));
+                    }
+                });
         run.setDisable(true);
         cancel.setDisable(false);
         cancel.setOnAction(x -> runner.cancel());
-        log.getItems().clear();
         bar.setProgress(0);
-        ExecutionOptions exec = new ExecutionOptions(app.settings().fetchSize(), app.settings().pageSize(), true);
-        Fx.on(runner.run(statements, stopOnError, exec, step -> Fx.later(() -> {
-            bar.setProgress((double) step.index() / step.total());
-            log.getItems().add(line(step));
-            log.scrollTo(log.getItems().size() - 1);
-        })), outcome -> {
+        CompletableFuture<ScriptInterpreter.Outcome> result = new CompletableFuture<>();
+        Thread.ofVirtual().name("script").start(() -> {
+            try {
+                result.complete(runner.run());
+            } catch (Exception e) {
+                result.completeExceptionally(e);
+            }
+        });
+        Fx.on(result, outcome -> {
             run.setDisable(false);
             cancel.setDisable(true);
             status.setText(outcome.cancelled()

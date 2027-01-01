@@ -1048,6 +1048,18 @@ In a script, `@include other.sql` runs another file in its place and
 A relative path starts from the folder of the file that contains the command,
 even when that file is included by another one.
 
+<a id="script-di-sqlplus-e-di-sqlcmd"></a>
+
+### SQL*Plus and sqlcmd scripts
+
+Scripts written for Oracle or SQL Server run without cleaning them up, with “Run as script…” in the editor's context menu or from the “Run a script” window. On Oracle, “Run script” also opens that window when the text contains SQL*Plus commands or variables.
+
+- Oracle: `@`, `@@`, `START`, `DEFINE`, `UNDEFINE`, `&name`, `&&name`, `ACCEPT`, `PROMPT`, `SET` (DEFINE, SERVEROUTPUT, ECHO, FEEDBACK), `SPOOL`, `EXEC`, `DESC`, `SHOW ERRORS`, `WHENEVER SQLERROR`, `REM`, `CONNECT`, `EXIT`.
+- SQL Server, with “sqlcmd mode” on: `:setvar`, `$(name)`, `:r`, `:connect`, `:on error`, `:out`, `:exit`. `GO 5` repeats the batch five times even with the mode off.
+- Before starting you see, with the line, missing files, unsupported commands, files that will be overwritten and variables to fill in. `CONNECT` only uses the name of a saved connection: a password written in the text is discarded. `HOST` and `!!` are never run.
+
+From the command line the same scripts run with `--sqlcmd` and `--define name=value`. Limits: `VARIABLE` and `PRINT` are not supported; `COLUMN`, `BREAK` and `TTITLE` are reported and have no effect.
+
 <a id="completamento"></a>
 
 ### Completion
