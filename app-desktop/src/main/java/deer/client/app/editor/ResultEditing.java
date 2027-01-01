@@ -162,8 +162,9 @@ final class ResultEditing {
                 binding.columnsWhere(labels, info, editor::filledByDatabase), binding.keyLabels(),
                 () -> DataSave.save(app, profile, () -> stillCurrent(session), statements,
                         () -> editor.checks(translated(view, binding)), view, () -> rerun(view, sql, session)),
-                () -> DataSave.showSql(statements, session.plugin(), name, openSql),
+                () -> DataSave.showSql(statements, session.plugin(), name, openSql, () -> stillCurrent(session)),
                 binding.twins(labels), binding.columnsWhere(labels, info, c -> c.defaultValue() != null)));
+        view.setCascadeAction(() -> DataSave.showCascade(() -> stillCurrent(session), statements));
     }
 
     /**

@@ -113,6 +113,7 @@ public final class HelpContext {
             entry("grid.type.editList", HelpTopic.EDIT_ROWS),
             entry("grid.type.editInterval", HelpTopic.EDIT_ROWS),
             entry("data.showSql", HelpTopic.EDIT_ROWS),
+            entry("cascade.title", HelpTopic.EDIT_ROWS),
             entry("grid.compare.keysTitle", HelpTopic.VALUES),
             entry("grid.dict.title", HelpTopic.VALUES),
             entry("grid.profile.title", HelpTopic.VALUES),

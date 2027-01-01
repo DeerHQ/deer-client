@@ -1394,6 +1394,12 @@ How saving works:
 Limit: a table without a key, or with a key that allows duplicates like the one
 in ClickHouse, shows «No key: rows can only be added».
 
+<a id="effetto-a-catena-di-un-delete"></a>
+
+### Cascade effect of a DELETE
+
+Before deleting you can choose «Show cascade effect»: in the editor or grid menu, in «Show SQL» and in the confirmation windows. A tree shows the rows deleted by cascade, the references set to null, the constraints that would make the statement fail and the triggers that may fire, whose effect is not computed. It only reads; if a limit stops the count it says «at least N» or «not counted». It works for a DELETE on a single table; virtual keys are not counted.
+
 <a id="quando-un-risultato-sql-è-modificabile"></a>
 
 ### When an SQL result is editable

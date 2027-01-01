@@ -1303,6 +1303,7 @@ public final class ObjectEditorTab extends Tab implements TabOfObject {
         }
         data.enableEditing(new ResultsView.Editing(editable, automatic, editor.keyColumns(), this::save,
                 this::showSql, Map.of(), defaults));
+        data.setCascadeAction(() -> DataSave.showCascade(() -> app.sessions().connect(profile), this::statements));
     }
 
     private List<BoundStatement> statements() throws DatabaseException {
@@ -1311,7 +1312,8 @@ public final class ObjectEditorTab extends Tab implements TabOfObject {
     }
 
     private void showSql() {
-        DataSave.showSql(this::statements, plugin, node.qualifiedName(), text -> openSql.accept(profile, text));
+        DataSave.showSql(this::statements, plugin, node.qualifiedName(), text -> openSql.accept(profile, text),
+                () -> app.sessions().connect(profile));
     }
 
     /**

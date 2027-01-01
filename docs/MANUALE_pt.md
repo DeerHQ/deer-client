@@ -1425,6 +1425,12 @@ Como funciona o salvamento:
 Limite: uma tabela sem chave, ou com uma chave que admite duplicados como a do
 ClickHouse, mostra «Sem chave: só é possível adicionar linhas».
 
+<a id="effetto-a-catena-di-un-delete"></a>
+
+### Efeito em cascata de um DELETE
+
+Antes de excluir você pode escolher «Mostrar o efeito em cascata»: no menu do editor ou da grade, em «Mostrar SQL» e nas janelas de confirmação. Uma árvore indica as linhas excluídas em cascata, as referências anuladas, as restrições que fariam a instrução falhar e os gatilhos que podem disparar, cujo efeito não é calculado. Só lê; se um limite parar a contagem, escreve «pelo menos N» ou «não contado». Vale para um DELETE em uma única tabela; as chaves virtuais não contam.
+
 <a id="quando-un-risultato-sql-è-modificabile"></a>
 
 ### Quando um resultado SQL é editável

@@ -59,9 +59,10 @@ final class ExecutionDialogs {
     /**
      * Una modifica che toccherebbe più righe della soglia.
      *
+     * @param cascade apre l'effetto a catena, o {@code null} se non è un DELETE semplice
      * @return vero per eseguire
      */
-    static boolean confirmAffectedRows(String sql, long estimate, long threshold) {
+    static boolean confirmAffectedRows(String sql, long estimate, long threshold, Runnable cascade) {
         Alert alert = alert(Alert.AlertType.WARNING, "exec-affected-dialog", I18n.t("exec.affected.title"),
                 I18n.t("exec.affected.header", estimate, threshold));
         ButtonType run = new ButtonType(I18n.t("exec.affected.run"), ButtonBar.ButtonData.OK_DONE);
@@ -69,6 +70,9 @@ final class ExecutionDialogs {
         alert.getDialogPane().setContent(new VBox(8, new Label(I18n.t("exec.affected.text")), sqlArea(sql)));
         ((Button) alert.getDialogPane().lookupButton(run)).setDefaultButton(false);
         ((Button) alert.getDialogPane().lookupButton(ButtonType.CANCEL)).setDefaultButton(true);
+        if (cascade != null) {
+            CascadeDialog.addButton(alert, cascade);
+        }
         return alert.showAndWait().filter(b -> b == run).isPresent();
     }
 
@@ -95,7 +99,7 @@ final class ExecutionDialogs {
      *
      * @return vero per eseguire; chiudere la finestra vale «Annulla»
      */
-    static boolean confirmWithoutEstimate(String sql, long seconds) {
+    static boolean confirmWithoutEstimate(String sql, long seconds, Runnable cascade) {
         Alert alert = alert(Alert.AlertType.WARNING, "exec-affected-dialog", I18n.t("exec.affected.title"),
                 I18n.t("exec.affected.headerSlow", seconds));
         ButtonType run = new ButtonType(I18n.t("exec.affected.run"), ButtonBar.ButtonData.OK_DONE);
@@ -103,6 +107,9 @@ final class ExecutionDialogs {
         alert.getDialogPane().setContent(new VBox(8, new Label(I18n.t("exec.affected.text")), sqlArea(sql)));
         ((Button) alert.getDialogPane().lookupButton(run)).setDefaultButton(false);
         ((Button) alert.getDialogPane().lookupButton(ButtonType.CANCEL)).setDefaultButton(true);
+        if (cascade != null) {
+            CascadeDialog.addButton(alert, cascade);
+        }
         return alert.showAndWait().filter(b -> b == run).isPresent();
     }
 
