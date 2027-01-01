@@ -1,5 +1,12 @@
 package deer.client.app.tools;
 
+import java.util.function.Predicate;
+import java.util.concurrent.CompletionException;
+import java.time.Duration;
+import java.io.IOException;
+import deer.client.engine.MergedRows;
+import deer.client.core.Environment;
+import deer.client.connections.ConnectionGroups;
 import deer.client.app.AppContext;
 import deer.client.app.Fx;
 import deer.client.app.I18n;
@@ -69,8 +76,10 @@ import javafx.util.StringConverter;
  * motore di quella da cui si parte.
  */
 public final class MultiRunWindow {
-    /** Quante istanze al massimo in una volta: ognuna tiene in memoria le sue righe. */
-    public static final int MAX_INSTANCES = 10;
+    /** Quante istanze al massimo in una volta: ognuna apre una connessione. */
+    public static final int MAX_INSTANCES = 100;
+    /** Le righe tenute in memoria al massimo, fra tutte le istanze. */
+    static final int MAX_TOTAL_ROWS = 500_000;
     private static final List<Integer> LIMITS = List.of(1_000, 10_000, 100_000);
 
     /** A che punto è un'istanza. */
@@ -128,6 +137,12 @@ public final class MultiRunWindow {
     private int generation;
     private boolean updatingReference;
     private Stage stage;
+    private final ComboBox<ConnectionGroups.Group> groups = new ComboBox<>();
+    private Tab merged;
+    private int rowsEach;
+    private Predicate<List<ConnectionProfile>> confirmProduction = production -> Fx.confirm(
+            I18n.t("multi.prod.title"), I18n.t("multi.prod.text",
+                    String.join(", ", production.stream().map(ConnectionProfile::name).toList())));
 
     private MultiRunWindow(AppContext app, ConnectionProfile start, String sql, String schema,
             BiConsumer<ConnectionProfile, String> openInEditor) {
@@ -171,6 +186,35 @@ public final class MultiRunWindow {
         w.stage.setOnHidden(e -> w.closed());
         w.table.requestFocus();
         return w;
+    }
+
+    /** Chi conferma a parte l'esecuzione su connessioni PROD; le prove la sostituiscono. */
+    public void confirmWith(Predicate<List<ConnectionProfile>> confirm) {
+        confirmProduction = confirm;
+    }
+
+    /** Spunta le connessioni del gruppo, nel suo ordine, e toglie le altre. */
+    public void chooseGroup(ConnectionGroups.Group group) {
+        if (busy()) {
+            return;
+        }
+        List<ConnectionProfile> known = app.sqlConnections();
+        List<Instance> items = new ArrayList<>();
+        for (String id : group.members()) {
+            table.getItems().stream().filter(i -> i.profile.id().equals(id)).findFirst()
+                    .or(() -> known.stream().filter(p -> p.id().equals(id)).findFirst().map(Instance::new))
+                    .ifPresent(items::add);
+        }
+        items.forEach(i -> i.chosen = true);
+        table.getItems().stream().filter(i -> !items.contains(i)).forEach(i -> {
+            i.chosen = false;
+            items.add(i);
+        });
+        table.getItems().setAll(items);
+        status.setText(I18n.t("multi.choose"));
+        refreshReferences();
+        compareAll();
+        refresh();
     }
 
     /** La finestra. */
@@ -257,6 +301,22 @@ public final class MultiRunWindow {
         HBox.setHgrow(space, Priority.ALWAYS);
         HBox bar = new HBox(8, label("multi.referenceLabel", reference), reference, label("multi.limit", limit), limit,
                 run, stopAll, space, stopOne, differences, Help.button(HelpTopic.MULTI_RUN));
+        groups.setConverter(converter(ConnectionGroups.Group::name));
+        groups.setPromptText(I18n.t("multi.group"));
+        A11y.name(groups, I18n.t("multi.group"));
+        groups.valueProperty().addListener((o, a, b) -> {
+            if (b != null) {
+                chooseGroup(b);
+            }
+        });
+        bar.getChildren().addFirst(groups);
+        Fx.on(CompletableFuture.supplyAsync(() -> {
+            try {
+                return new ConnectionGroups(app.platform().directories().config()).all();
+            } catch (IOException e) {
+                throw new CompletionException(e);
+            }
+        }), all -> groups.getItems().setAll(all), e -> status.setText(Fx.message(e)));
         bar.setAlignment(Pos.CENTER_LEFT);
 
         buildTable();
@@ -472,6 +532,7 @@ public final class MultiRunWindow {
         stopAll.setDisable(!busy);
         reference.setDisable(busy);
         limit.setDisable(busy);
+        groups.setDisable(busy);
         Instance s = selected().orElse(null);
         Instance ref = reference.getValue();
         stopOne.setDisable(s == null || !s.pending());
@@ -487,7 +548,14 @@ public final class MultiRunWindow {
         if (busy() || chosen.size() < 2 || chosen.size() > MAX_INSTANCES) {
             return;
         }
+        List<ConnectionProfile> production = chosen.stream().map(i -> i.profile)
+                .filter(p -> p.environment() == Environment.PROD).toList();
+        if (!production.isEmpty() && !confirmProduction.test(production)) {
+            return;
+        }
         int mine = ++generation;
+        rowsEach = Math.min(limit.getValue(), MAX_TOTAL_ROWS / chosen.size());
+        merged = null;
         releaseResults();
         notes.setText("");
         for (Instance i : table.getItems()) {
@@ -521,7 +589,7 @@ public final class MultiRunWindow {
         }
         i.query = new InstanceQuery(sql, schema == null ? null
                 : app.plugins().byId(i.profile.driverId()).flatMap(p -> p.setSchemaSql(schema)).orElse(null),
-                limit.getValue());
+                rowsEach);
         InstanceQuery query = i.query;
         i.connection = app.sessions().connect(i.profile);
         Fx.on(i.connection, session -> {
@@ -586,6 +654,70 @@ public final class MultiRunWindow {
         settled(i);
     }
 
+    /** Finite tutte: la griglia unica, in prima scheda, e le anomalie dette anche sotto il riepilogo. */
+    private void showMerged() {
+        if (merged != null || table.getItems().stream().noneMatch(i -> i.chosen && i.state != State.IDLE)) {
+            return;
+        }
+        List<Instance> ran = table.getItems().stream().filter(i -> i.chosen && i.state != State.IDLE).toList();
+        MergedRows.Result all = MergedRows.merge(ran.stream().map(i -> new MergedRows.Source(i.profile.name(),
+                i.state == State.DONE ? i.rows : null,
+                i.state == State.STOPPED ? I18n.t("multi.stopped") : i.error)).toList(), new MergedRows.Texts() {
+                    @Override
+                    public String serverColumn() {
+                        return I18n.t("multi.merged.server");
+                    }
+
+                    @Override
+                    public String anomalyColumn() {
+                        return I18n.t("multi.merged.anomaly");
+                    }
+
+                    @Override
+                    public String noAnswer(String error) {
+                        return I18n.t("multi.merged.noAnswer", error);
+                    }
+
+                    @Override
+                    public String missingColumns(String columns) {
+                        return I18n.t("multi.merged.missing", columns);
+                    }
+                });
+        List<String> warnings = new ArrayList<>();
+        if (!all.silent().isEmpty()) {
+            warnings.add(I18n.t("multi.merged.silent", String.join(", ", all.silent())));
+        }
+        all.missing().forEach((server, columns) -> warnings.add(
+                server + ": " + I18n.t("multi.merged.missing", String.join(", ", columns))));
+        if (!all.mixedTypes().isEmpty()) {
+            warnings.add(I18n.t("multi.merged.types", String.join(", ", all.mixedTypes())));
+        }
+        String cut = String.join(", ", ran.stream().filter(i -> i.state == State.DONE && i.rows.more())
+                .map(i -> i.profile.name()).toList());
+        if (!cut.isEmpty()) {
+            warnings.add(I18n.t("multi.merged.cut", cut));
+        }
+        // Le regole di mascheramento sono quelle di PROD, se c'è.
+        Instance strict = ran.stream().filter(i -> i.profile.environment() == Environment.PROD).findFirst()
+                .orElse(ran.getFirst());
+        ResultsView view = new ResultsView();
+        view.setMaskingProfile(() -> strict.profile);
+        view.setFileWork(app.fileWork());
+        view.setSqlPlugin(() -> app.plugins().byId(strict.profile.driverId()).orElse(null));
+        app.plugins().byId(strict.profile.driverId()).ifPresent(view::setDialect);
+        view.setExportLoaded(f -> ExportTask.exportLoaded(app, view, f));
+        view.show(new ExecutionResult.Rows(sql, StatementKind.QUERY, Duration.ZERO, List.of(), all.columns(),
+                all.rows(), false), () -> { });
+        Label warning = message(String.join("\n", warnings));
+        warning.getStyleClass().add("data-compare-changed");
+        warning.setVisible(!warnings.isEmpty());
+        warning.setManaged(!warnings.isEmpty());
+        VBox.setVgrow(view, Priority.ALWAYS);
+        merged = new Tab(I18n.t("multi.merged.tab"), new VBox(warning, view));
+        results.getTabs().addFirst(merged);
+        results.getSelectionModel().select(merged);
+    }
+
     private static Label message(String text) {
         Label l = new Label(text);
         l.setWrapText(true);
@@ -595,6 +727,9 @@ public final class MultiRunWindow {
 
     /** Un'istanza ha finito, bene o male: si confronta ciò che si può e si aggiorna il conto. */
     private void settled(Instance i) {
+        if (!busy()) {
+            showMerged();
+        }
         if (i == reference.getValue()) {
             compareAll();
         } else {

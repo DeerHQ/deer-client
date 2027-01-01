@@ -2606,7 +2606,7 @@ recuperan. Cada comando se muestra antes y pide confirmación.
 consulta en varias instancias, por ejemplo DEV, TEST y PROD, y compara los
 resultados. Vale para la consulta bajo el cursor, o para la seleccionada.
 
-1. Marca las conexiones, de dos a diez. La lista tiene las del mismo motor que
+1. Marca las conexiones, al menos dos (como máximo cien). La lista tiene las del mismo motor que
    el editor.
 2. Elige la «Referencia» con la que se comparan las demás: al principio es la
    conexión del editor.
@@ -2633,6 +2633,10 @@ Conviene saber:
   editor, ni ve sus cambios sin confirmar;
 - los parámetros se piden una vez y valen para todas; el esquema elegido en el
   editor se usa en todas.
+
+**Grupos y cuadrícula unida.** En **Herramientas › Grupos de conexiones…** das a un grupo nombre, color, conexiones y orden. En la ventana de consulta en varias conexiones el menú «Grupo» las marca todas, aunque sean de motores distintos. Cuando terminan, la pestaña «Cuadrícula unida» tiene las filas de todos los servidores con la columna «Servidor», para filtrar y exportar; los que no respondieron y las columnas que faltan figuran en la columna «Anomalía», también en la exportación. Se guardan como máximo 500.000 filas en total. Una conexión PROD se confirma aparte.
+
+**Script en un grupo.** **Herramientas › Script en un grupo…** ejecuta un script, también con cambios, en varias conexiones o esquemas, en serie o con un máximo en paralelo. Si hay un error se detiene, continúa o pregunta; con «Probar primero en una», si la primera falla las demás no empiezan, salvo que la regla sea «Preguntar». Antes de empezar muestra el plan y pide confirmación, aparte para PROD; la solo lectura y la política valen para cada conexión. Cada base de datos tiene su resultado y su registro, y «Reintentar los fallidos» repite solo los fallidos o no ejecutados.
 
 <a id="dashboard-personali"></a>
 

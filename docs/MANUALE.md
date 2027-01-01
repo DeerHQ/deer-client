@@ -2320,7 +2320,7 @@ nell'editor, lancia la stessa query su più istanze, per esempio DEV, TEST e
 PROD, e confronta i risultati. Vale per la query sotto il cursore, o per quella
 selezionata.
 
-1. Spunta le connessioni, da due a dieci. L'elenco ha quelle dello stesso
+1. Spunta le connessioni, almeno due (al massimo cento). L'elenco ha quelle dello stesso
    motore dell'editor.
 2. Scegli il «Riferimento», con cui si confrontano le altre: all'inizio è la
    connessione dell'editor.
@@ -2347,6 +2347,10 @@ Da sapere:
   editor, e non ne vede le modifiche non confermate;
 - i parametri si chiedono una volta e valgono per tutte; lo schema scelto
   nell'editor si usa su tutte.
+
+**Gruppi e griglia unita.** In **Strumenti › Gruppi di connessioni…** dai a un gruppo nome, colore, connessioni e ordine. Nella finestra «Query su più connessioni» il menu «Gruppo» le spunta tutte, anche se di motori diversi. Finite tutte, la scheda «Griglia unita» ha le righe di tutti i server con la colonna «Server», da filtrare ed esportare; chi non ha risposto e le colonne mancanti sono scritti nella colonna «Anomalia», anche nell'export. Si tengono al massimo 500.000 righe in tutto. Una connessione PROD si conferma a parte.
+
+**Script su un gruppo.** **Strumenti › Script su un gruppo…** esegue uno script, anche con modifiche, su più connessioni o schemi, in serie o con un massimo in parallelo. In caso di errore si ferma, continua o chiede; con «Prima prova su una sola», se la prima fallisce le altre non partono, salvo che la regola sia «Chiedi». Prima di partire mostra il piano e chiede conferma, a parte per PROD; sola lettura e policy valgono per ogni connessione. Ogni database ha esito e registro suoi, e «Riprova quelli falliti» riparte solo da quelli falliti o non eseguiti.
 
 ### Dashboard personali
 

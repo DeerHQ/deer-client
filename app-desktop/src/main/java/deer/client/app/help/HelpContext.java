@@ -235,6 +235,8 @@ public final class HelpContext {
             entry("routinetest.secretValue", HelpTopic.ROUTINE_TESTS),
             entry("multi.title", HelpTopic.MULTI_RUN),
             entry("why.title", HelpTopic.PLAN),
+            entry("group.title", HelpTopic.MULTI_RUN),
+            entry("groupScript.title", HelpTopic.MULTI_RUN),
             entry("datacompare.scriptTitle", HelpTopic.DATA_COMPARE),
             entry("dash.title", HelpTopic.DASHBOARDS),
             entry("dash.new", HelpTopic.DASHBOARDS),

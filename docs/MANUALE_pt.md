@@ -2551,7 +2551,7 @@ Cada comando é mostrado antes e pede confirmação.
 em várias instâncias, por exemplo DEV, TEST e PROD, e compara os resultados. Vale
 para a consulta sob o cursor, ou para a selecionada.
 
-1. Marque as conexões, de duas a dez. A lista tem as do mesmo motor do editor.
+1. Marque as conexões, pelo menos duas (no máximo cem). A lista tem as do mesmo motor do editor.
 2. Escolha a «Referência» com que as outras são comparadas: no início é a conexão
    do editor.
 3. Pressione «Executar em todas». Cada conexão segue por conta própria: uma lenta
@@ -2576,6 +2576,10 @@ dados, que pede as colunas-chave.
   nem vê as suas alterações não confirmadas;
 - os parâmetros são pedidos uma vez e valem para todas; o esquema escolhido no
   editor é usado em todas.
+
+**Grupos e grade unificada.** Em **Ferramentas › Grupos de conexões…** dê a um grupo nome, cor, conexões e ordem. Na janela de consulta em várias conexões o menu «Grupo» marca todas, mesmo de mecanismos diferentes. Quando todas terminam, a aba «Grade unificada» traz as linhas de todos os servidores com a coluna «Servidor», para filtrar e exportar; os que não responderam e as colunas ausentes aparecem na coluna «Anomalia», também na exportação. No máximo 500.000 linhas são mantidas no total. Uma conexão PROD é confirmada à parte.
+
+**Script em um grupo.** **Ferramentas › Script em um grupo…** executa um script, inclusive com alterações, em várias conexões ou esquemas, em série ou com um máximo em paralelo. Em caso de erro ele para, continua ou pergunta; com «Testar primeiro em uma», se a primeira falhar as outras não começam, a menos que a regra seja «Perguntar». Antes de começar mostra o plano e pede confirmação, à parte para PROD; somente leitura e política valem para cada conexão. Cada banco tem seu resultado e registro, e «Tentar de novo os que falharam» repete apenas os que falharam ou não foram executados.
 
 <a id="dashboard-personali"></a>
 
