@@ -1094,6 +1094,18 @@ A «Never used» index has no recorded reads, but if it is the last one
 supporting a foreign key the analysis does not propose it: it would be needed
 again right away.
 
+<a id="storia-delle-prestazioni"></a>
+
+### Performance history
+
+In the **Administration** menu of an Oracle connection, **Performance history…** shows what happened earlier. On first use Deer Client asks whether the database is licensed for the Diagnostics Pack: without a yes it reads no view that requires it and uses only Statspack, which must already be installed. The choice is saved for the connection, can be changed or revoked with **Change source…**, and the administrator policy can forbid it.
+
+- Drag on the timeline to choose the interval, or use the two lists. An interval that spans a restart is refused.
+- **Report** shows the server's AWR report or, with Statspack, a summary of the totals; **Save…** writes it to a file.
+- **Comparison** puts two intervals side by side, per second, with the time differences first.
+- With the license, **Session activity** groups the samples by wait, query, user, program and object, filters at each step and opens the plan of that time.
+- With the license, **Automatic diagnosis** runs ADDM and reads its results, and an interval can be kept as a baseline. Every command is shown first and asks for confirmation; it is not available in read-only mode.
+
 <a id="errori"></a>
 
 ### Errors

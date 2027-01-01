@@ -1189,6 +1189,18 @@ Un index « Jamais utilisé » n'a aucune lecture enregistrée, mais s'il est le
 dernier à soutenir une clé étrangère, l'analyse ne le propose pas : il serait
 de nouveau nécessaire juste après.
 
+<a id="storia-delle-prestazioni"></a>
+
+### Historique des performances
+
+Dans le menu **Administration** d'une connexion Oracle, **Historique des performances…** montre ce qui s'est passé auparavant. À la première utilisation, Deer Client demande si la base a la licence Diagnostics Pack : sans un oui, il ne lit aucune vue qui l'exige et n'utilise que Statspack, qui doit être déjà installé. Le choix est enregistré par connexion, se change ou se révoque avec **Changer de source…**, et la politique de l'administrateur peut l'interdire.
+
+- Faites glisser sur la chronologie pour choisir l'intervalle, ou utilisez les deux listes. Un intervalle qui traverse un redémarrage est refusé.
+- **Rapport** affiche le rapport AWR du serveur ou, avec Statspack, un résumé des totaux ; **Enregistrer…** l'écrit dans un fichier.
+- **Comparaison** place deux intervalles côte à côte, par seconde, les écarts de temps en tête.
+- Avec la licence, **Activité des sessions** regroupe les échantillons par attente, requête, utilisateur, programme et objet, filtre à chaque étape et ouvre le plan de ce moment-là.
+- Avec la licence, **Diagnostic automatique** lance ADDM et lit ses résultats, et un intervalle peut être protégé comme référence. Chaque commande est montrée avant et demande confirmation ; elle n'existe pas en lecture seule.
+
 <a id="errori"></a>
 
 ### Erreurs

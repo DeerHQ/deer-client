@@ -391,6 +391,11 @@ final class OracleAdmin implements AdminDialect {
     }
 
     @Override
+    public Optional<deer.client.db.history.PerformanceHistory> performanceHistory() {
+        return Optional.of(new OracleHistory(plugin::stringLiteral));
+    }
+
+    @Override
     public Optional<deer.client.db.advisor.QueryPlans> queryPlans() {
         return Optional.of(new OraclePlans(plugin));
     }

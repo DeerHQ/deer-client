@@ -24,6 +24,11 @@ public interface AdminDialect {
     /** Il dialetto di un motore senza amministrazione. */
     AdminDialect NONE = new AdminDialect() {};
 
+    /** La storia delle prestazioni, se il server ne conserva una che si sappia leggere. */
+    default Optional<deer.client.db.history.PerformanceHistory> performanceHistory() {
+        return Optional.empty();
+    }
+
     // ------------------------------------------------------------------ utenti e ruoli
 
     /** Vero se il motore ha utenti e ruoli che si gestiscono da qui. */

@@ -1112,6 +1112,18 @@ Um índice «Nunca usado» não tem leituras registradas, mas se for o último q
 sustenta uma chave estrangeira a análise não o propõe: ele voltaria a ser
 necessário logo depois.
 
+<a id="storia-delle-prestazioni"></a>
+
+### Histórico de desempenho
+
+No menu **Administração** de uma conexão Oracle, **Histórico de desempenho…** mostra o que aconteceu antes. No primeiro uso, o Deer Client pergunta se o banco tem a licença Diagnostics Pack: sem um sim não lê nenhuma visão que a exija e usa somente o Statspack, que já deve estar instalado. A escolha é salva por conexão, pode ser mudada ou revogada com **Mudar a fonte…**, e a política do administrador pode proibi-la.
+
+- Arraste na linha do tempo para escolher o intervalo, ou use as duas listas. Um intervalo que atravessa um reinício é recusado.
+- **Relatório** mostra o relatório AWR do servidor ou, com o Statspack, um resumo dos totais; **Salvar…** grava em um arquivo.
+- **Comparação** coloca dois intervalos lado a lado, por segundo, com as diferenças de tempo no topo.
+- Com a licença, **Atividade das sessões** agrupa as amostras por espera, consulta, usuário, programa e objeto, filtra a cada passo e abre o plano daquele momento.
+- Com a licença, **Diagnóstico automático** inicia o ADDM e lê os resultados, e um intervalo pode ser protegido como referência. Cada comando é mostrado antes e pede confirmação; em somente leitura ele não existe.
+
 <a id="errori"></a>
 
 ### Erros
