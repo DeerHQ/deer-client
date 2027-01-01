@@ -1425,6 +1425,33 @@ com outro arquivo.
 
 «Voltar como estava» desfaz um UPDATE ou DELETE já confirmado. Liga-se por conexão em «Cópias de restauração…», escolhendo o máximo de linhas, espaço e duração: antes de um UPDATE ou DELETE em uma única tabela com chave primária, e antes de salvar a grade, as linhas atingidas são copiadas, criptografadas, neste computador. Se a cópia não for possível, isso é dito antes de executar. No histórico ou na janela das cópias, «Voltar como estava…» compara as linhas atuais, marca as alteradas por outros e abre o script no editor sem executá-lo. Não são restaurados efeitos em cascata e de triggers, colunas calculadas, linhas além do limite nem linhas inseridas; no SQL Server e no SQLite as linhas não são bloqueadas durante a cópia.
 
+<a id="git-oggetti-e-file"></a>
+
+### Git, objetos e arquivos
+
+O menu **Git** do painel «Scripts» clona ou cria um repositório, cria e troca
+de branch, mostra o histórico do arquivo escolhido (diferenças do último
+commit ou entre duas revisões, volta a uma versão) e mescla dois arquivos, com
+ou sem uma versão inicial comum. As credenciais ficam com o git: um endereço
+com senha é recusado. Antes de trocar de branch, avisa sobre editores não
+salvos.
+
+Para vincular um esquema a uma pasta, clique com o botão direito no esquema,
+«Vincular a uma pasta do repositório…». Cada visão, procedimento, função,
+trigger ou package tem seu arquivo; a janela diz se está igual, alterado no
+banco, no arquivo ou nos dois, e leva a alteração em um sentido ou no outro
+depois de mostrar as diferenças. Para o banco, o SQL só é executado com
+«Executar». Depois de salvar pela página de código-fonte, propõe atualizar o
+arquivo e preparar o commit.
+
+Na página de código-fonte de um esquema vinculado, «Estou trabalhando nisso»
+grava um aviso com validade, «Liberar» o remove. Ele avisa e não bloqueia; os
+colegas o veem após commit e envio.
+
+No arquivo de projeto `deer-client.project.json`, as entradas `disabledRules`,
+`format` e `snippets` trazem regras, formatação e trechos: ao abrir o projeto,
+pergunta-se se devem ser adotados.
+
 <a id="notebook-sql"></a>
 
 ### Notebook SQL

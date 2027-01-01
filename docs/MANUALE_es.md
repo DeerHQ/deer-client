@@ -1458,6 +1458,33 @@ dos textos usa «Guardar como…» con otro archivo.
 
 «Dejar como estaba» deshace un UPDATE o un DELETE ya confirmado. Se activa por conexión desde «Copias de restauración…», eligiendo filas, espacio y duración máximos: antes de un UPDATE o DELETE sobre una sola tabla con clave primaria, y antes de guardar la cuadrícula, las filas afectadas se copian cifradas en el equipo. Si la copia no es posible se avisa antes de ejecutar. Desde el historial o la ventana de copias, «Dejar como estaba…» compara las filas actuales, marca las cambiadas por otros y abre el script en el editor sin ejecutarlo. No se restauran los efectos en cascada y de triggers, las columnas calculadas, las filas por encima del límite ni las filas insertadas; en SQL Server y SQLite las filas no se bloquean durante la copia.
 
+<a id="git-oggetti-e-file"></a>
+
+### Git, objetos y archivos
+
+El menú **Git** del panel «Scripts» clona o crea un repositorio, crea y cambia
+de rama, muestra el historial del archivo elegido (diferencias con el último
+commit o entre dos revisiones, vuelta a una versión) y fusiona dos archivos,
+con o sin una versión de partida. Las credenciales quedan en git: una
+dirección con contraseña se rechaza. Antes de cambiar de rama avisa si hay
+editores sin guardar.
+
+Para vincular un esquema a una carpeta, clic derecho en el esquema, «Vincular
+a una carpeta del repositorio…». Cada vista, procedimiento, función, trigger o
+package tiene su archivo; la ventana indica si es igual, cambiado en la base
+de datos, en el archivo o en ambos, y lleva el cambio en un sentido u otro
+tras mostrar las diferencias. Hacia la base de datos el SQL solo se ejecuta
+con «Ejecutar». Tras guardar desde la página de código fuente propone
+actualizar el archivo y preparar el commit.
+
+En la página de código fuente de un esquema vinculado, «Estoy trabajando en
+esto» escribe un aviso con caducidad, «Liberar» lo quita. Avisa y no bloquea;
+los colegas lo ven tras el commit y el envío.
+
+En el archivo de proyecto `deer-client.project.json` las entradas
+`disabledRules`, `format` y `snippets` llevan reglas, formato y fragmentos: al
+abrir el proyecto se pregunta si adoptarlos.
+
 <a id="notebook-sql"></a>
 
 ### Notebook SQL

@@ -1511,6 +1511,33 @@ utilisez « Enregistrer sous… » avec un autre fichier.
 
 « Remettre comme avant » annule un UPDATE ou un DELETE déjà validé. On l'active par connexion depuis « Copies de restauration… », en choisissant le nombre de lignes, l'espace et la durée maximaux : avant un UPDATE ou un DELETE sur une seule table avec clé primaire, et avant d'enregistrer la grille, les lignes touchées sont copiées, chiffrées, sur l'ordinateur. Si la copie est impossible, on le dit avant d'exécuter. Depuis l'historique ou la fenêtre des copies, « Remettre comme avant… » compare les lignes actuelles, signale celles modifiées par d'autres et ouvre le script dans l'éditeur sans l'exécuter. Les effets en cascade et des triggers, les colonnes calculées, les lignes au-delà de la limite et les lignes insérées ne sont pas restaurés ; avec SQL Server et SQLite les lignes ne sont pas verrouillées pendant la copie.
 
+<a id="git-oggetti-e-file"></a>
+
+### Git, objets et fichiers
+
+Le menu **Git** du panneau « Scripts » clone ou crée un dépôt, crée et change
+de branche, montre l'historique du fichier choisi (différences avec le dernier
+commit ou entre deux révisions, retour à une version) et fusionne deux
+fichiers, avec ou sans version de départ commune. Les identifiants restent
+chez git : une adresse contenant un mot de passe est refusée. Avant de changer
+de branche, il signale les éditeurs non enregistrés.
+
+Pour lier un schéma à un dossier, clic droit sur le schéma, « Lier à un
+dossier du dépôt… ». Chaque vue, procédure, fonction, trigger ou package a son
+fichier ; la fenêtre indique s'il est identique, modifié dans la base, dans le
+fichier ou des deux côtés, et porte la modification dans un sens ou dans
+l'autre après avoir montré les différences. Vers la base, le SQL ne part
+qu'avec « Exécuter ». Après un enregistrement depuis la page Source, elle
+propose de mettre à jour le fichier et de préparer le commit.
+
+Sur la page Source d'un schéma lié, « J'y travaille » écrit un signalement
+avec échéance, « Libérer » le retire. Il avertit sans bloquer ; les collègues
+le voient après commit et envoi.
+
+Dans le fichier de projet `deer-client.project.json`, les entrées
+`disabledRules`, `format` et `snippets` portent règles, formatage et extraits
+: à l'ouverture du projet, on demande s'il faut les adopter.
+
 <a id="notebook-sql"></a>
 
 ### Notebook SQL

@@ -1594,6 +1594,10 @@ public final class NavigatorPane extends BorderPane {
                         () -> deer.client.app.recovery.RecycleBinWindow.show(app, p, schema, editor(p),
                                 changed(p, item, List.of()))));
             }
+            if (schemaLike && !foreign) {
+                menu.getItems().add(item(I18n.t("repo.link"), () -> deer.client.app.repo.SchemaRepoWindow.show(app, p,
+                        n.catalog(), schema, sql -> actions.openEditor(p, sql, false))));
+            }
             menu.getItems().addAll(deer.client.app.transfer.DataMenu.schemaItems(app, p, n.catalog(), schema,
                     changed(p, item, List.of())));
         }

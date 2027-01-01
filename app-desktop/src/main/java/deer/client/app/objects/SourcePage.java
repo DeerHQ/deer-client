@@ -103,6 +103,7 @@ final class SourcePage extends BorderPane {
     private final Tooltip hover = new Tooltip();
     private final Button swapPart = new Button(I18n.t("code.specBody"));
     private final Label state = new Label();
+    private final deer.client.app.repo.WorkingBanner banner;
     private final Button save = Icons.with(new Button(I18n.t("objects.saveSource")), Icon.SAVE);
     private final Button reload = Icons.with(new Button(I18n.t("nav.refresh")), Icon.REFRESH);
     private final ListView<Found> errors = new ListView<>();
@@ -172,7 +173,8 @@ final class SourcePage extends BorderPane {
             debug.setOnAction(e -> debug());
             bar.getItems().add(bar.getItems().indexOf(state) - 1, debug);
         }
-        setTop(bar);
+        banner = new deer.client.app.repo.WorkingBanner(app, profile, node);
+        setTop(new VBox(bar, banner));
         setUpErrors();
         setBottom(new VBox(errors, signature));
         addEventFilter(KeyEvent.KEY_PRESSED, e -> {
@@ -514,6 +516,7 @@ final class SourcePage extends BorderPane {
 
     private void load(boolean keepEdits) {
         loading = true;
+        banner.refresh();
         showErrors(List.of());
         if (!keepEdits) {
             parts.forEach(p -> p.breakpoints.clear());
@@ -685,6 +688,7 @@ final class SourcePage extends BorderPane {
             part.loaded = part.code.getText();
             load(true);
             saved.run();
+            banner.saved();
         });
     }
 }

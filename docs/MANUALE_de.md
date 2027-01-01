@@ -1520,6 +1520,34 @@ einer anderen Datei.
 
 „Wie vorher herstellen“ macht ein bereits bestätigtes UPDATE oder DELETE rückgängig. Sie schalten es je Verbindung über „Wiederherstellungskopien…“ ein und wählen Höchstzahl der Zeilen, Speicherplatz und Aufbewahrung: Vor einem UPDATE oder DELETE auf einer einzelnen Tabelle mit Primärschlüssel und vor dem Speichern im Raster werden die betroffenen Zeilen verschlüsselt auf diesen Computer kopiert. Ist keine Kopie möglich, erfahren Sie es vor dem Ausführen. Im Verlauf oder im Kopienfenster vergleicht „Wie vorher herstellen…“ die aktuellen Zeilen, markiert die von anderen geänderten und öffnet das Skript im Editor, ohne es auszuführen. Kaskaden- und Trigger-Effekte, berechnete Spalten, Zeilen über dem Limit und eingefügte Zeilen werden nicht wiederhergestellt; bei SQL Server und SQLite werden die Zeilen beim Kopieren nicht gesperrt.
 
+<a id="git-oggetti-e-file"></a>
+
+### Git, Objekte und Dateien
+
+Das Menü **Git** im Bereich «Skripte» klont oder erstellt ein Repository, legt
+Branches an und wechselt sie, zeigt den Verlauf der gewählten Datei
+(Unterschiede zum letzten Commit oder zwischen zwei Revisionen,
+Wiederherstellen einer Version) und führt zwei Dateien zusammen, mit oder ohne
+gemeinsame Ausgangsversion. Zugangsdaten bleiben bei git: Eine Adresse mit
+Passwort wird abgelehnt. Vor dem Branchwechsel wird vor nicht gespeicherten
+Editoren gewarnt.
+
+Um ein Schema mit einem Ordner zu verbinden, Rechtsklick auf das Schema, «Mit
+einem Repository-Ordner verbinden…». Jede Sicht, Prozedur, Funktion, jeder
+Trigger und jedes Package hat eine Datei; das Fenster zeigt, ob gleich, in der
+Datenbank, in der Datei oder in beiden geändert, und überträgt die Änderung in
+eine Richtung, nachdem die Unterschiede gezeigt wurden. Zur Datenbank läuft
+das SQL nur mit «Ausführen». Nach dem Speichern von der Quelltextseite wird
+angeboten, die Datei zu aktualisieren und den Commit vorzubereiten.
+
+Auf der Quelltextseite eines verbundenen Schemas schreibt «Ich arbeite daran»
+eine Markierung mit Ablauf, «Freigeben» entfernt sie. Sie warnt und sperrt
+nicht; andere sehen sie nach Commit und Push.
+
+In der Projektdatei `deer-client.project.json` enthalten `disabledRules`,
+`format` und `snippets` Regeln, Formatierung und Snippets: Beim Öffnen des
+Projekts wird gefragt, ob sie übernommen werden.
+
 <a id="notebook-sql"></a>
 
 ### SQL-Notebooks

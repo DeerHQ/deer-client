@@ -1339,6 +1339,16 @@ final class MainWindow implements NavigatorPane.Actions {
     private ScriptsPane scripts() {
         if (scriptsPane == null) {
             scriptsPane = new ScriptsPane(app, this::openFile);
+            scriptsPane.unsavedUnder(root -> windows().stream().flatMap(w -> w.editors.getTabs().stream())
+                    .flatMap(t -> {
+                        Path f = t instanceof SqlEditorTab e && e.unsaved() ? e.file()
+                                : t instanceof PendingEditor p && p.unsaved() ? p.file() : null;
+                        // La radice di git è un percorso reale: si confronta anche per nome di cartella.
+                        return f != null && (f.toAbsolutePath().startsWith(root)
+                                || f.toAbsolutePath().toString().contains(root.getFileName().toString()))
+                                ? java.util.stream.Stream.of(f.getFileName().toString())
+                                : java.util.stream.Stream.empty();
+                    }).distinct().toList());
             // Lo stesso file può essere aperto in un'altra finestra.
             scriptsPane.onRelocated((from, to) -> windows().forEach(w -> w.scriptRelocated(from, to)));
             scriptsTab.setContent(scriptsPane);

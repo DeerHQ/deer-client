@@ -1296,6 +1296,31 @@ due i testi usa «Salva con nome…» con un altro file.
 
 «Rimetti com'era» annulla un UPDATE o un DELETE già confermato. Si accende per connessione da «Copie per il ripristino…», scegliendo righe, spazio e durata massimi: prima di un UPDATE o DELETE su una sola tabella con chiave primaria, e prima di salvare la griglia, le righe toccate si copiano sul computer, cifrate. Se la copia non è possibile lo si dice prima di eseguire. Dalla cronologia o dalla finestra delle copie, «Rimetti com'era…» confronta le righe di adesso, segna quelle cambiate da altri e apre lo script nell'editor senza eseguirlo. Non si ripristinano effetti a cascata e dei trigger, colonne calcolate, righe oltre il limite e righe inserite; su SQL Server e SQLite le righe non vengono bloccate durante la copia.
 
+### Git, oggetti e file
+
+Il menu **Git** del pannello «Script» clona o crea un repository, crea e
+cambia ramo, mostra la storia del file scelto (differenze con l'ultimo commit
+o fra due revisioni, ritorno a una versione) e unisce due file, con o senza
+una versione di partenza. Le credenziali restano a git: un indirizzo con la
+password dentro è rifiutato. Prima di cambiare ramo avvisa se ci sono editor
+non salvati.
+
+Per legare uno schema a una cartella, tasto destro sullo schema, «Collega a
+una cartella del repository…». Ogni vista, procedura, funzione, trigger o
+package ha il suo file; la finestra dice se è uguale, cambiato nel database,
+nel file o in entrambi, e porta la modifica in una direzione o nell'altra dopo
+aver mostrato le differenze. Verso il database l'SQL parte solo con «Esegui».
+Dopo un salvataggio dalla pagina Sorgente propone di aggiornare il file e di
+preparare il commit.
+
+Nella pagina Sorgente di uno schema collegato, «Ci sto lavorando» scrive una
+segnalazione con scadenza, «Libera» la toglie. Avvisa e non blocca; i colleghi
+la vedono dopo commit e invio.
+
+Nel file di progetto `deer-client.project.json` le voci `disabledRules`,
+`format` e `snippets` portano regole, formattazione e frammenti: aprendo il
+progetto si chiede se adottarli.
+
 ### Notebook SQL
 
 Un notebook mette in un file solo query, testo e grafici: utile per un

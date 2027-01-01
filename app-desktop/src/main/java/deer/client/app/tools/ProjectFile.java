@@ -28,7 +28,10 @@ import java.util.Optional;
  *   "connections": [ { "id": "negozio-dev", "name": "Negozio", "driverId": "…", ... } ],
  *   "filters": { "negozio-dev": { "includeSchemas": "public" } },
  *   "scripts": "sql",
- *   "quality": "qualita"
+ *   "quality": "qualita",
+ *   "disabledRules": [ "…" ],
+ *   "format": { "indent": 2, "keywordCase": "upper", "leadingCommas": true },
+ *   "snippets": [ { "name": "sel", "description": "", "text": "SELECT * FROM ${table};" } ]
  * }
  * }</pre>
  *
@@ -40,7 +43,7 @@ import java.util.Optional;
  * @param quality la cartella delle regole di qualità dei dati, dentro la cartella del progetto; vuota se non c'è
  */
 public record ProjectFile(Path folder, String name, JsonNode connections, Map<String, ConnectionFilter> filters,
-        Optional<Path> scripts, Optional<Path> quality) {
+        Optional<Path> scripts, Optional<Path> quality, ProjectStyle style) {
 
     /** Il nome del file nella cartella del progetto. */
     public static final String FILE = "deer-client.project.json";
@@ -75,7 +78,8 @@ public record ProjectFile(Path folder, String name, JsonNode connections, Map<St
                 e.getValue().path("includeSchemas").asText(""), e.getValue().path("excludeSchemas").asText(""),
                 e.getValue().path("includeTables").asText(""), e.getValue().path("excludeTables").asText(""))));
         return new ProjectFile(folder, name, doc, filters, inside(folder, root.path("scripts").asText(""),
-                "project.scriptsOutside"), inside(folder, root.path("quality").asText(""), "project.qualityOutside"));
+                "project.scriptsOutside"), inside(folder, root.path("quality").asText(""), "project.qualityOutside"),
+                ProjectStyle.read(root));
     }
 
     /** Una cartella indicata dal file, solo se sta dentro il progetto: un file condiviso non indica percorsi altrove. */

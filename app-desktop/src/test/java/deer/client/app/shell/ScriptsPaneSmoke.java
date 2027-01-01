@@ -132,6 +132,7 @@ public final class ScriptsPaneSmoke {
     private void finish() {
         stage.close();
         System.out.println("SMOKE script: problemi=" + failures);
+        deer.client.app.repo.RepoSmoke.run(failures);
         done.accept(failures.isEmpty());
     }
 

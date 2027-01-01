@@ -1401,6 +1401,32 @@ the file again by itself: to keep both texts use «Save as…» with another fil
 
 “Put back as it was” undoes an UPDATE or DELETE already committed. Turn it on per connection from “Restore copies…”, choosing maximum rows, space and retention: before an UPDATE or DELETE on a single table with a primary key, and before saving the grid, the affected rows are copied to this computer, encrypted. If a copy is not possible you are told before running. From the history or the copies window, “Put back as it was…” compares the current rows, marks those changed by others and opens the script in the editor without running it. Cascade and trigger effects, computed columns, rows beyond the limit and inserted rows are not restored; on SQL Server and SQLite rows are not locked while copying.
 
+<a id="git-oggetti-e-file"></a>
+
+### Git, objects and files
+
+The **Git** menu of the «Scripts» panel clones or creates a repository,
+creates and switches branches, shows the history of the selected file
+(differences from the last commit or between two revisions, restoring a
+version) and merges two files, with or without a common starting version.
+Credentials stay with git: an address containing a password is rejected.
+Before switching branch it warns about unsaved editors.
+
+To link a schema to a folder, right-click the schema, «Link to a repository
+folder…». Each view, procedure, function, trigger or package has its file; the
+window says whether it is the same, changed in the database, in the file or in
+both, and moves the change either way after showing the differences. Towards
+the database the SQL runs only with «Run». After saving from the Source page
+it offers to update the file and prepare the commit.
+
+On the Source page of a linked schema, «I'm working on it» writes a mark with
+an expiry, «Release» removes it. It warns and does not lock; colleagues see it
+after commit and push.
+
+In the project file `deer-client.project.json` the entries `disabledRules`,
+`format` and `snippets` carry rules, formatting and snippets: opening the
+project asks whether to use them.
+
 <a id="notebook-sql"></a>
 
 ### SQL notebooks
