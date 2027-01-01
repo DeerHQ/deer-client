@@ -121,6 +121,18 @@ final class OracleAdmin implements AdminDialect {
     }
 
     @Override
+    public List<String> builtInRoles(Connection connection) throws SQLException {
+        List<String> out = new ArrayList<>();
+        try (var st = connection.createStatement(); ResultSet rs = st.executeQuery(
+                "SELECT role FROM dba_roles WHERE oracle_maintained = 'Y' ORDER BY 1")) {
+            while (rs.next()) {
+                out.add(rs.getString(1));
+            }
+        }
+        return out;
+    }
+
+    @Override
     public List<AdminStatement> createRole(RoleSpec spec) {
         check(spec);
         List<AdminStatement> out = new ArrayList<>();
