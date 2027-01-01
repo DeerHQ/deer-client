@@ -336,6 +336,18 @@ Limite: no Linux é necessário o `secret-tool`. Sem ele, as senhas ficam só
 na memória e o client as pede a cada inicialização
 ([INSTALLATION.md](../INSTALLATION.md)).
 
+<a id="accesso-con-lidentità-aziendale"></a>
+
+### Acesso com a identidade da empresa
+
+Na guia «Acesso» da conexão escolha como entrar. PostgreSQL, SQL Server, Snowflake e Trino também aceitam um token; os outros bancos só usuário e senha. Nenhum tipo com token foi testado ainda com um serviço de identidade real: não é considerado suportado.
+
+- «Identidade da empresa no navegador»: abre o navegador do sistema, que cuida também do segundo fator. O aplicativo nunca vê a senha.
+- «Identidade da máquina»: o token vem do serviço de metadados da máquina, sem segredos.
+- «Serviço de aplicação»: ID do aplicativo e segredo, guardado no cofre do sistema.
+
+O token é renovado quando é preciso uma nova conexão; uma consulta em andamento não é interrompida. A conta em uso aparece na barra de status. «Trocar de usuário» e «Sair» fecham antes as conexões abertas. Na linha de comando, um acesso que precisa do navegador termina logo com um erro.
+
 <a id="tunnel-ssh-proxy-e-ssl"></a>
 
 ### Túnel SSH, proxy e SSL

@@ -1256,6 +1256,7 @@ public final class UiSmoke extends Application {
                             s.getScene().getRoot().layout();
                             snapshot(s, base + "-conn-" + tab.toLowerCase(java.util.Locale.ROOT) + ".png");
                         }
+                        checkSignIn(s, base, failures);
                         s.close();
                     }
                 }
@@ -1364,5 +1365,24 @@ public final class UiSmoke extends Application {
         } catch (java.io.IOException e) {
             throw new java.io.UncheckedIOException(e);
         }
+    }
+
+    /** La scelta del tipo di accesso c'è, e ogni errore di accesso ha il suo messaggio. */
+    private static void checkSignIn(Stage s, String base, List<String> failures) {
+        selectTab(s.getScene().getRoot(), I18n.t("conn.tab.signIn"));
+        s.getScene().getRoot().applyCss();
+        s.getScene().getRoot().layout();
+        if (!(s.getScene().getRoot().lookup("#conn-signin-kind") instanceof javafx.scene.control.ComboBox<?> kind)
+                || kind.getItems().isEmpty()) {
+            failures.add("manca la scelta del tipo di accesso");
+            return;
+        }
+        for (var problem : deer.client.connections.SignInProblem.values()) {
+            String text = ExplanationTexts.text(deer.client.core.Explanation.of(problem, "x"));
+            if (text.isBlank() || text.contains("reason.")) {
+                failures.add("errore di accesso senza messaggio: " + problem);
+            }
+        }
+        snapshot(s, base + "-conn-signin.png");
     }
 }

@@ -361,6 +361,18 @@ bleiben die Passwörter nur im Arbeitsspeicher, und der Client fragt bei
 jedem Start danach
 ([INSTALLATION.md](../INSTALLATION.md)).
 
+<a id="accesso-con-lidentità-aziendale"></a>
+
+### Anmeldung mit der Firmenidentität
+
+Wählen Sie im Reiter «Anmeldung» der Verbindung, wie Sie sich anmelden. PostgreSQL, SQL Server, Snowflake und Trino akzeptieren auch ein Token; die anderen Datenbanken nur Benutzer und Passwort. Noch keine Anmeldeart mit Token wurde gegen einen echten Identitätsdienst erprobt: Sie gilt nicht als unterstützt.
+
+- «Firmenidentität im Browser»: Der Systembrowser öffnet sich und übernimmt auch den zweiten Faktor. Die Anwendung sieht das Passwort nie.
+- «Identität des Rechners»: Das Token kommt vom Metadatendienst des Rechners, ohne Geheimnisse.
+- «Anwendungsdienst»: Anwendungs-ID und Geheimnis, aufbewahrt im Speicher des Systems.
+
+Das Token wird erneuert, wenn eine neue Verbindung nötig ist; eine laufende Abfrage wird nicht unterbrochen. Das verwendete Konto steht in der Statusleiste. «Benutzer wechseln» und «Abmelden» schließen zuerst die offenen Verbindungen. Auf der Befehlszeile endet eine Anmeldung, die den Browser braucht, sofort mit einem Fehler.
+
 <a id="tunnel-ssh-proxy-e-ssl"></a>
 
 ### SSH-Tunnel, Proxy und SSL

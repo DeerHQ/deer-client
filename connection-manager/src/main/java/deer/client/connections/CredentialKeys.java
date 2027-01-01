@@ -41,6 +41,16 @@ public final class CredentialKeys {
         }
     }
 
+    /** La chiave del gettone di rinnovo dell'accesso aziendale. */
+    public static String signInToken(String profileId) {
+        return "signin-token:" + profileId;
+    }
+
+    /** La chiave del segreto dell'applicazione. */
+    public static String signInSecret(String profileId) {
+        return "signin-secret:" + profileId;
+    }
+
     /** Le chiavi della strada propria di una connessione. */
     public static RouteKeys forConnection(ConnectionProfile p) {
         return new RouteKeys(p.sshCredentialKey(), "proxy:" + p.id(), p.sshCredentialKey() + ":jump:");
@@ -56,6 +66,8 @@ public final class CredentialKeys {
     public static List<String> all(ConnectionProfile p) {
         List<String> out = new ArrayList<>();
         out.add(p.credentialKey());
+        out.add(signInToken(p.id()));
+        out.add(signInSecret(p.id()));
         out.addAll(forConnection(p).all(hops(p.options().ssh())));
         return out;
     }

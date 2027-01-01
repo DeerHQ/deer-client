@@ -81,6 +81,21 @@ public final class CliContext implements AutoCloseable {
         this.drivers = new DriverLibrary(directories.drivers());
         this.factory = new ConnectionFactory(this.plugins, drivers);
         this.noSql = deer.client.engine.NoSqlRegistry.load(this.plugins);
+        deer.client.connections.SignInService signIn =
+                new deer.client.connections.SignInService(credentials, null, "");
+        factory.setTokenProvider(new ConnectionFactory.TokenProvider() {
+            @Override
+            public char[] token(ConnectionProfile profile, boolean interactive,
+                    java.util.function.BooleanSupplier cancelled) throws DatabaseException {
+                return signIn.token(profile, interactive, cancelled);
+            }
+
+            @Override
+            public String account(ConnectionProfile profile) {
+                return signIn.status(profile.id()).map(deer.client.connections.SignInService.Status::account)
+                        .orElse("");
+            }
+        });
         factory.setCommandGate((kind, profile, command) -> approvals.approved(kind, profile.id(), command));
         this.settings = Settings.read(config.resolve("settings.json")).orElse(Settings.defaults()).normalized();
     }
@@ -177,7 +192,8 @@ public final class CliContext implements AutoCloseable {
         try {
             Secret password;
             if (plugin.usesCredentials(profile.customUrl()) && !profile.user().isEmpty()
-                    && !profile.options().hooks().credentialCommand().present()) {
+                    && !profile.options().hooks().credentialCommand().present()
+                    && !profile.options().signIn().token()) {
                 var saved = credentials.password(profile);
                 if (saved.isEmpty() && plugin.requiresPassword(profile.customUrl())) {
                     throw new MissingException("La password di «" + profile.name()

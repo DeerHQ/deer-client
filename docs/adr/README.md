@@ -43,3 +43,4 @@ I numeri non sono consecutivi: quelli mancanti non sono in uso.
 | [0038](0038-debug-delle-routine.md) | Debug delle routine | Accettata |
 | [0039](0039-segnalazione-nel-repository.md) | «Ci sto lavorando» come file nel repository | Accettata |
 | [0040](0040-progetti-di-database-e-pacchetti.md) | Progetti di database e pacchetti con strumenti installati | Accettata |
+| [0041](0041-accesso-con-identita-aziendale.md) | Accesso con l'identità aziendale: OAuth con le sole classi del JDK, gettoni nell'archivio credenziali | Accettata |

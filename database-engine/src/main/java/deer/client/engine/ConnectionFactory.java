@@ -7,6 +7,7 @@ import deer.client.core.Explained;
 import deer.client.core.Explanation;
 import deer.client.core.IsolationLevel;
 import deer.client.core.Secret;
+import deer.client.core.SignIn;
 import deer.client.db.DatabaseException;
 import deer.client.db.DatabasePlugin;
 import deer.client.db.ExplainedDatabaseException;
@@ -95,6 +96,49 @@ public final class ConnectionFactory {
      */
     public void setCommandGate(CommandGate gate) {
         this.commandGate = gate;
+    }
+
+    /** Chi procura il gettone dei profili che accedono con l'identità aziendale. */
+    public interface TokenProvider {
+        /**
+         * @param interactive falso per le connessioni aperte dopo la prima: non si apre il browser
+         * @param cancelled vero quando chi apre non aspetta più
+         * @return il gettone; chi lo riceve cancella i caratteri
+         */
+        char[] token(ConnectionProfile profile, boolean interactive, java.util.function.BooleanSupplier cancelled)
+                throws DatabaseException;
+
+        /** L'account con cui si è entrati, vuoto se non si sa. */
+        String account(ConnectionProfile profile);
+    }
+
+    private volatile TokenProvider tokens;
+
+    public void setTokenProvider(TokenProvider provider) {
+        this.tokens = provider;
+    }
+
+    private TokenProvider tokens(ConnectionProfile profile) throws DatabaseException {
+        TokenProvider provider = tokens;
+        DatabasePlugin plugin = plugin(profile);
+        SignIn.Kind kind = profile.options().signIn().kind();
+        if (provider == null || !plugin.signInKinds().contains(kind)) {
+            throw new ExplainedDatabaseException(Explanation.of(EngineProblem.SIGN_IN_UNSUPPORTED,
+                    plugin.displayName()));
+        }
+        return provider;
+    }
+
+    /** Il gettone è passato e il server ha detto no: il problema è il permesso, non l'identità. */
+    private DatabaseException denied(ConnectionProfile profile, DatabaseException e) {
+        TokenProvider provider = tokens;
+        boolean refused = e.sqlState() != null && e.sqlState().startsWith("28") || e.vendorCode() == 18456;
+        if (provider == null || !profile.options().signIn().token() || !refused) {
+            return e;
+        }
+        return new ExplainedDatabaseException(Explanation.of(EngineProblem.SIGN_IN_DENIED,
+                provider.account(profile), String.valueOf(e.getMessage())),
+                e.sqlState(), e.vendorCode(), e);
     }
 
     /**
@@ -195,7 +239,7 @@ public final class ConnectionFactory {
         boolean before = beforeConnect(profile);
         char[] pw;
         try {
-            pw = password(profile, password);
+            pw = password(profile, password, attempt::isCancelled);
         } catch (DatabaseException | RuntimeException e) {
             if (before) {
                 afterDisconnect(profile);
@@ -203,7 +247,7 @@ public final class ConnectionFactory {
             throw e;
         }
         NetworkRoute route = route(profile, plugin, secrets);
-        Opener raw = () -> connect(driver, plugin, route, pw, Map.of());
+        Opener raw = () -> open(profile, driver, plugin, route, pw, Map.of());
         AtomicInteger isolation = new AtomicInteger(Connection.TRANSACTION_NONE);
         // Il livello del driver si legge solo se il profilo lo cambia: altrove basta quello della sessione aperta.
         Opener rawMain = profile.options().isolation() == IsolationLevel.DEFAULT ? raw : () -> {
@@ -222,12 +266,15 @@ public final class ConnectionFactory {
             if (before) {
                 afterDisconnect(profile);
             }
+            if (e instanceof DatabaseException refused) {
+                throw denied(profile, refused);
+            }
             throw e;
         }
         Opener metadata = later(profile, plugin, route, raw, false);
         Map<String, String> catalogProps = plugin.catalogConnectionProperties();
         Opener catalog = catalogProps.isEmpty() ? metadata
-                : later(profile, plugin, route, () -> connect(driver, plugin, route, pw, catalogProps), false);
+                : later(profile, plugin, route, () -> open(profile, driver, plugin, route, pw, catalogProps), false);
         return new DatabaseSession(profile, plugin, main, prepared, metadata, catalog, () -> {
             route.close();
             Arrays.fill(pw, '\0');
@@ -327,8 +374,26 @@ public final class ConnectionFactory {
         }
     }
 
-    /** La password: dal suo comando, se il profilo ne ha uno, altrimenti quella data. */
-    private char[] password(ConnectionProfile profile, Secret given) throws DatabaseException {
+    /** Una connessione dopo la prima: con l'accesso aziendale il gettone si rinnova qui, senza chiedere nulla. */
+    private Connection open(ConnectionProfile profile, Driver driver, DatabasePlugin plugin, NetworkRoute route,
+            char[] pw, Map<String, String> extra) throws DatabaseException {
+        if (!profile.options().signIn().token()) {
+            return connect(driver, plugin, route, pw, extra);
+        }
+        char[] now = tokens(profile).token(profile, false, () -> false);
+        try {
+            return connect(driver, plugin, route, now, extra);
+        } finally {
+            Arrays.fill(now, '\0');
+        }
+    }
+
+    /** La password: il gettone, o quella del comando, o altrimenti quella data. */
+    private char[] password(ConnectionProfile profile, Secret given,
+            java.util.function.BooleanSupplier cancelled) throws DatabaseException {
+        if (profile.options().signIn().token()) {
+            return tokens(profile).token(profile, true, cancelled);
+        }
         ConnectionCommand c = profile.options().hooks().credentialCommand();
         if (!c.present()) {
             return given == null ? new char[0] : given.chars();
@@ -546,7 +611,7 @@ public final class ConnectionFactory {
         boolean needsCleanup = beforeConnect(profile);
         char[] pw = new char[0];
         try {
-            pw = password(profile, password);
+            pw = password(profile, password, attempt::isCancelled);
             char[] use = pw;
             try (NetworkRoute route = route(profile, plugin, secrets);
                     Connection c = expired(plugin, () -> bounded(profile, route, attempt, true,
@@ -557,6 +622,8 @@ public final class ConnectionFactory {
                 return plugin.serverVersion(c);
             } catch (SQLException e) {
                 throw DatabaseException.of(e);
+            } catch (DatabaseException e) {
+                throw denied(profile, e);
             }
         } finally {
             Arrays.fill(pw, '\0');
@@ -625,6 +692,9 @@ public final class ConnectionFactory {
         // Le proprietà consigliate per leggere a blocchi: quelle del profilo, messe dopo, vincono.
         props.putAll(plugin.fetchStrategy().driverProperties());
         props.putAll(plugin.connectionProperties(target, pw));
+        if (target.options().signIn().token()) {
+            plugin.applyToken(props, new String(pw));
+        }
         props.putAll(extra);
         try {
             Connection connection = driver.connect(url, props);
@@ -650,6 +720,8 @@ public final class ConnectionFactory {
             throw new DatabaseException(String.valueOf(e), e);
         } finally {
             props.remove("password");
+            props.remove("accessToken");
+            props.remove("token");
             extra.keySet().forEach(props::remove);
         }
     }

@@ -167,6 +167,19 @@ public final class SqlServerPlugin implements DatabasePlugin {
      * scrive nell'URL, decide per sé.
      */
     @Override
+    public java.util.Set<deer.client.core.SignIn.Kind> signInKinds() {
+        return java.util.EnumSet.allOf(deer.client.core.SignIn.Kind.class);
+    }
+
+    /** Con un gettone mssql-jdbc rifiuta utente e password. */
+    @Override
+    public void applyToken(java.util.Properties props, String token) {
+        props.remove("user");
+        props.remove("password");
+        props.setProperty("accessToken", token);
+    }
+
+    @Override
     public java.util.Properties connectionProperties(ConnectionProfile profile, char[] password) {
         java.util.Properties props = DatabasePlugin.super.connectionProperties(profile, password);
         boolean chosen = props.stringPropertyNames().stream().anyMatch(TIME_AS_DATETIME::equalsIgnoreCase)
