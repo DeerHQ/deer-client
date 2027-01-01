@@ -122,6 +122,11 @@ public interface AdminDialect {
         throw new IllegalArgumentException("Operazione di manutenzione sconosciuta: " + task.id());
     }
 
+    /** La manutenzione che parte da una misura, se il motore la descrive. */
+    default Optional<Upkeep> upkeep() {
+        return Optional.empty();
+    }
+
     // ------------------------------------------------------------------ partizioni
 
     /** Come si leggono le partizioni, vuoto se il motore non le mostra. */

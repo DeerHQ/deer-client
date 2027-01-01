@@ -4688,6 +4688,28 @@ public final class DatabaseSession implements AutoCloseable {
     }
 
     /**
+     * Una lettura che può durare, come una misura degli indici o un controllo
+     * di integrità: su una connessione laterale e in un thread suo, senza
+     * fermare il navigator né l'editor.
+     */
+    public <T> CompletableFuture<T> readAside(MetadataService.ConnectionRead<T> read) {
+        CompletableFuture<T> result = new CompletableFuture<>();
+        Thread.ofVirtual().name("lettura-" + profile.name()).start(() -> {
+            try (SideConnection.Lease lease = leaseSideConnection()) {
+                try {
+                    result.complete(read.read(lease.connection()));
+                } catch (SQLException e) {
+                    lease.failed(e);
+                    result.completeExceptionally(DatabaseException.of(e));
+                }
+            } catch (DatabaseException | RuntimeException e) {
+                result.completeExceptionally(e);
+            }
+        });
+        return result;
+    }
+
+    /**
      * Esegue una lettura breve, come una stima, sulla connessione laterale,
      * aperta alla prima e poi riusata: niente handshake nuovo prima di ogni
      * esecuzione. Non è mai la connessione dell'editor.

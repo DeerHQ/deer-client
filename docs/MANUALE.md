@@ -1759,6 +1759,12 @@ nativo per questa operazione.
 Limite: non tutti i database offrono sessioni, lock o statistiche. In quel
 caso il client lo dice.
 
+### Misura e piano di manutenzione
+
+Con un server che usa T-SQL, la voce «Misura e piano di manutenzione…» della connessione, di uno schema o di una tabella apre una finestra che non legge niente finché non lo chiedi. Nella scheda «Indici» «Misura» legge frammentazione e, con le letture a campione o completa (dopo un avviso sul costo), la densità delle pagine; «Interrompi» la annulla. Ogni indice ha una proposta con il motivo, secondo le soglie che scegli. Puoi ricostruire (anche in linea, sospendibile, con un fattore di riempimento), riorganizzare, disabilitare, sospendere e riprendere.
+
+Le schede «Statistiche», «Compressione» e «Controlli» elencano le statistiche con età, campione, modifiche e istogramma, stimano la compressione e controllano l'integrità senza offrire riparazioni. La scheda «Piano» compone i passi, con ordine, limite di tempo e oggetti esclusi, e li salva come script, attività dell'app o job del server. Ogni modifica mostra l'SQL e chiede conferma; in sola lettura restano solo le letture.
+
 ### Controlli di qualità dei dati
 
 Le regole dicono che cosa deve essere vero nei dati; il client le controlla
