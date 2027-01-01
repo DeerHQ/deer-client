@@ -1045,6 +1045,19 @@ untick «Open completion while typing» in
 
 Hovering over a table shows its columns. Cmd+click (Ctrl+click) opens it.
 
+<a id="correzioni-rapide-e-rinomina"></a>
+
+### Quick fixes and rename
+
+Alt+Enter (or the `*` mark in the margin) shows the fixes available at the cursor. They change only the text, are undone with a single Undo and run nothing on the database.
+
+- Expand `*`, qualify columns (the catalog columns must be loaded), add an alias.
+- «= NULL» becomes «IS NULL»: the result may change, and the app says so.
+- Comma-separated tables become JOIN; the number in ORDER BY becomes the column name.
+- F2 renames an alias, a CTE or a column alias, only where it is really used.
+
+With more than one edit the differences are shown first. In dialects other than PostgreSQL, Oracle and SQLite only add alias, «IS NULL» and the ORDER BY number remain.
+
 <a id="formattare"></a>
 
 ### Formatting

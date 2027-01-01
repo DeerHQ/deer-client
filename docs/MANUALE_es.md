@@ -1095,6 +1095,19 @@ para desactivarlo desmarca «Abrir el autocompletado al escribir» en
 
 El ratón sobre una tabla muestra sus columnas. Cmd+clic (Ctrl+clic) la abre.
 
+<a id="correzioni-rapide-e-rinomina"></a>
+
+### Correcciones rápidas y renombrado
+
+Alt+Intro (o la marca `*` en el margen) muestra las correcciones disponibles en el cursor. Solo cambian el texto, se deshacen con un único Deshacer y no ejecutan nada en la base de datos.
+
+- Expandir `*`, calificar las columnas (las columnas del catálogo deben estar cargadas), añadir alias.
+- «= NULL» pasa a «IS NULL»: el resultado puede cambiar, y la aplicación lo dice.
+- Las tablas separadas por coma pasan a JOIN; el número del ORDER BY pasa a ser el nombre de la columna.
+- F2 renombra un alias, una CTE o un alias de columna, solo en los usos reales.
+
+Con más de un cambio se ven antes las diferencias. En dialectos distintos de PostgreSQL, Oracle y SQLite quedan solo añadir alias, «IS NULL» y el número del ORDER BY.
+
 <a id="formattare"></a>
 
 ### Formatear

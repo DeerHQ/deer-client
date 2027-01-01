@@ -1143,6 +1143,19 @@ standardmäßig eingeschaltet: Zum Ausschalten entfernen Sie den Haken bei
 Der Mauszeiger auf einer Tabelle zeigt deren Spalten. Cmd+Klick (Strg+Klick)
 öffnet sie.
 
+<a id="correzioni-rapide-e-rinomina"></a>
+
+### Schnellkorrekturen und Umbenennen
+
+Alt+Eingabe (oder das Zeichen `*` am Rand) zeigt die Korrekturen an der Cursorposition. Sie ändern nur den Text, werden mit einem einzigen Rückgängig aufgehoben und führen nichts auf der Datenbank aus.
+
+- `*` ausschreiben, Spalten qualifizieren (die Spalten des Katalogs müssen geladen sein), Alias hinzufügen.
+- «= NULL» wird zu «IS NULL»: das Ergebnis kann sich ändern, und die App sagt es.
+- Durch Komma getrennte Tabellen werden zu JOIN; die Nummer im ORDER BY wird zum Spaltennamen.
+- F2 benennt einen Alias, eine CTE oder einen Spaltenalias um, nur an den echten Verwendungen.
+
+Bei mehr als einer Änderung werden zuerst die Unterschiede gezeigt. In anderen Dialekten als PostgreSQL, Oracle und SQLite bleiben nur Alias hinzufügen, «IS NULL» und die Nummer im ORDER BY.
+
 <a id="formattare"></a>
 
 ### Formatieren

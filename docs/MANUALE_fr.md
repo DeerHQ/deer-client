@@ -1135,6 +1135,19 @@ pour le désactiver, décochez « Ouvrir la complétion pendant la saisie » dan
 La souris sur une table en affiche les colonnes. Cmd+clic (Ctrl+clic)
 l'ouvre.
 
+<a id="correzioni-rapide-e-rinomina"></a>
+
+### Corrections rapides et renommage
+
+Alt+Entrée (ou la marque `*` en marge) affiche les corrections disponibles au curseur. Elles ne changent que le texte, s'annulent avec un seul Annuler et n'exécutent rien sur la base.
+
+- Développer `*`, qualifier les colonnes (les colonnes du catalogue doivent être chargées), ajouter un alias.
+- «= NULL» devient «IS NULL» : le résultat peut changer, et l'application le signale.
+- Les tables séparées par une virgule deviennent des JOIN ; le numéro de l'ORDER BY devient le nom de la colonne.
+- F2 renomme un alias, une CTE ou un alias de colonne, seulement aux vrais emplois.
+
+Avec plus d'une modification, les différences sont montrées d'abord. Dans les dialectes autres que PostgreSQL, Oracle et SQLite il ne reste que l'ajout d'alias, «IS NULL» et le numéro de l'ORDER BY.
+
 <a id="formattare"></a>
 
 ### Formater
