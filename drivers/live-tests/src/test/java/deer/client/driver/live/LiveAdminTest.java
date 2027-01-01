@@ -208,6 +208,34 @@ class LiveAdminTest {
         }
     }
 
+    /** Un ruolo fornito dal motore si elenca, si assegna e resta quando si cambia altro. */
+    @Test
+    void unRuoloDelMotoreRestaDopoUnaModifica() throws Exception {
+        LiveEngine engine = LiveEngine.require();
+        try (DatabaseSession s = engine.open()) {
+            AdminDialect admin = s.plugin().admin();
+            RoleFeatures features = admin.roleFeatures();
+            assumeTrue(admin.supportsRoles() && features.membership() && features.password(),
+                    engine.id() + ": niente ruoli da assegnare");
+            List<String> builtIn = s.metadata().read(admin::builtInRoles).join();
+            assumeTrue(!builtIn.isEmpty(), engine.id() + ": nessun ruolo fornito dal motore");
+            String given = List.of("CONNECT", "pg_monitor", "db_datareader").stream().filter(builtIn::contains)
+                    .findFirst().orElseThrow();
+            dropRoles(s, admin);
+            try (Secret pw = Secret.of(randomPassword()); Secret other = Secret.of(randomPassword())) {
+                run(s, admin.createRole(new RoleSpec(MEMBER, features.host() ? "%" : "", true, Set.of(), "", -1,
+                        List.of(given), pw)));
+                RoleInfo user = role(s, admin, MEMBER);
+                assertTrue(user.memberOf().contains(given), user.toString());
+                run(s, admin.alterRole(user, new RoleSpec(user.name(), user.host(), true, user.options(),
+                        user.validUntil(), user.connectionLimit(), user.memberOf(), other)));
+                assertEquals(user.memberOf(), role(s, admin, MEMBER).memberOf());
+            } finally {
+                dropRoles(s, admin);
+            }
+        }
+    }
+
     private static RoleSpec member(RoleInfo user, List<String> of) {
         return new RoleSpec(user.name(), user.host(), true, user.options(), user.validUntil(),
                 user.connectionLimit(), of, null);

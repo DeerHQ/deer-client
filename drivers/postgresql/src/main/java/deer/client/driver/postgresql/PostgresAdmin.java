@@ -117,6 +117,18 @@ final class PostgresAdmin implements AdminDialect {
     }
 
     @Override
+    public List<String> builtInRoles(Connection connection) throws SQLException {
+        List<String> out = new ArrayList<>();
+        try (var st = connection.createStatement(); ResultSet rs = st.executeQuery(
+                "SELECT rolname FROM pg_roles WHERE rolname ~ '^pg_' AND rolname <> 'pg_database_owner' ORDER BY 1")) {
+            while (rs.next()) {
+                out.add(rs.getString(1));
+            }
+        }
+        return out;
+    }
+
+    @Override
     public List<AdminStatement> createRole(RoleSpec spec) {
         check(spec);
         List<String> parts = new ArrayList<>();

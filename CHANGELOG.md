@@ -3,6 +3,14 @@
 Il formato segue [Keep a Changelog](https://keepachangelog.com/it/1.1.0/);
 le versioni seguono il versionamento semantico.
 
+## [Non rilasciato]
+
+### Corretto
+
+- **Ruoli degli utenti.** Salvare un utente, anche solo per cambiargli la password, non prepara più la revoca dei
+  ruoli che la finestra non mostrava, come `DBA` su Oracle o quelli `pg_` su PostgreSQL. Ora si vedono e si
+  assegnano anche i ruoli forniti dal motore.
+
 ## [0.1.3] - 2026-12-30
 
 ### Aggiunto

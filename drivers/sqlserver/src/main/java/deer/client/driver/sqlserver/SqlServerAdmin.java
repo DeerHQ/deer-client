@@ -115,6 +115,18 @@ final class SqlServerAdmin implements AdminDialect {
     }
 
     @Override
+    public List<String> builtInRoles(Connection connection) throws SQLException {
+        List<String> out = new ArrayList<>();
+        try (var st = connection.createStatement(); ResultSet rs = st.executeQuery(
+                "SELECT name FROM sys.database_principals WHERE type = 'R' AND is_fixed_role = 1 ORDER BY name")) {
+            while (rs.next()) {
+                out.add(rs.getString(1));
+            }
+        }
+        return out;
+    }
+
+    @Override
     public List<AdminStatement> createRole(RoleSpec spec) {
         check(spec);
         List<AdminStatement> out = new ArrayList<>();

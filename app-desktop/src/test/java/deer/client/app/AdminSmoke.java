@@ -71,6 +71,7 @@ final class AdminSmoke {
             end();
             return;
         }
+        deer.client.app.admin.RuoliDelMotoreProbe.problems(app).forEach(this::fail);
         indexes();
     }
 
