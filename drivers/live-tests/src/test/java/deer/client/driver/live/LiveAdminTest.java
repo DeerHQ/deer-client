@@ -45,6 +45,7 @@ class LiveAdminTest {
     private static final String GROUP = "dc_adm_ruolo";
     // Un nome a sé: su SQL Server togliere un utente lascia il suo login.
     private static final String MEMBER = "dc_adm_membro";
+    private static final String ENGINE_MEMBER = "dc_adm_motore";
 
     private static int run(DatabaseSession s, List<AdminStatement> statements) {
         return s.admin().run(statements, true, line -> {}).join();
@@ -223,13 +224,13 @@ class LiveAdminTest {
                     .findFirst().orElseThrow();
             dropRoles(s, admin);
             try (Secret pw = Secret.of(randomPassword()); Secret other = Secret.of(randomPassword())) {
-                run(s, admin.createRole(new RoleSpec(MEMBER, features.host() ? "%" : "", true, Set.of(), "", -1,
+                run(s, admin.createRole(new RoleSpec(ENGINE_MEMBER, features.host() ? "%" : "", true, Set.of(), "", -1,
                         List.of(given), pw)));
-                RoleInfo user = role(s, admin, MEMBER);
+                RoleInfo user = role(s, admin, ENGINE_MEMBER);
                 assertTrue(user.memberOf().contains(given), user.toString());
                 run(s, admin.alterRole(user, new RoleSpec(user.name(), user.host(), true, user.options(),
                         user.validUntil(), user.connectionLimit(), user.memberOf(), other)));
-                assertEquals(user.memberOf(), role(s, admin, MEMBER).memberOf());
+                assertEquals(user.memberOf(), role(s, admin, ENGINE_MEMBER).memberOf());
             } finally {
                 dropRoles(s, admin);
             }
@@ -248,7 +249,8 @@ class LiveAdminTest {
 
     private static void dropRoles(DatabaseSession s, AdminDialect admin) throws Exception {
         for (RoleInfo old : s.metadata().read(admin::roles).join()) {
-            if (old.name().equalsIgnoreCase(MEMBER) || old.name().equalsIgnoreCase(GROUP)) {
+            if (old.name().equalsIgnoreCase(MEMBER) || old.name().equalsIgnoreCase(ENGINE_MEMBER)
+                    || old.name().equalsIgnoreCase(GROUP)) {
                 run(s, admin.dropRole(old));
             }
         }
