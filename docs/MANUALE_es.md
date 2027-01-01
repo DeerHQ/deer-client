@@ -2111,6 +2111,16 @@ herramienta nativa para esta operación.
 Límite: no todas las bases de datos ofrecen sesiones, bloqueos o
 estadísticas. En ese caso el cliente lo indica.
 
+<a id="job-del-server"></a>
+
+### Trabajos del servidor
+
+En Oracle y SQL Server, **Administración → Trabajos del servidor…** (también desde la carpeta de trabajos del navegador) muestra los trabajos que se ejecutan en el servidor. No son las tareas programadas de Deer Client, que se ejecutan en tu ordenador.
+
+- La lista, filtrable, da último resultado, duración, próxima ejecución, propietario, categoría, errores repetidos y por qué un trabajo no se ejecutará. «Historial» muestra las ejecuciones paso a paso, con el mensaje del servidor y los pasos no ejecutados.
+- Se habilita, deshabilita, inicia (en SQL Server también desde un paso), detiene y elimina; se crea y modifica con un formulario, con pasos y programaciones. Cada orden se ve antes y solo se ejecuta si se confirma. En solo lectura solo se puede consultar.
+- «Script completo» vuelve a crear el trabajo; «Solapamientos» lista los trabajos que coinciden en las próximas ejecuciones. Operadores, alertas, registro del correo, cadenas y trabajos de DBMS_JOB se consultan en **Listas del servidor…**.
+
 <a id="controlli-di-qualità-dei-dati"></a>
 
 ### Controles de calidad de los datos

@@ -20,6 +20,8 @@ import deer.client.db.admin.RoleInfo;
 import deer.client.db.admin.RoleOption;
 import deer.client.db.admin.RoleSpec;
 import deer.client.db.admin.QueryHistory;
+import deer.client.db.admin.ServerView;
+import deer.client.db.jobs.JobText;
 import deer.client.db.admin.SlowQueries;
 import deer.client.db.admin.UnusedIndexes;
 import java.sql.Connection;
@@ -37,7 +39,7 @@ import java.util.Set;
  * (un utente nuovo ha il suo login con password), privilegi da
  * {@code sys.database_permissions}, statistiche, ricostruzione e
  * riorganizzazione degli indici, {@code DBCC CHECKTABLE} e {@code CHECKDB},
- * partizioni in sola lettura, job di SQL Server Agent in sola lettura,
+ * partizioni in sola lettura, job di SQL Server Agent,
  * indici inutilizzati da {@code sys.dm_db_index_usage_stats} e query lente
  * da {@code sys.dm_exec_query_stats}.
  */
@@ -338,6 +340,26 @@ final class SqlServerAdmin implements AdminDialect {
                         + "AND prv.boundary_id = p.partition_number "
                         + "WHERE SCHEMA_NAME(t.schema_id) = ? AND t.name = ? ORDER BY p.partition_number",
                 "", false, false, false));
+    }
+
+    @Override
+    public Optional<deer.client.db.jobs.ServerJobs> jobs() {
+        return Optional.of(new SqlServerJobs());
+    }
+
+    /** Operatori, avvisi e posta, in sola lettura. */
+    @Override
+    public List<ServerView> serverViews() {
+        return List.of(
+                new ServerView("operators", JobText.OPERATORS.text(), "SELECT name, enabled, email_address "
+                        + "FROM msdb.dbo.sysoperators ORDER BY name", JobText.VIEW_PERMISSION.text()),
+                new ServerView("alerts", JobText.ALERTS.text(), "SELECT a.name, a.enabled, a.message_id, a.severity, "
+                        + "a.performance_condition, a.occurrence_count, a.last_occurrence_date, j.name AS job "
+                        + "FROM msdb.dbo.sysalerts a LEFT JOIN msdb.dbo.sysjobs j ON j.job_id = a.job_id "
+                        + "ORDER BY a.name", JobText.VIEW_PERMISSION.text()),
+                new ServerView("mail-log", JobText.MAIL_LOG.text(), "SELECT TOP (500) send_request_date, sent_status, "
+                        + "recipients, subject, sent_date FROM msdb.dbo.sysmail_allitems "
+                        + "ORDER BY send_request_date DESC", JobText.VIEW_PERMISSION.text()));
     }
 
     @Override

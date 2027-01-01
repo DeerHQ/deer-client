@@ -2,6 +2,7 @@ package deer.client.app;
 
 import deer.client.app.admin.AdminRunDialog;
 import deer.client.app.admin.AdminWindow;
+import deer.client.app.admin.ServerJobsWindow;
 import deer.client.app.admin.MaintenanceDialog;
 import deer.client.app.admin.MetadataRefreshNotice;
 import deer.client.app.features.QueryLogEntry;
@@ -155,8 +156,21 @@ final class AdminSmoke {
             waitFor(() -> t.finished().isDone(), 100, () -> {
                 check(!t.finished().isCompletedExceptionally(), "manutenzione della tabella: " + t.outputText());
                 t.stage().close();
-                navigator();
+                serverJobs();
             });
+        }));
+    }
+
+    // ------------------------------------------------------------------ job del server
+
+    /** SQLite non ha job: la finestra si prova con dei job finti. */
+    private void serverJobs() {
+        ServerJobsWindow w = ServerJobsWindow.show(app, copy, new FakeJobs(), editor(copy));
+        waitFor(() -> !w.shown().isEmpty(), 50, () -> later(0.3, () -> {
+            check(w.shown().getFirst().name().equals("notturno"), "job del server: " + w.shown());
+            UiSmoke.snapshot(w.stage(), base + "-admin-job.png");
+            w.stage().close();
+            navigator();
         }));
     }
 

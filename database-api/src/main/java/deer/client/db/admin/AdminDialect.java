@@ -163,6 +163,13 @@ public interface AdminDialect {
         throw new UnsupportedOperationException("Le partizioni non si tolgono da qui per questo database.");
     }
 
+    // ------------------------------------------------------------------ job del server
+
+    /** I job che girano nel server, vuoto se il motore non li ha. */
+    default Optional<deer.client.db.jobs.ServerJobs> jobs() {
+        return Optional.empty();
+    }
+
     // ------------------------------------------------------------------ oggetti e viste del server
 
     /**
