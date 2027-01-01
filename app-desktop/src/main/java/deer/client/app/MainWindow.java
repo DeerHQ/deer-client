@@ -1803,6 +1803,9 @@ final class MainWindow implements NavigatorPane.Actions {
                         () -> deer.client.app.model.ModelDesignerWindow.show(app)),
                 action("menu.schemaDoc", (String) null, () -> withProfile(null,
                         p -> deer.client.app.tools.SchemaDocDialog.show(app, p, null))),
+                action("menu.databaseProject", (String) null,
+                        () -> deer.client.app.project.DatabaseProjectWindow.show(app,
+                                targetProfile().filter(p -> !nonSql(p)).orElse(null), this::openFileAt)),
                 new SeparatorMenuItem(),
                 action("menu.compareSchemas", (String) null, () -> {
                     Optional<ConnectionProfile> p = targetProfile();

@@ -736,6 +736,14 @@ nel modello: l'avviso lo elenca, e «Confronta…» non lo tocca.
 La barra del diagramma esporta anche in «PDF…», vettoriale, oltre a PNG,
 SVG e GraphML.
 
+### Progetti di database e pacchetti
+
+**Strumenti › Progetto di database…** apre un progetto `.sqlproj` come albero di file e oggetti; Invio o doppio clic apre il file nell'editor. «Crea dal database…» scrive un progetto nuovo dalla connessione in uso, un file per oggetto.
+
+«Controlla riferimenti» segnala oggetti nominati ma assenti, doppioni e file mancanti, con il salto alla riga. «Costruisci» usa il `dotnet` installato, dopo aver mostrato il comando. «Confronta col database» elenca le differenze; «Porta nel progetto» scrive solo i file degli oggetti scelti.
+
+La scheda «Pacchetti» estrae, esporta, importa, confronta e pubblica pacchetti DACPAC e BACPAC con lo `sqlpackage` installato. Prima di pubblicare si leggono rischi, modifiche e script; per perdere dati serve una scelta esplicita. Funziona con l'autenticazione integrata di Windows o interattiva di Microsoft Entra: con una password l'operazione non parte, perché non c'è un modo sicuro di passarla.
+
 ### Cercare oggetti e dati
 
 Per un oggetto, per nome:

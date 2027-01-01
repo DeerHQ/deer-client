@@ -788,6 +788,16 @@ included in the model: the warning lists it, and «Compare…» leaves it alone.
 The diagram bar also exports to «PDF…», as vectors, in addition to PNG, SVG
 and GraphML.
 
+<a id="progetti-di-database-e-pacchetti"></a>
+
+### Database projects and packages
+
+**Tools › Database project…** opens a `.sqlproj` project as a tree of files and objects; Enter or a double click opens the file in the editor. “Create from database…” writes a new project from the current connection, one file per object.
+
+“Check references” reports objects that are named but missing, duplicates and missing files, with a jump to the line. “Build” uses the installed `dotnet`, after showing the command. “Compare with database” lists the differences; “Bring into project” writes only the files of the chosen objects.
+
+The “Packages” tab extracts, exports, imports, compares and publishes DACPAC and BACPAC packages with the installed `sqlpackage`. Before publishing you read risks, changes and script; losing data needs an explicit choice. It works with Windows integrated or Microsoft Entra interactive authentication: with a password the operation does not start, because there is no safe way to pass it.
+
 <a id="cercare-oggetti-e-dati"></a>
 
 ### Searching objects and data

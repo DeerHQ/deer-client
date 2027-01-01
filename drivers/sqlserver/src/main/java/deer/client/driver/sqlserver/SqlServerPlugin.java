@@ -117,6 +117,11 @@ public final class SqlServerPlugin implements DatabasePlugin {
     }
 
     @Override
+    public java.util.Optional<deer.client.db.ProjectPackages> projectPackages() {
+        return java.util.Optional.of(new SqlServerPackages());
+    }
+
+    @Override
     public DriverSource driverSource() {
         return new DriverSource.Download(MSSQL_JDBC, "com.microsoft.sqlserver.jdbc.SQLServerDriver");
     }
