@@ -6,6 +6,7 @@ import deer.client.core.Explanation;
 enum PgText implements Explanation.Code {
     ROLE_NOTE("La password diventa un verificatore SCRAM-SHA-256 calcolato sul client: il server non la "
             + "riceve in chiaro."),
+    ROLE_MEMBERS("Membri dei ruoli"),
     SUPERUSER("Superutente"),
     SUPERUSER_HELP("Supera ogni controllo dei permessi"),
     CREATEDB("Crea database"),

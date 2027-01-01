@@ -64,6 +64,29 @@ public final class RoleEditor {
         });
     }
 
+    private record Loaded(List<RoleInfo> all, List<String> builtIn) {}
+
+    private static CompletableFuture<Loaded> load(AppContext app, ConnectionProfile profile) {
+        return app.sessions().connect(profile).thenCompose(s -> {
+            try {
+                AdminDialect admin = s.plugin().admin();
+                return s.metadata().read(c -> {
+                    List<RoleInfo> all = admin.roles(c);
+                    List<String> builtIn;
+                    try {
+                        builtIn = admin.builtInRoles(c);
+                    } catch (java.sql.SQLException e) {
+                        // Senza l'elenco dei ruoli del motore le loro appartenenze restano com'erano.
+                        builtIn = List.of();
+                    }
+                    return new Loaded(all, builtIn);
+                });
+            } catch (deer.client.db.DatabaseException e) {
+                return CompletableFuture.failedFuture(e);
+            }
+        });
+    }
+
     /**
      * Apre l'editor.
      *
@@ -75,14 +98,15 @@ public final class RoleEditor {
             Consumer<String> openInEditor, Runnable done) {
         String title = displayName == null ? I18n.t("admin.role.newTitle") : I18n.t("admin.role.editTitle",
                 displayName);
-        Fx.on(roles(app, profile), all -> {
+        Fx.on(load(app, profile), loaded -> {
+            List<RoleInfo> all = loaded.all();
             RoleInfo current = displayName == null ? null : all.stream()
                     .filter(r -> r.displayName().equals(displayName)).findFirst().orElse(null);
             if (displayName != null && current == null) {
                 Fx.error(title, I18n.t("admin.role.notFound", displayName));
                 return;
             }
-            open(app, profile, current, all, openInEditor, done);
+            open(app, profile, current, all, loaded.builtIn(), openInEditor, done);
         }, e -> Fx.error(title, e));
     }
 
@@ -104,10 +128,10 @@ public final class RoleEditor {
 
     /** Il modulo, già con i ruoli letti. */
     static AdminRunDialog open(AppContext app, ConnectionProfile profile, RoleInfo current, List<RoleInfo> all,
-            Consumer<String> openInEditor, Runnable done) {
+            List<String> builtIn, Consumer<String> openInEditor, Runnable done) {
         AdminDialect admin = plugin(app, profile).orElseThrow().admin();
         RoleFeatures features = admin.roleFeatures();
-        Form form = new Form(admin, features, current, all);
+        Form form = new Form(admin, features, current, all, builtIn);
         String title = current == null ? I18n.t("admin.role.newTitle") : I18n.t("admin.role.editTitle",
                 current.displayName());
         AdminRunDialog[] dialog = new AdminRunDialog[1];
@@ -143,6 +167,16 @@ public final class RoleEditor {
         throw new IllegalArgumentException(I18n.t("admin.role.badLimit"));
     }
 
+    /**
+     * Le appartenenze volute: le caselle spuntate più quelle attuali senza casella, perché un ruolo
+     * che la finestra non mostra non si tocca.
+     */
+    static List<String> memberships(List<String> current, List<String> shown, List<String> ticked) {
+        List<String> out = new ArrayList<>(ticked);
+        current.stream().filter(r -> !shown.contains(r)).forEach(out::add);
+        return out;
+    }
+
     /** I campi del modulo. Pacchetto, per le prove. */
     static final class Form {
         private final AdminDialect admin;
@@ -160,7 +194,7 @@ public final class RoleEditor {
         final List<CheckBox> members = new ArrayList<>();
         private final VBox node = new VBox(10);
 
-        Form(AdminDialect admin, RoleFeatures features, RoleInfo current, List<RoleInfo> all) {
+        Form(AdminDialect admin, RoleFeatures features, RoleInfo current, List<RoleInfo> all, List<String> builtIn) {
             this.admin = admin;
             this.features = features;
             this.current = current;
@@ -224,19 +258,20 @@ public final class RoleEditor {
                     if (r.canLogin() || current != null && r.displayName().equals(current.displayName())) {
                         continue;
                     }
-                    CheckBox box = new CheckBox(r.displayName());
-                    // Un nome come aa_ruolo si mostra com'è: il trattino basso non è una scorciatoia.
-                    box.setMnemonicParsing(false);
-                    box.setSelected(current != null && current.memberOf().contains(r.displayName()));
-                    members.add(box);
-                    list.getChildren().add(box);
+                    list.getChildren().add(memberBox(r.displayName(), r.displayName()));
                 }
                 if (members.isEmpty()) {
                     list.getChildren().add(new Label(I18n.t("admin.role.noRoles")));
                 }
+                if (!builtIn.isEmpty()) {
+                    list.getChildren().add(title(I18n.t("admin.role.builtIn")));
+                    for (String r : builtIn) {
+                        list.getChildren().add(memberBox(r, admin.powerful(r) ? "⚠ " + r : r));
+                    }
+                }
                 ScrollPane scroll = new ScrollPane(list);
                 scroll.setFitToWidth(true);
-                scroll.setPrefViewportHeight(Math.min(110, 24 * Math.max(1, members.size())));
+                scroll.setPrefViewportHeight(Math.min(110, 24 * Math.max(1, list.getChildren().size())));
                 node.getChildren().addAll(title(I18n.t("admin.role.memberOf")), scroll);
             }
             if (!features.note().message().isEmpty()) {
@@ -245,6 +280,16 @@ public final class RoleEditor {
                 note.getStyleClass().add("muted");
                 node.getChildren().add(note);
             }
+        }
+
+        private CheckBox memberBox(String role, String shown) {
+            CheckBox box = new CheckBox(shown);
+            box.setUserData(role);
+            // Un nome come aa_ruolo si mostra com'è: il trattino basso non è una scorciatoia.
+            box.setMnemonicParsing(false);
+            box.setSelected(current != null && current.memberOf().contains(role));
+            members.add(box);
+            return box;
         }
 
         private static Label title(String text) {
@@ -278,7 +323,9 @@ public final class RoleEditor {
             int max = connectionLimit(limit.getText());
             Set<String> on = new LinkedHashSet<>();
             options.stream().filter(CheckBox::isSelected).forEach(b -> on.add((String) b.getUserData()));
-            List<String> memberOf = members.stream().filter(CheckBox::isSelected).map(CheckBox::getText).toList();
+            List<String> memberOf = memberships(current == null ? List.of() : current.memberOf(),
+                    members.stream().map(b -> (String) b.getUserData()).toList(),
+                    members.stream().filter(CheckBox::isSelected).map(b -> (String) b.getUserData()).toList());
             boolean login = current != null ? current.canLogin() : user.isSelected();
             if (name.getText() == null || name.getText().isBlank()) {
                 return List.of();

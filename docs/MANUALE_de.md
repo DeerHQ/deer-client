@@ -2072,6 +2072,18 @@ diesen Vorgang kein natives Werkzeug gibt.
 Einschränkung: Nicht alle Datenbanken bieten Sitzungen, Sperren oder
 Statistiken. In diesem Fall weist der Client darauf hin.
 
+<a id="utenti-ruoli-e-permessi"></a>
+
+### Benutzer, Rollen und Berechtigungen
+
+In „Verwaltung“ legen Sie auf der Registerkarte **Benutzer und Rollen** Benutzer und Rollen an, ändern und löschen sie. Beim Bearbeiten stehen integrierte Rollen in einer eigenen Gruppe; eine nicht angezeigte Rolle bleibt unangetastet.
+
+- **Berechtigungen…** zeigt die effektiven Rechte mit den Rollen, von denen sie kommen, und der Verweigerung, die sie aufhebt. Eigentümer- und Superuser-Rechte werden nicht mitgezählt.
+- Dort erteilen, verweigern (wo die Engine das kennt) und entziehen Sie Rechte, vergleichen zwei Benutzer und legen einen wie einen anderen an. Das Passwort wird nie kopiert.
+- Wo die Engine sie kennt, gibt es Serveranmeldungen, Benutzer ohne Anmeldung, Profile, Kontingente und Rollenmitglieder.
+
+Jeder Befehl wird vor der Ausführung angezeigt. Zeigt der Server nur einen Teil der Rechte, sagt das Fenster das.
+
 <a id="controlli-di-qualità-dei-dati"></a>
 
 ### Prüfungen der Datenqualität

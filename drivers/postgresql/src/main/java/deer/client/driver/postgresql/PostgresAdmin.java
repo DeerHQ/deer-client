@@ -14,6 +14,11 @@ import deer.client.db.admin.MaintenanceScope;
 import deer.client.db.admin.MaintenanceTask;
 import deer.client.db.admin.ObjectPrivilege;
 import deer.client.db.admin.PartitionSupport;
+import deer.client.db.admin.Permission;
+import deer.client.db.admin.PermissionAction;
+import deer.client.db.admin.PermissionLevel;
+import deer.client.db.admin.PermissionList;
+import deer.client.db.admin.Securable;
 import deer.client.db.admin.RoleFeatures;
 import deer.client.db.admin.RoleInfo;
 import deer.client.db.admin.RoleOption;
@@ -28,9 +33,11 @@ import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.HashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 
@@ -217,6 +224,143 @@ final class PostgresAdmin implements AdminDialect {
         if (!RoleSpec.validDate(spec.validUntil())) {
             throw new ExplainedArgumentException(Explanation.of(PgProblem.BAD_EXPIRY, spec.validUntil()));
         }
+    }
+
+    @Override
+    public List<String> builtInRoles(Connection connection) throws SQLException {
+        return column(connection, "SELECT rolname FROM pg_roles WHERE rolname ~ '^pg_' "
+                + "AND rolname <> 'pg_database_owner' ORDER BY 1");
+    }
+
+    private static List<String> column(Connection connection, String sql) throws SQLException {
+        List<String> out = new ArrayList<>();
+        try (var st = connection.createStatement(); ResultSet rs = st.executeQuery(sql)) {
+            while (rs.next()) {
+                out.add(rs.getString(1));
+            }
+        }
+        return out;
+    }
+
+    // ------------------------------------------------------------------ permessi
+
+    @Override
+    public List<PermissionLevel> permissionLevels() {
+        return List.of(PermissionLevel.DATABASE, PermissionLevel.SCHEMA, PermissionLevel.OBJECT,
+                PermissionLevel.COLUMN, PermissionLevel.ROUTINE, PermissionLevel.SEQUENCE, PermissionLevel.TYPE);
+    }
+
+    @Override
+    public List<String> privileges(PermissionLevel level) {
+        return switch (level) {
+            case DATABASE -> List.of("CONNECT", "CREATE", "TEMPORARY");
+            case SCHEMA -> List.of("USAGE", "CREATE");
+            case OBJECT -> tablePrivileges();
+            case COLUMN -> List.of("SELECT", "INSERT", "UPDATE", "REFERENCES");
+            case ROUTINE -> List.of("EXECUTE");
+            case SEQUENCE -> List.of("USAGE", "SELECT", "UPDATE");
+            case TYPE -> List.of("USAGE");
+            default -> List.of();
+        };
+    }
+
+    @Override
+    public List<String> implicitRoles() {
+        return List.of("public");
+    }
+
+    @Override
+    public boolean powerful(String privilege) {
+        return Set.of("pg_read_all_data", "pg_write_all_data", "pg_execute_server_program",
+                "pg_read_server_files", "pg_write_server_files").contains(privilege);
+    }
+
+    @Override
+    public PermissionList permissions(Connection connection) throws SQLException {
+        String who = "COALESCE((SELECT rolname FROM pg_roles WHERE oid = a.grantee), 'public'), "
+                + "COALESCE((SELECT rolname FROM pg_roles WHERE oid = a.grantor), ''), a.privilege_type, a.is_grantable";
+        String user = "n.nspname !~ '^pg_' AND n.nspname <> 'information_schema'";
+        String sql = "SELECT 'DATABASE', '', '', '', " + who + " FROM pg_database d CROSS JOIN LATERAL "
+                + "aclexplode(d.datacl) a WHERE d.datname = current_database() "
+                + "UNION ALL SELECT 'SCHEMA', n.nspname, '', '', " + who + " FROM pg_namespace n CROSS JOIN LATERAL "
+                + "aclexplode(n.nspacl) a WHERE " + user
+                + " UNION ALL SELECT CASE WHEN c.relkind = 'S' THEN 'SEQUENCE' ELSE 'OBJECT' END, n.nspname, "
+                + "c.relname, '', " + who + " FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace "
+                + "CROSS JOIN LATERAL aclexplode(c.relacl) a WHERE " + user
+                + " UNION ALL SELECT 'COLUMN', n.nspname, c.relname, t.attname, " + who + " FROM pg_attribute t "
+                + "JOIN pg_class c ON c.oid = t.attrelid JOIN pg_namespace n ON n.oid = c.relnamespace "
+                + "CROSS JOIN LATERAL aclexplode(t.attacl) a WHERE NOT t.attisdropped AND " + user
+                + " UNION ALL SELECT 'ROUTINE', n.nspname, p.proname || '(' || "
+                + "pg_get_function_identity_arguments(p.oid) || ')', '', " + who + " FROM pg_proc p "
+                + "JOIN pg_namespace n ON n.oid = p.pronamespace CROSS JOIN LATERAL aclexplode(p.proacl) a WHERE "
+                + user + " UNION ALL SELECT 'TYPE', n.nspname, y.typname, '', " + who + " FROM pg_type y "
+                + "JOIN pg_namespace n ON n.oid = y.typnamespace CROSS JOIN LATERAL aclexplode(y.typacl) a WHERE "
+                + user;
+        List<Permission> out = new ArrayList<>();
+        try (var st = connection.createStatement(); ResultSet rs = st.executeQuery(sql)) {
+            while (rs.next()) {
+                out.add(new Permission(rs.getString(5), new Securable(PermissionLevel.valueOf(rs.getString(1)),
+                        rs.getString(2), rs.getString(3), rs.getString(4)), rs.getString(7), false, rs.getBoolean(8),
+                        rs.getString(6)));
+            }
+        }
+        // Dalla 16 l'eredità è di ogni appartenenza, prima del membro.
+        Map<String, List<String>> memberships = new HashMap<>();
+        try (var st = connection.createStatement(); ResultSet rs = st.executeQuery("SELECT u.rolname, r.rolname "
+                + "FROM pg_auth_members m JOIN pg_roles r ON r.oid = m.roleid JOIN pg_roles u ON u.oid = m.member "
+                + "WHERE COALESCE((to_jsonb(m) ->> 'inherit_option')::boolean, u.rolinherit)")) {
+            while (rs.next()) {
+                memberships.computeIfAbsent(rs.getString(1), k -> new ArrayList<>()).add(rs.getString(2));
+            }
+        }
+        return new PermissionList(out, memberships, true);
+    }
+
+    @Override
+    public AdminStatement permission(PermissionAction action, Securable on, String privilege, String grantee,
+            boolean grantable) {
+        // Vale anche un privilegio letto dal server e non offerto in elenco: si copia e si revoca.
+        if (action == PermissionAction.DENY || !privilege.matches("[A-Z][A-Z0-9_ ]*")) {
+            throw new ExplainedArgumentException(Explanation.of(DbProblem.UNKNOWN_PRIVILEGE, privilege));
+        }
+        boolean needsSchema = on.level() != PermissionLevel.DATABASE;
+        boolean needsName = needsSchema && on.level() != PermissionLevel.SCHEMA;
+        if (needsSchema && on.schema().isEmpty() || needsName && on.name().isEmpty()
+                || on.level() == PermissionLevel.COLUMN && on.column().isEmpty()) {
+            throw new ExplainedArgumentException(Explanation.of(DbProblem.NAME_REQUIRED));
+        }
+        String target = switch (on.level()) {
+            case DATABASE -> "DATABASE " + q(on.name());
+            case SCHEMA -> "SCHEMA " + q(on.schema());
+            case ROUTINE -> "ROUTINE " + q(on.schema()) + "." + routine(on.name());
+            default -> (on.level() == PermissionLevel.SEQUENCE ? "SEQUENCE "
+                    : on.level() == PermissionLevel.TYPE ? "TYPE " : "TABLE ") + q(on.schema()) + "." + q(on.name());
+        };
+        String what = privilege + (on.level() == PermissionLevel.COLUMN ? " (" + q(on.column()) + ")" : "");
+        String who = grantee.equals("public") ? "PUBLIC" : q(grantee);
+        // Il database della connessione non ha un nome nel permesso: lo chiede il server stesso.
+        if (on.level() == PermissionLevel.DATABASE && on.name().isEmpty()) {
+            String command = action == PermissionAction.GRANT
+                    ? "GRANT " + what + " ON DATABASE %I TO " + who + (grantable ? " WITH GRANT OPTION" : "")
+                    : "REVOKE " + what + " ON DATABASE %I FROM " + who + " CASCADE";
+            return AdminStatement.of("DO $do$ BEGIN EXECUTE format(" + plugin.stringLiteral(command)
+                    + ", current_database()); END $do$;");
+        }
+        return AdminStatement.of(action == PermissionAction.GRANT
+                ? "GRANT " + what + " ON " + target + " TO " + who + (grantable ? " WITH GRANT OPTION" : "") + ";"
+                : "REVOKE " + what + " ON " + target + " FROM " + who + " CASCADE;");
+    }
+
+    /** Nome e argomenti di una routine: il nome si cita, gli argomenti restano come li scrive il server. */
+    private String routine(String signature) {
+        int open = signature.indexOf('(');
+        if (open < 0) {
+            return q(signature);
+        }
+        if (!signature.endsWith(")") || signature.indexOf(';') >= 0) {
+            throw new ExplainedArgumentException(Explanation.of(DbProblem.NAME_REQUIRED));
+        }
+        return q(signature.substring(0, open)) + signature.substring(open);
     }
 
     // ------------------------------------------------------------------ privilegi
@@ -457,6 +601,11 @@ final class PostgresAdmin implements AdminDialect {
                                 + "FROM pg_subscription s JOIN pg_database d ON d.oid = s.subdbid "
                                 + "WHERE d.datname = current_database() ORDER BY 1",
                         PgText.SUBSCRIPTIONS_HELP.text()),
+                new ServerView("role-members", PgText.ROLE_MEMBERS.text(),
+                        "SELECT r.rolname AS ruolo, u.rolname AS membro, m.admin_option AS puo_darlo "
+                                + "FROM pg_auth_members m JOIN pg_roles r ON r.oid = m.roleid "
+                                + "JOIN pg_roles u ON u.oid = m.member ORDER BY 1, 2",
+                        DbText.NONE.text()),
                 new ServerView("tablespaces", PgText.TABLESPACES.text(),
                         "SELECT t.spcname AS tablespace, pg_get_userbyid(t.spcowner) AS proprietario, "
                                 + "pg_tablespace_location(t.oid) AS percorso, CASE WHEN has_tablespace_privilege(t.oid, "

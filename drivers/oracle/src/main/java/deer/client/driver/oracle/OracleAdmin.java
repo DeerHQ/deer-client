@@ -12,7 +12,14 @@ import deer.client.db.admin.MaintenanceScope;
 import deer.client.db.admin.MaintenanceTask;
 import deer.client.db.admin.ObjectPrivilege;
 import deer.client.db.admin.PartitionSupport;
+import deer.client.db.admin.AccountSetting;
+import deer.client.db.admin.Permission;
+import deer.client.db.admin.PermissionAction;
+import deer.client.db.admin.PermissionLevel;
+import deer.client.db.admin.PermissionList;
+import deer.client.db.admin.Securable;
 import deer.client.db.admin.RoleFeatures;
+import deer.client.db.admin.ServerView;
 import deer.client.db.admin.RoleInfo;
 import deer.client.db.admin.RoleOption;
 import deer.client.db.admin.RoleSpec;
@@ -23,6 +30,10 @@ import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.util.ArrayList;
+import java.util.stream.Collectors;
+import java.util.Map;
+import java.util.HashMap;
+import java.util.Arrays;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Optional;
@@ -209,6 +220,227 @@ final class OracleAdmin implements AdminDialect {
         if (spec.name().isEmpty()) {
             throw new ExplainedArgumentException(Explanation.of(DbProblem.NAME_REQUIRED));
         }
+    }
+
+    @Override
+    public List<String> builtInRoles(Connection connection) throws SQLException {
+        List<String> out = new ArrayList<>();
+        try (var st = connection.createStatement(); ResultSet rs = st.executeQuery(
+                "SELECT role FROM dba_roles WHERE oracle_maintained = 'Y' ORDER BY 1")) {
+            while (rs.next()) {
+                out.add(rs.getString(1));
+            }
+        }
+        return out;
+    }
+
+    // ------------------------------------------------------------------ permessi
+
+    private static final List<String> SYSTEM_PRIVILEGES = List.of("CREATE SESSION", "CREATE TABLE",
+            "CREATE VIEW", "CREATE SEQUENCE", "CREATE PROCEDURE", "CREATE TRIGGER", "CREATE TYPE", "CREATE SYNONYM",
+            "CREATE MATERIALIZED VIEW", "CREATE USER", "ALTER USER", "DROP USER", "CREATE ROLE", "CREATE ANY TABLE",
+            "SELECT ANY TABLE", "INSERT ANY TABLE", "UPDATE ANY TABLE", "DELETE ANY TABLE", "DROP ANY TABLE",
+            "EXECUTE ANY PROCEDURE", "GRANT ANY PRIVILEGE", "GRANT ANY ROLE", "ALTER SYSTEM", "ALTER DATABASE",
+            "UNLIMITED TABLESPACE");
+
+    @Override
+    public List<PermissionLevel> permissionLevels() {
+        return List.of(PermissionLevel.SYSTEM, PermissionLevel.OBJECT, PermissionLevel.COLUMN,
+                PermissionLevel.ROUTINE, PermissionLevel.SEQUENCE, PermissionLevel.TYPE, PermissionLevel.DIRECTORY);
+    }
+
+    @Override
+    public List<String> privileges(PermissionLevel level) {
+        return switch (level) {
+            case SYSTEM -> SYSTEM_PRIVILEGES;
+            case OBJECT -> tablePrivileges();
+            case COLUMN -> List.of("INSERT", "UPDATE", "REFERENCES");
+            case ROUTINE, TYPE -> List.of("EXECUTE");
+            case SEQUENCE -> List.of("SELECT", "ALTER");
+            case DIRECTORY -> List.of("READ", "WRITE");
+            default -> List.of();
+        };
+    }
+
+    @Override
+    public List<String> implicitRoles() {
+        return List.of("PUBLIC");
+    }
+
+    @Override
+    public boolean powerful(String privilege) {
+        return privilege.contains(" ANY ") || Set.of("DBA", "SYSDBA", "ALTER SYSTEM", "ALTER DATABASE",
+                "CREATE USER", "ALTER USER", "DROP USER", "IMP_FULL_DATABASE", "EXP_FULL_DATABASE")
+                .contains(privilege);
+    }
+
+    @Override
+    public PermissionList permissions(Connection connection) throws SQLException {
+        List<Permission> out = new ArrayList<>();
+        Map<String, List<String>> memberships = new HashMap<>();
+        boolean complete = true;
+        try {
+            read(connection, "dba_sys_privs", "dba_tab_privs", "dba_col_privs", "dba_role_privs", "dba_objects",
+                    out, memberships);
+        } catch (SQLException e) {
+            // Senza le viste di DBA si vede solo ciò che riguarda chi è collegato.
+            out.clear();
+            memberships.clear();
+            complete = false;
+            read(connection, null, "all_tab_privs", "all_col_privs", null, "all_objects", out, memberships);
+        }
+        return new PermissionList(out, memberships, complete);
+    }
+
+    private static void read(Connection connection, String system, String tables, String columns, String roles,
+            String objects, List<Permission> out, Map<String, List<String>> memberships) throws SQLException {
+        String owner = tables.startsWith("all_") ? "table_schema" : "owner";
+        try (var st = connection.createStatement()) {
+            try (ResultSet rs = st.executeQuery(system != null ? "SELECT grantee, privilege, admin_option FROM "
+                    + system : "SELECT USER, privilege, admin_option FROM user_sys_privs")) {
+                while (rs.next()) {
+                    out.add(new Permission(rs.getString(1), new Securable(PermissionLevel.SYSTEM, "", "", ""),
+                            rs.getString(2), false, "YES".equals(rs.getString(3)), ""));
+                }
+            }
+            try (ResultSet rs = st.executeQuery("SELECT p.grantee, p." + owner + ", p.table_name, p.privilege, "
+                    + "p.grantable, p.grantor, o.object_type FROM " + tables + " p LEFT JOIN " + objects
+                    + " o ON o.owner = p." + owner + " AND o.object_name = p.table_name "
+                    + "AND o.subobject_name IS NULL AND o.object_type NOT LIKE '% BODY' "
+                    + "WHERE p." + owner + " NOT IN (SELECT username FROM all_users WHERE oracle_maintained = 'Y') "
+                    + "OR o.object_type = 'DIRECTORY'")) {
+                while (rs.next()) {
+                    PermissionLevel level = switch (String.valueOf(rs.getString(7))) {
+                        case "FUNCTION", "PROCEDURE", "PACKAGE" -> PermissionLevel.ROUTINE;
+                        case "SEQUENCE" -> PermissionLevel.SEQUENCE;
+                        case "TYPE" -> PermissionLevel.TYPE;
+                        case "DIRECTORY" -> PermissionLevel.DIRECTORY;
+                        default -> PermissionLevel.OBJECT;
+                    };
+                    out.add(new Permission(rs.getString(1), new Securable(level,
+                            level == PermissionLevel.DIRECTORY ? "" : rs.getString(2), rs.getString(3), ""),
+                            rs.getString(4), false, "YES".equals(rs.getString(5)), rs.getString(6)));
+                }
+            }
+            try (ResultSet rs = st.executeQuery("SELECT grantee, " + owner + ", table_name, column_name, privilege, "
+                    + "grantable, grantor FROM " + columns)) {
+                while (rs.next()) {
+                    out.add(new Permission(rs.getString(1), new Securable(PermissionLevel.COLUMN, rs.getString(2),
+                            rs.getString(3), rs.getString(4)), rs.getString(5), false, "YES".equals(rs.getString(6)),
+                            rs.getString(7)));
+                }
+            }
+            try (ResultSet rs = st.executeQuery(roles != null ? "SELECT grantee, granted_role FROM " + roles
+                    : "SELECT username, granted_role FROM user_role_privs")) {
+                while (rs.next()) {
+                    memberships.computeIfAbsent(rs.getString(1), k -> new ArrayList<>()).add(rs.getString(2));
+                }
+            }
+        }
+    }
+
+    @Override
+    public AdminStatement permission(PermissionAction action, Securable on, String privilege, String grantee,
+            boolean grantable) {
+        // Vale anche un privilegio letto dal server e non offerto in elenco: si copia e si revoca.
+        if (action == PermissionAction.DENY || !privilege.matches("[A-Z][A-Z0-9_ ]*")) {
+            throw new ExplainedArgumentException(Explanation.of(DbProblem.UNKNOWN_PRIVILEGE, privilege));
+        }
+        boolean grant = action == PermissionAction.GRANT;
+        String who = grantee.equals("PUBLIC") ? "PUBLIC" : q(grantee);
+        String preposition = grant ? " TO " : " FROM ";
+        if (on.level() == PermissionLevel.SYSTEM) {
+            return AdminStatement.of((grant ? "GRANT " : "REVOKE ") + privilege + preposition + who
+                    + (grant && grantable ? " WITH ADMIN OPTION" : "") + ";");
+        }
+        boolean directory = on.level() == PermissionLevel.DIRECTORY;
+        if (on.name().isEmpty() || !directory && on.schema().isEmpty()
+                || on.level() == PermissionLevel.COLUMN && on.column().isEmpty()) {
+            throw new ExplainedArgumentException(Explanation.of(DbProblem.NAME_REQUIRED));
+        }
+        // Oracle revoca solo l'intera tabella: la revoca di una colonna toglierebbe anche le altre.
+        if (on.level() == PermissionLevel.COLUMN && !grant) {
+            throw new ExplainedArgumentException(Explanation.of(OracleProblem.NO_COLUMN_REVOKE));
+        }
+        String target = directory ? "DIRECTORY " + q(on.name()) : q(on.schema()) + "." + q(on.name());
+        String what = privilege + (on.level() == PermissionLevel.COLUMN ? " (" + q(on.column()) + ")" : "");
+        return AdminStatement.of((grant ? "GRANT " : "REVOKE ") + what + " ON " + target + preposition + who
+                + (grant && grantable ? " WITH GRANT OPTION" : "") + ";");
+    }
+
+    @Override
+    public List<ServerView> serverViews() {
+        return List.of(
+                view("profiles", OracleText.PROFILES, "SELECT profile, resource_name, resource_type, limit "
+                        + "FROM dba_profiles ORDER BY 1, 2"),
+                view("quotas", OracleText.QUOTAS, "SELECT username, tablespace_name, bytes, "
+                        + "CASE WHEN max_bytes = -1 THEN 'UNLIMITED' ELSE TO_CHAR(max_bytes) END "
+                        + "FROM dba_ts_quotas ORDER BY 1, 2"),
+                view("role-members", OracleText.ROLE_MEMBERS, "SELECT granted_role, grantee, admin_option, "
+                        + "default_role FROM dba_role_privs ORDER BY 1, 2"),
+                view("proxy-users", OracleText.PROXY_USERS, "SELECT proxy, client, authentication FROM dba_proxies "
+                        + "ORDER BY 1, 2"));
+    }
+
+    private static ServerView view(String id, OracleText title, String sql) {
+        return new ServerView(id, title.text(), sql, OracleText.DBA_PERMISSION.text());
+    }
+
+    // ------------------------------------------------------------------ impostazioni e profili
+
+    @Override
+    public List<AccountSetting> accountSettings() {
+        return List.of(AccountSetting.PROFILE, AccountSetting.DEFAULT_TABLESPACE,
+                AccountSetting.TEMPORARY_TABLESPACE, AccountSetting.QUOTA, AccountSetting.DEFAULT_ROLE);
+    }
+
+    @Override
+    public AdminStatement accountSetting(AccountSetting setting, String user, String value, String quota) {
+        if (user.isBlank() || value.isBlank()) {
+            throw new ExplainedArgumentException(Explanation.of(DbProblem.NAME_REQUIRED));
+        }
+        String head = "ALTER USER " + q(user.strip()) + " ";
+        String v = value.strip();
+        return AdminStatement.of(head + switch (setting) {
+            case PROFILE -> "PROFILE " + q(v);
+            case DEFAULT_TABLESPACE -> "DEFAULT TABLESPACE " + q(v);
+            case TEMPORARY_TABLESPACE -> "TEMPORARY TABLESPACE " + q(v);
+            case QUOTA -> "QUOTA " + limit(quota, "UNLIMITED|[0-9]+[KMGT]?") + " ON " + q(v);
+            case DEFAULT_ROLE -> "DEFAULT ROLE " + (v.equalsIgnoreCase("ALL") || v.equalsIgnoreCase("NONE")
+                    ? v.toUpperCase(java.util.Locale.ROOT)
+                    : Arrays.stream(v.split(",")).map(r -> q(r.strip())).collect(Collectors.joining(", ")));
+            case DEFAULT_SCHEMA -> throw new ExplainedArgumentException(Explanation.of(DbProblem.NAME_REQUIRED));
+        } + ";");
+    }
+
+    private static String limit(String value, String pattern) {
+        String v = value == null ? "" : value.strip().toUpperCase(java.util.Locale.ROOT);
+        if (!v.matches(pattern)) {
+            throw new ExplainedArgumentException(Explanation.of(OracleProblem.BAD_LIMIT, v));
+        }
+        return v;
+    }
+
+    @Override
+    public List<String> profileLimits() {
+        return List.of("SESSIONS_PER_USER", "CPU_PER_SESSION", "CONNECT_TIME", "IDLE_TIME",
+                "FAILED_LOGIN_ATTEMPTS", "PASSWORD_LIFE_TIME", "PASSWORD_REUSE_TIME", "PASSWORD_REUSE_MAX",
+                "PASSWORD_LOCK_TIME", "PASSWORD_GRACE_TIME");
+    }
+
+    @Override
+    public AdminStatement createProfile(String name, Map<String, String> limits) {
+        if (name.isBlank() || limits.isEmpty()) {
+            throw new ExplainedArgumentException(Explanation.of(DbProblem.NAME_REQUIRED));
+        }
+        StringBuilder sql = new StringBuilder("CREATE PROFILE " + q(name.strip()) + " LIMIT");
+        for (String key : profileLimits()) {
+            if (limits.containsKey(key)) {
+                sql.append(' ').append(key).append(' ')
+                        .append(limit(limits.get(key), "UNLIMITED|DEFAULT|[0-9]+"));
+            }
+        }
+        return AdminStatement.of(sql.append(';').toString());
     }
 
     // ------------------------------------------------------------------ privilegi

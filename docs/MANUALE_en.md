@@ -1884,6 +1884,18 @@ this operation.
 Limit: not every database offers sessions, locks or statistics. In that case
 the client says so.
 
+<a id="utenti-ruoli-e-permessi"></a>
+
+### Users, roles and permissions
+
+In “Administration”, on the **Users and roles** tab, you create, edit and drop users and roles. When editing, built-in roles are in a separate group; a role the window does not show is never touched.
+
+- **Permissions…** lists effective permissions, with the roles they come from and the deny that cancels them. Owner and superuser rights are not counted.
+- From there you grant, deny (where the engine has denies) and revoke, compare two users and create one like another. The password is never copied.
+- Where the engine has them, there are server logins, users without a login, profiles, quotas and role members.
+
+Every command is shown before it runs. If the server shows only some permissions, the window says so.
+
 <a id="controlli-di-qualità-dei-dati"></a>
 
 ### Data quality checks

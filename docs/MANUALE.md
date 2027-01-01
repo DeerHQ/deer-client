@@ -1759,6 +1759,16 @@ nativo per questa operazione.
 Limite: non tutti i database offrono sessioni, lock o statistiche. In quel
 caso il client lo dice.
 
+### Utenti, ruoli e permessi
+
+In «Amministrazione», scheda **Utenti e ruoli**, crei, modifichi e togli utenti e ruoli. Nella modifica i ruoli del motore sono in un gruppo a parte; un ruolo che la finestra non mostra non viene toccato.
+
+- **Permessi…** elenca i permessi effettivi, con i ruoli da cui arrivano e il divieto che li annulla. I diritti di proprietario e di superutente non sono contati.
+- Da lì concedi, vieti (dove il motore ha i divieti) e revochi, confronti due utenti e ne crei uno come un altro. La password non si copia mai.
+- Dove il motore li ha, ci sono gli accessi del server, gli utenti senza accesso, i profili, le quote e i membri dei ruoli.
+
+Ogni comando si vede prima di eseguirlo. Se il server mostra solo una parte dei permessi, la finestra lo dice.
+
 ### Controlli di qualità dei dati
 
 Le regole dicono che cosa deve essere vero nei dati; il client le controlla

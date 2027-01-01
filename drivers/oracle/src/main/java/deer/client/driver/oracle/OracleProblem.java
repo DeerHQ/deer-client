@@ -7,6 +7,8 @@ enum OracleProblem implements Explanation.Code {
     NO_RENAME("Oracle non rinomina utenti e ruoli: creane uno nuovo."),
     QUOTE_IN_PASSWORD("Una password di Oracle non può contenere le virgolette doppie."),
     LONG_BINARY("Un binario di {0} byte non sta in un letterale di Oracle, che si ferma a 2000."),
+    NO_COLUMN_REVOKE("Oracle non revoca una sola colonna: revoca il privilegio sulla tabella e riconcedi le colonne che restano."),
+    BAD_LIMIT("Limite non valido: «{0}»."),
     INDEX_REQUIRED("ALTER INDEX … REBUILD vuole un indice."),
     BAD_SESSION_ID("Identificatore di sessione Oracle non valido: {0} (atteso sid,serial#)"),
     SOURCE_NO_ORIGINAL("Non riesco a leggere la definizione attuale di «{0}» (permessi?): senza una copia da "
