@@ -1968,6 +1968,19 @@ herramienta nativa para esta operación.
 Límite: no todas las bases de datos ofrecen sesiones, bloqueos o
 estadísticas. En ese caso el cliente lo indica.
 
+<a id="piani-del-server"></a>
+
+### Planes del servidor
+
+En SQL Server la pestaña **Planes del servidor** (menú **Administración** de la conexión) muestra los planes guardados por Query Store, que debe estar encendido, con estado, última ejecución y medidas.
+
+- **Forzar en el servidor** y **Quitar el forzado** muestran la instrucción y la ejecutan solo tras confirmar. **Comprobar** dice con qué plan se ejecutó la consulta la última vez.
+- Para cada plan forzado puede escribir una **Nota** con motivo, medidas y fecha de revisión: en esa fecha Deer Client se lo recuerda al arrancar. Las notas quedan en este equipo.
+- **Solo planes forzados** los lista todos; los que el servidor no puede aplicar aparecen en rojo con el motivo, que se muestra cuando la consulta vuelve a ejecutarse.
+- Las otras pestañas aplican sugerencias a una consulta sin cambiar su texto (SQL Server 2022 o Azure), gestionan las guías de plan y muestran las recomendaciones con el script propuesto. La corrección automática se activa solo con su botón.
+
+Abrir la pestaña no modifica nada; en solo lectura solo se puede consultar. Los demás motores aún no tienen esta pestaña. La comparación de planes del editor, «Guardar el plan para comparar», no cambia nada en el servidor.
+
 <a id="controlli-di-qualità-dei-dati"></a>
 
 ### Controles de calidad de los datos

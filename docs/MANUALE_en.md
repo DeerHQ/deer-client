@@ -1884,6 +1884,19 @@ this operation.
 Limit: not every database offers sessions, locks or statistics. In that case
 the client says so.
 
+<a id="piani-del-server"></a>
+
+### Server plans
+
+On SQL Server the **Server plans** tab (the connection's **Administration** menu) shows the plans kept by Query Store, which must be on, with state, last run and measurements.
+
+- **Force on the server** and **Unforce** show the statement and run it only after confirmation. **Check** tells which plan the query used last.
+- For each forced plan you can write a **Note** with reason, measurements and check date: on that date Deer Client reminds you at startup. Notes stay on this computer.
+- **Forced plans only** lists them all; those the server cannot apply are in red with the reason, which appears after the query has run again.
+- The other tabs apply hints to a query without changing its text (SQL Server 2022 or Azure), manage plan guides and show recommendations with the proposed script. Automatic correction is turned on only with its button.
+
+Opening the tab changes nothing; in read-only mode you can only look. Other engines do not have this tab yet. The plan comparison in the editor, “Keep the plan for comparison”, changes nothing on the server.
+
 <a id="controlli-di-qualità-dei-dati"></a>
 
 ### Data quality checks

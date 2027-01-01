@@ -46,7 +46,7 @@ import javafx.stage.Stage;
 public final class AdminWindow {
     /** La scheda da mostrare all'apertura. */
     public enum Section {
-        ROLES, SERVER, INDEXES, SLOW_QUERIES
+        ROLES, SERVER, INDEXES, SLOW_QUERIES, PLANS
     }
 
     private static AdminWindow last;
@@ -63,6 +63,7 @@ public final class AdminWindow {
     private Stage stage;
     private IndexAnalysisPane indexes;
     private SlowQueriesPane slow;
+    private ServerPlansPane plans;
 
     private AdminWindow(AppContext app, ConnectionProfile profile, DatabasePlugin plugin,
             Consumer<String> openInEditor, Runnable changed) {
@@ -140,6 +141,12 @@ public final class AdminWindow {
             sq.setUserData(Section.SLOW_QUERIES);
             tabs.getTabs().add(sq);
         }
+        admin.planStore().ifPresent(store -> {
+            plans = new ServerPlansPane(app, profile, store, openInEditor);
+            Tab t = new Tab(I18n.t("plans.title"), plans);
+            t.setUserData(Section.PLANS);
+            tabs.getTabs().add(t);
+        });
         select(section);
         tabs.getSelectionModel().selectedItemProperty().addListener((o, a, t) -> loadTab(t));
         stage = AdminWindows.open(I18n.t("admin.window.title", profile.name()), new VBox(tabs), 1080, 640);
@@ -160,6 +167,8 @@ public final class AdminWindow {
             loadRoles();
         } else if (t.getUserData() == Section.SLOW_QUERIES && slow != null) {
             slow.load();
+        } else if (t.getUserData() == Section.PLANS && plans != null) {
+            plans.load();
         } else {
             views.stream().filter(v -> v.root == t.getContent()).findFirst().ifPresent(ViewTab::load);
         }

@@ -120,9 +120,24 @@ final class AdminSmoke {
                     later(0.3, () -> {
                         UiSmoke.snapshot(w.stage(), base + "-admin-indici.png");
                         w.stage().close();
-                        maintenance();
+                        planNote();
+
                     });
                 })));
+    }
+
+    // ------------------------------------------------------------------ nota di un piano
+
+    private void planNote() {
+        var notes = new deer.client.app.admin.PlanNotes(app.platform().directories().data());
+        var dialog = deer.client.app.admin.PlanNoteDialog.show(notes,
+                deer.client.app.admin.PlanNoteDialog.blank(copy.id(), "1", "2", "", "SELECT 1"), () -> {});
+        later(0.3, () -> {
+            check(dialog.stage().isShowing(), "la nota di un piano non si apre");
+            UiSmoke.snapshot(dialog.stage(), base + "-admin-nota-piano.png");
+            dialog.stage().close();
+            maintenance();
+        });
     }
 
     // ------------------------------------------------------------------ manutenzione

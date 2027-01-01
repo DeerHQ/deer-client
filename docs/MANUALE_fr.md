@@ -2061,6 +2061,19 @@ d'outil natif pour cette opération.
 Limite : toutes les bases de données n'offrent pas de sessions, de verrous
 ou de statistiques. Dans ce cas, le client l'indique.
 
+<a id="piani-del-server"></a>
+
+### Plans du serveur
+
+Sur SQL Server, l'onglet **Plans du serveur** (menu **Administration** de la connexion) montre les plans conservés par le Query Store, qui doit être activé, avec état, dernière exécution et mesures.
+
+- **Forcer sur le serveur** et **Ne plus forcer** montrent l'instruction et ne l'exécutent qu'après confirmation. **Vérifier** indique avec quel plan la requête a tourné la dernière fois.
+- Pour chaque plan forcé, vous pouvez écrire une **Note** avec motif, mesures et date de contrôle : à cette date, Deer Client vous le rappelle au démarrage. Les notes restent sur cet ordinateur.
+- **Plans forcés seulement** les liste tous ; ceux que le serveur ne peut pas appliquer sont en rouge avec la raison, qui apparaît après une nouvelle exécution de la requête.
+- Les autres onglets appliquent des indications à une requête sans changer son texte (SQL Server 2022 ou Azure), gèrent les guides de plan et montrent les recommandations avec le script proposé. La correction automatique ne s'active que par son bouton.
+
+Ouvrir l'onglet ne modifie rien ; en lecture seule, on ne peut que consulter. Les autres moteurs n'ont pas encore cet onglet. La comparaison de plans de l'éditeur, « Garder le plan pour comparer », ne change rien sur le serveur.
+
 <a id="controlli-di-qualità-dei-dati"></a>
 
 ### Contrôles de qualité des données

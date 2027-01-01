@@ -20,7 +20,13 @@ enum SqlServerText implements Explanation.Code {
     SLOW_HOWTO("Le statistiche vengono dalla cache dei piani (sys.dm_exec_query_stats) e si perdono al "
             + "riavvio. Per una storia che resta, accendi il Query Store: ALTER DATABASE CURRENT SET "
             + "QUERY_STORE = ON."),
-    SLOW_PERMISSION("Serve il permesso VIEW SERVER STATE.");
+    SLOW_PERMISSION("Serve il permesso VIEW SERVER STATE."),
+    PLANS_HELP("I piani vengono dal Query Store, che deve essere acceso: ALTER DATABASE CURRENT SET QUERY_STORE = "
+            + "ON. Per leggerlo serve VIEW DATABASE STATE, per fissare un piano ALTER sul database. Il motivo per cui "
+            + "un piano non si applica compare dopo che la query è girata di nuovo."),
+    PLANS_AUTO("Con la correzione automatica accesa il server, quando vede un piano peggiorato rispetto a uno "
+            + "precedente, fissa da sé quello precedente, misura l'effetto e toglie il vincolo se non migliora. "
+            + "Richiede il Query Store e un'edizione che la comprende (Enterprise, Developer o Azure).");
 
     private final String italian;
 

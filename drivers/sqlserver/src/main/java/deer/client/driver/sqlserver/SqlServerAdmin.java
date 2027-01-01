@@ -15,6 +15,7 @@ import deer.client.db.admin.MaintenanceScope;
 import deer.client.db.admin.MaintenanceTask;
 import deer.client.db.admin.ObjectPrivilege;
 import deer.client.db.admin.PartitionSupport;
+import deer.client.db.admin.PlanStore;
 import deer.client.db.admin.RoleFeatures;
 import deer.client.db.admin.RoleInfo;
 import deer.client.db.admin.RoleOption;
@@ -385,6 +386,11 @@ final class SqlServerAdmin implements AdminDialect {
                         + "AND i.is_unique = 0 AND COALESCE(us.user_seeks + us.user_scans + us.user_lookups, 0) = 0 "
                         + "GROUP BY o.name, i.name, us.user_seeks, us.user_scans, us.user_lookups ORDER BY 1, 2",
                 SqlServerText.UNUSED_INDEXES_HELP.text()));
+    }
+
+    @Override
+    public Optional<PlanStore> planStore() {
+        return Optional.of(new SqlServerPlanStore());
     }
 
     @Override

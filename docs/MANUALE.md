@@ -1759,6 +1759,17 @@ nativo per questa operazione.
 Limite: non tutti i database offrono sessioni, lock o statistiche. In quel
 caso il client lo dice.
 
+### Piani del server
+
+Su SQL Server la scheda **Piani del server** (menu **Amministrazione** della connessione) mostra i piani conservati dal Query Store, che deve essere acceso, con stato, ultima esecuzione e misure.
+
+- **Fissa nel server** e **Togli il vincolo** mostrano l'istruzione e la eseguono solo dopo conferma. **Verifica** dice con quale piano la query è girata l'ultima volta.
+- Per ogni piano fissato puoi scrivere una **Nota** con motivo, misure e data del controllo: alla data scelta Deer Client te lo ricorda all'avvio. Le note restano su questo computer.
+- **Solo piani fissati** li elenca tutti; quelli che il server non riesce ad applicare sono in rosso con il motivo, che compare dopo che la query è girata di nuovo.
+- Le altre schede applicano suggerimenti a una query senza cambiarne il testo (SQL Server 2022 o Azure), gestiscono le guide di piano e mostrano le raccomandazioni con lo script proposto. La correzione automatica si accende solo dal suo pulsante.
+
+Aprire la scheda non modifica nulla; in sola lettura si può soltanto consultare. Gli altri motori non hanno ancora questa scheda. Il confronto dei piani nell'editor, «Tieni il piano per il confronto», non cambia nulla nel server.
+
 ### Controlli di qualità dei dati
 
 Le regole dicono che cosa deve essere vero nei dati; il client le controlla
