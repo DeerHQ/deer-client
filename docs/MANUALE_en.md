@@ -1884,6 +1884,17 @@ this operation.
 Limit: not every database offers sessions, locks or statistics. In that case
 the client says so.
 
+<a id="cifratura-chiavi-e-certificati"></a>
+
+### Encryption, keys and certificates
+
+On SQL Server, **Administration › Encryption, keys and certificates…** shows which databases are encrypted, with which certificate, and lists the keys and certificates of the connection's database and of `master`.
+
+- Every certificate that has expired or expires within 90 days has its warning, as does one with no copy on record. If the server does not say whether a copy exists, the window says “not known”.
+- **New key…** creates a master key, certificates, asymmetric and symmetric keys; **Back up…** copies the master key or a certificate to files on the server. The SQL is shown first, with passwords hidden, and runs only after you confirm.
+
+Limit: the window does not turn on database encryption and does not read protected columns in clear.
+
 <a id="controlli-di-qualità-dei-dati"></a>
 
 ### Data quality checks

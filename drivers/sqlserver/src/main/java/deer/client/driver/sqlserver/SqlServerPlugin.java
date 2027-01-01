@@ -442,6 +442,11 @@ public final class SqlServerPlugin implements DatabasePlugin {
      * il permesso {@code VIEW SERVER STATE}.
      */
     @Override
+    public Optional<deer.client.db.security.KeyVault> keyVault() {
+        return Optional.of(new SqlServerKeys(this));
+    }
+
+    @Override
     public Optional<String> sessionsQuery() {
         return Optional.of("SELECT CAST(s.session_id AS varchar(10)) AS id, s.login_name AS user_name, "
                 + "DB_NAME(s.database_id) AS database_name, COALESCE(r.status, s.status) AS state, t.text AS query, "

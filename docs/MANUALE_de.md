@@ -2072,6 +2072,17 @@ diesen Vorgang kein natives Werkzeug gibt.
 Einschränkung: Nicht alle Datenbanken bieten Sitzungen, Sperren oder
 Statistiken. In diesem Fall weist der Client darauf hin.
 
+<a id="cifratura-chiavi-e-certificati"></a>
+
+### Verschlüsselung, Schlüssel und Zertifikate
+
+Bei SQL Server zeigt **Verwaltung › Verschlüsselung, Schlüssel und Zertifikate…**, welche Datenbanken mit welchem Zertifikat verschlüsselt sind, und listet Schlüssel und Zertifikate der Datenbank der Verbindung und von `master`.
+
+- Jedes abgelaufene oder innerhalb von 90 Tagen ablaufende Zertifikat hat seine Warnung, ebenso eines ohne verzeichnete Sicherung. Sagt der Server nicht, ob eine Sicherung existiert, steht dort „unbekannt“.
+- **Neuer Schlüssel…** legt Hauptschlüssel, Zertifikate sowie asymmetrische und symmetrische Schlüssel an; **Sichern…** kopiert den Hauptschlüssel oder ein Zertifikat in Dateien auf dem Server. Das SQL wird vorher mit verdeckten Kennwörtern gezeigt und läuft erst nach Bestätigung.
+
+Grenze: Das Fenster schaltet die Datenbankverschlüsselung nicht ein und liest geschützte Spalten nicht im Klartext.
+
 <a id="controlli-di-qualità-dei-dati"></a>
 
 ### Prüfungen der Datenqualität

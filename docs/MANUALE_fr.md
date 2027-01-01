@@ -2061,6 +2061,17 @@ d'outil natif pour cette opération.
 Limite : toutes les bases de données n'offrent pas de sessions, de verrous
 ou de statistiques. Dans ce cas, le client l'indique.
 
+<a id="cifratura-chiavi-e-certificati"></a>
+
+### Chiffrement, clés et certificats
+
+Sur SQL Server, **Administration › Chiffrement, clés et certificats…** indique quelles bases sont chiffrées, avec quel certificat, et liste les clés et certificats de la base de la connexion et de `master`.
+
+- Chaque certificat expiré ou expirant dans les 90 jours a son avertissement, tout comme celui dont aucune copie n'est enregistrée. Si le serveur ne dit pas si une copie existe, la fenêtre indique « inconnu ».
+- **Nouvelle clé…** crée la clé principale, des certificats et des clés asymétriques et symétriques ; **Sauvegarder…** copie la clé principale ou un certificat dans des fichiers du serveur. Le SQL est montré avant, mots de passe masqués, et ne s'exécute qu'après confirmation.
+
+Limite : la fenêtre n'active pas le chiffrement des bases et ne lit pas en clair les colonnes protégées.
+
 <a id="controlli-di-qualità-dei-dati"></a>
 
 ### Contrôles de qualité des données

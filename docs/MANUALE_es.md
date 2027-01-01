@@ -1968,6 +1968,17 @@ herramienta nativa para esta operación.
 Límite: no todas las bases de datos ofrecen sesiones, bloqueos o
 estadísticas. En ese caso el cliente lo indica.
 
+<a id="cifratura-chiavi-e-certificati"></a>
+
+### Cifrado, claves y certificados
+
+En SQL Server, **Administración › Cifrado, claves y certificados…** indica qué bases de datos están cifradas, con qué certificado, y enumera las claves y certificados de la base de la conexión y de `master`.
+
+- Cada certificado caducado o que caduca en menos de 90 días tiene su aviso, igual que el que no tiene ninguna copia registrada. Si el servidor no dice si existe una copia, la ventana escribe «no se sabe».
+- **Nueva clave…** crea la clave maestra, certificados y claves asimétricas y simétricas; **Copia de seguridad…** copia en archivos del servidor la clave maestra o un certificado. El SQL se muestra antes, con las contraseñas ocultas, y solo se ejecuta con la confirmación.
+
+Límite: la ventana no activa el cifrado de las bases de datos ni lee en claro las columnas protegidas.
+
 <a id="controlli-di-qualità-dei-dati"></a>
 
 ### Controles de calidad de los datos

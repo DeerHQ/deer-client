@@ -2,6 +2,7 @@ package deer.client.app;
 
 import deer.client.app.admin.AdminRunDialog;
 import deer.client.app.admin.AdminWindow;
+import deer.client.app.admin.EncryptionWindow;
 import deer.client.app.admin.MaintenanceDialog;
 import deer.client.app.admin.MetadataRefreshNotice;
 import deer.client.app.features.QueryLogEntry;
@@ -11,8 +12,13 @@ import deer.client.core.ConnectionProfile;
 import deer.client.core.Environment;
 import deer.client.db.MetaKind;
 import deer.client.db.MetaNode;
+import deer.client.db.admin.AdminStatement;
 import deer.client.db.admin.IndexFinding;
 import deer.client.db.admin.MaintenanceTask;
+import deer.client.db.security.KeyInventory;
+import deer.client.db.security.KeyKind;
+import deer.client.db.security.KeyVault;
+import deer.client.db.security.SecurityKey;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.sql.Connection;
@@ -20,6 +26,8 @@ import java.sql.DriverManager;
 import java.sql.Statement;
 import java.time.Duration;
 import java.time.Instant;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -71,7 +79,40 @@ final class AdminSmoke {
             end();
             return;
         }
+        keys();
         indexes();
+    }
+
+    /** La finestra delle chiavi, con un inventario finto: SQLite non ne ha. */
+    private void keys() {
+        KeyVault vault = new KeyVault() {
+            @Override
+            public KeyInventory read(Connection c) {
+                return new KeyInventory("", List.of(), List.of(), List.of());
+            }
+
+            @Override
+            public List<AdminStatement> create(NewKey key) {
+                return List.of();
+            }
+
+            @Override
+            public List<AdminStatement> backup(SecurityKey key, String file, String keyFile, String password) {
+                return List.of();
+            }
+        };
+        SecurityKey soon = new SecurityKey(KeyKind.CERTIFICATE, "master", "in_scadenza", "",
+                LocalDate.now().plusDays(5), List.of(), SecurityKey.Copy.RECORDED, LocalDateTime.now());
+        SecurityKey alone = new SecurityKey(KeyKind.CERTIFICATE, "master", "senza_copia", "", null, List.of(),
+                SecurityKey.Copy.MISSING, null);
+        EncryptionWindow shown = EncryptionWindow.preview(app, profile, vault,
+                new KeyInventory("master", List.of(), List.of(soon, alone), List.of()));
+        List<String> warnings = shown.warningTexts();
+        if (warnings.size() != 2 || warnings.stream().anyMatch(String::isEmpty)
+                || warnings.get(0).equals(warnings.get(1))) {
+            fail("avvisi di chiavi e certificati: " + warnings);
+        }
+        shown.stage().close();
     }
 
     /** Una base con un indice doppio e una chiave esterna senza indice. */

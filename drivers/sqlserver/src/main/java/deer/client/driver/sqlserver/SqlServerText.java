@@ -20,7 +20,17 @@ enum SqlServerText implements Explanation.Code {
     SLOW_HOWTO("Le statistiche vengono dalla cache dei piani (sys.dm_exec_query_stats) e si perdono al "
             + "riavvio. Per una storia che resta, accendi il Query Store: ALTER DATABASE CURRENT SET "
             + "QUERY_STORE = ON."),
-    SLOW_PERMISSION("Serve il permesso VIEW SERVER STATE.");
+    SLOW_PERMISSION("Serve il permesso VIEW SERVER STATE."),
+    KEYS_STATE_UNKNOWN("Stato e certificato della cifratura non si leggono per intero: serve il permesso "
+            + "VIEW SERVER STATE."),
+    KEYS_MASTER_UNKNOWN("Chiavi e certificati di master non si leggono con questo utente."),
+    KEYS_BACKUPS_UNKNOWN("La cronologia dei backup in msdb non si legge: non è noto quali certificati servono "
+            + "ai backup."),
+    KEYS_NEED_NAME("Scrivi il nome."),
+    KEYS_NEED_PASSWORD("Scrivi la password."),
+    KEYS_NEED_SUBJECT("Scrivi il soggetto del certificato."),
+    KEYS_BAD_DATE("La scadenza si scrive come aaaa-mm-gg."),
+    KEYS_NEED_FILES("Scrivi i percorsi dei file sul server.");
 
     private final String italian;
 
