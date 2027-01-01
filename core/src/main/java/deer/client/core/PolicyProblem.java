@@ -11,7 +11,8 @@ public enum PolicyProblem implements Explanation.Code {
     READONLY_NAMES("«readOnly» deve elencare nomi di ambienti"),
     READONLY_SHAPE("«readOnly» deve essere true, false o un elenco di ambienti"),
     UNKNOWN_ENVIRONMENT("ambiente sconosciuto «{0}»"),
-    NOT_BOOLEAN("«{0}» deve essere true o false");
+    NOT_BOOLEAN("«{0}» deve essere true o false"),
+    NOT_SECONDS("«{0}» deve essere un numero intero di secondi fra 1 e {1}");
 
     private final String italian;
 

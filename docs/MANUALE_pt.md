@@ -381,6 +381,21 @@ conexão cair».
 
 <a id="tempo-dapertura-e-annullare-unapertura"></a>
 
+### Duração máxima das instruções
+
+Uma instrução demorada demais pode ser interrompida automaticamente. O limite, em
+segundos, é definido:
+- por ambiente, **Preferências › Avançado**, «Duração máxima das instruções
+  (segundos)». 0 para nenhum limite;
+- para uma única conexão, aba «Inicialização», «Duração máxima das instruções».
+  0 usa o valor do ambiente, -1 remove o limite.
+
+O tempo é contado até a primeira página de linhas. Ao terminar, a mensagem diz se a
+transação continua aberta, e o editor pergunta se deve executar a instrução de novo
+sem limite, só daquela vez. COMMIT e ROLLBACK nunca são interrompidos. Importações
+e exportações não têm esse limite. Se o administrador impuser um, ele não pode ser
+ultrapassado.
+
 ### Tempo limite de conexão e cancelar uma abertura
 
 O client espera a resposta do servidor por um tempo máximo: normalmente 20

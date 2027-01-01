@@ -27,6 +27,8 @@ import java.util.List;
  * @param hooks comandi della shell prima e dopo la connessione, e quello che dà la password
  * @param networkProfile id del profilo di rete condiviso ({@link NetworkProfile}) che sostituisce SSH e
  *     proxy di queste opzioni; vuoto per usare i loro
+ * @param statementTimeoutSeconds la durata massima di un'istruzione in secondi; zero per il valore
+ *     dell'ambiente, {@link #NO_STATEMENT_TIMEOUT} per nessun limite
  */
 public record ConnectionOptions(
         SshSettings ssh,
@@ -44,10 +46,17 @@ public record ConnectionOptions(
         int connectTimeoutSeconds,
         EditorConnection editorConnection,
         ConnectionHooks hooks,
-        String networkProfile) {
+        String networkProfile,
+        int statementTimeoutSeconds) {
 
     /** Il tempo d'apertura massimo che si può chiedere, in secondi. */
     public static final int MAX_CONNECT_TIMEOUT_SECONDS = 3600;
+
+    /** La durata massima di un'istruzione che si può chiedere, in secondi: un giorno. */
+    public static final int MAX_STATEMENT_TIMEOUT_SECONDS = 86_400;
+
+    /** {@link #statementTimeoutSeconds()} per non avere limite, neanche quello dell'ambiente. */
+    public static final int NO_STATEMENT_TIMEOUT = -1;
 
     /**
      * Come gli editor SQL usano la connessione del profilo.
@@ -63,7 +72,7 @@ public record ConnectionOptions(
 
     /** Nessuna impostazione avanzata. */
     public static final ConnectionOptions DEFAULTS = new ConnectionOptions(null, null, null, null, null, null, 0,
-            false, null, false, null, null, 0, null, null, null);
+            false, null, false, null, null, 0, null, null, null, 0);
 
     /**
      * Le opzioni senza tempo d'apertura né scelta della connessione degli
@@ -86,7 +95,7 @@ public record ConnectionOptions(
             String defaultCatalog, String defaultSchema, int keepAliveSeconds, boolean autoReconnect,
             IsolationLevel isolation, boolean smartCommit, List<String> driverJars, String driverClass) {
         this(ssh, proxy, ssl, bootstrapQueries, defaultCatalog, defaultSchema, keepAliveSeconds, autoReconnect,
-                isolation, smartCommit, driverJars, driverClass, 0, null, null, null);
+                isolation, smartCommit, driverJars, driverClass, 0, null, null, null, 0);
     }
 
     /**
@@ -113,7 +122,7 @@ public record ConnectionOptions(
             IsolationLevel isolation, boolean smartCommit, List<String> driverJars, String driverClass,
             int connectTimeoutSeconds, EditorConnection editorConnection) {
         this(ssh, proxy, ssl, bootstrapQueries, defaultCatalog, defaultSchema, keepAliveSeconds, autoReconnect,
-                isolation, smartCommit, driverJars, driverClass, connectTimeoutSeconds, editorConnection, null, null);
+                isolation, smartCommit, driverJars, driverClass, connectTimeoutSeconds, editorConnection, null, null, 0);
     }
 
     public ConnectionOptions {
@@ -137,6 +146,10 @@ public record ConnectionOptions(
         editorConnection = editorConnection == null ? EditorConnection.DEFAULT : editorConnection;
         hooks = hooks == null ? ConnectionHooks.NONE : hooks;
         networkProfile = Strings.clean(networkProfile);
+        if (statementTimeoutSeconds < NO_STATEMENT_TIMEOUT
+                || statementTimeoutSeconds > MAX_STATEMENT_TIMEOUT_SECONDS) {
+            throw new IllegalArgumentException("durata massima fuori intervallo: " + statementTimeoutSeconds);
+        }
     }
 
     /**
@@ -148,7 +161,7 @@ public record ConnectionOptions(
     public ConnectionOptions withSsh(SshSettings value) {
         return new ConnectionOptions(value, proxy, ssl, bootstrapQueries, defaultCatalog, defaultSchema,
                 keepAliveSeconds, autoReconnect, isolation, smartCommit, driverJars, driverClass,
-                connectTimeoutSeconds, editorConnection, hooks, networkProfile);
+                connectTimeoutSeconds, editorConnection, hooks, networkProfile, statementTimeoutSeconds);
     }
 
     /**
@@ -160,7 +173,7 @@ public record ConnectionOptions(
     public ConnectionOptions withProxy(ProxySettings value) {
         return new ConnectionOptions(ssh, value, ssl, bootstrapQueries, defaultCatalog, defaultSchema,
                 keepAliveSeconds, autoReconnect, isolation, smartCommit, driverJars, driverClass,
-                connectTimeoutSeconds, editorConnection, hooks, networkProfile);
+                connectTimeoutSeconds, editorConnection, hooks, networkProfile, statementTimeoutSeconds);
     }
 
     /**
@@ -172,7 +185,7 @@ public record ConnectionOptions(
     public ConnectionOptions withSsl(SslSettings value) {
         return new ConnectionOptions(ssh, proxy, value, bootstrapQueries, defaultCatalog, defaultSchema,
                 keepAliveSeconds, autoReconnect, isolation, smartCommit, driverJars, driverClass,
-                connectTimeoutSeconds, editorConnection, hooks, networkProfile);
+                connectTimeoutSeconds, editorConnection, hooks, networkProfile, statementTimeoutSeconds);
     }
 
     /**
@@ -184,7 +197,7 @@ public record ConnectionOptions(
     public ConnectionOptions withSmartCommit(boolean value) {
         return new ConnectionOptions(ssh, proxy, ssl, bootstrapQueries, defaultCatalog, defaultSchema,
                 keepAliveSeconds, autoReconnect, isolation, value, driverJars, driverClass,
-                connectTimeoutSeconds, editorConnection, hooks, networkProfile);
+                connectTimeoutSeconds, editorConnection, hooks, networkProfile, statementTimeoutSeconds);
     }
 
     /**
@@ -196,7 +209,7 @@ public record ConnectionOptions(
     public ConnectionOptions withIsolation(IsolationLevel value) {
         return new ConnectionOptions(ssh, proxy, ssl, bootstrapQueries, defaultCatalog, defaultSchema,
                 keepAliveSeconds, autoReconnect, value, smartCommit, driverJars, driverClass,
-                connectTimeoutSeconds, editorConnection, hooks, networkProfile);
+                connectTimeoutSeconds, editorConnection, hooks, networkProfile, statementTimeoutSeconds);
     }
 
     /**
@@ -209,7 +222,7 @@ public record ConnectionOptions(
     public ConnectionOptions withKeepAlive(int seconds, boolean reconnect) {
         return new ConnectionOptions(ssh, proxy, ssl, bootstrapQueries, defaultCatalog, defaultSchema, seconds,
                 reconnect, isolation, smartCommit, driverJars, driverClass,
-                connectTimeoutSeconds, editorConnection, hooks, networkProfile);
+                connectTimeoutSeconds, editorConnection, hooks, networkProfile, statementTimeoutSeconds);
     }
 
     /**
@@ -223,7 +236,7 @@ public record ConnectionOptions(
     public ConnectionOptions withStartup(List<String> queries, String catalog, String schema) {
         return new ConnectionOptions(ssh, proxy, ssl, queries, catalog, schema, keepAliveSeconds, autoReconnect,
                 isolation, smartCommit, driverJars, driverClass,
-                connectTimeoutSeconds, editorConnection, hooks, networkProfile);
+                connectTimeoutSeconds, editorConnection, hooks, networkProfile, statementTimeoutSeconds);
     }
 
     /**
@@ -236,7 +249,7 @@ public record ConnectionOptions(
     public ConnectionOptions withDriver(List<String> jars, String className) {
         return new ConnectionOptions(ssh, proxy, ssl, bootstrapQueries, defaultCatalog, defaultSchema,
                 keepAliveSeconds, autoReconnect, isolation, smartCommit, jars, className,
-                connectTimeoutSeconds, editorConnection, hooks, networkProfile);
+                connectTimeoutSeconds, editorConnection, hooks, networkProfile, statementTimeoutSeconds);
     }
 
     /**
@@ -248,7 +261,7 @@ public record ConnectionOptions(
     public ConnectionOptions withConnectTimeout(int seconds) {
         return new ConnectionOptions(ssh, proxy, ssl, bootstrapQueries, defaultCatalog, defaultSchema,
                 keepAliveSeconds, autoReconnect, isolation, smartCommit, driverJars, driverClass, seconds,
-                editorConnection, hooks, networkProfile);
+                editorConnection, hooks, networkProfile, statementTimeoutSeconds);
     }
 
     /**
@@ -260,7 +273,7 @@ public record ConnectionOptions(
     public ConnectionOptions withEditorConnection(EditorConnection value) {
         return new ConnectionOptions(ssh, proxy, ssl, bootstrapQueries, defaultCatalog, defaultSchema,
                 keepAliveSeconds, autoReconnect, isolation, smartCommit, driverJars, driverClass,
-                connectTimeoutSeconds, value, hooks, networkProfile);
+                connectTimeoutSeconds, value, hooks, networkProfile, statementTimeoutSeconds);
     }
 
     /**
@@ -272,7 +285,7 @@ public record ConnectionOptions(
     public ConnectionOptions withHooks(ConnectionHooks value) {
         return new ConnectionOptions(ssh, proxy, ssl, bootstrapQueries, defaultCatalog, defaultSchema,
                 keepAliveSeconds, autoReconnect, isolation, smartCommit, driverJars, driverClass,
-                connectTimeoutSeconds, editorConnection, value, networkProfile);
+                connectTimeoutSeconds, editorConnection, value, networkProfile, statementTimeoutSeconds);
     }
 
     /**
@@ -284,6 +297,18 @@ public record ConnectionOptions(
     public ConnectionOptions withNetworkProfile(String id) {
         return new ConnectionOptions(ssh, proxy, ssl, bootstrapQueries, defaultCatalog, defaultSchema,
                 keepAliveSeconds, autoReconnect, isolation, smartCommit, driverJars, driverClass,
-                connectTimeoutSeconds, editorConnection, hooks, id);
+                connectTimeoutSeconds, editorConnection, hooks, id, statementTimeoutSeconds);
+    }
+
+    /**
+     * Copia con un'altra durata massima delle istruzioni.
+     *
+     * @param seconds i secondi, zero per il valore dell'ambiente, {@link #NO_STATEMENT_TIMEOUT} per nessun limite
+     * @return le opzioni cambiate
+     */
+    public ConnectionOptions withStatementTimeout(int seconds) {
+        return new ConnectionOptions(ssh, proxy, ssl, bootstrapQueries, defaultCatalog, defaultSchema,
+                keepAliveSeconds, autoReconnect, isolation, smartCommit, driverJars, driverClass,
+                connectTimeoutSeconds, editorConnection, hooks, networkProfile, seconds);
     }
 }

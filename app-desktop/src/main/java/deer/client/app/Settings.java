@@ -215,9 +215,38 @@ public record Settings(String theme, String language, int fetchSize, int pageSiz
      *     si rileggono dal database; 0 non scadono mai da soli e si rileggono solo con «Aggiorna» o dopo
      *     un DDL di Deer Client; {@code null} (file di una versione precedente) vale
      *     {@link #DEFAULT_METADATA_CACHE_MINUTES}
+     * @param statementTimeouts la durata massima delle istruzioni per ambiente, in secondi; un ambiente
+     *     assente o a zero non ha limite
      */
     public record Connections(int connectTimeoutSeconds, boolean editorConnection, Integer historyRetentionDays,
-            Integer metadataCacheMinutes) {
+            Integer metadataCacheMinutes, java.util.Map<deer.client.core.Environment, Integer> statementTimeouts) {
+
+        public Connections {
+            java.util.Map<deer.client.core.Environment, Integer> limits =
+                    new java.util.EnumMap<>(deer.client.core.Environment.class);
+            if (statementTimeouts != null) {
+                statementTimeouts.forEach((env, seconds) -> {
+                    if (env != null && seconds != null && seconds > 0) {
+                        limits.put(env, Math.min(seconds,
+                                deer.client.core.ConnectionOptions.MAX_STATEMENT_TIMEOUT_SECONDS));
+                    }
+                });
+            }
+            statementTimeouts = java.util.Collections.unmodifiableMap(limits);
+        }
+
+        /** Il profilo con la durata massima del suo ambiente, se non ne ha una sua. */
+        public deer.client.core.ConnectionProfile limited(deer.client.core.ConnectionProfile profile) {
+            Integer seconds = statementTimeouts.get(profile.environment());
+            return seconds == null || profile.options().statementTimeoutSeconds() != 0 ? profile
+                    : profile.withOptions(profile.options().withStatementTimeout(seconds));
+        }
+
+        /** Le scelte senza durata massima delle istruzioni. */
+        public Connections(int connectTimeoutSeconds, boolean editorConnection, Integer historyRetentionDays,
+                Integer metadataCacheMinutes) {
+            this(connectTimeoutSeconds, editorConnection, historyRetentionDays, metadataCacheMinutes, null);
+        }
 
         /** Dopo quanti minuti si rileggono i metadati, se l'utente non sceglie: quelli di {@code MetadataCache}. */
         public static final int DEFAULT_METADATA_CACHE_MINUTES =
@@ -273,7 +302,7 @@ public record Settings(String theme, String language, int fetchSize, int pageSiz
 
         Connections normalized() {
             return new Connections(connectTimeoutSeconds < 1 ? 20 : Math.min(connectTimeoutSeconds,
-                    MAX_CONNECT_TIMEOUT_SECONDS), editorConnection, historyDays(), metadataMinutes());
+                    MAX_CONNECT_TIMEOUT_SECONDS), editorConnection, historyDays(), metadataMinutes(), statementTimeouts);
         }
     }
 

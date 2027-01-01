@@ -337,6 +337,21 @@ vanno in un keystore.
 La scheda «Avvio» ha le altre scelte: «Query di avvio», catalogo e schema
 predefiniti, «Keep-alive», «Riconnetti da sola se la connessione cade».
 
+### Durata massima delle istruzioni
+
+Un'istruzione che dura troppo si può fermare da sola. Il limite, in secondi, si
+sceglie:
+- per ambiente, **Preferenze › Avanzate**, «Durata massima delle istruzioni
+  (secondi)». 0 per nessun limite;
+- per una sola connessione, scheda «Avvio», «Durata massima delle istruzioni».
+  0 usa il valore dell'ambiente, -1 toglie il limite.
+
+Il tempo si conta fino alla prima pagina di righe. Allo scadere il messaggio dice
+se la transazione è ancora aperta, e l'editor chiede se rieseguire l'istruzione
+senza limite, solo quella volta. COMMIT e ROLLBACK non si fermano mai. Importazioni
+ed esportazioni non hanno questo limite. Se l'amministratore ne impone uno, non si
+può superare.
+
 ### Tempo d'apertura e annullare un'apertura
 
 Il client aspetta che il server risponda per un tempo massimo: di norma 20

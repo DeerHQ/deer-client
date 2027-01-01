@@ -395,6 +395,21 @@ automáticamente si se pierde la conexión».
 
 <a id="tempo-dapertura-e-annullare-unapertura"></a>
 
+### Duración máxima de las instrucciones
+
+Una instrucción que tarda demasiado puede detenerse sola. El límite, en segundos,
+se elige:
+- por entorno, **Preferencias › Avanzado**, «Duración máxima de las
+  instrucciones (segundos)». 0 para ningún límite;
+- para una sola conexión, pestaña «Inicio», «Duración máxima de las
+  instrucciones». 0 usa el valor del entorno, -1 quita el límite.
+
+El tiempo se cuenta hasta la primera página de filas. Al agotarse, el mensaje dice
+si la transacción sigue abierta, y el editor pregunta si ejecutar de nuevo la
+instrucción sin límite, solo esa vez. COMMIT y ROLLBACK no se detienen nunca. Las
+importaciones y exportaciones no tienen este límite. Si el administrador impone
+uno, no se puede superar.
+
 ### Tiempo de espera de conexión y cancelar una apertura
 
 El cliente espera la respuesta del servidor durante un tiempo máximo:

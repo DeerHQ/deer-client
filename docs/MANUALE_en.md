@@ -375,6 +375,21 @@ and schema, «Keep-alive», «Reconnect automatically if the connection drops».
 
 <a id="tempo-dapertura-e-annullare-unapertura"></a>
 
+### Maximum statement duration
+
+A statement that takes too long can be stopped automatically. Set the limit, in
+seconds:
+- per environment, **Preferences › Advanced**, «Maximum statement duration
+  (seconds)». 0 for no limit;
+- for a single connection, «Startup» tab, «Maximum statement duration». 0 uses
+  the environment value, -1 removes the limit.
+
+Time is counted up to the first page of rows. When it runs out, the message says
+whether the transaction is still open, and the editor asks whether to run the
+statement again without a limit, just that once. COMMIT and ROLLBACK are never
+stopped. Imports and exports do not have this limit. If the administrator sets
+one, it cannot be exceeded.
+
 ### Connect timeout and cancelling a connection attempt
 
 The client waits for the server to answer for a maximum time: 20 seconds by

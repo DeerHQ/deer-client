@@ -409,6 +409,21 @@ reconnecter automatiquement si la connexion est coupée ».
 
 <a id="tempo-dapertura-e-annullare-unapertura"></a>
 
+### Durée maximale des instructions
+
+Une instruction trop longue peut s'arrêter toute seule. La limite, en secondes, se
+choisit :
+- par environnement, **Préférences › Avancé**, «Durée maximale des instructions
+  (secondes)». 0 pour aucune limite ;
+- pour une seule connexion, onglet «Démarrage», «Durée maximale des
+  instructions». 0 utilise la valeur de l'environnement, -1 retire la limite.
+
+Le temps est compté jusqu'à la première page de lignes. À l'échéance, le message
+dit si la transaction est encore ouverte, et l'éditeur demande s'il faut relancer
+l'instruction sans limite, seulement cette fois. COMMIT et ROLLBACK ne sont jamais
+arrêtés. Les importations et les exportations n'ont pas cette limite. Si
+l'administrateur en impose une, elle ne peut pas être dépassée.
+
 ### Délai de connexion et annulation d'une ouverture
 
 Le client attend la réponse du serveur pendant un délai maximal : 20

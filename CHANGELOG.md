@@ -3,6 +3,14 @@
 Il formato segue [Keep a Changelog](https://keepachangelog.com/it/1.1.0/);
 le versioni seguono il versionamento semantico.
 
+## [Non rilasciato]
+
+### Aggiunto
+
+- **Durata massima delle query.** Una connessione può fermare da sola le istruzioni che durano troppo. Il limite si
+  sceglie per connessione o per ambiente, l'amministratore può imporne uno, e il messaggio dice in che stato resta
+  la transazione. Vale anche nei notebook, nelle attività e da riga di comando.
+
 ## [0.1.3] - 2026-12-30
 
 ### Aggiunto

@@ -1418,6 +1418,11 @@ public final class DatabaseSession implements AutoCloseable {
      */
     private <T> T afterFailure(SQLException error, boolean pendingBefore, SqlCall<T> retry)
             throws SQLException, DatabaseException {
+        if (TimeLimit.isExpired(error)) {
+            // Non si ripete: ricomincerebbe da capo. La connessione si prova prima dell'istruzione dopo.
+            suspect = true;
+            throw error;
+        }
         if (forced || !reconnectEnabled() || !ConnectionHealth.isLost(error, connection)) {
             // Dopo una chiusura forzata non si ripete nulla, nemmeno una lettura: la riapre submit().
             throw error;
@@ -2321,7 +2326,8 @@ public final class DatabaseSession implements AutoCloseable {
                 }
             }
             try {
-                return explainRows(statements, start);
+                return analyze ? limited(kind, options, () -> explainRows(statements, start))
+                        : explainRows(statements, start);
             } finally {
                 explainCleanup(analyze);
                 if (undo) {
@@ -3206,6 +3212,71 @@ public final class DatabaseSession implements AutoCloseable {
 
     /** {@link #run} con il cursore di prima già chiuso, senza dimenticare un annullamento già arrivato. */
     private ExecutionResult runNow(String sql, StatementKind kind, ExecutionOptions options) throws SQLException {
+        return limited(kind, options, () -> runUnlimited(sql, kind, options));
+    }
+
+    /** Vero se l'errore viene dalla durata massima della connessione e non dal database. */
+    public static boolean isTimeLimit(Throwable error) {
+        return TimeLimit.isExpired(error);
+    }
+
+    /**
+     * Esegue entro la durata massima. Vale fino alla prima pagina: la lettura del resto non conta. Un
+     * COMMIT o un ROLLBACK non si fermano mai: a metà l'esito sarebbe incerto.
+     */
+    private <T> T limited(StatementKind kind, ExecutionOptions options, LimitedWork<T> work)
+            throws SQLException {
+        int seconds = options.timeLimitSeconds() == ExecutionOptions.CONNECTION_LIMIT
+                ? profile.options().statementTimeoutSeconds() : options.timeLimitSeconds();
+        if (seconds <= 0 || kind == StatementKind.TRANSACTION) {
+            return work.call();
+        }
+        try (TimeLimit limit = new TimeLimit(seconds, this::stopRunning)) {
+            try {
+                return work.call();
+            } catch (SQLException e) {
+                throw limit.expired() && !(e instanceof CancelledBeforeRun) ? timeLimit(seconds, e) : e;
+            }
+        }
+    }
+
+    /** Ferma l'istruzione in corso come {@link #cancel()}, senza contarla fra gli annullamenti dell'utente. */
+    private boolean stopRunning() {
+        Statement statement = running.get();
+        if (statement == null) {
+            return false;
+        }
+        CompletableFuture<Void> previous = cancelling;
+        cancelling = CompletableFuture.allOf(previous, CompletableFuture.runAsync(() -> {
+            if (running.get() == statement) {
+                cancelOnDriver(statement);
+            }
+        }));
+        return true;
+    }
+
+    /** L'errore della durata massima, con lo stato in cui resta la transazione. */
+    private SQLException timeLimit(int seconds, SQLException cause) {
+        EngineProblem problem;
+        try {
+            if (connection.isClosed()) {
+                problem = EngineProblem.TIME_LIMIT_LOST;
+            } else if (connection.getAutoCommit() && !explicitTransaction) {
+                problem = EngineProblem.TIME_LIMIT;
+            } else {
+                problem = plugin.transactionFailed(connection) ? EngineProblem.TIME_LIMIT_FAILED
+                        : EngineProblem.TIME_LIMIT_OPEN;
+            }
+        } catch (SQLException e) {
+            cause.addSuppressed(e);
+            problem = EngineProblem.TIME_LIMIT_LOST;
+        }
+        return new ExplainedSQLException(Explanation.of(problem, seconds), cause);
+    }
+
+    /** {@link #runNow} senza guardare la durata massima. */
+    private ExecutionResult runUnlimited(String sql, StatementKind kind, ExecutionOptions options)
+            throws SQLException {
         if (kind != StatementKind.QUERY) {
             // Una modifica, un DDL o la fine di una transazione: le stime tenute non valgono più.
             forgetEstimates();
@@ -4584,6 +4655,11 @@ public final class DatabaseSession implements AutoCloseable {
     @FunctionalInterface
     private interface SqlCall<T> {
         T call() throws SQLException, DatabaseException;
+    }
+
+    /** Un lavoro con una durata massima ({@link #limited}). */
+    private interface LimitedWork<T> {
+        T call() throws SQLException;
     }
 
     private <T> CompletableFuture<T> submit(SqlCall<T> call) {

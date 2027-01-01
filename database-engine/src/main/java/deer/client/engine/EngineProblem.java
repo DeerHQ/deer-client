@@ -65,6 +65,17 @@ public enum EngineProblem implements Explanation.Code {
             "Un'istruzione della transazione è fallita e il server rifiuta le altre: fai Rollback per ricominciare. "
             + "Le modifiche non confermate vanno perse. ({0})"),
     STATEMENT_CANCELLED("Istruzione annullata"),
+    TIME_LIMIT(
+            "Fermata da Deer Client: ha superato la durata massima di {0} secondi. Non c'è nessuna transazione aperta."),
+    TIME_LIMIT_OPEN(
+            "Fermata da Deer Client: ha superato la durata massima di {0} secondi. La transazione è ancora aperta, "
+            + "con le modifiche di prima: decidi fra Commit e Rollback."),
+    TIME_LIMIT_FAILED(
+            "Fermata da Deer Client: ha superato la durata massima di {0} secondi. La transazione va annullata: "
+            + "fai Rollback per continuare."),
+    TIME_LIMIT_LOST(
+            "Fermata da Deer Client: ha superato la durata massima di {0} secondi. La connessione si è chiusa e va "
+            + "riaperta: le modifiche non confermate sono perse."),
     SESSION_STATE_LOST(
             "La connessione è stata chiusa e va riaperta: impostazioni di sessione e tabelle temporanee sono perse. "
             + "L'istruzione non è stata eseguita."),

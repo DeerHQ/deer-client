@@ -660,7 +660,7 @@ public final class SessionManager {
                     I18n.t("nosql.sqlOnly", requested.name())));
         }
         // La policy dell'amministratore può chiedere la sola lettura; il profilo di rete dà SSH e proxy.
-        ConnectionProfile policed = app.policy().apply(requested);
+        ConnectionProfile policed = app.policy().apply(app.settings().connections().limited(requested));
         NetworkProfileStore.Resolved route;
         try {
             route = app.networkProfiles().resolve(policed);

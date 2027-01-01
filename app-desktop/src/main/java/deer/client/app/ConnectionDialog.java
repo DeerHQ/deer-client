@@ -120,6 +120,8 @@ final class ConnectionDialog {
     private final CheckBox smartCommit = new CheckBox(I18n.t("conn.startup.smart"));
     private final Spinner<Integer> connectTimeout = new Spinner<>(0,
             ConnectionOptions.MAX_CONNECT_TIMEOUT_SECONDS, 0);
+    private final Spinner<Integer> statementTimeout = new Spinner<>(ConnectionOptions.NO_STATEMENT_TIMEOUT,
+            ConnectionOptions.MAX_STATEMENT_TIMEOUT_SECONDS, 0, 30);
     private final ComboBox<ConnectionOptions.EditorConnection> editorConnection = new ComboBox<>(
             FXCollections.observableArrayList(ConnectionOptions.EditorConnection.values()));
     // Comandi, jump host, proxy con password e profilo di rete (pacchetto network)
@@ -517,6 +519,17 @@ final class ConnectionDialog {
         connectTimeout.setPrefWidth(110);
         g.addRow(r++, new Label(I18n.t("conn.startup.connectTimeout")), new HBox(6, connectTimeout,
                 new Label(I18n.t("conn.startup.connectTimeoutHint"))));
+        statementTimeout.setEditable(true);
+        statementTimeout.setPrefWidth(110);
+        int longest = app.policy().maxStatementSeconds();
+        if (longest > 0) {
+            // La policy impone un limite: non si può né superare né spegnere.
+            statementTimeout.setValueFactory(
+                    new javafx.scene.control.SpinnerValueFactory.IntegerSpinnerValueFactory(0, longest, 0, 30));
+        }
+        g.addRow(r++, new Label(I18n.t("conn.startup.statementTimeout")), new HBox(6, statementTimeout,
+                new Label(longest > 0 ? I18n.t("conn.startup.statementTimeoutPolicy", longest)
+                        : I18n.t("conn.startup.statementTimeoutHint"))));
         editorConnection.setConverter(new javafx.util.StringConverter<>() {
             @Override
             public String toString(ConnectionOptions.EditorConnection c) {
@@ -646,6 +659,9 @@ final class ConnectionDialog {
         isolation.setValue(o.isolation());
         smartCommit.setSelected(o.smartCommit());
         connectTimeout.getValueFactory().setValue(o.connectTimeoutSeconds());
+        statementTimeout.getValueFactory().setValue(app.policy().maxStatementSeconds() > 0
+                ? Math.max(0, Math.min(app.policy().maxStatementSeconds(), o.statementTimeoutSeconds()))
+                : o.statementTimeoutSeconds());
         editorConnection.setValue(o.editorConnection());
         driverJars.getItems().setAll(o.driverJars());
         driverClass.setText(o.driverClass());
@@ -824,6 +840,8 @@ final class ConnectionDialog {
                 .withDriver(java.util.List.copyOf(driverJars.getItems()), driverClass.getText())
                 .withConnectTimeout(Math.min(ConnectionOptions.MAX_CONNECT_TIMEOUT_SECONDS,
                         Math.max(0, value(connectTimeout))))
+                .withStatementTimeout(Math.max(ConnectionOptions.NO_STATEMENT_TIMEOUT,
+                        Math.min(ConnectionOptions.MAX_STATEMENT_TIMEOUT_SECONDS, value(statementTimeout))))
                 .withEditorConnection(editorConnection.getValue())
                 .withHooks(commands.hooks())
                 .withNetworkProfile(selectedNetwork());

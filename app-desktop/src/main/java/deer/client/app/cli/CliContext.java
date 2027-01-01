@@ -157,7 +157,7 @@ public final class CliContext implements AutoCloseable {
             return known;
         }
         requireSql(requested);
-        ConnectionProfile policed = policy.apply(requested);
+        ConnectionProfile policed = policy.apply(settings.connections().limited(requested));
         NetworkProfileStore.Resolved route = networks.resolve(policed);
         ConnectionProfile profile = route.profile();
         DatabasePlugin plugin;

@@ -2755,7 +2755,10 @@ public final class SqlEditorTab extends Tab implements UnsavedTabs.Item, deer.cl
         long trace = perfId;
         PerfTrace.mark(trace, Phase.SAFETY);
         PerfTrace.describe(trace, sql);
-        ExecutionOptions options = extras.decorate(options(confirmed)).withTrace(trace)
+        boolean unlimited = withoutTimeLimit;
+        withoutTimeLimit = false;
+        ExecutionOptions options = extras.decorate(unlimited ? options(confirmed).withoutTimeLimit()
+                : options(confirmed)).withTrace(trace)
                 .withDeferredOrigin(deferOrigin()).withLocateTable(true);
         long start = System.nanoTime();
         if (lastShown != null && index > 0) {
@@ -3027,6 +3030,9 @@ public final class SqlEditorTab extends Tab implements UnsavedTabs.Item, deer.cl
         }));
     }
 
+    /** Vero se la prossima istruzione parte senza durata massima: l'ha chiesto l'utente, una volta sola. */
+    private boolean withoutTimeLimit;
+
     /** Un'istruzione è fallita: si ferma lo script, o con «continua in caso di errore» si va avanti. */
     private void failed(DatabaseSession session, Preparation script, List<Substitution> texts, int index,
             int shown, Target target, long start, Throwable error) {
@@ -3043,6 +3049,15 @@ public final class SqlEditorTab extends Tab implements UnsavedTabs.Item, deer.cl
         if (continueAfterError(script, index + 1, () -> runNext(session, script, texts, index + 1, shown, false,
                 target))) {
             return;
+        }
+        if (DatabaseSession.isTimeLimit(error) && app.policy().maxStatementSeconds() == 0 && !scriptCancelled) {
+            progress.now();
+            if (Fx.confirm(I18n.t("exec.timeLimit.title"), Fx.message(error) + "\n\n"
+                    + I18n.t("exec.timeLimit.again") + "\n\n" + firstLine(sql))) {
+                withoutTimeLimit = true;
+                runNext(session, script, texts, index, shown, false, target);
+                return;
+            }
         }
         bottom.getSelectionModel().select(outputTab);
         runFinished(false);
