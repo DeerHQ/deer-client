@@ -262,12 +262,15 @@ final class SqlServerEventSessions implements EventSessions {
             clauses.add("ADD EVENT " + e.name()
                     + (inside.isEmpty() ? "" : "(" + String.join("\n    ", inside) + ")"));
         }
+        List<String> targets = new ArrayList<>();
         for (TargetSpec t : spec.targets()) {
-            clauses.add("ADD TARGET " + t.name() + (t.params().isEmpty() ? "" : "(SET " + pairs(t.params()) + ")"));
+            targets.add("ADD TARGET " + t.name() + (t.params().isEmpty() ? "" : "(SET " + pairs(t.params()) + ")"));
         }
         List<String> options = new ArrayList<>();
         spec.options().forEach((k, v) -> options.add(k + " = " + v));
         return "CREATE EVENT SESSION " + q(spec.name()) + " ON SERVER\n" + String.join(",\n", clauses)
+                // la grammatica vuole la virgola fra eventi e fra destinazioni, non fra i due gruppi
+                + (targets.isEmpty() ? "" : "\n" + String.join(",\n", targets))
                 + (options.isEmpty() ? "" : "\nWITH (" + String.join(", ", options) + ")") + ";";
     }
 

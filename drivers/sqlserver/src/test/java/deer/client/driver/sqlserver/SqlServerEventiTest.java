@@ -42,6 +42,7 @@ class SqlServerEventiTest {
         String sql = events.createSql(events.template(EventSessions.Template.SLOW_QUERIES,
                 EventSessions.OWN_PREFIX + "lente", 0, 1000, Limits.DEFAULT));
         assertTrue(sql.contains("[duration]>=(1000000)") && sql.contains("max_events_limit=(1000)"), sql);
+        assertFalse(sql.contains(",\nADD TARGET"), sql);
         assertThrows(IllegalArgumentException.class, () -> events.dropSql("system_health"));
     }
 }
