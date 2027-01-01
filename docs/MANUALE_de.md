@@ -740,6 +740,10 @@ die Notizen.
 
 <a id="confrontare-due-schemi"></a>
 
+### Frühere Versionen
+
+Nach einer Schreibpause und vor einer Änderung, die viel Text entfernt, wird der Text jedes Editors (auch ohne Datei; Konsolen nicht) auf dem Computer gespeichert. **Frühere Versionen…** (Menü Datei oder Editormenü) listet sie mit Datum und Verbindung auf, durchsucht den Text, vergleicht sie nebeneinander und stellt alles oder den markierten Teil in einem einzigen Rückgängig-Schritt wieder her. Standardmäßig bleiben sie 30 Tage innerhalb von 20 MB; dort ändert man die Grenzen, schließt einen Tab oder eine Verbindung aus und löscht die Versionen. Erkannte Passwörter werden maskiert gespeichert und kommen als `***` zurück.
+
 ### Zwei Schemas vergleichen
 
 1. Wählen Sie **Extras › Schemas vergleichen** oder „Vergleichen mit…“

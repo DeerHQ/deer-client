@@ -44,6 +44,7 @@ public final class AppContext implements AutoCloseable {
     private final CredentialService credentials;
     private final deer.client.connections.MasterPassword masterPassword;
     private ClosedTabs closedTabs;
+    private TextVersions textVersions;
     private final deer.client.core.AdminPolicy policy;
     private final deer.client.connections.NetworkProfileStore networkProfiles;
     private final deer.client.connections.CommandApprovals commandApprovals;
@@ -698,6 +699,15 @@ public final class AppContext implements AutoCloseable {
                     this::ownsSession);
         }
         return closedTabs;
+    }
+
+    /** Le versioni del testo degli editor. */
+    public synchronized TextVersions textVersions() {
+        if (textVersions == null) {
+            textVersions = new TextVersions(platform.directories().data().resolve("text-versions.json"),
+                    background(), this::ownsSession);
+        }
+        return textVersions;
     }
 
     public ExecutorService background() {

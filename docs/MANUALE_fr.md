@@ -734,6 +734,10 @@ les notes.
 
 <a id="confrontare-due-schemi"></a>
 
+### Versions précédentes
+
+Après une pause dans la saisie, et avant une modification qui retire beaucoup de texte, le texte de chaque éditeur (même sans fichier ; les consoles non) est enregistré sur l'ordinateur. **Versions précédentes…** (menu Fichier ou menu de l'éditeur) les liste avec date et connexion, cherche dans le texte, les compare côte à côte et restaure tout ou la partie sélectionnée en une seule annulation. Par défaut elles durent 30 jours dans la limite de 20 Mo ; on y change les limites, exclut un onglet ou une connexion et supprime les versions. Les mots de passe reconnus sont enregistrés masqués et reviennent sous la forme `***`.
+
 ### Comparer deux schémas
 
 1. Choisissez **Outils › Comparer les schémas**, ou « Comparer

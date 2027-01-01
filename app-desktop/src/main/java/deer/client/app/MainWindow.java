@@ -244,7 +244,7 @@ final class MainWindow implements NavigatorPane.Actions {
             // Eliminato, il titolo resta e il testo sta solo nella sessione.
             saved = new WorkspaceState.Editor(titleOf(saved), saved.connectionId(), saved.text(), moved,
                     saved.result(), saved.unsaved() || to == null, to == null ? "" : saved.fileStamp(),
-                    saved.editorZoom(), saved.resultsZoom(), saved.resultsDivider());
+                    saved.editorZoom(), saved.resultsZoom(), saved.resultsDivider(), saved.id(), saved.schema());
             setText(asks() ? titleOf(saved) + SqlEditorTab.UNSAVED_MARK : titleOf(saved));
         }
     }
@@ -684,6 +684,7 @@ final class MainWindow implements NavigatorPane.Actions {
                 action("menu.closeAll", "Shortcut+Shift+W", this::closeAllTabs),
                 action("menu.reopenClosed", "Shortcut+Shift+T", this::reopenClosed),
                 action("menu.forgetClosed", (String) null, this::forgetClosed),
+                action("versions.menu", (String) null, () -> current().ifPresent(SqlEditorTab::showVersions)),
                 new SeparatorMenuItem(),
                 submenu("menu.connections", () -> List.of(
                         action("menu.newNoSqlConnection", (String) null, () -> {
@@ -1568,6 +1569,8 @@ final class MainWindow implements NavigatorPane.Actions {
                 e.code().moveTo(Math.min(closed.caret(), e.code().getLength()));
                 e.code().requestFollowCaret();
                 focusWhenShown(e.code());
+                // Lo stesso comando che l'utente aveva scelto dal selettore.
+                e.setActiveSchema(closed.editor().schema());
             });
         }, () -> status.setText(I18n.t("tabs.noneClosed")));
     }
@@ -1586,7 +1589,8 @@ final class MainWindow implements NavigatorPane.Actions {
         Path file = e.destination();
         app.closedTabs().add(new WorkspaceState.Editor(e.title(), e.profile().map(ConnectionProfile::id).orElse(""),
                 e.text(), file == null ? "" : file.toString(), "", e.unsaved(), file == null ? "" : e.fileStamp(),
-                e.editorZoom(), e.resultsZoom(), e.resultsDivider()), e.code().getCaretPosition());
+                e.editorZoom(), e.resultsZoom(), e.resultsDivider(), e.versionId(), e.activeSchema().orElse("")),
+                e.code().getCaretPosition());
     }
 
     /** Toglie una scheda che ha già accettato di chiudersi. */
@@ -1972,6 +1976,7 @@ final class MainWindow implements NavigatorPane.Actions {
         tab.setOnOpenObject((p, node) -> openObject(p, node, ObjectEditorTab.Page.PROPERTIES));
         tab.setOnOpenSql((p, text) -> openEditor(p, text, false));
         // Prima di liberare la scheda, il suo testo va fra quelli che si possono riaprire.
+        tab.setKeepsVersions(() -> !Boolean.TRUE.equals(tab.getProperties().get(CONSOLE)));
         var release = tab.getOnClosed();
         tab.setOnClosed(e -> {
             rememberClosed(tab);
@@ -2805,6 +2810,7 @@ final class MainWindow implements NavigatorPane.Actions {
 
     /** Ripristina lo stato dell’editor e, se richiesto dalle preferenze, l’ultimo risultato. */
     private void restoreEditor(WorkspaceState.Editor e, SqlEditorTab tab) {
+        tab.restoreVersionId(e.id());
         tab.restoreZoom(e.editorZoom(), e.resultsZoom());
         tab.restoreResultsDivider(e.resultsDivider());
         if (fileOf(e) != null) {
@@ -2946,7 +2952,7 @@ final class MainWindow implements NavigatorPane.Actions {
                 list.add(new WorkspaceState.Editor(titleOf(e), profile == null || nonSql(profile) ? "" : profile.id(),
                         e.text() == null ? "" : e.text(), e.file() == null ? "" : e.file(),
                         results && e.result() != null ? e.result() : "", e.unsaved(), e.fileStamp(),
-                        e.editorZoom(), e.resultsZoom(), e.resultsDivider()));
+                        e.editorZoom(), e.resultsZoom(), e.resultsDivider(), e.id(), e.schema()));
             } else if (t instanceof SqlEditorTab e && inSession(t)) {
                 if (t == selectedTab) {
                     selected = list.size();
@@ -2956,7 +2962,8 @@ final class MainWindow implements NavigatorPane.Actions {
                 Path file = e.destination();
                 list.add(new WorkspaceState.Editor(e.title(), e.profile().map(ConnectionProfile::id).orElse(""),
                         e.text(), file == null ? "" : file.toString(), result, e.unsaved(),
-                        file == null ? "" : e.fileStamp(), e.editorZoom(), e.resultsZoom(), e.resultsDivider()));
+                        file == null ? "" : e.fileStamp(), e.editorZoom(), e.resultsZoom(), e.resultsDivider(),
+                        e.versionId(), e.activeSchema().orElse("")));
             } else {
                 SessionTabs.saved(t, list.size() + others.size(), t == selectedTab).ifPresent(others::add);
             }

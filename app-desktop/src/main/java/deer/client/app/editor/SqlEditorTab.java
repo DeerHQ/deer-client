@@ -327,6 +327,15 @@ public final class SqlEditorTab extends Tab implements UnsavedTabs.Item, deer.cl
     /** Le istruzioni del testo, divise una volta per versione e condivise. */
     private final EditorScript script;
 
+    /** Lega le versioni del testo a questa scheda, anche dopo un riavvio. */
+    private String versionId = java.util.UUID.randomUUID().toString();
+    /** Vero per le schede di cui si salvano le versioni: le console no. */
+    private java.util.function.BooleanSupplier keepsVersions = () -> false;
+    /** Vero se il testo è cambiato dopo l'ultima versione salvata. */
+    private boolean unversioned;
+    /** Da quanti caratteri tolti in una volta si salva prima il testo di prima. */
+    private static final int BULK_CHANGE = 200;
+
     public SqlEditorTab(AppContext app, String title, ConnectionProfile profile, String text, Path file) {
         this.app = app;
         this.baseTitle = title;
@@ -413,6 +422,7 @@ public final class SqlEditorTab extends Tab implements UnsavedTabs.Item, deer.cl
         });
         // Chiusa senza passare dalla richiesta (per esempio «Chiudi tutti»): la connessione propria si chiude.
         setOnClosed(e -> {
+            keepVersion();
             closed = true;
             stopLoading();
             // I risultati non si mostrano più: le pagine in arrivo si buttano e i cursori si chiudono.
@@ -753,6 +763,58 @@ public final class SqlEditorTab extends Tab implements UnsavedTabs.Item, deer.cl
         return getTabPane() == null || getTabPane().getScene() == null ? null : getTabPane().getScene().getWindow();
     }
 
+    /** Di quali schede salvare le versioni: lo decide la finestra. */
+    public void setKeepsVersions(java.util.function.BooleanSupplier keeps) {
+        keepsVersions = keeps;
+    }
+
+    public String versionId() {
+        return versionId;
+    }
+
+    /** Rimette l'identificativo salvato nella sessione. */
+    public void restoreVersionId(String id) {
+        if (id != null && !id.isBlank()) {
+            versionId = id;
+        }
+    }
+
+    /** Apre «Versioni precedenti…». */
+    public void showVersions() {
+        VersionsWindow.show(app, this);
+    }
+
+    /** Rimette un testo di una versione, tutto o al posto della selezione: un solo passo di Annulla. */
+    void restoreText(String text, boolean atSelection) {
+        if (closed || !code.isEditable()) {
+            return;
+        }
+        keepVersion(code.getText());
+        code.getUndoManager().preventMerge();
+        if (atSelection) {
+            code.replaceSelection(text);
+        } else {
+            code.replaceText(text);
+        }
+        code.getUndoManager().preventMerge();
+    }
+
+    private void keepVersion() {
+        if (unversioned && !closed && (load == null || !load.appending())) {
+            unversioned = false;
+            keepVersion(code.getText());
+        }
+    }
+
+    private void keepVersion(String text) {
+        if (closed || !keepsVersions.getAsBoolean()) {
+            return;
+        }
+        app.textVersions().add(new deer.client.app.TextVersions.Version(versionId, editorTitle(),
+                profile().map(ConnectionProfile::id).orElse(""), activeSchema == null ? "" : activeSchema,
+                java.time.Instant.now(), text));
+    }
+
     /** Segna la scheda da salvare: il suo testo viene da una sessione, o da un salvataggio non ancora finito. */
     public void markUnsaved() {
         markDirty();
@@ -821,6 +883,22 @@ public final class SqlEditorTab extends Tab implements UnsavedTabs.Item, deer.cl
         code.multiPlainChanges().successionEnds(Duration.ofMillis(120)).subscribe(ignore -> highlight());
         code.multiPlainChanges().successionEnds(Duration.ofMillis(400)).subscribe(ignore -> refreshOutline());
         area.setHistoryStep(this::stepHistory);
+        code.multiPlainChanges().subscribe(changes -> {
+            if (load != null && load.appending()) {
+                return;
+            }
+            unversioned = true;
+            if (changes.stream().mapToInt(c -> c.getRemoved().length()).sum() >= BULK_CHANGE) {
+                // Il testo di prima si ricompone disfacendo le modifiche dall'ultima.
+                StringBuilder before = new StringBuilder(code.getText());
+                for (int i = changes.size() - 1; i >= 0; i--) {
+                    var c = changes.get(i);
+                    before.replace(c.getPosition(), c.getPosition() + c.getInserted().length(), c.getRemoved());
+                }
+                keepVersion(before.toString());
+            }
+        });
+        code.multiPlainChanges().successionEnds(Duration.ofSeconds(3)).subscribe(ignore -> keepVersion());
         // Non textProperty(): costruirebbe la stringa intera a ogni tasto.
         code.plainTextChanges().subscribe(c -> {
             if (load != null && load.appending()) {

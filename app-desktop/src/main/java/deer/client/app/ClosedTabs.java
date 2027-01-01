@@ -159,6 +159,7 @@ public final class ClosedTabs {
         String text = SecretStatements.mask(e.text());
         return text.equals(e.text()) ? c : new Closed(new WorkspaceState.Editor(e.title(), e.connectionId(), text,
                 e.file(), e.result(), e.unsaved(), e.fileStamp(), e.editorZoom(), e.resultsZoom(),
-                e.resultsDivider()), c.caret());
+                e.resultsDivider(),
+                e.id(), e.schema()), c.caret());
     }
 }

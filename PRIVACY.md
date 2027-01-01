@@ -45,5 +45,7 @@ le connessioni senza password, la cronologia delle query (testo SQL, durata,
 esito; la cancelli da Cronologia → Svuota), la sessione con il testo degli
 editor e dei notebook aperti (senza i risultati), il testo degli ultimi editor
 chiusi (al massimo 20, con le password riconosciute mascherate; lo cancelli da
-File → Dimentica le schede chiuse) e i nomi degli oggetti aperti, le preferenze, i log e i driver scaricati. I log non
+File → Dimentica le schede chiuse), le versioni precedenti del testo degli
+editor (di serie 30 giorni entro 20 MB, con le password riconosciute
+mascherate; le cancelli da Versioni precedenti → Cancella le versioni) e i nomi degli oggetti aperti, le preferenze, i log e i driver scaricati. I log non
 contengono password né il testo dei risultati.
