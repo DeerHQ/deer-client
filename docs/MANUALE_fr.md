@@ -2323,6 +2323,14 @@ En choisissant un fichier de données, la prévision du remplissage du conteneur
 
 On peut ajouter, agrandir, réduire et retirer des fichiers, changer la croissance automatique, créer des tablespaces et des groupes de fichiers, choisir celui par défaut et les mettre en lecture seule. Sur Oracle l'onglet « Reconstruction » prépare un script qui déplace ou reconstruit tables, index et LOB. Chaque instruction est montrée d'abord et ne s'exécute qu'après confirmation ; en lecture seule les actions sont absentes.
 
+<a id="misura-e-piano-di-manutenzione"></a>
+
+### Mesure et plan de maintenance
+
+Avec un serveur utilisant T-SQL, l'entrée « Mesure et plan de maintenance… » d'une connexion, d'un schéma ou d'une table ouvre une fenêtre qui ne lit rien tant que vous ne le demandez pas. Dans l'onglet « Index », « Mesurer » lit la fragmentation et, avec la lecture par échantillon ou complète (après un avertissement sur le coût), la densité des pages ; « Interrompre » l'annule. Chaque index reçoit une proposition motivée selon les seuils choisis. Vous pouvez reconstruire (aussi en ligne, avec reprise, avec un facteur de remplissage), réorganiser, désactiver, suspendre et reprendre.
+
+Les onglets « Statistiques », « Compression » et « Contrôles » listent les statistiques avec âge, échantillon, modifications et histogramme, estiment la compression et vérifient l'intégrité sans proposer de réparation. L'onglet « Plan » compose les étapes, avec ordre, limite de temps et objets exclus, et les enregistre en script, tâche de l'application ou travail du serveur. Chaque modification montre le SQL et demande confirmation ; en lecture seule il ne reste que les lectures.
+
 <a id="controlli-di-qualità-dei-dati"></a>
 
 ### Contrôles de qualité des données

@@ -5094,25 +5094,20 @@ public final class DatabaseSession implements AutoCloseable {
     }
 
     /**
-     * Esegue una lettura breve, come una stima, sulla connessione laterale,
-     * aperta alla prima e poi riusata: niente handshake nuovo prima di ogni
-     * esecuzione. Non è mai la connessione dell'editor.
+     * Una lettura che può durare, come una misura degli indici, un controllo
+     * di integrità o l'avanzamento di un backup: su una connessione laterale e in un thread suo, senza
+     * fermare il navigator né l'editor.
      */
-    <T> T withSideConnection(SideConnection.Use<T> body) throws SQLException, DatabaseException {
-        return side.use(body);
-    }
-
-    /**
-     * Legge dal server, in background e sulla connessione laterale, senza
-     * toccare la transazione dell'editor: cartelle, lavori, avanzamento.
-     */
-    public <T> CompletableFuture<T> readAside(Read<T> body) {
+    public <T> CompletableFuture<T> readAside(MetadataService.ConnectionRead<T> read) {
         CompletableFuture<T> result = new CompletableFuture<>();
-        Thread.ofVirtual().name("lettura-" + profile().name()).start(() -> {
-            try {
-                result.complete(withSideConnection(body::on));
-            } catch (SQLException e) {
-                result.completeExceptionally(DatabaseException.of(e));
+        Thread.ofVirtual().name("lettura-" + profile.name()).start(() -> {
+            try (SideConnection.Lease lease = leaseSideConnection()) {
+                try {
+                    result.complete(read.read(lease.connection()));
+                } catch (SQLException e) {
+                    lease.failed(e);
+                    result.completeExceptionally(DatabaseException.of(e));
+                }
             } catch (DatabaseException | RuntimeException e) {
                 result.completeExceptionally(e);
             }
@@ -5120,10 +5115,13 @@ public final class DatabaseSession implements AutoCloseable {
         return result;
     }
 
-    /** Una lettura per {@link #readAside}. */
-    @FunctionalInterface
-    public interface Read<T> {
-        T on(Connection connection) throws SQLException;
+    /**
+     * Esegue una lettura breve, come una stima, sulla connessione laterale,
+     * aperta alla prima e poi riusata: niente handshake nuovo prima di ogni
+     * esecuzione. Non è mai la connessione dell'editor.
+     */
+    <T> T withSideConnection(SideConnection.Use<T> body) throws SQLException, DatabaseException {
+        return side.use(body);
     }
 
     /** Le stime delle righe delle tabelle tenute per poco tempo. */

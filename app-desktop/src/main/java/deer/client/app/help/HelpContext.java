@@ -180,6 +180,7 @@ public final class HelpContext {
             entry("jobs.form.title", HelpTopic.SESSIONS),
             entry("jobs.startFrom", HelpTopic.SESSIONS),
             entry("jobs.sharedTitle", HelpTopic.SESSIONS),
+            entry("upkeep.title", HelpTopic.SESSIONS),
             entry("admin.repl.dropTitle", HelpTopic.SESSIONS),
             entry("admin.indexes.runTitle", HelpTopic.SESSIONS),
             entry("trace.title", HelpTopic.SESSIONS),

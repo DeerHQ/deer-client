@@ -2143,6 +2143,14 @@ Picking a data file shows a forecast of when the container will be full, with it
 
 You can add, enlarge, shrink and remove files, change autogrowth, create tablespaces and filegroups, choose the default one and make them read-only. On Oracle the “Rebuild” tab prepares a script that moves or rebuilds tables, indexes and LOBs. Every statement is shown first and runs only after confirmation; on read-only connections the actions are absent.
 
+<a id="misura-e-piano-di-manutenzione"></a>
+
+### Measure and maintenance plan
+
+With a server that speaks T-SQL, the entry “Measure and maintenance plan…” of a connection, schema or table opens a window that reads nothing until you ask. In the “Indexes” tab, “Measure” reads fragmentation and, with the sampled or full scan (after a cost warning), page density; “Stop” cancels it. Every index gets a proposal with its reason, based on the thresholds you choose. You can rebuild (also online, resumable, with a fill factor), reorganize, disable, pause and resume.
+
+The “Statistics”, “Compression” and “Checks” tabs list statistics with age, sample, modifications and histogram, estimate compression and check integrity without offering repairs. The “Plan” tab composes the steps, with order, time limit and excluded objects, and saves them as a script, an app task or a server job. Every change shows the SQL and asks for confirmation; on read-only connections only the reads remain.
+
 <a id="controlli-di-qualità-dei-dati"></a>
 
 ### Data quality checks

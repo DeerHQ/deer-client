@@ -5,6 +5,7 @@ import deer.client.app.admin.AdminWindow;
 import deer.client.app.admin.ServerJobsWindow;
 import deer.client.app.admin.MaintenanceDialog;
 import deer.client.app.admin.MetadataRefreshNotice;
+import deer.client.app.admin.UpkeepWindow;
 import deer.client.app.features.QueryLogEntry;
 import deer.client.app.navigator.NavValue;
 import deer.client.core.ConnectionOptions;
@@ -174,6 +175,7 @@ final class AdminSmoke {
                 check(!t.finished().isCompletedExceptionally(), "manutenzione della tabella: " + t.outputText());
                 t.stage().close();
                 restore();
+                upkeep();
                 serverJobs();
             });
         }));
@@ -206,6 +208,21 @@ final class AdminSmoke {
                 List.of("18000", "21600", "7"))), period);
         check(w.gapsText().lines().count() == 2, "storia, periodi senza dati: " + w.gapsText());
         UiSmoke.snapshot(w.stage(), base + "-admin-storia.png");
+        w.stage().close();
+    }
+
+    // ------------------------------------------------------------------ piano di manutenzione
+
+    /** La finestra non legge niente all'apertura: il piano si compone senza un server. */
+    private void upkeep() {
+        ConnectionProfile server = new ConnectionProfile("smoke-upkeep", "Manutenzione (T-SQL)", "sqlserver",
+                "localhost", 1433, "negozio", "sa", "", Map.of(), Environment.DEV, "Prove", false, true, false,
+                ConnectionOptions.DEFAULTS);
+        UpkeepWindow w = UpkeepWindow.show(app, server, "dbo", "ordini", editor(server));
+        String plan = w.planScript();
+        check(plan.indexOf("N'indexes'") > 0 && plan.indexOf("N'indexes'") < plan.indexOf("N'statistics'")
+                && plan.indexOf("N'statistics'") < plan.indexOf("DBCC CHECKDB"), "ordine dei passi: " + plan);
+        UiSmoke.snapshot(w.stage(), base + "-admin-manutenzione-misura.png");
         w.stage().close();
     }
 

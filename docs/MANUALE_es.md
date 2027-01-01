@@ -2228,6 +2228,14 @@ Al elegir un archivo de datos aparece la previsión de cuándo se llenará el co
 
 Se pueden añadir, ampliar, reducir y quitar archivos, cambiar el crecimiento automático, crear tablespaces y grupos de archivos, elegir el predeterminado y ponerlos en solo lectura. En Oracle la pestaña «Reconstrucción» prepara un script que mueve o reconstruye tablas, índices y LOB. Cada instrucción se ve antes y solo se ejecuta tras confirmar; en solo lectura las acciones no aparecen.
 
+<a id="misura-e-piano-di-manutenzione"></a>
+
+### Medición y plan de mantenimiento
+
+Con un servidor que usa T-SQL, la entrada «Medición y plan de mantenimiento…» de una conexión, un esquema o una tabla abre una ventana que no lee nada hasta que se lo pides. En la pestaña «Índices», «Medir» lee la fragmentación y, con la lectura por muestreo o completa (tras un aviso de coste), la densidad de las páginas; «Interrumpir» la cancela. Cada índice recibe una propuesta con su motivo según los umbrales que elijas. Puedes reconstruir (también en línea, reanudable, con factor de relleno), reorganizar, deshabilitar, pausar y reanudar.
+
+Las pestañas «Estadísticas», «Compresión» y «Comprobaciones» listan las estadísticas con antigüedad, muestra, modificaciones e histograma, estiman la compresión y comprueban la integridad sin ofrecer reparaciones. La pestaña «Plan» compone los pasos, con orden, límite de tiempo y objetos excluidos, y los guarda como script, tarea de la aplicación o trabajo del servidor. Cada cambio muestra el SQL y pide confirmación; en solo lectura quedan solo las lecturas.
+
 <a id="controlli-di-qualità-dei-dati"></a>
 
 ### Controles de calidad de los datos

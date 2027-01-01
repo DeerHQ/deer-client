@@ -2333,6 +2333,14 @@ Bei der Wahl einer Datendatei erscheint die Prognose, wann der Container voll is
 
 Dateien lassen sich hinzufügen, vergrößern, verkleinern und entfernen, das Wachstum ändern, Tablespaces und Dateigruppen anlegen, als Standard wählen und schreibschützen. Bei Oracle erstellt der Reiter «Neuaufbau» ein Skript, das Tabellen, Indizes und LOBs verschiebt oder neu aufbaut. Jede Anweisung wird zuerst gezeigt und erst nach Bestätigung ausgeführt; bei schreibgeschützten Verbindungen fehlen die Aktionen.
 
+<a id="misura-e-piano-di-manutenzione"></a>
+
+### Messung und Wartungsplan
+
+Bei einem Server mit T-SQL öffnet der Eintrag „Messung und Wartungsplan…“ einer Verbindung, eines Schemas oder einer Tabelle ein Fenster, das erst auf Anforderung liest. Im Reiter „Indizes“ liest „Messen“ die Fragmentierung und bei Stichprobe oder vollständigem Lesen (nach einer Kostenwarnung) die Seitendichte; „Abbrechen“ beendet die Messung. Jeder Index erhält einen Vorschlag mit Begründung nach den gewählten Schwellwerten. Sie können neu aufbauen (auch online, fortsetzbar, mit Füllfaktor), reorganisieren, deaktivieren, anhalten und fortsetzen.
+
+Die Reiter „Statistiken“, „Komprimierung“ und „Prüfungen“ listen Statistiken mit Alter, Stichprobe, Änderungen und Histogramm, schätzen die Komprimierung und prüfen die Integrität, ohne Reparaturen anzubieten. Der Reiter „Plan“ stellt die Schritte mit Reihenfolge, Zeitlimit und ausgeschlossenen Objekten zusammen und speichert sie als Skript, App-Aufgabe oder Serverjob. Jede Änderung zeigt das SQL und verlangt eine Bestätigung; bei Nur-Lese-Verbindungen bleibt nur das Lesen.
+
 <a id="controlli-di-qualità-dei-dati"></a>
 
 ### Prüfungen der Datenqualität

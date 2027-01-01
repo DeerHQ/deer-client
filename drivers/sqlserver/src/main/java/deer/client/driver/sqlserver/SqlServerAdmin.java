@@ -35,6 +35,7 @@ import deer.client.db.admin.ServerView;
 import deer.client.db.jobs.JobText;
 import deer.client.db.admin.SlowQueries;
 import deer.client.db.admin.UnusedIndexes;
+import deer.client.db.admin.Upkeep;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
@@ -749,6 +750,11 @@ final class SqlServerAdmin implements AdminDialect {
                 return rs.next() && rs.getString(1) != null ? rs.getString(1) : "";
             }
         }
+    }
+
+    @Override
+    public Optional<Upkeep> upkeep() {
+        return Optional.of(new SqlServerUpkeep(plugin));
     }
 
     // ------------------------------------------------------------------ indici e query

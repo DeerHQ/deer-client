@@ -52,6 +52,9 @@ public final class AdminMenus {
         }
         admin.jobs().ifPresent(jobs -> menu.getItems().add(item(I18n.t("jobs.menu"),
                 () -> ServerJobsWindow.show(app, p, jobs, editor))));
+        if (admin.upkeep().isPresent()) {
+            menu.getItems().add(item(I18n.t("admin.menu.upkeep"), () -> UpkeepWindow.show(app, p, "", "", editor)));
+        }
         if (!admin.serverViews().isEmpty()) {
             menu.getItems().add(item(I18n.t("admin.menu.server"),
                     () -> AdminWindow.show(app, p, AdminWindow.Section.SERVER, editor, changed)));
@@ -150,6 +153,11 @@ public final class AdminMenus {
             case SCHEMA, CATALOG, TABLE, INDEX -> {
                 if (writable && MaintenanceDialog.available(plugin.get(), n)) {
                     out.add(item(I18n.t("admin.menu.maintenance"), () -> MaintenanceDialog.show(app, p, n, editor)));
+                }
+                if (admin.upkeep().isPresent() && (n.kind() == MetaKind.SCHEMA || n.kind() == MetaKind.TABLE)) {
+                    String table = n.kind() == MetaKind.TABLE ? n.name() : "";
+                    out.add(item(I18n.t("admin.menu.upkeep"),
+                            () -> UpkeepWindow.show(app, p, n.schema(), table, editor)));
                 }
                 if (n.kind() != MetaKind.INDEX && n.kind() != MetaKind.TABLE) {
                     if (writable && admin.supportsRoles()) {

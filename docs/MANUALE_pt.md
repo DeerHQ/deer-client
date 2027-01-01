@@ -2182,6 +2182,14 @@ Ao escolher um arquivo de dados aparece a previsão de quando o contêiner ficar
 
 É possível adicionar, ampliar, reduzir e remover arquivos, mudar o crescimento automático, criar tablespaces e grupos de arquivos, escolher o padrão e deixá-los somente leitura. No Oracle a aba «Reconstrução» prepara um script que move ou reconstrói tabelas, índices e LOB. Cada instrução é mostrada antes e só é executada após confirmação; em somente leitura não há ações.
 
+<a id="misura-e-piano-di-manutenzione"></a>
+
+### Medição e plano de manutenção
+
+Com um servidor que usa T-SQL, a entrada «Medição e plano de manutenção…» de uma conexão, um esquema ou uma tabela abre uma janela que não lê nada até você pedir. Na aba «Índices», «Medir» lê a fragmentação e, com a leitura por amostra ou completa (após um aviso de custo), a densidade das páginas; «Interromper» cancela. Cada índice recebe uma proposta com o motivo, segundo os limites escolhidos. Você pode reconstruir (também online, retomável, com fator de preenchimento), reorganizar, desabilitar, pausar e retomar.
+
+As abas «Estatísticas», «Compressão» e «Verificações» listam as estatísticas com idade, amostra, modificações e histograma, estimam a compressão e verificam a integridade sem oferecer reparos. A aba «Plano» compõe os passos, com ordem, limite de tempo e objetos excluídos, e os salva como script, tarefa do aplicativo ou job do servidor. Cada alteração mostra o SQL e pede confirmação; em somente leitura restam apenas as leituras.
+
 <a id="controlli-di-qualità-dei-dati"></a>
 
 ### Verificações de qualidade dos dados
