@@ -51,6 +51,10 @@ public final class AdminMenus {
             menu.getItems().add(item(I18n.t("admin.menu.server"),
                     () -> AdminWindow.show(app, p, AdminWindow.Section.SERVER, editor, changed)));
         }
+        if (!admin.instanceViews().isEmpty()) {
+            menu.getItems().add(item(I18n.t("admin.menu.instance"),
+                    () -> InstanceWindow.show(app, p, admin, editor)));
+        }
         menu.getItems().add(item(I18n.t("admin.menu.indexes"),
                 () -> AdminWindow.show(app, p, AdminWindow.Section.INDEXES, editor, changed)));
         if (admin.slowQueries().isPresent()) {

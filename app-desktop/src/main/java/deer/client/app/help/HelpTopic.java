@@ -63,6 +63,7 @@ public enum HelpTopic {
     SCRIPT_FILE("script-file", "Eseguire uno script da file"),
     BACKUP("backup", "Backup e ripristino"),
     SESSIONS("sessioni", "Sessioni, lock e dashboard"),
+    INSTANCE("istanza", "Istanza: repliche, redo e archivio"),
     LINEAGE("lineage", "Lineage delle colonne"),
     QUALITY("qualita", "Controlli di qualità dei dati"),
     ADVISOR("consigli", "Consigli per una query"),

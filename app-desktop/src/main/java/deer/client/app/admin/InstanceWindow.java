@@ -1,0 +1,280 @@
+package deer.client.app.admin;
+
+import deer.client.app.AppContext;
+import deer.client.app.ExplanationTexts;
+import deer.client.app.Fx;
+import deer.client.app.I18n;
+import deer.client.app.tools.AdminGuard;
+import deer.client.app.ui.A11y;
+import deer.client.app.ui.OpenWindows;
+import deer.client.core.ConnectionProfile;
+import deer.client.core.Explanation;
+import deer.client.db.admin.AdminDialect;
+import deer.client.db.admin.InstanceAction;
+import deer.client.db.admin.InstanceViews;
+import deer.client.db.admin.ServerView;
+import deer.client.engine.TextRows;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+import java.util.concurrent.CompletableFuture;
+import java.util.function.Consumer;
+import javafx.beans.property.ReadOnlyStringWrapper;
+import javafx.geometry.Insets;
+import javafx.scene.control.Button;
+import javafx.scene.control.Label;
+import javafx.scene.control.PasswordField;
+import javafx.scene.control.Tab;
+import javafx.scene.control.TabPane;
+import javafx.scene.control.TableColumn;
+import javafx.scene.control.TableView;
+import javafx.scene.control.TextField;
+import javafx.scene.control.TextInputControl;
+import javafx.scene.layout.FlowPane;
+import javafx.scene.layout.GridPane;
+import javafx.scene.layout.Priority;
+import javafx.scene.layout.VBox;
+import javafx.stage.Stage;
+
+/**
+ * La finestra «Istanza»: repliche, redo, archivio, file di controllo, area di
+ * recupero e database collegabili, quello che il plugin sa leggere. Le azioni
+ * restano spente finché non si attivano nella connessione, in sola lettura e
+ * quando la policy le vieta.
+ */
+public final class InstanceWindow {
+    /** La proprietà del profilo che attiva le azioni amministrative per quella connessione. */
+    public static final String ACTIONS_PROPERTY = "deer.adminActions";
+
+    private static InstanceWindow last;
+
+    private final AppContext app;
+    private final ConnectionProfile profile;
+    private final AdminDialect admin;
+    private final Consumer<String> openInEditor;
+    private final TabPane tabs = new TabPane();
+    private final List<ViewTab> views = new ArrayList<>();
+    private Stage stage;
+
+    private InstanceWindow(AppContext app, ConnectionProfile profile, AdminDialect admin,
+            Consumer<String> openInEditor) {
+        this.app = app;
+        this.profile = profile;
+        this.admin = admin;
+        this.openInEditor = openInEditor;
+    }
+
+    /** Apre la finestra, o porta avanti quella già aperta per la connessione. */
+    public static InstanceWindow show(AppContext app, ConnectionProfile profile, AdminDialect admin,
+            Consumer<String> openInEditor) {
+        InstanceWindow already = OpenWindows.find(InstanceWindow.class, profile).orElse(null);
+        if (already != null) {
+            return already;
+        }
+        InstanceWindow w = new InstanceWindow(app, profile, admin, openInEditor);
+        w.build();
+        OpenWindows.opened(w.stage, w, profile);
+        last = w;
+        return w;
+    }
+
+    /** L'ultima finestra aperta, per le prove. */
+    public static InstanceWindow last() {
+        return last;
+    }
+
+    public Stage stage() {
+        return stage;
+    }
+
+    /** Perché le azioni sono spente, o {@code null} se sono attive. */
+    static String offReason(ConnectionProfile profile) {
+        if (AdminGuard.policy().forbidAdminActions()) {
+            return I18n.t("instance.off.policy");
+        }
+        if (profile.readOnly()) {
+            return I18n.t("objects.readOnlyConnection");
+        }
+        return Boolean.parseBoolean(profile.properties().get(ACTIONS_PROPERTY)) ? null
+                : I18n.t("instance.off.notEnabled");
+    }
+
+    private void build() {
+        tabs.setTabClosingPolicy(TabPane.TabClosingPolicy.UNAVAILABLE);
+        for (ServerView v : admin.instanceViews()) {
+            ViewTab vt = new ViewTab(v);
+            views.add(vt);
+            tabs.getTabs().add(new Tab(ExplanationTexts.text(v.title()), vt.root));
+        }
+        tabs.getSelectionModel().selectedItemProperty().addListener((o, a, t) -> loadTab(t));
+        VBox root = new VBox(tabs);
+        VBox.setVgrow(tabs, Priority.ALWAYS);
+        stage = AdminWindows.open(I18n.t("instance.window.title", profile.name()), root, 1080, 640);
+        loadTab(tabs.getSelectionModel().getSelectedItem());
+    }
+
+    private void loadTab(Tab t) {
+        if (t != null) {
+            views.stream().filter(v -> v.root == t.getContent()).findFirst().ifPresent(ViewTab::load);
+        }
+    }
+
+    /** Le righe della vista, rilette; per le prove. */
+    public CompletableFuture<TextRows> loadView(String id) {
+        return views.stream().filter(v -> v.view.id().equals(id)).findFirst().map(ViewTab::load)
+                .orElse(CompletableFuture.failedFuture(new IllegalArgumentException(id)));
+    }
+
+    /** Il testo degli avvisi di una vista; per le prove. */
+    public String warningsText(String id) {
+        return views.stream().filter(v -> v.view.id().equals(id)).findFirst().map(v -> v.warnings.getText())
+                .orElse("");
+    }
+
+    private static Map<String, String> row(TableView<List<String>> table, List<String> columns) {
+        List<String> values = table.getSelectionModel().getSelectedItem();
+        return values == null ? null : InstanceViews.row(columns, values);
+    }
+
+    private final class ViewTab {
+        final ServerView view;
+        final VBox root = new VBox(8);
+        final TableView<List<String>> table = new TableView<>();
+        final Label warnings = new Label();
+        final Label status = new Label();
+        final Label why = new Label();
+        private final List<Runnable> enablers = new ArrayList<>();
+        private List<String> columns = List.of();
+
+        ViewTab(ServerView view) {
+            this.view = view;
+            A11y.name(table, ExplanationTexts.text(view.title()));
+            table.setPlaceholder(new Label(I18n.t("admin.view.empty")));
+            Button refresh = new Button(I18n.t("tools.refresh"));
+            refresh.setOnAction(e -> load());
+            FlowPane bar = new FlowPane(8, 6, refresh);
+            String off = offReason(profile);
+            List<InstanceAction> actions = admin.instanceActions(view.id());
+            for (InstanceAction a : actions) {
+                Button b = new Button(ExplanationTexts.text(a.label()));
+                Runnable enable = () -> {
+                    Map<String, String> row = row(table, columns);
+                    b.setDisable(off != null || a.needsRow() && (row == null || a.refusal().apply(row).isPresent()));
+                };
+                enablers.add(enable);
+                b.setOnAction(e -> run(a));
+                bar.getChildren().add(b);
+            }
+            table.getSelectionModel().selectedItemProperty().addListener((o, x, n) -> {
+                enablers.forEach(Runnable::run);
+                // Perché un'azione è spenta per la riga scelta, scritto e non solo in grigio.
+                Map<String, String> row = row(table, columns);
+                why.setText(off != null ? off : row == null ? "" : String.join("\n", actions.stream()
+                        .filter(InstanceAction::needsRow)
+                        .flatMap(a -> a.refusal().apply(row).stream().map(r -> ExplanationTexts.text(a.label()) + ": "
+                                + ExplanationTexts.text(r))).toList()));
+            });
+            why.setText(off != null && !actions.isEmpty() ? off : "");
+            why.setWrapText(true);
+            why.getStyleClass().add("muted");
+            warnings.setWrapText(true);
+            warnings.setStyle("-fx-text-fill: -dc-red;");
+            status.setWrapText(true);
+            status.getStyleClass().add("muted");
+            enablers.forEach(Runnable::run);
+            root.getChildren().addAll(bar, warnings, table, why, status);
+            VBox.setVgrow(table, Priority.ALWAYS);
+            root.setPadding(new Insets(10));
+        }
+
+        CompletableFuture<TextRows> load() {
+            CompletableFuture<TextRows> f = app.sessions().connect(profile).thenCompose(s -> {
+                try {
+                    return s.metadata().query(view.sql(), 5000);
+                } catch (deer.client.db.DatabaseException e) {
+                    return CompletableFuture.failedFuture(e);
+                }
+            });
+            String help = view.help().message().isEmpty() ? "" : "\n" + ExplanationTexts.text(view.help());
+            Fx.on(f, rows -> {
+                columns = rows.columns();
+                List<Map<String, String>> maps = rows.rows().stream().map(r -> InstanceViews.row(columns, r)).toList();
+                if (view.id().equals(InstanceViews.SWITCHES)) {
+                    fillGrid(maps);
+                } else {
+                    AdminWindow.fill(table, rows);
+                }
+                warnings.setText(String.join("\n", admin.instanceWarnings(view.id(), maps).stream()
+                        .map((Explanation w) -> ExplanationTexts.text(w)).toList()));
+                enablers.forEach(Runnable::run);
+                status.setText(I18n.t("admin.view.count", table.getItems().size()) + help);
+            }, e -> {
+                // Senza righe nuove le vecchie non valgono più: le azioni non devono poggiarci.
+                table.getItems().clear();
+                warnings.setText("");
+                status.setText(Fx.message(e) + help);
+            });
+            return f;
+        }
+
+        private void fillGrid(List<Map<String, String>> rows) {
+            table.getColumns().clear();
+            List<String> titles = new ArrayList<>(List.of(I18n.t("instance.grid.day"), I18n.t("instance.grid.total")));
+            for (int h = 0; h < 24; h++) {
+                titles.add(String.format("%02d", h));
+            }
+            for (int i = 0; i < titles.size(); i++) {
+                int index = i;
+                TableColumn<List<String>, String> c = new TableColumn<>(titles.get(i));
+                c.setCellValueFactory(cd -> new ReadOnlyStringWrapper(cd.getValue().get(index)));
+                c.setPrefWidth(i == 0 ? 100 : i == 1 ? 60 : 34);
+                table.getColumns().add(c);
+            }
+            table.getItems().setAll(InstanceViews.grid(rows));
+        }
+
+        private void run(InstanceAction action) {
+            Map<String, String> row = action.needsRow() ? row(table, columns) : Map.of();
+            if (row == null || offReason(profile) != null) {
+                return;
+            }
+            GridPane form = new GridPane();
+            form.setHgap(8);
+            form.setVgap(6);
+            List<TextInputControl> inputs = new ArrayList<>();
+            for (InstanceAction.Field field : action.fields()) {
+                TextInputControl input = field.secret() ? new PasswordField() : new TextField();
+                String label = ExplanationTexts.text(field.label());
+                A11y.name(input, label);
+                form.addRow(inputs.size(), new Label(label), input);
+                GridPane.setHgrow(input, Priority.ALWAYS);
+                inputs.add(input);
+            }
+            TextField typed = new TextField();
+            String expected = action.typeToConfirm() == null ? null : row.get(action.typeToConfirm());
+            if (expected != null) {
+                String label = I18n.t("instance.typeName", expected);
+                A11y.name(typed, label);
+                form.addRow(inputs.size(), new Label(label), typed);
+            }
+            List<javafx.beans.Observable> dependencies = new ArrayList<>();
+            inputs.forEach(i -> dependencies.add(i.textProperty()));
+            dependencies.add(typed.textProperty());
+            String title = ExplanationTexts.text(action.label());
+            AdminRunDialog.show(app, profile, new AdminRunDialog.Request(title,
+                    ExplanationTexts.text(action.note()), form, () -> {
+                        if (expected != null && !expected.equals(typed.getText())) {
+                            throw new IllegalArgumentException(I18n.t("instance.typeName", expected));
+                        }
+                        return action.statements().apply(row, inputs.stream().map(TextInputControl::getText).toList());
+                    }, dependencies), openInEditor, () -> {
+                        inputs.forEach(i -> {
+                            if (i instanceof PasswordField) {
+                                i.clear();
+                            }
+                        });
+                        load();
+                    });
+        }
+    }
+}

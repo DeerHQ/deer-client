@@ -51,6 +51,21 @@ final class SqlServerAdmin implements AdminDialect {
         return plugin.quoteIdentifier(identifier);
     }
 
+    @Override
+    public List<deer.client.db.admin.ServerView> instanceViews() {
+        return SqlServerInstance.views();
+    }
+
+    @Override
+    public List<deer.client.db.admin.InstanceAction> instanceActions(String viewId) {
+        return SqlServerInstance.actions(viewId, plugin);
+    }
+
+    @Override
+    public List<Explanation> instanceWarnings(String viewId, List<java.util.Map<String, String>> rows) {
+        return SqlServerInstance.warnings(viewId, rows);
+    }
+
     private static String unicode(String text) {
         return "N'" + text.replace("'", "''") + "'";
     }

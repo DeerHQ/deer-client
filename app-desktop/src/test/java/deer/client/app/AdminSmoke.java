@@ -348,7 +348,7 @@ final class AdminSmoke {
     private void realAdvisor() {
         String url = System.getenv("DEER_CLIENT_TEST_PG");
         if (url == null || url.isBlank()) {
-            end();
+            instance();
             return;
         }
         java.net.URI u = java.net.URI.create(url);
@@ -372,6 +372,44 @@ final class AdminSmoke {
                     + pane.shownTexts());
             UiSmoke.snapshot(pane.stage(), base + "-admin-consigliere-pg.png");
             pane.stage().close();
+            instance();
+        }));
+    }
+
+    /**
+     * La finestra «Istanza» con dati finti: SQLite non ha redo né repliche, quindi
+     * le viste sono query di costanti. Controlla griglia, avvisi e azioni spente.
+     */
+    private void instance() {
+        var none = deer.client.db.DbText.NONE.text();
+        var title = deer.client.db.DbText.JOBS.text();
+        deer.client.db.admin.AdminDialect fake = new deer.client.db.admin.AdminDialect() {
+            @Override
+            public List<deer.client.db.admin.ServerView> instanceViews() {
+                return List.of(new deer.client.db.admin.ServerView(deer.client.db.admin.InstanceViews.SWITCHES, title,
+                        "SELECT '2026-03-29' AS DAY, '01' AS HOUR, 2 AS SWITCHES UNION ALL "
+                                + "SELECT '2026-03-29', '03', 1", none),
+                        new deer.client.db.admin.ServerView(deer.client.db.admin.InstanceViews.RECOVERY, title,
+                                "SELECT 'area' AS NAME, 100 AS LIMIT_MB, 95 AS USED_MB, 0 AS RECLAIMABLE_MB, "
+                                        + "1 AS MB_PER_HOUR", none));
+            }
+
+            @Override
+            public List<deer.client.core.Explanation> instanceWarnings(String id,
+                    List<Map<String, String>> rows) {
+                return id.equals(deer.client.db.admin.InstanceViews.RECOVERY)
+                        ? deer.client.db.admin.InstanceViews.recoveryWarnings(rows) : List.of();
+            }
+        };
+        var w = deer.client.app.admin.InstanceWindow.show(app, copy, fake, editor(copy));
+        var grid = w.loadView(deer.client.db.admin.InstanceViews.SWITCHES);
+        var area = w.loadView(deer.client.db.admin.InstanceViews.RECOVERY);
+        waitFor(() -> grid.isDone() && area.isDone(), 100, () -> later(0.3, () -> {
+            check(!grid.isCompletedExceptionally() && !area.isCompletedExceptionally(), "istanza: lettura fallita");
+            check(!w.warningsText(deer.client.db.admin.InstanceViews.RECOVERY).isBlank(),
+                    "istanza: manca l'avviso dell'area quasi piena");
+            UiSmoke.snapshot(w.stage(), base + "-admin-istanza.png");
+            w.stage().close();
             end();
         }));
     }

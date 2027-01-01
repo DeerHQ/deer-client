@@ -73,6 +73,11 @@ final class ConnectionDialog {
     private final TextField database = new TextField();
     private final Button browse = Icons.only(new Button(), Icon.FOLDER, I18n.t("conn.browse"));
     private final CheckBox oracleSid = new CheckBox(I18n.t("conn.oracleSid"));
+    private final CheckBox adminActions = new CheckBox(I18n.t("conn.adminActions"));
+    /** Il ruolo amministrativo di Oracle: vuoto, «sysdba» o «sysoper». */
+    private final javafx.scene.control.ComboBox<String> oracleRole = new javafx.scene.control.ComboBox<>(
+            javafx.collections.FXCollections.observableArrayList("", "sysdba", "sysoper"));
+    private final Label oracleRoleLabel = new Label(I18n.t("conn.oracleRole"));
     private final TextField user = new TextField();
     private final PasswordField password = new PasswordField();
     private final CheckBox savePassword = new CheckBox(I18n.t("conn.savePassword"));
@@ -260,6 +265,26 @@ final class ConnectionDialog {
         HBox.setHgrow(database, Priority.ALWAYS);
         main.addRow(r++, databaseLabel, new HBox(6, database, browse));
         main.add(oracleSid, 1, r++);
+        oracleRole.setConverter(new javafx.util.StringConverter<>() {
+            @Override
+            public String toString(String role) {
+                return role == null || role.isEmpty() ? I18n.t("conn.oracleRole.none")
+                        : role.toUpperCase(java.util.Locale.ROOT);
+            }
+
+            @Override
+            public String fromString(String text) {
+                return "";
+            }
+        });
+        oracleRole.setValue("");
+        deer.client.app.ui.A11y.name(oracleRole, I18n.t("conn.oracleRole"));
+        oracleRoleLabel.managedProperty().bind(oracleRoleLabel.visibleProperty());
+        oracleRole.visibleProperty().bind(oracleRoleLabel.visibleProperty());
+        oracleRole.managedProperty().bind(oracleRoleLabel.visibleProperty());
+        oracleRoleLabel.setVisible(false);
+        main.addRow(r++, oracleRoleLabel, oracleRole);
+        main.add(adminActions, 1, r++);
         main.addRow(r++, new Label(I18n.t("conn.user")), user);
         main.addRow(r++, new Label(I18n.t("password.label")), password);
         // Le tre caselle vanno a capo invece di tagliarsi, nelle lingue con le parole lunghe.
@@ -612,9 +637,11 @@ final class ConnectionDialog {
         autoCommit.setSelected(p.autoCommit());
         customUrl.setText(p.customUrl());
         oracleSid.setSelected(Boolean.parseBoolean(p.properties().getOrDefault("deer.oracle.sid", "false")));
+        adminActions.setSelected(Boolean.parseBoolean(p.properties().get("deer.adminActions")));
+        oracleRole.setValue(p.properties().getOrDefault("internal_logon", ""));
         StringBuilder props = new StringBuilder();
         p.properties().forEach((k, v) -> {
-            if (!k.equals("deer.oracle.sid")) {
+            if (!k.equals("deer.oracle.sid") && !k.equals("deer.adminActions") && !k.equals("internal_logon")) {
                 props.append(k).append('=').append(v).append('\n');
             }
         });
@@ -661,6 +688,7 @@ final class ConnectionDialog {
             // Con il driver che manca ogni campo si può leggere e correggere.
             browse.setVisible(false);
             oracleSid.setVisible(oracleSid.isSelected());
+            oracleRoleLabel.setVisible(!oracleRole.getValue().isEmpty());
             databaseLabel.setText(I18n.t("conn.database"));
             return;
         }
@@ -675,6 +703,7 @@ final class ConnectionDialog {
         savePassword.setDisable(!credentials || commands.passwordFromCommand());
         browse.setVisible(file);
         oracleSid.setVisible(p.id().equals("oracle"));
+        oracleRoleLabel.setVisible(p.id().equals("oracle"));
         databaseLabel.setText(file ? I18n.t("conn.file") : p.id().equals("oracle") ? I18n.t("conn.service")
                 : I18n.t("conn.database"));
         if (!file) {
@@ -797,6 +826,12 @@ final class ConnectionDialog {
                 deer.client.core.ClearSecrets.withoutSecretProperties(propertyMap()));
         if (oracleSid.isSelected() && (driver.getValue() == null || driverId().equals("oracle"))) {
             props.put("deer.oracle.sid", "true");
+        }
+        if (oracleRoleLabel.isVisible() && !oracleRole.getValue().isEmpty()) {
+            props.put("internal_logon", oracleRole.getValue());
+        }
+        if (adminActions.isSelected()) {
+            props.put("deer.adminActions", "true");
         }
         Integer portValue = port.getValue();
         return new ConnectionProfile(original.id(), name.getText(), driverId(), host.getText(),

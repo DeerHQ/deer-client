@@ -2072,6 +2072,20 @@ diesen Vorgang kein natives Werkzeug gibt.
 Einschränkung: Nicht alle Datenbanken bieten Sitzungen, Sperren oder
 Statistiken. In diesem Fall weist der Client darauf hin.
 
+<a id="istanza-repliche-redo-e-archivio"></a>
+
+### Instanz: Replikate, Redo und Archiv
+
+Bei Oracle und SQL Server hat das Menü der Verbindung «Verwaltung → Instanz (Replikate, Redo, Archiv)…». Mit «Aktualisieren» werden die Ansichten neu gelesen.
+
+- Replikate: Verfügbarkeitsgruppen, Datenbanken und Listener von SQL Server; Rolle und Verzögerungen eines Oracle-Standby mit den Archivzielen.
+- Oracle-Redo: Gruppen, Mitglieder und ein Raster der Logwechsel der letzten 30 Tage nach Servertag und -stunde.
+- Archivmodus, Kontrolldateien und Wiederherstellungsbereich, mit Warnung, wenn er fast voll ist oder innerhalb von 24 Stunden voll wird.
+- Pluggable Databases: öffnen, schließen, anlegen, klonen und löschen; zum Löschen wird der Name eingegeben.
+- Failover bei SQL Server: nur verbunden mit einem synchronen sekundären Replikat. Ein erzwungenes gibt es nicht.
+
+Aktionen sind aus, bis in der Verbindung «Administrative Aktionen aktivieren» angehakt ist; im Nur-Lese-Modus und bei Verbot durch die Richtlinie bleiben sie aus. Jede zeigt den Befehl und fragt nach Bestätigung. Oracle-Verbindungen haben zudem die «Administrative Rolle» (SYSDBA oder SYSOPER), immer neben der Umgebung sichtbar. Starten und Stoppen der Instanz und der Wechsel der aktuellen Pluggable Database fehlen. Ansichten und Aktionen für Standby und Verfügbarkeitsgruppen wurden nicht an replizierten Servern erprobt.
+
 <a id="controlli-di-qualità-dei-dati"></a>
 
 ### Prüfungen der Datenqualität

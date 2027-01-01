@@ -1243,7 +1243,7 @@ final class MainWindow implements NavigatorPane.Actions {
         String tx = session.filter(DatabaseSession::transactionPending)
                 .map(s -> " · " + I18n.t("tx.open")).orElse("");
         statusConnection.setText(p.map(x -> deer.client.app.privacy.Presentation.scrub(x.name()) + tx).orElse(""));
-        String full = p.map(x -> deer.client.app.privacy.Presentation.scrub(x.name()) + " · " + x.environment()
+        String full = p.map(x -> deer.client.app.privacy.Presentation.scrub(x.name()) + " · " + x.environment() + adminRole(x)
                 + " · " + (open ? I18n.t("status.connected") : I18n.t("status.disconnected")) + tx).orElse("");
         statusConnection.setAccessibleText(full.isEmpty() ? I18n.t("access.statusNoConnection")
                 : I18n.t("access.statusConnection", full));
@@ -1254,11 +1254,17 @@ final class MainWindow implements NavigatorPane.Actions {
         }
         statusEnv.getStyleClass().setAll("label", "env-chip");
         p.ifPresent(x -> {
-            statusEnv.setText(x.environment().name());
+            statusEnv.setText(x.environment().name() + adminRole(x));
             statusEnv.getStyleClass().add("env-chip-" + x.environment().name().toLowerCase(java.util.Locale.ROOT));
             statusEnv.setAccessibleText(I18n.t("access.environment", x.environment().name()));
         });
         statusEnv.setVisible(p.isPresent());
+    }
+
+    /** Il ruolo amministrativo della connessione, che resta sempre in vista. */
+    private static String adminRole(ConnectionProfile p) {
+        String role = p.properties().getOrDefault("internal_logon", "");
+        return role.isEmpty() ? "" : " · " + role.toUpperCase(java.util.Locale.ROOT);
     }
 
     // -------------------------------------------------------------- finestra

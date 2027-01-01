@@ -128,6 +128,9 @@ public final class AdminGuard {
         if (p.forceConfirmations()) {
             out.add(I18n.t("admin.rule.confirmations"));
         }
+        if (p.forbidAdminActions()) {
+            out.add(I18n.t("admin.rule.instance"));
+        }
         return out;
     }
 }

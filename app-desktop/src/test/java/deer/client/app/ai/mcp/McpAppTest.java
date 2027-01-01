@@ -41,7 +41,7 @@ class McpAppTest {
     /** La policy che vieta l'assistente AI vieta anche il server MCP. */
     @Test
     void laPolicyCheVietaLAssistenteSpegneIlServer() {
-        var forbid = new deer.client.core.AdminPolicy(false, java.util.Set.of(), false, true, false, false, List.of(),
+        var forbid = new deer.client.core.AdminPolicy(false, java.util.Set.of(), false, true, false, false, false, List.of(),
                 List.of());
         try {
             deer.client.app.tools.AdminGuard.install(forbid);

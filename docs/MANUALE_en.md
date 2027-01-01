@@ -1884,6 +1884,20 @@ this operation.
 Limit: not every database offers sessions, locks or statistics. In that case
 the client says so.
 
+<a id="istanza-repliche-redo-e-archivio"></a>
+
+### Instance: replicas, redo and archive
+
+On Oracle and SQL Server the connection menu has «Administration → Instance (replicas, redo, archive)…». Use «Refresh» to reload the views.
+
+- Replicas: SQL Server availability groups, databases and listeners; role and lags of an Oracle standby, with the archive destinations.
+- Oracle redo: groups, members and a grid of the log switches of the last 30 days by server day and hour.
+- Archive mode, control files and recovery area, with a warning when it is nearly full or will fill within 24 hours.
+- Pluggable databases: open, close, create, clone and drop; to drop one you type its name.
+- SQL Server failover: only while connected to a synchronized secondary. There is no forced failover.
+
+Actions are off until you tick «Enable administrative actions» in the connection; they stay off in read-only mode and when the policy forbids them. Each one shows the command and asks for confirmation. Oracle connections also have the «Administrative role» (SYSDBA or SYSOPER), always shown next to the environment. Instance startup and shutdown and switching the current pluggable database are not available. Standby and availability group views and actions have not been tried on replicated servers.
+
 <a id="controlli-di-qualità-dei-dati"></a>
 
 ### Data quality checks
