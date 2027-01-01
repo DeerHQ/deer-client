@@ -1185,6 +1185,8 @@ Eine Umformulierung, zum Beispiel `NOT IN` mit einer Unterabfrage, die zu
 sie auf die Anweisung: Sie gelangt nur in den Text, wenn Sie sie mit Tab
 annehmen. Lesen Sie den Hinweis zu den `NULL`, bevor Sie sie annehmen.
 
+Neben `NOT IN` schlägt der Ratgeber `IN` zu `EXISTS` oder `JOIN`, `EXISTS` zu `IN` und `OR` zu `UNION ALL` vor und nennt die Regel jeder Variante; `NOT IN` ist als nicht sicher gleichwertig markiert. «Zeiten vergleichen» stellt neben das Original die Varianten und die, die Sie unter «Von Hand geschriebene Variante» schreiben, entfernt die mit demselben Plan und öffnet den Zeittest, der nur Lesezugriffe und erst nach Bestätigung ausführt.
+
 Der Ratgeber führt nie einen Vorschlag aus. „Im Editor öffnen“ öffnet die
 Anweisung in einem Editor, und Sie führen sie selbst aus. Von jeder Karte
 gelangen Sie zur **Indexanalyse** der Tabelle.
@@ -1198,6 +1200,8 @@ einen Index, schlägt die Analyse ihn nicht vor.
 Für einen Index „Nie verwendet“ sind keine Lesezugriffe verzeichnet. Ist er
 aber der letzte, der einen Fremdschlüssel stützt, schlägt die Analyse ihn
 nicht vor: Er würde gleich danach wieder gebraucht.
+
+Die Registerkarte **Indexnutzung** zeigt je Index Suchvorgänge, Scans, Tabellenzugriffe, Aktualisierungen und seit wann beobachtet wird, soweit die Datenbank sie zählt (PostgreSQL, SQL Server, MySQL, MariaDB und Oracle). Auch bei Oracle werden Indizes ohne Zugriffe als «Nie verwendet» vorgeschlagen.
 
 <a id="errori"></a>
 

@@ -31,6 +31,8 @@ enum PgText implements Explanation.Code {
     TABLESPACES("Tablespace"),
     DEFAULT_PRIVILEGES("Privilegi predefiniti"),
     DEFAULT_PRIVILEGES_HELP("Si cambiano con ALTER DEFAULT PRIVILEGES."),
+    INDEX_USAGE_HELP("Da pg_stat_user_indexes. PostgreSQL non distingue le ricerche dalle scansioni e non conta "
+            + "gli aggiornamenti di ogni indice; le letture alla tabella sono righe."),
     UNUSED_INDEXES_HELP("Da pg_stat_user_indexes: le letture contano dall'ultimo azzeramento delle statistiche "
             + "(pg_stat_reset) e solo su questo server, non sulle repliche. Gli indici unici e quelli "
             + "delle chiavi primarie non si propongono."),

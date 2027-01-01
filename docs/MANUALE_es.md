@@ -1131,6 +1131,8 @@ en `NOT EXISTS`, aparece como diferencia. «Proponer en el editor» la lleva
 sobre la sentencia: entra en el texto solo si la aceptas con Tab. Lee la
 advertencia sobre los `NULL` antes de aceptarla.
 
+Además de `NOT IN`, el consejero propone `IN` a `EXISTS` o a `JOIN`, `EXISTS` a `IN` y `OR` a `UNION ALL`, y dice la regla de cada variante; `NOT IN` se marca como equivalencia no segura. «Comparar tiempos» pone junto a la original las variantes y la que escribas en «Variante escrita a mano», quita las que tienen el mismo plan y abre la prueba de tiempos, que solo ejecuta lecturas y solo tras confirmar.
+
 El consejero nunca ejecuta una propuesta. «Abrir en el editor» abre la
 sentencia en un editor, y la ejecutas tú. Desde cada tarjeta se pasa al
 **Análisis de índices** de la tabla.
@@ -1143,6 +1145,8 @@ datos no dice lo suficiente de un índice, el análisis no lo propone.
 Un índice «Nunca usado» no tiene lecturas registradas, pero si es el último que
 sostiene una clave foránea el análisis no lo propone: volvería a hacer falta
 enseguida.
+
+La pestaña **Uso de los índices** muestra para cada índice búsquedas, recorridos, lecturas a la tabla, actualizaciones y desde cuándo se observa, en la medida en que el motor los cuenta (PostgreSQL, SQL Server, MySQL, MariaDB y Oracle). También en Oracle los índices sin accesos se proponen como «Nunca usado».
 
 <a id="errori"></a>
 

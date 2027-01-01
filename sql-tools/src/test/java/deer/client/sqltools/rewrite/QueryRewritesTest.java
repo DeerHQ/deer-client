@@ -80,4 +80,40 @@ class QueryRewritesTest {
         assertEquals("SELECT * FROM a WHERE a.x NOT IN (SELECT b.x FROM b) AND "
                 + "NOT EXISTS (SELECT 1 FROM c WHERE c.y = a.y)", found.get(1).apply(sql));
     }
+
+    private static String of(Rewrite.Kind kind, String sql) {
+        return QueryRewrites.propose(sql, SqlFlavor.POSTGRESQL).stream().filter(w -> w.kind() == kind).findFirst()
+                .orElseThrow(() -> new AssertionError(kind + ": " + sql)).apply(sql);
+    }
+
+    @Test
+    void inDiventaExistsEJoin() {
+        String sql = "SELECT c.nome FROM clienti c WHERE c.attivo AND c.id IN (SELECT o.cliente_id FROM ordini o)";
+        assertEquals("SELECT c.nome FROM clienti c WHERE c.attivo AND EXISTS (SELECT 1 FROM ordini o "
+                + "WHERE o.cliente_id = c.id)", of(Rewrite.Kind.IN_TO_EXISTS, sql));
+        assertEquals("SELECT c.nome FROM clienti c JOIN (SELECT DISTINCT o.cliente_id AS dc_key FROM ordini o) "
+                + "dc_in ON dc_in.dc_key = c.id WHERE c.attivo", of(Rewrite.Kind.IN_TO_JOIN, sql));
+        nothing("SELECT * FROM a WHERE NOT (a.x IN (SELECT b.x FROM b))");
+        nothing("SELECT * FROM a WHERE a.x IN (SELECT b.x FROM b) IS FALSE");
+    }
+
+    @Test
+    void existsConUnSoloLegameDiventaIn() {
+        assertEquals("SELECT * FROM clienti c WHERE c.id IN (SELECT o.cliente_id FROM ordini o WHERE o.totale > 5)",
+                of(Rewrite.Kind.EXISTS_TO_IN, "SELECT * FROM clienti c WHERE EXISTS (SELECT 1 FROM ordini o "
+                        + "WHERE o.cliente_id = c.id AND o.totale > 5)"));
+        // Un aggregato restituisce sempre una riga, e una colonna senza tabella può essere di fuori.
+        nothing("SELECT * FROM c WHERE EXISTS (SELECT count(*) FROM o WHERE o.x = c.id)");
+        nothing("SELECT * FROM c WHERE EXISTS (SELECT 1 FROM o WHERE o.x = c.id AND attivo = 1)");
+    }
+
+    @Test
+    void orDiventaUnionAllSenzaRipetereRighe() {
+        assertEquals("SELECT x FROM t WHERE a = 1\nUNION ALL\nSELECT x FROM t WHERE (b = 2) AND "
+                + "CASE WHEN a = 1 THEN 1 ELSE 0 END = 0",
+                of(Rewrite.Kind.OR_TO_UNION_ALL, "SELECT x FROM t WHERE a = 1 OR b = 2"));
+        nothing("SELECT count(*) FROM t WHERE a = 1 OR b = 2");
+        nothing("SELECT x FROM t WHERE a = 1 OR b = 2 ORDER BY 1");
+        nothing("SELECT DISTINCT x FROM t WHERE a = 1 OR b = 2");
+    }
 }

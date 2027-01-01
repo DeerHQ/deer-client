@@ -1099,6 +1099,8 @@ Uma reescrita, por exemplo `NOT IN` com uma subconsulta que vira
 para a instrução: ela só entra no texto se você a aceita com Tab. Leia
 o aviso sobre os `NULL` antes de aceitá-la.
 
+Além de `NOT IN`, o conselheiro propõe `IN` para `EXISTS` ou `JOIN`, `EXISTS` para `IN` e `OR` para `UNION ALL`, e diz a regra de cada variante; `NOT IN` é marcada como equivalência não garantida. «Comparar tempos» coloca ao lado da original as variantes e a que você escrever em «Variante escrita à mão», retira as que têm o mesmo plano e abre o teste de tempos, que executa apenas leituras e só depois da confirmação.
+
 O conselheiro nunca executa uma proposta. «Abrir no editor» abre
 a instrução em um editor, e quem a executa é você. De cada cartão passa-se
 para a **Análise de índices** da tabela.
@@ -1111,6 +1113,8 @@ suficiente sobre um índice, a análise não o propõe.
 Um índice «Nunca usado» não tem leituras registradas, mas se for o último que
 sustenta uma chave estrangeira a análise não o propõe: ele voltaria a ser
 necessário logo depois.
+
+A aba **Uso dos índices** mostra para cada índice buscas, varreduras, leituras na tabela, atualizações e desde quando se observa, na medida em que o motor os conta (PostgreSQL, SQL Server, MySQL, MariaDB e Oracle). Também no Oracle os índices sem acessos são propostos como «Nunca usado».
 
 <a id="errori"></a>
 

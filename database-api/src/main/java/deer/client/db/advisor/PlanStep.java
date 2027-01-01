@@ -63,6 +63,12 @@ public record PlanStep(Kind kind, String operation, String schema, String table,
         children = children == null ? List.of() : List.copyOf(children);
     }
 
+    /** La forma del piano, senza costi né stime: due query con la stessa forma si eseguono allo stesso modo. */
+    public String shape() {
+        return kind + "|" + operation + "|" + schema + "." + table + "|" + index + "|" + filterText + "|" + joinText
+                + "|" + sortKeys + children.stream().map(PlanStep::shape).toList();
+    }
+
     /** Vero se la query è stata eseguita e il passo ha i numeri veri. */
     public boolean measured() {
         return actualRows >= 0;

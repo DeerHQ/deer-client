@@ -5,6 +5,7 @@ import deer.client.app.AppContext;
 import deer.client.app.Fx;
 import deer.client.app.I18n;
 import deer.client.app.PluginNames;
+import deer.client.app.ai.QueryTrialWindow;
 import deer.client.app.ui.A11y;
 import deer.client.core.ConnectionProfile;
 import deer.client.db.DatabaseException;
@@ -18,6 +19,11 @@ import deer.client.sql.StatementKind;
 import deer.client.sqltools.rewrite.QueryRewrites;
 import deer.client.sqltools.rewrite.Rewrite;
 import deer.client.engine.QueryCheck;
+import deer.client.engine.QueryTrial;
+import java.sql.Connection;
+import java.sql.SQLException;
+import java.util.HashSet;
+import java.util.Set;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
@@ -29,6 +35,7 @@ import javafx.scene.control.Button;
 import javafx.scene.control.Label;
 import javafx.scene.control.ScrollPane;
 import javafx.scene.control.TextArea;
+import javafx.scene.control.TitledPane;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
 import javafx.scene.layout.VBox;
@@ -57,6 +64,8 @@ public final class QueryAdvisorPane extends VBox {
     private final Label help = new Label();
     private final HBox top = new HBox(8);
     private final Button measure = new Button(I18n.t("advisor.measure"));
+    private final Button compare = new Button(I18n.t("advisor.variants.compare"));
+    private final TextArea written = new TextArea();
     private final List<Rewrite> rewrites;
     private final List<String> shown = new ArrayList<>();
     private Stage stage;
@@ -105,7 +114,10 @@ public final class QueryAdvisorPane extends VBox {
                 openInEditor.accept(script);
             }
         });
-        top.getChildren().addAll(analyze, measure, openAll);
+        // La prova esegue: parte solo per le letture, e dopo la conferma della sua finestra.
+        compare.setDisable(!QueryTrial.accepts(sql, plugin.flavor()));
+        compare.setOnAction(e -> compare());
+        top.getChildren().addAll(analyze, measure, compare, openAll);
         if (plugin.admin().slowQueries().isPresent()) {
             Button slow = new Button(I18n.t("admin.slow.title"));
             slow.setOnAction(e -> AdminWindow.show(app, profile, AdminWindow.Section.SLOW_QUERIES, openInEditor,
@@ -121,9 +133,74 @@ public final class QueryAdvisorPane extends VBox {
         A11y.name(scroll, I18n.t("advisor.title"));
         Label nothing = new Label(I18n.t("advisor.nothingExecuted"));
         nothing.getStyleClass().add("muted");
-        getChildren().addAll(query, top, status, scroll, help, nothing);
+        TitledPane hand = new TitledPane(I18n.t("advisor.variants.hand"), written);
+        hand.setExpanded(false);
+        A11y.name(written, I18n.t("advisor.variants.hand"));
+        written.setPrefRowCount(4);
+        written.getStyleClass().add("mono");
+        getChildren().addAll(query, top, status, scroll, hand, help, nothing);
         VBox.setVgrow(scroll, Priority.ALWAYS);
         render();
+    }
+
+    /**
+     * Apre la prova dei tempi sull'originale, sulle riscritture e sulla variante scritta a mano. Dove il motore
+     * dà il piano, le varianti che avrebbero lo stesso si tengono una volta sola. Non esegue niente.
+     */
+    private void compare() {
+        List<QueryTrialWindow.Version> versions = new ArrayList<>();
+        versions.add(new QueryTrialWindow.Version(I18n.t("advisor.variants.original"), sql, true));
+        for (Rewrite w : QueryRewrites.propose(sql, plugin.flavor())) {
+            String name = rewriteName(w.kind());
+            versions.add(new QueryTrialWindow.Version(
+                    w.kind().certain() ? name : I18n.t("advisor.variants.uncertain", name), w.apply(sql), true));
+        }
+        String mine = written.getText().strip();
+        if (!mine.isEmpty()) {
+            versions.add(new QueryTrialWindow.Version(I18n.t("advisor.variants.mine"), mine, true));
+        }
+        if (versions.size() < 2) {
+            status.setText(I18n.t("advisor.variants.none"));
+            return;
+        }
+        status.setText(I18n.t("advisor.running"));
+        Fx.on(app.sessions().connect(profile).thenCompose(s -> QueryCheck.aside(s, schemaSql,
+                conn -> distinctPlans(conn, versions))), kept -> {
+                    int same = versions.size() - kept.size();
+                    status.setText(same == 0 ? "" : I18n.t("advisor.variants.samePlan", same));
+                    if (kept.size() > 1) {
+                        QueryTrialWindow.show(app, profile, schemaSql, kept, (Stage) getScene().getWindow());
+                    }
+                }, e -> status.setText(I18n.t("advisor.failed", Fx.message(e))));
+    }
+
+    private List<QueryTrialWindow.Version> distinctPlans(Connection conn, List<QueryTrialWindow.Version> versions)
+            throws SQLException {
+        QueryPlans plans = plugin.admin().queryPlans().orElse(null);
+        if (plans == null) {
+            return versions;
+        }
+        Set<String> seen = new HashSet<>();
+        List<QueryTrialWindow.Version> out = new ArrayList<>();
+        for (QueryTrialWindow.Version v : versions) {
+            // Una variante scritta a mano che scrive non si fa nemmeno spiegare: la rifiuterà la prova.
+            if (!QueryTrial.accepts(v.sql(), plugin.flavor())) {
+                out.add(v);
+                continue;
+            }
+            try {
+                if (seen.add(plans.plan(conn, v.sql(), false).shape())) {
+                    out.add(v);
+                }
+            } catch (SQLException e) {
+                // La variante che il motore rifiuta resta: la prova ne mostrerà l'errore.
+                out.add(v);
+                if (!conn.getAutoCommit()) {
+                    conn.rollback();
+                }
+            }
+        }
+        return out;
     }
 
     /** Apre il consigliere in una finestra e legge subito il piano, senza eseguire la query. */
@@ -289,7 +366,8 @@ public final class QueryAdvisorPane extends VBox {
     }
 
     private VBox card(Rewrite w) {
-        VBox box = cardBox(I18n.t("advisor.rewrite.title"));
+        String title = I18n.t("advisor.rewrite.title") + " · " + rewriteName(w.kind());
+        VBox box = cardBox(w.kind().certain() ? title : I18n.t("advisor.variants.uncertain", title));
         box.getChildren().add(text(rewriteReason(w.kind())));
         String before = source;
         String after = w.apply(before);
@@ -378,6 +456,21 @@ public final class QueryAdvisorPane extends VBox {
     private static String rewriteReason(Rewrite.Kind kind) {
         return switch (kind) {
             case NOT_IN_TO_NOT_EXISTS -> I18n.t("advisor.rewrite.NOT_IN_TO_NOT_EXISTS");
+            case IN_TO_EXISTS -> I18n.t("advisor.rewrite.IN_TO_EXISTS");
+            case IN_TO_JOIN -> I18n.t("advisor.rewrite.IN_TO_JOIN");
+            case EXISTS_TO_IN -> I18n.t("advisor.rewrite.EXISTS_TO_IN");
+            case OR_TO_UNION_ALL -> I18n.t("advisor.rewrite.OR_TO_UNION_ALL");
+        };
+    }
+
+    /** Il nome della regola: sono parole di SQL, uguali in ogni lingua. */
+    private static String rewriteName(Rewrite.Kind kind) {
+        return switch (kind) {
+            case NOT_IN_TO_NOT_EXISTS -> "NOT IN → NOT EXISTS";
+            case IN_TO_EXISTS -> "IN → EXISTS";
+            case IN_TO_JOIN -> "IN → JOIN";
+            case EXISTS_TO_IN -> "EXISTS → IN";
+            case OR_TO_UNION_ALL -> "OR → UNION ALL";
         };
     }
 

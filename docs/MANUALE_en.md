@@ -1081,6 +1081,8 @@ appears as a diff. «Propose in the editor» brings it onto the statement: it
 enters the text only if you accept it with Tab. Read the warning about
 `NULL` before you accept it.
 
+Besides `NOT IN`, the advisor proposes `IN` to `EXISTS` or `JOIN`, `EXISTS` to `IN` and `OR` to `UNION ALL`, and names the rule of each variant; `NOT IN` is marked as equivalence not certain. «Compare timings» puts next to the original the variants and the one you write in «Hand-written variant», removes those with the same plan and opens the timing trial, which runs only reads and only after you confirm.
+
 The advisor never runs a proposal. «Open in the editor» opens the statement
 in an editor, and you run it yourself. From each card you can go to the
 **Index analysis** of the table.
@@ -1093,6 +1095,8 @@ say enough about an index, the analysis does not propose it.
 A «Never used» index has no recorded reads, but if it is the last one
 supporting a foreign key the analysis does not propose it: it would be needed
 again right away.
+
+The **Index usage** tab shows for each index seeks, scans, table lookups, updates and since when it is observed, as far as the engine counts them (PostgreSQL, SQL Server, MySQL, MariaDB and Oracle). On Oracle too, indexes with no access are proposed as «Never used».
 
 <a id="errori"></a>
 
