@@ -1,5 +1,7 @@
 package deer.client.driver.oracle;
 
+import deer.client.db.CompileError;
+import deer.client.db.MetaNode;
 import deer.client.db.ServerMessage;
 import deer.client.sql.SqlFlavor;
 import deer.client.sql.SqlLexer;
@@ -42,13 +44,81 @@ final class OracleCompilationDiagnostics {
             statement.setString(3, object.type());
             try (var rows = statement.executeQuery()) {
                 while (rows.next()) {
-                    String position = rows.getInt(1) + ":" + rows.getInt(2);
-                    messages.add(new ServerMessage(ServerMessage.Kind.WARNING,
-                            position + " " + rows.getString(3).stripTrailing()));
+                    // La riga si conta nell'istruzione eseguita, quella che si vede nell'editor.
+                    CompileError at = placed(sql, object.type(), rows.getInt(1), rows.getInt(2), rows.getString(3));
+                    String position = at.line() == 0 ? "" : at.line() + ":" + at.column() + " ";
+                    messages.add(new ServerMessage(ServerMessage.Kind.WARNING, position + at.text()));
                 }
             }
         }
         return messages;
+    }
+
+    private static final String ERRORS_OF_NODE = """
+            SELECT type, line, position, text
+            FROM all_errors
+            WHERE owner = COALESCE(?, SYS_CONTEXT('USERENV', 'CURRENT_SCHEMA'))
+              AND name = ? AND (type = ? OR type = ?) AND attribute = 'ERROR'
+            ORDER BY type, sequence
+            FETCH FIRST 200 ROWS ONLY
+            """;
+
+    /** Gli errori che il catalogo ha per l'oggetto, con le righe del testo mostrato. */
+    static List<CompileError> read(Connection connection, MetaNode node, String source) throws SQLException {
+        String type = switch (node.kind()) {
+            case PROCEDURE, FUNCTION, PACKAGE, TRIGGER, TYPE, VIEW -> node.kind().name();
+            case MATERIALIZED_VIEW -> "MATERIALIZED VIEW";
+            default -> null;
+        };
+        if (type == null) {
+            return List.of();
+        }
+        List<CompileError> out = new ArrayList<>();
+        try (var statement = connection.prepareStatement(ERRORS_OF_NODE)) {
+            statement.setString(1, node.schema());
+            statement.setString(2, node.name());
+            statement.setString(3, type);
+            statement.setString(4, type + " BODY");
+            try (var rows = statement.executeQuery()) {
+                while (rows.next()) {
+                    out.add(placed(source, rows.getString(1), rows.getInt(2), rows.getInt(3), rows.getString(4)));
+                }
+            }
+        }
+        return out;
+    }
+
+    /**
+     * Porta la posizione del catalogo nel testo mostrato. Oracle conta le righe dalla parola che dice il tipo
+     * ({@code PROCEDURE}), e per un trigger dal suo blocco ({@code DECLARE} o {@code BEGIN}): prima possono
+     * esserci commenti, il {@code CREATE} o la specifica del package.
+     */
+    static CompileError placed(String source, String type, int line, int column, String text) {
+        int first = line < 1 ? 0 : firstLine(source, type);
+        return first < 1 ? new CompileError(0, 0, text) : new CompileError(first + line - 1, column, text);
+    }
+
+    private static int firstLine(String source, String type) {
+        List<Token> tokens = new SqlLexer(SqlFlavor.ORACLE).tokenize(source).stream().filter(Token::significant)
+                .toList();
+        for (int i = 0; i < tokens.size(); i++) {
+            if (!word(tokens, i).equals("CREATE")) {
+                continue;
+            }
+            PlSqlObject object = createdObject(tokens.subList(i, tokens.size()));
+            if (object == null || !object.type().equals(type)) {
+                continue;
+            }
+            int at = i;
+            String start = type.equals("TRIGGER") ? null : type.split(" ")[0];
+            while (at < tokens.size() && !(start == null ? Set.of("DECLARE", "BEGIN").contains(word(tokens, at))
+                    : word(tokens, at).equals(start))) {
+                at++;
+            }
+            return at == tokens.size() ? 0
+                    : 1 + (int) source.substring(0, tokens.get(at).start()).chars().filter(c -> c == '\n').count();
+        }
+        return 0;
     }
 
     private static boolean completedWithWarning(SQLWarning first) {
@@ -65,7 +135,11 @@ final class OracleCompilationDiagnostics {
 
     /** Tiene conto di commenti, nomi tra virgolette e dello schema indicato nel DDL. */
     private static PlSqlObject createdObject(String sql) {
-        List<Token> tokens = new SqlLexer(SqlFlavor.ORACLE).tokenize(sql).stream().filter(Token::significant).toList();
+        return createdObject(new SqlLexer(SqlFlavor.ORACLE).tokenize(sql).stream().filter(Token::significant)
+                .toList());
+    }
+
+    private static PlSqlObject createdObject(List<Token> tokens) {
         if (!word(tokens, 0).equals("CREATE")) {
             return null;
         }

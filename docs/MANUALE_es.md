@@ -657,6 +657,12 @@ funciones tienen «Código fuente» y «Dependencias». El código fuente se pue
 modificar: cambia el texto, pulsa «Guardar», lee la vista previa y pulsa
 «Ejecutar».
 
+**Errores de compilación.** Oracle guarda un procedimiento, un paquete, un trigger o
+una vista aunque tenga errores. En ese caso la página «Código fuente» dice que el
+objeto no es válido y muestra los errores bajo el texto: un clic lleva a la línea.
+
+En Oracle el navegador marca los objetos no válidos. «Objetos no válidos…» en el esquema los muestra con el motivo y los recompila en orden de dependencias, enseñando antes el SQL; tras un DDL un aviso indica qué se ha roto. En la salida del editor, un clic en un error de compilación lleva a la línea.
+
 En Oracle, el espacio de las tablas de otro esquema requiere poder leer
 `DBA_SEGMENTS`.
 

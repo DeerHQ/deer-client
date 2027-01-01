@@ -623,6 +623,12 @@ A view has «Properties», «Dependencies», «Privileges», «Statistics»,
 «Dependencies». The source can be edited: change the text, press «Save»,
 read the preview and press «Run».
 
+**Compilation errors.** Oracle saves a procedure, package, trigger or view even when
+it has errors. In that case the «Source» page says the object is not valid and lists
+the errors below the text: a click takes you to the line.
+
+On Oracle the navigator marks invalid objects. “Invalid objects…” on the schema lists them with the reason and recompiles them in dependency order, showing the SQL first; after a DDL a notice names the objects that broke. In the editor output, clicking a compile error jumps to its line.
+
 On Oracle, the size of tables in another schema requires read access to
 `DBA_SEGMENTS`.
 

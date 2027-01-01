@@ -686,6 +686,12 @@ Eine Ansicht hat „Eigenschaften“, „Abhängigkeiten“, „Berechtigungen�
 Ändern Sie den Text, klicken Sie auf „Speichern“, lesen Sie die Vorschau und
 klicken Sie auf „Ausführen“.
 
+**Kompilierungsfehler.** Oracle speichert eine Prozedur, ein Package, einen Trigger
+oder eine View auch mit Fehlern. Dann meldet die Seite „Quelltext“, dass das Objekt
+ungültig ist, und listet die Fehler unter dem Text auf: Ein Klick führt zur Zeile.
+
+Bei Oracle markiert der Navigator ungültige Objekte. „Ungültige Objekte…“ am Schema listet sie mit Grund auf und kompiliert sie in Abhängigkeitsreihenfolge neu, nach Anzeige des SQL; nach einem DDL nennt ein Hinweis die beschädigten Objekte. Ein Klick auf einen Übersetzungsfehler in der Editor-Ausgabe springt zur Zeile.
+
 Unter Oracle erfordert die Größe von Tabellen eines anderen Schemas
 Lesezugriff auf `DBA_SEGMENTS`.
 

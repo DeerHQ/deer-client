@@ -356,6 +356,29 @@ public final class OraclePlugin implements DatabasePlugin {
         return OracleCompilationDiagnostics.read(connection, sql, first);
     }
 
+    /** Da {@code ALL_ERRORS}, con le righe contate nel testo di {@link #ddl}. */
+    @Override
+    public List<deer.client.db.CompileError> compileErrors(Connection connection, MetaNode node, String source)
+            throws SQLException {
+        return OracleCompilationDiagnostics.read(connection, node, source);
+    }
+
+    @Override
+    public boolean tracksValidity() {
+        return true;
+    }
+
+    @Override
+    public List<deer.client.db.InvalidObject> invalidObjects(Connection connection, String schema)
+            throws SQLException {
+        return OracleValidity.read(connection, schema);
+    }
+
+    @Override
+    public List<String> recompileSql(MetaNode node) {
+        return OracleValidity.recompile(node);
+    }
+
     /** {@code LONG} e {@code LONG RAW}, che sulla connessione principale restano in streaming. */
     @Override
     public boolean streamsColumn(int jdbcType) {

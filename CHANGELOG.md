@@ -19,6 +19,13 @@ le versioni seguono il versionamento semantico.
   sceglie per connessione o per ambiente, l'amministratore può imporne uno, e il messaggio dice in che stato resta
   la transazione. Vale anche nei notebook, nelle attività e da riga di comando.
 
+## [Non rilasciato]
+
+### Corretto
+
+- **Errori di compilazione su Oracle.** Se una procedura, un package, un trigger o una vista si salva con errori, la
+  pagina Sorgente li elenca: un clic porta alla riga. Prima diceva solo che il salvataggio era riuscito.
+
 ## [0.1.3] - 2026-12-30
 
 ### Aggiunto

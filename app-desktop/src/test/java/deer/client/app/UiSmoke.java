@@ -1209,7 +1209,9 @@ public final class UiSmoke extends Application {
                 () -> deer.client.app.tools.ServerDashboard.show(app, profile),
                 () -> deer.client.app.tools.DataSearchDialog.show(app, profile, null, null),
                 () -> deer.client.app.tools.SavedTasksDialog.show(app),
-                () -> deer.client.app.tools.UpdateDialog.show(app));
+                () -> deer.client.app.tools.UpdateDialog.show(app),
+                () -> deer.client.app.objects.InvalidObjectsDialog.show(app, profile,
+                        app.plugins().byId(profile.driverId()).orElseThrow(), null, () -> { }));
         List<String> failures = new ArrayList<>();
         step(opens, 0, base, failures, () -> {
             // La finestra della connessione è modale: lo screenshot si prende dal ciclo annidato.

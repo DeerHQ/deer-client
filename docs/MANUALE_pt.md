@@ -632,6 +632,12 @@ Uma visão tem «Propriedades», «Dependências», «Privilégios»,
 texto, pressione «Salvar», leia a pré-visualização e pressione
 «Executar».
 
+**Erros de compilação.** O Oracle salva um procedimento, um package, um trigger ou uma
+view mesmo com erros. Nesse caso, a página «Código-fonte» diz que o objeto é inválido
+e lista os erros abaixo do texto: um clique leva à linha.
+
+No Oracle o navegador marca os objetos inválidos. «Objetos inválidos…» no esquema lista-os com o motivo e recompila-os por ordem de dependências, mostrando antes o SQL; após um DDL um aviso indica o que se partiu. Na saída do editor, um clique num erro de compilação leva à linha.
+
 No Oracle, o espaço das tabelas de outro esquema exige acesso de leitura a
 `DBA_SEGMENTS`.
 
