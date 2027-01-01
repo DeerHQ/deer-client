@@ -121,6 +121,8 @@ public final class Icons {
             case PARTITION_FUNCTION, PARTITION_SCHEME -> Icon.TABLE;
             case ASSEMBLY -> Icon.PACKAGE;
             case CRYPTO_KEY, CERTIFICATE -> Icon.PRIMARY_KEY;
+            case XML_SCHEMA -> Icon.CODE;
+            case TEXT_INDEX, TEXT_CATALOG -> Icon.INDEX;
         };
     }
 }

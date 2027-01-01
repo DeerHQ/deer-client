@@ -84,7 +84,15 @@ enum SqlServerText implements Explanation.Code {
     KEYS_NEED_PASSWORD("Scrivi la password."),
     KEYS_NEED_SUBJECT("Scrivi il soggetto del certificato."),
     KEYS_BAD_DATE("La scadenza si scrive come aaaa-mm-gg."),
-    KEYS_NEED_FILES("Scrivi i percorsi dei file sul server.");
+    KEYS_NEED_FILES("Scrivi i percorsi dei file sul server."),
+    NO_FULL_TEXT("Il componente per la ricerca nel testo non è installato su questo server."),
+    NO_TEXT_KEY("La tabella non ha una chiave adatta: serve un indice univoco su una sola colonna NOT NULL, "
+            + "senza filtro."),
+    NO_TEXT_COLUMN("La tabella non ha colonne di testo, XML o documenti binari."),
+    NEEDS_NEW_VERSION("Serve una versione del server più recente."),
+    NO_SUCH_COLUMN("La tabella non ha colonne di questo tipo."),
+    NEEDS_CLUSTERED_KEY("Serve una chiave primaria clustered."),
+    NEEDS_PRIMARY_XML("Serve prima un indice XML primario.");
 
     private final String italian;
 

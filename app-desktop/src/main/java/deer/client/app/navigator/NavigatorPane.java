@@ -1395,7 +1395,8 @@ public final class NavigatorPane extends BorderPane {
         return switch (kind) {
             case PROCEDURE, FUNCTION, SEQUENCE, TRIGGER, PACKAGE, SYNONYM, INDEX, TYPE, JOB, DB_LINK, QUEUE,
                     PARTITION, ROLE, DIRECTORY, PUBLIC_SYNONYM, MVIEW_LOG, REFRESH_GROUP, DATABASE_TRIGGER,
-                    PARTITION_FUNCTION, PARTITION_SCHEME, LINKED_SERVER, ASSEMBLY, CRYPTO_KEY, CERTIFICATE -> true;
+                    PARTITION_FUNCTION, PARTITION_SCHEME, LINKED_SERVER, ASSEMBLY, CRYPTO_KEY, CERTIFICATE,
+                    XML_SCHEMA, TEXT_INDEX, TEXT_CATALOG -> true;
             default -> false;
         };
     }
@@ -1530,6 +1531,9 @@ public final class NavigatorPane extends BorderPane {
             menu.getItems().add(item(I18n.t("nav.copyName"), () -> copy(n.name())));
             if (!n.leaf()) {
                 menu.getItems().add(refreshMenuItem(item));
+                own.textSearch().ifPresent(search -> menu.getItems().add(item(I18n.t("textsearch.menu"),
+                        () -> deer.client.app.objects.TextSearchWindow.show(app, p, search, n.name(), null,
+                                editor(p)))));
             }
             own.admin().management().filter(d -> d.managesDatabases()).ifPresent(d -> menu.getItems().add(
                     item(I18n.t("admin.menu.databases"),

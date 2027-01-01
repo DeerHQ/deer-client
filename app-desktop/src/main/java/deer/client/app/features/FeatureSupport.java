@@ -98,6 +98,9 @@ final class FeatureSupport {
             case PARTITION_FUNCTION, PARTITION_SCHEME -> "▤";
             case ASSEMBLY -> "ƒ";
             case CRYPTO_KEY, CERTIFICATE -> "⚷";
+            case XML_SCHEMA -> "χ";
+            case TEXT_INDEX -> "≣";
+            case TEXT_CATALOG -> "▥";
         };
     }
 }

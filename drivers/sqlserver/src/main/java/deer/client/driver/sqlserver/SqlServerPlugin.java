@@ -187,6 +187,10 @@ public final class SqlServerPlugin implements DatabasePlugin {
         if (!chosen) {
             props.setProperty(TIME_AS_DATETIME, "false");
         }
+        // Senza, un vettore arriva come oggetto del driver: come testo JSON si legge ed esporta intero.
+        if (props.getProperty("vectorTypeSupport") == null) {
+            props.setProperty("vectorTypeSupport", "off");
+        }
         return props;
     }
 
@@ -365,8 +369,29 @@ public final class SqlServerPlugin implements DatabasePlugin {
     }
 
     @Override
+    public Optional<deer.client.db.search.TextSearch> textSearch() {
+        return Optional.of(new SqlServerTextSearch(this));
+    }
+
+    @Override
+    public Optional<deer.client.db.search.SpecialIndexes> specialIndexes() {
+        return Optional.of(new SqlServerSpecialIndexes(this));
+    }
+
+    @Override
     public List<ObjectFolder> extraFolders() {
         return List.of(
+                new ObjectFolder(MetaKind.XML_SCHEMA, DbText.XML_SCHEMAS.text(),
+                        "SELECT name, 'XML' FROM sys.xml_schema_collections WHERE SCHEMA_NAME(schema_id) = ? "
+                                + "AND xml_collection_id > 1 ORDER BY 1"),
+                new ObjectFolder(MetaKind.TEXT_INDEX, DbText.TEXT_INDEXES.text(),
+                        "SELECT o.name, c.name FROM sys.fulltext_indexes i "
+                                + "JOIN sys.objects o ON o.object_id = i.object_id "
+                                + "JOIN sys.fulltext_catalogs c ON c.fulltext_catalog_id = i.fulltext_catalog_id "
+                                + "WHERE SCHEMA_NAME(o.schema_id) = ? ORDER BY 1"),
+                // I cataloghi sono del database: il parametro dello schema non li filtra.
+                new ObjectFolder(MetaKind.TEXT_CATALOG, DbText.TEXT_CATALOGS.text(),
+                        "SELECT name, '' FROM sys.fulltext_catalogs WHERE SCHEMA_ID(?) IS NOT NULL ORDER BY 1"),
                 new ObjectFolder(MetaKind.SEQUENCE, DbText.SEQUENCES.text(),
                         "SELECT s.name, TYPE_NAME(s.user_type_id) FROM sys.sequences s "
                                 + "WHERE SCHEMA_NAME(s.schema_id) = ? ORDER BY 1"),
@@ -557,6 +582,9 @@ public final class SqlServerPlugin implements DatabasePlugin {
                 }
             }
             case TABLE, SYSTEM_TABLE -> SqlServerTables.ddl(this, connection, node);
+            case XML_SCHEMA -> SqlServerSpecialIndexes.collectionDdl(this, connection, node);
+            case TEXT_INDEX -> new SqlServerTextSearch(this).ddl(connection, node);
+            case TEXT_CATALOG -> new SqlServerTextSearch(this).createCatalogSql(node.name()) + "\n";
             default -> DatabasePlugin.super.ddl(connection, node);
         };
     }

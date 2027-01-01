@@ -32,6 +32,7 @@ public enum HelpTopic {
     NAVIGATOR("navigator", "Sfogliare e filtrare"),
     OBJECT_PAGES("oggetti", "Le pagine di un oggetto"),
     OBJECT_EDIT("oggetti-modifica", "Creare, modificare ed eliminare oggetti"),
+    TEXT_SEARCH("ricerca-testo", "Ricerca nel testo e indici speciali"),
     ER_DIAGRAM("er", "Il diagramma ER"),
     SCHEMA_COMPARE("confronto-schemi", "Confrontare due schemi"),
     ROUTINE_TESTS("test-routine", "Test delle routine"),

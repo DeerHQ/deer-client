@@ -1,4 +1,4 @@
-# ADR 0036: chiavi e certificati del server
+# ADR 0042: chiavi e certificati del server
 
 ## Contesto
 

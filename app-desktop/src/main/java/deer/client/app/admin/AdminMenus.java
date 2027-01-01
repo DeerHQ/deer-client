@@ -186,6 +186,16 @@ public final class AdminMenus {
                     }
                 }
                 if (n.kind() != MetaKind.INDEX) {
+                    plugin.get().textSearch().ifPresent(search -> {
+                        String database = n.kind() == MetaKind.CATALOG ? n.name() : n.catalog();
+                        out.add(item(I18n.t("textsearch.menu"), () -> deer.client.app.objects.TextSearchWindow.show(
+                                app, p, search, database, n.kind() == MetaKind.TABLE ? n : null, editor)));
+                    });
+                    if (writable && n.kind() == MetaKind.TABLE) {
+                        plugin.get().specialIndexes().ifPresent(support -> out.add(item(
+                                I18n.t("specialindex.menu"), () -> deer.client.app.objects.SpecialIndexDialog.show(
+                                        app, p, support, n, editor, changed))));
+                    }
                     String container = switch (n.kind()) {
                         case SCHEMA -> n.schema();
                         case CATALOG -> n.name();
