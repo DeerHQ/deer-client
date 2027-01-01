@@ -1,5 +1,6 @@
 package deer.client.app;
 
+import deer.client.app.editor.SqlEditorTab;
 import deer.client.app.editor.FavoritesUi;
 import deer.client.app.navigator.NavigatorPane;
 import deer.client.app.shell.HomePage;
@@ -457,6 +458,23 @@ final class HomeSmoke {
         check(window.editorTabs().getTabs().isEmpty(), "schede ancora aperte: " + window.editorTabs().getTabs()
                 .size());
         check(window.visibleHome().isPresent(), "la pagina iniziale non torna dopo l'ultima scheda");
+        window.openEditor(null, "SELECT 'da riaprire'", false);
+        int open = window.editorTabs().getTabs().size();
+        SqlEditorTab closing = (SqlEditorTab) window.editorTabs().getSelectionModel().getSelectedItem();
+        closing.code().moveTo(7);
+        // Come il pulsante × dopo aver scelto di non salvare.
+        window.editorTabs().getTabs().remove(closing);
+        javafx.event.Event.fireEvent(closing, new javafx.event.Event(closing, closing, Tab.CLOSED_EVENT));
+        menuItem(I18n.t("menu.reopenClosed")).fire();
+        check(window.editorTabs().getTabs().size() == open, "la scheda chiusa non torna");
+        if (window.editorTabs().getSelectionModel().getSelectedItem() instanceof SqlEditorTab again) {
+            check(again.text().equals("SELECT 'da riaprire'") && again.code().getCaretPosition() == 7,
+                    "la scheda riaperta è diversa: " + again.text() + " " + again.code().getCaretPosition());
+            window.editorTabs().getTabs().remove(again);
+            javafx.event.Event.fireEvent(again, new javafx.event.Event(again, again, Tab.CLOSED_EVENT));
+        } else {
+            check(false, "la scheda riaperta non è un editor");
+        }
     }
 
     private void preference() {

@@ -102,6 +102,7 @@ public final class HelpContext {
             entry("favorites.title", HelpTopic.HISTORY),
             entry("favorites.edit.title", HelpTopic.HISTORY),
             entry("writing.diff.title", HelpTopic.HISTORY),
+            entry("versions.title", HelpTopic.HISTORY),
             entry("searchFiles.title", HelpTopic.HISTORY),
             entry("git.commit", HelpTopic.HISTORY),
             entry("params.title", HelpTopic.PARAMETERS),

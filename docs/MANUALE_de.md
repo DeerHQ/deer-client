@@ -761,6 +761,12 @@ Von Hand verschobene Tabellen und die Notizen werden pro Schema gespeichert.
 „Automatische Anordnung“ verwirft die gespeicherten Positionen und behält
 die Notizen.
 
+<a id="versioni-precedenti"></a>
+
+### Frühere Versionen
+
+Nach einer Schreibpause und vor einer Änderung, die viel Text entfernt, wird der Text jedes Editors (auch ohne Datei; Konsolen nicht) auf dem Computer gespeichert. **Frühere Versionen…** (Menü Datei oder Editormenü) listet sie mit Datum und Verbindung auf, durchsucht den Text, vergleicht sie nebeneinander und stellt alles oder den markierten Teil in einem einzigen Rückgängig-Schritt wieder her. Standardmäßig bleiben sie 30 Tage innerhalb von 20 MB; dort ändert man die Grenzen, schließt einen Tab oder eine Verbindung aus und löscht die Versionen. Erkannte Passwörter werden maskiert gespeichert und kommen als `***` zurück.
+
 <a id="confrontare-due-schemi"></a>
 
 ### Zwei Schemas vergleichen
@@ -2829,6 +2835,7 @@ Unter macOS ist „Alt“ die Wahltaste (Option).
 | Datei | Alle speichern | Cmd+Alt+S | Strg+Alt+S |
 | Datei | Tab schließen | Cmd+W | Strg+W |
 | Datei | Alle Tabs schließen | Cmd+Umschalt+W | Strg+Umschalt+W |
+| Datei | Geschlossenen Tab wieder öffnen | Cmd+Umschalt+T | Strg+Umschalt+T |
 | Datei | Beenden | Cmd+Q | Alt+F4 |
 | Bearbeiten | Rückgängig | Cmd+Z | Strg+Z |
 | Bearbeiten | Wiederholen | Cmd+Umschalt+Z | Strg+Y |

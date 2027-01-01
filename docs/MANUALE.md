@@ -641,6 +641,10 @@ Limiti:
 Le tabelle spostate a mano e le note si salvano per schema. «Disposizione
 automatica» dimentica le posizioni salvate e tiene le note.
 
+### Versioni precedenti
+
+Dopo una pausa nella scrittura, e prima di una modifica che toglie molto testo, il testo di ogni editor (anche senza file; le console no) viene salvato sul computer. **Versioni precedenti…** (menu File o menu dell'editor) le elenca con data e connessione, cerca nel testo, le confronta affiancate e ripristina tutto o la parte selezionata, in un solo passo di Annulla. Di serie durano 30 giorni entro 20 MB; lì si cambiano i limiti, si esclude una scheda o una connessione e si cancellano le versioni. Le password riconosciute sono salvate mascherate, quindi tornano come `***`.
+
 ### Confrontare due schemi
 
 1. Scegli **Strumenti › Confronta schemi**, o «Confronta con…» dal tasto
@@ -2409,6 +2413,7 @@ Su macOS «Alt» è il tasto Opzione.
 | File | Salva tutto | Cmd+Alt+S | Ctrl+Alt+S |
 | File | Chiudi la scheda | Cmd+W | Ctrl+W |
 | File | Chiudi tutte le schede | Cmd+Maiusc+W | Ctrl+Maiusc+W |
+| File | Riapri la scheda chiusa | Cmd+Maiusc+T | Ctrl+Maiusc+T |
 | File | Esci | Cmd+Q | Alt+F4 |
 | Modifica | Annulla | Cmd+Z | Ctrl+Z |
 | Modifica | Ripeti | Cmd+Maiusc+Z | Ctrl+Y |

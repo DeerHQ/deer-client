@@ -26,6 +26,13 @@ le versioni seguono il versionamento semantico.
 - **Errori di compilazione su Oracle.** Se una procedura, un package, un trigger o una vista si salva con errori, la
   pagina Sorgente li elenca: un clic porta alla riga. Prima diceva solo che il salvataggio era riuscito.
 
+## [Non rilasciato]
+
+### Aggiunto
+
+- **Riapri la scheda chiusa.** Un editor chiuso per sbaglio torna con testo, connessione e cursore, anche dopo il
+  riavvio e anche se il testo non era mai stato salvato. Si ricordano gli ultimi 20.
+
 ## [0.1.3] - 2026-12-30
 
 ### Aggiunto
