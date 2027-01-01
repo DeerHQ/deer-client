@@ -55,6 +55,10 @@ public final class AdminMenus {
         if (admin.upkeep().isPresent()) {
             menu.getItems().add(item(I18n.t("admin.menu.upkeep"), () -> UpkeepWindow.show(app, p, "", "", editor)));
         }
+        admin.management().ifPresent(m -> {
+            String key = m.managesDatabases() ? "admin.menu.databases" : "admin.menu.parameters";
+            menu.getItems().add(item(I18n.t(key), () -> DatabaseWindow.show(app, p, m, editor, null)));
+        });
         if (!admin.serverViews().isEmpty()) {
             menu.getItems().add(item(I18n.t("admin.menu.server"),
                     () -> AdminWindow.show(app, p, AdminWindow.Section.SERVER, editor, changed)));
@@ -155,6 +159,11 @@ public final class AdminMenus {
                 }
             }
             case SCHEMA, CATALOG, TABLE, INDEX -> {
+                if (n.kind() == MetaKind.CATALOG) {
+                    admin.management().filter(m -> m.managesDatabases()).ifPresent(m -> out.add(item(
+                            I18n.t("admin.menu.databases"),
+                            () -> DatabaseWindow.show(app, p, m, editor, n.name()))));
+                }
                 if (writable && MaintenanceDialog.available(plugin.get(), n)) {
                     out.add(item(I18n.t("admin.menu.maintenance"), () -> MaintenanceDialog.show(app, p, n, editor)));
                 }

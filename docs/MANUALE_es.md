@@ -2310,6 +2310,18 @@ En SQL Server la pestaña **Planes del servidor** (menú **Administración** de 
 
 Abrir la pestaña no modifica nada; en solo lectura solo se puede consultar. Los demás motores aún no tienen esta pestaña. La comparación de planes del editor, «Guardar el plan para comparar», no cambia nada en el servidor.
 
+**Bases de datos y servidor.** Desde el menú de la conexión, **Administración ›
+Bases de datos y servidor…** (o **Parámetros del servidor…**), donde la base de
+datos lo permite, creas, renombras, eliminas, pones sin conexión y en línea, pasas
+a usuario único, separas y adjuntas una base de datos, cambias sus propiedades y
+lees y modificas la configuración del servidor. Antes de ejecutar ves el comando,
+el comando inverso, si hace falta reiniciar y las sesiones que se cerrarán.
+
+Para eliminar tienes que escribir el nombre de la base de datos. En los entornos
+PROD las acciones destructivas siguen desactivadas hasta que las habilitas en la
+ventana. Una base de datos que quedó en usuario único se señala, con el botón
+«Reabrir a todos».
+
 <a id="controlli-di-qualità-dei-dati"></a>
 
 ### Controles de calidad de los datos

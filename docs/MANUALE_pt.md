@@ -2263,6 +2263,17 @@ No SQL Server a aba **Planos do servidor** (menu **Administração** da conexão
 
 Abrir a aba não modifica nada; em somente leitura só é possível consultar. Os outros motores ainda não têm esta aba. A comparação de planos no editor, «Guardar o plano para comparar», não muda nada no servidor.
 
+**Bancos de dados e servidor.** No menu da conexão, **Administração › Bancos de
+dados e servidor…** (ou **Parâmetros do servidor…**), onde o banco permite, você
+cria, renomeia, exclui, coloca offline e online, passa a usuário único,
+desanexa e anexa um banco de dados, altera suas propriedades e lê e altera a
+configuração do servidor. Antes de executar você vê o comando, o comando inverso,
+se é preciso reiniciar e as sessões que serão fechadas.
+
+Para excluir é preciso digitar o nome do banco. Em ambientes PROD as ações
+destrutivas ficam desligadas até você habilitá-las na janela. Um banco que ficou
+em usuário único é avisado, com o botão «Reabrir a todos».
+
 <a id="controlli-di-qualità-dei-dati"></a>
 
 ### Verificações de qualidade dos dados

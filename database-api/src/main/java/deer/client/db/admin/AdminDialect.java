@@ -29,6 +29,13 @@ public interface AdminDialect {
         return java.util.Optional.empty();
     }
 
+    // ------------------------------------------------------------------ database e server
+
+    /** La gestione dei database e dei parametri del server, se il motore la offre. */
+    default java.util.Optional<DatabaseManagement> management() {
+        return java.util.Optional.empty();
+    }
+
     // ------------------------------------------------------------------ utenti e ruoli
 
     /** Vero se il motore ha utenti e ruoli che si gestiscono da qui. */

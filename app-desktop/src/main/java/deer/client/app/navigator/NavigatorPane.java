@@ -1531,6 +1531,9 @@ public final class NavigatorPane extends BorderPane {
             if (!n.leaf()) {
                 menu.getItems().add(refreshMenuItem(item));
             }
+            own.admin().management().filter(d -> d.managesDatabases()).ifPresent(d -> menu.getItems().add(
+                    item(I18n.t("admin.menu.databases"),
+                            () -> deer.client.app.admin.DatabaseWindow.show(app, p, d, editor(p), n.name()))));
             return;
         }
         boolean foreign = own != null && own.inOtherDatabase(p, n);

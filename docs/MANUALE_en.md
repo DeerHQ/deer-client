@@ -2223,6 +2223,17 @@ On SQL Server the **Server plans** tab (the connection's **Administration** menu
 
 Opening the tab changes nothing; in read-only mode you can only look. Other engines do not have this tab yet. The plan comparison in the editor, “Keep the plan for comparison”, changes nothing on the server.
 
+**Databases and server.** From the connection menu, **Administration › Databases
+and server…** (or **Server parameters…**), where the database allows it, you
+create, rename, drop, take offline and online, switch to single user, detach and
+attach a database, change its properties, and read and change the server
+configuration. Before running you see the command, the inverse command, whether a
+restart is needed and the sessions that will be closed.
+
+To drop you have to type the database name. On PROD environments destructive
+actions stay off until you enable them in the window. A database left in single
+user mode is reported, with the «Reopen to everyone» button.
+
 <a id="controlli-di-qualità-dei-dati"></a>
 
 ### Data quality checks

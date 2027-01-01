@@ -22,7 +22,8 @@ enum OracleText implements Explanation.Code {
     SLOW_HOWTO("Le statistiche vengono dalla shared pool (V$SQL): le istruzioni uscite dalla cache non ci "
             + "sono più."),
     HISTORY_NOTICE("La storia viene da AWR (DBA_HIST): richiede la licenza Oracle Diagnostics Pack e il permesso di leggere le viste."),
-    SLOW_PERMISSION("Serve il permesso di leggere V$SQL, per esempio con il ruolo SELECT_CATALOG_ROLE.");
+    SLOW_PERMISSION("Serve il permesso di leggere V$SQL, per esempio con il ruolo SELECT_CATALOG_ROLE."),
+    NO_ALTER_SYSTEM("Manca il privilegio ALTER SYSTEM: i parametri non si modificano.");
 
     private final String italian;
 
