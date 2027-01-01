@@ -33,7 +33,7 @@ import java.util.Set;
  *   "forbidPlugins": true,
  *   "forbidCatalogIndex": true,
  *   "forceConfirmations": true,
- *   "maxStatementSeconds": 300          // durata massima di un'istruzione,
+ *   "maxStatementSeconds": 300,         // durata massima di un'istruzione
  *   "allowProductionDebug": true
  * }
  * }</pre>
@@ -84,7 +84,8 @@ public record AdminPolicy(
 
     private static final ObjectMapper MAPPER = new ObjectMapper();
     private static final Set<String> FIELDS = Set.of("format", "readOnly", "forbidExport", "forbidAiAssistant",
-            "forbidPlugins", "forceConfirmations", "maxStatementSeconds", "forbidRestoreCopies", "forbidCatalogIndex", "allowProductionDebug");
+            "forbidPlugins", "forceConfirmations", "maxStatementSeconds", "forbidRestoreCopies",
+            "forbidCatalogIndex", "allowProductionDebug");
 
     public AdminPolicy {
         readOnlyEnvironments = readOnlyEnvironments == null || readOnlyEnvironments.isEmpty() ? Set.of()
@@ -93,25 +94,18 @@ public record AdminPolicy(
         errors = errors == null ? List.of() : List.copyOf(errors);
     }
 
-    /** La policy senza una durata massima delle istruzioni. */
+    /** Una policy con le sole restrizioni di base. */
     public AdminPolicy(boolean readOnlyAll, Set<Environment> readOnlyEnvironments, boolean forbidExport,
             boolean forbidAiAssistant, boolean forbidPlugins, boolean forceConfirmations, List<String> sources,
             List<Explanation> errors) {
         this(readOnlyAll, readOnlyEnvironments, forbidExport, forbidAiAssistant, forbidPlugins, forceConfirmations,
-                0, sources, errors);
-    }
-
-    /** Una policy che non parla della copia locale del catalogo. */
-    public AdminPolicy(boolean readOnlyAll, Set<Environment> readOnlyEnvironments, boolean forbidExport,
-            boolean forbidAiAssistant, boolean forbidPlugins, boolean forceConfirmations, List<String> sources,
-            List<Explanation> errors) {
-        this(readOnlyAll, readOnlyEnvironments, forbidExport, forbidAiAssistant, forbidPlugins, forceConfirmations,
-                sources, errors, false);
+                0, false, false, sources, errors, false);
     }
 
     /** Tutte le restrizioni accese, per un file che non si è potuto leggere. */
     public static AdminPolicy lockedDown(String source, Object error) {
-        return new AdminPolicy(true, EnumSet.allOf(Environment.class), true, true, true, true, LOCKED_STATEMENT_SECONDS, true, false, List.of(source),
+        return new AdminPolicy(true, EnumSet.allOf(Environment.class), true, true, true, true,
+                LOCKED_STATEMENT_SECONDS, true, false, List.of(source),
                 List.of(Explanation.of(FileProblem.IN_FILE, source, error)), true);
     }
 
@@ -162,8 +156,10 @@ public record AdminPolicy(
         return new AdminPolicy(readOnlyAll || other.readOnlyAll, envs, forbidExport || other.forbidExport,
                 forbidAiAssistant || other.forbidAiAssistant, forbidPlugins || other.forbidPlugins,
                 forceConfirmations || other.forceConfirmations,
+                shorter(maxStatementSeconds, other.maxStatementSeconds),
+                forbidRestoreCopies || other.forbidRestoreCopies,
                 // Un permesso vale solo se lo danno tutti i file.
-                allowProductionDebug && other.allowProductionDebug, shorter(maxStatementSeconds, other.maxStatementSeconds), forbidRestoreCopies || other.forbidRestoreCopies, src, err,
+                allowProductionDebug && other.allowProductionDebug, src, err,
                 forbidCatalogIndex || other.forbidCatalogIndex);
     }
 
@@ -248,8 +244,8 @@ public record AdminPolicy(
         }
         return new AdminPolicy(all, envs, flag(root, "forbidExport"), flag(root, "forbidAiAssistant"),
                 flag(root, "forbidPlugins"), flag(root, "forceConfirmations"),
-                flag(root, "allowProductionDebug"), seconds(root, "maxStatementSeconds"),
-                flag(root, "forbidRestoreCopies"), List.of(source), List.of(),
+                seconds(root, "maxStatementSeconds"), flag(root, "forbidRestoreCopies"),
+                flag(root, "allowProductionDebug"), List.of(source), List.of(),
                 flag(root, "forbidCatalogIndex"));
     }
 

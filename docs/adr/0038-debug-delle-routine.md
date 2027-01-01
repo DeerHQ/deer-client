@@ -1,4 +1,4 @@
-# ADR 0036 — Debug delle routine
+# ADR 0038 — Debug delle routine
 
 Stato: accettata
 

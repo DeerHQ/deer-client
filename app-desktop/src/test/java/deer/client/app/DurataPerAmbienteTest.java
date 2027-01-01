@@ -20,7 +20,7 @@ class DurataPerAmbienteTest {
     @Test
     void laConnessioneVinceSullAmbienteELaPolicySuTutti() {
         Environment env = profile(0).environment();
-        Settings.Connections c = new Settings.Connections(20, false, 90, 10, Map.of(env, 120));
+        Settings.Connections c = new Settings.Connections(20, false, 90, 10, Map.of(env, 120), null);
         assertEquals(120, c.limited(profile(0)).options().statementTimeoutSeconds());
         assertEquals(15, c.limited(profile(15)).options().statementTimeoutSeconds());
         assertEquals(-1, c.limited(profile(-1)).options().statementTimeoutSeconds());

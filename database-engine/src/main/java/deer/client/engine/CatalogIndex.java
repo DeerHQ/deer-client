@@ -26,7 +26,7 @@ import java.util.zip.GZIPInputStream;
 import java.util.zip.GZIPOutputStream;
 
 /**
- * La copia locale del catalogo, un file per connessione (ADR 0036): nomi e
+ * La copia locale del catalogo, un file per connessione (ADR 0037): nomi e
  * tipi di schemi, tabelle, viste, colonne, chiavi e routine. Mai dati delle
  * tabelle, password, commenti, valori predefiniti o sorgenti. È una cache: un
  * file che non si legge, di un'altra versione o di un altro server o utente si

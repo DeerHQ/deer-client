@@ -16,7 +16,7 @@ class PolicyAiTest {
 
     @Test
     void conLaPolicyNessunaRichiestaParte() {
-        AdminGuard.install(new AdminPolicy(false, Set.of(), false, true, false, false, false, List.of(), List.of()));
+        AdminGuard.install(new AdminPolicy(false, Set.of(), false, true, false, false, List.of(), List.of()));
         try {
             var call = AiCalls.chat(null, ChatRequest.of(AiCalls.builder().inline("sql", "", "ciao")), null);
             assertTrue(call.isCompletedExceptionally());
