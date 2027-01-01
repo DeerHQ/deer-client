@@ -669,6 +669,13 @@ Eine Ansicht hat „Eigenschaften“, „Abhängigkeiten“, „Berechtigungen�
 Ändern Sie den Text, klicken Sie auf „Speichern“, lesen Sie die Vorschau und
 klicken Sie auf „Ausführen“.
 
+Im Quelltext von Prozeduren, Funktionen, Triggern und Packages steht links die Codegliederung.
+
+- Der Baum listet Routinen, Variablen, Cursor und Blöcke; gesucht wird nach Namen, ein Klick oder die Eingabetaste springt zur Zeile.
+- F12 oder Strg/Cmd+Klick geht zur Deklaration, der ruhende Mauszeiger beschreibt einen Namen, Strg+Leertaste vervollständigt die Namen des Codes, und unter dem Text erscheint die Signatur des Aufrufs.
+- Bei Oracle stehen Spezifikation und Rumpf eines Packages in zwei Registern: F4 wechselt zwischen ihnen, „Speichern“ gilt für das offene. „Kompilieren…“ wählt Optimierung, Debug, Warnungen, PL/Scope und native Kompilierung.
+- Wurde das Objekt auf dem Server geändert, werden vor dem Speichern beide Texte verglichen. Im Menü „Erstellen“ des Navigators beginnt man mit einer Vorlage oder einem vorhandenen Objekt, mit Vorschau des Codes.
+
 Unter Oracle erfordert die Größe von Tabellen eines anderen Schemas
 Lesezugriff auf `DBA_SEGMENTS`.
 

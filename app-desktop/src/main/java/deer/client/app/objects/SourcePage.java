@@ -3,21 +3,42 @@ package deer.client.app.objects;
 import deer.client.app.AppContext;
 import deer.client.app.Fx;
 import deer.client.app.I18n;
+import deer.client.app.editor.CodeAssist;
 import deer.client.app.editor.SqlHighlighter;
 import deer.client.app.ui.A11y;
 import deer.client.app.ui.Icon;
 import deer.client.app.ui.Icons;
 import deer.client.app.ui.PlainCodeArea;
+import deer.client.app.widgets.CompletionPopup;
 import deer.client.core.ConnectionProfile;
 import deer.client.db.DatabasePlugin;
 import deer.client.db.MetaNode;
 import deer.client.db.SqlComment;
 import deer.client.engine.MetadataService;
+import deer.client.sql.CodeStructure;
+import java.time.Duration;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.concurrent.CompletableFuture;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
 import javafx.scene.control.Button;
+import javafx.animation.PauseTransition;
+import javafx.scene.control.Alert;
+import javafx.scene.control.ButtonBar;
+import javafx.scene.control.ButtonType;
+import javafx.scene.control.CheckBox;
+import javafx.scene.control.ComboBox;
 import javafx.scene.control.Label;
+import javafx.scene.control.SplitPane;
+import javafx.scene.control.Tab;
+import javafx.scene.control.TabPane;
+import javafx.scene.control.TextArea;
+import javafx.scene.control.Tooltip;
+import javafx.scene.input.KeyCode;
+import javafx.scene.input.KeyEvent;
+import javafx.scene.input.MouseButton;
+import javafx.scene.input.MouseEvent;
 import javafx.scene.control.ToolBar;
 import javafx.scene.input.Clipboard;
 import javafx.scene.input.ClipboardContent;
@@ -25,6 +46,8 @@ import javafx.scene.layout.BorderPane;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
 import javafx.scene.layout.Region;
+import javafx.scene.layout.VBox;
+import org.fxmisc.richtext.event.MouseOverTextEvent;
 import org.fxmisc.flowless.VirtualizedScrollPane;
 import org.fxmisc.richtext.CodeArea;
 import org.fxmisc.richtext.LineNumberFactory;
@@ -45,11 +68,29 @@ final class SourcePage extends BorderPane {
     private final Consumer<String> openSql;
     /** Dopo un salvataggio riuscito: il resto della scheda mostra ancora l'oggetto di prima. */
     private final Runnable saved;
-    private final CodeArea code = A11y.name(deer.client.app.QuietCaret.install(new PlainCodeArea()), I18n.t("access.sourceCode"));
+    /** Un testo da salvare da solo: tutto l'oggetto, oppure la specifica o il corpo. */
+    private static final class Part {
+        private final CodeArea code;
+        private final CodeAssist assist = new CodeAssist();
+        private CompletionPopup completion;
+        private String loaded = "";
+
+        private Part(CodeArea code) {
+            this.code = code;
+        }
+    }
+
+    private final List<Part> parts = new ArrayList<>();
+    private final TabPane tabs = new TabPane();
+    private final SplitPane split = new SplitPane();
+    private final CodeOutline outline = new CodeOutline(this::jump);
+    private final Label signature = new Label();
+    private final PauseTransition analyze = new PauseTransition(javafx.util.Duration.millis(300));
+    private final Tooltip hover = new Tooltip();
+    private final Button swapPart = new Button(I18n.t("code.specBody"));
     private final Label state = new Label();
     private final Button save = Icons.with(new Button(I18n.t("objects.saveSource")), Icon.SAVE);
     private final Button reload = Icons.with(new Button(I18n.t("nav.refresh")), Icon.REFRESH);
-    private String loaded = "";
     private DatabasePlugin.SourceDefinition definition = DatabasePlugin.SourceDefinition.of("");
     private boolean loading;
     /** Vero mentre si rilegge la definizione prima di salvare: il testo da salvare è già preso. */
@@ -67,6 +108,62 @@ final class SourcePage extends BorderPane {
         this.openSql = openSql;
         this.saved = saved;
         getStyleClass().add("object-source");
+        tabs.setTabClosingPolicy(TabPane.TabClosingPolicy.UNAVAILABLE);
+        tabs.getSelectionModel().selectedIndexProperty().addListener((o, a, b) -> {
+            updateState();
+            analyze.playFromStart();
+        });
+        analyze.setOnFinished(e -> outline.show(structure().roots()));
+        signature.getStyleClass().add("mono");
+        save.setOnAction(e -> save());
+        save.setDisable(true);
+        reload.setOnAction(e -> {
+            if (!isDirty() || Fx.confirm(I18n.t("objects.sourceTitle"), I18n.t("objects.discardSource"))) {
+                load(false);
+            }
+        });
+        Button copy = Icons.with(new Button(I18n.t("results.copy")), Icon.COPY);
+        copy.setOnAction(e -> {
+            ClipboardContent c = new ClipboardContent();
+            c.putString(current().code.getText());
+            Clipboard.getSystemClipboard().setContent(c);
+        });
+        Button open = Icons.with(new Button(I18n.t("object.openInEditor")), Icon.SQL_EDITOR);
+        open.setOnAction(e -> openSql.accept(current().code.getText()));
+        state.getStyleClass().add("muted");
+        Region spacer = new Region();
+        HBox.setHgrow(spacer, Priority.ALWAYS);
+        swapPart.setTooltip(new Tooltip("F4"));
+        swapPart.setOnAction(e -> swapPart());
+        Button declaration = new Button(I18n.t("code.declaration"));
+        declaration.setTooltip(new Tooltip("F12"));
+        declaration.setOnAction(e -> goToDeclaration(current(), current().code.getCaretPosition()));
+        ToolBar bar = new ToolBar(save, reload, copy, open, declaration, swapPart, spacer, state);
+        if (profile.readOnly()) {
+            bar.getItems().remove(save);
+        } else if (plugin.supportsCompileOptions(node.kind())) {
+            Button compile = new Button(I18n.t("code.compile"));
+            compile.setOnAction(e -> compile());
+            bar.getItems().add(5, compile);
+        }
+        setTop(bar);
+        setBottom(signature);
+        addEventFilter(KeyEvent.KEY_PRESSED, e -> {
+            if (e.getCode() == KeyCode.F4 && parts.size() > 1 && !e.isShortcutDown()) {
+                swapPart();
+                e.consume();
+            }
+        });
+        split.getItems().addAll(outline, new VBox());
+        split.setDividerPositions(0.25);
+        SplitPane.setResizableWithParent(outline, false);
+        setCenter(split);
+        layoutParts(1);
+    }
+
+    private Part newPart() {
+        CodeArea code = A11y.name(deer.client.app.QuietCaret.install(new PlainCodeArea()), I18n.t("access.sourceCode"));
+        Part part = new Part(code);
         code.getStyleClass().add("sql-editor");
         code.setParagraphGraphicFactory(LineNumberFactory.get(code));
         code.setEditable(!profile.readOnly());
@@ -75,36 +172,121 @@ final class SourcePage extends BorderPane {
                 code.setStyleSpans(0, SqlHighlighter.highlight(b, plugin.flavor()));
             }
             updateState();
+            analyze.playFromStart();
         });
-        save.setOnAction(e -> save());
-        save.setDisable(true);
-        reload.setOnAction(e -> {
-            if (!isDirty() || Fx.confirm(I18n.t("objects.sourceTitle"), I18n.t("objects.discardSource"))) {
-                load();
+        code.caretPositionProperty().addListener((o, a, b) -> signature.setText(
+                part.assist.signature(code.getText(), plugin.flavor(), Math.min(b, code.getLength()))));
+        part.completion = new CompletionPopup(code);
+        part.completion.setProvider(caret -> part.assist.completions(code.getText(), plugin.flavor(), caret));
+        code.addEventFilter(KeyEvent.KEY_PRESSED, e -> {
+            if (e.getCode() == KeyCode.SPACE && e.isControlDown() && !profile.readOnly()) {
+                part.completion.show();
+                e.consume();
+            } else if (e.getCode() == KeyCode.F12) {
+                goToDeclaration(part, code.getCaretPosition());
+                e.consume();
             }
         });
-        Button copy = Icons.with(new Button(I18n.t("results.copy")), Icon.COPY);
-        copy.setOnAction(e -> {
-            ClipboardContent c = new ClipboardContent();
-            c.putString(code.getText());
-            Clipboard.getSystemClipboard().setContent(c);
+        code.addEventFilter(MouseEvent.MOUSE_PRESSED, e -> {
+            if (e.getButton() == MouseButton.PRIMARY && e.isShortcutDown()) {
+                var hit = code.hit(e.getX(), e.getY());
+                if (goToDeclaration(part, hit.getCharacterIndex().orElse(hit.getInsertionIndex()))) {
+                    e.consume();
+                }
+            }
         });
-        Button open = Icons.with(new Button(I18n.t("object.openInEditor")), Icon.SQL_EDITOR);
-        open.setOnAction(e -> openSql.accept(code.getText()));
-        state.getStyleClass().add("muted");
-        Region spacer = new Region();
-        HBox.setHgrow(spacer, Priority.ALWAYS);
-        ToolBar bar = new ToolBar(save, reload, copy, open, spacer, state);
-        if (profile.readOnly()) {
-            bar.getItems().remove(save);
-        }
-        setTop(bar);
-        setCenter(new VirtualizedScrollPane<>(code));
+        code.setMouseOverTextDelay(Duration.ofMillis(600));
+        code.addEventHandler(MouseOverTextEvent.MOUSE_OVER_TEXT_BEGIN, e -> part.assist
+                .hover(code.getText(), plugin.flavor(), e.getCharacterIndex()).ifPresent(text -> {
+                    hover.setText(text);
+                    hover.show(code, e.getScreenPosition().getX() + 8, e.getScreenPosition().getY() + 12);
+                }));
+        code.addEventHandler(MouseOverTextEvent.MOUSE_OVER_TEXT_END, e -> hover.hide());
+        return part;
     }
 
-    /** Vero se il testo è diverso da quello letto dal database. */
+    /** Un'area sola, o le due schede di specifica e corpo. */
+    private void layoutParts(int count) {
+        if (parts.size() == count) {
+            return;
+        }
+        parts.clear();
+        tabs.getTabs().clear();
+        for (int i = 0; i < count; i++) {
+            parts.add(newPart());
+        }
+        double divider = split.getDividerPositions()[0];
+        if (count == 1) {
+            split.getItems().set(1, new VirtualizedScrollPane<>(parts.getFirst().code));
+        } else {
+            tabs.getTabs().addAll(
+                    new Tab(I18n.t("code.spec"), new VirtualizedScrollPane<>(parts.get(0).code)),
+                    new Tab(I18n.t("code.body"), new VirtualizedScrollPane<>(parts.get(1).code)));
+            split.getItems().set(1, tabs);
+        }
+        split.setDividerPositions(divider);
+        swapPart.setVisible(count > 1);
+        swapPart.setManaged(count > 1);
+    }
+
+    private Part current() {
+        return parts.get(parts.size() > 1 ? Math.max(0, tabs.getSelectionModel().getSelectedIndex()) : 0);
+    }
+
+    private CodeStructure structure() {
+        Part part = current();
+        return part.assist.structure(part.code.getText(), plugin.flavor());
+    }
+
+    private void jump(CodeStructure.Node target) {
+        moveTo(current().code, target.start());
+    }
+
+    private static void moveTo(CodeArea code, int offset) {
+        code.moveTo(Math.min(offset, code.getLength()));
+        code.showParagraphAtCenter(code.getCurrentParagraph());
+        code.requestFocus();
+    }
+
+    private boolean goToDeclaration(Part part, int index) {
+        var found = part.assist.structure(part.code.getText(), plugin.flavor()).declarationAt(index);
+        found.ifPresent(n -> moveTo(part.code, n.start()));
+        return found.isPresent();
+    }
+
+    /** Dalla specifica al corpo e viceversa, sulla stessa routine se c'è. */
+    private void swapPart() {
+        Part from = current();
+        int caret = from.code.getCaretPosition();
+        CodeStructure.Node here = null;
+        for (CodeStructure.Node top : structure().roots()) {
+            for (CodeStructure.Node n : top.children()) {
+                if (n.routine() && n.start() <= caret) {
+                    here = n;
+                }
+            }
+        }
+        tabs.getSelectionModel().select(1 - tabs.getSelectionModel().getSelectedIndex());
+        Part to = current();
+        String name = here == null ? null : here.name();
+        for (CodeStructure.Node top : structure().roots()) {
+            for (CodeStructure.Node n : top.children()) {
+                if (n.name().equalsIgnoreCase(name)) {
+                    moveTo(to.code, n.start());
+                    return;
+                }
+            }
+        }
+        to.code.requestFocus();
+    }
+
+    /** Vero se un testo è diverso da quello letto dal database. */
     boolean isDirty() {
-        return !loading && !code.getText().equals(loaded);
+        return !loading && parts.stream().anyMatch(SourcePage::dirty);
+    }
+
+    private static boolean dirty(Part part) {
+        return !part.code.getText().equals(part.loaded);
     }
 
     private CompletableFuture<DatabasePlugin.SourceDefinition> readDefinition() {
@@ -117,28 +299,51 @@ final class SourcePage extends BorderPane {
 
     /** Legge la definizione dal database. */
     void load() {
+        load(false);
+    }
+
+    /** I testi come si mostrano: uno, o specifica e corpo. */
+    private List<String> split(String text) {
+        String all = text == null ? "" : text.strip() + "\n";
+        return CodeStructure.specAndBody(all, plugin.flavor());
+    }
+
+    private void load(boolean keepEdits) {
         loading = true;
-        code.replaceText("-- " + I18n.t("nav.loading"));
+        if (!keepEdits) {
+            parts.forEach(p -> p.code.replaceText("-- " + I18n.t("nav.loading")));
+        }
         Fx.on(readDefinition(), read -> {
             definition = read;
-            String text = read.text();
-            loaded = text == null ? "" : text.strip() + "\n";
-            code.replaceText(loaded);
-            code.moveTo(0);
+            List<String> texts = split(read.text());
+            boolean same = texts.size() == parts.size();
+            layoutParts(texts.size());
+            for (int i = 0; i < texts.size(); i++) {
+                Part part = parts.get(i);
+                // Dopo aver salvato una parte, le modifiche non salvate dell'altra restano.
+                if (keepEdits && same && dirty(part)) {
+                    continue;
+                }
+                part.loaded = texts.get(i);
+                part.code.replaceText(part.loaded);
+                part.code.moveTo(0);
+            }
             loading = false;
             updateState();
         }, e -> {
-            loaded = SqlComment.text("✗ " + Fx.message(e));
-            code.replaceText(loaded);
+            layoutParts(1);
+            Part part = parts.getFirst();
+            part.loaded = SqlComment.text("✗ " + Fx.message(e));
+            part.code.replaceText(part.loaded);
             loading = false;
             updateState();
         });
     }
 
     private void updateState() {
-        boolean dirty = isDirty();
+        boolean dirty = !loading && !parts.isEmpty() && dirty(current());
         save.setDisable(!dirty || saving || gone);
-        state.setText(gone ? I18n.t("objects.sourceGone") : dirty ? I18n.t("objects.sourceModified") : "");
+        state.setText(gone ? I18n.t("objects.sourceGone") : isDirty() ? I18n.t("objects.sourceModified") : "");
     }
 
     /** L'oggetto non c'è più con questo nome: il testo resta da copiare, e «Salva» e «Aggiorna» si spengono. */
@@ -152,47 +357,108 @@ final class SourcePage extends BorderPane {
         if (deer.client.app.readonly.ReadOnlyNotice.blocked("ddl")) {
             return;
         }
-        String text = code.getText();
-        String sql;
-        try {
-            sql = plugin.replaceSourceSql(node, text);
-        } catch (IllegalArgumentException e) {
-            Fx.error(I18n.t("objects.sourceTitle"), e);
-            return;
-        }
-        if (!plugin.replacesSourceByDrop(node.kind())) {
-            // Più definizioni insieme: tutto o niente, dove il motore lo permette.
-            show(SqlActionDialog.Request.of(title(), header(), sql).whole(plugin.transactionalDdl()));
-            return;
-        }
-        // Prima di togliere l'oggetto serve la definizione attuale. Senza DDL transazionale, quella già caricata
-        // può servire a recuperare un oggetto tolto da un salvataggio precedente.
+        Part part = current();
+        int index = parts.indexOf(part);
+        String text = part.code.getText();
+        boolean drop = plugin.replacesSourceByDrop(node.kind());
+        // Prima si rilegge: per accorgersi di chi ha cambiato l'oggetto e, dove lo si toglie, per rimetterlo.
+        // Senza DDL transazionale, quella già caricata serve a recuperare un oggetto tolto da un salvataggio.
         DatabasePlugin.SourceDefinition before = definition;
         saving(true);
         var current = readDefinition();
-        if (!plugin.transactionalDdl()) {
+        if (drop && !plugin.transactionalDdl()) {
             current = current.exceptionally(e -> before);
         }
         Fx.on(current, original -> {
             saving(false);
-            DatabasePlugin.SourceSwap swap;
-            try {
-                swap = plugin.sourceSwap(node, text, original).orElseThrow();
-            } catch (IllegalArgumentException e) {
-                Fx.error(I18n.t("objects.sourceTitle"), e);
+            List<String> server = split(original.text());
+            String now = server.size() == parts.size() ? server.get(index)
+                    : original.text() == null ? "" : original.text();
+            if (!now.strip().equals(part.loaded.strip()) && !overwrite(part, index, now, text)) {
                 return;
             }
-            show(SqlActionDialog.Request.swap(title(), header(), swap));
+            try {
+                if (drop) {
+                    show(SqlActionDialog.Request.swap(title(), header(),
+                            plugin.sourceSwap(node, text, original).orElseThrow()), part);
+                } else {
+                    // Più definizioni insieme: tutto o niente, dove il motore lo permette.
+                    show(SqlActionDialog.Request.of(title(), header(), plugin.replaceSourceSql(node, text))
+                            .whole(plugin.transactionalDdl()), part);
+                }
+            } catch (IllegalArgumentException e) {
+                Fx.error(I18n.t("objects.sourceTitle"), e);
+            }
         }, e -> {
             saving(false);
             Fx.error(I18n.t("objects.sourceTitle"), e);
         });
     }
 
+    /** L'oggetto è cambiato sul server: si confronta e si sceglie. Vero se si salva comunque. */
+    private boolean overwrite(Part part, int index, String server, String mine) {
+        Alert alert = new Alert(Alert.AlertType.WARNING);
+        alert.initOwner(Fx.owner());
+        alert.setTitle(title());
+        alert.setHeaderText(I18n.t("code.changed"));
+        alert.setResizable(true);
+        HBox both = new HBox(8, side("code.changed.server", server), side("code.changed.mine", mine));
+        alert.getDialogPane().setContent(both);
+        ButtonType keep = new ButtonType(I18n.t("code.changed.overwrite"), ButtonBar.ButtonData.OTHER);
+        ButtonType fresh = new ButtonType(I18n.t("code.changed.reload"), ButtonBar.ButtonData.OTHER);
+        alert.getButtonTypes().setAll(keep, fresh, ButtonType.CANCEL);
+        ButtonType chosen = alert.showAndWait().orElse(ButtonType.CANCEL);
+        if (chosen == fresh && parts.indexOf(part) == index) {
+            part.loaded = part.code.getText();
+            load(true);
+        }
+        return chosen == keep;
+    }
+
+    private static VBox side(String key, String text) {
+        TextArea area = A11y.name(new TextArea(text), I18n.t(key));
+        area.setEditable(false);
+        area.getStyleClass().add("mono");
+        area.setPrefSize(420, 320);
+        VBox.setVgrow(area, Priority.ALWAYS);
+        VBox box = new VBox(4, new Label(I18n.t(key)), area);
+        HBox.setHgrow(box, Priority.ALWAYS);
+        return box;
+    }
+
+    /** Le opzioni di compilazione, con quelle del server come punto di partenza. */
+    private void compile() {
+        if (deer.client.app.readonly.ReadOnlyNotice.blocked("ddl")) {
+            return;
+        }
+        Fx.on(metadata.get().thenCompose(md -> md.compileSettings(node)), read -> {
+            var now = read.orElse(new DatabasePlugin.CompileOptions(2, false, false, true, false));
+            ComboBox<Integer> level = A11y.name(new ComboBox<>(), I18n.t("code.compile.level"));
+            level.getItems().addAll(0, 1, 2, 3);
+            level.setValue(now.optimizeLevel());
+            CheckBox debug = new CheckBox(I18n.t("code.compile.debug"));
+            debug.setSelected(now.debug());
+            CheckBox warnings = new CheckBox(I18n.t("code.compile.warnings"));
+            warnings.setSelected(now.warnings());
+            CheckBox scope = new CheckBox(I18n.t("code.compile.plscope"));
+            scope.setSelected(now.identifiers());
+            CheckBox nativeCode = new CheckBox(I18n.t("code.compile.native"));
+            nativeCode.setSelected(now.nativeCode());
+            VBox form = new VBox(6, new Label(I18n.t("code.compile.level")), level, debug, warnings, scope,
+                    nativeCode);
+            SqlActionDialog.show(app, profile, new SqlActionDialog.Request(I18n.t("code.compile"),
+                    node.qualifiedName(), form, () -> plugin.compileSql(node, new DatabasePlugin.CompileOptions(
+                            level.getValue(), nativeCode.isSelected(), debug.isSelected(), warnings.isSelected(),
+                            scope.isSelected())),
+                    List.of(level.valueProperty(), debug.selectedProperty(), warnings.selectedProperty(),
+                            scope.selectedProperty(), nativeCode.selectedProperty())), openSql, saved);
+        }, e -> Fx.error(I18n.t("code.compile"), e));
+    }
+
     /** Durante l'attesa non si scrive, non si salva di nuovo e non si ricarica: si perderebbe ciò che cambia. */
     private void saving(boolean on) {
         saving = on;
-        code.setEditable(!on && !profile.readOnly());
+        parts.forEach(p -> p.code.setEditable(!on && !profile.readOnly()));
         reload.setDisable(on || gone);
         updateState();
     }
@@ -205,9 +471,10 @@ final class SourcePage extends BorderPane {
         return I18n.t("objects.saveSourceHeader", node.qualifiedName());
     }
 
-    private void show(SqlActionDialog.Request request) {
+    private void show(SqlActionDialog.Request request, Part part) {
         SqlActionDialog.show(app, profile, request, openSql, () -> {
-            load();
+            part.loaded = part.code.getText();
+            load(true);
             saved.run();
         });
     }

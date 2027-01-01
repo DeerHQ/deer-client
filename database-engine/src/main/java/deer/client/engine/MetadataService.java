@@ -572,6 +572,11 @@ public final class MetadataService implements AutoCloseable {
         return submit(() -> plugin.sourceOf(connection(), node));
     }
 
+    /** Le opzioni di compilazione dell'oggetto: {@link DatabasePlugin#compileSettings}. */
+    public CompletableFuture<java.util.Optional<DatabasePlugin.CompileOptions>> compileSettings(MetaNode node) {
+        return submit(() -> plugin.compileSettings(connection(), node));
+    }
+
     /** Come {@link #source}, con ciò che serve per rimettere la definizione: {@link DatabasePlugin#definitionOf}. */
     public CompletableFuture<DatabasePlugin.SourceDefinition> definition(MetaNode node) {
         return submit(() -> plugin.definitionOf(connection(), node));

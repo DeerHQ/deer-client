@@ -561,6 +561,13 @@ Una vista ha «Proprietà», «Dipendenze», «Permessi», «Statistiche»,
 Il sorgente si modifica: cambia il testo, premi «Salva», leggi l'anteprima
 e premi «Esegui».
 
+Nel sorgente di procedure, funzioni, trigger e package, a sinistra c'è la struttura del codice.
+
+- L'albero elenca routine, variabili, cursori e blocchi; si cerca per nome e un clic o Invio porta alla riga.
+- F12 o Ctrl/Cmd+clic va alla dichiarazione, il mouse fermo su un nome la descrive, Ctrl+Spazio completa i nomi del codice e sotto il testo compare la firma della chiamata che scrivi.
+- Con Oracle specifica e corpo di un package stanno in due schede: F4 passa dall'una all'altra e «Salva» riguarda quella aperta. «Compila…» sceglie ottimizzazione, debug, avvisi, PL/Scope e compilazione nativa.
+- Se l'oggetto è cambiato sul server, prima di salvare si confrontano i due testi. Dal menu «Crea» del navigator si parte da un modello o da un oggetto esistente, con l'anteprima del codice.
+
 Su Oracle lo spazio delle tabelle di un altro schema richiede la lettura di
 `DBA_SEGMENTS`.
 

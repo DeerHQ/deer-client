@@ -615,6 +615,13 @@ Uma visão tem «Propriedades», «Dependências», «Privilégios»,
 texto, pressione «Salvar», leia a pré-visualização e pressione
 «Executar».
 
+No código de procedures, funções, triggers e packages, à esquerda fica a estrutura.
+
+- A árvore lista rotinas, variáveis, cursores e blocos; pesquisa-se pelo nome e um clique ou Enter leva à linha.
+- F12 ou Ctrl/Cmd+clique vai para a declaração, o mouse parado sobre um nome a descreve, Ctrl+Espaço completa os nomes do código e abaixo do texto aparece a assinatura da chamada que você escreve.
+- Com Oracle a especificação e o corpo de um package ficam em duas abas: F4 passa de uma para outra e «Salvar» vale para a aberta. «Compilar…» escolhe otimização, depuração, avisos, PL/Scope e compilação nativa.
+- Se o objeto mudou no servidor, antes de salvar os dois textos são comparados. No menu «Criar» do navegador parte-se de um modelo ou de um objeto existente, com prévia do código.
+
 No Oracle, o espaço das tabelas de outro esquema exige acesso de leitura a
 `DBA_SEGMENTS`.
 
