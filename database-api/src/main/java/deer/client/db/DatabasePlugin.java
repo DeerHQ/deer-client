@@ -284,6 +284,11 @@ public interface DatabasePlugin extends ConnectionTraits {
         return Optional.empty();
     }
 
+    /** Cifratura, chiavi e certificati; vuoto se il motore non li fa leggere. */
+    default Optional<deer.client.db.security.KeyVault> keyVault() {
+        return Optional.empty();
+    }
+
     default String quoteIdentifier(String identifier) {
         return "\"" + identifier.replace("\"", "\"\"") + "\"";
     }

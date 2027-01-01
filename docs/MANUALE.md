@@ -2171,6 +2171,15 @@ rimasto a utente singolo viene segnalato, con il pulsante «Riapri a tutti».
 
 Servono i permessi VIEW SERVER STATE e ALTER ANY EVENT SESSION. Azure SQL Database non è gestito.
 
+### Cifratura, chiavi e certificati
+
+Su SQL Server, **Amministrazione › Cifratura, chiavi e certificati…** dice quali database sono cifrati, con quale certificato, ed elenca chiavi e certificati del database della connessione e di `master`.
+
+- Ogni certificato che scade entro 90 giorni o è scaduto ha il suo avviso, come quello di cui non risulta una copia. Se il server non dice se la copia esiste, la finestra scrive «non noto».
+- **Nuova chiave…** crea chiave principale, certificati e chiavi asimmetriche e simmetriche; **Copia di sicurezza…** copia in file del server la chiave principale o un certificato. L'SQL si vede prima, con le password coperte, e parte solo con la conferma.
+
+Limite: la finestra non attiva la cifratura dei database e non legge in chiaro le colonne protette.
+
 ### Controlli di qualità dei dati
 
 Le regole dicono che cosa deve essere vero nei dati; il client le controlla

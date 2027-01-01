@@ -2397,6 +2397,17 @@ em usuário único é avisado, com o botão «Reabrir a todos».
 
 São necessárias as permissões VIEW SERVER STATE e ALTER ANY EVENT SESSION. O Azure SQL Database não é tratado.
 
+<a id="cifratura-chiavi-e-certificati"></a>
+
+### Criptografia, chaves e certificados
+
+No SQL Server, **Administração › Criptografia, chaves e certificados…** mostra quais bancos estão criptografados, com qual certificado, e lista as chaves e certificados do banco da conexão e de `master`.
+
+- Cada certificado vencido ou que vence em até 90 dias tem seu aviso, assim como o que não tem cópia registrada. Se o servidor não diz se existe uma cópia, a janela escreve «não se sabe».
+- **Nova chave…** cria a chave mestra, certificados e chaves assimétricas e simétricas; **Fazer backup…** copia a chave mestra ou um certificado para arquivos do servidor. O SQL é mostrado antes, com as senhas ocultas, e só é executado após a confirmação.
+
+Limite: a janela não ativa a criptografia dos bancos nem lê em texto claro as colunas protegidas.
+
 <a id="controlli-di-qualità-dei-dati"></a>
 
 ### Verificações de qualidade dos dados

@@ -70,6 +70,7 @@ public enum HelpTopic {
     SESSIONS("sessioni", "Sessioni, lock e dashboard"),
     DEADLOCKS("deadlock", "Deadlock già avvenuti"),
     SERVER_PLANS("piani-server", "Piani del server"),
+    ENCRYPTION("cifratura", "Cifratura, chiavi e certificati"),
     LINEAGE("lineage", "Lineage delle colonne"),
     CALL_MAP("mappa-chiamate", "Mappa delle chiamate"),
     QUALITY("qualita", "Controlli di qualità dei dati"),

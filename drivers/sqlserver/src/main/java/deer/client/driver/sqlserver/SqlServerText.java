@@ -74,7 +74,17 @@ enum SqlServerText implements Explanation.Code {
     AUDIT_SPECS("Specifiche di audit"),
     AUDIT_PERMISSION("Servono i permessi VIEW ANY DEFINITION o ALTER ANY SERVER AUDIT."),
     AUDIT_LOG("Registro di audit (file)"),
-    AUDIT_COVERAGE("Contiene solo ciò che le specifiche di audit attive registrano, nei file ancora presenti: un elenco vuoto non vuol dire che non ci siano stati accessi. Serve il permesso CONTROL SERVER.");
+    AUDIT_COVERAGE("Contiene solo ciò che le specifiche di audit attive registrano, nei file ancora presenti: un elenco vuoto non vuol dire che non ci siano stati accessi. Serve il permesso CONTROL SERVER."),
+    KEYS_STATE_UNKNOWN("Stato e certificato della cifratura non si leggono per intero: serve il permesso "
+            + "VIEW SERVER STATE."),
+    KEYS_MASTER_UNKNOWN("Chiavi e certificati di master non si leggono con questo utente."),
+    KEYS_BACKUPS_UNKNOWN("La cronologia dei backup in msdb non si legge: non è noto quali certificati servono "
+            + "ai backup."),
+    KEYS_NEED_NAME("Scrivi il nome."),
+    KEYS_NEED_PASSWORD("Scrivi la password."),
+    KEYS_NEED_SUBJECT("Scrivi il soggetto del certificato."),
+    KEYS_BAD_DATE("La scadenza si scrive come aaaa-mm-gg."),
+    KEYS_NEED_FILES("Scrivi i percorsi dei file sul server.");
 
     private final String italian;
 

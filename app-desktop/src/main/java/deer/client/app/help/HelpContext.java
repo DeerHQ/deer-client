@@ -202,6 +202,7 @@ public final class HelpContext {
             entry("events.title.short", HelpTopic.SERVER_EVENTS),
             entry("tools.dashboard.title", HelpTopic.SESSIONS),
             entry("health.title", HelpTopic.SESSIONS),
+            entry("admin.keys.title", HelpTopic.ENCRYPTION),
             entry("admin.window.title", HelpTopic.SESSIONS),
             entry("admin.perm.title", HelpTopic.SESSIONS),
             entry("admin.space.title", HelpTopic.SESSIONS),
