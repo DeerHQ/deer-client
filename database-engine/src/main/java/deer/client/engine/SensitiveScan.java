@@ -160,8 +160,12 @@ public final class SensitiveScan {
         return new Column(table, column, status, 0, List.of());
     }
 
-    private static boolean binary(int type) {
-        return type == Types.BINARY || type == Types.VARBINARY || type == Types.LONGVARBINARY || type == Types.BLOB;
+    /** Non tutti i driver dichiarano il tipo JDBC dei binari: vale anche il nome scritto nella tabella. */
+    private static boolean binary(ColumnDef column) {
+        int type = column.jdbcType();
+        String name = column.typeName().toUpperCase(java.util.Locale.ROOT);
+        return name.contains("BLOB") || name.contains("BINARY") || type == Types.BINARY || type == Types.VARBINARY || type == Types.LONGVARBINARY
+                || type == Types.BLOB;
     }
 
     private List<Column> scan(SideConnection.Lease lease, DatabasePlugin plugin, MetaNode table,
@@ -186,7 +190,7 @@ public final class SensitiveScan {
                             at[i] = j;
                         }
                     }
-                    if (binary(defs.get(i).jdbcType())) {
+                    if (binary(defs.get(i))) {
                         failed[i] = Status.UNSUPPORTED;
                     } else if (at[i] == 0) {
                         failed[i] = Status.FAILED;
