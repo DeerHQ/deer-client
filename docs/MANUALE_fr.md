@@ -732,11 +732,13 @@ Les tables déplacées à la main et les notes sont enregistrées par schéma.
 « Disposition automatique » oublie les positions enregistrées et conserve
 les notes.
 
-<a id="confrontare-due-schemi"></a>
+<a id="versioni-precedenti"></a>
 
 ### Versions précédentes
 
 Après une pause dans la saisie, et avant une modification qui retire beaucoup de texte, le texte de chaque éditeur (même sans fichier ; les consoles non) est enregistré sur l'ordinateur. **Versions précédentes…** (menu Fichier ou menu de l'éditeur) les liste avec date et connexion, cherche dans le texte, les compare côte à côte et restaure tout ou la partie sélectionnée en une seule annulation. Par défaut elles durent 30 jours dans la limite de 20 Mo ; on y change les limites, exclut un onglet ou une connexion et supprime les versions. Les mots de passe reconnus sont enregistrés masqués et reviennent sous la forme `***`.
+
+<a id="confrontare-due-schemi"></a>
 
 ### Comparer deux schémas
 

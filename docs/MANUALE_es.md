@@ -703,11 +703,13 @@ Límites:
 Las tablas movidas a mano y las notas se guardan por esquema. «Disposición
 automática» olvida las posiciones guardadas y conserva las notas.
 
-<a id="confrontare-due-schemi"></a>
+<a id="versioni-precedenti"></a>
 
 ### Versiones anteriores
 
 Tras una pausa al escribir, y antes de un cambio que quita mucho texto, el texto de cada editor (también sin archivo; las consolas no) se guarda en el equipo. **Versiones anteriores…** (menú Archivo o menú del editor) las enumera con fecha y conexión, busca en el texto, las compara en paralelo y restaura todo o la parte seleccionada en un solo paso de Deshacer. De serie duran 30 días dentro de 20 MB; allí se cambian los límites, se excluye una pestaña o una conexión y se borran las versiones. Las contraseñas reconocidas se guardan ocultas y vuelven como `***`.
+
+<a id="confrontare-due-schemi"></a>
 
 ### Comparar dos esquemas
 

@@ -667,11 +667,13 @@ Limits:
 Tables moved by hand and notes are saved per schema. «Automatic layout»
 forgets the saved positions and keeps the notes.
 
-<a id="confrontare-due-schemi"></a>
+<a id="versioni-precedenti"></a>
 
 ### Previous versions
 
 After a pause in typing, and before a change that removes a lot of text, the text of each editor (even without a file; consoles excluded) is saved on your computer. **Previous versions…** (File menu or editor menu) lists them with date and connection, searches their text, compares them side by side and restores all or the selected part as a single Undo step. By default they last 30 days within 20 MB; there you can change the limits, exclude a tab or a connection and delete the versions. Recognised passwords are stored masked, so they come back as `***`.
+
+<a id="confrontare-due-schemi"></a>
 
 ### Comparing two schemas
 

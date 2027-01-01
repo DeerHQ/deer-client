@@ -678,11 +678,13 @@ Limites:
 As tabelas movidas à mão e as notas são salvas por esquema. «Layout
 automático» esquece as posições salvas e mantém as notas.
 
-<a id="confrontare-due-schemi"></a>
+<a id="versioni-precedenti"></a>
 
 ### Versões anteriores
 
 Após uma pausa na digitação, e antes de uma alteração que remove muito texto, o texto de cada editor (mesmo sem arquivo; consoles não) é salvo no computador. **Versões anteriores…** (menu Arquivo ou menu do editor) lista as versões com data e conexão, pesquisa no texto, compara lado a lado e restaura tudo ou a parte selecionada em um único passo de Desfazer. Por padrão duram 30 dias dentro de 20 MB; ali se alteram os limites, se exclui uma aba ou conexão e se apagam as versões. As senhas reconhecidas são salvas mascaradas e voltam como `***`.
+
+<a id="confrontare-due-schemi"></a>
 
 ### Comparar dois esquemas
 
