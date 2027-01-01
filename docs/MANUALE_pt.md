@@ -2082,6 +2082,21 @@ substituí-lo.
 Se a conexão está aberta e a senha ainda está na memória, ela não é pedida de
 novo. Caso contrário, a janela que a pede diz por quê.
 
+Nos motores com T-SQL, **Ferramentas › Backup…** abre o backup feito pelo
+servidor: completo, diferencial, do log, de um arquivo ou grupo de arquivos,
+também somente cópia, em um arquivo do servidor ou em uma URL com uma
+credencial já existente. É possível escolher compactação, soma de verificação,
+criptografia com um certificado existente e verificação no final. A instrução
+é mostrada antes e pode ser salva. Sem verificação o backup está apenas
+gravado, não conferido. O backup para URL ainda não foi testado em um serviço
+real.
+
+No Oracle, «Backup…» e «Restaurar…» abrem **Data Pump e RMAN**: exportação e
+importação, o DDL contido em um arquivo de dump, trabalhos para suspender,
+retomar ou encerrar, scripts RMAN para salvar (executados com o seu programa
+`rman`) e o histórico de backups. Arquivos e logs ficam no servidor. Um
+trabalho Data Pump continua mesmo se fechar o aplicativo.
+
 Limite: para os outros bancos de dados o client diz que não há ferramenta
 nativa para esta operação.
 

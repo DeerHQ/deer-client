@@ -2232,6 +2232,22 @@ bereits vorhanden, fragt der Client, bevor er sie ersetzt.
 Ist die Verbindung offen und das Passwort noch im Speicher, wird es nicht erneut
 abgefragt. Andernfalls sagt das Fenster, das danach fragt, warum.
 
+Bei Engines mit T-SQL öffnet **Extras › Sicherung…** die vom Server
+ausgeführte Sicherung: vollständig, differenziell, Protokoll, Datei oder
+Dateigruppe, auch nur als Kopie, in eine Datei auf dem Server oder an eine URL
+mit bereits vorhandener Anmeldeinformation. Wählbar sind Komprimierung,
+Prüfsumme, Verschlüsselung mit einem vorhandenen Zertifikat und Prüfung am
+Ende. Die Anweisung wird vorher angezeigt und kann gespeichert werden. Ohne
+Prüfung ist die Sicherung nur geschrieben, nicht kontrolliert. Die Sicherung
+an eine URL wurde noch nicht mit einem echten Dienst erprobt.
+
+Bei Oracle öffnen „Sicherung…“ und „Wiederherstellung…“ das Fenster **Data
+Pump und RMAN**: Export und Import, die DDL einer Dump-Datei, Jobs anhalten,
+fortsetzen oder beenden, RMAN-Skripte zum Speichern (ausgeführt mit Ihrem
+eigenen Programm `rman`) und den Sicherungsverlauf. Dateien und Protokolle
+liegen auf dem Server. Ein Data-Pump-Job läuft weiter, auch wenn die Anwendung
+geschlossen wird.
+
 Einschränkung: Bei den anderen Datenbanken meldet der Client, dass es für
 diesen Vorgang kein natives Werkzeug gibt.
 

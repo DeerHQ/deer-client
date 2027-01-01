@@ -2740,6 +2740,16 @@ public interface DatabasePlugin extends ConnectionTraits {
         return Optional.empty();
     }
 
+    /** Il backup fatto dal server con SQL, vuoto se il motore non lo ha. */
+    default Optional<deer.client.db.backup.ServerBackup> serverBackup() {
+        return Optional.empty();
+    }
+
+    /** Data Pump e RMAN, vuoto se il motore non li ha. */
+    default Optional<deer.client.db.backup.DataPump> dataPump() {
+        return Optional.empty();
+    }
+
     /** Un errore del programma di backup riconoscibile da una riga di uscita. */
     default Optional<Explanation> backupToolProblem(String line) {
         return Optional.empty();

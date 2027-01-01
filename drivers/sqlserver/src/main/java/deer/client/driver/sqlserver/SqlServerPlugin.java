@@ -832,6 +832,11 @@ public final class SqlServerPlugin implements DatabasePlugin {
         return java.util.Map.copyOf(out);
     }
 
+    @Override
+    public Optional<deer.client.db.backup.ServerBackup> serverBackup() {
+        return Optional.of(new SqlServerBackup(this));
+    }
+
     /**
      * I lock di {@code sys.dm_tran_locks}, prima quelli in coda. Attesa e
      * sessione che blocca vengono dalla richiesta e valgono solo per il lock

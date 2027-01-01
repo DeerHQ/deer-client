@@ -1068,6 +1068,11 @@ public final class OraclePlugin implements DatabasePlugin {
     // ---------------------------------------------------------------------
     // Strumenti e copia (blocco E)
 
+    @Override
+    public Optional<deer.client.db.backup.DataPump> dataPump() {
+        return Optional.of(new OracleDataPump());
+    }
+
     /** I lock di {@code v$lock} con la sessione e l'oggetto (serve il permesso di leggere le viste v$). */
     @Override
     public Optional<String> locksQuery() {

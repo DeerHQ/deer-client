@@ -2220,6 +2220,22 @@ existe déjà, le client demande avant de le remplacer.
 Si la connexion est ouverte et que le mot de passe est encore en mémoire, il
 n'est pas redemandé. Sinon, la fenêtre qui le demande indique pourquoi.
 
+Avec les moteurs T-SQL, **Outils › Sauvegarde…** ouvre la sauvegarde faite par
+le serveur : complète, différentielle, du journal, d'un fichier ou groupe de
+fichiers, aussi en copie seule, vers un fichier du serveur ou une URL avec un
+identifiant déjà présent. On peut choisir la compression, la somme de
+contrôle, le chiffrement avec un certificat existant et la vérification
+finale. L'instruction est montrée avant et peut être enregistrée. Sans
+vérification, la sauvegarde est seulement écrite, pas contrôlée. La sauvegarde
+vers une URL n'a pas encore été essayée sur un service réel.
+
+Avec Oracle, « Sauvegarde… » et « Restauration… » ouvrent **Data Pump et
+RMAN** : export et import, le DDL contenu dans un fichier de dump, les travaux
+à suspendre, reprendre ou terminer, des scripts RMAN à enregistrer (exécutés
+avec votre programme `rman`) et l'historique des sauvegardes. Les fichiers et
+journaux sont sur le serveur. Un travail Data Pump continue même si vous
+fermez l'application.
+
 Limite : pour les autres bases de données, le client indique qu'il n'y a pas
 d'outil natif pour cette opération.
 

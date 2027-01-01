@@ -1895,6 +1895,20 @@ c'è già, il client chiede prima di sostituirlo.
 Se la connessione è aperta e la password è ancora in memoria, non viene
 chiesta di nuovo. Altrimenti la finestra che la chiede dice perché.
 
+Nei motori con T-SQL **Strumenti › Backup…** apre il backup fatto dal server:
+completo, differenziale, del log, di un file o di un gruppo di file, anche di
+sola copia, su un file del server o su un URL con una credenziale già
+presente. Si possono scegliere compressione, controllo di integrità, cifratura
+con un certificato già presente e verifica finale. L'istruzione si vede prima
+e si può salvare. Senza verifica il backup è solo scritto, non controllato. Il
+backup su URL non è ancora stato provato su un servizio vero.
+
+In Oracle le voci «Backup…» e «Ripristina…» aprono **Data Pump e RMAN**:
+esportazione e importazione, DDL contenuto in un file di dump, lavori da
+sospendere, riprendere o terminare, script RMAN da salvare (si avviano con il
+tuo programma `rman`) e storia dei backup. File e registri stanno sul server.
+Un lavoro Data Pump continua anche se chiudi l'applicazione.
+
 Limite: per gli altri database il client dice che non c'è uno strumento
 nativo per questa operazione.
 

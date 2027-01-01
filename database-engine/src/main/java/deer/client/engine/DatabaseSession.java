@@ -5102,6 +5102,30 @@ public final class DatabaseSession implements AutoCloseable {
         return side.use(body);
     }
 
+    /**
+     * Legge dal server, in background e sulla connessione laterale, senza
+     * toccare la transazione dell'editor: cartelle, lavori, avanzamento.
+     */
+    public <T> CompletableFuture<T> readAside(Read<T> body) {
+        CompletableFuture<T> result = new CompletableFuture<>();
+        Thread.ofVirtual().name("lettura-" + profile().name()).start(() -> {
+            try {
+                result.complete(withSideConnection(body::on));
+            } catch (SQLException e) {
+                result.completeExceptionally(DatabaseException.of(e));
+            } catch (DatabaseException | RuntimeException e) {
+                result.completeExceptionally(e);
+            }
+        });
+        return result;
+    }
+
+    /** Una lettura per {@link #readAside}. */
+    @FunctionalInterface
+    public interface Read<T> {
+        T on(Connection connection) throws SQLException;
+    }
+
     /** Le stime delle righe delle tabelle tenute per poco tempo. */
     EstimateCache estimateCache() {
         return estimateCache;

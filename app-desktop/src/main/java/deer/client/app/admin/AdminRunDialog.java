@@ -59,10 +59,16 @@ public final class AdminRunDialog {
      * @param dependencies i valori del modulo da cui dipendono le istruzioni
      */
     public record Request(String title, String header, Node form, Supplier<List<AdminStatement>> statements,
-            List<Observable> dependencies) {
+            List<Observable> dependencies, Extras extras) {
         /** Copia le dipendenze. */
         public Request {
             dependencies = dependencies == null ? List.of() : List.copyOf(dependencies);
+        }
+
+        /** Una richiesta senza aggiunte. */
+        public Request(String title, String header, Node form, Supplier<List<AdminStatement>> statements,
+                List<Observable> dependencies) {
+            this(title, header, form, statements, dependencies, Extras.NONE);
         }
 
         /** Una richiesta senza modulo, con l'SQL già scritto e senza segreti. */
@@ -70,6 +76,28 @@ public final class AdminRunDialog {
             List<AdminStatement> list = AdminStatement.of(sql);
             return new Request(title, header, null, () -> list, List.of());
         }
+    }
+
+    /**
+     * Ciò che alcune finestre aggiungono.
+     *
+     * @param warning un avviso che chiede una seconda conferma, propria; vuoto senza
+     * @param runnable falso spegne «Esegui»: l'anteprima si può solo leggere o salvare
+     * @param progress la riga di avanzamento, chiesta ogni pochi secondi durante l'esecuzione, o {@code null}
+     * @param interruptible vero se chiudere l'applicazione interrompe l'esecuzione
+     */
+    public record Extras(Supplier<String> warning, java.util.function.BooleanSupplier runnable,
+            Supplier<CompletableFuture<String>> progress, boolean interruptible) {
+        /** Nessuna aggiunta. */
+        public static final Extras NONE = new Extras(() -> "", () -> true, null, false);
+    }
+
+    /** Le esecuzioni in corso che la chiusura dell'applicazione interromperebbe. */
+    private static final java.util.Set<AdminRunDialog> INTERRUPTIBLE = new java.util.HashSet<>();
+
+    /** Vero se chiudere l'applicazione interromperebbe un'operazione. */
+    public static boolean interruptibleRunning() {
+        return !INTERRUPTIBLE.isEmpty();
     }
 
     /** Le istruzioni calcolate dal modulo, o il perché non ci sono. */
@@ -141,7 +169,10 @@ public final class AdminRunDialog {
             String text = String.join("\n", list.stream().map(AdminStatement::shown).toList());
             if (Fx.confirm(request.title(), deer.client.app.objects.SqlActionDialog.confirmRun(app, profile)
                     + "\n\n" + text)) {
-                execute(list);
+                String warning = request.extras().warning().get();
+                if (warning.isEmpty() || Fx.confirm(request.title(), warning)) {
+                    execute(list);
+                }
             }
         });
         editor.setOnAction(e -> {
@@ -243,13 +274,37 @@ public final class AdminRunDialog {
         if (!text.isEmpty()) {
             preview.setStyleSpans(0, SqlHighlighter.highlight(text, flavor));
         }
-        run.setDisable(!ok || started && running != null);
+        run.setDisable(!ok || !request.extras().runnable().getAsBoolean() || started && running != null);
         boolean secret = list.stream().anyMatch(AdminStatement::hasSecret);
         editor.setDisable(!ok || secret);
         editor.setTooltip(secret ? new Tooltip(I18n.t("admin.run.secretNoEditor")) : null);
         if (!started && !profile.readOnly()) {
             status.setText(ok ? I18n.t("admin.run.ready", list.size()) : "");
         }
+    }
+
+    /** Aggiunge un testo all'output, per esempio un registro letto dal server. */
+    public void append(String text) {
+        output.appendText(text.endsWith("\n") ? text : text + "\n");
+    }
+
+    private void follow() {
+        if (request.extras().progress() == null) {
+            return;
+        }
+        javafx.animation.PauseTransition pause = new javafx.animation.PauseTransition(javafx.util.Duration.seconds(2));
+        pause.setOnFinished(e -> {
+            if (running == null) {
+                return;
+            }
+            Fx.on(request.extras().progress().get(), line -> {
+                if (running != null && !line.isEmpty()) {
+                    status.setText(line);
+                }
+                pause.play();
+            }, ex -> { });
+        });
+        pause.play();
     }
 
     /** Esegue senza chiedere conferma: la conferma l'ha già data l'utente (o la prova). */
@@ -269,10 +324,15 @@ public final class AdminRunDialog {
         CompletableFuture<Integer> result = app.sessions().connect(profile).thenCompose(s -> {
             AdminExecutor x = s.admin();
             running = x;
+            if (request.extras().interruptible()) {
+                Platform.runLater(() -> INTERRUPTIBLE.add(this));
+            }
+            Platform.runLater(this::follow);
             return x.run(list, true, line -> Platform.runLater(() -> output.appendText(line + "\n")));
         });
         Fx.on(result, n -> {
             running = null;
+            INTERRUPTIBLE.remove(this);
             stop.setDisable(true);
             run.setDisable(false);
             status.setText(I18n.t("admin.run.done", n));
@@ -282,6 +342,7 @@ public final class AdminRunDialog {
             finished.complete(n);
         }, e -> {
             running = null;
+            INTERRUPTIBLE.remove(this);
             stop.setDisable(true);
             run.setDisable(false);
             String message = Fx.message(e);

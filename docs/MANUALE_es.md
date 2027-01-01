@@ -2128,6 +2128,21 @@ cliente pregunta antes de sustituirlo.
 Si la conexión está abierta y la contraseña sigue en memoria, no se vuelve a
 pedir. Si no, la ventana que la pide indica el motivo.
 
+En los motores con T-SQL **Herramientas › Copia de seguridad…** abre la copia
+hecha por el servidor: completa, diferencial, del registro, de un archivo o
+grupo de archivos, también de solo copia, en un archivo del servidor o en una
+URL con una credencial ya existente. Se pueden elegir compresión, suma de
+comprobación, cifrado con un certificado existente y verificación final. La
+sentencia se muestra antes y se puede guardar. Sin verificación la copia solo
+está escrita, no comprobada. La copia a URL todavía no se ha probado en un
+servicio real.
+
+En Oracle «Copia de seguridad…» y «Restaurar…» abren **Data Pump y RMAN**:
+exportación e importación, el DDL contenido en un archivo de volcado, trabajos
+que suspender, reanudar o terminar, scripts RMAN para guardar (se ejecutan con
+tu programa `rman`) y el historial de copias. Los archivos y registros están
+en el servidor. Un trabajo Data Pump sigue aunque cierres la aplicación.
+
 Límite: para las demás bases de datos el cliente indica que no hay una
 herramienta nativa para esta operación.
 
