@@ -117,9 +117,8 @@ public final class TsqlChecker {
         int counted = 0;
         boolean content = false;
         while (c.next()) {
-            boolean go = c.end() - c.start() == 2 && script.regionMatches(true, c.start(), "GO", 0, 2)
-                    && SqlLexer.lineStartAt(script, c.start());
-            if (go) {
+            // Il separatore porta con sé il numero di ripetizioni.
+            if (c.type() == TokenType.SLASH_TERMINATOR) {
                 if (content) {
                     found.add(new Batch(from, line, script.substring(from, c.start())));
                 }
@@ -161,12 +160,7 @@ public final class TsqlChecker {
                 }
                 continue;
             }
-            boolean counted = type == TokenType.NUMBER && !current.isEmpty() && current.getLast().is("GO")
-                    && SqlLexer.lineStartAt(script, current.getLast().start());
-            if (type == TokenType.SLASH_TERMINATOR || counted) {
-                if (counted) {
-                    current.removeLast();
-                }
+            if (type == TokenType.SLASH_TERMINATOR) {
                 if (!current.isEmpty()) {
                     batches.add(current);
                     current = new ArrayList<>();

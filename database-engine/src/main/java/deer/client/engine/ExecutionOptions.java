@@ -156,7 +156,6 @@ public record ExecutionOptions(int fetchSize, int pageSize, boolean confirmed,
                 wholeValues, locateTable, 0, database);
     }
 
-
     /** Le stesse opzioni, eseguendo sul database {@code name}; {@code null} per quello del profilo. */
     public ExecutionOptions withDatabase(String name) {
         return new ExecutionOptions(fetchSize, pageSize, confirmed, serverOutput, trace, lazyLobs, deferOrigin,

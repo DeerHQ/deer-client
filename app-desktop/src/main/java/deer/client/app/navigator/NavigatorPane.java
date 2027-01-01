@@ -1550,7 +1550,7 @@ public final class NavigatorPane extends BorderPane {
             if (n.kind() == MetaKind.TABLE && !p.readOnly() && !foreign) {
                 menu.getItems().add(bookmark ? 3 : 1, item(I18n.t("nav.editTable"), () -> actions.editTable(p, n)));
             }
-            if (n.kind() == MetaKind.TABLE) {
+            if (n.kind() == MetaKind.TABLE && !foreign) {
                 menu.getItems().add(item(I18n.t("nav.importCsv"),
                         () -> deer.client.app.transfer.ImportCsvDialog.show(app, p, n)));
             }
@@ -1599,7 +1599,8 @@ public final class NavigatorPane extends BorderPane {
                                 })));
             }
         }
-        if (schemaLike || n.kind() == MetaKind.CATALOG) {
+        // Come il confronto: gli schemi da scegliere sono quelli del database del profilo.
+        if (!foreign && (schemaLike || n.kind() == MetaKind.CATALOG)) {
             String schema = n.kind() == MetaKind.CATALOG ? null : n.schema();
             menu.getItems().add(item(I18n.t("script.menu"), () -> deer.client.app.tools.SchemaScriptDialog.show(app,
                     p, n.catalog(), schema, (target, sql) -> actions.openEditor(target, sql, false))));
