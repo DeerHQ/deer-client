@@ -364,6 +364,22 @@ public final class CockroachPlugin extends PostgresPlugin {
     }
 
     /** {@code CANCEL QUERIES} delle istruzioni in corso della sessione: la sessione resta aperta. */
+    // CockroachDB non ha pg_blocking_pids: le query di PostgreSQL non valgono.
+    @Override
+    public Optional<String> sessionIdQuery() {
+        return Optional.empty();
+    }
+
+    @Override
+    public Optional<String> waitsQuery() {
+        return Optional.empty();
+    }
+
+    @Override
+    public Optional<String> progressQuery(String id) {
+        return Optional.empty();
+    }
+
     @Override
     public Optional<String> cancelSessionSql(String id) {
         return Optional.of("CANCEL QUERIES IF EXISTS SELECT query_id FROM [SHOW CLUSTER QUERIES] WHERE session_id = '"

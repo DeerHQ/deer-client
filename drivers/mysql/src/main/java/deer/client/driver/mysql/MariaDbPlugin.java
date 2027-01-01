@@ -168,6 +168,22 @@ public final class MariaDbPlugin extends MySqlFamilyPlugin {
 
     /** MariaDB non ha {@code performance_schema.data_locks}: i lock di InnoDB da {@code information_schema}. */
     @Override
+    public java.util.Optional<String> waitsQuery() {
+        return java.util.Optional.of("SELECT CAST(r.trx_mysql_thread_id AS CHAR), "
+                + "CAST(b.trx_mysql_thread_id AS CHAR), p.USER, '', COALESCE(b.trx_query, p.INFO), "
+                + "TIMESTAMPDIFF(SECOND, b.trx_started, NOW()) FROM information_schema.INNODB_LOCK_WAITS w "
+                + "JOIN information_schema.INNODB_TRX r ON r.trx_id = w.requesting_trx_id "
+                + "JOIN information_schema.INNODB_TRX b ON b.trx_id = w.blocking_trx_id "
+                + "LEFT JOIN information_schema.PROCESSLIST p ON p.ID = b.trx_mysql_thread_id");
+    }
+
+    @Override
+    public java.util.Optional<String> progressQuery(String id) {
+        return java.util.Optional.of("SELECT ROUND(PROGRESS) FROM information_schema.PROCESSLIST WHERE ID = "
+                + deer.client.db.DatabasePlugin.numericSessionId(id) + " AND PROGRESS > 0");
+    }
+
+    @Override
     public java.util.Optional<String> locksQuery() {
         return java.util.Optional.of("SELECT l.lock_trx_id AS transazione, t.trx_mysql_thread_id AS sessione, "
                 + "l.lock_table AS tabella, l.lock_index AS indice, l.lock_type AS tipo, l.lock_mode AS modalita, "

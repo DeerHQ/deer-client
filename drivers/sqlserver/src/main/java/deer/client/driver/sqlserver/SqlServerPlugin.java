@@ -460,6 +460,31 @@ public final class SqlServerPlugin implements DatabasePlugin {
 
     /** SQL Server non interrompe l'istruzione di un'altra sessione senza chiuderla: nessuna istruzione. */
     @Override
+    public Optional<String> sessionIdQuery() {
+        return Optional.of("SELECT CAST(@@SPID AS varchar(10))");
+    }
+
+    @Override
+    public Optional<String> waitsQuery() {
+        return Optional.of("SELECT CAST(r.session_id AS varchar(10)), CAST(r.blocking_session_id AS varchar(10)), "
+                + "s.login_name, s.program_name, t.text, DATEDIFF(SECOND, a.transaction_begin_time, GETDATE()) "
+                + "FROM sys.dm_exec_requests r "
+                + "LEFT JOIN sys.dm_exec_sessions s ON s.session_id = r.blocking_session_id "
+                + "LEFT JOIN sys.dm_exec_connections c ON c.session_id = r.blocking_session_id "
+                + "AND c.parent_connection_id IS NULL "
+                + "OUTER APPLY sys.dm_exec_sql_text(c.most_recent_sql_handle) t "
+                + "LEFT JOIN sys.dm_tran_session_transactions st ON st.session_id = r.blocking_session_id "
+                + "LEFT JOIN sys.dm_tran_active_transactions a ON a.transaction_id = st.transaction_id "
+                + "WHERE r.blocking_session_id > 0");
+    }
+
+    @Override
+    public Optional<String> progressQuery(String id) {
+        return Optional.of("SELECT CAST(percent_complete AS int) FROM sys.dm_exec_requests WHERE session_id = "
+                + DatabasePlugin.numericSessionId(id) + " AND percent_complete > 0");
+    }
+
+    @Override
     public Optional<String> cancelSessionSql(String id) {
         DatabasePlugin.numericSessionId(id);
         return Optional.empty();

@@ -1086,6 +1086,31 @@ public class PostgresPlugin implements DatabasePlugin {
 
     /** {@code pg_cancel_backend}: interrompe l'istruzione e lascia aperta la sessione. */
     @Override
+    public Optional<String> sessionIdQuery() {
+        return Optional.of("SELECT pg_backend_pid()::text");
+    }
+
+    @Override
+    public Optional<String> waitsQuery() {
+        return Optional.of("SELECT w.pid::text, b.pid::text, a.usename, a.application_name, a.query, "
+                + "EXTRACT(EPOCH FROM (now() - a.xact_start))::bigint FROM pg_stat_activity w "
+                + "CROSS JOIN LATERAL unnest(pg_blocking_pids(w.pid)) AS b(pid) "
+                + "LEFT JOIN pg_stat_activity a ON a.pid = b.pid WHERE w.wait_event_type = 'Lock'");
+    }
+
+    @Override
+    public Optional<String> progressQuery(String id) {
+        String pid = DatabasePlugin.numericSessionId(id);
+        return Optional.of("SELECT 100 * done / total FROM ("
+                + "SELECT pid, heap_blks_scanned AS done, heap_blks_total AS total FROM pg_stat_progress_vacuum "
+                + "UNION ALL SELECT pid, blocks_done, blocks_total FROM pg_stat_progress_create_index "
+                + "UNION ALL SELECT pid, bytes_processed, bytes_total FROM pg_stat_progress_copy "
+                + "UNION ALL SELECT pid, sample_blks_scanned, sample_blks_total FROM pg_stat_progress_analyze "
+                + "UNION ALL SELECT pid, heap_blks_scanned, heap_blks_total FROM pg_stat_progress_cluster) p "
+                + "WHERE total > 0 AND pid = " + pid);
+    }
+
+    @Override
     public Optional<String> cancelSessionSql(String id) {
         return Optional.of("SELECT pg_cancel_backend(" + DatabasePlugin.numericSessionId(id) + ")");
     }

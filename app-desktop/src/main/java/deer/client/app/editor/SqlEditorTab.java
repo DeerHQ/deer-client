@@ -236,6 +236,7 @@ public final class SqlEditorTab extends Tab implements UnsavedTabs.Item, deer.cl
     private final Button aiButton = new Button();
     private final Button runScript = new Button();
     private final Button cancel = new Button();
+    private BlockingBar blocking;
     /**
      * Dopo quanto tempo dall'«Annulla», se l'istruzione gira ancora, l'editor
      * offre di chiudere la connessione. Gli annullamenti misurati sui
@@ -374,7 +375,12 @@ public final class SqlEditorTab extends Tab implements UnsavedTabs.Item, deer.cl
         BorderPane editorPane = new BorderPane(new VirtualizedScrollPane<>(code));
         ai = new deer.client.app.ai.EditorAi(app, this);
         VBox bars = new VBox();
-        LateNodes.add(bars.getChildren(), buildExternalBanner(), simulation.banner(), findBar, ai.askBar(), ai.bar());
+        blocking = new BlockingBar(this::openSession,
+                () -> deer.client.app.sqleditor.ExecutionPreferences.load(app.platform().directories().config())
+                        .blockingThreshold(),
+                new BlockingBar.Actions(this::cancel, this::transaction));
+        LateNodes.add(bars.getChildren(), buildExternalBanner(), simulation.banner(), blocking, findBar, ai.askBar(),
+                ai.bar());
         editorPane.setTop(bars);
         writing.install(editorPane, bottom);
         installTableDrop(editorPane.getCenter());
@@ -1152,6 +1158,9 @@ public final class SqlEditorTab extends Tab implements UnsavedTabs.Item, deer.cl
         forceCloseOffer.setOnFinished(e -> offerForceClose());
         running.addListener((o, was, now) -> {
             GridWarmup.running(this, now);
+            if (blocking != null) {
+                blocking.state(now, openSession().map(DatabaseSession::transactionPending).orElse(false));
+            }
             if (!now) {
                 withdrawForceClose();
             }
@@ -1773,6 +1782,9 @@ public final class SqlEditorTab extends Tab implements UnsavedTabs.Item, deer.cl
                 : !manual);
         boolean pending = session.map(DatabaseSession::transactionPending).orElse(false);
         txState.setText(pending ? I18n.t("tx.open") : "");
+        if (blocking != null) {
+            blocking.state(running.get(), pending);
+        }
     }
 
     // ------------------------------------------------------- autocompletamento

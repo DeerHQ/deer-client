@@ -54,7 +54,26 @@ final class TransazioneApertaSmoke {
         }, finished);
     }
 
+    /** La striscia delle attese con dati finti: compare con la sessione giusta e sparisce. */
+    private void strip() throws Exception {
+        var graph = new deer.client.engine.WaitGraph(List.of(
+                new deer.client.db.LockWait("2", "1", "anna", "prova", "UPDATE t SET n = 1", 720),
+                new deer.client.db.LockWait("3", "2", "", "", "", -1)));
+        boolean[] shown = fx(() -> {
+            var bar = new deer.client.app.editor.BlockingBar(java.util.Optional::empty, () -> 5,
+                    new deer.client.app.editor.BlockingBar.Actions(() -> { }, commit -> { }));
+            bar.show(new deer.client.engine.BlockingSnapshot("", "2", graph, java.util.OptionalInt.empty()), true,
+                    true);
+            boolean waiting = bar.isVisible();
+            bar.state(false, false);
+            return new boolean[] {waiting, bar.isVisible()};
+        });
+        prova.check(shown[0], "attese: la striscia non compare");
+        prova.check(!shown[1], "attese: la striscia resta dopo la fine della transazione");
+    }
+
     private void steps(ConnectionProfile profile) throws Exception {
+        strip();
         DatabaseSession s = fx(() -> app.sessions().connect(profile)).get(60, TimeUnit.SECONDS);
         execute(s, "DROP TABLE IF EXISTS " + TABLE);
         execute(s, "CREATE TABLE " + TABLE + " (id integer PRIMARY KEY, nota text NOT NULL)");

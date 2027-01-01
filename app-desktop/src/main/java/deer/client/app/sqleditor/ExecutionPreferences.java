@@ -22,10 +22,21 @@ import org.slf4j.LoggerFactory;
  * @param desktopNotifications notifica anche sul desktop, se la finestra non ha il fuoco e il sistema lo permette
  */
 public record ExecutionPreferences(long affectedRowsWarning, long tableRowsWarning, int selectLimit,
-        int longQuerySeconds, Boolean desktopNotifications) {
+        int longQuerySeconds, Boolean desktopNotifications, Integer blockingSeconds) {
     private static final Logger LOG = LoggerFactory.getLogger(ExecutionPreferences.class);
     private static final String FILE = "execution.json";
     private static volatile ExecutionPreferences current;
+
+    /** Senza la soglia delle attese, quella predefinita. */
+    public ExecutionPreferences(long affectedRowsWarning, long tableRowsWarning, int selectLimit,
+            int longQuerySeconds, Boolean desktopNotifications) {
+        this(affectedRowsWarning, tableRowsWarning, selectLimit, longQuerySeconds, desktopNotifications, null);
+    }
+
+    /** Dopo quanti secondi si controlla che cosa aspetta un'istruzione; 0 spegne il controllo. */
+    public int blockingThreshold() {
+        return blockingSeconds == null ? 5 : Math.max(0, Math.min(blockingSeconds, 3600));
+    }
 
     /** I valori predefiniti. */
     public static ExecutionPreferences defaults() {
@@ -40,7 +51,8 @@ public record ExecutionPreferences(long affectedRowsWarning, long tableRowsWarni
     public ExecutionPreferences normalized() {
         return new ExecutionPreferences(Math.max(0, affectedRowsWarning), Math.max(0, tableRowsWarning),
                 selectLimit < 1 ? 1000 : Math.min(selectLimit, 10_000_000), Math.max(0, Math.min(longQuerySeconds,
-                        86_400)), desktopNotifications == null || desktopNotifications);
+                        86_400)), desktopNotifications == null || desktopNotifications,
+                blockingSeconds == null ? null : blockingThreshold());
     }
 
     /**

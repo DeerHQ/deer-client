@@ -1770,6 +1770,19 @@ O que convém saber: se a conexão cai com uma transação aberta e o client a
 reabre, as alterações não confirmadas são perdidas. O client avisa e não
 executa a instrução.
 
+<a id="quando-una-query-è-ferma"></a>
+
+### Quando uma consulta está parada
+
+Se uma instrução passa do limite (preferências, página «Execução», 5 segundos;
+0 desativa), a aba diz qual sessão ela aguarda, há quanto tempo a transação
+dela está aberta e, se as permissões deixarem, o programa e a última
+instrução. Dali: «Cancelar a minha», «Encerrar aquela» (com confirmação) e
+«Mostrar a cadeia». Com uma transação aberta que segura outras sessões aparece
+«Você está bloqueando … sessões», com Commit e Rollback. O progresso só é
+mostrado se o servidor o informar. A verificação usa uma conexão separada
+(PostgreSQL, MySQL, MariaDB, SQL Server, Oracle, H2).
+
 <a id="7-strumenti"></a>
 
 ## 7. Ferramentas

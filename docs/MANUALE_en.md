@@ -1736,6 +1736,20 @@ Good to know: if the connection drops with an open transaction and the
 client reopens it, the uncommitted changes are lost. The client says so and
 does not run the statement.
 
+<a id="quando-una-query-è-ferma"></a>
+
+### When a query is stuck
+
+When a statement runs longer than the threshold (preferences, "Execution" page,
+5 seconds; 0 turns the check off), the tab says which session it is waiting
+for, how long that transaction has been open and, permissions allowing, its
+program and last statement. From there: "Cancel mine", "Terminate that one"
+(after confirmation) and "Show the chain". With an open transaction that holds
+others back, "You are blocking … sessions" appears, with Commit and Rollback.
+A progress percentage is shown only if the server reports it. The check uses a
+separate connection. Waits are read on PostgreSQL, MySQL, MariaDB, SQL Server,
+Oracle and H2.
+
 <a id="7-strumenti"></a>
 
 ## 7. Tools

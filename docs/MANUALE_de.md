@@ -1904,6 +1904,19 @@ Gut zu wissen: Bricht die Verbindung bei offener Transaktion ab und öffnet
 der Client sie neu, sind die nicht festgeschriebenen Änderungen verloren.
 Der Client weist darauf hin und führt die Anweisung nicht aus.
 
+<a id="quando-una-query-è-ferma"></a>
+
+### Wenn eine Abfrage hängt
+
+Läuft eine Anweisung länger als die Schwelle (Einstellungen, Seite
+„Ausführung“, 5 Sekunden; 0 schaltet ab), nennt der Tab die Sitzung, auf die
+gewartet wird, wie lange deren Transaktion offen ist und, soweit die Rechte es
+erlauben, Programm und letzte Anweisung. Dort gibt es „Meine abbrechen“, „Jene
+beenden“ (nach Bestätigung) und „Kette anzeigen“. Hält eine offene Transaktion
+andere auf, erscheint „Sie blockieren … Sitzungen“ mit Commit und Rollback.
+Fortschritt wird nur angezeigt, wenn der Server ihn meldet. Die Prüfung nutzt
+eine eigene Verbindung (PostgreSQL, MySQL, MariaDB, SQL Server, Oracle, H2).
+
 <a id="7-strumenti"></a>
 
 ## 7. Werkzeuge

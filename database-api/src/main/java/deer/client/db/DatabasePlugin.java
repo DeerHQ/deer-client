@@ -1457,6 +1457,36 @@ public interface DatabasePlugin extends ConnectionTraits {
     }
 
     /**
+     * La query che dice l'identificatore della sessione su cui gira, nella forma di {@link #sessionsQuery()}.
+     *
+     * @return la query, vuota se il motore non sa dire le attese
+     */
+    default Optional<String> sessionIdQuery() {
+        return Optional.empty();
+    }
+
+    /**
+     * Le attese in corso nel server, una riga per coppia: chi aspetta, chi blocca, utente, programma e
+     * ultima istruzione di chi blocca, secondi dall'inizio della sua transazione (NULL se non si sa).
+     *
+     * @return la query, vuota se il motore non le dice
+     */
+    default Optional<String> waitsQuery() {
+        return Optional.empty();
+    }
+
+    /**
+     * L'avanzamento dichiarato dal server per l'istruzione in corso di una sessione: una riga con la
+     * percentuale, nessuna riga se il server non la conosce.
+     *
+     * @param id identificatore della sessione, da {@link #sessionIdQuery()}
+     * @return la query, vuota se il motore non dà percentuali
+     */
+    default Optional<String> progressQuery(String id) {
+        return Optional.empty();
+    }
+
+    /**
      * Controlla che l'identificatore di una sessione sia un numero intero
      * non negativo, perché finisce dentro un'istruzione SQL.
      *

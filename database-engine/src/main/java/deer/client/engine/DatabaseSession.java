@@ -119,6 +119,8 @@ public final class DatabaseSession implements AutoCloseable {
     private final DatabasePlugin plugin;
     /** Cambia solo sul thread della sessione, quando la connessione si riapre. */
     private volatile Connection connection;
+    /** L'identificatore sul server della connessione dell'editor; vuoto se non si sa. */
+    private volatile String serverSessionId;
     private final ConnectionFactory.Opener mainOpener;
     private final ConnectionFactory.Opener metadataOpener;
     /** Apre la connessione del {@link MetadataService}: quella dei metadati, con le proprietà del catalogo. */
@@ -377,6 +379,7 @@ public final class DatabaseSession implements AutoCloseable {
         this.plugin = plugin;
         this.connection = connection;
         this.homeCatalog = catalogOf(connection);
+        this.serverSessionId = readSessionId(plugin, connection);
         this.mainOpener = mainOpener;
         this.metadataOpener = metadataOpener;
         this.side = new SideConnection(metadataOpener,
@@ -397,6 +400,87 @@ public final class DatabaseSession implements AutoCloseable {
         if (every > 0) {
             startKeepAlive(every);
         }
+    }
+
+    /** Si legge appena aperta la connessione: dopo, il controllo non la tocca più. Vuoto se non si può. */
+    private static String readSessionId(DatabasePlugin plugin, Connection connection) {
+        Optional<String> query = plugin.sessionIdQuery();
+        if (query.isEmpty()) {
+            return "";
+        }
+        try (Statement st = connection.createStatement(); java.sql.ResultSet rs = st.executeQuery(query.get())) {
+            String id = rs.next() ? rs.getString(1) : null;
+            if (!connection.getAutoCommit()) {
+                connection.rollback();
+            }
+            return id == null ? "" : id;
+        } catch (SQLException | RuntimeException e) {
+            LOG.debug("Identificatore della sessione non letto: {}", e.getMessage());
+            return "";
+        }
+    }
+
+    /** Vero se il motore sa dire chi aspetta chi. */
+    public boolean reportsWaits() {
+        return plugin.waitsQuery().isPresent();
+    }
+
+    /**
+     * Legge le attese, e se richiesto l'avanzamento, sulla connessione laterale: mai su quella dell'editor.
+     * Un rifiuto del server non è un errore della chiamata, ma il motivo nel risultato.
+     */
+    public CompletableFuture<BlockingSnapshot> blocking(boolean progress) {
+        String self = serverSessionId;
+        CompletableFuture<BlockingSnapshot> result = new CompletableFuture<>();
+        Thread.ofVirtual().name("attese").start(() -> {
+            try (SideConnection.Lease lease = side.lease()) {
+                Connection c = lease.connection();
+                java.util.List<deer.client.db.LockWait> waits = new java.util.ArrayList<>();
+                try (Statement st = c.createStatement()) {
+                    st.setQueryTimeout(5);
+                    try (java.sql.ResultSet rs = st.executeQuery(plugin.waitsQuery().orElseThrow())) {
+                        while (rs.next()) {
+                            long seconds = rs.getLong(6);
+                            long open = rs.wasNull() ? -1 : seconds;
+                            waits.add(new deer.client.db.LockWait(rs.getString(1), rs.getString(2), rs.getString(3),
+                                    rs.getString(4), rs.getString(5), open));
+                        }
+                    }
+                } catch (SQLException e) {
+                    lease.failed(e);
+                    result.complete(new BlockingSnapshot(String.valueOf(e.getMessage()), self,
+                            new WaitGraph(java.util.List.of()), java.util.OptionalInt.empty()));
+                    return;
+                }
+                result.complete(new BlockingSnapshot(self.isEmpty() ? "session id" : "", self, new WaitGraph(waits),
+                        progress && !self.isEmpty() ? readProgress(c, self) : java.util.OptionalInt.empty()));
+            } catch (DatabaseException | RuntimeException e) {
+                result.completeExceptionally(e);
+            }
+        });
+        return result;
+    }
+
+    private java.util.OptionalInt readProgress(Connection c, String self) {
+        Optional<String> query = plugin.progressQuery(self);
+        if (query.isEmpty()) {
+            return java.util.OptionalInt.empty();
+        }
+        try (Statement st = c.createStatement()) {
+            st.setQueryTimeout(5);
+            try (java.sql.ResultSet rs = st.executeQuery(query.get())) {
+                if (rs.next()) {
+                    int percent = rs.getInt(1);
+                    if (!rs.wasNull() && percent >= 0 && percent <= 100) {
+                        return java.util.OptionalInt.of(percent);
+                    }
+                }
+            }
+        } catch (SQLException e) {
+            // Senza permessi o su un server vecchio non si mostra alcuna stima.
+            LOG.debug("Avanzamento non letto: {}", e.getMessage());
+        }
+        return java.util.OptionalInt.empty();
     }
 
     private static String catalogOf(Connection connection) {
@@ -1521,6 +1605,7 @@ public final class DatabaseSession implements AutoCloseable {
             restoreDefaultIsolation(fresh);
         }
         connection = fresh;
+        serverSessionId = readSessionId(plugin, fresh);
         explicitTransaction = false;
         autoCommitState = auto;
         changesUndone |= transactionPending;
