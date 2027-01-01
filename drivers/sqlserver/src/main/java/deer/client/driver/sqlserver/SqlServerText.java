@@ -20,7 +20,15 @@ enum SqlServerText implements Explanation.Code {
     SLOW_HOWTO("Le statistiche vengono dalla cache dei piani (sys.dm_exec_query_stats) e si perdono al "
             + "riavvio. Per una storia che resta, accendi il Query Store: ALTER DATABASE CURRENT SET "
             + "QUERY_STORE = ON."),
-    SLOW_PERMISSION("Serve il permesso VIEW SERVER STATE.");
+    SLOW_PERMISSION("Serve il permesso VIEW SERVER STATE."),
+    NO_FULL_TEXT("Il componente per la ricerca nel testo non è installato su questo server."),
+    NO_TEXT_KEY("La tabella non ha una chiave adatta: serve un indice univoco su una sola colonna NOT NULL, "
+            + "senza filtro."),
+    NO_TEXT_COLUMN("La tabella non ha colonne di testo, XML o documenti binari."),
+    NEEDS_NEW_VERSION("Serve una versione del server più recente."),
+    NO_SUCH_COLUMN("La tabella non ha colonne di questo tipo."),
+    NEEDS_CLUSTERED_KEY("Serve una chiave primaria clustered."),
+    NEEDS_PRIMARY_XML("Serve prima un indice XML primario.");
 
     private final String italian;
 

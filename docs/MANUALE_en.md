@@ -652,6 +652,16 @@ Limits:
 - where a database cannot make a change, the script carries a comment that
   says so.
 
+<a id="ricerca-nel-testo-e-indici-speciali"></a>
+
+### Full-text search and special indexes
+
+With SQL Server, the menu of a database, schema or table has “Full-text search…”: indexes with columns, language, key and change tracking, rows indexed, pending and failed, and the last update. From here you create, edit and drop indexes and catalogs and start a population; every statement is shown first, and a full population can be heavy on the server. If the component is missing or the table has no suitable key, the window says why.
+
+“Try a search” looks for words or a phrase and tells whether a word is ignored, the index is behind or the text is really missing.
+
+The table menu also has “New XML, JSON or vector index…”. The navigator lists XML schema collections, and the DDL of a table includes them with its XML indexes. JSON and vector indexes need the most recent versions and have not been tested yet.
+
 <a id="il-diagramma-er"></a>
 
 ### The ER diagram

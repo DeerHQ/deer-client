@@ -90,6 +90,9 @@ final class FeatureSupport {
             case JOB -> "⏱";
             case DB_LINK -> "⇄";
             case QUEUE -> "☰";
+            case XML_SCHEMA -> "χ";
+            case TEXT_INDEX -> "≣";
+            case TEXT_CATALOG -> "▥";
         };
     }
 }

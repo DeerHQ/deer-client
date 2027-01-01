@@ -15,7 +15,10 @@ public enum MetaKind {
     /** Un collegamento a un altro database. */
     DB_LINK,
     /** Una coda di messaggi del server. */
-    QUEUE;
+    QUEUE,
+    XML_SCHEMA,
+    TEXT_INDEX,
+    TEXT_CATALOG;
 
     /** Vero per gli oggetti che contengono righe e si possono aprire nell'editor dati. */
     public boolean hasRows() {

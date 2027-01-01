@@ -1416,6 +1416,9 @@ public final class ObjectEditorTab extends Tab implements TabOfObject {
             case JOB -> I18n.t("kind.job");
             case DB_LINK -> I18n.t("kind.dbLink");
             case QUEUE -> I18n.t("kind.queue");
+            case XML_SCHEMA -> I18n.t("kind.xmlSchema");
+            case TEXT_INDEX -> I18n.t("kind.textIndex");
+            case TEXT_CATALOG -> I18n.t("kind.textCatalog");
         };
     }
 }

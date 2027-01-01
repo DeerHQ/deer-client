@@ -73,6 +73,8 @@ final class SqlServerTables {
         TableInfo info = plugin.tableInfo(connection, table);
         List<String> left = new ArrayList<>();
         Map<String, Written> written = columns(plugin, connection, database + "sys", object, left);
+        SqlServerSpecialIndexes.Extra extra = SqlServerSpecialIndexes.read(plugin, connection, table,
+                database + "sys", object);
         List<ColumnDef> columns = info.columns().stream().map(c -> {
             Written w = written.get(c.name());
             return w == null ? c : new ColumnDef(c.name(), w.typeFor(c), c.jdbcType(), 0, 0, c.nullable(),
@@ -83,9 +85,11 @@ final class SqlServerTables {
         Map<String, String> keys = keys(plugin, connection, database + "sys", object);
         String create = plugin.createTableSql(new TableInfo(info.table(), columns,
                 keys.isEmpty() ? info.primaryKey() : List.of(), info.foreignKeys(),
-                info.indexes().stream().filter(i -> !keys.containsKey(i.name())).toList(), info.comment()),
+                info.indexes().stream().filter(i -> !keys.containsKey(i.name()) && !extra.names().contains(i.name()))
+                        .toList(), info.comment()),
                 List.copyOf(keys.values()));
-        return left.isEmpty() ? create : DdlWriter.notRebuilt(table, left) + create;
+        String script = extra.before() + (left.isEmpty() ? create : DdlWriter.notRebuilt(table, left) + create);
+        return extra.after().isEmpty() ? script : script.stripTrailing() + "\n" + extra.after();
     }
 
     /**
@@ -146,6 +150,7 @@ final class SqlServerTables {
                 + "CAST(i.seed_value AS varchar(40)) AS seed, CAST(i.increment_value AS varchar(40)) AS step, "
                 + "p.definition AS formula, p.is_persisted AS persisted, "
                 + "CASE WHEN d.is_system_named = 0 THEN d.name END AS default_name, "
+                + "x.name AS xsc_name, xs.name AS xsc_schema, "
                 + "CASE WHEN c.collation_name <> CAST(DATABASEPROPERTYEX(COALESCE(PARSENAME(?, 3), DB_NAME()), "
                 + "'Collation') AS nvarchar(128)) THEN c.collation_name END AS own_collation "
                 + "FROM " + sys + ".columns c JOIN " + sys + ".types t ON t.user_type_id = c.user_type_id "
@@ -154,6 +159,9 @@ final class SqlServerTables {
                 + "LEFT JOIN " + sys + ".computed_columns p ON p.object_id = c.object_id AND p.column_id = c.column_id "
                 + "LEFT JOIN " + sys + ".default_constraints d ON d.parent_object_id = c.object_id "
                 + "AND d.parent_column_id = c.column_id "
+                + "LEFT JOIN " + sys + ".xml_schema_collections x ON x.xml_collection_id = c.xml_collection_id "
+                + "AND c.xml_collection_id > 0 "
+                + "LEFT JOIN " + sys + ".schemas xs ON xs.schema_id = x.schema_id "
                 + "WHERE c.object_id = OBJECT_ID(?) ORDER BY c.column_id";
         Map<String, Written> out = new HashMap<>();
         try (PreparedStatement ps = connection.prepareStatement(sql)) {
@@ -191,6 +199,11 @@ final class SqlServerTables {
                 case "nvarchar", "nchar" -> type + (length < 0 ? "(max)" : "(" + length / 2 + ")");
                 case "decimal", "numeric" -> type + "(" + rs.getInt("precision") + "," + rs.getInt("scale") + ")";
                 case "time", "datetime2", "datetimeoffset" -> type + "(" + rs.getInt("scale") + ")";
+                case "vector" -> type + "(" + rs.getInt("vector_dimensions") + ")";
+                case "xml" -> rs.getString("xsc_name") == null ? type
+                        : type + "(" + (rs.getBoolean("is_xml_document") ? "DOCUMENT " : "CONTENT ")
+                                + plugin.quoteIdentifier(rs.getString("xsc_schema")) + "."
+                                + plugin.quoteIdentifier(rs.getString("xsc_name")) + ")";
                 default -> type;
             };
             String collation = rs.getString("own_collation");
@@ -218,9 +231,6 @@ final class SqlServerTables {
         }
         if (flag(rs, "is_filestream")) {
             out.add(column + " FILESTREAM");
-        }
-        if (flag(rs, "xml_collection_id")) {
-            out.add(column + " XML SCHEMA COLLECTION");
         }
         return out;
     }

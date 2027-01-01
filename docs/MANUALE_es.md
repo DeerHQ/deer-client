@@ -688,6 +688,16 @@ Límites:
 - donde una base de datos no sabe hacer un cambio, el script lleva un
   comentario que lo indica.
 
+<a id="ricerca-nel-testo-e-indici-speciali"></a>
+
+### Búsqueda de texto e índices especiales
+
+Con SQL Server, el menú de una base de datos, un esquema o una tabla tiene «Búsqueda de texto…»: índices con columnas, idioma, clave y seguimiento de cambios, filas indexadas, pendientes y con error, y la última actualización. Desde aquí se crean, editan y eliminan índices y catálogos y se inicia el relleno; cada instrucción se muestra antes, y un relleno completo puede cargar el servidor. Si falta el componente o una clave adecuada, la ventana explica el motivo.
+
+«Probar una búsqueda» busca palabras o una frase y dice si una palabra se ignora, si el índice va con retraso o si el texto realmente no está.
+
+El menú de una tabla tiene también «Nuevo índice XML, JSON o vectorial…». El navegador lista las colecciones de esquemas XML, y el DDL de una tabla las incluye junto con los índices XML. Los índices JSON y vectoriales requieren las versiones más recientes y aún no se han probado.
+
 <a id="il-diagramma-er"></a>
 
 ### El diagrama ER

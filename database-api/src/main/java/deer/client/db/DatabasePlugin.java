@@ -159,6 +159,16 @@ public interface DatabasePlugin extends ConnectionTraits {
         return false;
     }
 
+    /** La ricerca nel testo, se il motore la amministra. */
+    default java.util.Optional<deer.client.db.search.TextSearch> textSearch() {
+        return java.util.Optional.empty();
+    }
+
+    /** Gli indici XML, JSON e vettoriali, se il motore li ha. */
+    default java.util.Optional<deer.client.db.search.SpecialIndexes> specialIndexes() {
+        return java.util.Optional.empty();
+    }
+
     /** Cartelle aggiuntive per schema: sequenze, trigger, sinonimi, package. */
     default List<ObjectFolder> extraFolders() {
         return List.of();

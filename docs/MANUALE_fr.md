@@ -714,6 +714,16 @@ Limites :
 - lorsqu'une base de données ne sait pas faire une modification, le script
   contient un commentaire qui l'indique.
 
+<a id="ricerca-nel-testo-e-indici-speciali"></a>
+
+### Recherche en texte intégral et index spéciaux
+
+Avec SQL Server, le menu d'une base, d'un schéma ou d'une table propose « Recherche en texte intégral… » : index avec colonnes, langue, clé et suivi des modifications, lignes indexées, en attente et en erreur, et dernière mise à jour. On y crée, modifie et supprime index et catalogues et on démarre l'alimentation ; chaque instruction est affichée avant, et une alimentation complète peut charger le serveur. Si le composant ou une clé adaptée manque, la fenêtre dit pourquoi.
+
+« Essayer une recherche » cherche des mots ou une phrase et indique si un mot est ignoré, si l'index est en retard ou si le texte manque vraiment.
+
+Le menu d'une table propose aussi « Nouvel index XML, JSON ou vectoriel… ». Le navigateur liste les collections de schémas XML, et le DDL d'une table les inclut avec ses index XML. Les index JSON et vectoriels demandent les versions les plus récentes et n'ont pas encore été testés.
+
 <a id="il-diagramma-er"></a>
 
 ### Le diagramme ER

@@ -720,6 +720,16 @@ Einschränkungen:
 - wo eine Datenbank eine Änderung nicht beherrscht, enthält das Skript einen
   Kommentar, der darauf hinweist.
 
+<a id="ricerca-nel-testo-e-indici-speciali"></a>
+
+### Volltextsuche und Spezialindizes
+
+Bei SQL Server bietet das Menü einer Datenbank, eines Schemas oder einer Tabelle „Volltextsuche…“: Indizes mit Spalten, Sprache, Schlüssel und Änderungsnachverfolgung, indizierte, ausstehende und fehlerhafte Zeilen sowie die letzte Aktualisierung. Hier werden Indizes und Kataloge angelegt, geändert und gelöscht und die Auffüllung gestartet; jede Anweisung wird vorher angezeigt, und eine vollständige Auffüllung kann den Server belasten. Fehlt die Komponente oder ein geeigneter Schlüssel, nennt das Fenster den Grund.
+
+„Suche testen“ sucht Wörter oder eine Wortfolge und sagt, ob ein Wort ignoriert wird, der Index nachhinkt oder der Text wirklich fehlt.
+
+Das Tabellenmenü hat außerdem „Neuer XML-, JSON- oder Vektorindex…“. Der Navigator listet XML-Schemasammlungen auf, und das DDL einer Tabelle enthält sie samt XML-Indizes. JSON- und Vektorindizes brauchen die neuesten Versionen und sind noch nicht getestet.
+
 <a id="il-diagramma-er"></a>
 
 ### Das ER-Diagramm

@@ -663,6 +663,16 @@ Limites:
 - onde um banco de dados não sabe fazer uma alteração, o script traz um
   comentário que diz isso.
 
+<a id="ricerca-nel-testo-e-indici-speciali"></a>
+
+### Pesquisa de texto e índices especiais
+
+Com SQL Server, o menu de um banco, esquema ou tabela tem «Pesquisa de texto…»: índices com colunas, idioma, chave e controle de alterações, linhas indexadas, pendentes e com erro, e a última atualização. Aqui se criam, editam e excluem índices e catálogos e se inicia o preenchimento; cada instrução é mostrada antes, e um preenchimento completo pode pesar no servidor. Se faltar o componente ou uma chave adequada, a janela diz o motivo.
+
+«Testar uma pesquisa» procura palavras ou uma frase e diz se uma palavra é ignorada, se o índice está atrasado ou se o texto realmente não existe.
+
+O menu de uma tabela tem também «Novo índice XML, JSON ou vetorial…». O navegador lista as coleções de esquemas XML, e o DDL de uma tabela as inclui com os índices XML. Os índices JSON e vetoriais exigem as versões mais recentes e ainda não foram testados.
+
 <a id="il-diagramma-er"></a>
 
 ### O diagrama ER

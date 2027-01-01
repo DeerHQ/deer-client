@@ -113,6 +113,8 @@ public final class Icons {
             case JOB -> Icon.HISTORY;
             case DB_LINK -> Icon.EXTERNAL;
             case QUEUE -> Icon.TASKS;
+            case XML_SCHEMA -> Icon.CODE;
+            case TEXT_INDEX, TEXT_CATALOG -> Icon.INDEX;
         };
     }
 }

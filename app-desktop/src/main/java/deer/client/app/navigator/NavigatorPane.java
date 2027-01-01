@@ -1359,7 +1359,8 @@ public final class NavigatorPane extends BorderPane {
     private static boolean hasDdl(MetaKind kind) {
         return switch (kind) {
             case PROCEDURE, FUNCTION, SEQUENCE, TRIGGER, PACKAGE, SYNONYM, INDEX, TYPE, JOB, DB_LINK, QUEUE,
-                    PARTITION, ROLE -> true;
+                    PARTITION, ROLE, XML_SCHEMA, TEXT_INDEX,
+                    TEXT_CATALOG -> true;
             default -> false;
         };
     }
