@@ -7,6 +7,11 @@ enum SqlServerText implements Explanation.Code {
     RESTORE_MANAGED("In questo servizio gestito i comandi di ripristino non si possono usare."),
     ROLE_NOTE("Un utente nuovo ha un login del server con lo stesso nome. Togliere l'utente lascia il "
             + "login: si toglie a parte con DROP LOGIN."),
+    LOGINS("Accessi del server"),
+    ORPHANS("Utenti senza accesso"),
+    ROLE_MEMBERS("Membri dei ruoli"),
+    OWNED_SCHEMAS("Schemi posseduti"),
+    METADATA_PERMISSION("Senza il permesso di vedere i metadati il server mostra solo una parte: l'elenco può essere incompleto."),
     CHECK_POLICY("Criteri delle password"),
     CHECK_POLICY_HELP("Applica i criteri delle password di Windows"),
     CHECK_EXPIRATION("Scadenza della password"),

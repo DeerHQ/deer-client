@@ -6,6 +6,11 @@ import deer.client.core.Explanation;
 enum OracleText implements Explanation.Code {
     ROLE_NOTE("Un utente nuovo riceve CREATE SESSION. I nomi si scrivono come sono: in maiuscolo, se non "
             + "vuoi doverli citare tra virgolette."),
+    PROFILES("Profili"),
+    QUOTAS("Quote dei tablespace"),
+    ROLE_MEMBERS("Membri dei ruoli"),
+    PROXY_USERS("Collegamenti per conto di altri"),
+    DBA_PERMISSION("Serve accesso alle viste di amministrazione (SELECT_CATALOG_ROLE): senza, l'elenco non si legge."),
     ACCOUNT_LOCKED_HELP("L'utente non può collegarsi"),
     GATHER("Raccoglie le statistiche dell'ottimizzatore. CASCADE le raccoglie anche per gli indici."),
     REBUILD("Ricostruisce l'indice. ONLINE (Enterprise Edition) non blocca le scritture."),

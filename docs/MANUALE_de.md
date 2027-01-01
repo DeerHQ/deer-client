@@ -2311,6 +2311,18 @@ Für Oracle und SQL Server zeigt **Administration → Serveraufträge…** (auch
 - Aufträge lassen sich aktivieren, deaktivieren, starten (in SQL Server auch ab einem Schritt), anhalten und löschen; anlegen und ändern geht über ein Formular mit Schritten und Zeitplänen. Jeder Befehl wird vorher gezeigt und läuft erst nach Bestätigung. Im Nur-Lesen-Modus kann man nur ansehen.
 - «Vollständiges Skript» legt den Auftrag neu an; «Überschneidungen» nennt die Aufträge, die sich bei den nächsten Starts überlappen. Operatoren, Warnungen, Mailprotokoll, Ketten und DBMS_JOB-Aufträge stehen unter **Serverlisten…**.
 
+<a id="utenti-ruoli-e-permessi"></a>
+
+### Benutzer, Rollen und Berechtigungen
+
+In „Verwaltung“ legen Sie auf der Registerkarte **Benutzer und Rollen** Benutzer und Rollen an, ändern und löschen sie. Beim Bearbeiten stehen integrierte Rollen in einer eigenen Gruppe; eine nicht angezeigte Rolle bleibt unangetastet.
+
+- **Berechtigungen…** zeigt die effektiven Rechte mit den Rollen, von denen sie kommen, und der Verweigerung, die sie aufhebt. Eigentümer- und Superuser-Rechte werden nicht mitgezählt.
+- Dort erteilen, verweigern (wo die Engine das kennt) und entziehen Sie Rechte, vergleichen zwei Benutzer und legen einen wie einen anderen an. Das Passwort wird nie kopiert.
+- Wo die Engine sie kennt, gibt es Serveranmeldungen, Benutzer ohne Anmeldung, Profile, Kontingente und Rollenmitglieder.
+
+Jeder Befehl wird vor der Ausführung angezeigt. Zeigt der Server nur einen Teil der Rechte, sagt das Fenster das.
+
 <a id="controlli-di-qualità-dei-dati"></a>
 
 ### Prüfungen der Datenqualität

@@ -158,6 +158,16 @@ public final class RoleEditor {
         throw new IllegalArgumentException(I18n.t("admin.role.badLimit"));
     }
 
+    /**
+     * Le appartenenze volute: le caselle spuntate più quelle attuali senza casella, perché un ruolo
+     * che la finestra non mostra non si tocca.
+     */
+    static List<String> memberships(List<String> current, List<String> shown, List<String> ticked) {
+        List<String> out = new ArrayList<>(ticked);
+        current.stream().filter(r -> !shown.contains(r)).forEach(out::add);
+        return out;
+    }
+
     /** I campi del modulo. Pacchetto, per le prove. */
     static final class Form {
         private final AdminDialect admin;
@@ -255,14 +265,20 @@ public final class RoleEditor {
                     Label engine = new Label(I18n.t("admin.role.builtIn"));
                     engine.getStyleClass().add("muted");
                     list.getChildren().add(engine);
-                    others.forEach(r -> list.getChildren().add(member(r)));
+                    others.forEach(r -> {
+                        CheckBox box = member(r);
+                        if (admin.powerful(r)) {
+                            box.setText("⚠ " + r);
+                        }
+                        list.getChildren().add(box);
+                    });
                 }
                 if (members.isEmpty()) {
                     list.getChildren().add(new Label(I18n.t("admin.role.noRoles")));
                 }
                 ScrollPane scroll = new ScrollPane(list);
                 scroll.setFitToWidth(true);
-                scroll.setPrefViewportHeight(Math.min(110, 24 * Math.max(1, members.size())));
+                scroll.setPrefViewportHeight(Math.min(110, 24 * Math.max(1, list.getChildren().size())));
                 node.getChildren().addAll(title(I18n.t("admin.role.memberOf")), scroll);
             }
             if (!features.note().message().isEmpty()) {
@@ -275,6 +291,7 @@ public final class RoleEditor {
 
         private CheckBox member(String role) {
             CheckBox box = new CheckBox(role);
+            box.setUserData(role);
             // Un nome come aa_ruolo si mostra com'è: il trattino basso non è una scorciatoia.
             box.setMnemonicParsing(false);
             box.setSelected(current != null && current.memberOf().contains(role));
@@ -313,7 +330,9 @@ public final class RoleEditor {
             int max = connectionLimit(limit.getText());
             Set<String> on = new LinkedHashSet<>();
             options.stream().filter(CheckBox::isSelected).forEach(b -> on.add((String) b.getUserData()));
-            List<String> memberOf = members.stream().filter(CheckBox::isSelected).map(CheckBox::getText).toList();
+            List<String> memberOf = memberships(current == null ? List.of() : current.memberOf(),
+                    members.stream().map(b -> (String) b.getUserData()).toList(),
+                    members.stream().filter(CheckBox::isSelected).map(b -> (String) b.getUserData()).toList());
             boolean login = current != null ? current.canLogin() : user.isSelected();
             if (name.getText() == null || name.getText().isBlank()) {
                 return List.of();

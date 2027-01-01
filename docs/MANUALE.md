@@ -1964,6 +1964,16 @@ Per Oracle e SQL Server, **Amministrazione → Job del server…** (anche dalla 
 - Si abilita, disabilita, avvia (in SQL Server anche da un passo), ferma ed elimina; si crea e si modifica con un modulo, con passi e pianificazioni. Ogni comando si vede prima e parte solo se confermato. In sola lettura si può solo consultare.
 - «Script completo» ricrea il job; «Sovrapposizioni» elenca i job che si accavallano nelle prossime partenze. Operatori, avvisi, registro della posta, catene e job di DBMS_JOB si consultano in **Elenchi del server…**.
 
+### Utenti, ruoli e permessi
+
+In «Amministrazione», scheda **Utenti e ruoli**, crei, modifichi e togli utenti e ruoli. Nella modifica i ruoli del motore sono in un gruppo a parte; un ruolo che la finestra non mostra non viene toccato.
+
+- **Permessi…** elenca i permessi effettivi, con i ruoli da cui arrivano e il divieto che li annulla. I diritti di proprietario e di superutente non sono contati.
+- Da lì concedi, vieti (dove il motore ha i divieti) e revochi, confronti due utenti e ne crei uno come un altro. La password non si copia mai.
+- Dove il motore li ha, ci sono gli accessi del server, gli utenti senza accesso, i profili, le quote e i membri dei ruoli.
+
+Ogni comando si vede prima di eseguirlo. Se il server mostra solo una parte dei permessi, la finestra lo dice.
+
 ### Controlli di qualità dei dati
 
 Le regole dicono che cosa deve essere vero nei dati; il client le controlla

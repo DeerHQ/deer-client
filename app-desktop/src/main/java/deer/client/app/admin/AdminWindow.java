@@ -185,6 +185,9 @@ public final class AdminWindow {
         Button grants = new Button(I18n.t("admin.roles.grants"));
         grants.setOnAction(e -> PrivilegeMatrix.show(app, profile, selectedRole().map(RoleInfo::displayName)
                 .orElse(null), null, openInEditor));
+        Button permissions = new Button(I18n.t("admin.roles.permissions"));
+        permissions.setOnAction(e -> selectedRole()
+                .ifPresent(r -> PermissionsWindow.show(app, profile, r.name(), openInEditor)));
         Button drop = new Button(I18n.t("admin.roles.drop"));
         drop.setOnAction(e -> selectedRole().ifPresent(r -> RoleEditor.drop(app, profile, r.displayName(),
                 openInEditor, this::rolesChanged)));
@@ -199,7 +202,11 @@ public final class AdminWindow {
             });
             return row;
         });
-        VBox box = new VBox(8, new HBox(8, add, edit, grants, drop, refresh), roles);
+        HBox bar = new HBox(8, add, edit, grants, drop, refresh);
+        if (!admin.permissionLevels().isEmpty()) {
+            bar.getChildren().add(3, permissions);
+        }
+        VBox box = new VBox(8, bar, roles);
         VBox.setVgrow(roles, Priority.ALWAYS);
         box.setPadding(new Insets(10));
         return box;
@@ -248,7 +255,7 @@ public final class AdminWindow {
             table.setPlaceholder(new Label(I18n.t("admin.view.empty")));
             Button refresh = new Button(I18n.t("tools.refresh"));
             refresh.setOnAction(e -> load());
-            HBox bar = new HBox(8, refresh);
+            javafx.scene.layout.FlowPane bar = new javafx.scene.layout.FlowPane(8, 6, refresh);
             switch (view.id()) {
                 case ServerView.EXTENSIONS -> {
                     Button install = new Button(I18n.t("admin.ext.install"));
@@ -271,6 +278,8 @@ public final class AdminWindow {
                     remove.setOnAction(e -> selectedName().ifPresent(this::dropReplication));
                     bar.getChildren().addAll(add, remove);
                 }
+                case ServerView.LOGINS -> bar.getChildren().addAll(LoginActions.buttons(app, profile, admin,
+                        this::selectedName, openInEditor, this::loadAndNotify));
                 default -> {
                     // Solo in lettura.
                 }

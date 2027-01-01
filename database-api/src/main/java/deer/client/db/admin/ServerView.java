@@ -22,6 +22,9 @@ public record ServerView(String id, Explanation title, String sql, Explanation h
     /** Le sottoscrizioni della replica logica: la prima colonna è il nome. */
     public static final String SUBSCRIPTIONS = "subscriptions";
 
+    /** Gli accessi del server: la prima colonna è il nome. */
+    public static final String LOGINS = "logins";
+
     /** Normalizza l'aiuto. */
     public ServerView {
         help = help == null ? DbText.NONE.text() : help;

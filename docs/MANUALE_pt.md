@@ -2160,6 +2160,18 @@ No Oracle e no SQL Server, **Administração → Trabalhos do servidor…** (tam
 - É possível habilitar, desabilitar, iniciar (no SQL Server também a partir de uma etapa), parar e excluir; cria-se e edita-se por um formulário, com etapas e agendamentos. Cada comando é mostrado antes e só roda se confirmado. No modo somente leitura só se consulta.
 - «Script completo» recria o trabalho; «Sobreposições» lista os trabalhos que coincidem nas próximas execuções. Operadores, alertas, registro de e-mail, cadeias e trabalhos do DBMS_JOB são consultados em **Listas do servidor…**.
 
+<a id="utenti-ruoli-e-permessi"></a>
+
+### Usuários, papéis e permissões
+
+Em “Administração”, na guia **Usuários e papéis**, você cria, altera e exclui usuários e papéis. Na alteração, os papéis do mecanismo ficam em um grupo à parte; um papel que a janela não mostra nunca é alterado.
+
+- **Permissões…** lista as permissões efetivas, com os papéis de onde vêm e a negação que as anula. Os direitos de proprietário e de superusuário não são contados.
+- Ali você concede, nega (onde o mecanismo permite) e revoga, compara dois usuários e cria um como outro. A senha nunca é copiada.
+- Onde o mecanismo os tem, há logons do servidor, usuários sem logon, perfis, cotas e membros de papéis.
+
+Cada comando é mostrado antes de ser executado. Se o servidor mostrar apenas parte das permissões, a janela informa.
+
 <a id="controlli-di-qualità-dei-dati"></a>
 
 ### Verificações de qualidade dos dados

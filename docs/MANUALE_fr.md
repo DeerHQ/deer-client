@@ -2301,6 +2301,18 @@ Pour Oracle et SQL Server, **Administration → Travaux du serveur…** (aussi d
 - On active, désactive, lance (dans SQL Server aussi depuis une étape), arrête et supprime ; on crée et modifie avec un formulaire, avec étapes et planifications. Chaque commande est montrée avant et ne part qu'après confirmation. En lecture seule, on ne peut que consulter.
 - « Script complet » recrée le travail ; « Chevauchements » liste les travaux qui se croisent dans les prochains lancements. Opérateurs, alertes, journal du courrier, chaînes et travaux DBMS_JOB se consultent dans **Listes du serveur…**.
 
+<a id="utenti-ruoli-e-permessi"></a>
+
+### Utilisateurs, rôles et autorisations
+
+Dans « Administration », onglet **Utilisateurs et rôles**, vous créez, modifiez et supprimez utilisateurs et rôles. À la modification, les rôles du moteur sont dans un groupe à part ; un rôle que la fenêtre n'affiche pas n'est jamais touché.
+
+- **Autorisations…** liste les autorisations effectives, avec les rôles d'où elles viennent et l'interdiction qui les annule. Les droits de propriétaire et de superutilisateur ne sont pas comptés.
+- De là vous accordez, interdisez (si le moteur le permet) et révoquez, comparez deux utilisateurs et en créez un comme un autre. Le mot de passe n'est jamais copié.
+- Lorsque le moteur en a, on trouve les connexions serveur, les utilisateurs sans connexion, les profils, les quotas et les membres des rôles.
+
+Chaque commande est affichée avant d'être exécutée. Si le serveur ne montre qu'une partie des autorisations, la fenêtre le dit.
+
 <a id="controlli-di-qualità-dei-dati"></a>
 
 ### Contrôles de qualité des données

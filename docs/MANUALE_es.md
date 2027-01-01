@@ -2206,6 +2206,18 @@ En Oracle y SQL Server, **Administración → Trabajos del servidor…** (tambi�
 - Se habilita, deshabilita, inicia (en SQL Server también desde un paso), detiene y elimina; se crea y modifica con un formulario, con pasos y programaciones. Cada orden se ve antes y solo se ejecuta si se confirma. En solo lectura solo se puede consultar.
 - «Script completo» vuelve a crear el trabajo; «Solapamientos» lista los trabajos que coinciden en las próximas ejecuciones. Operadores, alertas, registro del correo, cadenas y trabajos de DBMS_JOB se consultan en **Listas del servidor…**.
 
+<a id="utenti-ruoli-e-permessi"></a>
+
+### Usuarios, roles y permisos
+
+En «Administración», pestaña **Usuarios y roles**, crea, modifica y elimina usuarios y roles. Al modificar, los roles del motor están en un grupo aparte; un rol que la ventana no muestra no se toca.
+
+- **Permisos…** enumera los permisos efectivos, con los roles de los que proceden y la denegación que los anula. No se cuentan los derechos de propietario ni de superusuario.
+- Desde allí concede, deniega (donde el motor lo permite) y revoca, compara dos usuarios y crea uno como otro. La contraseña nunca se copia.
+- Donde el motor los tiene, hay inicios de sesión del servidor, usuarios sin inicio de sesión, perfiles, cuotas y miembros de roles.
+
+Cada orden se muestra antes de ejecutarse. Si el servidor solo muestra parte de los permisos, la ventana lo indica.
+
 <a id="controlli-di-qualità-dei-dati"></a>
 
 ### Controles de calidad de los datos

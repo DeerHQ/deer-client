@@ -2121,6 +2121,18 @@ For Oracle and SQL Server, **Administration → Server jobs…** (also from the 
 - You can enable, disable, start (in SQL Server also from a step), stop and delete; you create and edit with a form, including steps and schedules. Every command is shown first and runs only if confirmed. In read-only mode you can only look.
 - “Full script” recreates the job; “Overlaps” lists the jobs that collide in their next runs. Operators, alerts, mail log, chains and DBMS_JOB jobs can be viewed in **Server lists…**.
 
+<a id="utenti-ruoli-e-permessi"></a>
+
+### Users, roles and permissions
+
+In “Administration”, on the **Users and roles** tab, you create, edit and drop users and roles. When editing, built-in roles are in a separate group; a role the window does not show is never touched.
+
+- **Permissions…** lists effective permissions, with the roles they come from and the deny that cancels them. Owner and superuser rights are not counted.
+- From there you grant, deny (where the engine has denies) and revoke, compare two users and create one like another. The password is never copied.
+- Where the engine has them, there are server logins, users without a login, profiles, quotas and role members.
+
+Every command is shown before it runs. If the server shows only some permissions, the window says so.
+
 <a id="controlli-di-qualità-dei-dati"></a>
 
 ### Data quality checks

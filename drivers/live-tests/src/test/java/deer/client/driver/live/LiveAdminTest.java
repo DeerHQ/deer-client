@@ -46,6 +46,8 @@ class LiveAdminTest {
     // Un nome a sé: su SQL Server togliere un utente lascia il suo login.
     private static final String MEMBER = "dc_adm_membro";
     private static final String ENGINE_MEMBER = "dc_adm_motore";
+    // Un altro utente per i ruoli del motore: il login lasciato da una prova non deve fermarne un'altra.
+    private static final String GRANTEE = "dc_adm_permessi";
 
     private static int run(DatabaseSession s, List<AdminStatement> statements) {
         return s.admin().run(statements, true, line -> {}).join();
@@ -237,6 +239,48 @@ class LiveAdminTest {
         }
     }
 
+    /** Cambiare un'altra cosa non tocca un ruolo del motore; i permessi concessi si rileggono. */
+    @Test
+    void unRuoloDelMotoreRestaEIPermessiSiRileggono() throws Exception {
+        LiveEngine engine = LiveEngine.require();
+        try (DatabaseSession s = engine.open()) {
+            AdminDialect admin = s.plugin().admin();
+            assumeTrue(!admin.permissionLevels().isEmpty(), engine.id() + ": niente permessi da qui");
+            dropRoles(s, admin);
+            createTable(engine, s);
+            List<String> builtIn = s.metadata().read(admin::builtInRoles).join();
+            String role = builtIn.stream().filter(r -> r.equals("CONNECT") || r.equals("db_datareader")
+                    || r.equals("pg_monitor")).findFirst().orElseThrow();
+            boolean loginBefore = engine.hasServerLogin(s, GRANTEE);
+            try (Secret pw = Secret.of(randomPassword())) {
+                run(s, admin.createRole(new RoleSpec(GRANTEE, "", true, Set.of(), "", -1, List.of(role), pw)));
+                RoleInfo user = role(s, admin, GRANTEE);
+                // Cambia solo la password.
+                run(s, admin.alterRole(user, new RoleSpec(user.name(), user.host(), true, user.options(),
+                        user.validUntil(), user.connectionLimit(), user.memberOf(), pw)));
+                assertTrue(role(s, admin, GRANTEE).memberOf().contains(role));
+                MetaNode table = engine.node(MetaKind.TABLE, TABLE);
+                var on = new deer.client.db.admin.Securable(deer.client.db.admin.PermissionLevel.OBJECT,
+                        table.schema(), table.name(), "");
+                run(s, List.of(admin.permission(deer.client.db.admin.PermissionAction.GRANT, on, "SELECT",
+                        user.name(), false)));
+                var granted = s.metadata().read(admin::permissions).join().permissions();
+                assertTrue(granted.stream().anyMatch(p -> p.grantee().equals(user.name())
+                        && p.on().name().equalsIgnoreCase(TABLE)), granted.toString());
+                run(s, List.of(admin.permission(deer.client.db.admin.PermissionAction.REVOKE, on, "SELECT",
+                        user.name(), false)));
+                assertTrue(s.metadata().read(admin::permissions).join().permissions().stream()
+                        .noneMatch(p -> p.grantee().equals(user.name()) && p.on().name().equalsIgnoreCase(TABLE)));
+            } finally {
+                dropRoles(s, admin);
+                if (!loginBefore) {
+                    engine.dropServerLogin(s, GRANTEE);
+                }
+                LiveEngine.attempt(s, "DROP TABLE \"" + TABLE + "\"");
+            }
+        }
+    }
+
     private static RoleSpec member(RoleInfo user, List<String> of) {
         return new RoleSpec(user.name(), user.host(), true, user.options(), user.validUntil(),
                 user.connectionLimit(), of, null);
@@ -250,6 +294,7 @@ class LiveAdminTest {
     private static void dropRoles(DatabaseSession s, AdminDialect admin) throws Exception {
         for (RoleInfo old : s.metadata().read(admin::roles).join()) {
             if (old.name().equalsIgnoreCase(MEMBER) || old.name().equalsIgnoreCase(ENGINE_MEMBER)
+                    || old.name().equalsIgnoreCase(GRANTEE)
                     || old.name().equalsIgnoreCase(GROUP)) {
                 run(s, admin.dropRole(old));
             }
