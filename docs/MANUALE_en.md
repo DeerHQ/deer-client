@@ -694,6 +694,14 @@ Limits:
 
 In the navigator, **Run…** on a procedure, function or package (PostgreSQL, Oracle, SQL Server, MySQL and MariaDB) opens a form with the parameters. For each one you choose a value, NULL, empty text or the default. The call is shown before it runs and can be opened in the editor. “Try without saving” rolls everything back, except a COMMIT inside the routine. Output values, cursors and messages are shown together. Last values and test cases are remembered; values marked “Secret” are not saved.
 
+More actions on objects, always with the command shown first:
+
+- **Sequences**: minimum, maximum, cache and cycle on creation; “Alter sequence…” and “Realign to a column…”, which restarts it after the highest value of the column.
+- **Synonyms** (Oracle and SQL Server): “Create synonym…” on one or more objects; on Oracle also public.
+- **Oracle**: folders for types, logs and refresh groups, and under the connection directories and public synonyms. From the menu you can create database links, directories and materialized views, test a database link, refresh a materialized view now and drop a table with PURGE, which skips the recycle bin.
+- **SQL Server**: types, database triggers, partition functions and schemes, linked servers (create, map a login, test, drop); assemblies, keys and certificates are read-only.
+- The password of a database link or linked server is typed in the form and does not appear in the preview.
+
 <a id="il-diagramma-er"></a>
 
 ### The ER diagram

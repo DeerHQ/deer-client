@@ -2186,6 +2186,17 @@ public interface DatabasePlugin extends ConnectionTraits {
             case CATALOG -> "DATABASE";
             case SYNONYM -> "SYNONYM";
             case PACKAGE -> "PACKAGE";
+            case TYPE -> "TYPE";
+            case DB_LINK -> "DATABASE LINK";
+            case QUEUE -> "QUEUE";
+            case DIRECTORY -> "DIRECTORY";
+            case PUBLIC_SYNONYM -> "PUBLIC SYNONYM";
+            case MVIEW_LOG -> "MATERIALIZED VIEW LOG";
+            case REFRESH_GROUP -> "REFRESH GROUP";
+            case DATABASE_TRIGGER -> "TRIGGER";
+            case PARTITION_FUNCTION -> "PARTITION FUNCTION";
+            case PARTITION_SCHEME -> "PARTITION SCHEME";
+            case LINKED_SERVER -> "SERVER";
             default -> "";
         };
     }
@@ -2285,6 +2296,100 @@ public interface DatabasePlugin extends ConnectionTraits {
     default String createSequenceSql(String schema, String name, long start, long increment) {
         MetaNode seq = new MetaNode(MetaKind.SEQUENCE, name, null, schema, null, null, "", true);
         return "CREATE SEQUENCE " + qualified(seq) + " START WITH " + start + " INCREMENT BY " + increment + ";";
+    }
+
+    /**
+     * Come {@link #createSequenceSql(String, String, long, long)}, con minimo, massimo, cache e ciclo; ciò che
+     * è vuoto resta come lo decide il motore.
+     */
+    default String createSequenceSql(String schema, String name, long start, long increment,
+            SequenceOptions options) {
+        String base = createSequenceSql(schema, name, start, increment);
+        String clauses = sequenceClauses(options);
+        return clauses.isEmpty() || !base.endsWith(";") ? base
+                : base.substring(0, base.length() - 1) + clauses + ";";
+    }
+
+    /** Cambia una sequenza; vuoto se non c'è niente da cambiare. */
+    default String alterSequenceSql(MetaNode sequence, Long increment, SequenceOptions options) {
+        String clauses = (increment == null ? "" : " INCREMENT BY " + increment) + sequenceClauses(options);
+        return clauses.isEmpty() ? "" : "ALTER SEQUENCE " + qualified(sequence) + clauses + ";";
+    }
+
+    /** Le clausole di {@code CREATE} e {@code ALTER SEQUENCE}; cache 0 vuol dire nessuna. */
+    default String sequenceClauses(SequenceOptions options) {
+        StringBuilder sb = new StringBuilder();
+        if (options.minimum() != null) {
+            sb.append(" MINVALUE ").append(options.minimum());
+        }
+        if (options.maximum() != null) {
+            sb.append(" MAXVALUE ").append(options.maximum());
+        }
+        if (options.cache() != null) {
+            sb.append(' ').append(options.cache().signum() > 0 ? "CACHE " + options.cache() : noCacheClause());
+        }
+        if (options.cycle() != null) {
+            sb.append(' ').append(options.cycle() ? "CYCLE" : noCycleClause());
+        }
+        return sb.toString();
+    }
+
+    /** Come si spegne la cache di una sequenza. */
+    default String noCacheClause() {
+        return "CACHE 1";
+    }
+
+    /** Come si spegne il ciclo di una sequenza. */
+    default String noCycleClause() {
+        return "NO CYCLE";
+    }
+
+    /** Vero se una sequenza si può far ripartire da un valore. */
+    default boolean supportsSequenceRestart() {
+        return true;
+    }
+
+    /** Fa dare alla sequenza {@code next} come prossimo valore. */
+    default String restartSequenceSql(MetaNode sequence, java.math.BigInteger next) {
+        return "ALTER SEQUENCE " + qualified(sequence) + " RESTART WITH " + next + ";";
+    }
+
+    /** Vero se il motore ha i sinonimi e li sa creare. */
+    default boolean supportsSynonyms() {
+        return false;
+    }
+
+    /** Vero se un sinonimo può essere visibile a tutti. */
+    default boolean supportsPublicSynonyms() {
+        return false;
+    }
+
+    /**
+     * Crea un sinonimo di un oggetto.
+     *
+     * @param schema lo schema del sinonimo; ignorato per uno pubblico
+     */
+    default String createSynonymSql(String schema, String name, MetaNode target, boolean everyone) {
+        MetaNode synonym = new MetaNode(MetaKind.SYNONYM, name, null, everyone ? null : schema, null, null, "", true);
+        return "CREATE " + (everyone ? "PUBLIC " : "") + "SYNONYM " + qualified(synonym) + " FOR "
+                + qualified(target) + ";";
+    }
+
+    /** Vero se il server accetta la rinomina di questo oggetto. */
+    default boolean supportsRename(MetaNode node) {
+        return true;
+    }
+
+    /** Vero se una tabella si può eliminare senza passare dal cestino del server. */
+    default boolean supportsPurge() {
+        return false;
+    }
+
+    /** L'eliminazione di {@link #dropSql} che, per una tabella, salta il cestino. */
+    default String purgeDropSql(MetaNode node, boolean cascade) {
+        String drop = dropSql(node, cascade);
+        return supportsPurge() && node.kind() == MetaKind.TABLE && drop.endsWith(";")
+                ? drop.substring(0, drop.length() - 1) + " PURGE;" : drop;
     }
 
     /** Vero se il dialetto ha le sequenze, per proporre di crearne una. */

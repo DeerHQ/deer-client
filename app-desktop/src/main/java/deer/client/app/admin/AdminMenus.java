@@ -1,12 +1,15 @@
 package deer.client.app.admin;
 
 import deer.client.app.AppContext;
+import deer.client.app.ExplanationTexts;
 import deer.client.app.I18n;
 import deer.client.core.ConnectionProfile;
 import deer.client.db.DatabasePlugin;
 import deer.client.db.MetaKind;
 import deer.client.db.MetaNode;
 import deer.client.db.admin.AdminDialect;
+import deer.client.db.admin.ObjectCommand;
+import deer.client.db.admin.ObjectForm;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
@@ -72,6 +75,17 @@ public final class AdminMenus {
         }
         AdminDialect admin = plugin.get().admin();
         boolean writable = !p.readOnly();
+        if (writable) {
+            for (ObjectForm form : admin.forms(n)) {
+                out.add(item(ExplanationTexts.text(form.title()) + "…",
+                        () -> ObjectFormDialog.show(app, p, form, editor, changed)));
+            }
+            for (ObjectCommand command : admin.commands(n)) {
+                String title = ExplanationTexts.text(command.label());
+                out.add(item(title + "…", () -> AdminRunDialog.show(app, p, new AdminRunDialog.Request(title,
+                        n.qualifiedName(), null, command::statements, List.of()), editor, changed)));
+            }
+        }
         switch (n.kind()) {
             case FOLDER -> {
                 if (n.folderOf() == MetaKind.JOB) {

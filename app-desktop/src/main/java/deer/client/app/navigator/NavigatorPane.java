@@ -1394,7 +1394,8 @@ public final class NavigatorPane extends BorderPane {
     private static boolean hasDdl(MetaKind kind) {
         return switch (kind) {
             case PROCEDURE, FUNCTION, SEQUENCE, TRIGGER, PACKAGE, SYNONYM, INDEX, TYPE, JOB, DB_LINK, QUEUE,
-                    PARTITION, ROLE -> true;
+                    PARTITION, ROLE, DIRECTORY, PUBLIC_SYNONYM, MVIEW_LOG, REFRESH_GROUP, DATABASE_TRIGGER,
+                    PARTITION_FUNCTION, PARTITION_SCHEME, LINKED_SERVER, ASSEMBLY, CRYPTO_KEY, CERTIFICATE -> true;
             default -> false;
         };
     }
@@ -1642,9 +1643,22 @@ public final class NavigatorPane extends BorderPane {
             menu.getItems().add(item(I18n.t("nav.copyName"), () -> copy(n.qualifiedName())));
         }
         if (writable && !bookmark && n.kind() != MetaKind.FOLDER) {
+            if (ObjectActions.synonymTarget(plugin(p), n)) {
+                menu.getItems().add(item(I18n.t("objects.createSynonym") + "…", () -> ObjectActions.createSynonyms(app,
+                        p, List.of(n), editor(p), changed(p, schemaOf(item), List.of()))));
+            }
+            if (n.kind() == MetaKind.SEQUENCE && plugin(p).supportsSequences()) {
+                Runnable reload = changed(p, item.getParent() == null ? item : item.getParent(), List.of(n));
+                menu.getItems().add(item(I18n.t("objects.alterSequence") + "…",
+                        () -> ObjectActions.alterSequence(app, p, n, editor(p), reload)));
+                if (plugin(p).supportsSequenceRestart()) {
+                    menu.getItems().add(item(I18n.t("objects.realignSequence") + "…",
+                            () -> ObjectActions.realignSequence(app, p, n, editor(p), reload)));
+                }
+            }
             TreeItem<NavValue> parent = item.getParent() == null ? item : item.getParent();
             List<MenuItem> danger = new ArrayList<>();
-            if (ObjectActions.renamable(n.kind())) {
+            if (ObjectActions.renamable(n.kind()) && plugin(p).supportsRename(n)) {
                 danger.add(item(I18n.t("objects.rename") + "…", () -> ObjectActions.rename(app, p, n, editor(p),
                         changed(p, parent, List.of(n)))));
             }
@@ -1663,6 +1677,15 @@ public final class NavigatorPane extends BorderPane {
                 menu.getItems().addAll(danger);
             }
         }
+    }
+
+    /** Il nodo dello schema che contiene l'oggetto, o il suo genitore: si rilegge anche la cartella dei sinonimi. */
+    private static TreeItem<NavValue> schemaOf(TreeItem<NavValue> item) {
+        TreeItem<NavValue> folder = item.getParent();
+        if (folder == null) {
+            return item;
+        }
+        return folder.getParent() == null ? folder : folder.getParent();
     }
 
     /** Vero se l'oggetto si può eliminare: una colonna solo se sta in una tabella, non in una vista. */
@@ -1740,6 +1763,13 @@ public final class NavigatorPane extends BorderPane {
                     .filter(n -> n.kind() == MetaKind.TABLE && !plugin(p).inOtherDatabase(p, n)).toList();
             List<MetaNode> droppable = selectedItems().stream().filter(this::droppable)
                     .map(i -> ((NavValue.Meta) i.getValue()).node()).toList();
+            List<MetaNode> targets = selected.stream().map(NavValue.Meta::node)
+                    .filter(n -> ObjectActions.synonymTarget(plugin(p), n)
+                            && !plugin(p).inOtherDatabase(p, n)).toList();
+            if (!targets.isEmpty()) {
+                menu.getItems().add(item(I18n.t("objects.createSynonym") + "…", () -> ObjectActions.createSynonyms(app,
+                        p, targets, editor(p), changedMany(p, targets))));
+            }
             List<MenuItem> danger = new ArrayList<>();
             if (!tables.isEmpty()) {
                 danger.add(item(I18n.t("objects.truncate") + "…", () -> ObjectActions.truncate(app, p, tables,

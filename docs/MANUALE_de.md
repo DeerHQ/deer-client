@@ -762,6 +762,14 @@ Einschränkungen:
 
 Im Navigator öffnet **Ausführen…** auf einer Prozedur, Funktion oder einem Package (PostgreSQL, Oracle, SQL Server, MySQL und MariaDB) ein Formular mit den Parametern. Für jeden wählt man einen Wert, NULL, leeren Text oder den Standardwert. Der Aufruf wird vor der Ausführung angezeigt und kann im Editor geöffnet werden. „Ohne Speichern testen“ setzt alles zurück, außer einem COMMIT innerhalb der Routine. Ausgaben, Cursor und Meldungen erscheinen gemeinsam. Letzte Werte und Testfälle werden gemerkt; als „Vertraulich“ markierte Werte werden nicht gespeichert.
 
+Weitere Aktionen für Objekte, immer mit vorher angezeigtem Befehl:
+
+- **Sequenzen**: Minimum, Maximum, Cache und Zyklus beim Anlegen; „Sequenz ändern…“ und „An eine Spalte angleichen…“, womit sie nach dem höchsten Wert der Spalte neu beginnt.
+- **Synonyme** (Oracle und SQL Server): „Synonym erstellen…“ für ein oder mehrere Objekte; bei Oracle auch öffentlich.
+- **Oracle**: Ordner für Typen, Logs und Aktualisierungsgruppen, unter der Verbindung Verzeichnisse und öffentliche Synonyme. Über das Menü legt man Datenbank-Links, Verzeichnisse und materialisierte Sichten an, testet einen Datenbank-Link, aktualisiert eine materialisierte Sicht sofort und löscht eine Tabelle mit PURGE, ohne Papierkorb.
+- **SQL Server**: Typen, Datenbanktrigger, Partitionsfunktionen und -schemas, Verbindungsserver (anlegen, Anmeldung zuordnen, testen, löschen); Assemblys, Schlüssel und Zertifikate nur lesend.
+- Das Kennwort eines Datenbank-Links oder Verbindungsservers wird im Formular eingegeben und erscheint nicht in der Vorschau.
+
 <a id="il-diagramma-er"></a>
 
 ### Das ER-Diagramm

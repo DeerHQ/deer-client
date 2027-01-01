@@ -15,7 +15,24 @@ public enum MetaKind {
     /** Un collegamento a un altro database. */
     DB_LINK,
     /** Una coda di messaggi del server. */
-    QUEUE;
+    QUEUE,
+    /** Una cartella del file system del server, con un nome nel database. */
+    DIRECTORY,
+    /** Un sinonimo visibile a tutti. */
+    PUBLIC_SYNONYM,
+    /** Il registro delle modifiche che serve all'aggiornamento veloce di una vista materializzata. */
+    MVIEW_LOG,
+    /** Un gruppo di viste materializzate aggiornate insieme. */
+    REFRESH_GROUP,
+    /** Un trigger sul database intero, non su una tabella. */
+    DATABASE_TRIGGER,
+    PARTITION_FUNCTION,
+    PARTITION_SCHEME,
+    /** Un altro server raggiunto da questo. */
+    LINKED_SERVER,
+    ASSEMBLY,
+    CRYPTO_KEY,
+    CERTIFICATE;
 
     /** Vero per gli oggetti che contengono righe e si possono aprire nell'editor dati. */
     public boolean hasRows() {

@@ -90,6 +90,14 @@ final class FeatureSupport {
             case JOB -> "⏱";
             case DB_LINK -> "⇄";
             case QUEUE -> "☰";
+            case DIRECTORY -> "▸";
+            case PUBLIC_SYNONYM -> "≈";
+            case MVIEW_LOG, REFRESH_GROUP -> "⏱";
+            case DATABASE_TRIGGER -> "⚡";
+            case LINKED_SERVER -> "⇄";
+            case PARTITION_FUNCTION, PARTITION_SCHEME -> "▤";
+            case ASSEMBLY -> "ƒ";
+            case CRYPTO_KEY, CERTIFICATE -> "⚷";
         };
     }
 }

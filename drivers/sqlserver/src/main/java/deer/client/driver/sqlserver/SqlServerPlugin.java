@@ -341,7 +341,10 @@ public final class SqlServerPlugin implements DatabasePlugin {
                                 + "JOIN sys.objects o ON o.object_id = t.object_id "
                                 + "WHERE SCHEMA_NAME(o.schema_id) = ? ORDER BY 1"),
                 new ObjectFolder(MetaKind.SYNONYM, DbText.SYNONYMS.text(),
-                        "SELECT name, base_object_name FROM sys.synonyms WHERE SCHEMA_NAME(schema_id) = ? ORDER BY 1"));
+                        "SELECT name, base_object_name FROM sys.synonyms WHERE SCHEMA_NAME(schema_id) = ? ORDER BY 1"),
+                new ObjectFolder(MetaKind.TYPE, DbText.TYPES.text(),
+                        "SELECT name, CASE WHEN is_table_type = 1 THEN 'table' ELSE TYPE_NAME(system_type_id) END "
+                                + "FROM sys.types WHERE is_user_defined = 1 AND SCHEMA_NAME(schema_id) = ? ORDER BY 1"));
     }
 
     /**
@@ -734,6 +737,26 @@ public final class SqlServerPlugin implements DatabasePlugin {
     @Override
     public Optional<String> dependenciesQuery() {
         return Optional.of(STANDARD_DEPENDENCIES_QUERY);
+    }
+
+    @Override
+    public boolean supportsSynonyms() {
+        return true;
+    }
+
+    @Override
+    public String noCacheClause() {
+        return "NO CACHE";
+    }
+
+    @Override
+    public String dropSql(MetaNode node, boolean cascade) {
+        return switch (node.kind()) {
+            case DATABASE_TRIGGER -> "DROP TRIGGER " + quoteIdentifier(node.name()) + " ON DATABASE;";
+            case LINKED_SERVER -> "EXEC sp_dropserver @server = " + nLiteral(node.name())
+                    + ", @droplogins = 'droplogins';";
+            default -> DatabasePlugin.super.dropSql(node, cascade);
+        };
     }
 
     /** {@code DROP} di SQL Server non ha {@code CASCADE}. */

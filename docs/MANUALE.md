@@ -644,6 +644,14 @@ Limiti:
 
 Nel navigator, **Esegui…** su una procedura, una funzione o un package (PostgreSQL, Oracle, SQL Server, MySQL e MariaDB) apre un modulo con i parametri. Per ognuno si sceglie un valore, NULL, testo vuoto o il predefinito. La chiamata si vede prima di partire e si può aprire nell'editor. «Prova senza salvare» annulla tutto alla fine, ma non un COMMIT interno alla routine. Uscite, cursori e messaggi compaiono insieme. Gli ultimi valori e i casi di prova si ricordano; quelli marcati «Riservato» non si salvano.
 
+Altre azioni sugli oggetti, sempre con il comando mostrato prima:
+
+- **Sequenze**: minimo, massimo, cache e ciclo in creazione; «Modifica sequenza…» e «Riallinea a una colonna…», che la fa ripartire dopo il valore più alto della colonna.
+- **Sinonimi** (Oracle e SQL Server): «Crea sinonimo…» su uno o più oggetti; su Oracle anche pubblico.
+- **Oracle**: cartelle di tipi, log e gruppi di aggiornamento, e sotto la connessione directory e sinonimi pubblici. Dal menu si creano database link, directory e viste materializzate, si prova un database link, si aggiorna adesso una vista materializzata e si elimina una tabella con PURGE, che non passa dal cestino.
+- **SQL Server**: tipi, trigger di database, funzioni e schemi di partizione, server collegati (crea, associa un accesso, prova, elimina); assembly, chiavi e certificati in sola lettura.
+- La password di un database link o di un server collegato si scrive nel modulo e nell'anteprima non compare.
+
 ### Il diagramma ER
 
 ![Un diagramma ER](assets/er-light.png)

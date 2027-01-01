@@ -244,7 +244,8 @@ final class MainWindow implements NavigatorPane.Actions {
             // Eliminato, il titolo resta e il testo sta solo nella sessione.
             saved = new WorkspaceState.Editor(titleOf(saved), saved.connectionId(), saved.text(), moved,
                     saved.result(), saved.unsaved() || to == null, to == null ? "" : saved.fileStamp(),
-                    saved.editorZoom(), saved.resultsZoom(), saved.resultsDivider(), saved.id(), saved.schema());
+                    saved.editorZoom(), saved.resultsZoom(), saved.resultsDivider(), saved.id(), saved.schema(),
+                    saved.marks());
             setText(asks() ? titleOf(saved) + SqlEditorTab.UNSAVED_MARK : titleOf(saved));
         }
     }
@@ -1593,8 +1594,8 @@ final class MainWindow implements NavigatorPane.Actions {
         Path file = e.destination();
         app.closedTabs().add(new WorkspaceState.Editor(e.title(), e.profile().map(ConnectionProfile::id).orElse(""),
                 e.text(), file == null ? "" : file.toString(), "", e.unsaved(), file == null ? "" : e.fileStamp(),
-                e.editorZoom(), e.resultsZoom(), e.resultsDivider(), e.versionId(), e.activeSchema().orElse("")),
-                e.code().getCaretPosition());
+                e.editorZoom(), e.resultsZoom(), e.resultsDivider(), e.versionId(), e.activeSchema().orElse(""),
+                e.editorMarks()), e.code().getCaretPosition());
     }
 
     /** Toglie una scheda che ha già accettato di chiudersi. */

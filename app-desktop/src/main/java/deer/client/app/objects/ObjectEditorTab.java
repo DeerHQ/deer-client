@@ -1424,6 +1424,17 @@ public final class ObjectEditorTab extends Tab implements TabOfObject {
             case JOB -> I18n.t("kind.job");
             case DB_LINK -> I18n.t("kind.dbLink");
             case QUEUE -> I18n.t("kind.queue");
+            case DIRECTORY -> I18n.t("kind.directory");
+            case PUBLIC_SYNONYM -> I18n.t("kind.publicSynonym");
+            case MVIEW_LOG -> I18n.t("kind.mviewLog");
+            case REFRESH_GROUP -> I18n.t("kind.refreshGroup");
+            case DATABASE_TRIGGER -> I18n.t("kind.databaseTrigger");
+            case PARTITION_FUNCTION -> I18n.t("kind.partitionFunction");
+            case PARTITION_SCHEME -> I18n.t("kind.partitionScheme");
+            case LINKED_SERVER -> I18n.t("kind.linkedServer");
+            case ASSEMBLY -> I18n.t("kind.assembly");
+            case CRYPTO_KEY -> I18n.t("kind.cryptoKey");
+            case CERTIFICATE -> I18n.t("kind.certificate");
         };
     }
 }

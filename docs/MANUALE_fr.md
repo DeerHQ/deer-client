@@ -756,6 +756,14 @@ Limites :
 
 Dans le navigateur, **Exécuter…** sur une procédure, une fonction ou un package (PostgreSQL, Oracle, SQL Server, MySQL et MariaDB) ouvre un formulaire avec les paramètres. Pour chacun on choisit une valeur, NULL, un texte vide ou la valeur par défaut. L'appel est affiché avant l'exécution et peut être ouvert dans l'éditeur. « Essayer sans enregistrer » annule tout, sauf un COMMIT interne à la routine. Les sorties, les curseurs et les messages sont affichés ensemble. Les dernières valeurs et les cas de test sont mémorisés ; les valeurs « Confidentiel » ne sont pas enregistrées.
 
+Autres actions sur les objets, toujours avec la commande affichée d'abord :
+
+- **Séquences** : minimum, maximum, cache et cycle à la création ; « Modifier la séquence… » et « Réaligner sur une colonne… », qui la fait reprendre après la plus grande valeur de la colonne.
+- **Synonymes** (Oracle et SQL Server) : « Créer un synonyme… » sur un ou plusieurs objets ; avec Oracle, aussi public.
+- **Oracle** : dossiers des types, journaux et groupes d'actualisation, et sous la connexion les répertoires et synonymes publics. Le menu permet de créer des liens de base de données, des répertoires et des vues matérialisées, de tester un lien, d'actualiser tout de suite une vue matérialisée et de supprimer une table avec PURGE, sans passer par la corbeille.
+- **SQL Server** : types, déclencheurs de base de données, fonctions et schémas de partition, serveurs liés (créer, associer une connexion, tester, supprimer) ; assemblys, clés et certificats en lecture seule.
+- Le mot de passe d'un lien de base de données ou d'un serveur lié se saisit dans le formulaire et n'apparaît pas dans l'aperçu.
+
 <a id="il-diagramma-er"></a>
 
 ### Le diagramme ER
