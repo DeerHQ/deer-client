@@ -1058,6 +1058,10 @@ comando mostra um aviso em «Saída». Use «Plano» para ver o plano estimado.
 A árvore existe quando o banco de dados fornece um plano estruturado. Caso
 contrário fica o texto.
 
+No Oracle e no SQL Server o plano medido mostra para cada operação linhas reais, execuções, tempo e leituras, quando o servidor as fornece. «Desvio» marca as operações cujas linhas reais são pelo menos dez vezes mais ou menos do que as estimadas. No Oracle é preciso SELECT em V_$SESSION e V_$SQL_PLAN_STATISTICS_ALL.
+
+No menu das funções de execução, «Salvar o plano…» guarda o plano com a conexão e a versão do servidor, retirando se quiser os valores escritos na consulta; no SQL Server também se pode salvar o arquivo XML do motor. «Abrir um plano…» reabre-o sem conexão: com um plano fixado abre-se a comparação, com as diferenças de linhas, tempos e propriedades.
+
 <a id="consigli-per-una-query"></a>
 
 ### Conselhos para uma consulta

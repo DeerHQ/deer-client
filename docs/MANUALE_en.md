@@ -1041,6 +1041,10 @@ shows a notice in «Output». Use «Plan» to view the estimated plan.
 You get the tree when the database gives a structured plan. Otherwise only
 the text is shown.
 
+On Oracle and SQL Server the measured plan shows for each operation actual rows, executions, time and reads, where the server provides them. “Estimate gap” marks the operations whose actual rows are at least ten times more or fewer than estimated. Oracle requires SELECT on V_$SESSION and V_$SQL_PLAN_STATISTICS_ALL.
+
+In the execution functions menu, “Save plan…” keeps the plan with connection and server version, removing if you wish the values written in the query; with SQL Server you can also save the engine XML file. “Open plan…” reopens it without a connection: with a pinned plan the comparison opens, with the differences in rows, times and properties.
+
 <a id="consigli-per-una-query"></a>
 
 ### Advice for a query

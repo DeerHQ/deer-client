@@ -1141,6 +1141,10 @@ zeigt der Befehl einen Hinweis in „Ausgabe“. Über „Plan“ sehen Sie die 
 Den Baum gibt es, wenn die Datenbank einen strukturierten Plan liefert.
 Andernfalls bleibt der Text.
 
+Bei Oracle und SQL Server zeigt der gemessene Plan für jede Operation echte Zeilen, Ausführungen, Zeit und Lesezugriffe, soweit der Server sie liefert. „Abweichung“ markiert die Operationen, deren echte Zeilen mindestens zehnmal mehr oder weniger als geschätzt sind. Bei Oracle braucht es SELECT auf V_$SESSION und V_$SQL_PLAN_STATISTICS_ALL.
+
+Im Menü der Ausführungsfunktionen bewahrt „Plan speichern…“ den Plan mit Verbindung und Serverversion auf und entfernt auf Wunsch die in der Abfrage geschriebenen Werte; bei SQL Server lässt sich auch die XML-Datei der Engine speichern. „Plan öffnen…“ öffnet ihn ohne Verbindung: mit einem fixierten Plan öffnet sich der Vergleich mit den Unterschieden bei Zeilen, Zeiten und Eigenschaften.
+
 <a id="consigli-per-una-query"></a>
 
 ### Ratschläge für eine Abfrage

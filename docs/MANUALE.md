@@ -970,6 +970,10 @@ il comando mostra un avviso in «Output». Per il piano stimato usa «Piano».
 L'albero c'è quando il database dà un piano strutturato. Altrimenti resta
 il testo.
 
+Su Oracle e SQL Server il piano misurato mostra per ogni operazione righe vere, esecuzioni, tempo e letture, dove il server le dà. «Scarto» segna le operazioni in cui le righe vere sono almeno dieci volte più o meno di quelle stimate. Su Oracle serve SELECT su V_$SESSION e V_$SQL_PLAN_STATISTICS_ALL.
+
+Nel menu delle funzioni di esecuzione, «Salva il piano…» conserva il piano con connessione e versione del server, togliendo se vuoi i valori scritti nella query; con SQL Server si può salvare anche il file XML del motore. «Apri un piano…» lo riapre senza connessione: con un piano fissato si apre il confronto, con le differenze di righe, tempi e proprietà.
+
 ### Consigli per una query
 
 Il consigliere legge il piano e dice in parole semplici perché una query è

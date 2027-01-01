@@ -526,6 +526,11 @@ public interface DatabasePlugin extends ConnectionTraits {
         return List.of("EXPLAIN " + stripTerminator(sql));
     }
 
+    /** La lettura strutturata dei piani; vuota dove basta il risultato di {@link #explain}. */
+    default Optional<deer.client.db.plan.PlanReader> planReader() {
+        return Optional.empty();
+    }
+
     /**
      * Le informazioni strutturate di una tabella: colonne, chiavi, indici,
      * commento. L'implementazione predefinita usa {@link DatabaseMetaData}.

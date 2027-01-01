@@ -1090,6 +1090,10 @@ muestra un aviso en «Salida». Usa «Plan» para ver el plan estimado.
 El árbol aparece cuando la base de datos da un plan estructurado. Si no,
 queda el texto.
 
+En Oracle y SQL Server el plan medido muestra para cada operación filas reales, ejecuciones, tiempo y lecturas, cuando el servidor las da. «Desviación» marca las operaciones cuyas filas reales son al menos diez veces más o menos que las estimadas. En Oracle hace falta SELECT sobre V_$SESSION y V_$SQL_PLAN_STATISTICS_ALL.
+
+En el menú de las funciones de ejecución, «Guardar el plan…» conserva el plan con la conexión y la versión del servidor, quitando si quieres los valores escritos en la consulta; con SQL Server también se puede guardar el archivo XML del motor. «Abrir un plan…» lo reabre sin conexión: con un plan fijado se abre la comparación, con las diferencias de filas, tiempos y propiedades.
+
 <a id="consigli-per-una-query"></a>
 
 ### Consejos para una consulta

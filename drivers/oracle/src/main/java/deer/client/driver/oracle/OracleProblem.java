@@ -14,6 +14,8 @@ enum OracleProblem implements Explanation.Code {
     SOURCE_OTHER("Il testo deve cominciare con CREATE MATERIALIZED VIEW {0}: non tocco nulla. Per una vista nuova "
             + "apri il testo nell'editor SQL."),
     NO_MEASURE("Su Oracle il consigliere legge il piano stimato: non misura la query eseguendola."),
+    NO_MEASURE_GRANT("Il piano misurato vuole SELECT su V_$SESSION e V_$SQL_PLAN_STATISTICS_ALL (per esempio con "
+            + "SELECT_CATALOG_ROLE): chiedilo all'amministratore. Il piano stimato resta disponibile."),
     NO_PLAN("Oracle non ha dato un piano per questa istruzione.");
 
     private final String italian;

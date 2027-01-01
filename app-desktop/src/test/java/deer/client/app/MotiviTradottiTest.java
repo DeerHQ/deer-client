@@ -131,6 +131,7 @@ class MotiviTradottiTest {
                 SqlProblem.class,
                 Class.forName("deer.client.driver.postgresql.PgImportProblem"),
                 Class.forName("deer.client.driver.oracle.TnsProblem"),
+                Class.forName("deer.client.driver.sqlserver.SqlServerPlanProblem"),
                 Class.forName("deer.client.db.DdlNote"),
                 Class.forName("deer.client.driver.sqlite.SqliteNote"),
                 Class.forName("deer.client.driver.duckdb.DuckDbNote"),

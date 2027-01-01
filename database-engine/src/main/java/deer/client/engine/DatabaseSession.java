@@ -2274,6 +2274,12 @@ public final class DatabaseSession implements AutoCloseable {
         return metadata;
     }
 
+    /** @return nome e versione del server, per chi salva un piano */
+    public CompletableFuture<String> serverDescription() {
+        return submit(() -> connection.getMetaData().getDatabaseProductName() + " "
+                + connection.getMetaData().getDatabaseProductVersion());
+    }
+
     /**
      * Il piano di esecuzione di un'istruzione, con le istruzioni che il plugin
      * indica in {@link DatabasePlugin#explain(String, boolean)}: tutte le righe
@@ -2345,7 +2351,14 @@ public final class DatabaseSession implements AutoCloseable {
         for (int i = 0; i < statements.size() - 1; i++) {
             try (Statement st = connection.createStatement()) {
                 running.set(st);
-                st.execute(statements.get(i));
+                // Una query da misurare va letta tutta, o i conteggi restano parziali.
+                if (st.execute(statements.get(i))) {
+                    try (ResultSet rs = st.getResultSet()) {
+                        while (rs.next()) {
+                            // Le righe non servono.
+                        }
+                    }
+                }
                 warnings.addAll(warnings(st.getWarnings()));
             } finally {
                 running.set(null);
