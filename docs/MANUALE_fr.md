@@ -2552,6 +2552,34 @@ Les colonnes calculées par la base sont comparées, mais le script ne les
 script ne peut la rendre identique, et la fenêtre le dit avant de
 l'afficher.
 
+<a id="dati-di-prima-e-cestino"></a>
+
+### Données passées et corbeille
+
+Dans le menu d'une table, **Récupération : tel qu'à…** lit les données à un
+moment passé. Cela vaut pour Oracle et pour les tables SQL Server avec
+versionnement système. La lecture ne modifie rien et fonctionne aussi en
+lecture seule.
+
+- Choisissez la date et l'heure puis « Afficher l'état passé ». La fenêtre
+  indique le fuseau utilisé, l'heure correspondante sur le serveur et
+  jusqu'où remonter. Sur Oracle on peut aussi saisir un SCN.
+- « Comparer avec maintenant » liste les lignes supprimées, ajoutées et
+  modifiées. « Script des lignes choisies » ouvre dans l'éditeur le SQL qui
+  les remet en l'état, sans l'exécuter.
+- « Historique de la ligne » montre les versions de la ligne sélectionnée,
+  avec leur moment et, sur Oracle, l'opération.
+- Sur SQL Server on active, modifie et désactive le versionnement, avec les
+  mois de conservation. Après désactivation les lectures à un instant ne
+  fonctionnent plus et une période sans historique subsiste.
+- Sur Oracle « Ramener la table… » vérifie l'édition et le déplacement de
+  lignes et liste les déclencheurs et clés étrangères concernés.
+
+Sur Oracle le menu d'un schéma a **Corbeille…** : nom d'origine, date et
+espace des tables supprimées, restauration même sous un nouveau nom,
+suppression définitive d'une ou de toutes. Les clés étrangères ne se
+récupèrent pas. Chaque commande est montrée avant et demande confirmation.
+
 <a id="eseguire-una-query-su-più-connessioni"></a>
 ### Exécuter une requête sur plusieurs connexions
 

@@ -251,6 +251,11 @@ public interface DatabasePlugin extends ConnectionTraits {
         return deer.client.db.admin.AdminDialect.NONE;
     }
 
+    /** La lettura del passato e il recupero, se il motore li ha. */
+    default Optional<Recovery> recovery() {
+        return Optional.empty();
+    }
+
     default String quoteIdentifier(String identifier) {
         return "\"" + identifier.replace("\"", "\"\"") + "\"";
     }

@@ -319,6 +319,11 @@ public final class SqlServerPlugin implements DatabasePlugin {
 
     /** Utenti e ruoli del database, privilegi, manutenzione degli indici, job dell'Agent e statistiche. */
     @Override
+    public java.util.Optional<deer.client.db.Recovery> recovery() {
+        return java.util.Optional.of(new SqlServerRecovery());
+    }
+
+    @Override
     public deer.client.db.admin.AdminDialect admin() {
         return new SqlServerAdmin(this);
     }

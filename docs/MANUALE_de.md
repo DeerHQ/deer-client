@@ -2563,6 +2563,35 @@ Von der Datenbank berechnete Spalten werden verglichen, aber das Skript
 schreibt sie nicht und listet sie am Anfang auf. Weicht eine Zeile nur dort
 ab, kann kein Skript sie angleichen, und das Fenster sagt es vorher.
 
+<a id="dati-di-prima-e-cestino"></a>
+
+### Frühere Daten und Papierkorb
+
+Im Menü einer Tabelle liest **Wiederherstellung: Stand zum Zeitpunkt…** die
+Daten zu einem früheren Zeitpunkt. Das geht mit Oracle und mit
+SQL-Server-Tabellen mit Systemversionierung. Das Lesen ändert nichts und
+geht auch bei Nur-Lese-Verbindungen.
+
+- Wähle Datum und Uhrzeit und drücke „Früheren Stand anzeigen“. Das Fenster
+  nennt die Zeitzone, die entsprechende Serverzeit und wie weit man
+  zurückgehen kann. Bei Oracle kann auch eine SCN eingegeben werden.
+- „Mit jetzt vergleichen“ listet gelöschte, hinzugefügte und geänderte
+  Zeilen. „Skript für gewählte Zeilen“ öffnet im Editor das SQL, das sie
+  zurücksetzt, ohne es auszuführen.
+- „Zeilenverlauf“ zeigt die Versionen der gewählten Zeile mit Zeitpunkt und
+  bei Oracle mit dem Vorgang.
+- Bei SQL Server lässt sich die Systemversionierung ein- und ausschalten
+  und die Aufbewahrung in Monaten ändern. Nach dem Ausschalten geht kein
+  Lesen zu einem Zeitpunkt mehr und es bleibt eine Lücke.
+- Bei Oracle prüft „Tabelle zurücksetzen…“ Edition und Row Movement und
+  listet betroffene Trigger und Fremdschlüssel.
+
+Bei Oracle hat das Menü eines Schemas **Papierkorb…**: ursprünglicher Name,
+Datum und Platz gelöschter Tabellen, Wiederherstellen auch unter neuem
+Namen, endgültiges Löschen einer oder aller. Fremdschlüssel werden nicht
+wiederhergestellt. Jeder Befehl wird zuerst gezeigt und verlangt eine
+Bestätigung.
+
 <a id="eseguire-una-query-su-più-connessioni"></a>
 ### Eine Abfrage auf mehreren Verbindungen ausführen
 

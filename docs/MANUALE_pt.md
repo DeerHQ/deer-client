@@ -2399,6 +2399,34 @@ As colunas calculadas pelo banco são comparadas, mas o script não as escreve
 e as lista no início. Se uma linha difere só nelas, nenhum script pode
 deixá-la igual, e a janela diz isso antes de mostrá-lo.
 
+<a id="dati-di-prima-e-cestino"></a>
+
+### Dados anteriores e lixeira
+
+No menu de uma tabela, **Recuperação: como era às…** lê os dados de um
+momento passado. Vale para Oracle e para as tabelas do SQL Server com
+versionamento do sistema. A leitura não modifica nada e funciona também em
+somente leitura.
+
+- Escolha data e hora e pressione “Mostrar como era”. A janela informa o
+  fuso usado, a hora correspondente no servidor e até onde se pode voltar.
+  No Oracle também se pode digitar um SCN.
+- “Comparar com agora” lista as linhas excluídas, incluídas e alteradas.
+  “Script das linhas escolhidas” abre no editor o SQL que as devolve como
+  eram, sem executá-lo.
+- “Histórico da linha” mostra as versões da linha selecionada, com o
+  momento e, no Oracle, a operação.
+- No SQL Server ativa-se, muda-se e desativa-se o versionamento, com os
+  meses de retenção. Ao desativar, as leituras por instante param e fica um
+  período sem histórico.
+- No Oracle “Voltar a tabela…” verifica a edição e o movimento de linhas e
+  lista os gatilhos e as chaves estrangeiras envolvidos.
+
+No Oracle o menu de um esquema tem **Lixeira…**: nome original, data e
+espaço das tabelas excluídas, restauração também com um nome novo, exclusão
+definitiva de uma ou de todas. As chaves estrangeiras não são recuperadas.
+Cada comando é mostrado antes e pede confirmação.
+
 <a id="eseguire-una-query-su-più-connessioni"></a>
 ### Executar uma consulta em várias conexões
 

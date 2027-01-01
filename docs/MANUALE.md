@@ -2184,6 +2184,32 @@ Le colonne calcolate dal database si confrontano, ma lo script non le scrive
 e le elenca in testa. Se una riga è diversa solo lì, nessuno script la può
 rendere uguale, e la finestra lo dice prima di mostrarlo.
 
+### Dati di prima e cestino
+
+Dal menu di una tabella, **Recupero: com'era alle…** legge i dati a un
+momento passato. Vale per Oracle e per le tabelle di SQL Server con le
+versioni storiche. La lettura non modifica nulla e funziona anche in sola
+lettura.
+
+- Scegli data e ora e premi «Mostra com'era». La finestra dice il fuso
+  usato, l'ora corrispondente sul server e fin dove si può tornare. Su
+  Oracle si può scrivere anche uno SCN.
+- «Confronta con adesso» elenca le righe eliminate, aggiunte e cambiate.
+  «Script per le righe scelte» apre nell'editor l'SQL che le rimette
+  com'erano, senza eseguirlo.
+- «Storia della riga» mostra le versioni della riga selezionata, con il
+  momento e, su Oracle, l'operazione.
+- In SQL Server si attivano, si modificano e si spengono le versioni
+  storiche, con i mesi di conservazione. Spegnendole le letture per istante
+  smettono di funzionare e resta un periodo senza storia.
+- In Oracle «Riporta la tabella…» controlla edizione e movimento delle
+  righe ed elenca trigger e chiavi esterne coinvolti.
+
+In Oracle il menu di uno schema ha **Cestino…**: nome originale, data e
+spazio delle tabelle eliminate, ripristino anche con un nome nuovo,
+eliminazione definitiva di una o di tutte. Le chiavi esterne non si
+recuperano. Ogni comando si vede prima e chiede conferma.
+
 ### Eseguire una query su più connessioni
 
 **Editor SQL › Esegui › Esegui su più connessioni…**, anche dal tasto destro
