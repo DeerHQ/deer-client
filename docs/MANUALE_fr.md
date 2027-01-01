@@ -714,6 +714,12 @@ Limites :
 - lorsqu'une base de données ne sait pas faire une modification, le script
   contient un commentaire qui l'indique.
 
+<a id="eseguire-procedure-e-funzioni"></a>
+
+### Exécuter des procédures et des fonctions
+
+Dans le navigateur, **Exécuter…** sur une procédure, une fonction ou un package (PostgreSQL, Oracle, SQL Server, MySQL et MariaDB) ouvre un formulaire avec les paramètres. Pour chacun on choisit une valeur, NULL, un texte vide ou la valeur par défaut. L'appel est affiché avant l'exécution et peut être ouvert dans l'éditeur. « Essayer sans enregistrer » annule tout, sauf un COMMIT interne à la routine. Les sorties, les curseurs et les messages sont affichés ensemble. Les dernières valeurs et les cas de test sont mémorisés ; les valeurs « Confidentiel » ne sont pas enregistrées.
+
 <a id="il-diagramma-er"></a>
 
 ### Le diagramme ER

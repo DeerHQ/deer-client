@@ -720,6 +720,12 @@ Einschränkungen:
 - wo eine Datenbank eine Änderung nicht beherrscht, enthält das Skript einen
   Kommentar, der darauf hinweist.
 
+<a id="eseguire-procedure-e-funzioni"></a>
+
+### Prozeduren und Funktionen ausführen
+
+Im Navigator öffnet **Ausführen…** auf einer Prozedur, Funktion oder einem Package (PostgreSQL, Oracle, SQL Server, MySQL und MariaDB) ein Formular mit den Parametern. Für jeden wählt man einen Wert, NULL, leeren Text oder den Standardwert. Der Aufruf wird vor der Ausführung angezeigt und kann im Editor geöffnet werden. „Ohne Speichern testen“ setzt alles zurück, außer einem COMMIT innerhalb der Routine. Ausgaben, Cursor und Meldungen erscheinen gemeinsam. Letzte Werte und Testfälle werden gemerkt; als „Vertraulich“ markierte Werte werden nicht gespeichert.
+
 <a id="il-diagramma-er"></a>
 
 ### Das ER-Diagramm

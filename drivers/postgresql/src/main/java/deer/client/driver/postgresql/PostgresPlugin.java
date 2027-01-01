@@ -50,6 +50,11 @@ import java.util.regex.Pattern;
  * driver e il dialetto e cambia ciò che in CockroachDB è diverso.
  */
 public class PostgresPlugin implements DatabasePlugin {
+    @Override
+    public java.util.Optional<deer.client.db.Routines> routines() {
+        return java.util.Optional.of(new PostgresRoutines(this));
+    }
+
     private static final Pattern NUMERIC_TYPE = Pattern.compile(
             "(?i)(?:numeric|decimal|dec)(?:\\s*\\(\\s*(\\d{1,4})\\s*(?:,\\s*([+-]?\\d{1,4})\\s*)?\\))?");
     private static final Pattern BIT_TYPE = Pattern.compile("(?i)(?:bit(?:\\s+varying)?|varbit)(?:\\s*\\(\\d+\\))?");

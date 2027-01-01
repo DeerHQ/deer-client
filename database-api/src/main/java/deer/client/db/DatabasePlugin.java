@@ -1411,6 +1411,11 @@ public interface DatabasePlugin extends ConnectionTraits {
         return Optional.ofNullable(driverName);
     }
 
+    /** Procedure e funzioni eseguibili dal modulo; vuoto se il motore non le ha o non sono gestite. */
+    default Optional<Routines> routines() {
+        return Optional.empty();
+    }
+
     // ---------------------------------------------------------------------
     // Monitor delle sessioni
 

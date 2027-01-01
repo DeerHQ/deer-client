@@ -38,6 +38,11 @@ import java.util.Set;
  * esempio {@code encrypt} e {@code trustServerCertificate}.
  */
 public final class SqlServerPlugin implements DatabasePlugin {
+    @Override
+    public java.util.Optional<deer.client.db.Routines> routines() {
+        return java.util.Optional.of(new SqlServerRoutines(this));
+    }
+
     private static final String TIME_AS_DATETIME = "sendTimeAsDatetime";
     /** Una data come la tiene la griglia: il giorno e, se c'è, l'ora. */
     private static final java.util.regex.Pattern DATE_TIME = java.util.regex.Pattern.compile(

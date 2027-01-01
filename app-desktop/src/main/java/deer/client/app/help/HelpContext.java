@@ -52,6 +52,7 @@ public final class HelpContext {
             entry("model.ddl.runTitle", HelpTopic.MODEL),
             entry("model.compare.title", HelpTopic.MODEL),
             entry("notes.title", HelpTopic.NOTES),
+            entry("routine.title", HelpTopic.ROUTINE),
             entry("notes.commentTitle", HelpTopic.NOTES),
             entry("notebook.close.title", HelpTopic.NOTEBOOK),
             entry("anonymize.title", HelpTopic.ANONYMIZE),

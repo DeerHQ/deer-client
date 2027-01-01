@@ -652,6 +652,12 @@ Limits:
 - where a database cannot make a change, the script carries a comment that
   says so.
 
+<a id="eseguire-procedure-e-funzioni"></a>
+
+### Running procedures and functions
+
+In the navigator, **Run…** on a procedure, function or package (PostgreSQL, Oracle, SQL Server, MySQL and MariaDB) opens a form with the parameters. For each one you choose a value, NULL, empty text or the default. The call is shown before it runs and can be opened in the editor. “Try without saving” rolls everything back, except a COMMIT inside the routine. Output values, cursors and messages are shown together. Last values and test cases are remembered; values marked “Secret” are not saved.
+
 <a id="il-diagramma-er"></a>
 
 ### The ER diagram

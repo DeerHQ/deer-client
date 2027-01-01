@@ -663,6 +663,12 @@ Limites:
 - onde um banco de dados não sabe fazer uma alteração, o script traz um
   comentário que diz isso.
 
+<a id="eseguire-procedure-e-funzioni"></a>
+
+### Executar procedimentos e funções
+
+No navegador, **Executar…** sobre um procedimento, uma função ou um pacote (PostgreSQL, Oracle, SQL Server, MySQL e MariaDB) abre um formulário com os parâmetros. Para cada um escolhe-se um valor, NULL, texto vazio ou o padrão. A chamada é mostrada antes de executar e pode ser aberta no editor. «Testar sem salvar» desfaz tudo, exceto um COMMIT dentro da rotina. Saídas, cursores e mensagens aparecem juntos. Os últimos valores e os casos de teste são lembrados; os marcados como «Reservado» não são salvos.
+
 <a id="il-diagramma-er"></a>
 
 ### O diagrama ER

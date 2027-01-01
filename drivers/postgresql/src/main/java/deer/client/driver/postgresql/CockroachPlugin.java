@@ -35,6 +35,11 @@ import java.util.regex.Pattern;
  * CockroachDB ha i suoi {@code BACKUP} e {@code RESTORE} in SQL.
  */
 public final class CockroachPlugin extends PostgresPlugin {
+    @Override
+    public java.util.Optional<deer.client.db.Routines> routines() {
+        return java.util.Optional.empty();
+    }
+
     private static final Set<String> SYSTEM_SCHEMAS = Set.of("information_schema", "pg_catalog", "crdb_internal",
             "pg_extension");
     /** Un identificatore di sessione di CockroachDB: 128 bit in esadecimale. */
