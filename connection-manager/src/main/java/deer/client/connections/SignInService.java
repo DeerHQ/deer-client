@@ -109,7 +109,7 @@ public final class SignInService {
                 case BROWSER -> browserToken(profile, s, interactive, cancelled);
                 case MACHINE -> machineToken(profile, s);
                 case APPLICATION -> applicationToken(profile, s);
-                case PASSWORD -> throw new IllegalStateException("profilo senza gettone");
+                case STANDARD -> throw new IllegalStateException("profilo senza gettone");
             };
         }
     }

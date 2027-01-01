@@ -15,14 +15,14 @@ public record SignIn(Kind kind, String authorizationUrl, String tokenUrl, String
 
     /** I tipi di accesso. */
     public enum Kind {
-        PASSWORD, BROWSER, MACHINE, APPLICATION
+        STANDARD, BROWSER, MACHINE, APPLICATION
     }
 
     /** Utente e password, come sempre. */
-    public static final SignIn PASSWORD = new SignIn(Kind.PASSWORD, "", "", "", "");
+    public static final SignIn STANDARD = new SignIn(Kind.STANDARD, "", "", "", "");
 
     public SignIn {
-        kind = kind == null ? Kind.PASSWORD : kind;
+        kind = kind == null ? Kind.STANDARD : kind;
         authorizationUrl = Strings.clean(authorizationUrl);
         tokenUrl = Strings.clean(tokenUrl);
         clientId = Strings.clean(clientId);
@@ -31,6 +31,6 @@ public record SignIn(Kind kind, String authorizationUrl, String tokenUrl, String
 
     /** Vero se l'accesso usa un gettone e non una password. */
     public boolean token() {
-        return kind != Kind.PASSWORD;
+        return kind != Kind.STANDARD;
     }
 }

@@ -139,7 +139,7 @@ public record ConnectionOptions(
         editorConnection = editorConnection == null ? EditorConnection.DEFAULT : editorConnection;
         hooks = hooks == null ? ConnectionHooks.NONE : hooks;
         networkProfile = Strings.clean(networkProfile);
-        signIn = signIn == null ? SignIn.PASSWORD : signIn;
+        signIn = signIn == null ? SignIn.STANDARD : signIn;
     }
 
     /**

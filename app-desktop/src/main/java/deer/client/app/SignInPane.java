@@ -107,7 +107,7 @@ final class SignInPane {
 
     /** Vero se si entra con un gettone: la password non serve. */
     boolean token() {
-        return kind.getValue() != null && kind.getValue() != SignIn.Kind.PASSWORD;
+        return kind.getValue() != null && kind.getValue() != SignIn.Kind.STANDARD;
     }
 
     void fill(SignIn s) {
@@ -126,11 +126,11 @@ final class SignInPane {
     void offer(Set<SignIn.Kind> kinds) {
         SignIn.Kind chosen = kind.getValue();
         kind.getItems().setAll(kinds.stream().sorted().toList());
-        kind.setValue(chosen != null && kinds.contains(chosen) ? chosen : SignIn.Kind.PASSWORD);
+        kind.setValue(chosen != null && kinds.contains(chosen) ? chosen : SignIn.Kind.STANDARD);
     }
 
     SignIn value() {
-        return !token() ? SignIn.PASSWORD : new SignIn(kind.getValue(), authorizationUrl.getText(),
+        return !token() ? SignIn.STANDARD : new SignIn(kind.getValue(), authorizationUrl.getText(),
                 tokenUrl.getText(), clientId.getText(), scope.getText());
     }
 

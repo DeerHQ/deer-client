@@ -74,7 +74,7 @@ public interface DatabasePlugin extends ConnectionTraits {
 
     /** I tipi di accesso che il motore accetta; di norma solo utente e password. */
     default java.util.Set<deer.client.core.SignIn.Kind> signInKinds() {
-        return java.util.Set.of(deer.client.core.SignIn.Kind.PASSWORD);
+        return java.util.Set.of(deer.client.core.SignIn.Kind.STANDARD);
     }
 
     /**
