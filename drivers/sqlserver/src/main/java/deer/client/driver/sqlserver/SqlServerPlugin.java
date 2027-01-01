@@ -323,6 +323,14 @@ public final class SqlServerPlugin implements DatabasePlugin {
     }
 
     @Override
+    public java.util.Map<String, deer.client.db.ObjectState> objectStates(Connection connection, String container)
+            throws SQLException {
+        return deer.client.db.ObjectState.read(connection, "SELECT o.name, COALESCE(t.is_disabled, 0), o.modify_date "
+                + "FROM sys.objects o LEFT JOIN sys.triggers t ON t.object_id = o.object_id "
+                + "WHERE SCHEMA_NAME(o.schema_id) = ?", container);
+    }
+
+    @Override
     public List<ObjectFolder> extraFolders() {
         return List.of(
                 new ObjectFolder(MetaKind.SEQUENCE, DbText.SEQUENCES.text(),

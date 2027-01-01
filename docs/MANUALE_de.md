@@ -977,6 +977,19 @@ Deer Client hält für jede Verbindung eine lokale Kopie der Namen von Schemas, 
 
 Den Platz je Verbindung legen Sie unter Einstellungen › Erweitert fest; bleibt etwas außen vor, sagt es die Suche. Im Menü der Verbindung lässt sich die Kopie abschalten oder löschen. Sie enthält weder Tabellendaten noch Kennwörter.
 
+<a id="cercare-nel-sorgente"></a>
+
+### Im Quellcode suchen
+
+So findest du einen Text in Sichten, Prozeduren, Funktionen, Packages, Triggern und Typen:
+
+1. Wähle **Navigieren › Im Quellcode suchen…**.
+2. Gib den Text ein. Möglich sind regulärer Ausdruck, ganzes Wort, Groß-/Kleinschreibung sowie das Auslassen von Kommentaren oder Text in Anführungszeichen.
+3. Hake „Datenbank“ an und wähle Verbindung, Schema und Typen; mit einem „Skriptordner“ wird derselbe Text auch in Dateien gesucht.
+4. Drücke „Suchen“. Jede Zeile nennt Herkunft, Objekt, Zeilennummer und Kontext; darunter erscheint der Quellcode an dieser Stelle. „Objekt öffnen“ oder ein Doppelklick öffnet das Objekt.
+
+„Status“ und „Geändert seit“ gelten für Oracle, SQL Server und, bei Routinen, MySQL und MariaDB. Verschlüsselte, verschleierte oder nicht erlaubte Objekte stehen unter „Nicht geprüft“. „Speichern…“ behält die Suche, nicht die Quelltexte; „Exportieren…“ schreibt die Treffer als CSV. Systemobjekte werden nur durchsucht, wenn der Navigator sie zeigt.
+
 <a id="note-sugli-oggetti"></a>
 
 ### Notizen zu Objekten

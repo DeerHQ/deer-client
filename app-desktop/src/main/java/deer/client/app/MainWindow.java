@@ -743,6 +743,7 @@ final class MainWindow implements NavigatorPane.Actions {
         navigate.getItems().addAll(
                 action("menu.searchEverywhere", (String) null, this::searchEverywhere),
                 action("menu.search", "Shortcut+Shift+D", () -> searchDatabase(targetProfile().orElse(null))),
+                action("menu.searchSource", (String) null, () -> searchSource(targetProfile().orElse(null))),
                 action("menu.searchData", (String) null, () -> searchData(targetProfile().orElse(null))),
                 action("menu.searchInFiles", (String) null, this::searchInFiles),
                 new SeparatorMenuItem(),
@@ -1821,6 +1822,12 @@ final class MainWindow implements NavigatorPane.Actions {
             dialog.setConnection(profile);
         }
         dialog.show();
+    }
+
+    /** Cerca un testo nel sorgente di viste, procedure e trigger, e negli script di una cartella. */
+    void searchSource(ConnectionProfile profile) {
+        new deer.client.app.features.SourceSearchDialog(app, profile,
+                (target, node) -> openObject(target, node, ObjectEditorTab.Page.DDL)).show();
     }
 
     /**
