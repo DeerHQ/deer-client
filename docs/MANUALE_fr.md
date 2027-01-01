@@ -2703,6 +2703,16 @@ espace des tables supprimées, restauration même sous un nouveau nom,
 suppression définitive d'une ou de toutes. Les clés étrangères ne se
 récupèrent pas. Chaque commande est montrée avant et demande confirmation.
 
+<a id="più-insiemi-di-righe-e-prove-collegate"></a>
+
+### Schémas entiers et échantillons liés
+
+**Outils > Comparer plusieurs tables** compare un groupe de tables de deux connexions. **Charger les tables** les associe par nom ; l'association se corrige, et chaque table a sa clé, son filtre, ses colonnes exclues et ses tolérances. Les lignes sont comptées puis les valeurs lues dans l'ordre de la clé. Le résultat global n'est « identique » que si toutes les tables sont comparées et identiques. **Reprendre** continue une comparaison annulée sans relire les tables terminées, tant que la fenêtre reste ouverte. Le script porte sur les tables cochées, suit l'ordre des clés étrangères et ne s'exécute qu'après confirmation.
+
+Les dates et heures sont comparées au format ISO, les nombres par valeur, les textes exactement : un texte vide et NULL sont différents, sauf dans les moteurs qui les confondent.
+
+**Outils > Données de test pour tables liées** remplit plusieurs tables, les parentes d'abord. Pour chaque table on indique le nombre de lignes, ou combien par ligne parente (au total : la répartition est aléatoire). On regarde le script, puis on confirme l'insertion. Le projet s'enregistre et se rouvre : avec la même graine et les mêmes tables de départ on obtient les mêmes lignes. Rien n'est généré sur une connexion de production.
+
 <a id="eseguire-una-query-su-più-connessioni"></a>
 ### Exécuter une requête sur plusieurs connexions
 

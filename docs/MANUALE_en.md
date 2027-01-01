@@ -2506,6 +2506,16 @@ space of dropped tables, restore even under a new name, permanent deletion
 of one or all. Foreign keys are not recovered. Every command is shown first
 and asks for confirmation.
 
+<a id="più-insiemi-di-righe-e-prove-collegate"></a>
+
+### Whole schemas and linked samples
+
+**Tools > Compare many tables** compares a group of tables of two connections. **Load tables** pairs them by name; the pairing can be corrected, and each table has its own key, filter, excluded columns and tolerances. Rows of each table are counted and then values are read in key order. The overall result is «equal» only if every table is compared and equal. **Resume** continues a cancelled comparison without reading finished tables again, as long as the window stays open. The script covers the selected tables, follows the order of foreign keys and runs only after confirmation.
+
+Dates and times are compared in ISO form, numbers by value, text exactly: an empty string and NULL are different, except in engines that treat them as the same.
+
+**Tools > Test data for linked tables** fills several tables, parents first. For each table you give the number of rows, or how many per parent row (as a total: distribution among parents is random). Look at the script, then confirm the insert. The project can be saved and reopened: with the same seed and the same starting tables you get the same rows. Nothing is generated on a production connection.
+
 <a id="eseguire-una-query-su-più-connessioni"></a>
 ### Running a query on several connections
 

@@ -1,0 +1,264 @@
+package deer.client.engine;
+
+import deer.client.db.DatabaseException;
+import deer.client.db.MetaNode;
+import deer.client.db.SqlComment;
+import deer.client.db.TableInfo;
+import deer.client.db.TableOrder;
+import java.math.BigDecimal;
+import java.time.Instant;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CompletionException;
+import java.util.function.Consumer;
+
+/**
+ * Il confronto dei dati di molte tabelle, una alla volta: prima i conteggi, poi la lettura ordinata per chiave di
+ * {@link DataCompare}. Un esito già finito si passa a {@link #run} e non si rilegge: così riprende un confronto
+ * interrotto. Una tabella saltata, senza chiave, senza abbinamento o non letta non rende mai uguale l'insieme.
+ */
+public final class TableSetCompare {
+
+    /**
+     * Una tabella da confrontare.
+     *
+     * @param left la tabella di origine
+     * @param right la tabella abbinata, o {@code null}
+     * @param selected falso se si salta
+     * @param keys le colonne chiave; vuote per la chiave primaria
+     * @param filter la condizione sulle righe, uguale sulle due parti; vuota per tutte
+     * @param excluded le colonne non confrontate
+     * @param tolerance lo scarto ammesso fra due numeri
+     * @param seconds lo scarto ammesso fra due date o ore
+     */
+    public record Item(MetaNode left, MetaNode right, boolean selected, List<String> keys, String filter,
+            List<String> excluded, BigDecimal tolerance, long seconds) {
+        /** Normalizza. */
+        public Item {
+            keys = List.copyOf(keys);
+            excluded = List.copyOf(excluded);
+            filter = filter == null ? "" : filter.strip();
+            tolerance = tolerance == null ? BigDecimal.ZERO : tolerance;
+        }
+
+        /** Una tabella con le scelte predefinite. */
+        public Item(MetaNode left, MetaNode right) {
+            this(left, right, true, List.of(), "", List.of(), BigDecimal.ZERO, 0);
+        }
+
+        /** I nomi scritti in un campo, separati da virgole. */
+        public static List<String> names(String text) {
+            return Arrays.stream(text.split(",")).map(String::strip).filter(s -> !s.isEmpty()).toList();
+        }
+    }
+
+    /** Come è andata una tabella. */
+    public enum Status {
+        EQUAL, DIFFERENT, NOT_COMPARABLE, UNPAIRED, FAILED, SKIPPED, PENDING
+    }
+
+    /**
+     * L'esito di una tabella.
+     *
+     * @param leftRows righe a sinistra dopo il filtro, -1 se non contate
+     * @param rightRows righe a destra, -1 se non contate
+     * @param result il confronto riga per riga, o {@code null}
+     * @param rightInfo la struttura della destra, per lo script, o {@code null}
+     * @param error perché non si è letta, o {@code null}
+     * @param readAt quando si è letta
+     */
+    public record Outcome(Item item, Status status, long leftRows, long rightRows, DataCompare.Result result,
+            TableInfo rightInfo, Throwable error, Instant readAt) {
+        static Outcome of(Item item, Status status) {
+            return new Outcome(item, status, -1, -1, null, null, null, Instant.now());
+        }
+
+        /** Vero se rifare il confronto non serve: le stesse scelte, e la tabella è stata letta fino in fondo. */
+        public boolean finished() {
+            return status == Status.EQUAL || status == Status.DIFFERENT || status == Status.NOT_COMPARABLE;
+        }
+    }
+
+    private volatile boolean cancelled;
+    private volatile DataCompare running;
+
+    /** Ferma il confronto: le tabelle non finite restano {@link Status#PENDING}. */
+    public void cancel() {
+        cancelled = true;
+        DataCompare current = running;
+        if (current != null) {
+            current.cancel();
+        }
+    }
+
+    /** Vero se ogni tabella è stata confrontata ed è uguale. */
+    public static boolean allEqual(List<Outcome> outcomes) {
+        return !outcomes.isEmpty() && outcomes.stream().allMatch(o -> o.status() == Status.EQUAL);
+    }
+
+    /**
+     * Confronta le tabelle, fuori dal thread di chi chiama.
+     *
+     * @param done gli esiti di prima: quelli finiti con le stesse scelte si tengono senza rileggere
+     * @param progress riceve ogni esito appena è pronto
+     */
+    public CompletableFuture<List<Outcome>> run(DatabaseSession left, DatabaseSession right, List<Item> items,
+            List<Outcome> done, Consumer<Outcome> progress) {
+        cancelled = false;
+        Map<Item, Outcome> kept = new LinkedHashMap<>();
+        done.stream().filter(Outcome::finished).forEach(o -> kept.put(o.item(), o));
+        CompletableFuture<List<Outcome>> out = new CompletableFuture<>();
+        Thread.ofVirtual().name("confronto-tabelle").start(() -> {
+            try {
+                List<Outcome> outcomes = new ArrayList<>();
+                for (Item item : List.copyOf(items)) {
+                    Outcome o = kept.containsKey(item) ? kept.get(item) : one(left, right, item);
+                    outcomes.add(o);
+                    progress.accept(o);
+                }
+                out.complete(outcomes);
+            } catch (RuntimeException e) {
+                out.completeExceptionally(e);
+            }
+        });
+        return out;
+    }
+
+    private Outcome one(DatabaseSession left, DatabaseSession right, Item item) {
+        if (!item.selected()) {
+            return Outcome.of(item, Status.SKIPPED);
+        }
+        if (cancelled) {
+            return Outcome.of(item, Status.PENDING);
+        }
+        if (item.right() == null) {
+            return Outcome.of(item, Status.UNPAIRED);
+        }
+        try {
+            long l = count(left, item.left(), item.filter());
+            long r = count(right, item.right(), item.filter());
+            List<String> keys = item.keys().isEmpty()
+                    ? left.metadata().tableInfo(item.left()).join().primaryKey() : item.keys();
+            if (keys.isEmpty()) {
+                return new Outcome(item, l == r ? Status.NOT_COMPARABLE : Status.DIFFERENT, l, r, null, null, null,
+                        Instant.now());
+            }
+            DataCompare compare = new DataCompare().excluding(item.excluded())
+                    .tolerating(item.tolerance(), item.seconds());
+            running = compare;
+            if (cancelled) {
+                return Outcome.of(item, Status.PENDING);
+            }
+            DataCompare.Result result = compare.runTables(left, item.left(), right, item.right(), keys, item.filter())
+                    .join();
+            if (result.same()) {
+                // Con colonne in più o ambigue «uguale» sarebbe una promessa non mantenuta.
+                Status status = result.skippedColumns() ? Status.NOT_COMPARABLE : Status.EQUAL;
+                return new Outcome(item, status, result.leftRows(), result.rightRows(), result, null, null,
+                        Instant.now());
+            }
+            var md = right.metadata();
+            TableInfo info = md.tableInfo(item.right()).thenCompose(t -> md.comparableTables(List.of(t))).join()
+                    .getFirst();
+            return new Outcome(item, Status.DIFFERENT, result.leftRows(), result.rightRows(), result, info, null,
+                    Instant.now());
+        } catch (DatabaseException | CompletionException e) {
+            if (cancelled) {
+                return Outcome.of(item, Status.PENDING);
+            }
+            Throwable cause = e instanceof CompletionException && e.getCause() != null ? e.getCause() : e;
+            return new Outcome(item, Status.FAILED, -1, -1, null, null, cause, Instant.now());
+        }
+    }
+
+    private static long count(DatabaseSession s, MetaNode table, String filter)
+            throws DatabaseException {
+        if (filter.contains(";")) {
+            throw new deer.client.db.ExplainedDatabaseException(
+                    deer.client.core.Explanation.of(EngineProblem.COMPARE_ONLY_READS, filter));
+        }
+        String sql = "SELECT COUNT(*) FROM " + s.plugin().qualified(table)
+                + (filter.isEmpty() ? "" : " WHERE (" + filter + "\n)");
+        return Long.parseLong(s.metadata().query(sql, 1).join().rows().getFirst().getFirst().strip());
+    }
+
+    /**
+     * Lo script che allinea la destra per le tabelle date: prima le {@code DELETE} dalle figlie ai padri, poi
+     * {@code UPDATE} e {@code INSERT} dai padri alle figlie. Non si esegue da solo.
+     *
+     * @param chosen gli esiti scelti; quelli uguali non scrivono niente
+     */
+    public static String script(List<Outcome> chosen, DatabaseSession right) {
+        var target = right.plugin();
+        List<Outcome> written = chosen.stream().filter(o -> o.result() != null && o.rightInfo() != null).toList();
+        TableOrder order = TableOrder.of(written.stream().map(Outcome::rightInfo).toList());
+        Map<TableInfo, Outcome> byInfo = new LinkedHashMap<>();
+        written.forEach(o -> byInfo.put(o.rightInfo(), o));
+        StringBuilder sb = new StringBuilder();
+        List<String> leftOut = chosen.stream().filter(o -> o.status() != Status.EQUAL && !written.contains(o))
+                .map(o -> o.item().left().qualifiedName()).toList();
+        if (!leftOut.isEmpty()) {
+            note(sb, ScriptNote.TABLE_LEFT_OUT, String.join(", ", leftOut));
+        }
+        if (!order.cycles().isEmpty()) {
+            note(sb, ScriptNote.TABLE_CYCLE, names(order.cycles()));
+        }
+        if (!order.selfReferences().isEmpty()) {
+            note(sb, ScriptNote.TABLE_SELF, names(order.selfReferences()));
+        }
+        StringBuilder deletes = new StringBuilder();
+        StringBuilder changes = new StringBuilder();
+        for (TableInfo info : order.order()) {
+            DataCompare.Result result = byInfo.get(info).result();
+            List<String> statements = DataCompareScript.scriptStatements(result, target, info);
+            // Tutte le righe solo a destra sono nelle prime istruzioni.
+            int cut = Math.min(statements.size(), (int) result.differences().stream()
+                    .filter(d -> d.kind() == DataCompare.Kind.ONLY_RIGHT).count());
+            if (cut > 0) {
+                deletes.insert(0, block(info, statements.subList(0, cut)));
+            }
+            StringBuilder head = new StringBuilder();
+            if (result.truncated()) {
+                note(head, ScriptNote.PARTIAL, result.differences().size());
+            }
+            if (!result.ambiguousColumns().isEmpty()) {
+                note(head, ScriptNote.AMBIGUOUS_COLUMNS, String.join(", ", result.ambiguousColumns()));
+            }
+            List<String> computed = DataCompareScript.computedColumns(result, info);
+            if (!computed.isEmpty()) {
+                note(head, ScriptNote.COMPUTED, computed.size(), String.join(", ", computed));
+            }
+            if (!head.isEmpty() || cut < statements.size()) {
+                changes.append(head).append(block(info, statements.subList(cut, statements.size())));
+            }
+        }
+        if (!deletes.isEmpty()) {
+            note(sb, ScriptNote.TABLE_DELETES);
+            sb.append(deletes);
+        }
+        if (!changes.isEmpty()) {
+            note(sb, ScriptNote.TABLE_CHANGES);
+            sb.append(changes);
+        }
+        return sb.toString();
+    }
+
+    private static void note(StringBuilder sb, ScriptNote note, Object... args) {
+        sb.append(SqlComment.of(note, args)).append('\n');
+    }
+
+    private static String block(TableInfo info, List<String> statements) {
+        StringBuilder sb = new StringBuilder();
+        note(sb, ScriptNote.TABLE, info.table().qualifiedName());
+        statements.forEach(s -> sb.append(s).append('\n'));
+        return sb.toString();
+    }
+
+    private static String names(List<TableInfo> tables) {
+        return String.join(", ", tables.stream().map(t -> t.table().qualifiedName()).toList());
+    }
+}

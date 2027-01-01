@@ -2317,6 +2317,14 @@ spazio delle tabelle eliminate, ripristino anche con un nome nuovo,
 eliminazione definitiva di una o di tutte. Le chiavi esterne non si
 recuperano. Ogni comando si vede prima e chiede conferma.
 
+### Più insiemi di righe e prove collegate
+
+**Strumenti > Confronto di più tabelle** confronta un gruppo di tabelle di due connessioni. **Carica tabelle** le abbina per nome; l'abbinamento si corregge, e per ogni tabella si scelgono chiave, filtro, colonne escluse e tolleranze. Di ogni tabella si contano le righe e poi si leggono i valori ordinati per chiave. Il risultato complessivo è «uguale» solo se tutte le tabelle sono confrontate e uguali. **Riprendi** continua un confronto annullato senza rileggere le tabelle finite, finché la finestra resta aperta. Lo script riguarda le tabelle spuntate, è nell'ordine delle chiavi esterne e si esegue solo dopo conferma.
+
+Date e ore si confrontano in forma ISO, i numeri per valore, i testi esattamente: un testo vuoto e NULL sono diversi, tranne nei motori che li trattano come la stessa cosa.
+
+**Strumenti > Dati di prova per tabelle collegate** riempie più tabelle, prima i padri. Per ogni tabella si dice quante righe, o quante per ogni riga del padre (in totale: la distribuzione fra i padri è casuale). Si guarda lo script, poi si conferma l'inserimento. Il progetto si salva e si riapre: con lo stesso seme e le stesse tabelle di partenza escono le stesse righe. Su una connessione di produzione non si genera.
+
 ### Eseguire una query su più connessioni
 
 **Editor SQL › Esegui › Esegui su più connessioni…**, anche dal tasto destro

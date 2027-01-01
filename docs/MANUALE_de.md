@@ -2716,6 +2716,16 @@ Namen, endgültiges Löschen einer oder aller. Fremdschlüssel werden nicht
 wiederhergestellt. Jeder Befehl wird zuerst gezeigt und verlangt eine
 Bestätigung.
 
+<a id="più-insiemi-di-righe-e-prove-collegate"></a>
+
+### Ganze Schemas und verknüpfte Beispiele
+
+**Werkzeuge > Mehrere Tabellen vergleichen** vergleicht eine Gruppe von Tabellen zweier Verbindungen. **Tabellen laden** ordnet sie nach Namen zu; die Zuordnung lässt sich ändern, und jede Tabelle hat Schlüssel, Filter, ausgeschlossene Spalten und Toleranzen. Zuerst werden die Zeilen gezählt, dann die Werte nach Schlüssel geordnet gelesen. Das Gesamtergebnis ist nur «gleich», wenn alle Tabellen verglichen und gleich sind. **Fortsetzen** führt einen abgebrochenen Vergleich fort, ohne fertige Tabellen neu zu lesen, solange das Fenster offen ist. Das Skript betrifft die ausgewählten Tabellen, folgt den Fremdschlüsseln und läuft erst nach Bestätigung.
+
+Datum und Zeit werden in ISO-Form verglichen, Zahlen nach Wert, Text exakt: Ein leerer Text und NULL sind verschieden, außer in Datenbanken, die beides gleich behandeln.
+
+**Werkzeuge > Testdaten für verknüpfte Tabellen** füllt mehrere Tabellen, die Eltern zuerst. Je Tabelle gibt man die Zeilenzahl an oder wie viele je Elternzeile (als Summe: die Verteilung ist zufällig). Skript ansehen, dann das Einfügen bestätigen. Das Projekt lässt sich speichern und öffnen: Mit demselben Startwert und denselben Ausgangstabellen entstehen dieselben Zeilen. Auf einer Produktionsverbindung wird nichts erzeugt.
+
 <a id="eseguire-una-query-su-più-connessioni"></a>
 ### Eine Abfrage auf mehreren Verbindungen ausführen
 

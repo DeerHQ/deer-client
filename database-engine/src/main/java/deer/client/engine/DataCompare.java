@@ -160,6 +160,9 @@ public final class DataCompare {
     private final AtomicLong read = new AtomicLong();
     private final List<Statement> running = new CopyOnWriteArrayList<>();
     private volatile boolean cancelled;
+    private java.util.Set<String> excluded = java.util.Set.of();
+    private BigDecimal tolerance = BigDecimal.ZERO;
+    private long toleranceSeconds;
 
     /** Un confronto che tiene {@link #DEFAULT_MAX_DIFFERENCES} differenze. */
     public DataCompare() {
@@ -169,6 +172,49 @@ public final class DataCompare {
     /** @param maxDifferences le differenze da tenere per mostrarle; le altre si contano soltanto */
     public DataCompare(int maxDifferences) {
         this.maxDifferences = Math.max(0, maxDifferences);
+    }
+
+    /**
+     * Colonne lette (lo script le inserisce con le righe mancanti) ma non confrontate. Le chiavi si confrontano
+     * sempre. Senza distinzione fra maiuscole e minuscole.
+     */
+    public DataCompare excluding(java.util.Collection<String> columns) {
+        var names = new java.util.TreeSet<>(String.CASE_INSENSITIVE_ORDER);
+        names.addAll(columns);
+        excluded = names;
+        return this;
+    }
+
+    /**
+     * Lo scarto ammesso fra due numeri e fra due date o ore: entro questi limiti i valori sono uguali.
+     * Le chiavi si confrontano sempre esatte.
+     */
+    public DataCompare tolerating(BigDecimal number, long seconds) {
+        tolerance = number == null ? BigDecimal.ZERO : number.abs();
+        toleranceSeconds = Math.max(0, seconds);
+        return this;
+    }
+
+    private boolean equalValue(Object a, Object b, boolean instants) {
+        if (sameValue(a, b, instants)) {
+            return true;
+        }
+        if (a == null || b == null) {
+            return false;
+        }
+        BigDecimal na = number(a);
+        BigDecimal nb = number(b);
+        if (na != null && nb != null) {
+            return na.subtract(nb).abs().compareTo(tolerance) <= 0;
+        }
+        if (toleranceSeconds > 0) {
+            BigDecimal ia = ServerTemporal.seconds(a);
+            BigDecimal ib = ia == null ? null : ServerTemporal.seconds(b);
+            if (ib != null) {
+                return ia.subtract(ib).abs().compareTo(BigDecimal.valueOf(toleranceSeconds)) <= 0;
+            }
+        }
+        return false;
     }
 
     /** Le righe lette finora, delle due parti insieme. */
@@ -200,6 +246,13 @@ public final class DataCompare {
         String select = columns.isEmpty() ? "*"
                 : String.join(", ", columns.stream().map(plugin::quoteIdentifier).toList());
         return "SELECT " + select + " FROM " + plugin.qualified(table) + "\nORDER BY " + order(plugin, keys, other);
+    }
+
+    /** Come sopra, con le sole righe che rispettano il filtro, scritto nell'SQL di quel motore. */
+    public static String tableQuery(DatabasePlugin plugin, MetaNode table, List<String> keys, String filter,
+            DatabasePlugin other) {
+        String where = filter == null || filter.isBlank() ? "" : "\nWHERE (" + filter.strip() + "\n)";
+        return "SELECT * FROM " + plugin.qualified(table) + where + "\nORDER BY " + order(plugin, keys, other);
     }
 
     /** La lettura di una tabella ordinata per chiave, con lo stesso motore dalle due parti. */
@@ -236,6 +289,17 @@ public final class DataCompare {
     /** Confronta due tabelle ordinando ciascuna con i nomi effettivi delle sue colonne chiave. */
     public CompletableFuture<Result> runTables(DatabaseSession left, MetaNode leftTable,
             DatabaseSession right, MetaNode rightTable, List<String> keys) {
+        return runTables(left, leftTable, right, rightTable, keys, "");
+    }
+
+    /** Come sopra, con lo stesso filtro sulle righe delle due parti; vuoto per tutte. */
+    public CompletableFuture<Result> runTables(DatabaseSession left, MetaNode leftTable,
+            DatabaseSession right, MetaNode rightTable, List<String> keys, String filter) {
+        // Il filtro finisce in una query: un punto e virgola ci attaccherebbe un'altra istruzione.
+        if (filter != null && filter.contains(";")) {
+            return CompletableFuture.failedFuture(new ExplainedDatabaseException(
+                    Explanation.of(EngineProblem.COMPARE_ONLY_READS, filter)));
+        }
         if (keys.isEmpty()) {
             return CompletableFuture.failedFuture(new ExplainedDatabaseException(
                     Explanation.of(EngineProblem.COMPARE_NO_KEY)));
@@ -267,8 +331,8 @@ public final class DataCompare {
                 leftKeys.add(leftNames.get(i));
                 rightKeys.add(rightNames.get(pairs[i]));
             }
-            return run(new Source(left, tableQuery(left.plugin(), leftTable, List.of(), leftKeys, right.plugin())),
-                    new Source(right, tableQuery(right.plugin(), rightTable, List.of(), rightKeys, left.plugin())),
+            return run(new Source(left, tableQuery(left.plugin(), leftTable, leftKeys, filter, right.plugin())),
+                    new Source(right, tableQuery(right.plugin(), rightTable, rightKeys, filter, left.plugin())),
                     leftKeys);
         }));
     }
@@ -404,7 +468,8 @@ public final class DataCompare {
                 } else {
                     List<Integer> changed = new ArrayList<>();
                     for (int i = 0; i < columns.size(); i++) {
-                        if (!sameValue(a.get(i), b.get(i), instants.get(i))) {
+                        if (!excluded.contains(columns.get(i))
+                                && !equalValue(a.get(i), b.get(i), instants.get(i))) {
                             changed.add(i);
                         }
                     }
