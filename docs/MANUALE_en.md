@@ -2133,6 +2133,16 @@ In “Administration”, on the **Users and roles** tab, you create, edit and dr
 
 Every command is shown before it runs. If the server shows only some permissions, the window says so.
 
+<a id="spazio"></a>
+
+### Space
+
+On Oracle and SQL Server, “Administration → Space…” shows files and containers (tablespaces and filegroups) with size, used and free space, autogrowth and maximum. “What fills it” lists the largest objects in the container; on Oracle “File map” shows the last extents, the ones that stop the file from shrinking. Other tabs report the log, temporary database, undo and temporary space.
+
+Picking a data file shows a forecast of when the container will be full, with its margin of uncertainty. It uses the history recorded by the app (Analysis → Growth): with fewer than 7 days recorded over at least one week there is no forecast.
+
+You can add, enlarge, shrink and remove files, change autogrowth, create tablespaces and filegroups, choose the default one and make them read-only. On Oracle the “Rebuild” tab prepares a script that moves or rebuilds tables, indexes and LOBs. Every statement is shown first and runs only after confirmation; on read-only connections the actions are absent.
+
 <a id="controlli-di-qualità-dei-dati"></a>
 
 ### Data quality checks

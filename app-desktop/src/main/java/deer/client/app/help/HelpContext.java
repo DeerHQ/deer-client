@@ -173,6 +173,8 @@ public final class HelpContext {
             entry("tools.dashboard.title", HelpTopic.SESSIONS),
             entry("admin.window.title", HelpTopic.SESSIONS),
             entry("admin.perm.title", HelpTopic.SESSIONS),
+            entry("admin.space.title", HelpTopic.SESSIONS),
+            entry("admin.space.script", HelpTopic.SESSIONS),
             entry("admin.maintenance.title", HelpTopic.SESSIONS),
             entry("jobs.title", HelpTopic.SESSIONS),
             entry("jobs.form.title", HelpTopic.SESSIONS),

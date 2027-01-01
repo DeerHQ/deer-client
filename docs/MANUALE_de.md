@@ -2323,6 +2323,16 @@ In „Verwaltung“ legen Sie auf der Registerkarte **Benutzer und Rollen** Benu
 
 Jeder Befehl wird vor der Ausführung angezeigt. Zeigt der Server nur einen Teil der Rechte, sagt das Fenster das.
 
+<a id="spazio"></a>
+
+### Speicherplatz
+
+Bei Oracle und SQL Server zeigt «Verwaltung → Speicherplatz…» Dateien und Container (Tablespaces und Dateigruppen) mit Größe, belegtem und freiem Platz, automatischem Wachstum und Maximum. «Was belegt ihn» listet die größten Objekte des Containers; bei Oracle zeigt «Dateikarte» die letzten Extents, die das Verkleinern verhindern. Weitere Reiter zeigen Protokoll, temporäre Datenbank, Undo und temporären Speicher.
+
+Bei der Wahl einer Datendatei erscheint die Prognose, wann der Container voll ist, mit ihrer Unsicherheit. Sie nutzt den von der App erfassten Verlauf (Analyse → Wachstum): Bei weniger als 7 erfassten Tagen über mindestens eine Woche gibt es keine Prognose.
+
+Dateien lassen sich hinzufügen, vergrößern, verkleinern und entfernen, das Wachstum ändern, Tablespaces und Dateigruppen anlegen, als Standard wählen und schreibschützen. Bei Oracle erstellt der Reiter «Neuaufbau» ein Skript, das Tabellen, Indizes und LOBs verschiebt oder neu aufbaut. Jede Anweisung wird zuerst gezeigt und erst nach Bestätigung ausgeführt; bei schreibgeschützten Verbindungen fehlen die Aktionen.
+
 <a id="controlli-di-qualità-dei-dati"></a>
 
 ### Prüfungen der Datenqualität

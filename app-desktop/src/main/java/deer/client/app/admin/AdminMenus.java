@@ -58,6 +58,9 @@ public final class AdminMenus {
         }
         plugin.get().restore().ifPresent(restore -> menu.getItems().add(item(I18n.t("admin.menu.restore"),
                 () -> RestoreWindow.show(app, p, restore, editor))));
+        if (admin.space().isPresent()) {
+            menu.getItems().add(item(I18n.t("admin.menu.space"), () -> SpaceWindow.show(app, p)));
+        }
         menu.getItems().add(item(I18n.t("admin.menu.indexes"),
                 () -> AdminWindow.show(app, p, AdminWindow.Section.INDEXES, editor, changed)));
         if (admin.slowQueries().isPresent()) {

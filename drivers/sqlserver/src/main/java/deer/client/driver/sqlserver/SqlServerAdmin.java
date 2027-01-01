@@ -71,6 +71,11 @@ final class SqlServerAdmin implements AdminDialect {
         return "N'" + text.replace("'", "''") + "'";
     }
 
+    @Override
+    public Optional<deer.client.db.admin.SpaceDialect> space() {
+        return Optional.of(new SqlServerSpace(plugin));
+    }
+
     // ------------------------------------------------------------------ utenti e ruoli
 
     @Override

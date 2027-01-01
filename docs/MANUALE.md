@@ -1974,6 +1974,14 @@ In «Amministrazione», scheda **Utenti e ruoli**, crei, modifichi e togli utent
 
 Ogni comando si vede prima di eseguirlo. Se il server mostra solo una parte dei permessi, la finestra lo dice.
 
+### Spazio
+
+Su Oracle e SQL Server, «Amministrazione → Spazio…» mostra file e contenitori (tablespace e gruppi di file) con dimensione, spazio usato e libero, crescita automatica e massimo. «Che cosa lo riempie» elenca gli oggetti più grandi del contenitore; per Oracle «Mappa del file» mostra gli ultimi extent, quelli che impediscono di ridurlo. Altre schede riportano log, database temporaneo, undo e spazio temporaneo.
+
+Scegliendo un file di dati compare la previsione di quando il contenitore sarà pieno, con il margine di incertezza. Usa la storia registrata dall'app (Analisi → Crescita): con meno di 7 giorni registrati in almeno una settimana la previsione non c'è.
+
+Si possono aggiungere, ampliare, ridurre e togliere file, cambiare la crescita automatica, creare tablespace e gruppi di file, sceglierne il predefinito e metterli in sola lettura. Per Oracle la scheda «Ricostruzione» prepara uno script che sposta o ricostruisce tabelle, indici e LOB. Ogni istruzione si vede prima e si esegue solo dopo conferma; in sola lettura le azioni non ci sono.
+
 ### Controlli di qualità dei dati
 
 Le regole dicono che cosa deve essere vero nei dati; il client le controlla
