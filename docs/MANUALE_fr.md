@@ -1071,6 +1071,18 @@ Dans un script, `@include autre.sql` exécute un autre fichier à cet endroit et
 suivante. Un chemin relatif part du dossier du fichier qui contient la
 commande, même quand ce fichier est inclus par un autre.
 
+<a id="script-di-sqlplus-e-di-sqlcmd"></a>
+
+### Scripts SQL*Plus et sqlcmd
+
+Les scripts écrits pour Oracle ou SQL Server s'exécutent sans retouche, avec « Exécuter comme script… » dans le menu contextuel de l'éditeur ou depuis la fenêtre d'exécution d'un script. Sur Oracle, « Exécuter le script » ouvre aussi cette fenêtre quand le texte contient des commandes ou des variables SQL*Plus.
+
+- Oracle : `@`, `@@`, `START`, `DEFINE`, `UNDEFINE`, `&nom`, `&&nom`, `ACCEPT`, `PROMPT`, `SET` (DEFINE, SERVEROUTPUT, ECHO, FEEDBACK), `SPOOL`, `EXEC`, `DESC`, `SHOW ERRORS`, `WHENEVER SQLERROR`, `REM`, `CONNECT`, `EXIT`.
+- SQL Server, avec le « Mode sqlcmd » activé : `:setvar`, `$(nom)`, `:r`, `:connect`, `:on error`, `:out`, `:exit`. `GO 5` répète le lot cinq fois même sans ce mode.
+- Avant le départ on voit, avec la ligne, les fichiers manquants, les commandes non prises en charge, les fichiers qui seront écrasés et les variables à remplir. `CONNECT` n'utilise que le nom d'une connexion enregistrée : le mot de passe écrit dans le texte est écarté. `HOST` et `!!` ne sont jamais exécutés.
+
+En ligne de commande les mêmes scripts s'exécutent avec `--sqlcmd` et `--define nom=valeur`. Limites : `VARIABLE` et `PRINT` ne sont pas pris en charge ; `COLUMN`, `BREAK` et `TTITLE` sont signalés et restent sans effet.
+
 <a id="completamento"></a>
 
 ### Complétion

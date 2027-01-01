@@ -2,6 +2,7 @@ package deer.client.sql;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
@@ -13,7 +14,7 @@ import java.util.regex.Pattern;
  * {@code $1}, e le varianti del {@link SqlFlavor}.
  */
 public final class SqlLexer {
-    private static final Pattern BATCH_COUNT = Pattern.compile("\\h+[0-9]+\\h*(?=--|/\\*|\\R|\\z)");
+    private static final Pattern BATCH_REST = Pattern.compile("(?:\\h+([0-9]+))?\\h*(?=--|/\\*|\\R|\\z)");
     private final SqlFlavor flavor;
 
     public SqlLexer(SqlFlavor flavor) {
@@ -27,23 +28,6 @@ public final class SqlLexer {
             tokens.add(new Token(c.type, c.start, c.end, text.substring(c.start, c.end)));
         }
         return tokens;
-    }
-
-    /** Cerca una riga GO con conteggio nell'intervallo di script da eseguire. */
-    public boolean hasCountedBatchSeparator(String text, int from, int to) {
-        if (!flavor.batches()) {
-            return false;
-        }
-        Cursor token = cursor(text, from);
-        while (token.next() && token.start() < to) {
-            if (token.end() < to && token.end() - token.start() == 2
-                    && text.regionMatches(true, token.start(), "GO", 0, 2)
-                    && lineStartAt(text, token.start())
-                    && BATCH_COUNT.matcher(text).region(token.end(), to).useTransparentBounds(true).lookingAt()) {
-                return true;
-            }
-        }
-        return false;
     }
 
     /**
@@ -173,8 +157,8 @@ public final class SqlLexer {
             } else if (flavor.slashTerminator() && c == '/' && lineStart && restOfLineBlank(text, i + 1)) {
                 i++;
                 type = TokenType.SLASH_TERMINATOR;
-            } else if (flavor.batches() && lineStart && batchSeparator(text, i)) {
-                i += 2;
+            } else if (flavor.batches() && lineStart && batchSeparator(text, i) >= 0) {
+                i = batchSeparator(text, i);
                 type = TokenType.SLASH_TERMINATOR;
             } else if (flavor.qQuotes() && (c == 'q' || c == 'Q') && peek(text, i + 1) == '\'' && i + 2 < n) {
                 i = qQuoteEnd(text, i);
@@ -375,16 +359,19 @@ public final class SqlLexer {
         return i;
     }
 
-    /** Vero se in {@code i} c'è un {@code GO} da solo sulla riga, al più con un commento dopo. */
-    private static boolean batchSeparator(String text, int i) {
+    /**
+     * Dove finisce il separatore {@code GO} che comincia in {@code i}, con l'eventuale numero di ripetizioni;
+     * -1 se lì non c'è un {@code GO} da solo sulla riga, al più con un commento dopo.
+     */
+    private static int batchSeparator(String text, int i) {
         if (!text.regionMatches(true, i, "GO", 0, 2)) {
-            return false;
+            return -1;
         }
-        int j = i + 2;
-        while (j < text.length() && text.charAt(j) != '\n' && Character.isWhitespace(text.charAt(j))) {
-            j++;
+        Matcher rest = BATCH_REST.matcher(text).region(i + 2, text.length()).useTransparentBounds(true);
+        if (!rest.lookingAt()) {
+            return -1;
         }
-        return j == text.length() || text.charAt(j) == '\n' || text.startsWith("--", j);
+        return rest.group(1) == null ? i + 2 : rest.end(1);
     }
 
     private static boolean restOfLineBlank(String text, int i) {

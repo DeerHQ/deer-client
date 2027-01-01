@@ -33,7 +33,6 @@ import deer.client.app.widgets.CompletionItem;
 import deer.client.app.widgets.CompletionPopup;
 import deer.client.app.widgets.FindReplaceBar;
 import deer.client.core.ConnectionProfile;
-import deer.client.core.ExplainedArgumentException;
 import deer.client.core.perf.PerfTrace;
 import deer.client.core.perf.Phase;
 import deer.client.db.ColumnInfo;
@@ -46,7 +45,6 @@ import deer.client.engine.ConfirmationRequiredException;
 import deer.client.engine.DataChange;
 import deer.client.engine.DatabaseSession;
 import deer.client.engine.ExecutionOptions;
-import deer.client.engine.ScriptRunner;
 import deer.client.sql.ScriptModel;
 import deer.client.sql.SqlFlavor;
 import deer.client.sql.SqlScriptSplitter;
@@ -963,6 +961,7 @@ public final class SqlEditorTab extends Tab implements UnsavedTabs.Item, deer.cl
         ContextMenu menu = new ContextMenu(
                 item("editor.run", "Shortcut+Enter", this::runCurrent),
                 item("editor.runScript", "Shortcut+Shift+Enter", this::runScript),
+                item("editor.runAsScript", null, this::runAsScript),
                 runMenu,
                 item("editor.explain", "Shortcut+E", () -> explain(false)),
                 item("editor.explainAnalyze", "Shortcut+Shift+E", () -> explain(true)),
@@ -2248,7 +2247,7 @@ public final class SqlEditorTab extends Tab implements UnsavedTabs.Item, deer.cl
         if (!mayRun()) {
             return;
         }
-        List<SqlStatement> statements = script.model().statements();
+        List<SqlStatement> statements = repeated(script.model().statements());
         if (!statements.isEmpty()) {
             execute(statements, Target.NEW_TAB);
         }
@@ -2259,7 +2258,7 @@ public final class SqlEditorTab extends Tab implements UnsavedTabs.Item, deer.cl
         if (!mayRun()) {
             return;
         }
-        List<SqlStatement> statements = script.model().from(code.getCaretPosition());
+        List<SqlStatement> statements = repeated(script.model().from(code.getCaretPosition()));
         if (statements.isEmpty()) {
             log("⊘ " + I18n.t("sqleditor.nothingFromCursor"));
             bottom.getSelectionModel().select(outputTab);
@@ -2273,20 +2272,42 @@ public final class SqlEditorTab extends Tab implements UnsavedTabs.Item, deer.cl
         String selected = code.getSelectedText();
         if (!selected.isBlank()) {
             int offset = code.getSelection().getStart();
-            return Optional.of(new SqlScriptSplitter(flavor()).splitSelection(selected).stream()
+            var splitter = new SqlScriptSplitter(flavor());
+            return Optional.of(splitter.repeated(selected, splitter.splitSelection(selected)).stream()
                     .map(s -> new SqlStatement(s.text(), s.start() + offset, s.end() + offset)).toList());
         }
         return script.model().statementAt(code.getCaretPosition()).map(List::of);
     }
 
     public void runScript() {
+        // I comandi di SQL*Plus li interpreta la finestra degli script, la stessa per i file.
+        if (flavor().equals(deer.client.sql.SqlFlavor.ORACLE)
+                && deer.client.engine.script.ScriptProgram.hasClientCommands(code.getText())) {
+            runAsScript();
+            return;
+        }
         if (!mayRun()) {
             return;
         }
-        List<SqlStatement> statements = script.model().statements();
+        List<SqlStatement> statements = repeated(script.model().statements());
         if (!statements.isEmpty()) {
             execute(statements, Target.REPLACE);
         }
+    }
+
+    private List<SqlStatement> repeated(List<SqlStatement> statements) {
+        return new SqlScriptSplitter(flavor()).repeated(code.getText(), statements);
+    }
+
+    /** Apre la finestra degli script con il testo dell'editor, per variabili, file chiamati e file di uscita. */
+    public void runAsScript() {
+        var chosen = profile();
+        if (chosen.isEmpty()) {
+            log("⊘ " + I18n.t("editor.script.noConnection"));
+            bottom.getSelectionModel().select(outputTab);
+            return;
+        }
+        deer.client.app.tools.ScriptRunDialog.show(app, chosen.get(), code.getText(), saving.file());
     }
 
     public void cancel() {
@@ -2548,14 +2569,6 @@ public final class SqlEditorTab extends Tab implements UnsavedTabs.Item, deer.cl
 
     private void execute(List<SqlStatement> chosen, Target target) {
         String text = code.getText();
-        try {
-            ScriptRunner.requireSupportedBatchSeparators(text, flavor(), chosen.getFirst().start(),
-                    chosen.getLast().end());
-        } catch (ExplainedArgumentException e) {
-            log("✗ " + Fx.message(e));
-            bottom.getSelectionModel().select(outputTab);
-            return;
-        }
         // I nomi dei risultati (-- @name) si leggono adesso, con il testo da cui vengono le istruzioni.
         List<SqlStatement> requested = asWritten(
                 deer.client.app.sqleditor.ResultNames.attach(chosen, text));

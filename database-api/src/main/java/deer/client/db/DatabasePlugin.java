@@ -56,6 +56,32 @@ public interface DatabasePlugin extends ConnectionTraits {
 
     SqlFlavor flavor();
 
+    /** I comandi di script del dialetto. */
+    default ScriptDialect scriptDialect() {
+        return ScriptDialect.NONE;
+    }
+
+    /**
+     * La query che descrive le colonne di un oggetto, per {@code DESC}.
+     *
+     * @param name il nome come scritto nello script, anche con lo schema
+     * @return la query; vuota se il dialetto non ha il comando
+     */
+    default java.util.Optional<String> describeQuery(String name) {
+        return java.util.Optional.empty();
+    }
+
+    /**
+     * La query degli errori di compilazione di un oggetto, per {@code SHOW ERRORS}.
+     *
+     * @param type il tipo, per esempio {@code PROCEDURE}
+     * @param name il nome come scritto nello script, anche con lo schema
+     * @return la query; vuota se il dialetto non ha il comando
+     */
+    default java.util.Optional<String> compileErrorsQuery(String type, String name) {
+        return java.util.Optional.empty();
+    }
+
     DriverSource driverSource();
 
     /** L'URL JDBC del profilo, senza credenziali. */
