@@ -2241,7 +2241,7 @@ ab, kann kein Skript sie angleichen, und das Fenster sagt es vorher.
 mehreren Instanzen aus, zum Beispiel DEV, TEST und PROD, und vergleicht die
 Ergebnisse. Das gilt für die Abfrage unter dem Cursor oder für die ausgewählte.
 
-1. Wähle zwei bis zehn Verbindungen. Die Liste enthält die mit derselben Engine
+1. Wähle mindestens zwei (höchstens hundert) Verbindungen. Die Liste enthält die mit derselben Engine
    wie der Editor.
 2. Wähle die „Referenz“, mit der die anderen verglichen werden: Am Anfang ist es
    die Verbindung des Editors.
@@ -2270,6 +2270,10 @@ Gut zu wissen:
   eines Editors nicht und sieht dessen unbestätigte Änderungen nicht;
 - Parameter werden einmal abgefragt und gelten für alle; das im Editor gewählte
   Schema wird auf allen verwendet.
+
+**Gruppen und Gesamtraster.** Unter **Werkzeuge › Verbindungsgruppen…** bekommt eine Gruppe Name, Farbe, Verbindungen und Reihenfolge. Im Fenster für Abfragen auf mehreren Verbindungen hakt das Menü «Gruppe» alle an, auch bei verschiedenen Datenbanksystemen. Sind alle fertig, enthält der Reiter «Gesamtraster» die Zeilen aller Server mit der Spalte «Server», zum Filtern und Exportieren; Server ohne Antwort und fehlende Spalten stehen in der Spalte «Abweichung», auch im Export. Insgesamt bleiben höchstens 500.000 Zeilen. Eine PROD-Verbindung wird getrennt bestätigt.
+
+**Skript auf einer Gruppe.** **Werkzeuge › Skript auf einer Gruppe…** führt ein Skript, auch mit Änderungen, auf mehreren Verbindungen oder Schemas aus, nacheinander oder mit einer Höchstzahl gleichzeitig. Bei einem Fehler hält es an, macht weiter oder fragt; mit «Zuerst auf einer probieren» starten die anderen nicht, wenn die erste fehlschlägt, außer die Regel ist «Fragen». Vor dem Start zeigt es den Plan und fragt nach, für PROD getrennt; Nur-Lesen und Richtlinie gelten für jede Verbindung. Jede Datenbank hat ihr Ergebnis und Protokoll, und «Fehlgeschlagene wiederholen» startet nur die fehlgeschlagenen oder nicht ausgeführten.
 
 <a id="dashboard-personali"></a>
 

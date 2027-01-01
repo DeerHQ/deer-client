@@ -2040,7 +2040,7 @@ make it equal, and the window says so before showing it.
 query on several instances, for example DEV, TEST and PROD, and compares the
 results. It applies to the query under the cursor, or to the selected one.
 
-1. Tick the connections, from two to ten. The list has those for the same
+1. Tick the connections, from at least two (at most a hundred). The list has those for the same
    engine as the editor.
 2. Choose the «Reference» the others are compared with: at first it is the
    editor's connection.
@@ -2067,6 +2067,10 @@ Good to know:
   in an editor, and does not see its uncommitted changes;
 - parameters are asked once and apply to all; the schema chosen in the editor is
   used on all of them.
+
+**Groups and merged grid.** In **Tools › Connection groups…** give a group a name, a color, its connections and their order. In the «Query on several connections» window the «Group» menu ticks them all, even across different engines. Once all are done, the «Merged grid» tab holds the rows of every server with a «Server» column, ready to filter and export; servers that did not answer and missing columns are written in the «Anomaly» column, in the export too. At most 500,000 rows are kept in total. A PROD connection is confirmed separately.
+
+**Script on a group.** **Tools › Script on a group…** runs a script, changes included, on several connections or schemas, one at a time or with a maximum in parallel. On error it stops, continues or asks; with «Try on one first», if the first fails the others do not start, unless the rule is «Ask». Before starting it shows the plan and asks for confirmation, separately for PROD; read-only and policy apply to every connection. Each database has its own outcome and log, and «Retry failed ones» runs again only those that failed or were not run.
 
 <a id="dashboard-personali"></a>
 

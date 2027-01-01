@@ -2228,7 +2228,7 @@ l'afficher.
 sur plusieurs instances, par exemple DEV, TEST et PROD, et compare les résultats.
 Cela vaut pour la requête sous le curseur, ou pour celle qui est sélectionnée.
 
-1. Cochez les connexions, de deux à dix. La liste contient celles du même moteur
+1. Cochez les connexions, au moins deux (au plus cent). La liste contient celles du même moteur
    que l'éditeur.
 2. Choisissez la « Référence » à laquelle les autres sont comparées : au départ,
    c'est la connexion de l'éditeur.
@@ -2257,6 +2257,10 @@ clés.
   ouverte dans un éditeur, et n'en voit pas les modifications non validées ;
 - les paramètres sont demandés une fois et valent pour toutes ; le schéma choisi
   dans l'éditeur est utilisé sur toutes.
+
+**Groupes et grille unifiée.** Dans **Outils › Groupes de connexions…**, donnez à un groupe un nom, une couleur, des connexions et un ordre. Dans la fenêtre de requête sur plusieurs connexions, le menu « Groupe » les coche toutes, même de moteurs différents. Quand toutes ont fini, l'onglet « Grille unifiée » réunit les lignes de tous les serveurs avec la colonne « Serveur », à filtrer et exporter ; les serveurs muets et les colonnes manquantes figurent dans la colonne « Anomalie », aussi dans l'export. Au plus 500 000 lignes sont gardées au total. Une connexion PROD se confirme à part.
+
+**Script sur un groupe.** **Outils › Script sur un groupe…** exécute un script, modifications comprises, sur plusieurs connexions ou schémas, en série ou avec un maximum en parallèle. En cas d'erreur il s'arrête, continue ou demande ; avec « Essayer d'abord sur une seule », si la première échoue les autres ne démarrent pas, sauf si la règle est « Demander ». Avant de partir il montre le plan et demande confirmation, à part pour PROD ; la lecture seule et la politique valent pour chaque connexion. Chaque base a son résultat et son journal, et « Réessayer les échecs » ne relance que les échecs et les non exécutés.
 
 <a id="dashboard-personali"></a>
 
