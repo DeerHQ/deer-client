@@ -1180,6 +1180,8 @@ nicht ausprobiert. Die Zeilenzahlen kommen aus den Statistiken: Fehlen sie bei
 einer Tabelle, sammeln Sie sie, sonst wird ein vollständiges Lesen
 möglicherweise nicht gemeldet.
 
+Bei SQL Server liest der Ratgeber den Plan im XML-Format, auch aus **Langsame Abfragen** und für die Optimierung mit KI. Er meldet außerdem teure Operatoren, implizite Konvertierungen, fehlende Statistiken, auf die Festplatte ausgelagerte Vergleiche (nur beim Messen) und die Indizes, die laut Plan fehlen. «Fehlende Indizes des Servers» liest die Sichten des Servers: Ähnliche Vorschläge werden zusammengefasst, mit den vorhandenen Indizes verglichen, und es wird angezeigt, wann es genügt, einen zu erweitern, und seit wann die Zähler gelten; beim Neustart werden sie zurückgesetzt. Nötig ist die Berechtigung `VIEW SERVER STATE`. Die Vorschläge wählen nicht die beste Spaltenreihenfolge und berücksichtigen die Schreibkosten nicht.
+
 Eine Umformulierung, zum Beispiel `NOT IN` mit einer Unterabfrage, die zu
 `NOT EXISTS` wird, erscheint als Unterschied. „Im Editor vorschlagen“ bringt
 sie auf die Anweisung: Sie gelangt nur in den Text, wenn Sie sie mit Tab

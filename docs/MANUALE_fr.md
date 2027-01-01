@@ -1170,6 +1170,8 @@ Avec Oracle, le conseiller lit seulement le plan estimé (`EXPLAIN PLAN`) :
 avant d'être créés. Le nombre de lignes vient des statistiques : si une table
 n'en a pas, collectez-les, sinon une lecture complète peut ne pas être signalée.
 
+Avec SQL Server, le conseiller lit le plan en XML, aussi depuis **Requêtes lentes** et pour l'optimisation par l'IA. Il signale aussi les opérateurs coûteux, les conversions implicites, les statistiques manquantes, les comparaisons écrites sur disque (seulement en mesurant) et les index que le plan déclare manquants. « Index manquants du serveur » lit les vues du serveur : il regroupe les suggestions proches, les compare aux index existants, dit quand il suffit d'en étendre un et depuis quand les compteurs sont valables ; ils repartent à zéro au redémarrage. La permission `VIEW SERVER STATE` est nécessaire. Les suggestions ne choisissent pas le meilleur ordre des colonnes et ignorent le coût des écritures.
+
 Une réécriture, par exemple `NOT IN` avec une sous-requête qui devient
 `NOT EXISTS`, apparaît comme une différence. « Proposer dans l'éditeur » la
 place sur l'instruction : elle n'entre dans le texte que si vous l'acceptez

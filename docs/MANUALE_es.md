@@ -1126,6 +1126,8 @@ ejecutando la consulta» está desactivado y los índices no se prueban antes de
 crearlos. El número de filas viene de las estadísticas: si una tabla no las
 tiene, recógelas; si no, una lectura completa puede no señalarse.
 
+Con SQL Server el consejero lee el plan en XML, también desde **Consultas lentas** y para la optimización con IA. Además señala operadores costosos, conversiones implícitas, estadísticas ausentes, comparaciones volcadas a disco (solo al medir) y los índices que el plan da por ausentes. «Índices ausentes del servidor» lee las vistas del servidor: une las sugerencias parecidas, las compara con los índices existentes, dice cuándo basta con ampliar uno y desde cuándo valen los contadores, que se reinician al reiniciar. Hace falta el permiso `VIEW SERVER STATE`. Las sugerencias no eligen el mejor orden de columnas ni cuentan el coste en las escrituras.
+
 Una reescritura, por ejemplo `NOT IN` con una subconsulta que se convierte
 en `NOT EXISTS`, aparece como diferencia. «Proponer en el editor» la lleva
 sobre la sentencia: entra en el texto solo si la aceptas con Tab. Lee la

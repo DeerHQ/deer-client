@@ -113,6 +113,11 @@ public final class QueryAdvisorPane extends VBox {
             top.getChildren().add(slow);
         }
         status.getStyleClass().add("muted");
+        if (plugin.admin().queryPlans().map(QueryPlans::readsMissingIndexes).orElse(false)) {
+            Button missing = new Button(I18n.t("advisor.missing.title"));
+            missing.setOnAction(e -> MissingIndexesWindow.show(app, profile, plugin, openInEditor));
+            top.getChildren().add(missing);
+        }
         status.setWrapText(true);
         help.getStyleClass().add("muted");
         help.setWrapText(true);
@@ -231,6 +236,9 @@ public final class QueryAdvisorPane extends VBox {
         }
         if (plans != null && found.stream().anyMatch(f -> f.advice().kind() == QueryAdvice.Kind.DISK_SORT)) {
             notes.add(plans.sortMemoryHelp());
+        }
+        if (found.stream().anyMatch(f -> f.advice().kind() == QueryAdvice.Kind.MISSING_INDEX)) {
+            notes.add(I18n.t("advisor.missing.note"));
         }
         help.setText(String.join("\n", notes.stream().filter(n -> !n.isBlank()).toList()));
         render();
@@ -372,6 +380,11 @@ public final class QueryAdvisorPane extends VBox {
             case WRONG_ESTIMATE -> I18n.t("advisor.kind.WRONG_ESTIMATE");
             case DISK_SORT -> I18n.t("advisor.kind.DISK_SORT");
             case NESTED_LOOP -> I18n.t("advisor.kind.NESTED_LOOP");
+            case EXPENSIVE_OPERATOR -> I18n.t("advisor.kind.EXPENSIVE_OPERATOR");
+            case IMPLICIT_CONVERSION -> I18n.t("advisor.kind.IMPLICIT_CONVERSION");
+            case MISSING_STATISTICS -> I18n.t("advisor.kind.MISSING_STATISTICS");
+            case SPILL -> I18n.t("advisor.kind.SPILL");
+            case MISSING_INDEX -> I18n.t("advisor.kind.MISSING_INDEX");
         };
     }
 
@@ -391,11 +404,38 @@ public final class QueryAdvisorPane extends VBox {
                     : I18n.t("advisor.why.DISK_SORT", number(a.rowsIn()), bytes(a.rowsOut() * 1024));
             case NESTED_LOOP -> I18n.t("advisor.why.NESTED_LOOP", number(a.rowsIn()), number(a.rowsOut()), table,
                     number(a.rowsIn() * a.rowsOut()));
+            case EXPENSIVE_OPERATOR -> I18n.t("advisor.why.EXPENSIVE_OPERATOR", a.detail(),
+                    number(a.rowsIn() * 100 / a.rowsOut()));
+            case IMPLICIT_CONVERSION -> I18n.t("advisor.why.IMPLICIT_CONVERSION", a.step().operation(), a.detail());
+            case MISSING_STATISTICS -> I18n.t("advisor.why.MISSING_STATISTICS", a.step().operation(), a.detail());
+            case SPILL -> I18n.t("advisor.why.SPILL", a.step().operation(), a.detail());
+            case MISSING_INDEX -> I18n.t("advisor.why.MISSING_INDEX", a.detail(), number(a.rowsIn()));
         };
     }
 
     /** Che cosa si propone di fare. */
     static String fix(QueryAdvice a) {
+        if (a.kind() == QueryAdvice.Kind.MISSING_INDEX && a.createsIndex() && !a.existingIndex().isEmpty()) {
+            return I18n.t("advisor.missing.extend", a.existingIndex());
+        }
+        if (a.kind() == QueryAdvice.Kind.MISSING_INDEX && !a.createsIndex()) {
+            return I18n.t("advisor.missing.covered", a.existingIndex());
+        }
+        switch (a.kind()) {
+            case EXPENSIVE_OPERATOR -> {
+                return I18n.t("advisor.fix.EXPENSIVE_OPERATOR");
+            }
+            case IMPLICIT_CONVERSION -> {
+                return I18n.t("advisor.fix.IMPLICIT_CONVERSION");
+            }
+            case MISSING_STATISTICS -> {
+                return I18n.t("advisor.fix.statistics");
+            }
+            case SPILL -> {
+                return I18n.t("advisor.fix.SPILL");
+            }
+            default -> { }
+        }
         if (a.createsIndex()) {
             return I18n.t("advisor.fix.index", String.join(", ", a.columns()));
         }

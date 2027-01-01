@@ -26,11 +26,14 @@ import java.util.List;
  * @param diskSort vero se l'ordinamento non è stato in memoria ed è andato su disco
  * @param sortKilobytes lo spazio usato dall'ordinamento
  * @param children i passi da cui questo prende le righe; in un join il primo è il lato esterno
+ * @param warnings gli avvisi del motore su questo passo
+ * @param missingIndexes gli indici che il piano dice mancanti; solo sulla radice
  */
 public record PlanStep(Kind kind, String operation, String schema, String table, String alias, String index,
         String filterText, List<PlanPredicate> filter, String joinText, List<PlanPredicate> join,
         List<PlanSortKey> sortKeys, double cost, double estimatedRows, double actualRows, double loops,
-        double removedRows, double actualMillis, boolean diskSort, long sortKilobytes, List<PlanStep> children) {
+        double removedRows, double actualMillis, boolean diskSort, long sortKilobytes, List<PlanStep> children, List<PlanWarning> warnings,
+        List<MissingIndex> missingIndexes) {
 
     /** Che cosa fa un passo. */
     public enum Kind {
@@ -61,6 +64,18 @@ public record PlanStep(Kind kind, String operation, String schema, String table,
         join = join == null ? List.of() : List.copyOf(join);
         sortKeys = sortKeys == null ? List.of() : List.copyOf(sortKeys);
         children = children == null ? List.of() : List.copyOf(children);
+        warnings = warnings == null ? List.of() : List.copyOf(warnings);
+        missingIndexes = missingIndexes == null ? List.of() : List.copyOf(missingIndexes);
+    }
+
+    /** Un passo senza avvisi, per i motori che non li danno. */
+    public PlanStep(Kind kind, String operation, String schema, String table, String alias, String index,
+            String filterText, List<PlanPredicate> filter, String joinText, List<PlanPredicate> join,
+            List<PlanSortKey> sortKeys, double cost, double estimatedRows, double actualRows, double loops,
+            double removedRows, double actualMillis, boolean diskSort, long sortKilobytes, List<PlanStep> children) {
+        this(kind, operation, schema, table, alias, index, filterText, filter, joinText, join, sortKeys, cost,
+                estimatedRows, actualRows, loops, removedRows, actualMillis, diskSort, sortKilobytes, children,
+                List.of(), List.of());
     }
 
     /** Vero se la query è stata eseguita e il passo ha i numeri veri. */

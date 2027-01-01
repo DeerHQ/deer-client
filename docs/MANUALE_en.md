@@ -1076,6 +1076,8 @@ by running the query» is off and indexes are not tried before you create them.
 Row counts come from the statistics: if a table has none, gather them,
 otherwise a full read may not be reported.
 
+With SQL Server the advisor reads the XML plan, also from **Slow queries** and for AI optimization. It also reports expensive operators, implicit conversions, missing statistics, comparisons spilled to disk (only when measuring) and the indexes the plan says are missing. “Server missing indexes” reads the server views: it merges similar suggestions, compares them with the existing indexes, says when extending one is enough and since when the counters are valid; they reset on restart. The `VIEW SERVER STATE` permission is required. Suggestions do not pick the best column order and ignore the cost on writes.
+
 A rewrite, for example `NOT IN` with a subquery that becomes `NOT EXISTS`,
 appears as a diff. «Propose in the editor» brings it onto the statement: it
 enters the text only if you accept it with Tab. Read the warning about

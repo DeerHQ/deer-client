@@ -78,7 +78,13 @@ public final class SlowQueriesPane extends VBox {
         status.getStyleClass().add("muted");
         help.setWrapText(true);
         help.getStyleClass().add("muted");
-        getChildren().addAll(new HBox(8, refresh, open, explain, advise, analyzeAll), table, status, help);
+        HBox buttons = new HBox(8, refresh, open, explain, advise, analyzeAll);
+        if (plugin.admin().queryPlans().map(deer.client.db.advisor.QueryPlans::readsMissingIndexes).orElse(false)) {
+            Button missing = new Button(I18n.t("advisor.missing.title"));
+            missing.setOnAction(e -> MissingIndexesWindow.show(app, profile, plugin, openInEditor));
+            buttons.getChildren().add(missing);
+        }
+        getChildren().addAll(buttons, table, status, help);
         VBox.setVgrow(table, Priority.ALWAYS);
     }
 

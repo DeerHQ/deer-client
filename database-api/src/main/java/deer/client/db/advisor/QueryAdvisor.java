@@ -38,6 +38,11 @@ public final class QueryAdvisor {
     /** Un join annidato si segnala se in tutto legge almeno queste righe dal lato interno. */
     public static final double LOOP_MIN_ROWS = 100_000;
 
+    /** Un operatore si segnala se da solo vale almeno questa parte del costo. */
+    public static final double EXPENSIVE_FRACTION = 0.5;
+    /** Sotto questo costo totale nessun operatore è costoso. */
+    public static final double EXPENSIVE_MIN_COST = 1;
+
     private QueryAdvisor() {}
 
     /**
@@ -75,6 +80,10 @@ public final class QueryAdvisor {
         List<QueryAdvice> out = new ArrayList<>();
         Set<PlanStep> handled = java.util.Collections.newSetFromMap(new IdentityHashMap<>());
         walk(plugin, root, facts, plans, out, handled);
+        if (plans != null) {
+            expensive(root, facts, plans, out);
+            missing(plugin, root, facts, plans, out);
+        }
         out.sort((a, b) -> Double.compare(b.step().cost(), a.step().cost()));
         return out;
     }
@@ -82,6 +91,9 @@ public final class QueryAdvisor {
     /** @return vero se questo passo o uno sotto ha una stima sbagliata */
     private static boolean walk(DatabasePlugin plugin, PlanStep step, Map<String, TableFacts> facts,
             QueryPlans plans, List<QueryAdvice> out, Set<PlanStep> handled) {
+        for (PlanWarning w : step.warnings()) {
+            out.add(warning(step, w, facts, plans));
+        }
         if (step.kind() == PlanStep.Kind.NESTED_LOOP) {
             nestedLoop(plugin, step, facts, handled).ifPresent(out::add);
         }
@@ -105,6 +117,55 @@ public final class QueryAdvisor {
             return true;
         }
         return below;
+    }
+
+    private static QueryAdvice warning(PlanStep step, PlanWarning w, Map<String, TableFacts> facts,
+            QueryPlans plans) {
+        TableFacts t = step.table().isEmpty() ? null : facts.get(key(step.schema(), step.table()));
+        QueryAdvice.Kind kind = switch (w.kind()) {
+            case IMPLICIT_CONVERSION -> QueryAdvice.Kind.IMPLICIT_CONVERSION;
+            case MISSING_STATISTICS -> QueryAdvice.Kind.MISSING_STATISTICS;
+            case SPILL -> QueryAdvice.Kind.SPILL;
+        };
+        String script = w.kind() != PlanWarning.Kind.MISSING_STATISTICS || t == null || plans == null ? ""
+                : plans.refreshStatisticsSql(t.table());
+        return new QueryAdvice(kind, step, t == null ? null : t.table(), t == null ? -1 : t.rows(),
+                step.estimatedRows(), step.actualRows(), List.of(), "", "", script, false, w.detail());
+    }
+
+    /** L'operatore che da solo vale almeno metà del costo, se non è già segnalato. */
+    private static void expensive(PlanStep root, Map<String, TableFacts> facts, QueryPlans plans,
+            List<QueryAdvice> out) {
+        if (!plans.reportsExpensiveOperators() || root.cost() < EXPENSIVE_MIN_COST || root.children().isEmpty()) {
+            return;
+        }
+        List<PlanStep> steps = new ArrayList<>(List.of(root));
+        for (int i = 0; i < steps.size(); i++) {
+            steps.addAll(steps.get(i).children());
+        }
+        for (PlanStep s : steps) {
+            double own = s.cost() - s.children().stream().mapToDouble(c -> Math.max(c.cost(), 0)).sum();
+            if (own >= root.cost() * EXPENSIVE_FRACTION && out.stream().noneMatch(a -> a.step() == s)) {
+                TableFacts t = s.table().isEmpty() ? null : facts.get(key(s.schema(), s.table()));
+                out.add(new QueryAdvice(QueryAdvice.Kind.EXPENSIVE_OPERATOR, s, t == null ? null : t.table(),
+                        t == null ? -1 : t.rows(), own, root.cost(), List.of(), "", "", "", false, s.operation()));
+            }
+        }
+    }
+
+    private static void missing(DatabasePlugin plugin, PlanStep root, Map<String, TableFacts> facts,
+            QueryPlans plans, List<QueryAdvice> out) {
+        for (IndexSuggestion s : MissingIndexes.merge(plugin, plans, root.missingIndexes(), table -> {
+            TableFacts t = facts.get(key(table.schema(), table.name()));
+            return t == null ? List.of() : t.indexes();
+        })) {
+            TableFacts t = facts.get(key(s.table().schema(), s.table().name()));
+            String covers = String.join("; ", s.covers().stream().map(MissingIndex::describe).toList());
+            out.add(new QueryAdvice(QueryAdvice.Kind.MISSING_INDEX, root, s.table(), t == null ? -1 : t.rows(),
+                    s.impact(), s.covers().size(), s.keys(), "",
+                    s.coveredBy().isEmpty() ? s.extended() : s.coveredBy(), s.script(), !s.script().isEmpty(),
+                    covers));
+        }
     }
 
     static boolean wrongEstimate(PlanStep step) {

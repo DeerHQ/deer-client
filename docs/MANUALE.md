@@ -1003,6 +1003,8 @@ eseguendo la query» è spento e gli indici non si provano prima di crearli. Il
 numero di righe viene dalle statistiche: se una tabella non le ha, raccoglile,
 altrimenti una lettura completa può non essere segnalata.
 
+Con SQL Server il consigliere legge il piano in XML, anche da **Query lente** e per l'ottimizzazione con l'AI. Segnala anche operatori costosi, conversioni implicite, statistiche mancanti, confronti finiti su disco (solo misurando) e gli indici che il piano dice mancanti. «Indici mancanti del server» legge le viste del server: riunisce i suggerimenti simili, li confronta con gli indici che ci sono, dice quando basta estenderne uno e da quando contano i contatori, che si azzerano al riavvio. Serve il permesso `VIEW SERVER STATE`. I suggerimenti non scelgono l'ordine migliore delle colonne e non contano il costo sulle scritture.
+
 Una riscrittura, per esempio `NOT IN` con una sottoquery che diventa
 `NOT EXISTS`, compare come differenza. «Proponi nell'editor» la porta
 sull'istruzione: entra nel testo solo se la accetti con Tab. Leggi

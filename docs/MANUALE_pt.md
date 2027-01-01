@@ -1094,6 +1094,8 @@ executando a consulta» fica desativado e os índices não são testados antes d
 criados. O número de linhas vem das estatísticas: se uma tabela não as tiver,
 colete-as; caso contrário, uma leitura completa pode não ser sinalizada.
 
+No SQL Server o conselheiro lê o plano em XML, também a partir de **Consultas lentas** e para a otimização com IA. Ele também aponta operadores caros, conversões implícitas, estatísticas ausentes, comparações gravadas em disco (só ao medir) e os índices que o plano diz estarem faltando. «Índices ausentes do servidor» lê as visões do servidor: reúne sugestões parecidas, compara com os índices existentes, diz quando basta estender um e desde quando os contadores valem; eles são zerados ao reiniciar. É preciso a permissão `VIEW SERVER STATE`. As sugestões não escolhem a melhor ordem das colunas nem consideram o custo nas gravações.
+
 Uma reescrita, por exemplo `NOT IN` com uma subconsulta que vira
 `NOT EXISTS`, aparece como diferença. «Propor no editor» a leva
 para a instrução: ela só entra no texto se você a aceita com Tab. Leia
