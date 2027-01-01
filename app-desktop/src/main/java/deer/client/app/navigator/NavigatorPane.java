@@ -2210,7 +2210,8 @@ public final class NavigatorPane extends BorderPane {
                         box.getChildren().add(new ShrinkingLabel(deer.client.app.privacy.Presentation.scrub(where),
                                 "nav-detail", ADDRESS_WIDTH));
                     }
-                    Label env = new Label(p.environment().name());
+                    Label env = new Label(p.environment().name() + (p.properties().containsKey("internal_logon")
+                            ? " · " + p.properties().get("internal_logon").toUpperCase(java.util.Locale.ROOT) : ""));
                     env.getStyleClass().add("nav-env-chip");
                     env.setStyle("-fx-text-fill: " + envText(p.environment().color()) + "; -fx-border-color: "
                             + envColor + ";");
@@ -2242,6 +2243,8 @@ public final class NavigatorPane extends BorderPane {
                             (connecting ? deer.client.app.privacy.Presentation.scrub(p.name()) + "\n" : "")
                             + driver + " · "
                             + p.environment()
+                            + (p.properties().containsKey("internal_logon") ? " · "
+                                    + p.properties().get("internal_logon").toUpperCase(java.util.Locale.ROOT) : "")
                             + (p.readOnly() ? " · " + I18n.t("conn.readOnly") : "")
                             + (open ? " · " + I18n.t("status.connected") : "")
                             + (connecting ? " · " + I18n.t("nav.connectingHint") : "")

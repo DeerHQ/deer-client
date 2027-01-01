@@ -165,7 +165,9 @@ class MotiviTradottiTest {
                 Class.forName("deer.client.driver.generic.GenericProblem"),
                 Class.forName("deer.client.driver.h2.H2Problem"),
                 Class.forName("deer.client.driver.oracle.OracleProblem"),
-                Class.forName("deer.client.driver.postgresql.PgProblem"))) {
+                Class.forName("deer.client.driver.postgresql.PgProblem"), deer.client.db.admin.InstanceText.class,
+                Class.forName("deer.client.driver.oracle.OracleInstanceText"),
+                Class.forName("deer.client.driver.sqlserver.SqlServerInstanceText"))) {
             for (Object constant : c.getEnumConstants()) {
                 out.add((Explanation.Code) constant);
             }

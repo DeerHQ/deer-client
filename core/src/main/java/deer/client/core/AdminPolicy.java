@@ -35,7 +35,8 @@ import java.util.Set;
  *   "forceConfirmations": true,
  *   "maxStatementSeconds": 300,         // durata massima di un'istruzione
  *   "allowProductionDebug": true,
- *   "forbidLicensedDiagnostics": true
+ *   "forbidLicensedDiagnostics": true,
+ *   "forbidAdminActions": true
  * }
  * }</pre>
  *
@@ -53,6 +54,7 @@ import java.util.Set;
  * @param maxStatementSeconds la durata massima di un'istruzione, in secondi; 0 se la policy non la impone
  * @param allowProductionDebug il debug delle routine è permesso in PROD; senza, è spento
  * @param forbidLicensedDiagnostics niente statistiche del server che chiedono una licenza aggiuntiva
+ * @param forbidAdminActions niente azioni amministrative sull'istanza (redo, database collegabili, repliche)
  * @param sources i file da cui viene la policy
  * @param errors i problemi trovati nei file, con il file davanti: non vuoto vuol dire tutte le
  *     restrizioni accese
@@ -68,6 +70,7 @@ public record AdminPolicy(
         boolean forbidRestoreCopies,
         boolean allowProductionDebug,
         boolean forbidLicensedDiagnostics,
+        boolean forbidAdminActions,
         List<String> sources,
         List<Explanation> errors,
         boolean forbidCatalogIndex) {
@@ -80,7 +83,7 @@ public record AdminPolicy(
 
     /** Nessuna restrizione: nessun file trovato. */
     public static final AdminPolicy NONE = new AdminPolicy(false, Set.of(), false, false, false, false, 0, false, false,
-            false, List.of(), List.of(), false);
+            false, false, List.of(), List.of(), false);
 
     /** La durata massima imposta quando il file della policy non si legge, in secondi. */
     public static final int LOCKED_STATEMENT_SECONDS = 300;
@@ -88,7 +91,7 @@ public record AdminPolicy(
     private static final ObjectMapper MAPPER = new ObjectMapper();
     private static final Set<String> FIELDS = Set.of("format", "readOnly", "forbidExport", "forbidAiAssistant",
             "forbidPlugins", "forceConfirmations", "maxStatementSeconds", "forbidRestoreCopies",
-            "forbidCatalogIndex", "allowProductionDebug", "forbidLicensedDiagnostics");
+            "forbidCatalogIndex", "allowProductionDebug", "forbidLicensedDiagnostics", "forbidAdminActions");
 
     public AdminPolicy {
         readOnlyEnvironments = readOnlyEnvironments == null || readOnlyEnvironments.isEmpty() ? Set.of()
@@ -102,13 +105,13 @@ public record AdminPolicy(
             boolean forbidAiAssistant, boolean forbidPlugins, boolean forceConfirmations, List<String> sources,
             List<Explanation> errors) {
         this(readOnlyAll, readOnlyEnvironments, forbidExport, forbidAiAssistant, forbidPlugins, forceConfirmations,
-                0, false, false, false, sources, errors, false);
+                0, false, false, false, false, sources, errors, false);
     }
 
     /** Tutte le restrizioni accese, per un file che non si è potuto leggere. */
     public static AdminPolicy lockedDown(String source, Object error) {
         return new AdminPolicy(true, EnumSet.allOf(Environment.class), true, true, true, true,
-                LOCKED_STATEMENT_SECONDS, true, false, true, List.of(source),
+                LOCKED_STATEMENT_SECONDS, true, false, true, true, List.of(source),
                 List.of(Explanation.of(FileProblem.IN_FILE, source, error)), true);
     }
 
@@ -116,7 +119,7 @@ public record AdminPolicy(
     public boolean restricts() {
         return readOnlyAll || !readOnlyEnvironments.isEmpty() || forbidExport || forbidAiAssistant || forbidPlugins
                 || forceConfirmations || maxStatementSeconds > 0 || forbidRestoreCopies || forbidCatalogIndex
-                || forbidLicensedDiagnostics;
+                || forbidLicensedDiagnostics || forbidAdminActions;
     }
 
     /** Vero se le connessioni di questo ambiente si aprono in sola lettura. */
@@ -164,7 +167,8 @@ public record AdminPolicy(
                 forbidRestoreCopies || other.forbidRestoreCopies,
                 // Un permesso vale solo se lo danno tutti i file.
                 allowProductionDebug && other.allowProductionDebug,
-                forbidLicensedDiagnostics || other.forbidLicensedDiagnostics, src, err,
+                forbidLicensedDiagnostics || other.forbidLicensedDiagnostics,
+                forbidAdminActions || other.forbidAdminActions, src, err,
                 forbidCatalogIndex || other.forbidCatalogIndex);
     }
 
@@ -251,7 +255,7 @@ public record AdminPolicy(
                 flag(root, "forbidPlugins"), flag(root, "forceConfirmations"),
                 seconds(root, "maxStatementSeconds"), flag(root, "forbidRestoreCopies"),
                 flag(root, "allowProductionDebug"),
-                flag(root, "forbidLicensedDiagnostics"), List.of(source), List.of(),
+                flag(root, "forbidLicensedDiagnostics"), flag(root, "forbidAdminActions"), List.of(source), List.of(),
                 flag(root, "forbidCatalogIndex"));
     }
 

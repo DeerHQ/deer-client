@@ -366,6 +366,27 @@ public interface AdminDialect {
         return Optional.empty();
     }
 
+    // ------------------------------------------------------------------ istanza
+
+    /**
+     * Le viste dell'istanza: repliche, redo, archivio, file di controllo, area di
+     * recupero, database collegabili. Vuota se il motore non le ha.
+     */
+    default List<ServerView> instanceViews() {
+        return List.of();
+    }
+
+    /** Le azioni di una vista dell'istanza. */
+    default List<InstanceAction> instanceActions(String viewId) {
+        return List.of();
+    }
+
+    /** Gli avvisi di una vista, dalle righe lette; ogni riga ha per chiave la colonna in maiuscolo. */
+    default List<deer.client.core.Explanation> instanceWarnings(String viewId,
+            List<java.util.Map<String, String>> rows) {
+        return List.of();
+    }
+
     // ------------------------------------------------------------------ indici e query
 
     /** Gli indici mai usati secondo le statistiche, vuoto se il motore non le tiene. */

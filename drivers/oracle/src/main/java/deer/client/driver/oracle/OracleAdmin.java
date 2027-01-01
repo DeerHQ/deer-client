@@ -791,6 +791,23 @@ final class OracleAdmin implements AdminDialect {
         }
     }
 
+    // ------------------------------------------------------------------ istanza
+
+    @Override
+    public List<deer.client.db.admin.ServerView> instanceViews() {
+        return OracleInstance.views();
+    }
+
+    @Override
+    public List<deer.client.db.admin.InstanceAction> instanceActions(String viewId) {
+        return OracleInstance.actions(viewId, plugin);
+    }
+
+    @Override
+    public List<Explanation> instanceWarnings(String viewId, List<java.util.Map<String, String>> rows) {
+        return OracleInstance.warnings(viewId, rows);
+    }
+
     // ------------------------------------------------------------------ query
 
     @Override

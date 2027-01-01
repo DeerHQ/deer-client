@@ -2418,6 +2418,20 @@ No SQL Server, **Administração › Criptografia, chaves e certificados…** mo
 
 Limite: a janela não ativa a criptografia dos bancos nem lê em texto claro as colunas protegidas.
 
+<a id="istanza-repliche-redo-e-archivio"></a>
+
+### Instância: réplicas, redo e arquivamento
+
+No Oracle e no SQL Server o menu da conexão tem «Administração → Instância (réplicas, redo, arquivamento)…». As visões são relidas com «Atualizar».
+
+- Réplicas: grupos de disponibilidade, bancos e listeners do SQL Server; papel e atrasos de um standby Oracle, com os destinos de arquivamento.
+- Redo do Oracle: grupos, membros e uma grade das trocas de log dos últimos 30 dias por dia e hora do servidor.
+- Modo de arquivamento, arquivos de controle e área de recuperação, com aviso quando está quase cheia ou vai encher em 24 horas.
+- Bancos plugáveis: abrir, fechar, criar, clonar e excluir; para excluir digita-se o nome.
+- Passagem no SQL Server: só conectado a uma secundária sincronizada. Não existe a forçada.
+
+As ações ficam desligadas até marcar «Ativar as ações administrativas» na conexão; continuam desligadas em somente leitura e se a política as proibir. Cada uma mostra o comando e pede confirmação. As conexões Oracle têm também o «Papel administrativo» (SYSDBA ou SYSOPER), sempre visível ao lado do ambiente. Não há partida e parada da instância nem troca do banco plugável em uso. As visões e ações de standby e grupos de disponibilidade não foram testadas em servidores replicados.
+
 <a id="controlli-di-qualità-dei-dati"></a>
 
 ### Verificações de qualidade dos dados

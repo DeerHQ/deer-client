@@ -2188,6 +2188,18 @@ Su SQL Server, **Amministrazione › Cifratura, chiavi e certificati…** dice q
 
 Limite: la finestra non attiva la cifratura dei database e non legge in chiaro le colonne protette.
 
+### Istanza: repliche, redo e archivio
+
+Su Oracle e SQL Server il menu della connessione ha «Amministrazione → Istanza (repliche, redo, archivio)…». Le viste si rileggono con «Aggiorna».
+
+- Repliche: gruppi di disponibilità, database e listener di SQL Server; ruolo e ritardi dello standby di Oracle, con le destinazioni di archivio.
+- Redo di Oracle: gruppi, membri e griglia dei cambi di log degli ultimi 30 giorni per giorno e ora del server.
+- Archivio, file di controllo e area di recupero, con un avviso quando è quasi piena o si riempie entro 24 ore.
+- Database collegabili: apri, chiudi, crea, clona ed elimina; per eliminare si scrive il nome.
+- Passaggio a una replica di SQL Server: solo collegati a una secondaria sincronizzata. Quello forzato non c'è.
+
+Le azioni sono spente finché non si spunta «Abilita le azioni amministrative» nella connessione; restano spente in sola lettura e se la policy le vieta. Ognuna mostra il comando e chiede conferma. Per Oracle la connessione ha anche il «Ruolo amministrativo» (SYSDBA o SYSOPER), sempre visibile accanto all'ambiente. L'avvio e l'arresto dell'istanza e il cambio del database collegabile in uso non ci sono. Le viste e le azioni su standby e gruppi di disponibilità non sono state provate su server replicati.
+
 ### Controlli di qualità dei dati
 
 Le regole dicono che cosa deve essere vero nei dati; il client le controlla

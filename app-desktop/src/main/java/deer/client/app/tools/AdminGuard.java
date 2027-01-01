@@ -134,6 +134,15 @@ public final class AdminGuard {
         if (p.maxStatementSeconds() > 0) {
             out.add(I18n.t("admin.rule.statementSeconds", p.maxStatementSeconds()));
         }
+        if (p.forbidRestoreCopies()) {
+            out.add(I18n.t("admin.rule.restoreCopies"));
+        }
+        if (p.forbidLicensedDiagnostics()) {
+            out.add(I18n.t("admin.rule.licensed"));
+        }
+        if (p.forbidAdminActions()) {
+            out.add(I18n.t("admin.rule.instance"));
+        }
         return out;
     }
 }

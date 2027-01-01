@@ -2562,6 +2562,20 @@ Sur SQL Server, **Administration › Chiffrement, clés et certificats…** indi
 
 Limite : la fenêtre n'active pas le chiffrement des bases et ne lit pas en clair les colonnes protégées.
 
+<a id="istanza-repliche-redo-e-archivio"></a>
+
+### Instance : réplicas, redo et archivage
+
+Sur Oracle et SQL Server, le menu de la connexion propose « Administration → Instance (réplicas, redo, archivage)… ». « Actualiser » relit les vues.
+
+- Réplicas : groupes de disponibilité, bases et écouteurs de SQL Server ; rôle et retards d'un standby Oracle, avec les destinations d'archivage.
+- Redo Oracle : groupes, membres et grille des changements de journal des 30 derniers jours par jour et heure du serveur.
+- Mode d'archivage, fichiers de contrôle et zone de récupération, avec un avertissement quand elle est presque pleine ou le sera sous 24 heures.
+- Bases enfichables : ouvrir, fermer, créer, cloner et supprimer ; pour supprimer, on saisit le nom.
+- Bascule SQL Server : seulement connecté à un secondaire synchronisé. La bascule forcée n'existe pas.
+
+Les actions sont désactivées tant que « Activer les actions d'administration » n'est pas coché dans la connexion ; elles le restent en lecture seule et si la politique les interdit. Chacune montre la commande et demande confirmation. Les connexions Oracle ont aussi le « Rôle d'administration » (SYSDBA ou SYSOPER), toujours visible près de l'environnement. Le démarrage et l'arrêt de l'instance et le changement de base enfichable courante n'y sont pas. Les vues et actions de standby et de groupes de disponibilité n'ont pas été essayées sur des serveurs répliqués.
+
 <a id="controlli-di-qualità-dei-dati"></a>
 
 ### Contrôles de qualité des données

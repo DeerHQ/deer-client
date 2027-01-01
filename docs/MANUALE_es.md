@@ -2466,6 +2466,20 @@ En SQL Server, **Administración › Cifrado, claves y certificados…** indica 
 
 Límite: la ventana no activa el cifrado de las bases de datos ni lee en claro las columnas protegidas.
 
+<a id="istanza-repliche-redo-e-archivio"></a>
+
+### Instancia: réplicas, redo y archivo
+
+En Oracle y SQL Server el menú de la conexión tiene «Administración → Instancia (réplicas, redo, archivo)…». Las vistas se releen con «Actualizar».
+
+- Réplicas: grupos de disponibilidad, bases de datos y listeners de SQL Server; rol y retrasos de un standby de Oracle, con los destinos de archivo.
+- Redo de Oracle: grupos, miembros y una cuadrícula de los cambios de log de los últimos 30 días por día y hora del servidor.
+- Modo de archivo, archivos de control y área de recuperación, con aviso cuando está casi llena o se llenará en 24 horas.
+- Bases conectables: abrir, cerrar, crear, clonar y eliminar; para eliminar se escribe el nombre.
+- Conmutación en SQL Server: solo conectado a una secundaria sincronizada. No existe la forzada.
+
+Las acciones están desactivadas hasta marcar «Activar las acciones administrativas» en la conexión; siguen desactivadas en solo lectura y si la política las prohíbe. Cada una muestra el comando y pide confirmación. Las conexiones de Oracle tienen además el «Rol administrativo» (SYSDBA o SYSOPER), siempre visible junto al entorno. No están el arranque y la parada de la instancia ni el cambio de la base conectable en uso. Las vistas y acciones de standby y grupos de disponibilidad no se han probado en servidores replicados.
+
 <a id="controlli-di-qualità-dei-dati"></a>
 
 ### Controles de calidad de los datos

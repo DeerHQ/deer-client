@@ -220,6 +220,7 @@ public final class HelpContext {
             entry("perf.title", HelpTopic.SESSIONS),
             entry("perf.baseline", HelpTopic.SESSIONS),
             entry("perf.license.title", HelpTopic.SESSIONS),
+            entry("instance.window.title", HelpTopic.INSTANCE),
             entry("admin.maintenance.title", HelpTopic.SESSIONS),
             entry("jobs.title", HelpTopic.SESSIONS),
             entry("jobs.form.title", HelpTopic.SESSIONS),

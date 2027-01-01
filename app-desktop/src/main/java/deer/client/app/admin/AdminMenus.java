@@ -68,6 +68,10 @@ public final class AdminMenus {
         if (admin.space().isPresent()) {
             menu.getItems().add(item(I18n.t("admin.menu.space"), () -> SpaceWindow.show(app, p)));
         }
+        if (!admin.instanceViews().isEmpty()) {
+            menu.getItems().add(item(I18n.t("admin.menu.instance"),
+                    () -> InstanceWindow.show(app, p, admin, editor)));
+        }
         menu.getItems().add(item(I18n.t("admin.menu.indexes"),
                 () -> AdminWindow.show(app, p, AdminWindow.Section.INDEXES, editor, changed)));
         if (plugin.get().keyVault().isPresent()) {
