@@ -1755,6 +1755,17 @@ nativo per questa operazione.
 - **Dashboard**: **Strumenti › Monitoraggio › Dashboard del server…** mostra
   nel tempo «Sessioni attive», «Transazioni al secondo» e «Letture al
   secondo».
+- **Salute del server**: **Strumenti › Monitoraggio › Salute del server…**
+  raccoglie panoramica delle connessioni, indicatori con soglie, attese,
+  controlli, parametri e rapporti, confronto fra due server e registro
+  degli errori. Le letture periodiche sono spente finché non le accendi;
+  gli avvisi arrivano solo con la finestra aperta. Un controllo che non si
+  può fare risulta «non eseguito», con il permesso che serve. Ogni
+  controllo segnala un problema per ogni riga trovata: spazio libero sotto
+  il 10 % (connessioni oltre l'80 % del massimo dove lo spazio non si
+  legge), protezioni spente, amministratori e password deboli, oggetti non
+  validi, backup mancante o più vecchio di 7 giorni, sessioni bloccate da
+  oltre un minuto.
 
 Limite: non tutti i database offrono sessioni, lock o statistiche. In quel
 caso il client lo dice.

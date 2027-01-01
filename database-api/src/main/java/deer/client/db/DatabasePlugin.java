@@ -2359,6 +2359,11 @@ public interface DatabasePlugin extends ConnectionTraits {
         return Optional.empty();
     }
 
+    /** Stato, attese, controlli, parametri e registro del server; vuoto dove non si leggono. */
+    default deer.client.db.monitor.ServerMonitor monitor() {
+        return deer.client.db.monitor.ServerMonitor.NONE;
+    }
+
     /**
      * La query delle statistiche del server per la dashboard. Restituisce una
      * riga con tre colonne numeriche, in quest'ordine: sessioni attive,

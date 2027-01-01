@@ -2057,6 +2057,17 @@ d'outil natif pour cette opération.
   **Outils › Surveillance › Tableau de bord du serveur…** affiche dans le
   temps « Sessions actives », « Transactions par seconde » et « Lectures par
   seconde ».
+- **Santé du serveur** : **Outils › Surveillance › Santé du serveur…**
+  réunit la vue des connexions, des indicateurs avec seuils, les attentes,
+  les contrôles, les paramètres et rapports, la comparaison de deux
+  serveurs et le journal des erreurs. Les lectures périodiques sont
+  désactivées tant que vous ne les activez pas ; les alertes n'arrivent que
+  fenêtre ouverte. Un contrôle impossible apparaît comme « non exécuté »,
+  avec le droit nécessaire. Chaque contrôle signale un problème par ligne
+  trouvée : espace libre sous 10 % (connexions au-delà de 80 % du maximum
+  là où l'espace ne se lit pas), protections désactivées, administrateurs
+  et mots de passe faibles, objets non valides, sauvegarde absente ou de
+  plus de 7 jours, sessions bloquées depuis plus d'une minute.
 
 Limite : toutes les bases de données n'offrent pas de sessions, de verrous
 ou de statistiques. Dans ce cas, le client l'indique.

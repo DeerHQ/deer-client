@@ -1964,6 +1964,17 @@ herramienta nativa para esta operación.
 - **Panel**: **Herramientas › Supervisión › Panel del servidor…** muestra
   a lo largo del tiempo «Sesiones activas», «Transacciones por segundo» y
   «Lecturas por segundo».
+- **Estado del servidor**: **Herramientas › Monitorización › Estado del
+  servidor…** reúne la vista de conexiones, indicadores con umbrales,
+  esperas, comprobaciones, parámetros e informes, la comparación entre dos
+  servidores y el registro de errores. Las lecturas periódicas están
+  apagadas hasta que las actives; los avisos solo llegan con la ventana
+  abierta. Una comprobación imposible aparece como «no ejecutada», con el
+  permiso necesario. Cada comprobación señala un problema por cada fila
+  encontrada: espacio libre inferior al 10 % (conexiones por encima del 80
+  % del máximo donde no se lee el espacio), protecciones desactivadas,
+  administradores y contraseñas débiles, objetos no válidos, copia ausente
+  o de más de 7 días, sesiones bloqueadas más de un minuto.
 
 Límite: no todas las bases de datos ofrecen sesiones, bloqueos o
 estadísticas. En ese caso el cliente lo indica.

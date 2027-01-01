@@ -781,6 +781,11 @@ abstract sealed class MySqlFamilyPlugin implements DatabasePlugin permits MySqlP
         return "performance_schema.global_status";
     }
 
+    @Override
+    public deer.client.db.monitor.ServerMonitor monitor() {
+        return new MySqlMonitor(globalStatusTable(), this instanceof MySqlPlugin);
+    }
+
     /** Sessioni non ferme, commit e rollback del motore, righe lette da InnoDB. */
     @Override
     public Optional<String> statsQuery() {

@@ -1207,6 +1207,7 @@ public final class UiSmoke extends Application {
                 () -> deer.client.app.tools.BackupDialog.show(app, profile, false),
                 () -> deer.client.app.tools.LockMonitorDialog.show(app, profile),
                 () -> deer.client.app.tools.ServerDashboard.show(app, profile),
+                () -> deer.client.app.tools.ServerHealthWindow.show(app, profile),
                 () -> deer.client.app.tools.DataSearchDialog.show(app, profile, null, null),
                 () -> deer.client.app.tools.SavedTasksDialog.show(app),
                 () -> deer.client.app.tools.UpdateDialog.show(app));

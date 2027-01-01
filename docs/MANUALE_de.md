@@ -2068,6 +2068,17 @@ diesen Vorgang kein natives Werkzeug gibt.
 - **Dashboard**: **Extras › Überwachung › Server-Dashboard…** zeigt im
   Zeitverlauf „Aktive Sitzungen“, „Transaktionen pro Sekunde“ und
   „Lesevorgänge pro Sekunde“.
+- **Serverzustand**: **Werkzeuge › Überwachung › Serverzustand…** vereint
+  Übersicht der Verbindungen, Kennzahlen mit Schwellenwerten, Wartezeiten,
+  Prüfungen, Parameter und Berichte, Vergleich zweier Server und
+  Fehlerprotokoll. Regelmäßiges Lesen ist aus, bis du es einschaltest;
+  Warnungen kommen nur bei offenem Fenster. Eine nicht durchführbare
+  Prüfung erscheint als „nicht ausgeführt“ mit dem nötigen Recht. Jede
+  Prüfung meldet je gefundener Zeile ein Problem: freier Speicher unter 10
+  % (Verbindungen über 80 % des Maximums, wo der Speicher nicht lesbar
+  ist), abgeschaltete Schutzfunktionen, Administratoren und schwache
+  Passwörter, ungültige Objekte, fehlende oder über 7 Tage alte Sicherung,
+  länger als eine Minute blockierte Sitzungen.
 
 Einschränkung: Nicht alle Datenbanken bieten Sitzungen, Sperren oder
 Statistiken. In diesem Fall weist der Client darauf hin.

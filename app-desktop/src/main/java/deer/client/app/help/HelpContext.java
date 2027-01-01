@@ -145,6 +145,7 @@ public final class HelpContext {
             entry("tools.restore.title", HelpTopic.BACKUP),
             entry("tools.locks.title", HelpTopic.SESSIONS),
             entry("tools.dashboard.title", HelpTopic.SESSIONS),
+            entry("health.title", HelpTopic.SESSIONS),
             entry("admin.window.title", HelpTopic.SESSIONS),
             entry("admin.maintenance.title", HelpTopic.SESSIONS),
             entry("admin.repl.dropTitle", HelpTopic.SESSIONS),

@@ -1837,6 +1837,8 @@ final class MainWindow implements NavigatorPane.Actions {
                                 p -> deer.client.app.tools.LockMonitorDialog.show(app, p))),
                         action("menu.dashboard", (String) null, () -> withProfile(null,
                                 p -> deer.client.app.tools.ServerDashboard.show(app, p))),
+                        action("menu.health", (String) null, () -> withProfile(null,
+                                p -> deer.client.app.tools.ServerHealthWindow.show(app, p))),
                         action("menu.customDashboards", (String) null, () -> withProfile(null,
                                 p -> deer.client.app.insight.DashboardWindow.show(app, p))),
                         action("menu.growth", (String) null, () -> withProfile(null,
