@@ -620,6 +620,8 @@ No Oracle, o espaço das tabelas de outro esquema exige acesso de leitura a
 
 No PostgreSQL com a extensão pldebugger, «Depurar» na página «Código-fonte» executa passo a passo uma função ou um procedimento PL/pgSQL. F9 ou um clique na margem cria um ponto de interrupção, F5 inicia e continua, F10 passa por cima, F11 entra, Shift+F11 sai, Shift+F5 para. No final a transação é desfeita, salvo escolha diferente. Se faltar um componente ou permissão, aparece o comando para quem administra o servidor. No PROD a depuração fica desligada, salvo se a política permitir. Não há pontos condicionais.
 
+Durante uma parada, o ponteiro sobre um nome, ou F2 no cursor, mostra o valor; registros e arrays se abrem campo a campo e os valores alterados desde a última parada ficam destacados e marcados com um ponto. F8 adiciona o nome sob o cursor às expressões observadas, que continuam lá ao reabrir o mesmo objeto: observam-se variáveis, campos e elementos, não expressões SQL. Ctrl+F10 executa até a linha do cursor. Um gatilho é depurado pela sua página ou pela página da função, com um INSERT, UPDATE ou DELETE de teste que é sempre desfeito.
+
 Limite: nem todos os bancos de dados descrevem triggers, dependências ou
 privilégios. Nesse caso a página informa isso.
 No MariaDB, as dependências são obtidas do texto das views: sem o privilégio

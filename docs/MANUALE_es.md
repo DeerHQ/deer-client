@@ -645,6 +645,8 @@ En Oracle, el espacio de las tablas de otro esquema requiere poder leer
 
 En PostgreSQL con la extensión pldebugger, «Depurar» en la página «Código fuente» ejecuta paso a paso una función o un procedimiento PL/pgSQL. F9 o un clic en el margen pone un punto de interrupción, F5 inicia y continúa, F10 pasa por encima, F11 entra, Mayús+F11 sale, Mayús+F5 detiene. Al final la transacción se anula, salvo que elijas otra cosa. Si falta un componente o un permiso, aparece la orden para quien administra el servidor. En PROD la depuración está apagada, salvo que la política la permita. No hay puntos condicionales.
 
+Durante una parada, el puntero sobre un nombre, o F2 en el cursor, muestra su valor; los registros y las matrices se abren campo a campo y los valores cambiados desde la última parada aparecen resaltados y marcados con un punto. F8 añade el nombre del cursor a las expresiones observadas, que siguen ahí al volver a abrir el mismo objeto: se observan variables, campos y elementos, no expresiones SQL. Ctrl+F10 ejecuta hasta la línea del cursor. Un disparador se depura desde su página o desde la de su función, con un INSERT, UPDATE o DELETE de prueba que siempre se deshace.
+
 Límite: no todas las bases de datos describen triggers, dependencias o
 permisos. En ese caso la página lo indica.
 Con MariaDB las dependencias se obtienen del texto de las vistas: sin el permiso

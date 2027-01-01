@@ -566,6 +566,8 @@ Su Oracle lo spazio delle tabelle di un altro schema richiede la lettura di
 
 Su PostgreSQL con l'estensione pldebugger, «Debug» nella pagina «Sorgente» esegue una funzione o una procedura PL/pgSQL passo passo. F9 o un clic sul margine mette un punto di interruzione, F5 avvia e continua, F10 scavalca, F11 entra, Maiusc+F11 esce, Maiusc+F5 ferma. Alla fine la transazione si annulla, salvo scelta diversa. Se manca un componente o un permesso, compare il comando da passare a chi amministra il server. In PROD il debug è spento, salvo permesso nella policy. I punti condizionati non ci sono.
 
+Durante una sosta il puntatore su un nome, o F2 con il cursore, ne mostra il valore; i record e i vettori si aprono campo per campo e i valori cambiati dall'ultima sosta sono evidenziati e segnati con un punto. F8 aggiunge il nome sotto il cursore alle espressioni osservate, che si ritrovano riaprendo lo stesso oggetto: si osservano variabili, campi ed elementi, non espressioni SQL. Ctrl+F10 esegue fino alla riga del cursore. Di un trigger si fa il debug dalla sua pagina o da quella della funzione, con un INSERT, UPDATE o DELETE di prova che viene sempre annullato.
+
 Limite: non tutti i database descrivono trigger, dipendenze o permessi. In
 quel caso la pagina lo dice.
 Con MariaDB le dipendenze si ricavano dal testo delle viste: senza il permesso

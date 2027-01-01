@@ -103,7 +103,8 @@ final class SourcePage extends BorderPane {
             bar.getItems().remove(save);
         }
         if (plugin.debugger().isPresent()
-                && (node.kind() == deer.client.db.MetaKind.FUNCTION || node.kind() == deer.client.db.MetaKind.PROCEDURE)) {
+                && (node.kind() == deer.client.db.MetaKind.FUNCTION || node.kind() == deer.client.db.MetaKind.PROCEDURE
+                        || node.triggerTable() != null)) {
             addDebug(bar);
         }
         setTop(bar);
