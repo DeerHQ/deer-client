@@ -79,6 +79,14 @@ public final class BackupDialog {
             Fx.error(title, e);
             return;
         }
+        if (!restore && plugin.serverBackup().isPresent()) {
+            ServerBackupDialog.show(app, profile, plugin.serverBackup().get());
+            return;
+        }
+        if (plugin.dataPump().isPresent()) {
+            DataPumpDialog.show(app, profile, plugin.dataPump().get(), restore);
+            return;
+        }
         Optional<NativeTool> tool = restore ? plugin.restoreTool() : plugin.backupTool();
         if (tool.isEmpty()) {
             Fx.info(title, I18n.t("tools.backup.unsupported", PluginNames.of(plugin)));

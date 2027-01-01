@@ -20,7 +20,14 @@ enum SqlServerText implements Explanation.Code {
     SLOW_HOWTO("Le statistiche vengono dalla cache dei piani (sys.dm_exec_query_stats) e si perdono al "
             + "riavvio. Per una storia che resta, accendi il Query Store: ALTER DATABASE CURRENT SET "
             + "QUERY_STORE = ON."),
-    SLOW_PERMISSION("Serve il permesso VIEW SERVER STATE.");
+    SLOW_PERMISSION("Serve il permesso VIEW SERVER STATE."),
+    BACKUP_UNAVAILABLE("Questo servizio non consente il backup con BACKUP: le copie le gestisce il fornitore."),
+    BACKUP_NO_FULL("Manca un backup completo da cui partire: fai prima un backup completo, non di sola copia."),
+    BACKUP_NO_LOG("Il database usa il modello di recupero SIMPLE: il backup del log non è possibile."),
+    BACKUP_NO_PART("Scegli il file o il gruppo di file."),
+    BACKUP_NO_DESTINATION("Indica il database e dove scrivere il backup."),
+    BACKUP_NO_COMPRESSION("Questa edizione del server non comprime i backup."),
+    BACKUP_COPY_ONLY("Un backup di sola copia non può essere differenziale.");
 
     private final String italian;
 

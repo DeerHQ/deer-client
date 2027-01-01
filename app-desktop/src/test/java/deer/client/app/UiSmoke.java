@@ -1205,6 +1205,10 @@ public final class UiSmoke extends Application {
                 () -> deer.client.app.tools.MultiExportDialog.show(app, profile),
                 () -> deer.client.app.tools.ScriptRunDialog.show(app, profile),
                 () -> deer.client.app.tools.BackupDialog.show(app, profile, false),
+                () -> app.plugins().byId("sqlserver").flatMap(p -> p.serverBackup())
+                        .ifPresent(b -> deer.client.app.tools.ServerBackupDialog.show(app, profile, b)),
+                () -> app.plugins().byId("oracle").flatMap(p -> p.dataPump())
+                        .ifPresent(b -> deer.client.app.tools.DataPumpDialog.show(app, profile, b, false)),
                 () -> deer.client.app.tools.LockMonitorDialog.show(app, profile),
                 () -> deer.client.app.tools.ServerDashboard.show(app, profile),
                 () -> deer.client.app.tools.DataSearchDialog.show(app, profile, null, null),

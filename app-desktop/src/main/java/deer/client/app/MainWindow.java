@@ -3065,6 +3065,10 @@ final class MainWindow implements NavigatorPane.Actions {
         closing = true;
         try {
             List<MainWindow> closingWindows = primary ? windows : List.of(this);
+            if (primary && deer.client.app.admin.AdminRunDialog.interruptibleRunning()
+                    && !Fx.confirm(I18n.t("backup.server.closeTitle"), I18n.t("backup.server.closeRunning"))) {
+                return false;
+            }
             return UnsavedTabs.confirmGrids(closingWindows.stream().flatMap(MainWindow::gridEdits))
                     && closingWindows.stream().allMatch(MainWindow::mayCloseSources)
                     && close(java.util.Set.of(), new java.util.HashSet<>());

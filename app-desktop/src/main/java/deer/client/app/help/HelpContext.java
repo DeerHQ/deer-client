@@ -143,6 +143,8 @@ public final class HelpContext {
             entry("tools.script.title", HelpTopic.SCRIPT_FILE),
             entry("tools.backup.title", HelpTopic.BACKUP),
             entry("tools.restore.title", HelpTopic.BACKUP),
+            entry("backup.server.title", HelpTopic.BACKUP),
+            entry("backup.pump.title", HelpTopic.BACKUP),
             entry("tools.locks.title", HelpTopic.SESSIONS),
             entry("tools.dashboard.title", HelpTopic.SESSIONS),
             entry("admin.window.title", HelpTopic.SESSIONS),

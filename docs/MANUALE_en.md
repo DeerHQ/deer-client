@@ -1864,6 +1864,20 @@ data. If the backup file already exists, the client asks before replacing it.
 If the connection is open and the password is still in memory, you are not asked
 for it again. Otherwise the window that asks for it says why.
 
+On T-SQL engines **Tools › Backup…** opens the backup made by the server:
+full, differential, log, file or filegroup, also copy only, to a file on the
+server or to a URL with a credential already there. You can choose
+compression, checksum, encryption with an existing certificate and
+verification at the end. The statement is shown first and can be saved.
+Without verification the backup is only written, not checked. Backup to URL
+has not yet been tried on a real service.
+
+On Oracle «Backup…» and «Restore…» open **Data Pump and RMAN**: export and
+import, the DDL held in a dump file, jobs to suspend, resume or terminate,
+RMAN scripts to save (you run them with your own `rman` program) and the
+backup history. Files and logs are on the server. A Data Pump job goes on even
+if you close the application.
+
 Limit: for the other databases the client says there is no native tool for
 this operation.
 
