@@ -5,6 +5,7 @@ import deer.client.sql.SqlLexer;
 import deer.client.sql.SqlScriptSplitter;
 import deer.client.sql.TokenType;
 import deer.client.sqltools.SqlFormatter;
+import java.util.function.UnaryOperator;
 
 /**
  * Formatta uno script lasciando com'è scritta ogni riga di un comando del
@@ -27,6 +28,11 @@ public final class ScriptFormatter {
      * @return il pezzo formattato
      */
     public static String format(String script, int from, int to, SqlFlavor flavor, SqlFormatter formatter) {
+        return format(script, from, to, flavor, part -> formatter.format(part, flavor));
+    }
+
+    /** Come sopra, con chi formatta ogni pezzo di SQL. */
+    public static String format(String script, int from, int to, SqlFlavor flavor, UnaryOperator<String> formatter) {
         StringBuilder out = new StringBuilder();
         int done = from;
         for (ScriptVariables.Item item : ScriptVariables.items(new SqlScriptSplitter(flavor).split(script), flavor)) {
@@ -42,7 +48,7 @@ public final class ScriptFormatter {
             }
         }
         if (done == from) {
-            return formatter.format(script.substring(from, to), flavor);
+            return formatter.apply(script.substring(from, to));
         }
         sql(script.substring(done, to), out, flavor, formatter);
         return out.toString();
@@ -64,7 +70,7 @@ public final class ScriptFormatter {
     }
 
     /** L'SQL fra due comandi, formattato senza toccare gli a capo che lo separano da loro. */
-    private static void sql(String part, StringBuilder out, SqlFlavor flavor, SqlFormatter formatter) {
+    private static void sql(String part, StringBuilder out, SqlFlavor flavor, UnaryOperator<String> formatter) {
         if (ScriptVariables.codeStart(part, 0, flavor) == part.length()) {
             // Solo spazi e commenti: anche le righe vuote restano.
             out.append(part);
@@ -75,7 +81,7 @@ public final class ScriptFormatter {
         // Il rientro della prima istruzione si toglie, ma non lo spazio sulla riga di un comando.
         int newline = part.lastIndexOf('\n', lead);
         out.append(part, 0, newline >= 0 ? newline + 1 : out.isEmpty() ? 0 : lead);
-        out.append(formatter.format(body, flavor));
+        out.append(formatter.apply(body));
         out.append(part, lead + body.length(), part.length());
     }
 

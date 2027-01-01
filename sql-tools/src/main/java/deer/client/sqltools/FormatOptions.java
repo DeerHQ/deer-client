@@ -19,9 +19,20 @@ import java.util.Locale;
  *     {@code HAVING} e {@code ON} aprono una riga nuova
  * @param indentJoins le {@code JOIN} sono rientrate sotto il {@code FROM},
  *     come le tabelle, e il loro {@code ON} di un livello in più
+ * @param caseOnly cambia soltanto maiuscole e minuscole: spazi e a capo restano
+ * @param alignParameters nei blocchi PL/SQL allinea nomi, direzioni e tipi dei parametri
+ * @param alignAssignments nei blocchi PL/SQL allinea i {@code :=} di righe consecutive
  */
 public record FormatOptions(int indent, Case keywordCase, Case identifierCase, int maxLineLength, boolean useTabs,
-        boolean leadingCommas, boolean conditionsOnNewLine, boolean indentJoins) {
+        boolean leadingCommas, boolean conditionsOnNewLine, boolean indentJoins, boolean caseOnly,
+        boolean alignParameters, boolean alignAssignments) {
+
+    /** Le opzioni della sola SQL, senza le scelte per i blocchi e per le sole maiuscole. */
+    public FormatOptions(int indent, Case keywordCase, Case identifierCase, int maxLineLength, boolean useTabs,
+            boolean leadingCommas, boolean conditionsOnNewLine, boolean indentJoins) {
+        this(indent, keywordCase, identifierCase, maxLineLength, useTabs, leadingCommas, conditionsOnNewLine,
+                indentJoins, false, false, false);
+    }
 
     /** Come scrivere una parola. */
     public enum Case {

@@ -10,6 +10,9 @@ import deer.client.app.I18n;
 import deer.client.app.automation.AutomationTexts;
 import deer.client.app.automation.ScriptChanges;
 import deer.client.app.automation.TaskEngine;
+import deer.client.app.sqleditor.FormatFiles;
+import deer.client.sql.SqlFlavor;
+import deer.client.sqltools.FormatOptions;
 import deer.client.app.tools.SavedTasks;
 import deer.client.core.ConnectionProfile;
 import deer.client.db.DatabaseException;
@@ -72,12 +75,17 @@ public final class Cli {
             out.println(CliArgs.USAGE);
             return OK;
         }
+        // Non serve la configurazione: il risultato deve essere lo stesso su ogni computer.
+        if (command instanceof CliArgs.CheckFormat f) {
+            return checkFormat(f);
+        }
         try (CliContext ctx = contexts.create()) {
             return switch (command) {
                 case CliArgs.ListItems l -> list(ctx, l.what());
                 case CliArgs.RunScript r -> runScript(ctx, r);
                 case CliArgs.RunTask t -> runTask(ctx, t);
                 case CliArgs.RunQuality q -> runQuality(ctx, q);
+                case CliArgs.CheckFormat f -> checkFormat(f);
                 case CliArgs.Help h -> OK;
             };
         } catch (CliContext.MissingException e) {
@@ -87,6 +95,33 @@ public final class Cli {
             err.println("deer-client: configurazione illeggibile: " + e.getMessage());
             return FAILED;
         }
+    }
+
+    private int checkFormat(CliArgs.CheckFormat command) {
+        int toFix = 0;
+        int total = 0;
+        try {
+            for (var file : FormatFiles.expand(command.paths())) {
+                FormatFiles.Change c = FormatFiles.check(file, command.dialect().orElse(null),
+                        SqlFlavor.STANDARD, FormatOptions.DEFAULT);
+                total++;
+                c.problems().forEach(p -> out.println(file + ": " + FormatFiles.describe(p)));
+                if (c.changed()) {
+                    out.println(file.toString());
+                }
+                if (c.changed() || !c.problems().isEmpty()) {
+                    toFix++;
+                }
+            }
+        } catch (NoSuchFileException e) {
+            err.println("deer-client: file non trovato: " + e.getMessage());
+            return MISSING;
+        } catch (IOException e) {
+            err.println("deer-client: file illeggibile: " + e.getMessage());
+            return FAILED;
+        }
+        err.println("deer-client: " + toFix + " file da sistemare su " + total);
+        return toFix == 0 ? OK : FAILED;
     }
 
     private int list(CliContext ctx, CliArgs.What what) throws IOException {

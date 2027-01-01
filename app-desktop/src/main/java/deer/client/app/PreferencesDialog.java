@@ -12,7 +12,7 @@ import deer.client.app.ui.A11y;
 import deer.client.app.ui.Icon;
 import deer.client.app.ui.Icons;
 import deer.client.sql.SqlFlavor;
-import deer.client.sqltools.SqlFormatter;
+import deer.client.sqltools.CodeFormatter;
 import deer.client.updater.UpdateService;
 import java.io.File;
 import java.util.ArrayList;
@@ -161,6 +161,16 @@ final class PreferencesDialog {
         trailing.setToggleGroup(commas);
         leading.setToggleGroup(commas);
         (fm.leadingCommas() ? leading : trailing).setSelected(true);
+        CheckBox caseOnly = new CheckBox(I18n.t("prefs.formatCaseOnly"));
+        caseOnly.setSelected(fm.caseOnly());
+        CheckBox alignParameters = new CheckBox(I18n.t("prefs.formatAlignParameters"));
+        alignParameters.setSelected(fm.alignParameters());
+        CheckBox alignAssignments = new CheckBox(I18n.t("prefs.formatAlignAssignments"));
+        alignAssignments.setSelected(fm.alignAssignments());
+        TextArea ownCode = new TextArea();
+        ownCode.setPrefRowCount(5);
+        ownCode.setPromptText(I18n.t("prefs.formatOwnCodeHint"));
+        A11y.name(ownCode, I18n.t("prefs.formatOwnCode"));
         TextArea preview = new TextArea();
         preview.setEditable(false);
         preview.getStyleClass().add("output");
@@ -168,16 +178,33 @@ final class PreferencesDialog {
         java.util.function.Supplier<Settings.Format> chosenFormat = () -> new Settings.Format(
                 "upper".equals(keywordCase.getValue()), indent.getValue() == null ? 4 : indent.getValue(),
                 leading.isSelected(), keywordCase.getValue(), identifierCase.getValue(), useTabs.isSelected(),
-                lineWidth.getValue(), conditions.isSelected(), joins.isSelected()).normalized();
-        Runnable updatePreview = () -> preview.setText(new SqlFormatter(chosenFormat.get().options())
-                .format(SAMPLE, SqlFlavor.STANDARD).replace("\t", "→   "));
+                lineWidth.getValue(), conditions.isSelected(), joins.isSelected(), caseOnly.isSelected(),
+                alignParameters.isSelected(), alignAssignments.isSelected()).normalized();
+        Runnable updatePreview = () -> preview.setText(new CodeFormatter(chosenFormat.get().options())
+                .format(ownCode.getText().isBlank() ? SAMPLE : ownCode.getText(), SqlFlavor.ORACLE).text()
+                .replace("\t", "→   "));
         for (javafx.beans.value.ObservableValue<?> v : List.of(keywordCase.valueProperty(),
                 identifierCase.valueProperty(), indent.valueProperty(), useTabs.selectedProperty(),
                 lineWidth.valueProperty(), conditions.selectedProperty(), joins.selectedProperty(),
-                leading.selectedProperty())) {
+                leading.selectedProperty(), caseOnly.selectedProperty(), alignParameters.selectedProperty(),
+                alignAssignments.selectedProperty(), ownCode.textProperty())) {
             v.addListener((o, x, y) -> updatePreview.run());
         }
         updatePreview.run();
+        FormatProfilesPane profiles = new FormatProfilesPane(app, () -> chosenFormat.get().options(), o -> {
+            Settings.Format f = Settings.Format.of(o);
+            keywordCase.setValue(f.keywordCase());
+            identifierCase.setValue(f.identifierCase());
+            indent.getValueFactory().setValue(f.indent());
+            useTabs.setSelected(f.useTabs());
+            lineWidth.getValueFactory().setValue(f.maxLineLength());
+            conditions.setSelected(f.conditionsOnNewLine());
+            joins.setSelected(f.indentJoins());
+            (f.leadingCommas() ? leading : trailing).setSelected(true);
+            caseOnly.setSelected(f.caseOnly());
+            alignParameters.setSelected(f.alignParameters());
+            alignAssignments.setSelected(f.alignAssignments());
+        });
         GridPane format = grid();
         format.addRow(0, new Label(I18n.t("prefs.formatKeywordCase")), keywordCase);
         format.addRow(1, new Label(I18n.t("prefs.formatIdentifierCase")), identifierCase);
@@ -187,10 +214,20 @@ final class PreferencesDialog {
         format.addRow(5, new Label(I18n.t("prefs.formatCommas")), new HBox(12, trailing, leading));
         format.add(conditions, 1, 6);
         format.add(joins, 1, 7);
+        format.add(alignParameters, 1, 8);
+        format.add(alignAssignments, 1, 9);
+        format.add(caseOnly, 1, 10);
+        format.addRow(11, new Label(I18n.t("prefs.formatProfile")), profiles.node());
+        format.add(hint(I18n.t("prefs.formatProjectHint")), 1, 12);
+        Label ownLabel = new Label(I18n.t("prefs.formatOwnCode"));
+        GridPane.setValignment(ownLabel, javafx.geometry.VPos.TOP);
+        format.addRow(13, ownLabel, ownCode);
         Label previewLabel = new Label(I18n.t("prefs.formatPreview"));
         GridPane.setValignment(previewLabel, javafx.geometry.VPos.TOP);
-        format.addRow(8, previewLabel, preview);
+        format.addRow(14, previewLabel, preview);
         GridPane.setHgrow(preview, Priority.ALWAYS);
+        ScrollPane formatScroll = new ScrollPane(format);
+        formatScroll.setFitToWidth(true);
 
         // ------------------------------------------------------------ risultati
         Settings.Results rs = s.results();
@@ -300,7 +337,7 @@ final class PreferencesDialog {
         PreferencesSections sections = new PreferencesSections(I18n.t("access.prefsTabs"), List.of(
                 section("prefs.tabGeneral", Icon.SETTINGS, general),
                 section("prefs.tabEditor", Icon.SQL_EDITOR, editor),
-                section("prefs.tabFormat", Icon.FORMAT, format),
+                section("prefs.tabFormat", Icon.FORMAT, formatScroll),
                 section("prefs.tabResults", Icon.TABLE, results),
                 section("prefs.tabScripts", Icon.FOLDER, scriptPane),
                 section("exec.prefs.title", Icon.RUN, execution.node()),

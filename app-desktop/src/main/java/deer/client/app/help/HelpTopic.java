@@ -41,6 +41,7 @@ public enum HelpTopic {
     RUN("esecuzione", "Eseguire un'istruzione o uno script"),
     PARAMETERS("parametri", "Parametri e variabili"),
     COMPLETION("completamento", "Completamento"),
+    FORMAT("formattare", "Formattare"),
     PLAN("piano", "Piano di esecuzione"),
     SIMULATION("simulazione", "Simulazione"),
     FIND_REPLACE("trova", "Trovare e sostituire"),

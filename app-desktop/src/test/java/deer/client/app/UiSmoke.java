@@ -673,6 +673,9 @@ public final class UiSmoke extends Application {
             tab.code().replaceText("select c.nome, count(*) totale from clienti c join ordini o on o.cliente_id = "
                     + "c.id where o.importo > 10 and c.citta = 'Londra' group by c.nome order by 2 desc");
             tab.formatSql();
+        });
+        later(14.5, () -> {
+            SqlEditorTab tab = editors(root).getLast();
             String text = tab.code().getText();
             System.out.println("SMOKE formattazione: righe=" + text.lines().count());
             if (!text.contains("\nFROM") || !text.startsWith("SELECT")) {

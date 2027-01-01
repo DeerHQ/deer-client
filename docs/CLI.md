@@ -30,6 +30,7 @@ l'installazione che stai usando.
 run --task <nome> [--type saved|composite] [--yes-i-know]
 run --quality <insieme>
 run --connection <nome|id> --script <file.sql> [--export <file>] [--yes-i-know]
+format-check [--dialect <nome>] <file o cartella>...
 list connections|tasks
 help
 ```
@@ -69,6 +70,13 @@ Per un valore che inizia con `--`, puoi unirlo all'opzione con `=`. Per esempio,
   è rifiutato prima di eseguire lo script. Dopo un errore il messaggio
   dice se le modifiche sono state annullate o se alcune possono essere già
   salvate.
+- `format-check` segnala i file SQL da formattare, senza scriverli: su stdout
+  va un file per riga (e le righe che il formattatore non può toccare), ed esce
+  con 1 se ce ne sono. Le scelte vengono dal file `.deer-format.properties`
+  nella cartella del file o sopra; senza, valgono quelle predefinite, non le
+  preferenze di chi lancia il comando. Nelle cartelle si guardano i file
+  `.sql`, `.pks`, `.pkb`, `.pls`, `.plsql`, `.prc`, `.fnc` e `.trg`. Il
+  dialetto degli `.sql` è quello standard, se non si dà `--dialect`.
 - `list connections` elenca le connessioni (nome, motore, ambiente, sola
   lettura) e, se il nome è di più d'una, anche l'id, la cartella e il
   database; `list tasks` le attività salvate e composte e gli insiemi di

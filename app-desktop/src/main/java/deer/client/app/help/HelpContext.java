@@ -101,6 +101,8 @@ public final class HelpContext {
             entry("favorites.edit.title", HelpTopic.HISTORY),
             entry("writing.diff.title", HelpTopic.HISTORY),
             entry("searchFiles.title", HelpTopic.HISTORY),
+            entry("formatFiles.title", HelpTopic.FORMAT),
+            entry("prefs.formatProfile", HelpTopic.FORMAT),
             entry("git.commit", HelpTopic.HISTORY),
             entry("params.title", HelpTopic.PARAMETERS),
             entry("exec.repeat.title", HelpTopic.RUN),

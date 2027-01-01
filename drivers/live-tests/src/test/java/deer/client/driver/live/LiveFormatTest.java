@@ -9,6 +9,7 @@ import deer.client.engine.ConfirmationRequiredException;
 import deer.client.engine.DatabaseSession;
 import deer.client.engine.ExecutionOptions;
 import deer.client.sql.SqlFlavor;
+import deer.client.sqltools.CodeFormatter;
 import deer.client.sqltools.FormatOptions;
 import deer.client.sqltools.SqlFormatter;
 import java.nio.file.Path;
@@ -63,7 +64,37 @@ class LiveFormatTest {
                         check(s, SqlFlavor.POSTGRESQL, POSTGRESQL_16);
                     }
                 }
+                case "oracle" -> compiledBlocks(s);
                 default -> { }
+            }
+        }
+    }
+
+    /** Procedure e funzioni formattate si compilano ancora: lo dice lo stato degli oggetti. */
+    private static void compiledBlocks(DatabaseSession s) {
+        ExecutionOptions yes = ExecutionOptions.DEFAULT.confirm();
+        CodeFormatter formatter = new CodeFormatter(new FormatOptions(2, FormatOptions.Case.UPPER,
+                FormatOptions.Case.KEEP, 60, false, true, true, false, false, true, true));
+        List<String> sources = List.of(
+                "create or replace procedure deer_fmt_p(a in number,b out varchar2) is v number:=0; long_name number:=1;"
+                        + " begin for i in 1..10 loop v:=v+i; end loop; if v>0 then b:='si'; elsif v<-1 then b:=null;"
+                        + " else b:=case when a is null then 'x' else 'y' end; end if; exception when others then"
+                        + " raise; end deer_fmt_p;",
+                "create or replace function deer_fmt_f(a number) return number is v number; cursor c is select 1 x"
+                        + " from dual; begin <<fuori>> for r in c loop v:=r.x; end loop fuori; select count(*) into v"
+                        + " from dual where 1=a; case v when 1 then null; else v:=-1; end case; return v; end;");
+        try {
+            for (String sql : sources) {
+                CodeFormatter.Result r = formatter.format(sql, SqlFlavor.ORACLE);
+                assertEquals(List.of(), r.problems(), sql);
+                assertNotEquals(sql, r.text());
+                s.execute(r.text(), yes).join();
+            }
+            assertEquals(List.of(List.of("VALID"), List.of("VALID")), texts(s,
+                    "SELECT status FROM user_objects WHERE object_name IN ('DEER_FMT_P', 'DEER_FMT_F')"));
+        } finally {
+            for (String drop : List.of("DROP PROCEDURE deer_fmt_p", "DROP FUNCTION deer_fmt_f")) {
+                s.execute(drop, yes).exceptionally(e -> null).join();
             }
         }
     }
