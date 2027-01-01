@@ -1,5 +1,6 @@
 package deer.client.app.editor;
 
+import deer.client.app.shell.FileDialogs;
 import deer.client.app.AppContext;
 import deer.client.app.ExplanationTexts;
 import deer.client.app.Fx;
@@ -692,7 +693,7 @@ public final class ExecutionExtras {
             chooser.getExtensionFilters()
                     .add(new FileChooser.ExtensionFilter(I18n.t("exec.plan.xmlFile"), "*.sqlplan"));
         }
-        java.io.File chosen = chooser.showSaveDialog(window());
+        java.io.File chosen = FileDialogs.save(FileDialogs.Kind.EXPORT, chooser, window());
         if (chosen == null) {
             return;
         }
@@ -722,7 +723,7 @@ public final class ExecutionExtras {
         chooser.setTitle(I18n.t("exec.plan.open"));
         chooser.getExtensionFilters().add(new FileChooser.ExtensionFilter(I18n.t("exec.plan.file"), "*.dcplan",
                 "*.sqlplan", "*.xml"));
-        java.io.File chosen = chooser.showOpenDialog(window());
+        java.io.File chosen = FileDialogs.open(FileDialogs.Kind.OTHER, chooser, window());
         if (chosen != null) {
             openPlan(chosen.toPath());
         }
