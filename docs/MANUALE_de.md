@@ -1185,6 +1185,12 @@ zeigt der Befehl einen Hinweis in „Ausgabe“. Über „Plan“ sehen Sie die 
 Den Baum gibt es, wenn die Datenbank einen strukturierten Plan liefert.
 Andernfalls bleibt der Text.
 
+<a id="perché-queste-righe"></a>
+
+### Warum diese Zeilen?
+
+„Ausführen → Warum diese Zeilen?“ zerlegt das aktuelle SELECT in Schritte: Ausgangstabelle, JOINs, WHERE-Bedingungen, Gruppierung, DISTINCT und Begrenzung; CTEs werden in der Auswahlliste gewählt. Das SQL jeder Zählung ist vor dem Start sichtbar. „Zählen“ liest über eine zweite Verbindung innerhalb des Zeitlimits, und „Anhalten“ behält die bereits gezählten Schritte. Der Schritt, der alle Zeilen entfernt, und die vervielfachenden Schritte sind fett, mit den möglichen Ursachen und ihrem SQL; „Beispielzeilen“ zeigt, was verworfen oder wiederholt wird. UNION, rekursive CTEs, durch Kommas getrennte Tabellen und Abfragen mit Funktionen, die Daten ändern könnten, werden nicht zerlegt.
+
 <a id="consigli-per-una-query"></a>
 
 ### Ratschläge für eine Abfrage

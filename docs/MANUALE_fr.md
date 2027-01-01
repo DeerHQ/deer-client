@@ -1177,6 +1177,12 @@ la commande affiche un avis dans « Sortie ». Utilisez « Plan » pour le consu
 L'arborescence existe lorsque la base de données fournit un plan structuré.
 Sinon, il reste le texte.
 
+<a id="perché-queste-righe"></a>
+
+### Pourquoi ces lignes ?
+
+« Exécuter → Pourquoi ces lignes ? » décompose le SELECT courant en étapes : table de départ, JOIN, conditions du WHERE, regroupement, DISTINCT et limite ; les CTE se choisissent dans la liste déroulante. Le SQL de chaque comptage est visible avant de lancer. « Compter » lit sur une seconde connexion dans la limite de temps et « Arrêter » conserve les étapes déjà comptées. L'étape qui supprime toutes les lignes et celles qui les multiplient sont en gras, avec les causes possibles et leur SQL ; « Lignes d'exemple » montre ce qui est écarté ou répété. Les UNION, les CTE récursives, les tables séparées par des virgules et les requêtes avec des fonctions pouvant modifier des données ne sont pas décomposées.
+
 <a id="consigli-per-una-query"></a>
 
 ### Conseils pour une requête

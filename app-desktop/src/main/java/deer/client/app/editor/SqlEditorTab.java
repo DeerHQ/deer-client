@@ -1049,6 +1049,7 @@ public final class SqlEditorTab extends Tab implements UnsavedTabs.Item, deer.cl
                 item("sqleditor.runOnConnections", null, this::runOnConnections),
                 new SeparatorMenuItem(),
                 item("sqleditor.countRows", "Shortcut+Alt+Shift+C", this::countRows),
+                item("sqleditor.whyRows", null, this::whyRows),
                 item("sqleditor.exportFromQuery", null, this::exportFromQuery));
         Menu viewMenu = new Menu(I18n.t("sqleditor.menu.view"), null,
                 item("sqleditor.toggleResults", "Shortcut+Shift+R", this::toggleResults),
@@ -3627,6 +3628,27 @@ public final class SqlEditorTab extends Tab implements UnsavedTabs.Item, deer.cl
             log("✗ " + I18n.t("sqleditor.countRows") + ": " + Fx.message(e));
             bottom.getSelectionModel().select(outputTab);
             refreshState();
+        });
+    }
+
+    /** Apre «Perché queste righe?» sull'istruzione corrente: i conteggi partono solo dalla finestra. */
+    public void whyRows() {
+        if (busy()) {
+            return;
+        }
+        Optional<String> sql = currentPrepared();
+        if (sql.isEmpty()) {
+            return;
+        }
+        ConnectionProfile p = connection.getValue();
+        if (p == null) {
+            refuse(I18n.t("editor.noConnection"));
+            return;
+        }
+        deer.client.app.tools.WhyRowsWindow.show(app, p, activeSchema, sql.get(), flavor(), text -> {
+            if (onOpenSql != null) {
+                onOpenSql.accept(p, text);
+            }
         });
     }
 

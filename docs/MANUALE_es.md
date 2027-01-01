@@ -1134,6 +1134,12 @@ muestra un aviso en «Salida». Usa «Plan» para ver el plan estimado.
 El árbol aparece cuando la base de datos da un plan estructurado. Si no,
 queda el texto.
 
+<a id="perché-queste-righe"></a>
+
+### ¿Por qué estas filas?
+
+«Ejecutar → ¿Por qué estas filas?» descompone el SELECT actual en pasos: tabla inicial, JOIN, condiciones del WHERE, agrupación, DISTINCT y límite; las CTE se eligen en la lista desplegable. El SQL de cada recuento se ve antes de empezar. «Contar» lee en una segunda conexión dentro del límite de tiempo y «Detener» conserva los pasos ya contados. El paso que elimina todas las filas y los que las multiplican aparecen en negrita, con las posibles causas y su SQL; «Filas de ejemplo» muestra lo que se descarta o se repite. No se descomponen UNION, CTE recursivas, tablas separadas por comas ni consultas con funciones que podrían modificar datos.
+
 <a id="consigli-per-una-query"></a>
 
 ### Consejos para una consulta

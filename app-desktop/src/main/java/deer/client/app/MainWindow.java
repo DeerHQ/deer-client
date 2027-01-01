@@ -914,6 +914,7 @@ final class MainWindow implements NavigatorPane.Actions {
                         action("sqleditor.runOnConnections", (String) null,
                                 () -> current().ifPresent(SqlEditorTab::runOnConnections)),
                         action("sqleditor.countRows", "Shortcut+Alt+Shift+C", () -> current().ifPresent(SqlEditorTab::countRows)),
+                        action("sqleditor.whyRows", (String) null, () -> current().ifPresent(SqlEditorTab::whyRows)),
                         deer.client.app.tools.AdminGuard.block(action("sqleditor.exportFromQuery", (String) null,
                                 () -> current().ifPresent(SqlEditorTab::exportFromQuery)), deer.client.app.tools.AdminGuard.exportForbidden()))),
                 new SeparatorMenuItem(),

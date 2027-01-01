@@ -1008,6 +1008,10 @@ il comando mostra un avviso in «Output». Per il piano stimato usa «Piano».
 L'albero c'è quando il database dà un piano strutturato. Altrimenti resta
 il testo.
 
+### Perché queste righe?
+
+«Esegui → Perché queste righe?» scompone la SELECT corrente in passi: tabella iniziale, JOIN, condizioni del WHERE, raggruppamento, DISTINCT e limite; le CTE si scelgono dal menu a tendina. Prima di partire si vede l'SQL di ogni conteggio. «Conta» legge su una seconda connessione entro il limite di tempo e «Ferma» lascia i passi già contati. Sono in grassetto il passo che azzera le righe e quelli che le moltiplicano, con le possibili cause e il loro SQL; «Righe di esempio» mostra ciò che si scarta o si ripete. Non si scompongono UNION, CTE ricorsive, tabelle separate da virgole e query con funzioni che potrebbero modificare dati.
+
 ### Consigli per una query
 
 Il consigliere legge il piano e dice in parole semplici perché una query è
