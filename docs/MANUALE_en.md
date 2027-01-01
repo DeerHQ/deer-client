@@ -730,6 +730,18 @@ With «Compare indexes», what an index has beyond its columns counts too: the
 it back as it is. If the target is another engine and cannot write it, the
 script says so in a comment and keeps the index that is there.
 
+<a id="test-delle-routine"></a>
+
+### Routine tests
+
+“Routine tests…” (Tools menu, or “Create a test…” by right-clicking a procedure or function) saves checks you can run again. Each case has setup, call, cleanup and checks on a value, on the rows of a result, on the content read by a query or on an expected error.
+
+“Record from a run…” runs the call and suggests what to check. In the call `:out_name` is an output value and `:cursor_name` a cursor; `${name}` is a variable, and secret names are not saved.
+
+Everything runs in a transaction that is rolled back at the end. A COMMIT inside the routine cannot be undone: the app warns beforehand and, if it detects it, in the outcome too, then commits the cleanup. If the routine signature changes, the case needs updating. It does not run in read-only mode; on production it asks for a separate choice.
+
+A suite is saved to a file and also runs from the command line with `--cli test --suite file.json --connection name --report result.xml`; the report is XML in JUnit format and the exit code is not zero if a test does not pass. Secret values come from the `DEER_SECRET_name` environment variables.
+
 <a id="progettare-un-modello-prima-del-database"></a>
 
 ### Designing a model before the database

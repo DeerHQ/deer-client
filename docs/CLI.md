@@ -30,6 +30,7 @@ l'installazione che stai usando.
 run --task <nome> [--type saved|composite] [--yes-i-know]
 run --quality <insieme>
 run --connection <nome|id> --script <file.sql> [--export <file>] [--yes-i-know]
+test --suite <file.json> --connection <nome|id> [--report <file.xml>] [--yes-i-know]
 list connections|tasks
 help
 ```
@@ -69,6 +70,12 @@ Per un valore che inizia con `--`, puoi unirlo all'opzione con `=`. Per esempio,
   è rifiutato prima di eseguire lo script. Dopo un errore il messaggio
   dice se le modifiche sono state annullate o se alcune possono essere già
   salvate.
+- `test --suite` esegue i test delle routine salvati dall'applicazione. Ogni
+  caso gira in una transazione annullata alla fine; un COMMIT dentro la routine
+  non si annulla. I valori riservati vengono da `DEER_SECRET_<nome>`. Con
+  `--report` scrive un XML in formato JUnit. Esce con 1 se un test non passa,
+  con 3 se tutti sono rifiutati dalle protezioni; in UAT e PROD vuole
+  `--yes-i-know`.
 - `list connections` elenca le connessioni (nome, motore, ambiente, sola
   lettura) e, se il nome è di più d'una, anche l'id, la cartella e il
   database; `list tasks` le attività salvate e composte e gli insiemi di

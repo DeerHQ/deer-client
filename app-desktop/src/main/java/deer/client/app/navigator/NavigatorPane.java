@@ -1505,6 +1505,10 @@ public final class NavigatorPane extends BorderPane {
         } else if (hasDdl(n.kind())) {
             menu.getItems().add(item(I18n.t("nav.showDdl"), () -> actions.openObject(p, n, ObjectEditorTab.Page.DDL)));
         }
+        if ((n.kind() == MetaKind.PROCEDURE || n.kind() == MetaKind.FUNCTION) && plugin(p) != null) {
+            menu.getItems().add(item(I18n.t("routinetest.menuNew"),
+                    () -> deer.client.app.routinetest.RoutineTestWindow.show(app, p, n)));
+        }
         if (deer.client.app.ai.AiDescribe.describable(n.kind())) {
             menu.getItems().add(item(I18n.t("ai.describe.menu"), () -> deer.client.app.ai.AiDescribe.show(app, p, n)));
         }

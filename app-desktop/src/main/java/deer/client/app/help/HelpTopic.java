@@ -34,6 +34,7 @@ public enum HelpTopic {
     OBJECT_EDIT("oggetti-modifica", "Creare, modificare ed eliminare oggetti"),
     ER_DIAGRAM("er", "Il diagramma ER"),
     SCHEMA_COMPARE("confronto-schemi", "Confrontare due schemi"),
+    ROUTINE_TESTS("test-routine", "Test delle routine"),
     MODEL("modello", "Progettare un modello prima del database"),
     SEARCH("ricerca", "Cercare oggetti e dati"),
     NOTES("note", "Note sugli oggetti"),

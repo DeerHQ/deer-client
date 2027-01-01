@@ -21,7 +21,7 @@ import java.util.stream.Collectors;
  */
 public final class CliArgs {
     /** Un comando letto. */
-    public sealed interface Command permits RunTask, RunQuality, RunScript, ListItems, Help {}
+    public sealed interface Command permits RunTask, RunQuality, RunScript, RunTests, ListItems, Help {}
 
     /** Esegue un'attività salvata o composta; senza il tipo, quella con quel nome se è una sola. */
     public record RunTask(String task, Optional<TaskType> type, boolean yesIKnow) implements Command {}
@@ -58,6 +58,10 @@ public final class CliArgs {
     public record RunScript(String connection, Path script, Optional<Path> export, boolean yesIKnow)
             implements Command {}
 
+    /** Esegue una suite di test delle routine, col rapporto facoltativo. */
+    public record RunTests(Path suite, String connection, Optional<Path> report, boolean yesIKnow)
+            implements Command {}
+
     /** Elenca connessioni o attività. */
     public record ListItems(What what) implements Command {}
 
@@ -90,6 +94,9 @@ public final class CliArgs {
               run --connection <nome|id> --script <file.sql> [--export <file>] [--yes-i-know]
                   esegue uno script (se il nome è di più connessioni serve l'id); con --export il risultato dell'ultima query va nel file
                   (il formato viene dall'estensione: csv, tsv, json, jsonl, xlsx, sql, md, html, xml, txt)
+              test --suite <file.json> --connection <nome|id> [--report <file.xml>] [--yes-i-know]
+                  esegue i test delle routine; i valori riservati vengono dalle variabili
+                  d'ambiente DEER_SECRET_<nome>
               list connections|tasks
                   elenca le connessioni, o le attività e gli insiemi di regole
               help
@@ -124,8 +131,37 @@ public final class CliArgs {
                 };
             }
             case "run" -> run(rest);
+            case "test" -> test(rest);
             default -> throw new UsageException("Comando sconosciuto: «" + verb + "»");
         };
+    }
+
+    private static Command test(List<String> rest) throws UsageException {
+        java.util.Map<String, String> values = new java.util.HashMap<>();
+        boolean yes = false;
+        for (int i = 0; i < rest.size(); i++) {
+            String arg = rest.get(i);
+            if (arg.equals("--yes-i-know")) {
+                yes = true;
+                continue;
+            }
+            int equalsAt = arg.indexOf('=');
+            String option = optionName(arg, equalsAt);
+            if (!option.equals("--suite") && !option.equals("--connection") && !option.equals("--report")) {
+                throw new UsageException("Opzione sconosciuta: «" + arg + "»");
+            }
+            if (equalsAt < 0 && (i + 1 >= rest.size() || looksLikeOption(rest.get(i + 1)))) {
+                throw new UsageException(option + " vuole un valore");
+            }
+            if (values.put(option, equalsAt >= 0 ? arg.substring(equalsAt + 1) : rest.get(++i)) != null) {
+                throw new UsageException(option + " ripetuto");
+            }
+        }
+        if (!values.containsKey("--suite") || !values.containsKey("--connection")) {
+            throw new UsageException("test vuole --suite <file.json> e --connection <nome>");
+        }
+        return new RunTests(Path.of(values.get("--suite")), values.get("--connection"),
+                Optional.ofNullable(values.get("--report")).map(Path::of), yes);
     }
 
     private static Command run(List<String> rest) throws UsageException {

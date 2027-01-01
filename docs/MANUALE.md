@@ -682,6 +682,16 @@ incluse. Lo script lo riscrive com'è. Se la destinazione è un altro motore e
 non sa scriverlo, lo script lo dice in un commento e lascia l'indice che
 c'è.
 
+### Test delle routine
+
+«Test delle routine…» (menu Strumenti, o «Crea un test…» col clic destro su una procedura o funzione) salva delle prove da rieseguire. Ogni caso ha preparazione, chiamata, pulizia e verifiche su un valore, sulle righe di un risultato, sul contenuto letto da una query o su un errore atteso.
+
+«Registra da un'esecuzione…» esegue la chiamata e propone che cosa verificare. Nella chiamata `:out_nome` è un valore in uscita e `:cursor_nome` un cursore; `${nome}` è una variabile, e i nomi riservati non si salvano.
+
+Tutto gira in una transazione che alla fine si annulla. Un COMMIT dentro la routine non si annulla: l'app avvisa prima e, se lo rileva, anche nell'esito, poi conferma la pulizia. Se la firma della routine cambia, il caso risulta da aggiornare. In sola lettura non parte; in produzione chiede una scelta a parte.
+
+La suite si salva in un file ed esegue anche da riga di comando con `--cli test --suite file.json --connection nome --report esito.xml`; il rapporto è XML in formato JUnit e l'uscita è diversa da zero se un test non passa. I valori riservati vengono dalle variabili d'ambiente `DEER_SECRET_nome`.
+
 ### Progettare un modello prima del database
 
 Il progettista disegna entità e relazioni prima che il database esista, e

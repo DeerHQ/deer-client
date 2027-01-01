@@ -10,14 +10,19 @@ import deer.client.app.I18n;
 import deer.client.app.automation.AutomationTexts;
 import deer.client.app.automation.ScriptChanges;
 import deer.client.app.automation.TaskEngine;
+import deer.client.app.automation.WriteGuard;
+import deer.client.app.routinetest.RoutineReports;
+import deer.client.app.routinetest.RoutineSuites;
 import deer.client.app.tools.SavedTasks;
 import deer.client.core.ConnectionProfile;
 import deer.client.db.DatabaseException;
+import deer.client.engine.RoutineTests;
 import java.io.IOException;
 import java.io.PrintStream;
 import java.nio.file.NoSuchFileException;
 import java.time.Clock;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
@@ -78,6 +83,7 @@ public final class Cli {
                 case CliArgs.RunScript r -> runScript(ctx, r);
                 case CliArgs.RunTask t -> runTask(ctx, t);
                 case CliArgs.RunQuality q -> runQuality(ctx, q);
+                case CliArgs.RunTests t -> runTests(ctx, t);
                 case CliArgs.Help h -> OK;
             };
         } catch (CliContext.MissingException e) {
@@ -169,6 +175,78 @@ public final class Cli {
         } catch (TaskEngine.RefusedException e) {
             err.println("deer-client: rifiutato: " + e.getMessage());
             return REFUSED;
+        } catch (CliContext.MissingException e) {
+            err.println("deer-client: " + e.getMessage());
+            return MISSING;
+        } catch (Exception e) {
+            err.println("deer-client: errore: " + message(e));
+            return FAILED;
+        }
+    }
+
+    private int runTests(CliContext ctx, CliArgs.RunTests t) {
+        List<ConnectionProfile> found = ctx.connections(t.connection());
+        if (found.isEmpty()) {
+            err.println("deer-client: connessione non trovata: «" + t.connection() + "» (vedi list connections)");
+            return MISSING;
+        }
+        if (found.size() > 1) {
+            err.println("deer-client: più connessioni «" + t.connection() + "»: passa a --connection l'id:");
+            found.forEach(p -> err.println("  " + p.id() + "\t" + p.name() + "\t" + p.environment()));
+            return USAGE;
+        }
+        List<RoutineTests.Case> cases;
+        try {
+            cases = RoutineSuites.read(t.suite());
+        } catch (NoSuchFileException e) {
+            err.println("deer-client: suite non trovata: " + t.suite());
+            return MISSING;
+        } catch (IOException e) {
+            // Il messaggio di Jackson riporta pezzi del file: basta il nome.
+            err.println("deer-client: suite illeggibile: " + t.suite());
+            return FAILED;
+        }
+        try {
+            var session = ctx.open(found.getFirst());
+            ConnectionProfile profile = session.profile();
+            List<RoutineTests.Result> results = new java.util.ArrayList<>();
+            boolean guarded = false;
+            err.println("deer-client: " + I18n.t("routinetest.commitWarning"));
+            for (RoutineTests.Case c : cases) {
+                Map<String, String> secrets = new java.util.HashMap<>();
+                for (String name : c.secrets()) {
+                    String value = System.getenv("DEER_SECRET_" + name);
+                    if (value != null) {
+                        secrets.put(name, value);
+                    }
+                }
+                Optional<String> refusal = WriteGuard.refusal(profile,
+                        RoutineTests.statements(session.plugin(), c, secrets), session.plugin().flavor(),
+                        t.yesIKnow());
+                RoutineTests.Result r;
+                if (refusal.isPresent()) {
+                    guarded = true;
+                    err.println(c.name() + ": " + RoutineTests.mask(refusal.get(), c, secrets));
+                    r = new RoutineTests.Result(c.name(), RoutineTests.Status.REFUSED,
+                            profile.readOnly() ? RoutineTests.Refusal.READ_ONLY : RoutineTests.Refusal.PROTECTED,
+                            profile.name(), List.of(), List.of(), false);
+                } else {
+                    r = RoutineTests.run(session, c, secrets, t.yesIKnow()).join();
+                }
+                results.add(r);
+                out.println(r.name() + "\t" + String.join("\n  ", RoutineReports.lines(r)));
+            }
+            if (t.report().isPresent()) {
+                java.nio.file.Files.writeString(t.report().get(),
+                        RoutineReports.xml(t.suite().getFileName().toString(), results));
+            }
+            long passed = results.stream().filter(r -> r.status() == RoutineTests.Status.PASSED).count();
+            err.println("deer-client: " + I18n.t("routinetest.summary", passed, results.size()));
+            if (passed == results.size() && !results.isEmpty()) {
+                return OK;
+            }
+            return guarded && results.stream().allMatch(r -> r.status() == RoutineTests.Status.REFUSED)
+                    ? REFUSED : FAILED;
         } catch (CliContext.MissingException e) {
             err.println("deer-client: " + e.getMessage());
             return MISSING;
