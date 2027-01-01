@@ -46,7 +46,12 @@ final class SqlServerRestore implements RestoreDialect {
         LocalDateTime now = LocalDateTime.parse(scalar(c, "SELECT CONVERT(varchar(23), GETDATE(), 126)"));
         List<RestoreServer.Database> databases = new ArrayList<>();
         String sql = "SELECT d.name, d.state_desc, d.recovery_model_desc, d.is_in_standby, r.last_lsn, "
-                + "CAST(r.last_recovery_fork_guid AS varchar(40)), r.backup_finish_date FROM sys.databases d "
+                + "CAST(r.last_recovery_fork_guid AS varchar(40)), r.backup_finish_date, "
+                // Senza backup completo, o dopo il ritorno a una fotografia, la catena dei log non c'è.
+                // Se lo stato non si può leggere, la coda si tenta comunque.
+                + "CASE WHEN k.database_guid IS NOT NULL AND k.last_log_backup_lsn IS NULL THEN 0 ELSE 1 END "
+                + "FROM sys.databases d "
+                + "LEFT JOIN sys.database_recovery_status k ON k.database_id = d.database_id "
                 + "OUTER APPLY (SELECT TOP 1 b.last_lsn, b.last_recovery_fork_guid, b.backup_finish_date "
                 + "FROM msdb.dbo.restorehistory h JOIN msdb.dbo.backupset b ON b.backup_set_id = h.backup_set_id "
                 + "WHERE h.destination_database_name = d.name AND (d.state = 1 OR d.is_in_standby = 1) "
@@ -54,7 +59,7 @@ final class SqlServerRestore implements RestoreDialect {
         try (Statement s = c.createStatement(); ResultSet rs = s.executeQuery(sql)) {
             while (rs.next()) {
                 databases.add(new RestoreServer.Database(rs.getString(1), rs.getString(2), rs.getString(3),
-                        rs.getBoolean(4), rs.getBigDecimal(5), upper(rs.getString(6)), time(rs, 7)));
+                        rs.getBoolean(4), rs.getBigDecimal(5), upper(rs.getString(6)), time(rs, 7), rs.getBoolean(8)));
             }
         }
         List<String> used = new ArrayList<>();

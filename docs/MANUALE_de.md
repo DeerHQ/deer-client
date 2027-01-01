@@ -2059,7 +2059,7 @@ Bei T-SQL-Datenbanken gibt es zusätzlich die Wiederherstellung zu einem Zeitpun
 
 - **Sicherungen**: zeigt den Verlauf des Servers oder liest eine Datei oder URL; prüft die Lesbarkeit und listet die enthaltenen Dateien auf.
 - **Wiederherstellung**: Zeitpunkt oder markierte Transaktion wählen. Der Client schlägt Vollsicherung, differenzielle Sicherung und Protokolle vor und nennt, falls eines fehlt, die Lücke und den letzten erreichbaren Stand. Standardmäßig entsteht eine neue Datenbank mit Dateien in freien Pfaden. Beim Überschreiben wird zuerst das Protokollfragment gesichert, die Sitzungen werden aufgelistet, der Name muss eingegeben werden, und auf PROD ist es ausgeschaltet. Man kann die Datenbank auch auf weitere Protokolle warten lassen oder nur Dateigruppen oder Seiten wiederherstellen (Seiten wurden noch nicht auf einem echten Server erprobt).
-- **Momentaufnahmen**: erstellen, löschen und auf eine Momentaufnahme zurücksetzen.
+- **Momentaufnahmen**: erstellen, löschen und auf eine Momentaufnahme zurücksetzen. Das Zurücksetzen unterbricht die Kette der Protokollsicherungen: Danach ist eine vollständige Sicherung nötig.
 
 Jede Anweisung wird zuerst gezeigt und läuft erst nach Bestätigung; im Nur-Lese-Modus wird nichts wiederhergestellt. Bei verwalteten Diensten, die diese Befehle nicht erlauben, sagt das Fenster es und bietet sie nicht an.
 

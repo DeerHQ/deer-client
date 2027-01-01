@@ -524,7 +524,12 @@ public final class RestoreWindow {
             }
             String warning = I18n.t("dbrestore.lost", time(chosen.created()), time(p.server().now())) + "\n"
                     + sessionsText(p.sessions());
-            run(I18n.t("dbrestore.snapshot.revert"), new Typed(chosen.source(), warning),
+            RestoreServer.Database source = p.server().database(chosen.source());
+            if (source != null && !"SIMPLE".equals(source.recoveryModel())) {
+                warning += "\n" + I18n.t("dbrestore.snapshot.chain");
+            }
+            String shown = warning;
+            run(I18n.t("dbrestore.snapshot.revert"), new Typed(chosen.source(), shown),
                     () -> statements(dialect.revertSnapshot(chosen.source(), chosen.name())), chosen.source());
         });
     }

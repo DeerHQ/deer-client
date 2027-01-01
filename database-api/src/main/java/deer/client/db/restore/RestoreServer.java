@@ -30,9 +30,10 @@ public record RestoreServer(String dataDirectory, String logDirectory, String ba
      * @param restoredLsn dove è arrivato l'ultimo ripristino, o {@code null}
      * @param restoredFork il suo ramo, o {@code null}
      * @param restoredUpTo la fine dell'ultimo backup ripristinato, o {@code null}
+     * @param logChain falso se il server rifiuta il backup del log finché non si fa un backup completo
      */
     public record Database(String name, String state, String recoveryModel, boolean standby, BigDecimal restoredLsn,
-            String restoredFork, LocalDateTime restoredUpTo) {
+            String restoredFork, LocalDateTime restoredUpTo, boolean logChain) {
 
         /** Vero se aspetta altri log. */
         public boolean waiting() {
@@ -41,7 +42,7 @@ public record RestoreServer(String dataDirectory, String logDirectory, String ba
 
         /** Vero se si può ancora salvare la coda del log. */
         public boolean tailPossible() {
-            return "ONLINE".equals(state) && !standby && !"SIMPLE".equals(recoveryModel);
+            return logChain && "ONLINE".equals(state) && !standby && !"SIMPLE".equals(recoveryModel);
         }
 
         @Override

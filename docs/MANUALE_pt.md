@@ -1910,7 +1910,7 @@ Nos motores com T-SQL há também a restauração para um momento exato: no nave
 
 - **Backups**: mostra o histórico mantido pelo servidor ou lê um arquivo ou URL; verifica se pode ser lido e lista os arquivos contidos.
 - **Restauração**: escolha o instante ou a transação marcada. O cliente propõe completo, diferencial e logs e, se faltar um, diz qual trecho falta e até onde se chega. Por padrão cria um banco novo com arquivos em caminhos livres. A substituição salva antes o final do log, lista as sessões, pede para digitar o nome e fica desligada em PROD. Também é possível deixar o banco esperando mais logs, ou restaurar apenas grupos de arquivos ou páginas (as páginas ainda não foram testadas em um servidor real).
-- **Instantâneos**: criar, excluir e voltar a um instantâneo do banco.
+- **Instantâneos**: criar, excluir e voltar a um instantâneo do banco. Voltar interrompe a cadeia de backups do log: depois é preciso um backup completo.
 
 Cada instrução é mostrada antes e só é executada após a confirmação; em somente leitura nada é restaurado. Nos serviços gerenciados que não permitem esses comandos a janela avisa e não os oferece.
 

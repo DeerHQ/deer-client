@@ -1,6 +1,8 @@
 package deer.client.driver.live;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
 import deer.client.db.restore.BackupFileInfo;
@@ -99,9 +101,17 @@ class LiveSqlServerRestoreTest {
                 assertEquals(4, values(s, DB).size());
                 exec(s, dialect.dropSnapshot(PHOTO));
 
+                // Il ritorno alla fotografia interrompe la catena dei log: la coda si può salvare solo
+                // dopo un nuovo backup completo, e il ripristino parte da quello.
+                assertFalse(read(s, dialect::server).database(DB).tailPossible());
+                backup(s, "DATABASE", folder + "full2.bak", "", files);
+                assertTrue(read(s, dialect::server).database(DB).tailPossible());
+                List<BackupSet> after = read(s, c -> dialect.history(c, DB));
+
                 String tail = folder + "coda.trn";
                 files.add(tail);
-                RestorePlan latest = RestorePlanner.plan(sets, RestoreTarget.LATEST);
+                RestorePlan latest = RestorePlanner.plan(after.subList(after.size() - 1, after.size()),
+                        RestoreTarget.LATEST);
                 dialect.restorePart(latest, DB, List.of("parte"), List.of(), tail, "").forEach(sql -> exec(s, sql));
                 assertEquals(List.of(List.<Object>of(7)), LiveEngine.rows(s, "SELECT v FROM " + DB + ".dbo.p"));
             } finally {
