@@ -21,7 +21,9 @@ class LivePlanStoreTest {
         LiveEngine engine = LiveEngine.require();
         assumeTrue(engine.id().equals("sqlserver"), "solo SQL Server");
         String table = "dc_piani_" + System.nanoTime();
-        String query = "SELECT /* " + table + " */ nome FROM " + table + " WHERE gruppo = 7";
+        // La sottoquery evita la parametrizzazione semplice: il Query Store terrebbe un testo riscritto,
+        // senza il commento con cui il piano viene cercato.
+        String query = "SELECT /* " + table + " */ nome FROM " + table + " WHERE gruppo = 7 AND 1 = (SELECT 1)";
         try (DatabaseSession s = engine.open()) {
             PlanStore store = s.plugin().admin().planStore().orElseThrow();
             boolean wasOff = !s.metadata().query(store.precheckSql(), 1).join().rows().getFirst().getFirst().isEmpty();
