@@ -129,6 +129,11 @@ public interface DatabasePlugin extends ConnectionTraits {
         return java.util.Optional.empty();
     }
 
+    /** Il linguaggio procedurale di questo motore, con le sue regole di controllo; vuoto se non si sa leggerlo. */
+    default java.util.Optional<deer.client.sql.review.CodeLanguage> codeLanguage() {
+        return java.util.Optional.empty();
+    }
+
     /**
      * Il motore analitico locale del plugin, se lo ha: legge file di dati
      * come tabelle, riceve righe in blocco e scrive Parquet. Il predefinito

@@ -1889,6 +1889,8 @@ final class MainWindow implements NavigatorPane.Actions {
                 action("menu.dataCompare", (String) null, () -> withProfile(null,
                         p -> deer.client.app.tools.DataCompareDialog.show(app, p,
                                 (target, sql) -> openEditor(target, sql, false)))),
+                action("menu.codeReview", (String) null, () -> deer.client.app.tools.CodeReviewWindow.show(app,
+                        targetProfile().orElse(null), null)),
                 action("menu.quality", (String) null, () -> deer.client.app.automation.QualityWindow.show(app)),
                 new SeparatorMenuItem(),
                 action("menu.dataTransfer", (String) null, () -> withProfile(null,

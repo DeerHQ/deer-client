@@ -239,6 +239,7 @@ public final class HelpContext {
             entry("mock.script", HelpTopic.TOOLS),
             entry("doc.title", HelpTopic.TOOLS),
             entry("script.title", HelpTopic.TOOLS),
+            entry("review.title", HelpTopic.CODE_REVIEW),
             entry("ai.title", HelpTopic.AI_GENERATE),
             entry("ai.preview", HelpTopic.AI_GENERATE),
             entry("ai.describe.commentTitle", HelpTopic.AI_DESCRIBE),

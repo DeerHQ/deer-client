@@ -94,7 +94,29 @@ final class StrumentiSmoke {
             end();
             return;
         }
-        queryBuilder();
+        codeReview();
+    }
+
+    // ------------------------------------------------------------------ controllo del codice
+
+    private void codeReview() {
+        var w = deer.client.app.tools.CodeReviewWindow.show(app, null, null);
+        try {
+            Path code = Files.createDirectories(work.resolve("codice"));
+            Files.writeString(code.resolve("p.sql"), "CREATE PROCEDURE p IS\nBEGIN\n  NULL;\n"
+                    + "EXCEPTION\n  WHEN OTHERS THEN NULL;\nEND;\n/\n");
+            w.setFolder(code);
+        } catch (IOException e) {
+            fail("controllo del codice: " + e);
+        }
+        w.run().whenComplete((report, e) -> Platform.runLater(() -> {
+            check(e == null && report.findings().stream().anyMatch(f -> f.rule().equals("when-others-null"))
+                    && deer.client.app.review.ReviewTexts.html(report).contains("when-others-null"),
+                    "controllo del codice: " + e);
+            UiSmoke.snapshot(w.stage(), base + "-controllo.png");
+            w.stage().close();
+            queryBuilder();
+        }));
     }
 
     /** La copia: clienti con un cliente cambiato e uno in più, una colonna in più, senza ordini. */

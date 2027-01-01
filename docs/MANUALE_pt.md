@@ -1335,6 +1335,19 @@ Os números de uma tabela são estimados: a simulação lê do catálogo quantas
 
 Uma consulta que o mundo simulado não sabe executar, porque usa uma função que só o motor real tem, é resolvida pelo modelo com as linhas simuladas: a saída avisa, e os totais podem ser menos precisos. Uma resposta do modelo que não respeita o esquema é repetida uma vez, depois aparece um erro: nunca dados incoerentes.
 
+<a id="controllo-del-codice"></a>
+
+### Revisão do código
+
+“Ferramentas ▸ Revisão do código…” procura erros escondidos em PL/SQL. O código só é lido, nunca executado.
+
+- Escolha as fontes: “Ler objetos” para o esquema da conexão (pode selecionar só alguns), ou “Pasta…” para arquivos.
+- “Analisar” lista os apontamentos com o risco, as métricas (linhas, complexidade, profundidade) e o que não pôde ser analisado, com a linha.
+- Para ignorar um apontamento escreva `-- lint:ignore regra: motivo` na linha dele ou na anterior. Sem motivo não vale.
+- Na aba “Regras” você desliga regras, lê os exemplos, escreve regras próprias de texto ou estrutura testando na hora e salva o conjunto em um arquivo para a equipe.
+- “Salvar base…” fixa os apontamentos de hoje; “Só os novos desde…” mostra apenas o que foi acrescentado, mesmo que as linhas tenham mudado de lugar.
+- “Relatório HTML…” salva apontamentos e métricas no computador. Na linha de comando há `analyze`.
+
 <a id="trovare-e-sostituire"></a>
 
 ### Localizar e substituir

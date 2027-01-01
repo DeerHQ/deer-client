@@ -23,7 +23,7 @@ import java.util.stream.Collectors;
  */
 public final class CliArgs {
     /** Un comando letto. */
-    public sealed interface Command permits RunTask, RunQuality, RunScript, ListItems, Help {}
+    public sealed interface Command permits RunTask, RunQuality, RunScript, Analyze, ListItems, Help {}
 
     /** Esegue un'attività salvata o composta; senza il tipo, quella con quel nome se è una sola. */
     public record RunTask(String task, Optional<TaskType> type, boolean yesIKnow) implements Command {}
@@ -65,6 +65,13 @@ public final class CliArgs {
         }
     }
 
+    /**
+     * Controlla il codice di una cartella ({@code folder} e {@code engine}) o di uno schema
+     * ({@code connection} e {@code schema}); le altre voci sono {@code null} se non date.
+     */
+    public record Analyze(Path folder, String engine, String connection, String schema, Path rules, Path baseline,
+            Path saveBaseline, Path report) implements Command {}
+
     /** Elenca connessioni o attività. */
     public record ListItems(What what) implements Command {}
 
@@ -98,6 +105,11 @@ public final class CliArgs {
                   esegue uno script (se il nome è di più connessioni serve l'id); con --export il risultato dell'ultima query va nel file
                   (il formato viene dall'estensione: csv, tsv, json, jsonl, xlsx, sql, md, html, xml, txt)
                   con --sqlcmd accende la modalità sqlcmd; --define nome=valore (ripetibile) riempie le variabili
+              analyze --folder <cartella> --engine oracle
+              analyze --connection <nome|id> --schema <schema>
+                  controlla il codice senza eseguirlo; facoltativi --rules <file>, --baseline <file>
+                  (solo i problemi nuovi), --save-baseline <file>, --report <file.html>; esce con 0 senza
+                  problemi, 1 con problemi, 5 se l'analisi non è riuscita anche solo in parte
               list connections|tasks
                   elenca le connessioni, o le attività e gli insiemi di regole
               help
@@ -132,8 +144,38 @@ public final class CliArgs {
                 };
             }
             case "run" -> run(rest);
+            case "analyze" -> analyze(rest);
             default -> throw new UsageException("Comando sconosciuto: «" + verb + "»");
         };
+    }
+
+    private static Command analyze(List<String> rest) throws UsageException {
+        List<String> known = List.of("--folder", "--engine", "--connection", "--schema", "--rules", "--baseline",
+                "--save-baseline", "--report");
+        java.util.Map<String, String> values = new java.util.HashMap<>();
+        for (int i = 0; i < rest.size(); i++) {
+            String arg = rest.get(i);
+            int equalsAt = arg.indexOf('=');
+            String option = optionName(arg, equalsAt);
+            if (!known.contains(option)) {
+                throw new UsageException("Opzione sconosciuta: «" + arg + "»");
+            }
+            if (equalsAt < 0 && (i + 1 >= rest.size() || looksLikeOption(rest.get(i + 1)))) {
+                throw new UsageException(option + " vuole un valore");
+            }
+            if (values.put(option, equalsAt >= 0 ? arg.substring(equalsAt + 1) : rest.get(++i)) != null) {
+                throw new UsageException(option + " ripetuto");
+            }
+        }
+        boolean folder = values.containsKey("--folder");
+        if (folder != values.containsKey("--engine") || folder == values.containsKey("--connection")
+                || values.containsKey("--connection") != values.containsKey("--schema")) {
+            throw new UsageException("analyze vuole --folder e --engine, oppure --connection e --schema");
+        }
+        java.util.function.Function<String, Path> path = o -> values.containsKey(o) ? Path.of(values.get(o)) : null;
+        return new Analyze(path.apply("--folder"), values.get("--engine"), values.get("--connection"),
+                values.get("--schema"), path.apply("--rules"), path.apply("--baseline"),
+                path.apply("--save-baseline"), path.apply("--report"));
     }
 
     private static Command run(List<String> rest) throws UsageException {

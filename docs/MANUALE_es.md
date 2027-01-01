@@ -1369,6 +1369,19 @@ Los números de una tabla son estimados: la simulación lee del catálogo cuánt
 
 Una consulta que el mundo simulado no sabe ejecutar, porque usa una función solo del motor real, la resuelve el modelo con las filas simuladas: la salida lo indica, y los totales pueden ser menos precisos. Una respuesta del modelo que no respeta el esquema se reintenta una vez, luego aparece un error: nunca datos incoherentes.
 
+<a id="controllo-del-codice"></a>
+
+### Revisión del código
+
+«Herramientas ▸ Revisión del código…» busca errores ocultos en PL/SQL. El código solo se lee, no se ejecuta.
+
+- Elige las fuentes: «Leer objetos» para el esquema de la conexión (puedes seleccionar solo algunos), o «Carpeta…» para archivos.
+- «Analizar» muestra los hallazgos con su riesgo, las métricas (líneas, complejidad, profundidad) y lo que no se pudo analizar, con la línea.
+- Para ignorar un hallazgo escribe `-- lint:ignore regla: motivo` en su línea o en la anterior. Sin motivo no vale.
+- En la pestaña «Reglas» se desactivan reglas, se leen los ejemplos, se escriben reglas propias de texto o estructura probándolas al momento y se guarda el conjunto en un archivo para el equipo.
+- «Guardar base…» fija los hallazgos de hoy; «Solo nuevos desde…» muestra solo lo añadido, aunque las líneas se hayan movido.
+- «Informe HTML…» guarda hallazgos y métricas en el equipo. En la línea de órdenes está `analyze`.
+
 <a id="trovare-e-sostituire"></a>
 
 ### Buscar y reemplazar

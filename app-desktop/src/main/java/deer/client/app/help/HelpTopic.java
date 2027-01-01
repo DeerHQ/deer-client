@@ -45,6 +45,7 @@ public enum HelpTopic {
     COMPLETION("completamento", "Completamento"),
     PLAN("piano", "Piano di esecuzione"),
     SIMULATION("simulazione", "Simulazione"),
+    CODE_REVIEW("controllo-del-codice", "Controllo del codice"),
     FIND_REPLACE("trova", "Trovare e sostituire"),
     TEMPLATES("modelli", "Modelli"),
     HISTORY("cronologia", "Cronologia, script e file"),
