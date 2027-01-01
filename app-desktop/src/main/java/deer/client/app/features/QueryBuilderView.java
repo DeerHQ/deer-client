@@ -270,9 +270,11 @@ public final class QueryBuilderView extends BorderPane {
         Button copy = Icons.with(FeatureSupport.button(I18n.t("features.copy"), null,
                 () -> FeatureSupport.copy(sql.getText())), Icon.COPY);
         Button clear = FeatureSupport.button(I18n.t("builder.clear"), null, this::clear);
+        Button view = FeatureSupport.button(I18n.t("builder.view"), null, this::askView);
+        Button change = FeatureSupport.button(I18n.t("builder.change"), null, this::askChange);
         Label sqlTitle = new Label("SQL");
         sqlTitle.getStyleClass().add("feature-subtitle");
-        FlowPane sqlButtons = WholeButtons.row(fromSql, clear, copy, open);
+        FlowPane sqlButtons = WholeButtons.row(fromSql, clear, copy, view, change, open);
         sqlButtons.setAlignment(Pos.CENTER_RIGHT);
         HBox.setHgrow(sqlButtons, Priority.ALWAYS);
         WholeButtons.keep(List.of(sqlTitle));
@@ -453,8 +455,8 @@ public final class QueryBuilderView extends BorderPane {
     private void updateSql() {
         if (!readOnlyText) {
             sql.setEditable(false);
-            sql.setText(QuerySql.generate(model.withConditions(model.conditions().stream()
-                    .filter(c -> !waitsForValue(c)).toList()), dialect, this::textColumn));
+            sql.setText(QuerySql.generate(model.withConditions(QueryModel.without(model.conditions(),
+                    this::waitsForValue)), dialect, this::textColumn));
         }
     }
 
@@ -463,11 +465,18 @@ public final class QueryBuilderView extends BorderPane {
         return info == null ? Optional.empty() : info.column(c.column());
     }
 
+    private static boolean numeric(Aggregate a) {
+        return a != Aggregate.NONE && a != Aggregate.MIN && a != Aggregate.MAX;
+    }
+
     private boolean textColumn(Condition c) {
-        return column(c).map(ReferenceQueries::isText).orElse(false);
+        return !numeric(c.aggregate()) && column(c).map(ReferenceQueries::isText).orElse(false);
     }
 
     private boolean waitsForValue(Condition c) {
+        if (numeric(c.aggregate())) {
+            return !c.operator().unary() && !c.expression() && c.value().isBlank();
+        }
         return column(c).map(col -> waitsForValue(c, col)).orElse(false);
     }
 
@@ -592,7 +601,21 @@ public final class QueryBuilderView extends BorderPane {
         for (int i = 0; i < list.size(); i++) {
             int index = i;
             Condition c = list.get(i);
-            ComboBox<ColumnName> column = columnChoice(new ColumnName(c.alias(), c.column()));
+            ComboBox<ColumnName> column = columnChoice(new ColumnName(c.alias(), c.column(),
+                    c.aggregate() == Aggregate.COUNT_ROWS));
+            ComboBox<Aggregate> aggregate = aggregateChoice(c.aggregate());
+            aggregate.setAccessibleText(I18n.t("builder.having"));
+            aggregate.setTooltip(new Tooltip(I18n.t("builder.having")));
+            ComboBox<String> link = new ComboBox<>(FXCollections.observableArrayList("AND", "OR"));
+            link.setValue(c.or() ? "OR" : "AND");
+            link.setAccessibleText(I18n.t("builder.link"));
+            // La prima di ogni clausola non si lega a niente.
+            boolean having = c.aggregate() != Aggregate.NONE;
+            boolean leading = list.subList(0, i).stream()
+                    .noneMatch(x -> (x.aggregate() != Aggregate.NONE) == having);
+            Node head = leading ? new Label(having ? "HAVING" : "WHERE") : link;
+            ComboBox<Integer> open = parentheses("(", c.open(), I18n.t("builder.openParenthesis"));
+            ComboBox<Integer> close = parentheses(")", c.close(), I18n.t("builder.closeParenthesis"));
             ComboBox<Operator> op = new ComboBox<>(FXCollections.observableArrayList(Operator.values()));
             op.setConverter(new StringConverter<>() {
                 @Override
@@ -618,13 +641,20 @@ public final class QueryBuilderView extends BorderPane {
                     return;
                 }
                 List<Condition> next = new ArrayList<>(model.conditions());
+                Aggregate function = selected.countRows() ? Aggregate.COUNT_ROWS
+                        : aggregate.getValue() == Aggregate.COUNT_ROWS ? Aggregate.COUNT : aggregate.getValue();
                 next.set(index, new Condition(selected.alias(), selected.column(), op.getValue(), value.getText(),
-                        expr.isSelected()));
+                        expr.isSelected(), function, "OR".equals(link.getValue()), open.getValue(),
+                        close.getValue()));
                 setModel(model.withConditions(next));
             };
             column.valueProperty().addListener((o, a, b) -> save.run());
             op.valueProperty().addListener((o, a, b) -> save.run());
             expr.selectedProperty().addListener((o, a, b) -> save.run());
+            aggregate.valueProperty().addListener((o, a, b) -> save.run());
+            link.valueProperty().addListener((o, a, b) -> save.run());
+            open.valueProperty().addListener((o, a, b) -> save.run());
+            close.valueProperty().addListener((o, a, b) -> save.run());
             Label noValue = muted(I18n.t("builder.noValue"));
             noValue.setVisible(waitsForValue(c));
             noValue.managedProperty().bind(noValue.visibleProperty());
@@ -635,20 +665,146 @@ public final class QueryBuilderView extends BorderPane {
                 }
                 List<Condition> next = new ArrayList<>(model.conditions());
                 Condition old = next.get(index);
-                Condition typed = new Condition(old.alias(), old.column(), old.operator(), b, old.expression());
+                Condition typed = old.withValue(b, old.expression());
                 next.set(index, typed);
                 model = model.withConditions(next);
                 noValue.setVisible(waitsForValue(typed));
                 updateSql();
             });
             Button remove = small("−", () -> {
-                List<Condition> next = new ArrayList<>(model.conditions());
-                next.remove(index);
-                setModel(model.withConditions(next));
+                Condition gone = model.conditions().get(index);
+                setModel(model.withConditions(QueryModel.without(model.conditions(), x -> x == gone)));
             });
-            FlowPane row = WholeButtons.row(new Label(i == 0 ? "WHERE" : "AND"), column, op, value, expr, remove);
+            FlowPane row = WholeButtons.row(head, open, aggregate, column, op, value, expr, close, remove);
             conditionRows.getChildren().addAll(row, noValue);
         }
+    }
+
+    private static ComboBox<Integer> parentheses(String symbol, int value, String name) {
+        ComboBox<Integer> box = new ComboBox<>(FXCollections.observableArrayList(0, 1, 2, 3));
+        if (value > 3) {
+            box.getItems().add(value);
+        }
+        box.setConverter(new StringConverter<>() {
+            @Override
+            public String toString(Integer n) {
+                return n == null || n == 0 ? "" : symbol.repeat(n);
+            }
+
+            @Override
+            public Integer fromString(String s) {
+                return null;
+            }
+        });
+        box.setValue(value);
+        box.setAccessibleText(name);
+        box.setTooltip(new Tooltip(name));
+        box.setPrefWidth(70);
+        return box;
+    }
+
+    // ------------------------------------------------------------------ vista e modifiche
+
+    private void askView() {
+        if (sql.getText().isBlank()) {
+            return;
+        }
+        javafx.scene.control.TextInputDialog d = new javafx.scene.control.TextInputDialog();
+        d.initOwner(getScene() == null ? null : getScene().getWindow());
+        d.setTitle(I18n.t("builder.view"));
+        d.setHeaderText(I18n.t("builder.viewName"));
+        String body = sql.getText();
+        d.showAndWait().map(String::strip).filter(n -> !n.isEmpty()).ifPresent(
+                name -> openInEditor.accept("CREATE VIEW " + dialect.qualified(null, name) + " AS\n" + body));
+    }
+
+    private record Field(String column, boolean text, TextField value, CheckBox expression) {}
+
+    private void askChange() {
+        if (readOnlyText || model.tables().size() != 1) {
+            message.setText(I18n.t("builder.changeOneTable"));
+            return;
+        }
+        // Una condizione senza valore o sul totale, tolta in silenzio, allargherebbe le righe toccate.
+        if (model.conditions().stream().anyMatch(c -> c.aggregate() != Aggregate.NONE || waitsForValue(c))) {
+            message.setText(I18n.t("builder.changeIncomplete"));
+            return;
+        }
+        QueryModel current = model;
+        Table table = current.tables().getFirst();
+        ComboBox<String> kind = new ComboBox<>(FXCollections.observableArrayList("INSERT", "UPDATE", "DELETE"));
+        kind.setValue("UPDATE");
+        kind.setAccessibleText(I18n.t("builder.change"));
+        javafx.scene.layout.GridPane grid = new javafx.scene.layout.GridPane();
+        grid.setHgap(8);
+        grid.setVgap(4);
+        List<Field> fields = new ArrayList<>();
+        for (String name : table.columnNames()) {
+            TextField value = new TextField();
+            value.setAccessibleText(name);
+            CheckBox expression = new CheckBox(I18n.t("builder.expression"));
+            grid.addRow(fields.size(), new Label(name), value, expression);
+            fields.add(new Field(name, textColumn(new Condition(table.alias(), name, Operator.EQ, "", false)), value,
+                    expression));
+        }
+        ScrollPane scroll = new ScrollPane(grid);
+        scroll.setPrefViewportHeight(260);
+        scroll.setPrefViewportWidth(480);
+        scroll.visibleProperty().bind(kind.valueProperty().isNotEqualTo("DELETE"));
+        scroll.managedProperty().bind(scroll.visibleProperty());
+        Label note = muted(I18n.t("builder.changeHint"));
+        javafx.scene.control.Dialog<javafx.scene.control.ButtonType> d = new javafx.scene.control.Dialog<>();
+        d.initOwner(getScene() == null ? null : getScene().getWindow());
+        d.setTitle(I18n.t("builder.change"));
+        d.setResizable(true);
+        d.getDialogPane().setContent(new VBox(8, kind, note, scroll));
+        d.getDialogPane().getButtonTypes().addAll(javafx.scene.control.ButtonType.OK,
+                javafx.scene.control.ButtonType.CANCEL);
+        if (d.showAndWait().filter(b -> b == javafx.scene.control.ButtonType.OK).isEmpty()) {
+            return;
+        }
+        List<QuerySql.Assignment> values = fields.stream().filter(f -> !f.value().getText().isEmpty())
+                .map(f -> new QuerySql.Assignment(f.column(), f.value().getText(), f.expression().isSelected(),
+                        f.text()))
+                .toList();
+        String type = kind.getValue();
+        if (!type.equals("DELETE") && values.isEmpty()) {
+            message.setText(I18n.t("builder.changeNoValues"));
+            return;
+        }
+        if (type.equals("INSERT")) {
+            confirmChange(QuerySql.insert(current, values, dialect), I18n.t("builder.changeInsert"));
+            return;
+        }
+        String statement = type.equals("DELETE") ? QuerySql.delete(current, dialect, this::textColumn)
+                : QuerySql.update(current, values, dialect, this::textColumn);
+        String count = QuerySql.count(current, dialect, this::textColumn);
+        Fx.on(metadata().thenCompose(md -> md.read((connection, plugin) -> {
+            try (var st = connection.createStatement(); var rs = st.executeQuery(count)) {
+                rs.next();
+                return rs.getLong(1);
+            }
+        })), rows -> confirmChange(statement, I18n.t("builder.changeRows", rows)
+                + (current.conditions().isEmpty() ? "\n" + I18n.t("builder.changeAll") : "")),
+                e -> message.setText(Fx.message(e)));
+    }
+
+    /** Mostra righe e istruzione; la si apre nell'editor, dove valgono le conferme solite. */
+    private void confirmChange(String statement, String rows) {
+        TextArea area = new TextArea(statement);
+        area.setEditable(false);
+        area.setAccessibleText("SQL");
+        area.setPrefRowCount(8);
+        javafx.scene.control.Dialog<javafx.scene.control.ButtonType> d = new javafx.scene.control.Dialog<>();
+        d.initOwner(getScene() == null ? null : getScene().getWindow());
+        d.setTitle(I18n.t("builder.change"));
+        d.setHeaderText(rows);
+        d.setResizable(true);
+        d.getDialogPane().setContent(area);
+        javafx.scene.control.ButtonType go = new javafx.scene.control.ButtonType(
+                I18n.t("features.designer.openInEditor"), javafx.scene.control.ButtonBar.ButtonData.OK_DONE);
+        d.getDialogPane().getButtonTypes().addAll(go, javafx.scene.control.ButtonType.CANCEL);
+        d.showAndWait().filter(b -> b == go).ifPresent(b -> openInEditor.accept(statement));
     }
 
     private void addCondition() {

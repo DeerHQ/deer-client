@@ -1746,6 +1746,8 @@ Limits:
   fonts is drawn with similar ones; JPEG 2000 and JBIG2 images and mesh
   gradients inside a PDF are not shown.
 
+**Pivot.** From the analysis menu of the grid choose rows, columns and one or more values. It is computed over the loaded rows or, with «Compute on the database», over the whole result, showing the SQL first; the text below says which of the two. Double click (or Enter) on a cell opens the rows that make it up. «Save pivot…» keeps the definition, not the data; it exports to CSV and Excel.
+
 <a id="colori-colonne-e-aggiornamento"></a>
 
 ### Colors, columns and refresh
@@ -2439,10 +2441,12 @@ The SQL is written as you draw, with the quoting and the limit of the
 database. «Open in SQL editor» brings it into an editor: the builder runs
 nothing. «From SQL…» does the opposite: you paste a `SELECT` and, if the
 builder can draw it, it goes back onto the canvas; otherwise it stays
-read-only and the window says why (for example `UNION`, subqueries or
-`HAVING`).
+read-only and the window says why (for example `UNION`, `NOT`, `EXISTS`
+or a subquery in `FROM`).
 
 Until you type the value, a condition on a non-text column is left out of the SQL.
+
+**Conditions and changes.** Each condition is linked to the previous one with `AND` or `OR`, parentheses open and close at its sides and with a function (`SUM`, `COUNT`…) it goes into `HAVING`. A subquery is written as an expression. «Create view…» brings into the editor a `CREATE VIEW` with the drawn query. «Prepare change…», with a single table, writes `INSERT`, `UPDATE` or `DELETE`, shows how many rows it affects now and opens it in the editor, where the usual confirmations apply.
 
 <a id="confrontare-i-dati-di-due-tabelle"></a>
 

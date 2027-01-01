@@ -93,6 +93,7 @@ public final class AnalysisPanels {
         this.sourceGiven = true;
         chart.ifBuilt(c -> c.setServerSource(source));
         map.ifBuilt(m -> m.setServerSource(source));
+        pivot.ifBuilt(p -> p.setServerSource(source));
     }
 
     /** Come i pannelli scrivono i file; prima di aprirne uno. */
@@ -103,6 +104,9 @@ public final class AnalysisPanels {
     private PivotPanel makePivot() {
         PivotPanel p = new PivotPanel();
         p.setFileWork(files);
+        if (sourceGiven) {
+            p.setServerSource(serverSource);
+        }
         return p;
     }
 
@@ -206,7 +210,7 @@ public final class AnalysisPanels {
             chart.get().setData(d.columns(), d.rows(), d.allLoaded());
         }
         if (pivotItem.isSelected()) {
-            pivot.get().setData(d.columns(), d.rows());
+            pivot.get().setData(d.columns(), d.rows(), d.allLoaded());
         }
         if (mapItem.isSelected()) {
             map.get().setData(d.columns(), d.rows());

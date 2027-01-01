@@ -32,8 +32,8 @@ import java.util.Set;
  * {@code FROM} la query non si riapre. Poi la legge un riconoscitore prudente
  * che accetta solo ciò che il costruttore sa disegnare: colonne (anche con
  * {@code COUNT}, {@code SUM}, {@code AVG}, {@code MIN}, {@code MAX}), join
- * con condizioni di uguaglianza tra colonne, condizioni del {@code WHERE}
- * unite da {@code AND}, il {@code GROUP BY} delle colonne non aggregate,
+ * con condizioni di uguaglianza tra colonne, condizioni di {@code WHERE} e
+ * {@code HAVING} con {@code AND}, {@code OR}, parentesi e sottoquery, il {@code GROUP BY} delle colonne non aggregate,
  * {@code ORDER BY} e il limite ({@code LIMIT}, {@code FETCH FIRST},
  * {@code TOP}). Il resto si rifiuta con il motivo.
  *
@@ -149,7 +149,7 @@ public final class QueryParser {
         boolean number = c.operator() == Operator.IN
                 ? QuerySql.splitList(c.value()).stream().anyMatch(i -> !i.quoted() && QuerySql.isNumber(i.text()))
                 : QuerySql.isNumber(c.value());
-        return number ? new Condition(c.alias(), c.column(), c.operator(), c.value(), true) : c;
+        return number ? c.withValue(c.value(), true) : c;
     }
 
     /**
@@ -252,12 +252,7 @@ public final class QueryParser {
         joins();
         if (word().equals("WHERE")) {
             pos++;
-            do {
-                rawConditions.add(condition());
-            } while (acceptWord("AND"));
-            if (word().equals("OR")) {
-                throw new Unsupported(Problem.COMPLEX_CONDITION, "OR");
-            }
+            conditions(false);
         }
         if (word().equals("GROUP")) {
             pos++;
@@ -267,7 +262,8 @@ public final class QueryParser {
             } while (accept(","));
         }
         if (word().equals("HAVING")) {
-            throw new Unsupported(Problem.HAVING, "HAVING");
+            pos++;
+            conditions(true);
         }
         if (word().equals("ORDER")) {
             pos++;
@@ -434,14 +430,66 @@ public final class QueryParser {
         }
     }
 
-    private RawCondition condition() throws Unsupported {
-        if (is("(")) {
+    /** Le condizioni di una clausola, con {@code AND}, {@code OR} e parentesi. */
+    private void conditions(boolean having) throws Unsupported {
+        int depth = 0;
+        boolean or = false;
+        boolean more = true;
+        while (more) {
+            int open = 0;
+            while (accept("(")) {
+                open++;
+            }
+            depth += open;
+            Aggregate aggregate = Aggregate.NONE;
+            RawRef ref;
+            String w = word();
+            if (having) {
+                if (!AGGREGATES.contains(w) || !peek(1).equals("(")) {
+                    throw new Unsupported(Problem.HAVING, text());
+                }
+                pos += 2;
+                boolean dist = acceptWord("DISTINCT");
+                if (accept("*")) {
+                    if (!w.equals("COUNT") || dist) {
+                        throw new Unsupported(Problem.HAVING, w + "(*)");
+                    }
+                    ref = new RawRef(null, "*");
+                    aggregate = Aggregate.COUNT_ROWS;
+                } else {
+                    ref = aggregateColumn();
+                    if (dist && !w.equals("COUNT")) {
+                        throw new Unsupported(Problem.HAVING, w + "(DISTINCT …)");
+                    }
+                    aggregate = dist ? Aggregate.COUNT_DISTINCT : Aggregate.valueOf(w);
+                }
+                expect(")");
+            } else {
+                if (w.equals("NOT") || w.equals("EXISTS")) {
+                    throw new Unsupported(Problem.COMPLEX_CONDITION, w);
+                }
+                ref = ref();
+            }
+            RawCondition c = condition(ref);
+            int close = 0;
+            while (close < depth && accept(")")) {
+                close++;
+            }
+            depth -= close;
+            rawConditions.add(new RawCondition(c.ref(), c.operator(), c.value(), c.expression(), aggregate, or, open,
+                    close));
+            or = word().equals("OR");
+            more = or || word().equals("AND");
+            if (more) {
+                pos++;
+            }
+        }
+        if (depth != 0) {
             throw new Unsupported(Problem.COMPLEX_CONDITION, "(");
         }
-        if (word().equals("NOT")) {
-            throw new Unsupported(Problem.COMPLEX_CONDITION, "NOT");
-        }
-        RawRef ref = ref();
+    }
+
+    private RawCondition condition(RawRef ref) throws Unsupported {
         String w = word();
         if (w.equals("IS")) {
             pos++;
@@ -462,6 +510,15 @@ public final class QueryParser {
             pos++;
             expect("(");
             int first = pos;
+            if (word().equals("SELECT")) {
+                // Una sottoquery resta com'è scritta.
+                for (int depth = 0; pos < tokens.size() && (depth > 0 || !is(")")); pos++) {
+                    depth += is("(") ? 1 : is(")") ? -1 : 0;
+                }
+                Token end = tokens.get(pos - 1);
+                expect(")");
+                return new RawCondition(ref, Operator.IN, sql.substring(tokens.get(first).start(), end.end()), true);
+            }
             List<String> values = new ArrayList<>();
             boolean plain = true;
             do {
@@ -495,7 +552,8 @@ public final class QueryParser {
         if (t == null) {
             throw new Unsupported(Problem.OTHER, "");
         }
-        boolean end = pos + 1 >= tokens.size() || CLAUSE_END.contains(word(tokens.get(pos + 1)));
+        boolean end = pos + 1 >= tokens.size() || CLAUSE_END.contains(word(tokens.get(pos + 1)))
+                || tokens.get(pos + 1).text().equals(")");
         if (end && t.type() == TokenType.STRING) {
             pos++;
             String v = plainString(t.text()) ? unquoteString(t.text()) : "";
@@ -512,6 +570,10 @@ public final class QueryParser {
         int last = pos;
         while (pos < tokens.size()) {
             Token x = tokens.get(pos);
+            if (depth == 0 && x.text().equals(")")) {
+                // Chiude un gruppo di condizioni, non fa parte del valore.
+                break;
+            }
             if (x.text().equals("(")) {
                 depth++;
             } else if (x.text().equals(")")) {
@@ -605,10 +667,13 @@ public final class QueryParser {
         }
         List<Condition> conditions = new ArrayList<>();
         for (RawCondition c : rawConditions) {
-            conditions.add(new Condition(resolve(c.ref(), tables), c.ref().column(), c.operator(), c.value(),
-                    c.expression()));
+            String alias = c.aggregate() == Aggregate.COUNT_ROWS ? tables.getFirst().alias()
+                    : resolve(c.ref(), tables);
+            conditions.add(new Condition(alias, c.ref().column(), c.operator(), c.value(), c.expression(),
+                    c.aggregate(), c.or(), c.open(), c.close()));
         }
-        boolean aggregated = columns.stream().anyMatch(c -> c.aggregate() != Aggregate.NONE);
+        boolean aggregated = columns.stream().anyMatch(c -> c.aggregate() != Aggregate.NONE)
+                || conditions.stream().anyMatch(c -> c.aggregate() != Aggregate.NONE);
         Set<String> plain = new LinkedHashSet<>();
         columns.stream().filter(c -> c.aggregate() == Aggregate.NONE)
                 .forEach(c -> plain.add(key(c.alias(), c.column())));
@@ -861,7 +926,12 @@ public final class QueryParser {
 
     private record RawColumn(RawRef ref, Aggregate aggregate, String label, String labelName) {}
 
-    private record RawCondition(RawRef ref, Operator operator, String value, boolean expression) {}
+    private record RawCondition(RawRef ref, Operator operator, String value, boolean expression, Aggregate aggregate,
+            boolean or, int open, int close) {
+        RawCondition(RawRef ref, Operator operator, String value, boolean expression) {
+            this(ref, operator, value, expression, Aggregate.NONE, false, 0, 0);
+        }
+    }
 
     private record RawOrder(RawRef ref, Aggregate aggregate, boolean descending) {}
 }

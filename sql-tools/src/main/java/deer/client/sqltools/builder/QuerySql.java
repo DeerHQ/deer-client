@@ -68,10 +68,8 @@ public final class QuerySql {
         from(model, dialect, sb);
         List<Condition> conditions = model.conditions().stream().filter(c -> model.table(c.alias()).isPresent())
                 .toList();
-        for (int i = 0; i < conditions.size(); i++) {
-            Condition c = conditions.get(i);
-            sb.append(i == 0 ? "\nWHERE " : "\n" + INDENT + "AND ").append(condition(c, dialect, textColumn.test(c)));
-        }
+        clause(sb, "WHERE", conditions.stream().filter(c -> c.aggregate() == Aggregate.NONE).toList(), dialect,
+                textColumn);
         if (model.aggregated()) {
             List<String> group = columns.stream().filter(c -> c.aggregate() == Aggregate.NONE)
                     .map(c -> column(c.alias(), c.column(), Aggregate.NONE, dialect)).distinct().toList();
@@ -79,6 +77,8 @@ public final class QuerySql {
                 sb.append("\nGROUP BY ").append(String.join(", ", group));
             }
         }
+        clause(sb, "HAVING", conditions.stream().filter(c -> c.aggregate() != Aggregate.NONE).toList(), dialect,
+                textColumn);
         List<Order> order = model.orderBy().stream().filter(o -> model.table(o.alias()).isPresent()).toList();
         if (!order.isEmpty()) {
             sb.append("\nORDER BY ").append(String.join(", ", order.stream()
@@ -86,6 +86,77 @@ public final class QuerySql {
                     .toList()));
         }
         return dialect.limit(sb.toString(), model.limit());
+    }
+
+    /** Una clausola di condizioni; le parentesi che non tornano si pareggiano, e si vede nell'SQL. */
+    private static void clause(StringBuilder sb, String keyword, List<Condition> conditions, QueryDialect dialect,
+            Predicate<Condition> textColumn) {
+        int depth = 0;
+        for (int i = 0; i < conditions.size(); i++) {
+            Condition c = conditions.get(i);
+            sb.append(i == 0 ? "\n" + keyword + " " : "\n" + INDENT + (c.or() ? "OR " : "AND "));
+            sb.append("(".repeat(Math.max(0, c.open())));
+            depth += Math.max(0, c.open());
+            sb.append(condition(c, dialect, textColumn.test(c)));
+            int close = Math.min(depth, Math.max(0, c.close()));
+            sb.append(")".repeat(close));
+            depth -= close;
+        }
+        sb.append(")".repeat(depth));
+    }
+
+    /** Il valore da scrivere in una colonna con {@code INSERT} o {@code UPDATE}. */
+    public record Assignment(String column, String value, boolean expression, boolean text) {
+        private String sql(QueryDialect dialect) {
+            return text && !expression ? dialect.stringLiteral(value) : QuerySql.value(value, expression, dialect);
+        }
+    }
+
+    /** {@code INSERT} nella sola tabella del disegno. */
+    public static String insert(QueryModel model, List<Assignment> values, QueryDialect dialect) {
+        Table t = model.tables().getFirst();
+        return "INSERT INTO " + dialect.qualified(t.schema(), t.name()) + " ("
+                + String.join(", ", values.stream().map(v -> dialect.quote(v.column())).toList()) + ")\nVALUES ("
+                + String.join(", ", values.stream().map(v -> v.sql(dialect)).toList()) + ")";
+    }
+
+    /** {@code UPDATE} della sola tabella del disegno, con le sue condizioni. */
+    public static String update(QueryModel model, List<Assignment> values, QueryDialect dialect,
+            Predicate<Condition> textColumn) {
+        Table t = model.tables().getFirst();
+        StringBuilder sb = new StringBuilder("UPDATE ").append(dialect.qualified(t.schema(), t.name()))
+                .append("\nSET ").append(String.join(",\n" + INDENT, values.stream()
+                        .map(v -> dialect.quote(v.column()) + " = " + v.sql(dialect)).toList()));
+        where(sb, model, dialect, textColumn);
+        return sb.toString();
+    }
+
+    /** {@code DELETE} dalla sola tabella del disegno, con le sue condizioni. */
+    public static String delete(QueryModel model, QueryDialect dialect, Predicate<Condition> textColumn) {
+        Table t = model.tables().getFirst();
+        StringBuilder sb = new StringBuilder("DELETE FROM ").append(dialect.qualified(t.schema(), t.name()));
+        where(sb, model, dialect, textColumn);
+        return sb.toString();
+    }
+
+    /** Quante righe toccano adesso {@code UPDATE} e {@code DELETE}. */
+    public static String count(QueryModel model, QueryDialect dialect, Predicate<Condition> textColumn) {
+        Table t = model.tables().getFirst();
+        StringBuilder sb = new StringBuilder("SELECT COUNT(*) FROM ").append(dialect.qualified(t.schema(), t.name()));
+        where(sb, model, dialect, textColumn);
+        return sb.toString();
+    }
+
+    private static void where(StringBuilder sb, QueryModel model, QueryDialect dialect,
+            Predicate<Condition> textColumn) {
+        List<Condition> unqualified = model.conditions().stream()
+                .filter(c -> c.aggregate() == Aggregate.NONE)
+                .map(c -> new Condition("", c.column(), c.operator(), c.value(), c.expression(), c.aggregate(),
+                        c.or(), c.open(), c.close())).toList();
+        // Il tipo della colonna si chiede con l'alias vero.
+        String alias = model.tables().getFirst().alias();
+        clause(sb, "WHERE", unqualified, dialect, c -> textColumn.test(new Condition(alias, c.column(), c.operator(),
+                c.value(), c.expression())));
     }
 
     private static void from(QueryModel model, QueryDialect dialect, StringBuilder sb) {
@@ -124,11 +195,12 @@ public final class QuerySql {
     }
 
     private static String column(String alias, String column, Aggregate aggregate, QueryDialect dialect) {
-        return aggregate.apply(alias(alias, dialect) + "." + dialect.quote(column));
+        // Senza alias nelle istruzioni di modifica, che non ne hanno uno.
+        return aggregate.apply((alias.isEmpty() ? "" : alias(alias, dialect) + ".") + dialect.quote(column));
     }
 
     private static String condition(Condition c, QueryDialect dialect, boolean text) {
-        String left = column(c.alias(), c.column(), Aggregate.NONE, dialect);
+        String left = column(c.alias(), c.column(), c.aggregate(), dialect);
         Operator op = c.operator();
         if (op.unary()) {
             return left + " " + op.sql();

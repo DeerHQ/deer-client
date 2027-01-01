@@ -227,6 +227,9 @@ public final class HelpContext {
             entry("growth.title", HelpTopic.ANALYSIS),
             entry("growth.pick", HelpTopic.ANALYSIS),
             entry("builder.fromSql", HelpTopic.QUERY_BUILDER),
+            entry("builder.view", HelpTopic.QUERY_BUILDER),
+            entry("builder.change", HelpTopic.QUERY_BUILDER),
+            entry("grid.pivot.drillTitle", HelpTopic.VALUES),
             entry("datacompare.title", HelpTopic.DATA_COMPARE),
             entry("recovery.title", HelpTopic.RECOVERY),
             entry("recyclebin.title", HelpTopic.RECOVERY),
@@ -263,7 +266,7 @@ public final class HelpContext {
 
     /** Titoli a cui non si associa una sezione tramite il testo della finestra. */
     static final Set<String> NO_TOPIC = Set.of("ai.chat.attachImage", "ai.chat.attachFile", "grid.chart.png",
-            "grid.pivot.csv", "grid.value.saveFile", "grid.value.loadFile", "diag.saveTitle", "diag.perfSaveTitle",
+            "grid.pivot.csv", "grid.pivot.excel", "grid.pivot.save", "grid.pivot.open", "grid.value.saveFile", "grid.value.loadFile", "diag.saveTitle", "diag.perfSaveTitle",
             "discovery.chooseFolder",
             "datafiles.openFiles", "datafiles.openFolder", "widgets.er.exportTitle",
             // Scelte di file e titoli troppo generici («File», «Rinomina…»), che

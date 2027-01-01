@@ -1817,6 +1817,8 @@ Límites:
   sus fuentes se dibuja con fuentes parecidas; las imágenes JPEG 2000 y JBIG2 y
   los degradados de malla dentro de un PDF no se ven.
 
+**Pivot.** En el menú de análisis de la rejilla elige filas, columnas y uno o varios valores. Se calcula sobre las filas cargadas o, con «Calcular en la base de datos», sobre todo el resultado, mostrando antes el SQL; el texto de abajo dice cuál de los dos. Doble clic (o Intro) en una celda abre las filas que la forman. «Guardar pivot…» conserva la definición, no los datos; se exporta a CSV y Excel.
+
 <a id="colori-colonne-e-aggiornamento"></a>
 
 ### Colores, columnas y actualización
@@ -2534,10 +2536,12 @@ El SQL se escribe mientras dibujas, con las comillas y el límite de la
 base de datos. «Abrir en el editor SQL» lo lleva a un editor: el generador
 no ejecuta nada. «Desde SQL…» hace lo contrario: pegas una `SELECT` y, si
 el generador sabe dibujarla, vuelve al dibujo; si no, queda en solo
-lectura y la ventana indica por qué (por ejemplo `UNION`, subconsultas o
-`HAVING`).
+lectura y la ventana indica por qué (por ejemplo `UNION`, `NOT`, `EXISTS`
+o una subconsulta en el `FROM`).
 
 Mientras no escribas el valor, una condición sobre una columna que no es de texto no entra en el SQL.
+
+**Condiciones y cambios.** Cada condición se enlaza con la anterior con `AND` u `OR`, los paréntesis se abren y se cierran a sus lados y con una función (`SUM`, `COUNT`…) va al `HAVING`. Una subconsulta se escribe como expresión. «Crear vista…» lleva al editor un `CREATE VIEW` con la consulta dibujada. «Preparar cambio…», con una sola tabla, escribe `INSERT`, `UPDATE` o `DELETE`, muestra cuántas filas afecta ahora y lo abre en el editor, donde valen las confirmaciones habituales.
 
 <a id="confrontare-i-dati-di-due-tabelle"></a>
 

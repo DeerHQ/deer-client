@@ -1884,6 +1884,8 @@ Limites :
   sans ses polices est dessiné avec des polices proches ; les images JPEG 2000 et
   JBIG2 et les dégradés à maillage dans un PDF ne s'affichent pas.
 
+**Pivot.** Dans le menu d'analyse de la grille, choisissez les lignes, les colonnes et une ou plusieurs valeurs. Le calcul porte sur les lignes chargées ou, avec « Calculer dans la base », sur tout le résultat, en montrant d'abord le SQL ; le texte en dessous dit lequel des deux. Un double clic (ou Entrée) sur une cellule ouvre les lignes qui la composent. « Enregistrer le pivot… » garde la définition, pas les données ; export en CSV et Excel.
+
 <a id="colori-colonne-e-aggiornamento"></a>
 
 ### Couleurs, colonnes et actualisation
@@ -2633,9 +2635,11 @@ la base de données. « Ouvrir dans l'éditeur SQL » le place dans un éditeur 
 le générateur n'exécute rien. « Depuis le SQL… » fait l'inverse : vous collez
 un `SELECT` et, si le générateur sait le dessiner, il revient dans le dessin ;
 sinon, il reste en lecture seule et la fenêtre indique pourquoi (par exemple
-`UNION`, sous-requête ou `HAVING`).
+`UNION`, `NOT`, `EXISTS` ou une sous-requête dans le `FROM`).
 
 Tant que vous n'avez pas saisi la valeur, une condition sur une colonne non textuelle n'entre pas dans le SQL.
+
+**Conditions et modifications.** Chaque condition se lie à la précédente par `AND` ou `OR`, les parenthèses s'ouvrent et se ferment de part et d'autre et avec une fonction (`SUM`, `COUNT`…) elle va dans le `HAVING`. Une sous-requête s'écrit comme expression. « Créer une vue… » place dans l'éditeur un `CREATE VIEW` avec la requête dessinée. « Préparer une modification… », avec une seule table, écrit `INSERT`, `UPDATE` ou `DELETE`, montre combien de lignes elle touche maintenant et l'ouvre dans l'éditeur, où s'appliquent les confirmations habituelles.
 
 <a id="confrontare-i-dati-di-due-tabelle"></a>
 

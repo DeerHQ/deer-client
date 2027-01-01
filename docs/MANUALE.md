@@ -1618,6 +1618,8 @@ Limiti:
   i suoi caratteri si disegna con caratteri simili; le immagini JPEG 2000 e
   JBIG2 e le sfumature a maglia dentro un PDF non si vedono.
 
+**Pivot.** Dal menu di analisi della griglia scegli righe, colonne e uno o più valori. Si calcola sulle righe caricate oppure, con «Calcola sul database», su tutto il risultato, mostrando prima l'SQL; il testo sotto dice quale dei due. Doppio clic (o Invio) su una cella apre le righe che la compongono. «Salva pivot…» tiene la definizione, non i dati; si esporta in CSV ed Excel.
+
 ### Colori, colonne e aggiornamento
 
 Dal menu «Vista» della griglia:
@@ -2253,10 +2255,12 @@ L'SQL si scrive mentre disegni, con le virgolette e il limite del
 database. «Apri nell'editor SQL» lo porta in un editor: il costruttore non
 esegue niente. «Da SQL…» fa il contrario: incolli una `SELECT` e, se il
 costruttore la sa disegnare, torna nel disegno; altrimenti resta in sola
-lettura e la finestra dice perché (per esempio `UNION`, sottoquery o
-`HAVING`).
+lettura e la finestra dice perché (per esempio `UNION`, `NOT`, `EXISTS`
+o una sottoquery nel `FROM`).
 
 Finché non scrivi il valore, una condizione su una colonna che non è di testo non entra nell'SQL.
+
+**Condizioni e modifiche.** Ogni condizione si lega alla precedente con `AND` o `OR`, le parentesi si aprono e si chiudono ai suoi lati e con una funzione (`SUM`, `COUNT`…) finisce nell'`HAVING`. Una sottoquery si scrive come espressione. «Crea vista…» porta nell'editor un `CREATE VIEW` con la query disegnata. «Prepara modifica…», con una sola tabella, scrive `INSERT`, `UPDATE` o `DELETE`, mostra quante righe tocca adesso e lo apre nell'editor, dove valgono le conferme solite.
 
 ### Confrontare i dati di due tabelle
 

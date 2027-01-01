@@ -54,7 +54,7 @@ public final class CatalogNames {
                 .map(c -> new Column(c.alias(), r.column(c.alias(), c.column()), c.aggregate(), c.label())).toList();
         List<Condition> conditions = model.conditions().stream()
                 .map(c -> new Condition(c.alias(), r.column(c.alias(), c.column()), c.operator(), c.value(),
-                        c.expression())).toList();
+                        c.expression(), c.aggregate(), c.or(), c.open(), c.close())).toList();
         List<Order> order = model.orderBy().stream()
                 .map(o -> new Order(o.alias(), r.column(o.alias(), o.column()), o.aggregate(), o.descending()))
                 .toList();
