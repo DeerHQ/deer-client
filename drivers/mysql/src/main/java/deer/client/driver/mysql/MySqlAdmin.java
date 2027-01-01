@@ -16,6 +16,7 @@ import deer.client.db.admin.RoleFeatures;
 import deer.client.db.admin.RoleInfo;
 import deer.client.db.admin.RoleOption;
 import deer.client.db.admin.RoleSpec;
+import deer.client.db.admin.QueryHistory;
 import deer.client.db.admin.SlowQueries;
 import deer.client.db.admin.UnusedIndexes;
 import java.sql.Connection;
@@ -395,6 +396,17 @@ final class MySqlAdmin implements AdminDialect {
                 "SELECT object_name, index_name, 0, '' FROM sys.schema_unused_indexes WHERE object_schema = ? "
                         + "ORDER BY 1, 2",
                 MySqlText.UNUSED_INDEXES_HELP.text()));
+    }
+
+    @Override
+    public Optional<QueryHistory> queryHistory() {
+        return Optional.of(new QueryHistory(
+                "SELECT DIGEST, DIGEST_TEXT, COUNT_STAR, SUM_TIMER_WAIT / 1000000000, SUM_ROWS_SENT, SCHEMA_NAME, '' "
+                        + "FROM performance_schema.events_statements_summary_by_digest WHERE DIGEST_TEXT IS NOT NULL "
+                        + "ORDER BY SUM_TIMER_WAIT DESC LIMIT " + QueryHistory.MAX_COUNTERS,
+                "SELECT UNIX_TIMESTAMP() - VARIABLE_VALUE FROM performance_schema.global_status "
+                        + "WHERE VARIABLE_NAME = 'Uptime'",
+                "", null));
     }
 
     @Override

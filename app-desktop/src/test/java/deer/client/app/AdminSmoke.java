@@ -260,6 +260,9 @@ final class AdminSmoke {
                 + "WHERE ordini.cliente_id = clienti.id)"), "consigliere, differenza: " + texts);
         System.out.println("SMOKE admin consigliere: " + pane.shownTexts());
         slowAnalysis(pg, report);
+        var history = deer.client.app.admin.QueryHistoryWindow.show(app, copy, pg, opened::add);
+        check(history.stage().isShowing(), "query nel tempo: la finestra non si apre");
+        history.stage().close();
         later(0.4, () -> {
             UiSmoke.snapshot(pane.stage(), base + "-admin-consigliere.png");
             if (!pane.rewrites().isEmpty()) {

@@ -19,6 +19,7 @@ import deer.client.db.admin.RoleFeatures;
 import deer.client.db.admin.RoleInfo;
 import deer.client.db.admin.RoleOption;
 import deer.client.db.admin.RoleSpec;
+import deer.client.db.admin.QueryHistory;
 import deer.client.db.admin.SlowQueries;
 import deer.client.db.admin.UnusedIndexes;
 import java.sql.Connection;
@@ -397,6 +398,33 @@ final class SqlServerAdmin implements AdminDialect {
                         + "AND i.is_unique = 0 AND COALESCE(us.user_seeks + us.user_scans + us.user_lookups, 0) = 0 "
                         + "GROUP BY o.name, i.name, us.user_seeks, us.user_scans, us.user_lookups ORDER BY 1, 2",
                 SqlServerText.UNUSED_INDEXES_HELP.text()));
+    }
+
+    @Override
+    public Optional<QueryHistory> queryHistory() {
+        return Optional.of(new QueryHistory(
+                "SELECT TOP (" + QueryHistory.MAX_COUNTERS + ") CONVERT(varchar(34), s.query_hash, 1), "
+                        + "SUBSTRING(t.text, (s.statement_start_offset / 2) + 1, ((CASE s.statement_end_offset "
+                        + "WHEN -1 THEN DATALENGTH(t.text) ELSE s.statement_end_offset END - s.statement_start_offset) "
+                        + "/ 2) + 1), s.execution_count, s.total_elapsed_time / 1000.0, s.total_rows, "
+                        + "DB_NAME(t.dbid), CONVERT(varchar(34), s.query_plan_hash, 1) "
+                        + "FROM sys.dm_exec_query_stats s CROSS APPLY sys.dm_exec_sql_text(s.sql_handle) t "
+                        + "ORDER BY s.total_elapsed_time DESC",
+                "SELECT DATEDIFF(SECOND, '19700101', sqlserver_start_time) FROM sys.dm_os_sys_info",
+                "SELECT DATEDIFF(SECOND, '19700101', CAST(SWITCHOFFSET(i.start_time, 0) AS datetime2)), "
+                        + "CAST(q.query_id AS varchar(20)), t.query_sql_text, SUM(r.count_executions), "
+                        + "SUM(r.avg_duration * r.count_executions) / 1000.0, "
+                        + "SUM(r.avg_rowcount * r.count_executions), '', CONVERT(varchar(34), p.query_plan_hash, 1) "
+                        + "FROM sys.query_store_runtime_stats r "
+                        + "JOIN sys.query_store_runtime_stats_interval i "
+                        + "ON i.runtime_stats_interval_id = r.runtime_stats_interval_id "
+                        + "JOIN sys.query_store_plan p ON p.plan_id = r.plan_id "
+                        + "JOIN sys.query_store_query q ON q.query_id = p.query_id "
+                        + "JOIN sys.query_store_query_text t ON t.query_text_id = q.query_text_id "
+                        + "WHERE i.start_time >= DATEADD(SECOND, {from}, CAST('19700101' AS datetimeoffset)) "
+                        + "AND i.start_time < DATEADD(SECOND, {to}, CAST('19700101' AS datetimeoffset)) "
+                        + "GROUP BY i.start_time, q.query_id, t.query_sql_text, p.query_plan_hash",
+                SqlServerText.HISTORY_NOTICE.text()));
     }
 
     @Override

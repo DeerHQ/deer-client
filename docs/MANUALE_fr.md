@@ -2592,6 +2592,16 @@ apparaît sous la ligne comme suggestion : Tab l'accepte, Échap la rejette.
 Sont envoyés la demande, le dialecte et le contexte du panneau IA pour cette
 connexion. Rien n'est exécuté.
 
+<a id="query-nel-tempo"></a>
+
+### Requêtes dans le temps
+
+**Requêtes lentes › Dans le temps…** compare deux périodes pour trouver ce qui a changé.
+
+Cochez «Prendre des instantanés de cette connexion» : Deer Client lit les compteurs à intervalles, seulement tant qu'il est ouvert et la connexion active, et les enregistre sur cet ordinateur sans les valeurs écrites dans les requêtes. Quand le serveur conserve un historique (SQL Server avec Query Store, Oracle avec AWR, sous licence), vous pouvez l'utiliser à la place.
+
+Choisissez les périodes et appuyez sur «Comparer» : vous voyez les requêtes dégradées, nouvelles, au plan changé et plus exécutées. Le graphique signale les redémarrages et les périodes sans données. L'âge et l'espace maximaux se règlent en haut ; «Tout effacer» supprime les instantanés.
+
 <a id="correggi-con-lai"></a>
 
 ### Corriger avec l'IA

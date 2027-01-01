@@ -2379,6 +2379,16 @@ the line as a suggestion: Tab accepts it, Esc rejects it. What is sent is
 the request, the dialect and the AI panel's context for that connection.
 Nothing is run.
 
+<a id="query-nel-tempo"></a>
+
+### Queries over time
+
+**Slow queries › Over time…** compares two periods to find what changed.
+
+Tick «Take snapshots of this connection»: Deer Client reads the counters at intervals, only while it is open and the connection is active, and saves them on this computer without the values written in queries. Where the server keeps a history (SQL Server with Query Store, Oracle with AWR, which needs a licence) you can use it instead of snapshots.
+
+Choose the periods and press «Compare»: you see regressed, new, plan changed and more frequently run queries. The chart marks server restarts and spans without data. Set the maximum age and space at the top; «Delete all» removes the snapshots.
+
 <a id="correggi-con-lai"></a>
 
 ### Fix with AI

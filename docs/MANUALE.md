@@ -2214,6 +2214,14 @@ come suggerimento: Tab la accetta, Esc la rifiuta. Parte la richiesta, il
 dialetto e il contesto del pannello AI per quella connessione. Niente viene
 eseguito.
 
+### Query nel tempo
+
+**Query lente › Nel tempo…** confronta due periodi per trovare che cosa è cambiato.
+
+Spunta «Fotografa questa connessione»: Deer Client legge i contatori a intervalli, solo mentre è aperto e la connessione è attiva, e li salva su questo computer senza i valori scritti nelle query. Dove il server conserva la storia (SQL Server con Query Store, Oracle con AWR, che richiede licenza) puoi usarla al posto delle fotografie.
+
+Scegli i periodi e premi «Confronta»: vedi le query peggiorate, nuove, con un piano cambiato e più eseguite. Il grafico segna i riavvii del server e i tratti senza dati. Durata e spazio massimi si scelgono in alto; «Cancella tutto» elimina le fotografie.
+
 ### Correggi con l'AI
 
 Quando un'istruzione fallisce, sopra l'editor compare «Correggi con l'AI». La

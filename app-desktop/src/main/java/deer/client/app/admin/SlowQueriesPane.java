@@ -78,7 +78,10 @@ public final class SlowQueriesPane extends VBox {
         status.getStyleClass().add("muted");
         help.setWrapText(true);
         help.getStyleClass().add("muted");
-        getChildren().addAll(new HBox(8, refresh, open, explain, advise, analyzeAll), table, status, help);
+        Button history = new Button(I18n.t("queryhistory.button"));
+        history.setDisable(plugin.admin().queryHistory().isEmpty());
+        history.setOnAction(e -> showHistory());
+        getChildren().addAll(new HBox(8, refresh, open, explain, advise, analyzeAll, history), table, status, help);
         VBox.setVgrow(table, Priority.ALWAYS);
     }
 
@@ -91,6 +94,11 @@ public final class SlowQueriesPane extends VBox {
     public SlowAnalysisWindow analyzeAll() {
         return SlowAnalysisWindow.show(app, profile, plugin, SlowQueryAnalysis.read(
                 new TextRows(List.of(), table.getItems())), openInEditor);
+    }
+
+    /** Il confronto fra due periodi. */
+    public QueryHistoryWindow showHistory() {
+        return QueryHistoryWindow.show(app, profile, plugin, openInEditor);
     }
 
     /** L'ultima lettura, per le prove. */

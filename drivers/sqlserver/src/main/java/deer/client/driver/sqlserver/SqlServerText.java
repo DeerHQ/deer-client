@@ -20,6 +20,7 @@ enum SqlServerText implements Explanation.Code {
     SLOW_HOWTO("Le statistiche vengono dalla cache dei piani (sys.dm_exec_query_stats) e si perdono al "
             + "riavvio. Per una storia che resta, accendi il Query Store: ALTER DATABASE CURRENT SET "
             + "QUERY_STORE = ON."),
+    HISTORY_NOTICE("La storia viene da Query Store: dev'essere acceso sul database e serve VIEW DATABASE STATE."),
     SLOW_PERMISSION("Serve il permesso VIEW SERVER STATE.");
 
     private final String italian;
