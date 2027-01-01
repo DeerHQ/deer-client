@@ -702,6 +702,14 @@ dados e o esquema do destino comparado. «Abrir no editor SQL» o abre ali, nunc
 em outra conexão. Se você mudar uma conexão, um esquema ou uma opção, o
 resultado é retirado: pressione «Comparar» de novo.
 
+Também são comparadas views, views materializadas, procedures, funções,
+packages, triggers, sequências e sinônimos, quando o mecanismo os tem. O
+código aparece lado a lado, linha a linha; é possível ignorar espaços,
+comentários e o nome do esquema, nunca o conteúdo dos textos entre aspas. A
+caixa ao lado de um objeto (ou a barra de espaço) escolhe se ele vai para o
+destino. O script segue a ordem das dependências e avisa das circulares. O
+que não pôde ser lido é listado, e a comparação aparece como incompleta.
+
 No PostgreSQL a herança (`INHERITS`), as partições e as tabelas `UNLOGGED`
 contam: tabelas que diferem nisso aparecem alteradas, em `STRUCTURE`. O script
 não as escreve: um comentário diz em que tabelas fazê-lo à mão.

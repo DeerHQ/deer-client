@@ -758,6 +758,15 @@ l'éditeur SQL » l'ouvre là, jamais sur une autre connexion. Si vous changez u
 connexion, un schéma ou une option, le résultat est retiré : appuyez de nouveau
 sur « Comparer ».
 
+Les vues, vues matérialisées, procédures, fonctions, packages, déclencheurs,
+séquences et synonymes sont aussi comparés, quand le moteur les a. Le code
+est affiché côte à côte, ligne par ligne ; on peut ignorer les espaces, les
+commentaires et le nom du schéma, jamais le contenu des textes entre
+apostrophes. La case à côté d'un objet (ou la barre d'espace) choisit de
+l'appliquer ou non à la cible. Le script suit l'ordre des dépendances et
+signale les circulaires. Ce qui n'a pas pu être lu est listé, et la
+comparaison est signalée comme incomplète.
+
 Dans PostgreSQL, l'héritage (`INHERITS`), les partitions et les tables `UNLOGGED`
 comptent : des tables qui diffèrent sur ces points apparaissent modifiées, sous
 `STRUCTURE`. Le script ne les écrit pas : un commentaire indique pour quelles

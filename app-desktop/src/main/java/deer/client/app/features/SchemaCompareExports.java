@@ -48,15 +48,15 @@ public final class SchemaCompareExports {
     }
 
     /** Ciò che entra nel rapporto, letto dalla vista sul thread JavaFX. */
-    private record Report(String source, String target, SchemaComparison.Result result, String script) {
+    private record Report(String source, String target, SchemaComparison.Result result, String script, List<String> objects) {
         static Optional<Report> of(SchemaCompareView view) {
             List<String> sides = view.sideNames();
             return view.result().filter(r -> sides.size() == 2)
-                    .map(r -> new Report(sides.get(0), sides.get(1), r, view.script()));
+                    .map(r -> new Report(sides.get(0), sides.get(1), r, view.script(), view.objectReport()));
         }
 
         String html() {
-            return CompareReports.schemaHtml(source, target, result, script);
+            return CompareReports.schemaHtml(source, target, result, script, objects);
         }
     }
 

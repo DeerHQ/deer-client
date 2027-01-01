@@ -43,6 +43,12 @@ public final class CompareReports {
      * @param script lo script di migrazione mostrato, anche vuoto
      */
     public static String schemaHtml(String source, String target, SchemaComparison.Result result, String script) {
+        return schemaHtml(source, target, result, script, List.of());
+    }
+
+    /** Come sopra, con le righe su viste, routine e altri oggetti. */
+    public static String schemaHtml(String source, String target, SchemaComparison.Result result, String script,
+            List<String> objects) {
         StringBuilder sb = start(I18n.t("report.schema.title"));
         sb.append("<p class=\"sub\">").append(esc(I18n.t("report.schema.sides", source, target))).append("<br>")
                 .append(esc(I18n.t("report.generated", now()))).append("</p>\n");
@@ -53,8 +59,15 @@ public final class CompareReports {
         summaryRow(sb, I18n.t("report.schema.same"), result.count(Change.SAME), "");
         sb.append("</tbody></table>\n");
         List<TableDifference> diffs = result.differences();
+        if (!objects.isEmpty()) {
+            sb.append("<ul>");
+            objects.forEach(line -> sb.append("<li>").append(esc(line)).append("</li>\n"));
+            sb.append("</ul>\n");
+        }
         if (diffs.isEmpty()) {
-            sb.append("<p>").append(esc(I18n.t("features.compare.noDifferences"))).append("</p>\n");
+            if (objects.isEmpty()) {
+                sb.append("<p>").append(esc(I18n.t("features.compare.noDifferences"))).append("</p>\n");
+            }
         } else {
             sb.append("<h2>").append(esc(I18n.t("report.schema.differences"))).append("</h2>\n");
             sb.append("<table><thead><tr><th>").append(esc(I18n.t("report.schema.table"))).append("</th><th>")

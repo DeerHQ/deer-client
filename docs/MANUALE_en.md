@@ -690,6 +690,14 @@ and schema of the target that was compared. «Open in SQL editor» opens it
 there, never on another connection. If you change a connection, a schema or an
 option the outcome is removed: press «Compare» again.
 
+Views, materialized views, procedures, functions, packages, triggers,
+sequences and synonyms are compared too, where the engine has them. Code is
+shown side by side, line by line; whitespace, comments and schema name can
+be ignored, never the content of quoted text. The checkbox next to an object
+(or the space bar) chooses whether to apply it to the target. The script
+follows dependency order and reports circular ones. Whatever could not be
+read is listed, and the comparison is shown as incomplete.
+
 In PostgreSQL, inheritance (`INHERITS`), partitions and `UNLOGGED` tables count:
 tables that differ in them show as changed, under `STRUCTURE`. The script does
 not write them: a comment says for which tables to do it by hand.

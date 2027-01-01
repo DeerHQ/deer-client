@@ -763,6 +763,15 @@ Schema des verglichenen Ziels. „Im SQL-Editor öffnen“ öffnet es dort, nie 
 einer anderen Verbindung. Wenn Sie eine Verbindung, ein Schema oder eine Option
 ändern, wird das Ergebnis entfernt: Klicken Sie erneut auf „Vergleichen“.
 
+Auch Views, materialisierte Views, Prozeduren, Funktionen, Packages,
+Trigger, Sequenzen und Synonyme werden verglichen, soweit die Datenbank sie
+kennt. Der Code steht Zeile für Zeile nebeneinander; Leerraum, Kommentare
+und Schemaname lassen sich ignorieren, der Inhalt von Texten in
+Anführungszeichen nie. Das Kästchen neben einem Objekt (oder die Leertaste)
+wählt, ob es ins Ziel übernommen wird. Das Skript folgt der Reihenfolge der
+Abhängigkeiten und meldet zirkuläre. Was nicht gelesen werden konnte, wird
+aufgelistet, und der Vergleich gilt als unvollständig.
+
 In PostgreSQL zählen Vererbung (`INHERITS`), Partitionen und `UNLOGGED`-Tabellen:
 Tabellen, die sich darin unterscheiden, gelten unter `STRUCTURE` als geändert.
 Das Skript schreibt sie nicht: ein Kommentar nennt die Tabellen, die Sie von
