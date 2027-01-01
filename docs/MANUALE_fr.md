@@ -1324,6 +1324,18 @@ Un index « Jamais utilisé » n'a aucune lecture enregistrée, mais s'il est le
 dernier à soutenir une clé étrangère, l'analyse ne le propose pas : il serait
 de nouveau nécessaire juste après.
 
+<a id="storia-delle-query"></a>
+
+### Historique des requêtes
+
+Avec SQL Server 2016 et suivants et avec Azure SQL, **Administration → Historique des requêtes…** (aussi depuis **Requêtes lentes**) lit l'historique que le serveur conserve dans le Query Store. L'état figure en haut : collecte activée, désactivée ou en lecture seule et pourquoi, espace utilisé et période couverte.
+
+- **Activer et régler…** et **Vider l'historique…** montrent le SQL et ne l'exécutent qu'après confirmation ; en lecture seule on ne peut que consulter. Si l'espace est plein, **Proposer le script…** le double et relance la collecte.
+- **Classement** : sur une période choisie, par durée, CPU, lectures, écritures, mémoire ou exécutions, en total, moyenne ou maximum. On cherche par texte ou identifiant et l'on n'affiche que les requêtes aux temps très variables ou que celles suivies ; la liste des requêtes suivies reste sur l'ordinateur et ne contient que des identifiants.
+- **Consommation dans le temps** : là où les données manquent, la ligne s'interrompt et l'intervalle est listé dessous. Un clic sur un point choisit cet intervalle, avec Maj on l'élargit.
+- **Attentes** (à partir de 2017) : les catégories dans le temps et les requêtes qui les causent.
+- **Évolution et plans** d'une requête (double clic) : les plans utilisés, le moment où le plus utilisé a changé et deux plans côte à côte.
+
 <a id="errori"></a>
 
 ### Erreurs

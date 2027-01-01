@@ -165,6 +165,7 @@ final class AdminSmoke {
             System.out.println("SMOKE admin manutenzione: " + d.outputText().lines().toList());
             UiSmoke.snapshot(d.stage(), base + "-admin-manutenzione.png");
             d.stage().close();
+            queryHistory();
             MetaNode table = new MetaNode(MetaKind.TABLE, "ordini", null, null, null, null, "", false);
             AdminRunDialog t = MaintenanceDialog.show(app, copy, table, editor(copy));
             check(t.previewText().contains("ordini"), "manutenzione della tabella: " + t.previewText());
@@ -189,6 +190,23 @@ final class AdminSmoke {
             w.stage().close();
             navigator();
         }));
+    }
+
+    /** La storia delle query con uno stato e un consumo finti: nessun server. */
+    private void queryHistory() {
+        var plugin = app.plugins().byId("sqlserver").orElseThrow();
+        var w = deer.client.app.admin.ServerQueryHistoryWindow.open(app, copy, plugin, editor(copy));
+        var history = plugin.admin().serverQueryHistory().orElseThrow();
+        w.apply(history.status(List.of("READ_ONLY", "READ_WRITE", "65536", "100", "100", "AUTO", "900", "60", "30",
+                "0", "7200", "16")));
+        check(w.stateText().lines().count() >= 4, "storia, stato: " + w.stateText());
+        var period = new deer.client.db.admin.ServerQueryHistory.Period(java.time.Instant.ofEpochSecond(0),
+                java.time.Instant.ofEpochSecond(36000));
+        w.showConsumption(new deer.client.engine.TextRows(List.of(), List.of(List.of("0", "3600", "5"),
+                List.of("18000", "21600", "7"))), period);
+        check(w.gapsText().lines().count() == 2, "storia, periodi senza dati: " + w.gapsText());
+        UiSmoke.snapshot(w.stage(), base + "-admin-storia.png");
+        w.stage().close();
     }
 
     // ------------------------------------------------------------------ navigator

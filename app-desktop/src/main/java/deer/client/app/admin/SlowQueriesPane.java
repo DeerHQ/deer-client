@@ -87,6 +87,11 @@ public final class SlowQueriesPane extends VBox {
             missing.setOnAction(e -> MissingIndexesWindow.show(app, profile, plugin, openInEditor));
             buttons.getChildren().add(missing);
         }
+        if (plugin.admin().serverQueryHistory().isPresent()) {
+            Button onServer = new Button(I18n.t("admin.menu.queryHistory"));
+            onServer.setOnAction(e -> ServerQueryHistoryWindow.show(app, profile, openInEditor));
+            buttons.getChildren().add(onServer);
+        }
         getChildren().addAll(buttons, table, status, help);
         VBox.setVgrow(table, Priority.ALWAYS);
     }

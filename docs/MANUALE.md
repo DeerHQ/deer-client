@@ -1137,6 +1137,16 @@ dice abbastanza di un indice, l'analisi non lo propone.
 Un indice «Mai usato» non ha letture registrate, ma se è l'ultimo che regge una
 chiave esterna l'analisi non lo propone: servirebbe di nuovo subito dopo.
 
+### Storia delle query
+
+Con SQL Server 2016 e successivi e con Azure SQL, **Amministrazione → Storia delle query…** (anche da **Query lente**) legge la storia che il server conserva nel Query Store. In alto c'è lo stato: se la raccolta è accesa, spenta o in sola lettura e perché, lo spazio usato e il periodo coperto.
+
+- **Accendi e regola…** e **Svuota la storia…** mostrano l'SQL e lo eseguono solo dopo la conferma; in sola lettura si può solo consultare. Se lo spazio è esaurito, **Proponi lo script…** raddoppia lo spazio e riaccende la raccolta.
+- **Classifica**: in un periodo scelto, per durata, CPU, letture, scritture, memoria o esecuzioni, come totale, media o massimo. Si cerca per testo o identificativo, si vedono solo le query dai tempi molto variabili o solo quelle che segui; l'elenco delle seguite resta sul computer e contiene solo gli identificativi.
+- **Consumo nel tempo**: dove non ci sono dati la linea si interrompe e il tratto è elencato sotto. Un clic su un punto sceglie quell'intervallo, con Maiusc lo allarga.
+- **Attese** (dal 2017): le categorie nel tempo e le query che le causano.
+- **Andamento e piani** di una query (doppio clic): i piani usati, quando è cambiato il più usato e due piani a confronto.
+
 ### Errori
 
 ![Un errore segnato nell'editor](assets/error-light.png)

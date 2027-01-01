@@ -1279,6 +1279,18 @@ Un índice «Nunca usado» no tiene lecturas registradas, pero si es el último 
 sostiene una clave foránea el análisis no lo propone: volvería a hacer falta
 enseguida.
 
+<a id="storia-delle-query"></a>
+
+### Historial de consultas
+
+Con SQL Server 2016 y posteriores y con Azure SQL, **Administración → Historial de consultas…** (también desde **Consultas lentas**) lee el historial que el servidor conserva en Query Store. Arriba está el estado: si la recogida está activada, desactivada o en solo lectura y por qué, el espacio usado y el periodo cubierto.
+
+- **Activar y ajustar…** y **Vaciar el historial…** muestran el SQL y lo ejecutan solo tras la confirmación; en conexiones de solo lectura solo se puede consultar. Si se agota el espacio, **Proponer el script…** lo duplica y reactiva la recogida.
+- **Clasificación**: en un periodo elegido, por duración, CPU, lecturas, escrituras, memoria o ejecuciones, como total, media o máximo. Se busca por texto o identificador y se ven solo las consultas de tiempos muy variables o solo las que sigues; la lista de seguidas queda en el equipo y contiene solo identificadores.
+- **Consumo en el tiempo**: donde no hay datos la línea se interrumpe y el tramo aparece debajo. Un clic en un punto elige ese intervalo y con Mayús lo amplía.
+- **Esperas** (desde 2017): las categorías en el tiempo y las consultas que las causan.
+- **Evolución y planes** de una consulta (doble clic): los planes usados, cuándo cambió el más usado y dos planes lado a lado.
+
 <a id="errori"></a>
 
 ### Errores

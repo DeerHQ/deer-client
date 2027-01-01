@@ -68,6 +68,7 @@ public enum HelpTopic {
     QUALITY("qualita", "Controlli di qualità dei dati"),
     ADVISOR("consigli", "Consigli per una query"),
     QUERY_HISTORY("query-nel-tempo", "Query nel tempo"),
+    SERVER_QUERY_HISTORY("storia-query", "Storia delle query"),
     QUERY_BUILDER("costruttore", "Costruttore di query"),
     DATA_COMPARE("confronto-dati", "Confrontare i dati di due tabelle"),
     MULTI_RUN("piu-connessioni", "Eseguire una query su più connessioni"),

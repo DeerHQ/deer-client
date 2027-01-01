@@ -24,6 +24,11 @@ public interface AdminDialect {
     /** Il dialetto di un motore senza amministrazione. */
     AdminDialect NONE = new AdminDialect() {};
 
+    /** La storia delle query che il server conserva; vuoto se il motore non ne ha. */
+    default java.util.Optional<ServerQueryHistory> serverQueryHistory() {
+        return java.util.Optional.empty();
+    }
+
     // ------------------------------------------------------------------ utenti e ruoli
 
     /** Vero se il motore ha utenti e ruoli che si gestiscono da qui. */

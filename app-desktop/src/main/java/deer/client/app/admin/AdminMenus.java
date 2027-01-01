@@ -64,6 +64,10 @@ public final class AdminMenus {
             menu.getItems().add(item(I18n.t("admin.menu.slowQueries"),
                     () -> AdminWindow.show(app, p, AdminWindow.Section.SLOW_QUERIES, editor, changed)));
         }
+        if (admin.serverQueryHistory().isPresent()) {
+            menu.getItems().add(item(I18n.t("admin.menu.queryHistory"),
+                    () -> ServerQueryHistoryWindow.show(app, p, editor)));
+        }
         return Optional.of(menu);
     }
 

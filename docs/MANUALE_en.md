@@ -1228,6 +1228,18 @@ A «Never used» index has no recorded reads, but if it is the last one
 supporting a foreign key the analysis does not propose it: it would be needed
 again right away.
 
+<a id="storia-delle-query"></a>
+
+### Query history
+
+With SQL Server 2016 and later and with Azure SQL, **Administration → Query history…** (also from **Slow queries**) reads the history the server keeps in the Query Store. The state is at the top: whether collection is on, off or read-only and why, the space used and the period covered.
+
+- **Turn on and adjust…** and **Clear the history…** show the SQL and run it only after you confirm; on read-only connections you can only look. If the space is full, **Suggest the script…** doubles it and turns collection back on.
+- **Ranking**: over a chosen period, by duration, CPU, reads, writes, memory or executions, as total, average or maximum. Search by text or identifier, show only queries with highly variable times or only those you follow; the followed list stays on your computer and holds identifiers only.
+- **Usage over time**: where there is no data the line breaks and the stretch is listed below. Click a point to choose that interval, Shift-click to widen it.
+- **Waits** (from 2017): the categories over time and the queries causing them.
+- **Trend and plans** of a query (double-click): the plans used, when the most used one changed, and two plans side by side.
+
 <a id="errori"></a>
 
 ### Errors
