@@ -3,6 +3,10 @@ package deer.client.db.advisor;
 import deer.client.db.MetaNode;
 import java.sql.Connection;
 import java.sql.SQLException;
+import deer.client.core.Explanation;
+import deer.client.db.DatabasePlugin;
+import deer.client.db.IndexDef;
+import java.util.List;
 import java.util.Optional;
 import java.util.OptionalLong;
 
@@ -62,5 +66,35 @@ public interface QueryPlans {
     /** Come dare più memoria agli ordinamenti, da mostrare quando uno finisce su disco; vuoto se non c'è modo. */
     default String sortMemoryHelp() {
         return "";
+    }
+
+    /** Vero se ha senso segnalare l'operatore che da solo vale la parte maggiore del costo. */
+    default boolean reportsExpensiveOperators() {
+        return false;
+    }
+
+    /** Vero se il server tiene un elenco di indici mancanti. */
+    default boolean readsMissingIndexes() {
+        return false;
+    }
+
+    /** Gli indici mancanti secondo le viste del server. */
+    default ServerMissingIndexes missingIndexes(Connection connection) throws SQLException {
+        return new ServerMissingIndexes("", List.of());
+    }
+
+    /** Il permesso che serve per {@link #missingIndexes}; {@code null} se non ne serve. */
+    default Explanation missingIndexesPermission() {
+        return null;
+    }
+
+    /**
+     * L'istruzione per un indice suggerito.
+     *
+     * @param replace vero se {@code name} è un indice che esiste e va rifatto con queste colonne
+     */
+    default String missingIndexSql(DatabasePlugin plugin, MetaNode table, String name, List<String> keys,
+            List<String> included, boolean replace) {
+        return plugin.createIndexSql(table, new IndexDef(name, false, keys));
     }
 }

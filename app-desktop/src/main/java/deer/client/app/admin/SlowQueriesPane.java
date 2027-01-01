@@ -81,7 +81,13 @@ public final class SlowQueriesPane extends VBox {
         Button history = new Button(I18n.t("queryhistory.button"));
         history.setDisable(plugin.admin().queryHistory().isEmpty());
         history.setOnAction(e -> showHistory());
-        getChildren().addAll(new HBox(8, refresh, open, explain, advise, analyzeAll, history), table, status, help);
+        HBox buttons = new HBox(8, refresh, open, explain, advise, analyzeAll, history);
+        if (plugin.admin().queryPlans().map(deer.client.db.advisor.QueryPlans::readsMissingIndexes).orElse(false)) {
+            Button missing = new Button(I18n.t("advisor.missing.title"));
+            missing.setOnAction(e -> MissingIndexesWindow.show(app, profile, plugin, openInEditor));
+            buttons.getChildren().add(missing);
+        }
+        getChildren().addAll(buttons, table, status, help);
         VBox.setVgrow(table, Priority.ALWAYS);
     }
 

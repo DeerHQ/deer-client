@@ -26,9 +26,11 @@ import java.util.List;
  * @param script l'istruzione proposta (l'indice, o l'aggiornamento delle
  *     statistiche), da mostrare e mai da eseguire da sola; vuota se non c'è
  * @param createsIndex vero se {@code script} crea un indice
+ * @param detail il dato del motore che sostiene la segnalazione, vuoto se bastano i numeri
  */
 public record QueryAdvice(Kind kind, PlanStep step, MetaNode table, long tableRows, double rowsIn, double rowsOut,
-        List<String> columns, String index, String existingIndex, String script, boolean createsIndex) {
+        List<String> columns, String index, String existingIndex, String script, boolean createsIndex,
+        String detail) {
 
     /** I tipi di problema. */
     public enum Kind {
@@ -39,7 +41,17 @@ public record QueryAdvice(Kind kind, PlanStep step, MetaNode table, long tableRo
         /** Un ordinamento che non è stato in memoria ed è finito su disco. */
         DISK_SORT,
         /** Un join annidato che ripassa molte volte le righe di una tabella senza un indice. */
-        NESTED_LOOP
+        NESTED_LOOP,
+        /** Un operatore che da solo vale la parte maggiore del costo. */
+        EXPENSIVE_OPERATOR,
+        /** Una conversione di tipo implicita. */
+        IMPLICIT_CONVERSION,
+        /** Colonne senza statistiche. */
+        MISSING_STATISTICS,
+        /** Un join o un raggruppamento finito su disco. */
+        SPILL,
+        /** Un indice che il server dice mancante. */
+        MISSING_INDEX
     }
 
     /** Copia le colonne e normalizza i testi. */
@@ -48,5 +60,12 @@ public record QueryAdvice(Kind kind, PlanStep step, MetaNode table, long tableRo
         index = index == null ? "" : index;
         existingIndex = existingIndex == null ? "" : existingIndex;
         script = script == null ? "" : script;
+        detail = detail == null ? "" : detail;
+    }
+
+    /** Un problema che i numeri bastano a sostenere. */
+    public QueryAdvice(Kind kind, PlanStep step, MetaNode table, long tableRows, double rowsIn, double rowsOut,
+            List<String> columns, String index, String existingIndex, String script, boolean createsIndex) {
+        this(kind, step, table, tableRows, rowsIn, rowsOut, columns, index, existingIndex, script, createsIndex, "");
     }
 }

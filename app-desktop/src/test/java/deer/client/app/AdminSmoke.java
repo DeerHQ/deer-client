@@ -277,6 +277,7 @@ final class AdminSmoke {
         var history = deer.client.app.admin.QueryHistoryWindow.show(app, copy, pg, opened::add);
         check(history.stage().isShowing(), "query nel tempo: la finestra non si apre");
         history.stage().close();
+        missingIndex();
         later(0.4, () -> {
             UiSmoke.snapshot(pane.stage(), base + "-admin-consigliere.png");
             if (!pane.rewrites().isEmpty()) {
@@ -297,6 +298,24 @@ final class AdminSmoke {
                 realAdvisor();
             });
         });
+    }
+
+    /** Un indice che il piano dice mancante: la scheda dice che basta estendere quello che c'è. */
+    private void missingIndex() {
+        deer.client.db.DatabasePlugin server = app.plugins().byId("sqlserver").orElseThrow();
+        MetaNode ordini = new MetaNode(MetaKind.TABLE, "ordini", null, "dbo", null, null, "", false);
+        var root = deer.client.db.advisor.PlanStep.of(deer.client.db.advisor.PlanStep.Kind.OTHER, "SELECT", 10, 1,
+                List.of());
+        var advice = new deer.client.db.advisor.QueryAdvice(deer.client.db.advisor.QueryAdvice.Kind.MISSING_INDEX,
+                root, ordini, 1000, 90, 1, List.of("cliente_id"), "", "ix_cliente",
+                "CREATE INDEX ix_cliente ON ordini (cliente_id);", true, "(cliente_id)");
+        var pane = deer.client.app.admin.QueryAdvisorPane.open(app, copy, server, "SELECT 1", "SELECT 1", s -> { },
+                null);
+        pane.show(new deer.client.db.advisor.AdvisorReport("SELECT 1", root,
+                List.of(new deer.client.db.advisor.AdvisorReport.Finding(advice, java.util.Optional.empty())), ""));
+        String texts = String.join("\n", pane.shownTexts());
+        check(texts.contains("ix_cliente"), "consigliere, indice da estendere: " + texts);
+        pane.stage().close();
     }
 
     /** «Analizza tutte»: un indice comune a due query appare una volta sola, e chi non ha un piano dice perché. */
