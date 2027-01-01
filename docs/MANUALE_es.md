@@ -393,7 +393,7 @@ La pestaña «Inicio» tiene las demás opciones: «Consultas de inicio»,
 catálogo y esquema predeterminados, «Keep-alive», «Reconectar
 automáticamente si se pierde la conexión».
 
-<a id="tempo-dapertura-e-annullare-unapertura"></a>
+<a id="durata-massima-delle-istruzioni"></a>
 
 ### Duración máxima de las instrucciones
 
@@ -409,6 +409,8 @@ si la transacción sigue abierta, y el editor pregunta si ejecutar de nuevo la
 instrucción sin límite, solo esa vez. COMMIT y ROLLBACK no se detienen nunca. Las
 importaciones y exportaciones no tienen este límite. Si el administrador impone
 uno, no se puede superar.
+
+<a id="tempo-dapertura-e-annullare-unapertura"></a>
 
 ### Tiempo de espera de conexión y cancelar una apertura
 

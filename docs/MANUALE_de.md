@@ -410,7 +410,7 @@ Der Tab „Start“ enthält die übrigen Optionen: „Startabfragen“,
 Standardkatalog und Standardschema, „Keep-Alive“, „Automatisch neu
 verbinden, wenn die Verbindung abbricht“.
 
-<a id="tempo-dapertura-e-annullare-unapertura"></a>
+<a id="durata-massima-delle-istruzioni"></a>
 
 ### Maximale Dauer der Anweisungen
 
@@ -426,6 +426,8 @@ Transaktion noch offen ist, und der Editor fragt, ob die Anweisung nur dieses Ma
 ohne Limit erneut laufen soll. COMMIT und ROLLBACK werden nie angehalten. Importe
 und Exporte haben dieses Limit nicht. Ein Limit des Administrators lässt sich
 nicht überschreiten.
+
+<a id="tempo-dapertura-e-annullare-unapertura"></a>
 
 ### Verbindungs-Timeout und Abbrechen eines Verbindungsaufbaus
 

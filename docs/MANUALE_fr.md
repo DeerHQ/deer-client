@@ -407,7 +407,7 @@ L'onglet « Démarrage » contient les autres options : « Requêtes de
 démarrage », catalogue et schéma par défaut, « Keep-alive », « Se
 reconnecter automatiquement si la connexion est coupée ».
 
-<a id="tempo-dapertura-e-annullare-unapertura"></a>
+<a id="durata-massima-delle-istruzioni"></a>
 
 ### Durée maximale des instructions
 
@@ -423,6 +423,8 @@ dit si la transaction est encore ouverte, et l'éditeur demande s'il faut relanc
 l'instruction sans limite, seulement cette fois. COMMIT et ROLLBACK ne sont jamais
 arrêtés. Les importations et les exportations n'ont pas cette limite. Si
 l'administrateur en impose une, elle ne peut pas être dépassée.
+
+<a id="tempo-dapertura-e-annullare-unapertura"></a>
 
 ### Délai de connexion et annulation d'une ouverture
 

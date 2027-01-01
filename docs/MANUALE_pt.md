@@ -379,7 +379,7 @@ A aba «Inicialização» tem as outras opções: «Consultas de inicialização
 catálogo e esquema padrão, «Keep-alive», «Reconectar automaticamente se a
 conexão cair».
 
-<a id="tempo-dapertura-e-annullare-unapertura"></a>
+<a id="durata-massima-delle-istruzioni"></a>
 
 ### Duração máxima das instruções
 
@@ -395,6 +395,8 @@ transação continua aberta, e o editor pergunta se deve executar a instrução 
 sem limite, só daquela vez. COMMIT e ROLLBACK nunca são interrompidos. Importações
 e exportações não têm esse limite. Se o administrador impuser um, ele não pode ser
 ultrapassado.
+
+<a id="tempo-dapertura-e-annullare-unapertura"></a>
 
 ### Tempo limite de conexão e cancelar uma abertura
 
