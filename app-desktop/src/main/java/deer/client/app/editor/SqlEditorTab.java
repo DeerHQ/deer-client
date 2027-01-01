@@ -324,6 +324,7 @@ public final class SqlEditorTab extends Tab implements UnsavedTabs.Item, deer.cl
     private final ExecutionExtras extras;
     /** La scrittura: analisi, linter, variabili, snippet, più cursori, Vim, zoom, riga sopra le istruzioni. */
     private final EditorWriting writing;
+    private QuickFixUi quickFixes;
     /** Le istruzioni del testo, divise una volta per versione e condivise. */
     private final EditorScript script;
 
@@ -335,6 +336,7 @@ public final class SqlEditorTab extends Tab implements UnsavedTabs.Item, deer.cl
         setText(title);
         script = new EditorScript(code, this::flavor, app.background());
         writing = new EditorWriting(this, app, code);
+        quickFixes = new QuickFixUi(this, code);
         writing.configure(completion);
         buildEditor(text == null ? "" : text);
         simulation = new deer.client.app.simulation.EditorSimulation(app, this::profile, this::simulationChanged);
@@ -859,6 +861,10 @@ public final class SqlEditorTab extends Tab implements UnsavedTabs.Item, deer.cl
                 runScript();
             } else if (match("Shortcut+Enter", e)) {
                 runCurrent();
+            } else if (match("Alt+Enter", e)) {
+                quickFixes.show();
+            } else if (match("F2", e)) {
+                quickFixes.rename();
             } else if (match("Ctrl+Space", e)) {
                 completion.show();
             } else if (match("Shortcut+Shift+F", e)) {
@@ -955,6 +961,8 @@ public final class SqlEditorTab extends Tab implements UnsavedTabs.Item, deer.cl
                 new SeparatorMenuItem(),
                 item("sqleditor.countRows", "Shortcut+Alt+Shift+C", this::countRows),
                 item("sqleditor.exportFromQuery", null, this::exportFromQuery));
+        MenuItem quickFix = item("quickfix.menu", "Alt+Enter", () -> quickFixes.show());
+        MenuItem rename = item("quickfix.rename", "F2", () -> quickFixes.rename());
         Menu viewMenu = new Menu(I18n.t("sqleditor.menu.view"), null,
                 item("sqleditor.toggleResults", "Shortcut+Shift+R", this::toggleResults),
                 item("sqleditor.maximizeResults", "Shortcut+Shift+M", this::maximizeResults),
@@ -975,6 +983,8 @@ public final class SqlEditorTab extends Tab implements UnsavedTabs.Item, deer.cl
                 new SeparatorMenuItem(),
                 item("editor.complete", "Ctrl+Space", completion::show),
                 item("editor.format", "Shortcut+Shift+F", this::formatSql),
+                quickFix,
+                rename,
                 item("editor.toggleComment", "Shortcut+Slash", this::toggleComment),
                 item("sqleditor.toggleBlockComment", "Shortcut+Alt+Slash", this::toggleBlockComment),
                 item("editor.upper", upperCaseKeys(app.platform().os()), () -> changeCase(true)),
@@ -1361,6 +1371,12 @@ public final class SqlEditorTab extends Tab implements UnsavedTabs.Item, deer.cl
                 tip.setWrapText(true);
                 tip.setMaxWidth(600);
                 mark.setTooltip(tip);
+            }
+            if (mark.getText().isEmpty() && quickFixes != null && line == quickFixes.hintLine()) {
+                mark.setText("*");
+                mark.setTooltip(new Tooltip(I18n.t("quickfix.hint")));
+                mark.setAccessibleText(I18n.t("quickfix.hint"));
+                mark.setOnMouseClicked(e -> quickFixes.show());
             }
             HBox box = new HBox(number, mark);
             box.setAlignment(Pos.CENTER_LEFT);

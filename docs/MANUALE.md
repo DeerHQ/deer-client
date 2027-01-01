@@ -935,6 +935,17 @@ togli la spunta a «Apri il completamento mentre scrivi» in
 
 Il mouse su una tabella ne mostra le colonne. Cmd+clic (Ctrl+clic) la apre.
 
+### Correzioni rapide e rinomina
+
+Alt+Invio (o il segno `*` a margine) mostra le correzioni disponibili nel punto del cursore. Cambiano solo il testo, si annullano con un solo Annulla e non eseguono nulla sul database.
+
+- Espandi `*`, qualifica le colonne (servono le colonne del catalogo già caricate), aggiungi alias.
+- «= NULL» diventa «IS NULL»: può cambiare il risultato, e l'app lo dice.
+- Le tabelle separate da virgola diventano JOIN; il numero nell'ORDER BY diventa il nome della colonna.
+- F2 rinomina un alias, una CTE o un alias di colonna, solo negli usi veri.
+
+Con più di una modifica si vedono prima le differenze. Nei dialetti diversi da PostgreSQL, Oracle e SQLite restano solo aggiungi alias, «IS NULL» e il numero dell'ORDER BY.
+
 ### Formattare
 
 Premi «Formatta», o Cmd+Maiusc+F (Ctrl+Maiusc+F). Le scelte sono in

@@ -670,6 +670,18 @@ public final class UiSmoke extends Application {
             }
             snapshot(stage, base + "-completion.png");
             SqlEditorTab tab = editors(root).getLast();
+            // Correzioni rapide da tastiera: Alt+Invio apre il menu.
+            tab.code().replaceText("select 1 where 1 = null");
+            tab.code().moveTo(tab.code().getLength());
+            javafx.event.Event.fireEvent(tab.code(), new javafx.scene.input.KeyEvent(
+                    javafx.scene.input.KeyEvent.KEY_PRESSED, "", "", javafx.scene.input.KeyCode.ENTER,
+                    false, false, true, false));
+            var menus = javafx.stage.Window.getWindows().stream()
+                    .filter(w -> w instanceof javafx.scene.control.ContextMenu).toList();
+            if (menus.isEmpty()) {
+                failures.add("Alt+Invio non apre le correzioni rapide");
+            }
+            menus.forEach(javafx.stage.Window::hide);
             tab.code().replaceText("select c.nome, count(*) totale from clienti c join ordini o on o.cliente_id = "
                     + "c.id where o.importo > 10 and c.citta = 'Londra' group by c.nome order by 2 desc");
             tab.formatSql();

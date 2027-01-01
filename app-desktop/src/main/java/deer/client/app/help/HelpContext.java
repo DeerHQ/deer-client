@@ -38,6 +38,8 @@ public final class HelpContext {
      */
     static final Map<String, HelpTopic> TITLES = Map.ofEntries(
             entry("palette.title", HelpTopic.WINDOW),
+            entry("quickfix.preview.title", HelpTopic.EDITOR),
+            entry("quickfix.rename.title", HelpTopic.EDITOR),
             entry("simulation.settings.title", HelpTopic.SIMULATION),
             entry("menu.simulation", HelpTopic.SIMULATION),
             entry("simulation.reset", HelpTopic.SIMULATION),
