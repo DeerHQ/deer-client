@@ -42,6 +42,14 @@ class SqlServerManutenzioneTest {
     }
 
     @Test
+    void iMessaggiDiRitoNonSonoCorruzione() {
+        assertFalse(SqlServerUpkeep.corruption(2528));
+        assertFalse(SqlServerUpkeep.corruption(2536));
+        assertTrue(SqlServerUpkeep.corruption(2533));
+        assertTrue(SqlServerUpkeep.corruption(8928));
+    }
+
+    @Test
     void leOpzioniSeguonoEdizioneEVersioneEIlContatoreNonSiRimette() {
         assertFalse(SqlServerUpkeep.features(2, 15).online());
         assertTrue(SqlServerUpkeep.features(3, 14).resumable());

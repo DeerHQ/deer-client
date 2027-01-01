@@ -310,7 +310,11 @@ final class SqlServerUpkeep implements Upkeep {
     }
 
     /** Vero per i numeri dei messaggi di corruzione; gli altri errori dicono che il controllo non è partito. */
-    private static boolean corruption(int code) {
+    static boolean corruption(int code) {
+        // Nello stesso intervallo stanno anche avvisi di rito, come la fine di ogni DBCC (2528).
+        if (code == 2528 || code == 2536 || code == 2593) {
+            return false;
+        }
         return code >= 8900 && code <= 8999 || code >= 2500 && code <= 2599 && code != 2501
                 || code >= 3850 && code <= 3859;
     }
