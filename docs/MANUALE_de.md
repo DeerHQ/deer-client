@@ -2072,6 +2072,20 @@ diesen Vorgang kein natives Werkzeug gibt.
 Einschränkung: Nicht alle Datenbanken bieten Sitzungen, Sperren oder
 Statistiken. In diesem Fall weist der Client darauf hin.
 
+<a id="eventi-del-server"></a>
+
+### Serverereignisse
+
+**Extras → Überwachung → Serverereignisse** (T-SQL-Systeme) zeichnet auf dem Server auf, was von allen Anwendungen eintrifft. Der **Schnellstart** beantwortet eine Frage: Abfragen über eine Sekunde, Fehler, Blockierungen, Anweisungen einer Sitzung. **Neu** und **Bearbeiten** wählen Ereignisse, Felder, Filter, Ziel und Grenzen.
+
+- Jeder Befehl wird zuerst angezeigt und bestätigt; bei Nur-Lesen läuft er nicht. Systemsitzungen lassen sich weder ändern noch löschen.
+- Eine Aufzeichnung endet an der Zeit- oder Ereignisgrenze oder beim Schließen des Fensters; bricht die Verbindung ab, warnt die nächste mit dem Befehl zum Anhalten.
+- Die Daten werden alle 2 Sekunden neu gelesen; sie lassen sich filtern, gruppieren und als CSV exportieren. Hat der Server Ereignisse verworfen, gelten die Summen als unvollständig.
+- In Anweisungen geschriebene Werte bleiben verborgen, bis **Werte anzeigen** gewählt wird; im Speicher und in den Dateien des Servers stehen sie trotzdem.
+- **Datei auf dem Server öffnen** liest eine Ereignisdatei über den Server.
+
+Die Berechtigungen VIEW SERVER STATE und ALTER ANY EVENT SESSION sind nötig. Azure SQL Database wird nicht unterstützt.
+
 <a id="controlli-di-qualità-dei-dati"></a>
 
 ### Prüfungen der Datenqualität

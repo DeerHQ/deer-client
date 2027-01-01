@@ -150,6 +150,7 @@ final class MainWindow implements NavigatorPane.Actions {
     // alla chiusura (forget): altrimenti una finestra chiusa resta in memoria.
     private final java.util.function.Consumer<deer.client.app.features.QueryLogEntry> queryLogListener = this::logQuery;
     private final java.util.function.Consumer<String> sessionsListener = id -> updateStatus();
+    private final java.util.function.Consumer<String> eventsWatcher;
     private final java.util.function.BiConsumer<DatabaseSession, DatabaseSession.TransactionChange>
             transactionListener = (session, change) -> updateStatus();
     private final javafx.beans.value.ChangeListener<Boolean> presentationListener = (o, a,
@@ -377,6 +378,8 @@ final class MainWindow implements NavigatorPane.Actions {
         setStatusBarVisible(layout.showStatusBar(), false);
         stage.fullScreenProperty().addListener((o, a, b) -> fullScreenItem.setSelected(b));
         app.sessions().addListener(sessionsListener);
+        eventsWatcher = deer.client.app.events.EventRecordings.watcher(app);
+        app.sessions().addListener(eventsWatcher);
         app.sessions().addTransactionListener(transactionListener);
         applyKeymap();
         deer.client.app.shell.Keymap.addListener(keymapListener);
@@ -1833,6 +1836,8 @@ final class MainWindow implements NavigatorPane.Actions {
                 submenu("menu.monitoring", () -> List.of(
                         action("menu.sessions", (String) null, () -> targetProfile().ifPresentOrElse(this::openSessions,
                                 this::chooseConnectionFirst)),
+                        action("menu.events", (String) null, () -> withProfile(null,
+                                p -> deer.client.app.events.EventSessionsWindow.show(app, p))),
                         action("menu.locks", (String) null, () -> withProfile(null,
                                 p -> deer.client.app.tools.LockMonitorDialog.show(app, p))),
                         action("menu.dashboard", (String) null, () -> withProfile(null,
@@ -3193,6 +3198,7 @@ final class MainWindow implements NavigatorPane.Actions {
         // resta in un elenco, la finestra chiusa non si libera.
         app.removeQueryListener(queryLogListener);
         app.sessions().removeListener(sessionsListener);
+        app.sessions().removeListener(eventsWatcher);
         app.sessions().removeTransactionListener(transactionListener);
         deer.client.app.privacy.Presentation.property().removeListener(presentationListener);
         deer.client.app.readonly.ReadOnlySwitch.property().removeListener(readOnlyListener);

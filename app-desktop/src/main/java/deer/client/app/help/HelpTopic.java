@@ -69,6 +69,7 @@ public enum HelpTopic {
     QUERY_BUILDER("costruttore", "Costruttore di query"),
     DATA_COMPARE("confronto-dati", "Confrontare i dati di due tabelle"),
     MULTI_RUN("piu-connessioni", "Eseguire una query su più connessioni"),
+    SERVER_EVENTS("eventi-del-server", "Eventi del server"),
     DASHBOARDS("dashboard", "Dashboard personali"),
     ANALYSIS("analisi", "Mappa, percorsi, impatto e crescita"),
     AI("ai", "8. Assistente AI"),

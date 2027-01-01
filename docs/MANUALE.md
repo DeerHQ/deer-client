@@ -1759,6 +1759,18 @@ nativo per questa operazione.
 Limite: non tutti i database offrono sessioni, lock o statistiche. In quel
 caso il client lo dice.
 
+### Eventi del server
+
+**Strumenti → Monitoraggio → Eventi del server** (motori con T-SQL) registra sul server ciò che arriva da tutte le applicazioni. **Avvio rapido** risponde a una domanda: query oltre un secondo, errori, blocchi, istruzioni di una sola sessione. **Nuova** e **Modifica** scelgono eventi, campi, filtri, destinazione e limiti.
+
+- Ogni comando si vede prima e si conferma; in sola lettura non parte. Le sessioni di sistema non si modificano né si eliminano.
+- Una registrazione si ferma al limite di durata o di eventi, o chiudendo la finestra; se la connessione cade, alla successiva compare l'avviso con il comando per spegnerla.
+- I dati si rileggono ogni 2 secondi; si filtrano, si raggruppano e si esportano in CSV. Se il server ha scartato eventi, i totali sono segnati come incompleti.
+- I valori scritti nelle istruzioni restano nascosti finché non si sceglie **Mostra i valori**; restano però nella memoria e nei file del server.
+- **Apri un file del server** legge un file di eventi attraverso il server.
+
+Servono i permessi VIEW SERVER STATE e ALTER ANY EVENT SESSION. Azure SQL Database non è gestito.
+
 ### Controlli di qualità dei dati
 
 Le regole dicono che cosa deve essere vero nei dati; il client le controlla

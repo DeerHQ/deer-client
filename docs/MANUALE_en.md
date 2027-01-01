@@ -1884,6 +1884,20 @@ this operation.
 Limit: not every database offers sessions, locks or statistics. In that case
 the client says so.
 
+<a id="eventi-del-server"></a>
+
+### Server events
+
+**Tools → Monitoring → Server events** (T-SQL engines) records on the server what arrives from every application. **Quick start** answers a question: queries over one second, errors, blocking, statements of one session. **New** and **Edit** choose events, fields, filters, target and limits.
+
+- Every command is shown first and confirmed; on read-only it does not run. System sessions cannot be edited or deleted.
+- A recording stops at the time or event limit, or when you close the window; if the connection drops, the next one shows a warning with the command to stop it.
+- Data is read again every 2 seconds; you can filter, group and export it to CSV. If the server discarded events, totals are marked as not complete.
+- Values written in statements stay hidden until you choose **Show values**; they still remain in the server memory and files.
+- **Open a server file** reads an event file through the server.
+
+The VIEW SERVER STATE and ALTER ANY EVENT SESSION permissions are required. Azure SQL Database is not handled.
+
 <a id="controlli-di-qualità-dei-dati"></a>
 
 ### Data quality checks

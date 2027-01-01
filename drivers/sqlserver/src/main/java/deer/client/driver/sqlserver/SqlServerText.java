@@ -20,7 +20,9 @@ enum SqlServerText implements Explanation.Code {
     SLOW_HOWTO("Le statistiche vengono dalla cache dei piani (sys.dm_exec_query_stats) e si perdono al "
             + "riavvio. Per una storia che resta, accendi il Query Store: ALTER DATABASE CURRENT SET "
             + "QUERY_STORE = ON."),
-    SLOW_PERMISSION("Serve il permesso VIEW SERVER STATE.");
+    SLOW_PERMISSION("Serve il permesso VIEW SERVER STATE."),
+    EVENTS_PERMISSION("Servono i permessi VIEW SERVER STATE e ALTER ANY EVENT SESSION."),
+    EVENTS_AZURE("Azure SQL Database usa sessioni di eventi per singolo database, che qui non sono gestite.");
 
     private final String italian;
 

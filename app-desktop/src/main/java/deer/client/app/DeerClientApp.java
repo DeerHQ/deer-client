@@ -83,7 +83,11 @@ public final class DeerClientApp extends Application {
         deer.client.app.shell.WindowFit.toScreen(stage);
         stage.setMaximized(app.settings().maximized());
         stage.setOnCloseRequest(e -> {
-            if (!window.close()) {
+            // Una registrazione accesa sul server si spegne prima di chiudere le connessioni.
+            if (deer.client.app.events.EventRecordings.stopBeforeClosing(() -> stage.fireEvent(
+                    new javafx.stage.WindowEvent(stage, javafx.stage.WindowEvent.WINDOW_CLOSE_REQUEST)))) {
+                e.consume();
+            } else if (!window.close()) {
                 e.consume();
             }
         });

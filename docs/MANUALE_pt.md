@@ -1923,6 +1923,20 @@ nativa para esta operação.
 Limite: nem todos os bancos de dados oferecem sessões, bloqueios ou
 estatísticas. Nesse caso o client avisa.
 
+<a id="eventi-del-server"></a>
+
+### Eventos do servidor
+
+**Ferramentas → Monitoramento → Eventos do servidor** (motores com T-SQL) grava no servidor o que chega de todos os aplicativos. O **Início rápido** responde a uma pergunta: consultas acima de um segundo, erros, bloqueios, instruções de uma sessão. **Nova** e **Editar** escolhem eventos, campos, filtros, destino e limites.
+
+- Cada comando é mostrado antes e confirmado; em somente leitura ele não roda. As sessões do sistema não podem ser editadas nem excluídas.
+- Uma gravação para no limite de duração ou de eventos, ou ao fechar a janela; se a conexão cair, a próxima mostra o aviso com o comando para pará-la.
+- Os dados são relidos a cada 2 segundos; podem ser filtrados, agrupados e exportados em CSV. Se o servidor descartou eventos, os totais são marcados como incompletos.
+- Os valores escritos nas instruções ficam ocultos até escolher **Mostrar os valores**; ainda assim ficam na memória e nos arquivos do servidor.
+- **Abrir um arquivo do servidor** lê um arquivo de eventos através do servidor.
+
+São necessárias as permissões VIEW SERVER STATE e ALTER ANY EVENT SESSION. O Azure SQL Database não é tratado.
+
 <a id="controlli-di-qualità-dei-dati"></a>
 
 ### Verificações de qualidade dos dados

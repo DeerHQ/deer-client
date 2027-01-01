@@ -164,6 +164,11 @@ public interface DatabasePlugin extends ConnectionTraits {
         return List.of();
     }
 
+    /** Le sessioni di eventi del server, per i motori che le offrono. */
+    default Optional<deer.client.db.events.EventSessions> eventSessions() {
+        return Optional.empty();
+    }
+
     /**
      * L'amministrazione del motore: utenti e ruoli, privilegi, manutenzione,
      * partizioni, oggetti del server, indici e query lente. Il predefinito
