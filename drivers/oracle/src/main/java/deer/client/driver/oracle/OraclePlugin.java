@@ -1193,4 +1193,17 @@ public final class OraclePlugin implements DatabasePlugin {
     public String lockedQuery(String select) {
         return select + "\nFOR UPDATE";
     }
+
+    @Override
+    public String catalogStamp(java.sql.Connection connection, String catalog, String schema)
+            throws java.sql.SQLException {
+        try (var statement = connection.prepareStatement("""
+                select count(*) || ':' || to_char(max(last_ddl_time), 'YYYYMMDDHH24MISS')
+                from all_objects where owner = ?""")) {
+            statement.setString(1, schema);
+            try (var rows = statement.executeQuery()) {
+                return rows.next() ? String.valueOf(rows.getString(1)) : "";
+            }
+        }
+    }
 }

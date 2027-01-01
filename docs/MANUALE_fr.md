@@ -947,6 +947,14 @@ et affiche l’erreur sur la ligne correspondante. Les résultats sont partiels.
 Relancez la recherche une fois la transaction bloquante
 terminée.
 
+<a id="la-copia-locale-del-catalogo"></a>
+
+### La copie locale du catalogue
+
+Deer Client garde pour chaque connexion une copie locale des noms de schémas, tables, colonnes, clés et routines. La complétion et la recherche globale s'en servent dès le démarrage, même connexion fermée et sans mot de passe, par exemple pour savoir où existe la colonne `codice_cliente`. Ce qui n'a pas encore été relu est marqué « non vérifié » avec son âge ; l'analyse des requêtes ne s'y fie pas.
+
+L'espace par connexion se règle dans Préférences › Avancé ; s'il manque quelque chose, la recherche le dit. Le menu de la connexion permet de désactiver ou de supprimer la copie. Elle ne contient ni données des tables ni mots de passe.
+
 <a id="note-sugli-oggetti"></a>
 
 ### Notes sur les objets

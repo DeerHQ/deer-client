@@ -2483,6 +2483,7 @@ final class MainWindow implements NavigatorPane.Actions {
         }
         noSqlWorkbench().close(profile.id());
         app.connections().drop(profile.id());
+        deer.client.app.shell.LocalCatalog.of(app).delete(profile.id());
         app.saveConnections();
         app.saveCredentials(app.credentials().forgetting(profile), "conn.saveFailed");
         connectionsChanged();

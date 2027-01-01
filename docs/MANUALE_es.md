@@ -912,6 +912,14 @@ En SQL Server, si un bloqueo impide la lectura, la búsqueda omite la tabla y
 muestra el error en su fila. Los resultados son parciales. Repite la búsqueda
 cuando termine la transacción que bloquea la lectura.
 
+<a id="la-copia-locale-del-catalogo"></a>
+
+### La copia local del catálogo
+
+Deer Client guarda para cada conexión una copia local de los nombres de esquemas, tablas, columnas, claves y rutinas. El autocompletado y la búsqueda global la usan nada más arrancar, incluso con la conexión cerrada y sin contraseña, por ejemplo para saber dónde existe la columna `codice_cliente`. Lo que aún no se ha vuelto a leer aparece como «sin verificar» con su antigüedad; el análisis de consultas no se fía de ello.
+
+El espacio por conexión se ajusta en Preferencias › Avanzado; si algo queda fuera, la búsqueda lo dice. Desde el menú de la conexión la copia se desactiva o se borra. No contiene datos de las tablas ni contraseñas.
+
 <a id="note-sugli-oggetti"></a>
 
 ### Notas sobre los objetos

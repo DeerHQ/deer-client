@@ -1457,6 +1457,13 @@ public final class NavigatorPane extends BorderPane {
                 item(I18n.t("nav.duplicate"), () -> actions.editConnection(p.withId(java.util.UUID.randomUUID().toString())
                         .withName(p.name() + " (copia)"))),
                 item(I18n.t("nav.delete"), () -> actions.deleteConnection(p)));
+        deer.client.app.shell.LocalCatalog local = deer.client.app.shell.LocalCatalog.of(app);
+        javafx.scene.control.CheckMenuItem keep = new javafx.scene.control.CheckMenuItem(
+                I18n.t("nav.catalogIndex"));
+        keep.setSelected(local.enabled(p.id()));
+        keep.setDisable(!local.allowed());
+        keep.setOnAction(e -> local.setEnabled(p, keep.isSelected()));
+        menu.getItems().addAll(keep, item(I18n.t("nav.catalogIndexDelete"), () -> local.delete(p.id())));
         java.util.List<MenuItem> tools = new java.util.ArrayList<>();
         DatabasePlugin plugin = plugin(p);
         if (!usesSchemas(p)) {

@@ -15,6 +15,8 @@ import deer.client.db.MetaNode;
 import deer.client.db.TableInfo;
 import deer.client.db.TableOrigin;
 import deer.client.engine.DatabaseSession;
+import deer.client.app.shell.LocalCatalog;
+import deer.client.engine.CatalogIndex;
 import deer.client.engine.MetadataCache;
 import deer.client.engine.MetadataService;
 import deer.client.sql.IdentifierCase;
@@ -84,6 +86,16 @@ final class CatalogCache implements CatalogView {
         Optional<Reader> reader();
 
         List<VirtualKey> virtualKeys();
+
+        /** La copia locale del catalogo, letta fuori dal thread dell'interfaccia. */
+        default CompletableFuture<Optional<CatalogIndex.Snapshot>> stored() {
+            return CompletableFuture.completedFuture(Optional.empty());
+        }
+
+        /** «Non verificato…» per ciò che viene dalla copia; vuoto se è già stata riletta. */
+        default String staleNote(long savedAt) {
+            return "";
+        }
 
         /** Esegue sul thread dell'interfaccia, subito se ci è già. */
         void ui(Runnable r);
@@ -174,6 +186,16 @@ final class CatalogCache implements CatalogView {
             }
 
             @Override
+            public CompletableFuture<Optional<CatalogIndex.Snapshot>> stored() {
+                return LocalCatalog.of(app).snapshotLater(profile);
+            }
+
+            @Override
+            public String staleNote(long savedAt) {
+                return LocalCatalog.of(app).staleNote(profile.id(), savedAt);
+            }
+
+            @Override
             public List<VirtualKey> virtualKeys() {
                 return VirtualKeyStore.open(app.platform().directories().data()).keys(profile.id());
             }
@@ -189,11 +211,57 @@ final class CatalogCache implements CatalogView {
         return profile;
     }
 
+    private boolean storedAsked;
+    /** Schemi letti dal database: la copia locale non li tocca più. */
+    private final Set<String> live = ConcurrentHashMap.newKeySet();
+    /** Schemi che vengono solo dalla copia: l'analisi non se ne fida. */
+    private final Set<String> unverified = ConcurrentHashMap.newKeySet();
+    private volatile long storedAt;
+
+    /** Mette subito a disposizione del completamento ciò che c'era, anche a connessione chiusa. */
+    private void showStored() {
+        if (storedAsked || plugin == null) {
+            return;
+        }
+        storedAsked = true;
+        host.stored().thenAccept(found -> found.ifPresent(snapshot -> {
+            storedAt = snapshot.savedAt();
+            List<String> names = new ArrayList<>();
+            Map<String, List<TableRef>> ready = new java.util.LinkedHashMap<>();
+            for (CatalogIndex.Schema s : snapshot.schemas()) {
+                if (s.schema() != null) {
+                    names.add(s.schema());
+                }
+                boolean byCatalog = plugin.usesCatalogs() && s.schema() == null && s.catalog() != null;
+                String key = byCatalog ? s.catalog() : s.schema() == null ? NO_SCHEMA : s.schema();
+                synchronized (live) {
+                    if (!live.contains(key)) {
+                        unverified.add(key);
+                        ready.put(key, index(key, byCatalog, s.tables()));
+                    }
+                }
+            }
+            host.ui(() -> {
+                if (schemas.isEmpty()) {
+                    schemas = List.copyOf(names);
+                }
+                ready.forEach((key, refs) -> {
+                    if (!live.contains(key)) {
+                        tables.publish(key, refs);
+                    }
+                });
+                revision.incrementAndGet();
+                onLoaded.run();
+            });
+        }));
+    }
+
     /** Comincia a caricare gli schemi e le tabelle dello schema predefinito, se la connessione è aperta. */
     void prime() {
         if (failing) {
             return;
         }
+        showStored();
         checkFresh();
         if (schemasRequested && !expired(ROOTS) || plugin == null) {
             return;
@@ -238,6 +306,12 @@ final class CatalogCache implements CatalogView {
                     }
                 }
                 schemas = List.copyOf(names);
+                // Uno schema che non c'è più sparisce con i suoi oggetti.
+                for (String gone : unverified) {
+                    if (!names.contains(gone) && !catalogMode()) {
+                        tables.publish(gone, List.of());
+                    }
+                }
                 String preferred = defaultSchema();
                 if (preferred != null) {
                     load(md, preferred);
@@ -284,9 +358,19 @@ final class CatalogCache implements CatalogView {
     /** La nota scritta nel progetto sulla tabella o sulla colonna, se è già in memoria. */
     @Override
     public String note(TableRef table, String columnOrNull) {
-        return deer.client.app.notes.ObjectNotes.peek(profile.id(), columnOrNull == null
+        String stale = unverified(table.schema()) ? host.staleNote(storedAt) : "";
+        String note = deer.client.app.notes.ObjectNotes.peek(profile.id(), columnOrNull == null
                 ? deer.client.app.notes.NoteKey.table(table.schema(), table.name())
                 : deer.client.app.notes.NoteKey.column(table.schema(), table.name(), columnOrNull)).orElse("");
+        return stale.isEmpty() ? note : note.isEmpty() ? stale : stale + "\n\n" + note;
+    }
+
+    private boolean unverified(String schemaOrNull) {
+        if (unverified.isEmpty()) {
+            return false;
+        }
+        String key = schemaOrNull == null ? defaultKey() : resolveSchema(schemaOrNull);
+        return key != null && unverified.contains(key);
     }
 
     @Override
@@ -302,7 +386,8 @@ final class CatalogCache implements CatalogView {
     @Override
     public Optional<List<TableRef>> loadedTables(String schemaOrNull) {
         String key = schemaOrNull == null ? defaultKey() : resolveSchema(schemaOrNull);
-        return key == null ? Optional.empty() : Optional.ofNullable(tables.get(key));
+        // I controlli prima dell'esecuzione non si basano sulla copia.
+        return key == null || unverified.contains(key) ? Optional.empty() : Optional.ofNullable(tables.get(key));
     }
 
     /** Vero se si sta ancora leggendo: ciò che il catalogo risponde adesso può crescere da sé. */
@@ -330,21 +415,27 @@ final class CatalogCache implements CatalogView {
 
     @Override
     public List<String> loadedSchemas() {
-        return tables.schemas();
+        return tables.schemas().stream().filter(s -> !unverified.contains(s)).toList();
     }
 
     @Override
     public Optional<List<ColumnRef>> loadedColumns(TableRef table) {
-        return lookup(columns, table);
+        return unverified(table.schema()) ? Optional.empty() : lookup(columns, table);
     }
 
     @Override
     public Optional<Boolean> nullable(TableRef table, String column) {
+        if (unverified(table.schema())) {
+            return Optional.empty();
+        }
         return lookup(nullableColumns, table).map(set -> set.contains(column));
     }
 
     @Override
     public Optional<Boolean> indexed(TableRef table, String column) {
+        if (unverified(table.schema())) {
+            return Optional.empty();
+        }
         if (lookup(indexedColumns, table).filter(set -> set.contains(column)).isPresent()) {
             return Optional.of(true);
         }
@@ -719,7 +810,15 @@ final class CatalogCache implements CatalogView {
                 byCatalog || schema.isEmpty() ? null : schema,
                 names -> publishNames(cache, generation, schema, byCatalog, names, read));
         // Una lettura superata non tocca le mappe di colonne e chiavi.
-        model.thenApplyAsync(infos -> stale(cache, generation) ? null : index(schema, byCatalog, infos))
+        model.thenApplyAsync(infos -> {
+            if (stale(cache, generation)) {
+                return null;
+            }
+            synchronized (live) {
+                live.add(schema);
+                return index(schema, byCatalog, infos);
+            }
+        })
                 .whenComplete((refs, e) -> host.ui(() -> {
                     reading.decrementAndGet();
                     if (stale(cache, generation)) {
@@ -737,6 +836,7 @@ final class CatalogCache implements CatalogView {
                         failed.remove(schema);
                         readAt.put(schema, cache.readAt(model));
                         tables.publish(schema, refs);
+                        unverified.remove(schema);
                         // La revisione cambia dopo le mappe e dopo il conto delle letture.
                         revision.incrementAndGet();
                         read.complete(true);

@@ -564,4 +564,9 @@ public final class CockroachPlugin extends PostgresPlugin {
     public deer.client.db.lock.TableState tableState(java.sql.Connection connection, String object, boolean index) {
         return deer.client.db.lock.TableState.UNKNOWN;
     }
+
+    @Override
+    public String catalogStamp(java.sql.Connection connection, String catalog, String schema) {
+        return "";
+    }
 }

@@ -867,6 +867,14 @@ On SQL Server, if a lock prevents a read, the search skips the table and
 shows the error in its row. The results are incomplete. Try again once the
 blocking transaction ends.
 
+<a id="la-copia-locale-del-catalogo"></a>
+
+### The local copy of the catalogue
+
+Deer Client keeps a local copy of the names of schemas, tables, columns, keys and routines for each connection. Completion and Search everywhere use it right after startup, even with the connection closed and without a password, for example to find where the column `codice_cliente` exists. What has not been read again yet is marked “not verified” with its age; query analysis does not rely on it.
+
+The space per connection is set in Preferences › Advanced; if something is left out, the search says so. From the connection menu you can turn the copy off or delete it. It holds no table data and no passwords.
+
 <a id="note-sugli-oggetti"></a>
 
 ### Notes on objects

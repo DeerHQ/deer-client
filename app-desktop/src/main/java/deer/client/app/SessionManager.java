@@ -2,6 +2,7 @@ package deer.client.app;
 
 import deer.client.app.network.CommandConfirm;
 import deer.client.app.network.RouteSecretsPrompt;
+import deer.client.app.shell.LocalCatalog;
 import deer.client.app.shell.MetadataIndex;
 import deer.client.connections.NetworkProfileStore;
 import deer.client.core.ConnectionOptions;
@@ -788,6 +789,8 @@ public final class SessionManager {
                     cache.invalidate();
                 }
                 MetadataIndex.invalidate(app, cacheId);
+                LocalCatalog.of(app).unverify(cacheId);
+                LocalCatalog.of(app).refresh(session);
             });
             session.onTransactionChange(change -> Fx.later(() -> transactionListeners
                     .forEach(l -> l.accept(session, change))));
@@ -800,6 +803,8 @@ public final class SessionManager {
                 session.close();
                 o.attempt.startupWarning().ifPresent(warning -> tellStartup(profile, warning));
                 o.finishCancelled();
+            } else {
+                LocalCatalog.of(app).refresh(session);
             }
         } catch (deer.client.engine.PasswordExpiredException e) {
             if (e.changeable() && !profile.options().hooks().credentialCommand().present()) {

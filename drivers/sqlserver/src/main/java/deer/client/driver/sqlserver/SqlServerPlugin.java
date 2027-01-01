@@ -1084,4 +1084,17 @@ public final class SqlServerPlugin implements DatabasePlugin {
         }
         return new deer.client.db.AssignedColumns(versions, identity, deer.client.db.IdentityInsert.SWITCHED);
     }
+
+    @Override
+    public String catalogStamp(java.sql.Connection connection, String catalog, String schema)
+            throws java.sql.SQLException {
+        try (var statement = connection.prepareStatement("""
+                select concat(count(*), ':', convert(varchar(30), max(o.modify_date), 126))
+                from sys.objects o where o.schema_id = schema_id(?)""")) {
+            statement.setString(1, schema);
+            try (var rows = statement.executeQuery()) {
+                return rows.next() ? String.valueOf(rows.getString(1)) : "";
+            }
+        }
+    }
 }

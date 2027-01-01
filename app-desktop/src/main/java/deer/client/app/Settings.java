@@ -219,7 +219,8 @@ public record Settings(String theme, String language, int fetchSize, int pageSiz
      *     assente o a zero non ha limite
      */
     public record Connections(int connectTimeoutSeconds, boolean editorConnection, Integer historyRetentionDays,
-            Integer metadataCacheMinutes, java.util.Map<deer.client.core.Environment, Integer> statementTimeouts) {
+            Integer metadataCacheMinutes, java.util.Map<deer.client.core.Environment, Integer> statementTimeouts,
+            Integer catalogIndexMegabytes) {
 
         public Connections {
             java.util.Map<deer.client.core.Environment, Integer> limits =
@@ -245,7 +246,17 @@ public record Settings(String theme, String language, int fetchSize, int pageSiz
         /** Le scelte senza durata massima delle istruzioni. */
         public Connections(int connectTimeoutSeconds, boolean editorConnection, Integer historyRetentionDays,
                 Integer metadataCacheMinutes) {
-            this(connectTimeoutSeconds, editorConnection, historyRetentionDays, metadataCacheMinutes, null);
+            this(connectTimeoutSeconds, editorConnection, historyRetentionDays, metadataCacheMinutes, null, null);
+        }
+
+        /** Lo spazio della copia locale del catalogo di una connessione, prima di comprimere. */
+        public static final int DEFAULT_CATALOG_INDEX_MEGABYTES = 64;
+        public static final int MAX_CATALOG_INDEX_MEGABYTES = 1024;
+
+        /** Mai {@code null}; 0 spegne la copia locale. */
+        public int catalogMegabytes() {
+            return catalogIndexMegabytes == null ? DEFAULT_CATALOG_INDEX_MEGABYTES
+                    : Math.max(0, Math.min(MAX_CATALOG_INDEX_MEGABYTES, catalogIndexMegabytes));
         }
 
         /** Dopo quanti minuti si rileggono i metadati, se l'utente non sceglie: quelli di {@code MetadataCache}. */
@@ -302,7 +313,8 @@ public record Settings(String theme, String language, int fetchSize, int pageSiz
 
         Connections normalized() {
             return new Connections(connectTimeoutSeconds < 1 ? 20 : Math.min(connectTimeoutSeconds,
-                    MAX_CONNECT_TIMEOUT_SECONDS), editorConnection, historyDays(), metadataMinutes(), statementTimeouts);
+                    MAX_CONNECT_TIMEOUT_SECONDS), editorConnection, historyDays(), metadataMinutes(), statementTimeouts,
+                    catalogMegabytes());
         }
     }
 

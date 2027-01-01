@@ -1002,4 +1002,17 @@ public final class SqlitePlugin implements DatabasePlugin {
     public java.util.Optional<String> lockTimeoutStatement(int seconds) {
         return java.util.Optional.of("PRAGMA busy_timeout = " + seconds * 1000);
     }
+
+    @Override
+    public String catalogStamp(java.sql.Connection connection, String catalog, String schema)
+            throws java.sql.SQLException {
+        // Conta solo il database principale: gli altri collegati si rileggono sempre.
+        if (schema != null || catalog != null && !"main".equalsIgnoreCase(catalog)) {
+            return "";
+        }
+        try (var statement = connection.createStatement();
+                var rows = statement.executeQuery("pragma schema_version")) {
+            return rows.next() ? rows.getString(1) : "";
+        }
+    }
 }

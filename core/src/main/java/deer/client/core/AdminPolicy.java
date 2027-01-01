@@ -31,6 +31,7 @@ import java.util.Set;
  *   "forbidExport": true,
  *   "forbidAiAssistant": true,
  *   "forbidPlugins": true,
+ *   "forbidCatalogIndex": true,
  *   "forceConfirmations": true,
  *   "maxStatementSeconds": 300          // durata massima di un'istruzione
  * }
@@ -45,6 +46,7 @@ import java.util.Set;
  * @param forbidExport niente export dei dati su file né backup
  * @param forbidAiAssistant niente assistente AI
  * @param forbidPlugins niente plugin esterni: non si caricano e non si installano
+ * @param forbidCatalogIndex niente copia locale del catalogo
  * @param forceConfirmations le conferme UAT/PROD non si possono spegnere
  * @param maxStatementSeconds la durata massima di un'istruzione, in secondi; 0 se la policy non la impone
  * @param sources i file da cui viene la policy
@@ -61,7 +63,8 @@ public record AdminPolicy(
         int maxStatementSeconds,
         boolean forbidRestoreCopies,
         List<String> sources,
-        List<Explanation> errors) {
+        List<Explanation> errors,
+        boolean forbidCatalogIndex) {
 
     /** Il nome del file della policy. */
     public static final String FILE = "policy.json";
@@ -71,14 +74,14 @@ public record AdminPolicy(
 
     /** Nessuna restrizione: nessun file trovato. */
     public static final AdminPolicy NONE = new AdminPolicy(false, Set.of(), false, false, false, false, 0, false, List.of(),
-            List.of());
+            List.of(), false);
 
     /** La durata massima imposta quando il file della policy non si legge, in secondi. */
     public static final int LOCKED_STATEMENT_SECONDS = 300;
 
     private static final ObjectMapper MAPPER = new ObjectMapper();
     private static final Set<String> FIELDS = Set.of("format", "readOnly", "forbidExport", "forbidAiAssistant",
-            "forbidPlugins", "forceConfirmations", "maxStatementSeconds", "forbidRestoreCopies");
+            "forbidPlugins", "forceConfirmations", "maxStatementSeconds", "forbidRestoreCopies", "forbidCatalogIndex");
 
     public AdminPolicy {
         readOnlyEnvironments = readOnlyEnvironments == null || readOnlyEnvironments.isEmpty() ? Set.of()
@@ -95,16 +98,24 @@ public record AdminPolicy(
                 0, sources, errors);
     }
 
+    /** Una policy che non parla della copia locale del catalogo. */
+    public AdminPolicy(boolean readOnlyAll, Set<Environment> readOnlyEnvironments, boolean forbidExport,
+            boolean forbidAiAssistant, boolean forbidPlugins, boolean forceConfirmations, List<String> sources,
+            List<Explanation> errors) {
+        this(readOnlyAll, readOnlyEnvironments, forbidExport, forbidAiAssistant, forbidPlugins, forceConfirmations,
+                sources, errors, false);
+    }
+
     /** Tutte le restrizioni accese, per un file che non si è potuto leggere. */
     public static AdminPolicy lockedDown(String source, Object error) {
         return new AdminPolicy(true, EnumSet.allOf(Environment.class), true, true, true, true, LOCKED_STATEMENT_SECONDS, true, List.of(source),
-                List.of(Explanation.of(FileProblem.IN_FILE, source, error)));
+                List.of(Explanation.of(FileProblem.IN_FILE, source, error)), true);
     }
 
     /** Vero se almeno una restrizione è accesa. */
     public boolean restricts() {
         return readOnlyAll || !readOnlyEnvironments.isEmpty() || forbidExport || forbidAiAssistant || forbidPlugins
-                || forceConfirmations || maxStatementSeconds > 0 || forbidRestoreCopies;
+                || forceConfirmations || maxStatementSeconds > 0 || forbidRestoreCopies || forbidCatalogIndex;
     }
 
     /** Vero se le connessioni di questo ambiente si aprono in sola lettura. */
@@ -147,7 +158,8 @@ public record AdminPolicy(
         err.addAll(other.errors);
         return new AdminPolicy(readOnlyAll || other.readOnlyAll, envs, forbidExport || other.forbidExport,
                 forbidAiAssistant || other.forbidAiAssistant, forbidPlugins || other.forbidPlugins,
-                forceConfirmations || other.forceConfirmations, shorter(maxStatementSeconds, other.maxStatementSeconds), forbidRestoreCopies || other.forbidRestoreCopies, src, err);
+                forceConfirmations || other.forceConfirmations, shorter(maxStatementSeconds, other.maxStatementSeconds), forbidRestoreCopies || other.forbidRestoreCopies, src, err,
+                forbidCatalogIndex || other.forbidCatalogIndex);
     }
 
     /**
@@ -231,7 +243,8 @@ public record AdminPolicy(
         }
         return new AdminPolicy(all, envs, flag(root, "forbidExport"), flag(root, "forbidAiAssistant"),
                 flag(root, "forbidPlugins"), flag(root, "forceConfirmations"), seconds(root, "maxStatementSeconds"),
-                flag(root, "forbidRestoreCopies"), List.of(source), List.of());
+                flag(root, "forbidRestoreCopies"), List.of(source), List.of(),
+                flag(root, "forbidCatalogIndex"));
     }
 
     private static ExplainedArgumentException rejected(PolicyProblem problem, Object... args) {

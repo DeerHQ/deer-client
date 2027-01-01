@@ -42,7 +42,20 @@ public final class SearchEverywhere {
     /** La proprietà della finestra che tiene il ridisegno per le letture che arrivano dopo. */
     private static final String ARRIVED = "arrived";
 
+    private static final String WARNING = "warning";
+    /** Quante colonne col nome esatto si mostrano al massimo: «dove esiste la colonna…?». */
+    private static final int EXACT_COLUMNS = 200;
+
     private SearchEverywhere() {}
+
+    /** Avvisa, nella finestra aperta, che i risultati non sono tutti. */
+    public static void warn(Stage stage, String text) {
+        if (stage.getProperties().get(WARNING) instanceof Label label) {
+            label.setText(text);
+            label.setVisible(true);
+            label.setManaged(true);
+        }
+    }
 
     /** Che cosa è una cosa trovata: a parità di corrispondenza i comandi vengono per ultimi. */
     public enum Kind { OBJECT, COLUMN, COMMAND }
@@ -259,15 +272,26 @@ public final class SearchEverywhere {
             while (at > 0 && before(item, score, at - 1)) {
                 at--;
             }
-            if (at >= limit) {
+            // Le colonne col nome esatto stanno tutte, fino a un tetto: sono la risposta cercata.
+            int cap = item.kind() == Kind.COLUMN && score >= EXACT * STEP ? EXACT_COLUMNS
+                    : Math.max(limit, exact());
+            if (at >= cap) {
                 return;
             }
-            if (items.size() == limit) {
+            if (items.size() >= cap) {
                 items.removeLast();
                 scores.removeLast();
             }
             items.add(at, item);
             scores.add(at, score);
+        }
+
+        private int exact() {
+            int n = 0;
+            while (n < items.size() && items.get(n).kind() == Kind.COLUMN && scores.get(n) >= EXACT * STEP) {
+                n++;
+            }
+            return n;
         }
 
         private boolean before(Item item, int score, int other) {
@@ -435,7 +459,14 @@ public final class SearchEverywhere {
         historyPreview.setWrapText(true);
         historyPreview.setMinHeight(Region.USE_PREF_SIZE);
         query.setAccessibleHelp(historyPreview.getText());
-        VBox root = new VBox(8, query, list, historyPreview);
+        Label warning = new Label();
+        warning.getStyleClass().add("muted");
+        warning.setWrapText(true);
+        warning.setMinHeight(Region.USE_PREF_SIZE);
+        warning.setVisible(false);
+        warning.setManaged(false);
+        stage.getProperties().put(WARNING, warning);
+        VBox root = new VBox(8, query, list, warning, historyPreview);
         root.getStyleClass().add("search-everywhere");
         VBox.setVgrow(list, Priority.ALWAYS);
         Scene scene = new Scene(root, 640, 440);
