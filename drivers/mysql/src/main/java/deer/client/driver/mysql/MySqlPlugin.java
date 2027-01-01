@@ -197,4 +197,9 @@ public final class MySqlPlugin extends MySqlFamilyPlugin {
             throw e;
         }
     }
+
+    @Override
+    public java.util.Optional<String> lockTimeoutStatement(int seconds) {
+        return java.util.Optional.of("SET SESSION lock_wait_timeout = " + seconds);
+    }
 }

@@ -78,6 +78,7 @@ public final class SchemaCompareView extends BorderPane {
     private final Label sourceDdlTitle = new Label();
     private final Label targetDdlTitle = new Label();
     private final TextArea scriptArea = FeatureSupport.codeArea();
+    private final LockNoticePane lockNotice = new LockNoticePane();
 
     private final Label scriptTarget = new Label();
 
@@ -280,7 +281,7 @@ public final class SchemaCompareView extends BorderPane {
         scriptTarget.setWrapText(true);
         scriptTarget.setMinHeight(Region.USE_PREF_SIZE);
         scriptTarget.setPadding(new Insets(0, 6, 4, 6));
-        VBox scriptBox = new VBox(scriptBar, scriptTarget, scriptArea);
+        VBox scriptBox = new VBox(scriptBar, scriptTarget, scriptArea, lockNotice);
         showScriptTarget();
         VBox.setVgrow(scriptArea, Priority.ALWAYS);
         SplitPane right = new SplitPane(ddl, scriptBox);
@@ -450,6 +451,7 @@ public final class SchemaCompareView extends BorderPane {
         sourceDdl.clear();
         targetDdl.clear();
         scriptArea.clear();
+        lockNotice.show(null, List.of(), null);
         showScriptTarget();
     }
 
@@ -495,9 +497,13 @@ public final class SchemaCompareView extends BorderPane {
     private void refreshScript() {
         if (result == null || compared == null) {
             scriptArea.clear();
+            lockNotice.show(null, List.of(), null);
             return;
         }
         String text = DdlScript.join(migrationStatements());
+        ConnectionProfile target = compared.targetProfile();
+        lockNotice.show(() -> app.sessions().connect(target), migrationStatements(),
+                sql -> onOpenInEditor.accept(target, sql));
         // Senza istruzioni non vuol dire senza differenze: alcune lo script non le sa scrivere.
         scriptArea.setText(!text.isEmpty() ? text : "-- " + I18n.t(result.differences().isEmpty()
                 ? "features.compare.noDifferences" : "features.compare.noStatements") + "\n");

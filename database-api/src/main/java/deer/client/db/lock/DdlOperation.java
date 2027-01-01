@@ -1,0 +1,27 @@
+package deer.client.db.lock;
+
+/** Le operazioni DDL riconosciute; ciò che non lo è resta {@link #OTHER}. */
+public enum DdlOperation {
+    ADD_COLUMN,
+    ADD_COLUMN_CONSTANT,
+    ADD_COLUMN_EXPRESSION,
+    DROP_COLUMN,
+    ALTER_COLUMN_TYPE,
+    SET_NOT_NULL,
+    ADD_FOREIGN_KEY,
+    ADD_FOREIGN_KEY_NOT_VALID,
+    ADD_CHECK,
+    ADD_CHECK_NOT_VALID,
+    VALIDATE_CONSTRAINT,
+    ADD_PRIMARY_KEY,
+    ADD_UNIQUE,
+    CREATE_INDEX,
+    CREATE_INDEX_CONCURRENTLY,
+    CREATE_CLUSTERED_INDEX,
+    DROP_INDEX,
+    DROP_INDEX_CONCURRENTLY,
+    DROP_TABLE,
+    TRUNCATE,
+    RENAME,
+    OTHER
+}

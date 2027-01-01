@@ -1374,6 +1374,14 @@ graphiques utilisent toutes les lignes lues (au maximum 1000 par cellule) ;
 graphiques à l'intérieur ; « Exporter › PDF » un PDF A4. Dans le PDF, les
 caractères qui ne sont pas de l'alphabet latin deviennent `?`.
 
+<a id="blocchi-dei-ddl"></a>
+
+### Verrous des DDL
+
+Avant un `ALTER TABLE`, `CREATE INDEX`, `DROP INDEX`, `DROP TABLE` ou `TRUNCATE`, deer client indique ce qui sera verrouillé, si la table sera réécrite, sa taille et combien de sessions l’utilisent, quand le serveur le communique. En environnement protégé une fenêtre s’ouvre; ailleurs l’avis va dans la sortie. Les règles couvrent PostgreSQL et SQL Server; sinon l’effet est inconnu.
+
+La variante qui verrouille moins et l’attente maximale sont du SQL proposé: il s’ouvre dans un nouvel éditeur et ne s’exécute que si vous le lancez. Le même avis apparaît dans le concepteur de tables et la comparaison de schémas.
+
 <a id="5-risultati-e-dati"></a>
 
 ## 5. Résultats et données

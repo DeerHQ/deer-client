@@ -527,4 +527,20 @@ public final class CockroachPlugin extends PostgresPlugin {
     public deer.client.db.FetchStrategy fetchStrategy() {
         return COCKROACH_FETCH;
     }
+
+    /** Il DDL qui è online e ha altre regole: nessuna è provata. */
+    @Override
+    public java.util.List<deer.client.db.lock.LockRule> lockRules() {
+        return java.util.List.of();
+    }
+
+    @Override
+    public java.util.Optional<String> lockTimeoutStatement(int seconds) {
+        return java.util.Optional.empty();
+    }
+
+    @Override
+    public deer.client.db.lock.TableState tableState(java.sql.Connection connection, String object, boolean index) {
+        return deer.client.db.lock.TableState.UNKNOWN;
+    }
 }

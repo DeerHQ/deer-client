@@ -393,6 +393,22 @@ public class PostgresPlugin implements DatabasePlugin {
         return PostgresExecution.tableRows(connection, table, qualified(table));
     }
 
+    @Override
+    public java.util.List<deer.client.db.lock.LockRule> lockRules() {
+        return PostgresLocks.RULES;
+    }
+
+    @Override
+    public deer.client.db.lock.TableState tableState(Connection connection, String object, boolean index)
+            throws SQLException {
+        return PostgresLocks.state(connection, object, index);
+    }
+
+    @Override
+    public java.util.Optional<String> lockTimeoutStatement(int seconds) {
+        return java.util.Optional.of("SET lock_timeout = '" + seconds + "s'");
+    }
+
     /** In PostgreSQL anche {@code CREATE} e {@code DROP} si annullano con il rollback. */
     @Override
     public boolean transactionalDdl() {

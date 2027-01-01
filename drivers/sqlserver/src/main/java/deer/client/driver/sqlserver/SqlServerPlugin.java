@@ -385,6 +385,22 @@ public final class SqlServerPlugin implements DatabasePlugin {
         return SqlServerExecution.limitQuery(select, limit);
     }
 
+    @Override
+    public java.util.List<deer.client.db.lock.LockRule> lockRules() {
+        return SqlServerLocks.RULES;
+    }
+
+    @Override
+    public deer.client.db.lock.TableState tableState(Connection connection, String object, boolean index)
+            throws SQLException {
+        return SqlServerLocks.state(connection, object, index);
+    }
+
+    @Override
+    public java.util.Optional<String> lockTimeoutStatement(int seconds) {
+        return java.util.Optional.of("SET LOCK_TIMEOUT " + seconds * 1000);
+    }
+
     /** In SQL Server il DDL sta nella transazione. */
     @Override
     public boolean transactionalDdl() {

@@ -1286,6 +1286,14 @@ mostram as salvas.
 gráficos dentro; «Exportar › PDF» um PDF A4. No PDF os caracteres que não são
 do alfabeto latino viram `?`.
 
+<a id="blocchi-dei-ddl"></a>
+
+### Bloqueios de DDL
+
+Antes de um `ALTER TABLE`, `CREATE INDEX`, `DROP INDEX`, `DROP TABLE` ou `TRUNCATE`, o deer client diz o que será bloqueado, se a tabela será reescrita, o tamanho e quantas sessões a usam, quando o servidor informa. Em ambientes protegidos abre uma janela; nos outros o aviso vai para a saída. Há regras para PostgreSQL e SQL Server; nos outros casos o efeito é desconhecido.
+
+A variante que bloqueia menos e a espera máxima são SQL proposto: abre num editor novo e só é executado se você o executar. O mesmo aviso aparece no designer de tabelas e na comparação de esquemas.
+
 <a id="5-risultati-e-dati"></a>
 
 ## 5. Resultados e dados
