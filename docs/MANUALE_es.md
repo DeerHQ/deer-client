@@ -1255,6 +1255,8 @@ autoguardado no lo escribe y el aviso lo dice. Si el archivo no se
 puede escribir, un solo aviso dice el motivo y el autoguardado sigue intentándolo. La pestaña no vuelve a leer el archivo por sí sola: para conservar los
 dos textos usa «Guardar como…» con otro archivo.
 
+«Dejar como estaba» deshace un UPDATE o un DELETE ya confirmado. Se activa por conexión desde «Copias de restauración…», eligiendo filas, espacio y duración máximos: antes de un UPDATE o DELETE sobre una sola tabla con clave primaria, y antes de guardar la cuadrícula, las filas afectadas se copian cifradas en el equipo. Si la copia no es posible se avisa antes de ejecutar. Desde el historial o la ventana de copias, «Dejar como estaba…» compara las filas actuales, marca las cambiadas por otros y abre el script en el editor sin ejecutarlo. No se restauran los efectos en cascada y de triggers, las columnas calculadas, las filas por encima del límite ni las filas insertadas; en SQL Server y SQLite las filas no se bloquean durante la copia.
+
 <a id="notebook-sql"></a>
 
 ### Notebook SQL

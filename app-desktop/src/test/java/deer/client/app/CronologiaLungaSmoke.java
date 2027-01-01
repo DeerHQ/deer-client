@@ -82,7 +82,7 @@ public final class CronologiaLungaSmoke {
     }
 
     private void history() {
-        step("cronologia", () -> HistoryDialog.show(app, inserted::add),
+        step("cronologia", () -> HistoryDialog.show(app, inserted::add, (p, s) -> {}),
                 () -> table() != null && table().getItems().size() >= QUERIES, () -> {
                     TableView<?> table = table();
                     if (table == null) {

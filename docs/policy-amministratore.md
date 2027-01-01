@@ -36,7 +36,8 @@ può togliere una restrizione accesa dall'altro.
   "forbidExport": true,
   "forbidAiAssistant": true,
   "forbidPlugins": true,
-  "forceConfirmations": true
+  "forceConfirmations": true,
+  "forbidRestoreCopies": true
 }
 ```
 
@@ -50,6 +51,7 @@ Ogni campo è facoltativo; un campo assente vale `false`.
 | `forbidAiAssistant` | `true` / `false` | L'assistente AI non si apre, da nessun menu né scorciatoia. |
 | `forbidPlugins` | `true` / `false` | I plugin esterni della cartella `plugins` non si caricano; nel gestore dei plugin non si apre la cartella, non si dà fiducia a un firmatario e non si attiva un plugin. Restano i plugin inclusi nell'applicazione. |
 | `forceConfirmations` | `true` / `false` | Le conferme delle modifiche nelle connessioni UAT e PROD non si possono spegnere. Oggi il client non ha un'impostazione per spegnerle: il campo garantisce che non lo farà neanche una versione futura. |
+| `forbidRestoreCopies` | `true` / `false` | Vieta le copie locali delle righe per «Rimetti com'era…». |
 
 ## File non valido: tutto chiuso
 

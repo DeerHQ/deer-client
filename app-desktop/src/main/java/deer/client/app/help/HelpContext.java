@@ -96,6 +96,8 @@ public final class HelpContext {
             entry("tools.search.title", HelpTopic.SEARCH),
             entry("everywhere.title", HelpTopic.SEARCH),
             entry("history.title", HelpTopic.HISTORY),
+            entry("restore.title", HelpTopic.HISTORY),
+            entry("restore.action", HelpTopic.HISTORY),
             entry("editor.unsaved.title", HelpTopic.HISTORY),
             entry("favorites.title", HelpTopic.HISTORY),
             entry("favorites.edit.title", HelpTopic.HISTORY),

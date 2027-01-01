@@ -56,6 +56,7 @@ public record AdminPolicy(
         boolean forbidAiAssistant,
         boolean forbidPlugins,
         boolean forceConfirmations,
+        boolean forbidRestoreCopies,
         List<String> sources,
         List<Explanation> errors) {
 
@@ -66,12 +67,12 @@ public record AdminPolicy(
     public static final int FORMAT = 1;
 
     /** Nessuna restrizione: nessun file trovato. */
-    public static final AdminPolicy NONE = new AdminPolicy(false, Set.of(), false, false, false, false, List.of(),
+    public static final AdminPolicy NONE = new AdminPolicy(false, Set.of(), false, false, false, false, false, List.of(),
             List.of());
 
     private static final ObjectMapper MAPPER = new ObjectMapper();
     private static final Set<String> FIELDS = Set.of("format", "readOnly", "forbidExport", "forbidAiAssistant",
-            "forbidPlugins", "forceConfirmations");
+            "forbidPlugins", "forceConfirmations", "forbidRestoreCopies");
 
     public AdminPolicy {
         readOnlyEnvironments = readOnlyEnvironments == null || readOnlyEnvironments.isEmpty() ? Set.of()
@@ -82,14 +83,14 @@ public record AdminPolicy(
 
     /** Tutte le restrizioni accese, per un file che non si è potuto leggere. */
     public static AdminPolicy lockedDown(String source, Object error) {
-        return new AdminPolicy(true, EnumSet.allOf(Environment.class), true, true, true, true, List.of(source),
+        return new AdminPolicy(true, EnumSet.allOf(Environment.class), true, true, true, true, true, List.of(source),
                 List.of(Explanation.of(FileProblem.IN_FILE, source, error)));
     }
 
     /** Vero se almeno una restrizione è accesa. */
     public boolean restricts() {
         return readOnlyAll || !readOnlyEnvironments.isEmpty() || forbidExport || forbidAiAssistant || forbidPlugins
-                || forceConfirmations;
+                || forceConfirmations || forbidRestoreCopies;
     }
 
     /** Vero se le connessioni di questo ambiente si aprono in sola lettura. */
@@ -123,7 +124,8 @@ public record AdminPolicy(
         err.addAll(other.errors);
         return new AdminPolicy(readOnlyAll || other.readOnlyAll, envs, forbidExport || other.forbidExport,
                 forbidAiAssistant || other.forbidAiAssistant, forbidPlugins || other.forbidPlugins,
-                forceConfirmations || other.forceConfirmations, src, err);
+                forceConfirmations || other.forceConfirmations,
+                forbidRestoreCopies || other.forbidRestoreCopies, src, err);
     }
 
     /**
@@ -206,7 +208,8 @@ public record AdminPolicy(
             }
         }
         return new AdminPolicy(all, envs, flag(root, "forbidExport"), flag(root, "forbidAiAssistant"),
-                flag(root, "forbidPlugins"), flag(root, "forceConfirmations"), List.of(source), List.of());
+                flag(root, "forbidPlugins"), flag(root, "forceConfirmations"),
+                flag(root, "forbidRestoreCopies"), List.of(source), List.of());
     }
 
     private static ExplainedArgumentException rejected(PolicyProblem problem, Object... args) {

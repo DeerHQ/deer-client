@@ -1931,4 +1931,9 @@ public class PostgresPlugin implements DatabasePlugin {
     public deer.client.db.FetchStrategy fetchStrategy() {
         return FETCH;
     }
+
+    @Override
+    public String lockedQuery(String select) {
+        return select + "\nFOR UPDATE";
+    }
 }

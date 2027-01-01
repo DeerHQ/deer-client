@@ -1273,6 +1273,16 @@ public interface DatabasePlugin extends ConnectionTraits {
     }
 
     /**
+     * La lettura che blocca le righe lette fino alla fine della transazione, dove il motore lo permette.
+     *
+     * @param select la lettura di una tabella sola
+     * @return la lettura con il blocco; la stessa, se il motore non ne ha
+     */
+    default String lockedQuery(String select) {
+        return select;
+    }
+
+    /**
      * La stessa lettura limitata a {@code limit} righe, nella sintassi del
      * dialetto. Il predefinito aggiunge {@code LIMIT n}.
      *

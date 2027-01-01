@@ -249,7 +249,7 @@ public final class DataCompareScript {
                 : target.shownLiteral(value, jdbcType);
     }
 
-    private static String where(DataCompare.Result result, List<Object> row, List<Integer> types,
+    static String where(DataCompare.Result result, List<Object> row, List<Integer> types,
             DatabasePlugin target) {
         List<String> parts = new ArrayList<>();
         for (int k : result.keyColumns()) {

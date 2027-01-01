@@ -1120,6 +1120,8 @@ scrivere, un avviso solo ne dice il motivo e il salvataggio automatico riprova
 da sé. La scheda non rilegge il file da sola: per tenere tutti e
 due i testi usa «Salva con nome…» con un altro file.
 
+«Rimetti com'era» annulla un UPDATE o un DELETE già confermato. Si accende per connessione da «Copie per il ripristino…», scegliendo righe, spazio e durata massimi: prima di un UPDATE o DELETE su una sola tabella con chiave primaria, e prima di salvare la griglia, le righe toccate si copiano sul computer, cifrate. Se la copia non è possibile lo si dice prima di eseguire. Dalla cronologia o dalla finestra delle copie, «Rimetti com'era…» confronta le righe di adesso, segna quelle cambiate da altri e apre lo script nell'editor senza eseguirlo. Non si ripristinano effetti a cascata e dei trigger, colonne calcolate, righe oltre il limite e righe inserite; su SQL Server e SQLite le righe non vengono bloccate durante la copia.
+
 ### Notebook SQL
 
 Un notebook mette in un file solo query, testo e grafici: utile per un

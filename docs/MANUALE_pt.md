@@ -1224,6 +1224,8 @@ e o salvamento automático continua tentando. A
 aba não relê o arquivo sozinha: para manter os dois textos, use «Salvar como…»
 com outro arquivo.
 
+«Voltar como estava» desfaz um UPDATE ou DELETE já confirmado. Liga-se por conexão em «Cópias de restauração…», escolhendo o máximo de linhas, espaço e duração: antes de um UPDATE ou DELETE em uma única tabela com chave primária, e antes de salvar a grade, as linhas atingidas são copiadas, criptografadas, neste computador. Se a cópia não for possível, isso é dito antes de executar. No histórico ou na janela das cópias, «Voltar como estava…» compara as linhas atuais, marca as alteradas por outros e abre o script no editor sem executá-lo. Não são restaurados efeitos em cascata e de triggers, colunas calculadas, linhas além do limite nem linhas inseridas; no SQL Server e no SQLite as linhas não são bloqueadas durante a cópia.
+
 <a id="notebook-sql"></a>
 
 ### Notebook SQL

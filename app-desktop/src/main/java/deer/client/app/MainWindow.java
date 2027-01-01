@@ -781,6 +781,8 @@ final class MainWindow implements NavigatorPane.Actions {
                 action("menu.transaction", (String) null, () -> withProfile(null, this::showTransaction)),
                 new SeparatorMenuItem(),
                 action("menu.history", "Shortcut+Shift+H", this::showHistory),
+                action("menu.restore", (String) null,
+                        () -> deer.client.app.restore.RestoreDialog.show(app, this::openRestoreScript)),
                 action("menu.queryLog", "Shortcut+Shift+L", this::openQueryLog),
                 action("menu.refreshData", "F5", this::refreshData),
                 action("menu.newTable", (String) null, () -> targetProfile().ifPresentOrElse(
@@ -1891,7 +1893,13 @@ final class MainWindow implements NavigatorPane.Actions {
     }
 
     private void showHistory() {
-        HistoryDialog.show(app, sql -> current().orElseGet(() -> openEditor(null, "", (Path) null)).insertExecuted(sql));
+        HistoryDialog.show(app, sql -> current().orElseGet(() -> openEditor(null, "", (Path) null)).insertExecuted(sql),
+                this::openRestoreScript);
+    }
+
+    /** Lo script inverso si apre in un editor nuovo e non parte da solo. */
+    private void openRestoreScript(ConnectionProfile profile, String script) {
+        openEditor(profile, script, false);
     }
 
     @Override

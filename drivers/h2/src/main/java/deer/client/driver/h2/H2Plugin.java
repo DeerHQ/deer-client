@@ -616,4 +616,9 @@ public final class H2Plugin implements DatabasePlugin {
                 + " FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_SCHEMA = COALESCE(?, CURRENT_SCHEMA)"
                 + " AND TABLE_NAME = ? AND IDENTITY_GENERATION = 'ALWAYS'", deer.client.db.IdentityInsert.OVERRIDING);
     }
+
+    @Override
+    public String lockedQuery(String select) {
+        return select + "\nFOR UPDATE";
+    }
 }

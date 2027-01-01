@@ -885,7 +885,7 @@ public final class DatabaseSession implements AutoCloseable {
             boolean pendingBefore = transactionPending;
             boolean switched = smartBegin(kind);
             try {
-                ExecutionResult result = runLocating(sql, kind, options);
+                ExecutionResult result = runCopied(sql, kind, options);
                 if (movesSchema(sql)) {
                     rememberSchema();
                 }
@@ -964,7 +964,9 @@ public final class DatabaseSession implements AutoCloseable {
                         if ((i > 0 || swap != null) && cancelRequested) {
                             throw new CancelledBeforeRun();
                         }
-                        run(list.get(i), SqlClassifier.classify(list.get(i), plugin.flavor()), options);
+                        int at = i;
+                        copying(list.get(i), () -> run(list.get(at),
+                                SqlClassifier.classify(list.get(at), plugin.flavor()), options));
                         if (movesSchema(list.get(i))) {
                             rememberSchema();
                         }
@@ -997,6 +999,187 @@ public final class DatabaseSession implements AutoCloseable {
                 }
             }
         });
+    }
+
+    /** Chi tiene le copie di ripristino di questa sessione. */
+    private volatile RestoreCopies restoreCopies;
+
+    /** Accende le copie di ripristino; {@code null} per spegnerle. */
+    public void restoreCopies(RestoreCopies copies) {
+        this.restoreCopies = copies;
+    }
+
+    /**
+     * Confronta una copia con le righe di adesso. Legge soltanto.
+     *
+     * @param copy la copia
+     * @return il confronto, da cui scrivere lo script
+     */
+    public CompletableFuture<RestorePreview> restorePreview(RestoreCopy copy) {
+        return onConnection(c -> {
+            var t = copy;
+            deer.client.db.TableInfo info = MetadataService.tableToEdit(plugin, c, new MetaNode(
+                    deer.client.db.MetaKind.TABLE, t.table(), t.catalog(), t.schema(), null, null, "", false));
+            if (info.columns().isEmpty()) {
+                throw new ExplainedDatabaseException(Explanation.of(EngineProblem.RESTORE_NOT_SIMPLE));
+            }
+            return RestorePreview.of(copy, info, RestoreCapture.current(plugin, c, info, copy));
+        });
+    }
+
+    private static boolean rewritesRows(String sql) {
+        String verb = DataChange.firstWord(sql);
+        return verb.equals("UPDATE") || verb.equals("DELETE");
+    }
+
+    /** Come {@link #runLocating}, con la copia delle righe nella stessa transazione. */
+    private ExecutionResult runCopied(String sql, StatementKind kind, ExecutionOptions options)
+            throws SQLException {
+        RestoreCopies copies = restoreCopies;
+        if (copies == null || copies.limits().isEmpty() || !rewritesRows(sql)) {
+            return runLocating(sql, kind, options);
+        }
+        boolean auto = connection.getAutoCommit() && supportsTransactions();
+        boolean pendingBefore = transactionPending;
+        int logged = transactionLog.total();
+        if (auto) {
+            connection.setAutoCommit(false);
+        }
+        boolean ok = false;
+        try {
+            ExecutionResult result = copying(sql, () -> runLocating(sql, kind, options));
+            if (auto) {
+                connection.commit();
+            }
+            ok = true;
+            return result;
+        } finally {
+            if (auto) {
+                try {
+                    if (!ok) {
+                        connection.rollback();
+                    }
+                } finally {
+                    connection.setAutoCommit(true);
+                    transactionPending = pendingBefore;
+                    transactionLog.keepFirst(logged);
+                }
+            }
+        }
+    }
+
+    private interface Work<T> {
+        T run() throws SQLException;
+    }
+
+    /** Copia le righe, esegue e conserva la copia; se non si può copiare, prima chiede. */
+    private <T> T copying(String sql, Work<T> work) throws SQLException {
+        RestoreCopies copies = restoreCopies;
+        var limits = copies == null ? Optional.<RestoreCopies.Limits>empty() : copies.limits();
+        if (limits.isEmpty() || !rewritesRows(sql)) {
+            return work.run();
+        }
+        RestoreCapture capture = null;
+        Explanation why = null;
+        Savepoint mark = mark();
+        try {
+            capture = RestoreCapture.before(plugin, connection, sql, List.of(), limits.get().maxRows());
+            why = overLimit(capture, limits.get());
+        } catch (RestoreCapture.Refused e) {
+            why = e.why;
+        } catch (SQLException | RuntimeException e) {
+            why = Explanation.of(EngineProblem.RESTORE_READ_FAILED, Explanation.detail(e));
+        }
+        if (why != null) {
+            // Si annulla la lettura, e con lei i blocchi sulle righe, prima di aspettare la risposta.
+            if (mark != null) {
+                connection.rollback(mark);
+            }
+            if (!copies.proceedWithout(why)) {
+                throw new CancellationException();
+            }
+            return work.run();
+        }
+        T result = work.run();
+        keep(capture, sql);
+        return result;
+    }
+
+    private Savepoint mark() {
+        try {
+            return connection.getAutoCommit() ? null : connection.setSavepoint();
+        } catch (SQLException e) {
+            LOG.debug("Savepoint non disponibile: {}", e.getMessage());
+            return null;
+        }
+    }
+
+    private static Explanation overLimit(RestoreCapture capture, RestoreCopies.Limits limits) {
+        if (capture.rows() > limits.maxRows()) {
+            return Explanation.of(EngineProblem.RESTORE_TOO_MANY_ROWS, limits.maxRows());
+        }
+        return capture.bytes() > limits.maxBytes()
+                ? Explanation.of(EngineProblem.RESTORE_TOO_BIG, limits.maxBytes() / (1024 * 1024)) : null;
+    }
+
+    /** Le righe di un salvataggio della griglia: la condizione di ogni istruzione con i suoi parametri. */
+    private RestoreCapture captureGrid(List<BoundStatement> list) throws SQLException {
+        RestoreCopies copies = restoreCopies;
+        var limits = copies == null ? Optional.<RestoreCopies.Limits>empty() : copies.limits();
+        List<BoundStatement> changing = list.stream().filter(s -> rewritesRows(s.sql())).toList();
+        if (limits.isEmpty() || changing.isEmpty()) {
+            return null;
+        }
+        Explanation why = changing.size() > limits.get().maxRows()
+                ? Explanation.of(EngineProblem.RESTORE_TOO_MANY_ROWS, limits.get().maxRows()) : null;
+        RestoreCapture all = null;
+        Savepoint mark = mark();
+        try {
+            for (int i = 0; why == null && i < changing.size(); i++) {
+                BoundStatement st = changing.get(i);
+                var target = deer.client.sql.DmlTarget.parse(st.sql(), plugin.flavor()).orElse(null);
+                int inWhere = target == null ? 0 : (int) new deer.client.sql.SqlLexer(plugin.flavor())
+                        .tokenize(target.where()).stream().filter(t -> t.text().equals("?")).count();
+                RestoreCapture one = RestoreCapture.before(plugin, connection, st.sql(),
+                        st.params().subList(st.params().size() - inWhere, st.params().size()),
+                        limits.get().maxRows());
+                if (all == null) {
+                    all = one;
+                } else if (!all.merge(one)) {
+                    why = Explanation.of(EngineProblem.RESTORE_NOT_SIMPLE);
+                }
+            }
+            if (why == null) {
+                why = overLimit(all, limits.get());
+            }
+        } catch (RestoreCapture.Refused e) {
+            why = e.why;
+        } catch (SQLException | RuntimeException e) {
+            why = Explanation.of(EngineProblem.RESTORE_READ_FAILED, Explanation.detail(e));
+        }
+        if (why == null) {
+            return all;
+        }
+        if (mark != null) {
+            connection.rollback(mark);
+        }
+        if (!copies.proceedWithout(why)) {
+            throw new CancellationException();
+        }
+        return null;
+    }
+
+    /** Una copia che non si riesce a scrivere non annulla la modifica già fatta: lo si registra. */
+    private void keep(RestoreCapture capture, String sql) {
+        RestoreCopies copies = restoreCopies;
+        if (copies == null || capture.rows() == 0) {
+            return;
+        }
+        try {
+            copies.save(capture.after(profile.id(), sql));
+        } catch (SQLException | RuntimeException e) {
+            LOG.warn("Copia di ripristino non conservata: {}", e.getClass().getSimpleName());
+        }
     }
 
     /**
@@ -2470,6 +2653,7 @@ public final class DatabaseSession implements AutoCloseable {
             if (checks != null) {
                 checks.run(connection, running::set);
             }
+            RestoreCapture copy = captureGrid(list);
             int total = 0;
             for (int i = 0; i < list.size(); i++) {
                 BoundStatement st = list.get(i);
@@ -2491,6 +2675,9 @@ public final class DatabaseSession implements AutoCloseable {
                 } finally {
                     running.set(null);
                 }
+            }
+            if (copy != null) {
+                keep(copy, DataEditor.preview(list, plugin::valueLiteral));
             }
             if (manual) {
                 for (BoundStatement st : list) {

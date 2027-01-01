@@ -496,6 +496,16 @@ public final class AppContext implements AutoCloseable {
         return credentials;
     }
 
+    private deer.client.app.restore.RestoreService restore;
+
+    /** Le copie di ripristino di questo computer. */
+    public synchronized deer.client.app.restore.RestoreService restore() {
+        if (restore == null) {
+            restore = new deer.client.app.restore.RestoreService(this, platform.directories().data());
+        }
+        return restore;
+    }
+
     /** La policy dell'amministratore di questa esecuzione: {@code AdminPolicy.NONE} senza file. */
     public deer.client.core.AdminPolicy policy() {
         return policy;
