@@ -207,9 +207,26 @@ public final class AnalisiSmoke {
                         check(w.upstream().isEmpty() && w.downstream().contains("totali.totale"),
                                 "lineage: a valle di ordini.importo " + w.downstream());
                         w.stage().close();
-                        LineageClicSmoke.run(app, profile, this::fail, this::dashboard);
+                        LineageClicSmoke.run(app, profile, this::fail, this::callMap);
                     });
                 }));
+    }
+
+    // ------------------------------------------------------------------ mappa delle chiamate
+
+    private void callMap() {
+        var table = new deer.client.db.MetaNode(deer.client.db.MetaKind.TABLE, "ordini", null, null, null, null, "",
+                false);
+        CallMapWindow.show(app, host, profile, table).whenComplete((w, e) -> Platform.runLater(() -> {
+            if (e != null) {
+                fail("mappa delle chiamate: " + e);
+            } else {
+                // SQLite non conserva le dipendenze: la finestra lo dice invece di restare vuota.
+                check(w.status().equals(I18n.t("objects.noDependencySupport")), "mappa delle chiamate: " + w.status());
+                w.stage().close();
+            }
+            dashboard();
+        }));
     }
 
     // ------------------------------------------------------------------ dashboard

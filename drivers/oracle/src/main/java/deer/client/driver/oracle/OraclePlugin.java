@@ -699,6 +699,11 @@ public final class OraclePlugin implements DatabasePlugin {
 
     /** Le dipendenze da {@code ALL_DEPENDENCIES}, nei due versi. */
     @Override
+    public boolean readsRoutineDependencies() {
+        return true;
+    }
+
+    @Override
     public Optional<String> dependenciesQuery() {
         return Optional.of("SELECT OWNER, NAME, TYPE, 'USED_BY' FROM ALL_DEPENDENCIES "
                 + "WHERE REFERENCED_OWNER = ? AND REFERENCED_NAME = ? "

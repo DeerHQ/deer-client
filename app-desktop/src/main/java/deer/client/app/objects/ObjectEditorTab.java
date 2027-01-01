@@ -1,5 +1,8 @@
 package deer.client.app.objects;
 
+import deer.client.db.DependencyDef;
+import deer.client.app.insight.InsightHost;
+import deer.client.analysis.calls.CallMap;
 import deer.client.app.AppContext;
 import deer.client.app.Fx;
 import deer.client.app.I18n;
@@ -120,6 +123,7 @@ public final class ObjectEditorTab extends Tab implements TabOfObject {
     /** Le pagine Proprietà, Chiavi e Indici già costruite con la struttura mostrata. */
     private final Set<Tab> structureShown = new HashSet<>();
     private SourcePage source;
+    private Consumer<MetaNode> openObject;
     /**
      * L'area del DDL e la griglia dei dati nascono la prima volta che la loro
      * pagina si apre ({@link #buildDdl()}, {@link #buildData()}): una scheda
@@ -555,8 +559,12 @@ public final class ObjectEditorTab extends Tab implements TabOfObject {
             ObjectPages.fill(tab, metadata().thenCompose(md -> md.triggers(node)),
                     t -> ObjectPages.triggers(t, plugin, plugin.triggersQuery().isPresent()));
         } else if (tab == dependenciesTab) {
+            boolean supported = plugin.dependenciesQuery().isPresent()
+                    && (node.kind() != MetaKind.PROCEDURE && node.kind() != MetaKind.FUNCTION
+                            || plugin.readsRoutineDependencies());
             ObjectPages.fill(tab, metadata().thenCompose(md -> md.dependencies(node)),
-                    d -> ObjectPages.dependencies(d, plugin.dependenciesQuery().isPresent(), null));
+                    d -> ObjectPages.dependencies(d, supported, this::openDependency,
+                            () -> deer.client.app.insight.CallMapWindow.show(app, host(), profile, node)));
         } else if (tab == grantsTab) {
             ObjectPages.fill(tab, metadata().thenCompose(md -> md.grants(node)), ObjectPages::grants);
         } else if (tab == statsTab) {
@@ -569,6 +577,32 @@ public final class ObjectEditorTab extends Tab implements TabOfObject {
                     .thenCompose(keys -> ObjectPages.neighbourhood(md, node, keys, plugin.namesDifferByCase()))),
                     infos -> ObjectPages.diagram(app.fileWork(), infos, "er-" + node.name(), null));
         }
+    }
+
+    /** Chi apre un altro oggetto, per la scheda Dipendenze e la mappa delle chiamate. */
+    public void setOnOpenObject(Consumer<MetaNode> open) {
+        openObject = open;
+    }
+
+    private void openDependency(DependencyDef d) {
+        MetaNode other = CallMap.node(d, node);
+        if (openObject != null && other.kind() != MetaKind.OTHER) {
+            openObject.accept(other);
+        }
+    }
+
+    private InsightHost host() {
+        return openObject == null ? null : new InsightHost() {
+            @Override
+            public void openEditor(ConnectionProfile p, String sql) {
+                openSql.accept(p, sql);
+            }
+
+            @Override
+            public void openObject(ConnectionProfile p, MetaNode other) {
+                openObject.accept(other);
+            }
+        };
     }
 
     private void buildSource() {

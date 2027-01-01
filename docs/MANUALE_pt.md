@@ -2013,6 +2013,18 @@ SQLite têm a sua própria gramática, os outros bancos de dados são lidos com
 a mais próxima. Se um texto tiver erros de sintaxe, a janela avisa: ali a
 linhagem pode estar incompleta.
 
+<a id="mappa-delle-chiamate"></a>
+
+### Mapa de chamadas
+
+No navegador, **Análise › Mapa de chamadas** em um procedimento, função, gatilho, pacote, tabela ou visão abre uma árvore do que o objeto usa ou de quem o usa; o mesmo mapa se abre pela aba **Dependências**, onde um clique duplo (ou Enter) abre o objeto escolhido.
+
+- Os ramos são lidos um nível por vez, quando abertos; “Cancelar leitura” abandona a que está em andamento.
+- Um objeto já presente acima de si é marcado como ciclo. Clique duplo ou Enter abre o objeto, Delete oculta o ramo, “Exportar…” salva os ramos abertos em um arquivo de texto.
+- “SQL dinâmico” avisa que a rotina executa instruções montadas como texto: suas dependências podem estar incompletas.
+- As dependências entre rotinas existem no Oracle, SQL Server e PostgreSQL (somente corpos SQL padrão, a partir da 14); os outros bancos avisam.
+- Antes de salvar uma assinatura alterada ou de renomear um procedimento ou função, a confirmação lista quem a usa.
+
 <a id="costruttore-di-query"></a>
 
 ### Construtor de consultas

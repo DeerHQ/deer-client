@@ -64,6 +64,7 @@ public enum HelpTopic {
     BACKUP("backup", "Backup e ripristino"),
     SESSIONS("sessioni", "Sessioni, lock e dashboard"),
     LINEAGE("lineage", "Lineage delle colonne"),
+    CALL_MAP("mappa-chiamate", "Mappa delle chiamate"),
     QUALITY("qualita", "Controlli di qualità dei dati"),
     ADVISOR("consigli", "Consigli per una query"),
     QUERY_BUILDER("costruttore", "Costruttore di query"),

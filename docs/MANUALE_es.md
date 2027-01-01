@@ -2064,6 +2064,18 @@ PostgreSQL, Oracle y SQLite tienen su propia gramática, las demás bases de
 datos se leen con la más cercana. Si un texto tiene errores de sintaxis, la
 ventana lo dice: ahí el linaje puede estar incompleto.
 
+<a id="mappa-delle-chiamate"></a>
+
+### Mapa de llamadas
+
+En el navegador, **Análisis › Mapa de llamadas** sobre un procedimiento, función, disparador, paquete, tabla o vista abre un árbol de lo que el objeto usa o de quién lo usa; el mismo mapa se abre desde la pestaña **Dependencias**, donde un doble clic (o Intro) abre el objeto elegido.
+
+- Las ramas se leen nivel a nivel, al abrirlas; «Cancelar lectura» abandona la que está en curso.
+- Un objeto que ya aparece más arriba se marca como ciclo. Doble clic o Intro abre el objeto, Supr oculta la rama, «Exportar…» guarda las ramas abiertas en un archivo de texto.
+- «SQL dinámico» avisa de que la rutina ejecuta instrucciones construidas como texto: sus dependencias pueden estar incompletas.
+- Las dependencias entre rutinas existen en Oracle, SQL Server y PostgreSQL (solo cuerpos SQL estándar, desde la 14); los demás motores lo dicen.
+- Antes de guardar una firma cambiada o de renombrar un procedimiento o función, la confirmación enumera quién la usa.
+
 <a id="costruttore-di-query"></a>
 
 ### Generador de consultas

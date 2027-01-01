@@ -13,6 +13,7 @@ import deer.client.db.DatabasePlugin;
 import deer.client.db.MetaNode;
 import deer.client.db.SqlComment;
 import deer.client.engine.MetadataService;
+import deer.client.sql.RoutineSignature;
 import java.util.concurrent.CompletableFuture;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
@@ -153,6 +154,21 @@ final class SourcePage extends BorderPane {
             return;
         }
         String text = code.getText();
+        if (Callers.routine(node) && RoutineSignature.changed(loaded, text, plugin.flavor())) {
+            saving(true);
+            Fx.on(Callers.describe(app, profile, plugin, node), callers -> {
+                saving(false);
+                save(text, header() + "\n" + callers);
+            }, e -> {
+                saving(false);
+                Fx.error(I18n.t("objects.sourceTitle"), e);
+            });
+        } else {
+            save(text, header());
+        }
+    }
+
+    private void save(String text, String header) {
         String sql;
         try {
             sql = plugin.replaceSourceSql(node, text);
@@ -162,7 +178,7 @@ final class SourcePage extends BorderPane {
         }
         if (!plugin.replacesSourceByDrop(node.kind())) {
             // Più definizioni insieme: tutto o niente, dove il motore lo permette.
-            show(SqlActionDialog.Request.of(title(), header(), sql).whole(plugin.transactionalDdl()));
+            show(SqlActionDialog.Request.of(title(), header, sql).whole(plugin.transactionalDdl()));
             return;
         }
         // Prima di togliere l'oggetto serve la definizione attuale. Senza DDL transazionale, quella già caricata
@@ -182,7 +198,7 @@ final class SourcePage extends BorderPane {
                 Fx.error(I18n.t("objects.sourceTitle"), e);
                 return;
             }
-            show(SqlActionDialog.Request.swap(title(), header(), swap));
+            show(SqlActionDialog.Request.swap(title(), header, swap));
         }, e -> {
             saving(false);
             Fx.error(I18n.t("objects.sourceTitle"), e);

@@ -1975,6 +1975,18 @@ their own grammar, the other databases are read with the closest one. If
 a text has syntax errors the window says so: there the lineage may be
 incomplete.
 
+<a id="mappa-delle-chiamate"></a>
+
+### Call map
+
+In the navigator, **Analysis › Call map** on a procedure, function, trigger, package, table or view opens a tree of what the object uses or of who uses it; the same map opens from the **Dependencies** tab, where a double click (or Enter) opens the chosen object.
+
+- Branches are read one level at a time, when you open them; “Cancel reading” drops the read in progress.
+- An object already present above itself is marked as a cycle. Double click or Enter opens the object, Delete hides the branch, “Export…” saves the open branches to a text file.
+- “Dynamic SQL” warns that the routine runs statements built as text: its dependencies may be incomplete.
+- Dependencies between routines exist in Oracle, SQL Server and PostgreSQL (SQL-standard bodies only, from 14); other engines say so.
+- Before saving a changed signature or renaming a procedure or function, the confirmation lists who uses it.
+
 <a id="costruttore-di-query"></a>
 
 ### Query builder

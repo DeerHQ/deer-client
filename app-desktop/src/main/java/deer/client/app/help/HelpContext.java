@@ -151,6 +151,7 @@ public final class HelpContext {
             entry("admin.indexes.runTitle", HelpTopic.SESSIONS),
             entry("trace.title", HelpTopic.SESSIONS),
             entry("lineage.title", HelpTopic.LINEAGE),
+            entry("calls.title", HelpTopic.CALL_MAP),
             entry("map.title", HelpTopic.ANALYSIS),
             entry("join.title", HelpTopic.ANALYSIS),
             entry("impact.titleTable", HelpTopic.ANALYSIS),
