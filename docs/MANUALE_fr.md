@@ -1352,6 +1352,8 @@ donne la raison et l'enregistrement automatique réessaie de lui-même.
 L'onglet ne relit pas le fichier tout seul : pour garder les deux textes,
 utilisez « Enregistrer sous… » avec un autre fichier.
 
+« Remettre comme avant » annule un UPDATE ou un DELETE déjà validé. On l'active par connexion depuis « Copies de restauration… », en choisissant le nombre de lignes, l'espace et la durée maximaux : avant un UPDATE ou un DELETE sur une seule table avec clé primaire, et avant d'enregistrer la grille, les lignes touchées sont copiées, chiffrées, sur l'ordinateur. Si la copie est impossible, on le dit avant d'exécuter. Depuis l'historique ou la fenêtre des copies, « Remettre comme avant… » compare les lignes actuelles, signale celles modifiées par d'autres et ouvre le script dans l'éditeur sans l'exécuter. Les effets en cascade et des triggers, les colonnes calculées, les lignes au-delà de la limite et les lignes insérées ne sont pas restaurés ; avec SQL Server et SQLite les lignes ne sont pas verrouillées pendant la copie.
+
 <a id="notebook-sql"></a>
 
 ### Notebook SQL

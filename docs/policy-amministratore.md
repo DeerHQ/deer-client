@@ -37,7 +37,8 @@ può togliere una restrizione accesa dall'altro.
   "forbidAiAssistant": true,
   "forbidPlugins": true,
   "forceConfirmations": true,
-  "maxStatementSeconds": 300
+  "maxStatementSeconds": 300,
+  "forbidRestoreCopies": true
 }
 ```
 
@@ -53,6 +54,7 @@ Ogni campo è facoltativo; un campo assente vale `false`, e per
 | `forbidPlugins` | `true` / `false` | I plugin esterni della cartella `plugins` non si caricano; nel gestore dei plugin non si apre la cartella, non si dà fiducia a un firmatario e non si attiva un plugin. Restano i plugin inclusi nell'applicazione. |
 | `forceConfirmations` | `true` / `false` | Le conferme delle modifiche nelle connessioni UAT e PROD non si possono spegnere. Oggi il client non ha un'impostazione per spegnerle: il campo garantisce che non lo farà neanche una versione futura. |
 | `maxStatementSeconds` | un intero da `1` a `86400` | La durata massima di un'istruzione, in secondi, su ogni connessione e anche da riga di comando. Una connessione può averne una più breve, mai una più lunga né nessuna. Con due file vale la più breve; con un file non valido è di 300 secondi. |
+| `forbidRestoreCopies` | `true` / `false` | Vieta le copie locali delle righe per «Rimetti com'era…». |
 
 ## File non valido: tutto chiuso
 

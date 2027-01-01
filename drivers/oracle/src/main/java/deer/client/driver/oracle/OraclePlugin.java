@@ -1188,4 +1188,9 @@ public final class OraclePlugin implements DatabasePlugin {
                 + " FROM ALL_TAB_IDENTITY_COLS WHERE OWNER = ? AND TABLE_NAME = ? AND GENERATION_TYPE = 'ALWAYS'",
                 deer.client.db.IdentityInsert.REFUSED);
     }
+
+    @Override
+    public String lockedQuery(String select) {
+        return select + "\nFOR UPDATE";
+    }
 }

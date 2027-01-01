@@ -1081,4 +1081,9 @@ abstract sealed class MySqlFamilyPlugin implements DatabasePlugin permits MySqlP
     public String renamedColumnsQuery(String query, java.util.List<String> names) {
         return deer.client.db.AnalysisSql.renamedWithCte(this, query, names);
     }
+
+    @Override
+    public String lockedQuery(String select) {
+        return select + "\nFOR UPDATE";
+    }
 }

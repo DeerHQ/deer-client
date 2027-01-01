@@ -1362,6 +1362,8 @@ Grund, und das automatische Speichern versucht es weiter. Der Tab liest die Date
 selbst neu: Um beide Texte zu behalten, verwenden Sie „Speichern unter…“ mit
 einer anderen Datei.
 
+„Wie vorher herstellen“ macht ein bereits bestätigtes UPDATE oder DELETE rückgängig. Sie schalten es je Verbindung über „Wiederherstellungskopien…“ ein und wählen Höchstzahl der Zeilen, Speicherplatz und Aufbewahrung: Vor einem UPDATE oder DELETE auf einer einzelnen Tabelle mit Primärschlüssel und vor dem Speichern im Raster werden die betroffenen Zeilen verschlüsselt auf diesen Computer kopiert. Ist keine Kopie möglich, erfahren Sie es vor dem Ausführen. Im Verlauf oder im Kopienfenster vergleicht „Wie vorher herstellen…“ die aktuellen Zeilen, markiert die von anderen geänderten und öffnet das Skript im Editor, ohne es auszuführen. Kaskaden- und Trigger-Effekte, berechnete Spalten, Zeilen über dem Limit und eingefügte Zeilen werden nicht wiederhergestellt; bei SQL Server und SQLite werden die Zeilen beim Kopieren nicht gesperrt.
+
 <a id="notebook-sql"></a>
 
 ### SQL-Notebooks

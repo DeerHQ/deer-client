@@ -777,6 +777,7 @@ public final class SessionManager {
             }
             DatabaseSession session = app.connectionFactory().openRoute(profile, password, secrets, o.attempt);
             session.metadata().setShowSystemObjects(app.settings().showSystemObjects());
+            session.restoreCopies(app.restore().recorder(profile.id()));
             // Un DDL eseguito dal client su questa sessione, da qualunque finestra parta (editor,
             // navigator, progettista, import, amministrazione), svuota i metadati condivisi del
             // profilo: navigator e completamento non leggono dati vecchi dalla cache.

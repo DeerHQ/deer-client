@@ -59,6 +59,7 @@ public record AdminPolicy(
         boolean forbidPlugins,
         boolean forceConfirmations,
         int maxStatementSeconds,
+        boolean forbidRestoreCopies,
         List<String> sources,
         List<Explanation> errors) {
 
@@ -69,7 +70,7 @@ public record AdminPolicy(
     public static final int FORMAT = 1;
 
     /** Nessuna restrizione: nessun file trovato. */
-    public static final AdminPolicy NONE = new AdminPolicy(false, Set.of(), false, false, false, false, 0, List.of(),
+    public static final AdminPolicy NONE = new AdminPolicy(false, Set.of(), false, false, false, false, 0, false, List.of(),
             List.of());
 
     /** La durata massima imposta quando il file della policy non si legge, in secondi. */
@@ -77,7 +78,7 @@ public record AdminPolicy(
 
     private static final ObjectMapper MAPPER = new ObjectMapper();
     private static final Set<String> FIELDS = Set.of("format", "readOnly", "forbidExport", "forbidAiAssistant",
-            "forbidPlugins", "forceConfirmations", "maxStatementSeconds");
+            "forbidPlugins", "forceConfirmations", "maxStatementSeconds", "forbidRestoreCopies");
 
     public AdminPolicy {
         readOnlyEnvironments = readOnlyEnvironments == null || readOnlyEnvironments.isEmpty() ? Set.of()
@@ -96,15 +97,14 @@ public record AdminPolicy(
 
     /** Tutte le restrizioni accese, per un file che non si è potuto leggere. */
     public static AdminPolicy lockedDown(String source, Object error) {
-        return new AdminPolicy(true, EnumSet.allOf(Environment.class), true, true, true, true,
-                LOCKED_STATEMENT_SECONDS, List.of(source),
+        return new AdminPolicy(true, EnumSet.allOf(Environment.class), true, true, true, true, LOCKED_STATEMENT_SECONDS, true, List.of(source),
                 List.of(Explanation.of(FileProblem.IN_FILE, source, error)));
     }
 
     /** Vero se almeno una restrizione è accesa. */
     public boolean restricts() {
         return readOnlyAll || !readOnlyEnvironments.isEmpty() || forbidExport || forbidAiAssistant || forbidPlugins
-                || forceConfirmations || maxStatementSeconds > 0;
+                || forceConfirmations || maxStatementSeconds > 0 || forbidRestoreCopies;
     }
 
     /** Vero se le connessioni di questo ambiente si aprono in sola lettura. */
@@ -147,8 +147,7 @@ public record AdminPolicy(
         err.addAll(other.errors);
         return new AdminPolicy(readOnlyAll || other.readOnlyAll, envs, forbidExport || other.forbidExport,
                 forbidAiAssistant || other.forbidAiAssistant, forbidPlugins || other.forbidPlugins,
-                forceConfirmations || other.forceConfirmations,
-                shorter(maxStatementSeconds, other.maxStatementSeconds), src, err);
+                forceConfirmations || other.forceConfirmations, shorter(maxStatementSeconds, other.maxStatementSeconds), forbidRestoreCopies || other.forbidRestoreCopies, src, err);
     }
 
     /**
@@ -232,7 +231,7 @@ public record AdminPolicy(
         }
         return new AdminPolicy(all, envs, flag(root, "forbidExport"), flag(root, "forbidAiAssistant"),
                 flag(root, "forbidPlugins"), flag(root, "forceConfirmations"), seconds(root, "maxStatementSeconds"),
-                List.of(source), List.of());
+                flag(root, "forbidRestoreCopies"), List.of(source), List.of());
     }
 
     private static ExplainedArgumentException rejected(PolicyProblem problem, Object... args) {

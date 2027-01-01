@@ -39,10 +39,11 @@ final class HistoryDialog {
 
     private HistoryDialog() {}
 
-    static void show(AppContext app, Consumer<String> insert) {
+    static void show(AppContext app, Consumer<String> insert,
+            java.util.function.BiConsumer<deer.client.core.ConnectionProfile, String> restore) {
         if (!app.historyOpened().isDone()) {
             // La cronologia si apre in background all'avvio: si riapre il dialogo quando è pronta.
-            app.historyOpened().whenComplete((v, e) -> javafx.application.Platform.runLater(() -> show(app, insert)));
+            app.historyOpened().whenComplete((v, e) -> javafx.application.Platform.runLater(() -> show(app, insert, restore)));
             return;
         }
         QueryHistory history = app.history().orElse(null);
@@ -95,7 +96,17 @@ final class HistoryDialog {
                 clear(app, history, loader);
             }
         });
-        HBox top = new HBox(8, filter, clear);
+        Button undo = new Button(I18n.t("restore.action"));
+        undo.disableProperty().bind(table.getSelectionModel().selectedItemProperty().isNull());
+        undo.setOnAction(e -> {
+            QueryHistory.Entry chosen = table.getSelectionModel().getSelectedItem();
+            wholeSql(app, chosen, stage, (window, sql) -> deer.client.app.restore.RestoreDialog.fromHistory(app,
+                    chosen.connectionId(), sql, chosen.executedAt(), (profile, script) -> {
+                        window.close();
+                        restore.accept(profile, script);
+                    }), () -> {});
+        });
+        HBox top = new HBox(8, filter, undo, clear);
         top.setPadding(new javafx.geometry.Insets(10));
         top.getStyleClass().add("pane-header");
         HBox.setHgrow(filter, Priority.ALWAYS);

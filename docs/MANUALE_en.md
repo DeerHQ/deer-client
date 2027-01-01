@@ -1243,6 +1243,8 @@ write it and the notice says so. If the file cannot be
 written, a single notice gives the reason and autosave keeps trying. The tab does not read
 the file again by itself: to keep both texts use «Save as…» with another file.
 
+“Put back as it was” undoes an UPDATE or DELETE already committed. Turn it on per connection from “Restore copies…”, choosing maximum rows, space and retention: before an UPDATE or DELETE on a single table with a primary key, and before saving the grid, the affected rows are copied to this computer, encrypted. If a copy is not possible you are told before running. From the history or the copies window, “Put back as it was…” compares the current rows, marks those changed by others and opens the script in the editor without running it. Cascade and trigger effects, computed columns, rows beyond the limit and inserted rows are not restored; on SQL Server and SQLite rows are not locked while copying.
+
 <a id="notebook-sql"></a>
 
 ### SQL notebooks
