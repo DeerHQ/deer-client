@@ -1752,6 +1752,7 @@ nativo per questa operazione.
   non confermate.
 - **Lock**: scegli **Strumenti › Monitoraggio › Monitor dei lock…**. Puoi
   spuntare «Aggiorna ogni 5 secondi».
+- **Consumi** (Oracle e SQL Server): le sessioni mostrano anche programma, computer, memoria e CPU, letture e scritture fra due aggiornamenti. Puoi filtrare per colonna, raggruppare, scegliere la classifica e con «Mostra piano» vedere il piano in uso. Il monitor dei lock ha le schede «Chi blocca», «Query costose» e, su Oracle, «Operazioni lunghe». La vista su più nodi di un cluster Oracle non è provata su un cluster vero.
 - **Dashboard**: **Strumenti › Monitoraggio › Dashboard del server…** mostra
   nel tempo «Sessioni attive», «Transazioni al secondo» e «Letture al
   secondo».

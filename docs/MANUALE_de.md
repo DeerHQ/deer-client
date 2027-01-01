@@ -2065,6 +2065,7 @@ diesen Vorgang kein natives Werkzeug gibt.
   Sitzung beendet, verliert sie ihre nicht festgeschriebenen Änderungen.
 - **Sperren**: Wählen Sie **Extras › Überwachung › Sperrenmonitor…**. Sie
   können „Alle 5 Sekunden aktualisieren“ anhaken.
+- **Verbrauch** (Oracle und SQL Server): Die Sitzungen zeigen auch Programm, Rechner, Speicher sowie CPU, Lese- und Schreibvorgänge zwischen zwei Aktualisierungen. Sie können nach Spalte filtern, gruppieren, die Rangfolge wählen und mit «Plan anzeigen» den verwendeten Plan sehen. Der Sperrenmonitor hat die Reiter «Blockierer», «Teure Abfragen» und bei Oracle «Lange Vorgänge». Die Ansicht über mehrere Knoten eines Oracle-Clusters ist nicht an einem echten Cluster erprobt.
 - **Dashboard**: **Extras › Überwachung › Server-Dashboard…** zeigt im
   Zeitverlauf „Aktive Sitzungen“, „Transaktionen pro Sekunde“ und
   „Lesevorgänge pro Sekunde“.

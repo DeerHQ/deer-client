@@ -1877,6 +1877,7 @@ this operation.
   uncommitted changes.
 - **Locks**: choose **Tools › Monitoring › Lock monitor…**. You can tick
   «Refresh every 5 seconds».
+- **Consumption** (Oracle and SQL Server): sessions also show program, host, memory, and the CPU, reads and writes between two refreshes. You can filter by column, group, choose the ranking and see the plan in use with «Show plan». The lock monitor has the «Blockers», «Costly queries» and, on Oracle, «Long operations» tabs. The view over several nodes of an Oracle cluster has not been tried on a real cluster.
 - **Dashboard**: **Tools › Monitoring › Server dashboard…** shows «Active
   sessions», «Transactions per second» and «Reads per second» over
   time.

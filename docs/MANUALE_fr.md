@@ -2053,6 +2053,7 @@ d'outil natif pour cette opération.
 - **Verrous** : choisissez
   **Outils › Surveillance › Moniteur de verrous…**. Vous pouvez cocher
   « Actualiser toutes les 5 secondes ».
+- **Consommation** (Oracle et SQL Server) : les sessions montrent aussi le programme, l'ordinateur, la mémoire et la CPU, les lectures et les écritures entre deux actualisations. Vous pouvez filtrer par colonne, grouper, choisir le classement et voir le plan utilisé avec « Afficher le plan ». Le moniteur des verrous a les onglets « Qui bloque », « Requêtes coûteuses » et, sur Oracle, « Opérations longues ». La vue sur plusieurs nœuds d'un cluster Oracle n'est pas éprouvée sur un vrai cluster.
 - **Tableau de bord** :
   **Outils › Surveillance › Tableau de bord du serveur…** affiche dans le
   temps « Sessions actives », « Transactions par seconde » et « Lectures par

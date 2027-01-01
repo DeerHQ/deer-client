@@ -1428,6 +1428,11 @@ public interface DatabasePlugin extends ConnectionTraits {
         return Optional.empty();
     }
 
+    /** Consumi, piani, blocchi e query costose, dove il motore li rende noti. */
+    default Optional<ServerActivity> serverActivity() {
+        return Optional.empty();
+    }
+
     /**
      * L'istruzione che interrompe l'istruzione in corso di una sessione,
      * lasciandola aperta.
