@@ -1124,6 +1124,19 @@ Numbers for a table are estimates: the simulation reads from the catalog how man
 
 A query the simulated world cannot run, because it uses a function of the real engine only, is answered by the model from the simulated rows: the output says so, and totals may be less precise. A model answer that does not respect the schema is retried once, then an error appears: never incoherent data.
 
+<a id="controllo-del-codice"></a>
+
+### Code review
+
+“Tools ▸ Code review…” looks for hidden errors in PL/SQL. The code is only read, never run.
+
+- Choose the sources: “Read objects” for the schema of the connection (you can select only some objects), or “Folder…” for files.
+- “Analyze” lists the findings with their risk, the metrics (lines, complexity, depth) and what could not be analyzed, with the line.
+- To ignore a finding write `-- lint:ignore rule: reason` on its line or the one before. Without a reason it does not apply.
+- In the “Rules” tab you switch rules off, read the examples, write your own text or structure rules and try them at once, and save the set to a file for the team.
+- “Save baseline…” records today’s findings; “Only new since…” shows only what was added, even if lines have moved.
+- “HTML report…” saves findings and metrics on your computer. The command line has `analyze`.
+
 <a id="trovare-e-sostituire"></a>
 
 ### Find and replace

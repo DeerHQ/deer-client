@@ -145,6 +145,11 @@ public final class OraclePlugin implements DatabasePlugin {
     }
 
     @Override
+    public java.util.Optional<deer.client.sql.review.CodeLanguage> codeLanguage() {
+        return java.util.Optional.of(new PlsqlLanguage());
+    }
+
+    @Override
     public SqlFlavor flavor() {
         return SqlFlavor.ORACLE;
     }

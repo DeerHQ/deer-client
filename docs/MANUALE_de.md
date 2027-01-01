@@ -1229,6 +1229,19 @@ Die Zahlen einer Tabelle sind Schätzungen: Die Simulation liest aus dem Katalog
 
 Eine Abfrage, die die simulierte Welt nicht ausführen kann, weil sie eine Funktion nur der echten Engine nutzt, beantwortet das Modell mit den simulierten Zeilen: die Ausgabe sagt es, und Summen können ungenauer sein. Eine Antwort des Modells, die das Schema nicht einhält, wird einmal wiederholt, dann erscheint ein Fehler: nie widersprüchliche Daten.
 
+<a id="controllo-del-codice"></a>
+
+### Codeprüfung
+
+„Werkzeuge ▸ Codeprüfung…“ sucht versteckte Fehler in PL/SQL. Der Code wird nur gelesen, nie ausgeführt.
+
+- Quellen wählen: „Objekte lesen“ für das Schema der Verbindung (auch nur einzelne Objekte), oder „Ordner…“ für Dateien.
+- „Analysieren“ zeigt die Befunde mit ihrem Risiko, die Metriken (Zeilen, Komplexität, Tiefe) und was nicht analysiert werden konnte, mit Zeile.
+- Um einen Befund zu ignorieren, `-- lint:ignore Regel: Grund` in seine Zeile oder die davor schreiben. Ohne Grund gilt es nicht.
+- Im Reiter „Regeln“ Regeln abschalten, Beispiele lesen, eigene Text- oder Strukturregeln schreiben und sofort testen und den Satz als Datei für das Team speichern.
+- „Basis speichern…“ hält die heutigen Befunde fest; „Nur neue seit…“ zeigt nur Hinzugekommenes, auch wenn Zeilen verschoben sind.
+- „HTML-Bericht…“ speichert Befunde und Metriken auf dem Computer. Für die Befehlszeile gibt es `analyze`.
+
 <a id="trovare-e-sostituire"></a>
 
 ### Suchen und ersetzen

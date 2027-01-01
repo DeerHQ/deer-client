@@ -1219,6 +1219,19 @@ Les nombres d'une table sont estimés : la simulation lit dans le catalogue comb
 
 Une requête que le monde simulé ne sait pas exécuter, parce qu'elle utilise une fonction du seul moteur réel, est résolue par le modèle avec les lignes simulées : la sortie l'indique, et les totaux peuvent être moins précis. Une réponse du modèle qui ne respecte pas le schéma est réessayée une fois, puis une erreur apparaît : jamais de données incohérentes.
 
+<a id="controllo-del-codice"></a>
+
+### Contrôle du code
+
+« Outils ▸ Contrôle du code… » cherche les erreurs cachées dans le PL/SQL. Le code est seulement lu, jamais exécuté.
+
+- Choisissez les sources : « Lire les objets » pour le schéma de la connexion (on peut n’en sélectionner que certains), ou « Dossier… » pour des fichiers.
+- « Analyser » liste les signalements avec leur risque, les métriques (lignes, complexité, profondeur) et ce qui n’a pas pu être analysé, avec la ligne.
+- Pour ignorer un signalement, écrivez `-- lint:ignore règle: motif` sur sa ligne ou la précédente. Sans motif, cela ne vaut pas.
+- L’onglet « Règles » permet de désactiver des règles, lire les exemples, écrire vos règles de texte ou de structure et les essayer aussitôt, et enregistrer le jeu dans un fichier pour l’équipe.
+- « Enregistrer la base… » fige les signalements du jour ; « Nouveaux seulement depuis… » ne montre que les ajouts, même si les lignes ont bougé.
+- « Rapport HTML… » enregistre signalements et métriques sur l’ordinateur. En ligne de commande : `analyze`.
+
 <a id="trovare-e-sostituire"></a>
 
 ### Rechercher et remplacer

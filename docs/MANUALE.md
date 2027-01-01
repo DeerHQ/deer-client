@@ -1046,6 +1046,17 @@ I numeri di una tabella sono stimati: la simulazione legge dal catalogo le righe
 
 Una query che il mondo simulato non sa eseguire, perché usa una funzione del solo motore vero, la risolve il modello con le righe simulate: l'output lo dice, e i conti possono essere meno precisi. Una risposta del modello che non rispetta lo schema si riprova una volta, poi compare un errore: mai dati incoerenti.
 
+### Controllo del codice
+
+«Strumenti ▸ Controllo del codice…» cerca errori nascosti nel PL/SQL. Il codice si legge soltanto, non si esegue.
+
+- Scegli le sorgenti: «Leggi oggetti» per lo schema della connessione (si possono selezionare solo alcuni oggetti), o «Cartella…» per i file.
+- «Analizza» elenca le segnalazioni con il rischio, le metriche (righe, complessità, profondità) e ciò che non si è potuto analizzare, con la riga.
+- Per ignorare una segnalazione scrivi sulla riga, o su quella prima, `-- lint:ignore regola: motivo`. Senza motivo non vale.
+- Nella scheda «Regole» si spengono le regole, si leggono gli esempi, si scrivono regole proprie di testo o di struttura provandole subito, e si salva l’insieme in un file per il team.
+- «Salva base…» fissa le segnalazioni di oggi; «Solo i nuovi rispetto a…» mostra soltanto ciò che si è aggiunto, anche se le righe si sono spostate.
+- «Rapporto HTML…» salva sul computer segnalazioni e metriche. Da riga di comando c’è `analyze`.
+
 ### Trovare e sostituire
 
 1. Premi Cmd+F (Ctrl+F) per trovare, Cmd+Alt+F (Ctrl+Alt+F) per sostituire.

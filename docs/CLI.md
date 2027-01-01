@@ -114,6 +114,16 @@ I messaggi e i log vanno su stderr; su stdout vanno solo gli elenchi di
 | 2 | argomenti sbagliati, o un nome ambiguo |
 | 3 | rifiutato dalle protezioni (sola lettura, UAT/PROD o istruzioni distruttive senza `--yes-i-know`) |
 | 4 | connessione, attività, insieme di regole, driver o credenziali non trovati |
+| 5 | `analyze`: analisi non riuscita, anche solo per un oggetto |
+
+## Controllo del codice
+
+`analyze --folder <cartella> --engine oracle` controlla i file di una cartella;
+`analyze --connection <nome|id> --schema <schema>` le routine di uno schema. Il
+codice si legge e non si esegue. Facoltativi: `--rules <file>` (insieme di
+regole), `--save-baseline <file>`, `--baseline <file>` (solo i problemi nuovi),
+`--report <file.html>`. Esce con 0 senza problemi, 1 con problemi, 5 se anche
+un solo oggetto non è stato analizzato.
 
 ## Lingua
 

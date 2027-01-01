@@ -39,6 +39,11 @@ public final class Cli {
     /** Connessione, attività, driver o credenziali non trovati. */
     public static final int MISSING = 4;
 
+    /** L'analisi del codice non è riuscita, anche solo per un oggetto. */
+    public static final int ANALYSIS_FAILED = 5;
+    /** L'analisi del codice ha trovato problemi. */
+    public static final int PROBLEMS = 1;
+
     /** Chi crea il contesto: quello del sistema nell'applicazione, uno di prova nei test. */
     @FunctionalInterface
     public interface ContextFactory {
@@ -78,6 +83,7 @@ public final class Cli {
                 case CliArgs.RunScript r -> runScript(ctx, r);
                 case CliArgs.RunTask t -> runTask(ctx, t);
                 case CliArgs.RunQuality q -> runQuality(ctx, q);
+                case CliArgs.Analyze a -> analyze(ctx, a);
                 case CliArgs.Help h -> OK;
             };
         } catch (CliContext.MissingException e) {
@@ -116,6 +122,62 @@ public final class Cli {
         String database = p.database().contains("://") ? "" : p.database().replaceFirst("[;?].*", "");
         return Stream.of(p.folder().isEmpty() ? "" : "cartella " + p.folder(), p.host(), database)
                 .filter(s -> !s.isEmpty()).collect(Collectors.joining(", "));
+    }
+
+    private int analyze(CliContext ctx, CliArgs.Analyze a) {
+        try {
+            deer.client.db.DatabasePlugin plugin;
+            List<deer.client.sqltools.review.CodeAnalyzer.Source> sources;
+            if (a.folder() != null) {
+                plugin = deer.client.engine.PluginRegistry.load().byId(a.engine()).orElse(null);
+                if (plugin == null || plugin.codeLanguage().isEmpty()) {
+                    err.println("deer-client: non ci sono regole per il motore «" + a.engine() + "»");
+                    return USAGE;
+                }
+                sources = deer.client.app.review.ReviewSources.folder(a.folder());
+            } else {
+                List<ConnectionProfile> found = ctx.connections(a.connection());
+                if (found.size() != 1) {
+                    err.println("deer-client: connessione non trovata o ambigua: «" + a.connection() + "»");
+                    return found.isEmpty() ? MISSING : USAGE;
+                }
+                plugin = ctx.plugin(found.getFirst());
+                if (plugin.codeLanguage().isEmpty()) {
+                    err.println("deer-client: non ci sono regole per " + plugin.displayName());
+                    return USAGE;
+                }
+                var md = ctx.open(found.getFirst()).metadata();
+                sources = deer.client.app.review.ReviewSources.objects(md, a.schema())
+                        .thenCompose(nodes -> deer.client.app.review.ReviewSources.sources(md, nodes, () -> false))
+                        .join();
+            }
+            if (sources.isEmpty()) {
+                err.println("deer-client: niente da analizzare");
+                return ANALYSIS_FAILED;
+            }
+            var rules = a.rules() == null ? deer.client.sqltools.review.RuleSet.DEFAULT
+                    : deer.client.sqltools.review.RuleSet.load(a.rules());
+            var all = new deer.client.sqltools.review.CodeAnalyzer(plugin.codeLanguage().orElseThrow(),
+                    plugin.flavor(), rules).analyze(sources, () -> false, n -> { });
+            if (a.saveBaseline() != null) {
+                all.saveBaseline(a.saveBaseline());
+            }
+            var report = a.baseline() == null ? all : all.since(a.baseline());
+            report.findings().forEach(f -> out.println(deer.client.app.review.ReviewTexts.line(f)));
+            report.unread().forEach(u -> err.println(deer.client.app.review.ReviewTexts.line(u)));
+            if (a.report() != null) {
+                java.nio.file.Files.writeString(a.report(), deer.client.app.review.ReviewTexts.html(report));
+            }
+            err.println("deer-client: " + report.objects() + " oggetti, " + report.findings().size()
+                    + " problemi, " + report.unread().size() + " non analizzati");
+            return !report.unread().isEmpty() ? ANALYSIS_FAILED : report.findings().isEmpty() ? OK : PROBLEMS;
+        } catch (CliContext.MissingException e) {
+            err.println("deer-client: " + e.getMessage());
+            return MISSING;
+        } catch (IOException | DatabaseException | RuntimeException e) {
+            err.println("deer-client: analisi non riuscita: " + message(e));
+            return ANALYSIS_FAILED;
+        }
     }
 
     private TaskEngine engine(CliContext ctx, boolean yes) {
