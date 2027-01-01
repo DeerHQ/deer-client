@@ -1199,6 +1199,18 @@ Für einen Index „Nie verwendet“ sind keine Lesezugriffe verzeichnet. Ist er
 aber der letzte, der einen Fremdschlüssel stützt, schlägt die Analyse ihn
 nicht vor: Er würde gleich danach wieder gebraucht.
 
+<a id="storia-delle-query"></a>
+
+### Abfrageverlauf
+
+Mit SQL Server 2016 und neuer sowie mit Azure SQL liest **Verwaltung → Abfrageverlauf…** (auch aus **Langsame Abfragen**) den Verlauf, den der Server im Query Store aufbewahrt. Oben steht der Zustand: ob die Erfassung ein, aus oder schreibgeschützt ist und warum, der belegte Speicher und der abgedeckte Zeitraum.
+
+- **Einschalten und anpassen…** und **Verlauf leeren…** zeigen das SQL und führen es erst nach Bestätigung aus; bei schreibgeschützten Verbindungen kann man nur lesen. Ist der Speicher voll, verdoppelt **Skript vorschlagen…** ihn und schaltet die Erfassung wieder ein.
+- **Rangliste**: in einem gewählten Zeitraum nach Dauer, CPU, Lesevorgängen, Schreibvorgängen, Speicher oder Ausführungen, als Summe, Mittelwert oder Maximum. Man sucht nach Text oder Kennung und zeigt nur Abfragen mit stark schwankenden Zeiten oder nur verfolgte; die Liste der verfolgten bleibt auf dem Computer und enthält nur Kennungen.
+- **Verbrauch im Zeitverlauf**: Wo Daten fehlen, ist die Linie unterbrochen und der Abschnitt darunter aufgeführt. Ein Klick auf einen Punkt wählt das Intervall, mit Umschalt wird es erweitert.
+- **Wartezeiten** (ab 2017): die Kategorien im Zeitverlauf und die Abfragen, die sie verursachen.
+- **Verlauf und Pläne** einer Abfrage (Doppelklick): die verwendeten Pläne, wann der meistgenutzte gewechselt hat, und zwei Pläne nebeneinander.
+
 <a id="errori"></a>
 
 ### Fehler

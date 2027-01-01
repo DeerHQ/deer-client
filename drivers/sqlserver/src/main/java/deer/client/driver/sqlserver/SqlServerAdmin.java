@@ -388,6 +388,11 @@ final class SqlServerAdmin implements AdminDialect {
     }
 
     @Override
+    public Optional<deer.client.db.admin.QueryHistory> queryHistory() {
+        return Optional.of(new SqlServerQueryHistory());
+    }
+
+    @Override
     public Optional<SlowQueries> slowQueries() {
         return Optional.of(new SlowQueries(
                 "SELECT TOP (200) SUBSTRING(t.text, (s.statement_start_offset / 2) + 1, ((CASE s.statement_end_offset "

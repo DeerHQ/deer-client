@@ -78,7 +78,13 @@ public final class SlowQueriesPane extends VBox {
         status.getStyleClass().add("muted");
         help.setWrapText(true);
         help.getStyleClass().add("muted");
-        getChildren().addAll(new HBox(8, refresh, open, explain, advise, analyzeAll), table, status, help);
+        HBox buttons = new HBox(8, refresh, open, explain, advise, analyzeAll);
+        if (plugin.admin().queryHistory().isPresent()) {
+            Button history = new Button(I18n.t("admin.menu.queryHistory"));
+            history.setOnAction(e -> QueryHistoryWindow.show(app, profile, openInEditor));
+            buttons.getChildren().add(history);
+        }
+        getChildren().addAll(buttons, table, status, help);
         VBox.setVgrow(table, Priority.ALWAYS);
     }
 

@@ -66,6 +66,7 @@ public enum HelpTopic {
     LINEAGE("lineage", "Lineage delle colonne"),
     QUALITY("qualita", "Controlli di qualità dei dati"),
     ADVISOR("consigli", "Consigli per una query"),
+    QUERY_HISTORY("storia-query", "Storia delle query"),
     QUERY_BUILDER("costruttore", "Costruttore di query"),
     DATA_COMPARE("confronto-dati", "Confrontare i dati di due tabelle"),
     MULTI_RUN("piu-connessioni", "Eseguire una query su più connessioni"),
