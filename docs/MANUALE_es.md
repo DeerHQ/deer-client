@@ -1968,6 +1968,16 @@ herramienta nativa para esta operación.
 Límite: no todas las bases de datos ofrecen sesiones, bloqueos o
 estadísticas. En ese caso el cliente lo indica.
 
+<a id="spazio"></a>
+
+### Espacio
+
+En Oracle y SQL Server, «Administración → Espacio…» muestra archivos y contenedores (tablespaces y grupos de archivos) con tamaño, espacio usado y libre, crecimiento automático y máximo. «Qué lo llena» lista los objetos más grandes del contenedor; en Oracle «Mapa del archivo» muestra los últimos extents, los que impiden reducirlo. Otras pestañas informan del registro, la base temporal, el undo y el espacio temporal.
+
+Al elegir un archivo de datos aparece la previsión de cuándo se llenará el contenedor, con su margen de incertidumbre. Usa el historial registrado por la aplicación (Análisis → Crecimiento): con menos de 7 días registrados en al menos una semana no hay previsión.
+
+Se pueden añadir, ampliar, reducir y quitar archivos, cambiar el crecimiento automático, crear tablespaces y grupos de archivos, elegir el predeterminado y ponerlos en solo lectura. En Oracle la pestaña «Reconstrucción» prepara un script que mueve o reconstruye tablas, índices y LOB. Cada instrucción se ve antes y solo se ejecuta tras confirmar; en solo lectura las acciones no aparecen.
+
 <a id="controlli-di-qualità-dei-dati"></a>
 
 ### Controles de calidad de los datos

@@ -97,6 +97,9 @@ public final class GrowthStore implements AutoCloseable {
             st.execute("CREATE INDEX IF NOT EXISTS snapshot_table ON snapshot (profile_id, schema_name, table_name, "
                     + "taken_at)");
             st.execute("CREATE INDEX IF NOT EXISTS snapshot_day ON snapshot (profile_id, day)");
+            st.execute("CREATE TABLE IF NOT EXISTS space (profile_id TEXT NOT NULL, day TEXT NOT NULL, "
+                    + "taken_at INTEGER NOT NULL, container TEXT NOT NULL, used INTEGER NOT NULL, "
+                    + "PRIMARY KEY (profile_id, container, day))");
         }
     }
 
@@ -145,6 +148,37 @@ public final class GrowthStore implements AutoCloseable {
         } finally {
             connection.setAutoCommit(auto);
         }
+    }
+
+    /** Registra lo spazio occupato di ogni contenitore, una volta al giorno. */
+    public synchronized void recordSpace(String profileId, Instant at, Map<String, Long> used) throws SQLException {
+        try (PreparedStatement ps = connection.prepareStatement(
+                "INSERT OR IGNORE INTO space (profile_id, day, taken_at, container, used) VALUES (?, ?, ?, ?, ?)")) {
+            for (Map.Entry<String, Long> e : used.entrySet()) {
+                ps.setString(1, profileId);
+                ps.setString(2, at.atZone(zone).toLocalDate().toString());
+                ps.setLong(3, at.toEpochMilli());
+                ps.setString(4, e.getKey());
+                ps.setLong(5, e.getValue());
+                ps.executeUpdate();
+            }
+        }
+    }
+
+    /** La storia di un contenitore, in ordine di tempo; le righe dei punti non si usano. */
+    public synchronized List<Point> spaceSeries(String profileId, String container) throws SQLException {
+        List<Point> out = new ArrayList<>();
+        try (PreparedStatement ps = connection.prepareStatement(
+                "SELECT taken_at, used FROM space WHERE profile_id = ? AND container = ? ORDER BY taken_at")) {
+            ps.setString(1, profileId);
+            ps.setString(2, container);
+            try (ResultSet rs = ps.executeQuery()) {
+                while (rs.next()) {
+                    out.add(new Point(Instant.ofEpochMilli(rs.getLong(1)), -1, rs.getLong(2)));
+                }
+            }
+        }
+        return out;
     }
 
     /** La serie di una tabella, in ordine di tempo. */
@@ -248,6 +282,10 @@ public final class GrowthStore implements AutoCloseable {
 
     /** Cancella i dati di una connessione. */
     public synchronized int forget(String profileId) throws SQLException {
+        try (PreparedStatement ps = connection.prepareStatement("DELETE FROM space WHERE profile_id = ?")) {
+            ps.setString(1, profileId);
+            ps.executeUpdate();
+        }
         try (PreparedStatement ps = connection.prepareStatement("DELETE FROM snapshot WHERE profile_id = ?")) {
             ps.setString(1, profileId);
             return ps.executeUpdate();

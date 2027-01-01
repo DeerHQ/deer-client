@@ -2061,6 +2061,16 @@ d'outil natif pour cette opération.
 Limite : toutes les bases de données n'offrent pas de sessions, de verrous
 ou de statistiques. Dans ce cas, le client l'indique.
 
+<a id="spazio"></a>
+
+### Espace
+
+Sur Oracle et SQL Server, « Administration → Espace… » montre les fichiers et conteneurs (tablespaces et groupes de fichiers) avec taille, espace utilisé et libre, croissance automatique et maximum. « Ce qui le remplit » liste les objets les plus volumineux du conteneur ; sur Oracle « Carte du fichier » montre les derniers extents, ceux qui empêchent de le réduire. D'autres onglets présentent le journal, la base temporaire, l'undo et l'espace temporaire.
+
+En choisissant un fichier de données, la prévision du remplissage du conteneur apparaît avec sa marge d'incertitude. Elle utilise l'historique enregistré par l'application (Analyse → Croissance) : avec moins de 7 jours enregistrés sur au moins une semaine, il n'y a pas de prévision.
+
+On peut ajouter, agrandir, réduire et retirer des fichiers, changer la croissance automatique, créer des tablespaces et des groupes de fichiers, choisir celui par défaut et les mettre en lecture seule. Sur Oracle l'onglet « Reconstruction » prépare un script qui déplace ou reconstruit tables, index et LOB. Chaque instruction est montrée d'abord et ne s'exécute qu'après confirmation ; en lecture seule les actions sont absentes.
+
 <a id="controlli-di-qualità-dei-dati"></a>
 
 ### Contrôles de qualité des données

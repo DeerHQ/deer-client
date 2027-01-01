@@ -4,6 +4,11 @@ import deer.client.core.Explanation;
 
 /** I testi che il driver Oracle dà all'interfaccia. */
 enum OracleText implements Explanation.Code {
+    SPACE_OBJECTS("Segmenti più grandi"),
+    SPACE_TEMP("Spazio temporaneo in uso"),
+    SPACE_UNDO("Undo in uso"),
+    SPACE_RETENTION("Durata utile dell'undo"),
+    SPACE_PERMISSION("Serve leggere le viste DBA e V$, per esempio con il ruolo SELECT_CATALOG_ROLE."),
     ROLE_NOTE("Un utente nuovo riceve CREATE SESSION. I nomi si scrivono come sono: in maiuscolo, se non "
             + "vuoi doverli citare tra virgolette."),
     ACCOUNT_LOCKED_HELP("L'utente non può collegarsi"),

@@ -211,6 +211,11 @@ public interface AdminDialect {
         throw new UnsupportedOperationException("Non si toglie da qui per questo database.");
     }
 
+    /** La gestione dello spazio, vuoto se il motore non la offre. */
+    default Optional<SpaceDialect> space() {
+        return Optional.empty();
+    }
+
     // ------------------------------------------------------------------ indici e query
 
     /** Gli indici mai usati secondo le statistiche, vuoto se il motore non le tiene. */

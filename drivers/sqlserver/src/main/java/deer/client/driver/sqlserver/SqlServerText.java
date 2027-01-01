@@ -4,6 +4,12 @@ import deer.client.core.Explanation;
 
 /** I testi che il driver SQL Server dà all'interfaccia. */
 enum SqlServerText implements Explanation.Code {
+    SPACE_OBJECTS("Oggetti più grandi"),
+    SPACE_LOG_WAIT("Log delle transazioni"),
+    SPACE_LOG_HELP("wait_reason è il motivo per cui il log non si libera; la riga mostra la transazione aperta più vecchia. Con ACTIVE_TRANSACTION è lei a impedirlo. Serve VIEW SERVER STATE."),
+    SPACE_VLF("Parti interne del log"),
+    SPACE_TEMP("Database temporaneo"),
+    SPACE_PERMISSION("Serve il permesso VIEW SERVER STATE."),
     ROLE_NOTE("Un utente nuovo ha un login del server con lo stesso nome. Togliere l'utente lascia il "
             + "login: si toglie a parte con DROP LOGIN."),
     CHECK_POLICY("Criteri delle password"),

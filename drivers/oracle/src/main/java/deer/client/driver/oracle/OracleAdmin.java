@@ -46,6 +46,11 @@ final class OracleAdmin implements AdminDialect {
         return plugin.quoteIdentifier(identifier);
     }
 
+    @Override
+    public Optional<deer.client.db.admin.SpaceDialect> space() {
+        return Optional.of(new OracleSpace(plugin));
+    }
+
     // ------------------------------------------------------------------ utenti e ruoli
 
     @Override
