@@ -1759,6 +1759,17 @@ nativo per questa operazione.
 Limite: non tutti i database offrono sessioni, lock o statistiche. In quel
 caso il client lo dice.
 
+**Database e server.** Dal menu della connessione, **Amministrazione › Database e
+server…** (o **Parametri del server…**), dove il database lo permette, crei,
+rinomini, elimini, metti offline e online, passi a utente singolo, scolleghi e
+ricolleghi un database, ne cambi le proprietà e leggi e modifichi la
+configurazione del server. Prima di eseguire vedi il comando, il comando inverso,
+se serve un riavvio e le sessioni che saranno chiuse.
+
+Per eliminare devi scrivere il nome del database. Sugli ambienti PROD le azioni
+distruttive restano spente finché non le abiliti nella finestra. Un database
+rimasto a utente singolo viene segnalato, con il pulsante «Riapri a tutti».
+
 ### Controlli di qualità dei dati
 
 Le regole dicono che cosa deve essere vero nei dati; il client le controlla

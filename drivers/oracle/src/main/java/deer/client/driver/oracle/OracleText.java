@@ -11,7 +11,8 @@ enum OracleText implements Explanation.Code {
     REBUILD("Ricostruisce l'indice. ONLINE (Enterprise Edition) non blocca le scritture."),
     SLOW_HOWTO("Le statistiche vengono dalla shared pool (V$SQL): le istruzioni uscite dalla cache non ci "
             + "sono più."),
-    SLOW_PERMISSION("Serve il permesso di leggere V$SQL, per esempio con il ruolo SELECT_CATALOG_ROLE.");
+    SLOW_PERMISSION("Serve il permesso di leggere V$SQL, per esempio con il ruolo SELECT_CATALOG_ROLE."),
+    NO_ALTER_SYSTEM("Manca il privilegio ALTER SYSTEM: i parametri non si modificano.");
 
     private final String italian;
 

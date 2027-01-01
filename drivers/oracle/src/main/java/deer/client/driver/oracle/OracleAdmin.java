@@ -46,6 +46,11 @@ final class OracleAdmin implements AdminDialect {
         return plugin.quoteIdentifier(identifier);
     }
 
+    @Override
+    public Optional<deer.client.db.admin.DatabaseManagement> management() {
+        return Optional.of(new OracleParameters());
+    }
+
     // ------------------------------------------------------------------ utenti e ruoli
 
     @Override

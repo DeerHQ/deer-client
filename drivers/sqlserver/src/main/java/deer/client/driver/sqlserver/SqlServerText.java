@@ -20,7 +20,15 @@ enum SqlServerText implements Explanation.Code {
     SLOW_HOWTO("Le statistiche vengono dalla cache dei piani (sys.dm_exec_query_stats) e si perdono al "
             + "riavvio. Per una storia che resta, accendi il Query Store: ALTER DATABASE CURRENT SET "
             + "QUERY_STORE = ON."),
-    SLOW_PERMISSION("Serve il permesso VIEW SERVER STATE.");
+    SLOW_PERMISSION("Serve il permesso VIEW SERVER STATE."),
+    COMPATIBILITY("Il livello di compatibilità può cambiare i piani di esecuzione e il risultato di alcune "
+            + "istruzioni. Confronta le query lente prima e dopo."),
+    DROP_OFFLINE("Il database non è in linea: dopo l'eliminazione i suoi file restano sul server."),
+    ADVANCED_OPTION("È un'opzione avanzata: «show advanced options» si accende per il tempo del cambio."),
+    NO_CREATE("Manca il permesso CREATE ANY DATABASE."),
+    NO_ALTER_DATABASE("Manca il permesso ALTER ANY DATABASE."),
+    NO_ALTER_SETTINGS("Manca il permesso ALTER SETTINGS: i parametri del server non si modificano."),
+    NO_SERVER_STATE("Manca il permesso VIEW SERVER STATE: le sessioni da chiudere non si vedono tutte.");
 
     private final String italian;
 

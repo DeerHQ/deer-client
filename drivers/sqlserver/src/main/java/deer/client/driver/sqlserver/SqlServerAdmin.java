@@ -55,6 +55,11 @@ final class SqlServerAdmin implements AdminDialect {
         return "N'" + text.replace("'", "''") + "'";
     }
 
+    @Override
+    public Optional<deer.client.db.admin.DatabaseManagement> management() {
+        return Optional.of(new SqlServerDatabases(plugin));
+    }
+
     // ------------------------------------------------------------------ utenti e ruoli
 
     @Override

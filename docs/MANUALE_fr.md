@@ -2061,6 +2061,19 @@ d'outil natif pour cette opération.
 Limite : toutes les bases de données n'offrent pas de sessions, de verrous
 ou de statistiques. Dans ce cas, le client l'indique.
 
+**Bases de données et serveur.** Depuis le menu de la connexion,
+**Administration › Bases de données et serveur…** (ou **Paramètres du
+serveur…**), là où la base le permet, vous créez, renommez, supprimez, mettez
+hors ligne et en ligne, passez en utilisateur unique, détachez et attachez une
+base, changez ses propriétés et lisez et modifiez la configuration du serveur.
+Avant d'exécuter, vous voyez la commande, la commande inverse, si un redémarrage
+est nécessaire et les sessions qui seront fermées.
+
+Pour supprimer, vous devez saisir le nom de la base. Sur les environnements PROD,
+les actions destructrices restent désactivées tant que vous ne les activez pas
+dans la fenêtre. Une base restée en utilisateur unique est signalée, avec le
+bouton « Rouvrir à tous ».
+
 <a id="controlli-di-qualità-dei-dati"></a>
 
 ### Contrôles de qualité des données

@@ -1884,6 +1884,17 @@ this operation.
 Limit: not every database offers sessions, locks or statistics. In that case
 the client says so.
 
+**Databases and server.** From the connection menu, **Administration › Databases
+and server…** (or **Server parameters…**), where the database allows it, you
+create, rename, drop, take offline and online, switch to single user, detach and
+attach a database, change its properties, and read and change the server
+configuration. Before running you see the command, the inverse command, whether a
+restart is needed and the sessions that will be closed.
+
+To drop you have to type the database name. On PROD environments destructive
+actions stay off until you enable them in the window. A database left in single
+user mode is reported, with the «Reopen to everyone» button.
+
 <a id="controlli-di-qualità-dei-dati"></a>
 
 ### Data quality checks

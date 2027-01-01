@@ -71,7 +71,7 @@ final class AdminSmoke {
             end();
             return;
         }
-        indexes();
+        databases();
     }
 
     /** Una base con un indice doppio e una chiave esterna senza indice. */
@@ -95,6 +95,36 @@ final class AdminSmoke {
 
     private Consumer<String> editor(ConnectionProfile p) {
         return sql -> window.openEditor(p, sql, false);
+    }
+
+    // ------------------------------------------------------------------ database e server
+
+    /** La finestra con una gestione finta: nelle prove non c'è un server che la offre. */
+    private void databases() {
+        var fake = new deer.client.db.admin.DatabaseManagement() {
+            @Override
+            public boolean managesDatabases() {
+                return true;
+            }
+
+            @Override
+            public List<Database> databases(Connection c) {
+                return List.of(new Database("prova", "ONLINE", "SINGLE_USER", "FULL", "", "", false));
+            }
+
+            @Override
+            public List<Setting> serverSettings(Connection c) {
+                return List.of(Setting.info("version", "1"));
+            }
+        };
+        var w = deer.client.app.admin.DatabaseWindow.show(app, copy, fake, editor(copy), null);
+        waitFor(w::ready, 50, () -> {
+            check(w.databaseCount() == 1 && w.parameterCount() == 1,
+                    "database e server: " + w.databaseCount() + " e " + w.parameterCount());
+            UiSmoke.snapshot(w.stage(), base + "-admin-database.png");
+            w.stage().close();
+            indexes();
+        });
     }
 
     // ------------------------------------------------------------------ indici

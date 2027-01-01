@@ -2072,6 +2072,19 @@ diesen Vorgang kein natives Werkzeug gibt.
 Einschränkung: Nicht alle Datenbanken bieten Sitzungen, Sperren oder
 Statistiken. In diesem Fall weist der Client darauf hin.
 
+**Datenbanken und Server.** Über das Menü der Verbindung, **Verwaltung ›
+Datenbanken und Server…** (oder **Serverparameter…**), soweit die Datenbank es
+erlaubt, legst du Datenbanken an, benennst sie um, löschst sie, schaltest sie
+offline und online, in den Einzelbenutzermodus, trennst sie und fügst sie wieder
+an, änderst ihre Eigenschaften und liest und änderst die Serverkonfiguration. Vor
+der Ausführung siehst du den Befehl, den Umkehrbefehl, ob ein Neustart nötig ist
+und welche Sitzungen beendet werden.
+
+Zum Löschen musst du den Namen der Datenbank eingeben. In PROD-Umgebungen bleiben
+zerstörende Aktionen aus, bis du sie im Fenster erlaubst. Eine im
+Einzelbenutzermodus verbliebene Datenbank wird gemeldet, mit der Schaltfläche
+«Für alle öffnen».
+
 <a id="controlli-di-qualità-dei-dati"></a>
 
 ### Prüfungen der Datenqualität
