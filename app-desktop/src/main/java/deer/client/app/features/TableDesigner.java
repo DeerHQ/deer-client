@@ -105,6 +105,10 @@ public final class TableDesigner extends BorderPane {
     private final TableView<ForeignKeyRow> foreignKeyTable = A11y.name(new TableView<>(foreignKeys),
             I18n.t("access.foreignKeysTable"));
     private final TextArea sqlArea = FeatureSupport.codeArea();
+    private final LockNoticePane lockNotice = new LockNoticePane();
+    /** La sessione per l'avviso sui blocchi; {@code null} senza connessione. */
+    private java.util.function.Supplier<CompletableFuture<deer.client.engine.DatabaseSession>> lockSession;
+    private java.util.function.Function<String, List<String>> statements;
     private final TabPane tabs = new TabPane();
     private final Tab sqlTab = new Tab(I18n.t("features.designer.tab.sql"));
     private final Button applyButton = deer.client.app.ui.Icons.with(new Button(I18n.t("features.designer.apply")), deer.client.app.ui.Icon.CHECK);
@@ -157,6 +161,11 @@ public final class TableDesigner extends BorderPane {
                 new deer.client.analysis.impact.ImpactTarget(t.catalog(), t.schema(), t.name(), c), go);
         d.columnLineage = (t, c) -> deer.client.app.insight.LineageWindow.show(app, null, profile, t.catalog(),
                 t.schema(), t.name(), c);
+        d.lockSession = () -> app.sessions().connect(profile);
+        var flavor = app.plugins().byId(profile.driverId()).map(deer.client.db.DatabasePlugin::flavor)
+                .orElse(deer.client.sql.SqlFlavor.STANDARD);
+        d.statements = script -> new deer.client.sql.SqlScriptSplitter(flavor).split(script).stream()
+                .map(deer.client.sql.SqlStatement::text).toList();
         d.showMode();
         return d;
     }
@@ -355,7 +364,8 @@ public final class TableDesigner extends BorderPane {
         Tab columnsTab = new Tab(I18n.t("features.designer.tab.columns"), columnsPane());
         Tab indexesTab = new Tab(I18n.t("features.designer.tab.indexes"), indexesPane());
         Tab fkTab = new Tab(I18n.t("features.designer.tab.foreignKeys"), foreignKeysPane());
-        sqlTab.setContent(sqlArea);
+        VBox.setVgrow(sqlArea, javafx.scene.layout.Priority.ALWAYS);
+        sqlTab.setContent(new VBox(sqlArea, lockNotice));
         tabs.getTabs().addAll(columnsTab, indexesTab, fkTab, sqlTab);
         tabs.setTabClosingPolicy(TabPane.TabClosingPolicy.UNAVAILABLE);
         A11y.name(tabs, I18n.t("access.designerTabs"));
@@ -583,10 +593,14 @@ public final class TableDesigner extends BorderPane {
         List<String> problems = problems();
         if (!problems.isEmpty()) {
             sqlArea.setText(SqlComment.text(String.join("\n", problems)) + "\n");
+            lockNotice.show(null, List.of(), null);
             return;
         }
         String script = script();
         sqlArea.setText(script.isEmpty() ? "-- " + I18n.t("features.designer.noChanges") + "\n" : script);
+        if (lockSession != null) {
+            lockNotice.show(lockSession, statements.apply(script), onOpenInEditor);
+        }
     }
 
     private void preview() {

@@ -89,6 +89,7 @@ public final class ExecutionExtras {
     }
 
     private final AppContext app;
+    private final Tab editor;
     private final Host host;
     private final TabPane bottom;
     private final Tab outputTab;
@@ -114,6 +115,7 @@ public final class ExecutionExtras {
 
     ExecutionExtras(AppContext app, Host host, Tab editor, TabPane bottom, Tab outputTab, SplitPane split) {
         this.app = app;
+        this.editor = editor;
         this.host = host;
         this.bottom = bottom;
         this.outputTab = outputTab;
@@ -425,6 +427,9 @@ public final class ExecutionExtras {
      * limite aggiunto), o vuoto se l'utente rinuncia.
      */
     CompletableFuture<Optional<String>> beforeStatement(DatabaseSession session, String sql) {
+        if (deer.client.db.lock.DdlStatement.parse(sql).isPresent()) {
+            return lockNotice(session, sql);
+        }
         ExecutionPreferences p = prefs();
         java.time.Duration timeout = estimateTimeout;
         CompletableFuture<Optional<String>> out = new CompletableFuture<>();
@@ -480,6 +485,30 @@ public final class ExecutionExtras {
                 });
             }
         }
+        return out;
+    }
+
+    /** L'avviso sui blocchi: finestra negli ambienti protetti, altrove una riga nell'output. */
+    private CompletableFuture<Optional<String>> lockNotice(DatabaseSession session, String sql) {
+        CompletableFuture<Optional<String>> out = new CompletableFuture<>();
+        Fx.on(deer.client.engine.LockAdvisor.advise(session, sql), answer -> {
+            var advice = answer.orElseThrow();
+            String notice = LockNotice.text(advice);
+            var environment = session.profile().environment();
+            if (!environment.isProtected()) {
+                host.log("⚠ " + notice);
+                out.complete(Optional.of(sql));
+                return;
+            }
+            switch (ExecutionDialogs.askLock(sql, environment.name(), notice, advice.proposal())) {
+                case RUN -> out.complete(Optional.of(sql));
+                case PROPOSAL -> {
+                    ((SqlEditorTab) editor).openSql(advice.proposal().orElseThrow());
+                    out.complete(Optional.empty());
+                }
+                case CANCEL -> out.complete(Optional.empty());
+            }
+        }, e -> out.complete(Optional.of(sql)));
         return out;
     }
 

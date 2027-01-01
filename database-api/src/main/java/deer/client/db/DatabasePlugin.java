@@ -1272,6 +1272,32 @@ public interface DatabasePlugin extends ConnectionTraits {
         return java.util.OptionalLong.empty();
     }
 
+    /** Le regole dei blocchi dei DDL; vuote se per questo motore non ce ne sono di provate. */
+    default java.util.List<deer.client.db.lock.LockRule> lockRules() {
+        return java.util.List.of();
+    }
+
+    /** La versione maggiore del server, per scegliere la regola. */
+    default int majorVersion(Connection connection) throws SQLException {
+        return connection.getMetaData().getDatabaseMajorVersion();
+    }
+
+    /**
+     * Dimensione, righe e sessioni di una tabella. Su una connessione a parte.
+     *
+     * @param object il nome come è scritto nell'istruzione
+     * @param index vero se il nome è di un indice
+     */
+    default deer.client.db.lock.TableState tableState(Connection connection, String object, boolean index)
+            throws SQLException {
+        return deer.client.db.lock.TableState.UNKNOWN;
+    }
+
+    /** L'istruzione che limita l'attesa di un blocco, se il motore ne ha una. */
+    default java.util.Optional<String> lockTimeoutStatement(int seconds) {
+        return java.util.Optional.empty();
+    }
+
     /**
      * La stessa lettura limitata a {@code limit} righe, nella sintassi del
      * dialetto. Il predefinito aggiunge {@code LIMIT n}.

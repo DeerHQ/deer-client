@@ -997,4 +997,9 @@ public final class SqlitePlugin implements DatabasePlugin {
         }
         return DatabasePlugin.super.statementUpdateCount(statement, sql);
     }
+
+    @Override
+    public java.util.Optional<String> lockTimeoutStatement(int seconds) {
+        return java.util.Optional.of("PRAGMA busy_timeout = " + seconds * 1000);
+    }
 }
