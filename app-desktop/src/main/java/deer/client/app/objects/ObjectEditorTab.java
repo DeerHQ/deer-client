@@ -310,7 +310,13 @@ public final class ObjectEditorTab extends Tab implements TabOfObject {
         }
         List<String> titles = titles(parts);
         for (int i = 0; i < objects.size(); i++) {
-            objects.get(i).setText(titles.get(i));
+            String title = titles.get(i);
+            // Dove il server ha più database, il titolo dice sempre da quale viene l'oggetto.
+            if (objects.get(i) instanceof ObjectEditorTab e && e.plugin.listsDatabases()
+                    && e.node.catalog() != null && !title.contains(e.node.catalog())) {
+                title += " · " + e.node.catalog();
+            }
+            objects.get(i).setText(title);
         }
     }
 

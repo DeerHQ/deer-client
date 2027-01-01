@@ -21,9 +21,17 @@ import java.util.regex.Pattern;
  * @param excludeSchemas schemi da nascondere
  * @param includeTables tabelle e viste da mostrare, vuoto per tutte
  * @param excludeTables tabelle e viste da nascondere
+ * @param databases database da mostrare, vuoto per tutti; per i motori con più database e schemi insieme
+ * @param profileDatabaseOnly sotto la connessione solo gli schemi del database del profilo
  */
 public record ConnectionFilter(String includeSchemas, String excludeSchemas, String includeTables,
-        String excludeTables) {
+        String excludeTables, String databases, boolean profileDatabaseOnly) {
+
+    /** Un filtro di soli schemi e tabelle. */
+    public ConnectionFilter(String includeSchemas, String excludeSchemas, String includeTables,
+            String excludeTables) {
+        this(includeSchemas, excludeSchemas, includeTables, excludeTables, "", false);
+    }
 
     /** Il filtro che non nasconde nulla. */
     public static final ConnectionFilter NONE = new ConnectionFilter("", "", "", "");
@@ -34,12 +42,13 @@ public record ConnectionFilter(String includeSchemas, String excludeSchemas, Str
         excludeSchemas = clean(excludeSchemas);
         includeTables = clean(includeTables);
         excludeTables = clean(excludeTables);
+        databases = clean(databases);
     }
 
     /** Vero se il filtro non nasconde nulla. */
     public boolean isEmpty() {
         return includeSchemas.isEmpty() && excludeSchemas.isEmpty() && includeTables.isEmpty()
-                && excludeTables.isEmpty();
+                && excludeTables.isEmpty() && databases.isEmpty() && !profileDatabaseOnly;
     }
 
     /** Vero se lo schema (o catalogo) va mostrato. */
@@ -64,7 +73,10 @@ public record ConnectionFilter(String includeSchemas, String excludeSchemas, Str
         List<MetaNode> out = new ArrayList<>(nodes.size());
         for (MetaNode n : nodes) {
             boolean keep = switch (n.kind()) {
-                case SCHEMA, CATALOG -> acceptsSchema(n.name());
+                case SCHEMA -> acceptsSchema(n.name());
+                // Un database con il suo stato nel dettaglio segue il filtro dei database, non degli schemi.
+                case CATALOG -> n.detail() == null || n.detail().isEmpty() ? acceptsSchema(n.name())
+                        : accepts(n.name(), databases, "");
                 case TABLE, VIEW, MATERIALIZED_VIEW, SYSTEM_TABLE -> acceptsTable(n.name());
                 default -> true;
             };

@@ -12,7 +12,7 @@ import java.util.regex.Pattern;
  * MySQL risponde ancora il database di prima a {@link Connection#getCatalog()}, e quello di ClickHouse la
  * tiene solo per l'istruzione che l'ha eseguita.
  */
-final class UsedDatabase {
+public final class UsedDatabase {
     /** {@code USE nome}, da sola o in testa a un gruppo di istruzioni di SQL Server. */
     private static final Pattern USE = Pattern.compile(
             "(?im)(?:^|;)\\s*USE\\s+((?:`[^`]+`|\"[^\"]+\"|\\[[^\\]]+\\]|[^\\s;`\"\\[])++)");
@@ -20,7 +20,7 @@ final class UsedDatabase {
     private UsedDatabase() {}
 
     /** Il nome dell'ultima {@code USE} del testo, senza virgolette. */
-    static Optional<String> of(String sql) {
+    public static Optional<String> of(String sql) {
         String last = null;
         Matcher m = USE.matcher(sql);
         while (m.find()) {

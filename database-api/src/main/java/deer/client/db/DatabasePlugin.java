@@ -138,6 +138,28 @@ public interface DatabasePlugin extends ConnectionTraits {
     }
 
     /**
+     * Vero se il server ha più database, ognuno con i suoi schemi, che la stessa connessione raggiunge:
+     * il navigator li elenca sotto la connessione e ogni editor sceglie il suo.
+     */
+    default boolean listsDatabases() {
+        return false;
+    }
+
+    /**
+     * Vero se l'oggetto sta in un database diverso da quello del profilo: le azioni che nominano le cose senza
+     * database non si offrono, perché agirebbero su quello del profilo.
+     */
+    default boolean inOtherDatabase(ConnectionProfile profile, MetaNode node) {
+        return listsDatabases() && node.catalog() != null && !node.catalog().isEmpty()
+                && !node.catalog().equalsIgnoreCase(profile.database());
+    }
+
+    /** I database del server, per i plugin con {@link #listsDatabases()}. Una sola lettura. */
+    default List<ServerDatabase> databases(Connection connection) throws SQLException {
+        return List.of();
+    }
+
+    /**
      * Schemi di sistema, nascosti finché l'utente non chiede di vederli. Per i
      * motori che partono dai cataloghi ({@link #usesCatalogs()}) vale anche
      * per i cataloghi: i database di sistema si nascondono allo stesso modo.

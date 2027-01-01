@@ -640,6 +640,10 @@ erscheint zweimal, mit zwei Aliasen. Auf die übrigen nicht verwendeten Schlüss
 und auf Gruppen von Tabellen ohne Verbindung untereinander (`CROSS JOIN`) weist
 ein Kommentar hin.
 
+Hat der Server mehrere Datenbanken mit eigenen Schemas, stehen unter der Verbindung die Datenbanken, und die Objekte jeder einzelnen werden erst beim Öffnen gelesen. Eine Datenbank, die sich nicht öffnen lässt, bleibt mit dem Grund in der Liste: offline, wird wiederhergestellt, nicht verfügbar, keine Zugriffsberechtigung. Systemdatenbanken erscheinen mit **Fenster › Systemobjekte anzeigen**. In „Schemas und Tabellen filtern…“ wählen Sie, welche Datenbanken angezeigt werden, oder nur die des Profils.
+
+Jeder Editor-Tab zeigt seine Datenbank in einer Liste: Ihre Wahl oder ein erfolgreiches `USE` gilt nur für diesen Tab. Bei offener Transaktion fragt der Wechsel nach und schließt sie nicht. Die Vervollständigung schlägt die Objekte der Profildatenbank vor. Für Objekte einer anderen Datenbank bietet der Baum weder Anlegen, Strukturänderung, Umbenennen noch Löschen an, und der Quelltext lässt sich nicht ändern.
+
 <a id="le-pagine-di-un-oggetto"></a>
 
 ### Die Seiten eines Objekts

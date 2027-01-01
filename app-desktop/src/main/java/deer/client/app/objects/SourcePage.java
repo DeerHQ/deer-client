@@ -57,6 +57,11 @@ final class SourcePage extends BorderPane {
     /** Vero se l'oggetto è stato eliminato o rinominato mentre qui c'era un testo non salvato. */
     private boolean gone;
 
+    /** Sola lettura, o un altro database: il testo salvato senza database andrebbe in quello del profilo. */
+    private boolean locked() {
+        return profile.readOnly() || plugin.inOtherDatabase(profile, node);
+    }
+
     SourcePage(AppContext app, ConnectionProfile profile, MetaNode node, DatabasePlugin plugin,
             Supplier<CompletableFuture<MetadataService>> metadata, Consumer<String> openSql, Runnable saved) {
         this.app = app;
@@ -69,7 +74,7 @@ final class SourcePage extends BorderPane {
         getStyleClass().add("object-source");
         code.getStyleClass().add("sql-editor");
         code.setParagraphGraphicFactory(LineNumberFactory.get(code));
-        code.setEditable(!profile.readOnly());
+        code.setEditable(!locked());
         code.textProperty().addListener((o, a, b) -> {
             if (!b.isEmpty()) {
                 code.setStyleSpans(0, SqlHighlighter.highlight(b, plugin.flavor()));
@@ -95,7 +100,7 @@ final class SourcePage extends BorderPane {
         Region spacer = new Region();
         HBox.setHgrow(spacer, Priority.ALWAYS);
         ToolBar bar = new ToolBar(save, reload, copy, open, spacer, state);
-        if (profile.readOnly()) {
+        if (locked()) {
             bar.getItems().remove(save);
         }
         setTop(bar);
@@ -192,7 +197,7 @@ final class SourcePage extends BorderPane {
     /** Durante l'attesa non si scrive, non si salva di nuovo e non si ricarica: si perderebbe ciò che cambia. */
     private void saving(boolean on) {
         saving = on;
-        code.setEditable(!on && !profile.readOnly());
+        code.setEditable(!on && !locked());
         reload.setDisable(on || gone);
         updateState();
     }

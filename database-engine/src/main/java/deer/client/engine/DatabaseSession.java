@@ -175,6 +175,8 @@ public final class DatabaseSession implements AutoCloseable {
     private volatile String movedSchema;
     /** L'istruzione che rimette quello schema su una connessione riaperta. Solo sul thread della sessione. */
     private String restoreSchema;
+    /** Il database a cui tornare dopo il lavoro di una scheda, {@code null} se non si è spostata. */
+    private String borrowedFrom;
     /** Vero se lo schema è stato cambiato e non si sa rimetterlo. Solo sul thread della sessione. */
     private boolean schemaUnrestorable;
     /** Il catalogo all'apertura, per i motori che non salvano con il catalogo nel nome; anche {@code null}. */
@@ -873,6 +875,7 @@ public final class DatabaseSession implements AutoCloseable {
         return submitDiscarding(trace, () -> {
             failIfSessionStateLost();
             ensureConnected(retryableRead);
+            align(options.database());
             failIfSchemaLost();
             PerfTrace.mark(trace, Phase.CONNECTED);
             if (confirmImplicitCommit != null && commitsPending(sql) && !confirmImplicitCommit.getAsBoolean()) {
@@ -941,6 +944,7 @@ public final class DatabaseSession implements AutoCloseable {
         return submitDiscarding(options.trace(), () -> {
             failIfSessionStateLost();
             ensureConnected();
+            align(options.database());
             failIfSchemaLost();
             if (held != null) {
                 throw new ExplainedDatabaseException(Explanation.of(EngineProblem.CHANGE_PENDING));
@@ -1299,6 +1303,35 @@ public final class DatabaseSession implements AutoCloseable {
      * transazione aperta o un errore di connessione recente la provano sempre.
      */
     private void ensureConnected(boolean query) throws SQLException, DatabaseException {
+        ensureOpen(query);
+        // Ogni lavoro parte dal database del profilo: la scheda che ne vuole un altro lo dice ({@link #align}).
+        align(null);
+    }
+
+    /**
+     * Porta la connessione sul database chiesto per un solo lavoro; con {@code null} torna a quello di prima.
+     * La connessione è condivisa: la {@code USE} di una scheda non deve valere per le altre né per la griglia,
+     * quella di uno script senza scheda invece resta.
+     */
+    private void align(String wanted) throws SQLException {
+        if (!plugin.listsDatabases() || wanted == null && borrowedFrom == null) {
+            return;
+        }
+        String now = database != null ? database : connection.getCatalog();
+        String target = wanted != null ? wanted : borrowedFrom;
+        if (!target.equals(now)) {
+            connection.setCatalog(target);
+        }
+        database = target;
+        borrowedFrom = wanted == null ? null : borrowedFrom != null ? borrowedFrom : now;
+    }
+
+    /** Il database di apertura della connessione, o {@code null} se il driver non lo dice. */
+    public String homeDatabase() {
+        return homeCatalog;
+    }
+
+    private void ensureOpen(boolean query) throws SQLException, DatabaseException {
         java.time.Instant now = java.time.Instant.now();
         boolean idle = Duration.between(lastUse, now).compareTo(validateAfterIdle) >= 0;
         lastUse = now;
@@ -1516,6 +1549,7 @@ public final class DatabaseSession implements AutoCloseable {
             restoreDefaultIsolation(fresh);
         }
         connection = fresh;
+        borrowedFrom = null;
         explicitTransaction = false;
         autoCommitState = auto;
         changesUndone |= transactionPending;
@@ -2532,6 +2566,7 @@ public final class DatabaseSession implements AutoCloseable {
         return submit(() -> {
             failIfSessionStateLost();
             ensureConnected();
+            align(options.database());
             failIfSchemaLost();
             cancelRequested = false;
             if (kind.modifies()) {
@@ -3185,7 +3220,7 @@ public final class DatabaseSession implements AutoCloseable {
         }
         if (kind == StatementKind.DESTRUCTIVE) {
             // Il testo dell'istruzione non dice dove finisce: la conferma sì.
-            String where = databaseName();
+            String where = options.database() != null ? options.database() : databaseName();
             throw new ConfirmationRequiredException(where.isBlank()
                     ? Explanation.of(EngineProblem.CONFIRM_DESTRUCTIVE, profile.name(), profile.environment())
                     : Explanation.of(EngineProblem.CONFIRM_DESTRUCTIVE_IN, profile.name(), profile.environment(),

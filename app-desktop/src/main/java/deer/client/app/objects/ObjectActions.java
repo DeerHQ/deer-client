@@ -235,6 +235,14 @@ public final class ObjectActions {
      */
     public static void editFilter(NavigatorStore store, WriteBehind writes, ConnectionProfile profile,
             Runnable done) {
+        editFilter(store, writes, profile, false, done);
+    }
+
+    /**
+     * Come sopra; con {@code listsDatabases} anche quali database mostrare, o solo quello del profilo.
+     */
+    public static void editFilter(NavigatorStore store, WriteBehind writes, ConnectionProfile profile,
+            boolean listsDatabases, Runnable done) {
         ConnectionFilter current = store.filter(profile.id());
         TextField inSchemas = new TextField(current.includeSchemas());
         TextField outSchemas = new TextField(current.excludeSchemas());
@@ -249,6 +257,15 @@ public final class ObjectActions {
         row(form, 1, I18n.t("objects.filterExcludeSchemas"), outSchemas);
         row(form, 2, I18n.t("objects.filterIncludeTables"), inTables);
         row(form, 3, I18n.t("objects.filterExcludeTables"), outTables);
+        TextField databases = new TextField(current.databases());
+        databases.setPromptText(I18n.t("objects.filterPrompt"));
+        CheckBox profileOnly = new CheckBox(I18n.t("objects.filterProfileDatabaseOnly"));
+        profileOnly.setSelected(current.profileDatabaseOnly());
+        databases.disableProperty().bind(profileOnly.selectedProperty());
+        if (listsDatabases) {
+            row(form, 4, I18n.t("objects.filterDatabases"), databases);
+            form.add(profileOnly, 1, 5);
+        }
         Label help = new Label(I18n.t("objects.filterHelp"));
         help.getStyleClass().add("muted");
         help.setWrapText(true);
@@ -267,7 +284,7 @@ public final class ObjectActions {
                 filter = ConnectionFilter.NONE;
             } else if (b == ButtonType.OK) {
                 filter = new ConnectionFilter(inSchemas.getText(), outSchemas.getText(), inTables.getText(),
-                        outTables.getText());
+                        outTables.getText(), databases.getText(), profileOnly.isSelected());
             } else {
                 return;
             }

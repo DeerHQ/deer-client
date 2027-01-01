@@ -536,6 +536,10 @@ la stessa tabella sono due ruoli: la tabella puntata compare due volte, con due
 alias. Gli altri vincoli non usati e i gruppi di tabelle non collegati fra loro
 (`CROSS JOIN`) sono indicati da un commento.
 
+Dove il server ha più database con i loro schemi, sotto la connessione ci sono i database, e gli oggetti di ciascuno si leggono solo quando lo apri. Un database che non si può aprire resta in elenco con il motivo: non in linea, in ripristino, non disponibile, senza permesso di accesso. Quelli di sistema si vedono con **Finestra › Mostra oggetti di sistema**. In «Filtra schemi e tabelle…» scegli quali database mostrare, o solo quello del profilo.
+
+Ogni scheda dell'editor mostra il suo database in un elenco: la scelta, o una `USE` riuscita, vale solo per quella scheda. Con una transazione aperta il cambio chiede conferma e non la chiude. Il completamento propone gli oggetti del database del profilo. Per un oggetto di un altro database l'albero non offre di crearne, modificarne la struttura, rinominarlo o eliminarlo, e il sorgente non si modifica.
+
 ### Le pagine di un oggetto
 
 Tasto destro su un oggetto, poi «Apri», «Apri i dati» o «Mostra DDL». Si

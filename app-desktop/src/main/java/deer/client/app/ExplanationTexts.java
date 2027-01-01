@@ -48,6 +48,13 @@ public final class ExplanationTexts {
                 }
             }
         }
+        if (node.kind() == MetaKind.CATALOG && detail != null && !detail.isEmpty()) {
+            if (detail.equals("ONLINE")) {
+                return null;
+            }
+            String key = "nav.db." + detail;
+            return I18n.t(key);
+        }
         return detail;
     }
 }
