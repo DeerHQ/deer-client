@@ -2090,6 +2090,7 @@ herramienta nativa para esta operación.
   hace perder los cambios sin confirmar.
 - **Bloqueos**: elige **Herramientas › Supervisión › Monitor de bloqueos…**.
   Puedes marcar «Actualizar cada 5 segundos».
+- **Consumo** (Oracle y SQL Server): las sesiones muestran también programa, equipo, memoria y la CPU, las lecturas y las escrituras entre dos actualizaciones. Puede filtrar por columna, agrupar, elegir la clasificación y ver el plan en uso con «Mostrar plan». El monitor de bloqueos tiene las pestañas «Quién bloquea», «Consultas costosas» y, en Oracle, «Operaciones largas». La vista de varios nodos de un clúster Oracle no está probada en un clúster real.
 - **Panel**: **Herramientas › Supervisión › Panel del servidor…** muestra
   a lo largo del tiempo «Sesiones activas», «Transacciones por segundo» y
   «Lecturas por segundo».

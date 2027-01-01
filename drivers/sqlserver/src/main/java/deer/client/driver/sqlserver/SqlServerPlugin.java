@@ -532,6 +532,11 @@ public final class SqlServerPlugin implements DatabasePlugin {
                 + "ORDER BY s.session_id");
     }
 
+    @Override
+    public Optional<deer.client.db.ServerActivity> serverActivity() {
+        return Optional.of(new SqlServerActivity());
+    }
+
     /** SQL Server non interrompe l'istruzione di un'altra sessione senza chiuderla: nessuna istruzione. */
     @Override
     public Optional<String> sessionIdQuery() {
@@ -803,15 +808,25 @@ public final class SqlServerPlugin implements DatabasePlugin {
      */
     @Override
     public Optional<String> locksQuery() {
+        // I nomi da hobt_id stanno solo nel database corrente; altrove resta il numero.
         return Optional.of("SELECT l.request_session_id AS sessione, s.login_name AS utente, "
                 + "DB_NAME(l.resource_database_id) AS database_name, l.resource_type AS tipo, "
-                + "l.resource_associated_entity_id AS oggetto, l.request_mode AS modalita, "
+                + "COALESCE(OBJECT_SCHEMA_NAME(o.id, l.resource_database_id) + '.' "
+                + "+ OBJECT_NAME(o.id, l.resource_database_id), "
+                + "CAST(l.resource_associated_entity_id AS varchar(20))) AS oggetto, l.request_mode AS modalita, "
                 + "l.request_status AS stato, CASE WHEN l.request_status <> 'GRANT' THEN r.wait_time END AS attesa_ms, "
-                + "CASE WHEN l.request_status <> 'GRANT' THEN NULLIF(r.blocking_session_id, 0) END AS bloccata_da "
+                + "CASE WHEN l.request_status <> 'GRANT' THEN NULLIF(r.blocking_session_id, 0) END AS bloccata_da, "
+                + "i.name AS indice "
                 + "FROM sys.dm_tran_locks l LEFT JOIN sys.dm_exec_sessions s ON s.session_id = l.request_session_id "
                 + "LEFT JOIN sys.dm_exec_requests r ON r.session_id = l.request_session_id "
-                + "AND r.request_id = l.request_request_id WHERE l.request_session_id <> @@SPID "
-                + "ORDER BY CASE WHEN l.request_status = 'GRANT' THEN 1 ELSE 0 END, l.request_session_id");
+                + "AND r.request_id = l.request_request_id "
+                + "LEFT JOIN sys.partitions p ON l.resource_database_id = DB_ID() "
+                + "AND l.resource_type IN ('PAGE', 'KEY', 'RID', 'HOBT') AND p.hobt_id = l.resource_associated_entity_id "
+                + "LEFT JOIN sys.indexes i ON i.object_id = p.object_id AND i.index_id = p.index_id "
+                + "CROSS APPLY (SELECT CASE WHEN l.resource_type = 'OBJECT' "
+                + "THEN CAST(l.resource_associated_entity_id AS int) ELSE p.object_id END AS id) o "
+                + "WHERE l.request_session_id <> @@SPID "
+                + "ORDER BY CASE WHEN l.request_status = 'GRANT' THEN 1 ELSE 0 END, oggetto, l.request_session_id");
     }
 
     /** Righe e pagine usate delle partizioni di ogni tabella, da {@code sys.dm_db_partition_stats}. */

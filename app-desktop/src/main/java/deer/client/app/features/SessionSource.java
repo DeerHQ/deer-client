@@ -16,6 +16,21 @@ public interface SessionSource {
     /** Il nome della colonna che identifica la sessione, se c'è. */
     Optional<String> idColumn();
 
+    /** Un avviso sull'ultima lettura, per esempio i permessi che mancano; vuoto se nessuno. */
+    default String notice() {
+        return "";
+    }
+
+    /** Vero se si può chiedere il piano in uso da una sessione. */
+    default boolean hasPlan() {
+        return false;
+    }
+
+    /** Il piano in uso dalla sessione, come testo. */
+    default CompletableFuture<String> plan(String id) {
+        return CompletableFuture.failedFuture(new UnsupportedOperationException());
+    }
+
     /** Annulla la query in corso della sessione. */
     CompletableFuture<Void> cancel(String id);
 

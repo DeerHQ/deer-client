@@ -765,6 +765,11 @@ public final class OraclePlugin implements DatabasePlugin {
                 + "WHERE s.type = 'USER' ORDER BY s.sid");
     }
 
+    @Override
+    public Optional<deer.client.db.ServerActivity> serverActivity() {
+        return Optional.of(new OracleActivity());
+    }
+
     /** {@code ALTER SYSTEM CANCEL SQL 'sid,serial#'} (Oracle 18c e successivi). */
     @Override
     public Optional<String> sessionIdQuery() {
@@ -799,10 +804,10 @@ public final class OraclePlugin implements DatabasePlugin {
         return Optional.of("ALTER SYSTEM KILL SESSION '" + sessionId(id) + "' IMMEDIATE");
     }
 
-    /** {@code sid,serial#}, due numeri: finisce dentro un letterale SQL. */
+    /** {@code sid,serial#} e, nei cluster, {@code ,@nodo}: finisce dentro un letterale SQL. */
     static String sessionId(String id) {
         String s = id == null ? "" : id.replace(" ", "");
-        if (!s.matches("[0-9]{1,10},[0-9]{1,10}")) {
+        if (!s.matches("[0-9]{1,10},[0-9]{1,10}(,@[0-9]{1,3})?")) {
             throw new ExplainedArgumentException(Explanation.of(OracleProblem.BAD_SESSION_ID, id));
         }
         return s;
@@ -980,11 +985,15 @@ public final class OraclePlugin implements DatabasePlugin {
     /** I lock di {@code v$lock} con la sessione e l'oggetto (serve il permesso di leggere le viste v$). */
     @Override
     public Optional<String> locksQuery() {
+        // Un lock TX non porta l'oggetto: per chi aspetta lo dice la riga attesa della sessione.
         return Optional.of("SELECT l.sid AS sessione, s.username AS utente, s.status AS stato, l.type AS tipo, "
-                + "l.lmode AS modalita, l.request AS richiesta, l.block AS blocca, o.owner || '.' || o.object_name "
-                + "AS oggetto, s.program AS programma FROM v$lock l JOIN v$session s ON s.sid = l.sid "
-                + "LEFT JOIN all_objects o ON o.object_id = l.id1 WHERE s.username IS NOT NULL "
-                + "ORDER BY l.block DESC, l.sid");
+                + "l.lmode AS modalita, l.request AS richiesta, l.block AS blocca, "
+                + "NVL2(o.object_name, o.owner || '.' || o.object_name, NULL) AS oggetto, s.program AS programma, "
+                + "CASE WHEN o.object_type LIKE 'INDEX%' THEN o.object_name END AS indice "
+                + "FROM v$lock l JOIN v$session s ON s.sid = l.sid "
+                + "LEFT JOIN all_objects o ON o.object_id = CASE WHEN l.type = 'TM' THEN l.id1 "
+                + "WHEN l.type = 'TX' AND l.request > 0 THEN s.row_wait_obj# END "
+                + "WHERE s.username IS NOT NULL ORDER BY l.block DESC, oggetto, l.sid");
     }
 
     /** Sessioni utente attive, commit e rollback, letture fisiche da {@code v$sysstat}. */
