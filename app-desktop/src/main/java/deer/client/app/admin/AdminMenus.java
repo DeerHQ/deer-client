@@ -47,6 +47,8 @@ public final class AdminMenus {
             menu.getItems().add(item(I18n.t("admin.menu.maintenance"),
                     () -> MaintenanceDialog.show(app, p, null, editor)));
         }
+        admin.jobs().ifPresent(jobs -> menu.getItems().add(item(I18n.t("jobs.menu"),
+                () -> ServerJobsWindow.show(app, p, jobs, editor))));
         if (!admin.serverViews().isEmpty()) {
             menu.getItems().add(item(I18n.t("admin.menu.server"),
                     () -> AdminWindow.show(app, p, AdminWindow.Section.SERVER, editor, changed)));
@@ -72,7 +74,10 @@ public final class AdminMenus {
         boolean writable = !p.readOnly();
         switch (n.kind()) {
             case FOLDER -> {
-                if (n.folderOf() == MetaKind.ROLE) {
+                if (n.folderOf() == MetaKind.JOB) {
+                    admin.jobs().ifPresent(jobs -> out.add(item(I18n.t("jobs.menu"),
+                            () -> ServerJobsWindow.show(app, p, jobs, editor))));
+                } else if (n.folderOf() == MetaKind.ROLE) {
                     out.add(item(I18n.t("admin.menu.roles"),
                             () -> AdminWindow.show(app, p, AdminWindow.Section.ROLES, editor, changed)));
                     if (writable) {
@@ -93,6 +98,8 @@ public final class AdminMenus {
                     });
                 }
             }
+            case JOB -> admin.jobs().ifPresent(jobs -> out.add(item(I18n.t("jobs.menu"),
+                    () -> ServerJobsWindow.show(app, p, jobs, editor))));
             case ROLE -> {
                 if (writable) {
                     out.add(item(I18n.t("admin.roles.edit"), () -> RoleEditor.edit(app, p, n.name(), editor,

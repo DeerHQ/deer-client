@@ -1759,6 +1759,14 @@ nativo per questa operazione.
 Limite: non tutti i database offrono sessioni, lock o statistiche. In quel
 caso il client lo dice.
 
+### Job del server
+
+Per Oracle e SQL Server, **Amministrazione → Job del server…** (anche dalla cartella dei job del navigator) mostra i job che girano nel server. Non sono le attività pianificate di Deer Client, che girano sul tuo computer.
+
+- L'elenco, filtrabile, dà ultimo esito, durata, prossima partenza, proprietario, categoria, errori ripetuti e perché un job non partirà. «Storia» mostra le esecuzioni passo per passo, con il messaggio del server e i passi non partiti.
+- Si abilita, disabilita, avvia (in SQL Server anche da un passo), ferma ed elimina; si crea e si modifica con un modulo, con passi e pianificazioni. Ogni comando si vede prima e parte solo se confermato. In sola lettura si può solo consultare.
+- «Script completo» ricrea il job; «Sovrapposizioni» elenca i job che si accavallano nelle prossime partenze. Operatori, avvisi, registro della posta, catene e job di DBMS_JOB si consultano in **Elenchi del server…**.
+
 ### Controlli di qualità dei dati
 
 Le regole dicono che cosa deve essere vero nei dati; il client le controlla

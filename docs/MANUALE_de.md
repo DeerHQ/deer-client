@@ -2072,6 +2072,16 @@ diesen Vorgang kein natives Werkzeug gibt.
 Einschränkung: Nicht alle Datenbanken bieten Sitzungen, Sperren oder
 Statistiken. In diesem Fall weist der Client darauf hin.
 
+<a id="job-del-server"></a>
+
+### Serveraufträge
+
+Für Oracle und SQL Server zeigt **Administration → Serveraufträge…** (auch über den Auftragsordner im Navigator) die Aufträge, die im Server laufen. Das sind nicht die geplanten Aufgaben von Deer Client, die auf deinem Rechner laufen.
+
+- Die filterbare Liste nennt letztes Ergebnis, Dauer, nächsten Start, Besitzer, Kategorie, wiederholte Fehler und warum ein Auftrag nicht startet. «Verlauf» zeigt die Ausführungen Schritt für Schritt, mit der Servermeldung und den nicht gestarteten Schritten.
+- Aufträge lassen sich aktivieren, deaktivieren, starten (in SQL Server auch ab einem Schritt), anhalten und löschen; anlegen und ändern geht über ein Formular mit Schritten und Zeitplänen. Jeder Befehl wird vorher gezeigt und läuft erst nach Bestätigung. Im Nur-Lesen-Modus kann man nur ansehen.
+- «Vollständiges Skript» legt den Auftrag neu an; «Überschneidungen» nennt die Aufträge, die sich bei den nächsten Starts überlappen. Operatoren, Warnungen, Mailprotokoll, Ketten und DBMS_JOB-Aufträge stehen unter **Serverlisten…**.
+
 <a id="controlli-di-qualità-dei-dati"></a>
 
 ### Prüfungen der Datenqualität

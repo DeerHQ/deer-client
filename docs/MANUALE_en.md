@@ -1884,6 +1884,16 @@ this operation.
 Limit: not every database offers sessions, locks or statistics. In that case
 the client says so.
 
+<a id="job-del-server"></a>
+
+### Server jobs
+
+For Oracle and SQL Server, **Administration → Server jobs…** (also from the jobs folder in the navigator) shows the jobs that run inside the server. They are not Deer Client's scheduled tasks, which run on your computer.
+
+- The filterable list gives last outcome, duration, next run, owner, category, repeated failures and why a job will not run. “History” shows the runs step by step, with the server message and the steps that did not run.
+- You can enable, disable, start (in SQL Server also from a step), stop and delete; you create and edit with a form, including steps and schedules. Every command is shown first and runs only if confirmed. In read-only mode you can only look.
+- “Full script” recreates the job; “Overlaps” lists the jobs that collide in their next runs. Operators, alerts, mail log, chains and DBMS_JOB jobs can be viewed in **Server lists…**.
+
 <a id="controlli-di-qualità-dei-dati"></a>
 
 ### Data quality checks

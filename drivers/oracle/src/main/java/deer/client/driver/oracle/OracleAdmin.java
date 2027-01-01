@@ -324,6 +324,24 @@ final class OracleAdmin implements AdminDialect {
         return "ALTER TABLE " + plugin.qualified(table) + " DROP PARTITION " + q(partition.name()) + ";";
     }
 
+    @Override
+    public Optional<deer.client.db.jobs.ServerJobs> jobs() {
+        return Optional.of(new OracleJobs(plugin));
+    }
+
+    /** Catene e vecchi job, in sola lettura. */
+    @Override
+    public List<deer.client.db.admin.ServerView> serverViews() {
+        var help = deer.client.db.jobs.JobText.VIEW_PERMISSION.text();
+        return List.of(
+                new deer.client.db.admin.ServerView("chain-steps", deer.client.db.jobs.JobText.CHAIN_STEPS.text(),
+                        "SELECT owner, job_name, chain_name, step_name, state, error_code, start_date, end_date "
+                        + "FROM all_scheduler_running_chains ORDER BY 1, 2, 4", help),
+                new deer.client.db.admin.ServerView("dbms-job", deer.client.db.jobs.JobText.OLD_JOBS.text(),
+                        "SELECT job, schema_user, what, interval, next_date, broken, failures FROM all_jobs "
+                        + "ORDER BY job", help));
+    }
+
     /** Job e database link da {@code DBMS_METADATA}; una coda con i suoi dati principali. */
     @Override
     public Optional<String> ddl(Connection connection, MetaNode node) throws SQLException {

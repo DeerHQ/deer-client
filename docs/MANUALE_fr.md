@@ -2061,6 +2061,16 @@ d'outil natif pour cette opération.
 Limite : toutes les bases de données n'offrent pas de sessions, de verrous
 ou de statistiques. Dans ce cas, le client l'indique.
 
+<a id="job-del-server"></a>
+
+### Travaux du serveur
+
+Pour Oracle et SQL Server, **Administration → Travaux du serveur…** (aussi depuis le dossier des travaux du navigateur) montre les travaux qui tournent dans le serveur. Ce ne sont pas les tâches planifiées de Deer Client, qui tournent sur votre ordinateur.
+
+- La liste, filtrable, donne le dernier résultat, la durée, le prochain lancement, le propriétaire, la catégorie, les échecs répétés et pourquoi un travail ne partira pas. « Historique » montre les exécutions étape par étape, avec le message du serveur et les étapes non lancées.
+- On active, désactive, lance (dans SQL Server aussi depuis une étape), arrête et supprime ; on crée et modifie avec un formulaire, avec étapes et planifications. Chaque commande est montrée avant et ne part qu'après confirmation. En lecture seule, on ne peut que consulter.
+- « Script complet » recrée le travail ; « Chevauchements » liste les travaux qui se croisent dans les prochains lancements. Opérateurs, alertes, journal du courrier, chaînes et travaux DBMS_JOB se consultent dans **Listes du serveur…**.
+
 <a id="controlli-di-qualità-dei-dati"></a>
 
 ### Contrôles de qualité des données
