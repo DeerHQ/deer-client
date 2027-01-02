@@ -82,12 +82,14 @@ final class SqlServerTables {
                     !w.formula().isEmpty(), w.formula());
         }).toList();
         List<ColumnDef> columns = all;
-        tableProperties(connection, database + "sys", object, left);
+        List<String> checks = new ArrayList<>();
+        tableProperties(connection, database + "sys", object, left, checks);
         SqlServerMemoryDdl.Parts memory = SqlServerMemoryDdl.read(plugin, connection, database + "sys", object);
         if (memory != null) {
             left.remove("MEMORY_OPTIMIZED");
             String body = SqlServerMemoryDdl.close(plugin.createTableSql(new TableInfo(info.table(), columns,
-                    List.of(), info.foreignKeys(), List.of(), info.comment()), memory.lines()), memory.with());
+                    List.of(), info.foreignKeys(), List.of(), info.comment()),
+                    java.util.stream.Stream.concat(memory.lines().stream(), checks.stream()).toList()), memory.with());
             return left.isEmpty() ? body : DdlWriter.notRebuilt(table, left) + body;
         }
         Map<String, String> keys = keys(plugin, connection, database + "sys", object);
@@ -96,13 +98,19 @@ final class SqlServerTables {
             columns = columns.stream().filter(c -> !SqlServerLedger.ledgerColumn(c.name())).toList();
             left.removeIf(x -> x.equals("SYSTEM_VERSIONING") || x.contains("ledger_") && x.endsWith("GENERATED ALWAYS"));
         }
+        List<String> constraints = new ArrayList<>(keys.values());
+        constraints.addAll(checks);
+        String versioning = ledger == null ? temporal(plugin, connection, database + "sys", object, constraints) : null;
+        if (versioning != null) {
+            left.remove("SYSTEM_VERSIONING");
+        }
         String create = plugin.createTableSql(new TableInfo(info.table(), columns,
                 keys.isEmpty() ? info.primaryKey() : List.of(), info.foreignKeys(),
                 info.indexes().stream().filter(i -> !keys.containsKey(i.name()) && !extra.names().contains(i.name()))
                         .toList(), info.comment()),
-                List.copyOf(keys.values()));
-        if (ledger != null) {
-            create = SqlServerMemoryDdl.close(create, "WITH (" + ledger + ")");
+                constraints);
+        if (ledger != null || versioning != null) {
+            create = SqlServerMemoryDdl.close(create, "WITH (" + (ledger != null ? ledger : versioning) + ")");
         }
         String script = extra.before() + (left.isEmpty() ? create : DdlWriter.notRebuilt(table, left) + create);
         return extra.after().isEmpty() ? script : script.stripTrailing() + "\n" + extra.after();
@@ -228,6 +236,11 @@ final class SqlServerTables {
         if (rs.getBoolean("is_identity")) {
             text += " IDENTITY(" + rs.getString("seed") + "," + rs.getString("step") + ")";
         }
+        int generated = flag(rs, "generated_always_type") ? rs.getInt("generated_always_type") : 0;
+        if (generated == 1 || generated == 2) {
+            text += " GENERATED ALWAYS AS ROW " + (generated == 1 ? "START" : "END")
+                    + (flag(rs, "is_hidden") ? " HIDDEN" : "");
+        }
         return text + (rs.getBoolean("is_sparse") ? " SPARSE" : "") + (rs.getBoolean("is_rowguidcol") ? " ROWGUIDCOL" : "");
     }
 
@@ -239,7 +252,7 @@ final class SqlServerTables {
         if (flag(rs, "encryption_type")) {
             out.add(column + " ENCRYPTED");
         }
-        if (flag(rs, "generated_always_type")) {
+        if (flag(rs, "generated_always_type") && rs.getInt("generated_always_type") > 2) {
             out.add(column + " GENERATED ALWAYS");
         }
         if (flag(rs, "is_column_set")) {
@@ -251,16 +264,59 @@ final class SqlServerTables {
         return out;
     }
 
-    /** I vincoli {@code CHECK} e le opzioni della tabella. */
-    private static void tableProperties(Connection connection, String sys, String object, List<String> left)
-            throws SQLException {
-        try (PreparedStatement ps = connection.prepareStatement("SELECT name, definition FROM " + sys
-                + ".check_constraints WHERE parent_object_id = OBJECT_ID(?) ORDER BY name")) {
+    /**
+     * La riga {@code PERIOD} e l'opzione di una tabella con la storia delle righe; {@code null} per le altre. La
+     * tabella di storia ha il suo script: se c'è già, SQL Server la riusa.
+     */
+    private static String temporal(SqlServerPlugin plugin, Connection connection, String sys, String object,
+            List<String> constraints) throws SQLException {
+        try (PreparedStatement ps = connection.prepareStatement("SELECT * FROM " + sys
+                + ".tables WHERE object_id = OBJECT_ID(?)")) {
+            ps.setString(1, object);
+            try (ResultSet rs = ps.executeQuery()) {
+                // Prima del 2016 la colonna non c'è.
+                if (!rs.next() || !flag(rs, "temporal_type") || rs.getInt("temporal_type") != 2) {
+                    return null;
+                }
+            }
+        }
+        String sql = "SELECT a.name, b.name, s.name, h.name FROM " + sys + ".tables t "
+                + "JOIN " + sys + ".periods p ON p.object_id = t.object_id "
+                + "JOIN " + sys + ".columns a ON a.object_id = t.object_id AND a.column_id = p.start_column_id "
+                + "JOIN " + sys + ".columns b ON b.object_id = t.object_id AND b.column_id = p.end_column_id "
+                + "JOIN " + sys + ".tables h ON h.object_id = t.history_table_id "
+                + "JOIN " + sys + ".schemas s ON s.schema_id = h.schema_id WHERE t.object_id = OBJECT_ID(?)";
+        try (PreparedStatement ps = connection.prepareStatement(sql)) {
+            ps.setString(1, object);
+            try (ResultSet rs = ps.executeQuery()) {
+                if (!rs.next()) {
+                    return null;
+                }
+                constraints.add("PERIOD FOR SYSTEM_TIME (" + plugin.quoteIdentifier(rs.getString(1)) + ", "
+                        + plugin.quoteIdentifier(rs.getString(2)) + ")");
+                return "SYSTEM_VERSIONING = ON (HISTORY_TABLE = " + plugin.quoteIdentifier(rs.getString(3)) + "."
+                        + plugin.quoteIdentifier(rs.getString(4)) + ")";
+            }
+        }
+    }
+
+    /** I vincoli {@code CHECK} (attivi da scrivere, spenti in commento) e le opzioni della tabella. */
+    private static void tableProperties(Connection connection, String sys, String object, List<String> left,
+            List<String> checks) throws SQLException {
+        try (PreparedStatement ps = connection.prepareStatement("SELECT name, definition, is_disabled, "
+                + "is_system_named FROM " + sys + ".check_constraints WHERE parent_object_id = OBJECT_ID(?) "
+                + "ORDER BY name")) {
             ps.setString(1, object);
             try (ResultSet rs = ps.executeQuery()) {
                 while (rs.next()) {
-                    left.add("CHECK " + rs.getString(1)
-                            + (rs.getString(2) == null ? "" : " " + rs.getString(2).replaceAll("\\s+", " ")));
+                    String definition = rs.getString(2);
+                    if (definition == null || rs.getBoolean(3)) {
+                        left.add("CHECK " + rs.getString(1)
+                                + (definition == null ? "" : " " + definition.replaceAll("\\s+", " ")));
+                    } else {
+                        checks.add((rs.getBoolean(4) ? "" : "CONSTRAINT [" + rs.getString(1).replace("]", "]]") + "] ")
+                                + "CHECK " + definition);
+                    }
                 }
             }
         }

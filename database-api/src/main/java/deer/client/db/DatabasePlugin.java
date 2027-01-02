@@ -2008,6 +2008,14 @@ public interface DatabasePlugin extends ConnectionTraits {
     }
 
     /**
+     * Le istruzioni {@code GRANT} di una routine o di un package, per gli script di uno schema; vuoto se il
+     * motore non le dice.
+     */
+    default List<String> routineGrants(Connection connection, MetaNode routine) throws SQLException {
+        return List.of();
+    }
+
+    /**
      * I permessi concessi su una tabella o vista. Il predefinito usa
      * {@link DatabaseMetaData#getTablePrivileges}.
      */

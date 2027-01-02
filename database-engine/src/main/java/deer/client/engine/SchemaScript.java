@@ -106,6 +106,15 @@ public final class SchemaScript {
                 }
             }
             List<String> given = new ArrayList<>();
+            if (grants && (node.kind() == MetaKind.PROCEDURE || node.kind() == MetaKind.FUNCTION
+                    || node.kind() == MetaKind.PACKAGE)) {
+                try {
+                    given.addAll(plugin.routineGrants(connection, node));
+                    given.sort(null);
+                } catch (SQLException | RuntimeException ex) {
+                    unreadGrants.add(node.qualifiedName() + ": " + ex.getMessage());
+                }
+            }
             if (grants && node.kind().hasRows()) {
                 try {
                     for (GrantDef g : plugin.grants(connection, node)) {

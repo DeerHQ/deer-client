@@ -1523,4 +1523,24 @@ public final class SqlServerPlugin implements DatabasePlugin {
                 ? SqlServerLedger.annotate(connection, parent.schema(), nodes) : nodes;
     }
 
+    @Override
+    public List<String> routineGrants(Connection connection, MetaNode routine) throws SQLException {
+        try (PreparedStatement ps = connection.prepareStatement("SELECT p.state_desc, p.permission_name, u.name "
+                + "FROM sys.database_permissions p JOIN sys.database_principals u "
+                + "ON u.principal_id = p.grantee_principal_id WHERE p.class = 1 AND p.major_id = OBJECT_ID(?) "
+                + "ORDER BY 3, 2")) {
+            ps.setString(1, qualified(routine));
+            List<String> out = new java.util.ArrayList<>();
+            try (ResultSet rs = ps.executeQuery()) {
+                while (rs.next()) {
+                    String state = rs.getString(1);
+                    boolean option = "GRANT_WITH_GRANT_OPTION".equals(state);
+                    out.add((option ? "GRANT" : state) + " " + rs.getString(2) + " ON " + qualified(routine) + " TO "
+                            + quoteIdentifier(rs.getString(3)) + (option ? " WITH GRANT OPTION" : "") + ";");
+                }
+            }
+            return out;
+        }
+    }
+
 }
