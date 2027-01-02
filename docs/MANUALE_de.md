@@ -1351,7 +1351,7 @@ Cmd+/ (Strg+/) kommentiert die Zeilen ein oder aus; Cmd+Alt+/ (Strg+Alt+/)
 tut dies als Block. „Großbuchstaben“ und „Kleinbuchstaben“ finden Sie im
 Rechtsklickmenü.
 
-Mit einer Oracle-Verbindung werden auch Blöcke, Prozeduren, Funktionen, Packages, Typrümpfe und Trigger eingerückt; Blöcke anderer Systeme bleiben wie geschrieben. Lässt sich nicht beweisen, dass das Ergebnis gleich ist, oder ist der Code unvollständig, bleibt der Text unverändert und das Protokoll nennt die Zeile. Zwischen `-- @formatter:off` und `-- @formatter:on` wird nichts geändert.
+Mit einer Oracle- oder SQL-Server-Verbindung werden auch Blöcke, Prozeduren, Funktionen, Packages, Typrümpfe und Trigger eingerückt; Blöcke anderer Systeme bleiben wie geschrieben. Lässt sich nicht beweisen, dass das Ergebnis gleich ist, oder ist der Code unvollständig, bleibt der Text unverändert und das Protokoll nennt die Zeile. Zwischen `-- @formatter:off` und `-- @formatter:on` wird nichts geändert.
 
 Auf derselben Seite richten Sie Parameter und Zuweisungen aus, ändern nur die Groß-/Kleinschreibung, testen die Einstellungen am eigenen Code und speichern benannte Profile. „Im Projekt speichern“ schreibt `.deer-format.properties` in den Skriptordner: Das gilt für das ganze Team und auch für die Kommandozeile ([CLI.md](CLI.md)).
 

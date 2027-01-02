@@ -1143,7 +1143,7 @@ scritte.
 Cmd+/ (Ctrl+/) commenta o scommenta le righe; Cmd+Alt+/ (Ctrl+Alt+/) lo fa
 a blocco. «Maiuscolo» e «Minuscolo» sono nel tasto destro.
 
-Con la connessione Oracle si rientrano anche blocchi, procedure, funzioni, package, corpi di tipo e trigger; i blocchi degli altri motori restano come sono scritti. Se il risultato non si dimostra uguale, o il codice è incompleto, il testo resta com'era e il registro dice la riga. Fra `-- @formatter:off` e `-- @formatter:on` non si tocca niente.
+Con la connessione Oracle o SQL Server si rientrano anche blocchi, procedure, funzioni, package, corpi di tipo e trigger; i blocchi degli altri motori restano come sono scritti. Se il risultato non si dimostra uguale, o il codice è incompleto, il testo resta com'era e il registro dice la riga. Fra `-- @formatter:off` e `-- @formatter:on` non si tocca niente.
 
 Nella stessa pagina si allineano parametri e assegnazioni, si cambiano solo maiuscole e minuscole, si provano le scelte sul proprio codice e si salvano profili con nome. «Salva nel progetto» scrive `.deer-format.properties` nella cartella degli script: vale per tutto il team e anche da riga di comando ([CLI.md](CLI.md)).
 

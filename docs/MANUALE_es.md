@@ -1301,7 +1301,7 @@ escritas.
 Cmd+/ (Ctrl+/) comenta o descomenta las líneas; Cmd+Alt+/ (Ctrl+Alt+/) lo
 hace en bloque. «Mayúsculas» y «Minúsculas» están en el botón derecho.
 
-Con una conexión Oracle también se sangran bloques, procedimientos, funciones, paquetes, cuerpos de tipo y disparadores; los bloques de otros motores quedan como están. Si no se puede demostrar que el resultado es igual, o el código está incompleto, el texto no cambia y el registro indica la línea. Entre `-- @formatter:off` y `-- @formatter:on` no se toca nada.
+Con una conexión Oracle o SQL Server también se sangran bloques, procedimientos, funciones, paquetes, cuerpos de tipo y disparadores; los bloques de otros motores quedan como están. Si no se puede demostrar que el resultado es igual, o el código está incompleto, el texto no cambia y el registro indica la línea. Entre `-- @formatter:off` y `-- @formatter:on` no se toca nada.
 
 En la misma página se alinean parámetros y asignaciones, se cambian solo mayúsculas y minúsculas, se prueban las opciones con tu código y se guardan perfiles con nombre. «Guardar en el proyecto» escribe `.deer-format.properties` en la carpeta de scripts: vale para todo el equipo y para la línea de comandos ([CLI.md](CLI.md)).
 

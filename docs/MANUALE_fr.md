@@ -1342,7 +1342,7 @@ Cmd+/ (Ctrl+/) commente ou décommente les lignes ; Cmd+Alt+/ (Ctrl+Alt+/) le
 fait par bloc. « Majuscules » et « Minuscules » sont dans le menu du clic
 droit.
 
-Avec une connexion Oracle, les blocs, procédures, fonctions, packages, corps de type et déclencheurs sont aussi indentés ; les blocs des autres moteurs restent tels quels. Si le résultat ne peut pas être prouvé identique, ou si le code est incomplet, le texte ne change pas et le journal indique la ligne. Rien n'est touché entre `-- @formatter:off` et `-- @formatter:on`.
+Avec une connexion Oracle ou SQL Server, les blocs, procédures, fonctions, packages, corps de type et déclencheurs sont aussi indentés ; les blocs des autres moteurs restent tels quels. Si le résultat ne peut pas être prouvé identique, ou si le code est incomplet, le texte ne change pas et le journal indique la ligne. Rien n'est touché entre `-- @formatter:off` et `-- @formatter:on`.
 
 Sur la même page, on aligne paramètres et affectations, on change uniquement la casse, on essaie les choix sur son code et on enregistre des profils nommés. « Enregistrer dans le projet » écrit `.deer-format.properties` dans le dossier des scripts : il vaut pour toute l'équipe et en ligne de commande ([CLI.md](CLI.md)).
 

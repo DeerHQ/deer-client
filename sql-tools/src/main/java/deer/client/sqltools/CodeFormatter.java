@@ -4,6 +4,7 @@ import deer.client.sql.SqlFlavor;
 import deer.client.sql.SqlLexer;
 import deer.client.sql.Token;
 import deer.client.sql.TokenType;
+import deer.client.sql.TsqlChecker;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
@@ -12,7 +13,7 @@ import java.util.regex.Pattern;
 
 /**
  * La formattazione che dimostra di non aver cambiato il codice: oltre
- * all'SQL di {@link SqlFormatter} formatta i blocchi PL/SQL, rispetta le
+ * all'SQL di {@link SqlFormatter} formatta i blocchi PL/SQL e T-SQL e T-SQL, rispetta le
  * zone escluse dai commenti {@code -- @formatter:off} e {@code on} (o
  * {@code deer-format:off}) e cambia, se chiesto, le sole maiuscole. Alla
  * fine confronta i simboli prima e dopo: se non può dimostrare che sono gli
@@ -68,6 +69,10 @@ public final class CodeFormatter {
     }
 
     private String once(String sql, SqlFlavor flavor, List<Problem> problems) {
+        if (flavor.equals(SqlFlavor.SQLSERVER)
+                && TsqlChecker.batches(sql).stream().anyMatch(b -> TsqlBlockFormatter.procedural(b.text()))) {
+            return restoreExcluded(sql, tsql(sql, problems), flavor);
+        }
         // I blocchi si formattano in PL/SQL; quelli degli altri dialetti restano come sono.
         SqlFormatter formatter = new SqlFormatter(options, !flavor.slashTerminator() ? null : (block, start) -> {
             try {
@@ -78,6 +83,35 @@ public final class CodeFormatter {
             }
         });
         return restoreExcluded(sql, formatter.format(sql, flavor), flavor);
+    }
+
+    /** Lotto per lotto: le righe GO restano come sono, i lotti senza codice procedurale vanno all'SQL. */
+    private String tsql(String sql, List<Problem> problems) {
+        StringBuilder out = new StringBuilder(sql);
+        List<TsqlChecker.Batch> batches = TsqlChecker.batches(sql);
+        List<Problem> found = new ArrayList<>();
+        for (int i = batches.size() - 1; i >= 0; i--) {
+            TsqlChecker.Batch batch = batches.get(i);
+            String text = batch.text();
+            if (text.isBlank()) {
+                continue;
+            }
+            String body = text.strip();
+            int from = batch.start() + text.indexOf(body);
+            String formatted = body;
+            if (TsqlBlockFormatter.procedural(body)) {
+                try {
+                    formatted = new TsqlBlockFormatter(options, body).format();
+                } catch (PlSqlFormatter.Unrecognized e) {
+                    found.addFirst(new Problem(line(sql, from) + line(body, e.position) - 1, Reason.UNRECOGNIZED));
+                }
+            } else {
+                formatted = new SqlFormatter(options).format(body, SqlFlavor.SQLSERVER);
+            }
+            out.replace(from, from + body.length(), formatted);
+        }
+        problems.addAll(found);
+        return out.toString();
     }
 
     private static int line(String text, int position) {
