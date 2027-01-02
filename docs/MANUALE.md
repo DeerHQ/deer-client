@@ -2529,6 +2529,8 @@ spazio delle tabelle eliminate, ripristino anche con un nome nuovo,
 eliminazione definitiva di una o di tutte. Le chiavi esterne non si
 recuperano. Ogni comando si vede prima e chiede conferma.
 
+Su Oracle **Cerca nei redo…** trova le modifiche di una tabella in un periodo, anche di un solo utente, e apre nell’editor l’SQL inverso senza eseguirlo. Servono il privilegio `LOGMINING` e i log del periodo ancora presenti; senza dati supplementari l’SQL può essere incompleto, e l’app lo dice senza attivarli. Nei motori con T-SQL le tabelle di storia sono indicate nel navigator.
+
 ### Più insiemi di righe e prove collegate
 
 **Strumenti > Confronto di più tabelle** confronta un gruppo di tabelle di due connessioni. **Carica tabelle** le abbina per nome; l'abbinamento si corregge, e per ogni tabella si scelgono chiave, filtro, colonne escluse e tolleranze. Di ogni tabella si contano le righe e poi si leggono i valori ordinati per chiave. Il risultato complessivo è «uguale» solo se tutte le tabelle sono confrontate e uguali. **Riprendi** continua un confronto annullato senza rileggere le tabelle finite, finché la finestra resta aperta. Lo script riguarda le tabelle spuntate, è nell'ordine delle chiavi esterne e si esegue solo dopo conferma.

@@ -33,6 +33,89 @@ final class OracleRecovery implements Recovery {
                 null);
     }
 
+    @Override
+    public boolean redoSearch() {
+        return true;
+    }
+
+    /** I log archiviati e in linea che toccano il periodo. */
+    static final String REDO_LOGS = "SELECT name, first_time FROM v$archived_log WHERE name IS NOT NULL "
+            + "AND standby_dest = 'NO' AND next_time >= %1$s AND first_time <= %2$s "
+            + "UNION ALL SELECT MIN(f.member), l.first_time FROM v$log l JOIN v$logfile f ON f.group# = l.group# "
+            + "WHERE l.archived = 'NO' AND l.first_time <= %2$s GROUP BY f.group#, l.first_time ORDER BY 2";
+
+    @Override
+    public RedoResult redo(Connection connection, RedoFilter filter, int max) throws SQLException {
+        String from = timestamp(filter.from(), filter.offset());
+        String to = timestamp(filter.to(), filter.offset());
+        boolean supplemental = !"NO".equals(strings(connection, "SELECT supplemental_log_data_min FROM v$database")
+                .getFirst());
+        // Se il log più vecchio rimasto è successivo all'inizio, il periodo non è coperto tutto.
+        boolean complete = !"0".equals(strings(connection, "SELECT COUNT(*) FROM (SELECT first_time FROM v$archived_log "
+                + "WHERE name IS NOT NULL UNION ALL SELECT first_time FROM v$log) WHERE first_time <= " + from)
+                .getFirst());
+        List<String> logs = strings(connection, REDO_LOGS.formatted(from, to));
+        if (logs.isEmpty()) {
+            return new RedoResult(List.of(), supplemental, false, false);
+        }
+        try (java.sql.CallableStatement add = connection.prepareCall(
+                "BEGIN DBMS_LOGMNR.ADD_LOGFILE(logfilename => ?, options => ?); END;")) {
+            for (int i = 0; i < logs.size(); i++) {
+                add.setString(1, logs.get(i));
+                // 1 apre un elenco nuovo, 3 aggiunge.
+                add.setInt(2, i == 0 ? 1 : 3);
+                add.execute();
+            }
+        }
+        try {
+            try (java.sql.Statement st = connection.createStatement()) {
+                st.execute("BEGIN DBMS_LOGMNR.START_LOGMNR(starttime => " + from + ", endtime => " + to
+                        + ", options => DBMS_LOGMNR.DICT_FROM_ONLINE_CATALOG + DBMS_LOGMNR.COMMITTED_DATA_ONLY); "
+                        + "END;");
+            }
+            return redoRows(connection, filter, max, supplemental, complete);
+        } finally {
+            try (java.sql.Statement st = connection.createStatement()) {
+                st.execute("BEGIN DBMS_LOGMNR.END_LOGMNR; END;");
+            }
+        }
+    }
+
+    private static RedoResult redoRows(Connection connection, RedoFilter filter, int max, boolean supplemental,
+            boolean complete) throws SQLException {
+        String sql = "SELECT TO_CHAR(timestamp, 'YYYY-MM-DD HH24:MI:SS'), username, operation, sql_redo, sql_undo, "
+                + "csf FROM v$logmnr_contents WHERE seg_owner = ? AND table_name = ?"
+                + (filter.user().isBlank() ? "" : " AND username = ?");
+        List<RedoChange> out = new ArrayList<>();
+        try (PreparedStatement ps = connection.prepareStatement(sql)) {
+            ps.setString(1, filter.schema());
+            ps.setString(2, filter.table());
+            if (!filter.user().isBlank()) {
+                ps.setString(3, filter.user().strip().toUpperCase(java.util.Locale.ROOT));
+            }
+            try (ResultSet rs = ps.executeQuery()) {
+                StringBuilder redo = new StringBuilder();
+                StringBuilder undo = new StringBuilder();
+                while (rs.next()) {
+                    redo.append(rs.getString(4) == null ? "" : rs.getString(4));
+                    undo.append(rs.getString(5) == null ? "" : rs.getString(5));
+                    // CSF 1: l'istruzione continua nella riga dopo.
+                    if (rs.getInt(6) == 1) {
+                        continue;
+                    }
+                    if (out.size() == max) {
+                        return new RedoResult(out, supplemental, complete, true);
+                    }
+                    out.add(new RedoChange(rs.getString(1), rs.getString(2), rs.getString(3), redo.toString(),
+                            undo.toString()));
+                    redo.setLength(0);
+                    undo.setLength(0);
+                }
+            }
+        }
+        return new RedoResult(out, supplemental, complete, false);
+    }
+
     private static List<String> strings(Connection connection, String sql, String... params) throws SQLException {
         List<String> out = new ArrayList<>();
         try (PreparedStatement ps = connection.prepareStatement(sql)) {

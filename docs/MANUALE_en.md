@@ -2768,6 +2768,8 @@ space of dropped tables, restore even under a new name, permanent deletion
 of one or all. Foreign keys are not recovered. Every command is shown first
 and asks for confirmation.
 
+On Oracle **Search the redo logs…** finds the changes to a table in a period, also for one user only, and opens the inverse SQL in the editor without running it. It needs the `LOGMINING` privilege and the logs of the period still available; without supplemental data the SQL may be incomplete, and the app says so without enabling it. In the T-SQL engines history tables are marked in the navigator.
+
 <a id="più-insiemi-di-righe-e-prove-collegate"></a>
 
 ### Whole schemas and linked samples

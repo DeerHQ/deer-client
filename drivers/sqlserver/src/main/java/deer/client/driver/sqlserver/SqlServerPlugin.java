@@ -407,6 +407,26 @@ public final class SqlServerPlugin implements DatabasePlugin {
     }
 
     @Override
+    public java.util.Map<String, String> tableNotes(Connection connection, String catalog, String schema) {
+        String sys = (catalog == null || catalog.isBlank() ? "" : quoteIdentifier(catalog) + ".") + "sys.";
+        java.util.Map<String, String> out = new java.util.HashMap<>();
+        try (var ps = connection.prepareStatement("SELECT h.name, ts.name + '.' + t.name FROM " + sys
+                + "tables t JOIN " + sys + "tables h ON h.object_id = t.history_table_id JOIN " + sys
+                + "schemas ts ON ts.schema_id = t.schema_id JOIN " + sys + "schemas hs ON hs.schema_id = h.schema_id "
+                + "WHERE hs.name = ?")) {
+            ps.setString(1, schema);
+            try (var rs = ps.executeQuery()) {
+                while (rs.next()) {
+                    out.put(rs.getString(1), "SYSTEM_VERSIONING HISTORY · " + rs.getString(2));
+                }
+            }
+        } catch (SQLException e) {
+            // Versioni senza tabelle temporali: nessuna nota.
+        }
+        return out;
+    }
+
+    @Override
     public java.util.Optional<deer.client.db.restore.RestoreDialect> restore() {
         return java.util.Optional.of(new SqlServerRestore());
     }

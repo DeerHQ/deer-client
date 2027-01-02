@@ -2810,6 +2810,8 @@ espaço das tabelas excluídas, restauração também com um nome novo, exclusã
 definitiva de uma ou de todas. As chaves estrangeiras não são recuperadas.
 Cada comando é mostrado antes e pede confirmação.
 
+No Oracle, **Pesquisar nos redo…** encontra as alterações de uma tabela num período, também de um só usuário, e abre no editor o SQL inverso sem executá-lo. São necessários o privilégio `LOGMINING` e os logs do período ainda presentes; sem dados suplementares o SQL pode ficar incompleto, e o app informa isso sem ativá-los. Nos motores com T-SQL as tabelas de histórico são indicadas no navegador.
+
 <a id="più-insiemi-di-righe-e-prove-collegate"></a>
 
 ### Esquemas inteiros e amostras relacionadas

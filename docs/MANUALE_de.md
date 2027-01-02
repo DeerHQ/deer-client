@@ -2978,6 +2978,8 @@ Namen, endgültiges Löschen einer oder aller. Fremdschlüssel werden nicht
 wiederhergestellt. Jeder Befehl wird zuerst gezeigt und verlangt eine
 Bestätigung.
 
+Unter Oracle findet **In den Redo-Logs suchen…** die Änderungen einer Tabelle in einem Zeitraum, auch nur eines Benutzers, und öffnet das Umkehr-SQL im Editor, ohne es auszuführen. Nötig sind das Privileg `LOGMINING` und die noch vorhandenen Logs des Zeitraums; ohne Zusatzdaten kann das SQL unvollständig sein, was die App meldet, ohne sie zu aktivieren. Bei den T-SQL-Engines sind Verlaufstabellen im Navigator gekennzeichnet.
+
 <a id="più-insiemi-di-righe-e-prove-collegate"></a>
 
 ### Ganze Schemas und verknüpfte Beispiele

@@ -127,6 +127,11 @@ public final class RecoveryWindow {
         if (recovery.recycleBin()) {
             actions.getChildren().add(rewind);
         }
+        if (recovery.redoSearch()) {
+            Button redo = new Button(I18n.t("recovery.redo"));
+            redo.setOnAction(e -> RedoDialog.show(session, recovery, node, editor, stage));
+            actions.getChildren().add(redo);
+        }
         if (recovery.versionable()) {
             actions.getChildren().addAll(versioning, versioningOff);
         }

@@ -2865,6 +2865,8 @@ y espacio de las tablas eliminadas, restauración también con otro nombre,
 eliminación definitiva de una o de todas. Las claves externas no se
 recuperan. Cada comando se muestra antes y pide confirmación.
 
+En Oracle **Buscar en los redo…** encuentra los cambios de una tabla en un periodo, también de un solo usuario, y abre en el editor el SQL inverso sin ejecutarlo. Hacen falta el privilegio `LOGMINING` y los registros del periodo aún presentes; sin datos suplementarios el SQL puede estar incompleto, y la app lo avisa sin activarlos. En los motores con T-SQL las tablas de historial se señalan en el navegador.
+
 <a id="più-insiemi-di-righe-e-prove-collegate"></a>
 
 ### Esquemas completos y muestras relacionadas

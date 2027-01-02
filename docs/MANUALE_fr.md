@@ -2965,6 +2965,8 @@ espace des tables supprimées, restauration même sous un nouveau nom,
 suppression définitive d'une ou de toutes. Les clés étrangères ne se
 récupèrent pas. Chaque commande est montrée avant et demande confirmation.
 
+Sous Oracle, **Chercher dans les redo…** retrouve les modifications d’une table sur une période, même pour un seul utilisateur, et ouvre le SQL inverse dans l’éditeur sans l’exécuter. Il faut le privilège `LOGMINING` et les journaux de la période encore présents ; sans données supplémentaires le SQL peut être incomplet, et l’application le dit sans les activer. Sur les moteurs T-SQL, les tables d’historique sont signalées dans le navigateur.
+
 <a id="più-insiemi-di-righe-e-prove-collegate"></a>
 
 ### Schémas entiers et échantillons liés

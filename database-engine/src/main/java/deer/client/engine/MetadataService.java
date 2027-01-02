@@ -931,6 +931,7 @@ public final class MetadataService implements AutoCloseable {
                     folderContents(new MetaNode(MetaKind.FOLDER, materialized.label().message(), catalog, schema, null,
                             materialized.kind(), materialized.sql(), false)).forEach(n -> elsewhere.add(n.name()));
                 }
+                java.util.Map<String, String> notes = plugin.tableNotes(connection(), catalog, schema);
                 try (ResultSet rs = md.getTables(catalog, JdbcNames.pattern(schema), "%",
                         wanted.toArray(String[]::new))) {
                     while (rs.next()) {
@@ -943,8 +944,8 @@ public final class MetadataService implements AutoCloseable {
                         if (!showSystemObjects && kind == MetaKind.SYSTEM_TABLE || elsewhere.contains(name)) {
                             continue;
                         }
-                        out.add(new MetaNode(kind, name, catalog, schema, null, null, nullToEmpty(rs.getString("REMARKS")),
-                                false));
+                        out.add(new MetaNode(kind, name, catalog, schema, null, null,
+                                notes.getOrDefault(name, nullToEmpty(rs.getString("REMARKS"))), false));
                     }
                 }
             }
