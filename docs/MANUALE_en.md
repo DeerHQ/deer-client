@@ -2409,6 +2409,8 @@ On SQL Server and Oracle the "Administration" menu also has the server tool area
 
 **Server objects**: on SQL Server server and logon triggers, endpoints, credentials, job proxies, backup devices and service status; on Oracle database and logon triggers. They are created (except endpoints), enabled, disabled and dropped with confirmation; secrets are asked on the spot and stay masked. For a logon trigger "How to get back in" prepares the recovery command. Services are read-only.
 
+**Memory**: consuming components, cached objects, granted and waiting memory grants and, on Oracle, the advice views for SGA, PGA, buffer cache and shared pool. Changing a parameter also shows the command to go back and tells whether a restart is needed.
+
 <a id="controlli-di-qualità-dei-dati"></a>
 
 ### Data quality checks

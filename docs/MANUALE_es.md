@@ -2498,6 +2498,8 @@ En SQL Server y Oracle el menú «Administración» tiene además las áreas de 
 
 **Objetos del servidor**: en SQL Server triggers de servidor y de inicio de sesión, endpoints, credenciales, proxies de trabajos, dispositivos de copia y estado de los servicios; en Oracle triggers de base y de inicio de sesión. Se crean (salvo endpoints), habilitan, deshabilitan y eliminan con confirmación; los secretos se piden al momento y quedan enmascarados. «Cómo volver a entrar» prepara el comando de rescate. Los servicios solo se leen.
 
+**Memoria**: componentes que la consumen, objetos en memoria, concesiones activas y en espera y, en Oracle, las vistas de consejo de SGA, PGA, buffer cache y shared pool. Al cambiar un parámetro se muestra el comando para volver atrás y si hace falta reiniciar.
+
 <a id="controlli-di-qualità-dei-dati"></a>
 
 ### Controles de calidad de los datos

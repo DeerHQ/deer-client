@@ -2216,6 +2216,8 @@ Su SQL Server e Oracle il menu «Amministrazione» ha anche le aree di strumenti
 
 **Oggetti del server**: su SQL Server trigger del server e di accesso, endpoint, credenziali, proxy dei job, dispositivi di backup e stato dei servizi; su Oracle trigger di database e di accesso. Si creano (endpoint esclusi), abilitano, disabilitano ed eliminano con conferma; i segreti si chiedono al momento e restano mascherati. Per un trigger di accesso «Come rientrare» prepara il comando di recupero. I servizi si leggono soltanto.
 
+**Memoria**: componenti che la consumano, oggetti in memoria, concessioni in uso e in attesa e, su Oracle, le viste di consiglio per SGA, PGA, buffer cache e shared pool. La modifica di un parametro mostra anche il comando per tornare indietro e dice se serve un riavvio.
+
 ### Controlli di qualità dei dati
 
 Le regole dicono che cosa deve essere vero nei dati; il client le controlla

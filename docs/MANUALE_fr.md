@@ -2594,6 +2594,8 @@ Sur SQL Server et Oracle, le menu « Administration » contient aussi les domain
 
 **Objets du serveur** : sur SQL Server déclencheurs serveur et de connexion, points de terminaison, informations d'identification, proxys des travaux, unités de sauvegarde et état des services ; sur Oracle déclencheurs de base et de connexion. Ils se créent (sauf les points de terminaison), s'activent, se désactivent et se suppriment avec confirmation ; les secrets sont demandés à l'exécution et masqués. « Comment revenir » prépare la commande de secours. Les services sont en lecture seule.
 
+**Mémoire** : composants consommateurs, objets en mémoire, allocations accordées et en attente et, sur Oracle, les vues de conseil SGA, PGA, buffer cache et shared pool. La modification d'un paramètre montre aussi la commande de retour et indique si un redémarrage est requis.
+
 <a id="controlli-di-qualità-dei-dati"></a>
 
 ### Contrôles de qualité des données

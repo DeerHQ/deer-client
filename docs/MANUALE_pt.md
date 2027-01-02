@@ -2450,6 +2450,8 @@ No SQL Server e no Oracle o menu «Administração» também tem as áreas de fe
 
 **Objetos do servidor**: no SQL Server gatilhos de servidor e de logon, endpoints, credenciais, proxies de jobs, dispositivos de backup e estado dos serviços; no Oracle gatilhos de banco e de logon. São criados (exceto endpoints), habilitados, desabilitados e excluídos com confirmação; os segredos são pedidos na hora e ficam mascarados. «Como voltar a entrar» prepara o comando de recuperação. Os serviços são somente leitura.
 
+**Memória**: componentes que a consomem, objetos em memória, concessões em uso e em espera e, no Oracle, as visões de orientação de SGA, PGA, buffer cache e shared pool. Alterar um parâmetro mostra também o comando para voltar e se é preciso reiniciar.
+
 <a id="controlli-di-qualità-dei-dati"></a>
 
 ### Verificações de qualidade dos dados
