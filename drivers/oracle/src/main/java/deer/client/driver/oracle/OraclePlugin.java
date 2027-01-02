@@ -226,6 +226,17 @@ public final class OraclePlugin implements DatabasePlugin {
     }
 
     @Override
+    public boolean usesWalletPassword(ConnectionProfile profile) {
+        return profile.properties().getOrDefault("javax.net.ssl.keyStore", "").endsWith("ewallet.p12");
+    }
+
+    @Override
+    public Map<String, String> walletProperties(char[] password) {
+        String secret = new String(password);
+        return Map.of("javax.net.ssl.keyStorePassword", secret, "javax.net.ssl.trustStorePassword", secret);
+    }
+
+    @Override
     public java.util.Properties connectionProperties(ConnectionProfile profile, char[] password) {
         java.util.Properties props = DatabasePlugin.super.connectionProperties(profile, password);
         props.remove(SID_PROPERTY);
@@ -1690,4 +1701,61 @@ public final class OraclePlugin implements DatabasePlugin {
         }
     }
 
+    @Override
+    public java.util.List<deer.client.db.VersionTarget> targetVersions() {
+        return java.util.List.of(
+                new deer.client.db.VersionTarget("11.2", 11, 2),
+                new deer.client.db.VersionTarget("12.1", 12, 1),
+                new deer.client.db.VersionTarget("12.2", 12, 2),
+                new deer.client.db.VersionTarget("18", 18, 0),
+                new deer.client.db.VersionTarget("19", 19, 0),
+                new deer.client.db.VersionTarget("21", 21, 0),
+                new deer.client.db.VersionTarget("23", 23, 0));
+    }
+
+    @Override
+    public java.util.List<deer.client.db.VersionFeature> versionFeatures() {
+        return java.util.List.of(
+                new deer.client.db.VersionFeature("IDENTITY",
+                        "\\bGENERATED\\b[^,]*?\\bAS\\s+IDENTITY\\b", new deer.client.db.VersionTarget("12.1", 12, 1)),
+                new deer.client.db.VersionFeature("INVISIBLE",
+                        "\\bINVISIBLE\\b", new deer.client.db.VersionTarget("12.1", 12, 1)),
+                new deer.client.db.VersionFeature("ACCESSIBLE BY",
+                        "\\bACCESSIBLE\\s+BY\\b", new deer.client.db.VersionTarget("12.1", 12, 1)),
+                new deer.client.db.VersionFeature("COLLATE",
+                        "\\bCOLLATE\\s+\\w+", new deer.client.db.VersionTarget("12.2", 12, 2)),
+                new deer.client.db.VersionFeature("PRIVATE TEMPORARY TABLE",
+                        "\\bPRIVATE\\s+TEMPORARY\\b", new deer.client.db.VersionTarget("18", 18, 0)),
+                new deer.client.db.VersionFeature("JSON",
+                        "[\\s(,]\\w+\\s+JSON\\s*(?=[,)]|NOT\\b|DEFAULT\\b)", new deer.client.db.VersionTarget("21", 21, 0)),
+                new deer.client.db.VersionFeature("BLOCKCHAIN/IMMUTABLE TABLE",
+                        "\\b(?:BLOCKCHAIN|IMMUTABLE)\\s+TABLE\\b", new deer.client.db.VersionTarget("21", 21, 0)),
+                new deer.client.db.VersionFeature("BOOLEAN",
+                        "[(,]\\s*\\w+\\s+BOOLEAN\\b", new deer.client.db.VersionTarget("23", 23, 0)),
+                new deer.client.db.VersionFeature("VECTOR",
+                        "\\bVECTOR\\s*\\(", new deer.client.db.VersionTarget("23", 23, 0)),
+                new deer.client.db.VersionFeature("IF NOT EXISTS",
+                        "\\bIF\\s+NOT\\s+EXISTS\\b", new deer.client.db.VersionTarget("23", 23, 0)),
+                new deer.client.db.VersionFeature("DOMAIN",
+                        "\\bCREATE\\s+(?:OR\\s+REPLACE\\s+)?(?:USECASE\\s+)?DOMAIN\\b", new deer.client.db.VersionTarget("23", 23, 0)));
+    }
+
+    @Override
+    public java.util.List<String> spaceClauses() {
+        return java.util.List.of(
+                "\\bPCTFREE\\s+\\d+",
+                "\\bPCTUSED\\s+\\d+",
+                "\\bINITRANS\\s+\\d+",
+                "\\bMAXTRANS\\s+\\d+",
+                "\\bSTORAGE\\s*\\([^()]*\\)",
+                "\\bSEGMENT\\s+CREATION\\s+(?:IMMEDIATE|DEFERRED)\\b",
+                "\\bNOCOMPRESS\\b",
+                "\\b(?:ROW\\s+STORE\\s+)?COMPRESS(?:\\s+(?:FOR\\s+\\w+(?:\\s+(?:LOW|HIGH))?|BASIC|ADVANCED|\\d+))?\\b",
+                "\\b(?:NO)?LOGGING\\b");
+    }
+
+    @Override
+    public java.util.Optional<deer.client.db.DatabaseCopy> databaseCopy() {
+        return java.util.Optional.of(new OracleDatabaseCopy());
+    }
 }

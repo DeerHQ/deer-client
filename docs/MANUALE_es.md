@@ -358,6 +358,7 @@ En la pestaña «Acceso» de la conexión elige cómo entrar. PostgreSQL, SQL Se
 
 - «Identidad de la empresa en el navegador»: se abre el navegador del sistema, que gestiona también el segundo factor. La aplicación no ve la contraseña.
 - «Identidad de la máquina»: el token llega del servicio de metadatos de la máquina, sin secretos.
+- En una máquina de AWS, «Identidad de la máquina» con la dirección `http://169.254.169.254/latest/meta-data/iam/security-credentials/` y la región como ámbito firma el token de la base gestionada (PostgreSQL, MySQL). No se ha probado en un servicio real.
 - «Servicio de aplicación»: ID de la aplicación y secreto, guardado en el almacén del sistema.
 - Un servicio de aplicación puede usar un certificado en lugar del secreto («Certificado…»: clave RSA sin cifrar y certificado en PEM, guardados en el almacén de credenciales). El token también lo aceptan MySQL, Oracle y ClickHouse, con conexión cifrada, y se pasa a las herramientas nativas de copia. Ningún tipo de acceso se declara aún compatible: falta la prueba en un servidor.
 
@@ -1113,6 +1114,8 @@ hay propuesta.
 - Con otro nombre de esquema que ya existe, los objetos del mismo nombre se omiten y aparecen en el resumen.
 - **Guardar instantánea…** escribe en un archivo el DDL de los esquemas, sin datos; **Comparar dos instantáneas…** muestra qué cambió, incluso sin conexión.
 - **Probar en un esquema vacío…** crea la estructura en un esquema sin objetos, tras confirmar, y la compara con el original. En SQL Server el script incluye también las restricciones CHECK y el historial de filas. La documentación puede incluir permisos y todos los esquemas a la vez.
+- Sin **Opciones de espacio** quedan fuera tablespaces, almacenamiento, compresión y factor de relleno. Con una **Versión de destino** el resumen indica, antes de guardar, lo que esa versión no tiene.
+- **Copiar a otro servidor…** rehace los esquemas elegidos en una conexión del mismo motor: primero muestra todo el script y, tras confirmar, crea accesos, usuarios y objetos, copia los datos y por último triggers y trabajos. De las contraseñas solo se copia el hash, donde el servidor lo da; si no, queda un comentario con `<password>`. Un objeto ya presente no se toca. La documentación de una tarea programada incluye todos los tipos de objeto y los permisos, también de varios esquemas.
 
 Sobre un objeto del navegador, **Script de creación** escribe **CREATE** o **DROP y CREATE** en el editor o directamente en un archivo. La documentación de la base de datos incluye también paquetes, disparadores, secuencias y sinónimos.
 
@@ -1153,7 +1156,7 @@ Los archivos arrastrados a la ventana se abren cada uno en una pestaña. Al arra
 
 ### Menú de pestañas
 
-Con el botón derecho en la pestaña, o desde «Archivo ▸ Pestaña», se renombra (el archivo no cambia), se fija, se cierran las demás o las de la derecha, se copia la ruta o se muestra la carpeta. Las fijadas van delante, sobreviven a «Cerrar todas» y vuelven al reabrir.
+Con el botón derecho en la pestaña, o desde «Archivo ▸ Pestaña», se renombra (el archivo no cambia), se fija, se cierran las demás o las de la derecha, se copia la ruta o se muestra la carpeta. Las fijadas van delante, sobreviven a «Cerrar todas» y vuelven al reabrir. «Mover al otro grupo», o una pestaña arrastrada al borde derecho, coloca al lado un segundo grupo de pestañas: después se arrastran de uno a otro, y el grupo desaparece con la última. El nombre y la fijación valen también para cuadernos y objetos.
 
 Desde el mismo menú se divide el script en dos vistas, arriba y abajo o lado a lado, cada una con su cursor y desplazamiento y un único «Deshacer»: las órdenes del editor usan el cursor de la vista en la que estás. También se puede dar un color a la conexión: aparece como un cuadradito en la pestaña y junto a la marca del entorno, sin sustituirla. La división y los colores se recuperan al reabrir.
 
@@ -1377,7 +1380,7 @@ Desde el menú «Ejecución»: «Ejecutar con estadísticas…» avisa, ejecuta 
 
 En Oracle y SQL Server el plan medido muestra para cada operación filas reales, ejecuciones, tiempo y lecturas, cuando el servidor las da. «Desviación» marca las operaciones cuyas filas reales son al menos diez veces más o menos que las estimadas. En Oracle hace falta SELECT sobre V_$SESSION y V_$SQL_PLAN_STATISTICS_ALL.
 
-«Incluir el plan medido», en la barra del editor, recoge los planes durante la ejecución normal: la instrucción llega al servidor una sola vez, los cambios siguen la transacción de la pestaña y cada instrucción, también las internas de un procedimiento, tiene su plan con tiempo y filas. En SQL Server, con el permiso SHOWPLAN, y en Oracle, con SELECT sobre las vistas V$SQL, V$SQL_PLAN_STATISTICS_ALL, V$OPEN_CURSOR y V$SESSION: allí la sesión pasa a statistics_level ALL para la instrucción y después vuelve a TYPICAL. El plan más pesado encabeza la lista; se conservan como máximo 100 planes y las filas más allá de las primeras 10.000 no se pueden pedir.
+«Incluir el plan medido», en la barra del editor, recoge los planes durante la ejecución normal: la instrucción llega al servidor una sola vez, los cambios siguen la transacción de la pestaña y cada instrucción, también las internas de un procedimiento, tiene su plan con tiempo y filas. En SQL Server, con el permiso SHOWPLAN, y en Oracle, con SELECT sobre las vistas V$SQL, V$SQL_PLAN_STATISTICS_ALL, V$OPEN_CURSOR y V$SESSION: allí la sesión pasa a statistics_level ALL para la instrucción y después vuelve a TYPICAL. El plan más pesado encabeza la lista; se conservan como máximo 100 planes y una consulta con más de 10.000 filas se ejecuta una segunda vez para poder recorrerlas todas (las instrucciones que modifican no se repiten nunca). En PostgreSQL, MySQL, MariaDB y los demás motores que miden un plan, el interruptor vale solo para las consultas de lectura, que se ejecutan dos veces.
 
 En el menú de las funciones de ejecución, «Guardar el plan…» conserva el plan con la conexión y la versión del servidor, quitando si quieres los valores escritos en la consulta; con SQL Server también se puede guardar el archivo XML del motor. «Abrir un plan…» lo reabre sin conexión: con un plan fijado se abre la comparación, con las diferencias de filas, tiempos y propiedades.
 
@@ -1492,7 +1495,7 @@ Cuando una sentencia falla:
 
 ### Comprobación del T-SQL
 
-Con una conexión SQL Server el editor señala mientras escribes los errores seguros y dice qué esperaba. Reconoce los lotes separados por `GO`, los bloques, las variables y las tablas temporales del script. No es una gramática completa: el servidor puede rechazar algo que no se señala.
+Con una conexión SQL Server el editor señala mientras escribes los errores seguros y dice qué esperaba. Reconoce los lotes separados por `GO`, los bloques, las variables y las tablas temporales del script. También lee la estructura de consultas, modificaciones, instrucciones de definición y código procedimental; una forma que no conoce no es un error. El servidor puede rechazar algo que no se señala.
 
 - Una variable no declarada, o usada después de un `GO`, se subraya donde está.
 - Una instrucción de forma desconocida solo tiene la nota «forma no reconocida».
@@ -2574,8 +2577,10 @@ En SQL Server, **Administración › Cifrado, claves y certificados…** indica 
 
 - Cada certificado caducado o que caduca en menos de 90 días tiene su aviso, igual que el que no tiene ninguna copia registrada. Si el servidor no dice si existe una copia, la ventana escribe «no se sabe».
 - **Nueva clave…** crea la clave maestra, certificados y claves asimétricas y simétricas; **Copia de seguridad…** copia en archivos del servidor la clave maestra o un certificado. El SQL se muestra antes, con las contraseñas ocultas, y solo se ejecuta con la confirmación.
+- **Leer las columnas protegidas…** reabre la conexión con un almacén de claves PKCS12 (Always Encrypted): apagado al principio, las pestañas y las cuadrículas muestran «COLUMNAS EN CLARO», toda salida de los valores (copiar, exportar, transferir, comparar) pide confirmación, las tareas programadas y los asistentes la rechazan y los valores de las variables se envían como parámetros. Así se crean claves de columna y se cifran columnas existentes en una transacción verificada.
+- **Cifrar una base de datos…** activa TDE solo después de reabrir la copia del certificado en un servidor de prueba.
 
-Límite: la ventana no activa el cifrado de las bases de datos ni lee en claro las columnas protegidas.
+Límite: los enclaves seguros no están disponibles.
 
 <a id="istanza-repliche-redo-e-archivio"></a>
 
@@ -2664,7 +2669,7 @@ El árbol tiene carpetas de bibliotecas, operadores, indextypes, clústeres, dim
 - Cada entrada se modifica por separado, también con los campos HOST, PORT y SERVICE_NAME; los archivos incluidos con IFILE se abren desde la lista.
 - La prueba de un alias, sin credenciales, distingue nombre no definido, red inalcanzable, listener ausente y servicio desconocido.
 - Estado, inicio y parada del listener usan el lsnrctl instalado, aquí o en otro equipo por ssh con clave, tras confirmar.
-- En la ventana de conexión «Desde LDAP…» y «Desde wallet…» rellenan la URL. La contraseña del wallet no se gestiona.
+- En la ventana de conexión «Desde LDAP…» y «Desde wallet…» rellenan la URL. Si el paquete tiene `ewallet.p12`, la contraseña se pide ahí y va al almacén de credenciales, aparte de la de la base de datos. El wallet SSO (`cwallet.sso`) no se abre: necesita la biblioteca oraclepki.
 
 <a id="edizioni-di-oracle"></a>
 
@@ -2739,10 +2744,10 @@ En el navegador estas tablas aparecen marcadas (ledger, immutable, blockchain) y
 Un ensamblado se registra, actualiza y exporta desde un archivo: antes se ve si está firmado y, si el servidor lo rechazaría, por qué y cómo corregirlo (el script que lo declara de confianza se abre en el editor y no se ejecuta). Se crean funciones y procedimientos vinculados y las bibliotecas se listan con su versión.
 
 **Directivas de administración**: en SQL Server directivas, condiciones, destinos e historia de evaluaciones con los incumplimientos; activar, desactivar y eliminar con confirmación.
-Las directivas se crean (sobre una propiedad de base de datos), se renombran, se modifican y se exportan como script para otro servidor. La evaluación a petición recorre varios servidores con resultados separados, valor esperado y encontrado; solo lee, y las correcciones se confirman una a una. Las facetas, destinos o filtros no admitidos figuran como «no evaluados».
+Las directivas se crean (sobre una propiedad de base de datos), se renombran, se modifican y se exportan como script para otro servidor. La evaluación a petición recorre varios servidores con resultados separados, valor esperado y encontrado; solo lee, y las correcciones se confirman una a una. Las facetas, destinos o filtros no admitidos figuran como «no evaluados». También se crean sobre tablas, vistas, procedimientos, accesos y el área expuesta del servidor, con un filtro por nombre de destino; la evaluación y la exportación tienen en cuenta filtros y categoría, y «Mostrar las correcciones…» las lista todas antes de aplicarlas una a una.
 
 **Reglas de filas**: directivas de seguridad en SQL Server y PostgreSQL, con prueba por usuario en una transacción anulada; en Oracle reglas, ocultación de columnas (de pago) y auditoría detallada.
-Las reglas se modifican, se concede o revoca la lectura y «Script inverso» reescribe la situación inicial. En Oracle hay grupos de reglas, contextos de aplicación, activación y desactivación de ocultación y auditoría, edición y opciones del servidor; la prueba por usuario es un script con conexión delegada, sin su contraseña.
+Las reglas se modifican, se concede o revoca la lectura y «Script inverso» reescribe la situación inicial. En Oracle hay grupos de reglas, contextos de aplicación, activación y desactivación de ocultación y auditoría, edición y opciones del servidor; la prueba por usuario es un script con conexión delegada, sin su contraseña. Antes de crear o cambiar una regla, la app cuenta en solo lectura, con un límite de tiempo, las filas que deja el predicado: si son cero en una tabla con filas, la confirmación avisa de que la regla podría bloquear a todos.
 
 <a id="controlli-di-qualità-dei-dati"></a>
 
@@ -3324,7 +3329,7 @@ coste «después». En ningún caso se
 crea el índice ni se ejecutan las consultas. El coste añadido en las escrituras
 no está incluido.
 
-**Administración → Analizar un grupo de consultas…** reúne consultas de archivos `.sql`, vistas y rutinas, consultas ejecutadas y planes en memoria, y las pasa al mismo análisis. «Tamaños estimados» muestra el espacio de cada índice y los índices que haría innecesarios; con un límite en MB enumera también los excluidos. «Recordar los planes» y, tras un cambio de estadísticas, parámetros, versión o base de datos, «Comparar con los planes recordados» enumeran las consultas cuyo plan cambió. De cada índice dice también cuántas escrituras del grupo tendrán que actualizarlo.
+**Administración → Analizar un grupo de consultas…** reúne consultas de archivos `.sql`, vistas y rutinas, consultas ejecutadas y planes en memoria, y las pasa al mismo análisis. «Tamaños estimados» muestra el espacio de cada índice y los índices que haría innecesarios; con un límite en MB enumera también los excluidos. «Recordar los planes» y, tras un cambio de estadísticas, parámetros, versión o base de datos, «Comparar con los planes recordados» enumeran las consultas cuyo plan cambió. De cada índice dice también cuántas escrituras del grupo tendrán que actualizarlo. Por cada fila escrita estima además el espacio añadido y las páginas leídas y escritas, a partir del ancho de las columnas y la profundidad del índice, y muestra la fórmula. Por cada fila escrita estima además el espacio añadido y las páginas leídas y escritas, a partir del ancho de las columnas y la profundidad del índice, y muestra la fórmula.
 
 En la ventana que compara dos periodos, donde el servidor guarda el historial de consultas, la pestaña «Empeoradas por métrica» compara la media por ejecución de duración, CPU, lecturas, escrituras, memoria o la métrica elegida entre las consultas más pesadas del segundo periodo. Una métrica que la versión no tiene se indica como no disponible.
 

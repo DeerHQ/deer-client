@@ -618,4 +618,8 @@ public interface AdminDialect {
         return Optional.empty();
     }
 
+    /** La prova del predicato di una regola sulle righe, prima di crearla o cambiarla; vuota per le altre azioni. */
+    default Optional<RuleProbe> ruleProbe(String actionId, java.util.Map<String, String> row, List<String> values) {
+        return Optional.empty();
+    }
 }

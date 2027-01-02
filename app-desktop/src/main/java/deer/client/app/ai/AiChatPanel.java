@@ -1106,6 +1106,10 @@ public final class AiChatPanel extends BorderPane {
             return CompletableFuture.failedFuture(new IllegalStateException(I18n.t("ai.noConnection")));
         }
         MetaNode node = AiMeta.tableNode(plugin, schema, table);
+        var hidden = deer.client.app.admin.ProtectedRead.refusal(p);
+        if (hidden.isPresent()) {
+            return CompletableFuture.failedFuture(new IllegalStateException(hidden.get()));
+        }
         String sql = plugin.previewQuery(node, limit);
         return AiMeta.metadata(app, p).thenCompose(md -> md.query(sql, limit))
                 .thenApply(read -> deer.client.app.privacy.Masking.textRows(p,

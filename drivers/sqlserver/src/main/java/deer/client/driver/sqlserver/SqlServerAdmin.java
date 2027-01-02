@@ -1270,4 +1270,9 @@ final class SqlServerAdmin implements AdminDialect {
         return java.util.Optional.of(new SqlServerPolicyStore(plugin));
     }
 
+    @Override
+    public java.util.Optional<deer.client.db.admin.RuleProbe> ruleProbe(String actionId,
+            java.util.Map<String, String> row, java.util.List<String> values) {
+        return SqlServerRowRules.probe(plugin, actionId, row, values);
+    }
 }

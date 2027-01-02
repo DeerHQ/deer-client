@@ -371,6 +371,7 @@ Wählen Sie im Reiter «Anmeldung» der Verbindung, wie Sie sich anmelden. Postg
 
 - «Firmenidentität im Browser»: Der Systembrowser öffnet sich und übernimmt auch den zweiten Faktor. Die Anwendung sieht das Passwort nie.
 - «Identität des Rechners»: Das Token kommt vom Metadatendienst des Rechners, ohne Geheimnisse.
+- Auf einer AWS-Maschine signiert „Maschinenidentität“ mit der Adresse `http://169.254.169.254/latest/meta-data/iam/security-credentials/` und der Region als Bereich das Token der verwalteten Datenbank (PostgreSQL, MySQL). Nicht an einem echten Dienst erprobt.
 - «Anwendungsdienst»: Anwendungs-ID und Geheimnis, aufbewahrt im Speicher des Systems.
 - Ein Anwendungsdienst kann statt des Geheimnisses ein Zertifikat verwenden («Zertifikat…»: unverschlüsselter RSA-Schlüssel und Zertifikat als PEM, im Anmeldedatenspeicher aufbewahrt). Token werden auch von MySQL, Oracle und ClickHouse über eine verschlüsselte Verbindung angenommen und an die nativen Sicherungswerkzeuge übergeben. Noch keine Anmeldeart gilt als unterstützt: Es fehlt der Test an einem Server.
 
@@ -1157,6 +1158,8 @@ Definition neu geschrieben wird, und dort gibt es den Vorschlag nicht.
 - Bei einem anderen, bereits vorhandenen Schemanamen werden dort gleichnamige Objekte übersprungen und in der Zusammenfassung genannt.
 - **Momentaufnahme speichern…** schreibt das DDL der Schemas ohne Daten in eine Datei; **Zwei Momentaufnahmen vergleichen…** zeigt die Änderungen, auch ohne Verbindung.
 - **In leerem Schema testen…** legt nach Bestätigung die Struktur in einem Schema ohne Objekte an und vergleicht sie mit dem Original. Unter SQL Server enthält das Skript auch CHECK-Einschränkungen und die Zeilenhistorie. Die Dokumentation kann Berechtigungen und alle Schemas zugleich enthalten.
+- Ohne **Speicheroptionen** entfallen Tablespaces, Speicherung, Komprimierung und Füllfaktor. Mit einer **Zielversion** listet die Zusammenfassung vor dem Speichern, was diese Version nicht hat.
+- **Auf einen anderen Server kopieren…** baut die gewählten Schemas auf einer Verbindung derselben Engine neu auf: Zuerst wird das ganze Skript gezeigt, dann nach Bestätigung Anmeldungen, Benutzer und Objekte angelegt, die Daten kopiert und zuletzt Trigger und Jobs. Von Passwörtern wird nur der Hash kopiert, wo der Server ihn liefert; sonst bleibt ein Kommentar mit `<password>`. Ein vorhandenes Objekt bleibt unberührt. Die Dokumentation einer geplanten Aufgabe enthält alle Objektarten und die Berechtigungen, auch für mehrere Schemas.
 
 Auf einem Objekt im Navigator schreibt **Erstellungsskript** **CREATE** oder **DROP und CREATE** in den Editor oder direkt in eine Datei. Die Datenbankdokumentation führt auch Packages, Trigger, Sequenzen und Synonyme auf.
 
@@ -1198,7 +1201,7 @@ Auf das Fenster gezogene Dateien öffnen sich jeweils in einem Tab. Beim Start l
 
 ### Tab-Menü
 
-Per Rechtsklick auf den Tab oder über «Datei ▸ Tab» lässt er sich umbenennen (die Datei bleibt), anheften, andere oder rechte Tabs schließen, der Pfad kopieren oder der Ordner zeigen. Angeheftete Tabs stehen vorn, bleiben bei «Alle schließen» und kehren beim Neustart zurück.
+Per Rechtsklick auf den Tab oder über «Datei ▸ Tab» lässt er sich umbenennen (die Datei bleibt), anheften, andere oder rechte Tabs schließen, der Pfad kopieren oder der Ordner zeigen. Angeheftete Tabs stehen vorn, bleiben bei «Alle schließen» und kehren beim Neustart zurück. „In die andere Gruppe verschieben“ oder ein an den rechten Rand gezogener Reiter stellt eine zweite Reitergruppe daneben: Danach lassen sich Reiter zwischen beiden ziehen, und mit dem letzten verschwindet die Gruppe. Name und Anheften gelten auch für Notebooks und Objekte.
 
 Über dasselbe Menü wird das Skript in zwei Ansichten geteilt, übereinander oder nebeneinander, jede mit eigenem Cursor und Bildlauf und einem gemeinsamen Rückgängig: die Editorbefehle verwenden den Cursor der Ansicht, in der Sie sind. Einer Verbindung kann man auch eine Farbe geben: sie erscheint als kleines Quadrat auf dem Tab und neben dem Zeichen der Umgebung, ohne es zu ersetzen. Teilung und Farben sind beim nächsten Öffnen wieder da.
 
@@ -1428,7 +1431,7 @@ Aus dem Menü „Ausführung“: „Mit Statistiken ausführen…“ warnt, füh
 
 Bei Oracle und SQL Server zeigt der gemessene Plan für jede Operation echte Zeilen, Ausführungen, Zeit und Lesezugriffe, soweit der Server sie liefert. „Abweichung“ markiert die Operationen, deren echte Zeilen mindestens zehnmal mehr oder weniger als geschätzt sind. Bei Oracle braucht es SELECT auf V_$SESSION und V_$SQL_PLAN_STATISTICS_ALL.
 
-„Gemessenen Plan einbeziehen“ in der Editorleiste erfasst die Pläne während der normalen Ausführung: die Anweisung erreicht den Server nur einmal, Änderungen folgen der Transaktion des Tabs, und jede Anweisung, auch innerhalb einer Prozedur, erhält ihren Plan mit Zeit und Zeilen. Auf SQL Server mit der Berechtigung SHOWPLAN und auf Oracle mit SELECT auf die Sichten V$SQL, V$SQL_PLAN_STATISTICS_ALL, V$OPEN_CURSOR und V$SESSION: dort wechselt die Sitzung für die Anweisung auf statistics_level ALL und danach zurück auf TYPICAL. Der schwerste Plan steht oben in der Liste; höchstens 100 Pläne werden behalten, Zeilen über die ersten 10.000 hinaus lassen sich nicht nachladen.
+„Gemessenen Plan einbeziehen“ in der Editorleiste erfasst die Pläne während der normalen Ausführung: die Anweisung erreicht den Server nur einmal, Änderungen folgen der Transaktion des Tabs, und jede Anweisung, auch innerhalb einer Prozedur, erhält ihren Plan mit Zeit und Zeilen. Auf SQL Server mit der Berechtigung SHOWPLAN und auf Oracle mit SELECT auf die Sichten V$SQL, V$SQL_PLAN_STATISTICS_ALL, V$OPEN_CURSOR und V$SESSION: dort wechselt die Sitzung für die Anweisung auf statistics_level ALL und danach zurück auf TYPICAL. Der schwerste Plan steht oben in der Liste; höchstens 100 Pläne werden behalten, und eine Abfrage mit mehr als 10.000 Zeilen wird ein zweites Mal ausgeführt, damit alle geblättert werden können (ändernde Anweisungen werden nie wiederholt). Bei PostgreSQL, MySQL, MariaDB und den anderen Datenbanken, die einen Plan messen, gilt der Schalter nur für lesende Abfragen, die zweimal ausgeführt werden.
 
 Im Menü der Ausführungsfunktionen bewahrt „Plan speichern…“ den Plan mit Verbindung und Serverversion auf und entfernt auf Wunsch die in der Abfrage geschriebenen Werte; bei SQL Server lässt sich auch die XML-Datei der Engine speichern. „Plan öffnen…“ öffnet ihn ohne Verbindung: mit einem fixierten Plan öffnet sich der Vergleich mit den Unterschieden bei Zeilen, Zeiten und Eigenschaften.
 
@@ -2679,8 +2682,10 @@ Bei SQL Server zeigt **Verwaltung › Verschlüsselung, Schlüssel und Zertifika
 
 - Jedes abgelaufene oder innerhalb von 90 Tagen ablaufende Zertifikat hat seine Warnung, ebenso eines ohne verzeichnete Sicherung. Sagt der Server nicht, ob eine Sicherung existiert, steht dort „unbekannt“.
 - **Neuer Schlüssel…** legt Hauptschlüssel, Zertifikate sowie asymmetrische und symmetrische Schlüssel an; **Sichern…** kopiert den Hauptschlüssel oder ein Zertifikat in Dateien auf dem Server. Das SQL wird vorher mit verdeckten Kennwörtern gezeigt und läuft erst nach Bestätigung.
+- **Geschützte Spalten lesen…** öffnet die Verbindung mit einer PKCS12-Schlüsseldatei neu (Always Encrypted): anfangs aus, Reiter und Raster zeigen „SPALTEN IM KLARTEXT“, jede Ausgabe der Werte (Kopie, Export, Übertragung, Vergleich) fragt nach, geplante Aufgaben und Assistenten lehnen sie ab und Variablenwerte werden als Parameter gesendet. Dabei lassen sich Spaltenschlüssel erstellen und vorhandene Spalten in einer geprüften Transaktion verschlüsseln.
+- **Datenbank verschlüsseln…** aktiviert TDE erst, nachdem die Zertifikatskopie auf einem Testserver geöffnet wurde.
 
-Grenze: Das Fenster schaltet die Datenbankverschlüsselung nicht ein und liest geschützte Spalten nicht im Klartext.
+Grenze: Sichere Enklaven sind nicht verfügbar.
 
 <a id="istanza-repliche-redo-e-archivio"></a>
 
@@ -2769,7 +2774,7 @@ Der Baum hat Ordner für Bibliotheken, Operatoren, Indextypes, Cluster, Dimensio
 - Jeder Eintrag lässt sich einzeln ändern, auch über die Felder HOST, PORT und SERVICE_NAME; mit IFILE eingebundene Dateien öffnet man aus der Liste.
 - Der Aliastest ohne Anmeldedaten unterscheidet fehlenden Namen, unerreichbares Netz, fehlenden Listener und unbekannten Dienst.
 - Status, Start und Stopp des Listeners nutzen das installierte lsnrctl, lokal oder auf einem anderen Rechner per ssh mit Schlüssel, nach Bestätigung.
-- Im Verbindungsfenster füllen «Aus LDAP…» und «Aus Wallet…» die URL aus. Das Wallet-Passwort wird nicht verwaltet.
+- Im Verbindungsfenster füllen «Aus LDAP…» und «Aus Wallet…» die URL aus. Enthält das Paket `ewallet.p12`, wird dessen Passwort dort erfragt und getrennt vom Datenbankpasswort im Anmeldespeicher abgelegt. Das SSO-Wallet (`cwallet.sso`) wird nicht geöffnet: es braucht die Bibliothek oraclepki.
 
 <a id="edizioni-di-oracle"></a>
 
@@ -2844,10 +2849,10 @@ Im Navigator sind diese Tabellen markiert (ledger, immutable, blockchain), und d
 Eine Assembly wird aus einer Datei registriert, aktualisiert und exportiert: Zuvor sieht man, ob sie signiert ist und, falls der Server sie ablehnen würde, warum und wie man es behebt (das Vertrauens-Skript öffnet sich im Editor und wird nicht ausgeführt). Verknüpfte Funktionen und Prozeduren lassen sich anlegen, Bibliotheken werden mit Version aufgelistet.
 
 **Verwaltungsrichtlinien**: unter SQL Server Richtlinien, Bedingungen, Ziele und Auswertungsverlauf mit Verstößen; Aktivieren, Deaktivieren und Löschen mit Bestätigung.
-Richtlinien lassen sich (auf eine Datenbankeigenschaft) anlegen, umbenennen, ändern und als Skript für einen anderen Server exportieren. Die Prüfung bei Bedarf läuft auf mehreren Servern mit getrennten Ergebnissen, erwartetem und gefundenem Wert; sie liest nur, Korrekturen werden einzeln bestätigt. Nicht unterstützte Facets, Ziele oder Filter gelten als „nicht geprüft“.
+Richtlinien lassen sich (auf eine Datenbankeigenschaft) anlegen, umbenennen, ändern und als Skript für einen anderen Server exportieren. Die Prüfung bei Bedarf läuft auf mehreren Servern mit getrennten Ergebnissen, erwartetem und gefundenem Wert; sie liest nur, Korrekturen werden einzeln bestätigt. Nicht unterstützte Facets, Ziele oder Filter gelten als „nicht geprüft“. Sie lassen sich auch für Tabellen, Sichten, Prozeduren, Anmeldungen und die Angriffsfläche des Servers anlegen, mit einem Filter auf Zielnamen; Prüfung und Export berücksichtigen Filter und Kategorie, und „Korrekturen anzeigen…“ listet alle auf, bevor sie einzeln angewendet werden.
 
 **Zeilenregeln**: Sicherheitsrichtlinien unter SQL Server und PostgreSQL mit Benutzervorschau in einer zurückgerollten Transaktion; unter Oracle Regeln, Spaltenschwärzung (kostenpflichtig) und detailliertes Auditing.
-Regeln lassen sich ändern, Leserechte gewähren oder entziehen, und das „Umkehrskript“ stellt den Ausgangszustand wieder her. Unter Oracle gibt es Richtliniengruppen, Anwendungskontexte, das Ein- und Ausschalten von Schwärzung und Audit sowie Edition und Optionen; der Test für einen Benutzer ist ein Skript mit Proxy-Verbindung, ohne dessen Passwort.
+Regeln lassen sich ändern, Leserechte gewähren oder entziehen, und das „Umkehrskript“ stellt den Ausgangszustand wieder her. Unter Oracle gibt es Richtliniengruppen, Anwendungskontexte, das Ein- und Ausschalten von Schwärzung und Audit sowie Edition und Optionen; der Test für einen Benutzer ist ein Skript mit Proxy-Verbindung, ohne dessen Passwort. Vor dem Anlegen oder Ändern einer Regel zählt die App nur lesend und mit Zeitlimit die Zeilen, die das Prädikat übrig lässt: Sind es keine in einer Tabelle mit Zeilen, warnt die Bestätigung, dass die Regel alle aussperren könnte.
 
 <a id="controlli-di-qualità-dei-dati"></a>
 
@@ -3449,7 +3454,7 @@ schreiben, ohne Kosten „nachher“. In keinem Fall
 wird der Index erstellt oder eine Abfrage ausgeführt. Der Mehraufwand beim
 Schreiben ist nicht enthalten.
 
-**Verwaltung → Gruppe von Abfragen analysieren…** sammelt Abfragen aus `.sql`-Dateien, Sichten und Routinen, ausgeführten Abfragen und zwischengespeicherten Plänen und gibt sie an dieselbe Analyse. „Geschätzte Größen“ zeigt den Speicher jedes Index und die Indizes, die er überflüssig machen würde; mit einer Grenze in MB werden auch die ausgelassenen genannt. „Pläne merken“ und nach einer Änderung von Statistiken, Parametern, Version oder Datenbank „Mit gemerkten Plänen vergleichen“ listen die Abfragen mit geändertem Plan. Zu jedem Index steht auch, wie viele Schreibanweisungen der Gruppe ihn aktualisieren müssen.
+**Verwaltung → Gruppe von Abfragen analysieren…** sammelt Abfragen aus `.sql`-Dateien, Sichten und Routinen, ausgeführten Abfragen und zwischengespeicherten Plänen und gibt sie an dieselbe Analyse. „Geschätzte Größen“ zeigt den Speicher jedes Index und die Indizes, die er überflüssig machen würde; mit einer Grenze in MB werden auch die ausgelassenen genannt. „Pläne merken“ und nach einer Änderung von Statistiken, Parametern, Version oder Datenbank „Mit gemerkten Plänen vergleichen“ listen die Abfragen mit geändertem Plan. Zu jedem Index steht auch, wie viele Schreibanweisungen der Gruppe ihn aktualisieren müssen. Je geschriebener Zeile schätzt es auch den zusätzlichen Platz und die gelesenen und geschriebenen Seiten aus den Spaltenbreiten und der Indextiefe und zeigt die Formel. Je geschriebener Zeile schätzt es auch den zusätzlichen Platz und die gelesenen und geschriebenen Seiten aus den Spaltenbreiten und der Indextiefe und zeigt die Formel.
 
 Im Fenster zum Vergleich zweier Zeiträume vergleicht der Reiter „Verschlechtert je Kennzahl“, wo der Server eine Abfragehistorie führt, den Mittelwert je Ausführung von Dauer, CPU, Lesen, Schreiben, Speicher oder der gewählten Kennzahl bei den aufwendigsten Abfragen des zweiten Zeitraums. Eine in dieser Version fehlende Kennzahl wird als nicht verfügbar gemeldet.
 

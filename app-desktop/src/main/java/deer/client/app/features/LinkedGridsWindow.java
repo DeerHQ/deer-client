@@ -114,7 +114,8 @@ public final class LinkedGridsWindow {
         Button apply = new Button(I18n.t("linked.apply"));
         apply.setDisable(w.profile.readOnly());
         apply.setOnAction(e -> w.apply(false));
-        HBox bar = new HBox(8, apply, save, load, export);
+        HBox bar = new HBox(8, apply, save, load, export,
+                deer.client.app.admin.ProtectedRead.badge(() -> new ConnectionProfile[] {profile}));
         BorderPane root = new BorderPane(w.grids);
         root.setTop(bar);
         javafx.scene.Scene scene = new javafx.scene.Scene(root, 900, 700);

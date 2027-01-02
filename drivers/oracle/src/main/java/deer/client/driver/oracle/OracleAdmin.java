@@ -1133,4 +1133,10 @@ final class OracleAdmin implements AdminDialect {
         }
         return java.util.Optional.of(String.join(" UNION ALL ", parts));
     }
+
+    @Override
+    public java.util.Optional<deer.client.db.admin.RuleProbe> ruleProbe(String actionId,
+            java.util.Map<String, String> row, java.util.List<String> values) {
+        return OracleRowRules.probe(actionId, row, values);
+    }
 }

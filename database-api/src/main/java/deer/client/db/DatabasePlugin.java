@@ -111,6 +111,16 @@ public interface DatabasePlugin extends ConnectionTraits {
         props.setProperty("password", token);
     }
 
+    /** Vero se il profilo apre un file di chiavi la cui password è un segreto a parte. */
+    default boolean usesWalletPassword(ConnectionProfile profile) {
+        return false;
+    }
+
+    /** Le proprietà del driver con la password del wallet; non si mostrano e non finiscono nell'URL. */
+    default Map<String, String> walletProperties(char[] password) {
+        return Map.of();
+    }
+
     /** Proprietà JDBC: utente, password e proprietà del profilo. */
     default Properties connectionProperties(ConnectionProfile profile, char[] password) {
         Properties props = new Properties();
@@ -2455,6 +2465,26 @@ public interface DatabasePlugin extends ConnectionTraits {
      * @return vuoto se il motore non lo sa scrivere per questo oggetto
      */
     default java.util.Optional<String> createIfMissing(MetaNode node, String ddl) {
+        return java.util.Optional.empty();
+    }
+
+    /** Le versioni per cui si può chiedere il controllo di uno script, dalla più vecchia. */
+    default java.util.List<VersionTarget> targetVersions() {
+        return java.util.List.of();
+    }
+
+    /** I costrutti che mancano nelle versioni più vecchie. */
+    default java.util.List<VersionFeature> versionFeatures() {
+        return java.util.List.of();
+    }
+
+    /** Le clausole di spazio di un DDL, come espressioni regolari, per lo script che le lascia fuori. */
+    default java.util.List<String> spaceClauses() {
+        return java.util.List.of();
+    }
+
+    /** Come rifare il database su un altro server; vuoto se il motore non lo sa fare. */
+    default java.util.Optional<DatabaseCopy> databaseCopy() {
         return java.util.Optional.empty();
     }
 

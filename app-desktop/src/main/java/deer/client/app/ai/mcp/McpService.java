@@ -409,6 +409,7 @@ public final class McpService implements McpBackend {
     @Override
     public CompletableFuture<Rows> query(String connection, String sql, int maxRows) {
         ConnectionProfile p = required(connection);
+        deer.client.app.admin.ProtectedRead.requireHidden(p);
         // Una transazione in sola lettura chiusa sempre con un rollback: il secondo argine dopo la
         // classificazione (MetadataService.readOnlyQuery). Le colonne sensibili escono mascherate:
         // il client MCP le manda a un modello fuori di qui.

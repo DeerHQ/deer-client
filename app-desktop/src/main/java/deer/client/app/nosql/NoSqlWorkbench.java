@@ -19,7 +19,6 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionException;
-import javafx.scene.control.TabPane;
 
 /**
  * Apre i profili dei motori non SQL nella loro scheda, una per profilo: la
@@ -29,12 +28,12 @@ import javafx.scene.control.TabPane;
  */
 public final class NoSqlWorkbench {
     private final AppContext app;
-    private final TabPane editors;
+    private final deer.client.app.editor.TabGroups editors;
     private final Map<String, NoSqlTab> open = new HashMap<>();
     private final Set<String> opening = new HashSet<>();
     private NoSqlConfirm confirm = NoSqlConfirm.dialogs();
 
-    public NoSqlWorkbench(AppContext app, TabPane editors) {
+    public NoSqlWorkbench(AppContext app, deer.client.app.editor.TabGroups editors) {
         this.app = app;
         this.editors = editors;
     }
@@ -63,7 +62,7 @@ public final class NoSqlWorkbench {
     public void open(ConnectionProfile profile) {
         NoSqlTab existing = open.get(profile.id());
         if (existing != null && editors.getTabs().contains(existing)) {
-            editors.getSelectionModel().select(existing);
+            editors.select(existing);
             return;
         }
         Optional<NoSqlPlugin> plugin = app.noSql().byId(profile.driverId());
@@ -114,7 +113,7 @@ public final class NoSqlWorkbench {
             tab.onClose(() -> open.remove(profile.id(), tab));
             open.put(profile.id(), tab);
             editors.getTabs().add(tab);
-            editors.getSelectionModel().select(tab);
+            editors.select(tab);
             // Per le connessioni recenti della pagina iniziale, come per quelle SQL.
             ShellSettings.current().update(s -> s.withUsed(profile.id(), System.currentTimeMillis()));
         }, e -> {

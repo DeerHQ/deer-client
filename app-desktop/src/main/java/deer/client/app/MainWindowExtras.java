@@ -178,6 +178,10 @@ final class MainWindowExtras {
             id = ResultSnapshots.newId();
             tab.getProperties().put(SNAPSHOT_ID, id);
         }
+        // Valori letti in chiaro: non si lasciano su disco.
+        if (tab.profile().filter(deer.client.app.admin.ProtectedRead::hasRead).isPresent()) {
+            return "";
+        }
         ResultSnapshots snapshots = snapshots(app);
         String target = id;
         java.nio.file.Path file;

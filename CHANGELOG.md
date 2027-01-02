@@ -485,6 +485,38 @@ le versioni seguono il versionamento semantico.
   offerte spente, portachiavi e divieti della policy.
 - **Moduli.** Campi con controlli ed elenchi da query, griglia, grafico, esportazione e pulsanti per query,
   script, attività e scritture con conferma; si disegnano, si salvano e si usano anche all'avvio con --form.
+- **Analisi T-SQL con albero.** L'editor legge con un analizzatore proprio interrogazioni, modifiche,
+  definizioni e codice procedurale e segnala altri errori certi (ON, THEN, SET, valori mancanti); una forma
+  sconosciuta non dà errori.
+- **Copia su un altro server, opzioni di spazio, versione di destinazione, documentazione completa da
+  attività.** La copia mostra tutto lo script, poi crea accessi (con l'impronta, dove il server la dà), utenti,
+  oggetti, dati, trigger e job; lo script può lasciare fuori le clausole di spazio e avvisa degli oggetti che la
+  versione scelta non ha.
+- **Costo sulle scritture di ogni indice proposto.** Nell'analisi di un gruppo di query, per ogni indice si
+  vedono spazio aggiunto, pagine lette e scritte per riga scritta, dalle larghezze delle colonne e dalla
+  profondità dell'indice, con la formula.
+- **Accesso aziendale: certificato, altri motori, salvataggi e identità della macchina.** Il servizio
+  applicativo può usare un certificato; il gettone vale anche per MySQL, Oracle e ClickHouse e passa agli
+  strumenti nativi; su AWS l'identità della macchina firma il gettone del database.
+- **Colonne protette e cifratura del database.** Lettura in chiaro a richiesta con un file di chiavi PKCS12,
+  ricerche per uguaglianza con le variabili, creazione delle chiavi di colonna, cifratura di colonne esistenti
+  con verifica, TDE dopo aver riaperto la copia del certificato.
+- **Piano misurato su tutti i motori che sanno misurarlo.** Oltre a Oracle e SQL Server, «Includi il piano
+  misurato» vale per le query di lettura di PostgreSQL, MySQL, MariaDB e degli altri motori con il piano
+  misurato; con il piano acceso si sfogliano anche le pagine oltre le 10.000 righe.
+- **Due gruppi di schede affiancati.** «Sposta nell'altro gruppo» (menu della scheda e «File ▸ Scheda») o il
+  trascinamento della linguetta affiancano un secondo gruppo, che si ritrova alla riapertura; nome e fissaggio
+  valgono anche per notebook e oggetti.
+- **Regole sulle righe: avviso «blocca tutti» prima di crearle.** Prima di creare o cambiare una regola (SQL
+  Server, PostgreSQL, Oracle) il predicato si prova con conteggi in una transazione annullata, con limite di
+  tempo; se non lascia righe la conferma avvisa.
+- **File di rete di Oracle completi.** Modifica voce per voce, inclusioni, differenze prima di salvare, diagnosi
+  del servizio sconosciuto, connessione da LDAP e da pacchetto wallet con ewallet.p12 e password nell'archivio
+  credenziali, stato, avvio e arresto del listener.
+- **Criteri di gestione: più facet, filtri sulle destinazioni, anteprima delle correzioni.** Creazione e
+  valutazione su database, tabelle, viste, procedure, accessi e area di superficie; filtro sul nome delle
+  destinazioni creato, valutato ed esportato con la categoria; correzioni di database, server e accessi, tutte
+  leggibili prima.
 
 ### Corretto
 

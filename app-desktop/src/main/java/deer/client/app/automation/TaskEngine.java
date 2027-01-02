@@ -110,6 +110,7 @@ public final class TaskEngine {
         if (task.kind() == SavedTasks.Kind.EXPORT) {
             Files.createDirectories(task.exportFolder());
         }
+        deer.client.app.admin.ProtectedRead.requireHidden(source);
         DatabaseSession s = opener.open(source);
         log.accept(task.kind() == SavedTasks.Kind.EXPORT
                 ? I18n.t("task.log.export", task.name(), source.name())
@@ -195,6 +196,7 @@ public final class TaskEngine {
         if (export != null) {
             // Prima di qualunque scrittura: uno script che non si può esportare non comincia.
             requireRead(statements.get(query), flavor);
+            deer.client.app.admin.ProtectedRead.requireHidden(profile);
         }
         for (String statement : statements) {
             requireNoParameters(statement, flavor);
@@ -347,6 +349,7 @@ public final class TaskEngine {
     private long exportQuery(DatabaseSession s, String sql, Path file) throws Exception {
         requireRead(sql, s.plugin().flavor());
         requireNoParameters(sql, s.plugin().flavor());
+        deer.client.app.admin.ProtectedRead.requireHidden(s.profile());
         boolean ok = false;
         try (ReplacingWriter writer = openExport(s, sql, file)) {
             long rows = stream(s, sql, writer);
@@ -413,6 +416,7 @@ public final class TaskEngine {
      * @throws Exception se la connessione manca o non si apre; una regola che fallisce è nell'esito
      */
     public QualityRun runQuality(QualityRuleSet set, String trigger) throws Exception {
+        deer.client.app.admin.ProtectedRead.requireHidden(profile(set.connectionId()));
         DatabaseSession s = opener.open(profile(set.connectionId()));
         return new QualityRunner((sql, max) -> s.metadata().query(sql, max).join(), s.plugin(),
                 java.time.Clock.systemDefaultZone(), AutomationTexts.quality()).run(set, trigger);
@@ -530,6 +534,7 @@ public final class TaskEngine {
                     }
                 }
                 ConnectionProfile p = profile(step.connectionId());
+                deer.client.app.admin.ProtectedRead.requireHidden(p);
                 long rows = deer.client.app.report.ReportCommand.run(opener.open(p), p, flavorOf.apply(p),
                         Path.of(step.file()), values, Path.of(step.taskName()));
                 log.accept(I18n.t("task.exported", String.valueOf(rows), step.taskName()));
@@ -547,8 +552,11 @@ public final class TaskEngine {
             case WAIT -> Thread.sleep(step.seconds() * 1000L);
             case SCHEMA_COMPARE -> TaskSteps.compareSchemas(step, opener.open(profile(step.connectionId())),
                     opener.open(profile(step.taskName())), log);
-            case DATA_COMPARE -> TaskSteps.compareData(step, opener.open(profile(step.connectionId())),
-                    opener.open(profile(step.taskName())), log);
+            case DATA_COMPARE -> {
+                deer.client.app.admin.ProtectedRead.requireHidden(profile(step.connectionId()), profile(step.taskName()));
+                TaskSteps.compareData(step, opener.open(profile(step.connectionId())),
+                        opener.open(profile(step.taskName())), log);
+            }
             case DOCUMENT -> TaskSteps.document(step, profile(step.connectionId()).name(),
                     opener.open(profile(step.connectionId())), log);
             case HEALTH -> TaskSteps.health(step, profile(step.connectionId()).name(),
@@ -636,6 +644,7 @@ public final class TaskEngine {
     private List<String> firstColumn(String connectionId, String sql) throws Exception {
         ConnectionProfile p = profile(connectionId);
         requireRead(sql, flavorOf.apply(p));
+        deer.client.app.admin.ProtectedRead.requireHidden(p);
         List<String> out = new java.util.ArrayList<>();
         stream(opener.open(p), sql, new RowWriter() {
             @Override

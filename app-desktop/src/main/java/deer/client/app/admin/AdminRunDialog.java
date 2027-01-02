@@ -85,9 +85,18 @@ public final class AdminRunDialog {
      * @param runnable falso spegne «Esegui»: l'anteprima si può solo leggere o salvare
      * @param progress la riga di avanzamento, chiesta ogni pochi secondi durante l'esecuzione, o {@code null}
      * @param interruptible vero se chiudere l'applicazione interrompe l'esecuzione
+     * @param check un controllo sul database prima di eseguire: il suo avviso, se non vuoto, si aggiunge alla
+     *     conferma; {@code null} senza
      */
     public record Extras(Supplier<String> warning, java.util.function.BooleanSupplier runnable,
-            Supplier<CompletableFuture<String>> progress, boolean interruptible) {
+            Supplier<CompletableFuture<String>> progress, boolean interruptible,
+            Supplier<CompletableFuture<String>> check) {
+        /** Senza controllo. */
+        public Extras(Supplier<String> warning, java.util.function.BooleanSupplier runnable,
+                Supplier<CompletableFuture<String>> progress, boolean interruptible) {
+            this(warning, runnable, progress, interruptible, null);
+        }
+
         /** Nessuna aggiunta. */
         public static final Extras NONE = new Extras(() -> "", () -> true, null, false);
     }
@@ -106,6 +115,18 @@ public final class AdminRunDialog {
             INTERRUPTIBLE.add(this);
         } else {
             INTERRUPTIBLE.remove(this);
+        }
+    }
+
+    private void confirm(List<AdminStatement> list, String found) {
+        String text = String.join("\n", list.stream().map(AdminStatement::shown).toList());
+        String ahead = found.isEmpty() ? "" : found + "\n\n";
+        if (Fx.confirm(request.title(), ahead + deer.client.app.objects.SqlActionDialog.confirmRun(app, profile)
+                + "\n\n" + text)) {
+            String warning = request.extras().warning().get();
+            if (warning.isEmpty() || Fx.confirm(request.title(), warning)) {
+                execute(list);
+            }
         }
     }
 
@@ -175,14 +196,21 @@ public final class AdminRunDialog {
             if (list.isEmpty() || deer.client.app.readonly.ReadOnlyNotice.blocked("admin")) {
                 return;
             }
-            String text = String.join("\n", list.stream().map(AdminStatement::shown).toList());
-            if (Fx.confirm(request.title(), deer.client.app.objects.SqlActionDialog.confirmRun(app, profile)
-                    + "\n\n" + text)) {
-                String warning = request.extras().warning().get();
-                if (warning.isEmpty() || Fx.confirm(request.title(), warning)) {
-                    execute(list);
-                }
+            var check = request.extras().check();
+            if (check == null) {
+                confirm(list, "");
+                return;
             }
+            run.setDisable(true);
+            status.setText(I18n.t("rls.checking"));
+            Fx.on(check.get(), found -> {
+                run.setDisable(false);
+                status.setText(found);
+                confirm(list, found);
+            }, error -> {
+                run.setDisable(false);
+                status.setText(Fx.message(error));
+            });
         });
         editor.setOnAction(e -> {
             if (openInEditor != null) {

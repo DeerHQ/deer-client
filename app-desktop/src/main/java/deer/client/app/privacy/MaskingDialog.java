@@ -135,6 +135,9 @@ public final class MaskingDialog {
      * @return {@code null} se l'utente annulla l'export, altrimenti vero per includerli
      */
     public static Boolean askExport(ConnectionProfile profile) {
+        if (!deer.client.app.admin.ProtectedRead.confirmLeaving(profile)) {
+            return null;
+        }
         if (!Masking.active(profile)) {
             return Boolean.FALSE;
         }

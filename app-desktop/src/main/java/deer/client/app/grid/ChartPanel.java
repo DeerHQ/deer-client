@@ -498,6 +498,9 @@ public final class ChartPanel extends BorderPane {
     // ------------------------------------------------------------------ PNG
 
     private void choosePng() {
+        if (!deer.client.app.admin.ProtectedRead.confirmLeaving(this)) {
+            return;
+        }
         if (chart == null) {
             return;
         }

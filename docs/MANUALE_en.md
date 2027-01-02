@@ -341,6 +341,7 @@ In the “Sign-in” tab of the connection choose how to get in. PostgreSQL, SQL
 
 - “Company identity in the browser”: the system browser opens and handles the second factor too. The app never sees the password.
 - “Machine identity”: the token comes from the machine's metadata service, with no secrets.
+- On an AWS machine, “Machine identity” with address `http://169.254.169.254/latest/meta-data/iam/security-credentials/` and the region as scope signs the managed database token (PostgreSQL, MySQL). It has not been tried on a real service.
 - “Application service”: application ID and secret, kept in the system store.
 - An application service can use a certificate instead of the secret («Certificate…»: unencrypted RSA key and certificate in PEM, kept in the credential store). Tokens are also accepted by MySQL, Oracle and ClickHouse, over an encrypted connection, and are passed to the native backup tools. No sign-in type is declared supported yet: a server test is missing.
 
@@ -1067,6 +1068,8 @@ offered.
 - With another schema name that already exists, objects with the same name there are skipped and listed in the summary.
 - **Save snapshot…** writes the schemas' DDL to a file, without data; **Compare two snapshots…** shows what changed, even without a connection.
 - **Try in an empty schema…** creates the structure in a schema with no objects, after confirmation, and compares it with the original. On SQL Server the script also includes CHECK constraints and row history. Documentation can include permissions and all schemas at once.
+- Clearing **Space options** leaves out tablespaces, storage, compression and fill factor. With a **Target version** the summary lists, before saving, what that version does not have.
+- **Copy to another server…** rebuilds the chosen schemas on a connection of the same engine: it first shows the whole script, then after confirmation creates logins, users and objects, copies the data and last of all triggers and jobs. Of passwords only the hash is copied, where the server gives it; otherwise a comment with `<password>` remains. An object already there is not touched. The documentation of a scheduled task includes every object type and the permissions, also for several schemas.
 
 On a navigator object, **Creation script** writes **CREATE** or **DROP and CREATE** in the editor or straight to a file. The database documentation also lists packages, triggers, sequences and synonyms.
 
@@ -1107,7 +1110,7 @@ One or more files dropped on the window open in one tab each. At start you can p
 
 ### Tab menu
 
-Right-click a tab, or use «File ▸ Tab», to rename it (the file is unchanged), pin it, close the others or those to the right, copy the path or show the folder. Pinned tabs stay in front, survive «Close all» and come back on restart.
+Right-click a tab, or use «File ▸ Tab», to rename it (the file is unchanged), pin it, close the others or those to the right, copy the path or show the folder. Pinned tabs stay in front, survive «Close all» and come back on restart. "Move to the other group", or a tab dragged to the right edge, puts a second group of tabs beside the first: tabs can then be dragged between them, and the group goes away with its last tab. Naming and pinning also work for notebooks and objects.
 
 The same menu splits the script into two views, top and bottom or side by side, each with its own cursor and scrolling and a single Undo: editor commands use the cursor of the view you are in. You can also give a connection a color: it appears as a small square on the tab and next to the environment mark, without replacing it. Split and colors come back when you reopen.
 
@@ -1327,7 +1330,7 @@ From the “Execution” menu: “Run with statistics…” warns, runs the stat
 
 On Oracle and SQL Server the measured plan shows for each operation actual rows, executions, time and reads, where the server provides them. “Estimate gap” marks the operations whose actual rows are at least ten times more or fewer than estimated. Oracle requires SELECT on V_$SESSION and V_$SQL_PLAN_STATISTICS_ALL.
 
-"Include measured plan", on the editor toolbar, collects plans during the normal execution: the statement reaches the server only once, changes follow the tab's transaction, and every statement, including those inside a procedure, gets its own plan with time and rows. On SQL Server, with the SHOWPLAN permission, and on Oracle, with SELECT on the views V$SQL, V$SQL_PLAN_STATISTICS_ALL, V$OPEN_CURSOR and V$SESSION: there the session switches to statistics_level ALL for the statement and then back to TYPICAL. The heaviest plan is listed first; at most 100 plans are kept and rows beyond the first 10,000 cannot be fetched.
+"Include measured plan", on the editor toolbar, collects plans during the normal execution: the statement reaches the server only once, changes follow the tab's transaction, and every statement, including those inside a procedure, gets its own plan with time and rows. On SQL Server, with the SHOWPLAN permission, and on Oracle, with SELECT on the views V$SQL, V$SQL_PLAN_STATISTICS_ALL, V$OPEN_CURSOR and V$SESSION: there the session switches to statistics_level ALL for the statement and then back to TYPICAL. The heaviest plan is listed first; at most 100 plans are kept, and a query with more than 10,000 rows is run a second time so that all of them can be browsed (statements that change data are never repeated). On PostgreSQL, MySQL, MariaDB and the other engines that can measure a plan, the switch applies only to read queries, which are run twice.
 
 In the execution functions menu, “Save plan…” keeps the plan with connection and server version, removing if you wish the values written in the query; with SQL Server you can also save the engine XML file. “Open plan…” reopens it without a connection: with a pinned plan the comparison opens, with the differences in rows, times and properties.
 
@@ -1440,7 +1443,7 @@ When a statement fails:
 
 ### T-SQL checking
 
-With a SQL Server connection the editor marks certain errors as you type and says what it expected. It recognises batches separated by `GO`, blocks, variables and the temporary tables of the script. It is not a complete grammar: the server may still reject something it does not mark.
+With a SQL Server connection the editor marks certain errors as you type and says what it expected. It recognises batches separated by `GO`, blocks, variables and the temporary tables of the script. It also reads the structure of queries, data changes, definition statements and procedural code; a form it does not know is not an error. The server may still reject something it does not mark.
 
 - A variable that is not declared, or is used after a `GO`, is underlined where it is.
 - A statement of an unknown form only gets the note "unrecognized form".
@@ -2485,8 +2488,10 @@ On SQL Server, **Administration › Encryption, keys and certificates…** shows
 
 - Every certificate that has expired or expires within 90 days has its warning, as does one with no copy on record. If the server does not say whether a copy exists, the window says “not known”.
 - **New key…** creates a master key, certificates, asymmetric and symmetric keys; **Back up…** copies the master key or a certificate to files on the server. The SQL is shown first, with passwords hidden, and runs only after you confirm.
+- **Read protected columns…** reopens the connection with a PKCS12 key store (Always Encrypted): off by default, tabs and grids show “CLEAR COLUMNS”, every way out for the values (copy, export, transfer, comparison) asks for confirmation, scheduled tasks and assistants refuse it and variable values are sent as parameters. While it is on you can create column keys and encrypt existing columns, in one verified transaction.
+- **Encrypt a database…** enables TDE only after the certificate copy has been reopened on a test server.
 
-Limit: the window does not turn on database encryption and does not read protected columns in clear.
+Limit: secure enclaves are not available.
 
 <a id="istanza-repliche-redo-e-archivio"></a>
 
@@ -2575,7 +2580,7 @@ The tree has folders for libraries, operators, indextypes, clusters, dimensions,
 - Each entry can be edited on its own, also with the HOST, PORT and SERVICE_NAME fields; files included with IFILE open from the list.
 - The alias test, without credentials, tells apart undefined name, unreachable network, missing listener and unknown service.
 - Listener status, start and stop use the installed lsnrctl, here or on another computer over key-based ssh, after confirmation.
-- In the connection window «From LDAP…» and «From wallet…» fill in the URL. The wallet password is not handled.
+- In the connection window «From LDAP…» and «From wallet…» fill in the URL. If the package has `ewallet.p12`, its password is asked there and goes to the credential store, apart from the database one. The SSO wallet (`cwallet.sso`) is not opened: it needs the oraclepki library.
 
 <a id="edizioni-di-oracle"></a>
 
@@ -2650,10 +2655,10 @@ In the navigator these tables are marked (ledger, immutable, blockchain) and the
 An assembly is registered, updated and exported from a file: first you see whether it is signed and, if the server would refuse it, why and how to fix it (the script that trusts it opens in the editor, it is not run). Linked functions and procedures can be created, and libraries are listed with their version.
 
 **Management policies**: on SQL Server policies, conditions, targets and evaluation history with non-compliant objects; enable, disable and delete with confirmation.
-Policies can be created (on a database property), renamed, edited and exported as a script to run on another server. On-demand evaluation runs on several servers, with separate results, expected and found value; it only reads, and database fixes are confirmed one at a time. Unsupported facets, targets or filters show as "not evaluated".
+Policies can be created (on a database property), renamed, edited and exported as a script to run on another server. On-demand evaluation runs on several servers, with separate results, expected and found value; it only reads, and database fixes are confirmed one at a time. Unsupported facets, targets or filters show as "not evaluated". They can also be created on tables, views, procedures, logins and the server surface area, with a filter on target names; evaluation and export take filters and category into account, and “Show the fixes…” lists them all before they are applied one at a time.
 
 **Row rules**: security policies on SQL Server and PostgreSQL, with a per-user preview inside a rolled back transaction; on Oracle rules, column redaction (paid) and fine-grained audit.
-Rules can be edited, read access granted or revoked, and "Inverse script" rewrites the starting situation. On Oracle there are policy groups, application contexts, enabling and disabling of redaction and audit, server edition and options; the per-user test is a script that uses a proxy connection, without the user's password.
+Rules can be edited, read access granted or revoked, and "Inverse script" rewrites the starting situation. On Oracle there are policy groups, application contexts, enabling and disabling of redaction and audit, server edition and options; the per-user test is a script that uses a proxy connection, without the user's password. Before creating or changing a rule, the app counts read-only, with a time limit, the rows the predicate leaves: if there are none in a table that has rows, the confirmation warns that the rule could block everyone.
 
 <a id="controlli-di-qualità-dei-dati"></a>
 
@@ -3215,7 +3220,7 @@ to its table, without a cost «after».
 In no case is the index created or are the queries run. The extra cost on writes
 is not included.
 
-**Administration → Analyze a group of queries…** collects queries from `.sql` files, views and routines, executed queries and cached plans, and passes them to the same analysis. “Estimated sizes” shows the space of each index and the indexes it would make redundant; with a limit in MB it also lists those left out. “Remember plans” and, after a change of statistics, parameters, version or database, “Compare with remembered plans” list the queries whose plan changed. For each index it also says how many writes of the group will have to update it.
+**Administration → Analyze a group of queries…** collects queries from `.sql` files, views and routines, executed queries and cached plans, and passes them to the same analysis. “Estimated sizes” shows the space of each index and the indexes it would make redundant; with a limit in MB it also lists those left out. “Remember plans” and, after a change of statistics, parameters, version or database, “Compare with remembered plans” list the queries whose plan changed. For each index it also says how many writes of the group will have to update it. For each row written it also estimates the extra space and the pages read and written, from the column widths and the index depth, and shows the formula. For each row written it also estimates the extra space and the pages read and written, from the column widths and the index depth, and shows the formula.
 
 In the window comparing two periods, where the server keeps query history, the “Worse by metric” tab compares the mean per execution of duration, CPU, reads, writes, memory or the chosen metric among the heaviest queries of the second period. A metric the version lacks is reported as unavailable.
 

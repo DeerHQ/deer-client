@@ -8,6 +8,7 @@ import deer.client.db.admin.ServerPanel;
 import deer.client.db.admin.ServerView;
 import java.io.IOException;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 
 /** File di rete di Oracle e stato di listener e servizi. */
@@ -66,6 +67,17 @@ final class OracleNetwork implements NetworkFiles {
     @Override
     public String walletUrl(String folder, String alias) {
         return "jdbc:oracle:thin:@" + alias + "?TNS_ADMIN=" + folder.replace('\\', '/');
+    }
+
+    @Override
+    public Map<String, String> walletStore(String folder) {
+        String file = folder.replace('\\', '/') + "/ewallet.p12";
+        if (!java.nio.file.Files.isRegularFile(java.nio.file.Path.of(file))) {
+            return Map.of();
+        }
+        // Le sole classi di sicurezza del JDK: il wallet SSO chiederebbe oraclepki, che non è incluso.
+        return Map.of("javax.net.ssl.keyStore", file, "javax.net.ssl.keyStoreType", "PKCS12",
+                "javax.net.ssl.trustStore", file, "javax.net.ssl.trustStoreType", "PKCS12");
     }
 
     @Override

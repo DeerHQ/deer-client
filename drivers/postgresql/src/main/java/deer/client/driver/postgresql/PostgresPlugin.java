@@ -2170,4 +2170,51 @@ public class PostgresPlugin implements DatabasePlugin {
         }
     }
 
+    @Override
+    public java.util.List<deer.client.db.VersionTarget> targetVersions() {
+        return java.util.List.of(
+                new deer.client.db.VersionTarget("9.6", 9, 6),
+                new deer.client.db.VersionTarget("10", 10, 0),
+                new deer.client.db.VersionTarget("11", 11, 0),
+                new deer.client.db.VersionTarget("12", 12, 0),
+                new deer.client.db.VersionTarget("13", 13, 0),
+                new deer.client.db.VersionTarget("14", 14, 0),
+                new deer.client.db.VersionTarget("15", 15, 0),
+                new deer.client.db.VersionTarget("16", 16, 0),
+                new deer.client.db.VersionTarget("17", 17, 0));
+    }
+
+    @Override
+    public java.util.List<deer.client.db.VersionFeature> versionFeatures() {
+        return java.util.List.of(
+                new deer.client.db.VersionFeature("IDENTITY",
+                        "\\bAS\\s+IDENTITY\\b", new deer.client.db.VersionTarget("10", 10, 0)),
+                new deer.client.db.VersionFeature("PARTITION BY",
+                        "\\bPARTITION\\s+(?:BY\\s+(?:RANGE|LIST|HASH)|OF)\\b", new deer.client.db.VersionTarget("10", 10, 0)),
+                new deer.client.db.VersionFeature("PROCEDURE",
+                        "\\bCREATE\\s+(?:OR\\s+REPLACE\\s+)?PROCEDURE\\b", new deer.client.db.VersionTarget("11", 11, 0)),
+                new deer.client.db.VersionFeature("INCLUDE",
+                        "\\bINCLUDE\\s*\\(", new deer.client.db.VersionTarget("11", 11, 0)),
+                new deer.client.db.VersionFeature("GENERATED ... STORED",
+                        "\\)\\s*STORED\\b", new deer.client.db.VersionTarget("12", 12, 0)),
+                new deer.client.db.VersionFeature("gen_random_uuid()",
+                        "\\bgen_random_uuid\\s*\\(", new deer.client.db.VersionTarget("13", 13, 0)),
+                new deer.client.db.VersionFeature("multirange",
+                        "\\b\\w*multirange\\b", new deer.client.db.VersionTarget("14", 14, 0)),
+                new deer.client.db.VersionFeature("NULLS NOT DISTINCT",
+                        "\\bNULLS\\s+NOT\\s+DISTINCT\\b", new deer.client.db.VersionTarget("15", 15, 0)),
+                new deer.client.db.VersionFeature("security_invoker",
+                        "\\bsecurity_invoker\\b", new deer.client.db.VersionTarget("15", 15, 0)));
+    }
+
+    @Override
+    public java.util.List<String> spaceClauses() {
+        return java.util.List.of(
+                "\\bWITH\\s*\\(\\s*(?:(?:toast\\.)?(?:fillfactor|parallel_workers|autovacuum\\w*)\\s*=\\s*[\\w._-]+\\s*,?\\s*)+\\)");
+    }
+
+    @Override
+    public java.util.Optional<deer.client.db.DatabaseCopy> databaseCopy() {
+        return java.util.Optional.of(new PostgresDatabaseCopy());
+    }
 }

@@ -5,6 +5,8 @@ import java.util.concurrent.CompletableFuture;
 import java.util.ArrayList;
 import deer.client.app.AppContext;
 import deer.client.engine.IndexBudget;
+import deer.client.sql.SqlFlavor;
+import deer.client.engine.IndexWriteCost;
 import deer.client.engine.IndexEffect;
 import deer.client.db.DatabaseException;
 import deer.client.app.Fx;
@@ -254,9 +256,13 @@ public final class SlowAnalysisWindow {
                         // Il costo sulle scritture: quante istruzioni del gruppo aggiorneranno un indice in più.
                         List<Analyzed> writing = results.stream()
                                 .filter(a -> IndexEffect.writes(a.query(), p, plugin.flavor())).toList();
+                        var cost = rows.isPresent() ? IndexWriteCost.estimate(rows.getAsLong(),
+                                IndexWriteCost.columns(connection, p.table(), p.columns()),
+                                // InnoDB ha pagine di 16 KiB, gli altri di 8.
+                                plugin.flavor() == SqlFlavor.MYSQL ? 16_384 : 8_192) : null;
                         out.add(new Sized(p, bytes, IndexBudget.redundant(plugin.indexes(connection, p.table()),
                                 p.columns()), writing.size(),
-                                writing.stream().mapToLong(a -> Math.max(1, a.query().calls())).sum()));
+                                writing.stream().mapToLong(a -> Math.max(1, a.query().calls())).sum(), cost));
                     }
                     return out;
                 });
@@ -271,7 +277,8 @@ public final class SlowAnalysisWindow {
         }, e -> status.setText(I18n.t("advisor.failed", Fx.message(e))));
     }
 
-    private record Sized(IndexProposal index, long bytes, List<String> redundant, int writers, long writes) {}
+    private record Sized(IndexProposal index, long bytes, List<String> redundant, int writers, long writes,
+            IndexWriteCost.Cost cost) {}
 
     private static String describeBudget(List<Sized> sized, long max) {
         // Senza un limite entrano tutti, anche quelli di cui non si conosce la dimensione.
@@ -283,6 +290,9 @@ public final class SlowAnalysisWindow {
         for (Sized x : chosen.kept()) {
             out.append("\n\n").append(x.index().script()).append('\n').append(size(x)).append('\n')
                     .append(I18n.t("admin.group.writes", x.writers(), x.writes()));
+            if (x.cost() != null) {
+                out.append('\n').append(writeCost(x.cost(), x.writes()));
+            }
             if (!x.redundant().isEmpty()) {
                 out.append('\n').append(I18n.t("admin.group.redundant", String.join(", ", x.redundant())));
             }
@@ -293,6 +303,16 @@ public final class SlowAnalysisWindow {
                     .append(size(x)));
         }
         return out.toString();
+    }
+
+    /** Il costo per riga scritta, con la formula; il totale conta una riga per esecuzione. */
+    private static String writeCost(IndexWriteCost.Cost c, long writes) {
+        return I18n.t("admin.group.writeCost", c.bytesAdded(), c.levels(),
+                Math.round(c.pagesWritten() * 100) / 100.0) + "\n"
+                + I18n.t("admin.group.writeFormula", c.keyBytes(), c.entryBytes(), c.pageBytes(), c.perPage())
+                + "\n" + I18n.t("admin.group.writeTotal", writes,
+                        QueryAdvisorPane.bytes(c.bytesAdded() * writes),
+                        QueryAdvisorPane.number(Math.ceil(c.pagesWritten() * writes)));
     }
 
     private static String size(Sized x) {

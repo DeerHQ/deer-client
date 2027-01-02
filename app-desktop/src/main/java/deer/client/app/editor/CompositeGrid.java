@@ -27,7 +27,7 @@ import javafx.stage.FileChooser;
 final class CompositeGrid {
     private CompositeGrid() {}
 
-    static void show(String title, Object value) {
+    static void show(String title, Object value, deer.client.core.ConnectionProfile profile) {
         CompositeText.Table data = CompositeText.table(value instanceof List<?> l ? l : List.of(value));
         TableView<Map<String, Object>> table = new TableView<>();
         A11y.name(table, title);
@@ -47,7 +47,7 @@ final class CompositeGrid {
             }
             Object nested = table.getItems().get(cell.getRow()).get(data.columns().get(cell.getColumn()));
             if (nested instanceof List || nested instanceof Map) {
-                show(title + " · " + data.columns().get(cell.getColumn()), nested);
+                show(title + " · " + data.columns().get(cell.getColumn()), nested, profile);
             }
         };
         table.setOnMouseClicked(e -> {
@@ -62,12 +62,18 @@ final class CompositeGrid {
         });
         Button copy = new Button(I18n.t("grid.composite.copy"));
         copy.setOnAction(e -> {
+            if (!deer.client.app.admin.ProtectedRead.confirmLeaving(profile)) {
+                return;
+            }
             ClipboardContent content = new ClipboardContent();
             content.putString(CompositeText.delimited(data, '\t'));
             Clipboard.getSystemClipboard().setContent(content);
         });
         Button save = new Button(I18n.t("grid.composite.save"));
         save.setOnAction(e -> {
+            if (!deer.client.app.admin.ProtectedRead.confirmLeaving(profile)) {
+                return;
+            }
             FileChooser chooser = new FileChooser();
             chooser.getExtensionFilters().add(new FileChooser.ExtensionFilter("CSV", "*.csv"));
             File file = FileDialogs.save(FileDialogs.Kind.EXPORT, chooser, save.getScene().getWindow());
@@ -83,7 +89,8 @@ final class CompositeGrid {
             });
             Fx.on(written, v -> { }, x -> Fx.error(title, x));
         });
-        VBox root = new VBox(8, table, new HBox(8, copy, save));
+        VBox root = new VBox(8, deer.client.app.admin.ProtectedRead.badge(() -> new deer.client.core.ConnectionProfile[] {profile}), table,
+                new HBox(8, copy, save));
         VBox.setVgrow(table, Priority.ALWAYS);
         root.setPadding(new javafx.geometry.Insets(10));
         AdminWindows.open(title, root, 720, 420);

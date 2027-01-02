@@ -134,6 +134,8 @@ public final class DataCompareDialog {
         }
     }
 
+    private javafx.scene.control.Label plainBadge;
+
     private DataCompareDialog(AppContext app, ConnectionProfile profile,
             BiConsumer<ConnectionProfile, String> openInEditor) {
         this.app = app;
@@ -229,7 +231,9 @@ public final class DataCompareDialog {
         HBox resultBar = new HBox(8, counts, new javafx.scene.layout.Region(), script, report);
         HBox.setHgrow(resultBar.getChildren().get(1), Priority.ALWAYS);
         resultBar.setAlignment(Pos.CENTER_LEFT);
-        VBox top = new VBox(8, sides, keyBar, status);
+        plainBadge = deer.client.app.admin.ProtectedRead.badge(() -> compared == null ? new ConnectionProfile[0]
+                : new ConnectionProfile[] {compared.leftProfile(), compared.rightProfile()});
+        VBox top = new VBox(8, plainBadge, sides, keyBar, status);
         VBox bottom = new VBox(6, resultBar, outdated, notes, grid);
         VBox.setVgrow(grid, Priority.ALWAYS);
         SplitPane main = new SplitPane(top, bottom);
@@ -322,6 +326,7 @@ public final class DataCompareDialog {
         Fx.on(work, r -> {
             progress.stop();
             busy(false);
+            deer.client.app.admin.ProtectedRead.refresh(plainBadge);
             show(r);
             out.complete(r);
         }, e -> {
@@ -543,6 +548,9 @@ public final class DataCompareDialog {
                     DataCompareScript.computedColumns(result, compared.rightTable()))));
         }
         ConnectionProfile target = compared.rightProfile();
+        if (!deer.client.app.admin.ProtectedRead.confirmLeaving(compared.leftProfile(), target)) {
+            return;
+        }
         SqlActionDialog.show(app, target, new SqlActionDialog.Request(I18n.t("datacompare.scriptTitle"),
                 I18n.t("datacompare.scriptHeader", compared.rightName(), target.name()), null, sql, List.of()),
                 text -> openInEditor.accept(target, text), null);
@@ -550,6 +558,9 @@ public final class DataCompareDialog {
 
     private void saveReport() {
         if (result == null || compared == null) {
+            return;
+        }
+        if (!deer.client.app.admin.ProtectedRead.confirmLeaving(compared.leftProfile(), compared.rightProfile())) {
             return;
         }
         String left = compared.leftName();

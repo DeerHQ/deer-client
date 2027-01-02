@@ -229,4 +229,39 @@ public final class MySqlPlugin extends MySqlFamilyPlugin {
         }
         return types;
     }
+
+    @Override
+    public java.util.List<deer.client.db.VersionTarget> targetVersions() {
+        return java.util.List.of(
+                new deer.client.db.VersionTarget("5.7", 5, 7),
+                new deer.client.db.VersionTarget("8.0", 8, 0),
+                new deer.client.db.VersionTarget("8.4", 8, 4),
+                new deer.client.db.VersionTarget("9", 9, 0));
+    }
+
+    @Override
+    public java.util.List<deer.client.db.VersionFeature> versionFeatures() {
+        return java.util.List.of(
+                new deer.client.db.VersionFeature("CHECK",
+                        "\\bCHECK\\s*\\(", new deer.client.db.VersionTarget("8.0", 8, 0)),
+                new deer.client.db.VersionFeature("INVISIBLE",
+                        "\\bINVISIBLE\\b", new deer.client.db.VersionTarget("8.0", 8, 0)),
+                new deer.client.db.VersionFeature("utf8mb4_0900",
+                        "\\butf8mb4_0900\\w*", new deer.client.db.VersionTarget("8.0", 8, 0)),
+                new deer.client.db.VersionFeature("VECTOR",
+                        "\\bVECTOR\\s*\\(", new deer.client.db.VersionTarget("9", 9, 0)));
+    }
+
+    @Override
+    public java.util.List<String> spaceClauses() {
+        return java.util.List.of(
+                "\\bROW_FORMAT\\s*=\\s*\\w+",
+                "\\bKEY_BLOCK_SIZE\\s*=\\s*\\d+",
+                "\\bSTATS_(?:PERSISTENT|AUTO_RECALC|SAMPLE_PAGES)\\s*=\\s*\\w+");
+    }
+
+    @Override
+    public java.util.Optional<deer.client.db.DatabaseCopy> databaseCopy() {
+        return java.util.Optional.of(new MySqlDatabaseCopy());
+    }
 }

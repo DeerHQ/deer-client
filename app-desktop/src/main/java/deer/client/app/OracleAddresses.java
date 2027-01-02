@@ -10,6 +10,8 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
+import java.security.GeneralSecurityException;
+import java.security.KeyStore;
 import java.util.List;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipInputStream;
@@ -17,6 +19,7 @@ import javafx.scene.control.ButtonType;
 import javafx.scene.control.ChoiceDialog;
 import javafx.scene.control.Dialog;
 import javafx.scene.control.Label;
+import javafx.scene.control.PasswordField;
 import javafx.scene.control.TextField;
 import javafx.scene.layout.GridPane;
 import javafx.stage.DirectoryChooser;
@@ -61,7 +64,8 @@ final class OracleAddresses {
         }
     }
 
-    static void wallet(AppContext app, String driverId, TextField url) {
+    static void wallet(AppContext app, String driverId, TextField url,
+            java.util.function.BiConsumer<java.util.Map<String, String>, String> useStore) {
         NetworkFiles files = files(app, driverId);
         if (files == null) {
             return;
@@ -87,8 +91,55 @@ final class OracleAddresses {
             choice.initOwner(window);
             choice.setTitle(I18n.t("conn.fromWallet"));
             choice.setHeaderText(I18n.t("conn.wallet.alias"));
-            choice.showAndWait().ifPresent(alias -> url.setText(files.walletUrl(folder.getAbsolutePath(), alias)));
+            choice.showAndWait().ifPresent(alias -> {
+                url.setText(files.walletUrl(folder.getAbsolutePath(), alias));
+                askPassword(app, files, folder.toPath(), useStore);
+            });
         }, e -> Fx.error(I18n.t("conn.fromWallet"), e));
+    }
+
+    /** Un ewallet.p12 si apre con la password; il wallet SSO no, e si dice perché. */
+    private static void askPassword(AppContext app, NetworkFiles files, Path folder,
+            java.util.function.BiConsumer<java.util.Map<String, String>, String> useStore) {
+        Fx.on(app.inBackground(() -> files.walletStore(folder.toString())), store -> {
+            if (store.isEmpty()) {
+                useStore.accept(store, "");
+                if (Files.exists(folder.resolve("cwallet.sso"))) {
+                    Fx.info(I18n.t("conn.fromWallet"), I18n.t("conn.wallet.sso"));
+                }
+                return;
+            }
+            PasswordField password = new PasswordField();
+            Label label = new Label(I18n.t("conn.wallet.password"));
+            label.setLabelFor(password);
+            Dialog<ButtonType> dialog = new Dialog<>();
+            dialog.setTitle(I18n.t("conn.fromWallet"));
+            dialog.getDialogPane().setContent(new javafx.scene.layout.HBox(8, label, password));
+            dialog.getDialogPane().getButtonTypes().addAll(ButtonType.OK, ButtonType.CANCEL);
+            if (dialog.showAndWait().filter(b -> b == ButtonType.OK).isEmpty() || password.getText().isEmpty()) {
+                useStore.accept(java.util.Map.of(), "");
+                return;
+            }
+            String secret = password.getText();
+            Fx.on(app.inBackground(() -> opens(folder.resolve("ewallet.p12"), secret.toCharArray())), ok -> {
+                if (ok) {
+                    useStore.accept(store, secret);
+                } else {
+                    Fx.info(I18n.t("conn.fromWallet"), I18n.t("conn.wallet.badPassword"));
+                }
+            }, e -> Fx.error(I18n.t("conn.fromWallet"), e));
+        }, e -> Fx.error(I18n.t("conn.fromWallet"), e));
+    }
+
+    /** Vero se il file PKCS12 si apre con le classi del JDK e ha qualcosa dentro. */
+    static boolean opens(Path wallet, char[] password) {
+        try (InputStream in = Files.newInputStream(wallet)) {
+            KeyStore store = KeyStore.getInstance("PKCS12");
+            store.load(in, password);
+            return store.size() > 0;
+        } catch (IOException | GeneralSecurityException e) {
+            return false;
+        }
     }
 
     /** Estrae i soli file, senza sottocartelle; restituisce il testo di tnsnames.ora. */

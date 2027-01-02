@@ -79,6 +79,13 @@ enum SqlServerText implements Explanation.Code {
     KEYS_MASTER_UNKNOWN("Chiavi e certificati di master non si leggono con questo utente."),
     KEYS_BACKUPS_UNKNOWN("La cronologia dei backup in msdb non si legge: non è noto quali certificati servono "
             + "ai backup."),
+    PROTECT_TYPE("Questo tipo di colonna non si cifra dall'applicazione."),
+    PROTECT_COLUMN("La colonna non esiste, è già cifrata, è calcolata o è un'identità."),
+    PROTECT_DEPENDS("La colonna ha un indice, un vincolo, un valore predefinito o statistiche: vanno tolti prima."),
+    PROTECT_TABLE("Serve una chiave primaria; con trigger sulla tabella la colonna non si cifra."),
+    PROTECT_VERIFY("La copia cifrata non coincide con l'originale: non è stato cambiato nulla."),
+    PROTECT_CANCELLED("Cifratura annullata: non è stato cambiato nulla."),
+    PROTECT_KEYSTORE("Il file di chiavi non si apre o non si scrive: controlla percorso e password."),
     KEYS_NEED_NAME("Scrivi il nome."),
     KEYS_NEED_PASSWORD("Scrivi la password."),
     KEYS_NEED_SUBJECT("Scrivi il soggetto del certificato."),

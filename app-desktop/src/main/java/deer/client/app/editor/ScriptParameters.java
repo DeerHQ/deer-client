@@ -38,12 +38,20 @@ final class ScriptParameters {
             if (known.isEmpty() && (fields.isEmpty() || answers.isEmpty())) {
                 return Substitution.unchanged(text);
             }
+            return SqlParameters.substituteWithOffsets(text, flavor, parameters(answers));
+        }
+
+        /** Il valore di ogni parametro, per nome locale; vuoto se non si sostituisce nulla. */
+        Map<String, ParamValue> parameters(Map<String, ParamValue> answers) {
+            if (known.isEmpty() && (fields.isEmpty() || answers.isEmpty())) {
+                return Map.of();
+            }
             Map<String, ParamValue> values = new HashMap<>(known);
             fields.forEach((local, field) -> {
                 ParamValue answer = answers.get(field.name());
                 values.put(local, answer != null ? answer : ParamValue.raw(field.placeholder()));
             });
-            return SqlParameters.substituteWithOffsets(text, flavor, values);
+            return values;
         }
     }
 

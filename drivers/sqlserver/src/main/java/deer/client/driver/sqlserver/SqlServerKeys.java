@@ -39,6 +39,11 @@ final class SqlServerKeys implements KeyVault {
         this.plugin = plugin;
     }
 
+    @Override
+    public java.util.Optional<deer.client.db.security.ColumnProtection> columnProtection() {
+        return java.util.Optional.of(new SqlServerColumnProtection(plugin));
+    }
+
     @FunctionalInterface
     private interface Row {
         void read(ResultSet rs) throws SQLException;

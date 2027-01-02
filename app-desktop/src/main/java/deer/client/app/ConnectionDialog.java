@@ -85,6 +85,8 @@ final class ConnectionDialog {
     private final Label oracleRoleLabel = new Label(I18n.t("conn.oracleRole"));
     private final TextField user = new TextField();
     private SignInPane signIn;
+    /** La password del wallet scelto, fino al salvataggio. */
+    private String walletPassword;
     private final PasswordField password = new PasswordField();
     private final CheckBox savePassword = new CheckBox(I18n.t("conn.savePassword"));
     private final CheckBox readOnly = new CheckBox(I18n.t("conn.readOnly"));
@@ -189,6 +191,10 @@ final class ConnectionDialog {
             sshSecret.clear();
             proxyAuth.clearPassword();
             signIn.discard();
+            if (walletPassword != null) {
+                app.credentials().forgetSessionSecret(CredentialKeys.wallet(original.id()));
+                walletPassword = null;
+            }
             return Optional.empty();
         }
         ConnectionProfile built = build();
@@ -208,6 +214,8 @@ final class ConnectionDialog {
         }
         proxyAuth.clearPassword();
         signIn.keepSecret(built, true);
+        keepWalletPassword(built, built.savePassword());
+        walletPassword = null;
         Result r = new Result(built, Secret.of(password.getText()), passwordTouched);
         password.clear();
         return Optional.of(r);
@@ -313,7 +321,7 @@ final class ConnectionDialog {
         GridPane advanced = grid();
         advanced.addRow(0, new Label(I18n.t("conn.jdbcUrl")), customUrl);
         ldapButton.setOnAction(e -> OracleAddresses.ldap(app, driverId(), customUrl));
-        walletButton.setOnAction(e -> OracleAddresses.wallet(app, driverId(), customUrl));
+        walletButton.setOnAction(e -> OracleAddresses.wallet(app, driverId(), customUrl, this::useWallet));
         advanced.add(new HBox(6, ldapButton, walletButton), 2, 0);
         advanced.addRow(1, new Label(I18n.t("conn.properties")), properties);
         TitledPane advancedPane = new TitledPane(I18n.t("conn.advanced"), advanced);
@@ -844,6 +852,28 @@ final class ConnectionDialog {
         return driver.getValue() != null && driver.getValue().fileBased();
     }
 
+    /** Le proprietà del file di chiavi del wallet vanno nel profilo, la password nell'archivio credenziali. */
+    private void useWallet(Map<String, String> store, String secret) {
+        Map<String, String> props = propertyMap();
+        props.keySet().removeIf(k -> k.startsWith("javax.net.ssl."));
+        props.putAll(store);
+        properties.setText(props.entrySet().stream().map(e -> e.getKey() + "=" + e.getValue())
+                .collect(java.util.stream.Collectors.joining("\n")));
+        walletPassword = store.isEmpty() ? null : secret;
+    }
+
+    private void keepWalletPassword(ConnectionProfile p, boolean persist) {
+        if (walletPassword == null) {
+            return;
+        }
+        try (Secret typed = Secret.of(walletPassword)) {
+            var change = app.credentials().rememberingSecret(CredentialKeys.wallet(p.id()), typed, persist);
+            if (persist) {
+                app.saveCredentials(change, "conn.saveFailed");
+            }
+        }
+    }
+
     /** Il motore scelto; se il driver manca e non se n'è scelto un altro, quello di prima. */
     private String driverId() {
         return driver.getValue() == null ? original.driverId() : driver.getValue().id();
@@ -939,6 +969,7 @@ final class ConnectionDialog {
         }
         testResult.setText(I18n.t("conn.testing"));
         signIn.keepSecret(p, false);
+        keepWalletPassword(p, false);
         ConnectionProfile target = route.profile();
         DriverSource source = plugin.driverSource(p);
         // Ciò che c'è scritto ora: intanto la finestra può cambiare. Con un profilo di rete la strada è la sua.

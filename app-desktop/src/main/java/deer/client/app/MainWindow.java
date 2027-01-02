@@ -97,7 +97,7 @@ final class MainWindow implements NavigatorPane.Actions {
     private final Stage stage;
     private final boolean mac;
     private final BorderPane root = new BorderPane();
-    private final TabPane editors = new deer.client.app.editor.EditorTabPane(MainWindow::focusTarget);
+    private final deer.client.app.editor.TabGroups editors = new deer.client.app.editor.TabGroups(MainWindow::focusTarget);
     /** Dove il contenuto di una scheda chiusa resta un fotogramma, nascosto ({@code NodeCaches.release}). */
     private final javafx.scene.layout.Pane closedContent = deer.client.app.ui.NodeCaches.park();
     private final TabPane left;
@@ -310,8 +310,7 @@ final class MainWindow implements NavigatorPane.Actions {
                 scripts().refresh();
             }
         });
-        editors.getStyleClass().add("editor-tabs");
-        tabMenu = new deer.client.app.editor.TabMenu(editors, new deer.client.app.editor.TabMenu.Host() {
+        tabMenu = new deer.client.app.editor.TabMenu(new deer.client.app.editor.TabMenu.Host() {
             @Override
             public Tab real(Tab tab) {
                 return tab instanceof PendingEditor p ? materialize(p) : tab;
@@ -320,6 +319,11 @@ final class MainWindow implements NavigatorPane.Actions {
             @Override
             public void close(List<Tab> tabs) {
                 closeTabs(tabs);
+            }
+
+            @Override
+            public void move(Tab tab) {
+                editors.move(tab);
             }
 
             @Override
@@ -333,26 +337,18 @@ final class MainWindow implements NavigatorPane.Actions {
                 });
             }
         });
-        A11y.name(editors, I18n.t("access.editorTabs"));
-        editors.setTabClosingPolicy(TabPane.TabClosingPolicy.ALL_TABS);
-        editors.setTabDragPolicy(TabPane.TabDragPolicy.REORDER);
-        editors.getSelectionModel().selectedItemProperty().addListener((o, a, b) -> {
+        editors.install(this::closeTab, app.platform().directories().config(), this::tabShown, tabMenu::install);
+        editors.selectedProperty().addListener((o, a, b) -> {
             if (replacing || loading) {
                 // Mentre la sessione entra ci pensa loadState.
                 return;
             }
             navigatorInUse = false;
-            if (b instanceof PendingEditor pending) {
-                // Il suo editor nasce adesso, fuori da questo avviso.
-                Platform.runLater(() -> buildIfSelected(pending));
+            if (b instanceof PendingEditor) {
                 return;
             }
-            attach(b);
             history.visit(b);
             updateStatus();
-            if (b instanceof SessionTabs.Waiting waiting) {
-                Platform.runLater(waiting::shown);
-            }
             if (navigator.linkWithEditorProperty().get()) {
                 activeObject().ifPresent(m -> navigator.reveal(m.profile(), m.node()));
             }
@@ -381,8 +377,7 @@ final class MainWindow implements NavigatorPane.Actions {
                 }
             }
         });
-        editorArea = new javafx.scene.layout.StackPane(closedContent, new deer.client.app.editor.EditorTabsLayout(
-                editors, this::closeTab, app.platform().directories().config()));
+        editorArea = new javafx.scene.layout.StackPane(closedContent, editors);
         editors.getTabs().addListener((ListChangeListener<Tab>) c -> updateHome());
         editors.getTabs().addListener((ListChangeListener<Tab>) c -> retitleObjects());
         trackUse(navigator, true);
@@ -401,7 +396,7 @@ final class MainWindow implements NavigatorPane.Actions {
         toolbar.getStyleClass().add("main-toolbar");
         rebuildToolbar();
         statusBar = statusBar();
-        editors.getSelectionModel().selectedItemProperty().addListener((o, a, b) -> encoding.show(b));
+        editors.selectedProperty().addListener((o, a, b) -> encoding.show(b));
         root.setTop(new VBox(menuBar, toolbar));
         root.setCenter(split);
         root.setBottom(statusBar);
@@ -491,7 +486,7 @@ final class MainWindow implements NavigatorPane.Actions {
         for (Tab t : editors.getTabs()) {
             if (Boolean.TRUE.equals(t.getProperties().get(HOME_TAB))) {
                 ((deer.client.app.shell.HomePage) t.getContent()).refresh();
-                editors.getSelectionModel().select(t);
+                editors.select(t);
                 return;
             }
         }
@@ -505,7 +500,7 @@ final class MainWindow implements NavigatorPane.Actions {
         if (homeVisible()) {
             return Optional.of(home);
         }
-        Tab t = editors.getSelectionModel().getSelectedItem();
+        Tab t = editors.selected();
         return t != null && t.getContent() instanceof deer.client.app.shell.HomePage h ? Optional.of(h)
                 : Optional.empty();
     }
@@ -638,8 +633,8 @@ final class MainWindow implements NavigatorPane.Actions {
                     Tab t = left.getSelectionModel().getSelectedItem();
                     return t == null ? null : A11y.mainFocusable(t.getContent());
                 }),
-                new A11y.Region(() -> editors.getTabs().isEmpty() && homeVisible() ? home : editors, () -> {
-                    Tab t = editors.getSelectionModel().getSelectedItem();
+                new A11y.Region(() -> editors.getTabs().isEmpty() && homeVisible() ? home : editors.activePane(), () -> {
+                    Tab t = editors.selected();
                     if (t == null && homeVisible()) {
                         return A11y.firstFocusable(home);
                     }
@@ -1036,7 +1031,7 @@ final class MainWindow implements NavigatorPane.Actions {
     /** Un sottomenu; i suoi comandi si registrano con il percorso intero, per l'elenco delle scorciatoie. */
     private Menu tabSubmenu() {
         java.util.function.Supplier<List<MenuItem>> items =
-                () -> tabMenu.items(() -> editors.getSelectionModel().getSelectedItem());
+                () -> tabMenu.items(() -> editors.selected());
         Menu menu = submenu("tabs.menu", items);
         menu.setOnShowing(e -> menu.getItems().setAll(items.get()));
         return menu;
@@ -1454,7 +1449,7 @@ final class MainWindow implements NavigatorPane.Actions {
     /** L'oggetto della scheda attiva, se è l'editor di un oggetto: serve a «mostra nel navigator». */
     @Override
     public Optional<deer.client.app.navigator.NavValue.Meta> activeObject() {
-        Tab tab = editors.getSelectionModel().getSelectedItem();
+        Tab tab = editors.selected();
         return tab instanceof ObjectEditorTab o
                 ? Optional.of(new deer.client.app.navigator.NavValue.Meta(o.profile(), o.node()))
                 : Optional.empty();
@@ -1529,13 +1524,13 @@ final class MainWindow implements NavigatorPane.Actions {
         if (n == 0) {
             return;
         }
-        int i = editors.getSelectionModel().getSelectedIndex();
+        int i = editors.getTabs().indexOf(editors.selected());
         select(editors.getTabs().get(Math.floorMod(i + delta, n)));
     }
 
     void select(Tab chosen) {
         Tab tab = chosen instanceof PendingEditor p ? materialize(p) : chosen;
-        editors.getSelectionModel().select(tab);
+        editors.select(tab);
         if (tab instanceof SqlEditorTab e) {
             e.code().requestFocus();
         }
@@ -1550,7 +1545,7 @@ final class MainWindow implements NavigatorPane.Actions {
     }
 
     private void closeCurrentTab() {
-        Tab t = editors.getSelectionModel().getSelectedItem();
+        Tab t = editors.selected();
         if (t != null) {
             closeTab(t);
         }
@@ -1666,7 +1661,7 @@ final class MainWindow implements NavigatorPane.Actions {
             PendingEditor pending = new PendingEditor(closed.editor());
             askOnClose(pending);
             editors.getTabs().add(pending);
-            editors.getSelectionModel().select(pending);
+            editors.select(pending);
             current().ifPresent(e -> {
                 e.code().moveTo(Math.min(closed.caret(), e.code().getLength()));
                 e.code().requestFollowCaret();
@@ -1782,15 +1777,15 @@ final class MainWindow implements NavigatorPane.Actions {
 
     /** La scheda attiva, se è quella di un oggetto del database. */
     private Optional<ObjectEditorTab> currentObject() {
-        return editors.getSelectionModel().getSelectedItem() instanceof ObjectEditorTab o ? Optional.of(o)
+        return editors.selected() instanceof ObjectEditorTab o ? Optional.of(o)
                 : Optional.empty();
     }
 
     private Optional<SqlEditorTab> current() {
-        if (editors.getSelectionModel().getSelectedItem() instanceof PendingEditor p) {
+        if (editors.selected() instanceof PendingEditor p) {
             materialize(p);
         }
-        Tab tab = editors.getSelectionModel().getSelectedItem();
+        Tab tab = editors.selected();
         return tab instanceof SqlEditorTab e ? Optional.of(e) : Optional.empty();
     }
 
@@ -1820,7 +1815,7 @@ final class MainWindow implements NavigatorPane.Actions {
     /** La connessione della scheda davanti, com'è adesso nell'elenco; vuota se la scheda non ne ha una. */
     private Optional<ConnectionProfile> tabProfile() {
         Optional<SqlEditorTab> editor = current();
-        Tab tab = editors.getSelectionModel().getSelectedItem();
+        Tab tab = editors.selected();
         Optional<ConnectionProfile> profile = editor.isPresent() ? editor.get().profile() : switch (tab) {
             case null -> Optional.empty();
             case ObjectEditorTab o -> Optional.of(o.profile());
@@ -1859,7 +1854,7 @@ final class MainWindow implements NavigatorPane.Actions {
                 // Dopo «Aggiorna» o un DDL lo stesso nome può essere di un'altra tabella.
                 o.refreshIfOutdated();
                 o.select(page);
-                editors.getSelectionModel().select(o);
+                editors.select(o);
                 return;
             }
         }
@@ -1872,7 +1867,7 @@ final class MainWindow implements NavigatorPane.Actions {
         } else {
             editors.getTabs().add(tab);
         }
-        editors.getSelectionModel().select(tab);
+        editors.select(tab);
     }
 
     /** La scheda di un oggetto, non ancora tra le schede. */
@@ -1887,7 +1882,7 @@ final class MainWindow implements NavigatorPane.Actions {
         String key = ErDiagramTab.key(profile, catalog, schema);
         for (Tab t : editors.getTabs()) {
             if (t instanceof ErDiagramTab er && er.key().equals(key) && !app.sessions().outdated(er.profile())) {
-                editors.getSelectionModel().select(er);
+                editors.select(er);
                 er.refreshIfStale();
                 return;
             }
@@ -1895,7 +1890,7 @@ final class MainWindow implements NavigatorPane.Actions {
         ErDiagramTab tab = new ErDiagramTab(app, profile, catalog, schema,
                 n -> openObject(profile, n, ObjectEditorTab.Page.PROPERTIES));
         editors.getTabs().add(tab);
-        editors.getSelectionModel().select(tab);
+        editors.select(tab);
     }
 
     private static Tab withConnection(Tab tab, ConnectionProfile profile) {
@@ -1913,7 +1908,7 @@ final class MainWindow implements NavigatorPane.Actions {
         }
         editors.getTabs().add(tab);
         if (select) {
-            editors.getSelectionModel().select(tab);
+            editors.select(tab);
         }
     }
 
@@ -2184,7 +2179,7 @@ final class MainWindow implements NavigatorPane.Actions {
             queryLogTab = tab;
             addTab(queryLogTab, Icon.HISTORY);
         } else {
-            editors.getSelectionModel().select(queryLogTab);
+            editors.select(queryLogTab);
         }
     }
 
@@ -2227,7 +2222,7 @@ final class MainWindow implements NavigatorPane.Actions {
         if (!select) {
             return tab;
         }
-        editors.getSelectionModel().select(tab);
+        editors.select(tab);
         focusWhenShown(tab.code());
         return tab;
     }
@@ -2410,7 +2405,7 @@ final class MainWindow implements NavigatorPane.Actions {
             java.util.function.Consumer<deer.client.app.notebook.NotebookTab> then) {
         var open = deer.client.app.notebook.Notebooks.find(editors.getTabs(), file);
         open.ifPresent(t -> {
-            editors.getSelectionModel().select(t);
+            editors.select(t);
             rememberRecent(t.file());
             then.accept(t);
         });
@@ -2434,7 +2429,7 @@ final class MainWindow implements NavigatorPane.Actions {
      */
     private <T> void read(Path file, boolean recent, String title, java.util.concurrent.Callable<T> step,
             Opened<T> opened) {
-        OpenTurns.Turn<Tab> turn = openings.begin(editors.getSelectionModel().getSelectedItem());
+        OpenTurns.Turn<Tab> turn = openings.begin(editors.selected());
         String opening = I18n.t("main.opening", file.getFileName());
         status.setText(opening);
         Fx.onWhileAlive(ScriptFiles.submit(app.background(), () -> {
@@ -2445,7 +2440,7 @@ final class MainWindow implements NavigatorPane.Actions {
         }), this, (w, content) -> {
             w.clearStatus(opening);
             if (w.stage.isShowing() && w.openings.wanted(turn)) {
-                opened.accept(w, content, w.openings.shows(turn, w.editors.getSelectionModel().getSelectedItem()));
+                opened.accept(w, content, w.openings.shows(turn, w.editors.selected()));
             }
         }, (w, e) -> {
             w.clearStatus(opening);
@@ -2579,7 +2574,7 @@ final class MainWindow implements NavigatorPane.Actions {
 
     /** «Salva» e «Salva con nome» sulla scheda davanti: notebook o editor. */
     private void saveCurrent(boolean as) {
-        if (editors.getSelectionModel().getSelectedItem() instanceof deer.client.app.notebook.NotebookTab n) {
+        if (editors.selected() instanceof deer.client.app.notebook.NotebookTab n) {
             n.save(as);
         } else {
             current().ifPresent(t -> save(t, as));
@@ -2893,7 +2888,7 @@ final class MainWindow implements NavigatorPane.Actions {
 
     /** F5: rilegge le righe della pagina Dati di una tabella, o il risultato mostrato nell'editor SQL. */
     void refreshData() {
-        Tab tab = editors.getSelectionModel().getSelectedItem();
+        Tab tab = editors.selected();
         if (tab instanceof ObjectEditorTab object && object.showsData()) {
             object.loadData();
         } else if (tab instanceof SqlEditorTab editor) {
@@ -3063,19 +3058,54 @@ final class MainWindow implements NavigatorPane.Actions {
             askOnClose(pending);
             tabs.add(pending);
         }
+        WorkspaceState.Groups groups = state.groups() != null ? state.groups()
+                : new WorkspaceState.Groups(null, -1, -1, 0.5, null);
+        java.util.Set<Integer> taken = state.others() == null ? java.util.Set.of()
+                : state.others().stream().map(WorkspaceState.OtherTab::position).collect(java.util.stream.Collectors.toSet());
+        int position = 0;
+        for (Tab t : tabs) {
+            while (taken.contains(position)) {
+                position++;
+            }
+            t.getProperties().put(SessionTabs.POSITION, position++);
+        }
         Tab chosen = SessionTabs.merge(this, state, tabs);
         loading = true;
         try {
+            Tab[] shown = new Tab[2];
             for (Tab t : tabs) {
-                editors.getTabs().add(t);
+                Object saved = t.getProperties().remove(SessionTabs.POSITION);
+                int group = groups.second().contains(saved) ? 1 : 0;
+                editors.add(group, t);
+                if (saved.equals(group == 0 ? groups.firstShown() : groups.secondShown())) {
+                    shown[group] = t;
+                }
+                for (WorkspaceState.Mark mark : groups.marks()) {
+                    if (saved.equals(mark.position())) {
+                        deer.client.app.editor.TabMenu.carry(t, mark.pinned(), mark.name());
+                    }
+                }
+            }
+            for (Tab t : shown) {
+                if (t != null) {
+                    editors.select(t);
+                }
             }
             if (chosen != null) {
-                editors.getSelectionModel().select(chosen);
+                editors.select(chosen);
             }
+            editors.divider(groups.divider());
         } finally {
             loading = false;
         }
         buildSelectedAfterFrame();
+        // Anche il gruppo che non ha il fuoco mostra il suo editor.
+        for (int group = 0; group < 2; group++) {
+            Tab visible = editors.shownIn(group);
+            if (visible != null && visible != editors.selected()) {
+                tabShown(visible);
+            }
+        }
         if (state.layout() != null) {
             WorkspaceState.Layout l = state.layout();
             setNavigatorVisible(l.showNavigator(), false);
@@ -3132,7 +3162,7 @@ final class MainWindow implements NavigatorPane.Actions {
 
     /** L'editor della scheda scelta, dopo il prossimo disegno, con il fuoco: chi riapre l'app trova il cursore lì. */
     private void buildSelectedAfterFrame() {
-        Tab chosen = editors.getSelectionModel().getSelectedItem();
+        Tab chosen = editors.selected();
         if (chosen instanceof SessionTabs.Waiting waiting) {
             history.visit(waiting);
             updateStatus();
@@ -3152,8 +3182,24 @@ final class MainWindow implements NavigatorPane.Actions {
         });
     }
 
+    /** Una scheda è diventata visibile nel suo gruppo. */
+    private void tabShown(Tab tab) {
+        if (replacing || loading) {
+            return;
+        }
+        if (tab instanceof PendingEditor pending) {
+            // Il suo editor nasce adesso, fuori da questo avviso.
+            Platform.runLater(() -> buildIfSelected(pending));
+            return;
+        }
+        attach(tab);
+        if (tab instanceof SessionTabs.Waiting waiting) {
+            Platform.runLater(waiting::shown);
+        }
+    }
+
     private void buildIfSelected(PendingEditor pending) {
-        if (editors.getSelectionModel().getSelectedItem() == pending) {
+        if (pending.isSelected()) {
             materialize(pending);
         }
     }
@@ -3182,9 +3228,9 @@ final class MainWindow implements NavigatorPane.Actions {
         WorkspaceState.Editor e = pending.saved;
         SqlEditorTab tab = buildEditor(profileOf(e), e.text(), fileOf(e), fileOf(e) == null ? e.title() : null);
         restoreEditor(e, tab);
-        boolean selected = editors.getSelectionModel().getSelectedItem() == pending;
+        boolean selected = pending.isSelected();
         replaceTab(pending, tab);
-        if (selected && editors.isFocused()) {
+        if (selected && editors.activePane().isFocused()) {
             // Un clic sulla scheda in attesa non aveva ancora un contenuto a cui dare il fuoco.
             focusWhenShown(tab.code());
         }
@@ -3197,7 +3243,12 @@ final class MainWindow implements NavigatorPane.Actions {
         if (index < 0) {
             return;
         }
-        boolean selected = editors.getSelectionModel().getSelectedItem() == pending;
+        boolean selected = pending.isSelected();
+        boolean current = editors.selected() == pending;
+        if (!(tab instanceof SqlEditorTab)) {
+            deer.client.app.editor.TabMenu.carry(tab, deer.client.app.editor.TabMenu.pinned(pending),
+                    deer.client.app.editor.TabMenu.name(pending));
+        }
         if (!selected) {
             tab.getProperties().put(DETACHED, tab.getContent());
             tab.setContent(null);
@@ -3207,12 +3258,12 @@ final class MainWindow implements NavigatorPane.Actions {
         try {
             editors.getTabs().set(index, tab);
             if (selected) {
-                editors.getSelectionModel().select(tab);
+                tab.getTabPane().getSelectionModel().select(tab);
             }
         } finally {
             replacing = was;
         }
-        if (selected) {
+        if (current) {
             history.visit(tab);
             updateStatus();
         }
@@ -3240,9 +3291,14 @@ final class MainWindow implements NavigatorPane.Actions {
         List<WorkspaceState.Editor> list = new ArrayList<>();
         List<WorkspaceState.OtherTab> others = new ArrayList<>();
         int selected = 0;
-        Tab selectedTab = editors.getSelectionModel().getSelectedItem();
+        Tab selectedTab = editors.selected();
         boolean results = deer.client.app.shell.ShellSettings.current().get().restoresResults();
+        List<Integer> second = new ArrayList<>();
+        List<WorkspaceState.Mark> marks = new ArrayList<>();
+        int firstShown = -1;
+        int secondShown = -1;
         for (Tab t : editors.getTabs()) {
+            int before = list.size() + others.size();
             if (t instanceof PendingEditor p) {
                 // Non ancora costruita: torna nella sessione com'era.
                 if (t == selectedTab) {
@@ -3271,12 +3327,30 @@ final class MainWindow implements NavigatorPane.Actions {
             } else {
                 SessionTabs.saved(t, list.size() + others.size(), t == selectedTab).ifPresent(others::add);
             }
+            if (list.size() + others.size() == before) {
+                // Una console non si salva, e non occupa un posto.
+                continue;
+            }
+            int group = editors.groupNumber(t);
+            if (group == 1) {
+                second.add(before);
+            }
+            if (t == editors.shownIn(group)) {
+                firstShown = group == 0 ? before : firstShown;
+                secondShown = group == 1 ? before : secondShown;
+            }
+            if (!(t instanceof SqlEditorTab || t instanceof PendingEditor)
+                    && (deer.client.app.editor.TabMenu.pinned(t) || !deer.client.app.editor.TabMenu.name(t).isEmpty())) {
+                marks.add(new WorkspaceState.Mark(before, deer.client.app.editor.TabMenu.pinned(t),
+                        deer.client.app.editor.TabMenu.name(t)));
+            }
         }
         double divider = split.getItems().contains(left) ? split.getDividerPositions()[0]
                 : app.settings().navigatorDivider();
         return new WorkspaceState(list, selected, new WorkspaceState.Layout(divider, split.getItems().contains(left),
                 left.getSelectionModel().getSelectedIndex()),
-                navigator.selectedProfile().map(p -> List.of(p.id())).orElse(List.of()), others);
+                navigator.selectedProfile().map(p -> List.of(p.id())).orElse(List.of()), others,
+                new WorkspaceState.Groups(second, firstShown, secondShown, editors.divider(), marks));
     }
 
     /**
@@ -4058,13 +4132,13 @@ final class MainWindow implements NavigatorPane.Actions {
     /** Le schede, ognuna con il suo editor: costruisce tutte quelle in attesa. Per le prove. */
     TabPane editorTabs() {
         finishRestore();
-        return editors;
+        return editors.primaryPane();
     }
 
     /** La scheda scelta; se era in attesa, il suo editor. */
     Tab selectedTab() {
         current();
-        return editors.getSelectionModel().getSelectedItem();
+        return editors.selected();
     }
 
     TabPane leftTabs() {

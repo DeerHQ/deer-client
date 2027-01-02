@@ -57,7 +57,7 @@ public final class PrintDialog {
 
     /** Come sopra, con altri pulsanti accanto a «Salva» e «Stampa». */
     public static void show(Executor background, List<String> columns, boolean diagram,
-            Function<PrintOptions, byte[]> pdf, List<Button> extra) {
+            Function<PrintOptions, byte[]> pdf, List<? extends javafx.scene.Node> extra) {
         CheckBox landscape = new CheckBox(I18n.t("print.landscape"));
         Spinner<Integer> margin = A11y.name(new Spinner<>(5, 40, 15), I18n.t("print.margins"));
         Spinner<Integer> scale = A11y.name(new Spinner<>(25, 200, 100, 5), I18n.t("print.scale"));

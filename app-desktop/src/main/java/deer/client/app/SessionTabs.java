@@ -37,6 +37,9 @@ import javafx.scene.control.Tab;
  * sua connessione sia aperta, così riaprire l'app non chiede password.
  */
 final class SessionTabs {
+    /** La posizione che la scheda aveva nella sessione: lega ciò che di lei sta in {@code Groups}. */
+    static final String POSITION = "deer.savedPosition";
+
     private SessionTabs() {}
 
     /** Una scheda in attesa: resta il suo stato salvato finché non serve. */
@@ -265,6 +268,7 @@ final class SessionTabs {
                 skipped++;
                 continue;
             }
+            tab.get().getProperties().put(POSITION, other.position());
             tabs.add(Math.clamp(other.position() - skipped, 0, tabs.size()), tab.get());
             if (other.selected() || chosen == null) {
                 chosen = tab.get();

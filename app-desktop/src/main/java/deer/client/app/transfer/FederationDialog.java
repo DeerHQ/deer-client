@@ -348,6 +348,9 @@ public final class FederationDialog {
 
     /** Esegue la copia con l'avanzamento nelle attività in background e un messaggio alla fine. */
     static void runCopy(AppContext app, ConnectionProfile federation, FederatedCopy.Spec spec, Runnable refreshed) {
+        if (!deer.client.app.admin.ProtectedRead.confirmLeaving(spec.sourceProfile())) {
+            return;
+        }
         LocalEngine.whenReady(app, engine -> runCopy(app, engine, federation, spec, refreshed));
     }
 

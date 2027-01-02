@@ -114,6 +114,7 @@ public final class EditorTabsLayout extends BorderPane {
         Label title = new Label(t.getText());
         HBox box = new HBox(4, title);
         box.setAlignment(Pos.CENTER_LEFT);
+        box.setUserData(t);
         box.getStyleClass().add("editor-tab-chip");
         if (t == tabs.getSelectionModel().getSelectedItem()) {
             box.getStyleClass().add("selected");

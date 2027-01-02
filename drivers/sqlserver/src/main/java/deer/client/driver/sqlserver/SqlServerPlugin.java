@@ -630,10 +630,14 @@ public final class SqlServerPlugin implements DatabasePlugin {
     @Override
     public String ddl(Connection connection, MetaNode node) throws SQLException {
         String text = definition(connection, node);
+        if (node.kind() == MetaKind.TABLE) {
+            text += SqlServerSpaceOptions.script(connection, sys(node.catalog()) + ".", objectName(node));
+        }
+        String full = text;
         return switch (node.kind()) {
-            case TABLE, VIEW, PROCEDURE, FUNCTION, TRIGGER -> text
+            case TABLE, VIEW, PROCEDURE, FUNCTION, TRIGGER -> full
                     + SqlServerProperties.script(connection, sys(node.catalog()), objectName(node));
-            default -> text;
+            default -> full;
         };
     }
 
@@ -1606,4 +1610,52 @@ public final class SqlServerPlugin implements DatabasePlugin {
         }
     }
 
+    @Override
+    public java.util.List<deer.client.db.VersionTarget> targetVersions() {
+        return java.util.List.of(
+                new deer.client.db.VersionTarget("2012", 11, 0),
+                new deer.client.db.VersionTarget("2014", 12, 0),
+                new deer.client.db.VersionTarget("2016", 13, 0),
+                new deer.client.db.VersionTarget("2017", 14, 0),
+                new deer.client.db.VersionTarget("2019", 15, 0),
+                new deer.client.db.VersionTarget("2022", 16, 0),
+                new deer.client.db.VersionTarget("2025", 17, 0));
+    }
+
+    @Override
+    public java.util.List<deer.client.db.VersionFeature> versionFeatures() {
+        return java.util.List.of(
+                new deer.client.db.VersionFeature("MEMORY_OPTIMIZED",
+                        "\\bMEMORY_OPTIMIZED\\s*=\\s*ON\\b", new deer.client.db.VersionTarget("2014", 12, 0)),
+                new deer.client.db.VersionFeature("SYSTEM_VERSIONING",
+                        "\\bSYSTEM_VERSIONING\\b|\\bPERIOD\\s+FOR\\s+SYSTEM_TIME\\b", new deer.client.db.VersionTarget("2016", 13, 0)),
+                new deer.client.db.VersionFeature("SECURITY POLICY",
+                        "\\bSECURITY\\s+POLICY\\b", new deer.client.db.VersionTarget("2016", 13, 0)),
+                new deer.client.db.VersionFeature("MASKED WITH",
+                        "\\bMASKED\\s+WITH\\b", new deer.client.db.VersionTarget("2016", 13, 0)),
+                new deer.client.db.VersionFeature("CREATE OR ALTER",
+                        "\\bCREATE\\s+OR\\s+ALTER\\b", new deer.client.db.VersionTarget("2016", 13, 0)),
+                new deer.client.db.VersionFeature("STRING_AGG",
+                        "\\bSTRING_AGG\\s*\\(", new deer.client.db.VersionTarget("2017", 14, 0)),
+                new deer.client.db.VersionFeature("AS NODE / AS EDGE",
+                        "\\bAS\\s+(?:NODE|EDGE)\\b", new deer.client.db.VersionTarget("2017", 14, 0)),
+                new deer.client.db.VersionFeature("LEDGER",
+                        "\\bLEDGER\\s*=\\s*ON\\b", new deer.client.db.VersionTarget("2022", 16, 0)),
+                new deer.client.db.VersionFeature("XML_COMPRESSION",
+                        "\\bXML_COMPRESSION\\b", new deer.client.db.VersionTarget("2022", 16, 0)),
+                new deer.client.db.VersionFeature("json",
+                        "[(,]\\s*\\w+\\s+json\\b", new deer.client.db.VersionTarget("2025", 17, 0)));
+    }
+
+    @Override
+    public java.util.List<String> spaceClauses() {
+        return java.util.List.of(
+                "\\bALTER\\s+(?:TABLE|INDEX)\\b[^;\\n]*?\\bREBUILD\\s+(?:PARTITION\\s*=\\s*\\w+\\s+)?WITH\\s*\\([^()]*\\)\\s*;?",
+                "\\bWITH\\s*\\(\\s*(?:(?:FILLFACTOR|PAD_INDEX|DATA_COMPRESSION|XML_COMPRESSION)\\s*=\\s*\\w+\\s*,?\\s*)+\\)");
+    }
+
+    @Override
+    public java.util.Optional<deer.client.db.DatabaseCopy> databaseCopy() {
+        return java.util.Optional.of(new SqlServerDatabaseCopy());
+    }
 }

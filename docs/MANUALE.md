@@ -304,6 +304,7 @@ Nella scheda «Accesso» della connessione scegli come entrare. PostgreSQL, SQL 
 
 - «Identità aziendale nel browser»: si apre il browser del sistema, che gestisce anche il secondo fattore. L'app non vede la password.
 - «Identità della macchina»: il gettone arriva dal servizio dei metadati della macchina, senza segreti.
+- Su una macchina AWS, «Identità della macchina» con indirizzo `http://169.254.169.254/latest/meta-data/iam/security-credentials/` e la regione come ambito firma il gettone del database gestito (PostgreSQL, MySQL). Non è provato su un servizio vero.
 - «Servizio applicativo»: ID dell'applicazione e segreto, conservato nell'archivio del sistema.
 - Un servizio applicativo può usare un certificato al posto del segreto («Certificato…»: chiave RSA non cifrata e certificato in PEM, conservati nell'archivio credenziali). Il gettone è accettato anche da MySQL, Oracle e ClickHouse, con connessione cifrata, e passa agli strumenti nativi di salvataggio. Nessun tipo di accesso è ancora dichiarato supportato: manca la prova su un server.
 
@@ -984,6 +985,8 @@ senza riscriverne la definizione, e lì la proposta non c'è.
 - Con un altro nome di schema che esiste già, gli oggetti omonimi di là si saltano e compaiono nel riepilogo.
 - **Salva fotografia…** scrive su file il DDL degli schemi, senza dati; **Confronta due fotografie…** mostra che cosa è cambiato, anche senza connessione.
 - **Prova in uno schema vuoto…** crea la struttura in uno schema senza oggetti, dopo conferma, e la confronta con l'originale. Su SQL Server lo script riporta anche i vincoli CHECK e la storia delle righe. La documentazione può includere i permessi e tutti gli schemi insieme.
+- **Opzioni di spazio** tolta lascia fuori tablespace, memorizzazione, compressione e fattore di riempimento. Con una **Versione di destinazione** il riepilogo elenca, prima di salvare, ciò che quella versione non ha.
+- **Copia su un altro server…** rifà gli schemi scelti su una connessione dello stesso motore: prima mostra tutto lo script, poi su conferma crea accessi, utenti e oggetti, copia i dati e per ultimi trigger e job. Delle password si copia solo l’impronta, dove il server la dà; altrimenti resta un commento con `<password>`. Un oggetto già presente non si tocca. La documentazione di un’attività pianificata comprende tutti i tipi di oggetto e i permessi, anche di più schemi.
 
 Su un oggetto del navigator, **Script di creazione** scrive **CREATE** o **DROP e CREATE** nell'editor o direttamente su file. La documentazione del database elenca anche package, trigger, sequenze e sinonimi.
 
@@ -1014,7 +1017,7 @@ Uno o più file trascinati sulla finestra si aprono ognuno in una scheda. All'av
 
 ### Menu delle schede
 
-Con il tasto destro sulla scheda, o da «File ▸ Scheda», si rinomina (il file resta com'è), si fissa, si chiudono le altre o quelle a destra, si copia il percorso o si mostra la cartella. Le schede fissate stanno davanti, restano con «Chiudi tutte» e si ritrovano alla riapertura.
+Con il tasto destro sulla scheda, o da «File ▸ Scheda», si rinomina (il file resta com'è), si fissa, si chiudono le altre o quelle a destra, si copia il percorso o si mostra la cartella. Le schede fissate stanno davanti, restano con «Chiudi tutte» e si ritrovano alla riapertura. «Sposta nell'altro gruppo», o la linguetta trascinata sul bordo destro, affianca un secondo gruppo di schede: poi si trascinano dall'uno all'altro, e con l'ultima il gruppo sparisce. Nome e fissaggio valgono anche per notebook e oggetti.
 
 Dallo stesso menu si divide lo script in due viste, sopra e sotto o affiancate, con cursore e scorrimento propri e un solo «Annulla»: i comandi dell'editor usano il cursore della vista in cui sei. Si può anche dare un colore alla connessione: compare come quadratino sulla scheda e accanto al segno dell'ambiente, senza sostituirlo. Divisione e colori si ritrovano alla riapertura.
 
@@ -1213,7 +1216,7 @@ Dal menu «Esecuzione»: «Esegui con statistiche…» avvisa, esegue l'istruzio
 
 Su Oracle e SQL Server il piano misurato mostra per ogni operazione righe vere, esecuzioni, tempo e letture, dove il server le dà. «Scarto» segna le operazioni in cui le righe vere sono almeno dieci volte più o meno di quelle stimate. Su Oracle serve SELECT su V_$SESSION e V_$SQL_PLAN_STATISTICS_ALL.
 
-«Includi il piano misurato», nella barra dell'editor, raccoglie i piani durante l'esecuzione normale: l'istruzione arriva al server una volta sola, le modifiche seguono la transazione della scheda e ogni istruzione, anche interna a una procedura, ha il suo piano con tempo e righe. Su SQL Server, con il permesso SHOWPLAN, e su Oracle, con SELECT sulle viste V$SQL, V$SQL_PLAN_STATISTICS_ALL, V$OPEN_CURSOR e V$SESSION: qui la sessione passa a statistics_level ALL per l'istruzione e poi torna a TYPICAL. L'elenco mette in testa il piano più pesante; si tengono al massimo 100 piani e le righe oltre le prime 10.000 non si possono richiedere.
+«Includi il piano misurato», nella barra dell'editor, raccoglie i piani durante l'esecuzione normale: l'istruzione arriva al server una volta sola, le modifiche seguono la transazione della scheda e ogni istruzione, anche interna a una procedura, ha il suo piano con tempo e righe. Su SQL Server, con il permesso SHOWPLAN, e su Oracle, con SELECT sulle viste V$SQL, V$SQL_PLAN_STATISTICS_ALL, V$OPEN_CURSOR e V$SESSION: qui la sessione passa a statistics_level ALL per l'istruzione e poi torna a TYPICAL. L'elenco mette in testa il piano più pesante; si tengono al massimo 100 piani e, se una query ha più di 10.000 righe, viene eseguita una seconda volta per sfogliarle tutte (le istruzioni che modificano non si ripetono mai). Su PostgreSQL, MySQL, MariaDB e gli altri motori che misurano un piano, l'interruttore vale solo per le query di lettura, che vengono eseguite due volte.
 
 Nel menu delle funzioni di esecuzione, «Salva il piano…» conserva il piano con connessione e versione del server, togliendo se vuoi i valori scritti nella query; con SQL Server si può salvare anche il file XML del motore. «Apri un piano…» lo riapre senza connessione: con un piano fissato si apre il confronto, con le differenze di righe, tempi e proprietà.
 
@@ -1315,7 +1318,7 @@ Quando un'istruzione fallisce:
 
 ### Controllo del T-SQL
 
-Con una connessione SQL Server l'editor segnala mentre scrivi gli errori certi e dice che cosa si aspettava. Riconosce i lotti separati da `GO`, i blocchi, le variabili e le tabelle temporanee dello script. Non è una grammatica completa: ciò che non segnala può comunque essere rifiutato dal server.
+Con una connessione SQL Server l'editor segnala mentre scrivi gli errori certi e dice che cosa si aspettava. Riconosce i lotti separati da `GO`, i blocchi, le variabili e le tabelle temporanee dello script. Legge anche la struttura di interrogazioni, modifiche, istruzioni di definizione e codice procedurale; una forma che non conosce non è un errore. Ciò che non segnala può comunque essere rifiutato dal server.
 
 - Una variabile non dichiarata, o usata dopo un `GO`, è sottolineata dov'è.
 - Un'istruzione di forma sconosciuta ha solo la nota «forma non riconosciuta».
@@ -2282,8 +2285,10 @@ Su SQL Server, **Amministrazione › Cifratura, chiavi e certificati…** dice q
 
 - Ogni certificato che scade entro 90 giorni o è scaduto ha il suo avviso, come quello di cui non risulta una copia. Se il server non dice se la copia esiste, la finestra scrive «non noto».
 - **Nuova chiave…** crea chiave principale, certificati e chiavi asimmetriche e simmetriche; **Copia di sicurezza…** copia in file del server la chiave principale o un certificato. L'SQL si vede prima, con le password coperte, e parte solo con la conferma.
+- **Leggi le colonne protette…** riapre la connessione con un file di chiavi PKCS12 (Always Encrypted): è spenta in partenza, schede e griglie mostrano «COLONNE IN CHIARO», ogni uscita dei valori (copia, export, copie, confronti) chiede conferma, attività pianificate e assistenti la rifiutano e i valori delle variabili partono come parametri. Con lettura attiva si creano le chiavi di colonna e si cifrano colonne esistenti, in una transazione con verifica.
+- **Cifra un database…** attiva TDE solo dopo che la copia del certificato è stata riaperta su un server di prova.
 
-Limite: la finestra non attiva la cifratura dei database e non legge in chiaro le colonne protette.
+Limite: le enclave sicure non sono disponibili.
 
 ### Istanza: repliche, redo e archivio
 
@@ -2354,7 +2359,7 @@ L'albero ha le cartelle di librerie, operatori, indextype, cluster, dimensioni, 
 - Ogni voce si modifica da sola, anche con i campi HOST, PORT e SERVICE_NAME; i file inclusi con IFILE si aprono dall'elenco.
 - La prova di un alias, senza credenziali, distingue nome non definito, rete irraggiungibile, listener assente e servizio sconosciuto.
 - Stato, avvio e arresto del listener usano lsnrctl installato, qui o su un altro computer con ssh a chiave, dopo conferma.
-- Nella finestra di connessione «Da LDAP…» e «Da wallet…» compilano l'URL. La password del wallet non è gestita.
+- Nella finestra di connessione «Da LDAP…» e «Da wallet…» compilano l'URL. Se il pacchetto ha `ewallet.p12`, la password si chiede lì e va nell’archivio credenziali, separata da quella del database. Il wallet SSO (`cwallet.sso`) non si apre: richiede la libreria oraclepki.
 
 ### Edizioni di Oracle
 «Amministrazione → Edizioni…» mostra l'albero delle edizioni, quella corrente, gli oggetti propri o ereditati e le differenze dal genitore. L'edizione della scheda è scritta nella barra dell'editor.
@@ -2420,10 +2425,10 @@ Da «Sfoglia file» si elencano cartelle e file con dimensione e date e si caric
 Un assembly si registra, si aggiorna e si esporta da file: prima si vede se è firmato e, se il server lo rifiuterebbe, perché e come rimediare (lo script per dichiararlo attendibile si apre nell'editor, non si esegue). Si creano funzioni e procedure collegate, e le librerie si elencano con la versione.
 
 **Criteri di gestione**: su SQL Server criteri, condizioni, destinazioni e storia delle valutazioni con gli oggetti fuori regola; abilitazione, disabilitazione ed eliminazione con conferma.
-I criteri si creano (su una proprietà dei database), si rinominano, si modificano ed esportano come script da eseguire su un altro server. La valutazione a richiesta gira su più server, con esiti separati, valore atteso e trovato; legge soltanto, e le correzioni dei database si confermano una alla volta. Facet, destinazioni o filtri non supportati risultano «non valutati».
+I criteri si creano (su una proprietà dei database), si rinominano, si modificano ed esportano come script da eseguire su un altro server. La valutazione a richiesta gira su più server, con esiti separati, valore atteso e trovato; legge soltanto, e le correzioni dei database si confermano una alla volta. Facet, destinazioni o filtri non supportati risultano «non valutati». Si creano anche su tabelle, viste, procedure, accessi e area di superficie del server, con un filtro sul nome delle destinazioni; valutazione ed esportazione tengono conto di filtri e categoria, e «Mostra le correzioni…» le elenca tutte prima di applicarle una alla volta.
 
 **Regole sulle righe**: criteri di sicurezza su SQL Server e PostgreSQL, con la prova per un utente dentro una transazione annullata; su Oracle regole, oscuramento delle colonne (a pagamento) e audit di dettaglio.
-Le regole si modificano, si concede o revoca la lettura e «Script inverso» riscrive la situazione di partenza. Su Oracle ci sono gruppi di regole, contesti applicativi, accensione e spegnimento di oscuramento e audit, edizione e opzioni del server; la prova per un utente è uno script che usa una delega di connessione, senza la sua password.
+Le regole si modificano, si concede o revoca la lettura e «Script inverso» riscrive la situazione di partenza. Su Oracle ci sono gruppi di regole, contesti applicativi, accensione e spegnimento di oscuramento e audit, edizione e opzioni del server; la prova per un utente è uno script che usa una delega di connessione, senza la sua password. Prima di creare o cambiare una regola, l’app conta in sola lettura le righe che il predicato lascia, con un limite di tempo: se sono zero in una tabella con righe, la conferma avvisa che la regola potrebbe bloccare tutti.
 
 ### Controlli di qualità dei dati
 
@@ -2934,7 +2939,7 @@ le query che l'indice può aiutare e quelle che scrivono nella sua tabella, senz
 un costo «dopo». In nessun caso l'indice si crea o le query si eseguono. Il costo
 in più sulle scritture non è compreso.
 
-**Amministrazione → Analizza un gruppo di query…** raccoglie query da file `.sql`, da viste e routine, dalle query eseguite e dai piani in memoria, e le passa alla stessa analisi. «Dimensioni stimate» mostra lo spazio di ogni indice e gli indici che renderebbe superflui; con un limite in MB elenca anche gli esclusi. «Ricorda i piani» e, dopo un cambio di statistiche, parametri, versione o database, «Confronta con i piani ricordati» elencano le query il cui piano è cambiato. Per ogni indice dice anche quante scritture del gruppo dovranno aggiornarlo.
+**Amministrazione → Analizza un gruppo di query…** raccoglie query da file `.sql`, da viste e routine, dalle query eseguite e dai piani in memoria, e le passa alla stessa analisi. «Dimensioni stimate» mostra lo spazio di ogni indice e gli indici che renderebbe superflui; con un limite in MB elenca anche gli esclusi. «Ricorda i piani» e, dopo un cambio di statistiche, parametri, versione o database, «Confronta con i piani ricordati» elencano le query il cui piano è cambiato. Per ogni indice dice anche quante scritture del gruppo dovranno aggiornarlo. Per ogni riga scritta stima anche lo spazio aggiunto e le pagine lette e scritte, dalle larghezze delle colonne e dalla profondità dell'indice, e mostra la formula. Per ogni riga scritta stima anche lo spazio aggiunto e le pagine lette e scritte, dalle larghezze delle colonne e dalla profondità dell'indice, e mostra la formula.
 
 Nella finestra di confronto fra due periodi, dove il server ha la storia delle query, la scheda «Peggiorate per metrica» confronta la media per esecuzione di durata, CPU, letture, scritture, memoria o della metrica scelta, fra le query più pesanti del secondo periodo. Una metrica che la versione non ha è indicata come non disponibile.
 

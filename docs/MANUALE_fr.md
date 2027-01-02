@@ -368,6 +368,7 @@ Dans l'onglet « Connexion au compte » de la connexion, choisissez comment entr
 
 - « Identité d'entreprise dans le navigateur » : le navigateur du système s'ouvre et gère aussi le second facteur. L'application ne voit jamais le mot de passe.
 - « Identité de la machine » : le jeton vient du service de métadonnées de la machine, sans secrets.
+- Sur une machine AWS, « Identité de la machine » avec l'adresse `http://169.254.169.254/latest/meta-data/iam/security-credentials/` et la région comme portée signe le jeton de la base gérée (PostgreSQL, MySQL). Non essayé sur un service réel.
 - « Service applicatif » : ID d'application et secret, conservé dans le coffre du système.
 - Un service applicatif peut utiliser un certificat à la place du secret (« Certificat… » : clé RSA non chiffrée et certificat en PEM, conservés dans le coffre d'identifiants). Le jeton est aussi accepté par MySQL, Oracle et ClickHouse, sur une connexion chiffrée, et transmis aux outils natifs de sauvegarde. Aucun type d'accès n'est encore déclaré pris en charge : il manque l'essai sur un serveur.
 
@@ -1149,6 +1150,8 @@ définition, et là, la proposition n'existe pas.
 - Avec un autre nom de schéma déjà existant, les objets de même nom sont ignorés et listés dans le résumé.
 - **Enregistrer un instantané…** écrit dans un fichier le DDL des schémas, sans données ; **Comparer deux instantanés…** montre les changements, même sans connexion.
 - **Essayer dans un schéma vide…** crée la structure dans un schéma sans objets, après confirmation, et la compare à l'original. Sous SQL Server le script reprend aussi les contraintes CHECK et l'historique des lignes. La documentation peut inclure les autorisations et tous les schémas à la fois.
+- Sans **Options d’espace**, les tablespaces, le stockage, la compression et le facteur de remplissage sont omis. Avec une **Version de destination**, le résumé liste, avant l’enregistrement, ce que cette version n’a pas.
+- **Copier vers un autre serveur…** recrée les schémas choisis sur une connexion du même moteur : il montre d’abord tout le script, puis après confirmation crée les connexions, les utilisateurs et les objets, copie les données et en dernier les triggers et les travaux. Des mots de passe, seule l’empreinte est copiée, là où le serveur la donne ; sinon reste un commentaire avec `<password>`. Un objet déjà présent n’est pas touché. La documentation d’une tâche planifiée comprend tous les types d’objets et les autorisations, aussi pour plusieurs schémas.
 
 Sur un objet du navigateur, **Script de création** écrit **CREATE** ou **DROP et CREATE** dans l'éditeur ou directement dans un fichier. La documentation de la base liste aussi les packages, déclencheurs, séquences et synonymes.
 
@@ -1191,7 +1194,7 @@ Les fichiers déposés sur la fenêtre s'ouvrent chacun dans un onglet. Au déma
 
 ### Menu des onglets
 
-Par clic droit sur l'onglet, ou « Fichier ▸ Onglet », on le renomme (le fichier ne change pas), on l'épingle, on ferme les autres ou ceux de droite, on copie le chemin ou on affiche le dossier. Les onglets épinglés restent devant, survivent à « Tout fermer » et reviennent à la réouverture.
+Par clic droit sur l'onglet, ou « Fichier ▸ Onglet », on le renomme (le fichier ne change pas), on l'épingle, on ferme les autres ou ceux de droite, on copie le chemin ou on affiche le dossier. Les onglets épinglés restent devant, survivent à « Tout fermer » et reviennent à la réouverture. « Déplacer dans l'autre groupe », ou un onglet glissé sur le bord droit, place à côté un second groupe d'onglets : on peut ensuite les glisser de l'un à l'autre, et le groupe disparaît avec le dernier. Le nom et l'épinglage valent aussi pour les notebooks et les objets.
 
 Le même menu divise le script en deux vues, en haut et en bas ou côte à côte, chacune avec son curseur et son défilement et une seule annulation : les commandes de l'éditeur utilisent le curseur de la vue où vous êtes. On peut aussi donner une couleur à la connexion : elle apparaît en petit carré sur l'onglet et à côté du signe de l'environnement, sans le remplacer. La division et les couleurs se retrouvent à la réouverture.
 
@@ -1420,7 +1423,7 @@ Depuis le menu « Exécution » : « Exécuter avec statistiques… » avertit, 
 
 Sur Oracle et SQL Server, le plan mesuré affiche pour chaque opération les lignes réelles, les exécutions, le temps et les lectures, quand le serveur les fournit. « Écart » signale les opérations dont les lignes réelles sont au moins dix fois plus ou moins nombreuses que prévu. Sur Oracle il faut SELECT sur V_$SESSION et V_$SQL_PLAN_STATISTICS_ALL.
 
-« Inclure le plan mesuré », dans la barre de l'éditeur, recueille les plans pendant l'exécution normale : l'instruction arrive une seule fois au serveur, les modifications suivent la transaction de l'onglet et chaque instruction, y compris celles d'une procédure, a son plan avec durée et lignes. Sur SQL Server, avec l'autorisation SHOWPLAN, et sur Oracle, avec SELECT sur les vues V$SQL, V$SQL_PLAN_STATISTICS_ALL, V$OPEN_CURSOR et V$SESSION : la session y passe à statistics_level ALL pour l'instruction puis revient à TYPICAL. Le plan le plus lourd est en tête de liste ; au plus 100 plans sont conservés et les lignes au-delà des 10 000 premières ne peuvent pas être demandées.
+« Inclure le plan mesuré », dans la barre de l'éditeur, recueille les plans pendant l'exécution normale : l'instruction arrive une seule fois au serveur, les modifications suivent la transaction de l'onglet et chaque instruction, y compris celles d'une procédure, a son plan avec durée et lignes. Sur SQL Server, avec l'autorisation SHOWPLAN, et sur Oracle, avec SELECT sur les vues V$SQL, V$SQL_PLAN_STATISTICS_ALL, V$OPEN_CURSOR et V$SESSION : la session y passe à statistics_level ALL pour l'instruction puis revient à TYPICAL. Le plan le plus lourd est en tête de liste ; au plus 100 plans sont conservés et une requête de plus de 10 000 lignes est exécutée une seconde fois pour les parcourir toutes (les instructions qui modifient ne sont jamais répétées). Sur PostgreSQL, MySQL, MariaDB et les autres moteurs qui mesurent un plan, l'interrupteur ne vaut que pour les requêtes de lecture, exécutées deux fois.
 
 Dans le menu des fonctions d'exécution, « Enregistrer le plan… » conserve le plan avec la connexion et la version du serveur, en retirant si vous le souhaitez les valeurs écrites dans la requête ; avec SQL Server on peut aussi enregistrer le fichier XML du moteur. « Ouvrir un plan… » le rouvre sans connexion : avec un plan épinglé la comparaison s'ouvre, avec les différences de lignes, de temps et de propriétés.
 
@@ -1537,7 +1540,7 @@ Lorsqu'une instruction échoue :
 
 ### Vérification du T-SQL
 
-Avec une connexion SQL Server, l'éditeur signale pendant la saisie les erreurs certaines et dit ce qu'il attendait. Il reconnaît les lots séparés par `GO`, les blocs, les variables et les tables temporaires du script. Ce n'est pas une grammaire complète : le serveur peut refuser ce qui n'est pas signalé.
+Avec une connexion SQL Server, l'éditeur signale pendant la saisie les erreurs certaines et dit ce qu'il attendait. Il reconnaît les lots séparés par `GO`, les blocs, les variables et les tables temporaires du script. Il lit aussi la structure des requêtes, des modifications, des instructions de définition et du code procédural ; une forme qu'il ne connaît pas n'est pas une erreur. Le serveur peut refuser ce qui n'est pas signalé.
 
 - Une variable non déclarée, ou utilisée après un `GO`, est soulignée à sa place.
 - Une instruction de forme inconnue reçoit seulement la note « forme non reconnue ».
@@ -2670,8 +2673,10 @@ Sur SQL Server, **Administration › Chiffrement, clés et certificats…** indi
 
 - Chaque certificat expiré ou expirant dans les 90 jours a son avertissement, tout comme celui dont aucune copie n'est enregistrée. Si le serveur ne dit pas si une copie existe, la fenêtre indique « inconnu ».
 - **Nouvelle clé…** crée la clé principale, des certificats et des clés asymétriques et symétriques ; **Sauvegarder…** copie la clé principale ou un certificat dans des fichiers du serveur. Le SQL est montré avant, mots de passe masqués, et ne s'exécute qu'après confirmation.
+- **Lire les colonnes protégées…** rouvre la connexion avec un fichier de clés PKCS12 (Always Encrypted) : désactivé au départ, les onglets et les grilles affichent « COLONNES EN CLAIR », toute sortie des valeurs (copie, export, transfert, comparaison) demande confirmation, les tâches planifiées et les assistants la refusent et les valeurs des variables partent en paramètres. On peut alors créer les clés de colonne et chiffrer des colonnes existantes, dans une transaction vérifiée.
+- **Chiffrer une base…** n’active TDE qu’après réouverture de la copie du certificat sur un serveur de test.
 
-Limite : la fenêtre n'active pas le chiffrement des bases et ne lit pas en clair les colonnes protégées.
+Limite : les enclaves sécurisées ne sont pas disponibles.
 
 <a id="istanza-repliche-redo-e-archivio"></a>
 
@@ -2760,7 +2765,7 @@ L'arbre a des dossiers pour bibliothèques, opérateurs, indextypes, clusters, d
 - Chaque entrée se modifie seule, aussi avec les champs HOST, PORT et SERVICE_NAME ; les fichiers inclus par IFILE s'ouvrent depuis la liste.
 - Le test d'un alias, sans identifiants, distingue nom non défini, réseau injoignable, listener absent et service inconnu.
 - L'état, le démarrage et l'arrêt du listener utilisent le lsnrctl installé, ici ou sur un autre ordinateur par ssh à clé, après confirmation.
-- Dans la fenêtre de connexion, « Depuis LDAP… » et « Depuis un wallet… » remplissent l'URL. Le mot de passe du wallet n'est pas géré.
+- Dans la fenêtre de connexion, « Depuis LDAP… » et « Depuis un wallet… » remplissent l'URL. Si le paquet contient `ewallet.p12`, son mot de passe est demandé là et va dans le coffre d'identifiants, à part de celui de la base. Le wallet SSO (`cwallet.sso`) ne s'ouvre pas : il demande la bibliothèque oraclepki.
 
 <a id="edizioni-di-oracle"></a>
 
@@ -2835,10 +2840,10 @@ Dans le navigateur, ces tables sont signalées (ledger, immutable, blockchain) e
 Un assembly s'enregistre, se met à jour et s'exporte depuis un fichier : on voit d'abord s'il est signé et, si le serveur le refuserait, pourquoi et comment y remédier (le script qui le déclare fiable s'ouvre dans l'éditeur, sans être exécuté). On crée des fonctions et procédures liées et les bibliothèques sont listées avec leur version.
 
 **Stratégies de gestion** : sur SQL Server stratégies, conditions, cibles et historique des évaluations avec les écarts ; activation, désactivation et suppression avec confirmation.
-Les stratégies se créent (sur une propriété de base), se renomment, se modifient et s'exportent en script pour un autre serveur. L'évaluation à la demande porte sur plusieurs serveurs, avec résultats séparés, valeur attendue et trouvée ; elle ne fait que lire, et les corrections se confirment une à une. Les facettes, cibles ou filtres non pris en charge apparaissent « non évalués ».
+Les stratégies se créent (sur une propriété de base), se renomment, se modifient et s'exportent en script pour un autre serveur. L'évaluation à la demande porte sur plusieurs serveurs, avec résultats séparés, valeur attendue et trouvée ; elle ne fait que lire, et les corrections se confirment une à une. Les facettes, cibles ou filtres non pris en charge apparaissent « non évalués ». Elles se créent aussi sur les tables, vues, procédures, connexions et la surface d’exposition du serveur, avec un filtre sur le nom des cibles ; l’évaluation et l’export tiennent compte des filtres et de la catégorie, et « Afficher les corrections… » les liste toutes avant de les appliquer une à une.
 
 **Règles sur les lignes** : stratégies de sécurité sur SQL Server et PostgreSQL, avec essai par utilisateur dans une transaction annulée ; sur Oracle règles, masquage de colonnes (payant) et audit détaillé.
-Les règles se modifient, la lecture s'accorde ou se révoque et « Script inverse » réécrit la situation de départ. Sous Oracle : groupes de règles, contextes applicatifs, activation et désactivation du masquage et de l'audit, édition et options du serveur ; l'essai pour un utilisateur est un script avec connexion déléguée, sans son mot de passe.
+Les règles se modifient, la lecture s'accorde ou se révoque et « Script inverse » réécrit la situation de départ. Sous Oracle : groupes de règles, contextes applicatifs, activation et désactivation du masquage et de l'audit, édition et options du serveur ; l'essai pour un utilisateur est un script avec connexion déléguée, sans son mot de passe. Avant de créer ou de modifier une règle, l’application compte en lecture seule, avec une limite de temps, les lignes que le prédicat laisse : s’il n’y en a aucune dans une table qui a des lignes, la confirmation avertit que la règle pourrait bloquer tout le monde.
 
 <a id="controlli-di-qualità-dei-dati"></a>
 
@@ -3437,7 +3442,7 @@ les autres bases de données, Oracle compris, la liste montre les requêtes que
 l'index peut aider et celles qui écrivent dans sa table, sans coût « après ». En aucun cas l'index n'est créé ni les
 requêtes exécutées. Le coût supplémentaire des écritures n'est pas compris.
 
-**Administration → Analyser un groupe de requêtes…** réunit des requêtes issues de fichiers `.sql`, de vues et routines, des requêtes exécutées et des plans en mémoire, et les soumet à la même analyse. « Tailles estimées » montre l'espace de chaque index et ceux qu'il rendrait superflus ; avec une limite en Mo, les exclus sont aussi listés. « Mémoriser les plans » puis, après un changement de statistiques, de paramètres, de version ou de base, « Comparer aux plans mémorisés » listent les requêtes dont le plan a changé. Pour chaque index est aussi indiqué combien d'écritures du groupe devront le mettre à jour.
+**Administration → Analyser un groupe de requêtes…** réunit des requêtes issues de fichiers `.sql`, de vues et routines, des requêtes exécutées et des plans en mémoire, et les soumet à la même analyse. « Tailles estimées » montre l'espace de chaque index et ceux qu'il rendrait superflus ; avec une limite en Mo, les exclus sont aussi listés. « Mémoriser les plans » puis, après un changement de statistiques, de paramètres, de version ou de base, « Comparer aux plans mémorisés » listent les requêtes dont le plan a changé. Pour chaque index est aussi indiqué combien d'écritures du groupe devront le mettre à jour. Pour chaque ligne écrite, il estime aussi l'espace ajouté et les pages lues et écrites, d'après la largeur des colonnes et la profondeur de l'index, et montre la formule.
 
 Dans la fenêtre de comparaison de deux périodes, quand le serveur garde l'historique des requêtes, l'onglet « Dégradées par métrique » compare la moyenne par exécution de la durée, du CPU, des lectures, écritures, de la mémoire ou de la métrique choisie parmi les requêtes les plus lourdes de la seconde période. Une métrique absente de la version est indiquée comme indisponible.
 

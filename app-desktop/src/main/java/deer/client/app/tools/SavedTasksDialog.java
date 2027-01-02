@@ -106,6 +106,10 @@ public final class SavedTasksDialog {
                 }
                 return;
             }
+            if (!deer.client.app.admin.ProtectedRead.confirmLeaving(source.get())) {
+                view.idle.run();
+                return;
+            }
             TransferJobs jobs = new TransferJobs(ChangedValues.ask(app), CopyTableDialog.askImplicitCommit(app));
             String[] current = {""};
             Timeline timer = new Timeline(new KeyFrame(Duration.millis(300), x -> status.setText(

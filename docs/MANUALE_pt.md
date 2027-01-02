@@ -346,6 +346,7 @@ Na guia «Acesso» da conexão escolha como entrar. PostgreSQL, SQL Server, Snow
 
 - «Identidade da empresa no navegador»: abre o navegador do sistema, que cuida também do segundo fator. O aplicativo nunca vê a senha.
 - «Identidade da máquina»: o token vem do serviço de metadados da máquina, sem segredos.
+- Numa máquina AWS, “Identidade da máquina” com o endereço `http://169.254.169.254/latest/meta-data/iam/security-credentials/` e a região como escopo assina o token do banco gerenciado (PostgreSQL, MySQL). Não foi testado em um serviço real.
 - «Serviço de aplicação»: ID do aplicativo e segredo, guardado no cofre do sistema.
 - Um serviço de aplicação pode usar um certificado em vez do segredo («Certificado…»: chave RSA não cifrada e certificado em PEM, guardados no cofre de credenciais). O token também é aceito por MySQL, Oracle e ClickHouse, em conexão cifrada, e passa para as ferramentas nativas de cópia. Nenhum tipo de acesso é declarado suportado ainda: falta o teste num servidor.
 
@@ -1080,6 +1081,8 @@ colunas sem reescrever a definição delas, e ali a proposta não aparece.
 - Com outro nome de esquema já existente, os objetos de mesmo nome são ignorados e listados no resumo.
 - **Salvar fotografia…** grava em arquivo o DDL dos esquemas, sem dados; **Comparar duas fotografias…** mostra o que mudou, mesmo sem conexão.
 - **Testar em um esquema vazio…** cria a estrutura num esquema sem objetos, após confirmação, e a compara com o original. No SQL Server o script inclui também as restrições CHECK e o histórico de linhas. A documentação pode incluir permissões e todos os esquemas de uma vez.
+- Sem **Opções de espaço** ficam de fora tablespaces, armazenamento, compressão e fator de preenchimento. Com uma **Versão de destino** o resumo lista, antes de salvar, o que essa versão não tem.
+- **Copiar para outro servidor…** recria os esquemas escolhidos em uma conexão do mesmo mecanismo: primeiro mostra o script inteiro e, após confirmação, cria logins, usuários e objetos, copia os dados e por último triggers e jobs. Das senhas só o hash é copiado, onde o servidor o fornece; senão fica um comentário com `<password>`. Um objeto já presente não é alterado. A documentação de uma tarefa agendada inclui todos os tipos de objeto e as permissões, também de vários esquemas.
 
 Em um objeto do navegador, **Script de criação** grava **CREATE** ou **DROP e CREATE** no editor ou diretamente em um arquivo. A documentação do banco lista também pacotes, gatilhos, sequências e sinônimos.
 
@@ -1120,7 +1123,7 @@ Arquivos arrastados para a janela abrem cada um em uma aba. Na inicialização �
 
 ### Menu das abas
 
-Com o botão direito na aba, ou em «Arquivo ▸ Aba», é possível renomear (o arquivo não muda), fixar, fechar as outras ou as da direita, copiar o caminho ou mostrar a pasta. As abas fixadas ficam à frente, permanecem em «Fechar todas» e voltam ao reabrir.
+Com o botão direito na aba, ou em «Arquivo ▸ Aba», é possível renomear (o arquivo não muda), fixar, fechar as outras ou as da direita, copiar o caminho ou mostrar a pasta. As abas fixadas ficam à frente, permanecem em «Fechar todas» e voltam ao reabrir. «Mover para o outro grupo», ou uma aba arrastada até a borda direita, coloca ao lado um segundo grupo de abas: depois dá para arrastá-las de um para o outro, e o grupo some com a última. Nome e fixação valem também para notebooks e objetos.
 
 Pelo mesmo menu divide-se o script em duas vistas, em cima e embaixo ou lado a lado, cada uma com o seu cursor e rolagem e um único «Desfazer»: os comandos do editor usam o cursor da vista em que você está. Também se pode dar uma cor à conexão: aparece como um quadradinho na aba e ao lado do sinal do ambiente, sem substituí-lo. A divisão e as cores voltam ao reabrir.
 
@@ -1344,7 +1347,7 @@ No menu «Execução»: «Executar com estatísticas…» avisa, executa a instr
 
 No Oracle e no SQL Server o plano medido mostra para cada operação linhas reais, execuções, tempo e leituras, quando o servidor as fornece. «Desvio» marca as operações cujas linhas reais são pelo menos dez vezes mais ou menos do que as estimadas. No Oracle é preciso SELECT em V_$SESSION e V_$SQL_PLAN_STATISTICS_ALL.
 
-«Incluir o plano medido», na barra do editor, coleta os planos durante a execução normal: a instrução chega ao servidor uma única vez, as alterações seguem a transação da aba e cada instrução, inclusive as internas de um procedimento, tem o seu plano com tempo e linhas. No SQL Server, com a permissão SHOWPLAN, e no Oracle, com SELECT nas visões V$SQL, V$SQL_PLAN_STATISTICS_ALL, V$OPEN_CURSOR e V$SESSION: ali a sessão passa para statistics_level ALL na instrução e depois volta para TYPICAL. O plano mais pesado aparece primeiro; são mantidos no máximo 100 planos e as linhas além das primeiras 10.000 não podem ser pedidas.
+«Incluir o plano medido», na barra do editor, coleta os planos durante a execução normal: a instrução chega ao servidor uma única vez, as alterações seguem a transação da aba e cada instrução, inclusive as internas de um procedimento, tem o seu plano com tempo e linhas. No SQL Server, com a permissão SHOWPLAN, e no Oracle, com SELECT nas visões V$SQL, V$SQL_PLAN_STATISTICS_ALL, V$OPEN_CURSOR e V$SESSION: ali a sessão passa para statistics_level ALL na instrução e depois volta para TYPICAL. O plano mais pesado aparece primeiro; são mantidos no máximo 100 planos e uma consulta com mais de 10.000 linhas é executada uma segunda vez para que todas possam ser percorridas (as instruções que modificam nunca se repetem). No PostgreSQL, MySQL, MariaDB e nos outros mecanismos que medem um plano, o interruptor vale só para as consultas de leitura, executadas duas vezes.
 
 No menu das funções de execução, «Salvar o plano…» guarda o plano com a conexão e a versão do servidor, retirando se quiser os valores escritos na consulta; no SQL Server também se pode salvar o arquivo XML do motor. «Abrir um plano…» reabre-o sem conexão: com um plano fixado abre-se a comparação, com as diferenças de linhas, tempos e propriedades.
 
@@ -1458,7 +1461,7 @@ Quando uma instrução falha:
 
 ### Verificação do T-SQL
 
-Com uma conexão SQL Server o editor marca enquanto você digita os erros certos e diz o que esperava. Reconhece os lotes separados por `GO`, os blocos, as variáveis e as tabelas temporárias do script. Não é uma gramática completa: o servidor ainda pode recusar algo não marcado.
+Com uma conexão SQL Server o editor marca enquanto você digita os erros certos e diz o que esperava. Reconhece os lotes separados por `GO`, os blocos, as variáveis e as tabelas temporárias do script. Lê também a estrutura de consultas, alterações, instruções de definição e código procedural; uma forma que não conhece não é um erro. O servidor ainda pode recusar algo não marcado.
 
 - Uma variável não declarada, ou usada depois de um `GO`, é sublinhada onde está.
 - Uma instrução de forma desconhecida tem apenas a nota «forma não reconhecida».
@@ -2526,8 +2529,10 @@ No SQL Server, **Administração › Criptografia, chaves e certificados…** mo
 
 - Cada certificado vencido ou que vence em até 90 dias tem seu aviso, assim como o que não tem cópia registrada. Se o servidor não diz se existe uma cópia, a janela escreve «não se sabe».
 - **Nova chave…** cria a chave mestra, certificados e chaves assimétricas e simétricas; **Fazer backup…** copia a chave mestra ou um certificado para arquivos do servidor. O SQL é mostrado antes, com as senhas ocultas, e só é executado após a confirmação.
+- **Ler as colunas protegidas…** reabre a conexão com um arquivo de chaves PKCS12 (Always Encrypted): desligado no início, as abas e as grades mostram “COLUNAS ABERTAS”, toda saída dos valores (copiar, exportar, transferir, comparar) pede confirmação, as tarefas agendadas e os assistentes a recusam e os valores das variáveis vão como parâmetros. Assim se criam chaves de coluna e se criptografam colunas existentes numa transação verificada.
+- **Criptografar um banco…** só ativa o TDE depois de reabrir a cópia do certificado num servidor de teste.
 
-Limite: a janela não ativa a criptografia dos bancos nem lê em texto claro as colunas protegidas.
+Limite: enclaves seguros não estão disponíveis.
 
 <a id="istanza-repliche-redo-e-archivio"></a>
 
@@ -2616,7 +2621,7 @@ A árvore tem pastas de bibliotecas, operadores, indextypes, clusters, dimensõe
 - Cada entrada é alterada sozinha, também com os campos HOST, PORT e SERVICE_NAME; os arquivos incluídos com IFILE abrem pela lista.
 - O teste de um alias, sem credenciais, distingue nome não definido, rede inalcançável, listener ausente e serviço desconhecido.
 - Estado, início e parada do listener usam o lsnrctl instalado, aqui ou em outro computador por ssh com chave, após confirmação.
-- Na janela de conexão «Do LDAP…» e «Do wallet…» preenchem a URL. A senha do wallet não é tratada.
+- Na janela de conexão «Do LDAP…» e «Do wallet…» preenchem a URL. Se o pacote tem `ewallet.p12`, a senha é pedida ali e vai para o cofre de credenciais, separada da senha do banco. O wallet SSO (`cwallet.sso`) não é aberto: exige a biblioteca oraclepki.
 
 <a id="edizioni-di-oracle"></a>
 
@@ -2691,10 +2696,10 @@ No navegador essas tabelas são marcadas (ledger, immutable, blockchain) e o scr
 Um assembly é registrado, atualizado e exportado a partir de arquivo: antes se vê se está assinado e, se o servidor o recusaria, por quê e como corrigir (o script que o declara confiável abre no editor, sem executar). Criam-se funções e procedimentos vinculados e as bibliotecas são listadas com a versão.
 
 **Políticas de gerenciamento**: no SQL Server políticas, condições, destinos e histórico de avaliações com violações; ativar, desativar e excluir com confirmação.
-As políticas são criadas (sobre uma propriedade de banco), renomeadas, alteradas e exportadas como script para outro servidor. A avaliação sob demanda roda em vários servidores, com resultados separados, valor esperado e encontrado; só lê, e as correções são confirmadas uma a uma. Facetas, destinos ou filtros não suportados aparecem como «não avaliados».
+As políticas são criadas (sobre uma propriedade de banco), renomeadas, alteradas e exportadas como script para outro servidor. A avaliação sob demanda roda em vários servidores, com resultados separados, valor esperado e encontrado; só lê, e as correções são confirmadas uma a uma. Facetas, destinos ou filtros não suportados aparecem como «não avaliados». Também são criadas sobre tabelas, views, procedures, logins e a área de superfície do servidor, com um filtro pelo nome dos destinos; avaliação e exportação consideram filtros e categoria, e «Mostrar as correções…» lista todas antes de aplicá-las uma a uma.
 
 **Regras de linhas**: políticas de segurança no SQL Server e PostgreSQL, com teste por usuário em transação desfeita; no Oracle regras, ocultação de colunas (paga) e auditoria detalhada.
-As regras podem ser alteradas, a leitura concedida ou revogada, e «Script inverso» reescreve a situação inicial. No Oracle há grupos de regras, contextos de aplicação, ligar e desligar ocultação e auditoria, edição e opções do servidor; o teste por usuário é um script com conexão delegada, sem a senha dele.
+As regras podem ser alteradas, a leitura concedida ou revogada, e «Script inverso» reescreve a situação inicial. No Oracle há grupos de regras, contextos de aplicação, ligar e desligar ocultação e auditoria, edição e opções do servidor; o teste por usuário é um script com conexão delegada, sem a senha dele. Antes de criar ou alterar uma regra, o app conta somente em leitura, com limite de tempo, as linhas que o predicado deixa: se forem zero em uma tabela com linhas, a confirmação avisa que a regra pode bloquear todos.
 
 <a id="controlli-di-qualità-dei-dati"></a>
 
@@ -3262,7 +3267,7 @@ custo «depois». Em nenhum caso o índice
 é criado ou as consultas são executadas. O custo a mais nas escritas não está
 incluído.
 
-**Administração → Analisar um grupo de consultas…** reúne consultas de arquivos `.sql`, de visões e rotinas, das consultas executadas e dos planos em memória e as passa à mesma análise. «Tamanhos estimados» mostra o espaço de cada índice e os índices que ele tornaria desnecessários; com um limite em MB, lista também os excluídos. «Lembrar os planos» e, depois de uma mudança de estatísticas, parâmetros, versão ou banco, «Comparar com os planos lembrados» listam as consultas cujo plano mudou. Para cada índice informa também quantas gravações do grupo precisarão atualizá-lo.
+**Administração → Analisar um grupo de consultas…** reúne consultas de arquivos `.sql`, de visões e rotinas, das consultas executadas e dos planos em memória e as passa à mesma análise. «Tamanhos estimados» mostra o espaço de cada índice e os índices que ele tornaria desnecessários; com um limite em MB, lista também os excluídos. «Lembrar os planos» e, depois de uma mudança de estatísticas, parâmetros, versão ou banco, «Comparar com os planos lembrados» listam as consultas cujo plano mudou. Para cada índice informa também quantas gravações do grupo precisarão atualizá-lo. Para cada linha gravada, também estima o espaço a mais e as páginas lidas e gravadas, pela largura das colunas e pela profundidade do índice, e mostra a fórmula.
 
 Na janela que compara dois períodos, quando o servidor guarda o histórico das consultas, a aba «Pioradas por métrica» compara a média por execução de duração, CPU, leituras, gravações, memória ou a métrica escolhida entre as consultas mais pesadas do segundo período. Uma métrica que a versão não tem é indicada como indisponível.
 

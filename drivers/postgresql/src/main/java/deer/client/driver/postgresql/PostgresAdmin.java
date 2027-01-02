@@ -770,4 +770,10 @@ final class PostgresAdmin implements AdminDialect {
         return java.util.Optional.of("SELECT pid, usename, datname, state, query FROM pg_stat_activity "
                 + "WHERE pid = " + pid);
     }
+
+    @Override
+    public java.util.Optional<deer.client.db.admin.RuleProbe> ruleProbe(String actionId,
+            java.util.Map<String, String> row, java.util.List<String> values) {
+        return PostgresRowRules.probe(plugin, actionId, row, values);
+    }
 }

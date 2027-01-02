@@ -231,6 +231,7 @@ public final class SqlEditorTab extends Tab implements UnsavedTabs.Item, deer.cl
     private final Tab planTab;
     private final List<Tab> extraResults = new ArrayList<>();
     private final Label environment = new Label();
+    private final Label plainColumns = new Label(I18n.t("admin.protect.badge"));
     private final Label txState = new Label();
     private final Label status = new Label();
     /** Oltre questa lunghezza l'editor non colora e lo schema non elenca le istruzioni. */
@@ -1258,6 +1259,12 @@ public final class SqlEditorTab extends Tab implements UnsavedTabs.Item, deer.cl
         explain.disableProperty().bind(running);
         cancel.disableProperty().bind(running.not());
         environment.getStyleClass().add("environment-badge");
+        plainColumns.getStyleClass().add("environment-badge");
+        plainColumns.setStyle("-fx-background-color: -dc-red; -fx-text-fill: white;");
+        plainColumns.managedProperty().bind(plainColumns.visibleProperty());
+        plainColumns.setVisible(false);
+        deer.client.app.admin.ProtectedRead.onChange(this, plainColumns,
+                () -> profile().map(x -> x.id()).orElse(""));
         txState.getStyleClass().add("tx-state");
         status.getStyleClass().add("sql-status");
         largeNote.getStyleClass().add("sql-status");
@@ -1266,7 +1273,7 @@ public final class SqlEditorTab extends Tab implements UnsavedTabs.Item, deer.cl
         Region spacer = new Region();
         HBox.setHgrow(spacer, Priority.ALWAYS);
         ToolBar bar = new ToolBar();
-        LateNodes.add(bar.getItems(), connection, environment, databaseBox, schemaBox, editionLabel, new javafx.scene.control.Separator(), run,
+        LateNodes.add(bar.getItems(), connection, environment, plainColumns, databaseBox, schemaBox, editionLabel, new javafx.scene.control.Separator(), run,
                 runScript, cancel, forceClose, aiButton, new javafx.scene.control.Separator(), explain, format,
                 outlineToggle, measured.toggle(), discardToggle, simulation.toggle(), spacer,
                 largeNote, status, txState, autoCommit, commit, rollback);
@@ -1908,6 +1915,7 @@ public final class SqlEditorTab extends Tab implements UnsavedTabs.Item, deer.cl
                 + deer.client.app.ui.Contrast.textOn(x.environment().color()) + ";").orElse(""));
         environment.setAccessibleText(p.map(x -> I18n.t("access.environment", x.environment().name())).orElse(null));
         environment.setVisible(p.isPresent());
+        plainColumns.setVisible(p.map(x -> deer.client.app.admin.ProtectedRead.active(x.id())).orElse(false));
         Optional<DatabaseSession> session = openSession();
         refreshTransaction();
         root.getStyleClass().removeAll("env-protected");
@@ -3046,6 +3054,9 @@ public final class SqlEditorTab extends Tab implements UnsavedTabs.Item, deer.cl
         assign(prepared.assignments().getOrDefault(position, List.of()));
     }
 
+    /** Per testo sostituito, la stessa istruzione con i valori come parametri (colonne protette in chiaro). */
+    private final java.util.Map<String, deer.client.engine.ScriptBinds> protectedBinds = new java.util.HashMap<>();
+
     /** Il testo da eseguire, con variabili e parametri sostituiti; vuoto se l'utente annulla. */
     private Optional<List<Substitution>> withParameters(List<Prepared> statements) {
         LinkedHashSet<String> names = new LinkedHashSet<>();
@@ -3058,9 +3069,16 @@ public final class SqlEditorTab extends Tab implements UnsavedTabs.Item, deer.cl
         }
         Map<String, ParamValue> asked = answers.get();
         List<Substitution> out = new ArrayList<>();
+        boolean bound = profile().map(x -> deer.client.app.admin.ProtectedRead.active(x.id())).orElse(false);
+        protectedBinds.clear();
         try {
             for (Prepared s : statements) {
                 out.add(s.parameters().substitute(asked));
+                if (bound) {
+                    var binds = deer.client.app.admin.ProtectedRead.binds(profile().orElseThrow().id(),
+                            s.parameters().text(), s.parameters().parameters(asked), flavor());
+                    binds.ifPresent(b -> protectedBinds.put(out.getLast().sql(), b));
+                }
             }
         } catch (RuntimeException e) {
             Fx.error(I18n.t("params.title"), e);
@@ -3280,6 +3298,11 @@ public final class SqlEditorTab extends Tab implements UnsavedTabs.Item, deer.cl
                 runNext(s, preparation, sqlTexts, 0, 0, false, target);
                 return;
             }
+            if (measured.capture() == null) {
+                measured.start(true);
+                runNext(s, preparation, sqlTexts, 0, 0, false, target);
+                return;
+            }
             String permission = measured.capture().permission();
             Fx.on(s.mayCapturePlans(database()), allowed -> {
                 measured.start(allowed);
@@ -3388,7 +3411,8 @@ public final class SqlEditorTab extends Tab implements UnsavedTabs.Item, deer.cl
                 : options(confirmed)).withTrace(trace)
                 .withDeferredOrigin(deferOrigin()).withLocateTable(true).withMeasuredPlan(measured.active())
                 .withDiscardRows(discardToggle.isSelected() && prepared.export() == null);
-        if (options.measuredPlan()) {
+        ExecutionOptions plain = options.withMeasuredPlan(false);
+        if (options.measuredPlan() && measured.capture() != null) {
             // Dopo i risultati il server manda il piano: le righe successive alla prima pagina non si possono
             // richiedere, quindi la pagina è più grande.
             options = measuredPage(options);
@@ -3436,9 +3460,26 @@ public final class SqlEditorTab extends Tab implements UnsavedTabs.Item, deer.cl
             return;
         }
         boolean pending = session.transactionPending();
-        var execution = extras.needsSafetyNet(sql) ? extras.executeWithSafetyNet(session, sql, sent)
+        var execution = measured.active() && measured.capture() == null && SecondReading.repeatable(sql)
+                ? SecondReading.planFirst(session, sql, sent, () -> session.execute(sql, sent), () -> scriptCancelled,
+                        plan -> {
+                            log("⚠ " + I18n.t("plan.measured.ranTwice"));
+                            measured.add(new ExecutionResult.Rows(sql, plan.kind(), plan.elapsed(), plan.warnings(),
+                                    plan.columns(), plan.rows(), false));
+                        },
+                        e -> log("⚠ " + I18n.t("plan.measured.failed") + " " + Fx.message(e)))
+                : extras.needsSafetyNet(sql) ? extras.executeWithSafetyNet(session, sql, sent)
                 : deer.client.app.objects.ValidityWatch.around(java.util.concurrent.CompletableFuture.completedFuture(session),
-                        DataChange.changesSchema(sql, flavor()), () -> session.execute(sql, sent));
+                        DataChange.changesSchema(sql, flavor()), () -> protectedBinds.containsKey(sql)
+                                ? session.executeBound(sql, sent, protectedBinds.get(sql))
+                                : session.execute(sql, sent));
+        // Con parametri protetti niente seconda lettura: non li avrebbe.
+        if (measured.active() && !protectedBinds.containsKey(sql) && SecondReading.repeatable(sql)) {
+            if (measured.capture() != null) {
+                execution = SecondReading.allPages(session, sql, plain, measured.capture(), execution,
+                        () -> log("⚠ " + I18n.t("plan.measured.rerun")));
+            }
+        }
         Fx.on(execution, received -> {
             Optional<ExecutionResult> kept = measured.take(received);
             ExecutionResult result = kept.orElse(received);
@@ -3762,8 +3803,10 @@ public final class SqlEditorTab extends Tab implements UnsavedTabs.Item, deer.cl
             for (ExecutionResult.Rows rows : found) {
                 ReadPlan read = ReadPlan.of(rows, reader);
                 if (read.nodes().isPresent()) {
-                    var summary = capture.summary(rows.columns().stream().map(ColumnInfo::label).toList(),
-                            rows.rows());
+                    Optional<deer.client.db.plan.PlanCapture.Summary> summary = capture == null
+                            ? Optional.of(new deer.client.db.plan.PlanCapture.Summary(
+                                    (double) rows.elapsed().toMillis(), null, rows.sql()))
+                            : capture.summary(rows.columns().stream().map(ColumnInfo::label).toList(), rows.rows());
                     int number = all.size() + 1;
                     all.add(new Read(read.nodes().get(),
                             summary.map(s -> MeasuredPlans.label(number, s))
