@@ -2053,13 +2053,20 @@ final class MainWindow implements NavigatorPane.Actions {
                         p -> deer.client.app.routinetest.RoutineTestWindow.show(app, p, null))),
                 action("menu.loadTest", (String) null, () -> withProfile(null,
                         p -> app.plugins().all().stream().filter(x -> x.id().equals(p.driverId())).findFirst()
-                                .ifPresent(x -> deer.client.app.load.LoadTestWindow.show(app, p, x.flavor())))),
+                                .ifPresent(x -> deer.client.app.load.LoadTestWindow.show(app, p, x.flavor(),
+                                        sql -> openEditor(p, sql, false))))),
                 action("menu.replay", (String) null, () -> withProfile(null,
                         p -> app.plugins().all().stream().filter(x -> x.id().equals(p.driverId())).findFirst()
                                 .ifPresent(x -> deer.client.app.load.ReplayWindow.show(app, p, x.flavor(),
                                         app.connections().all().stream().filter(o -> !nonSql(o)).toList())))),
                 action("menu.codeScan", (String) null, () -> deer.client.app.load.CodeScanWindow.show(app,
-                        sql -> withProfile(null, p -> openEditor(p, sql, false)))),
+                        sql -> withProfile(null, p -> openEditor(p, sql, false)),
+                        queries -> withProfile(null, p -> app.plugins().all().stream()
+                                .filter(x -> x.id().equals(p.driverId())).findFirst()
+                                .ifPresent(x -> deer.client.app.admin.SlowAnalysisWindow.show(app, p, x,
+                                        queries.stream().map(q -> new deer.client.engine.SlowQueryAnalysis.Slow(q,
+                                                "", 0, 0)).toList(),
+                                        text -> openEditor(p, text, false)))))),
                 action("menu.schemaDoc", (String) null, () -> withProfile(null,
                         p -> deer.client.app.tools.SchemaDocDialog.show(app, p, null))),
                 action("menu.schemaScript", (String) null, () -> withProfile(null,
@@ -2759,6 +2766,10 @@ final class MainWindow implements NavigatorPane.Actions {
         app.saveCredentials(app.signIn().signOut(profile.id()), "conn.saveFailed");
         app.saveCredentials(app.credentials().forgettingSecret(
                 deer.client.connections.CredentialKeys.signInSecret(profile.id())), "conn.saveFailed");
+        for (String service : java.util.List.of("analytics", "reports")) {
+            app.saveCredentials(app.credentials().forgettingSecret(
+                    deer.client.connections.CredentialKeys.service(service, profile.id())), "conn.saveFailed");
+        }
         connectionsChanged();
     }
 

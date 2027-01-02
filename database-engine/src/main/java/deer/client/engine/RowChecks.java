@@ -39,6 +39,21 @@ public final class RowChecks {
     private final List<Query> queries;
 
     /** Una lettura: la query, le colonne che legge e le righe attese. */
+    private List<RowChecks> parts = List.of();
+
+    /** I controlli di più tabelle, per un salvataggio in una sola transazione. */
+    public static RowChecks all(List<RowChecks> parts) {
+        RowChecks out = new RowChecks(parts.getFirst().plugin);
+        out.parts = List.copyOf(parts);
+        return out;
+    }
+
+    private RowChecks(DatabasePlugin plugin) {
+        this.plugin = plugin;
+        this.keys = List.of();
+        this.queries = List.of();
+    }
+
     private record Query(BoundStatement select, List<String> columns, List<Map<String, Object>> expected) {}
 
     /**
@@ -78,6 +93,9 @@ public final class RowChecks {
      * @throws RowConflictException alla prima riga diversa
      */
     void run(Connection connection, Consumer<PreparedStatement> running) throws SQLException, DatabaseException {
+        for (RowChecks part : parts) {
+            part.run(connection, running);
+        }
         for (Query query : queries) {
             try (PreparedStatement ps = connection.prepareStatement(query.select().sql())) {
                 running.accept(ps);

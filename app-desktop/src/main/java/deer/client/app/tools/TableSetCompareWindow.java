@@ -354,7 +354,8 @@ public final class TableSetCompareWindow {
                 number(known, Status.FAILED), number(known, Status.SKIPPED),
                 number(known, Status.PENDING) + outcomes.size() - known.size());
         String verdict = equal ? "datasets.allEqual" : "datasets.notEqual";
-        text = I18n.t(verdict) + " " + text + "\n" + I18n.t("datasets.snapshot");
+        text = I18n.t(verdict) + " " + text + "\n"
+                + I18n.t(running != null && running.coherent() ? "datasets.coherent" : "datasets.snapshot");
         if (oldest != null) {
             LocalTime at = LocalTime.ofInstant(oldest, ZoneId.systemDefault()).truncatedTo(ChronoUnit.SECONDS);
             text += " " + I18n.t("datasets.resumed", at.toString());

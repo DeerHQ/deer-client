@@ -672,7 +672,7 @@ Objekt des aktiven Tabs.
 Sind mehrere Tabellen ausgewählt (Cmd+Klick, Strg+Klick), verbindet „SQL
 generieren › SELECT mit JOIN“ sie über die Fremdschlüssel. Zwei Schlüssel
 derselben Tabelle auf dieselbe Tabelle sind zwei Rollen: Die Zieltabelle
-erscheint zweimal, mit zwei Aliasen. Auf die übrigen nicht verwendeten Schlüssel
+erscheint zweimal, mit zwei Aliasen. Auf die übrigen nicht verwendeten Schlüssel Wo der Server den Datenbankwechsel innerhalb derselben Verbindung nicht zulässt, wie bei manchen verwalteten Diensten, öffnet die App je Datenbank eine Verbindung: Bei offener Transaktion wechselt sie nicht und sagt das.
 und auf Gruppen von Tabellen ohne Verbindung untereinander (`CROSS JOIN`) weist
 ein Kommentar hin.
 
@@ -830,7 +830,7 @@ Bei SQL Server bietet das Menü einer Datenbank, eines Schemas oder einer Tabell
 
 „Suche testen“ sucht Wörter oder eine Wortfolge und sagt, ob ein Wort ignoriert wird, der Index nachhinkt oder der Text wirklich fehlt.
 
-Das Tabellenmenü hat außerdem „Neuer XML-, JSON- oder Vektorindex…“. Der Navigator listet XML-Schemasammlungen auf, und das DDL einer Tabelle enthält sie samt XML-Indizes. JSON- und Vektorindizes brauchen die neuesten Versionen und sind noch nicht getestet.
+Das Tabellenmenü hat außerdem „Neuer XML-, JSON- oder Vektorindex…“. Der Navigator listet XML-Schemasammlungen auf, und das DDL einer Tabelle enthält sie samt XML-Indizes. JSON- und Vektorindizes brauchen die neuesten Versionen und sind noch nicht getestet. Bei T-SQL-Engines stellt die Tabellen-DDL auch selektive XML-Indizes wieder her, mit Pfaden und Namespaces.
 
 - Der Tabellendesigner bietet die Typen json und vector an, wo die Serverversion sie kennt, und die Wertanzeige nennt die Dimension eines Vektors.
 
@@ -2448,7 +2448,7 @@ Verbindungen nicht mehr existiert, weist der Client darauf hin.
 Ein geöffnetes Fenster „Aufgaben“ wird beim Speichern einer Aufgabe
 aktualisiert. Wurde die ausgewählte Aufgabe geändert oder existiert sie nicht
 mehr, wenn Sie auf „Ausführen“ oder „Löschen“ klicken, weist der Client darauf
-hin und führt weder etwas aus noch löscht er etwas.
+hin und führt weder etwas aus noch löscht er etwas. Aufgaben haben auch die Schritte „Schemas vergleichen“ und „Daten vergleichen“ (sie schreiben das Skript, ohne es auszuführen), „Dokumentation“, „Zustandsprüfung“ und „Codeanalyse“, die den Bericht in die gewählte Datei schreiben.
 
 - In zusammengesetzten Aufgaben kann ein Schritt eine Verbindungsgruppe, eine Bedingung (`ok`, `failed`, `exists`, `${n} > 0`) und eine Wiederholung (`values`, `files`, `rows`, `group`) mit `${item}` verwenden; es gibt Schritte zum Importieren, Komprimieren, Starten eines Programms ohne Shell und Senden von Dateien per E-Mail oder SFTP an eingerichtete, aktivierte Ziele. «Probelauf» zeigt, was geschehen würde. Ändert sich ein Skript, darf der Zeitplan nicht mehr schreiben, bis er erneut gespeichert wird. «Administrationsskripte…» bietet nur lesende Abfragen; unter «Verbindungsgruppen» lässt sich die gemeinsame Serverliste von SQL Server lesen.
 
@@ -2985,13 +2985,13 @@ Limit der Datenbank. „Im SQL-Editor öffnen“ bringt es in einen Editor: Der
 Builder führt nichts aus. „Aus SQL…“ tut das Gegenteil: Sie fügen ein
 `SELECT` ein, und wenn der Builder es zeichnen kann, kehrt es in die
 Zeichnung zurück; sonst bleibt es schreibgeschützt, und das Fenster sagt,
-warum (zum Beispiel `UNION`, `NOT`, `EXISTS` oder eine Unterabfrage im `FROM`).
+warum (zum Beispiel `CROSS JOIN`, `USING` oder eine Unterabfrage im `FROM`).
 
 Solange kein Wert eingegeben ist, kommt eine Bedingung auf einer Nicht-Textspalte nicht ins SQL.
 
 **Bedingungen und Änderungen.** Jede Bedingung wird mit `AND` oder `OR` an die vorherige gebunden, Klammern öffnen und schließen an ihren Seiten, und mit einer Funktion (`SUM`, `COUNT`…) kommt sie ins `HAVING`. Eine Unterabfrage wird als Ausdruck geschrieben. „Sicht erstellen…“ bringt ein `CREATE VIEW` mit der gezeichneten Abfrage in den Editor. „Änderung vorbereiten…“ schreibt bei nur einer Tabelle `INSERT`, `UPDATE` oder `DELETE`, zeigt, wie viele Zeilen es jetzt betrifft, und öffnet es im Editor, wo die üblichen Bestätigungen gelten.
 
-- Der Builder zeichnet auch `EXISTS`, `NOT EXISTS`, `NOT IN` und mit `UNION` verbundene Abfragen (man wählt den Teil); ein Rechtsklick auf eine Sicht in der Liste öffnet sie im Entwurf. Bei einer Tabelle zeigt «Verknüpfte Raster» über mehrere Ebenen die mit der gewählten Zeile verknüpften Zeilen (nur lesend), mit speicherbarer Anordnung und Export nach JSON oder XML.
+- Der Builder zeichnet auch `EXISTS`, `NOT EXISTS`, `NOT IN` und mit `UNION` verbundene Abfragen (man wählt den Teil); ein Rechtsklick auf eine Sicht in der Liste öffnet sie im Entwurf. Bei einer Tabelle zeigt «Verknüpfte Raster» über mehrere Ebenen die mit der gewählten Zeile verknüpften Zeilen, mit speicherbarer Anordnung und Export nach JSON oder XML. Zeilen lassen sich ändern, hinzufügen und löschen, wo die Tabelle einen Schlüssel hat: „Änderungen speichern…“ zeigt die Anweisungen und speichert alle Ebenen in einer einzigen Transaktion. Eine Bedingung oder Gruppe lässt sich mit `NOT` verneinen, und „Unterabfrage zeichnen…“ öffnet die Unterabfrage in einem eigenen Builder.
 
 <a id="confrontare-i-dati-di-due-tabelle"></a>
 
@@ -3027,7 +3027,7 @@ Von der Datenbank berechnete Spalten werden verglichen, aber das Skript
 schreibt sie nicht und listet sie am Anfang auf. Weicht eine Zeile nur dort
 ab, kann kein Skript sie angleichen, und das Fenster sagt es vorher.
 
-- Zwischen zwei Verbindungen derselben PostgreSQL- oder MySQL-Engine nutzt der Vergleich zuerst vom Server berechnete Prüfsummen. Die Wiederaufnahme gilt auch nach dem Schließen des Fensters. Bei verknüpften Testdaten wählt «Generatoren…» die Generatoren Spalte für Spalte, sie werden im Projekt gespeichert.
+- Zwischen zwei Verbindungen derselben PostgreSQL-, MySQL-, Oracle- oder SQL-Server-Engine nutzt der Vergleich zuerst vom Server berechnete Prüfsummen. Die Wiederaufnahme gilt auch nach dem Schließen des Fensters. Bei verknüpften Testdaten wählt «Generatoren…» die Generatoren Spalte für Spalte, sie werden im Projekt gespeichert. Bei PostgreSQL, MySQL, Oracle und SQL Server (mit erlaubter Snapshot-Isolation) werden die Tabellen jeder Seite zum selben Zeitpunkt gelesen, und die Zusammenfassung sagt es; auch Oracle und SQL Server berechnen Fingerabdrücke auf dem Server, aus den Bytes der Werte.
 
 <a id="dati-di-prima-e-cestino"></a>
 
@@ -3161,29 +3161,29 @@ Menü **Analyse**:
 
 ### Abfragen im Anwendungscode
 
-**Werkzeuge › Abfragen im Code…** sucht SQL-Anweisungen in den Quelltexten eines Ordners (Java, C#, Python, JavaScript, COBOL, XML, SQL und Skripte), ohne sie auszuführen oder die Dateien zu ändern. Jede Abfrage hat Datei, Zeile und Bewertung: einfach, komplex, problematisch, ungültig oder unvollständig (aus Stücken zusammengesetzt), mit Grund. „Im Editor öffnen“ bringt sie in den Editor, wo sich der Plan anfordern lässt. Der Bericht lässt sich speichern und vergleichen: `+` neu, `~` geändert, `-` verschwunden. Er kann vertrauliche Teile des Codes enthalten. Kommandozeile: `scan --folder ordner`.
+**Werkzeuge › Abfragen im Code…** sucht SQL-Anweisungen in den Quelltexten eines Ordners (Java, C#, Python, JavaScript, COBOL, XML, SQL und Skripte), ohne sie auszuführen oder die Dateien zu ändern. Jede Abfrage hat Datei, Zeile und Bewertung: einfach, komplex, problematisch, ungültig oder unvollständig (aus Stücken zusammengesetzt), mit Grund. „Im Editor öffnen“ bringt sie in den Editor, wo sich der Plan anfordern lässt. Der Bericht lässt sich speichern und vergleichen: `+` neu, `~` geändert, `-` verschwunden. Er kann vertrauliche Teile des Codes enthalten. Kommandozeile: `scan --folder ordner`. Die Suche lässt sich mit „Nur Dateien“ (Glob-Muster) einschränken und auch in Binärdateien durchführen: gefunden werden nur vollständig gespeicherte Texte (bei jar in den Klassen), keine verschlüsselten oder zusammengesetzten, und ohne Zeile. „Pläne und Indizes als Gruppe…“ liest die geschätzten Pläne der gewählten Abfragen auf der Verbindung und schlägt Indizes vor, ohne sie auszuführen. Auf der Befehlszeile auch `--include` und `--binary`.
 
 <a id="stimare-lo-spazio-di-una-tabella"></a>
 
 ### Den Platz einer Tabelle schätzen
 
-Im Navigator berechnet **Platz schätzen…** im Menü einer Tabelle von Oracle, SQL Server oder PostgreSQL den Platz von Tabelle und Indizes, jetzt und nach den gewählten Monaten. Zeilen, Wachstum, Füllgrad, Komprimierung (komprimierte Größe in Prozent), LOB je Zeile und mittlere Längen sind änderbar; die Längen kommen aus den Statistiken oder, bei SQL Server, aus einer Stichprobe. Die Formel zählt Zeilen je Seite, mit 30 % Spielraum; Oracle ergänzt die Schätzung von `DBMS_SPACE`. Fehlende oder alte Statistiken und zu wenig freier Platz werden gemeldet. Erweiterte Komprimierung kann eine kostenpflichtige Option erfordern. Nichts wird angelegt oder geändert.
+Im Navigator berechnet **Platz schätzen…** im Menü einer Tabelle von Oracle, SQL Server oder PostgreSQL den Platz von Tabelle und Indizes, jetzt und nach den gewählten Monaten. Zeilen, Wachstum, Füllgrad, Komprimierung (komprimierte Größe in Prozent), LOB je Zeile und mittlere Längen sind änderbar; die Längen kommen aus den Statistiken oder, bei SQL Server, aus einer Stichprobe. Die Formel zählt Zeilen je Seite, mit 30 % Spielraum; Oracle ergänzt die Schätzung von `DBMS_SPACE`. Fehlende oder alte Statistiken und zu wenig freier Platz werden gemeldet. Erweiterte Komprimierung kann eine kostenpflichtige Option erfordern. Nichts wird angelegt oder geändert. Die Schätzung lässt sich auch aus dem Tabellendesigner öffnen, bevor das Objekt angelegt wird, mit Längen aus den deklarierten Typen. Für die Indizes einer vorhandenen Tabelle liefert Oracle zusätzlich eine eigene Schätzung, die die temporäre Plantabelle nutzt.
 
 <a id="dati-esterni"></a>
 
 ### Externe Daten
 
-Im Verwaltungsmenü der Verbindung listet „Externe Daten“ je nach Datenbank externe Tabellen, Verzeichnisse, Datenquellen, Formate, Anmeldeinformationen und Fremdserver auf. Die gewählte Zeile zeigt erste Zeilen, Anzahl, DDL und bei Oracle Protokoll und verworfene Zeilen. Befehle werden vor der Ausführung gezeigt; Spalten lassen sich aus einer Beispieldatei erkennen und korrigieren. Dateipfade gelten aus Sicht des Servers.
+Im Verwaltungsmenü der Verbindung listet „Externe Daten“ je nach Datenbank externe Tabellen, Verzeichnisse, Datenquellen, Formate, Anmeldeinformationen und Fremdserver auf. Die gewählte Zeile zeigt erste Zeilen, Anzahl, DDL und bei Oracle Protokoll und verworfene Zeilen. Befehle werden vor der Ausführung gezeigt; Spalten lassen sich aus einer Beispieldatei erkennen und korrigieren. Dateipfade gelten aus Sicht des Servers. Vor einem Befehl meldet die App, ob offenbar eine Komponente oder eine Berechtigung fehlt. Lässt sich ein Wert nicht umwandeln, zeigt sie oben Zeile und Spalte, sofern der Server sie nennt. Bei Oracle öffnen sich Protokoll und Ausschussdatei mit den Namen aus den Zugriffsparametern, und „Dateiformate“ listet diese je Tabelle.
 
 <a id="pacchetti-di-integrazione"></a>
 
 ### Integrationspakete
 
-Im Verwaltungsmenü einer T-SQL-Datenbank durchsucht „Integrationspakete“ den Katalog SSISDB: Ordner, Projekte mit Versionen und Parametern, Pakete, Umgebungen und Ausführungen. Man kann eine .ispac-Datei bereitstellen, zu einer Version zurückkehren, ein Paket ausführen und anhalten, Meldungen mit Fehlern zuerst lesen und den Job erstellen. Jeder Befehl wird vorher gezeigt; vertrauliche Werte werden nie gelesen.
+Im Verwaltungsmenü einer T-SQL-Datenbank durchsucht „Integrationspakete“ den Katalog SSISDB: Ordner, Projekte mit Versionen und Parametern, Pakete, Umgebungen und Ausführungen. Man kann eine .ispac-Datei bereitstellen, zu einer Version zurückkehren, ein Paket ausführen und anhalten, Meldungen mit Fehlern zuerst lesen und den Job erstellen. Jeder Befehl wird vorher gezeigt; vertrauliche Werte werden nie gelesen. Vor der Bereitstellung listet „Unterschiede zeigen“ die gegenüber dem Projekt auf dem Server hinzugefügten, entfernten und geänderten Parameter auf; Umgebungsvariablen und Verweise lassen sich anlegen; „Alle 5 s aktualisieren“ verfolgt die Ausführungen, Fehlerzeilen erscheinen rot.
 
 <a id="proprietà-estese"></a>
 
-### Erweiterte Eigenschaften
+### Erweiterte Eigenschaften Der Schemavergleich meldet abweichende Eigenschaften, und das Skript gleicht sie an; Dokumentation und Schemaskript enthalten sie, mit dem Kästchen „Erweiterte Eigenschaften“ zum Ausschließen; aus der Suche führt „Im Navigator zeigen“ zum Objekt.
 
 Im Verwaltungsmenü einer T-SQL-Datenbank listet „Erweiterte Eigenschaften“ die Eigenschaften mit Objekt, Wert und Typ auf. Man kann sie nach Text durchsuchen, hinzufügen, unter Beibehaltung des Typs ändern und löschen; der Befehl wird immer vorher gezeigt. Das DDL von Tabellen, Sichten und Routinen enthält sie.
 
@@ -3191,27 +3191,27 @@ Im Verwaltungsmenü einer T-SQL-Datenbank listet „Erweiterte Eigenschaften“ 
 
 ### Analysemodelle
 
-Im Verwaltungsmenü einer T-SQL-Datenbank verbindet sich „Analysemodelle“ über HTTPS (XMLA) mit einem Analyseserver: Datenbanken, Modelle, Measures, Dimensionen, Tabellen, Partitionen, Rollen und Sitzungen durchsuchen sowie DAX- und MDX-Abfragen ausführen. Verarbeiten, Sichern und Wiederherstellen fragen nach und fehlen bei schreibgeschützten Verbindungen. Das Passwort wird jedes Mal abgefragt und nie gespeichert.
+Im Verwaltungsmenü einer T-SQL-Datenbank verbindet sich „Analysemodelle“ über HTTPS (XMLA) mit einem Analyseserver: Datenbanken, Modelle, Measures, Dimensionen, Tabellen, Partitionen, Rollen und Sitzungen durchsuchen sowie DAX- und MDX-Abfragen ausführen. Verarbeiten, Sichern und Wiederherstellen fragen nach und fehlen bei schreibgeschützten Verbindungen. Der Editor hebt DAX und MDX hervor, numerische Spalten werden ausgerichtet und als Zahlen sortiert, Rollen lassen sich ändern (Mitglieder und Berechtigung, Filter bleiben), löschen und als TMSL-Skript ausgeben, und die Anmeldung kann im Schlüsselbund gespeichert werden.
 
 <a id="server-dei-rapporti"></a>
 
 ### Berichtsserver
 
-Im Verwaltungsmenü einer T-SQL-Datenbank verbindet sich „Berichtsserver“ per REST über HTTPS mit dem Portal: Ordner, Berichte, Datenquellen, Berechtigungen, Zeitpläne und Abonnements mit dem Ergebnis des letzten Laufs. Ein Bericht wird mit Parametern im gewählten Format heruntergeladen. Änderungen erfolgen am JSON-Inhalt mit Bestätigung; schreibgeschützt ist nichts änderbar.
+Im Verwaltungsmenü einer T-SQL-Datenbank verbindet sich „Berichtsserver“ per REST über HTTPS mit dem Portal: Ordner, Berichte, Datenquellen, Berechtigungen, Zeitpläne und Abonnements mit dem Ergebnis des letzten Laufs. Ein Bericht wird mit Parametern im gewählten Format heruntergeladen. Änderungen erfolgen am JSON-Inhalt mit Bestätigung; schreibgeschützt ist nichts änderbar. „Ausführungen“ zeigt Datum, Benutzer, Ergebnis und Grund aus der Sicht ExecutionLog3 (auch nur fehlgeschlagene oder zu einem Bericht oder Abonnement); Zeitpläne und Abonnements haben ein geführtes Formular; nicht angebotene Bereiche sind deaktiviert; die Anmeldung kann im Schlüsselbund gespeichert werden, und die Richtlinienverbote gelten.
 
 <a id="database-t-sql-nel-cloud"></a>
 
 ### T-SQL-Datenbank in der Cloud
 
-Im Verwaltungsmenü zeigt „Datenbank in der Cloud“ Netzwerkregeln von Server und Datenbank, Dienstebene, Verbrauch, Vorgänge und Georeplikate. Regeln, Ebene, Replikate und Umschalten werden nach Ansicht des Befehls geändert; für Kosten, zu weite Regeln und Umschalten gibt es eine zusätzliche Warnung. Lehnen die Netzwerkregeln eine Verbindung ab, nennt die Meldung Adresse und Regel, ohne sie anzulegen.
+Im Verwaltungsmenü zeigt „Datenbank in der Cloud“ Netzwerkregeln von Server und Datenbank, Dienstebene, Verbrauch, Vorgänge und Georeplikate. Regeln, Ebene, Replikate und Umschalten werden nach Ansicht des Befehls geändert; für Kosten, zu weite Regeln und Umschalten gibt es eine zusätzliche Warnung. Lehnen die Netzwerkregeln eine Verbindung ab, nennt die Meldung Adresse und Regel, ohne sie anzulegen. Mit Unternehmensanmeldung listet der „Cloud-Verwaltungsdienst“ elastische Pools, Failovergruppen und Netzwerkregeln des Servers auf, legt sie an, ändert und löscht sie (auch nützlich, wenn die Datenbank die Verbindung ablehnt) und zeigt verwaltete Instanzen und Verknüpfungen; jede Anfrage wird vorher mit Kostenhinweis angezeigt.
 
 <a id="prove-di-carico"></a>
 
 ### Lasttests
 
-**Werkzeuge › Lasttest…** führt die Abfragen eines Szenarios mit mehreren Benutzern gleichzeitig aus. Das Szenario ist ein Text: `utenti=1,10,50` (Stufen), `durata`, `riscaldamento` (Aufwärmen, Sekunden), `pausa` (Millisekunden), `massimo` (Höchstzahl der Sitzungen), `modifiche=annulla` (zurückrollen) oder `conferma` (bestätigen), dann je Transaktion ein Abschnitt `--- name peso=80`. Der Bericht nennt Transaktionen pro Sekunde, Perzentile und Fehler nach Art; er lässt sich speichern und mit einem früheren vergleichen. Auf PROD startet der Test nie, bei nur lesender Verbindung nicht mit Änderungen. Kommandozeile: `load --scenario datei --connection name`.
+**Werkzeuge › Lasttest…** führt die Abfragen eines Szenarios mit mehreren Benutzern gleichzeitig aus. Das Szenario ist ein Text: `utenti=1,10,50` (Stufen), `durata`, `riscaldamento` (Aufwärmen, Sekunden), `pausa` (Millisekunden), `massimo` (Höchstzahl der Sitzungen), `modifiche=annulla` (zurückrollen) oder `conferma` (bestätigen), dann je Transaktion ein Abschnitt `--- name peso=80`. Der Bericht nennt Transaktionen pro Sekunde, Perzentile und Fehler nach Art; er lässt sich speichern und mit einem früheren vergleichen. Auf PROD startet der Test nie, bei nur lesender Verbindung nicht mit Änderungen. Kommandozeile: `load --scenario datei --connection name`. Mit `parametri=` (eine CSV mit Kopfzeile oder eine Leseabfrage) erhalten die Platzhalter `${spalte}` bei jeder Transaktion die Werte einer zufälligen Zeile. Der Bericht enthält auch die vom Standard abweichenden Serverparameter und nach dem Aufwärmen die Serverkennzahlen, sodass der Vergleich zeigt, was sich geändert hat. „Fertige Last…“ erstellt ein transaktionales oder analytisches Szenario und das Skript für die Tabellen mit erzeugten Daten: kein offizieller Benchmark.
 
-**Werkzeuge › Last wiedergeben…** führt eine aufgezeichnete Last auf der gewählten Verbindung erneut aus: den CSV-Export der Serverereignisse oder eine CSV `session,time,sql`. Die Ursprungsverbindung wird angegeben und muss auf eine andere Datenbank zeigen; auf PROD startet es nie. Jede Sitzung behält Reihenfolge und Pausen, auch mit anderer Geschwindigkeit. Anweisungen ohne Werte oder unvollständige werden gezählt und aufgelistet. Schreibzugriffe gehen nur nach Häkchen und Bestätigung hinaus; auch ein Lesezugriff kann schreibende Funktionen aufrufen. Der Bericht enthält keine Werte, lässt sich speichern und vergleichen.
+**Werkzeuge › Last wiedergeben…** führt eine aufgezeichnete Last auf der gewählten Verbindung erneut aus: den CSV-Export der Serverereignisse oder eine CSV `session,time,sql`. Die Ursprungsverbindung wird angegeben und muss auf eine andere Datenbank zeigen; auf PROD startet es nie. Jede Sitzung behält Reihenfolge und Pausen, auch mit anderer Geschwindigkeit. Anweisungen ohne Werte oder unvollständige werden gezählt und aufgelistet. Schreibzugriffe gehen nur nach Häkchen und Bestätigung hinaus; auch ein Lesezugriff kann schreibende Funktionen aufrufen. Der Bericht enthält keine Werte, lässt sich speichern und vergleichen. Die Last lässt sich auch aus einer Sitzungs-Trace-Datei oder aus dem Plan-Cache der Quelle lesen, mit Hinweis auf das Fehlende. „Last speichern…“ schreibt sie als CSV, auf Wunsch mit maskierten Werten. Der Vergleich meldet auch geänderte geschätzte Pläne.
 
 <a id="8-assistente-ai"></a>
 

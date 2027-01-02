@@ -1585,7 +1585,8 @@ public final class NavigatorPane extends BorderPane {
         tools.add(item(I18n.t("nav.search"), () -> actions.searchDatabase(p)));
         tools.add(item(I18n.t("notes.menu") + "…", () -> deer.client.app.notes.NoteDialog.show(app, p, null)));
         tools.add(item(I18n.t("nav.sessions"), () -> actions.openSessions(p)));
-        deer.client.app.admin.AdminMenus.connectionMenu(app, p, editor(p), changed(p, item, List.of()))
+        deer.client.app.admin.AdminMenus.connectionMenu(app, p, editor(p), changed(p, item, List.of()),
+                node -> reveal(p, node))
                 .ifPresent(tools::add);
         boolean filtered = !store.filter(p.id()).isEmpty();
         tools.add(item(filtered ? I18n.t("navigator.filterEditActive") : I18n.t("navigator.filterEdit"),

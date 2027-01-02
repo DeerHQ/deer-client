@@ -18,6 +18,11 @@ public final class Replayer {
         /** @return le righe lette o toccate */
         long run(String sql) throws Exception;
 
+        /** @return la forma del piano stimato, senza numeri; vuota se non si legge */
+        default String plan(String sql) {
+            return "";
+        }
+
         void cancel();
 
         @Override
@@ -38,6 +43,7 @@ public final class Replayer {
     private final Opener opener;
     private final List<Client> clients = new ArrayList<>();
     private final Map<String, ReplayReport.Figures> figures = new LinkedHashMap<>();
+    private final Map<String, String> plans = new java.util.concurrent.ConcurrentHashMap<>();
     private volatile boolean stopped;
     private long writesSkipped;
     private long executed;
@@ -85,7 +91,7 @@ public final class Replayer {
         }
         synchronized (this) {
             return new ReplayReport(workload.total(), executed, workload.skipped().size(), writesSkipped,
-                    new LinkedHashMap<>(figures));
+                    new LinkedHashMap<>(figures), new LinkedHashMap<>(plans));
         }
     }
 
@@ -115,6 +121,10 @@ public final class Replayer {
                 }
                 continue;
             }
+            // Il piano di ogni lettura si chiede una volta, fuori dal tempo misurato.
+            if (!ReplayWorkload.writes(step.sql(), flavor)) {
+                plans.computeIfAbsent(key(step.sql()), k -> client.plan(step.sql()));
+            }
             long before = System.nanoTime();
             long rows = 0;
             String error = "";
@@ -130,9 +140,13 @@ public final class Replayer {
         }
     }
 
+    private static String key(String sql) {
+        return ReplayReport.mask(TraceMasking.sql(sql));
+    }
+
     private synchronized void record(String sql, double millis, long rows, String error) {
         executed++;
-        figures.merge(ReplayReport.mask(TraceMasking.sql(sql)),
+        figures.merge(key(sql),
                 new ReplayReport.Figures(1, millis, rows, error.isEmpty() ? 0 : 1, error),
                 ReplayReport.Figures::plus);
     }

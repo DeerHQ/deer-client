@@ -6,6 +6,7 @@ import java.util.Locale;
 
 /**
  * Uno scenario di carico: impostazioni e transazioni pesate. Il file non contiene connessioni né password.
+ * Con {@code parametri=} (un CSV o una query) i {@code ${colonna}} prendono i valori da una riga a caso.
  *
  * <pre>
  * utenti=10,50,100
@@ -27,9 +28,11 @@ import java.util.Locale;
  * @param maxSessions il tetto di sessioni
  * @param commit vero per confermare le modifiche, falso per annullarle
  * @param transactions le transazioni
+ * @param parameters il CSV o la query dei valori, o {@code null}
  */
 public record LoadScenario(List<Integer> users, int durationSeconds, int warmupSeconds, int pauseMillis,
-        int maxSessions, boolean commit, List<Transaction> transactions) {
+        int maxSessions, boolean commit, List<Transaction> transactions,
+        String parameters) {
     /** Il tetto oltre il quale non si va comunque. */
     public static final int HARD_LIMIT = 500;
 
@@ -48,6 +51,7 @@ public record LoadScenario(List<Integer> users, int durationSeconds, int warmupS
         int pause = 0;
         int max = 100;
         boolean commit = false;
+        String parameters = null;
         List<Transaction> transactions = new ArrayList<>();
         String name = null;
         int weight = 1;
@@ -75,6 +79,7 @@ public record LoadScenario(List<Integer> users, int durationSeconds, int warmupS
                 }
                 String value = t.substring(equals + 1).strip();
                 switch (t.substring(0, equals).strip().toLowerCase(Locale.ROOT)) {
+                    case "parametri" -> parameters = value;
                     case "utenti" -> users = java.util.Arrays.stream(value.split(","))
                             .map(v -> number(v, t, 1)).toList();
                     case "durata" -> duration = number(value, t, 1);
@@ -96,7 +101,7 @@ public record LoadScenario(List<Integer> users, int durationSeconds, int warmupS
             throw new IllegalArgumentException("---");
         }
         return new LoadScenario(users, duration, warmup, pause, Math.min(max, HARD_LIMIT), commit,
-                List.copyOf(transactions));
+                List.copyOf(transactions), parameters);
     }
 
     private static int number(String value, String line, int min) {

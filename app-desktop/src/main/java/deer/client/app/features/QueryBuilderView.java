@@ -663,6 +663,9 @@ public final class QueryBuilderView extends BorderPane {
             CheckBox expr = new CheckBox(I18n.t("builder.expression"));
             expr.setSelected(c.expression());
             expr.setTooltip(new Tooltip(I18n.t("builder.expressionTip")));
+            CheckBox not = new CheckBox("NOT");
+            not.setSelected(c.not() >= 0);
+            not.setTooltip(new Tooltip(I18n.t("builder.notTip")));
             Runnable save = () -> {
                 ColumnName selected = column.getValue();
                 if (updating || selected == null) {
@@ -674,7 +677,7 @@ public final class QueryBuilderView extends BorderPane {
                 next.set(index, new Condition(selected.alias(), selected.column(), op.getValue(), value.getText(),
                         expr.isSelected() || op.getValue() == Operator.EXISTS
                                 || op.getValue() == Operator.NOT_EXISTS, function, "OR".equals(link.getValue()), open.getValue(),
-                        close.getValue()));
+                        close.getValue(), !not.isSelected() ? -1 : Math.max(0, model.conditions().get(index).not())));
                 setModel(model.withConditions(next));
             };
             column.valueProperty().addListener((o, a, b) -> save.run());
@@ -682,6 +685,7 @@ public final class QueryBuilderView extends BorderPane {
             expr.selectedProperty().addListener((o, a, b) -> save.run());
             aggregate.valueProperty().addListener((o, a, b) -> save.run());
             link.valueProperty().addListener((o, a, b) -> save.run());
+            not.selectedProperty().addListener((o, a, b) -> save.run());
             open.valueProperty().addListener((o, a, b) -> save.run());
             close.valueProperty().addListener((o, a, b) -> save.run());
             Label noValue = muted(I18n.t("builder.noValue"));
@@ -704,9 +708,43 @@ public final class QueryBuilderView extends BorderPane {
                 Condition gone = model.conditions().get(index);
                 setModel(model.withConditions(QueryModel.without(model.conditions(), x -> x == gone)));
             });
-            FlowPane row = WholeButtons.row(head, open, aggregate, column, op, value, expr, close, remove);
+            Button subquery = small(I18n.t("builder.subquery"), () -> drawSubquery(index));
+            subquery.setDisable(c.operator().unary());
+            FlowPane row = WholeButtons.row(head, not, open, aggregate, column, op, value, expr, subquery, close,
+                    remove);
             conditionRows.getChildren().addAll(row, noValue);
         }
+    }
+
+    /** La sottoquery di una condizione, disegnata in un costruttore suo; con OK il suo testo torna nel valore. */
+    private void drawSubquery(int index) {
+        Condition c = model.conditions().get(index);
+        String text = c.value().strip();
+        if (text.startsWith("(") && text.endsWith(")")) {
+            text = text.substring(1, text.length() - 1).strip();
+        }
+        QueryBuilderView inner = new QueryBuilderView(app, profile, openInEditor);
+        inner.allTables.setAll(allTables);
+        if (text.regionMatches(true, 0, "SELECT", 0, 6)) {
+            inner.loadSql(text);
+        }
+        var dialog = new javafx.scene.control.Dialog<javafx.scene.control.ButtonType>();
+        FeatureSupport.style(dialog);
+        dialog.setTitle(I18n.t("builder.subquery"));
+        inner.setPrefSize(1000, 650);
+        dialog.getDialogPane().setContent(inner);
+        dialog.setResizable(true);
+        dialog.getDialogPane().getButtonTypes().addAll(javafx.scene.control.ButtonType.OK,
+                javafx.scene.control.ButtonType.CANCEL);
+        if (dialog.showAndWait().orElse(null) != javafx.scene.control.ButtonType.OK || inner.sql().isBlank()) {
+            return;
+        }
+        String drawn = inner.sql().strip().replaceFirst(";$", "");
+        boolean bare = c.operator() == Operator.IN || c.operator() == Operator.NOT_IN
+                || c.operator() == Operator.EXISTS || c.operator() == Operator.NOT_EXISTS;
+        List<Condition> next = new ArrayList<>(model.conditions());
+        next.set(index, c.withValue(bare ? drawn : "(" + drawn + ")", true));
+        setModel(model.withConditions(next));
     }
 
     private static ComboBox<Integer> parentheses(String symbol, int value, String name) {

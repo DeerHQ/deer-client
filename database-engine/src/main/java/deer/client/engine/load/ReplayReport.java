@@ -20,9 +20,15 @@ import java.util.regex.Pattern;
  * @param incomplete quelle senza valori o incomplete
  * @param writesSkipped le scritture non mandate
  * @param statements le misure di ogni istruzione
+ * @param plans la forma del piano stimato delle letture, dove si è potuto leggere
  */
 public record ReplayReport(long total, long executed, long incomplete, long writesSkipped,
-        Map<String, Figures> statements) {
+        Map<String, Figures> statements, Map<String, String> plans) {
+    public ReplayReport(long total, long executed, long incomplete, long writesSkipped,
+            Map<String, Figures> statements) {
+        this(total, executed, incomplete, writesSkipped, statements, Map.of());
+    }
+
     /** Esecuzioni, tempo totale, righe totali ed errori. */
     public record Figures(long count, double millis, long rows, long errors, String error) {
         Figures plus(Figures other) {
@@ -65,6 +71,12 @@ public record ReplayReport(long total, long executed, long incomplete, long writ
                         was.average(), now.average(), was.rows(), now.rows(), was.errors(), now.errors(), sql));
             }
         });
+        plans.forEach((sql, now) -> {
+            String was = before.plans.getOrDefault(sql, "");
+            if (!was.isEmpty() && !now.isEmpty() && !was.equals(now)) {
+                out.add("plan: " + sql + "\n  " + was + "\n  → " + now);
+            }
+        });
         before.statements.keySet().stream().filter(sql -> !statements.containsKey(sql))
                 .forEach(sql -> out.add("- " + sql));
         return out;
@@ -79,6 +91,7 @@ public record ReplayReport(long total, long executed, long incomplete, long writ
         p.setProperty("counts", total + ";" + executed + ";" + incomplete + ";" + writesSkipped);
         statements.forEach((sql, f) -> p.setProperty("sql." + sql,
                 f.count() + ";" + f.millis() + ";" + f.rows() + ";" + f.errors() + ";" + f.error()));
+        plans.forEach((sql, plan) -> p.setProperty("plan." + sql, plan));
         StringWriter out = new StringWriter();
         try {
             p.store(out, null);
@@ -100,14 +113,17 @@ public record ReplayReport(long total, long executed, long incomplete, long writ
             throw new IllegalArgumentException("counts");
         }
         Map<String, Figures> statements = new LinkedHashMap<>();
+        Map<String, String> plans = new LinkedHashMap<>();
         for (String key : new java.util.TreeSet<>(p.stringPropertyNames())) {
-            if (key.startsWith("sql.")) {
+            if (key.startsWith("plan.")) {
+                plans.put(key.substring(5), p.getProperty(key));
+            } else if (key.startsWith("sql.")) {
                 String[] f = p.getProperty(key).split(";", -1);
                 statements.put(key.substring(4), new Figures(Long.parseLong(f[0]), Double.parseDouble(f[1]),
                         Long.parseLong(f[2]), Long.parseLong(f[3]), f[4]));
             }
         }
         return new ReplayReport(Long.parseLong(counts[0]), Long.parseLong(counts[1]), Long.parseLong(counts[2]),
-                Long.parseLong(counts[3]), statements);
+                Long.parseLong(counts[3]), statements, plans);
     }
 }

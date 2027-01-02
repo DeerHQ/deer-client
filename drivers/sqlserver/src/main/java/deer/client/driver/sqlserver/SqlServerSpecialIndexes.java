@@ -67,6 +67,7 @@ final class SqlServerSpecialIndexes implements SpecialIndexes {
             after.append(self.createSql(table, kind, row.get(0), row.get(1), row.get(2))).append('\n');
             names.add(row.get(0));
         }
+        SqlServerSelectiveXml.append(plugin, connection, table, sys, object, after, names);
         if (version(connection) >= JSON_VERSION) {
             String json = "SELECT i.name, c.name, p.path, i.optimize_for_array_search FROM " + sys
                     + ".json_indexes i JOIN " + sys + ".index_columns ic ON ic.object_id = i.object_id "

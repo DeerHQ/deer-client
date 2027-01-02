@@ -4,13 +4,18 @@ import static deer.client.db.catalog.CatalogSql.literal;
 import static deer.client.db.catalog.CatalogSql.need;
 import static deer.client.db.catalog.CatalogSql.one;
 
+import deer.client.db.MetaKind;
+import deer.client.db.MetaNode;
+import deer.client.db.SchemaProperty;
 import deer.client.db.catalog.ServerCatalogs;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.TreeMap;
 
 /** Le proprietà estese di database, schemi, oggetti, colonne, indici, vincoli e parametri. */
@@ -21,6 +26,31 @@ final class SqlServerProperties implements ServerCatalogs {
     @Override
     public String id() {
         return "properties";
+    }
+
+    @Override
+    public boolean locates() {
+        return true;
+    }
+
+    @Override
+    public Optional<MetaNode> locate(Map<String, String> row) {
+        String type = row.get("level1type");
+        String name = row.get("level1name");
+        if (type == null || name == null || type.isEmpty() || name.isEmpty()) {
+            return Optional.empty();
+        }
+        MetaKind kind = switch (type) {
+            case "TABLE" -> MetaKind.TABLE;
+            case "VIEW" -> MetaKind.VIEW;
+            case "PROCEDURE" -> MetaKind.PROCEDURE;
+            case "FUNCTION" -> MetaKind.FUNCTION;
+            case "SEQUENCE" -> MetaKind.SEQUENCE;
+            case "SYNONYM" -> MetaKind.SYNONYM;
+            default -> null;
+        };
+        return kind == null ? Optional.empty()
+                : Optional.of(new MetaNode(kind, name, null, row.get("level0name"), null, null, null, true));
     }
 
     /** Le proprietà con i livelli che le procedure di sistema vogliono; {@code sys} è lo schema del database. */
@@ -123,9 +153,7 @@ final class SqlServerProperties implements ServerCatalogs {
                         row.put(column, rs.getString(column));
                     }
                     String name = rs.getString("name");
-                    if (name.equals("MS_Description") && ("TABLE".equals(row.get("level1type"))
-                            || "VIEW".equals(row.get("level1type")))
-                            && (row.get("level2type") == null || row.get("level2type").equals("COLUMN"))) {
+                    if (isComment(name, row)) {
                         continue;
                     }
                     String variable = "@value" + (++count);
@@ -138,6 +166,57 @@ final class SqlServerProperties implements ServerCatalogs {
             }
         }
         return out.isEmpty() ? "" : "\n" + out;
+    }
+
+    /** Le proprietà di uno schema; le descrizioni di tabelle, viste e colonne sono già i commenti. */
+    static List<SchemaProperty> ofSchema(Connection connection, String sys, String schema, String as)
+            throws SQLException {
+        String sql = query(sys) + " AND COALESCE(es.name, s.name) = ? ORDER BY 1, ep.major_id, ep.minor_id";
+        List<SchemaProperty> out = new ArrayList<>();
+        try (PreparedStatement ps = connection.prepareStatement(sql)) {
+            ps.setString(1, schema);
+            try (ResultSet rs = ps.executeQuery()) {
+                while (rs.next()) {
+                    Map<String, String> row = new TreeMap<>();
+                    for (String column : LEVELS) {
+                        row.put(column, rs.getString(column));
+                    }
+                    if (row.get("level0name") != null) {
+                        row.put("level0name", as);
+                    }
+                    String name = rs.getString("name");
+                    if (isComment(name, row)) {
+                        continue;
+                    }
+                    out.add(property(row, name, rs.getString("value"), rs.getString("type")));
+                }
+            }
+        }
+        return out;
+    }
+
+    static SchemaProperty property(Map<String, String> row, String name, String value, String type) {
+        String member = row.get("level2type") == null ? "" : row.get("level2type") + " " + row.get("level2name");
+        String object = row.get("level1name") == null ? "" : row.get("level1name");
+        return new SchemaProperty(object, member, name, type, value,
+                single("sys.sp_addextendedproperty", row, name, value, type),
+                single("sys.sp_updateextendedproperty", row, name, value, type),
+                "EXEC sys.sp_dropextendedproperty @name = " + n(name) + levels(row));
+    }
+
+    /** Un'istruzione sola, che nessuna divisione in istruzioni separa dalla sua variabile. */
+    private static String single(String procedure, Map<String, String> where, String name, String value,
+            String type) {
+        if (type == null || type.startsWith("nvarchar")) {
+            return "EXEC " + procedure + " @name = " + n(name) + ", @value = " + n(value) + levels(where);
+        }
+        return "EXEC sys.sp_executesql " + n(write(procedure, where, name, value, type));
+    }
+
+    private static boolean isComment(String name, Map<String, String> row) {
+        return name.equals("MS_Description")
+                && ("TABLE".equals(row.get("level1type")) || "VIEW".equals(row.get("level1type")))
+                && (row.get("level2type") == null || row.get("level2type").equals("COLUMN"));
     }
 
     private static String n(String text) {

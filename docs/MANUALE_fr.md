@@ -667,7 +667,7 @@ l'objet de l'onglet actif.
 
 Avec plusieurs tables sélectionnées (Cmd+clic, Ctrl+clic), « Générer le SQL ›
 SELECT avec JOIN » les relie par leurs clés étrangères. Deux clés de la même
-table vers la même table sont deux rôles : la table visée apparaît deux fois,
+table vers la même table sont deux rôles : la table visée apparaît deux fois, Là où le serveur ne permet pas de changer de base en restant connecté, comme dans certains services gérés, l'application ouvre une connexion par base : avec une transaction ouverte, elle ne passe pas à une autre et le dit.
 avec deux alias. Les autres clés non utilisées et les groupes de tables sans
 lien entre eux (`CROSS JOIN`) sont signalés par un commentaire.
 
@@ -824,7 +824,7 @@ Avec SQL Server, le menu d'une base, d'un schéma ou d'une table propose « Rech
 
 « Essayer une recherche » cherche des mots ou une phrase et indique si un mot est ignoré, si l'index est en retard ou si le texte manque vraiment.
 
-Le menu d'une table propose aussi « Nouvel index XML, JSON ou vectoriel… ». Le navigateur liste les collections de schémas XML, et le DDL d'une table les inclut avec ses index XML. Les index JSON et vectoriels demandent les versions les plus récentes et n'ont pas encore été testés.
+Le menu d'une table propose aussi « Nouvel index XML, JSON ou vectoriel… ». Le navigateur liste les collections de schémas XML, et le DDL d'une table les inclut avec ses index XML. Les index JSON et vectoriels demandent les versions les plus récentes et n'ont pas encore été testés. Sur les moteurs T-SQL, le DDL de la table recrée aussi les index XML sélectifs, avec chemins et espaces de noms.
 
 - Le concepteur de tables propose les types json et vector quand la version du serveur les possède, et la visionneuse de valeur affiche la dimension d'un vecteur.
 
@@ -2436,7 +2436,7 @@ connexions n'existe plus, le client l'indique.
 Une fenêtre « Tâches » ouverte se met à jour quand vous enregistrez une tâche.
 Si la tâche sélectionnée a changé ou n'existe plus quand vous appuyez sur
 « Exécuter » ou « Supprimer », le client l'indique et n'exécute ni ne supprime
-rien.
+rien. Les tâches ont aussi les étapes « Comparer des schémas » et « Comparer des données » (elles écrivent le script sans l'exécuter), « Documentation », « Contrôle de santé » et « Analyse du code », qui écrivent le rapport dans le fichier choisi.
 
 - Dans les tâches composées, une étape peut utiliser un groupe de connexions, une condition (`ok`, `failed`, `exists`, `${n} > 0`) et une répétition (`values`, `files`, `rows`, `group`) avec `${item}` ; des étapes permettent d'importer, compresser, lancer un programme sans shell et envoyer des fichiers par courriel ou SFTP vers des destinations configurées et allumées. «Essai à blanc» énumère ce qu'elle ferait. Si un script change, la planification ne peut plus écrire tant qu'elle n'est pas enregistrée à nouveau. «Scripts d'administration…» propose des requêtes en lecture seule ; «Groupes de connexions» lit la liste de serveurs partagée de SQL Server.
 
@@ -2974,13 +2974,13 @@ la base de données. « Ouvrir dans l'éditeur SQL » le place dans un éditeur 
 le générateur n'exécute rien. « Depuis le SQL… » fait l'inverse : vous collez
 un `SELECT` et, si le générateur sait le dessiner, il revient dans le dessin ;
 sinon, il reste en lecture seule et la fenêtre indique pourquoi (par exemple
-`UNION`, `NOT`, `EXISTS` ou une sous-requête dans le `FROM`).
+`CROSS JOIN`, `USING` ou une sous-requête dans le `FROM`).
 
 Tant que vous n'avez pas saisi la valeur, une condition sur une colonne non textuelle n'entre pas dans le SQL.
 
 **Conditions et modifications.** Chaque condition se lie à la précédente par `AND` ou `OR`, les parenthèses s'ouvrent et se ferment de part et d'autre et avec une fonction (`SUM`, `COUNT`…) elle va dans le `HAVING`. Une sous-requête s'écrit comme expression. « Créer une vue… » place dans l'éditeur un `CREATE VIEW` avec la requête dessinée. « Préparer une modification… », avec une seule table, écrit `INSERT`, `UPDATE` ou `DELETE`, montre combien de lignes elle touche maintenant et l'ouvre dans l'éditeur, où s'appliquent les confirmations habituelles.
 
-- Le constructeur dessine aussi `EXISTS`, `NOT EXISTS`, `NOT IN` et les requêtes unies par `UNION` (on choisit la partie) ; un clic droit sur une vue de la liste l'ouvre dans le schéma. Sur une table, « Grilles liées » montre sur plusieurs niveaux les lignes liées à la ligne choisie (lecture seule), avec disposition enregistrable et export en JSON ou XML.
+- Le constructeur dessine aussi `EXISTS`, `NOT EXISTS`, `NOT IN` et les requêtes unies par `UNION` (on choisit la partie) ; un clic droit sur une vue de la liste l'ouvre dans le schéma. Sur une table, « Grilles liées » montre sur plusieurs niveaux les lignes liées à la ligne choisie, avec disposition enregistrable et export en JSON ou XML. Les lignes se modifient, s'ajoutent et se suppriment là où la table a une clé : « Enregistrer les modifications… » montre les instructions et enregistre tous les niveaux dans une seule transaction. Une condition ou un groupe se nie avec `NOT`, et « Dessiner la sous-requête… » ouvre la sous-requête dans son propre constructeur.
 
 <a id="confrontare-i-dati-di-due-tabelle"></a>
 
@@ -3016,7 +3016,7 @@ Les colonnes calculées par la base sont comparées, mais le script ne les
 script ne peut la rendre identique, et la fenêtre le dit avant de
 l'afficher.
 
-- Entre deux connexions du même moteur PostgreSQL ou MySQL, la comparaison utilise d'abord des empreintes calculées par le serveur. La reprise fonctionne aussi après la fermeture de la fenêtre. Dans les données de test liées, « Générateurs… » choisit les générateurs colonne par colonne, enregistrés dans le projet.
+- Entre deux connexions du même moteur PostgreSQL, MySQL, Oracle ou SQL Server, la comparaison utilise d'abord des empreintes calculées par le serveur. La reprise fonctionne aussi après la fermeture de la fenêtre. Dans les données de test liées, « Générateurs… » choisit les générateurs colonne par colonne, enregistrés dans le projet. Sur PostgreSQL, MySQL, Oracle et SQL Server (avec l'isolation par instantané autorisée), les tables de chaque côté sont lues au même instant et le résumé le dit ; Oracle et SQL Server calculent aussi les empreintes sur le serveur, à partir des octets des valeurs.
 
 <a id="dati-di-prima-e-cestino"></a>
 
@@ -3149,29 +3149,29 @@ Dans le navigateur, clic droit sur une connexion, un schéma ou une table, menu
 
 ### Requêtes dans le code des applications
 
-**Outils › Requêtes dans le code…** cherche les instructions SQL dans les sources d'un dossier (Java, C#, Python, JavaScript, COBOL, XML, SQL et scripts) sans les exécuter ni toucher aux fichiers. Chaque requête a fichier, ligne et verdict : simple, complexe, problématique, non valide ou incomplète (composée par morceaux), avec le motif. « Ouvrir dans l'éditeur » la place dans l'éditeur, où l'on peut demander son plan. Le rapport s'enregistre et se compare au précédent : `+` nouvelle, `~` modifiée, `-` disparue. Il peut contenir des parties confidentielles du code. Ligne de commande : `scan --folder dossier`.
+**Outils › Requêtes dans le code…** cherche les instructions SQL dans les sources d'un dossier (Java, C#, Python, JavaScript, COBOL, XML, SQL et scripts) sans les exécuter ni toucher aux fichiers. Chaque requête a fichier, ligne et verdict : simple, complexe, problématique, non valide ou incomplète (composée par morceaux), avec le motif. « Ouvrir dans l'éditeur » la place dans l'éditeur, où l'on peut demander son plan. Le rapport s'enregistre et se compare au précédent : `+` nouvelle, `~` modifiée, `-` disparue. Il peut contenir des parties confidentielles du code. Ligne de commande : `scan --folder dossier`. La recherche peut être limitée avec « Seulement les fichiers » (motifs glob) et porter aussi sur les binaires : seuls les textes écrits en entier sont trouvés (dans les classes pour les jar), pas les textes chiffrés ou composés, et sans ligne. « Plans et index en groupe… » lit les plans estimés des requêtes choisies sur la connexion et propose des index, sans les exécuter. En ligne de commande aussi `--include` et `--binary`.
 
 <a id="stimare-lo-spazio-di-una-tabella"></a>
 
 ### Estimer l’espace d’une table
 
-Dans le navigateur, au menu d’une table Oracle, SQL Server ou PostgreSQL, **Estimer l’espace…** calcule la place de la table et de ses index, maintenant et après les mois choisis. On peut changer lignes, croissance, remplissage, compression (taille compressée en pourcentage), LOB par ligne et longueurs moyennes, proposées d’après les statistiques ou, sur SQL Server, d’après un échantillon. La formule compte les lignes par page, avec une marge de 30 % ; Oracle ajoute l’estimation de `DBMS_SPACE`. Les statistiques absentes ou anciennes et l’espace libre insuffisant sont signalés. La compression avancée peut exiger une option payante. Rien n’est créé ni modifié.
+Dans le navigateur, au menu d’une table Oracle, SQL Server ou PostgreSQL, **Estimer l’espace…** calcule la place de la table et de ses index, maintenant et après les mois choisis. On peut changer lignes, croissance, remplissage, compression (taille compressée en pourcentage), LOB par ligne et longueurs moyennes, proposées d’après les statistiques ou, sur SQL Server, d’après un échantillon. La formule compte les lignes par page, avec une marge de 30 % ; Oracle ajoute l’estimation de `DBMS_SPACE`. Les statistiques absentes ou anciennes et l’espace libre insuffisant sont signalés. La compression avancée peut exiger une option payante. Rien n’est créé ni modifié. L'estimation s'ouvre aussi depuis le concepteur de tables, avant de créer l'objet, avec des longueurs tirées des types déclarés. Pour les index d'une table existante, Oracle donne aussi sa propre estimation, qui utilise la table temporaire des plans.
 
 <a id="dati-esterni"></a>
 
 ### Données externes
 
-Dans le menu d'administration de la connexion, « Données externes » liste les tables externes, répertoires, sources, formats, identifiants et serveurs distants selon le moteur. La ligne choisie montre les premières lignes, le compte, le DDL et, sous Oracle, le journal et les lignes rejetées. Les commandes sont affichées avant exécution ; les colonnes se détectent depuis un fichier d'exemple et se corrigent. Les chemins sont ceux vus par le serveur.
+Dans le menu d'administration de la connexion, « Données externes » liste les tables externes, répertoires, sources, formats, identifiants et serveurs distants selon le moteur. La ligne choisie montre les premières lignes, le compte, le DDL et, sous Oracle, le journal et les lignes rejetées. Les commandes sont affichées avant exécution ; les colonnes se détectent depuis un fichier d'exemple et se corrigent. Les chemins sont ceux vus par le serveur. Avant une commande, l'application indique si un composant ou une autorisation semble manquer. Quand une valeur ne se convertit pas, elle affiche en tête la ligne et la colonne, si le serveur les donne. Sur Oracle, le journal et le fichier des rejets s'ouvrent avec les noms écrits dans les paramètres d'accès, et « Formats de fichier » les liste par table.
 
 <a id="pacchetti-di-integrazione"></a>
 
 ### Packages d'intégration
 
-Dans le menu d'administration d'un moteur T-SQL, « Packages d'intégration » parcourt le catalogue SSISDB : dossiers, projets avec versions et paramètres, packages, environnements et exécutions. On peut déployer un fichier .ispac, revenir à une version, exécuter et arrêter un package, lire les messages avec les erreurs d'abord et créer le job. Chaque commande est affichée avant ; les valeurs sensibles ne sont jamais lues.
+Dans le menu d'administration d'un moteur T-SQL, « Packages d'intégration » parcourt le catalogue SSISDB : dossiers, projets avec versions et paramètres, packages, environnements et exécutions. On peut déployer un fichier .ispac, revenir à une version, exécuter et arrêter un package, lire les messages avec les erreurs d'abord et créer le job. Chaque commande est affichée avant ; les valeurs sensibles ne sont jamais lues. Avant de déployer, « Voir les différences » liste les paramètres ajoutés, retirés et modifiés par rapport au projet du serveur ; on peut créer des variables d'environnement et des références ; « Actualiser toutes les 5 s » suit les exécutions et les lignes d'erreur sont en rouge.
 
 <a id="proprietà-estese"></a>
 
-### Propriétés étendues
+### Propriétés étendues La comparaison de schémas signale les propriétés différentes et le script les aligne ; la documentation et le script du schéma les incluent, avec la case « Propriétés étendues » pour les exclure ; depuis la recherche, « Afficher dans le navigateur » mène à l'objet.
 
 Dans le menu d'administration d'un moteur T-SQL, « Propriétés étendues » liste les propriétés avec leur objet, valeur et type. On les cherche par texte, on en ajoute, on les modifie en gardant le type et on les supprime, la commande étant toujours affichée avant. Le DDL des tables, vues et routines les inclut.
 
@@ -3179,27 +3179,27 @@ Dans le menu d'administration d'un moteur T-SQL, « Propriétés étendues » li
 
 ### Modèles analytiques
 
-Dans le menu d'administration d'un moteur T-SQL, « Modèles analytiques » se connecte en HTTPS (XMLA) à un serveur analytique : il parcourt bases, modèles, mesures, dimensions, tables, partitions, rôles et sessions, et exécute des requêtes DAX et MDX. Traitement, sauvegarde et restauration demandent confirmation et sont absents des connexions en lecture seule. Le mot de passe est demandé à chaque fois et jamais enregistré.
+Dans le menu d'administration d'un moteur T-SQL, « Modèles analytiques » se connecte en HTTPS (XMLA) à un serveur analytique : il parcourt bases, modèles, mesures, dimensions, tables, partitions, rôles et sessions, et exécute des requêtes DAX et MDX. Traitement, sauvegarde et restauration demandent confirmation et sont absents des connexions en lecture seule. L'éditeur colore DAX et MDX, les colonnes numériques sont alignées et triées comme des nombres, les rôles se modifient (membres et autorisation, filtres conservés), se suppriment et s'obtiennent en script TMSL, et la connexion peut être mémorisée dans le trousseau.
 
 <a id="server-dei-rapporti"></a>
 
 ### Serveur de rapports
 
-Dans le menu d'administration d'un moteur T-SQL, « Serveur de rapports » se connecte au portail en REST sur HTTPS : dossiers, rapports, sources de données, droits, planifications et abonnements avec le résultat de la dernière exécution. Un rapport se télécharge avec ses paramètres au format choisi. Les modifications portent sur le contenu JSON, avec confirmation ; en lecture seule rien n'est écrit.
+Dans le menu d'administration d'un moteur T-SQL, « Serveur de rapports » se connecte au portail en REST sur HTTPS : dossiers, rapports, sources de données, droits, planifications et abonnements avec le résultat de la dernière exécution. Un rapport se télécharge avec ses paramètres au format choisi. Les modifications portent sur le contenu JSON, avec confirmation ; en lecture seule rien n'est écrit. « Exécutions » montre la date, l'utilisateur, le résultat et le motif depuis la vue ExecutionLog3 (les échecs seuls, ou pour un rapport ou un abonnement) ; les planifications et abonnements ont un formulaire guidé ; les sections absentes du serveur sont désactivées ; la connexion peut être mémorisée dans le trousseau et les interdictions de la politique s'appliquent.
 
 <a id="database-t-sql-nel-cloud"></a>
 
 ### Base de données T-SQL dans le cloud
 
-Dans le menu d'administration, « Base de données dans le cloud » montre les règles réseau du serveur et de la base, le niveau de service, la consommation, les opérations et les réplicas géographiques. Règles, niveau, réplicas et bascule se modifient après affichage de la commande ; coûts, règles trop larges et bascule ont un avertissement en plus. Si les règles réseau refusent la connexion, le message donne l'adresse et la règle, sans la créer.
+Dans le menu d'administration, « Base de données dans le cloud » montre les règles réseau du serveur et de la base, le niveau de service, la consommation, les opérations et les réplicas géographiques. Règles, niveau, réplicas et bascule se modifient après affichage de la commande ; coûts, règles trop larges et bascule ont un avertissement en plus. Si les règles réseau refusent la connexion, le message donne l'adresse et la règle, sans la créer. Avec l'authentification d'entreprise, « Service de gestion cloud » liste, crée, modifie et supprime pools élastiques, groupes de basculement et règles réseau du serveur (utile même quand la base refuse la connexion) et montre les instances gérées et leurs liens ; chaque requête est affichée avant, avec l'avertissement de coût.
 
 <a id="prove-di-carico"></a>
 
 ### Tests de charge
 
-**Outils › Test de charge…** exécute les requêtes d'un scénario avec plusieurs utilisateurs à la fois. Le scénario est un texte : `utenti=1,10,50` (paliers), `durata`, `riscaldamento` (mise en chauffe, secondes), `pausa` (millisecondes), `massimo` (plafond de sessions), `modifiche=annulla` (annuler) ou `conferma` (valider), puis une section `--- nom peso=80` par transaction. Le rapport donne les transactions par seconde, les centiles et les erreurs par type ; il s'enregistre et se compare à un précédent. Sur PROD le test ne démarre pas, ni avec des modifications en lecture seule. Ligne de commande : `load --scenario fichier --connection nom`.
+**Outils › Test de charge…** exécute les requêtes d'un scénario avec plusieurs utilisateurs à la fois. Le scénario est un texte : `utenti=1,10,50` (paliers), `durata`, `riscaldamento` (mise en chauffe, secondes), `pausa` (millisecondes), `massimo` (plafond de sessions), `modifiche=annulla` (annuler) ou `conferma` (valider), puis une section `--- nom peso=80` par transaction. Le rapport donne les transactions par seconde, les centiles et les erreurs par type ; il s'enregistre et se compare à un précédent. Sur PROD le test ne démarre pas, ni avec des modifications en lecture seule. Ligne de commande : `load --scenario fichier --connection nom`. Avec `parametri=` (un CSV avec en-têtes ou une requête de lecture), les marqueurs `${colonne}` prennent à chaque transaction les valeurs d'une ligne au hasard. Le rapport contient aussi les paramètres du serveur différents de la valeur par défaut et, après la chauffe, ses indicateurs : la comparaison montre ainsi ce qui a changé. « Charge prête… » prépare un scénario transactionnel ou analytique et le script des tables avec des données générées : ce n'est pas un banc d'essai officiel.
 
-**Outils › Rejouer une charge…** rejoue sur la connexion choisie une charge enregistrée : l'export CSV des événements du serveur ou un CSV `session,time,sql`. On indique la connexion d'origine, qui doit viser une autre base ; sur PROD rien ne démarre. Chaque session garde son ordre et ses pauses, même à une autre vitesse. Les instructions sans valeurs ou incomplètes sont comptées et listées. Les écritures ne partent qu'après avoir coché la case et confirmé ; une lecture peut aussi appeler des fonctions qui écrivent. Le rapport ne contient aucune valeur, s'enregistre et se compare.
+**Outils › Rejouer une charge…** rejoue sur la connexion choisie une charge enregistrée : l'export CSV des événements du serveur ou un CSV `session,time,sql`. On indique la connexion d'origine, qui doit viser une autre base ; sur PROD rien ne démarre. Chaque session garde son ordre et ses pauses, même à une autre vitesse. Les instructions sans valeurs ou incomplètes sont comptées et listées. Les écritures ne partent qu'après avoir coché la case et confirmé ; une lecture peut aussi appeler des fonctions qui écrivent. Le rapport ne contient aucune valeur, s'enregistre et se compare. La charge se lit aussi depuis un fichier de trace de session ou depuis le cache des plans d'origine, en indiquant ce qui manque. « Enregistrer la charge… » l'écrit en CSV, avec les valeurs masquées si souhaité. La comparaison signale aussi les plans estimés modifiés.
 
 <a id="8-assistente-ai"></a>
 

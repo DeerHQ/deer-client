@@ -894,6 +894,37 @@ public interface DatabasePlugin extends ConnectionTraits {
         return AssignedColumns.NONE;
     }
 
+    /** Il servizio di gestione del cloud che ospita il database, se il motore ne ha uno. */
+    default java.util.Optional<deer.client.db.cloud.ServiceApi> serviceApi() {
+        return java.util.Optional.empty();
+    }
+
+    /**
+     * La query della storia delle esecuzioni nel database di un server dei rapporti, dalla più recente, con le
+     * colonne dell'utente, della data, dell'esito; vuota se il motore non ne ospita.
+     *
+     * @param path solo le esecuzioni di questo rapporto, o vuoto per tutte
+     */
+    default java.util.Optional<String> reportHistorySql(String database, String path, boolean onlyFailed) {
+        return java.util.Optional.empty();
+    }
+
+    /** Se il motore ha proprietà descrittive sugli oggetti, oltre ai commenti. */
+    default boolean hasSchemaProperties() {
+        return false;
+    }
+
+    /** Le proprietà di uno schema, con le istruzioni scritte per lo schema {@code as}. */
+    default java.util.List<SchemaProperty> schemaProperties(Connection connection, String catalog, String schema,
+            String as) throws SQLException {
+        return java.util.List.of();
+    }
+
+    /** Il DDL senza le proprietà descrittive, per chi sceglie di escluderle. */
+    default String ddlWithoutProperties(Connection connection, MetaNode node) throws SQLException {
+        return ddl(connection, node);
+    }
+
     /**
      * Il DDL di un oggetto del navigator. L'implementazione predefinita
      * scrive il {@code CREATE TABLE} da {@link #tableInfo} e il
@@ -2613,6 +2644,15 @@ public interface DatabasePlugin extends ConnectionTraits {
 
     /** Vero quando il {@code MERGE} richiede una chiave primaria o un indice univoco. */
     default boolean mergeRequiresUniqueKey() {
+        return false;
+    }
+
+    /**
+     * Apre sulla connessione una transazione di sola lettura che vede tutte le tabelle allo stesso istante, per
+     * chi le confronta una dopo l'altra. La connessione poi si chiude. Falso, senza toccarla, se il motore o il
+     * database non lo permettono.
+     */
+    default boolean beginSnapshot(Connection connection) throws SQLException {
         return false;
     }
 

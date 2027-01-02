@@ -63,6 +63,12 @@ public final class SchemaScript {
     /** Legge gli oggetti dei tipi dati negli schemi dati. Non sul thread dell'interfaccia. */
     public static Read read(DatabasePlugin plugin, Connection connection, List<Place> places, Set<MetaKind> kinds,
             boolean grants) throws SQLException {
+        return read(plugin, connection, places, kinds, grants, true);
+    }
+
+    /** Come sopra, con la scelta di lasciare fuori le proprietà descrittive degli oggetti. */
+    public static Read read(DatabasePlugin plugin, Connection connection, List<Place> places, Set<MetaKind> kinds,
+            boolean grants, boolean properties) throws SQLException {
         List<MetaNode> found = kinds.isEmpty() ? List.of()
                 : new MetadataSearch(plugin, connection, false).search("*", kinds, Integer.MAX_VALUE);
         Map<String, MetaNode> unique = new LinkedHashMap<>();
@@ -87,7 +93,9 @@ public final class SchemaScript {
             boolean readable;
             try {
                 var admin = plugin.admin().ddl(connection, node);
-                ddl = (admin.isPresent() ? admin.get() : plugin.ddl(connection, node)).strip();
+                ddl = (admin.isPresent() ? admin.get()
+                        : properties ? plugin.ddl(connection, node) : plugin.ddlWithoutProperties(connection, node))
+                        .strip();
                 readable = hasCode(ddl);
             } catch (SQLException | RuntimeException e) {
                 ddl = "-- " + node.qualifiedName().replaceAll("\\R", " ") + ": "

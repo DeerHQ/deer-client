@@ -168,6 +168,13 @@ final class CompositeTaskDialog {
                         }
                     });
         }
+        // La destinazione dei confronti: sempre una connessione sola.
+        ComboBox<Target> other = A11y.name(new ComboBox<>(), I18n.t("comp.other"));
+        app.sqlConnections().forEach(p -> other.getItems().add(new Target(p.id(), p.name())));
+        if (step != null) {
+            other.getItems().stream().filter(c -> c.id().equals(step.taskName())).findFirst()
+                    .ifPresent(other::setValue);
+        }
         Fx.on(CompletableFuture.supplyAsync(() -> {
             try {
                 var config = app.platform().directories().config();
@@ -205,12 +212,19 @@ final class CompositeTaskDialog {
             boolean usesSaved = k == CompositeTask.Kind.EXPORT || k == CompositeTask.Kind.TRANSFER;
             saved.setDisable(!usesSaved);
             connection.setDisable(!Set.of(CompositeTask.Kind.SCRIPT, CompositeTask.Kind.QUERY_EXPORT,
-                    CompositeTask.Kind.IMPORT, CompositeTask.Kind.SET, CompositeTask.Kind.REPORT).contains(k));
+                    CompositeTask.Kind.IMPORT, CompositeTask.Kind.SET, CompositeTask.Kind.SCHEMA_COMPARE,
+                    CompositeTask.Kind.DATA_COMPARE, CompositeTask.Kind.DOCUMENT, CompositeTask.Kind.HEALTH,
+                    CompositeTask.Kind.ANALYZE, CompositeTask.Kind.REPORT).contains(k));
+            other.setDisable(!Set.of(CompositeTask.Kind.SCHEMA_COMPARE, CompositeTask.Kind.DATA_COMPARE)
+                    .contains(k));
+            sql.setPromptText(other.isDisabled() ? k == CompositeTask.Kind.DOCUMENT ? I18n.t("comp.schema.prompt")
+                    : "" : I18n.t("comp.compare.prompt"));
             file.setDisable(usesSaved || k == CompositeTask.Kind.WAIT || k == CompositeTask.Kind.SET);
             sql.setDisable(!Set.of(CompositeTask.Kind.QUERY_EXPORT, CompositeTask.Kind.SET,
-                    CompositeTask.Kind.PROGRAM, CompositeTask.Kind.SEND, CompositeTask.Kind.REPORT).contains(k));
+                    CompositeTask.Kind.PROGRAM, CompositeTask.Kind.SEND, CompositeTask.Kind.REPORT, CompositeTask.Kind.SCHEMA_COMPARE,
+                    CompositeTask.Kind.DATA_COMPARE, CompositeTask.Kind.DOCUMENT).contains(k));
             target.setDisable(!Set.of(CompositeTask.Kind.SET, CompositeTask.Kind.IMPORT, CompositeTask.Kind.ZIP,
-                    CompositeTask.Kind.SEND, CompositeTask.Kind.REPORT).contains(k));
+                    CompositeTask.Kind.SEND, CompositeTask.Kind.REPORT, CompositeTask.Kind.ANALYZE).contains(k));
             condition.setDisable(k == CompositeTask.Kind.WAIT);
             forEach.setDisable(k == CompositeTask.Kind.WAIT);
             go.setDisable(k == CompositeTask.Kind.WAIT);
@@ -227,6 +241,7 @@ final class CompositeTaskDialog {
         g.addRow(r++, deer.client.app.automation.AnalysisStyles.label(I18n.t("comp.kind"), kind), kind);
         g.addRow(r++, deer.client.app.automation.AnalysisStyles.label(I18n.t("comp.savedTask"), saved), saved);
         g.addRow(r++, deer.client.app.automation.AnalysisStyles.label(I18n.t("dash.tile.connection"), connection), connection);
+        g.addRow(r++, AnalysisStyles.label(I18n.t("comp.other"), other), other);
         g.addRow(r++, deer.client.app.automation.AnalysisStyles.label(I18n.t("comp.file"), file), file);
         g.addRow(r++, deer.client.app.automation.AnalysisStyles.label(I18n.t("comp.sql"), sql), sql);
         g.addRow(r++, deer.client.app.automation.AnalysisStyles.label(I18n.t("comp.seconds"), seconds), seconds);
@@ -264,6 +279,11 @@ final class CompositeTaskDialog {
                 case REPORT -> noConnection || file.getText().isBlank() || target.getText().isBlank()
                         ? I18n.t("comp.needFields") : null;
                 case WAIT -> null;
+                case SCHEMA_COMPARE, DATA_COMPARE -> noConnection || other.getValue() == null
+                        || file.getText().isBlank() ? I18n.t("comp.needFields") : null;
+                case DOCUMENT, HEALTH -> noConnection || file.getText().isBlank() ? I18n.t("comp.needFields") : null;
+                case ANALYZE -> noConnection || file.getText().isBlank() || target.getText().isBlank()
+                        ? I18n.t("comp.needFields") : null;
             };
             if (p != null) {
                 problem.setText(p);
@@ -291,6 +311,12 @@ final class CompositeTaskDialog {
                 case PROGRAM, ZIP, SEND -> new CompositeTask.Step(k,
                         k == CompositeTask.Kind.PROGRAM ? "" : target.getText().strip(), "", file.getText().strip(),
                         k == CompositeTask.Kind.ZIP ? "" : sql.getText().strip(), "", 0, go.isSelected());
+                case SCHEMA_COMPARE, DATA_COMPARE -> new CompositeTask.Step(k, other.getValue().id(), conn,
+                        file.getText().strip(), sql.getText(), "", 0, go.isSelected());
+                case DOCUMENT, HEALTH -> new CompositeTask.Step(k, "", conn, file.getText().strip(),
+                        k == CompositeTask.Kind.DOCUMENT ? sql.getText().strip() : "", "", 0, go.isSelected());
+                case ANALYZE -> new CompositeTask.Step(k, target.getText().strip(), conn, file.getText().strip(), "",
+                        "", 0, go.isSelected());
             };
             return k == CompositeTask.Kind.WAIT ? made
                     : made.withFlow(condition.getText().strip(), forEach.getText().strip());
@@ -320,6 +346,11 @@ final class CompositeTaskDialog {
             case ZIP -> I18n.t("comp.kind.zip");
             case SEND -> I18n.t("comp.kind.send");
             case REPORT -> I18n.t("comp.kind.report");
+            case SCHEMA_COMPARE -> I18n.t("comp.kind.schemaCompare");
+            case DATA_COMPARE -> I18n.t("comp.kind.dataCompare");
+            case DOCUMENT -> I18n.t("comp.kind.document");
+            case HEALTH -> I18n.t("comp.kind.health");
+            case ANALYZE -> I18n.t("comp.kind.analyze");
         };
     }
 

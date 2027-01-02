@@ -51,6 +51,11 @@ public final class CredentialKeys {
         return "signin-secret:" + profileId;
     }
 
+    /** La chiave dell'accesso a un servizio collegato alla connessione: {@code analytics} o {@code reports}. */
+    public static String service(String service, String profileId) {
+        return "service-" + service + ":" + profileId;
+    }
+
     /** Le chiavi della strada propria di una connessione. */
     public static RouteKeys forConnection(ConnectionProfile p) {
         return new RouteKeys(p.sshCredentialKey(), "proxy:" + p.id(), p.sshCredentialKey() + ":jump:");
@@ -68,6 +73,8 @@ public final class CredentialKeys {
         out.add(p.credentialKey());
         out.add(signInToken(p.id()));
         out.add(signInSecret(p.id()));
+        out.add(service("analytics", p.id()));
+        out.add(service("reports", p.id()));
         out.addAll(forConnection(p).all(hops(p.options().ssh())));
         return out;
     }

@@ -647,7 +647,7 @@ la misma tabla son dos papeles: la tabla de destino aparece dos veces, con dos
 alias. Las demás claves no usadas y los grupos de tablas sin relación entre sí
 (`CROSS JOIN`) se indican con un comentario.
 
-Cuando el servidor tiene varias bases de datos con sus esquemas, bajo la conexión aparecen las bases de datos, y los objetos de cada una se leen solo al abrirla. Una base de datos que no se puede abrir sigue en la lista con el motivo: sin conexión, en restauración, no disponible, sin permiso de acceso. Las del sistema se ven con **Ventana › Mostrar objetos del sistema**. En «Filtrar esquemas y tablas…» eliges qué bases de datos mostrar, o solo la del perfil.
+Cuando el servidor tiene varias bases de datos con sus esquemas, bajo la conexión aparecen las bases de datos, y los objetos de cada una se leen solo al abrirla. Una base de datos que no se puede abrir sigue en la lista con el motivo: sin conexión, en restauración, no disponible, sin permiso de acceso. Las del sistema se ven con **Ventana › Mostrar objetos del sistema**. En «Filtrar esquemas y tablas…» eliges qué bases de datos mostrar, o solo la del perfil. Donde el servidor no permite cambiar de base de datos sin reconectar, como en algunos servicios gestionados, la aplicación abre una conexión por base de datos: con una transacción abierta no pasa a otra, y lo indica.
 
 Cada pestaña del editor muestra su base de datos en una lista: tu elección, o un `USE` correcto, vale solo para esa pestaña. Con una transacción abierta el cambio pide confirmación y no la cierra. El autocompletado, la descripción al pasar el ratón y la apertura siguen la base de datos de la pestaña y los nombres de tres partes. Para un objeto de otra base de datos el árbol no ofrece crear, cambiar la estructura, renombrar ni eliminar, y el código fuente no se puede modificar.
 
@@ -798,7 +798,7 @@ Con SQL Server, el menú de una base de datos, un esquema o una tabla tiene «B�
 
 «Probar una búsqueda» busca palabras o una frase y dice si una palabra se ignora, si el índice va con retraso o si el texto realmente no está.
 
-El menú de una tabla tiene también «Nuevo índice XML, JSON o vectorial…». El navegador lista las colecciones de esquemas XML, y el DDL de una tabla las incluye junto con los índices XML. Los índices JSON y vectoriales requieren las versiones más recientes y aún no se han probado.
+El menú de una tabla tiene también «Nuevo índice XML, JSON o vectorial…». El navegador lista las colecciones de esquemas XML, y el DDL de una tabla las incluye junto con los índices XML. Los índices JSON y vectoriales requieren las versiones más recientes y aún no se han probado. En los motores T-SQL el DDL de la tabla recrea también los índices XML selectivos, con rutas y espacios de nombres.
 
 - El diseñador de tablas propone los tipos json y vector donde la versión del servidor los tiene, y el visor de valores muestra la dimensión de un vector.
 
@@ -2348,7 +2348,7 @@ Una ventana «Tareas» abierta se actualiza cuando guardas una tarea. Si la
 seleccionada ha cambiado o ya no existe cuando pulsas «Ejecutar» o «Eliminar»,
 el cliente lo indica y no ejecuta ni elimina nada.
 
-- En las tareas compuestas un paso puede usar un grupo de conexiones, una condición (`ok`, `failed`, `exists`, `${n} > 0`) y una repetición (`values`, `files`, `rows`, `group`) con `${item}`; hay pasos para importar, comprimir, ejecutar un programa sin shell y enviar archivos por correo o SFTP a destinos configurados y encendidos. «Simulacro» enumera lo que haría. Si un script cambia, la programación ya no puede escribir hasta guardarla de nuevo. «Scripts de administración…» ofrece consultas de solo lectura; en «Grupos de conexiones» se lee la lista compartida de servidores de SQL Server.
+- En las tareas compuestas un paso puede usar un grupo de conexiones, una condición (`ok`, `failed`, `exists`, `${n} > 0`) y una repetición (`values`, `files`, `rows`, `group`) con `${item}`; hay pasos para importar, comprimir, ejecutar un programa sin shell y enviar archivos por correo o SFTP a destinos configurados y encendidos. «Simulacro» enumera lo que haría. Si un script cambia, la programación ya no puede escribir hasta guardarla de nuevo. «Scripts de administración…» ofrece consultas de solo lectura; en «Grupos de conexiones» se lee la lista compartida de servidores de SQL Server. Las tareas tienen además los pasos «Comparar esquemas» y «Comparar datos» (escriben el script sin ejecutarlo), «Documentación», «Comprobación de estado» y «Análisis del código», que escriben el informe en el archivo elegido.
 
 <a id="eseguire-uno-script-da-file"></a>
 
@@ -2875,14 +2875,14 @@ El SQL se escribe mientras dibujas, con las comillas y el límite de la
 base de datos. «Abrir en el editor SQL» lo lleva a un editor: el generador
 no ejecuta nada. «Desde SQL…» hace lo contrario: pegas una `SELECT` y, si
 el generador sabe dibujarla, vuelve al dibujo; si no, queda en solo
-lectura y la ventana indica por qué (por ejemplo `UNION`, `NOT`, `EXISTS`
+lectura y la ventana indica por qué (por ejemplo `CROSS JOIN`, `USING`
 o una subconsulta en el `FROM`).
 
 Mientras no escribas el valor, una condición sobre una columna que no es de texto no entra en el SQL.
 
 **Condiciones y cambios.** Cada condición se enlaza con la anterior con `AND` u `OR`, los paréntesis se abren y se cierran a sus lados y con una función (`SUM`, `COUNT`…) va al `HAVING`. Una subconsulta se escribe como expresión. «Crear vista…» lleva al editor un `CREATE VIEW` con la consulta dibujada. «Preparar cambio…», con una sola tabla, escribe `INSERT`, `UPDATE` o `DELETE`, muestra cuántas filas afecta ahora y lo abre en el editor, donde valen las confirmaciones habituales.
 
-- El constructor dibuja también `EXISTS`, `NOT EXISTS`, `NOT IN` y las consultas unidas con `UNION` (se elige la parte); el botón derecho sobre una vista de la lista la abre en el diseño. En una tabla, «Cuadrículas vinculadas» muestra en varios niveles las filas vinculadas a la elegida (solo lectura), con disposición guardable y exportación a JSON o XML.
+- El constructor dibuja también `EXISTS`, `NOT EXISTS`, `NOT IN` y las consultas unidas con `UNION` (se elige la parte); el botón derecho sobre una vista de la lista la abre en el diseño. En una tabla, «Cuadrículas vinculadas» muestra en varios niveles las filas vinculadas a la elegida, con disposición guardable y exportación a JSON o XML. Las filas se modifican, añaden y eliminan donde la tabla tiene clave: «Guardar cambios…» muestra las sentencias y guarda todos los niveles en una sola transacción. Una condición o un grupo se niega con `NOT`, y «Dibujar subconsulta…» abre la subconsulta en su propio constructor.
 
 <a id="confrontare-i-dati-di-due-tabelle"></a>
 
@@ -2916,7 +2916,7 @@ Las columnas calculadas por la base de datos se comparan, pero el script no
 las escribe y las enumera al principio. Si una fila solo difiere ahí, ningún
 script puede igualarla, y la ventana lo dice antes de mostrarlo.
 
-- Entre dos conexiones del mismo motor PostgreSQL o MySQL la comparación usa primero huellas calculadas por el servidor. La reanudación vale también tras cerrar la ventana. En los datos de prueba vinculados «Generadores…» elige los generadores columna a columna, guardados en el proyecto.
+- Entre dos conexiones del mismo motor PostgreSQL, MySQL, Oracle o SQL Server la comparación usa primero huellas calculadas por el servidor. La reanudación vale también tras cerrar la ventana. En los datos de prueba vinculados «Generadores…» elige los generadores columna a columna, guardados en el proyecto. En PostgreSQL, MySQL, Oracle y SQL Server (con el aislamiento de instantánea permitido) las tablas de cada lado se leen del mismo instante y el resumen lo indica; Oracle y SQL Server también calculan las huellas en el servidor, a partir de los bytes de los valores.
 
 <a id="dati-di-prima-e-cestino"></a>
 
@@ -3046,29 +3046,29 @@ menú **Análisis**:
 
 ### Consultas en el código de las aplicaciones
 
-**Herramientas › Consultas en el código…** busca instrucciones SQL en los fuentes de una carpeta (Java, C#, Python, JavaScript, COBOL, XML, SQL y scripts) sin ejecutarlas ni tocar los archivos. Cada consulta tiene archivo, línea y valoración: simple, compleja, problemática, no válida o incompleta (compuesta a trozos), con el motivo. «Abrir en el editor» la lleva al editor, donde se puede pedir el plan. El informe se guarda y se compara con el anterior: `+` nueva, `~` cambiada, `-` desaparecida. Puede contener partes reservadas del código. Línea de órdenes: `scan --folder carpeta`.
+**Herramientas › Consultas en el código…** busca instrucciones SQL en los fuentes de una carpeta (Java, C#, Python, JavaScript, COBOL, XML, SQL y scripts) sin ejecutarlas ni tocar los archivos. Cada consulta tiene archivo, línea y valoración: simple, compleja, problemática, no válida o incompleta (compuesta a trozos), con el motivo. «Abrir en el editor» la lleva al editor, donde se puede pedir el plan. El informe se guarda y se compara con el anterior: `+` nueva, `~` cambiada, `-` desaparecida. Puede contener partes reservadas del código. Línea de órdenes: `scan --folder carpeta`. La búsqueda se puede limitar con «Solo los archivos» (patrones glob) y buscar también en binarios: solo se encuentran los textos guardados enteros (en los jar, dentro de las clases), no los cifrados o compuestos, y sin línea. «Planes e índices en grupo…» lee los planes estimados de las consultas elegidas en la conexión y propone índices, sin ejecutarlas. En la línea de órdenes también `--include` y `--binary`.
 
 <a id="stimare-lo-spazio-di-una-tabella"></a>
 
 ### Estimar el espacio de una tabla
 
-En el navegador, en el menú de una tabla de Oracle, SQL Server o PostgreSQL, **Estimar el espacio…** calcula cuánto ocuparán la tabla y sus índices, ahora y tras los meses elegidos. Se pueden cambiar filas, crecimiento, relleno, compresión (tamaño comprimido en porcentaje), LOB por fila y longitudes medias, propuestas a partir de las estadísticas o, en SQL Server, de una muestra. La fórmula cuenta filas por página, con un margen del 30 %; Oracle añade la estimación de `DBMS_SPACE`. Se avisa de estadísticas ausentes o antiguas y de espacio libre insuficiente. La compresión avanzada puede requerir una opción de pago. No se crea ni se modifica nada.
+En el navegador, en el menú de una tabla de Oracle, SQL Server o PostgreSQL, **Estimar el espacio…** calcula cuánto ocuparán la tabla y sus índices, ahora y tras los meses elegidos. Se pueden cambiar filas, crecimiento, relleno, compresión (tamaño comprimido en porcentaje), LOB por fila y longitudes medias, propuestas a partir de las estadísticas o, en SQL Server, de una muestra. La fórmula cuenta filas por página, con un margen del 30 %; Oracle añade la estimación de `DBMS_SPACE`. Se avisa de estadísticas ausentes o antiguas y de espacio libre insuficiente. La compresión avanzada puede requerir una opción de pago. No se crea ni se modifica nada. La estimación se abre también desde el diseñador de tablas, antes de crear el objeto, con longitudes tomadas de los tipos declarados. Para los índices de una tabla existente Oracle da además su propia estimación, que usa la tabla temporal de planes.
 
 <a id="dati-esterni"></a>
 
 ### Datos externos
 
-Desde el menú de administración de la conexión, «Datos externos» muestra tablas externas, directorios, orígenes, formatos, credenciales y servidores externos según el motor. La fila elegida muestra las primeras filas, el recuento, el DDL y, en Oracle, el registro y las filas rechazadas. Las órdenes se muestran antes de ejecutarlas; las columnas se pueden detectar desde un archivo de ejemplo y corregir. Las rutas son las que ve el servidor.
+Desde el menú de administración de la conexión, «Datos externos» muestra tablas externas, directorios, orígenes, formatos, credenciales y servidores externos según el motor. La fila elegida muestra las primeras filas, el recuento, el DDL y, en Oracle, el registro y las filas rechazadas. Las órdenes se muestran antes de ejecutarlas; las columnas se pueden detectar desde un archivo de ejemplo y corregir. Las rutas son las que ve el servidor. Antes de un comando la aplicación dice si parece faltar un componente o un permiso. Cuando un valor no se convierte, muestra arriba la fila y la columna, si el servidor las indica. En Oracle el registro y el fichero de descartes se abren con los nombres escritos en los parámetros de acceso, y «Formatos de archivo» los enumera por tabla.
 
 <a id="pacchetti-di-integrazione"></a>
 
 ### Paquetes de integración
 
-Desde el menú de administración de un motor con T-SQL, «Paquetes de integración» recorre el catálogo SSISDB: carpetas, proyectos con versiones y parámetros, paquetes, entornos y ejecuciones. Se puede desplegar un archivo .ispac, volver a una versión, ejecutar y detener un paquete, leer los mensajes con los errores primero y crear el job. Cada orden se muestra antes; los valores confidenciales no se leen.
+Desde el menú de administración de un motor con T-SQL, «Paquetes de integración» recorre el catálogo SSISDB: carpetas, proyectos con versiones y parámetros, paquetes, entornos y ejecuciones. Se puede desplegar un archivo .ispac, volver a una versión, ejecutar y detener un paquete, leer los mensajes con los errores primero y crear el job. Cada orden se muestra antes; los valores confidenciales no se leen. Antes de desplegar, «Ver diferencias» lista los parámetros añadidos, quitados y cambiados respecto al proyecto del servidor; se pueden crear variables de entorno y referencias; «Actualizar cada 5 s» sigue las ejecuciones y las filas de error aparecen en rojo.
 
 <a id="proprietà-estese"></a>
 
-### Propiedades extendidas
+### Propiedades extendidas La comparación de esquemas señala las propiedades distintas y el script las iguala; la documentación y el script del esquema las incluyen, con la casilla «Propiedades extendidas» para excluirlas; desde la búsqueda, «Mostrar en el navegador» lleva al objeto.
 
 Desde el menú de administración de un motor con T-SQL, «Propiedades extendidas» muestra las propiedades con su objeto, valor y tipo. Se pueden buscar por texto, añadir, modificar conservando el tipo y eliminar, viendo siempre antes la orden. El DDL de tablas, vistas y rutinas las incluye.
 
@@ -3076,27 +3076,27 @@ Desde el menú de administración de un motor con T-SQL, «Propiedades extendida
 
 ### Modelos analíticos
 
-Desde el menú de administración de un motor con T-SQL, «Modelos analíticos» se conecta por HTTPS (XMLA) a un servidor analítico: recorre bases, modelos, medidas, dimensiones, tablas, particiones, roles y sesiones, y ejecuta consultas DAX y MDX. Procesar, copiar y restaurar piden confirmación y no están en las conexiones de solo lectura. La contraseña se pide cada vez y no se guarda.
+Desde el menú de administración de un motor con T-SQL, «Modelos analíticos» se conecta por HTTPS (XMLA) a un servidor analítico: recorre bases, modelos, medidas, dimensiones, tablas, particiones, roles y sesiones, y ejecuta consultas DAX y MDX. Procesar, copiar y restaurar piden confirmación y no están en las conexiones de solo lectura. El editor colorea DAX y MDX, las columnas numéricas se alinean y ordenan como números, los roles se modifican (miembros y permiso, filtros conservados), se eliminan y se obtienen como script TMSL, y el acceso puede recordarse en el llavero.
 
 <a id="server-dei-rapporti"></a>
 
 ### Servidor de informes
 
-Desde el menú de administración de un motor con T-SQL, «Servidor de informes» se conecta al portal por REST sobre HTTPS: carpetas, informes, orígenes de datos, permisos, programaciones y suscripciones con el resultado de la última ejecución. Un informe se descarga con sus parámetros en el formato elegido. Los cambios se hacen sobre el contenido JSON, con confirmación; en solo lectura no se escribe.
+Desde el menú de administración de un motor con T-SQL, «Servidor de informes» se conecta al portal por REST sobre HTTPS: carpetas, informes, orígenes de datos, permisos, programaciones y suscripciones con el resultado de la última ejecución. Un informe se descarga con sus parámetros en el formato elegido. Los cambios se hacen sobre el contenido JSON, con confirmación; en solo lectura no se escribe. «Ejecuciones» muestra fecha, usuario, resultado y motivo desde la vista ExecutionLog3 (solo las fallidas, o de un informe o suscripción); las programaciones y suscripciones tienen un formulario guiado; las secciones que el servidor no ofrece están desactivadas; el acceso puede recordarse en el llavero y se aplican las prohibiciones de la política.
 
 <a id="database-t-sql-nel-cloud"></a>
 
 ### Base de datos T-SQL en la nube
 
-Desde el menú de administración, «Base de datos en la nube» muestra las reglas de red del servidor y de la base, el nivel de servicio, el consumo, las operaciones y las réplicas geográficas. Reglas, nivel, réplicas y conmutación se cambian viendo antes la orden; costes, reglas demasiado amplias y conmutación tienen un aviso más. Si las reglas de red rechazan la conexión, el mensaje indica la dirección y la regla, sin crearla.
+Desde el menú de administración, «Base de datos en la nube» muestra las reglas de red del servidor y de la base, el nivel de servicio, el consumo, las operaciones y las réplicas geográficas. Reglas, nivel, réplicas y conmutación se cambian viendo antes la orden; costes, reglas demasiado amplias y conmutación tienen un aviso más. Si las reglas de red rechazan la conexión, el mensaje indica la dirección y la regla, sin crearla. Con el acceso corporativo, «Servicio de gestión en la nube» lista, crea, cambia y elimina grupos elásticos, grupos de conmutación y reglas de red del servidor (útil también cuando la base rechaza la conexión) y muestra instancias administradas y vínculos; cada solicitud se muestra antes, con el aviso de coste.
 
 <a id="prove-di-carico"></a>
 
 ### Pruebas de carga
 
-**Herramientas › Prueba de carga…** ejecuta las consultas de un escenario con varios usuarios a la vez. El escenario es un texto: `utenti=1,10,50` (escalones), `durata`, `riscaldamento` (calentamiento, segundos), `pausa` (milisegundos), `massimo` (tope de sesiones), `modifiche=annulla` (deshacer) o `conferma` (confirmar), y una sección `--- nombre peso=80` por transacción. El informe da transacciones por segundo, percentiles y errores por tipo; se guarda y se compara con uno anterior. En PROD la prueba no arranca, ni con cambios en solo lectura. Línea de órdenes: `load --scenario archivo --connection nombre`.
+**Herramientas › Prueba de carga…** ejecuta las consultas de un escenario con varios usuarios a la vez. El escenario es un texto: `utenti=1,10,50` (escalones), `durata`, `riscaldamento` (calentamiento, segundos), `pausa` (milisegundos), `massimo` (tope de sesiones), `modifiche=annulla` (deshacer) o `conferma` (confirmar), y una sección `--- nombre peso=80` por transacción. El informe da transacciones por segundo, percentiles y errores por tipo; se guarda y se compara con uno anterior. En PROD la prueba no arranca, ni con cambios en solo lectura. Línea de órdenes: `load --scenario archivo --connection nombre`. Con `parametri=` (un CSV con títulos o una consulta de lectura) los marcadores `${columna}` toman en cada transacción los valores de una fila al azar. El informe incluye también los parámetros del servidor distintos del predeterminado y, tras el calentamiento, sus indicadores, de modo que la comparación muestra qué ha cambiado. «Carga preparada…» prepara un escenario transaccional o analítico y el script de las tablas con datos generados: no es un banco de pruebas oficial.
 
-**Herramientas › Reproducir carga…** vuelve a ejecutar en la conexión elegida una carga registrada: la exportación CSV de los eventos del servidor o un CSV `session,time,sql`. Se indica la conexión de origen, que debe apuntar a otra base; en PROD no arranca. Cada sesión mantiene orden y pausas, también a otra velocidad. Las instrucciones sin valores o incompletas se cuentan y se listan. Las escrituras solo se envían marcando la casilla y confirmando; una lectura también puede llamar a funciones que escriben. El informe no contiene valores, se guarda y se compara.
+**Herramientas › Reproducir carga…** vuelve a ejecutar en la conexión elegida una carga registrada: la exportación CSV de los eventos del servidor o un CSV `session,time,sql`. Se indica la conexión de origen, que debe apuntar a otra base; en PROD no arranca. Cada sesión mantiene orden y pausas, también a otra velocidad. Las instrucciones sin valores o incompletas se cuentan y se listan. Las escrituras solo se envían marcando la casilla y confirmando; una lectura también puede llamar a funciones que escriben. El informe no contiene valores, se guarda y se compara. La carga también se lee de un archivo de traza de sesión o de la caché de planes del origen, indicando lo que falta. «Guardar carga…» la escribe en CSV, si se desea con los valores enmascarados. La comparación señala también los planes estimados que cambian.
 
 <a id="8-assistente-ai"></a>
 

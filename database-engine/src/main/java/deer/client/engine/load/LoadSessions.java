@@ -39,9 +39,10 @@ public final class LoadSessions {
      *
      * @param session la sessione
      * @param commit vero per confermare le modifiche
+     * @param parameters i valori dei segnaposto
      * @param release chi chiude la sessione
      */
-    public static LoadRunner.Client client(DatabaseSession session, boolean commit,
+    public static LoadRunner.Client client(DatabaseSession session, boolean commit, LoadParameters parameters,
             Consumer<DatabaseSession> release) {
         SqlFlavor flavor = session.plugin().flavor();
         ExecutionOptions options = ExecutionOptions.DEFAULT.confirm();
@@ -50,7 +51,8 @@ public final class LoadSessions {
 
             @Override
             public void run(LoadScenario.Transaction transaction) throws Exception {
-                var statements = ScriptRunner.statements(transaction.sql(), flavor);
+                int row = java.util.concurrent.ThreadLocalRandom.current().nextInt(Integer.MAX_VALUE);
+                var statements = ScriptRunner.statements(parameters.fill(transaction.sql(), row), flavor);
                 boolean writes = statements.stream()
                         .anyMatch(s -> SqlClassifier.classify(s, flavor) != StatementKind.QUERY);
                 if (writes && !manual) {
@@ -94,6 +96,12 @@ public final class LoadSessions {
                 && java.util.Objects.equals(a.customUrl(), b.customUrl());
     }
 
+    private static String shape(java.util.List<deer.client.db.plan.PlanNode> nodes) {
+        return nodes.stream().map(n -> n.operation() + (n.object() == null || n.object().isEmpty() ? "" : " " + n.object())
+                + (n.children().isEmpty() ? "" : " (" + shape(n.children()) + ")"))
+                .collect(java.util.stream.Collectors.joining(", "));
+    }
+
     /** Il cliente di una riesecuzione. Le conferme le ha già date chi la avvia. */
     public static Replayer.Client replayClient(DatabaseSession session, Consumer<DatabaseSession> release) {
         ExecutionOptions options = ExecutionOptions.DEFAULT.confirm();
@@ -109,6 +117,24 @@ public final class LoadSessions {
                     };
                 }
                 return rows;
+            }
+
+            @Override
+            public String plan(String sql) {
+                try {
+                    var statements = ScriptRunner.statements(sql, session.plugin().flavor());
+                    var rows = session.explain(statements.getLast(), false, options).get();
+                    var labels = rows.columns().stream().map(c -> c.label()).toList();
+                    var nodes = session.plugin().planReader().flatMap(r -> r.read(labels, rows.rows()));
+                    return nodes.map(LoadSessions::shape)
+                            .orElseGet(() -> rows.rows().toString().replaceAll("'(?:[^']|'')*'", "?")
+                                    .replaceAll("\\d+(\\.\\d+)?", "#").replaceAll("\\s+", " "));
+                } catch (InterruptedException e) {
+                    Thread.currentThread().interrupt();
+                    return "";
+                } catch (Exception e) {
+                    return "";
+                }
             }
 
             @Override

@@ -73,6 +73,7 @@ public final class SchemaCompareView extends BorderPane {
     private final CheckBox compareObjects = new CheckBox(I18n.t("features.compare.compareObjects"));
     private final CheckBox ignoreSpaces = new CheckBox(I18n.t("features.compare.ignoreSpaces"));
     private final CheckBox ignoreSchema = new CheckBox(I18n.t("features.compare.ignoreSchema"));
+    private final CheckBox compareProperties = new CheckBox(I18n.t("features.compare.properties"));
     private final Button cancelButton = new Button(I18n.t("features.compare.cancel"));
     private java.util.concurrent.atomic.AtomicBoolean cancelled = new java.util.concurrent.atomic.AtomicBoolean();
     private ObjectComparison.Result objects;
@@ -217,6 +218,7 @@ public final class SchemaCompareView extends BorderPane {
         busy(true);
         summary.setText(I18n.t("features.compare.reading"));
         boolean withObjects = compareObjects.isSelected();
+        boolean withProperties = compareProperties.isSelected() && compareProperties.isVisible();
         var objectOptions = new ObjectComparison.Options(ignoreSpaces.isSelected(), ignoreComments.isSelected(),
                 ignoreSchema.isSelected(), ignoreCase.isSelected());
         var stop = cancelled = new java.util.concurrent.atomic.AtomicBoolean();
@@ -229,13 +231,18 @@ public final class SchemaCompareView extends BorderPane {
                         SchemaComparison.compare(x.tables(), y.tables(), x.traits(), y.traits(), options))
                         .thenCombine(md.viewColumnUsage(ts.schema()), (r, views) ->
                                 new SchemaComparison.Result(r.tables(), r.options(), views)));
-        CompletableFuture<ObjectOutcome> compiled = comparison.thenCompose(r -> !withObjects
+        CompletableFuture<ObjectOutcome> read = comparison.thenCompose(r -> !withObjects
                 ? CompletableFuture.completedFuture(new ObjectOutcome(r, null, null))
                 : sm.thenCompose(md -> ObjectScripts.read(md, ss, sp.name(), stop))
                         .thenCompose(x -> tm.thenCompose(md -> ObjectScripts.read(md, ts, tp.name(), stop))
                                 .thenApplyAsync(y -> new ObjectOutcome(r,
                                         ObjectComparison.compare(x.side(), y.side(), objectOptions, stop::get),
                                         y.plugin()))));
+        var compiled = !withProperties ? read : read.thenCompose(done -> done.objects() == null
+                    ? CompletableFuture.completedFuture(done)
+                    : sm.thenCompose(md -> tm.thenCompose(other -> ObjectScripts.withProperties(done.objects(), md,
+                            ss, other, ts, objectOptions))).thenApply(all -> new ObjectOutcome(done.tables(), all,
+                                    done.plugin())));
         Fx.on(compiled, r -> {
             if (mine != request) {
                 return;
@@ -291,6 +298,8 @@ public final class SchemaCompareView extends BorderPane {
         compareIndexes.setSelected(true);
         onlyDifferences.setSelected(true);
         compareObjects.setSelected(true);
+        compareProperties.setSelected(true);
+        compareProperties.disableProperty().bind(compareObjects.selectedProperty().not());
         ignoreSpaces.setSelected(true);
         ignoreSchema.setSelected(true);
         cancelButton.setVisible(false);
@@ -319,7 +328,7 @@ public final class SchemaCompareView extends BorderPane {
         compareButton.setOnAction(e -> compare());
         summary.getStyleClass().add("muted");
         FlowPane options = WholeButtons.row(ignoreCase, ignoreComments, compareIndexes, compareObjects,
-                ignoreSpaces, ignoreSchema, onlyDifferences, compareButton, progress, cancelButton, summary);
+                compareProperties, ignoreSpaces, ignoreSchema, onlyDifferences, compareButton, progress, cancelButton, summary);
         options.setHgap(12);
         VBox top = new VBox(8, pickers, options);
         top.setPadding(new Insets(8));
@@ -375,8 +384,14 @@ public final class SchemaCompareView extends BorderPane {
         target.profile.valueProperty().addListener((o, a, b) -> choicesChanged());
         source.schema.valueProperty().addListener((o, a, b) -> choicesChanged());
         target.schema.valueProperty().addListener((o, a, b) -> choicesChanged());
+        // Le proprietà descrittive si offrono solo se il motore della sorgente le ha.
+        compareProperties.setVisible(false);
+        compareProperties.managedProperty().bind(compareProperties.visibleProperty());
+        source.profile.valueProperty().addListener((o, a, b) -> compareProperties.setVisible(b != null
+                && app.plugins().byId(b.driverId()).map(deer.client.db.DatabasePlugin::hasSchemaProperties)
+                        .orElse(false)));
         for (CheckBox option : List.of(ignoreCase, ignoreComments, compareIndexes, compareObjects,
-                ignoreSpaces, ignoreSchema)) {
+                compareProperties, ignoreSpaces, ignoreSchema)) {
             option.selectedProperty().addListener((o, a, b) -> choicesChanged());
         }
         source.profile.setItems(FXCollections.observableArrayList(profiles));

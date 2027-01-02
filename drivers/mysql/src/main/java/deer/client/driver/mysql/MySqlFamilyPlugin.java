@@ -1122,6 +1122,13 @@ abstract sealed class MySqlFamilyPlugin implements DatabasePlugin permits MySqlP
     }
 
     @Override
+    public boolean beginSnapshot(Connection connection) throws SQLException {
+        connection.setTransactionIsolation(Connection.TRANSACTION_REPEATABLE_READ);
+        connection.setAutoCommit(false);
+        return true;
+    }
+
+    @Override
     public java.util.Optional<String> fingerprintSql(MetaNode table, java.util.List<String> columns, String filter) {
         String cols = String.join(", ", columns.stream().map(this::quoteIdentifier).toList());
         return java.util.Optional.of("SELECT COUNT(*), COALESCE(SUM(CAST(CONV(LEFT(MD5("

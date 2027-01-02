@@ -130,7 +130,14 @@ public final class MetadataService implements AutoCloseable {
             if (catalog.equals(before)) {
                 return call.call();
             }
-            c.setCatalog(catalog);
+            try {
+                c.setCatalog(catalog);
+            } catch (SQLException e) {
+                if (databaseOpener == null) {
+                    throw e;
+                }
+                return elsewhere(catalog, call);
+            }
             try {
                 return call.call();
             } finally {
@@ -139,6 +146,32 @@ public final class MetadataService implements AutoCloseable {
                 }
             }
         });
+    }
+
+    /** La lettura su una connessione di quel database, dove quella dei metadati non ci può passare. */
+    private <T> T elsewhere(String catalog, SqlCall<T> call) throws SQLException {
+        Connection own = connection;
+        connection = others.get(catalog);
+        if (connection == null) {
+            try {
+                connection = databaseOpener.apply(catalog).open();
+                ConnectionCounter.opened(profileId, ConnectionCounter.Role.METADATA);
+                connection.setAutoCommit(true);
+            } catch (DatabaseException e) {
+                connection = own;
+                throw new SQLException(e.getMessage(), e);
+            }
+        }
+        try {
+            return call.call();
+        } finally {
+            others.put(catalog, connection);
+            connection = own;
+        }
+    }
+
+    void otherDatabases(java.util.function.Function<String, ConnectionFactory.Opener> opener) {
+        this.databaseOpener = opener;
     }
 
     /** Routine, package, sinonimi e tipi di uno schema, per completamento e firme. */
@@ -1217,6 +1250,9 @@ public final class MetadataService implements AutoCloseable {
         return connection().getMetaData();
     }
 
+    private java.util.function.Function<String, ConnectionFactory.Opener> databaseOpener;
+    private final java.util.Map<String, Connection> others = new java.util.HashMap<>();
+
     private Connection connection() throws SQLException {
         if (connection != null && !usable(connection)) {
             ConnectionHealth.closeQuietly(connection);
@@ -1336,6 +1372,7 @@ public final class MetadataService implements AutoCloseable {
                 if (connection != null) {
                     connection.close();
                 }
+                others.values().forEach(ConnectionHealth::closeQuietly);
             } catch (SQLException ignored) {
                 // In chiusura non c'è altro da fare.
             }

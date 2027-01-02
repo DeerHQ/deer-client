@@ -7,6 +7,7 @@ import static deer.client.db.catalog.CatalogSql.one;
 import static deer.client.db.catalog.CatalogSql.quoted;
 import static deer.client.db.catalog.CatalogSql.secret;
 
+import deer.client.db.catalog.CatalogSql;
 import deer.client.db.catalog.ServerCatalogs;
 import java.util.List;
 import java.util.Map;
@@ -18,6 +19,21 @@ final class PostgresExternalData implements ServerCatalogs {
     @Override
     public String id() {
         return "external";
+    }
+
+    @Override
+    public String missingSql(String action) {
+        return switch (action) {
+            case "newServer" -> CatalogSql.missing("", "postgres_fdw", noExtension("postgres_fdw"));
+            case "newFileServer" -> CatalogSql.missing("", "file_fdw", noExtension("file_fdw"));
+            case "newFileTable" -> CatalogSql.missing("", "pg_read_server_files",
+                    "NOT pg_has_role(current_user, 'pg_read_server_files', 'usage')");
+            default -> "";
+        };
+    }
+
+    private static String noExtension(String name) {
+        return "NOT EXISTS (SELECT 1 FROM pg_extension WHERE extname = '" + name + "')";
     }
 
     @Override
@@ -84,7 +100,8 @@ final class PostgresExternalData implements ServerCatalogs {
                         List.of(Detail.rows("preview", r -> "SELECT * FROM " + name(r) + " LIMIT 50"),
                                 Detail.rows("count", r -> "SELECT count(*) AS n FROM " + name(r)),
                                 Detail.readText("ddl", PostgresExternalData::tableDdl)),
-                        List.of(new Action("dropTable", true, List.of(),
+                        List.of(new Action("gatherStats", true, List.of(), (r, f) -> one("ANALYZE " + name(r))),
+                                new Action("dropTable", true, List.of(),
                                 (r, f) -> one("DROP FOREIGN TABLE " + name(r))))));
     }
 

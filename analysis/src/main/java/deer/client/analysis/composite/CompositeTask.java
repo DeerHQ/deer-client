@@ -38,7 +38,20 @@ public record CompositeTask(String name, List<Step> steps) {
          */
         REPORT,
         /** Invia i file ({@code file}, separati da {@code ;}) alla destinazione {@code taskName}; {@code sql}: oggetto. */
-        SEND
+        SEND,
+        /**
+         * Scrive in {@code file} lo script che porta lo schema di {@code taskName} (id di connessione) come
+         * quello della connessione; {@code sql}: schema sorgente e di destinazione, uno per riga.
+         */
+        SCHEMA_COMPARE,
+        /** Come sopra per i dati delle tabelle; la terza riga di {@code sql} sono i nomi, vuota per tutte. */
+        DATA_COMPARE,
+        /** Scrive in {@code file} la documentazione dello schema ({@code sql}, vuoto per il corrente). */
+        DOCUMENT,
+        /** Scrive in {@code file} il rapporto del controllo di salute del server. */
+        HEALTH,
+        /** Analizza il codice di {@code file} (file o cartella) e scrive il rapporto in {@code taskName}. */
+        ANALYZE
     }
 
     /**

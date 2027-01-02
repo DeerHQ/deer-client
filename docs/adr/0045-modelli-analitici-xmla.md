@@ -8,7 +8,7 @@ Per i server analitici tabulari e multidimensionali non c'è un driver JDBC. Il 
 ## Decisione
 Un client proprio su `java.net.http` e sull'analizzatore XML del JDK, senza dipendenze, nel plugin dei motori con T-SQL, dietro `AnalyticsServer` di database-api.
 
-- Accesso solo HTTPS, con certificato verificato dal JDK; autenticazione di base o anonima. La password si chiede a ogni collegamento e non si salva.
+- Accesso solo HTTPS, con certificato verificato dal JDK; autenticazione di base o anonima. La password si ricorda solo a richiesta, e solo nel portachiavi.
 - Una sessione XMLA, per annullare con il comando `Cancel`.
 - Risultati in formato tabellare, come testo.
 

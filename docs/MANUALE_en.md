@@ -621,7 +621,7 @@ Each editor tab shows its database in a list: your choice, or a successful `USE`
 
 <a id="le-pagine-di-un-oggetto"></a>
 
-### The pages of an object
+### The pages of an object Where the server does not allow changing database on the same connection, as with some managed services, the app opens one connection per database: with an open transaction it does not move to another one, and says so.
 
 Right-click an object, then «Open», «Open data» or «Show DDL». A tab opens
 with the pages at the bottom. For a table:
@@ -762,7 +762,7 @@ With SQL Server, the menu of a database, schema or table has “Full-text search
 
 “Try a search” looks for words or a phrase and tells whether a word is ignored, the index is behind or the text is really missing.
 
-The table menu also has “New XML, JSON or vector index…”. The navigator lists XML schema collections, and the DDL of a table includes them with its XML indexes. JSON and vector indexes need the most recent versions and have not been tested yet.
+The table menu also has “New XML, JSON or vector index…”. The navigator lists XML schema collections, and the DDL of a table includes them with its XML indexes. JSON and vector indexes need the most recent versions and have not been tested yet. On T-SQL engines the table DDL also recreates selective XML indexes, with their paths and namespaces.
 
 - The table designer offers the json and vector types where the server version has them, and the value viewer shows the dimension of a vector.
 
@@ -2267,7 +2267,7 @@ An open «Tasks» window updates when you save a task. If the selected one has
 changed or no longer exists when you press «Run» or «Delete», the client says
 so and neither runs nor deletes anything.
 
-- In composite tasks a step can use a connection group, a condition (`ok`, `failed`, `exists`, `${n} > 0`) and a repetition (`values`, `files`, `rows`, `group`) with `${item}`; there are steps to import, zip, run a program without a shell and send files by mail or SFTP to configured and enabled destinations. «Dry run» lists what it would do. If a script changes, the schedule can no longer write until you save it again. «Administration scripts…» offers read-only queries; «Connection groups» can read the shared server list of SQL Server.
+- In composite tasks a step can use a connection group, a condition (`ok`, `failed`, `exists`, `${n} > 0`) and a repetition (`values`, `files`, `rows`, `group`) with `${item}`; there are steps to import, zip, run a program without a shell and send files by mail or SFTP to configured and enabled destinations. «Dry run» lists what it would do. If a script changes, the schedule can no longer write until you save it again. «Administration scripts…» offers read-only queries; «Connection groups» can read the shared server list of SQL Server. Tasks also have the “Compare schemas” and “Compare data” steps (they write the script without running it), “Documentation”, “Health check” and “Code analysis”, which write the report to the chosen file.
 
 <a id="eseguire-uno-script-da-file"></a>
 
@@ -2780,14 +2780,14 @@ The SQL is written as you draw, with the quoting and the limit of the
 database. «Open in SQL editor» brings it into an editor: the builder runs
 nothing. «From SQL…» does the opposite: you paste a `SELECT` and, if the
 builder can draw it, it goes back onto the canvas; otherwise it stays
-read-only and the window says why (for example `UNION`, `NOT`, `EXISTS`
+read-only and the window says why (for example `CROSS JOIN`, `USING`
 or a subquery in `FROM`).
 
 Until you type the value, a condition on a non-text column is left out of the SQL.
 
 **Conditions and changes.** Each condition is linked to the previous one with `AND` or `OR`, parentheses open and close at its sides and with a function (`SUM`, `COUNT`…) it goes into `HAVING`. A subquery is written as an expression. «Create view…» brings into the editor a `CREATE VIEW` with the drawn query. «Prepare change…», with a single table, writes `INSERT`, `UPDATE` or `DELETE`, shows how many rows it affects now and opens it in the editor, where the usual confirmations apply.
 
-- The builder also draws `EXISTS`, `NOT EXISTS`, `NOT IN` and queries joined with `UNION` (you choose the part); right-click on a view in the list opens it in the diagram. On a table, «Linked grids» shows on several levels the rows linked to the selected one (read-only), with a savable layout and export to JSON or XML.
+- The builder also draws `EXISTS`, `NOT EXISTS`, `NOT IN` and queries joined with `UNION` (you choose the part); right-click on a view in the list opens it in the diagram. On a table, «Linked grids» shows on several levels the rows linked to the selected one, with a savable layout and export to JSON or XML. Rows can be edited, added and deleted where the table has a key: “Save changes…” shows the statements and saves all levels in a single transaction. A condition or a group can be negated with `NOT`, and “Draw subquery…” opens the subquery in its own builder.
 
 <a id="confrontare-i-dati-di-due-tabelle"></a>
 
@@ -2820,7 +2820,7 @@ Columns computed by the database are compared, but the script does not write
 them and lists them at the top. If a row differs only there, no script can
 make it equal, and the window says so before showing it.
 
-- Between two connections of the same PostgreSQL or MySQL engine the comparison first uses fingerprints computed by the server. Resume also works after closing the window. In linked test data «Generators…» chooses the generators column by column, saved in the project.
+- Between two connections of the same PostgreSQL, MySQL, Oracle or SQL Server engine the comparison first uses fingerprints computed by the server. Resume also works after closing the window. In linked test data «Generators…» chooses the generators column by column, saved in the project. On PostgreSQL, MySQL, Oracle and SQL Server (with snapshot isolation allowed) the tables of each side are read as of the same instant and the summary says so; Oracle and SQL Server also compute fingerprints on the server, from the bytes of the values.
 
 <a id="dati-di-prima-e-cestino"></a>
 
@@ -2944,29 +2944,29 @@ In the navigator, right-click a connection, a schema or a table,
 
 ### Queries in application code
 
-**Tools › Queries in code…** looks for SQL statements in the sources of a folder (Java, C#, Python, JavaScript, COBOL, XML, SQL and scripts) without running them or touching the files. Every query has file, line and verdict: simple, complex, problem, invalid or incomplete (built from pieces), with the reason. “Open in editor” brings it to the editor, where you can ask for its plan. The report can be saved and compared with the previous one: `+` new, `~` changed, `-` gone. It may contain confidential parts of the code. Command line: `scan --folder dir`.
+**Tools › Queries in code…** looks for SQL statements in the sources of a folder (Java, C#, Python, JavaScript, COBOL, XML, SQL and scripts) without running them or touching the files. Every query has file, line and verdict: simple, complex, problem, invalid or incomplete (built from pieces), with the reason. “Open in editor” brings it to the editor, where you can ask for its plan. The report can be saved and compared with the previous one: `+` new, `~` changed, `-` gone. It may contain confidential parts of the code. Command line: `scan --folder dir`. The scan can be limited with “Only files” (glob patterns) and can also search binaries: only strings stored whole are found (inside the classes for jars), not encrypted or composed ones, and without a line. “Plans and indexes as a group…” reads the estimated plans of the chosen queries on the connection and suggests indexes, without running them. From the command line also `--include` and `--binary`.
 
 <a id="stimare-lo-spazio-di-una-tabella"></a>
 
 ### Estimating the size of a table
 
-In the navigator, on a table of Oracle, SQL Server or PostgreSQL, **Estimate size…** computes the space of the table and its indexes, now and after the chosen months. You can change rows, growth, fill factor, compression (compressed size as a percentage), LOB bytes per row and average lengths, proposed from statistics or, on SQL Server, from a sample. The formula counts rows per page, with a 30% margin; Oracle adds the `DBMS_SPACE` estimate. Missing or old statistics and insufficient free space are reported. Advanced compression may require a paid option. Nothing is created or changed.
+In the navigator, on a table of Oracle, SQL Server or PostgreSQL, **Estimate size…** computes the space of the table and its indexes, now and after the chosen months. You can change rows, growth, fill factor, compression (compressed size as a percentage), LOB bytes per row and average lengths, proposed from statistics or, on SQL Server, from a sample. The formula counts rows per page, with a 30% margin; Oracle adds the `DBMS_SPACE` estimate. Missing or old statistics and insufficient free space are reported. Advanced compression may require a paid option. Nothing is created or changed. The estimate also opens from the table designer, before creating the object, with lengths taken from the declared types. For the indexes of an existing table Oracle also gives its own estimate, which uses the temporary plan table.
 
 <a id="dati-esterni"></a>
 
 ### External data
 
-From the connection administration menu, “External data” lists external tables, directories, data sources, formats, credentials and foreign servers, depending on the engine. The selected row shows the first rows, the count, the DDL and, on Oracle, the log and bad files. Commands are shown before running; columns can be detected from a sample file and corrected. File paths are those seen by the server.
+From the connection administration menu, “External data” lists external tables, directories, data sources, formats, credentials and foreign servers, depending on the engine. The selected row shows the first rows, the count, the DDL and, on Oracle, the log and bad files. Commands are shown before running; columns can be detected from a sample file and corrected. File paths are those seen by the server. Before a command the app says whether a component or a permission seems to be missing. When a value cannot be converted, it shows the row and column first, if the server reports them. On Oracle the log and bad files open with the names written in the access parameters, and “File formats” lists those per table.
 
 <a id="pacchetti-di-integrazione"></a>
 
 ### Integration packages
 
-From the administration menu of a T-SQL engine, “Integration packages” browses the SSISDB catalog: folders, projects with versions and parameters, packages, environments and executions. You can deploy an .ispac file, restore a version, run and stop a package, read messages with errors first and create the job. Every command is shown first; sensitive values are never read.
+From the administration menu of a T-SQL engine, “Integration packages” browses the SSISDB catalog: folders, projects with versions and parameters, packages, environments and executions. You can deploy an .ispac file, restore a version, run and stop a package, read messages with errors first and create the job. Every command is shown first; sensitive values are never read. Before deploying, “Show differences” lists the parameters added, removed and changed compared with the project on the server; environment variables and references can be created; “Refresh every 5 s” follows executions, and error rows are shown in red.
 
 <a id="proprietà-estese"></a>
 
-### Extended properties
+### Extended properties Schema comparison reports differing properties and the script aligns them; documentation and schema script include them, with the “Extended properties” box to leave them out; from the search, “Show in navigator” takes you to the object.
 
 From the administration menu of a T-SQL engine, “Extended properties” lists the database properties with their object, value and type. You can search them by text, add, edit while keeping the type and delete them, always seeing the command first. The DDL of tables, views and routines includes them.
 
@@ -2974,27 +2974,27 @@ From the administration menu of a T-SQL engine, “Extended properties” lists 
 
 ### Analytical models
 
-From the administration menu of a T-SQL engine, “Analytical models” connects over HTTPS (XMLA) to an analytics server: it browses databases, models, measures, dimensions, tables, partitions, roles and sessions, and runs DAX and MDX queries. Processing, backup and restore ask for confirmation and are absent on read-only connections. The password is asked every time and never saved.
+From the administration menu of a T-SQL engine, “Analytical models” connects over HTTPS (XMLA) to an analytics server: it browses databases, models, measures, dimensions, tables, partitions, roles and sessions, and runs DAX and MDX queries. Processing, backup and restore ask for confirmation and are absent on read-only connections. The editor highlights DAX and MDX, numeric columns are aligned and sorted as numbers, roles can be changed (members and permission, filters kept), deleted and obtained as a TMSL script, and the sign-in can be remembered in the keychain.
 
 <a id="server-dei-rapporti"></a>
 
 ### Report server
 
-From the administration menu of a T-SQL engine, “Report server” connects to the portal over REST on HTTPS: folders, reports, data sources, permissions, schedules and subscriptions with the outcome of the last run. A report is downloaded with its parameters in the chosen format. Changes are made on the JSON content, with confirmation; read-only connections cannot write.
+From the administration menu of a T-SQL engine, “Report server” connects to the portal over REST on HTTPS: folders, reports, data sources, permissions, schedules and subscriptions with the outcome of the last run. A report is downloaded with its parameters in the chosen format. Changes are made on the JSON content, with confirmation; read-only connections cannot write. “Executions” shows date, user, outcome and reason from the ExecutionLog3 view (failed only, or for one report or subscription); schedules and subscriptions have a guided form; sections the server does not offer are disabled; the sign-in can be remembered in the keychain and policy restrictions apply.
 
 <a id="database-t-sql-nel-cloud"></a>
 
 ### T-SQL database in the cloud
 
-From the administration menu, “Cloud database” shows server and database network rules, service level, usage against limits, operations and geo-replicas. Rules, level, replicas and failover are changed after seeing the command; costs, overly wide rules and failover have an extra warning. When the network rules refuse a connection, the message gives the address and the rule to run, without creating it.
+From the administration menu, “Cloud database” shows server and database network rules, service level, usage against limits, operations and geo-replicas. Rules, level, replicas and failover are changed after seeing the command; costs, overly wide rules and failover have an extra warning. When the network rules refuse a connection, the message gives the address and the rule to run, without creating it. With enterprise sign-in, “Cloud management service” lists, creates, changes and deletes elastic pools, failover groups and server network rules (useful even when the database refuses the connection) and shows managed instances and links; every request is shown first, with the cost warning.
 
 <a id="prove-di-carico"></a>
 
 ### Load tests
 
-**Tools › Load test…** runs the queries of a scenario with several users at once. The scenario is a text: `utenti=1,10,50` (user steps), `durata`, `riscaldamento` (warm-up, seconds), `pausa` (milliseconds), `massimo` (session cap), `modifiche=annulla` (rollback) or `conferma` (commit), then one `--- name peso=80` section per transaction. The report gives transactions per second, percentiles and errors by type; it can be saved and compared with an earlier one. The test never starts on PROD, nor with changes on a read-only connection. Command line: `load --scenario file --connection name`.
+**Tools › Load test…** runs the queries of a scenario with several users at once. The scenario is a text: `utenti=1,10,50` (user steps), `durata`, `riscaldamento` (warm-up, seconds), `pausa` (milliseconds), `massimo` (session cap), `modifiche=annulla` (rollback) or `conferma` (commit), then one `--- name peso=80` section per transaction. The report gives transactions per second, percentiles and errors by type; it can be saved and compared with an earlier one. The test never starts on PROD, nor with changes on a read-only connection. Command line: `load --scenario file --connection name`. With `parametri=` (a CSV with headers or a read query) the `${column}` placeholders take the values of a random row on every transaction. The report also holds the server parameters that differ from the default and, after the warm-up, its indicators, so the comparison shows what changed. “Ready-made load…” prepares a transactional or analytic scenario and the script for the tables with generated data: it is not an official benchmark.
 
-**Tools › Replay workload…** replays a recorded workload on the chosen connection: the CSV export of server events or a `session,time,sql` CSV. You pick the origin connection, which must point to a different database; it never starts on PROD. Each session keeps its order and pauses, also at a different speed. Statements without values or incomplete are counted and listed. Writes are sent only after ticking the box and confirming; a read can also call functions that write. The report holds no values, can be saved and compared with an earlier one.
+**Tools › Replay workload…** replays a recorded workload on the chosen connection: the CSV export of server events or a `session,time,sql` CSV. You pick the origin connection, which must point to a different database; it never starts on PROD. Each session keeps its order and pauses, also at a different speed. Statements without values or incomplete are counted and listed. Writes are sent only after ticking the box and confirming; a read can also call functions that write. The report holds no values, can be saved and compared with an earlier one. The workload can also be read from a session trace file or from the origin's plan cache, with a note of what is missing. “Save workload…” writes it as CSV, optionally with masked values. The comparison also reports changed estimated plans.
 
 <a id="8-assistente-ai"></a>
 

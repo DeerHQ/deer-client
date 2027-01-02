@@ -635,6 +635,67 @@ public final class SqlServerPlugin implements DatabasePlugin {
         };
     }
 
+    @Override
+    public java.util.Optional<deer.client.db.cloud.ServiceApi> serviceApi() {
+        return java.util.Optional.of(SqlServerCloudApi.API);
+    }
+
+    /** L'istantanea vale solo se il database la consente ({@code ALLOW_SNAPSHOT_ISOLATION}). */
+    @Override
+    public boolean beginSnapshot(Connection connection) throws SQLException {
+        try (var statement = connection.createStatement(); ResultSet rs = statement.executeQuery(
+                "SELECT snapshot_isolation_state FROM sys.databases WHERE database_id = DB_ID()")) {
+            if (!rs.next() || rs.getInt(1) != 1) {
+                return false;
+            }
+        }
+        // Il livello proprio del driver.
+        connection.setTransactionIsolation(4096);
+        connection.setAutoCommit(false);
+        return true;
+    }
+
+    /** Impronta dai byte di ogni valore: nessuna conversione in testo che possa perdere cifre. */
+    @Override
+    public java.util.Optional<String> fingerprintSql(MetaNode table, java.util.List<String> columns,
+            String filter) {
+        StringBuilder row = new StringBuilder("CAST(0x AS varbinary(max))");
+        for (String column : columns) {
+            String bytes = "CAST(" + quoteIdentifier(column) + " AS varbinary(max))";
+            row.append(" + ISNULL(0x01 + CAST(DATALENGTH(").append(bytes).append(") AS binary(8)) + ")
+                    .append(bytes).append(", 0x00)");
+        }
+        return java.util.Optional.of("SELECT COUNT_BIG(*), COALESCE(SUM(CAST(CONVERT(bigint, SUBSTRING("
+                + "HASHBYTES('SHA2_256', " + row + "), 1, 6)) AS decimal(38, 0))), 0) FROM " + qualified(table)
+                + (filter.isEmpty() ? "" : " WHERE (" + filter + "\n)"));
+    }
+
+    @Override
+    public java.util.Optional<String> reportHistorySql(String database, String path, boolean onlyFailed) {
+        String where = (path.isEmpty() ? "" : " AND ItemPath = N" + deer.client.db.catalog.CatalogSql.literal(path))
+                + (onlyFailed ? " AND Status <> 'rsSuccess'" : "");
+        return java.util.Optional.of("SELECT TOP 1000 TimeStart, UserName, ItemPath, Status, RequestType, Format,"
+                + " Parameters, TimeEnd, InstanceName, CAST(AdditionalInfo AS nvarchar(4000)) AS AdditionalInfo"
+                + " FROM [" + database.replace("]", "]]") + "].dbo.ExecutionLog3 WHERE 1 = 1" + where
+                + " ORDER BY TimeStart DESC");
+    }
+
+    @Override
+    public boolean hasSchemaProperties() {
+        return true;
+    }
+
+    @Override
+    public java.util.List<deer.client.db.SchemaProperty> schemaProperties(Connection connection, String catalog,
+            String schema, String as) throws SQLException {
+        return SqlServerProperties.ofSchema(connection, sys(catalog), schema, as);
+    }
+
+    @Override
+    public String ddlWithoutProperties(Connection connection, MetaNode node) throws SQLException {
+        return definition(connection, node);
+    }
+
     private String definition(Connection connection, MetaNode node) throws SQLException {
         return switch (node.kind()) {
             case VIEW, PROCEDURE, FUNCTION, TRIGGER -> {

@@ -115,6 +115,8 @@ public final class TableDesigner extends BorderPane {
     private final Tab sqlTab = new Tab(I18n.t("features.designer.tab.sql"));
     private final Button applyButton = deer.client.app.ui.Icons.with(new Button(I18n.t("features.designer.apply")), deer.client.app.ui.Icon.CHECK);
     private int newColumns;
+    private final Button sizeButton = new Button(I18n.t("features.designer.size"));
+    private Runnable estimateSize;
 
     /**
      * Il progettista di una tabella nuova.
@@ -157,6 +159,23 @@ public final class TableDesigner extends BorderPane {
                 new TableRef(catalog, schema, ""), onApply, onOpenInEditor));
     }
 
+    /** La stima dello spazio di ciò che la finestra mostra adesso, chiave primaria compresa. */
+    private void estimateSize(AppContext app, ConnectionProfile profile, deer.client.db.DatabasePlugin plugin) {
+        columnTable.edit(-1, null);
+        indexTable.edit(-1, null);
+        TableSpec spec = currentSpec();
+        var keys = new ArrayList<deer.client.app.load.SizeEstimateWindow.Key>();
+        List<String> primary = spec.columns().stream().filter(ColumnSpec::primaryKey).map(ColumnSpec::name)
+                .toList();
+        if (!primary.isEmpty()) {
+            keys.add(new deer.client.app.load.SizeEstimateWindow.Key("PK", primary));
+        }
+        spec.indexes().forEach(i -> keys.add(new deer.client.app.load.SizeEstimateWindow.Key(i.name(), i.columns())));
+        deer.client.app.load.SizeEstimateWindow.design(app, profile, plugin, spec.table().name(),
+                spec.columns().stream().map(c -> new deer.client.app.load.SizeEstimateWindow.Planned(c.name(),
+                        c.type(), c.length())).toList(), keys);
+    }
+
     /** Impatto e lineage delle colonne che esistono già: servono appena la tabella è nel database. */
     private static TableDesigner withInsight(AppContext app, ConnectionProfile profile, TableDesigner d) {
         d.columnDropCheck = (t, c, go) -> deer.client.app.insight.ImpactDialog.beforeDrop(app, profile,
@@ -185,6 +204,11 @@ public final class TableDesigner extends BorderPane {
                         app, profile, node, d.onOpenInEditor));
             }
         }
+        app.plugins().byId(profile.driverId()).filter(p -> p.sizeEstimates().isPresent()).ifPresent(p -> {
+            d.sizeButton.setVisible(true);
+            d.sizeButton.setManaged(true);
+            d.estimateSize = () -> d.estimateSize(app, profile, p);
+        });
         return d;
     }
 
@@ -409,7 +433,10 @@ public final class TableDesigner extends BorderPane {
         deer.client.app.ui.Icons.with(open, deer.client.app.ui.Icon.EXTERNAL);
         applyButton.setOnAction(e -> apply());
         applyButton.setDefaultButton(true);
-        HBox bottom = new HBox(8, problemsLabel, preview, open, applyButton);
+        sizeButton.setOnAction(e -> estimateSize.run());
+        sizeButton.setVisible(false);
+        sizeButton.setManaged(false);
+        HBox bottom = new HBox(8, problemsLabel, sizeButton, preview, open, applyButton);
         bottom.setAlignment(Pos.CENTER_RIGHT);
         bottom.setPadding(new Insets(6, 8, 6, 8));
         bottom.getStyleClass().add("feature-bar");
