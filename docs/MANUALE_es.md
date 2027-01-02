@@ -1043,6 +1043,8 @@ Por cada columna ves el tipo probable, el porcentaje y la fiabilidad, nunca los 
 
 En **Administración**, SQL Server y Oracle muestran reglas sobre filas, columnas ofuscadas, reglas de auditoría y el registro de auditoría. El campo de filtro busca en las filas leídas. Un registro vacío no significa que no haya habido accesos. En SQL Server también puedes ofuscar o descubrir una columna, conceder o revocar UNMASK y activar o desactivar una regla sobre filas: la orden se ve antes. La pestaña de datos avisa cuando una tabla tiene reglas.
 
+- En el registro de auditoría se puede leer un periodo elegido y preguntar si una tabla está auditada: sin cobertura la aplicación no dice «ningún acceso». «Nueva regla de auditoría…» muestra el comando antes de ejecutarlo. En SQL Server «Vista previa y quién no ve…» prueba la ocultación en pocas filas, y al apagar una regla de filas se ve quién verá más datos.
+
 <a id="note-sugli-oggetti"></a>
 
 ### Notas sobre los objetos

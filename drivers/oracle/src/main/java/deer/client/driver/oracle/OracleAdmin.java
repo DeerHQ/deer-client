@@ -981,4 +981,28 @@ final class OracleAdmin implements AdminDialect {
                         + " AND object_name = " + name,
                 "SELECT 1 FROM redaction_columns WHERE object_owner = " + owner + " AND object_name = " + name);
     }
+
+    @Override
+    public Optional<String> auditLogSql(String from, String to) {
+        return Optional.of("SELECT event_timestamp, dbusername, action_name, object_schema, object_name, "
+                + "return_code, sql_text FROM unified_audit_trail WHERE event_timestamp >= DATE "
+                + plugin.stringLiteral(from) + " AND event_timestamp < DATE " + plugin.stringLiteral(to)
+                + " + 1 ORDER BY event_timestamp DESC FETCH FIRST 2000 ROWS ONLY");
+    }
+
+    @Override
+    public Optional<String> auditCoverageSql(String schema, String table) {
+        return Optional.of("SELECT (SELECT COUNT(*) FROM audit_unified_enabled_policies e JOIN "
+                + "audit_unified_policies p ON p.policy_name = e.policy_name WHERE p.object_schema = "
+                + plugin.stringLiteral(schema) + " AND p.object_name = " + plugin.stringLiteral(table)
+                + "), (SELECT TO_CHAR(MIN(event_timestamp), 'YYYY-MM-DD') FROM unified_audit_trail) FROM dual");
+    }
+
+    @Override
+    public Optional<String> auditRuleSql(String schema, String table, List<String> actions, String name,
+            String audit) {
+        String target = plugin.quoteIdentifier(schema) + "." + plugin.quoteIdentifier(table);
+        return Optional.of("CREATE AUDIT POLICY " + plugin.quoteIdentifier(name) + " ACTIONS "
+                + String.join(", ", actions.stream().map(a -> a + " ON " + target).toList()));
+    }
 }

@@ -1087,6 +1087,8 @@ Je Spalte sehen Sie den wahrscheinlichen Typ, den Anteil und die Sicherheit, nie
 
 Unter **Verwaltung** listen SQL Server und Oracle Zeilenregeln, maskierte Spalten, Überwachungsregeln und das Überwachungsprotokoll. Das Filterfeld durchsucht die gelesenen Zeilen. Ein leeres Protokoll heißt nicht, dass es keine Zugriffe gab. Auf SQL Server können Sie auch Spalten maskieren oder freigeben, UNMASK erteilen oder entziehen und eine Zeilenregel ein- oder ausschalten: Der Befehl wird vorher gezeigt. Der Datenreiter warnt, wenn eine Tabelle Regeln hat.
 
+- Im Audit-Protokoll lässt sich ein gewählter Zeitraum lesen und fragen, ob eine Tabelle protokolliert wird: Ohne Abdeckung sagt die App nicht «kein Zugriff». «Neue Audit-Regel…» zeigt den Befehl vor der Ausführung. Unter SQL Server probiert «Vorschau und wer nicht sieht…» die Maskierung an wenigen Zeilen, und beim Abschalten einer Zeilenregel wird genannt, wer mehr Daten sieht.
+
 <a id="note-sugli-oggetti"></a>
 
 ### Notizen zu Objekten

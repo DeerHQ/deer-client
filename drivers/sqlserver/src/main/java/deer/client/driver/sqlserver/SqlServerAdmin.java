@@ -1034,4 +1034,62 @@ final class SqlServerAdmin implements AdminDialect {
         return "ALTER SECURITY POLICY " + qualified(schema, policy) + " WITH (STATE = " + (enabled ? "ON" : "OFF")
                 + ")";
     }
+
+    private String object(String schema, String table) {
+        return "OBJECT_ID(" + plugin.stringLiteral(qualified(schema, table)) + ")";
+    }
+
+    @Override
+    public Optional<String> auditLogSql(String from, String to) {
+        return Optional.of("SELECT TOP (2000) f.event_time AS time_utc, f.server_principal_name AS [login], "
+                + "f.database_principal_name AS [user], f.action_id AS action, f.database_name AS [database], "
+                + "f.schema_name AS [schema], f.object_name AS [object], f.succeeded, f.statement "
+                + "FROM sys.server_file_audits a CROSS APPLY sys.fn_get_audit_file(a.log_file_path + "
+                + "'*.sqlaudit', DEFAULT, DEFAULT) f WHERE f.event_time >= " + plugin.stringLiteral(from)
+                + " AND f.event_time < DATEADD(day, 1, CAST(" + plugin.stringLiteral(to) + " AS date)) "
+                + "ORDER BY f.event_time DESC");
+    }
+
+    @Override
+    public Optional<String> auditCoverageSql(String schema, String table) {
+        String object = object(schema, table);
+        return Optional.of("SELECT (SELECT COUNT(*) FROM sys.database_audit_specifications s JOIN "
+                + "sys.database_audit_specification_details d ON d.database_specification_id = "
+                + "s.database_specification_id WHERE s.is_state_enabled = 1 AND (d.major_id = " + object
+                + " OR d.audit_action_name = 'SCHEMA_OBJECT_ACCESS_GROUP')) + (SELECT COUNT(*) FROM "
+                + "sys.server_audit_specifications s JOIN sys.server_audit_specification_details d ON "
+                + "d.server_specification_id = s.server_specification_id WHERE s.is_state_enabled = 1 AND "
+                + "d.audit_action_name = 'SCHEMA_OBJECT_ACCESS_GROUP'), (SELECT CONVERT(varchar(10), "
+                + "MIN(f.event_time), 23) FROM sys.server_file_audits a CROSS APPLY sys.fn_get_audit_file("
+                + "a.log_file_path + '*.sqlaudit', DEFAULT, DEFAULT) f)");
+    }
+
+    @Override
+    public Optional<String> auditRuleSql(String schema, String table, List<String> actions, String name,
+            String audit) {
+        String target = "OBJECT::" + qualified(schema, table);
+        return Optional.of("CREATE DATABASE AUDIT SPECIFICATION " + plugin.quoteIdentifier(name)
+                + " FOR SERVER AUDIT " + plugin.quoteIdentifier(audit) + " "
+                + String.join(", ", actions.stream().map(a -> "ADD (" + a + " ON " + target + " BY public)")
+                        .toList()) + " WITH (STATE = ON)");
+    }
+
+    @Override
+    public Optional<String> tableReadersSql(String schema, String table) {
+        return Optional.of("SELECT name FROM sys.database_principals WHERE type IN ('S', 'U', 'G', 'E', 'X') "
+                + "AND name NOT IN ('sys', 'INFORMATION_SCHEMA', 'guest') AND name IN (SELECT USER_NAME("
+                + "p.grantee_principal_id) FROM sys.database_permissions p WHERE p.state IN ('G', 'W') AND "
+                + "p.permission_name = 'SELECT' AND (p.class = 0 OR p.major_id = " + object(schema, table)
+                + " OR (p.class = 3 AND p.major_id = SCHEMA_ID(" + plugin.stringLiteral(schema) + "))) "
+                + "UNION SELECT USER_NAME(m.member_principal_id) FROM sys.database_role_members m WHERE "
+                + "USER_NAME(m.role_principal_id) IN ('db_datareader', 'db_owner')) ORDER BY 1");
+    }
+
+    @Override
+    public Optional<String> maskedReadersSql(String schema, String table) {
+        return tableReadersSql(schema, table).map(sql -> sql.replace(" ORDER BY 1", " AND name NOT IN ("
+                + "SELECT USER_NAME(grantee_principal_id) FROM sys.database_permissions WHERE permission_name = "
+                + "'UNMASK' AND state IN ('G', 'W') UNION SELECT USER_NAME(member_principal_id) FROM "
+                + "sys.database_role_members WHERE USER_NAME(role_principal_id) = 'db_owner') ORDER BY 1"));
+    }
 }

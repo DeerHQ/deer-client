@@ -1078,6 +1078,8 @@ Pour chaque colonne on voit le type probable, le pourcentage et la fiabilité, j
 
 Dans **Administration**, SQL Server et Oracle listent les règles sur les lignes, les colonnes masquées, les règles d'audit et le journal d'audit. Le champ de filtre cherche dans les lignes lues. Un journal vide ne veut pas dire qu'il n'y a eu aucun accès. Sur SQL Server on peut aussi masquer ou démasquer une colonne, accorder ou révoquer UNMASK et activer ou désactiver une règle sur les lignes : la commande est montrée avant. L'onglet des données avertit quand une table a des règles.
 
+- Dans le journal d'audit, on peut lire une période choisie et demander si une table est auditée : sans couverture, l'application ne dit pas « aucun accès ». « Nouvelle règle d'audit… » montre la commande avant de l'exécuter. Sous SQL Server, « Aperçu et qui ne voit pas… » essaie le masquage sur quelques lignes, et l'extinction d'une règle sur les lignes indique qui verra plus de données.
+
 <a id="note-sugli-oggetti"></a>
 
 ### Notes sur les objets

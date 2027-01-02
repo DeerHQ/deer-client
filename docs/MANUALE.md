@@ -920,6 +920,8 @@ Per ogni colonna vedi il tipo probabile, la percentuale e la sicurezza, mai i va
 
 In **Amministrazione**, SQL Server e Oracle elencano regole sulle righe, colonne oscurate, regole di audit e registro di audit. Il campo di filtro cerca fra le righe lette. Un registro vuoto non vuol dire che non ci siano stati accessi. Su SQL Server puoi anche oscurare o scoprire una colonna, concedere o revocare UNMASK e accendere o spegnere una regola sulle righe: il comando si vede prima. La scheda dati avvisa quando una tabella ha regole.
 
+- Nel registro di audit si può leggere un periodo scelto e chiedere se una tabella è registrata: senza copertura l'app non dice «nessun accesso». «Nuova regola di audit…» mostra il comando prima di eseguirlo. Su SQL Server «Anteprima e chi non vede…» prova l'oscuramento su poche righe, e spegnendo una regola sulle righe si legge chi vedrà più dati.
+
 ### Note sugli oggetti
 
 Una nota spiega a che cosa serve un oggetto, da dove vengono i dati, che

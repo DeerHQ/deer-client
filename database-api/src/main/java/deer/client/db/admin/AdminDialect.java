@@ -481,4 +481,44 @@ public interface AdminDialect {
     default String rowPolicySql(String schema, String policy, boolean enabled) {
         throw new UnsupportedOperationException();
     }
+
+    /**
+     * Il registro di audit fra due date (`aaaa-mm-gg`, estremi compresi), filtrato dal server.
+     *
+     * @param from la prima data
+     * @param to l'ultima
+     */
+    default Optional<String> auditLogSql(String from, String to) {
+        return Optional.empty();
+    }
+
+    /**
+     * Una riga con due valori: quante regole attive registrano la tabella e la data della registrazione più
+     * vecchia rimasta.
+     */
+    default Optional<String> auditCoverageSql(String schema, String table) {
+        return Optional.empty();
+    }
+
+    /**
+     * La nuova regola di audit ordinaria, da mostrare e confermare.
+     *
+     * @param actions {@code SELECT}, {@code INSERT}, {@code UPDATE}, {@code DELETE}
+     * @param name il nome della regola
+     * @param audit l'audit del server che la raccoglie, dove serve
+     */
+    default Optional<String> auditRuleSql(String schema, String table, List<String> actions, String name,
+            String audit) {
+        return Optional.empty();
+    }
+
+    /** Chi legge la tabella senza il permesso di vedere in chiaro: nomi in una colonna. */
+    default Optional<String> maskedReadersSql(String schema, String table) {
+        return Optional.empty();
+    }
+
+    /** Chi legge la tabella: chi vedrà di più se una regola sulle righe si spegne. */
+    default Optional<String> tableReadersSql(String schema, String table) {
+        return Optional.empty();
+    }
 }

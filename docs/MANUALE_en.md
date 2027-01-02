@@ -998,6 +998,8 @@ For each column you see the likely type, the percentage and the confidence, neve
 
 In **Administration**, SQL Server and Oracle list row policies, masked columns, audit policies and the audit log. The filter field searches the rows read. An empty log does not mean there was no access. On SQL Server you can also mask or unmask a column, grant or revoke UNMASK and switch a row policy on or off: the command is shown first. The data tab warns when a table has rules.
 
+- In the audit log you can read a chosen period and ask whether a table is audited: without coverage the app does not say «no access». «New audit rule…» shows the command before running it. On SQL Server «Preview and who cannot see…» tries the mask on a few rows, and turning a row rule off tells who will see more data.
+
 <a id="note-sugli-oggetti"></a>
 
 ### Notes on objects

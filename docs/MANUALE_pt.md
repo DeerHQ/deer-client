@@ -1012,6 +1012,8 @@ Para cada coluna vê o tipo provável, a percentagem e a confiança, nunca os va
 
 Em **Administração**, SQL Server e Oracle listam regras sobre linhas, colunas ocultas, regras de auditoria e o registo de auditoria. O campo de filtro procura nas linhas lidas. Um registo vazio não significa que não houve acessos. No SQL Server também pode ocultar ou revelar uma coluna, conceder ou revogar UNMASK e ativar ou desativar uma regra sobre linhas: o comando é mostrado antes. O separador de dados avisa quando uma tabela tem regras.
 
+- No registro de auditoria é possível ler um período escolhido e perguntar se uma tabela é auditada: sem cobertura o aplicativo não diz «nenhum acesso». «Nova regra de auditoria…» mostra o comando antes de executá-lo. No SQL Server «Prévia e quem não vê…» testa o mascaramento em poucas linhas, e ao desligar uma regra de linhas informa quem verá mais dados.
+
 <a id="note-sugli-oggetti"></a>
 
 ### Notas sobre os objetos
