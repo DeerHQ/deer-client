@@ -2326,6 +2326,8 @@ the client says so.
 
 From the selected session, **Trace…** (Oracle) turns the trace on for a maximum time, follows statements as they arrive (some may be missed) and opens the trace file from the server or from your computer, with totals, waits and plan per statement. The trace stops when the time is up and when the app closes; if it stayed on, the command to stop it appears at the next connection. On T-SQL engines **Record events…** starts recording that session.
 
+The **History** tab shows the saved readings of an indicator over a chosen interval; **Go to** (or a click on the chart) opens sessions, files, event recordings and missing indexes; in the log, selecting a known error shows its explanation. Checks can be scheduled from the **Scheduler** (“Health checks”), also as a system job, or run from the command line with `--cli run --health <connection> [--report file.html]`.
+
 <a id="job-del-server"></a>
 
 ### Server jobs

@@ -96,7 +96,7 @@ public final class MissingIndexesWindow extends VBox {
     }
 
     /** Apre la finestra e legge le viste del server. */
-    static void show(AppContext app, ConnectionProfile profile, DatabasePlugin plugin,
+    public static void show(AppContext app, ConnectionProfile profile, DatabasePlugin plugin,
             Consumer<String> openInEditor) {
         AdminWindows.open(I18n.t("advisor.missing.title"),
                 new MissingIndexesWindow(app, profile, plugin, openInEditor), 860, 640);

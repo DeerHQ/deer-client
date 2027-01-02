@@ -73,6 +73,10 @@ final class PostgresMonitor implements ServerMonitor {
                         MONITOR),
                 new Report("transactions", "SELECT pid, usename, datname, (now() - xact_start)::text AS duration, "
                         + "state FROM pg_stat_activity WHERE xact_start IS NOT NULL ORDER BY xact_start", MONITOR),
+                new Report("statements", "SELECT left(query, 200) AS statement, calls, "
+                        + "round(total_exec_time::numeric) AS total_ms, rows, shared_blks_read "
+                        + "FROM pg_stat_statements ORDER BY total_exec_time DESC LIMIT 200",
+                        "CREATE EXTENSION pg_stat_statements, " + MONITOR),
                 new Report("backups", "SELECT last_archived_wal, last_archived_time::text, failed_count "
                         + "FROM pg_stat_archiver", MONITOR));
     }

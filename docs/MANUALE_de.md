@@ -2519,6 +2519,8 @@ Statistiken. In diesem Fall weist der Client darauf hin.
 
 Aus der gewählten Sitzung schaltet **Trace…** (Oracle) den Trace für eine Höchstdauer ein, verfolgt die eintreffenden Anweisungen (einige können fehlen) und öffnet die Trace-Datei vom Server oder vom Computer, mit Summen, Wartezeiten und Plan je Anweisung. Der Trace endet nach Ablauf der Zeit und beim Schließen der App; blieb er an, erscheint bei der nächsten Verbindung der Befehl zum Ausschalten. Bei T-SQL-Engines startet **Ereignisse aufzeichnen…** die Aufzeichnung dieser Sitzung.
 
+Der Reiter **Verlauf** zeigt die gespeicherten Messwerte eines Indikators in einem gewählten Zeitraum; **Gehe zu** (oder ein Klick auf das Diagramm) führt zu Sitzungen, Dateien, Ereignisaufzeichnungen und fehlenden Indizes; im Protokoll erscheint zu einem bekannten Fehler die Erklärung. Prüfungen werden im **Zeitplaner** („Zustandsprüfungen“) auch als Systemjob geplant oder per Befehlszeile mit `--cli run --health <Verbindung> [--report datei.html]` ausgeführt.
+
 <a id="job-del-server"></a>
 
 ### Serveraufträge

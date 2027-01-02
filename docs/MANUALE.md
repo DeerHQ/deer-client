@@ -2141,6 +2141,8 @@ caso il client lo dice.
 
 Dalla sessione scelta, **Traccia…** (Oracle) accende la traccia per un tempo massimo, segue le istruzioni man mano (qualcuna può sfuggire) e apre il file di traccia dal server o dal computer, con totali, attese e piano per istruzione. La traccia si spegne alla scadenza e alla chiusura dell'app; se era rimasta accesa, alla connessione successiva compare il comando per spegnerla. Nei motori con T-SQL **Registra eventi…** avvia la registrazione di quella sessione.
 
+La scheda **Storia** rivede le letture salvate di un indicatore in un intervallo scelto; **Vai a** (o un clic sul grafico) porta a sessioni, file, registrazioni di eventi e indici mancanti; nel registro, scegliendo un errore noto compare la sua spiegazione. I controlli si pianificano da **Pianificatore** («Controlli di salute») anche come job del sistema, o si eseguono da riga di comando con `--cli run --health <connessione> [--report file.html]`.
+
 ### Job del server
 
 Per Oracle e SQL Server, **Amministrazione → Job del server…** (anche dalla cartella dei job del navigator) mostra i job che girano nel server. Non sono le attività pianificate di Deer Client, che girano sul tuo computer.

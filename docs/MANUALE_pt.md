@@ -2367,6 +2367,8 @@ estatísticas. Nesse caso o client avisa.
 
 Na sessão escolhida, **Trace…** (Oracle) liga o trace por um tempo máximo, acompanha as instruções à medida que chegam (alguma pode escapar) e abre o arquivo de trace do servidor ou do computador, com totais, esperas e plano por instrução. O trace desliga no fim do prazo e ao fechar o app; se ficou ligado, na próxima conexão aparece o comando para desligá-lo. Nos motores com T-SQL, **Registrar eventos…** inicia o registro dessa sessão.
 
+A aba **Histórico** mostra as leituras salvas de um indicador no intervalo escolhido; **Ir para** (ou um clique no gráfico) leva a sessões, arquivos, registros de eventos e índices ausentes; no log, ao escolher um erro conhecido aparece a explicação. As verificações podem ser agendadas no **Agendador** («Verificações de saúde»), também como tarefa do sistema, ou executadas pela linha de comando com `--cli run --health <conexão> [--report arquivo.html]`.
+
 <a id="job-del-server"></a>
 
 ### Trabalhos do servidor

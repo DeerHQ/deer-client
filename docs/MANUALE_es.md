@@ -2414,6 +2414,8 @@ estadísticas. En ese caso el cliente lo indica.
 
 Desde la sesión elegida, **Traza…** (Oracle) activa la traza durante un tiempo máximo, sigue las sentencias según llegan (alguna puede escaparse) y abre el archivo de traza del servidor o del equipo, con totales, esperas y plan por sentencia. La traza se desactiva al vencer el plazo y al cerrar la app; si quedó activa, en la siguiente conexión aparece el comando para desactivarla. En los motores con T-SQL, **Registrar eventos…** inicia el registro de esa sesión.
 
+La pestaña **Historial** muestra las lecturas guardadas de un indicador en el intervalo elegido; **Ir a** (o un clic en el gráfico) lleva a sesiones, archivos, registros de eventos e índices que faltan; en el registro, al elegir un error conocido aparece su explicación. Los controles se programan desde el **Planificador** («Controles de estado»), también como tarea del sistema, o se ejecutan por línea de comandos con `--cli run --health <conexión> [--report archivo.html]`.
+
 <a id="job-del-server"></a>
 
 ### Trabajos del servidor

@@ -1,5 +1,9 @@
 package deer.client.app.cli;
 
+import java.nio.file.Files;
+import deer.client.app.tools.HealthRun;
+import deer.client.analysis.monitor.MonitorStore;
+import deer.client.analysis.monitor.HealthReport;
 import java.util.Map;
 import java.util.Locale;
 import java.util.LinkedHashMap;
@@ -119,6 +123,7 @@ public final class Cli {
                 case CliArgs.RunScript r -> runScript(ctx, r);
                 case CliArgs.RunTask t -> runTask(ctx, t);
                 case CliArgs.RunQuality q -> runQuality(ctx, q);
+                case CliArgs.RunHealth h -> runHealth(ctx, h);
                 case CliArgs.Analyze a -> analyze(ctx, a);
                 case CliArgs.RunTests t -> runTests(ctx, t);
                 case CliArgs.RunLoad l -> runLoad(ctx, l);
@@ -650,6 +655,35 @@ public final class Cli {
         }
         err.println("deer-client: esito " + run.status());
         return run.status() == QualityRun.Status.OK ? OK : FAILED;
+    }
+
+    private int runHealth(CliContext ctx, CliArgs.RunHealth h) throws IOException {
+        var found = ctx.connections(h.connection());
+        if (found.size() != 1) {
+            err.println("deer-client: connessione non trovata o non univoca: «" + h.connection() + "»");
+            return MISSING;
+        }
+        ConnectionProfile profile = found.getFirst();
+        HealthReport report;
+        try {
+            DatabaseSession session = ctx.open(profile);
+            report = session.metadata().read(c -> HealthRun.run(c, session.plugin().monitor())).get();
+        } catch (IOException e) {
+            err.println("deer-client: " + e.getMessage());
+            return MISSING;
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            return FAILED;
+        } catch (Exception e) {
+            err.println("deer-client: errore: " + message(e));
+            return FAILED;
+        }
+        HealthRun.lines(report).forEach(l -> out.println(String.join("\t", l)));
+        HealthRun.store(new MonitorStore(ctx.directories().config()), profile.id(), report);
+        if (h.report().isPresent()) {
+            Files.writeString(h.report().get(), HealthRun.html(profile.name(), report));
+        }
+        return HealthRun.passed(report) ? OK : FAILED;
     }
 
     private static String message(Throwable e) {

@@ -24,7 +24,7 @@ import java.util.stream.Collectors;
  */
 public final class CliArgs {
     /** Un comando letto. */
-    public sealed interface Command permits RunTask, RunQuality, RunScript, Analyze, RunTests, RunLoad, ScanCode, CheckFormat, ListItems, Help {}
+    public sealed interface Command permits RunTask, RunQuality, RunHealth, RunScript, Analyze, RunTests, RunLoad, ScanCode, CheckFormat, ListItems, Help {}
 
     /** Esegue un'attività salvata o composta; senza il tipo, quella con quel nome se è una sola. */
     public record RunTask(String task, Optional<TaskType> type, boolean yesIKnow) implements Command {}
@@ -56,6 +56,9 @@ public final class CliArgs {
 
     /** Esegue un insieme di regole di qualità dei dati: solo letture. */
     public record RunQuality(String ruleSet) implements Command {}
+
+    /** I controlli di salute di una connessione, con il rapporto HTML a richiesta. */
+    public record RunHealth(String connection, Optional<Path> report) implements Command {}
 
     /** Esegue uno script su una connessione, con l'export facoltativo dell'ultima query. */
     public record RunScript(String connection, Path script, Optional<Path> export, boolean yesIKnow,
@@ -122,6 +125,9 @@ public final class CliArgs {
               run --quality <insieme>
                   esegue un insieme di regole di qualità dei dati (solo letture);
                   esce con 1 se una regola è violata o non si può controllare
+              run --health <nome|id> [--report <file.html>]
+                  esegue i controlli di salute (solo letture) e salva il rapporto della connessione;
+                  esce con 1 se un controllo fallisce o non si può eseguire
               run --connection <nome|id> --script <file.sql> [--export <file>] [--yes-i-know]
                   esegue uno script (se il nome è di più connessioni serve l'id); con --export il risultato dell'ultima query va nel file
                   (il formato viene dall'estensione: csv, tsv, json, jsonl, xlsx, sql, md, html, xml, txt)
@@ -318,7 +324,30 @@ public final class CliArgs {
         return new CheckFormat(paths, dialect);
     }
 
+    private static Command health(List<String> rest) throws UsageException {
+        String connection = null;
+        Path report = null;
+        for (int i = 0; i < rest.size(); i++) {
+            String arg = rest.get(i);
+            int eq = arg.indexOf('=');
+            String option = eq < 0 ? arg : arg.substring(0, eq);
+            if (eq < 0 && i + 1 >= rest.size()) {
+                throw new UsageException(option + " vuole un valore");
+            }
+            String value = eq < 0 ? rest.get(++i) : arg.substring(eq + 1);
+            switch (option) {
+                case "--health" -> connection = value;
+                case "--report" -> report = Path.of(value);
+                default -> throw new UsageException("Opzione sconosciuta: «" + option + "»");
+            }
+        }
+        return new RunHealth(connection, Optional.ofNullable(report));
+    }
+
     private static Command run(List<String> rest) throws UsageException {
+        if (!rest.isEmpty() && (rest.getFirst().equals("--health") || rest.getFirst().startsWith("--health="))) {
+            return health(rest);
+        }
         String task = null;
         String connection = null;
         String script = null;
