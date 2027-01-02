@@ -2606,6 +2606,8 @@ Bei SQL Server und Oracle enthält das Menü «Verwaltung» auch die Werkzeugber
 
 **Speicher**: verbrauchende Komponenten, Objekte im Speicher, erteilte und wartende Zuteilungen und unter Oracle die Empfehlungssichten für SGA, PGA, Buffer Cache und Shared Pool. Beim Ändern eines Parameters werden auch der Rückweg und ein nötiger Neustart angezeigt.
 
+**In-Memory-Tabellen**: Verbrauch, Hash-Indizes mit Kettenlänge, native Module, Kandidaten aus der beobachteten Nutzung und Konvertierungshindernisse; unter Oracle der kostenpflichtige Spaltenspeicher mit Priorität und Ladestatus.
+
 <a id="controlli-di-qualità-dei-dati"></a>
 
 ### Prüfungen der Datenqualität

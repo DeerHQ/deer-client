@@ -2500,6 +2500,8 @@ En SQL Server y Oracle el menú «Administración» tiene además las áreas de 
 
 **Memoria**: componentes que la consumen, objetos en memoria, concesiones activas y en espera y, en Oracle, las vistas de consejo de SGA, PGA, buffer cache y shared pool. Al cambiar un parámetro se muestra el comando para volver atrás y si hace falta reiniciar.
 
+**Tablas en memoria**: consumo, índices hash con longitud de cadenas, módulos nativos, candidatas según el uso observado y obstáculos a la conversión; en Oracle el almacén columnar, opción de pago, con prioridad y estado de carga.
+
 <a id="controlli-di-qualità-dei-dati"></a>
 
 ### Controles de calidad de los datos

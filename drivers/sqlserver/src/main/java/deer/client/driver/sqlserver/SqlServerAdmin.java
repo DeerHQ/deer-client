@@ -82,6 +82,7 @@ final class SqlServerAdmin implements AdminDialect {
             case "ls." -> SqlServerLogShipping.actions(viewId, plugin);
             case "cdc." -> SqlServerChanges.actions(viewId, plugin);
             case "sb." -> SqlServerQueues.actions(viewId, plugin);
+            case "imo." -> SqlServerInMemory.actions(viewId, plugin);
             case "mem." -> SqlServerMemory.actions(viewId);
             case "srv." -> SqlServerObjects.actions(viewId, plugin);
             default -> SqlServerInstance.actions(viewId, plugin);
@@ -92,11 +93,15 @@ final class SqlServerAdmin implements AdminDialect {
     public List<deer.client.db.admin.ToolArea> toolAreas() {
         return List.of(SqlServerReplication.area(), SqlServerAvailability.area(),
                 SqlServerLogShipping.area(), SqlServerChanges.area(),
-                SqlServerQueues.area(), SqlServerObjects.area(), SqlServerMemory.area());
+                SqlServerQueues.area(), SqlServerObjects.area(), SqlServerMemory.area(),
+                SqlServerInMemory.area());
     }
 
     @Override
     public List<Explanation> instanceWarnings(String viewId, List<java.util.Map<String, String>> rows) {
+        if (viewId.equals("imo.hash")) {
+            return SqlServerInMemory.warnings(rows);
+        }
         if (viewId.startsWith("sb.")) {
             return SqlServerQueues.warnings(viewId, rows);
         }

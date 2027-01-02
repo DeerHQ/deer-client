@@ -2411,6 +2411,8 @@ On SQL Server and Oracle the "Administration" menu also has the server tool area
 
 **Memory**: consuming components, cached objects, granted and waiting memory grants and, on Oracle, the advice views for SGA, PGA, buffer cache and shared pool. Changing a parameter also shows the command to go back and tells whether a restart is needed.
 
+**In-memory tables**: consumption, hash indexes with chain length, native modules, candidates from observed usage and conversion obstacles; on Oracle the column store, a paid option, with priority and population status.
+
 <a id="controlli-di-qualità-dei-dati"></a>
 
 ### Data quality checks
