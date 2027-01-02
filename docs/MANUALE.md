@@ -1776,6 +1776,8 @@ Limiti:
 
 ### Importare un file
 
+**Report e moduli.** Dal menu degli strumenti, «Nuovo report dalla query…» salva in un file la query, le colonne dei gruppi e quelle da sommare, senza password né dati. «Esegui report…» chiede i parametri `:nome` e scrive PDF o HTML con subtotali e totale; «Apri modulo…» mostra un campo per parametro, la griglia e l'esportazione. Si usa la connessione della scheda, solo in lettura, con il mascheramento; si leggono al massimo 10.000 righe.
+
 **File › Script in PDF…** e **Risultati in PDF…** scrivono un foglio da stampare, con connessione, data, numero di pagina e, per lo script, i numeri di riga. Dello script si prende la selezione, se c'è; della griglia le righe già lette, con le colonne mascherate che restano mascherate. I caratteri non latini non sono ancora resi.
 
 1. Tasto destro su una tabella, «Importa CSV…». La voce è anche nel menu

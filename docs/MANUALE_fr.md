@@ -2083,6 +2083,8 @@ Limites :
 
 ### Importer un fichier
 
+**Rapports et formulaires.** Dans le menu des outils, « Nouveau rapport depuis la requête… » enregistre dans un fichier la requête, les colonnes de groupe et celles à additionner, sans mot de passe ni données. « Exécuter un rapport… » demande les paramètres `:nom` et écrit un PDF ou HTML avec sous-totaux et total ; « Ouvrir un formulaire… » montre un champ par paramètre, la grille et l’export. La connexion de l’onglet est utilisée, en lecture seule, avec masquage ; 10 000 lignes au plus.
+
 **Fichier › Script en PDF…** et **Résultats en PDF…** écrivent une feuille à imprimer, avec connexion, date, numéro de page et, pour les scripts, numéros de ligne. Du script on prend la sélection s’il y en a une ; de la grille les lignes déjà lues, les colonnes masquées le restent. Les caractères non latins ne sont pas encore rendus.
 
 1. Clic droit sur une table, « Importer un CSV… ». La commande est aussi

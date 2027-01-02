@@ -408,6 +408,45 @@ public final class MetadataService implements AutoCloseable {
         });
     }
 
+    /** Il risultato di una query con valori legati, con la tabella d'origine di ogni colonna. */
+    public record Bound(TextRows rows, List<String> tables) {}
+
+    /** Come {@link #query}, con i valori passati come parametri e mai uniti al testo. */
+    public CompletableFuture<Bound> queryBound(String sql, List<Object> values, int maxRows) {
+        try {
+            ReadOnlyModeException.check(sql, plugin.flavor());
+        } catch (ReadOnlyModeException e) {
+            return CompletableFuture.failedFuture(e);
+        }
+        return submit(() -> {
+            try (var st = connection().prepareStatement(sql)) {
+                st.setMaxRows(Math.max(1, maxRows));
+                for (int i = 0; i < values.size(); i++) {
+                    st.setObject(i + 1, values.get(i));
+                }
+                try (ResultSet rs = st.executeQuery()) {
+                    var md = rs.getMetaData();
+                    int n = md.getColumnCount();
+                    List<String> columns = new ArrayList<>(n);
+                    List<String> tables = new ArrayList<>(n);
+                    for (int i = 1; i <= n; i++) {
+                        columns.add(md.getColumnLabel(i));
+                        tables.add(md.getTableName(i));
+                    }
+                    List<List<String>> rows = new ArrayList<>();
+                    while (rows.size() < maxRows && rs.next()) {
+                        List<String> row = new ArrayList<>(n);
+                        for (int i = 1; i <= n; i++) {
+                            row.add(rs.getString(i));
+                        }
+                        rows.add(java.util.Collections.unmodifiableList(row));
+                    }
+                    return new Bound(new TextRows(columns, rows), tables);
+                }
+            }
+        });
+    }
+
     /**
      * Esegue una query di sola lettura sulla connessione dei metadati e
      * restituisce le righe come testo: per i lock ({@link DatabasePlugin#locksQuery()})

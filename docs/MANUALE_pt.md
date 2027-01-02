@@ -1967,6 +1967,8 @@ Limites:
 
 ### Importar um arquivo
 
+**Relatórios e formulários.** No menu de ferramentas, «Novo relatório da consulta…» salva num arquivo a consulta, as colunas de grupo e as a somar, sem senha nem dados. «Executar relatório…» pede os parâmetros `:nome` e grava PDF ou HTML com subtotais e total; «Abrir formulário…» mostra um campo por parâmetro, a grade e a exportação. Usa-se a conexão da aba, só leitura, com mascaramento; no máximo 10.000 linhas.
+
 **Arquivo › Script em PDF…** e **Resultados em PDF…** escrevem uma folha para imprimir, com conexão, data, número de página e, nos scripts, números de linha. Do script usa-se a seleção, se houver; da grade as linhas já lidas, e colunas mascaradas continuam mascaradas. Caracteres não latinos ainda não são representados.
 
 1. Botão direito sobre uma tabela, «Importar CSV…». O item também está no

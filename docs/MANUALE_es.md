@@ -2008,6 +2008,8 @@ Límites:
 
 ### Importar un archivo
 
+**Informes y formularios.** En el menú de herramientas, «Nuevo informe desde la consulta…» guarda en un archivo la consulta, las columnas de grupo y las que sumar, sin contraseña ni datos. «Ejecutar informe…» pide los parámetros `:nombre` y escribe PDF o HTML con subtotales y total; «Abrir formulario…» muestra un campo por parámetro, la cuadrícula y la exportación. Se usa la conexión de la pestaña, solo lectura, con enmascaramiento; como máximo 10.000 filas.
+
 **Archivo › Script a PDF…** y **Resultados a PDF…** escriben una hoja para imprimir, con conexión, fecha, número de página y, en los scripts, números de línea. Del script se toma la selección si la hay; de la cuadrícula las filas ya leídas, y las columnas enmascaradas siguen enmascaradas. Los caracteres no latinos aún no se representan.
 
 1. Botón derecho sobre una tabla, «Importar CSV…». La opción está también en

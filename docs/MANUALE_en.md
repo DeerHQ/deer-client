@@ -1932,6 +1932,8 @@ Limits:
 
 ### Importing a file
 
+**Reports and forms.** From the tools menu, "New report from query…" saves the query, the group columns and the columns to add up to a file, with no password or data. "Run report…" asks for the `:name` parameters and writes PDF or HTML with subtotals and total; "Open form…" shows a field per parameter, the grid and export. The tab's connection is used, read only, with masking; at most 10,000 rows are read.
+
 **File › Script to PDF…** and **Results to PDF…** write a sheet to print, with connection, date, page number and, for scripts, line numbers. A script uses the selection if there is one; a grid uses the rows already read, and masked columns stay masked. Non-Latin characters are not rendered yet.
 
 1. Right-click a table, «Import CSV…». The item is also in the «More» menu

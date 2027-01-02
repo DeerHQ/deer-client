@@ -2043,6 +2043,13 @@ final class MainWindow implements NavigatorPane.Actions {
                 action("menu.connectionGroups", (String) null,
                         () -> deer.client.app.tools.ConnectionGroupsDialog.show(app)),
                 action("menu.groupScript", (String) null, () -> deer.client.app.automation.GroupScriptWindow.show(app)),
+                action("menu.reportNew", (String) null, () -> currentEditor().ifPresent(t -> deer.client.app.report
+                        .ReportActions.create(t.code().getSelectedText().isEmpty() ? t.code().getText()
+                                : t.code().getSelectedText()))),
+                action("menu.reportRun", (String) null, () -> currentEditor().flatMap(SqlEditorTab::profile)
+                        .ifPresent(p -> deer.client.app.report.ReportActions.run(app, p))),
+                action("menu.formOpen", (String) null, () -> currentEditor().flatMap(SqlEditorTab::profile)
+                        .ifPresent(p -> deer.client.app.report.ReportActions.form(app, p))),
                 action("menu.savedTasks", (String) null, () -> deer.client.app.tools.SavedTasksDialog.show(app)),
                 action("menu.scheduler", (String) null, () -> deer.client.app.automation.SchedulerWindow.show(app)),
                 new SeparatorMenuItem(),
