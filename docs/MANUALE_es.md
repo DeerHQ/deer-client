@@ -3037,13 +3037,13 @@ Desde el menú de administración de un motor con T-SQL, «Propiedades extendida
 
 ### Modelos analíticos
 
-Desde el menú de administración de un motor con T-SQL, «Modelos analíticos» se conecta por HTTPS (XMLA) a un servidor analítico: recorre bases, modelos, medidas, dimensiones, tablas, particiones, roles y sesiones, y ejecuta consultas DAX y MDX. Procesar, copiar y restaurar piden confirmación y no están en las conexiones de solo lectura. La contraseña se pide cada vez y no se guarda. El editor colorea DAX y MDX, las columnas numéricas se alinean y ordenan como números, los roles se modifican (miembros y permiso, filtros conservados), se eliminan y se obtienen como script TMSL, y el acceso puede recordarse en el llavero.
+Desde el menú de administración de un motor con T-SQL, «Modelos analíticos» se conecta por HTTPS (XMLA) a un servidor analítico: recorre bases, modelos, medidas, dimensiones, tablas, particiones, roles y sesiones, y ejecuta consultas DAX y MDX. Procesar, copiar y restaurar piden confirmación y no están en las conexiones de solo lectura. El editor colorea DAX y MDX, las columnas numéricas se alinean y ordenan como números, los roles se modifican (miembros y permiso, filtros conservados), se eliminan y se obtienen como script TMSL, y el acceso puede recordarse en el llavero.
 
 <a id="server-dei-rapporti"></a>
 
 ### Servidor de informes
 
-Desde el menú de administración de un motor con T-SQL, «Servidor de informes» se conecta al portal por REST sobre HTTPS: carpetas, informes, orígenes de datos, permisos, programaciones y suscripciones con el resultado de la última ejecución. Un informe se descarga con sus parámetros en el formato elegido. Los cambios se hacen sobre el contenido JSON, con confirmación; en solo lectura no se escribe.
+Desde el menú de administración de un motor con T-SQL, «Servidor de informes» se conecta al portal por REST sobre HTTPS: carpetas, informes, orígenes de datos, permisos, programaciones y suscripciones con el resultado de la última ejecución. Un informe se descarga con sus parámetros en el formato elegido. Los cambios se hacen sobre el contenido JSON, con confirmación; en solo lectura no se escribe. «Ejecuciones» muestra fecha, usuario, resultado y motivo desde la vista ExecutionLog3 (solo las fallidas, o de un informe o suscripción); las programaciones y suscripciones tienen un formulario guiado; las secciones que el servidor no ofrece están desactivadas; el acceso puede recordarse en el llavero y se aplican las prohibiciones de la política.
 
 <a id="database-t-sql-nel-cloud"></a>
 

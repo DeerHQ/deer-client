@@ -636,6 +636,16 @@ public final class SqlServerPlugin implements DatabasePlugin {
     }
 
     @Override
+    public java.util.Optional<String> reportHistorySql(String database, String path, boolean onlyFailed) {
+        String where = (path.isEmpty() ? "" : " AND ItemPath = N" + deer.client.db.catalog.CatalogSql.literal(path))
+                + (onlyFailed ? " AND Status <> 'rsSuccess'" : "");
+        return java.util.Optional.of("SELECT TOP 1000 TimeStart, UserName, ItemPath, Status, RequestType, Format,"
+                + " Parameters, TimeEnd, InstanceName, CAST(AdditionalInfo AS nvarchar(4000)) AS AdditionalInfo"
+                + " FROM [" + database.replace("]", "]]") + "].dbo.ExecutionLog3 WHERE 1 = 1" + where
+                + " ORDER BY TimeStart DESC");
+    }
+
+    @Override
     public boolean hasSchemaProperties() {
         return true;
     }

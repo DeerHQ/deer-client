@@ -3140,13 +3140,13 @@ Dans le menu d'administration d'un moteur T-SQL, « Propriétés étendues » li
 
 ### Modèles analytiques
 
-Dans le menu d'administration d'un moteur T-SQL, « Modèles analytiques » se connecte en HTTPS (XMLA) à un serveur analytique : il parcourt bases, modèles, mesures, dimensions, tables, partitions, rôles et sessions, et exécute des requêtes DAX et MDX. Traitement, sauvegarde et restauration demandent confirmation et sont absents des connexions en lecture seule. Le mot de passe est demandé à chaque fois et jamais enregistré. L'éditeur colore DAX et MDX, les colonnes numériques sont alignées et triées comme des nombres, les rôles se modifient (membres et autorisation, filtres conservés), se suppriment et s'obtiennent en script TMSL, et la connexion peut être mémorisée dans le trousseau.
+Dans le menu d'administration d'un moteur T-SQL, « Modèles analytiques » se connecte en HTTPS (XMLA) à un serveur analytique : il parcourt bases, modèles, mesures, dimensions, tables, partitions, rôles et sessions, et exécute des requêtes DAX et MDX. Traitement, sauvegarde et restauration demandent confirmation et sont absents des connexions en lecture seule. L'éditeur colore DAX et MDX, les colonnes numériques sont alignées et triées comme des nombres, les rôles se modifient (membres et autorisation, filtres conservés), se suppriment et s'obtiennent en script TMSL, et la connexion peut être mémorisée dans le trousseau.
 
 <a id="server-dei-rapporti"></a>
 
 ### Serveur de rapports
 
-Dans le menu d'administration d'un moteur T-SQL, « Serveur de rapports » se connecte au portail en REST sur HTTPS : dossiers, rapports, sources de données, droits, planifications et abonnements avec le résultat de la dernière exécution. Un rapport se télécharge avec ses paramètres au format choisi. Les modifications portent sur le contenu JSON, avec confirmation ; en lecture seule rien n'est écrit.
+Dans le menu d'administration d'un moteur T-SQL, « Serveur de rapports » se connecte au portail en REST sur HTTPS : dossiers, rapports, sources de données, droits, planifications et abonnements avec le résultat de la dernière exécution. Un rapport se télécharge avec ses paramètres au format choisi. Les modifications portent sur le contenu JSON, avec confirmation ; en lecture seule rien n'est écrit. « Exécutions » montre la date, l'utilisateur, le résultat et le motif depuis la vue ExecutionLog3 (les échecs seuls, ou pour un rapport ou un abonnement) ; les planifications et abonnements ont un formulaire guidé ; les sections absentes du serveur sont désactivées ; la connexion peut être mémorisée dans le trousseau et les interdictions de la politique s'appliquent.
 
 <a id="database-t-sql-nel-cloud"></a>
 

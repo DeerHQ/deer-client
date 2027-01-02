@@ -3152,13 +3152,13 @@ Im Verwaltungsmenü einer T-SQL-Datenbank listet „Erweiterte Eigenschaften“ 
 
 ### Analysemodelle
 
-Im Verwaltungsmenü einer T-SQL-Datenbank verbindet sich „Analysemodelle“ über HTTPS (XMLA) mit einem Analyseserver: Datenbanken, Modelle, Measures, Dimensionen, Tabellen, Partitionen, Rollen und Sitzungen durchsuchen sowie DAX- und MDX-Abfragen ausführen. Verarbeiten, Sichern und Wiederherstellen fragen nach und fehlen bei schreibgeschützten Verbindungen. Das Passwort wird jedes Mal abgefragt und nie gespeichert. Der Editor hebt DAX und MDX hervor, numerische Spalten werden ausgerichtet und als Zahlen sortiert, Rollen lassen sich ändern (Mitglieder und Berechtigung, Filter bleiben), löschen und als TMSL-Skript ausgeben, und die Anmeldung kann im Schlüsselbund gespeichert werden.
+Im Verwaltungsmenü einer T-SQL-Datenbank verbindet sich „Analysemodelle“ über HTTPS (XMLA) mit einem Analyseserver: Datenbanken, Modelle, Measures, Dimensionen, Tabellen, Partitionen, Rollen und Sitzungen durchsuchen sowie DAX- und MDX-Abfragen ausführen. Verarbeiten, Sichern und Wiederherstellen fragen nach und fehlen bei schreibgeschützten Verbindungen. Der Editor hebt DAX und MDX hervor, numerische Spalten werden ausgerichtet und als Zahlen sortiert, Rollen lassen sich ändern (Mitglieder und Berechtigung, Filter bleiben), löschen und als TMSL-Skript ausgeben, und die Anmeldung kann im Schlüsselbund gespeichert werden.
 
 <a id="server-dei-rapporti"></a>
 
 ### Berichtsserver
 
-Im Verwaltungsmenü einer T-SQL-Datenbank verbindet sich „Berichtsserver“ per REST über HTTPS mit dem Portal: Ordner, Berichte, Datenquellen, Berechtigungen, Zeitpläne und Abonnements mit dem Ergebnis des letzten Laufs. Ein Bericht wird mit Parametern im gewählten Format heruntergeladen. Änderungen erfolgen am JSON-Inhalt mit Bestätigung; schreibgeschützt ist nichts änderbar.
+Im Verwaltungsmenü einer T-SQL-Datenbank verbindet sich „Berichtsserver“ per REST über HTTPS mit dem Portal: Ordner, Berichte, Datenquellen, Berechtigungen, Zeitpläne und Abonnements mit dem Ergebnis des letzten Laufs. Ein Bericht wird mit Parametern im gewählten Format heruntergeladen. Änderungen erfolgen am JSON-Inhalt mit Bestätigung; schreibgeschützt ist nichts änderbar. „Ausführungen“ zeigt Datum, Benutzer, Ergebnis und Grund aus der Sicht ExecutionLog3 (auch nur fehlgeschlagene oder zu einem Bericht oder Abonnement); Zeitpläne und Abonnements haben ein geführtes Formular; nicht angebotene Bereiche sind deaktiviert; die Anmeldung kann im Schlüsselbund gespeichert werden, und die Richtlinienverbote gelten.
 
 <a id="database-t-sql-nel-cloud"></a>
 

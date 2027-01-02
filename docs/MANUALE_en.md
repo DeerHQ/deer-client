@@ -2935,13 +2935,13 @@ From the administration menu of a T-SQL engine, “Extended properties” lists 
 
 ### Analytical models
 
-From the administration menu of a T-SQL engine, “Analytical models” connects over HTTPS (XMLA) to an analytics server: it browses databases, models, measures, dimensions, tables, partitions, roles and sessions, and runs DAX and MDX queries. Processing, backup and restore ask for confirmation and are absent on read-only connections. The password is asked every time and never saved. The editor highlights DAX and MDX, numeric columns are aligned and sorted as numbers, roles can be changed (members and permission, filters kept), deleted and obtained as a TMSL script, and the sign-in can be remembered in the keychain.
+From the administration menu of a T-SQL engine, “Analytical models” connects over HTTPS (XMLA) to an analytics server: it browses databases, models, measures, dimensions, tables, partitions, roles and sessions, and runs DAX and MDX queries. Processing, backup and restore ask for confirmation and are absent on read-only connections. The editor highlights DAX and MDX, numeric columns are aligned and sorted as numbers, roles can be changed (members and permission, filters kept), deleted and obtained as a TMSL script, and the sign-in can be remembered in the keychain.
 
 <a id="server-dei-rapporti"></a>
 
 ### Report server
 
-From the administration menu of a T-SQL engine, “Report server” connects to the portal over REST on HTTPS: folders, reports, data sources, permissions, schedules and subscriptions with the outcome of the last run. A report is downloaded with its parameters in the chosen format. Changes are made on the JSON content, with confirmation; read-only connections cannot write.
+From the administration menu of a T-SQL engine, “Report server” connects to the portal over REST on HTTPS: folders, reports, data sources, permissions, schedules and subscriptions with the outcome of the last run. A report is downloaded with its parameters in the chosen format. Changes are made on the JSON content, with confirmation; read-only connections cannot write. “Executions” shows date, user, outcome and reason from the ExecutionLog3 view (failed only, or for one report or subscription); schedules and subscriptions have a guided form; sections the server does not offer are disabled; the sign-in can be remembered in the keychain and policy restrictions apply.
 
 <a id="database-t-sql-nel-cloud"></a>
 

@@ -2679,11 +2679,11 @@ Dal menu di amministrazione di un motore con T-SQL, «Proprietà estese» elenca
 
 ### Modelli analitici
 
-Dal menu di amministrazione di un motore con T-SQL, «Modelli analitici» si collega via HTTPS (XMLA) a un server analitico: sfoglia database, modelli, misure, dimensioni, tabelle, partizioni, ruoli e sessioni, ed esegue query DAX e MDX. Elaborazione, backup e ripristino chiedono conferma e mancano sulle connessioni in sola lettura. La password si chiede ogni volta e non si salva. L'editor colora DAX e MDX, le colonne numeriche si allineano e si ordinano come numeri, i ruoli si modificano (membri e permesso, filtri conservati), si eliminano e si ottengono come script TMSL, e l'accesso si può ricordare nel portachiavi.
+Dal menu di amministrazione di un motore con T-SQL, «Modelli analitici» si collega via HTTPS (XMLA) a un server analitico: sfoglia database, modelli, misure, dimensioni, tabelle, partizioni, ruoli e sessioni, ed esegue query DAX e MDX. Elaborazione, backup e ripristino chiedono conferma e mancano sulle connessioni in sola lettura. L'editor colora DAX e MDX, le colonne numeriche si allineano e si ordinano come numeri, i ruoli si modificano (membri e permesso, filtri conservati), si eliminano e si ottengono come script TMSL, e l'accesso si può ricordare nel portachiavi.
 
 ### Server dei rapporti
 
-Dal menu di amministrazione di un motore con T-SQL, «Server dei rapporti» si collega al portale via REST su HTTPS: cartelle, rapporti, origini dati, permessi, pianificazioni e sottoscrizioni con l'esito dell'ultima esecuzione. Un rapporto si scarica con i suoi parametri nel formato scelto. Le modifiche si fanno sul contenuto JSON, con conferma; in sola lettura non si può scrivere.
+Dal menu di amministrazione di un motore con T-SQL, «Server dei rapporti» si collega al portale via REST su HTTPS: cartelle, rapporti, origini dati, permessi, pianificazioni e sottoscrizioni con l'esito dell'ultima esecuzione. Un rapporto si scarica con i suoi parametri nel formato scelto. Le modifiche si fanno sul contenuto JSON, con conferma; in sola lettura non si può scrivere. «Esecuzioni» mostra data, utente, esito e motivo dalla vista ExecutionLog3 (anche solo le fallite, o di un rapporto o sottoscrizione); pianificazioni e sottoscrizioni hanno un modulo guidato; le sezioni che il server non offre sono spente; l'accesso si può ricordare nel portachiavi e valgono i divieti della policy.
 
 ### Database T-SQL nel cloud
 

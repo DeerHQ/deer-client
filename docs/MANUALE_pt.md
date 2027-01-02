@@ -2979,13 +2979,13 @@ No menu de administração de um mecanismo T-SQL, “Propriedades estendidas” 
 
 ### Modelos analíticos
 
-No menu de administração de um mecanismo T-SQL, “Modelos analíticos” conecta-se por HTTPS (XMLA) a um servidor analítico: percorre bancos, modelos, medidas, dimensões, tabelas, partições, funções e sessões e executa consultas DAX e MDX. Processar, fazer backup e restaurar pedem confirmação e não aparecem em conexões somente leitura. A senha é pedida a cada vez e não é salva. O editor colore DAX e MDX, as colunas numéricas são alinhadas e ordenadas como números, as funções podem ser alteradas (membros e permissão, filtros mantidos), excluídas e obtidas como script TMSL, e o acesso pode ser lembrado no chaveiro.
+No menu de administração de um mecanismo T-SQL, “Modelos analíticos” conecta-se por HTTPS (XMLA) a um servidor analítico: percorre bancos, modelos, medidas, dimensões, tabelas, partições, funções e sessões e executa consultas DAX e MDX. Processar, fazer backup e restaurar pedem confirmação e não aparecem em conexões somente leitura. O editor colore DAX e MDX, as colunas numéricas são alinhadas e ordenadas como números, as funções podem ser alteradas (membros e permissão, filtros mantidos), excluídas e obtidas como script TMSL, e o acesso pode ser lembrado no chaveiro.
 
 <a id="server-dei-rapporti"></a>
 
 ### Servidor de relatórios
 
-No menu de administração de um mecanismo T-SQL, “Servidor de relatórios” conecta-se ao portal por REST sobre HTTPS: pastas, relatórios, fontes de dados, permissões, agendamentos e assinaturas com o resultado da última execução. Um relatório é baixado com seus parâmetros no formato escolhido. As alterações são feitas no conteúdo JSON, com confirmação; em somente leitura não se grava.
+No menu de administração de um mecanismo T-SQL, “Servidor de relatórios” conecta-se ao portal por REST sobre HTTPS: pastas, relatórios, fontes de dados, permissões, agendamentos e assinaturas com o resultado da última execução. Um relatório é baixado com seus parâmetros no formato escolhido. As alterações são feitas no conteúdo JSON, com confirmação; em somente leitura não se grava. «Execuções» mostra data, usuário, resultado e motivo a partir da visão ExecutionLog3 (só as que falharam, ou de um relatório ou assinatura); agendamentos e assinaturas têm um formulário guiado; as seções que o servidor não oferece ficam desativadas; o acesso pode ser lembrado no chaveiro e as proibições da política valem.
 
 <a id="database-t-sql-nel-cloud"></a>
 

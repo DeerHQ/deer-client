@@ -884,6 +884,16 @@ public interface DatabasePlugin extends ConnectionTraits {
         return AssignedColumns.NONE;
     }
 
+    /**
+     * La query della storia delle esecuzioni nel database di un server dei rapporti, dalla più recente, con le
+     * colonne dell'utente, della data, dell'esito; vuota se il motore non ne ospita.
+     *
+     * @param path solo le esecuzioni di questo rapporto, o vuoto per tutte
+     */
+    default java.util.Optional<String> reportHistorySql(String database, String path, boolean onlyFailed) {
+        return java.util.Optional.empty();
+    }
+
     /** Se il motore ha proprietà descrittive sugli oggetti, oltre ai commenti. */
     default boolean hasSchemaProperties() {
         return false;
