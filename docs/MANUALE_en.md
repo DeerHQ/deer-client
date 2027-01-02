@@ -2421,6 +2421,14 @@ Adding and removing disks, changing the power and creating groups go through pre
 
 «Administration → Server system…» uses the SSH tunnel of the connection to read CPU, memory, disks, network, processes, system logs and crontab on a Linux server. The commands are fixed, read-only and shown; the search filters the lines read.
 
+<a id="oracle-apex-e-ords"></a>
+
+### Oracle APEX and ORDS
+
+On Oracle «Administration → APEX and REST services…» shows workspaces, applications, pages, REST schemas, modules, handlers and roles of the connected schema.
+
+Code search and export open the query in the editor; changes to services go through preview and confirmation.
+
 <a id="java-librerie-e-altri-oggetti-di-oracle"></a>
 
 ### Oracle Java, libraries and other objects

@@ -2606,6 +2606,14 @@ Ajouter et retirer des disques, changer la puissance et créer des groupes passe
 
 «Administration → Système du serveur…» utilise le tunnel SSH de la connexion pour lire sur un serveur Linux CPU, mémoire, disques, réseau, processus, journaux système et crontab. Les commandes sont fixes, en lecture seule et affichées ; la recherche filtre les lignes lues.
 
+<a id="oracle-apex-e-ords"></a>
+
+### Oracle APEX et ORDS
+
+Sur Oracle, «Administration → APEX et services REST…» montre les espaces de travail, applications, pages, schémas, modules, gestionnaires et rôles REST du schéma connecté.
+
+La recherche dans le code et l'exportation ouvrent la requête dans l'éditeur ; les modifications des services passent par un aperçu et une confirmation.
+
 <a id="java-librerie-e-altri-oggetti-di-oracle"></a>
 
 ### Java, bibliothèques et autres objets Oracle

@@ -2510,6 +2510,14 @@ Añadir y quitar discos, cambiar la potencia y crear grupos pasan por vista prev
 
 «Administración → Sistema del servidor…» usa el túnel SSH de la conexión para leer en un servidor Linux CPU, memoria, discos, red, procesos, registros del sistema y crontab. Los comandos son fijos, de solo lectura y visibles; la búsqueda filtra las líneas leídas.
 
+<a id="oracle-apex-e-ords"></a>
+
+### Oracle APEX y ORDS
+
+En Oracle «Administración → APEX y servicios REST…» muestra espacios de trabajo, aplicaciones, páginas, esquemas, módulos, controladores y roles REST del esquema conectado.
+
+La búsqueda en el código y la exportación abren la consulta en el editor; los cambios en los servicios pasan por vista previa y confirmación.
+
 <a id="java-librerie-e-altri-oggetti-di-oracle"></a>
 
 ### Java, bibliotecas y otros objetos de Oracle

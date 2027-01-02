@@ -2616,6 +2616,14 @@ Datenträger hinzufügen und entfernen, Stärke ändern und Gruppen anlegen lauf
 
 «Verwaltung → System des Servers…» nutzt den SSH-Tunnel der Verbindung, um auf einem Linux-Server CPU, Speicher, Datenträger, Netzwerk, Prozesse, Systemprotokolle und Crontab zu lesen. Die Befehle sind fest, nur lesend und sichtbar; die Suche filtert die gelesenen Zeilen.
 
+<a id="oracle-apex-e-ords"></a>
+
+### Oracle APEX und ORDS
+
+Unter Oracle zeigt «Verwaltung → APEX und REST-Dienste…» Workspaces, Anwendungen, Seiten, REST-Schemas, Module, Handler und Rollen des verbundenen Schemas.
+
+Codesuche und Export öffnen die Abfrage im Editor; Änderungen an Diensten laufen über Vorschau und Bestätigung.
+
 <a id="java-librerie-e-altri-oggetti-di-oracle"></a>
 
 ### Java, Bibliotheken und weitere Oracle-Objekte
