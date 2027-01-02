@@ -3322,7 +3322,7 @@ How to write and sign a plugin is in [PLUGINS.md](PLUGINS.md).
 
 ### Updates
 
-A build configured with an address and a public key reads updates from a signed manifest. A normal build reads the public releases on GitHub: it verifies the SHA-256 of the package, not a signature, and checks on its own only if you turn on automatic checking.
+A build configured with an address and a public key reads updates from a signed manifest. A normal build reads the public releases on GitHub: it verifies the SHA-256 of the package, not a signature, and checks on its own only if you turn on automatic checking. If the app was installed by a recognised package manager (the apt or dnf repository, Homebrew, Scoop) the window only shows the command to run and downloads nothing; the administrator can forbid the check altogether with `forbidUpdateCheck` in the policy.
 
 To update ("Skip this version" stops it being offered automatically):
 

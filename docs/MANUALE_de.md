@@ -3567,7 +3567,7 @@ Wie man ein Plugin schreibt und signiert, steht in [PLUGINS.md](PLUGINS.md).
 
 ### Updates
 
-Ein mit Adresse und öffentlichem Schlüssel gebautes Programm liest die Updates aus einem signierten Manifest. Ein normaler Build liest die öffentlichen Releases auf GitHub: Er prüft den SHA-256 des Pakets, keine Signatur, und sucht nur dann selbst, wenn du die automatische Suche einschaltest.
+Ein mit Adresse und öffentlichem Schlüssel gebautes Programm liest die Updates aus einem signierten Manifest. Ein normaler Build liest die öffentlichen Releases auf GitHub: Er prüft den SHA-256 des Pakets, keine Signatur, und sucht nur dann selbst, wenn du die automatische Suche einschaltest. Wurde die App über einen erkannten Paketmanager installiert (apt- oder dnf-Depot, Homebrew, Scoop), zeigt das Fenster nur den auszuführenden Befehl und lädt nichts herunter; der Administrator kann die Prüfung mit `forbidUpdateCheck` in der Richtlinie ganz verbieten.
 
 So aktualisierst du („Diese Version überspringen“ bietet sie nicht mehr von selbst an):
 

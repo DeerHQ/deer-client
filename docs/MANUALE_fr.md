@@ -3556,7 +3556,7 @@ La façon d'écrire et de signer un plug-in est dans [PLUGINS.md](PLUGINS.md).
 
 ### Mises à jour
 
-Une version construite avec une adresse et une clé publique lit les mises à jour dans un manifeste signé. Une version normale lit les releases publiques sur GitHub : elle vérifie le SHA-256 du paquet, pas une signature, et ne cherche seule que si tu actives la vérification automatique.
+Une version construite avec une adresse et une clé publique lit les mises à jour dans un manifeste signé. Une version normale lit les releases publiques sur GitHub : elle vérifie le SHA-256 du paquet, pas une signature, et ne cherche seule que si tu actives la vérification automatique. Si l'application est installée par un gestionnaire de paquets reconnu (dépôt apt ou dnf, Homebrew, Scoop), la fenêtre indique seulement la commande et ne télécharge rien ; l'administrateur peut interdire la recherche avec `forbidUpdateCheck` dans la politique.
 
 Pour mettre à jour (« Ignorer cette version » ne la repropose plus d’elle-même) :
 

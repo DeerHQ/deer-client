@@ -312,7 +312,10 @@ final class PreferencesDialog {
         UpdateService updates = UpdateDialog.service(app);
         AutoUpdateChoice autoUpdates = new AutoUpdateChoice(app.writes(), updates);
         advanced.addRow(2, new Label(I18n.t("prefs.updates")), autoUpdates.node());
-        if (!updates.configured()) {
+        if (app.policy().forbidUpdateCheck()) {
+            autoUpdates.node().setDisable(true);
+            advanced.add(hint(I18n.t("updates.forbidden")), 1, 3);
+        } else if (!updates.configured()) {
             advanced.add(hint(I18n.t("updates.notConfigured")), 1, 3);
         }
         Settings.Connections cn = s.connections();

@@ -3436,7 +3436,7 @@ Cómo se escribe y se firma un complemento está en [PLUGINS.md](PLUGINS.md).
 
 ### Actualizaciones
 
-Una compilación configurada con una dirección y una clave pública lee las actualizaciones de un manifiesto firmado. Una compilación normal lee las versiones públicas en GitHub: verifica el SHA-256 del paquete, no una firma, y solo busca por sí sola si activas la comprobación automática.
+Una compilación configurada con una dirección y una clave pública lee las actualizaciones de un manifiesto firmado. Una compilación normal lee las versiones públicas en GitHub: verifica el SHA-256 del paquete, no una firma, y solo busca por sí sola si activas la comprobación automática. Si la aplicación se instaló con un gestor de paquetes reconocido (el repositorio apt o dnf, Homebrew, Scoop), la ventana solo indica el comando y no descarga nada; el administrador puede prohibir la búsqueda con `forbidUpdateCheck` en la política.
 
 Para actualizar («Omitir esta versión» hace que no se vuelva a proponer sola):
 

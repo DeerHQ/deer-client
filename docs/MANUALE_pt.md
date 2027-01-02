@@ -3368,7 +3368,7 @@ Como se escreve e se assina um plugin está em [PLUGINS.md](PLUGINS.md).
 
 ### Atualizações
 
-Uma versão compilada com um endereço e uma chave pública lê as atualizações de um manifesto assinado. Uma versão normal lê as releases públicas no GitHub: verifica o SHA-256 do pacote, não uma assinatura, e só procura sozinha se você ligar a verificação automática.
+Uma versão compilada com um endereço e uma chave pública lê as atualizações de um manifesto assinado. Uma versão normal lê as releases públicas no GitHub: verifica o SHA-256 do pacote, não uma assinatura, e só procura sozinha se você ligar a verificação automática. Se o aplicativo foi instalado por um gerenciador de pacotes reconhecido (repositório apt ou dnf, Homebrew, Scoop), a janela apenas indica o comando e não baixa nada; o administrador pode proibir a busca com `forbidUpdateCheck` na política.
 
 Para atualizar («Pular esta versão» faz com que não seja mais proposta sozinha):
 

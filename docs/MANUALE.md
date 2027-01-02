@@ -3030,7 +3030,7 @@ Come si scrive e si firma un plugin è in [PLUGINS.md](PLUGINS.md).
 
 ### Aggiornamenti
 
-Con una build configurata con un indirizzo e una chiave pubblica gli aggiornamenti si leggono da un manifesto firmato. Una build normale legge le release pubbliche su GitHub: verifica lo SHA-256 del pacchetto, non una firma, e cerca da sola solo se accendi il controllo automatico.
+Con una build configurata con un indirizzo e una chiave pubblica gli aggiornamenti si leggono da un manifesto firmato. Una build normale legge le release pubbliche su GitHub: verifica lo SHA-256 del pacchetto, non una firma, e cerca da sola solo se accendi il controllo automatico. Se l'app è installata da un gestore di pacchetti riconosciuto (il deposito apt o dnf, Homebrew, Scoop) la finestra indica solo il comando da dare e non scarica niente; l'amministratore può vietare del tutto il controllo con `forbidUpdateCheck` nella policy.
 
 Per aggiornare («Salta questa versione» non la ripropone da sola):
 
