@@ -27,7 +27,7 @@ It keeps you in control. You can review the SQL of your changes before saving th
 > **Deer Client is an MVP, not a finished product.** We are sharing it early so that people can help us test it. Expect bugs and missing pieces, and use it on test databases, not in production. See the [known issues](#known-issues), and [tell us what you find](https://github.com/DeerHQ/deer-client/issues).
 
 > [!NOTE]
-> The current preview, 0.1.3, is ready to [download](#download). Version 0.1.0 was verified by hand on macOS (Apple silicon) and Windows x64. The 0.1.3 packages have been installed or opened automatically on each system, not used by hand yet.
+> The current preview, 0.1.4, is ready to [download](#download). Version 0.1.0 was verified by hand on macOS (Apple silicon) and Windows x64. The 0.1.4 packages have been installed or opened automatically on each system, not used by hand yet.
 
 ## What you can do
 
@@ -104,16 +104,16 @@ What each one supports, and what has not been tested, is in [PLATFORM-COMPATIBIL
 
 ## Download
 
-Java is included: there is nothing else to install. All the files are on the [0.1.3 release page](https://github.com/DeerHQ/deer-client/releases/tag/v0.1.3).
+Java is included: there is nothing else to install. All the files are on the [0.1.4 release page](https://github.com/DeerHQ/deer-client/releases/tag/v0.1.4).
 
 | System | Installer | Portable |
 | --- | --- | --- |
-| **macOS**, Apple silicon | [`.dmg`](https://github.com/DeerHQ/deer-client/releases/download/v0.1.3/deer-client-0.1.3-macos-arm64.dmg) | [`.zip`](https://github.com/DeerHQ/deer-client/releases/download/v0.1.3/deer-client-0.1.3-macos-arm64-portable.zip) |
-| **Windows** x64 | [`.msi`](https://github.com/DeerHQ/deer-client/releases/download/v0.1.3/deer-client-0.1.3-windows-x64.msi) | [`.zip`](https://github.com/DeerHQ/deer-client/releases/download/v0.1.3/deer-client-0.1.3-windows-x64-portable.zip) |
-| **Linux** x64 | [`.deb`](https://github.com/DeerHQ/deer-client/releases/download/v0.1.3/deer-client-0.1.3-linux-x64.deb) or [`.rpm`](https://github.com/DeerHQ/deer-client/releases/download/v0.1.3/deer-client-0.1.3-linux-x64.rpm) | [`.zip`](https://github.com/DeerHQ/deer-client/releases/download/v0.1.3/deer-client-0.1.3-linux-x64-portable.zip) |
-| **Linux** arm64 | [`.deb`](https://github.com/DeerHQ/deer-client/releases/download/v0.1.3/deer-client-0.1.3-linux-arm64.deb) or [`.rpm`](https://github.com/DeerHQ/deer-client/releases/download/v0.1.3/deer-client-0.1.3-linux-arm64.rpm) | [`.zip`](https://github.com/DeerHQ/deer-client/releases/download/v0.1.3/deer-client-0.1.3-linux-arm64-portable.zip) |
+| **macOS**, Apple silicon | [`.dmg`](https://github.com/DeerHQ/deer-client/releases/download/v0.1.4/deer-client-0.1.4-macos-arm64.dmg) | [`.zip`](https://github.com/DeerHQ/deer-client/releases/download/v0.1.4/deer-client-0.1.4-macos-arm64-portable.zip) |
+| **Windows** x64 | [`.msi`](https://github.com/DeerHQ/deer-client/releases/download/v0.1.4/deer-client-0.1.4-windows-x64.msi) | [`.zip`](https://github.com/DeerHQ/deer-client/releases/download/v0.1.4/deer-client-0.1.4-windows-x64-portable.zip) |
+| **Linux** x64 | [`.deb`](https://github.com/DeerHQ/deer-client/releases/download/v0.1.4/deer-client-0.1.4-linux-x64.deb) or [`.rpm`](https://github.com/DeerHQ/deer-client/releases/download/v0.1.4/deer-client-0.1.4-linux-x64.rpm) | [`.zip`](https://github.com/DeerHQ/deer-client/releases/download/v0.1.4/deer-client-0.1.4-linux-x64-portable.zip) |
+| **Linux** arm64 | [`.deb`](https://github.com/DeerHQ/deer-client/releases/download/v0.1.4/deer-client-0.1.4-linux-arm64.deb) or [`.rpm`](https://github.com/DeerHQ/deer-client/releases/download/v0.1.4/deer-client-0.1.4-linux-arm64.rpm) | [`.zip`](https://github.com/DeerHQ/deer-client/releases/download/v0.1.4/deer-client-0.1.4-linux-arm64-portable.zip) |
 
-The packages are not signed yet, so macOS and Windows may warn you or block the app the first time. Check your file against [`SHA256SUMS`](https://github.com/DeerHQ/deer-client/releases/download/v0.1.3/SHA256SUMS), then allow it: on macOS in System Settings › Privacy & Security. Linux needs GTK 3, and the `.deb` targets Ubuntu 24.04 or later.
+The packages are not signed yet, so macOS and Windows may warn you or block the app the first time. Check your file against [`SHA256SUMS`](https://github.com/DeerHQ/deer-client/releases/download/v0.1.4/SHA256SUMS), then allow it: on macOS in System Settings › Privacy & Security. Linux needs GTK 3, and the `.deb` targets Ubuntu 24.04 or later.
 
 To look around without a database of your own, choose **Try the sample database** on the start page.
 
