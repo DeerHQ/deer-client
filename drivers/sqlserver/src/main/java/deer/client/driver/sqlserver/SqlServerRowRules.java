@@ -110,4 +110,32 @@ final class SqlServerRowRules {
     private static String policy(SqlServerPlugin plugin, Map<String, String> row) {
         return name(plugin, row.get("SCHEMA_NAME"), row.get("POLICY_NAME"));
     }
+
+    /** La funzione del predicato provata riga per riga con la colonna scelta. */
+    static java.util.Optional<deer.client.db.admin.RuleProbe> probe(SqlServerPlugin plugin, String action,
+            Map<String, String> row, List<String> v) {
+        String table;
+        String function;
+        String column;
+        switch (action) {
+            case "rls.create" -> {
+                table = name(plugin, v.get(0), v.get(4));
+                String[] parts = v.get(2).split("\\.", 2);
+                function = parts.length == 2 ? name(plugin, parts[0], parts[1]) : name(plugin, v.get(0), parts[0]);
+                column = v.get(3);
+            }
+            case "rls.alter", "rls.block" -> {
+                table = target(plugin, row);
+                function = function(plugin, v.get(0), row.get("SCHEMA_NAME"));
+                column = v.get(1);
+            }
+            default -> {
+                return java.util.Optional.empty();
+            }
+        }
+        String total = "SELECT COUNT_BIG(*) FROM " + table + " AS dc";
+        String visible = total + " WHERE EXISTS (SELECT 1 FROM " + function + "(dc."
+                + plugin.quoteIdentifier(column) + "))";
+        return java.util.Optional.of(new deer.client.db.admin.RuleProbe(null, total, unused -> visible));
+    }
 }

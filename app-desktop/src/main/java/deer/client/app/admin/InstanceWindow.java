@@ -490,7 +490,9 @@ public final class InstanceWindow {
                             }
                         }
                         return action.statements().apply(row, inputs.stream().map(TextInputControl::getText).toList());
-                    }, dependencies), openInEditor, () -> {
+                    }, dependencies, new AdminRunDialog.Extras(() -> "", () -> true, null, false,
+                            () -> probeRule(action, row, inputs.stream().map(TextInputControl::getText).toList()))),
+                    openInEditor, () -> {
                         inputs.forEach(i -> {
                             if (i instanceof PasswordField) {
                                 i.clear();
@@ -515,6 +517,20 @@ public final class InstanceWindow {
                                 .reduce("", String::concat)),
                         e -> confirm.accept(note + "\n" + Fx.message(e)));
             });
+        }
+
+        /** L'avviso «blocca tutti» di una regola sulle righe, vuoto per le altre azioni. */
+        private CompletableFuture<String> probeRule(InstanceAction action, Map<String, String> row,
+                List<String> values) {
+            var probe = admin.ruleProbe(action.id(), row, values).orElse(null);
+            if (probe == null) {
+                return CompletableFuture.completedFuture("");
+            }
+            return app.sessions().connect(profile)
+                    .thenComposeAsync(s -> s.readAside(c -> deer.client.engine.RuleProbeRun.blocksAll(c, probe, 15)))
+                    .thenApply(blocks -> blocks ? I18n.t("rls.blocksAll") : "")
+                    // Senza esito si dice, e la conferma resta all'utente.
+                    .exceptionally(e -> I18n.t("rls.unchecked", Fx.message(e)));
         }
 
         /** Chiama {@code open} con l'elenco di ciò che si perde, letto prima; vuoto se l'azione non ne ha. */
