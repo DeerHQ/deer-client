@@ -285,6 +285,8 @@ public final class HelpContext {
             entry("mock.title", HelpTopic.TOOLS),
             entry("mock.script", HelpTopic.TOOLS),
             entry("linkedmock.title", HelpTopic.TOOLS),
+            entry("linkedmock.generators", HelpTopic.TOOLS),
+            entry("linked.title", HelpTopic.DATA_COMPARE),
             entry("doc.title", HelpTopic.TOOLS),
             entry("script.title", HelpTopic.TOOLS),
             entry("folderlist.title", HelpTopic.TOOLS),
