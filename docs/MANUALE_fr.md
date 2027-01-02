@@ -2598,6 +2598,8 @@ Sur SQL Server et Oracle, le menu « Administration » contient aussi les domain
 
 **Tables en mémoire** : consommation, index hash avec longueur des chaînes, modules natifs, candidates d'après l'usage observé et obstacles à la conversion ; sur Oracle le magasin en colonnes, option payante, avec priorité et état de chargement.
 
+**Tables inviolables** : ledger sur SQL Server (création, historique avec utilisateur, digest et vérification) et tables immuables ou blockchain sur Oracle. Les limites irréversibles sont listées avant la création ; une vérification non exécutée n'est jamais présentée comme réussie.
+
 <a id="controlli-di-qualità-dei-dati"></a>
 
 ### Contrôles de qualité des données

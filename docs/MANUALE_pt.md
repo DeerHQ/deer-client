@@ -2454,6 +2454,8 @@ No SQL Server e no Oracle o menu «Administração» também tem as áreas de fe
 
 **Tabelas em memória**: consumo, índices hash com comprimento das cadeias, módulos nativos, candidatas pelo uso observado e obstáculos à conversão; no Oracle a área colunar, opção paga, com prioridade e estado de carga.
 
+**Tabelas à prova de adulteração**: ledger no SQL Server (criação, história com usuário, digest e verificação) e tabelas imutáveis ou blockchain no Oracle. Os limites irreversíveis são listados antes de criar; uma verificação não executada nunca aparece como bem-sucedida.
+
 <a id="controlli-di-qualità-dei-dati"></a>
 
 ### Verificações de qualidade dos dados

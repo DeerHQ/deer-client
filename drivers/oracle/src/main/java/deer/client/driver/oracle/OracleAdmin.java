@@ -809,13 +809,17 @@ final class OracleAdmin implements AdminDialect {
         if (viewId.startsWith("inm.")) {
             return OracleInMemory.actions(viewId, plugin);
         }
+        if (viewId.startsWith("imt.")) {
+            return OracleImmutable.actions(viewId, plugin);
+        }
         return viewId.startsWith("aq.") ? OracleQueues.actions(viewId, plugin)
                 : OracleInstance.actions(viewId, plugin);
     }
 
     @Override
     public List<deer.client.db.admin.ToolArea> toolAreas() {
-        return List.of(OracleQueues.area(), OracleTriggers.area(), OracleMemory.area(), OracleInMemory.area());
+        return List.of(OracleQueues.area(), OracleTriggers.area(), OracleMemory.area(), OracleInMemory.area(),
+                OracleImmutable.area());
     }
 
     @Override

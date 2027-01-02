@@ -2608,6 +2608,8 @@ Bei SQL Server und Oracle enthält das Menü «Verwaltung» auch die Werkzeugber
 
 **In-Memory-Tabellen**: Verbrauch, Hash-Indizes mit Kettenlänge, native Module, Kandidaten aus der beobachteten Nutzung und Konvertierungshindernisse; unter Oracle der kostenpflichtige Spaltenspeicher mit Priorität und Ladestatus.
 
+**Manipulationssichere Tabellen**: Ledger unter SQL Server (Anlegen, Historie mit Benutzer, Digest und Prüfung) und unveränderliche oder Blockchain-Tabellen unter Oracle. Unumkehrbare Grenzen werden vorher genannt; eine nicht ausgeführte Prüfung gilt nie als erfolgreich.
+
 <a id="controlli-di-qualità-dei-dati"></a>
 
 ### Prüfungen der Datenqualität

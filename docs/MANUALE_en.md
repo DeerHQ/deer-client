@@ -2413,6 +2413,8 @@ On SQL Server and Oracle the "Administration" menu also has the server tool area
 
 **In-memory tables**: consumption, hash indexes with chain length, native modules, candidates from observed usage and conversion obstacles; on Oracle the column store, a paid option, with priority and population status.
 
+**Tamper-evident tables**: ledger on SQL Server (creation, history with user, digest and verification) and immutable or blockchain tables on Oracle. Irreversible limits are listed before creation; a verification that did not run never appears successful.
+
 <a id="controlli-di-qualità-dei-dati"></a>
 
 ### Data quality checks
