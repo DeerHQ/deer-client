@@ -2740,6 +2740,8 @@ Unter Oracle hat «Verwaltung → Versionsupgrade…» eine Registerkarte je vor
 
 BLOCK kennzeichnet, was nicht mehr funktioniert, CHANGE, was sich ändert, NOT_CHECKED, was nicht geprüft werden konnte, etwa verschleierter Code und dynamisches SQL. Die Analyse liest nur und aktualisiert den Server nicht.
 
+Auch für SQL Server, nach 2019, 2022, 2025 und Azure SQL Database. Nicht lesbare Regeln gelten als nicht geprüft; der Bericht lässt sich speichern, mit einem früheren vergleichen, und das Objekt öffnet sich an der Zeile. Auf der Kommandozeile: `deer-client upgrade-check --connection Name --target Version --report datei.tsv --previous alt.tsv` (Exit-Code 1 bei Blockern).
+
 <a id="java-librerie-e-altri-oggetti-di-oracle"></a>
 
 ### Java, Bibliotheken und weitere Oracle-Objekte

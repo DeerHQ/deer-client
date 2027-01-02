@@ -569,4 +569,9 @@ public interface AdminDialect {
     default Optional<String> processSessionQuery(long pid) {
         return Optional.empty();
     }
+
+    /** Le regole della vista di aggiornamento; vuoto se la vista non è un rapporto di aggiornamento. */
+    default List<UpgradeCheck> upgradeChecks(String viewId) {
+        return List.of();
+    }
 }

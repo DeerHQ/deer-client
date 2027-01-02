@@ -95,6 +95,10 @@ public final class NavigatorPane extends BorderPane {
 
         void openEditor(ConnectionProfile profile, String sql, boolean run);
 
+        default void openEditorAt(ConnectionProfile profile, String sql, int line) {
+            openEditor(profile, sql, false);
+        }
+
         /** Apre l'editor di un oggetto (tabella, vista, procedura…) sulla scheda data. */
         void openObject(ConnectionProfile profile, MetaNode node, deer.client.app.objects.ObjectEditorTab.Page page);
 
@@ -1857,7 +1861,17 @@ public final class NavigatorPane extends BorderPane {
     }
 
     private Consumer<String> editor(ConnectionProfile p) {
-        return sql -> actions.openEditor(p, sql, false);
+        return new deer.client.app.admin.LineEditor() {
+            @Override
+            public void accept(String sql) {
+                actions.openEditor(p, sql, false);
+            }
+
+            @Override
+            public void openAt(String sql, int line) {
+                actions.openEditorAt(p, sql, line);
+            }
+        };
     }
 
     /** Dopo un'esecuzione riuscita: ricarica attorno al nodo e avvisa la finestra. */

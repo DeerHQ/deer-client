@@ -2731,6 +2731,8 @@ Sur Oracle, «Administration → Mise à niveau de version…» a un onglet par 
 
 BLOCK signale ce qui casse, CHANGE ce qui change, NOT_CHECKED ce qui n'a pas pu être vérifié, comme le code obscurci et le SQL dynamique. L'analyse ne fait que lire et ne met pas le serveur à niveau.
 
+Disponible aussi pour SQL Server, vers 2019, 2022, 2025 et Azure SQL Database. Les règles illisibles sont signalées comme non vérifiées ; le rapport s'enregistre, se compare à un précédent et l'objet s'ouvre à la ligne. En ligne de commande : `deer-client upgrade-check --connection nom --target version --report fichier.tsv --previous ancien.tsv` (code de sortie 1 s'il y a des blocages).
+
 <a id="java-librerie-e-altri-oggetti-di-oracle"></a>
 
 ### Java, bibliothèques et autres objets Oracle

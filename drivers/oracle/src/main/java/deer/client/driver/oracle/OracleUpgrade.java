@@ -6,6 +6,7 @@ import deer.client.db.admin.AdminStatement;
 import deer.client.db.admin.InstanceAction;
 import deer.client.db.admin.ServerPanel;
 import deer.client.db.admin.ServerView;
+import deer.client.db.admin.UpgradeCheck;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -43,35 +44,49 @@ final class OracleUpgrade {
 
     /** Il rapporto per una destinazione: una riga per segnalazione, comprese le parti non controllate. */
     static String sql(int target) {
-        List<String> parts = new ArrayList<>();
+        return String.join(" UNION ALL ", checks(target).stream().map(UpgradeCheck::sql).toList())
+                + " ORDER BY 1, 2, 3, 4, 5";
+    }
+
+    static List<UpgradeCheck> checks(int target) {
+        List<UpgradeCheck> parts = new ArrayList<>();
         for (Code code : CODE) {
             if (code.since() <= target) {
-                parts.add(row(code.blocks() ? "BLOCK" : "CHANGE", "owner", "name", "type", "line", code.feature(),
+                parts.add(new UpgradeCheck(code.feature(), row(code.blocks() ? "BLOCK" : "CHANGE", "owner", "name", "type", "line", code.feature(),
                         code.fix()) + " FROM all_source WHERE owner = " + SCHEMA + " AND REGEXP_LIKE(text, '"
-                        + code.pattern() + "', 'i')");
+                        + code.pattern() + "', 'i')"));
             }
         }
-        parts.add(row("BLOCK", "owner", "object_name", "object_type", "NULL", "INVALID OBJECT", "COMPILE")
-                + " FROM all_objects WHERE status = 'INVALID' AND owner = " + SCHEMA);
-        parts.add(row("CHANGE", "owner", "table_name", "'COLUMN ' || column_name", "NULL", "LONG DATA TYPE", "LOB")
-                + " FROM all_tab_columns WHERE data_type IN ('LONG', 'LONG RAW') AND owner = " + SCHEMA);
-        parts.add(row("CHANGE", "NULL", "name", "'PARAMETER'", "NULL", "DEPRECATED PARAMETER", "ALTER SYSTEM RESET")
-                + " FROM v$parameter WHERE isdeprecated = 'TRUE' AND isdefault = 'FALSE'");
+        parts.add(new UpgradeCheck("INVALID OBJECT", row("BLOCK", "owner", "object_name", "object_type", "NULL", "INVALID OBJECT", "COMPILE")
+                + " FROM all_objects WHERE status = 'INVALID' AND owner = " + SCHEMA));
+        parts.add(new UpgradeCheck("LONG DATA TYPE", row("CHANGE", "owner", "table_name", "'COLUMN ' || column_name", "NULL", "LONG DATA TYPE", "LOB")
+                + " FROM all_tab_columns WHERE data_type IN ('LONG', 'LONG RAW') AND owner = " + SCHEMA));
+        parts.add(new UpgradeCheck("DEPRECATED PARAMETER", row("CHANGE", "NULL", "name", "'PARAMETER'", "NULL", "DEPRECATED PARAMETER", "ALTER SYSTEM RESET")
+                + " FROM v$parameter WHERE isdeprecated = 'TRUE' AND isdefault = 'FALSE'"));
         if (target >= 21) {
-            parts.add(row("BLOCK", "NULL", "name", "'DATABASE'", "NULL", "NON-CDB ARCHITECTURE", "PDB")
-                    + " FROM v$database WHERE cdb = 'NO'");
+            parts.add(new UpgradeCheck("NON-CDB ARCHITECTURE", row("BLOCK", "NULL", "name", "'DATABASE'", "NULL", "NON-CDB ARCHITECTURE", "PDB")
+                    + " FROM v$database WHERE cdb = 'NO'"));
         }
         if (target >= 23) {
-            parts.add(row("CHANGE", "NULL", "name", "'PARAMETER'", "NULL", "TRADITIONAL AUDITING", "UNIFIED AUDIT")
-                    + " FROM v$parameter WHERE name = 'audit_trail' AND UPPER(value) <> 'NONE'");
+            parts.add(new UpgradeCheck("TRADITIONAL AUDITING", row("CHANGE", "NULL", "name", "'PARAMETER'", "NULL", "TRADITIONAL AUDITING", "UNIFIED AUDIT")
+                    + " FROM v$parameter WHERE name = 'audit_trail' AND UPPER(value) <> 'NONE'"));
         }
-        parts.add(row("NOT_CHECKED", "owner", "name", "type", "line", "WRAPPED CODE", "-")
+        parts.add(new UpgradeCheck("WRAPPED CODE", row("NOT_CHECKED", "owner", "name", "type", "line", "WRAPPED CODE", "-")
                 + " FROM all_source WHERE line = 1 AND owner = " + SCHEMA
-                + " AND REGEXP_LIKE(text, ' wrapped[[:space:]]*$', 'i')");
-        parts.add(row("NOT_CHECKED", "owner", "name", "type", "line", "DYNAMIC SQL", "-")
+                + " AND REGEXP_LIKE(text, ' wrapped[[:space:]]*$', 'i')"));
+        parts.add(new UpgradeCheck("DYNAMIC SQL", row("NOT_CHECKED", "owner", "name", "type", "line", "DYNAMIC SQL", "-")
                 + " FROM all_source WHERE owner = " + SCHEMA
-                + " AND REGEXP_LIKE(text, 'EXECUTE[[:space:]]+IMMEDIATE|DBMS_SQL\\.', 'i')");
-        return String.join(" UNION ALL ", parts) + " ORDER BY 1, 2, 3, 4, 5";
+                + " AND REGEXP_LIKE(text, 'EXECUTE[[:space:]]+IMMEDIATE|DBMS_SQL\\.', 'i')"));
+        // Opzioni del database che la destinazione non ha più.
+        if (target >= 19) {
+            parts.add(new UpgradeCheck("MULTIMEDIA", row("BLOCK", "NULL", "comp_name", "'OPTION'", "NULL",
+                    "MULTIMEDIA", "SecureFiles") + " FROM dba_registry WHERE comp_id = 'ORDIM'"));
+        }
+        if (target >= 21) {
+            parts.add(new UpgradeCheck("OLAP", row("CHANGE", "NULL", "comp_name", "'OPTION'", "NULL", "OLAP",
+                    "Analytic Views") + " FROM dba_registry WHERE comp_id IN ('APS', 'XOQ')"));
+        }
+        return parts;
     }
 
     private static String row(String severity, String owner, String name, String type, String line, String feature,
@@ -81,9 +96,21 @@ final class OracleUpgrade {
                 + SOURCE + "' AS source";
     }
 
+    static List<UpgradeCheck> checks(String viewId) {
+        return viewId.startsWith(PREFIX) ? checks(Integer.parseInt(viewId.substring(PREFIX.length()))) : List.of();
+    }
+
     static List<InstanceAction> actions(OraclePlugin plugin) {
-        return List.of(new InstanceAction("upgrade.open", OPEN_LINE.text(), APEX_NOTE.text(), true, List.of(), null,
-                row -> row.get("LINE") == null ? java.util.Optional.of(NO_LINE.text()) : java.util.Optional.empty(),
+        return List.of(new InstanceAction("app.source", OPEN_SOURCE.text(), APEX_NOTE.text(), true, List.of(), null,
+                row -> row.get("LINE") == null || row.get("LINE").isEmpty() ? java.util.Optional.of(NO_LINE.text())
+                        : java.util.Optional.empty(),
+                (row, v) -> List.of(AdminStatement.of("SELECT text FROM all_source WHERE owner = "
+                        + plugin.stringLiteral(row.get("OWNER")) + " AND name = "
+                        + plugin.stringLiteral(row.get("NAME")) + " AND type = "
+                        + plugin.stringLiteral(row.get("TYPE")) + " ORDER BY line")), true),
+                new InstanceAction("upgrade.open", OPEN_LINE.text(), APEX_NOTE.text(), true, List.of(), null,
+                row -> row.get("LINE") == null || row.get("LINE").isEmpty() ? java.util.Optional.of(NO_LINE.text())
+                        : java.util.Optional.empty(),
                 (row, v) -> List.of(AdminStatement.of("SELECT line, text FROM all_source WHERE owner = "
                         + plugin.stringLiteral(row.get("OWNER")) + " AND name = "
                         + plugin.stringLiteral(row.get("NAME")) + " AND type = "

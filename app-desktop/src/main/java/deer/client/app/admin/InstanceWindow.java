@@ -278,6 +278,10 @@ public final class InstanceWindow {
                 b.setOnAction(e -> run(a));
                 bar.getChildren().add(b);
             }
+            if (!admin.upgradeChecks(view.id()).isEmpty()) {
+                bar.getChildren().addAll(UpgradeTools.buttons(app, profile, stage,
+                        () -> table.getItems().stream().map(r -> List.copyOf(r)).toList()));
+            }
             admin.programUpload().filter(u -> u.viewId().equals(view.id()))
                     .ifPresent(u -> bar.getChildren().add(ProgramUploadAction.button(app, profile, u, this::load)));
             table.getSelectionModel().selectedItemProperty().addListener((o, x, n) -> {
@@ -303,7 +307,9 @@ public final class InstanceWindow {
         }
 
         CompletableFuture<TextRows> load() {
-            CompletableFuture<TextRows> f = app.sessions().connect(profile).thenCompose(s -> {
+            var checks = admin.upgradeChecks(view.id());
+            CompletableFuture<TextRows> f = !checks.isEmpty() ? UpgradeTools.read(app, profile, checks)
+                    : app.sessions().connect(profile).thenCompose(s -> {
                 try {
                     return s.metadata().query(view.sql(), 5000);
                 } catch (deer.client.db.DatabaseException e) {
@@ -379,7 +385,9 @@ public final class InstanceWindow {
             String title = ExplanationTexts.text(action.label());
             if (action.id().startsWith("app.")) {
                 String first = action.statements().apply(row, List.of()).getFirst().sql();
-                if (action.id().equals("app.rest")) {
+                if (action.id().equals("app.source")) {
+                    UpgradeTools.source(app, profile, first, Integer.parseInt(row.get("LINE")), openInEditor, stage);
+                } else if (action.id().equals("app.rest")) {
                     RestTryWindow.show(app, profile, first);
                 } else {
                     ExportSave.choose(app, profile, stage, first);

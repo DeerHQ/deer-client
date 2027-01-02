@@ -79,6 +79,9 @@ final class SqlServerAdmin implements AdminDialect {
         if (viewId.startsWith(SqlServerResources.PREFIX)) {
             return SqlServerResources.actions(viewId, plugin);
         }
+        if (viewId.startsWith(SqlServerUpgrade.PREFIX)) {
+            return SqlServerUpgrade.actions(plugin);
+        }
         return switch (viewId.substring(0, viewId.indexOf('.') + 1)) {
             case "repl." -> SqlServerReplication.actions(viewId, plugin);
             case "ag." -> SqlServerAvailability.actions(viewId, plugin);
@@ -124,7 +127,7 @@ final class SqlServerAdmin implements AdminDialect {
 
     @Override
     public List<deer.client.db.admin.ServerPanel> panels() {
-        return List.of(SqlServerResources.panel());
+        return List.of(SqlServerResources.panel(), SqlServerUpgrade.panel());
     }
 
     private static String unicode(String text) {
@@ -1172,5 +1175,10 @@ final class SqlServerAdmin implements AdminDialect {
                 + "SELECT USER_NAME(grantee_principal_id) FROM sys.database_permissions WHERE permission_name = "
                 + "'UNMASK' AND state IN ('G', 'W') UNION SELECT USER_NAME(member_principal_id) FROM "
                 + "sys.database_role_members WHERE USER_NAME(role_principal_id) = 'db_owner') ORDER BY 1"));
+    }
+
+    @Override
+    public List<deer.client.db.admin.UpgradeCheck> upgradeChecks(String viewId) {
+        return SqlServerUpgrade.checks(viewId);
     }
 }

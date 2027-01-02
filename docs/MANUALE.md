@@ -2329,6 +2329,8 @@ Su Oracle «Amministrazione → Aggiornamento di versione…» ha una scheda per
 
 BLOCK indica ciò che si rompe, CHANGE ciò che cambia, NOT_CHECKED ciò che non si è potuto controllare, come il codice offuscato e l'SQL dinamico. L'analisi legge soltanto e non aggiorna il server.
 
+C'è anche per SQL Server, verso 2019, 2022, 2025 e Azure SQL Database. Le regole che non si possono leggere risultano non controllate; il rapporto si salva, si confronta con uno precedente e l'oggetto si apre alla riga. Da riga di comando: `deer-client upgrade-check --connection nome --target versione --report file.tsv --previous vecchio.tsv` (codice di uscita 1 se ci sono blocchi).
+
 ### Java, librerie e altri oggetti di Oracle
 L'albero ha le cartelle di librerie, operatori, indextype, cluster, dimensioni, contesti applicativi e oggetti Java, con DDL, dipendenze, permessi ed eliminazione dopo conferma; «Amministrazione → Java e altri oggetti…» li elenca insieme, con compila e risolvi.
 

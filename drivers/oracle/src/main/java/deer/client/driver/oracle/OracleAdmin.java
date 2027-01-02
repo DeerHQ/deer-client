@@ -1046,4 +1046,9 @@ final class OracleAdmin implements AdminDialect {
                 + "LEFT JOIN v$sql q ON q.sql_id = s.sql_id AND q.child_number = s.sql_child_number "
                 + "WHERE p.spid = '" + pid + "'");
     }
+
+    @Override
+    public List<deer.client.db.admin.UpgradeCheck> upgradeChecks(String viewId) {
+        return OracleUpgrade.checks(viewId);
+    }
 }

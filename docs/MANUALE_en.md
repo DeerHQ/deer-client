@@ -2546,6 +2546,8 @@ On Oracle «Administration → Version upgrade…» has a tab for each supported
 
 BLOCK marks what breaks, CHANGE what changes behaviour, NOT_CHECKED what could not be checked, such as obfuscated code and dynamic SQL. The analysis only reads and does not upgrade the server.
 
+It is also available for SQL Server, towards 2019, 2022, 2025 and Azure SQL Database. Rules that cannot be read are reported as not checked; the report can be saved, compared with a previous one, and the object opens at the line. From the command line: `deer-client upgrade-check --connection name --target version --report file.tsv --previous old.tsv` (exit code 1 if there are blockers).
+
 <a id="java-librerie-e-altri-oggetti-di-oracle"></a>
 
 ### Oracle Java, libraries and other objects

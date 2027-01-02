@@ -2635,6 +2635,8 @@ En Oracle «Administración → Actualización de versión…» tiene una pesta�
 
 BLOCK indica lo que se rompe, CHANGE lo que cambia, NOT_CHECKED lo que no se pudo comprobar, como el código ofuscado y el SQL dinámico. El análisis solo lee y no actualiza el servidor.
 
+También está para SQL Server, hacia 2019, 2022, 2025 y Azure SQL Database. Las reglas que no se pueden leer figuran como no comprobadas; el informe se guarda, se compara con uno anterior y el objeto se abre en la línea. Desde la línea de órdenes: `deer-client upgrade-check --connection nombre --target versión --report archivo.tsv --previous antiguo.tsv` (código de salida 1 si hay bloqueos).
+
 <a id="java-librerie-e-altri-oggetti-di-oracle"></a>
 
 ### Java, bibliotecas y otros objetos de Oracle

@@ -2130,6 +2130,11 @@ final class MainWindow implements NavigatorPane.Actions {
         }
     }
 
+    @Override
+    public void openEditorAt(ConnectionProfile profile, String sql, int line) {
+        openEditor(profile, sql, (Path) null).goToLine(line);
+    }
+
     private SqlEditorTab openEditor(ConnectionProfile profile, String sql, Path file) {
         return openEditor(profile, sql, file, null);
     }
