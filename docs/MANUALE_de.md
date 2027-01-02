@@ -2896,6 +2896,12 @@ Menü **Analyse**:
 
 **Werkzeuge › Abfragen im Code…** sucht SQL-Anweisungen in den Quelltexten eines Ordners (Java, C#, Python, JavaScript, COBOL, XML, SQL und Skripte), ohne sie auszuführen oder die Dateien zu ändern. Jede Abfrage hat Datei, Zeile und Bewertung: einfach, komplex, problematisch, ungültig oder unvollständig (aus Stücken zusammengesetzt), mit Grund. „Im Editor öffnen“ bringt sie in den Editor, wo sich der Plan anfordern lässt. Der Bericht lässt sich speichern und vergleichen: `+` neu, `~` geändert, `-` verschwunden. Er kann vertrauliche Teile des Codes enthalten. Kommandozeile: `scan --folder ordner`.
 
+<a id="stimare-lo-spazio-di-una-tabella"></a>
+
+### Den Platz einer Tabelle schätzen
+
+Im Navigator berechnet **Platz schätzen…** im Menü einer Tabelle von Oracle, SQL Server oder PostgreSQL den Platz von Tabelle und Indizes, jetzt und nach den gewählten Monaten. Zeilen, Wachstum, Füllgrad, Komprimierung (komprimierte Größe in Prozent), LOB je Zeile und mittlere Längen sind änderbar; die Längen kommen aus den Statistiken oder, bei SQL Server, aus einer Stichprobe. Die Formel zählt Zeilen je Seite, mit 30 % Spielraum; Oracle ergänzt die Schätzung von `DBMS_SPACE`. Fehlende oder alte Statistiken und zu wenig freier Platz werden gemeldet. Erweiterte Komprimierung kann eine kostenpflichtige Option erfordern. Nichts wird angelegt oder geändert.
+
 <a id="prove-di-carico"></a>
 
 ### Lasttests

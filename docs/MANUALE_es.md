@@ -2780,6 +2780,12 @@ menú **Análisis**:
 
 **Herramientas › Consultas en el código…** busca instrucciones SQL en los fuentes de una carpeta (Java, C#, Python, JavaScript, COBOL, XML, SQL y scripts) sin ejecutarlas ni tocar los archivos. Cada consulta tiene archivo, línea y valoración: simple, compleja, problemática, no válida o incompleta (compuesta a trozos), con el motivo. «Abrir en el editor» la lleva al editor, donde se puede pedir el plan. El informe se guarda y se compara con el anterior: `+` nueva, `~` cambiada, `-` desaparecida. Puede contener partes reservadas del código. Línea de órdenes: `scan --folder carpeta`.
 
+<a id="stimare-lo-spazio-di-una-tabella"></a>
+
+### Estimar el espacio de una tabla
+
+En el navegador, en el menú de una tabla de Oracle, SQL Server o PostgreSQL, **Estimar el espacio…** calcula cuánto ocuparán la tabla y sus índices, ahora y tras los meses elegidos. Se pueden cambiar filas, crecimiento, relleno, compresión (tamaño comprimido en porcentaje), LOB por fila y longitudes medias, propuestas a partir de las estadísticas o, en SQL Server, de una muestra. La fórmula cuenta filas por página, con un margen del 30 %; Oracle añade la estimación de `DBMS_SPACE`. Se avisa de estadísticas ausentes o antiguas y de espacio libre insuficiente. La compresión avanzada puede requerir una opción de pago. No se crea ni se modifica nada.
+
 <a id="prove-di-carico"></a>
 
 ### Pruebas de carga

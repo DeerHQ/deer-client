@@ -659,6 +659,11 @@ public interface DatabasePlugin extends ConnectionTraits {
         return Optional.empty();
     }
 
+    /** Vuoto se del motore non si sa stimare lo spazio di una tabella. */
+    default java.util.Optional<deer.client.db.admin.SizeSource> sizeEstimates() {
+        return java.util.Optional.empty();
+    }
+
     /** Vuoto se il motore non raccoglie il piano insieme all'esecuzione. */
     default java.util.Optional<deer.client.db.plan.PlanCapture> planCapture() {
         return java.util.Optional.empty();

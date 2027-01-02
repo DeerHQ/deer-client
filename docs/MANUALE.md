@@ -2472,6 +2472,10 @@ menu **Analisi**:
 
 **Strumenti › Query nel codice…** cerca le istruzioni SQL nei sorgenti di una cartella (Java, C#, Python, JavaScript, COBOL, XML, SQL e script) senza eseguirle e senza toccare i file. Ogni query ha file, riga e giudizio: semplice, complessa, problematica, non valida o incompleta (composta a pezzi), con il motivo. «Apri nell'editor» la porta nell'editor, da dove si chiede il piano. Il rapporto si salva e si confronta con il precedente: `+` nuova, `~` cambiata, `-` sparita. Può contenere parti riservate del codice. Da riga di comando: `scan --folder cartella`.
 
+### Stimare lo spazio di una tabella
+
+Nel navigator, menu di una tabella di Oracle, SQL Server o PostgreSQL, **Stima lo spazio…** calcola quanto occuperanno tabella e indici, subito e dopo i mesi scelti. Si cambiano righe, crescita, riempimento, compressione (la dimensione da compressi in percento), LOB per riga e lunghezze medie, proposte dalle statistiche o, su SQL Server, da un campione. La formula conta righe per pagina, con un margine del 30%; Oracle aggiunge la stima di `DBMS_SPACE`. Statistiche mancanti o vecchie e spazio libero insufficiente sono segnalati. Le compressioni avanzate possono richiedere un'opzione a pagamento. Non si crea né si modifica niente.
+
 ### Prove di carico
 
 **Strumenti › Prova di carico…** esegue le query di uno scenario con più utenti insieme. Lo scenario è un testo: `utenti=1,10,50` (gradini), `durata`, `riscaldamento` (secondi), `pausa` (millisecondi), `massimo` (tetto di sessioni), `modifiche=annulla` o `conferma`, poi una sezione `--- nome peso=80` per transazione. Il rapporto dà transazioni al secondo, percentili ed errori per tipo; si salva e si confronta con uno precedente. Su PROD la prova non parte, in sola lettura non parte con modifiche. Da riga di comando: `load --scenario file --connection nome`.

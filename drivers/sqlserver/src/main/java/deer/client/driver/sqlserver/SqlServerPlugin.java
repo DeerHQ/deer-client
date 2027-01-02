@@ -68,6 +68,11 @@ public final class SqlServerPlugin implements DatabasePlugin {
     }
 
     @Override
+    public java.util.Optional<deer.client.db.admin.SizeSource> sizeEstimates() {
+        return java.util.Optional.of(new SqlServerSizes());
+    }
+
+    @Override
     public String id() {
         return "sqlserver";
     }

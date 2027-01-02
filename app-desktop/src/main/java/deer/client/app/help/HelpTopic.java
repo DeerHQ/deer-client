@@ -83,6 +83,7 @@ public enum HelpTopic {
     DATA_COMPARE("confronto-dati", "Confrontare i dati di due tabelle"),
     RECOVERY("recupero", "Dati di prima e cestino"),
     CODE_QUERIES("query-nel-codice-delle-applicazioni", "Query nel codice delle applicazioni"),
+    SIZE_ESTIMATE("stimare-lo-spazio-di-una-tabella", "Stimare lo spazio di una tabella"),
     LOAD_TEST("prove-di-carico", "Prove di carico"),
     MULTI_RUN("piu-connessioni", "Eseguire una query su più connessioni"),
     SERVER_EVENTS("eventi-del-server", "Eventi del server"),

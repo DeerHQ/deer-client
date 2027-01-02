@@ -69,6 +69,11 @@ public class PostgresPlugin implements DatabasePlugin {
     }
 
     @Override
+    public java.util.Optional<deer.client.db.admin.SizeSource> sizeEstimates() {
+        return java.util.Optional.of(new PostgresSizes());
+    }
+
+    @Override
     public String id() {
         return "postgresql";
     }
