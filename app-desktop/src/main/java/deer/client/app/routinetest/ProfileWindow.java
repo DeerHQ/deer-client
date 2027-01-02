@@ -103,7 +103,7 @@ final class ProfileWindow {
         }
         stage.setScene(scene);
         stage.setTitle(title);
-        HelpContext.tag(stage, HelpTopic.ROUTINE);
+        HelpContext.tag(stage, HelpTopic.ROUTINE_TESTS);
         stage.show();
     }
 }
