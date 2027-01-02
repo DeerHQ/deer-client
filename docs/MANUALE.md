@@ -2139,6 +2139,8 @@ Ogni istruzione si vede prima e parte solo dopo la conferma; in sola lettura non
 Limite: non tutti i database offrono sessioni, lock o statistiche. In quel
 caso il client lo dice.
 
+Dalla sessione scelta, **Traccia…** (Oracle) accende la traccia per un tempo massimo, segue le istruzioni man mano (qualcuna può sfuggire) e apre il file di traccia dal server o dal computer, con totali, attese e piano per istruzione. La traccia si spegne alla scadenza e alla chiusura dell'app; se era rimasta accesa, alla connessione successiva compare il comando per spegnerla. Nei motori con T-SQL **Registra eventi…** avvia la registrazione di quella sessione.
+
 ### Job del server
 
 Per Oracle e SQL Server, **Amministrazione → Job del server…** (anche dalla cartella dei job del navigator) mostra i job che girano nel server. Non sono le attività pianificate di Deer Client, che girano sul tuo computer.

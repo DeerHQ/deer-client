@@ -2412,6 +2412,8 @@ Cada instrucción se muestra antes y solo se ejecuta tras confirmar; en solo lec
 Límite: no todas las bases de datos ofrecen sesiones, bloqueos o
 estadísticas. En ese caso el cliente lo indica.
 
+Desde la sesión elegida, **Traza…** (Oracle) activa la traza durante un tiempo máximo, sigue las sentencias según llegan (alguna puede escaparse) y abre el archivo de traza del servidor o del equipo, con totales, esperas y plan por sentencia. La traza se desactiva al vencer el plazo y al cerrar la app; si quedó activa, en la siguiente conexión aparece el comando para desactivarla. En los motores con T-SQL, **Registrar eventos…** inicia el registro de esa sesión.
+
 <a id="job-del-server"></a>
 
 ### Trabajos del servidor

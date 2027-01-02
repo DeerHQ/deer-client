@@ -8,6 +8,11 @@ import java.util.Optional;
 final class OracleActivity implements ServerActivity {
 
     @Override
+    public Optional<deer.client.db.SessionTrace> trace() {
+        return Optional.of(new OracleSessionTrace());
+    }
+
+    @Override
     public String sessionsSql() {
         return "SELECT s.sid || ',' || s.serial# || ',@' || s.inst_id AS id, s.username, s.schemaname, s.status, "
                 + "q.sql_text, s.logon_time, s.event || CASE WHEN s.blocking_session IS NOT NULL "

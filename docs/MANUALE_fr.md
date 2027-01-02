@@ -2507,6 +2507,8 @@ Chaque instruction est montrée d'abord et ne s'exécute qu'après confirmation 
 Limite : toutes les bases de données n'offrent pas de sessions, de verrous
 ou de statistiques. Dans ce cas, le client l'indique.
 
+Depuis la session choisie, **Trace…** (Oracle) active la trace pour une durée maximale, suit les instructions à mesure (certaines peuvent échapper) et ouvre le fichier de trace depuis le serveur ou l’ordinateur, avec totaux, attentes et plan par instruction. La trace s’arrête à l’échéance et à la fermeture de l’application ; si elle est restée active, la commande pour la désactiver apparaît à la connexion suivante. Sur les moteurs T-SQL, **Enregistrer les événements…** lance l’enregistrement de cette session.
+
 <a id="job-del-server"></a>
 
 ### Travaux du serveur

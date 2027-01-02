@@ -2365,6 +2365,8 @@ Cada instrução é mostrada antes e só é executada após a confirmação; em 
 Limite: nem todos os bancos de dados oferecem sessões, bloqueios ou
 estatísticas. Nesse caso o client avisa.
 
+Na sessão escolhida, **Trace…** (Oracle) liga o trace por um tempo máximo, acompanha as instruções à medida que chegam (alguma pode escapar) e abre o arquivo de trace do servidor ou do computador, com totais, esperas e plano por instrução. O trace desliga no fim do prazo e ao fechar o app; se ficou ligado, na próxima conexão aparece o comando para desligá-lo. Nos motores com T-SQL, **Registrar eventos…** inicia o registro dessa sessão.
+
 <a id="job-del-server"></a>
 
 ### Trabalhos do servidor

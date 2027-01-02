@@ -2324,6 +2324,8 @@ Every statement is shown first and runs only after you confirm; nothing is resto
 Limit: not every database offers sessions, locks or statistics. In that case
 the client says so.
 
+From the selected session, **Trace…** (Oracle) turns the trace on for a maximum time, follows statements as they arrive (some may be missed) and opens the trace file from the server or from your computer, with totals, waits and plan per statement. The trace stops when the time is up and when the app closes; if it stayed on, the command to stop it appears at the next connection. On T-SQL engines **Record events…** starts recording that session.
+
 <a id="job-del-server"></a>
 
 ### Server jobs

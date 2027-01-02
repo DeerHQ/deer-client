@@ -411,6 +411,7 @@ final class MainWindow implements NavigatorPane.Actions {
         app.sessions().addListener(sessionsListener);
         eventsWatcher = deer.client.app.events.EventRecordings.watcher(app);
         app.sessions().addListener(eventsWatcher);
+        app.sessions().addListener(deer.client.app.tools.TraceRecordings.watcher(app));
         app.sessions().addTransactionListener(transactionListener);
         applyKeymap();
         deer.client.app.shell.Keymap.addListener(keymapListener);
@@ -1927,6 +1928,7 @@ final class MainWindow implements NavigatorPane.Actions {
         if (plugin.get().livePlan().isPresent()) {
             view.onLivePlan(id -> deer.client.app.editor.LivePlanWindow.show(app, profile, plugin.get(), id));
         }
+        deer.client.app.features.SessionToolActions.add(view, app, profile, plugin.get());
         Tab tab = new Tab(I18n.t("nav.sessions") + " · " + profile.name(), view);
         tab.setOnClosed(e -> view.dispose());
         addTab(withConnection(tab, profile), Icon.DATABASE);

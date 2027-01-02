@@ -2517,6 +2517,8 @@ Jede Anweisung wird zuerst gezeigt und läuft erst nach Bestätigung; im Nur-Les
 Einschränkung: Nicht alle Datenbanken bieten Sitzungen, Sperren oder
 Statistiken. In diesem Fall weist der Client darauf hin.
 
+Aus der gewählten Sitzung schaltet **Trace…** (Oracle) den Trace für eine Höchstdauer ein, verfolgt die eintreffenden Anweisungen (einige können fehlen) und öffnet die Trace-Datei vom Server oder vom Computer, mit Summen, Wartezeiten und Plan je Anweisung. Der Trace endet nach Ablauf der Zeit und beim Schließen der App; blieb er an, erscheint bei der nächsten Verbindung der Befehl zum Ausschalten. Bei T-SQL-Engines startet **Ereignisse aufzeichnen…** die Aufzeichnung dieser Sitzung.
+
 <a id="job-del-server"></a>
 
 ### Serveraufträge

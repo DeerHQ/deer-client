@@ -87,6 +87,9 @@ public final class DeerClientApp extends Application {
             if (deer.client.app.events.EventRecordings.stopBeforeClosing(() -> stage.fireEvent(
                     new javafx.stage.WindowEvent(stage, javafx.stage.WindowEvent.WINDOW_CLOSE_REQUEST)))) {
                 e.consume();
+            } else if (deer.client.app.tools.TraceRecordings.stopBeforeClosing(app, () -> stage.fireEvent(
+                    new javafx.stage.WindowEvent(stage, javafx.stage.WindowEvent.WINDOW_CLOSE_REQUEST)))) {
+                e.consume();
             } else if (!window.close()) {
                 e.consume();
             }
