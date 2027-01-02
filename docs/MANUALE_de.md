@@ -2596,6 +2596,8 @@ Bei SQL Server und Oracle enthält das Menü «Verwaltung» auch die Werkzeugber
 
 **Verfügbarkeitsgruppen** (SQL Server): Voraussetzungen je Datenbank (Funktion aktiv, Edition, FULL-Wiederherstellung, Vollsicherung, Endpunkt), Anlegen mit zwei Replikaten, Beitritt des sekundären, Hinzufügen und Entfernen von Datenbanken, Replikaten und Listenern, Synchronisierung, Sicherungseinstellung und Leserouting. Fehlt eine Voraussetzung, bleiben die Schaltflächen aus und nennen sie. Jeder Befehl gilt für den verbundenen Server; das Fortsetzen nach einem Fehler erfolgt von Hand.
 
+**Protokollversand** (SQL Server): letzte Sicherung, Kopie und Wiederherstellung mit Rückstand und Warnung über der Schwelle, Fehler, Ordnerprüfung, Einrichtung von Primär- und Sekundärserver, noch anzuwendende Protokolle, Fragmentsicherung, Wechsel auf den Sekundärserver und Entfernen. Jeder Befehl gilt für den verbundenen Server; ein separater Monitor wird nicht eingerichtet.
+
 <a id="controlli-di-qualità-dei-dati"></a>
 
 ### Prüfungen der Datenqualität

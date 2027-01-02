@@ -2401,6 +2401,8 @@ On SQL Server and Oracle the "Administration" menu also has the server tool area
 
 **Availability groups** (SQL Server): prerequisites per database (feature enabled, edition, FULL recovery, full backup, endpoint), creation with two replicas, joining the secondary, adding and removing databases, replicas and listeners, synchronization, backup preference and read routing. With a missing prerequisite the buttons stay disabled and say which one. Each command applies to the connected server; resuming after a failure halfway is manual.
 
+**Log shipping** (SQL Server): last backup, copy and restore with their delay and a warning beyond the threshold, errors, folder check, primary and secondary setup, logs still to apply, tail backup, switching to the secondary and removal. Each command applies to the connected server; a separate monitor is not configured.
+
 <a id="controlli-di-qualità-dei-dati"></a>
 
 ### Data quality checks

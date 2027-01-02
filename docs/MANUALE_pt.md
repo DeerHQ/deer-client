@@ -2442,6 +2442,8 @@ No SQL Server e no Oracle o menu «Administração» também tem as áreas de fe
 
 **Grupos de disponibilidade** (SQL Server): requisitos por banco (recurso habilitado, edição, recuperação FULL, backup completo, endpoint), criação com duas réplicas, junção da secundária, inclusão e remoção de bancos, réplicas e listeners, sincronização, preferência de backup e roteamento de leitura. Com um requisito faltando os botões ficam desligados e dizem qual. Cada comando vale para o servidor conectado; a retomada após uma falha é manual.
 
+**Envio de logs** (SQL Server): último backup, cópia e restauração com o atraso e aviso acima do limite, erros, verificação de pasta, configuração de primário e secundário, logs a aplicar, cópia da cauda, troca para o secundário e remoção. Cada comando vale para o servidor conectado; não se configura um monitor separado.
+
 <a id="controlli-di-qualità-dei-dati"></a>
 
 ### Verificações de qualidade dos dados

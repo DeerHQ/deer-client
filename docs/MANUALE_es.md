@@ -2490,6 +2490,8 @@ En SQL Server y Oracle el menú «Administración» tiene además las áreas de 
 
 **Grupos de disponibilidad** (SQL Server): requisitos por base (función activada, edición, recuperación FULL, copia completa, endpoint), creación con dos réplicas, unión de la secundaria, alta y baja de bases, réplicas y listeners, sincronización, preferencia de copias y enrutamiento de lecturas. Si falta un requisito los botones quedan desactivados y dicen cuál. Cada comando vale para el servidor conectado; la reanudación tras un fallo es manual.
 
+**Trasvase de registros** (SQL Server): última copia, traslado y restauración con su retraso y aviso sobre el umbral, errores, comprobación de carpeta, configuración de primario y secundario, registros pendientes, copia de la cola, paso al secundario y eliminación. Cada comando vale para el servidor conectado; no se configura un monitor aparte.
+
 <a id="controlli-di-qualità-dei-dati"></a>
 
 ### Controles de calidad de los datos

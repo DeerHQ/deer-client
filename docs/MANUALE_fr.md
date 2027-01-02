@@ -2586,6 +2586,8 @@ Sur SQL Server et Oracle, le menu « Administration » contient aussi les domain
 
 **Groupes de disponibilité** (SQL Server) : prérequis par base (fonction activée, édition, récupération FULL, sauvegarde complète, point de terminaison), création avec deux réplicas, jonction du secondaire, ajout et retrait de bases, réplicas et écouteurs, synchronisation, préférence de sauvegarde et routage en lecture. S'il manque un prérequis, les boutons restent désactivés et le disent. Chaque commande vaut pour le serveur connecté ; la reprise après un échec est manuelle.
 
+**Envoi de journaux** (SQL Server) : dernière sauvegarde, copie et restauration avec leur retard et un avertissement au-delà du seuil, erreurs, vérification d'un dossier, configuration du primaire et du secondaire, journaux restant à appliquer, sauvegarde de fin, bascule vers le secondaire et suppression. Chaque commande vaut pour le serveur connecté ; aucun moniteur séparé n'est configuré.
+
 <a id="controlli-di-qualità-dei-dati"></a>
 
 ### Contrôles de qualité des données
