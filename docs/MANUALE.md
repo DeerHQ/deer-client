@@ -2301,6 +2301,36 @@ Su Oracle «Amministrazione → Ripristino a un istante…» raccoglie punti di 
 - Punti di ripristino normali e garantiti si creano ed eliminano dopo l'anteprima.
 - Gli script RMAN (istante, SCN, punto, duplicato, tablespace, database collegabile, file) si aprono nell'editor: l'app non li avvia.
 
+### Replica, code e altri oggetti del server
+
+Su SQL Server e Oracle il menu «Amministrazione» ha anche le aree di strumenti del server: viste in schede, rilette con «Aggiorna», e azioni che mostrano il comando e chiedono conferma, con le stesse regole dell'istanza. I pulsanti che preparano una lettura o uno script aprono il testo nell'editor SQL senza eseguirlo.
+
+**Replica** (SQL Server): distributore, pubblicazioni e articoli, sottoscrizioni con i comandi in attesa, errori degli agenti e latenza dei token di prova. Si può inviare un token, creare una pubblicazione transazionale di una tabella, aggiungere una sottoscrizione push, reinizializzarla e rimuovere la pubblicazione. Merge, peer-to-peer, filtri e script completo non ci sono.
+
+**Gruppi di disponibilità** (SQL Server): requisiti per database (funzione abilitata, edizione, recupero FULL, backup completo, endpoint), creazione con due repliche, unione della secondaria, aggiunta e rimozione di database, repliche e listener, sincronizzazione, preferenza dei backup e instradamento delle letture. Con un requisito mancante i pulsanti restano spenti e dicono quale. Ogni comando vale per il server collegato; la ripresa dopo un errore a metà è manuale.
+
+**Log shipping** (SQL Server): ultimo backup, copia e ripristino con il ritardo e avviso oltre la soglia, errori, controllo di una cartella, configurazione di primario e secondario, log ancora da applicare, copia della coda, passaggio al secondario e rimozione. Ogni comando vale per il server collegato; il monitor separato non si configura.
+
+**Modifiche ai dati** (SQL Server): stato di cattura (CDC) e tracciamento per database e tabella, attivazione e spegnimento, job con ritardo, errori e avvisi per le tabelle cambiate di struttura. Le modifiche di un intervallo si aprono come query nell'editor, da cui si esportano: la cattura dà i valori prima e dopo, il tracciamento solo chiavi e operazione. Un inizio già ripulito produce un errore e non un elenco parziale.
+
+**Code di messaggi**: su Oracle code, sottoscrittori e propagazione, con creazione (contenuto RAW), avvio, arresto, eliminazione, conteggio e lettura senza rimozione, messaggio di prova, ripristino dalla coda di errore, svuotamento e script; su SQL Server code, servizi, tipi, contratti, route, priorità e messaggi fermi in trasmissione con il motivo. Le letture si aprono come query nell'editor. I permessi sulle code e l'attivazione non si modificano.
+
+**Oggetti del server**: su SQL Server trigger del server e di accesso, endpoint, credenziali, proxy dei job, dispositivi di backup e stato dei servizi; su Oracle trigger di database e di accesso. Si creano (endpoint esclusi), abilitano, disabilitano ed eliminano con conferma; i segreti si chiedono al momento e restano mascherati. Per un trigger di accesso «Come rientrare» prepara il comando di recupero. I servizi si leggono soltanto.
+
+**Memoria**: componenti che la consumano, oggetti in memoria, concessioni in uso e in attesa e, su Oracle, le viste di consiglio per SGA, PGA, buffer cache e shared pool. La modifica di un parametro mostra anche il comando per tornare indietro e dice se serve un riavvio.
+
+**Tabelle in memoria**: consumo, indici hash con lunghezza delle catene, moduli nativi, candidati dall'uso osservato e ostacoli alla conversione; su Oracle l'area a colonne, opzione a pagamento, con priorità e stato di caricamento.
+
+**Tabelle a prova di manomissione**: ledger su SQL Server (creazione, storia con utente, digest e verifica) e tabelle immutabili o a catena di blocchi su Oracle. Prima di creare sono elencati i limiti irreversibili; una verifica non eseguita non risulta mai riuscita.
+
+**FileTable**: su SQL Server requisiti mancanti, attivazione nel database, creazione, elenco di cartelle e file con dimensione e date, rinomina, eliminazione e file in uso.
+
+**Codice esterno**: su SQL Server assembly con permessi, attendibilità e uso, funzioni collegate, linguaggi esterni, librerie installate e prova minima. L'app non abbassa la sicurezza del server.
+
+**Criteri di gestione**: su SQL Server criteri, condizioni, destinazioni e storia delle valutazioni con gli oggetti fuori regola; abilitazione, disabilitazione ed eliminazione con conferma.
+
+**Regole sulle righe**: criteri di sicurezza su SQL Server e PostgreSQL, con la prova per un utente dentro una transazione annullata; su Oracle regole, oscuramento delle colonne (a pagamento) e audit di dettaglio.
+
 ### Controlli di qualità dei dati
 
 Le regole dicono che cosa deve essere vero nei dati; il client le controlla

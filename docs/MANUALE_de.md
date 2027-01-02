@@ -2723,6 +2723,38 @@ Bei Oracle bündelt «Verwaltung → Wiederherstellung auf einen Zeitpunkt…» 
 - Normale und garantierte Punkte werden nach einer Vorschau angelegt und gelöscht.
 - RMAN-Skripte (Zeitpunkt, SCN, Punkt, Duplikat, Tablespace, Pluggable Database, Datei) werden im Editor geöffnet: die App startet sie nicht.
 
+<a id="replica-code-e-altri-oggetti-del-server"></a>
+
+### Replikation, Warteschlangen und weitere Serverobjekte
+
+Bei SQL Server und Oracle enthält das Menü «Verwaltung» auch die Werkzeugbereiche des Servers: Ansichten in Reitern, mit «Aktualisieren» neu gelesen, und Aktionen, die den Befehl zeigen und eine Bestätigung verlangen, mit denselben Regeln wie bei der Instanz. Schaltflächen, die eine Abfrage oder ein Skript vorbereiten, öffnen den Text im SQL-Editor, ohne ihn auszuführen.
+
+**Replikation** (SQL Server): Verteiler, Publikationen und Artikel, Abonnements mit ausstehenden Befehlen, Agentfehler und Token-Latenz. Man kann ein Token senden, eine Transaktionspublikation einer Tabelle anlegen, ein Push-Abonnement hinzufügen, es neu initialisieren und die Publikation entfernen. Merge, Peer-to-Peer, Filter und das vollständige Skript fehlen.
+
+**Verfügbarkeitsgruppen** (SQL Server): Voraussetzungen je Datenbank (Funktion aktiv, Edition, FULL-Wiederherstellung, Vollsicherung, Endpunkt), Anlegen mit zwei Replikaten, Beitritt des sekundären, Hinzufügen und Entfernen von Datenbanken, Replikaten und Listenern, Synchronisierung, Sicherungseinstellung und Leserouting. Fehlt eine Voraussetzung, bleiben die Schaltflächen aus und nennen sie. Jeder Befehl gilt für den verbundenen Server; das Fortsetzen nach einem Fehler erfolgt von Hand.
+
+**Protokollversand** (SQL Server): letzte Sicherung, Kopie und Wiederherstellung mit Rückstand und Warnung über der Schwelle, Fehler, Ordnerprüfung, Einrichtung von Primär- und Sekundärserver, noch anzuwendende Protokolle, Fragmentsicherung, Wechsel auf den Sekundärserver und Entfernen. Jeder Befehl gilt für den verbundenen Server; ein separater Monitor wird nicht eingerichtet.
+
+**Datenänderungen** (SQL Server): Status von Erfassung (CDC) und Nachverfolgung je Datenbank und Tabelle, Aktivieren und Deaktivieren, Aufträge mit Rückstand, Fehler und Warnungen für geänderte Tabellenstrukturen. Die Änderungen eines Bereichs öffnen sich als Abfrage im Editor und lassen sich dort exportieren: die Erfassung liefert Werte vorher und nachher, die Nachverfolgung nur Schlüssel und Operation. Ein bereits bereinigter Beginn erzeugt einen Fehler statt einer Teilliste.
+
+**Nachrichtenwarteschlangen**: bei Oracle Warteschlangen, Abonnenten und Weiterleitung, mit Anlegen (RAW-Inhalt), Starten, Anhalten, Löschen, Zählen und Lesen ohne Entfernen, Testnachricht, Wiederherstellen aus der Fehlerwarteschlange, Leeren und Skript; bei SQL Server Warteschlangen, Dienste, Typen, Verträge, Routen, Prioritäten und in der Übertragung hängende Nachrichten mit Grund. Lesezugriffe öffnen sich als Abfrage im Editor. Rechte und Aktivierung sind nicht änderbar.
+
+**Serverobjekte**: bei SQL Server Server- und Anmeldetrigger, Endpunkte, Anmeldeinformationen, Auftragsproxys, Sicherungsmedien und Dienststatus; bei Oracle Datenbank- und Anmeldetrigger. Sie werden nach Bestätigung angelegt (außer Endpunkte), aktiviert, deaktiviert und gelöscht; Geheimnisse werden beim Ausführen erfragt und maskiert. Für Anmeldetrigger bereitet «Wieder hineinkommen» den Rettungsbefehl vor. Dienste werden nur gelesen.
+
+**Speicher**: verbrauchende Komponenten, Objekte im Speicher, erteilte und wartende Zuteilungen und unter Oracle die Empfehlungssichten für SGA, PGA, Buffer Cache und Shared Pool. Beim Ändern eines Parameters werden auch der Rückweg und ein nötiger Neustart angezeigt.
+
+**In-Memory-Tabellen**: Verbrauch, Hash-Indizes mit Kettenlänge, native Module, Kandidaten aus der beobachteten Nutzung und Konvertierungshindernisse; unter Oracle der kostenpflichtige Spaltenspeicher mit Priorität und Ladestatus.
+
+**Manipulationssichere Tabellen**: Ledger unter SQL Server (Anlegen, Historie mit Benutzer, Digest und Prüfung) und unveränderliche oder Blockchain-Tabellen unter Oracle. Unumkehrbare Grenzen werden vorher genannt; eine nicht ausgeführte Prüfung gilt nie als erfolgreich.
+
+**FileTable**: unter SQL Server fehlende Voraussetzungen, Aktivierung in der Datenbank, Anlegen, Ordner- und Dateiliste mit Größe und Daten, Umbenennen, Löschen und geöffnete Dateien.
+
+**Externer Code**: unter SQL Server Assemblys mit Rechten, Vertrauen und Verwendung, verknüpfte Funktionen, externe Sprachen, installierte Bibliotheken und Minimaltest. Die App senkt die Serversicherheit nie.
+
+**Verwaltungsrichtlinien**: unter SQL Server Richtlinien, Bedingungen, Ziele und Auswertungsverlauf mit Verstößen; Aktivieren, Deaktivieren und Löschen mit Bestätigung.
+
+**Zeilenregeln**: Sicherheitsrichtlinien unter SQL Server und PostgreSQL mit Benutzervorschau in einer zurückgerollten Transaktion; unter Oracle Regeln, Spaltenschwärzung (kostenpflichtig) und detailliertes Auditing.
+
 <a id="controlli-di-qualità-dei-dati"></a>
 
 ### Prüfungen der Datenqualität

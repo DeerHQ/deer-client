@@ -2713,6 +2713,38 @@ Sous Oracle, «Administration → Restauration à un instant…» réunit les po
 - Les points normaux et garantis sont créés et supprimés après un aperçu.
 - Les scripts RMAN (instant, SCN, point, duplication, tablespace, base enfichable, fichier) s'ouvrent dans l'éditeur : l'application ne les lance pas.
 
+<a id="replica-code-e-altri-oggetti-del-server"></a>
+
+### Réplication, files d'attente et autres objets du serveur
+
+Sur SQL Server et Oracle, le menu « Administration » contient aussi les domaines d'outils du serveur : des vues en onglets, relues avec « Actualiser », et des actions qui montrent la commande et demandent confirmation, avec les mêmes règles que l'instance. Les boutons qui préparent une lecture ou un script ouvrent le texte dans l'éditeur SQL sans l'exécuter.
+
+**Réplication** (SQL Server) : distributeur, publications et articles, abonnements avec les commandes en attente, erreurs des agents et latence des jetons. On peut envoyer un jeton, créer une publication transactionnelle d'une table, ajouter un abonnement push, le réinitialiser et supprimer la publication. La fusion, le pair-à-pair, les filtres et le script complet manquent.
+
+**Groupes de disponibilité** (SQL Server) : prérequis par base (fonction activée, édition, récupération FULL, sauvegarde complète, point de terminaison), création avec deux réplicas, jonction du secondaire, ajout et retrait de bases, réplicas et écouteurs, synchronisation, préférence de sauvegarde et routage en lecture. S'il manque un prérequis, les boutons restent désactivés et le disent. Chaque commande vaut pour le serveur connecté ; la reprise après un échec est manuelle.
+
+**Envoi de journaux** (SQL Server) : dernière sauvegarde, copie et restauration avec leur retard et un avertissement au-delà du seuil, erreurs, vérification d'un dossier, configuration du primaire et du secondaire, journaux restant à appliquer, sauvegarde de fin, bascule vers le secondaire et suppression. Chaque commande vaut pour le serveur connecté ; aucun moniteur séparé n'est configuré.
+
+**Modifications des données** (SQL Server) : état de la capture (CDC) et du suivi par base et table, activation et désactivation, travaux avec leur retard, erreurs et avertissements pour les tables dont la structure a changé. Les modifications d'un intervalle s'ouvrent comme requête dans l'éditeur, d'où on les exporte : la capture donne les valeurs avant et après, le suivi seulement les clés et l'opération. Un début déjà purgé produit une erreur et non une liste partielle.
+
+**Files de messages** : sur Oracle files, abonnés et propagation, avec création (contenu RAW), démarrage, arrêt, suppression, comptage et lecture sans retrait, message de test, restauration depuis la file d'erreurs, vidage et script ; sur SQL Server files, services, types, contrats, routes, priorités et messages bloqués en transmission avec la raison. Les lectures s'ouvrent comme requêtes dans l'éditeur. Les droits et l'activation ne se modifient pas.
+
+**Objets du serveur** : sur SQL Server déclencheurs serveur et de connexion, points de terminaison, informations d'identification, proxys des travaux, unités de sauvegarde et état des services ; sur Oracle déclencheurs de base et de connexion. Ils se créent (sauf les points de terminaison), s'activent, se désactivent et se suppriment avec confirmation ; les secrets sont demandés à l'exécution et masqués. « Comment revenir » prépare la commande de secours. Les services sont en lecture seule.
+
+**Mémoire** : composants consommateurs, objets en mémoire, allocations accordées et en attente et, sur Oracle, les vues de conseil SGA, PGA, buffer cache et shared pool. La modification d'un paramètre montre aussi la commande de retour et indique si un redémarrage est requis.
+
+**Tables en mémoire** : consommation, index hash avec longueur des chaînes, modules natifs, candidates d'après l'usage observé et obstacles à la conversion ; sur Oracle le magasin en colonnes, option payante, avec priorité et état de chargement.
+
+**Tables inviolables** : ledger sur SQL Server (création, historique avec utilisateur, digest et vérification) et tables immuables ou blockchain sur Oracle. Les limites irréversibles sont listées avant la création ; une vérification non exécutée n'est jamais présentée comme réussie.
+
+**FileTable** : sur SQL Server prérequis manquants, activation dans la base, création, liste des dossiers et fichiers avec taille et dates, renommage, suppression et fichiers en cours d'usage.
+
+**Code externe** : sur SQL Server les assemblys avec droits, confiance et usage, les fonctions liées, les langages externes, les bibliothèques installées et un test minimal. L'application n'abaisse jamais la sécurité du serveur.
+
+**Stratégies de gestion** : sur SQL Server stratégies, conditions, cibles et historique des évaluations avec les écarts ; activation, désactivation et suppression avec confirmation.
+
+**Règles sur les lignes** : stratégies de sécurité sur SQL Server et PostgreSQL, avec essai par utilisateur dans une transaction annulée ; sur Oracle règles, masquage de colonnes (payant) et audit détaillé.
+
 <a id="controlli-di-qualità-dei-dati"></a>
 
 ### Contrôles de qualité des données

@@ -2528,6 +2528,38 @@ On Oracle, «Administration → Point-in-time restore…» gathers restore point
 - Normal and guaranteed restore points are created and dropped after a preview.
 - RMAN scripts (time, SCN, point, duplicate, tablespace, pluggable database, file) open in the editor: the app does not run them.
 
+<a id="replica-code-e-altri-oggetti-del-server"></a>
+
+### Replication, queues and other server objects
+
+On SQL Server and Oracle the "Administration" menu also has the server tool areas: views in tabs, reloaded with "Refresh", and actions that show the command and ask for confirmation, with the same rules as the instance window. Buttons that prepare a read or a script open the text in the SQL editor without running it.
+
+**Replication** (SQL Server): distributor, publications and articles, subscriptions with pending commands, agent errors and tracer token latency. You can post a token, create a transactional publication of a table, add a push subscription, reinitialize it and remove the publication. Merge, peer-to-peer, filters and the full script are not available.
+
+**Availability groups** (SQL Server): prerequisites per database (feature enabled, edition, FULL recovery, full backup, endpoint), creation with two replicas, joining the secondary, adding and removing databases, replicas and listeners, synchronization, backup preference and read routing. With a missing prerequisite the buttons stay disabled and say which one. Each command applies to the connected server; resuming after a failure halfway is manual.
+
+**Log shipping** (SQL Server): last backup, copy and restore with their delay and a warning beyond the threshold, errors, folder check, primary and secondary setup, logs still to apply, tail backup, switching to the secondary and removal. Each command applies to the connected server; a separate monitor is not configured.
+
+**Data changes** (SQL Server): capture (CDC) and change tracking status per database and table, enabling and disabling, jobs with their delay, errors and warnings for tables whose structure changed. The changes of a range open as a query in the editor, where they can be exported: capture gives values before and after, tracking only keys and operation. A start already cleaned up raises an error instead of a partial list.
+
+**Message queues**: on Oracle queues, subscribers and propagation, with creation (RAW payload), start, stop, drop, count and non-destructive read, test message, restore from the exception queue, purge and script; on SQL Server queues, services, types, contracts, routes, priorities and messages stuck in transmission with the reason. Reads open as queries in the editor. Queue permissions and activation cannot be edited.
+
+**Server objects**: on SQL Server server and logon triggers, endpoints, credentials, job proxies, backup devices and service status; on Oracle database and logon triggers. They are created (except endpoints), enabled, disabled and dropped with confirmation; secrets are asked on the spot and stay masked. For a logon trigger "How to get back in" prepares the recovery command. Services are read-only.
+
+**Memory**: consuming components, cached objects, granted and waiting memory grants and, on Oracle, the advice views for SGA, PGA, buffer cache and shared pool. Changing a parameter also shows the command to go back and tells whether a restart is needed.
+
+**In-memory tables**: consumption, hash indexes with chain length, native modules, candidates from observed usage and conversion obstacles; on Oracle the column store, a paid option, with priority and population status.
+
+**Tamper-evident tables**: ledger on SQL Server (creation, history with user, digest and verification) and immutable or blockchain tables on Oracle. Irreversible limits are listed before creation; a verification that did not run never appears successful.
+
+**FileTable**: on SQL Server missing requirements, database enabling, creation, folder and file listing with size and dates, rename, delete and files in use.
+
+**External code**: on SQL Server assemblies with permissions, trust and usage, linked functions, external languages, installed libraries and a smallest test. The app never lowers server security.
+
+**Management policies**: on SQL Server policies, conditions, targets and evaluation history with non-compliant objects; enable, disable and delete with confirmation.
+
+**Row rules**: security policies on SQL Server and PostgreSQL, with a per-user preview inside a rolled back transaction; on Oracle rules, column redaction (paid) and fine-grained audit.
+
 <a id="controlli-di-qualità-dei-dati"></a>
 
 ### Data quality checks

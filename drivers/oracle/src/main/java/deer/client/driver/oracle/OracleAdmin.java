@@ -841,7 +841,29 @@ final class OracleAdmin implements AdminDialect {
         if (viewId.startsWith(OracleCatalogObjects.PREFIX)) {
             return OracleCatalogObjects.actions(viewId, plugin);
         }
-        return OracleInstance.actions(viewId, plugin);
+        if (viewId.startsWith("trg.")) {
+            return OracleTriggers.actions(plugin);
+        }
+        if (viewId.startsWith("mem.")) {
+            return OracleMemory.actions(viewId);
+        }
+        if (viewId.startsWith("inm.")) {
+            return OracleInMemory.actions(viewId, plugin);
+        }
+        if (viewId.startsWith("imt.")) {
+            return OracleImmutable.actions(viewId, plugin);
+        }
+        if (viewId.startsWith("rls.")) {
+            return OracleRowRules.actions(viewId);
+        }
+        return viewId.startsWith("aq.") ? OracleQueues.actions(viewId, plugin)
+                : OracleInstance.actions(viewId, plugin);
+    }
+
+    @Override
+    public List<deer.client.db.admin.ToolArea> toolAreas() {
+        return List.of(OracleQueues.area(), OracleTriggers.area(), OracleMemory.area(), OracleInMemory.area(),
+                OracleImmutable.area(), OracleRowRules.area());
     }
 
     @Override

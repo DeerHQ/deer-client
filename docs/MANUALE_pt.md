@@ -2569,6 +2569,38 @@ No Oracle, «Administração → Restauração para um instante…» reúne pont
 - Pontos normais e garantidos são criados e excluídos após uma prévia.
 - Os scripts RMAN (instante, SCN, ponto, duplicação, tablespace, banco plugável, arquivo) abrem no editor: o aplicativo não os executa.
 
+<a id="replica-code-e-altri-oggetti-del-server"></a>
+
+### Replicação, filas e outros objetos do servidor
+
+No SQL Server e no Oracle o menu «Administração» também tem as áreas de ferramentas do servidor: visões em abas, relidas com «Atualizar», e ações que mostram o comando e pedem confirmação, com as mesmas regras da instância. Os botões que preparam uma leitura ou um script abrem o texto no editor SQL sem executá-lo.
+
+**Replicação** (SQL Server): distribuidor, publicações e artigos, assinaturas com os comandos pendentes, erros dos agentes e latência dos tokens. É possível enviar um token, criar uma publicação transacional de uma tabela, adicionar uma assinatura push, reinicializá-la e remover a publicação. Não há merge, ponto a ponto, filtros nem script completo.
+
+**Grupos de disponibilidade** (SQL Server): requisitos por banco (recurso habilitado, edição, recuperação FULL, backup completo, endpoint), criação com duas réplicas, junção da secundária, inclusão e remoção de bancos, réplicas e listeners, sincronização, preferência de backup e roteamento de leitura. Com um requisito faltando os botões ficam desligados e dizem qual. Cada comando vale para o servidor conectado; a retomada após uma falha é manual.
+
+**Envio de logs** (SQL Server): último backup, cópia e restauração com o atraso e aviso acima do limite, erros, verificação de pasta, configuração de primário e secundário, logs a aplicar, cópia da cauda, troca para o secundário e remoção. Cada comando vale para o servidor conectado; não se configura um monitor separado.
+
+**Alterações de dados** (SQL Server): estado da captura (CDC) e do rastreamento por banco e tabela, ativação e desativação, jobs com o atraso, erros e avisos de tabelas com estrutura alterada. As alterações de um intervalo abrem como consulta no editor, de onde são exportadas: a captura dá valores antes e depois, o rastreamento só chaves e operação. Um início já limpo gera erro em vez de lista parcial.
+
+**Filas de mensagens**: no Oracle filas, assinantes e propagação, com criação (conteúdo RAW), início, parada, exclusão, contagem e leitura sem remover, mensagem de teste, restauração da fila de erros, limpeza e script; no SQL Server filas, serviços, tipos, contratos, rotas, prioridades e mensagens paradas em transmissão com o motivo. As leituras abrem como consulta no editor. Permissões e ativação não são editáveis.
+
+**Objetos do servidor**: no SQL Server gatilhos de servidor e de logon, endpoints, credenciais, proxies de jobs, dispositivos de backup e estado dos serviços; no Oracle gatilhos de banco e de logon. São criados (exceto endpoints), habilitados, desabilitados e excluídos com confirmação; os segredos são pedidos na hora e ficam mascarados. «Como voltar a entrar» prepara o comando de recuperação. Os serviços são somente leitura.
+
+**Memória**: componentes que a consomem, objetos em memória, concessões em uso e em espera e, no Oracle, as visões de orientação de SGA, PGA, buffer cache e shared pool. Alterar um parâmetro mostra também o comando para voltar e se é preciso reiniciar.
+
+**Tabelas em memória**: consumo, índices hash com comprimento das cadeias, módulos nativos, candidatas pelo uso observado e obstáculos à conversão; no Oracle a área colunar, opção paga, com prioridade e estado de carga.
+
+**Tabelas à prova de adulteração**: ledger no SQL Server (criação, história com usuário, digest e verificação) e tabelas imutáveis ou blockchain no Oracle. Os limites irreversíveis são listados antes de criar; uma verificação não executada nunca aparece como bem-sucedida.
+
+**FileTable**: no SQL Server requisitos ausentes, ativação no banco, criação, lista de pastas e arquivos com tamanho e datas, renomear, excluir e arquivos em uso.
+
+**Código externo**: no SQL Server assemblies com permissões, confiança e uso, funções vinculadas, linguagens externas, bibliotecas instaladas e teste mínimo. O app não reduz a segurança do servidor.
+
+**Políticas de gerenciamento**: no SQL Server políticas, condições, destinos e histórico de avaliações com violações; ativar, desativar e excluir com confirmação.
+
+**Regras de linhas**: políticas de segurança no SQL Server e PostgreSQL, com teste por usuário em transação desfeita; no Oracle regras, ocultação de colunas (paga) e auditoria detalhada.
+
 <a id="controlli-di-qualità-dei-dati"></a>
 
 ### Verificações de qualidade dos dados

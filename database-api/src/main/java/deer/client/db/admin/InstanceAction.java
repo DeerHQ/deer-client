@@ -32,7 +32,11 @@ public record InstanceAction(String id, Explanation label, Explanation note, boo
     }
 
     /** Un valore da chiedere; se segreto non si mostra. */
-    public record Field(Explanation label, boolean secret) {}
+    public record Field(Explanation label, boolean secret, boolean optional) {
+        public Field(Explanation label, boolean secret) {
+            this(label, secret, false);
+        }
+    }
 
     /** Copia i campi. */
     public InstanceAction {

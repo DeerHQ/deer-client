@@ -391,6 +391,11 @@ public interface AdminDialect {
         return Optional.empty();
     }
 
+    /** Le aree di strumenti del server; azioni e avvisi si chiedono con l'identificatore della vista. */
+    default List<ToolArea> toolAreas() {
+        return List.of();
+    }
+
     /** Le azioni di una vista dell'istanza. */
     default List<InstanceAction> instanceActions(String viewId) {
         return List.of();

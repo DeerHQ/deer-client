@@ -73,6 +73,7 @@ public enum HelpTopic {
     SERVER_PLANS("piani-server", "Piani del server"),
     ENCRYPTION("cifratura", "Cifratura, chiavi e certificati"),
     INSTANCE("istanza", "Istanza: repliche, redo e archivio"),
+    SERVER_TOOLS("strumenti-del-server", "Replica, code e altri oggetti del server"),
     LINEAGE("lineage", "Lineage delle colonne"),
     CALL_MAP("mappa-chiamate", "Mappa delle chiamate"),
     QUALITY("qualita", "Controlli di qualità dei dati"),
