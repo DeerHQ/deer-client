@@ -690,7 +690,7 @@ public final class TsqlChecker {
         }
         for (int i = from + 1; i < to; i++) {
             Tok k = t.get(i);
-            if (!k.name() || NILADIC.contains(k.word()) || k.text().startsWith("$")) {
+            if (!k.name() || NILADIC.contains(k.word()) || k.text().startsWith("$") || k.text().startsWith("@")) {
                 continue;
             }
             String prev = word(t, i - 1);

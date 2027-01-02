@@ -168,11 +168,11 @@ class OracleConsigliereIntegrationTest {
     }
 
     @Test
-    void misurareNonSiPuoEUnaQuerySbagliataDaLErroreDiOracle() throws Exception {
+    void siMisuraEUnaQuerySbagliataDaLErroreDiOracle() throws Exception {
         try (DatabaseSession s = prepared()) {
             try {
-                assertThrows(CompletionException.class,
-                        () -> s.metadata().read(conn -> AdvisorReport.of(conn, plugin, SLOW, true)).join());
+                AdvisorReport measured = s.metadata().read(conn -> AdvisorReport.of(conn, plugin, SLOW, true)).join();
+                assertTrue(measured.plan() != null, "il piano misurato c'è");
                 CompletionException e = assertThrows(CompletionException.class,
                         () -> s.metadata().read(conn -> AdvisorReport.of(conn, plugin, "SELECT * FROM dc_manca",
                                 false)).join());
