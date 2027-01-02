@@ -1080,6 +1080,8 @@ colunas sem reescrever a definição delas, e ali a proposta não aparece.
 - Com outro nome de esquema já existente, os objetos de mesmo nome são ignorados e listados no resumo.
 - **Salvar fotografia…** grava em arquivo o DDL dos esquemas, sem dados; **Comparar duas fotografias…** mostra o que mudou, mesmo sem conexão.
 - **Testar em um esquema vazio…** cria a estrutura num esquema sem objetos, após confirmação, e a compara com o original. No SQL Server o script inclui também as restrições CHECK e o histórico de linhas. A documentação pode incluir permissões e todos os esquemas de uma vez.
+- Sem **Opções de espaço** ficam de fora tablespaces, armazenamento, compressão e fator de preenchimento. Com uma **Versão de destino** o resumo lista, antes de salvar, o que essa versão não tem.
+- **Copiar para outro servidor…** recria os esquemas escolhidos em uma conexão do mesmo mecanismo: primeiro mostra o script inteiro e, após confirmação, cria logins, usuários e objetos, copia os dados e por último triggers e jobs. Das senhas só o hash é copiado, onde o servidor o fornece; senão fica um comentário com `<password>`. Um objeto já presente não é alterado. A documentação de uma tarefa agendada inclui todos os tipos de objeto e as permissões, também de vários esquemas.
 
 Em um objeto do navegador, **Script de criação** grava **CREATE** ou **DROP e CREATE** no editor ou diretamente em um arquivo. A documentação do banco lista também pacotes, gatilhos, sequências e sinônimos.
 

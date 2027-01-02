@@ -108,7 +108,32 @@ final class TaskSteps {
     static void document(CompositeTask.Step step, String connection, DatabaseSession session, Consumer<String> log)
             throws IOException, DatabaseException {
         MetadataService md = session.metadata();
-        SchemaRef ref = schema(md, line(step, 0));
+        // Più schemi separati da virgole; «*» li prende tutti.
+        String wanted = line(step, 0);
+        List<SchemaRef> refs = wanted.equals("*")
+                ? SchemaCompareView.schemas(new deer.client.engine.MetadataCache(), md).join()
+                : java.util.Arrays.stream(wanted.split(",", -1)).map(w -> schema(md, w.strip())).toList();
+        Path file = Path.of(step.file());
+        var format = step.file().toLowerCase(java.util.Locale.ROOT).endsWith(".md")
+                ? SchemaDocumentation.Format.MARKDOWN : SchemaDocumentation.Format.HTML_FILE;
+        for (SchemaRef ref : refs) {
+            Path to = file;
+            if (refs.size() > 1) {
+                String name = String.valueOf(file.getFileName());
+                int dot = name.lastIndexOf('.');
+                String label = "-" + ref.label().replaceAll("[^A-Za-z0-9_-]+", "-");
+                to = file.resolveSibling(dot < 0 ? name + label : name.substring(0, dot) + label
+                        + name.substring(dot));
+            }
+            SchemaDocumentation.write(documentation(session, ref, connection), format, to);
+            log.accept(I18n.t("task.report.saved", to.toString()));
+        }
+    }
+
+    /** Tabelle, viste, routine, package, trigger, sequenze, sinonimi e permessi di uno schema. */
+    private static SchemaDocumentation.Model documentation(DatabaseSession session, SchemaRef ref,
+            String connection) throws DatabaseException {
+        MetadataService md = session.metadata();
         List<TableInfo> all = md.schemaModelWithViews(ref.catalog(), ref.schema(), names -> { }).join();
         List<SchemaDocumentation.SourceObject> views = new ArrayList<>();
         List<TableInfo> tables = new ArrayList<>();
@@ -121,13 +146,24 @@ final class TaskSteps {
                 tables.add(t);
             }
         }
-        Path file = Path.of(step.file());
-        var format = step.file().toLowerCase(java.util.Locale.ROOT).endsWith(".md")
-                ? SchemaDocumentation.Format.MARKDOWN : SchemaDocumentation.Format.HTML_FILE;
+        List<SchemaDocumentation.SourceObject> routines = md.search("*", java.util.Set.of(MetaKind.PROCEDURE,
+                MetaKind.FUNCTION, MetaKind.PACKAGE, MetaKind.TRIGGER, MetaKind.SEQUENCE, MetaKind.SYNONYM), 0)
+                .join().stream()
+                .filter(n -> java.util.Objects.equals(n.schema(), ref.schema())
+                        && (ref.catalog() == null || java.util.Objects.equals(n.catalog(), ref.catalog())))
+                .map(n -> new SchemaDocumentation.SourceObject(n.kind(), n.name(),
+                        // Sequenze e sinonimi non hanno un sorgente: vale il DDL.
+                        (n.kind() == MetaKind.SEQUENCE || n.kind() == MetaKind.SYNONYM ? md.ddl(n) : md.source(n))
+                                .exceptionally(e -> "").join()))
+                .toList();
+        List<String> grants = session.readAside(c -> deer.client.engine.SchemaScript
+                .read(session.plugin(), c, List.of(new deer.client.engine.SchemaScript.Place(ref.catalog(),
+                        ref.schema())), java.util.Set.copyOf(deer.client.engine.SchemaScript.KINDS), true)
+                .items().stream().flatMap(item -> item.grants().stream()).toList()).join();
         var model = new SchemaDocumentation.Model(ref.label(), connection,
-                SchemaCompareView.withIndexes(md, tables).join(), views, List.of(), "");
-        SchemaDocumentation.write(model, format, file);
-        log.accept(I18n.t("task.report.saved", file.toString()));
+                SchemaCompareView.withIndexes(md, tables).join(), views, routines, "");
+        return new SchemaDocumentation.Model(model.title(), model.subtitle(), model.tables(), model.views(),
+                model.routines(), model.erSvg(), model.notes(), grants);
     }
 
     static void health(CompositeTask.Step step, String connection, DatabaseSession session, Consumer<String> log)

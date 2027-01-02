@@ -984,6 +984,8 @@ senza riscriverne la definizione, e lì la proposta non c'è.
 - Con un altro nome di schema che esiste già, gli oggetti omonimi di là si saltano e compaiono nel riepilogo.
 - **Salva fotografia…** scrive su file il DDL degli schemi, senza dati; **Confronta due fotografie…** mostra che cosa è cambiato, anche senza connessione.
 - **Prova in uno schema vuoto…** crea la struttura in uno schema senza oggetti, dopo conferma, e la confronta con l'originale. Su SQL Server lo script riporta anche i vincoli CHECK e la storia delle righe. La documentazione può includere i permessi e tutti gli schemi insieme.
+- **Opzioni di spazio** tolta lascia fuori tablespace, memorizzazione, compressione e fattore di riempimento. Con una **Versione di destinazione** il riepilogo elenca, prima di salvare, ciò che quella versione non ha.
+- **Copia su un altro server…** rifà gli schemi scelti su una connessione dello stesso motore: prima mostra tutto lo script, poi su conferma crea accessi, utenti e oggetti, copia i dati e per ultimi trigger e job. Delle password si copia solo l’impronta, dove il server la dà; altrimenti resta un commento con `<password>`. Un oggetto già presente non si tocca. La documentazione di un’attività pianificata comprende tutti i tipi di oggetto e i permessi, anche di più schemi.
 
 Su un oggetto del navigator, **Script di creazione** scrive **CREATE** o **DROP e CREATE** nell'editor o direttamente su file. La documentazione del database elenca anche package, trigger, sequenze e sinonimi.
 

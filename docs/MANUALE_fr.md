@@ -1149,6 +1149,8 @@ définition, et là, la proposition n'existe pas.
 - Avec un autre nom de schéma déjà existant, les objets de même nom sont ignorés et listés dans le résumé.
 - **Enregistrer un instantané…** écrit dans un fichier le DDL des schémas, sans données ; **Comparer deux instantanés…** montre les changements, même sans connexion.
 - **Essayer dans un schéma vide…** crée la structure dans un schéma sans objets, après confirmation, et la compare à l'original. Sous SQL Server le script reprend aussi les contraintes CHECK et l'historique des lignes. La documentation peut inclure les autorisations et tous les schémas à la fois.
+- Sans **Options d’espace**, les tablespaces, le stockage, la compression et le facteur de remplissage sont omis. Avec une **Version de destination**, le résumé liste, avant l’enregistrement, ce que cette version n’a pas.
+- **Copier vers un autre serveur…** recrée les schémas choisis sur une connexion du même moteur : il montre d’abord tout le script, puis après confirmation crée les connexions, les utilisateurs et les objets, copie les données et en dernier les triggers et les travaux. Des mots de passe, seule l’empreinte est copiée, là où le serveur la donne ; sinon reste un commentaire avec `<password>`. Un objet déjà présent n’est pas touché. La documentation d’une tâche planifiée comprend tous les types d’objets et les autorisations, aussi pour plusieurs schémas.
 
 Sur un objet du navigateur, **Script de création** écrit **CREATE** ou **DROP et CREATE** dans l'éditeur ou directement dans un fichier. La documentation de la base liste aussi les packages, déclencheurs, séquences et synonymes.
 

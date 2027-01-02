@@ -211,4 +211,43 @@ class LiveSqlServerDdlTest {
         }
         return found;
     }
+
+    @Test
+    void loScriptRiportaSpazioEIndiciECopiaGliAccessiConLImpronta() throws Exception {
+        LiveEngine engine = LiveEngine.require();
+        assumeTrue(engine.id().equals("sqlserver"), "Compressione e accessi di SQL Server");
+        try (DatabaseSession s = engine.open()) {
+            String database = String.valueOf(LiveEngine.rows(s, "SELECT DB_NAME()").getFirst().getFirst());
+            String login = "dc_copia_accesso";
+            List<String> clean = List.of("DROP TABLE IF EXISTS dbo.dc_spazio", "DROP USER IF EXISTS " + login,
+                    "IF SUSER_ID('" + login + "') IS NOT NULL DROP LOGIN " + login);
+            clean.forEach(sql -> exec(s, sql));
+            try {
+                exec(s, "CREATE TABLE dbo.dc_spazio (id int NOT NULL PRIMARY KEY WITH (DATA_COMPRESSION = PAGE), "
+                        + "nome varchar(20))");
+                exec(s, "CREATE INDEX dc_spazio_nome ON dbo.dc_spazio (nome) WITH (FILLFACTOR = 70)");
+                String ddl = s.metadata().ddl(engine.node(MetaKind.TABLE, "dc_spazio")).join();
+                assertTrue(ddl.contains("DATA_COMPRESSION = PAGE") && ddl.contains("FILLFACTOR = 70"), ddl);
+                for (String sql : ddl.lines().filter(l -> l.contains(" REBUILD WITH (")).toList()) {
+                    exec(s, sql);
+                }
+                // La password nasce casuale e non compare in nessun messaggio.
+                exec(s, "CREATE LOGIN " + login + " WITH PASSWORD = '" + java.util.UUID.randomUUID() + "Aa1'");
+                exec(s, "CREATE USER " + login + " FOR LOGIN " + login);
+                var copy = s.plugin().databaseCopy().orElseThrow();
+                var account = s.readAside(c -> copy.accounts(c, database, List.of("dbo"))).join().stream()
+                        .filter(a -> a.shown().contains("[" + login + "]")).findFirst().orElseThrow();
+                assertTrue(account.hasSecret() && account.shown().contains("HASHED"), account.shown());
+                String hash = "SELECT CONVERT(varchar(600), CAST(LOGINPROPERTY('" + login
+                        + "', 'PasswordHash') AS varbinary(256)), 1)";
+                String before = String.valueOf(LiveEngine.rows(s, hash));
+                exec(s, "DROP USER " + login);
+                exec(s, "DROP LOGIN " + login);
+                exec(s, account.sql());
+                assertTrue(before.equals(String.valueOf(LiveEngine.rows(s, hash))), "impronta diversa");
+            } finally {
+                clean.forEach(sql -> exec(s, sql));
+            }
+        }
+    }
 }

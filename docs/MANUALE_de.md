@@ -1157,6 +1157,8 @@ Definition neu geschrieben wird, und dort gibt es den Vorschlag nicht.
 - Bei einem anderen, bereits vorhandenen Schemanamen werden dort gleichnamige Objekte übersprungen und in der Zusammenfassung genannt.
 - **Momentaufnahme speichern…** schreibt das DDL der Schemas ohne Daten in eine Datei; **Zwei Momentaufnahmen vergleichen…** zeigt die Änderungen, auch ohne Verbindung.
 - **In leerem Schema testen…** legt nach Bestätigung die Struktur in einem Schema ohne Objekte an und vergleicht sie mit dem Original. Unter SQL Server enthält das Skript auch CHECK-Einschränkungen und die Zeilenhistorie. Die Dokumentation kann Berechtigungen und alle Schemas zugleich enthalten.
+- Ohne **Speicheroptionen** entfallen Tablespaces, Speicherung, Komprimierung und Füllfaktor. Mit einer **Zielversion** listet die Zusammenfassung vor dem Speichern, was diese Version nicht hat.
+- **Auf einen anderen Server kopieren…** baut die gewählten Schemas auf einer Verbindung derselben Engine neu auf: Zuerst wird das ganze Skript gezeigt, dann nach Bestätigung Anmeldungen, Benutzer und Objekte angelegt, die Daten kopiert und zuletzt Trigger und Jobs. Von Passwörtern wird nur der Hash kopiert, wo der Server ihn liefert; sonst bleibt ein Kommentar mit `<password>`. Ein vorhandenes Objekt bleibt unberührt. Die Dokumentation einer geplanten Aufgabe enthält alle Objektarten und die Berechtigungen, auch für mehrere Schemas.
 
 Auf einem Objekt im Navigator schreibt **Erstellungsskript** **CREATE** oder **DROP und CREATE** in den Editor oder direkt in eine Datei. Die Datenbankdokumentation führt auch Packages, Trigger, Sequenzen und Synonyme auf.
 

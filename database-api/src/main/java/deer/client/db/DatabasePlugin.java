@@ -2458,6 +2458,26 @@ public interface DatabasePlugin extends ConnectionTraits {
         return java.util.Optional.empty();
     }
 
+    /** Le versioni per cui si può chiedere il controllo di uno script, dalla più vecchia. */
+    default java.util.List<VersionTarget> targetVersions() {
+        return java.util.List.of();
+    }
+
+    /** I costrutti che mancano nelle versioni più vecchie. */
+    default java.util.List<VersionFeature> versionFeatures() {
+        return java.util.List.of();
+    }
+
+    /** Le clausole di spazio di un DDL, come espressioni regolari, per lo script che le lascia fuori. */
+    default java.util.List<String> spaceClauses() {
+        return java.util.List.of();
+    }
+
+    /** Come rifare il database su un altro server; vuoto se il motore non lo sa fare. */
+    default java.util.Optional<DatabaseCopy> databaseCopy() {
+        return java.util.Optional.empty();
+    }
+
     /**
      * Toglie un oggetto: {@code DROP <tipo> nome}, con {@code CASCADE} se
      * richiesto e {@link #supportsDropCascade()}, mai per un trigger. Un indice usa

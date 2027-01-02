@@ -1067,6 +1067,8 @@ offered.
 - With another schema name that already exists, objects with the same name there are skipped and listed in the summary.
 - **Save snapshot…** writes the schemas' DDL to a file, without data; **Compare two snapshots…** shows what changed, even without a connection.
 - **Try in an empty schema…** creates the structure in a schema with no objects, after confirmation, and compares it with the original. On SQL Server the script also includes CHECK constraints and row history. Documentation can include permissions and all schemas at once.
+- Clearing **Space options** leaves out tablespaces, storage, compression and fill factor. With a **Target version** the summary lists, before saving, what that version does not have.
+- **Copy to another server…** rebuilds the chosen schemas on a connection of the same engine: it first shows the whole script, then after confirmation creates logins, users and objects, copies the data and last of all triggers and jobs. Of passwords only the hash is copied, where the server gives it; otherwise a comment with `<password>` remains. An object already there is not touched. The documentation of a scheduled task includes every object type and the permissions, also for several schemas.
 
 On a navigator object, **Creation script** writes **CREATE** or **DROP and CREATE** in the editor or straight to a file. The database documentation also lists packages, triggers, sequences and synonyms.
 

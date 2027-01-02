@@ -1113,6 +1113,8 @@ hay propuesta.
 - Con otro nombre de esquema que ya existe, los objetos del mismo nombre se omiten y aparecen en el resumen.
 - **Guardar instantánea…** escribe en un archivo el DDL de los esquemas, sin datos; **Comparar dos instantáneas…** muestra qué cambió, incluso sin conexión.
 - **Probar en un esquema vacío…** crea la estructura en un esquema sin objetos, tras confirmar, y la compara con el original. En SQL Server el script incluye también las restricciones CHECK y el historial de filas. La documentación puede incluir permisos y todos los esquemas a la vez.
+- Sin **Opciones de espacio** quedan fuera tablespaces, almacenamiento, compresión y factor de relleno. Con una **Versión de destino** el resumen indica, antes de guardar, lo que esa versión no tiene.
+- **Copiar a otro servidor…** rehace los esquemas elegidos en una conexión del mismo motor: primero muestra todo el script y, tras confirmar, crea accesos, usuarios y objetos, copia los datos y por último triggers y trabajos. De las contraseñas solo se copia el hash, donde el servidor lo da; si no, queda un comentario con `<password>`. Un objeto ya presente no se toca. La documentación de una tarea programada incluye todos los tipos de objeto y los permisos, también de varios esquemas.
 
 Sobre un objeto del navegador, **Script de creación** escribe **CREATE** o **DROP y CREATE** en el editor o directamente en un archivo. La documentación de la base de datos incluye también paquetes, disparadores, secuencias y sinónimos.
 
