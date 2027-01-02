@@ -2794,6 +2794,52 @@ public final class DatabaseSession implements AutoCloseable {
         });
     }
 
+    /**
+     * Il piano misurato di una query che legge, per i motori che la eseguono con un comando a parte.
+     * Gira in una transazione annullata alla fine, così ciò che una funzione scrivesse non resta due volte;
+     * dove il driver non ha savepoint, in una transazione manuale gira e basta.
+     */
+    public CompletableFuture<ExecutionResult.Rows> measureQuery(String sql, ExecutionOptions options) {
+        StatementKind kind = SqlClassifier.classify(sql, plugin.flavor());
+        if (kind != StatementKind.QUERY) {
+            return CompletableFuture.failedFuture(new IllegalArgumentException("solo le query di lettura"));
+        }
+        List<String> statements = plugin.explain(sql, true);
+        return submit(() -> {
+            align(options.database());
+            failIfStrayed(options.database());
+            failIfSchemaLost();
+            cancelRequested = false;
+            long start = System.nanoTime();
+            boolean auto = connection.getAutoCommit();
+            Savepoint savepoint = null;
+            if (auto) {
+                connection.setAutoCommit(false);
+            } else {
+                try {
+                    savepoint = connection.setSavepoint();
+                } catch (java.sql.SQLFeatureNotSupportedException e) {
+                    LOG.debug("Senza savepoint: {}", e.getMessage());
+                }
+            }
+            try {
+                return limited(kind, options, () -> explainRows(statements, start));
+            } finally {
+                explainCleanup(true);
+                if (auto) {
+                    try {
+                        connection.rollback();
+                    } finally {
+                        connection.setAutoCommit(true);
+                    }
+                } else if (savepoint != null) {
+                    connection.rollback(savepoint);
+                    releaseQuietly(savepoint);
+                }
+            }
+        });
+    }
+
     private ExecutionResult.Rows explainRows(List<String> statements, long start) throws SQLException {
         List<String> warnings = new ArrayList<>();
         for (int i = 0; i < statements.size() - 1; i++) {

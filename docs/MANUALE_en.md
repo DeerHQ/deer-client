@@ -1107,7 +1107,7 @@ One or more files dropped on the window open in one tab each. At start you can p
 
 ### Tab menu
 
-Right-click a tab, or use «File ▸ Tab», to rename it (the file is unchanged), pin it, close the others or those to the right, copy the path or show the folder. Pinned tabs stay in front, survive «Close all» and come back on restart.
+Right-click a tab, or use «File ▸ Tab», to rename it (the file is unchanged), pin it, close the others or those to the right, copy the path or show the folder. Pinned tabs stay in front, survive «Close all» and come back on restart. "Move to the other group", or a tab dragged to the right edge, puts a second group of tabs beside the first: tabs can then be dragged between them, and the group goes away with its last tab. Naming and pinning also work for notebooks and objects.
 
 The same menu splits the script into two views, top and bottom or side by side, each with its own cursor and scrolling and a single Undo: editor commands use the cursor of the view you are in. You can also give a connection a color: it appears as a small square on the tab and next to the environment mark, without replacing it. Split and colors come back when you reopen.
 
@@ -1327,7 +1327,7 @@ From the “Execution” menu: “Run with statistics…” warns, runs the stat
 
 On Oracle and SQL Server the measured plan shows for each operation actual rows, executions, time and reads, where the server provides them. “Estimate gap” marks the operations whose actual rows are at least ten times more or fewer than estimated. Oracle requires SELECT on V_$SESSION and V_$SQL_PLAN_STATISTICS_ALL.
 
-"Include measured plan", on the editor toolbar, collects plans during the normal execution: the statement reaches the server only once, changes follow the tab's transaction, and every statement, including those inside a procedure, gets its own plan with time and rows. On SQL Server, with the SHOWPLAN permission, and on Oracle, with SELECT on the views V$SQL, V$SQL_PLAN_STATISTICS_ALL, V$OPEN_CURSOR and V$SESSION: there the session switches to statistics_level ALL for the statement and then back to TYPICAL. The heaviest plan is listed first; at most 100 plans are kept and rows beyond the first 10,000 cannot be fetched.
+"Include measured plan", on the editor toolbar, collects plans during the normal execution: the statement reaches the server only once, changes follow the tab's transaction, and every statement, including those inside a procedure, gets its own plan with time and rows. On SQL Server, with the SHOWPLAN permission, and on Oracle, with SELECT on the views V$SQL, V$SQL_PLAN_STATISTICS_ALL, V$OPEN_CURSOR and V$SESSION: there the session switches to statistics_level ALL for the statement and then back to TYPICAL. The heaviest plan is listed first; at most 100 plans are kept, and a query with more than 10,000 rows is run a second time so that all of them can be browsed (statements that change data are never repeated). On PostgreSQL, MySQL, MariaDB and the other engines that can measure a plan, the switch applies only to read queries, which are run twice.
 
 In the execution functions menu, “Save plan…” keeps the plan with connection and server version, removing if you wish the values written in the query; with SQL Server you can also save the engine XML file. “Open plan…” reopens it without a connection: with a pinned plan the comparison opens, with the differences in rows, times and properties.
 
@@ -3215,7 +3215,7 @@ to its table, without a cost «after».
 In no case is the index created or are the queries run. The extra cost on writes
 is not included.
 
-**Administration → Analyze a group of queries…** collects queries from `.sql` files, views and routines, executed queries and cached plans, and passes them to the same analysis. “Estimated sizes” shows the space of each index and the indexes it would make redundant; with a limit in MB it also lists those left out. “Remember plans” and, after a change of statistics, parameters, version or database, “Compare with remembered plans” list the queries whose plan changed. For each index it also says how many writes of the group will have to update it.
+**Administration → Analyze a group of queries…** collects queries from `.sql` files, views and routines, executed queries and cached plans, and passes them to the same analysis. “Estimated sizes” shows the space of each index and the indexes it would make redundant; with a limit in MB it also lists those left out. “Remember plans” and, after a change of statistics, parameters, version or database, “Compare with remembered plans” list the queries whose plan changed. For each index it also says how many writes of the group will have to update it. For each row written it also estimates the extra space and the pages read and written, from the column widths and the index depth, and shows the formula. For each row written it also estimates the extra space and the pages read and written, from the column widths and the index depth, and shows the formula.
 
 In the window comparing two periods, where the server keeps query history, the “Worse by metric” tab compares the mean per execution of duration, CPU, reads, writes, memory or the chosen metric among the heaviest queries of the second period. A metric the version lacks is reported as unavailable.
 

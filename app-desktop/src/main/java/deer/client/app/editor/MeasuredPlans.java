@@ -26,12 +26,15 @@ final class MeasuredPlans {
     private final List<ExecutionResult.Rows> collected = new ArrayList<>();
     private PlanCapture capture;
     private boolean active;
+    /** Vero per i motori che misurano solo eseguendo la query una seconda volta. */
+    private boolean twice;
     private int dropped;
 
     MeasuredPlans() {
         toggle.setOnAction(e -> {
             if (toggle.isSelected()
-                    && !Fx.confirm(I18n.t("plan.measured.toggle"), I18n.t("plan.measured.warning", LIMIT))) {
+                    && !Fx.confirm(I18n.t("plan.measured.toggle"), I18n.t(twice ? "plan.measured.warningTwice"
+                            : "plan.measured.warning", LIMIT))) {
                 toggle.setSelected(false);
             }
         });
@@ -41,19 +44,22 @@ final class MeasuredPlans {
         return toggle;
     }
 
-    /** Spento, con il motivo, sui motori che non raccolgono il piano insieme all'esecuzione. */
+    /** Spento, con il motivo, sui motori che non sanno misurare un piano. */
     void engine(Optional<DatabasePlugin> plugin) {
         capture = plugin.flatMap(DatabasePlugin::planCapture).orElse(null);
-        boolean unsupported = plugin.isPresent() && capture == null;
+        twice = capture == null && plugin.map(p -> p.planReader().isPresent()
+                && !p.explain("SELECT 1", true).equals(p.explain("SELECT 1", false))).orElse(false);
+        boolean unsupported = plugin.isPresent() && capture == null && !twice;
         toggle.setDisable(unsupported);
         if (unsupported) {
             toggle.setSelected(false);
         }
-        toggle.setTooltip(new Tooltip(I18n.t(unsupported ? "plan.measured.unsupported" : "plan.measured.help")));
+        toggle.setTooltip(new Tooltip(I18n.t(unsupported ? "plan.measured.unsupported"
+                : twice ? "plan.measured.helpTwice" : "plan.measured.help")));
     }
 
     boolean wanted() {
-        return toggle.isSelected() && capture != null;
+        return toggle.isSelected() && (capture != null || twice);
     }
 
     PlanCapture capture() {
@@ -73,18 +79,21 @@ final class MeasuredPlans {
 
     /** Toglie i piani dal risultato e li tiene da parte. */
     Optional<ExecutionResult> take(ExecutionResult result) {
-        if (!active) {
+        if (!active || capture == null) {
             return Optional.of(result);
         }
         Split split = split(result, capture);
-        for (ExecutionResult.Rows plan : split.plans()) {
-            if (collected.size() < LIMIT) {
-                collected.add(plan);
-            } else {
-                dropped++;
-            }
-        }
+        split.plans().forEach(this::add);
         return split.result();
+    }
+
+    /** Un piano in più, entro il limite. */
+    void add(ExecutionResult.Rows plan) {
+        if (collected.size() < LIMIT) {
+            collected.add(plan);
+        } else {
+            dropped++;
+        }
     }
 
     static Split split(ExecutionResult result, PlanCapture capture) {

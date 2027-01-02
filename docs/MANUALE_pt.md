@@ -1120,7 +1120,7 @@ Arquivos arrastados para a janela abrem cada um em uma aba. Na inicialização �
 
 ### Menu das abas
 
-Com o botão direito na aba, ou em «Arquivo ▸ Aba», é possível renomear (o arquivo não muda), fixar, fechar as outras ou as da direita, copiar o caminho ou mostrar a pasta. As abas fixadas ficam à frente, permanecem em «Fechar todas» e voltam ao reabrir.
+Com o botão direito na aba, ou em «Arquivo ▸ Aba», é possível renomear (o arquivo não muda), fixar, fechar as outras ou as da direita, copiar o caminho ou mostrar a pasta. As abas fixadas ficam à frente, permanecem em «Fechar todas» e voltam ao reabrir. «Mover para o outro grupo», ou uma aba arrastada até a borda direita, coloca ao lado um segundo grupo de abas: depois dá para arrastá-las de um para o outro, e o grupo some com a última. Nome e fixação valem também para notebooks e objetos.
 
 Pelo mesmo menu divide-se o script em duas vistas, em cima e embaixo ou lado a lado, cada uma com o seu cursor e rolagem e um único «Desfazer»: os comandos do editor usam o cursor da vista em que você está. Também se pode dar uma cor à conexão: aparece como um quadradinho na aba e ao lado do sinal do ambiente, sem substituí-lo. A divisão e as cores voltam ao reabrir.
 
@@ -1344,7 +1344,7 @@ No menu «Execução»: «Executar com estatísticas…» avisa, executa a instr
 
 No Oracle e no SQL Server o plano medido mostra para cada operação linhas reais, execuções, tempo e leituras, quando o servidor as fornece. «Desvio» marca as operações cujas linhas reais são pelo menos dez vezes mais ou menos do que as estimadas. No Oracle é preciso SELECT em V_$SESSION e V_$SQL_PLAN_STATISTICS_ALL.
 
-«Incluir o plano medido», na barra do editor, coleta os planos durante a execução normal: a instrução chega ao servidor uma única vez, as alterações seguem a transação da aba e cada instrução, inclusive as internas de um procedimento, tem o seu plano com tempo e linhas. No SQL Server, com a permissão SHOWPLAN, e no Oracle, com SELECT nas visões V$SQL, V$SQL_PLAN_STATISTICS_ALL, V$OPEN_CURSOR e V$SESSION: ali a sessão passa para statistics_level ALL na instrução e depois volta para TYPICAL. O plano mais pesado aparece primeiro; são mantidos no máximo 100 planos e as linhas além das primeiras 10.000 não podem ser pedidas.
+«Incluir o plano medido», na barra do editor, coleta os planos durante a execução normal: a instrução chega ao servidor uma única vez, as alterações seguem a transação da aba e cada instrução, inclusive as internas de um procedimento, tem o seu plano com tempo e linhas. No SQL Server, com a permissão SHOWPLAN, e no Oracle, com SELECT nas visões V$SQL, V$SQL_PLAN_STATISTICS_ALL, V$OPEN_CURSOR e V$SESSION: ali a sessão passa para statistics_level ALL na instrução e depois volta para TYPICAL. O plano mais pesado aparece primeiro; são mantidos no máximo 100 planos e uma consulta com mais de 10.000 linhas é executada uma segunda vez para que todas possam ser percorridas (as instruções que modificam nunca se repetem). No PostgreSQL, MySQL, MariaDB e nos outros mecanismos que medem um plano, o interruptor vale só para as consultas de leitura, executadas duas vezes.
 
 No menu das funções de execução, «Salvar o plano…» guarda o plano com a conexão e a versão do servidor, retirando se quiser os valores escritos na consulta; no SQL Server também se pode salvar o arquivo XML do motor. «Abrir um plano…» reabre-o sem conexão: com um plano fixado abre-se a comparação, com as diferenças de linhas, tempos e propriedades.
 
@@ -3262,7 +3262,7 @@ custo «depois». Em nenhum caso o índice
 é criado ou as consultas são executadas. O custo a mais nas escritas não está
 incluído.
 
-**Administração → Analisar um grupo de consultas…** reúne consultas de arquivos `.sql`, de visões e rotinas, das consultas executadas e dos planos em memória e as passa à mesma análise. «Tamanhos estimados» mostra o espaço de cada índice e os índices que ele tornaria desnecessários; com um limite em MB, lista também os excluídos. «Lembrar os planos» e, depois de uma mudança de estatísticas, parâmetros, versão ou banco, «Comparar com os planos lembrados» listam as consultas cujo plano mudou. Para cada índice informa também quantas gravações do grupo precisarão atualizá-lo.
+**Administração → Analisar um grupo de consultas…** reúne consultas de arquivos `.sql`, de visões e rotinas, das consultas executadas e dos planos em memória e as passa à mesma análise. «Tamanhos estimados» mostra o espaço de cada índice e os índices que ele tornaria desnecessários; com um limite em MB, lista também os excluídos. «Lembrar os planos» e, depois de uma mudança de estatísticas, parâmetros, versão ou banco, «Comparar com os planos lembrados» listam as consultas cujo plano mudou. Para cada índice informa também quantas gravações do grupo precisarão atualizá-lo. Para cada linha gravada, também estima o espaço a mais e as páginas lidas e gravadas, pela largura das colunas e pela profundidade do índice, e mostra a fórmula.
 
 Na janela que compara dois períodos, quando o servidor guarda o histórico das consultas, a aba «Pioradas por métrica» compara a média por execução de duração, CPU, leituras, gravações, memória ou a métrica escolhida entre as consultas mais pesadas do segundo período. Uma métrica que a versão não tem é indicada como indisponível.
 

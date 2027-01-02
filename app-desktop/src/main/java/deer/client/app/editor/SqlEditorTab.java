@@ -3280,6 +3280,11 @@ public final class SqlEditorTab extends Tab implements UnsavedTabs.Item, deer.cl
                 runNext(s, preparation, sqlTexts, 0, 0, false, target);
                 return;
             }
+            if (measured.capture() == null) {
+                measured.start(true);
+                runNext(s, preparation, sqlTexts, 0, 0, false, target);
+                return;
+            }
             String permission = measured.capture().permission();
             Fx.on(s.mayCapturePlans(database()), allowed -> {
                 measured.start(allowed);
@@ -3388,7 +3393,8 @@ public final class SqlEditorTab extends Tab implements UnsavedTabs.Item, deer.cl
                 : options(confirmed)).withTrace(trace)
                 .withDeferredOrigin(deferOrigin()).withLocateTable(true).withMeasuredPlan(measured.active())
                 .withDiscardRows(discardToggle.isSelected() && prepared.export() == null);
-        if (options.measuredPlan()) {
+        ExecutionOptions plain = options.withMeasuredPlan(false);
+        if (options.measuredPlan() && measured.capture() != null) {
             // Dopo i risultati il server manda il piano: le righe successive alla prima pagina non si possono
             // richiedere, quindi la pagina è più grande.
             options = measuredPage(options);
@@ -3436,9 +3442,23 @@ public final class SqlEditorTab extends Tab implements UnsavedTabs.Item, deer.cl
             return;
         }
         boolean pending = session.transactionPending();
-        var execution = extras.needsSafetyNet(sql) ? extras.executeWithSafetyNet(session, sql, sent)
+        var execution = measured.active() && measured.capture() == null && SecondReading.repeatable(sql)
+                ? SecondReading.planFirst(session, sql, sent, () -> session.execute(sql, sent), () -> scriptCancelled,
+                        plan -> {
+                            log("⚠ " + I18n.t("plan.measured.ranTwice"));
+                            measured.add(new ExecutionResult.Rows(sql, plan.kind(), plan.elapsed(), plan.warnings(),
+                                    plan.columns(), plan.rows(), false));
+                        },
+                        e -> log("⚠ " + I18n.t("plan.measured.failed") + " " + Fx.message(e)))
+                : extras.needsSafetyNet(sql) ? extras.executeWithSafetyNet(session, sql, sent)
                 : deer.client.app.objects.ValidityWatch.around(java.util.concurrent.CompletableFuture.completedFuture(session),
                         DataChange.changesSchema(sql, flavor()), () -> session.execute(sql, sent));
+        if (measured.active() && SecondReading.repeatable(sql)) {
+            if (measured.capture() != null) {
+                execution = SecondReading.allPages(session, sql, plain, measured.capture(), execution,
+                        () -> log("⚠ " + I18n.t("plan.measured.rerun")));
+            }
+        }
         Fx.on(execution, received -> {
             Optional<ExecutionResult> kept = measured.take(received);
             ExecutionResult result = kept.orElse(received);
@@ -3762,8 +3782,10 @@ public final class SqlEditorTab extends Tab implements UnsavedTabs.Item, deer.cl
             for (ExecutionResult.Rows rows : found) {
                 ReadPlan read = ReadPlan.of(rows, reader);
                 if (read.nodes().isPresent()) {
-                    var summary = capture.summary(rows.columns().stream().map(ColumnInfo::label).toList(),
-                            rows.rows());
+                    Optional<deer.client.db.plan.PlanCapture.Summary> summary = capture == null
+                            ? Optional.of(new deer.client.db.plan.PlanCapture.Summary(
+                                    (double) rows.elapsed().toMillis(), null, rows.sql()))
+                            : capture.summary(rows.columns().stream().map(ColumnInfo::label).toList(), rows.rows());
                     int number = all.size() + 1;
                     all.add(new Read(read.nodes().get(),
                             summary.map(s -> MeasuredPlans.label(number, s))
