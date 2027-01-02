@@ -4415,6 +4415,10 @@ public final class SqlEditorTab extends Tab implements UnsavedTabs.Item, deer.cl
     private void record(DatabaseSession session, String sql, long ms, boolean ok, String message, long rows) {
         if (ok && DataChange.changesSchema(sql, flavor())) {
             schemaChanged(session);
+            // Prima del commit il catalogo letto a parte non vede ancora il testo nuovo.
+            if (!session.transactionPending()) {
+                deer.client.app.repo.CreatedObject.executed(app, session.profile(), sql, this::log);
+            }
         }
         java.time.Instant now = java.time.Instant.now();
         java.time.Duration took = java.time.Duration.ofMillis(ms);

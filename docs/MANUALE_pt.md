@@ -1578,7 +1578,7 @@ Para vincular um esquema a uma pasta, clique com o botão direito no esquema,
 trigger ou package tem seu arquivo; a janela diz se está igual, alterado no
 banco, no arquivo ou nos dois, e leva a alteração em um sentido ou no outro
 depois de mostrar as diferenças. Para o banco, o SQL só é executado com
-«Executar». Depois de salvar pela página de código-fonte, propõe atualizar o
+«Executar». Depois de salvar pela página de código-fonte, propõe atualizar o O mesmo após um CREATE ou ALTER bem-sucedido no editor. Tabelas, sequências, sinônimos e tipos também têm arquivo, mas os existentes são alterados à mão.
 arquivo e preparar o commit.
 
 Na página de código-fonte de um esquema vinculado, «Estou trabalhando nisso»

@@ -181,7 +181,8 @@ public final class SchemaRepoWindow {
             List<Item> items = new ArrayList<>();
             for (var e : byFile.entrySet()) {
                 // Due oggetti con lo stesso file si sovrascriverebbero: non si toccano.
-                if (e.getValue().size() > 1) {
+                // Le versioni sovraccaricate sono uno stesso nome: il loro testo le porta tutte, in un file solo.
+                if (e.getValue().stream().map(MetaNode::name).distinct().count() > 1) {
                     skipped.add(e.getValue().getFirst().name());
                     continue;
                 }
@@ -249,6 +250,11 @@ public final class SchemaRepoWindow {
             return;
         }
         Item i = items.getFirst();
+        if (i.db() != null && !ObjectFiles.REPLACEABLE.contains(i.node().kind())) {
+            Fx.info(I18n.t("repo.toDatabase"), I18n.t("repo.alterByHand"));
+            openSql.accept(i.text());
+            return;
+        }
         DatabasePlugin plugin = app.plugins().byId(profile.driverId()).orElseThrow();
         String title = I18n.t("repo.toDatabase");
         String header = I18n.t("objects.saveSourceHeader", i.node().qualifiedName());

@@ -1673,7 +1673,7 @@ Um ein Schema mit einem Ordner zu verbinden, Rechtsklick auf das Schema, «Mit
 einem Repository-Ordner verbinden…». Jede Sicht, Prozedur, Funktion, jeder
 Trigger und jedes Package hat eine Datei; das Fenster zeigt, ob gleich, in der
 Datenbank, in der Datei oder in beiden geändert, und überträgt die Änderung in
-eine Richtung, nachdem die Unterschiede gezeigt wurden. Zur Datenbank läuft
+eine Richtung, nachdem die Unterschiede gezeigt wurden. Zur Datenbank läuft Dasselbe geschieht nach einem erfolgreichen CREATE oder ALTER im Editor. Auch Tabellen, Sequenzen, Synonyme und Typen haben ihre Datei, vorhandene werden aber von Hand geändert.
 das SQL nur mit «Ausführen». Nach dem Speichern von der Quelltextseite wird
 angeboten, die Datei zu aktualisieren und den Commit vorzubereiten.
 

@@ -1611,7 +1611,7 @@ a una carpeta del repositorio…». Cada vista, procedimiento, función, trigger
 package tiene su archivo; la ventana indica si es igual, cambiado en la base
 de datos, en el archivo o en ambos, y lleva el cambio en un sentido u otro
 tras mostrar las diferencias. Hacia la base de datos el SQL solo se ejecuta
-con «Ejecutar». Tras guardar desde la página de código fuente propone
+con «Ejecutar». Tras guardar desde la página de código fuente propone Lo mismo tras un CREATE o ALTER correcto en el editor. También tablas, secuencias, sinónimos y tipos tienen su archivo, pero los que ya existen se modifican a mano.
 actualizar el archivo y preparar el commit.
 
 En la página de código fuente de un esquema vinculado, «Estoy trabajando en

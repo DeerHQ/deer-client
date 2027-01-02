@@ -1554,7 +1554,7 @@ folder…». Each view, procedure, function, trigger or package has its file; th
 window says whether it is the same, changed in the database, in the file or in
 both, and moves the change either way after showing the differences. Towards
 the database the SQL runs only with «Run». After saving from the Source page
-it offers to update the file and prepare the commit.
+it offers to update the file and prepare the commit. The same happens after a successful CREATE or ALTER in the editor. Tables, sequences, synonyms and types also have their file, but existing ones are changed by hand.
 
 On the Source page of a linked schema, «I'm working on it» writes a mark with
 an expiry, «Release» removes it. It warns and does not lock; colleagues see it

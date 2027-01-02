@@ -1664,7 +1664,7 @@ dossier du dépôt… ». Chaque vue, procédure, fonction, trigger ou package a
 fichier ; la fenêtre indique s'il est identique, modifié dans la base, dans le
 fichier ou des deux côtés, et porte la modification dans un sens ou dans
 l'autre après avoir montré les différences. Vers la base, le SQL ne part
-qu'avec « Exécuter ». Après un enregistrement depuis la page Source, elle
+qu'avec « Exécuter ». Après un enregistrement depuis la page Source, elle Il en va de même après un CREATE ou ALTER réussi dans l'éditeur. Tables, séquences, synonymes et types ont aussi leur fichier, mais ceux qui existent se modifient à la main.
 propose de mettre à jour le fichier et de préparer le commit.
 
 Sur la page Source d'un schéma lié, « J'y travaille » écrit un signalement

@@ -1421,7 +1421,7 @@ una cartella del repository…». Ogni vista, procedura, funzione, trigger o
 package ha il suo file; la finestra dice se è uguale, cambiato nel database,
 nel file o in entrambi, e porta la modifica in una direzione o nell'altra dopo
 aver mostrato le differenze. Verso il database l'SQL parte solo con «Esegui».
-Dopo un salvataggio dalla pagina Sorgente propone di aggiornare il file e di
+Dopo un salvataggio dalla pagina Sorgente propone di aggiornare il file e di Lo stesso dopo un CREATE o ALTER riuscito nell'editor. Anche tabelle, sequenze, sinonimi e tipi hanno il loro file, ma quelli che esistono già si modificano a mano.
 preparare il commit.
 
 Nella pagina Sorgente di uno schema collegato, «Ci sto lavorando» scrive una
