@@ -132,6 +132,18 @@ final class SqlServerReplication {
 
     private static List<InstanceAction> more(SqlServerPlugin plugin) {
         List<InstanceAction> list = new ArrayList<>();
+        list.add(change("repl.snapshot", REPL_SNAPSHOT, REPL_CREATE_NOTE, false, null, (r, v) -> {
+            String db = plugin.quoteIdentifier(v.get(0));
+            return List.of(
+                    "EXEC sp_replicationdboption @dbname = " + n(v.get(0))
+                            + ", @optname = N'publish', @value = N'true';",
+                    "EXEC " + db + ".sys.sp_addpublication @publication = " + n(v.get(1))
+                            + ", @repl_freq = N'snapshot', @status = N'active', @independent_agent = N'true';",
+                    "EXEC " + db + ".sys.sp_addpublication_snapshot @publication = " + n(v.get(1)) + ";",
+                    "EXEC " + db + ".sys.sp_addarticle @publication = " + n(v.get(1)) + ", @article = "
+                            + n(v.get(3)) + ", @source_owner = " + n(v.get(2)) + ", @source_object = "
+                            + n(v.get(3)) + ";");
+        }, DATABASE, PUBLICATION, SCHEMA, TABLE));
         list.add(change("repl.merge", REPL_MERGE, REPL_MERGE_NOTE, false, null, (r, v) -> {
             String db = plugin.quoteIdentifier(v.get(0));
             return List.of(

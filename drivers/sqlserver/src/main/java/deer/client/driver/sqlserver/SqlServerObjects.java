@@ -43,8 +43,8 @@ final class SqlServerObjects {
         return switch (viewId) {
             case "srv.triggers" -> List.of(
                     change("srv.tcreate", OBJECT_CREATE, TRIGGER_NOTE, false, null, (r, v) ->
-                            "CREATE TRIGGER " + plugin.quoteIdentifier(v.get(0)) + " ON ALL SERVER FOR LOGON AS\n"
-                                    + "BEGIN\n    " + v.get(1) + "\nEND;", NAME, TRIGGER_BODY)
+                            "CREATE TRIGGER " + plugin.quoteIdentifier(v.get(0)) + " ON ALL SERVER FOR " + event(v.get(2)) + " AS\n"
+                                    + "BEGIN\n    " + v.get(1) + "\nEND;", NAME, TRIGGER_BODY, EVENT_OPT)
                             .probed((r, v) -> "DISABLE TRIGGER " + plugin.quoteIdentifier(v.get(0))
                                     + " ON ALL SERVER;"),
                     change("srv.ton", OBJECT_ENABLE, TRIGGER_NOTE, true, null, (r, v) -> "ENABLE TRIGGER "
@@ -131,6 +131,15 @@ final class SqlServerObjects {
             case "srv.services" -> services();
             default -> List.of();
         };
+    }
+
+    /** L'evento di un trigger nuovo: una parola chiave, LOGON se vuoto. */
+    static String event(String value) {
+        String word = value.isBlank() ? "LOGON" : value.strip().toUpperCase(java.util.Locale.ROOT);
+        if (!word.matches("[A-Z_]+")) {
+            throw new IllegalArgumentException(word);
+        }
+        return word;
     }
 
     private static List<InstanceAction> services() {

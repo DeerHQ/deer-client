@@ -429,6 +429,8 @@ public enum ToolText implements Explanation.Code {
     ENDPOINT_KIND("Tipo (DATABASE_MIRRORING o SERVICE_BROKER)"),
     NEW_NAME_OPT("Nuovo nome (facoltativo)"),
     CREDENTIAL_OPT("Credenziale (facoltativa)"),
+    REPL_SNAPSHOT("Nuova pubblicazione snapshot"),
+    EVENT_OPT("Evento (vuoto: LOGON)"),
     //+
     ;
 
