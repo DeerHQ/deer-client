@@ -2447,6 +2447,8 @@ On Oracle and SQL Server the connection menu has «Administration → Instance (
 
 Actions are off until you tick «Enable administrative actions» in the connection; they stay off in read-only mode and when the policy forbids them. Each one shows the command and asks for confirmation. Oracle connections also have the «Administrative role» (SYSDBA or SYSOPER), always shown next to the environment. Instance startup and shutdown and switching the current pluggable database are not available. Standby and availability group views and actions have not been tried on replicated servers.
 
+With actions enabled, **Shut down instance…** and **Start instance…** (Oracle, SYSDBA or SYSOPER role) show the steps and ask for the password and the connection name; shutdown lists the sessions it will interrupt and closes the connection without reconnecting. “Use in an editor” prepares the pluggable database switch, and the views can refresh every 10 seconds.
+
 <a id="offuscare-il-codice-di-oracle"></a>
 
 ### Obfuscating Oracle code

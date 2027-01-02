@@ -2642,6 +2642,8 @@ Bei Oracle und SQL Server hat das Menü der Verbindung «Verwaltung → Instanz 
 
 Aktionen sind aus, bis in der Verbindung «Administrative Aktionen aktivieren» angehakt ist; im Nur-Lese-Modus und bei Verbot durch die Richtlinie bleiben sie aus. Jede zeigt den Befehl und fragt nach Bestätigung. Oracle-Verbindungen haben zudem die «Administrative Rolle» (SYSDBA oder SYSOPER), immer neben der Umgebung sichtbar. Starten und Stoppen der Instanz und der Wechsel der aktuellen Pluggable Database fehlen. Ansichten und Aktionen für Standby und Verfügbarkeitsgruppen wurden nicht an replizierten Servern erprobt.
 
+Bei aktivierten Aktionen zeigen **Instanz herunterfahren…** und **Instanz starten…** (Oracle, Rolle SYSDBA oder SYSOPER) die Schritte und fragen Passwort und Verbindungsnamen ab; das Herunterfahren listet die unterbrochenen Sitzungen und schließt die Verbindung ohne Neuverbindung. „In einem Editor verwenden“ bereitet den Wechsel der Pluggable Database vor, und die Ansichten können sich alle 10 Sekunden aktualisieren.
+
 <a id="offuscare-il-codice-di-oracle"></a>
 
 ### Oracle-Code verschleiern

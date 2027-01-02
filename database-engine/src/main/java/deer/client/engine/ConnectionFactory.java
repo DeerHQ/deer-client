@@ -675,6 +675,49 @@ public final class ConnectionFactory {
         }
     }
 
+    /** Una connessione fuori dalle sessioni, da chiudere dopo l'uso. */
+    public record Bare(Connection connection, NetworkRoute route) implements AutoCloseable {
+        @Override
+        public void close() throws SQLException {
+            try {
+                connection.close();
+            } finally {
+                route.close();
+            }
+        }
+    }
+
+    /**
+     * Apre una connessione senza preparazione né letture: l'unica che un'istanza spenta accetta.
+     *
+     * @param extra proprietà del driver in più
+     */
+    public Bare openBare(ConnectionProfile profile, Secret password, Map<String, String> extra)
+            throws DatabaseException {
+        DatabasePlugin plugin = plugin(profile);
+        Driver driver = drivers.driver(plugin.driverSource(profile));
+        NetworkRoute route = route(profile, plugin, RouteSecrets.ofSsh(null));
+        try {
+            ConnectionProfile target = route.effectiveProfile();
+            Properties props = new Properties();
+            props.putAll(plugin.sslProperties(target.options().ssl()));
+            props.putAll(route.driverProxyProperties());
+            props.putAll(plugin.connectionProperties(target, password.chars()));
+            props.putAll(extra);
+            Connection connection = driver.connect(plugin.jdbcUrl(target), props);
+            if (connection == null) {
+                throw new ExplainedDatabaseException(Explanation.of(EngineProblem.URL_REFUSED, plugin.displayName()));
+            }
+            return new Bare(connection, route);
+        } catch (SQLException e) {
+            route.close();
+            throw refusal(plugin, e);
+        } catch (DatabaseException | RuntimeException e) {
+            route.close();
+            throw e;
+        }
+    }
+
     private static Connection connect(Driver driver, DatabasePlugin plugin, NetworkRoute route, char[] pw,
             Map<String, String> extra) throws DatabaseException {
         ConnectionProfile target = route.effectiveProfile();

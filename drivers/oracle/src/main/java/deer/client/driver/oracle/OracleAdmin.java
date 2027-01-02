@@ -794,6 +794,11 @@ final class OracleAdmin implements AdminDialect {
     // ------------------------------------------------------------------ istanza
 
     @Override
+    public java.util.Optional<deer.client.db.admin.InstancePower> instancePower() {
+        return java.util.Optional.of(new OraclePower());
+    }
+
+    @Override
     public List<deer.client.db.admin.ServerView> instanceViews() {
         return OracleInstance.views();
     }

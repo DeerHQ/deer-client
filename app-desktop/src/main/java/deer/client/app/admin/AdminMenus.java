@@ -72,6 +72,15 @@ public final class AdminMenus {
             menu.getItems().add(item(I18n.t("admin.menu.instance"),
                     () -> InstanceWindow.show(app, p, admin, editor)));
         }
+        // Un'istanza spenta non ha una sessione: le voci stanno nel menu, non nella finestra «Istanza».
+        if (InstanceWindow.offReason(p) == null) {
+            admin.instancePower().ifPresent(power -> {
+                menu.getItems().add(item(I18n.t("admin.menu.startup"),
+                        () -> InstancePowerDialog.startup(app, p, power)));
+                menu.getItems().add(item(I18n.t("admin.menu.shutdown"),
+                        () -> InstancePowerDialog.shutdown(app, p, power)));
+            });
+        }
         admin.networkFiles().ifPresent(files -> menu.getItems().add(item(I18n.t("admin.menu.network"),
                 () -> NetworkFilesWindow.show(app, p, files))));
         admin.obfuscation().ifPresent(o -> menu.getItems().add(item(I18n.t("admin.menu.obfuscate"),

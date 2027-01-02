@@ -476,4 +476,9 @@ public interface AdminDialect {
     default String rowPolicySql(String schema, String policy, boolean enabled) {
         throw new UnsupportedOperationException();
     }
+
+    /** Avvio e arresto dell'istanza, dove il motore li permette da una connessione. */
+    default java.util.Optional<InstancePower> instancePower() {
+        return java.util.Optional.empty();
+    }
 }

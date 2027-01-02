@@ -2632,6 +2632,8 @@ Sur Oracle et SQL Server, le menu de la connexion propose « Administration → 
 
 Les actions sont désactivées tant que « Activer les actions d'administration » n'est pas coché dans la connexion ; elles le restent en lecture seule et si la politique les interdit. Chacune montre la commande et demande confirmation. Les connexions Oracle ont aussi le « Rôle d'administration » (SYSDBA ou SYSOPER), toujours visible près de l'environnement. Le démarrage et l'arrêt de l'instance et le changement de base enfichable courante n'y sont pas. Les vues et actions de standby et de groupes de disponibilité n'ont pas été essayées sur des serveurs répliqués.
 
+Avec les actions activées, **Arrêter l’instance…** et **Démarrer l’instance…** (Oracle, rôle SYSDBA ou SYSOPER) montrent les étapes et demandent le mot de passe et le nom de la connexion ; l’arrêt liste les sessions interrompues et ferme la connexion sans se reconnecter. « Utiliser dans un éditeur » prépare le changement de base enfichable, et les vues peuvent s’actualiser toutes les 10 secondes.
+
 <a id="offuscare-il-codice-di-oracle"></a>
 
 ### Obscurcir le code Oracle

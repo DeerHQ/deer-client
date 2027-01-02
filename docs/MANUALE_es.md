@@ -2536,6 +2536,8 @@ En Oracle y SQL Server el menú de la conexión tiene «Administración → Inst
 
 Las acciones están desactivadas hasta marcar «Activar las acciones administrativas» en la conexión; siguen desactivadas en solo lectura y si la política las prohíbe. Cada una muestra el comando y pide confirmación. Las conexiones de Oracle tienen además el «Rol administrativo» (SYSDBA o SYSOPER), siempre visible junto al entorno. No están el arranque y la parada de la instancia ni el cambio de la base conectable en uso. Las vistas y acciones de standby y grupos de disponibilidad no se han probado en servidores replicados.
 
+Con las acciones activas, **Detener instancia…** y **Arrancar instancia…** (Oracle, rol SYSDBA o SYSOPER) muestran los pasos y piden la contraseña y el nombre de la conexión; la parada lista las sesiones que se interrumpirán y cierra la conexión sin reconectar. «Usar en un editor» prepara el cambio de base conectable y las vistas pueden actualizarse cada 10 segundos.
+
 <a id="offuscare-il-codice-di-oracle"></a>
 
 ### Ofuscar el código de Oracle

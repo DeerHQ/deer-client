@@ -2244,6 +2244,8 @@ Su Oracle e SQL Server il menu della connessione ha «Amministrazione → Istanz
 
 Le azioni sono spente finché non si spunta «Abilita le azioni amministrative» nella connessione; restano spente in sola lettura e se la policy le vieta. Ognuna mostra il comando e chiede conferma. Per Oracle la connessione ha anche il «Ruolo amministrativo» (SYSDBA o SYSOPER), sempre visibile accanto all'ambiente. L'avvio e l'arresto dell'istanza e il cambio del database collegabile in uso non ci sono. Le viste e le azioni su standby e gruppi di disponibilità non sono state provate su server replicati.
 
+Con le azioni attive, **Arresta istanza…** e **Avvia istanza…** (Oracle, ruolo SYSDBA o SYSOPER) mostrano i passi, chiedono la password e il nome della connessione; l'arresto elenca le sessioni interrotte e chiude la connessione senza ricollegarsi. «Usa in un editor» prepara il cambio di database collegabile e le viste possono aggiornarsi ogni 10 secondi.
+
 ### Offuscare il codice di Oracle
 
 «Amministrazione → Offusca il codice…» usa il pacchetto fornito dal server per rendere illeggibili procedure, funzioni e corpi di tipi e package; le specifiche solo se le scegli. Offuscare non è cifrare.

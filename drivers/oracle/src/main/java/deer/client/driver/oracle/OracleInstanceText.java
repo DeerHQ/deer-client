@@ -16,6 +16,8 @@ enum OracleInstanceText implements Explanation.Code {
     CONTROL_FILES("File di controllo"),
     RECOVERY("Area di recupero"),
     PDBS("Database collegabili"),
+    USE_PDB("Usa in un editor"),
+    USE_PDB_NOTE("Cambia il database collegabile della sola sessione dell'editor in cui si esegue."),
     PERMISSION("Serve il permesso di leggere le viste V$, per esempio collegandosi come SYSDBA o con il ruolo "
             + "SELECT_CATALOG_ROLE."),
     DEST_ERROR("La destinazione {0} ha un errore: {1}"),
