@@ -712,6 +712,8 @@ Limits:
 - where a database cannot make a change, the script carries a comment that
   says so.
 
+A linked server expands into catalogs, tables and views; the DDL of an Oracle directory lists its files where the server allows it, and says so when it cannot. If a folder cannot be read, the message names the permission usually required.
+
 <a id="eseguire-procedure-e-funzioni"></a>
 
 ### Running procedures and functions
@@ -749,6 +751,8 @@ On Oracle and SQL Server the menu of folders, tables, partitions and indexes has
 - Bitmap, expression, reverse, compressed, invisible and local indexes (Oracle); included columns, filter and filegroup (SQL Server).
 - Partitions: split, merge, move, truncate, rename, exchange and sliding window, which loses no rows when run twice. On SQL Server also partition functions and schemes.
 - Paid Oracle options, such as partitioning, are used only after ticking the licence box.
+
+A table has "Partitions" and "Space" pages, and the designer a "Storage and partitions" tab with the current values: with no changes it proposes nothing. Options the server lacks are disabled with the reason, before an operation you see the indexes affected and the differences that would prevent an exchange, and indexes can also be partitioned globally.
 
 <a id="ricerca-nel-testo-e-indici-speciali"></a>
 
@@ -2502,10 +2506,9 @@ With actions enabled, **Shut down instance…** and **Start instance…** (Oracl
 <a id="offuscare-il-codice-di-oracle"></a>
 
 ### Obfuscating Oracle code
+«Administration → Obfuscate code…» uses the server's package to make procedures, functions and type and package bodies unreadable; specifications only if you choose them. Obfuscating is not encrypting.
 
-«Administration → Obfuscate code…» uses the package supplied by the server to make procedures, functions and type and package bodies unreadable; specifications only if you choose them. Obfuscating is not encrypting.
-
-First the source of each object is saved in a new folder and read back; only what matches goes on to preview and confirmation, and the output reports the result for each object.
+First each object's source is saved to a new folder and read back; only what matches goes to the preview and confirmation, and the output reports each object's outcome. «Obfuscate to file…» instead writes the obfuscated .plb files without changing the database.
 
 <a id="risorse-del-server-e-carichi"></a>
 
@@ -2515,6 +2518,8 @@ On Oracle and SQL Server «Administration → Resources and workloads…» shows
 
 Every change goes through preview and confirmation; the reverse command opens in the editor before you change anything.
 
+You can also change several limits or users at once, check where a user would end up without activating anything and, on SQL Server, create and activate the classifier function (activated only if it returns an existing group).
+
 <a id="gruppi-di-dischi-asm"></a>
 
 ### ASM disk groups
@@ -2523,11 +2528,15 @@ On Oracle «Administration → ASM disk groups…» shows groups, usable space i
 
 Adding and removing disks, changing the power and creating groups go through preview and confirmation; removal is blocked if there is not enough space.
 
+There are also a failure group tab, mount, dismount, attributes, dropping an empty disk group, and the redundancy of a new group. For the ASM instance choose the SYSASM role in the connection; without ASM the menu entry is disabled.
+
 <a id="sistema-del-server-via-ssh"></a>
 
 ### Server system over SSH
 
 «Administration → Server system…» uses the SSH tunnel of the connection to read CPU, memory, disks, network, processes, system logs and crontab on a Linux server. The commands are fixed, read-only and shown; the search filters the lines read.
+
+Enable the feature in the connection («Read the server system over SSH»); the `forbidSystemAccess` policy forbids it. You can follow logs live, search a whole log, read some configuration files, watch the trend of CPU, memory, disks and network, jump from a process to its session and edit the crontab: you see the differences before saving, the previous copy stays on this computer and a crontab changed by others is not overwritten.
 
 <a id="oracle-apex-e-ords"></a>
 
@@ -2537,6 +2546,8 @@ On Oracle «Administration → APEX and REST services…» shows workspaces, app
 
 Code search and export open the query in the editor; changes to services go through preview and confirmation.
 
+The navigator shows folders for APEX workspaces, applications and pages when APEX is present. The export and a module script can also be saved to files; "Try the address…" calls a REST handler with method, parameters and body, asks for confirmation for anything that changes data, is blocked for those methods on read-only connections and by the `forbidRestCalls` policy, and keeps credentials only in the keychain.
+
 <a id="aggiornamento-di-versione-di-oracle"></a>
 
 ### Oracle version upgrade
@@ -2545,42 +2556,53 @@ On Oracle «Administration → Version upgrade…» has a tab for each supported
 
 BLOCK marks what breaks, CHANGE what changes behaviour, NOT_CHECKED what could not be checked, such as obfuscated code and dynamic SQL. The analysis only reads and does not upgrade the server.
 
+It is also available for SQL Server, towards 2019, 2022, 2025 and Azure SQL Database. Rules that cannot be read are reported as not checked; the report can be saved, compared with a previous one, and the object opens at the line. From the command line: `deer-client upgrade-check --connection name --target version --report file.tsv --previous old.tsv` (exit code 1 if there are blockers).
+
 <a id="java-librerie-e-altri-oggetti-di-oracle"></a>
 
 ### Oracle Java, libraries and other objects
-«Administration → Java, libraries and other objects…» lists libraries, operators, indextypes, clusters, dimensions, contexts and Java objects of the schema, with errors and dependencies.
+The tree has folders for libraries, operators, indextypes, clusters, dimensions, application contexts and Java objects, with DDL, dependencies, permissions and drop after confirmation; «Administration → Java and other objects…» lists them together, with compile and resolve.
 
-- DDL, grants and source open in the editor as queries; compile, resolve and drop go through preview and confirmation.
+- A Java source opens and is edited on its page: compilation errors lead to the line.
+- «Load Java…» accepts .java, .class and .jar files up to 4 MB: first it lists what will be created or replaced. For binaries it uses the helper table CREATE$JAVA$LOB$TABLE.
 
 <a id="file-di-rete-di-oracle"></a>
 
 ### Oracle network files
-«Administration → Network files…» opens tnsnames.ora, sqlnet.ora or listener.ora, checks parentheses and saves after confirmation, keeping a .bak copy. «Listener and services…» shows the server's addresses and active services.
+«Administration → Network files…» opens and saves tnsnames.ora, sqlnet.ora and listener.ora: it checks parentheses, keeps comments, shows the changed lines and creates the .bak copy.
 
-- «Test» tells apart a missing alias, an unreachable network and a missing listener; the service is not verified.
+- Each entry can be edited on its own, also with the HOST, PORT and SERVICE_NAME fields; files included with IFILE open from the list.
+- The alias test, without credentials, tells apart undefined name, unreachable network, missing listener and unknown service.
+- Listener status, start and stop use the installed lsnrctl, here or on another computer over key-based ssh, after confirmation.
+- In the connection window «From LDAP…» and «From wallet…» fill in the URL. The wallet password is not handled.
 
 <a id="edizioni-di-oracle"></a>
 
 ### Oracle editions
-«Administration → Editions…» shows the edition tree, the current one, own or inherited objects and the code lines that differ from the parent.
+«Administration → Editions…» shows the edition tree, the current one, own or inherited objects and the differences from the parent. The tab's edition is written in the editor bar.
 
-- Create, drop, make default, grant use and enable a user go through preview and confirmation.
-- «Script to use it» opens in the editor the command that switches the tab's edition; there are also templates for editioning views and cross-edition triggers.
+- The edition is chosen per connection («Edition» field) or per tab with the ALTER SESSION script; it survives a reconnection.
+- Compiling an inherited object asks for confirmation: a copy is created in the current edition.
+- The comparison script shows the code lines that differ between any two editions.
+- Before dropping an edition the objects that are lost are listed. Enabling a user cannot be undone.
 
 <a id="riorganizzazione-in-linea-delle-tabelle-di-oracle"></a>
 
 ### Online redefinition of Oracle tables
-«Administration → Online redefinition…» uses DBMS_REDEFINITION: for the chosen table it checks the requirements, creates the interim table (tablespace, columns, partitions, compression) and copies data and dependent objects.
+«Administration → Online reorganisation…» uses DBMS_REDEFINITION: for the chosen table, also in another schema, it checks requirements, privileges and space before creating anything, creates the interim table (tablespace, columns, partitions, compression) and copies data, comments and dependent objects.
 
-- Jobs in progress are recognised even after closing the app: you can synchronize, finish or abort them.
-- With errors on copied objects, finishing needs a separate confirmation.
+- The jobs tab shows copy progress, sizes, changes waiting to be synchronised and the duration of the last synchronisation: they estimate the final lock.
+- Jobs left halfway are reported at connection: they can be synchronised, finished or aborted.
+- With errors on copied objects, finishing requires a separate confirmation.
 
 <a id="oggetti-collezioni-e-cursori-di-oracle-nei-risultati"></a>
 
 ### Oracle objects, collections and cursors in results
-An object, a collection or a CURSOR(...) column appears in the cell as JSON; opening the value shows it as a tree and lets you copy it.
+An object, a collection or a CURSOR(...) column shows in the cell as a summary (type, number of elements, first values); opening the value explores it as a tree and copies it.
 
-- Up to 100 rows or elements and 8 levels are read; what is cut is marked with «@tagliato». Composite values cannot be edited.
+- Up to 100 rows or elements and 8 levels are read; what is cut is marked «@tagliato». Composite values cannot be edited.
+- Collections open as a grid; «Flatten the composite column…» puts attributes in columns, to copy or save as CSV. It also works for arrays and structs of other engines.
+- JSON export keeps the structure.
 
 <a id="ripristino-di-oracle-a-un-istante"></a>
 
@@ -2588,7 +2610,10 @@ An object, a collection or a CURSOR(...) column appears in the cell as JSON; ope
 On Oracle, «Administration → Point-in-time restore…» gathers restore points, the Flashback Database window, backup and redo coverage, tablespaces, pluggable databases and files.
 
 - Normal and guaranteed restore points are created and dropped after a preview.
-- RMAN scripts (time, SCN, point, duplicate, tablespace, pluggable database, file) open in the editor: the app does not run them.
+- The timeline draws backups, redo, points and the Flashback window, with the list below.
+- A time or SCN outside the coverage produces no script.
+- RMAN scripts (time, SCN, point, duplicate, tablespace, pluggable database, file) open in the editor. With administrative actions enabled they can also run with the RMAN installed on your computer (for the duplicate the auxiliary alias must be in the wallet).
+- Before running, the objects changed after the chosen point are listed, and repeated in the confirmation.
 
 <a id="replica-code-e-altri-oggetti-del-server"></a>
 

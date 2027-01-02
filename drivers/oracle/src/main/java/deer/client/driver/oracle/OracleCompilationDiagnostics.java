@@ -132,7 +132,31 @@ final class OracleCompilationDiagnostics {
         return false;
     }
 
-    private record PlSqlObject(String owner, String name, String type) {}
+    record PlSqlObject(String owner, String name, String type) {}
+
+    /** L'oggetto che l'istruzione compila, con CREATE OR REPLACE o ALTER … COMPILE; {@code null} se nessuno. */
+    static PlSqlObject compiled(String sql) {
+        List<Token> tokens = new SqlLexer(SqlFlavor.ORACLE).tokenize(sql).stream().filter(Token::significant)
+                .toList();
+        if (word(tokens, 0).equals("ALTER")) {
+            if (tokens.stream().noneMatch(t -> t.text().equalsIgnoreCase("COMPILE"))) {
+                return null;
+            }
+            String type = word(tokens, 1);
+            boolean body = tokens.stream().anyMatch(t -> t.text().equalsIgnoreCase("BODY"));
+            String name = identifier(tokens, 2);
+            if (!TYPES.contains(type) || name == null) {
+                return null;
+            }
+            String object = body ? type + " BODY" : type;
+            if (word(tokens, 3).equals(".")) {
+                String qualified = identifier(tokens, 4);
+                return qualified == null ? null : new PlSqlObject(name, qualified, object);
+            }
+            return new PlSqlObject(null, name, object);
+        }
+        return word(tokens, 1).equals("OR") ? createdObject(tokens) : null;
+    }
 
     /** Tiene conto di commenti, nomi tra virgolette e dello schema indicato nel DDL. */
     private static PlSqlObject createdObject(String sql) {

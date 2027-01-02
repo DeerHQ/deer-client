@@ -79,6 +79,9 @@ final class SqlServerAdmin implements AdminDialect {
         if (viewId.startsWith(SqlServerResources.PREFIX)) {
             return SqlServerResources.actions(viewId, plugin);
         }
+        if (viewId.startsWith(SqlServerUpgrade.PREFIX)) {
+            return SqlServerUpgrade.actions(plugin);
+        }
         return switch (viewId.substring(0, viewId.indexOf('.') + 1)) {
             case "repl." -> SqlServerReplication.actions(viewId, plugin);
             case "ag." -> SqlServerAvailability.actions(viewId, plugin);
@@ -124,7 +127,7 @@ final class SqlServerAdmin implements AdminDialect {
 
     @Override
     public List<deer.client.db.admin.ServerPanel> panels() {
-        return List.of(SqlServerResources.panel());
+        return List.of(SqlServerResources.panel(), SqlServerUpgrade.panel());
     }
 
     private static String unicode(String text) {
@@ -1172,5 +1175,84 @@ final class SqlServerAdmin implements AdminDialect {
                 + "SELECT USER_NAME(grantee_principal_id) FROM sys.database_permissions WHERE permission_name = "
                 + "'UNMASK' AND state IN ('G', 'W') UNION SELECT USER_NAME(member_principal_id) FROM "
                 + "sys.database_role_members WHERE USER_NAME(role_principal_id) = 'db_owner') ORDER BY 1"));
+    }
+
+    @Override
+    public List<deer.client.db.admin.UpgradeCheck> upgradeChecks(String viewId) {
+        return SqlServerUpgrade.checks(viewId);
+    }
+
+    /** Un catalogo del server collegato per cartella, con le sue tabelle e viste. */
+    @Override
+    public List<ObjectFolder> nestedFolders(java.sql.Connection connection, deer.client.db.MetaNode node)
+            throws java.sql.SQLException {
+        if (node.kind() != MetaKind.LINKED_SERVER) {
+            return List.of();
+        }
+        List<ObjectFolder> out = new java.util.ArrayList<>();
+        try (var ps = connection.prepareStatement("EXEC sp_catalogs @server_name = ?")) {
+            ps.setString(1, node.name());
+            try (var rs = ps.executeQuery()) {
+                while (rs.next()) {
+                    String catalog = rs.getString(1);
+                    String from = plugin.quoteIdentifier(node.name()) + "." + plugin.quoteIdentifier(catalog);
+                    out.add(new ObjectFolder(MetaKind.OTHER, deer.client.core.Explanation.of(deer.client.db.DbText.CATALOG_FOLDER, catalog),
+                            "SELECT TABLE_SCHEMA + '.' + TABLE_NAME, TABLE_TYPE FROM " + from
+                                    + ".INFORMATION_SCHEMA.TABLES ORDER BY 1"));
+                }
+            }
+        }
+        return out;
+    }
+
+    @Override
+    public java.util.Optional<String> folderPermission(MetaKind kind) {
+        return java.util.Optional.of(kind == MetaKind.LINKED_SERVER ? "VIEW ANY DEFINITION"
+                : kind == MetaKind.JOB ? "SQLAgentReaderRole (msdb)" : "VIEW DEFINITION");
+    }
+
+    @Override
+    public List<deer.client.db.admin.ServerView> tableViews(deer.client.db.MetaNode table) {
+        String id = "OBJECT_ID(" + plugin.stringLiteral(plugin.qualified(table)) + ")";
+        return List.of(
+                new deer.client.db.admin.ServerView("ms.table.partitions",
+                        deer.client.db.admin.WorkText.PARTITION_DETAILS.text(),
+                        "SELECT p.partition_number, CONVERT(nvarchar(200), v.value) AS boundary, f.name AS filegroup, "
+                                + "p.rows, p.data_compression_desc FROM sys.partitions p "
+                                + "JOIN sys.indexes i ON i.object_id = p.object_id AND i.index_id = p.index_id "
+                                + "LEFT JOIN sys.partition_schemes s ON s.data_space_id = i.data_space_id "
+                                + "LEFT JOIN sys.destination_data_spaces d ON d.partition_scheme_id = s.data_space_id "
+                                + "AND d.destination_id = p.partition_number "
+                                + "LEFT JOIN sys.filegroups f ON f.data_space_id = COALESCE(d.data_space_id, "
+                                + "i.data_space_id) LEFT JOIN sys.partition_range_values v "
+                                + "ON v.function_id = s.function_id AND v.boundary_id = p.partition_number "
+                                + "WHERE p.object_id = " + id + " AND p.index_id IN (0, 1) "
+                                + "ORDER BY p.partition_number",
+                        deer.client.db.admin.WorkText.PERMISSION.text()),
+                new deer.client.db.admin.ServerView("ms.table.space",
+                        deer.client.db.admin.WorkText.SPACE_DETAILS.text(),
+                        "SELECT i.name AS index_name, i.type_desc, d.name AS data_space, "
+                                + "SUM(s.reserved_page_count) * 8 AS reserved_kb, SUM(s.used_page_count) * 8 AS used_kb, "
+                                + "SUM(s.row_count) AS row_count FROM sys.dm_db_partition_stats s "
+                                + "JOIN sys.indexes i ON i.object_id = s.object_id AND i.index_id = s.index_id "
+                                + "JOIN sys.data_spaces d ON d.data_space_id = i.data_space_id WHERE s.object_id = "
+                                + id + " GROUP BY i.name, i.type_desc, d.name, i.index_id ORDER BY i.index_id",
+                        deer.client.db.admin.WorkText.PERMISSION.text()));
+    }
+
+    @Override
+    public java.util.Optional<String> tableOptionsSql(deer.client.db.MetaNode table) {
+        return java.util.Optional.of("SELECT d.name AS filegroup FROM sys.indexes i JOIN sys.data_spaces d "
+                + "ON d.data_space_id = i.data_space_id WHERE i.index_id IN (0, 1) AND i.object_id = OBJECT_ID("
+                + plugin.stringLiteral(plugin.qualified(table)) + ")");
+    }
+
+    @Override
+    public java.util.Optional<String> unavailableOptionsSql() {
+        // Prima del 2016 SP1 il partizionamento è solo dell'edizione Enterprise.
+        String old = "CAST(SERVERPROPERTY('ProductMajorVersion') AS int) < 13 "
+                + "AND CAST(SERVERPROPERTY('EngineEdition') AS int) <> 3";
+        return java.util.Optional.of("SELECT 'scheme', '', 'Partitioning' WHERE " + old
+                + " UNION ALL SELECT 'key', '', 'Partitioning' WHERE " + old);
     }
 }

@@ -26,7 +26,14 @@ enum OracleEditionText implements Explanation.Code {
     SESSION_NOTE("Lo script cambia l'edizione della scheda in cui lo esegui."),
     VIEW("Script per una vista di edizione"),
     TRIGGER("Script per un trigger fra edizioni"),
-    TEMPLATE_NOTE("È un modello da completare. La vista e il trigger nascono nell'edizione corrente della scheda.");
+    TEMPLATE_NOTE("La vista e il trigger nascono nell'edizione corrente della scheda; il corpo del trigger è da scrivere."),
+    VIEW_NAME("Nome della vista"),
+    TABLE("Tabella"),
+    COLUMNS("Colonne"),
+    TRIGGER_NAME("Nome del trigger"),
+    COMPARE("Script di confronto del codice"),
+    COMPARE_NOTE("La query elenca le righe di codice diverse fra l'edizione scelta e l'altra."),
+    OTHER("Altra edizione");
 
     private final String italian;
 

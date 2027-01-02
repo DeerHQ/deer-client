@@ -24,6 +24,13 @@ final class OracleRedefinition {
 
     private static final String SCHEMA = "SYS_CONTEXT('USERENV', 'CURRENT_SCHEMA')";
 
+    private static final String USERS = " NOT IN (SELECT username FROM all_users WHERE oracle_maintained = 'Y')";
+
+    /** Le ridefinizioni rimaste a metà: la provvisoria è registrata come vista materializzata. */
+    static final String INTERRUPTED_SQL = "SELECT b.owner || '.' || b.table_name FROM all_tables b "
+            + "JOIN all_mviews m ON m.owner = b.owner AND m.mview_name = b.table_name || '" + SUFFIX + "' "
+            + "WHERE b.owner" + USERS + " ORDER BY 1";
+
     private OracleRedefinition() {}
 
     static ServerPanel panel() {
@@ -34,11 +41,21 @@ final class OracleRedefinition {
                         + "(SELECT COUNT(*) FROM all_tab_columns c WHERE c.owner = t.owner AND c.table_name = "
                         + "t.table_name AND c.data_type IN ('LONG', 'LONG RAW', 'BFILE')) AS unsupported, "
                         + "(SELECT banner FROM v$version WHERE ROWNUM = 1) AS edition FROM all_tables t "
-                        + "WHERE t.owner = " + SCHEMA + " AND t.temporary = 'N' AND t.secondary = 'N' "
-                        + "AND t.table_name NOT LIKE '%\\_DCR' ESCAPE '\\' ORDER BY t.table_name"),
+                        + "WHERE t.owner" + USERS + " AND t.temporary = 'N' AND t.secondary = 'N' "
+                        + "AND t.table_name NOT LIKE '%\\_DCR' ESCAPE '\\' ORDER BY CASE WHEN t.owner = " + SCHEMA + " THEN 0 ELSE 1 END, t.owner, t.table_name"),
                 view("jobs", JOBS, "SELECT t.owner, b.table_name, t.table_name AS interim, (SELECT COUNT(*) FROM "
                         + "dba_redefinition_errors e WHERE e.base_table_owner = b.owner AND e.base_table_name = "
-                        + "b.table_name) AS errors FROM all_tables t JOIN all_tables b ON b.owner = t.owner "
+                        + "b.table_name) AS errors, "
+                        + "(SELECT ROUND(SUM(bytes) / 1048576) FROM dba_segments s WHERE s.owner = b.owner AND "
+                        + "s.segment_name = b.table_name) AS table_mb, (SELECT ROUND(SUM(bytes) / 1048576) FROM "
+                        + "dba_segments s WHERE s.owner = t.owner AND s.segment_name = t.table_name) AS interim_mb, "
+                        + "(SELECT ROUND(100 * sofar / totalwork) FROM v$session_longops o WHERE o.totalwork > o.sofar "
+                        + "AND o.target = b.owner || '.' || b.table_name AND ROWNUM = 1) AS copy_percent, "
+                        + "(SELECT TO_NUMBER(EXTRACTVALUE(DBMS_XMLGEN.GETXMLTYPE('SELECT COUNT(*) c FROM \"' || "
+                        + "l.log_owner || '\".\"' || l.log_table || '\"'), '/ROWSET/ROW/C')) FROM all_mview_logs l "
+                        + "WHERE l.log_owner = b.owner AND l.master = b.table_name) AS pending_changes, "
+                        + "(SELECT increfreshtim FROM dba_mview_analysis a WHERE a.owner = t.owner AND "
+                        + "a.mview_name = t.table_name) AS last_sync_seconds FROM all_tables t JOIN all_tables b ON b.owner = t.owner "
                         + "AND b.table_name || '" + SUFFIX + "' = t.table_name ORDER BY 1, 2"),
                 view("errors", ERRORS, "SELECT base_table_owner, base_table_name, object_type, object_name, "
                         + "ddl_txt FROM dba_redefinition_errors ORDER BY 1, 2, 3, 4")));
@@ -127,6 +144,7 @@ final class OracleRedefinition {
         List<AdminStatement> out = new ArrayList<>();
         out.add(call("CAN_REDEF_TABLE", "uname => " + owner + ", tname => " + table + ", options_flag => " + flag));
         String schema = plugin.quoteIdentifier(row.get("OWNER")) + ".";
+        out.add(preflight(plugin, row, tablespace));
         out.add(AdminStatement.of("CREATE TABLE " + schema + plugin.quoteIdentifier(row.get("TABLE_NAME") + SUFFIX)
                 + (tablespace.isEmpty() ? "" : " TABLESPACE " + plugin.quoteIdentifier(tablespace))
                 + (compress.isEmpty() ? "" : " " + compress) + (partitions.isEmpty() ? "" : " " + partitions)
@@ -141,6 +159,31 @@ final class OracleRedefinition {
                 + "\nEND;"));
         out.add(comments(plugin, row));
         return out;
+    }
+
+    /** Permessi e spazio, prima di creare qualsiasi oggetto: serve il doppio della tabella, indici compresi. */
+    private static AdminStatement preflight(OraclePlugin plugin, Map<String, String> row, String tablespace) {
+        String owner = plugin.stringLiteral(row.get("OWNER"));
+        String table = plugin.stringLiteral(row.get("TABLE_NAME"));
+        String space = tablespace.isEmpty() ? "(SELECT tablespace_name FROM all_tables WHERE owner = " + owner
+                + " AND table_name = " + table + ")" : plugin.stringLiteral(tablespace);
+        return AdminStatement.of("DECLARE\n  missing VARCHAR2(400);\n  needed NUMBER;\n  free NUMBER;\nBEGIN\n"
+                + "  IF SYS_CONTEXT('USERENV', 'SESSION_USER') <> " + owner + " THEN\n"
+                + "    FOR p IN (SELECT column_value AS name FROM TABLE(sys.odcivarchar2list('CREATE ANY TABLE', "
+                + "'ALTER ANY TABLE', 'DROP ANY TABLE', 'LOCK ANY TABLE', 'SELECT ANY TABLE'))) LOOP\n"
+                + "      FOR n IN (SELECT 1 FROM dual WHERE NOT EXISTS (SELECT 1 FROM session_privs WHERE privilege "
+                + "= p.name)) LOOP\n        missing := missing || ' ' || p.name || ';';\n      END LOOP;\n"
+                + "    END LOOP;\n  END IF;\n"
+                + "  IF missing IS NOT NULL THEN\n    raise_application_error(-20001, 'privileges:' || missing);\n"
+                + "  END IF;\n"
+                + "  SELECT NVL(SUM(bytes), 0) INTO needed FROM dba_segments WHERE owner = " + owner
+                + " AND (segment_name = " + table + " OR segment_name IN (SELECT index_name FROM all_indexes WHERE "
+                + "table_owner = " + owner + " AND table_name = " + table + "));\n"
+                + "  SELECT NVL(SUM(bytes), 0) INTO free FROM (SELECT bytes FROM dba_free_space WHERE "
+                + "tablespace_name = " + space + " UNION ALL SELECT maxbytes - bytes FROM dba_data_files WHERE "
+                + "tablespace_name = " + space + " AND autoextensible = 'YES' AND maxbytes > bytes);\n"
+                + "  IF free < needed THEN\n    raise_application_error(-20002, 'tablespace: ' || ROUND(needed / "
+                + "1048576) || ' MB needed, ' || ROUND(free / 1048576) || ' MB free');\n  END IF;\nEND;");
     }
 
     /** I commenti non passano con gli oggetti dipendenti: si copiano sulla tabella provvisoria. */

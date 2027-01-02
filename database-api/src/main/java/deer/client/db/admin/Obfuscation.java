@@ -22,6 +22,9 @@ public interface Obfuscation {
     /** Vero se il sorgente è già offuscato. */
     boolean obfuscated(List<String> lines);
 
+    /** Una query che dà il testo offuscato a pezzi, in ordine, senza toccare il database. */
+    String wrappedSql(List<String> lines);
+
     /** Le istruzioni che sostituiscono l'oggetto e ne scrivono l'esito nell'output. */
     List<AdminStatement> wrap(String owner, String name, String type, List<String> lines);
 }

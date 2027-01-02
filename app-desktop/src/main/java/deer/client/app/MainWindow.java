@@ -415,6 +415,7 @@ final class MainWindow implements NavigatorPane.Actions {
         app.sessions().addListener(eventsWatcher);
         app.sessions().addListener(deer.client.app.tools.TraceRecordings.watcher(app));
         app.sessions().addListener(deer.client.app.admin.SingleUserWatch.watcher(app));
+        app.sessions().addListener(deer.client.app.admin.InterruptedWorkWatch.watcher(app));
         app.sessions().addTransactionListener(transactionListener);
         applyKeymap();
         deer.client.app.shell.Keymap.addListener(keymapListener);
@@ -2196,6 +2197,11 @@ final class MainWindow implements NavigatorPane.Actions {
         if (run) {
             tab.runText(sql);
         }
+    }
+
+    @Override
+    public void openEditorAt(ConnectionProfile profile, String sql, int line) {
+        openEditor(profile, sql, (Path) null).goToLine(line);
     }
 
     private SqlEditorTab openEditor(ConnectionProfile profile, String sql, Path file) {

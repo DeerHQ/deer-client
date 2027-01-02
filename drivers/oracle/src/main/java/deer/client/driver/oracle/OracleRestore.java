@@ -24,10 +24,26 @@ final class OracleRestore {
     private static final String FORMAT = "'YYYY-MM-DD HH24:MI:SS'";
     private static final DateTimeFormatter TIME_FORMAT = DateTimeFormatter.ofPattern("uuuu-MM-dd HH:mm:ss")
             .withResolverStyle(ResolverStyle.STRICT);
+    /** Il primo SCN ripristinabile dai backup completi. */
+    private static final String FIRST_SCN_SQL = "(SELECT MIN(checkpoint_change#) FROM v$backup_datafile "
+            + "WHERE file# = 1 AND NVL(incremental_level, 0) = 0)";
+    /** Backup, redo, punti e finestra di Flashback come intervalli: da qui la linea del tempo. */
+    private static final String TIMELINE_SQL = "SELECT kind, TO_CHAR(from_time, " + FORMAT + ") AS from_time, "
+            + "TO_CHAR(to_time, " + FORMAT + ") AS to_time, detail FROM ("
+            + "SELECT DECODE(backup_type, 'D', 'FULL', 'I', 'INCREMENTAL', 'ARCHIVELOG') AS kind, "
+            + "start_time AS from_time, completion_time AS to_time, 'set ' || set_count || "
+            + "NVL2(incremental_level, ' level ' || incremental_level, '') AS detail FROM v$backup_set "
+            + "UNION ALL SELECT 'REDO', MIN(first_time), MAX(next_time), 'thread ' || thread# "
+            + "FROM v$archived_log WHERE deleted = 'NO' GROUP BY thread# HAVING COUNT(*) > 0 "
+            + "UNION ALL SELECT 'RESTORE POINT', CAST(time AS DATE), CAST(time AS DATE), name "
+            + "FROM v$restore_point "
+            + "UNION ALL SELECT 'FLASHBACK', oldest_flashback_time, SYSDATE, NULL FROM v$flashback_database_log "
+            + "WHERE oldest_flashback_time IS NOT NULL) ORDER BY from_time DESC";
     /** La copertura: primo backup completo, ultimo redo e buchi, calcolati dal server. */
     private static final String COVERAGE_SQL = "SELECT d.name AS db_name, d.log_mode, "
             + "TO_CHAR(b.first_backup, " + FORMAT + ") AS first_backup, TO_CHAR(CASE WHEN d.log_mode = "
             + "'ARCHIVELOG' THEN SYSDATE ELSE b.first_backup END, " + FORMAT + ") AS last_redo, "
+            + FIRST_SCN_SQL + " AS first_scn, d.current_scn AS last_scn, "
             + "(SELECT COUNT(*) FROM v$archived_log a WHERE a.deleted = 'YES' AND a.backup_count = 0 "
             + "AND a.standby_dest = 'NO' AND a.next_time > b.first_backup) AS missing_logs FROM v$database d, "
             + "(SELECT MIN(completion_time) AS first_backup FROM v$backup_datafile WHERE file# = 1 "
@@ -38,8 +54,9 @@ final class OracleRestore {
     static ServerPanel panel() {
         return new ServerPanel("restore", PANEL.text(), List.of(
                 view("points", POINTS, "SELECT name, scn, TO_CHAR(time, " + FORMAT + ") AS time, "
-                        + "guarantee_flashback_database AS guaranteed, ROUND(storage_size / 1048576) AS size_mb "
-                        + "FROM v$restore_point ORDER BY scn DESC"),
+                        + "guarantee_flashback_database AS guaranteed, ROUND(storage_size / 1048576) AS size_mb, "
+                        + FIRST_SCN_SQL + " AS first_scn FROM v$restore_point ORDER BY scn DESC"),
+                view("timeline", TIMELINE, TIMELINE_SQL),
                 view("flashback", FLASHBACK, "SELECT d.flashback_on, l.oldest_flashback_scn AS oldest_scn, "
                         + "TO_CHAR(l.oldest_flashback_time, " + FORMAT + ") AS oldest_time, d.current_scn, "
                         + "l.retention_target AS retention_minutes, ROUND(l.flashback_size / 1048576) AS size_mb "
@@ -86,17 +103,22 @@ final class OracleRestore {
                     new InstanceAction("drop", DROP.text(), DROP_NOTE.text(), true, List.of(), "NAME", null,
                             (row, v) -> List.of(AdminStatement.of("DROP RESTORE POINT "
                                     + plugin.quoteIdentifier(row.get("NAME")) + ";"))),
-                    script("toPoint", TO_POINT, LOSS_NOTE, true, List.of(), (row, v) -> database(
-                            "RESTORE POINT " + plugin.quoteIdentifier(row.get("NAME")))));
+                    script("toPoint", TO_POINT, LOSS_NOTE, true, List.of(), (row, v) -> {
+                        requireScn(row.get("SCN"), row.get("FIRST_SCN"), null);
+                        return database("RESTORE POINT " + plugin.quoteIdentifier(row.get("NAME")));
+                    }));
             case "coverage" -> List.of(
                     script("toTime", TO_TIME, LOSS_NOTE, true, List.of(TIME),
                             (row, v) -> database(until(covered(row, v.get(0))))),
                     script("toScn", TO_SCN, LOSS_NOTE, true, List.of(SCN), (row, v) -> {
                         requireBackup(row);
-                        return database("SCN " + scn(v.get(0)));
+                        String at = scn(v.get(0));
+                        requireScn(at, row.get("FIRST_SCN"), row.get("LAST_SCN"));
+                        return database("SCN " + at);
                     }),
-                    script("duplicate", DUPLICATE, SAFE_NOTE, true, List.of(NEW_NAME, FOLDER, TIME),
-                            (row, v) -> duplicate(value(v.get(0)), value(v.get(1)), covered(row, v.get(2)))));
+                    script("duplicate", DUPLICATE, SAFE_NOTE, true, List.of(NEW_NAME, FOLDER, TIME, AUX_ALIAS),
+                            (row, v) -> duplicate(value(v.get(0)), value(v.get(1)), covered(row, v.get(2)),
+                                    value(v.get(3)))));
             case "tablespaces" -> List.of(script("tablespace", TABLESPACE, LOSS_NOTE, true,
                     List.of(TIME, AUXILIARY), (row, v) -> tablespace(plugin.quoteIdentifier(row.get("NAME")),
                             time(v.get(0)), value(v.get(1)))));
@@ -156,6 +178,52 @@ final class OracleRestore {
         }
     }
 
+    /** L'SCN, solo se sta dopo il primo backup completo e non oltre l'attuale. */
+    static void requireScn(String scn, String first, String last) {
+        if (first == null || first.isEmpty()) {
+            throw new ExplainedArgumentException(NO_BACKUP.text());
+        }
+        java.math.BigInteger at = new java.math.BigInteger(scn);
+        if (at.compareTo(new java.math.BigInteger(first)) < 0
+                || last != null && !last.isEmpty() && at.compareTo(new java.math.BigInteger(last)) > 0) {
+            throw new ExplainedArgumentException(Explanation.of(SCN_NOT_COVERED, first, last == null ? "-" : last));
+        }
+    }
+
+    /** Lo script comincia con comandi di RMAN. */
+    static boolean runsWithRman(String script) {
+        return script.matches("(?s)(CONNECT AUXILIARY|SHUTDOWN|RESTORE|RECOVER|ALTER PLUGGABLE|RUN \\{).*");
+    }
+
+    private static final java.util.regex.Pattern UNTIL = java.util.regex.Pattern.compile(
+            "UNTIL (?:TIME \"TO_DATE\\('([0-9 :-]+)'|SCN ([0-9]+)|RESTORE POINT \"([^\"']+)\")");
+
+    /** Gli oggetti con DDL o DML dopo l'istante dello script: ciò che il ripristino perde. */
+    static java.util.Optional<String> lossQuery(String script) {
+        var m = UNTIL.matcher(script);
+        if (!m.find() || script.contains("DUPLICATE ")) {
+            return java.util.Optional.empty();
+        }
+        String at = m.group(1) != null ? "TO_DATE('" + m.group(1) + "', " + FORMAT + ")"
+                : m.group(2) != null ? "SCN_TO_TIMESTAMP(" + m.group(2) + ")"
+                : "(SELECT time FROM v$restore_point WHERE name = '" + m.group(3) + "')";
+        var pdb = java.util.regex.Pattern.compile("RESTORE PLUGGABLE DATABASE \"([^\"']+)\"").matcher(script);
+        var space = java.util.regex.Pattern.compile("RECOVER TABLESPACE \"([^\"']+)\"").matcher(script);
+        boolean inPdb = pdb.find();
+        String prefix = inPdb ? "cdb_" : "dba_";
+        String scope = inPdb ? " AND con_id = (SELECT con_id FROM v$pdbs WHERE name = '" + pdb.group(1) + "')" : "";
+        String users = " NOT IN (SELECT username FROM dba_users WHERE oracle_maintained = 'Y')";
+        String in = space.find() ? " AND (%s, %s) IN (SELECT owner, segment_name FROM dba_segments "
+                + "WHERE tablespace_name = '" + space.group(1) + "')" : "";
+        return java.util.Optional.of("SELECT owner, object_name AS name, object_type AS kind, "
+                + "TO_CHAR(last_ddl_time, " + FORMAT + ") AS changed FROM " + prefix + "objects "
+                + "WHERE last_ddl_time > " + at + " AND owner" + users + scope
+                + in.formatted("owner", "object_name")
+                + " UNION ALL SELECT table_owner, table_name, 'DML', TO_CHAR(timestamp, " + FORMAT + ") FROM "
+                + prefix + "tab_modifications WHERE timestamp > " + at + " AND table_owner" + users + scope
+                + in.formatted("table_owner", "table_name") + " ORDER BY 4 DESC");
+    }
+
     /** L'istante, solo se sta fra il primo backup completo e l'ultimo redo. */
     static LocalDateTime covered(Map<String, String> row, String text) {
         requireBackup(row);
@@ -179,8 +247,8 @@ final class OracleRestore {
                 + "ALTER DATABASE OPEN RESETLOGS;";
     }
 
-    static String duplicate(String name, String folder, LocalDateTime at) {
-        return "# rman TARGET / AUXILIARY /@aux\nRUN {\n  SET UNTIL " + until(at) + ";\n"
+    static String duplicate(String name, String folder, LocalDateTime at, String auxiliary) {
+        return "CONNECT AUXILIARY /@" + auxiliary + ";\nRUN {\n  SET UNTIL " + until(at) + ";\n"
                 + "  SET NEWNAME FOR DATABASE TO '" + folder.replaceAll("/+$", "") + "/%b';\n"
                 + "  DUPLICATE TARGET DATABASE TO " + name + ";\n}";
     }

@@ -25,6 +25,10 @@ final class OracleAsm {
 
     static ServerPanel panel() {
         return new ServerPanel("asm", ASM.text(), List.of(
+                view("failgroups", FAIL_GROUPS, "SELECT g.name AS group_name, d.failgroup, COUNT(*) AS disks, "
+                        + "SUM(d.total_mb) AS total_mb, SUM(d.free_mb) AS free_mb FROM v$asm_disk d "
+                        + "JOIN v$asm_diskgroup g ON g.group_number = d.group_number "
+                        + "GROUP BY g.name, d.failgroup ORDER BY 1, 2"),
                 view("groups", DISK_GROUPS, "SELECT name, type, state, total_mb, free_mb, required_mirror_free_mb, "
                         + "usable_file_mb, offline_disks FROM v$asm_diskgroup ORDER BY name"),
                 view("disks", DISKS, "SELECT g.name AS group_name, d.name, d.path, d.failgroup, d.header_status, "
@@ -39,7 +43,8 @@ final class OracleAsm {
                         + "AND f.file_number = a.file_number ORDER BY 1, 2"),
                 view("operations", REBALANCE, "SELECT g.name AS group_name, o.operation, o.state, o.power, "
                         + "o.sofar, o.est_work, o.est_minutes FROM v$asm_operation o "
-                        + "JOIN v$asm_diskgroup g ON g.group_number = o.group_number ORDER BY 1")));
+                        + "JOIN v$asm_diskgroup g ON g.group_number = o.group_number ORDER BY 1")))
+                .onlyWith("SELECT name FROM v$asm_diskgroup WHERE ROWNUM = 1", NO_ASM.text());
     }
 
     private static ServerView view(String id, WorkText title, String sql) {
@@ -70,9 +75,12 @@ final class OracleAsm {
         InstanceAction.Field group = new InstanceAction.Field(DISK_GROUPS.text(), false);
         switch (viewId.substring(PREFIX.length())) {
             case "disks" -> {
-                out.add(action("add", ADD_DISK, List.of(group), r -> r.get("GROUP_NAME") == null
+                out.add(action("add", ADD_DISK, List.of(group,
+                        new InstanceAction.Field(FAIL_GROUP.text(), false, true)), r -> r.get("GROUP_NAME") == null
                         && FREE.contains(r.get("HEADER_STATUS")) ? Optional.empty() : Optional.of(DISK_IN_USE.text()),
-                        (r, v) -> alter(plugin, v.get(0), "ADD DISK " + plugin.stringLiteral(r.get("PATH")))));
+                        (r, v) -> alter(plugin, v.get(0), "ADD "
+                                + (v.get(1).isBlank() ? "" : "FAILGROUP " + plugin.quoteIdentifier(v.get(1).strip()) + " ")
+                                + "DISK " + plugin.stringLiteral(r.get("PATH")))));
                 out.add(action("drop", DROP_DISK, List.of(), OracleAsm::removal, (r, v) -> alter(plugin,
                         r.get("GROUP_NAME"), "DROP DISK " + plugin.quoteIdentifier(r.get("NAME")))));
             }
@@ -81,13 +89,36 @@ final class OracleAsm {
                         (r, v) -> alter(plugin, r.get("NAME"),
                                 "REBALANCE POWER " + OracleResources.number(v.get(0)))));
                 out.add(new InstanceAction("asm.create", NEW_DISK_GROUP.text(), ASM_NOTE.text(), false,
-                        List.of(group, new InstanceAction.Field(DISK_PATH.text(), false)), null, null,
+                        List.of(group, new InstanceAction.Field(DISK_PATHS.text(), false),
+                                new InstanceAction.Field(REDUNDANCY.text(), false, true)), null, null,
                         (r, v) -> List.of(AdminStatement.of("CREATE DISKGROUP " + plugin.quoteIdentifier(v.get(0))
-                                + " NORMAL REDUNDANCY DISK " + plugin.stringLiteral(v.get(1))))));
+                                + " " + redundancy(v.get(2)) + " REDUNDANCY DISK " + OracleResources.names(v.get(1))
+                                        .stream().map(plugin::stringLiteral)
+                                        .collect(java.util.stream.Collectors.joining(", "))))));
+                out.add(action("mount", MOUNT, List.of(), null, (r, v) -> alter(plugin, r.get("NAME"), "MOUNT")));
+                out.add(action("dismount", DISMOUNT, List.of(), null, (r, v) ->
+                        alter(plugin, r.get("NAME"), "DISMOUNT")));
+                out.add(action("attribute", SET_ATTRIBUTE, List.of(new InstanceAction.Field(ATTRIBUTE.text(), false),
+                        new InstanceAction.Field(TEXT.text(), false)), null, (r, v) -> alter(plugin, r.get("NAME"),
+                                "SET ATTRIBUTE " + plugin.stringLiteral(v.get(0)) + " = "
+                                        + plugin.stringLiteral(v.get(1)))));
+                // Senza INCLUDING CONTENTS il server rifiuta un gruppo che ha ancora file.
+                out.add(new InstanceAction("asm.delete", DROP_DISK_GROUP.text(), ASM_NOTE.text(), true, List.of(),
+                        "NAME", null, (r, v) -> List.of(AdminStatement.of(
+                                "DROP DISKGROUP " + plugin.quoteIdentifier(r.get("NAME"))))));
             }
             default -> { }
         }
         return out;
+    }
+
+    /** Solo le tre parole del comando; vuoto vale NORMAL. */
+    static String redundancy(String text) {
+        String word = text.isBlank() ? "NORMAL" : text.strip().toUpperCase(java.util.Locale.ROOT);
+        if (!Set.of("EXTERNAL", "NORMAL", "HIGH").contains(word)) {
+            throw new deer.client.core.ExplainedArgumentException(REDUNDANCY.text());
+        }
+        return word;
     }
 
     private static InstanceAction action(String id, WorkText label, List<InstanceAction.Field> fields,

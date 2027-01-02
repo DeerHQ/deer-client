@@ -54,6 +54,16 @@ public interface DataPump {
     /** La riga che collega RMAN al database, da scrivere sul suo standard input: mai fra gli argomenti. */
     String rmanConnect(String jdbcUrl, String user, char[] password, boolean sysdba);
 
+    /** Vero se lo script è fatto di comandi di RMAN, che l'app può avviare. */
+    default boolean runsWithRman(String script) {
+        return false;
+    }
+
+    /** La query che elenca ciò che si perde con lo script di ripristino, se si può sapere. */
+    default java.util.Optional<String> lossQuery(String script) {
+        return java.util.Optional.empty();
+    }
+
     /** Le tabelle («SCHEMA.NOME») che il DDL letto da un file di dump creerebbe. */
     List<String> tablesInDdl(String ddl);
 

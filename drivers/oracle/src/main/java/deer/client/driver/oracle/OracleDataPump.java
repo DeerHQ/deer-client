@@ -245,6 +245,16 @@ final class OracleDataPump implements DataPump {
     }
 
     @Override
+    public boolean runsWithRman(String script) {
+        return OracleRestore.runsWithRman(script);
+    }
+
+    @Override
+    public java.util.Optional<String> lossQuery(String script) {
+        return OracleRestore.lossQuery(script);
+    }
+
+    @Override
     public String rmanConnect(String jdbcUrl, String user, char[] password, boolean sysdba) {
         if (user.isBlank()) {
             return "CONNECT TARGET /";

@@ -85,10 +85,18 @@ public final class AdminMenus {
                 () -> NetworkFilesWindow.show(app, p, files))));
         admin.obfuscation().ifPresent(o -> menu.getItems().add(item(I18n.t("admin.menu.obfuscate"),
                 () -> ObfuscationWindow.show(app, p, o, editor))));
-        menu.getItems().add(item(I18n.t("admin.menu.system"), () -> SystemWindow.show(app, p)));
+        MenuItem system = item(I18n.t("admin.menu.system"), () -> SystemWindow.show(app, p));
+        String systemOff = SystemWindow.offReason(p);
+        if (systemOff != null) {
+            system.setDisable(true);
+            system.setText(system.getText() + " — " + systemOff);
+        }
+        menu.getItems().add(system);
         for (var panel : admin.panels()) {
-            menu.getItems().add(item(ExplanationTexts.text(panel.title()) + "…",
-                    () -> InstanceWindow.show(app, p, admin, editor, panel)));
+            MenuItem entry = item(ExplanationTexts.text(panel.title()) + "…",
+                    () -> InstanceWindow.show(app, p, admin, editor, panel));
+            menu.getItems().add(entry);
+            PanelProbe.check(app, p, panel, entry);
         }
         for (var area : admin.toolAreas()) {
             menu.getItems().add(item(ExplanationTexts.text(area.title()) + "…",

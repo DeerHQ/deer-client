@@ -117,6 +117,7 @@ public interface DatabasePlugin extends ConnectionTraits {
         props.putAll(profile.properties());
         // Le scelte dell'applicazione salvate nel profilo non vanno al driver.
         props.remove("deer.adminActions");
+        props.remove("deer.systemAccess");
         if (!profile.user().isEmpty()) {
             props.setProperty("user", profile.user());
         }
@@ -1300,6 +1301,21 @@ public interface DatabasePlugin extends ConnectionTraits {
         return current.isPresent() ? setSchemaSql(current.get()) : Optional.empty();
     }
 
+    /** Ciò che della sessione si tiene sempre in vista, come l'edizione di Oracle; vuoto se il motore non ne ha. */
+    default Optional<String> sessionLabel(Connection connection) throws SQLException {
+        return Optional.empty();
+    }
+
+    /** Vero se l'istruzione compila un oggetto che potrebbe nascere come copia nell'edizione corrente. */
+    default boolean compiles(String sql) {
+        return false;
+    }
+
+    /** Il nome dell'oggetto e l'edizione da cui è ereditato, se compilarlo ne crea una copia. */
+    default Optional<List<String>> copyOnCompile(Connection connection, String sql) throws SQLException {
+        return Optional.empty();
+    }
+
     /** Come il motore legge un nome scritto in una query. Il predefinito non lo presume. */
     default deer.client.sql.IdentifierCase identifierCase() {
         return deer.client.sql.IdentifierCase.UNKNOWN;
@@ -2354,6 +2370,15 @@ public interface DatabasePlugin extends ConnectionTraits {
             case PARTITION_FUNCTION -> "PARTITION FUNCTION";
             case PARTITION_SCHEME -> "PARTITION SCHEME";
             case LINKED_SERVER -> "SERVER";
+            case LIBRARY -> "LIBRARY";
+            case OPERATOR -> "OPERATOR";
+            case INDEXTYPE -> "INDEXTYPE";
+            case CLUSTER -> "CLUSTER";
+            case DIMENSION -> "DIMENSION";
+            case APP_CONTEXT -> "CONTEXT";
+            case JAVA_SOURCE -> "JAVA SOURCE";
+            case JAVA_CLASS -> "JAVA CLASS";
+            case JAVA_RESOURCE -> "JAVA RESOURCE";
             default -> "";
         };
     }

@@ -53,6 +53,31 @@ final class OracleNetwork implements NetworkFiles {
     }
 
     @Override
+    public Probe probe(ImportedConnection target) {
+        boolean sid = Boolean.parseBoolean(target.properties().get(OraclePlugin.SID_PROPERTY));
+        return TnsProbe.probe(target.host(), target.port() == 0 ? 1521 : target.port(), target.database(), sid);
+    }
+
+    @Override
+    public String ldapUrl(String server, int port, String base, String name) {
+        return "jdbc:oracle:thin:@ldap://" + server + ":" + port + "/" + name + ",cn=OracleContext," + base;
+    }
+
+    @Override
+    public String walletUrl(String folder, String alias) {
+        return "jdbc:oracle:thin:@" + alias + "?TNS_ADMIN=" + folder.replace('\\', '/');
+    }
+
+    @Override
+    public List<String> aliases(String text) {
+        try {
+            return new TnsNamesFormat().parse(text).stream().map(ImportedConnection::name).toList();
+        } catch (IOException e) {
+            return List.of();
+        }
+    }
+
+    @Override
     public Optional<ImportedConnection> alias(String text, String alias) {
         try {
             return new TnsNamesFormat().parse(text).stream().filter(c -> c.name().equalsIgnoreCase(alias.strip()))

@@ -662,6 +662,8 @@ Limiti:
 - dove un database non sa fare una modifica, lo script porta un commento che
   lo dice.
 
+Un server collegato si espande in cataloghi, tabelle e viste; il DDL di una directory Oracle ne elenca i file dove il server lo permette, e lo dice quando non si può. Se una cartella non si legge, il messaggio indica il permesso di solito necessario.
+
 ### Eseguire procedure e funzioni
 
 Nel navigator, **Esegui…** su una procedura, una funzione o un package (PostgreSQL, Oracle, SQL Server, MySQL e MariaDB) apre un modulo con i parametri. Per ognuno si sceglie un valore, NULL, testo vuoto o il predefinito. La chiamata si vede prima di partire e si può aprire nell'editor. «Prova senza salvare» annulla tutto alla fine, ma non un COMMIT interno alla routine. Uscite, cursori e messaggi compaiono insieme. Gli ultimi valori e i casi di prova si ricordano; quelli marcati «Riservato» non si salvano.
@@ -693,6 +695,8 @@ Su Oracle e SQL Server il menu di cartelle, tabelle, partizioni e indici ha modu
 - Indici bitmap, su espressione, inversi, compressi, invisibili e locali (Oracle); con colonne incluse, filtro e gruppo di file (SQL Server).
 - Partizioni: dividi, unisci, sposta, svuota, rinomina, scambia e finestra scorrevole, che eseguita due volte non perde righe. Su SQL Server anche funzioni e schemi di partizione.
 - Le opzioni Oracle a pagamento, come il partizionamento, si usano solo dopo aver spuntato la casella della licenza.
+
+La tabella ha le pagine «Partizioni» e «Spazio», e la progettazione la scheda «Spazio e partizioni» con i valori di adesso: senza modifiche non propone niente. Le opzioni che il server non ha sono spente con il motivo, prima di un'operazione vedi gli indici toccati e le differenze che impedirebbero uno scambio, e gli indici si possono partizionare anche globalmente.
 
 ### Ricerca nel testo e indici speciali
 
@@ -2295,10 +2299,9 @@ Le azioni sono spente finché non si spunta «Abilita le azioni amministrative»
 Con le azioni attive, **Arresta istanza…** e **Avvia istanza…** (Oracle, ruolo SYSDBA o SYSOPER) mostrano i passi, chiedono la password e il nome della connessione; l'arresto elenca le sessioni interrotte e chiude la connessione senza ricollegarsi. «Usa in un editor» prepara il cambio di database collegabile e le viste possono aggiornarsi ogni 10 secondi.
 
 ### Offuscare il codice di Oracle
-
 «Amministrazione → Offusca il codice…» usa il pacchetto fornito dal server per rendere illeggibili procedure, funzioni e corpi di tipi e package; le specifiche solo se le scegli. Offuscare non è cifrare.
 
-Prima il sorgente di ogni oggetto si salva in una cartella nuova e si rilegge; solo ciò che coincide passa all'anteprima e alla conferma, e l'output dice l'esito di ogni oggetto.
+Prima il sorgente di ogni oggetto si salva in una cartella nuova e si rilegge; solo ciò che coincide passa all'anteprima e alla conferma, e l'output dice l'esito di ogni oggetto. «Offusca su file…» scrive invece i file .plb offuscati senza cambiare il database.
 
 ### Risorse del server e carichi
 
@@ -2306,15 +2309,21 @@ Su Oracle e SQL Server «Amministrazione → Risorse e carichi…» mostra piani
 
 Ogni modifica passa da anteprima e conferma; il comando inverso si apre nell'editor prima di cambiare.
 
+Si modificano anche più limiti o utenti insieme, si prova dove finirebbe un utente senza attivare nulla e, su SQL Server, si crea e si attiva la funzione di classificazione (attivata solo se restituisce un gruppo esistente).
+
 ### Gruppi di dischi ASM
 
 Su Oracle «Amministrazione → Gruppi di dischi ASM…» mostra gruppi, spazio usabile con la ridondanza, dischi con errori, file, alias e ribilanciamento. Il supporto non è ancora stato provato su un ASM vero.
 
 Aggiungere e rimuovere dischi, cambiare la potenza e creare gruppi passano da anteprima e conferma; la rimozione è bloccata se lo spazio non basta.
 
+Ci sono anche la scheda dei gruppi di guasto, il montaggio, lo smontaggio, gli attributi e l'eliminazione di un gruppo vuoto, e la ridondanza del nuovo gruppo. Per l'istanza ASM scegli il ruolo SYSASM nella connessione; senza ASM la voce del menu è spenta.
+
 ### Sistema del server via SSH
 
 «Amministrazione → Sistema del server…» usa il tunnel SSH della connessione per leggere su un server Linux CPU, memoria, dischi, rete, processi, registri di sistema e crontab. I comandi sono fissi, di sola lettura e mostrati; la ricerca filtra le righe lette.
+
+La funzione si attiva nella connessione («Lettura del sistema del server via SSH») e la policy `forbidSystemAccess` la vieta. Si possono seguire i registri dal vivo, cercare in tutto un registro, leggere alcuni file di configurazione, vedere l'andamento di CPU, memoria, dischi e rete, passare da un processo alla sua sessione e modificare il crontab: prima di salvare vedi le differenze, la copia precedente resta su questo computer e un crontab cambiato da altri non viene sovrascritto.
 
 ### Oracle APEX e ORDS
 
@@ -2322,44 +2331,60 @@ Su Oracle «Amministrazione → APEX e servizi REST…» mostra workspace, appli
 
 La ricerca nel codice e l'esportazione aprono la query nell'editor; le modifiche ai servizi passano da anteprima e conferma.
 
+Il navigator ha le cartelle di workspace, applicazioni e pagine APEX quando APEX c'è. L'esportazione e lo script di un modulo si salvano anche su file; «Prova l'indirizzo…» chiama un gestore REST scegliendo metodo, parametri e corpo, chiede conferma per ciò che modifica, è bloccata in sola lettura per quei metodi e dalla policy `forbidRestCalls`, e tiene le credenziali solo nel portachiavi.
+
 ### Aggiornamento di versione di Oracle
 
 Su Oracle «Amministrazione → Aggiornamento di versione…» ha una scheda per ogni destinazione prevista (19, 21, 23): oggetti non validi, funzioni tolte o deprecate nel codice dello schema, parametri e tipi superati, con la sostituzione e la fonte.
 
 BLOCK indica ciò che si rompe, CHANGE ciò che cambia, NOT_CHECKED ciò che non si è potuto controllare, come il codice offuscato e l'SQL dinamico. L'analisi legge soltanto e non aggiorna il server.
 
-### Java, librerie e altri oggetti di Oracle
-«Amministrazione → Java, librerie e altri oggetti…» elenca librerie, operatori, indextype, cluster, dimensioni, contesti e oggetti Java dello schema, con errori e dipendenze.
+C'è anche per SQL Server, verso 2019, 2022, 2025 e Azure SQL Database. Le regole che non si possono leggere risultano non controllate; il rapporto si salva, si confronta con uno precedente e l'oggetto si apre alla riga. Da riga di comando: `deer-client upgrade-check --connection nome --target versione --report file.tsv --previous vecchio.tsv` (codice di uscita 1 se ci sono blocchi).
 
-- DDL, permessi e sorgente si aprono nell'editor come query; compilare, risolvere ed eliminare passano da anteprima e conferma.
+### Java, librerie e altri oggetti di Oracle
+L'albero ha le cartelle di librerie, operatori, indextype, cluster, dimensioni, contesti applicativi e oggetti Java, con DDL, dipendenze, permessi ed eliminazione dopo conferma; «Amministrazione → Java e altri oggetti…» li elenca insieme, con compila e risolvi.
+
+- Un sorgente Java si apre e si modifica nella sua pagina: gli errori di compilazione portano alla riga.
+- «Carica Java…» accetta file .java, .class e .jar fino a 4 MB: prima elenca ciò che sarà creato o sostituito. Per i binari usa la tabella di appoggio CREATE$JAVA$LOB$TABLE.
 
 ### File di rete di Oracle
-«Amministrazione → File di rete…» apre tnsnames.ora, sqlnet.ora o listener.ora, controlla le parentesi e salva dopo conferma, lasciando una copia .bak. «Listener e servizi…» mostra indirizzi e servizi attivi del server.
+«Amministrazione → File di rete…» apre e salva tnsnames.ora, sqlnet.ora e listener.ora: controlla le parentesi, conserva i commenti, mostra le righe cambiate e crea la copia .bak.
 
-- «Prova» distingue alias assente, rete irraggiungibile e listener assente; il servizio non è verificato.
+- Ogni voce si modifica da sola, anche con i campi HOST, PORT e SERVICE_NAME; i file inclusi con IFILE si aprono dall'elenco.
+- La prova di un alias, senza credenziali, distingue nome non definito, rete irraggiungibile, listener assente e servizio sconosciuto.
+- Stato, avvio e arresto del listener usano lsnrctl installato, qui o su un altro computer con ssh a chiave, dopo conferma.
+- Nella finestra di connessione «Da LDAP…» e «Da wallet…» compilano l'URL. La password del wallet non è gestita.
 
 ### Edizioni di Oracle
-«Amministrazione → Edizioni…» mostra l'albero delle edizioni, quella corrente, gli oggetti propri o ereditati e le righe di codice diverse dal genitore.
+«Amministrazione → Edizioni…» mostra l'albero delle edizioni, quella corrente, gli oggetti propri o ereditati e le differenze dal genitore. L'edizione della scheda è scritta nella barra dell'editor.
 
-- Creare, eliminare, rendere predefinita, concedere l'uso e abilitare un utente passano da anteprima e conferma.
-- «Script per usarla» apre nell'editor il comando che cambia edizione alla scheda; ci sono anche i modelli di vista di edizione e trigger fra edizioni.
+- L'edizione si sceglie per connessione (campo «Edizione») o per scheda con lo script ALTER SESSION; resta dopo una riconnessione.
+- Compilare un oggetto ereditato chiede conferma: ne nasce una copia nell'edizione corrente.
+- Lo script di confronto mostra le righe di codice diverse fra due edizioni qualsiasi.
+- Prima di eliminare un'edizione si elencano gli oggetti che si perdono. Abilitare un utente non si annulla.
 
 ### Riorganizzazione in linea delle tabelle di Oracle
-«Amministrazione → Riorganizzazione in linea…» usa DBMS_REDEFINITION: dalla tabella scelta controlla i requisiti, crea la provvisoria (tablespace, colonne, partizioni, compressione), copia dati e oggetti dipendenti.
+«Amministrazione → Riorganizzazione in linea…» usa DBMS_REDEFINITION: dalla tabella scelta, anche di un altro schema, controlla requisiti, permessi e spazio prima di creare qualsiasi oggetto, crea la provvisoria (tablespace, colonne, partizioni, compressione), copia dati, commenti e oggetti dipendenti.
 
-- I lavori in corso si riconoscono anche dopo aver chiuso l'app: si sincronizzano, si completano o si annullano.
+- La scheda dei lavori mostra avanzamento della copia, dimensioni, modifiche in attesa di sincronizzazione e durata dell'ultima: sono la stima del blocco finale.
+- I lavori rimasti a metà sono segnalati alla connessione: si sincronizzano, si completano o si annullano.
 - Con errori sugli oggetti copiati, completare richiede una conferma a parte.
 
 ### Oggetti, collezioni e cursori di Oracle nei risultati
-Un oggetto, una collezione o una colonna CURSOR(...) compare in cella come JSON; aprendo il valore si esplora ad albero e si copia.
+Un oggetto, una collezione o una colonna CURSOR(...) compare in cella come riassunto (tipo, numero di elementi, primi valori); aprendo il valore si esplora ad albero e si copia.
 
 - Si leggono fino a 100 righe o elementi e 8 livelli; ciò che è tagliato è indicato da «@tagliato». I valori composti non si modificano.
+- Le collezioni si aprono come griglia; «Appiattisci la colonna composta…» mette gli attributi in colonne, da copiare o salvare in CSV. Vale anche per array e strutture degli altri motori.
+- Nell'esportazione JSON la struttura resta tale.
 
 ### Ripristino di Oracle a un istante
 Su Oracle «Amministrazione → Ripristino a un istante…» raccoglie punti di ripristino, finestra di Flashback Database, copertura di backup e redo, tablespace, database collegabili e file.
 
 - Punti di ripristino normali e garantiti si creano ed eliminano dopo l'anteprima.
-- Gli script RMAN (istante, SCN, punto, duplicato, tablespace, database collegabile, file) si aprono nell'editor: l'app non li avvia.
+- La linea del tempo disegna backup, redo, punti e finestra di Flashback, con l'elenco sotto.
+- Un istante o un SCN fuori dalla copertura non produce lo script.
+- Gli script RMAN (istante, SCN, punto, duplicato, tablespace, database collegabile, file) si aprono nell'editor. Con le azioni amministrative attive si avviano anche con l'RMAN installato sul computer (per il duplicato l'alias ausiliario deve stare nel wallet).
+- Prima dell'avvio si elencano gli oggetti cambiati dopo il punto scelto, ripetuti nella conferma.
 
 ### Replica, code e altri oggetti del server
 

@@ -197,7 +197,33 @@ final class OracleStructureForms {
                             + (compression.equals("-") ? "" : " " + compression),
                             // Lo spostamento lascia inutilizzabili gli indici: si ricostruiscono subito.
                             rebuildUnusable(table));
-                });
+                }).withImpact(v -> indexImpact(table, true));
+    }
+
+    /** Gli indici che l'operazione tocca: restano inutilizzabili, o si aggiornano mentre si fa. */
+    private String indexImpact(MetaNode table, boolean unusable) {
+        return "SELECT owner || '.' || index_name || ' (' || CASE partitioned WHEN 'YES' THEN 'partitioned' "
+                + "ELSE 'global' END || ') -> " + (unusable ? "UNUSABLE" : "UPDATE") + "' FROM all_indexes "
+                + "WHERE table_owner = " + lit(table.schema()) + " AND table_name = " + lit(table.name())
+                + " ORDER BY 1";
+    }
+
+    /** Le colonne e gli indici che due tabelle hanno diversi: con uno di questi lo scambio fallisce. */
+    private String exchangeDifferences(MetaNode table, String other) {
+        String owner = lit(table.schema());
+        String columns = "SELECT column_name, data_type, data_length, data_precision, data_scale, nullable "
+                + "FROM all_tab_columns WHERE owner = " + owner + " AND table_name = ";
+        String indexes = "SELECT LISTAGG(column_name, ',') WITHIN GROUP (ORDER BY column_position) AS columns_ "
+                + "FROM all_ind_columns WHERE table_owner = " + owner + " AND table_name = ";
+        String a = lit(table.name());
+        String b = lit(other);
+        return "SELECT 'column only in " + "table: ' || column_name || ' ' || data_type FROM (" + columns + a
+                + " MINUS " + columns + b + ")\nUNION ALL SELECT 'column only in target: ' || column_name || ' ' "
+                + "|| data_type FROM (" + columns + b + " MINUS " + columns + a
+                + ")\nUNION ALL SELECT 'index only in table: ' || columns_ FROM (" + indexes + a
+                + " GROUP BY index_name MINUS " + indexes + b + " GROUP BY index_name)"
+                + "\nUNION ALL SELECT 'index only in target: ' || columns_ FROM (" + indexes + b
+                + " GROUP BY index_name MINUS " + indexes + a + " GROUP BY index_name)";
     }
 
     String rebuildUnusable(MetaNode table) {
@@ -227,12 +253,23 @@ final class OracleStructureForms {
                 text("compress", DbText.FIELD_PREFIX_COMPRESSION.text()),
                 check("invisible", DbText.FIELD_INVISIBLE.text()),
                 check("local", DbText.FIELD_LOCAL_INDEX.text()),
+                choice("global", DbText.FIELD_GLOBAL_INDEX.text(), "-", "RANGE", "HASH"),
+                text("globalKey", DbText.FIELD_PARTITION_KEY.text()),
+                lines("globalPartitions", DbText.FIELD_PARTITIONS.text()),
                 text("tablespace", DbText.FIELD_TABLESPACE.text())),
                 List.of("name", "columns"), v -> {
                     String type = v.get("type").equals("NORMAL") ? "" : v.get("type") + " ";
+                    boolean global = !v.getOrDefault("global", "-").equals("-");
+                    // Globale e locale si escludono, e un indice bitmap può essere solo locale.
+                    if (global && ("true".equals(v.get("local")) || v.get("type").equals("BITMAP")
+                            || v.get("globalKey").isEmpty() || v.get("globalPartitions").isEmpty())) {
+                        return List.of();
+                    }
                     return List.of("CREATE " + type + "INDEX " + name(table.schema(), v.get("name")) + "\nON "
                             + plugin.qualified(table) + " (" + v.get("columns") + ")"
                             + ("true".equals(v.get("local")) ? " LOCAL" : "")
+                            + (global ? "\nGLOBAL PARTITION BY " + v.get("global") + " (" + v.get("globalKey")
+                                    + ") (\n" + v.get("globalPartitions") + "\n)" : "")
                             + (v.get("compress").matches("\\d+") ? " COMPRESS " + v.get("compress") : "")
                             + ("true".equals(v.get("reverse")) ? " REVERSE" : "")
                             + ("true".equals(v.get("invisible")) ? " INVISIBLE" : "")
@@ -254,7 +291,8 @@ final class OracleStructureForms {
             return text == null ? List.of() : List.of("ALTER TABLE "
                     + plugin.qualified(partition.partitionParent()) + " " + text
                     + (indexes && !"true".equals(v.get("leave")) ? " UPDATE INDEXES" : ""));
-        });
+        }).withImpact(v -> !indexes ? null : indexImpact(partition.partitionParent(),
+                "true".equals(v.get("leave"))));
     }
 
     ObjectForm split(MetaNode p) {
@@ -302,7 +340,9 @@ final class OracleStructureForms {
     ObjectForm exchange(MetaNode p) {
         return operation(DbText.EXCHANGE_PARTITION, p, List.of(text("table", DbText.FIELD_TARGET_TABLE.text())),
                 List.of("table"), true, v -> "EXCHANGE PARTITION " + q(p.name()) + " WITH TABLE "
-                        + name(p.tableSchema(), v.get("table")));
+                        + name(p.tableSchema(), v.get("table")))
+                .withImpact(v -> v.getOrDefault("table", "").isBlank() ? null
+                        : exchangeDifferences(p.partitionParent(), v.get("table").strip()));
     }
 
     /**

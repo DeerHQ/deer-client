@@ -153,8 +153,36 @@ final class SshTunnel implements AutoCloseable {
 
     SystemProbe.Reading run(SystemProbe probe, Duration timeout) throws IOException {
         var out = new java.io.ByteArrayOutputStream();
+        int[] exit = new int[1];
+        String err = exec(probe.command(), null, out, exit, timeout);
+        return new SystemProbe.Reading(exit[0], out.toString(java.nio.charset.StandardCharsets.UTF_8), err);
+    }
+
+    /** Le ultime {@code max} righe di un registro che contengono il testo, senza tenere in memoria il file. */
+    SystemProbe.Reading search(SystemProbe probe, String wanted, int max, Duration timeout) throws IOException {
+        var matches = new MatchingLines(wanted, max);
+        int[] exit = new int[1];
+        String err = exec(probe.whole(), null, matches, exit, timeout);
+        return new SystemProbe.Reading(exit[0], matches.text(), err);
+    }
+
+    /** Sostituisce il crontab dell'utente collegato. */
+    SystemProbe.Reading writeCrontab(String content, Duration timeout) throws IOException {
+        var out = new java.io.ByteArrayOutputStream();
+        int[] exit = new int[1];
+        String err = exec(SystemProbe.WRITE_CRONTAB,
+                new java.io.ByteArrayInputStream(content.getBytes(java.nio.charset.StandardCharsets.UTF_8)), out, exit,
+                timeout);
+        return new SystemProbe.Reading(exit[0], out.toString(java.nio.charset.StandardCharsets.UTF_8), err);
+    }
+
+    private String exec(String command, java.io.InputStream in, java.io.OutputStream out, int[] status,
+            Duration timeout) throws IOException {
         var err = new java.io.ByteArrayOutputStream();
-        try (var channel = session.createExecChannel(probe.command())) {
+        try (var channel = session.createExecChannel(command)) {
+            if (in != null) {
+                channel.setIn(in);
+            }
             channel.setOut(out);
             channel.setErr(err);
             channel.open().verify(timeout);
@@ -164,9 +192,8 @@ final class SshTunnel implements AutoCloseable {
                 throw new ExplainedIOException(Explanation.of(NetworkProblem.SSH_TIMEOUT));
             }
             Integer exit = channel.getExitStatus();
-            return new SystemProbe.Reading(exit == null ? -1 : exit,
-                    out.toString(java.nio.charset.StandardCharsets.UTF_8),
-                    err.toString(java.nio.charset.StandardCharsets.UTF_8));
+            status[0] = exit == null ? -1 : exit;
+            return err.toString(java.nio.charset.StandardCharsets.UTF_8);
         }
     }
 

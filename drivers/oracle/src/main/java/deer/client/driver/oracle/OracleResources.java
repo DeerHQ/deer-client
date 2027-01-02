@@ -47,10 +47,20 @@ final class OracleResources {
     }
 
     static List<Explanation> warnings(String viewId, List<Map<String, String>> rows) {
-        boolean starved = viewId.equals(PREFIX + "directives") && rows.stream().anyMatch(r ->
-                "OTHER_GROUPS".equals(r.get("GROUP_OR_SUBPLAN"))
-                        && ("0".equals(r.get("UTILIZATION_LIMIT")) || "0".equals(r.get("MGMT_P1"))));
-        return starved ? List.of(STARVED.text()) : List.of();
+        if (!viewId.equals(PREFIX + "directives")) {
+            return List.of();
+        }
+        boolean starved = rows.stream().anyMatch(r -> "0".equals(r.get("UTILIZATION_LIMIT"))
+                || "OTHER_GROUPS".equals(r.get("GROUP_OR_SUBPLAN")) && "0".equals(r.get("MGMT_P1")));
+        // Se gli altri gruppi si prendono tutto il primo livello, a OTHER_GROUPS non resta niente.
+        Map<String, Integer> first = new java.util.HashMap<>();
+        rows.stream().filter(r -> !"OTHER_GROUPS".equals(r.get("GROUP_OR_SUBPLAN")))
+                .forEach(r -> first.merge(r.getOrDefault("PLAN", ""), share(r.get("MGMT_P1")), Integer::sum));
+        return starved || first.values().stream().anyMatch(v -> v >= 100) ? List.of(STARVED.text()) : List.of();
+    }
+
+    private static int share(String value) {
+        return value == null || value.isBlank() ? 0 : (int) Double.parseDouble(value);
     }
 
     static List<InstanceAction> actions(String viewId, OraclePlugin plugin) {
@@ -61,25 +71,54 @@ final class OracleResources {
                         "ALTER SYSTEM SET resource_manager_plan = " + plugin.stringLiteral(r.get("PLAN")))));
                 out.add(undo("undo.plan", (r, v) -> one("ALTER SYSTEM SET resource_manager_plan = "
                         + plugin.stringLiteral(r.get("ACTIVE_PLAN") == null ? "" : r.get("ACTIVE_PLAN")))));
+                out.add(action("plan", NEW_PLAN, EDITION_NOTE, false, List.of(NAME_FIELD, LIMIT_FIELD), (r, v) ->
+                        pending("DBMS_RESOURCE_MANAGER.CREATE_PLAN(plan => " + plugin.stringLiteral(v.get(0))
+                                + ", comment => '');\n  " + directive(plugin, v.get(0), "OTHER_GROUPS", v.get(1)))));
+                // Un piano appena creato si elimina con le sue direttive.
+                out.add(undo("undo.newplan", (r, v) -> pending("DBMS_RESOURCE_MANAGER.DELETE_PLAN(plan => "
+                        + plugin.stringLiteral(r.get("PLAN")) + ");"), DROP_PLAN));
             }
             case "directives" -> {
                 out.add(action("limit", CHANGE_LIMIT, EDITION_NOTE, true, List.of(LIMIT_FIELD), (r, v) ->
                         pending(update(plugin, r, number(v.get(0))))));
                 out.add(undo("undo.limit", (r, v) -> pending(update(plugin, r,
                         r.get("UTILIZATION_LIMIT") == null ? "-1" : r.get("UTILIZATION_LIMIT")))));
+                out.add(action("limits", BULK_LIMIT, EDITION_NOTE, false, List.of(PLAN_FIELD, NAMES_FIELD,
+                        LIMIT_FIELD), (r, v) -> pending(names(v.get(1)).stream()
+                                .map(g -> update(plugin, Map.of("PLAN", v.get(0), "GROUP_OR_SUBPLAN", g),
+                                        number(v.get(2))))
+                                .collect(java.util.stream.Collectors.joining("\n  ")))));
             }
-            case "groups" -> out.add(action("group", NEW_GROUP, EDITION_NOTE, false,
-                    List.of(NAME_FIELD, PLAN_FIELD, LIMIT_FIELD), (r, v) -> pending(
-                            "DBMS_RESOURCE_MANAGER.CREATE_CONSUMER_GROUP(consumer_group => "
-                                    + plugin.stringLiteral(v.get(0)) + ", comment => '');\n"
-                                    + "  DBMS_RESOURCE_MANAGER.CREATE_PLAN_DIRECTIVE(plan => "
-                                    + plugin.stringLiteral(v.get(1)) + ", group_or_subplan => "
-                                    + plugin.stringLiteral(v.get(0)) + ", comment => '', utilization_limit => "
-                                    + number(v.get(2)) + ");")));
-            case "mappings" -> out.add(action("map", ASSIGN_USER, MAPPING_NOTE, false,
-                    List.of(USER_FIELD, NAME_FIELD), (r, v) -> pending(
-                            "DBMS_RESOURCE_MANAGER.SET_CONSUMER_GROUP_MAPPING(DBMS_RESOURCE_MANAGER.ORACLE_USER, "
-                                    + plugin.stringLiteral(v.get(0)) + ", " + plugin.stringLiteral(v.get(1)) + ");")));
+            case "groups" -> {
+                out.add(action("group", NEW_GROUP, EDITION_NOTE, false,
+                        List.of(NAME_FIELD, PLAN_FIELD, LIMIT_FIELD), (r, v) -> pending(
+                                "DBMS_RESOURCE_MANAGER.CREATE_CONSUMER_GROUP(consumer_group => "
+                                        + plugin.stringLiteral(v.get(0)) + ", comment => '');\n  "
+                                        + directive(plugin, v.get(1), v.get(0), v.get(2)))));
+                out.add(undo("undo.group", (r, v) -> pending(
+                        "DBMS_RESOURCE_MANAGER.DELETE_CONSUMER_GROUP(consumer_group => "
+                                + plugin.stringLiteral(r.get("CONSUMER_GROUP")) + ");"), DROP_GROUP));
+            }
+            case "mappings" -> {
+                out.add(action("map", ASSIGN_USER, MAPPING_NOTE, false,
+                        List.of(USER_FIELD, NAME_FIELD), (r, v) -> pending(mapping(plugin,
+                                "DBMS_RESOURCE_MANAGER.ORACLE_USER", v.get(0), v.get(1)))));
+                out.add(action("maps", BULK_ASSIGN, MAPPING_NOTE, false, List.of(NAMES_FIELD, NAME_FIELD),
+                        (r, v) -> pending(names(v.get(0)).stream()
+                                .map(u -> mapping(plugin, "DBMS_RESOURCE_MANAGER.ORACLE_USER", u, v.get(1)))
+                                .collect(java.util.stream.Collectors.joining("\n  ")))));
+                out.add(action("unmap", DROP_MAPPING, MAPPING_NOTE, true, List.of(), (r, v) ->
+                        pending(mapping(plugin, plugin.stringLiteral(r.get("ATTRIBUTE")), r.get("VALUE"), null))));
+                out.add(undo("undo.map", (r, v) -> pending(mapping(plugin,
+                        plugin.stringLiteral(r.get("ATTRIBUTE")), r.get("VALUE"), r.get("CONSUMER_GROUP")))));
+                // Dove finirebbe l'utente: solo lettura, nulla si attiva.
+                out.add(new InstanceAction("work.try", TRY_USER.text(), TRY_NOTE.text(), false,
+                        List.of(USER_FIELD), null, null, (r, v) -> one(
+                                "SELECT u.username, NVL((SELECT MAX(m.consumer_group) FROM dba_rsrc_group_mappings m "
+                                        + "WHERE m.attribute = 'ORACLE_USER' AND m.value = u.username), "
+                                        + "u.initial_rsrc_consumer_group) AS consumer_group FROM dba_users u "
+                                        + "WHERE u.username = UPPER(" + plugin.stringLiteral(v.get(0)) + ")"), true));
+            }
             case "services" -> {
                 out.add(action("create", NEW_SERVICE, SERVICE_NOTE, false, List.of(NAME_FIELD), (r, v) ->
                         block("DBMS_SERVICE.CREATE_SERVICE(" + plugin.stringLiteral(v.get(0)) + ", "
@@ -87,6 +126,11 @@ final class OracleResources {
                 out.add(service("start", START, "START_SERVICE", plugin));
                 out.add(service("stop", STOP, "STOP_SERVICE", plugin));
                 out.add(service("delete", DELETE, "DELETE_SERVICE", plugin));
+                out.add(undo("undo.service", (r, v) -> block("DBMS_SERVICE.CREATE_SERVICE("
+                        + plugin.stringLiteral(r.get("NAME")) + ", " + plugin.stringLiteral(
+                                r.get("NETWORK_NAME") == null ? r.get("NAME") : r.get("NETWORK_NAME"))
+                        + ");\n  DBMS_SERVICE.START_SERVICE(" + plugin.stringLiteral(r.get("NAME")) + ");"),
+                        RECREATE_SERVICE));
             }
             default -> { }
         }
@@ -96,6 +140,7 @@ final class OracleResources {
     private static final InstanceAction.Field NAME_FIELD = new InstanceAction.Field(NAME.text(), false);
     private static final InstanceAction.Field PLAN_FIELD = new InstanceAction.Field(PLAN.text(), false);
     private static final InstanceAction.Field USER_FIELD = new InstanceAction.Field(USER.text(), false);
+    private static final InstanceAction.Field NAMES_FIELD = new InstanceAction.Field(NAMES.text(), false);
     private static final InstanceAction.Field LIMIT_FIELD = new InstanceAction.Field(LIMIT.text(), false);
 
     private static InstanceAction action(String id, WorkText label, WorkText note, boolean row,
@@ -106,8 +151,29 @@ final class OracleResources {
 
     private static InstanceAction undo(String id,
             BiFunction<Map<String, String>, List<String>, List<AdminStatement>> statements) {
-        return new InstanceAction("work." + id, UNDO.text(), UNDO_NOTE.text(), true, List.of(), null, null,
+        return undo(id, statements, UNDO);
+    }
+
+    private static InstanceAction undo(String id,
+            BiFunction<Map<String, String>, List<String>, List<AdminStatement>> statements, WorkText label) {
+        return new InstanceAction("work." + id, label.text(), UNDO_NOTE.text(), true, List.of(), null, null,
                 statements, true);
+    }
+
+    private static String directive(OraclePlugin plugin, String plan, String group, String limit) {
+        return "DBMS_RESOURCE_MANAGER.CREATE_PLAN_DIRECTIVE(plan => " + plugin.stringLiteral(plan)
+                + ", group_or_subplan => " + plugin.stringLiteral(group) + ", comment => '', utilization_limit => "
+                + number(limit) + ");";
+    }
+
+    private static String mapping(OraclePlugin plugin, String attribute, String value, String group) {
+        return "DBMS_RESOURCE_MANAGER.SET_CONSUMER_GROUP_MAPPING(" + attribute + ", "
+                + plugin.stringLiteral(value) + ", " + (group == null ? "NULL" : plugin.stringLiteral(group)) + ");";
+    }
+
+    /** I nomi separati da virgole di una modifica in blocco. */
+    static List<String> names(String text) {
+        return java.util.Arrays.stream(text.split(",")).map(String::strip).filter(n -> !n.isEmpty()).toList();
     }
 
     private static InstanceAction service(String id, WorkText label, String procedure, OraclePlugin plugin) {

@@ -1,6 +1,7 @@
 package deer.client.app.cli;
 
 import java.nio.file.Files;
+import deer.client.engine.UpgradeReport;
 import deer.client.app.tools.HealthRun;
 import deer.client.analysis.monitor.MonitorStore;
 import deer.client.analysis.monitor.HealthReport;
@@ -131,6 +132,7 @@ public final class Cli {
                 case CliArgs.CheckFormat f -> checkFormat(f);
                 case CliArgs.ScanCode s -> scanCode(s);
                 case CliArgs.QueryStatsTake q -> CliQueryStats.run(ctx, q, out, err);
+                case CliArgs.RunUpgrade u -> runUpgrade(ctx, u);
                 case CliArgs.Help h -> OK;
             };
         } catch (CliContext.MissingException e) {
@@ -709,6 +711,43 @@ public final class Cli {
             Files.writeString(h.report().get(), HealthRun.html(profile.name(), report));
         }
         return HealthRun.passed(report) ? OK : FAILED;
+    }
+
+    private int runUpgrade(CliContext ctx, CliArgs.RunUpgrade u) throws IOException {
+        var found = ctx.connections(u.connection());
+        if (found.size() != 1) {
+            err.println("deer-client: connessione non trovata o non univoca: «" + u.connection() + "»");
+            return MISSING;
+        }
+        try {
+            DatabaseSession session = ctx.open(found.getFirst());
+            var admin = session.plugin().admin();
+            var checks = admin.panels().stream().filter(p -> p.id().equals("upgrade")).flatMap(p -> p.views().stream())
+                    .filter(v -> v.id().endsWith(".upgrade." + u.target())).findFirst()
+                    .map(v -> admin.upgradeChecks(v.id())).orElse(java.util.List.of());
+            if (checks.isEmpty()) {
+                err.println("deer-client: nessuna regola per la destinazione «" + u.target() + "»");
+                return MISSING;
+            }
+            var rows = session.metadata().read(c -> UpgradeReport.run(c, checks)).get();
+            String report = UpgradeReport.write(rows);
+            out.print(report);
+            if (u.report().isPresent()) {
+                Files.writeString(u.report().get(), report);
+            }
+            if (u.previous().isPresent()) {
+                var c = UpgradeReport.compare(UpgradeReport.read(Files.readString(u.previous().get())), rows);
+                out.println("risolti: " + c.resolved().size() + ", nuovi: " + c.added().size() + ", rimasti: "
+                        + c.remaining().size());
+            }
+            return UpgradeReport.blocked(rows) ? FAILED : OK;
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            return FAILED;
+        } catch (Exception e) {
+            err.println("deer-client: errore: " + message(e));
+            return FAILED;
+        }
     }
 
     private static String message(Throwable e) {

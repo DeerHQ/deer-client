@@ -216,3 +216,9 @@ Come «Query nel codice» (MANUALE): non serve una connessione e non si esegue n
 ## Fotografie delle query
 
 `query-stats --connection <nome|id>` legge i contatori delle query lente e li salva nello stesso file locale della finestra di confronto, con i valori mascherati e i limiti di durata e spazio scelti lì. Con `--count` e `--every` ne fa più d'una a distanza di minuti; altrimenti si ripete con un job del sistema operativo. Legge soltanto.
+
+## upgrade-check
+
+`deer-client --cli upgrade-check --connection <nome|id> --target <versione> [--report <file.tsv>] [--previous <file.tsv>]`
+
+Rapporto di aggiornamento di versione, in sola lettura: 19, 21, 23 per Oracle; 2019, 2022, 2025, azure per SQL Server. Esce con 1 se ci sono blocchi; per una destinazione senza regole esce con errore.

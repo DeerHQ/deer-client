@@ -173,6 +173,18 @@ public final class TableDesigner extends BorderPane {
         d.statements = script -> new deer.client.sql.SqlScriptSplitter(flavor).split(script).stream()
                 .map(deer.client.sql.SqlStatement::text).toList();
         d.showMode();
+        var admin = app.plugins().byId(profile.driverId()).map(p -> p.admin()).orElse(null);
+        if (admin != null && d.target != null) {
+            boolean exists = d.original != null;
+            MetaNode node = exists ? new MetaNode(deer.client.db.MetaKind.TABLE, d.target.name(), d.target.catalog(),
+                    d.target.schema(), null, null, "", false)
+                    : MetaNode.folder(deer.client.db.MetaKind.TABLE, "Tabelle", d.target.catalog(),
+                            d.target.schema(), null);
+            if (!admin.forms(node).isEmpty()) {
+                d.tabs.getTabs().add(d.tabs.getTabs().indexOf(d.sqlTab), deer.client.app.admin.TableDetails.options(
+                        app, profile, node, d.onOpenInEditor));
+            }
+        }
         return d;
     }
 

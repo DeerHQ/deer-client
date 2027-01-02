@@ -24,7 +24,7 @@ import java.util.stream.Collectors;
  */
 public final class CliArgs {
     /** Un comando letto. */
-    public sealed interface Command permits RunTask, RunQuality, RunHealth, RunScript, RunReport, Analyze, RunTests, RunLoad, ScanCode, QueryStatsTake, CheckFormat, ListItems, Help {}
+    public sealed interface Command permits RunTask, RunQuality, RunHealth, RunScript, RunReport, Analyze, RunTests, RunLoad, ScanCode, QueryStatsTake, CheckFormat, ListItems, RunUpgrade, Help {}
 
     /** Esegue un'attività salvata o composta; senza il tipo, quella con quel nome se è una sola. */
     public record RunTask(String task, Optional<TaskType> type, boolean yesIKnow) implements Command {}
@@ -59,6 +59,10 @@ public final class CliArgs {
 
     /** I controlli di salute di una connessione, con il rapporto HTML a richiesta. */
     public record RunHealth(String connection, Optional<Path> report) implements Command {}
+
+    /** Il rapporto di aggiornamento di una connessione verso una versione. */
+    public record RunUpgrade(String connection, String target, Optional<Path> report, Optional<Path> previous)
+            implements Command {}
 
     /** Esegue uno script su una connessione, con l'export facoltativo dell'ultima query. */
     public record RunScript(String connection, Path script, Optional<Path> export, boolean yesIKnow,
@@ -165,6 +169,8 @@ public final class CliArgs {
       elenca le query dentro il codice, senza eseguirle
   query-stats --connection <nome|id> [--count <n>] [--every <minuti>]
       fotografa i contatori delle query lente (solo letture) nel file locale
+  upgrade-check --connection <nome> --target <versione> [--report <file.tsv>] [--previous <file.tsv>]
+      rapporto di aggiornamento di versione (sola lettura); esce con 1 se ci sono blocchi
 """;
 
     private CliArgs() {}
@@ -198,6 +204,7 @@ public final class CliArgs {
             case "scan" -> scan(rest);
             case "query-stats" -> queryStats(rest);
             case "format-check" -> formatCheck(rest);
+            case "upgrade-check" -> upgradeCheck(rest);
             default -> throw new UsageException("Comando sconosciuto: «" + verb + "»");
         };
     }
@@ -357,6 +364,33 @@ public final class CliArgs {
             throw new UsageException("format-check vuole almeno un file o una cartella");
         }
         return new CheckFormat(paths, dialect);
+    }
+
+    private static Command upgradeCheck(List<String> rest) throws UsageException {
+        String connection = null;
+        String target = null;
+        Path report = null;
+        Path previous = null;
+        for (int i = 0; i < rest.size(); i++) {
+            String arg = rest.get(i);
+            int eq = arg.indexOf('=');
+            String option = eq < 0 ? arg : arg.substring(0, eq);
+            if (eq < 0 && i + 1 >= rest.size()) {
+                throw new UsageException(option + " vuole un valore");
+            }
+            String value = eq < 0 ? rest.get(++i) : arg.substring(eq + 1);
+            switch (option) {
+                case "--connection" -> connection = value;
+                case "--target" -> target = value;
+                case "--report" -> report = Path.of(value);
+                case "--previous" -> previous = Path.of(value);
+                default -> throw new UsageException("Opzione sconosciuta: «" + option + "»");
+            }
+        }
+        if (connection == null || target == null) {
+            throw new UsageException("upgrade-check vuole --connection e --target");
+        }
+        return new RunUpgrade(connection, target, Optional.ofNullable(report), Optional.ofNullable(previous));
     }
 
     private static Command health(List<String> rest) throws UsageException {

@@ -245,6 +245,10 @@ public final class ObjectEditorTab extends Tab implements TabOfObject {
                 constraintsTab.setGraphic(Icons.get(Icon.CHECK));
                 pages.getTabs().add(pages.getTabs().indexOf(indexes) + 1, constraintsTab);
             }
+            if (node.kind() == MetaKind.TABLE) {
+                plugin.admin().tableViews(node).forEach(v -> pages.getTabs()
+                        .add(deer.client.app.admin.TableDetails.tab(app, profile, v)));
+            }
             loadInfo();
         } else if (node.kind().hasRows()) {
             pages.getTabs().addAll(properties, dependenciesTab, grantsTab, statsTab, sourceTab, dataTab);
@@ -253,6 +257,12 @@ public final class ObjectEditorTab extends Tab implements TabOfObject {
             pages.getTabs().addAll(sourceTab, dependenciesTab);
         } else {
             pages.getTabs().add(ddlTab);
+            if (switch (node.kind()) {
+                case LIBRARY, OPERATOR, INDEXTYPE, CLUSTER, DIMENSION, APP_CONTEXT, JAVA_CLASS, JAVA_RESOURCE -> true;
+                default -> false;
+            }) {
+                pages.getTabs().addAll(dependenciesTab, grantsTab);
+            }
         }
         pages.getSelectionModel().selectedItemProperty().addListener((o, a, b) -> {
             onPage(b);
@@ -520,7 +530,7 @@ public final class ObjectEditorTab extends Tab implements TabOfObject {
     /** Gli oggetti che hanno una pagina Sorgente modificabile invece del DDL. */
     static boolean hasSource(MetaKind kind) {
         return switch (kind) {
-            case VIEW, MATERIALIZED_VIEW, PROCEDURE, FUNCTION, TRIGGER, PACKAGE -> true;
+            case VIEW, MATERIALIZED_VIEW, PROCEDURE, FUNCTION, TRIGGER, PACKAGE, JAVA_SOURCE -> true;
             default -> false;
         };
     }
@@ -1516,6 +1526,15 @@ public final class ObjectEditorTab extends Tab implements TabOfObject {
             case XML_SCHEMA -> I18n.t("kind.xmlSchema");
             case TEXT_INDEX -> I18n.t("kind.textIndex");
             case TEXT_CATALOG -> I18n.t("kind.textCatalog");
+            case LIBRARY -> I18n.t("kind.library");
+            case OPERATOR -> I18n.t("kind.operator");
+            case INDEXTYPE -> I18n.t("kind.indextype");
+            case CLUSTER -> I18n.t("kind.cluster");
+            case DIMENSION -> I18n.t("kind.dimension");
+            case APP_CONTEXT -> I18n.t("kind.app_context");
+            case JAVA_SOURCE -> I18n.t("kind.java_source");
+            case JAVA_CLASS -> I18n.t("kind.java_class");
+            case JAVA_RESOURCE -> I18n.t("kind.java_resource");
         };
     }
 }

@@ -147,7 +147,22 @@ final class SqlServerStructureForms {
     ObjectForm switchOut(MetaNode partition) {
         return form(DbText.EXCHANGE_PARTITION.text(), List.of(text("table", DbText.FIELD_TARGET_TABLE.text())),
                 List.of("table"), v -> List.of("ALTER TABLE " + table(partition) + " SWITCH PARTITION "
-                        + number(partition) + " TO " + name(partition.tableSchema(), v.get("table"))));
+                        + number(partition) + " TO " + name(partition.tableSchema(), v.get("table")))).withImpact(v -> v.getOrDefault("table", "").isBlank() ? null
+                : switchDifferences(partition.partitionParent(), v.get("table").strip()));
+    }
+
+    /** Le colonne che le due tabelle hanno diverse e gli indici non allineati: lo scambio fallirebbe. */
+    private String switchDifferences(MetaNode table, String other) {
+        String a = "OBJECT_ID(" + plugin.stringLiteral(plugin.qualified(table)) + ")";
+        String b = "OBJECT_ID(" + plugin.stringLiteral(plugin.quoteIdentifier(table.tableSchema() == null
+                ? table.schema() : table.tableSchema()) + "." + plugin.quoteIdentifier(other)) + ")";
+        String columns = "SELECT name, TYPE_NAME(user_type_id) AS type, max_length, precision, scale, is_nullable "
+                + "FROM sys.columns WHERE object_id = ";
+        return "SELECT 'column only in table: ' + d.name + ' ' + d.type FROM (" + columns + a + " EXCEPT " + columns
+                + b + ") d\nUNION ALL SELECT 'column only in target: ' + d.name + ' ' + d.type FROM (" + columns + b
+                + " EXCEPT " + columns + a + ") d\nUNION ALL SELECT 'index not in target: ' + name "
+                + "FROM sys.indexes WHERE object_id = " + a + " AND type > 0 AND name NOT IN (SELECT name FROM "
+                + "sys.indexes WHERE object_id = " + b + " AND name IS NOT NULL)";
     }
 
     ObjectForm computedColumn(MetaNode table) {

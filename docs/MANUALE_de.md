@@ -780,6 +780,8 @@ Einschränkungen:
 - wo eine Datenbank eine Änderung nicht beherrscht, enthält das Skript einen
   Kommentar, der darauf hinweist.
 
+Ein Verbindungsserver lässt sich in Kataloge, Tabellen und Sichten aufklappen; die DDL eines Oracle-Verzeichnisses listet seine Dateien, wo der Server es erlaubt, und sagt es, wenn nicht. Ist ein Ordner nicht lesbar, nennt die Meldung das meist nötige Recht.
+
 <a id="eseguire-procedure-e-funzioni"></a>
 
 ### Prozeduren und Funktionen ausführen
@@ -817,6 +819,8 @@ Bei Oracle und SQL Server hat das Menü von Ordnern, Tabellen, Partitionen und I
 - Bitmap-, Ausdrucks-, umgekehrte, komprimierte, unsichtbare und lokale Indizes (Oracle); eingeschlossene Spalten, Filter und Dateigruppe (SQL Server).
 - Partitionen: aufteilen, zusammenführen, verschieben, leeren, umbenennen, austauschen und gleitendes Fenster, das bei zweimaliger Ausführung keine Zeilen verliert. Bei SQL Server auch Partitionsfunktionen und -schemas.
 - Kostenpflichtige Oracle-Optionen wie die Partitionierung werden erst nach Ankreuzen des Lizenzfelds verwendet.
+
+Eine Tabelle hat die Seiten „Partitionen“ und „Speicherplatz“ und der Designer den Tab „Speicher und Partitionen“ mit den aktuellen Werten: ohne Änderungen schlägt er nichts vor. Fehlende Optionen sind mit Begründung deaktiviert, vor einer Operation siehst du die betroffenen Indizes und die Unterschiede, die einen Austausch verhindern würden, und Indizes lassen sich auch global partitionieren.
 
 <a id="ricerca-nel-testo-e-indici-speciali"></a>
 
@@ -2696,10 +2700,9 @@ Bei aktivierten Aktionen zeigen **Instanz herunterfahren…** und **Instanz star
 <a id="offuscare-il-codice-di-oracle"></a>
 
 ### Oracle-Code verschleiern
+«Verwaltung → Code verschleiern…» macht mit dem Serverpaket Prozeduren, Funktionen und Typ- und Package-Bodys unlesbar; Spezifikationen nur, wenn Sie sie wählen. Verschleiern ist nicht Verschlüsseln.
 
-«Verwaltung → Code verschleiern…» nutzt das vom Server gelieferte Package, um Prozeduren, Funktionen sowie Typ- und Package-Bodys unlesbar zu machen; Spezifikationen nur auf Wunsch. Verschleiern ist kein Verschlüsseln.
-
-Zuerst wird der Quelltext jedes Objekts in einem neuen Ordner gespeichert und erneut gelesen; nur Übereinstimmendes gelangt zu Vorschau und Bestätigung, und die Ausgabe nennt das Ergebnis je Objekt.
+Zuerst wird der Quelltext jedes Objekts in einen neuen Ordner gespeichert und zurückgelesen; nur was übereinstimmt, kommt in Vorschau und Bestätigung, und die Ausgabe nennt das Ergebnis je Objekt. «In Datei verschleiern…» schreibt dagegen die verschleierten .plb-Dateien, ohne die Datenbank zu ändern.
 
 <a id="risorse-del-server-e-carichi"></a>
 
@@ -2709,6 +2712,8 @@ Unter Oracle und SQL Server zeigt «Verwaltung → Ressourcen und Last…» Plä
 
 Jede Änderung läuft über Vorschau und Bestätigung; der Umkehrbefehl lässt sich vor der Änderung im Editor öffnen.
 
+Auch mehrere Grenzen oder Benutzer lassen sich auf einmal ändern; man kann testen, wo ein Benutzer landen würde, ohne etwas zu aktivieren, und unter SQL Server die Klassifizierungsfunktion anlegen und aktivieren (nur wenn sie eine vorhandene Gruppe liefert).
+
 <a id="gruppi-di-dischi-asm"></a>
 
 ### ASM-Diskgruppen
@@ -2717,11 +2722,15 @@ Unter Oracle zeigt «Verwaltung → ASM-Diskgruppen…» Gruppen, nutzbaren Plat
 
 Datenträger hinzufügen und entfernen, Stärke ändern und Gruppen anlegen laufen über Vorschau und Bestätigung; das Entfernen ist gesperrt, wenn der Platz nicht reicht.
 
+Außerdem: ein Tab für Fehlergruppen, Ein- und Aushängen, Attribute, Löschen einer leeren Gruppe und die Redundanz einer neuen Gruppe. Für die ASM-Instanz wähle in der Verbindung die Rolle SYSASM; ohne ASM ist der Menüeintrag deaktiviert.
+
 <a id="sistema-del-server-via-ssh"></a>
 
 ### System des Servers über SSH
 
 «Verwaltung → System des Servers…» nutzt den SSH-Tunnel der Verbindung, um auf einem Linux-Server CPU, Speicher, Datenträger, Netzwerk, Prozesse, Systemprotokolle und Crontab zu lesen. Die Befehle sind fest, nur lesend und sichtbar; die Suche filtert die gelesenen Zeilen.
+
+Die Funktion wird in der Verbindung aktiviert («Serversystem über SSH lesen»); die Richtlinie `forbidSystemAccess` verbietet sie. Protokolle lassen sich live verfolgen und ganz durchsuchen, einige Konfigurationsdateien lesen, der Verlauf von CPU, Speicher, Datenträgern und Netz ansehen, von einem Prozess zu seiner Sitzung springen und die Crontab bearbeiten: Vor dem Speichern siehst du die Unterschiede, die vorherige Kopie bleibt auf diesem Rechner und eine von anderen geänderte Crontab wird nicht überschrieben.
 
 <a id="oracle-apex-e-ords"></a>
 
@@ -2731,6 +2740,8 @@ Unter Oracle zeigt «Verwaltung → APEX und REST-Dienste…» Workspaces, Anwen
 
 Codesuche und Export öffnen die Abfrage im Editor; Änderungen an Diensten laufen über Vorschau und Bestätigung.
 
+Der Navigator zeigt Ordner für APEX-Workspaces, -Anwendungen und -Seiten, wenn APEX vorhanden ist. Export und Modulskript lassen sich auch in Dateien speichern; «Adresse testen…» ruft einen REST-Handler mit Methode, Parametern und Rumpf auf, verlangt für ändernde Aufrufe eine Bestätigung, ist dafür bei schreibgeschützten Verbindungen sowie durch die Richtlinie `forbidRestCalls` gesperrt und hält Zugangsdaten nur im Schlüsselbund.
+
 <a id="aggiornamento-di-versione-di-oracle"></a>
 
 ### Versionsupgrade von Oracle
@@ -2739,50 +2750,64 @@ Unter Oracle hat «Verwaltung → Versionsupgrade…» eine Registerkarte je vor
 
 BLOCK kennzeichnet, was nicht mehr funktioniert, CHANGE, was sich ändert, NOT_CHECKED, was nicht geprüft werden konnte, etwa verschleierter Code und dynamisches SQL. Die Analyse liest nur und aktualisiert den Server nicht.
 
+Auch für SQL Server, nach 2019, 2022, 2025 und Azure SQL Database. Nicht lesbare Regeln gelten als nicht geprüft; der Bericht lässt sich speichern, mit einem früheren vergleichen, und das Objekt öffnet sich an der Zeile. Auf der Kommandozeile: `deer-client upgrade-check --connection Name --target Version --report datei.tsv --previous alt.tsv` (Exit-Code 1 bei Blockern).
+
 <a id="java-librerie-e-altri-oggetti-di-oracle"></a>
 
 ### Java, Bibliotheken und weitere Oracle-Objekte
-«Verwaltung → Java, Bibliotheken und weitere Objekte…» listet Bibliotheken, Operatoren, Indextypes, Cluster, Dimensionen, Kontexte und Java-Objekte des Schemas mit Fehlern und Abhängigkeiten.
+Der Baum hat Ordner für Bibliotheken, Operatoren, Indextypes, Cluster, Dimensionen, Anwendungskontexte und Java-Objekte, mit DDL, Abhängigkeiten, Rechten und Löschen nach Bestätigung; «Verwaltung → Java und andere Objekte…» listet sie gemeinsam, mit Kompilieren und Auflösen.
 
-- DDL, Rechte und Quelle werden als Abfragen im Editor geöffnet; Kompilieren, Auflösen und Löschen laufen über Vorschau und Bestätigung.
+- Eine Java-Quelle wird auf ihrer Seite geöffnet und geändert: Kompilierfehler führen zur Zeile.
+- «Java laden…» nimmt .java-, .class- und .jar-Dateien bis 4 MB: zuerst wird aufgelistet, was erstellt oder ersetzt wird. Für Binärdateien dient die Hilfstabelle CREATE$JAVA$LOB$TABLE.
 
 <a id="file-di-rete-di-oracle"></a>
 
 ### Netzwerkdateien von Oracle
-«Verwaltung → Netzwerkdateien…» öffnet tnsnames.ora, sqlnet.ora oder listener.ora, prüft die Klammern und speichert nach Bestätigung mit einer .bak-Kopie. «Listener und Dienste…» zeigt Adressen und aktive Dienste des Servers.
+«Verwaltung → Netzwerkdateien…» öffnet und speichert tnsnames.ora, sqlnet.ora und listener.ora: prüft die Klammern, erhält Kommentare, zeigt die geänderten Zeilen und legt die .bak-Kopie an.
 
-- «Prüfen» unterscheidet fehlenden Alias, unerreichbares Netzwerk und fehlenden Listener; der Dienst wird nicht geprüft.
+- Jeder Eintrag lässt sich einzeln ändern, auch über die Felder HOST, PORT und SERVICE_NAME; mit IFILE eingebundene Dateien öffnet man aus der Liste.
+- Der Aliastest ohne Anmeldedaten unterscheidet fehlenden Namen, unerreichbares Netz, fehlenden Listener und unbekannten Dienst.
+- Status, Start und Stopp des Listeners nutzen das installierte lsnrctl, lokal oder auf einem anderen Rechner per ssh mit Schlüssel, nach Bestätigung.
+- Im Verbindungsfenster füllen «Aus LDAP…» und «Aus Wallet…» die URL aus. Das Wallet-Passwort wird nicht verwaltet.
 
 <a id="edizioni-di-oracle"></a>
 
 ### Oracle-Editionen
-«Verwaltung → Editionen…» zeigt den Editionsbaum, die aktuelle Edition, eigene oder geerbte Objekte und Codezeilen, die vom Elternteil abweichen.
+«Verwaltung → Editionen…» zeigt den Editionsbaum, die aktuelle Edition, eigene oder geerbte Objekte und die Unterschiede zur übergeordneten. Die Edition des Tabs steht in der Editorleiste.
 
-- Anlegen, Löschen, als Standard setzen, Nutzung erlauben und Benutzer aktivieren laufen über Vorschau und Bestätigung.
-- «Skript zur Nutzung» öffnet im Editor den Befehl zum Wechsel der Edition des Tabs; es gibt auch Vorlagen für Editioning Views und Cross-Edition-Trigger.
+- Die Edition wird je Verbindung (Feld «Edition») oder je Tab mit dem ALTER-SESSION-Skript gewählt; sie bleibt nach einer Neuverbindung erhalten.
+- Das Kompilieren eines geerbten Objekts fragt nach: es entsteht eine Kopie in der aktuellen Edition.
+- Das Vergleichsskript zeigt die abweichenden Codezeilen zwischen zwei beliebigen Editionen.
+- Vor dem Löschen einer Edition werden die verlorenen Objekte aufgelistet. Das Aktivieren eines Benutzers ist unumkehrbar.
 
 <a id="riorganizzazione-in-linea-delle-tabelle-di-oracle"></a>
 
 ### Online-Reorganisation von Oracle-Tabellen
-«Verwaltung → Online-Reorganisation…» nutzt DBMS_REDEFINITION: für die gewählte Tabelle werden die Voraussetzungen geprüft, die Zwischentabelle angelegt (Tablespace, Spalten, Partitionen, Komprimierung) und Daten und abhängige Objekte kopiert.
+«Verwaltung → Online-Reorganisation…» verwendet DBMS_REDEFINITION: für die gewählte Tabelle, auch in einem anderen Schema, werden Voraussetzungen, Rechte und Platz geprüft, bevor etwas angelegt wird; dann entsteht die Zwischentabelle (Tablespace, Spalten, Partitionen, Komprimierung), und Daten, Kommentare und abhängige Objekte werden kopiert.
 
-- Laufende Arbeiten werden auch nach dem Schließen der App erkannt: synchronisieren, abschließen oder abbrechen.
+- Die Auftragsansicht zeigt Kopierfortschritt, Größen, noch nicht synchronisierte Änderungen und die Dauer der letzten Synchronisierung: daraus ergibt sich die Schätzung der Schlusssperre.
+- Halb fertige Arbeiten werden beim Verbinden gemeldet: synchronisieren, abschließen oder abbrechen.
 - Bei Fehlern an kopierten Objekten braucht der Abschluss eine eigene Bestätigung.
 
 <a id="oggetti-collezioni-e-cursori-di-oracle-nei-risultati"></a>
 
 ### Oracle-Objekte, Collections und Cursor in Ergebnissen
-Ein Objekt, eine Collection oder eine CURSOR(...)-Spalte erscheint in der Zelle als JSON; beim Öffnen des Werts sieht man einen Baum und kann kopieren.
+Ein Objekt, eine Sammlung oder eine CURSOR(...)-Spalte erscheint in der Zelle als Zusammenfassung (Typ, Anzahl der Elemente, erste Werte); beim Öffnen wird der Wert als Baum erkundet und kopiert.
 
 - Gelesen werden bis zu 100 Zeilen oder Elemente und 8 Ebenen; Abgeschnittenes ist mit «@tagliato» markiert. Zusammengesetzte Werte lassen sich nicht ändern.
+- Sammlungen öffnen sich als Raster; «Zusammengesetzte Spalte flach anzeigen…» stellt die Attribute in Spalten, zum Kopieren oder Speichern als CSV. Das gilt auch für Arrays und Strukturen anderer Engines.
+- Beim JSON-Export bleibt die Struktur erhalten.
 
 <a id="ripristino-di-oracle-a-un-istante"></a>
 
 ### Oracle auf einen Zeitpunkt wiederherstellen
-Bei Oracle bündelt «Verwaltung → Wiederherstellung auf einen Zeitpunkt…» Wiederherstellungspunkte, das Flashback-Fenster, die Abdeckung durch Sicherungen und Redo, Tablespaces, Pluggable Databases und Dateien.
+Unter Oracle sammelt «Verwaltung → Wiederherstellung auf einen Zeitpunkt…» Wiederherstellungspunkte, das Flashback-Database-Fenster, die Abdeckung durch Backups und Redo, Tablespaces, Pluggable Databases und Dateien.
 
-- Normale und garantierte Punkte werden nach einer Vorschau angelegt und gelöscht.
-- RMAN-Skripte (Zeitpunkt, SCN, Punkt, Duplikat, Tablespace, Pluggable Database, Datei) werden im Editor geöffnet: die App startet sie nicht.
+- Normale und garantierte Wiederherstellungspunkte werden nach einer Vorschau erstellt und gelöscht.
+- Die Zeitleiste zeichnet Backups, Redo, Punkte und das Flashback-Fenster, mit der Liste darunter.
+- Ein Zeitpunkt oder eine SCN außerhalb der Abdeckung ergibt kein Skript.
+- RMAN-Skripte (Zeitpunkt, SCN, Punkt, Duplikat, Tablespace, Pluggable Database, Datei) öffnen sich im Editor. Bei aktivierten Verwaltungsaktionen lassen sie sich auch mit dem auf dem Rechner installierten RMAN starten (für das Duplikat muss der Alias der Hilfsinstanz im Wallet stehen).
+- Vor dem Start werden die nach dem Punkt geänderten Objekte aufgelistet und in der Bestätigung wiederholt.
 
 <a id="replica-code-e-altri-oggetti-del-server"></a>
 

@@ -748,6 +748,8 @@ Límites:
 - donde una base de datos no sabe hacer un cambio, el script lleva un
   comentario que lo indica.
 
+Un servidor vinculado se despliega en catálogos, tablas y vistas; el DDL de un directorio Oracle lista sus archivos donde el servidor lo permite, y lo dice cuando no puede. Si una carpeta no se puede leer, el mensaje indica el permiso normalmente necesario.
+
 <a id="eseguire-procedure-e-funzioni"></a>
 
 ### Ejecutar procedimientos y funciones
@@ -785,6 +787,8 @@ En Oracle y SQL Server el menú de carpetas, tablas, particiones e índices tien
 - Índices bitmap, sobre expresión, inversos, comprimidos, invisibles y locales (Oracle); columnas incluidas, filtro y grupo de archivos (SQL Server).
 - Particiones: dividir, combinar, mover, vaciar, renombrar, intercambiar y ventana deslizante, que ejecutada dos veces no pierde filas. En SQL Server también funciones y esquemas de partición.
 - Las opciones de pago de Oracle, como el particionado, se usan solo tras marcar la casilla de la licencia.
+
+La tabla tiene las páginas «Particiones» y «Espacio», y el diseñador la pestaña «Almacenamiento y particiones» con los valores actuales: sin cambios no propone nada. Las opciones que el servidor no tiene aparecen desactivadas con el motivo, antes de una operación ves los índices afectados y las diferencias que impedirían un intercambio, y los índices también se pueden particionar globalmente.
 
 <a id="ricerca-nel-testo-e-indici-speciali"></a>
 
@@ -2591,10 +2595,9 @@ Con las acciones activas, **Detener instancia…** y **Arrancar instancia…** (
 <a id="offuscare-il-codice-di-oracle"></a>
 
 ### Ofuscar el código de Oracle
-
 «Administración → Ofuscar el código…» usa el paquete del servidor para hacer ilegibles procedimientos, funciones y cuerpos de tipos y paquetes; las especificaciones solo si las eliges. Ofuscar no es cifrar.
 
-Primero se guarda el código de cada objeto en una carpeta nueva y se vuelve a leer; solo lo que coincide pasa a la vista previa y la confirmación, y la salida indica el resultado de cada objeto.
+Primero el código de cada objeto se guarda en una carpeta nueva y se relee; solo lo que coincide pasa a la vista previa y a la confirmación, y la salida dice el resultado de cada objeto. «Ofuscar a archivo…» escribe en cambio los archivos .plb ofuscados sin cambiar la base de datos.
 
 <a id="risorse-del-server-e-carichi"></a>
 
@@ -2604,6 +2607,8 @@ En Oracle y SQL Server «Administración → Recursos y cargas…» muestra plan
 
 Cada cambio pasa por vista previa y confirmación; el comando inverso se abre en el editor antes de cambiar.
 
+También se cambian varios límites o usuarios a la vez, se prueba dónde acabaría un usuario sin activar nada y, en SQL Server, se crea y activa la función de clasificación (solo si devuelve un grupo existente).
+
 <a id="gruppi-di-dischi-asm"></a>
 
 ### Grupos de discos ASM
@@ -2612,11 +2617,15 @@ En Oracle «Administración → Grupos de discos ASM…» muestra grupos, espaci
 
 Añadir y quitar discos, cambiar la potencia y crear grupos pasan por vista previa y confirmación; la retirada se bloquea si no hay espacio suficiente.
 
+También hay una pestaña de grupos de fallo, montar, desmontar, atributos, eliminar un grupo vacío y la redundancia del grupo nuevo. Para la instancia ASM elige el rol SYSASM en la conexión; sin ASM la entrada del menú está desactivada.
+
 <a id="sistema-del-server-via-ssh"></a>
 
 ### Sistema del servidor por SSH
 
 «Administración → Sistema del servidor…» usa el túnel SSH de la conexión para leer en un servidor Linux CPU, memoria, discos, red, procesos, registros del sistema y crontab. Los comandos son fijos, de solo lectura y visibles; la búsqueda filtra las líneas leídas.
+
+La función se activa en la conexión («Leer el sistema del servidor por SSH») y la política `forbidSystemAccess` la prohíbe. Se pueden seguir los registros en vivo, buscar en todo un registro, leer algunos archivos de configuración, ver la evolución de CPU, memoria, discos y red, pasar de un proceso a su sesión y editar el crontab: antes de guardar ves las diferencias, la copia anterior queda en este equipo y un crontab cambiado por otros no se sobrescribe.
 
 <a id="oracle-apex-e-ords"></a>
 
@@ -2626,6 +2635,8 @@ En Oracle «Administración → APEX y servicios REST…» muestra espacios de t
 
 La búsqueda en el código y la exportación abren la consulta en el editor; los cambios en los servicios pasan por vista previa y confirmación.
 
+El navegador muestra carpetas de espacios de trabajo, aplicaciones y páginas APEX cuando APEX existe. La exportación y el script de un módulo también se guardan en archivos; «Probar la dirección…» llama a un gestor REST con método, parámetros y cuerpo, pide confirmación para lo que modifica, se bloquea para esos métodos en solo lectura y con la política `forbidRestCalls`, y guarda las credenciales solo en el llavero.
+
 <a id="aggiornamento-di-versione-di-oracle"></a>
 
 ### Actualización de versión de Oracle
@@ -2634,50 +2645,64 @@ En Oracle «Administración → Actualización de versión…» tiene una pesta�
 
 BLOCK indica lo que se rompe, CHANGE lo que cambia, NOT_CHECKED lo que no se pudo comprobar, como el código ofuscado y el SQL dinámico. El análisis solo lee y no actualiza el servidor.
 
+También está para SQL Server, hacia 2019, 2022, 2025 y Azure SQL Database. Las reglas que no se pueden leer figuran como no comprobadas; el informe se guarda, se compara con uno anterior y el objeto se abre en la línea. Desde la línea de órdenes: `deer-client upgrade-check --connection nombre --target versión --report archivo.tsv --previous antiguo.tsv` (código de salida 1 si hay bloqueos).
+
 <a id="java-librerie-e-altri-oggetti-di-oracle"></a>
 
 ### Java, bibliotecas y otros objetos de Oracle
-«Administración → Java, bibliotecas y otros objetos…» lista bibliotecas, operadores, indextypes, clústeres, dimensiones, contextos y objetos Java del esquema, con errores y dependencias.
+El árbol tiene carpetas de bibliotecas, operadores, indextypes, clústeres, dimensiones, contextos de aplicación y objetos Java, con DDL, dependencias, permisos y eliminación tras confirmar; «Administración → Java y otros objetos…» los lista juntos, con compilar y resolver.
 
-- DDL, permisos y fuente se abren en el editor como consultas; compilar, resolver y eliminar pasan por vista previa y confirmación.
+- Un fuente Java se abre y se modifica en su página: los errores de compilación llevan a la línea.
+- «Cargar Java…» admite archivos .java, .class y .jar de hasta 4 MB: antes lista lo que se creará o sustituirá. Para los binarios usa la tabla auxiliar CREATE$JAVA$LOB$TABLE.
 
 <a id="file-di-rete-di-oracle"></a>
 
 ### Archivos de red de Oracle
-«Administración → Archivos de red…» abre tnsnames.ora, sqlnet.ora o listener.ora, comprueba los paréntesis y guarda tras confirmar, dejando una copia .bak. «Listener y servicios…» muestra las direcciones y los servicios activos del servidor.
+«Administración → Archivos de red…» abre y guarda tnsnames.ora, sqlnet.ora y listener.ora: comprueba los paréntesis, conserva los comentarios, muestra las líneas cambiadas y crea la copia .bak.
 
-- «Probar» distingue alias ausente, red inalcanzable y listener ausente; el servicio no se verifica.
+- Cada entrada se modifica por separado, también con los campos HOST, PORT y SERVICE_NAME; los archivos incluidos con IFILE se abren desde la lista.
+- La prueba de un alias, sin credenciales, distingue nombre no definido, red inalcanzable, listener ausente y servicio desconocido.
+- Estado, inicio y parada del listener usan el lsnrctl instalado, aquí o en otro equipo por ssh con clave, tras confirmar.
+- En la ventana de conexión «Desde LDAP…» y «Desde wallet…» rellenan la URL. La contraseña del wallet no se gestiona.
 
 <a id="edizioni-di-oracle"></a>
 
 ### Ediciones de Oracle
-«Administración → Ediciones…» muestra el árbol de ediciones, la actual, los objetos propios o heredados y las líneas de código distintas del padre.
+«Administración → Ediciones…» muestra el árbol de ediciones, la actual, los objetos propios o heredados y las diferencias con la superior. La edición de la pestaña aparece en la barra del editor.
 
-- Crear, eliminar, hacer predeterminada, conceder uso y habilitar un usuario pasan por vista previa y confirmación.
-- «Script para usarla» abre en el editor el comando que cambia la edición de la pestaña; hay también plantillas de vista de edición y trigger entre ediciones.
+- La edición se elige por conexión (campo «Edición») o por pestaña con el script ALTER SESSION; se mantiene tras una reconexión.
+- Compilar un objeto heredado pide confirmación: nace una copia en la edición actual.
+- El script de comparación muestra las líneas de código distintas entre dos ediciones cualesquiera.
+- Antes de eliminar una edición se listan los objetos que se pierden. Habilitar a un usuario no se puede deshacer.
 
 <a id="riorganizzazione-in-linea-delle-tabelle-di-oracle"></a>
 
 ### Reorganización en línea de tablas Oracle
-«Administración → Reorganización en línea…» usa DBMS_REDEFINITION: para la tabla elegida comprueba los requisitos, crea la provisional (tablespace, columnas, particiones, compresión) y copia datos y objetos dependientes.
+«Administración → Reorganización en línea…» usa DBMS_REDEFINITION: para la tabla elegida, también de otro esquema, comprueba requisitos, permisos y espacio antes de crear nada, crea la tabla provisional (tablespace, columnas, particiones, compresión) y copia datos, comentarios y objetos dependientes.
 
-- Los trabajos en curso se reconocen incluso tras cerrar la aplicación: se sincronizan, completan o anulan.
-- Con errores en objetos copiados, completar exige una confirmación aparte.
+- La pestaña de trabajos muestra el avance de la copia, los tamaños, los cambios pendientes de sincronizar y la duración de la última sincronización: son la estimación del bloqueo final.
+- Los trabajos a medias se avisan al conectar: se sincronizan, se completan o se anulan.
+- Con errores en los objetos copiados, completar exige una confirmación aparte.
 
 <a id="oggetti-collezioni-e-cursori-di-oracle-nei-risultati"></a>
 
 ### Objetos, colecciones y cursores de Oracle en los resultados
-Un objeto, una colección o una columna CURSOR(...) aparece en la celda como JSON; al abrir el valor se explora como árbol y se puede copiar.
+Un objeto, una colección o una columna CURSOR(...) aparece en la celda como resumen (tipo, número de elementos, primeros valores); al abrir el valor se explora en árbol y se copia.
 
-- Se leen hasta 100 filas o elementos y 8 niveles; lo recortado se marca con «@tagliato». Los valores compuestos no se modifican.
+- Se leen hasta 100 filas o elementos y 8 niveles; lo recortado se indica con «@tagliato». Los valores compuestos no se modifican.
+- Las colecciones se abren como cuadrícula; «Aplanar la columna compuesta…» pone los atributos en columnas, para copiar o guardar en CSV. Vale también para arrays y estructuras de otros motores.
+- En la exportación JSON se mantiene la estructura.
 
 <a id="ripristino-di-oracle-a-un-istante"></a>
 
 ### Restaurar Oracle a un instante
 En Oracle, «Administración → Restauración a un instante…» reúne puntos de restauración, la ventana de Flashback Database, la cobertura de copias y redo, tablespaces, bases conectables y archivos.
 
-- Los puntos normales y garantizados se crean y eliminan tras una vista previa.
-- Los scripts RMAN (instante, SCN, punto, duplicado, tablespace, base conectable, archivo) se abren en el editor: la aplicación no los ejecuta.
+- Los puntos de restauración normales y garantizados se crean y eliminan tras una vista previa.
+- La línea temporal dibuja copias, redo, puntos y la ventana de Flashback, con la lista debajo.
+- Un instante o un SCN fuera de la cobertura no genera el script.
+- Los scripts RMAN (instante, SCN, punto, duplicado, tablespace, base conectable, archivo) se abren en el editor. Con las acciones administrativas activas también se ejecutan con el RMAN instalado en el equipo (para el duplicado el alias auxiliar debe estar en el wallet).
+- Antes de ejecutar se listan los objetos cambiados después del punto elegido, repetidos en la confirmación.
 
 <a id="replica-code-e-altri-oggetti-del-server"></a>
 

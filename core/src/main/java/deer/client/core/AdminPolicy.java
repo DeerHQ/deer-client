@@ -38,7 +38,9 @@ import java.util.Set;
  *   "forbidLicensedDiagnostics": true,
  *   "forbidAdminActions": true,
  *   "forbidExternalTools": true,
- *   "forbidUpdateCheck": true
+ *   "forbidUpdateCheck": true,
+ *   "forbidSystemAccess": true,
+ *   "forbidRestCalls": true
  * }
  * }</pre>
  *
@@ -60,6 +62,8 @@ import java.util.Set;
  * @param forbidSending niente invio di file per posta o SFTP
  * @param forbidExternalTools niente programmi esterni avviati dall'app
  * @param forbidUpdateCheck nessuna connessione di rete per cercare aggiornamenti
+ * @param forbidSystemAccess niente lettura del sistema del server via SSH né modifica del crontab
+ * @param forbidRestCalls niente prova degli indirizzi REST
  * @param sources i file da cui viene la policy
  * @param errors i problemi trovati nei file, con il file davanti: non vuoto vuol dire tutte le
  *     restrizioni accese
@@ -81,20 +85,11 @@ public record AdminPolicy(
         boolean forbidCatalogIndex,
         boolean forbidSending,
         boolean forbidExternalTools,
-        boolean forbidUpdateCheck) {
+        boolean forbidUpdateCheck,
+        boolean forbidSystemAccess,
+        boolean forbidRestCalls) {
 
-    /** Senza il divieto di cercare aggiornamenti. */
-    public AdminPolicy(boolean readOnlyAll, Set<Environment> readOnlyEnvironments, boolean forbidExport,
-            boolean forbidAiAssistant, boolean forbidPlugins, boolean forceConfirmations, int maxStatementSeconds,
-            boolean forbidRestoreCopies, boolean allowProductionDebug, boolean forbidLicensedDiagnostics,
-            boolean forbidAdminActions, List<String> sources, List<Explanation> errors, boolean forbidCatalogIndex,
-            boolean forbidSending, boolean forbidExternalTools) {
-        this(readOnlyAll, readOnlyEnvironments, forbidExport, forbidAiAssistant, forbidPlugins, forceConfirmations,
-                maxStatementSeconds, forbidRestoreCopies, allowProductionDebug, forbidLicensedDiagnostics,
-                forbidAdminActions, sources, errors, forbidCatalogIndex, forbidSending, forbidExternalTools, false);
-    }
-
-    /** Senza il divieto degli strumenti esterni. */
+    /** Con i soli divieti fino a quello di inviare; gli altri spenti. */
     public AdminPolicy(boolean readOnlyAll, Set<Environment> readOnlyEnvironments, boolean forbidExport,
             boolean forbidAiAssistant, boolean forbidPlugins, boolean forceConfirmations, int maxStatementSeconds,
             boolean forbidRestoreCopies, boolean allowProductionDebug, boolean forbidLicensedDiagnostics,
@@ -102,7 +97,8 @@ public record AdminPolicy(
             boolean forbidSending) {
         this(readOnlyAll, readOnlyEnvironments, forbidExport, forbidAiAssistant, forbidPlugins, forceConfirmations,
                 maxStatementSeconds, forbidRestoreCopies, allowProductionDebug, forbidLicensedDiagnostics,
-                forbidAdminActions, sources, errors, forbidCatalogIndex, forbidSending, false);
+                forbidAdminActions, sources, errors, forbidCatalogIndex, forbidSending, false, false, false,
+                false);
     }
 
     /** Senza il divieto di invio. */
@@ -132,7 +128,7 @@ public record AdminPolicy(
     private static final Set<String> FIELDS = Set.of("format", "readOnly", "forbidExport", "forbidAiAssistant",
             "forbidPlugins", "forceConfirmations", "maxStatementSeconds", "forbidRestoreCopies",
             "forbidCatalogIndex", "allowProductionDebug", "forbidLicensedDiagnostics", "forbidAdminActions",
-            "forbidSending", "forbidExternalTools", "forbidUpdateCheck");
+            "forbidSending", "forbidExternalTools", "forbidUpdateCheck", "forbidSystemAccess", "forbidRestCalls");
 
     public AdminPolicy {
         readOnlyEnvironments = readOnlyEnvironments == null || readOnlyEnvironments.isEmpty() ? Set.of()
@@ -160,7 +156,7 @@ public record AdminPolicy(
     public boolean restricts() {
         return readOnlyAll || !readOnlyEnvironments.isEmpty() || forbidExport || forbidAiAssistant || forbidPlugins
                 || forceConfirmations || maxStatementSeconds > 0 || forbidRestoreCopies || forbidCatalogIndex
-                || forbidLicensedDiagnostics || forbidAdminActions || forbidSending || forbidExternalTools || forbidUpdateCheck;
+                || forbidLicensedDiagnostics || forbidAdminActions || forbidSending || forbidExternalTools || forbidUpdateCheck || forbidSystemAccess || forbidRestCalls;
     }
 
     /** Vero se le connessioni di questo ambiente si aprono in sola lettura. */
@@ -213,7 +209,9 @@ public record AdminPolicy(
                 forbidCatalogIndex || other.forbidCatalogIndex,
                 forbidSending || other.forbidSending,
                 forbidExternalTools || other.forbidExternalTools,
-                forbidUpdateCheck || other.forbidUpdateCheck);
+                forbidUpdateCheck || other.forbidUpdateCheck,
+                forbidSystemAccess || other.forbidSystemAccess,
+                forbidRestCalls || other.forbidRestCalls);
     }
 
     /**
@@ -301,7 +299,8 @@ public record AdminPolicy(
                 flag(root, "allowProductionDebug"),
                 flag(root, "forbidLicensedDiagnostics"), flag(root, "forbidAdminActions"), List.of(source), List.of(),
                 flag(root, "forbidCatalogIndex"), flag(root, "forbidSending"), flag(root, "forbidExternalTools"),
-                flag(root, "forbidUpdateCheck"));
+                flag(root, "forbidUpdateCheck"),
+                flag(root, "forbidSystemAccess"), flag(root, "forbidRestCalls"));
     }
 
     private static ExplainedArgumentException rejected(PolicyProblem problem, Object... args) {

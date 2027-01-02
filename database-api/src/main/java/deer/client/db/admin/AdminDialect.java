@@ -401,6 +401,21 @@ public interface AdminDialect {
         return List.of();
     }
 
+    /** La query che elenca che cosa si perde con un'azione su una riga, da mostrare prima di confermarla. */
+    default Optional<String> affectedQuery(String actionId, java.util.Map<String, String> row) {
+        return Optional.empty();
+    }
+
+    /** Il caricamento di programmi dell'utente nel database. */
+    default Optional<ProgramUpload> programUpload() {
+        return Optional.empty();
+    }
+
+    /** I lavori lasciati a metà, uno per riga, da segnalare alla connessione. */
+    default Optional<String> interruptedWorkQuery() {
+        return Optional.empty();
+    }
+
     /** Altre finestre di viste, ognuna con la sua voce nel menu di amministrazione. */
     default List<ServerPanel> panels() {
         return List.of();
@@ -547,6 +562,45 @@ public interface AdminDialect {
 
     /** Chi legge la tabella: chi vedrà di più se una regola sulle righe si spegne. */
     default Optional<String> tableReadersSql(String schema, String table) {
+        return Optional.empty();
+    }
+
+    /** La query che dice quale sessione serve il processo del sistema operativo con quel numero. */
+    default Optional<String> processSessionQuery(long pid) {
+        return Optional.empty();
+    }
+
+    /** Le regole della vista di aggiornamento; vuoto se la vista non è un rapporto di aggiornamento. */
+    default List<UpgradeCheck> upgradeChecks(String viewId) {
+        return List.of();
+    }
+
+    /** Le cartelle sotto un oggetto del server, come i cataloghi di un server collegato. */
+    default List<deer.client.db.ObjectFolder> nestedFolders(java.sql.Connection connection,
+            deer.client.db.MetaNode node) throws java.sql.SQLException {
+        return List.of();
+    }
+
+    /** Il permesso che di solito serve per leggere una cartella di quel tipo. */
+    default Optional<String> folderPermission(deer.client.db.MetaKind kind) {
+        return Optional.empty();
+    }
+
+    /** Le pagine di dettaglio di una tabella, come partizioni e spazio. */
+    default List<ServerView> tableViews(deer.client.db.MetaNode table) {
+        return List.of();
+    }
+
+    /** Una riga con le opzioni di adesso della tabella: le colonne si chiamano come i campi dei moduli. */
+    default Optional<String> tableOptionsSql(deer.client.db.MetaNode table) {
+        return Optional.empty();
+    }
+
+    /**
+     * Le opzioni che questo server non ha, per versione o edizione: righe con il
+     * campo, la scelta (vuota se vale per tutto il campo) e il nome di ciò che manca.
+     */
+    default Optional<String> unavailableOptionsSql() {
         return Optional.empty();
     }
 }
