@@ -3643,6 +3643,24 @@ public final class DatabaseSession implements AutoCloseable {
         return new ExplainedSQLException(Explanation.of(problem, seconds), cause);
     }
 
+    private void runSetting(String sql) throws SQLException {
+        try (Statement st = connection.createStatement()) {
+            st.execute(sql);
+        }
+    }
+
+    /** Vero se la sessione ha il permesso di leggere i piani del database in cui eseguirà. */
+    public CompletableFuture<Boolean> mayCapturePlans(String database) {
+        return submit(() -> {
+            align(database);
+            var capture = plugin.planCapture().orElseThrow();
+            try (Statement st = connection.createStatement();
+                    ResultSet rs = st.executeQuery(capture.permissionQuery())) {
+                return rs.next() && rs.getInt(1) == 1;
+            }
+        });
+    }
+
     /** {@link #runNow} senza guardare la durata massima. */
     private ExecutionResult runUnlimited(String sql, StatementKind kind, ExecutionOptions options)
             throws SQLException {
@@ -3656,6 +3674,11 @@ public final class DatabaseSession implements AutoCloseable {
         }
         PerfTrace.mark(trace, Phase.CURSOR_CLOSED);
         long start = System.nanoTime();
+        deer.client.db.plan.PlanCapture capture = options.measuredPlan() && kind != StatementKind.TRANSACTION
+                ? plugin.planCapture().orElse(null) : null;
+        if (capture != null) {
+            runSetting(capture.enable());
+        }
         Statement statement = connection.createStatement();
         running.set(statement);
         // Un COMMIT scritto dall'utente su una transazione fallita: il server l'annulla senza dare errore.
@@ -3692,7 +3715,7 @@ public final class DatabaseSession implements AutoCloseable {
                 mayHaveRun = call || SqlScriptSplitter.batch(sql, plugin.flavor());
                 hasRows = own ? executeInReadTransaction(statement, sql) : executeStatement(statement, sql, kind);
                 mayHaveRun = true;
-                if (call || SqlScriptSplitter.severalResults(sql, plugin.flavor())) {
+                if (call || capture != null || SqlScriptSplitter.severalResults(sql, plugin.flavor())) {
                     several = readAll(statement, hasRows, sql, kind, options, start, call);
                 }
                 PerfTrace.mark(trace, Phase.EXECUTED);
@@ -3844,6 +3867,13 @@ public final class DatabaseSession implements AutoCloseable {
             }
             if (!keepOpen) {
                 closeResult(statement, several != null && several.first() != null ? several.first().resultSet() : null);
+            }
+            if (capture != null) {
+                try {
+                    runSetting(capture.disable());
+                } catch (SQLException e) {
+                    LOG.warn("Connessione {}: il piano misurato non si è spento: {}", profile.name(), e.getMessage());
+                }
             }
             if (mayHaveRun && !checked && kind == StatementKind.QUERY) {
                 if (settled && options.deferOrigin()) {

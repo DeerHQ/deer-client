@@ -376,6 +376,26 @@ public interface AdminDialect {
         return List.of();
     }
 
+    /** Altre finestre di viste, ognuna con la sua voce nel menu di amministrazione. */
+    default List<ServerPanel> panels() {
+        return List.of();
+    }
+
+    /** I file di rete del motore, vuoto se non ne ha. */
+    default Optional<NetworkFiles> networkFiles() {
+        return Optional.empty();
+    }
+
+    /** L'offuscamento del sorgente, vuoto se il motore non lo sa fare. */
+    default Optional<Obfuscation> obfuscation() {
+        return Optional.empty();
+    }
+
+    /** Le aree di strumenti del server; azioni e avvisi si chiedono con l'identificatore della vista. */
+    default List<ToolArea> toolAreas() {
+        return List.of();
+    }
+
     /** Le azioni di una vista dell'istanza. */
     default List<InstanceAction> instanceActions(String viewId) {
         return List.of();

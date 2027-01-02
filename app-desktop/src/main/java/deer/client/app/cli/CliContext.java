@@ -171,6 +171,13 @@ public final class CliContext implements AutoCloseable {
         if (known != null) {
             return known;
         }
+        DatabaseSession s = openNew(requested);
+        open.put(requested.id(), s);
+        return s;
+    }
+
+    /** Una sessione in più, che chiude chi la chiede: gli utenti di una prova di carico. */
+    public synchronized DatabaseSession openNew(ConnectionProfile requested) throws IOException, DatabaseException {
         requireSql(requested);
         ConnectionProfile policed = policy.apply(settings.connections().limited(requested));
         NetworkProfileStore.Resolved route = networks.resolve(policed);
@@ -206,7 +213,6 @@ public final class CliContext implements AutoCloseable {
             toClose.add(password);
             RouteSecrets secrets = secrets(route, toClose);
             DatabaseSession s = factory.openRoute(profile, password, secrets, new ConnectAttempt());
-            open.put(requested.id(), s);
             return s;
         } catch (CredentialException e) {
             throw new MissingException("Archivio delle credenziali: " + e.getMessage());

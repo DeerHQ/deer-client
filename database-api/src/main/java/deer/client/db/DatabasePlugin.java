@@ -291,6 +291,26 @@ public interface DatabasePlugin extends ConnectionTraits {
         return deer.client.db.admin.AdminDialect.NONE;
     }
 
+    /** I cataloghi del server da sfogliare e modificare; vuoto se il motore non ne ha. */
+    default java.util.List<deer.client.db.catalog.ServerCatalogs> catalogs() {
+        return java.util.List.of();
+    }
+
+    /** Il collegamento ai server di modelli analitici della stessa famiglia, se esiste. */
+    default Optional<deer.client.db.analytics.AnalyticsServer> analytics() {
+        return Optional.empty();
+    }
+
+    /** Vero se la famiglia del motore ha un server dei rapporti con interfaccia REST. */
+    default boolean hasReportServer() {
+        return false;
+    }
+
+    /** Che cosa fare quando il server rifiuta il collegamento per un motivo noto. */
+    default Optional<deer.client.core.Explanation> connectionAdvice(SQLException refused) {
+        return Optional.empty();
+    }
+
     /** La lettura del passato e il recupero, se il motore li ha. */
     default Optional<Recovery> recovery() {
         return Optional.empty();
@@ -657,6 +677,16 @@ public interface DatabasePlugin extends ConnectionTraits {
     /** La lettura strutturata dei piani; vuota dove basta il risultato di {@link #explain}. */
     default Optional<deer.client.db.plan.PlanReader> planReader() {
         return Optional.empty();
+    }
+
+    /** Vuoto se del motore non si sa stimare lo spazio di una tabella. */
+    default java.util.Optional<deer.client.db.admin.SizeSource> sizeEstimates() {
+        return java.util.Optional.empty();
+    }
+
+    /** Vuoto se il motore non raccoglie il piano insieme all'esecuzione. */
+    default java.util.Optional<deer.client.db.plan.PlanCapture> planCapture() {
+        return java.util.Optional.empty();
     }
 
     /** @return come si legge il piano di una query in esecuzione; vuoto se il motore non lo pubblica */
@@ -1209,6 +1239,11 @@ public interface DatabasePlugin extends ConnectionTraits {
      */
     default Optional<String> setSchemaSql(String schema) {
         return Optional.empty();
+    }
+
+    /** Le impostazioni di sessione che si possono cambiare per scheda; vuoto se il motore non ne dichiara. */
+    default java.util.List<SessionSetting> sessionSettings() {
+        return java.util.List.of();
     }
 
     /**

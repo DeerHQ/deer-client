@@ -43,7 +43,7 @@ public final class UpdateDialog {
 
     /** Il servizio degli aggiornamenti di questa build e di questa installazione. */
     public static UpdateService service(AppContext app) {
-        Updater updater = new Updater(UpdateConfig.fromResources(), Installer.Installation.current().preferred(),
+        Updater updater = Updater.of(UpdateConfig.fromResources(), Installer.Installation.current().preferred(),
                 app.platform().directories().data().resolve("updates"));
         return new UpdateService(updater, app.platform().directories().config(), Clock.systemUTC());
     }
@@ -92,6 +92,7 @@ public final class UpdateDialog {
         private final Button check = new Button(I18n.t("updates.checkAgain"));
         private final Button download = new Button(I18n.t("updates.download"));
         private final Button install = new Button(I18n.t("updates.install"));
+        private final Button skip = new Button(I18n.t("updates.skip"));
         private final AtomicReference<Update> update = new AtomicReference<>();
         private final AtomicReference<Path> verified = new AtomicReference<>();
 
@@ -110,13 +111,13 @@ public final class UpdateDialog {
             notes.setPrefRowCount(8);
             notes.setPromptText(I18n.t("updates.notes"));
             bar.setMaxWidth(Double.MAX_VALUE);
-            for (javafx.scene.Node n : java.util.List.of(bar, details, notes, download, install)) {
+            for (javafx.scene.Node n : java.util.List.of(bar, details, notes, download, install, skip)) {
                 n.managedProperty().bind(n.visibleProperty());
             }
             Button close = new Button(I18n.t("updates.close"));
             Region spacer = new Region();
             HBox.setHgrow(spacer, Priority.ALWAYS);
-            HBox buttons = new HBox(8, check, spacer, download, install, close);
+            HBox buttons = new HBox(8, check, spacer, skip, download, install, close);
             VBox root = new VBox(10, current, status, details, notes, bar, buttons);
             VBox.setVgrow(notes, Priority.ALWAYS);
             root.setPadding(new Insets(12));
@@ -126,6 +127,19 @@ public final class UpdateDialog {
             check.setOnAction(e -> check());
             download.setOnAction(e -> download());
             install.setOnAction(e -> install());
+            skip.setOnAction(e -> {
+                Update u = update.get();
+                if (u != null) {
+                    CompletableFuture<Void> saved = CompletableFuture.runAsync(() -> {
+                        try {
+                            service.skip(u.version());
+                        } catch (java.io.IOException x) {
+                            throw new java.io.UncheckedIOException(x);
+                        }
+                    }, app.background());
+                    Fx.on(saved, done -> stage.close(), x -> show(I18n.t("updates.failed") + ": " + Fx.message(x), false));
+                }
+            });
             if (!service.configured()) {
                 show(I18n.t("updates.notConfigured"), false);
                 check.setDisable(true);
@@ -145,6 +159,8 @@ public final class UpdateDialog {
             download.setVisible(update.get() != null);
             download.setDisable(busy || verified.get() != null);
             install.setVisible(update.get() != null);
+            skip.setVisible(update.get() != null);
+            skip.setDisable(busy);
             install.setDisable(busy || verified.get() == null);
             check.setDisable(busy || !service.configured());
         }
@@ -197,8 +213,12 @@ public final class UpdateDialog {
             }, app.background());
             Fx.on(app.tasks().track(I18n.t("updates.downloading"), future), file -> {
                 verified.set(file);
-                show(I18n.t("updates.verified"), false);
+                show(verifiedText(), false);
             }, e -> show(I18n.t("updates.failed") + ": " + Fx.message(e), false));
+        }
+
+        private String verifiedText() {
+            return I18n.t(service.updater().unsigned() ? "updates.verifiedHash" : "updates.verified");
         }
 
         private void install() {
@@ -231,7 +251,7 @@ public final class UpdateDialog {
                     throw new CompletionException(e);
                 }
             }, app.background()), target -> {
-                show(I18n.t("updates.verified"), false);
+                show(verifiedText(), false);
                 install.setDisable(true);
                 Fx.info(I18n.t("updates.title"), portable
                         ? I18n.t("updates.portableDone", u.version(), target,

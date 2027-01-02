@@ -6,6 +6,7 @@ propri. Le uniche connessioni di rete sono quelle che chiedi tu:
 | Verso | Quando |
 | --- | --- |
 | I tuoi database | quando ti connetti |
+| GitHub (release pubbliche di `DeerHQ/deer-client`) | solo quando apri «Controlla aggiornamenti», oppure una volta al giorno se accendi il controllo automatico; si scarica un pacchetto solo se lo chiedi |
 | Maven Central (`repo1.maven.org`) | solo se accetti di scaricare un driver non incluso, come quello Oracle |
 | Il browser di sistema | quando premi «Apri nel browser» |
 | Il provider AI che configuri (per esempio `api.anthropic.com`, o un server locale come Ollama) | solo quando premi «Invia», «Genera SQL» o «Spiega query», o un'azione AI che chiede «Invia», e quando premi «Aggiorna elenco» dei modelli |

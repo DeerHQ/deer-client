@@ -72,8 +72,8 @@ class LiveDeadlockTest {
                     provoke(one, two);
                 }
                 List<DeadlockReport> mine = List.of();
-                // Il server scrive gli eventi con un ritardo che arriva a 30 secondi.
-                long end = System.nanoTime() + TimeUnit.SECONDS.toNanos(90);
+                // Il server scrive gli eventi con un ritardo che arriva a 120 secondi.
+                long end = System.nanoTime() + TimeUnit.SECONDS.toNanos(180);
                 while (mine.size() < 3 && System.nanoTime() < end) {
                     Thread.sleep(3000);
                     mine = admin.metadata().read((Connection c) -> dialect.read(c).stream()

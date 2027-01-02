@@ -1563,6 +1563,10 @@ public final class NavigatorPane extends BorderPane {
             }
             menu.getItems().addAll(deer.client.app.transfer.DataMenu.tableItems(app, p, n, this::refreshConnection));
             DatabasePlugin engine = plugin(p);
+            if (n.kind() == MetaKind.TABLE && !foreign && engine != null && engine.sizeEstimates().isPresent()) {
+                menu.getItems().add(item(I18n.t("nav.sizeEstimate"),
+                        () -> deer.client.app.load.SizeEstimateWindow.show(app, p, engine, n)));
+            }
             if (n.kind() == MetaKind.TABLE && !foreign && engine != null && engine.recovery().isPresent()) {
                 menu.getItems().add(item(I18n.t("nav.recovery"),
                         () -> deer.client.app.recovery.RecoveryWindow.show(app, p, n, editor(p))));

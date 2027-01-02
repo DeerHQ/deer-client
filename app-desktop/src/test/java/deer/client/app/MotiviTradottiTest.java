@@ -133,6 +133,7 @@ class MotiviTradottiTest {
                 Class.forName("deer.client.driver.postgresql.PgImportProblem"),
                 Class.forName("deer.client.driver.oracle.TnsProblem"),
                 Class.forName("deer.client.driver.sqlserver.SqlServerPlanProblem"),
+                Class.forName("deer.client.driver.sqlserver.SqlServerImportProblem"),
                 Class.forName("deer.client.db.DdlNote"),
                 Class.forName("deer.client.driver.sqlite.SqliteNote"),
                 Class.forName("deer.client.driver.duckdb.DuckDbNote"),
@@ -166,7 +167,14 @@ class MotiviTradottiTest {
                 Class.forName("deer.client.driver.h2.H2Problem"),
                 Class.forName("deer.client.driver.oracle.OracleProblem"),
                 Class.forName("deer.client.driver.postgresql.PgProblem"), deer.client.db.admin.InstanceText.class,
+                deer.client.db.admin.ToolText.class,
                 Class.forName("deer.client.driver.oracle.OracleInstanceText"),
+                Class.forName("deer.client.driver.oracle.OracleCatalogText"),
+                Class.forName("deer.client.db.admin.WorkText"),
+                Class.forName("deer.client.driver.oracle.OracleNetworkText"),
+                Class.forName("deer.client.driver.oracle.OracleEditionText"),
+                Class.forName("deer.client.driver.oracle.OracleRedefText"),
+                Class.forName("deer.client.driver.oracle.OracleRestoreText"),
                 Class.forName("deer.client.driver.sqlserver.SqlServerInstanceText"))) {
             for (Object constant : c.getEnumConstants()) {
                 out.add((Explanation.Code) constant);

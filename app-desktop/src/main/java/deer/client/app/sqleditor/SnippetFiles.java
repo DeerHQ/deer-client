@@ -47,7 +47,15 @@ public final class SnippetFiles {
      * @throws IOException se non si legge o non è un file di snippet
      */
     public static List<SqlTemplate> read(Path file) throws IOException {
-        JsonNode root = JSON.readTree(Files.readString(file, StandardCharsets.UTF_8));
+        String content = Files.readString(file, StandardCharsets.UTF_8);
+        if (String.valueOf(file.getFileName()).toLowerCase(java.util.Locale.ROOT).endsWith(".snippet")) {
+            List<SqlTemplate> xml = SnippetXml.parse(content);
+            if (xml.isEmpty()) {
+                throw new IOException(I18n.t("snippets.notSnippetFile"));
+            }
+            return xml;
+        }
+        JsonNode root = JSON.readTree(content);
         JsonNode list = root == null ? null : root.isArray() ? root : root.has("snippets") ? root.get("snippets")
                 : root.get("templates");
         if (list == null || !list.isArray()) {

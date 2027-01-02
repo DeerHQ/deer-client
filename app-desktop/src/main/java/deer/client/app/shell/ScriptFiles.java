@@ -1,11 +1,6 @@
 package deer.client.app.shell;
 
-import deer.client.core.ExplainedIOException;
-import deer.client.core.Explanation;
-import deer.client.core.FileProblem;
 import java.io.IOException;
-import java.nio.charset.CharacterCodingException;
-import java.nio.charset.StandardCharsets;
 import java.nio.file.FileAlreadyExistsException;
 import java.nio.file.Files;
 import java.nio.file.NoSuchFileException;
@@ -39,13 +34,9 @@ public final class ScriptFiles {
         }, background);
     }
 
-    /** Il testo dello script, in UTF-8, senza il BOM iniziale che il database non accetta. */
+    /** Il testo dello script, nella sua codifica e senza il BOM iniziale che il database non accetta. */
     public static String read(Path file) throws IOException {
-        try {
-            return withoutBom(Files.readString(file, StandardCharsets.UTF_8));
-        } catch (CharacterCodingException e) {
-            throw new ExplainedIOException(Explanation.of(FileProblem.NOT_UTF8), e);
-        }
+        return ScriptEncoding.read(file).text();
     }
 
     /** Il testo senza il BOM iniziale; gli U+FEFF più avanti sono contenuto e restano. */

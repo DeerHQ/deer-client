@@ -115,6 +115,21 @@ final class PreferencesDialog {
         general.add(hint(I18n.t("prefs.showHomeHint")), 1, 8);
         general.addRow(9, new Label(I18n.t("prefs.interface")), new HBox(8, toolbarButton, shortcutsButton));
 
+        ComboBox<Integer> uiScale = new ComboBox<>(FXCollections.observableArrayList(100, 125, 150, 175, 200));
+        uiScale.getSelectionModel().select(Integer.valueOf(shell.scale()));
+        CheckBox contrast = new CheckBox(I18n.t("prefs.highContrast"));
+        contrast.setSelected(shell.contrast());
+        CheckBox calm = new CheckBox(I18n.t("prefs.reducedMotion"));
+        calm.setAllowIndeterminate(true);
+        calm.setIndeterminate(shell.reducedMotion() == null);
+        calm.setSelected(Boolean.TRUE.equals(shell.reducedMotion()));
+        Label scaleLabel = new Label(I18n.t("prefs.uiScale"));
+        scaleLabel.setLabelFor(uiScale);
+        general.addRow(10, scaleLabel, uiScale);
+        general.add(contrast, 1, 11);
+        general.add(calm, 1, 12);
+        general.add(hint(I18n.t("prefs.reducedMotionHint")), 1, 13);
+
         // -------------------------------------------------------------- editor
         Settings.Editor ed = s.editor();
         List<String> families = new ArrayList<>();
@@ -455,6 +470,13 @@ final class PreferencesDialog {
         }
         if (showHome.isSelected() != shell.showsHome()) {
             ShellSettings.current().update(sp -> sp.withShowHome(showHome.isSelected()));
+        }
+        int percent = uiScale.getValue() == null ? shell.scale() : uiScale.getValue();
+        Boolean motion = calm.isIndeterminate() ? null : calm.isSelected();
+        if (percent != shell.scale() || contrast.isSelected() != shell.contrast()
+                || !java.util.Objects.equals(motion, shell.reducedMotion())) {
+            ShellSettings.current().update(sp -> sp.withAppearance(percent, contrast.isSelected(), motion));
+            deer.client.app.ui.Theme.setAppearance(percent, contrast.isSelected(), motion);
         }
         autoUpdates.save();
         ai.save();

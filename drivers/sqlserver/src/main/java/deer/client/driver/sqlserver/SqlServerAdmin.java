@@ -76,12 +76,55 @@ final class SqlServerAdmin implements AdminDialect {
 
     @Override
     public List<deer.client.db.admin.InstanceAction> instanceActions(String viewId) {
-        return SqlServerInstance.actions(viewId, plugin);
+        if (viewId.startsWith(SqlServerResources.PREFIX)) {
+            return SqlServerResources.actions(viewId, plugin);
+        }
+        return switch (viewId.substring(0, viewId.indexOf('.') + 1)) {
+            case "repl." -> SqlServerReplication.actions(viewId, plugin);
+            case "ag." -> SqlServerAvailability.actions(viewId, plugin);
+            case "ls." -> SqlServerLogShipping.actions(viewId, plugin);
+            case "cdc." -> SqlServerChanges.actions(viewId, plugin);
+            case "sb." -> SqlServerQueues.actions(viewId, plugin);
+            case "imo." -> SqlServerInMemory.actions(viewId, plugin);
+            case "ledger." -> SqlServerLedger.actions(plugin);
+            case "ft." -> SqlServerFileTables.actions(viewId, plugin);
+            case "code." -> SqlServerCode.actions(viewId, plugin);
+            case "pbm." -> SqlServerPolicies.actions(viewId);
+            case "rls." -> SqlServerRowRules.actions(plugin);
+            case "mem." -> SqlServerMemory.actions(viewId);
+            case "srv." -> SqlServerObjects.actions(viewId, plugin);
+            default -> SqlServerInstance.actions(viewId, plugin);
+        };
+    }
+
+    @Override
+    public List<deer.client.db.admin.ToolArea> toolAreas() {
+        return List.of(SqlServerReplication.area(), SqlServerAvailability.area(),
+                SqlServerLogShipping.area(), SqlServerChanges.area(),
+                SqlServerQueues.area(), SqlServerObjects.area(), SqlServerMemory.area(),
+                SqlServerInMemory.area(), SqlServerLedger.area(),
+                SqlServerFileTables.area(), SqlServerCode.area(),
+                SqlServerPolicies.area(), SqlServerRowRules.area());
     }
 
     @Override
     public List<Explanation> instanceWarnings(String viewId, List<java.util.Map<String, String>> rows) {
-        return SqlServerInstance.warnings(viewId, rows);
+        if (viewId.startsWith(SqlServerResources.PREFIX)) {
+            return SqlServerResources.warnings(viewId, rows);
+        }
+        if (viewId.equals("imo.hash")) {
+            return SqlServerInMemory.warnings(rows);
+        }
+        if (viewId.startsWith("sb.")) {
+            return SqlServerQueues.warnings(viewId, rows);
+        }
+        return viewId.startsWith("cdc.") ? SqlServerChanges.warnings(viewId, rows)
+                : viewId.startsWith("ls.") ? SqlServerLogShipping.warnings(viewId, rows) : SqlServerInstance.warnings(viewId, rows);
+    }
+
+    @Override
+    public List<deer.client.db.admin.ServerPanel> panels() {
+        return List.of(SqlServerResources.panel());
     }
 
     private static String unicode(String text) {

@@ -104,6 +104,13 @@ public final class DeerClientApp extends Application {
         }
         StartupTrace.shown(stage.getScene());
         window.restoreWorkspace();
+        window.acceptFileDrops();
+        window.openFromOutside(StartArguments.parse(getParameters().getRaw(), java.nio.file.Path.of("")));
+        SingleInstance.listen(app.platform().directories().data(), lines -> Platform.runLater(() -> {
+            stage.setIconified(false);
+            stage.toFront();
+            window.openFromOutside(StartArguments.parse(lines, java.nio.file.Path.of("")));
+        }));
         app.connections().recoveryProblem().ifPresent(problem ->
                 Fx.error(I18n.t("conn.title"), ExplanationTexts.text(problem)));
         if (app.settingsBackup() != null) {

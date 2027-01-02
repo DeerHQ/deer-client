@@ -4,6 +4,7 @@ import deer.client.core.Explanation;
 
 /** Gli errori e le note dell'importazione di un tnsnames.ora. */
 enum TnsProblem implements Explanation.Code {
+    NOT_CONNECTIONS_FILE("Il file non contiene connessioni riconoscibili"),
     TOO_LARGE("Il file è troppo grande per essere un tnsnames.ora"),
     BINARY("Il file è binario: non è un tnsnames.ora"),
     ENTRY_SKIPPED("Voce «{0}» saltata: {1}"),

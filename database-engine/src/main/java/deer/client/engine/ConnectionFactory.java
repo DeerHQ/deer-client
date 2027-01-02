@@ -621,7 +621,7 @@ public final class ConnectionFactory {
                 ConnectionCounter.opened(profile.id(), ConnectionCounter.Role.OTHER);
                 return plugin.serverVersion(c);
             } catch (SQLException e) {
-                throw DatabaseException.of(e);
+                throw refusal(plugin, e);
             } catch (DatabaseException e) {
                 throw denied(profile, e);
             }
@@ -715,7 +715,7 @@ public final class ConnectionFactory {
                         plugin.displayName(), blocked.get()), e);
             }
             if (e instanceof SQLException refused) {
-                throw DatabaseException.of(refused);
+                throw refusal(plugin, refused);
             }
             throw new DatabaseException(String.valueOf(e), e);
         } finally {
@@ -868,5 +868,12 @@ public final class ConnectionFactory {
         } catch (SQLException | RuntimeException ignored) {
             // La connessione non serve più.
         }
+    }
+
+    private static DatabaseException refusal(DatabasePlugin plugin, SQLException e) {
+        return plugin.connectionAdvice(e)
+                .<DatabaseException>map(why -> new ExplainedDatabaseException(why, e.getSQLState(),
+                        e.getErrorCode(), e))
+                .orElseGet(() -> DatabaseException.of(e));
     }
 }

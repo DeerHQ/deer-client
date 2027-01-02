@@ -55,6 +55,8 @@ quietas y se avanza a mano. Los datos que se ven son ficticios: no se toca
 ninguna base de datos. Se vuelve a abrir desde **Ayuda › Introducción
 animada**.
 
+En **Preferencias** también se eligen la escala de la interfaz (del 100 al 200 %, sin reiniciar), el alto contraste sobre el tema claro u oscuro y la reducción del movimiento, que por defecto sigue al sistema. El zoom del editor y la cuadrícula va aparte.
+
 <a id="la-finestra"></a>
 
 ### La ventana
@@ -482,6 +484,10 @@ Las razones están en el [ADR 0007](adr/0007-una-connessione-per-profilo.md).
 <a id="cartelle-importazione-ed-esportazione"></a>
 
 ### Carpetas, importación y exportación
+
+La **Tabla de conexiones** (junto a importar y exportar) las ordena y filtra, muestra duplicadas y nunca usadas, cambia entorno, carpeta y solo lectura a muchas a la vez con vista previa y deshacer, y las prueba de cuatro en cuatro sin pedir contraseñas ni reintentar.
+
+También puedes traer plantillas de archivos `.snippet` y conexiones de `connections.json` (Oracle) y `.regsrvr` (SQL Server), siempre sin contraseñas; la ventana de atajos tiene «Esquemas preparados», que muestra los conflictos antes de aplicar y permite volver atrás mientras la aplicación siga abierta.
 
 Escribe un nombre en el campo «Carpeta» de la conexión: el navegador agrupa
 las conexiones por carpeta. El botón derecho sobre una carpeta ofrece
@@ -1100,6 +1106,42 @@ En la parte superior del editor eliges la conexión en el campo «Conexión…»
 Al lado ves el entorno y el campo «Esquema»: el esquema de los objetos que
 se nombran sin esquema.
 
+<a id="codifiche-e-fine-riga"></a>
+
+### Codificaciones y fines de línea
+
+Los scripts se abren en UTF-8 (con o sin BOM), UTF-16 y codificaciones de un byte; un archivo binario se rechaza. Si la codificación es dudosa, la aplicación pregunta con una vista previa. La barra de estado muestra codificación y fin de línea, y desde ahí se reabre o guarda con otra codificación o se cambia el fin de línea. Al guardar se conservan; un carácter que falta en la codificación detiene la escritura e indica línea y columna. En la línea de órdenes se usa `--encoding`.
+
+<a id="aprire-file-dal-sistema"></a>
+
+### Abrir archivos desde el sistema
+
+Los archivos arrastrados a la ventana se abren cada uno en una pestaña. Al arrancar se pueden indicar archivos, `--connection nombre` y `--database nombre`; con la aplicación abierta llegan a la misma ventana. En Linux el paquete declara `.sql` y `.deernb` sin cambiar el programa predeterminado. Abrir un archivo no ejecuta nada.
+
+<a id="menu-delle-schede"></a>
+
+### Menú de pestañas
+
+Con el botón derecho en la pestaña, o desde «Archivo ▸ Pestaña», se renombra (el archivo no cambia), se fija, se cierran las demás o las de la derecha, se copia la ruta o se muestra la carpeta. Las fijadas van delante, sobreviven a «Cerrar todas» y vuelven al reabrir.
+
+<a id="impostazioni-di-sessione"></a>
+
+### Ajustes de sesión
+
+Desde «Archivo ▸ Pestaña» (o el menú de la pestaña) se eligen, para SQL Server y Oracle, las opciones de la sesión de esa pestaña. Las instrucciones se ven antes de aplicarlas, se reenvían al reconectar y la pestaña con valores no predeterminados lleva ⚙.
+
+<a id="preferiti-da-tastiera"></a>
+
+### Favoritas por tecla
+
+En «Archivo ▸ Favoritas por tecla» están las órdenes de las nueve primeras consultas favoritas de la conexión; la tecla se asigna en la ventana de atajos, que avisa de conflictos. La selección, o el nombre bajo el cursor, se propone como valor del primer parámetro: se ve y se confirma antes de ejecutar.
+
+<a id="confrontare-file-e-cartelle"></a>
+
+### Comparar archivos y carpetas
+
+«Archivo ▸ Comparar dos archivos» los muestra en paralelo y editables, con las palabras cambiadas subrayadas; se pueden ignorar espacios, mayúsculas y comentarios sin tocar las cadenas, copiar un bloque, deshacer y guardar, con confirmación si el archivo cambió fuera. «Comparar dos carpetas» lista archivos iguales, distintos o de un solo lado y guarda el informe. El límite es de 2 MB por archivo.
+
 <a id="eseguire-unistruzione-o-uno-script"></a>
 
 ### Ejecutar una sentencia o un script
@@ -1295,6 +1337,8 @@ queda el texto.
 «Ejecutar → ¿Por qué estas filas?» descompone el SELECT actual en pasos: tabla inicial, JOIN, condiciones del WHERE, agrupación, DISTINCT y límite; las CTE se eligen en la lista desplegable. El SQL de cada recuento se ve antes de empezar. «Contar» lee en una segunda conexión dentro del límite de tiempo y «Detener» conserva los pasos ya contados. El paso que elimina todas las filas y los que las multiplican aparecen en negrita, con las posibles causas y su SQL; «Filas de ejemplo» muestra lo que se descarta o se repite. No se descomponen UNION, CTE recursivas, tablas separadas por comas ni consultas con funciones que podrían modificar datos.
 
 En Oracle y SQL Server el plan medido muestra para cada operación filas reales, ejecuciones, tiempo y lecturas, cuando el servidor las da. «Desviación» marca las operaciones cuyas filas reales son al menos diez veces más o menos que las estimadas. En Oracle hace falta SELECT sobre V_$SESSION y V_$SQL_PLAN_STATISTICS_ALL.
+
+«Incluir el plan medido», en la barra del editor, recoge los planes durante la ejecución normal: la instrucción llega al servidor una sola vez, los cambios siguen la transacción de la pestaña y cada instrucción, también las internas de un procedimiento, tiene su plan con tiempo y filas. Por ahora solo en SQL Server, con el permiso SHOWPLAN; se conservan como máximo 100 planes y las filas más allá de las primeras 10.000 no se pueden pedir.
 
 En el menú de las funciones de ejecución, «Guardar el plan…» conserva el plan con la conexión y la versión del servidor, quitando si quieres los valores escritos en la consulta; con SQL Server también se puede guardar el archivo XML del motor. «Abrir un plan…» lo reabre sin conexión: con un plan fijado se abre la comparación, con las diferencias de filas, tiempos y propiedades.
 
@@ -1966,6 +2010,10 @@ Límites:
 
 ### Importar un archivo
 
+**Informes y formularios.** En el menú de herramientas, «Nuevo informe desde la consulta…» guarda en un archivo la consulta, las columnas de grupo y las que sumar, sin contraseña ni datos. «Ejecutar informe…» pide los parámetros `:nombre` y escribe PDF o HTML con subtotales y total; «Abrir formulario…» muestra un campo por parámetro, la cuadrícula y la exportación. Se usa la conexión de la pestaña, solo lectura, con enmascaramiento; como máximo 10.000 filas.
+
+**Archivo › Script a PDF…** y **Resultados a PDF…** escriben una hoja para imprimir, con conexión, fecha, número de página y, en los scripts, números de línea. Del script se toma la selección si la hay; de la cuadrícula las filas ya leídas, y las columnas enmascaradas siguen enmascaradas. Los caracteres no latinos aún no se representan.
+
 1. Botón derecho sobre una tabla, «Importar CSV…». La opción está también en
    el menú «Más» de la página «Datos».
 2. Elige el archivo: CSV, Excel o JSON. Mira la vista previa.
@@ -2480,6 +2528,129 @@ En Oracle y SQL Server el menú de la conexión tiene «Administración → Inst
 
 Las acciones están desactivadas hasta marcar «Activar las acciones administrativas» en la conexión; siguen desactivadas en solo lectura y si la política las prohíbe. Cada una muestra el comando y pide confirmación. Las conexiones de Oracle tienen además el «Rol administrativo» (SYSDBA o SYSOPER), siempre visible junto al entorno. No están el arranque y la parada de la instancia ni el cambio de la base conectable en uso. Las vistas y acciones de standby y grupos de disponibilidad no se han probado en servidores replicados.
 
+<a id="offuscare-il-codice-di-oracle"></a>
+
+### Ofuscar el código de Oracle
+
+«Administración → Ofuscar el código…» usa el paquete del servidor para hacer ilegibles procedimientos, funciones y cuerpos de tipos y paquetes; las especificaciones solo si las eliges. Ofuscar no es cifrar.
+
+Primero se guarda el código de cada objeto en una carpeta nueva y se vuelve a leer; solo lo que coincide pasa a la vista previa y la confirmación, y la salida indica el resultado de cada objeto.
+
+<a id="risorse-del-server-e-carichi"></a>
+
+### Recursos del servidor y cargas
+
+En Oracle y SQL Server «Administración → Recursos y cargas…» muestra planes o grupos de recursos, grupos, límites, sesiones asignadas, consumo y, en Oracle, ventanas horarias y servicios.
+
+Cada cambio pasa por vista previa y confirmación; el comando inverso se abre en el editor antes de cambiar.
+
+<a id="gruppi-di-dischi-asm"></a>
+
+### Grupos de discos ASM
+
+En Oracle «Administración → Grupos de discos ASM…» muestra grupos, espacio utilizable con la redundancia, discos con errores, archivos, alias y reequilibrio. Aún no se ha probado con un ASM real.
+
+Añadir y quitar discos, cambiar la potencia y crear grupos pasan por vista previa y confirmación; la retirada se bloquea si no hay espacio suficiente.
+
+<a id="sistema-del-server-via-ssh"></a>
+
+### Sistema del servidor por SSH
+
+«Administración → Sistema del servidor…» usa el túnel SSH de la conexión para leer en un servidor Linux CPU, memoria, discos, red, procesos, registros del sistema y crontab. Los comandos son fijos, de solo lectura y visibles; la búsqueda filtra las líneas leídas.
+
+<a id="oracle-apex-e-ords"></a>
+
+### Oracle APEX y ORDS
+
+En Oracle «Administración → APEX y servicios REST…» muestra espacios de trabajo, aplicaciones, páginas, esquemas, módulos, controladores y roles REST del esquema conectado.
+
+La búsqueda en el código y la exportación abren la consulta en el editor; los cambios en los servicios pasan por vista previa y confirmación.
+
+<a id="aggiornamento-di-versione-di-oracle"></a>
+
+### Actualización de versión de Oracle
+
+En Oracle «Administración → Actualización de versión…» tiene una pestaña por cada destino previsto (19, 21, 23): objetos no válidos, funciones retiradas u obsoletas en el código del esquema, parámetros y tipos superados, con la sustitución y la fuente.
+
+BLOCK indica lo que se rompe, CHANGE lo que cambia, NOT_CHECKED lo que no se pudo comprobar, como el código ofuscado y el SQL dinámico. El análisis solo lee y no actualiza el servidor.
+
+<a id="java-librerie-e-altri-oggetti-di-oracle"></a>
+
+### Java, bibliotecas y otros objetos de Oracle
+«Administración → Java, bibliotecas y otros objetos…» lista bibliotecas, operadores, indextypes, clústeres, dimensiones, contextos y objetos Java del esquema, con errores y dependencias.
+
+- DDL, permisos y fuente se abren en el editor como consultas; compilar, resolver y eliminar pasan por vista previa y confirmación.
+
+<a id="file-di-rete-di-oracle"></a>
+
+### Archivos de red de Oracle
+«Administración → Archivos de red…» abre tnsnames.ora, sqlnet.ora o listener.ora, comprueba los paréntesis y guarda tras confirmar, dejando una copia .bak. «Listener y servicios…» muestra las direcciones y los servicios activos del servidor.
+
+- «Probar» distingue alias ausente, red inalcanzable y listener ausente; el servicio no se verifica.
+
+<a id="edizioni-di-oracle"></a>
+
+### Ediciones de Oracle
+«Administración → Ediciones…» muestra el árbol de ediciones, la actual, los objetos propios o heredados y las líneas de código distintas del padre.
+
+- Crear, eliminar, hacer predeterminada, conceder uso y habilitar un usuario pasan por vista previa y confirmación.
+- «Script para usarla» abre en el editor el comando que cambia la edición de la pestaña; hay también plantillas de vista de edición y trigger entre ediciones.
+
+<a id="riorganizzazione-in-linea-delle-tabelle-di-oracle"></a>
+
+### Reorganización en línea de tablas Oracle
+«Administración → Reorganización en línea…» usa DBMS_REDEFINITION: para la tabla elegida comprueba los requisitos, crea la provisional (tablespace, columnas, particiones, compresión) y copia datos y objetos dependientes.
+
+- Los trabajos en curso se reconocen incluso tras cerrar la aplicación: se sincronizan, completan o anulan.
+- Con errores en objetos copiados, completar exige una confirmación aparte.
+
+<a id="oggetti-collezioni-e-cursori-di-oracle-nei-risultati"></a>
+
+### Objetos, colecciones y cursores de Oracle en los resultados
+Un objeto, una colección o una columna CURSOR(...) aparece en la celda como JSON; al abrir el valor se explora como árbol y se puede copiar.
+
+- Se leen hasta 100 filas o elementos y 8 niveles; lo recortado se marca con «@tagliato». Los valores compuestos no se modifican.
+
+<a id="ripristino-di-oracle-a-un-istante"></a>
+
+### Restaurar Oracle a un instante
+En Oracle, «Administración → Restauración a un instante…» reúne puntos de restauración, la ventana de Flashback Database, la cobertura de copias y redo, tablespaces, bases conectables y archivos.
+
+- Los puntos normales y garantizados se crean y eliminan tras una vista previa.
+- Los scripts RMAN (instante, SCN, punto, duplicado, tablespace, base conectable, archivo) se abren en el editor: la aplicación no los ejecuta.
+
+<a id="replica-code-e-altri-oggetti-del-server"></a>
+
+### Replicación, colas y otros objetos del servidor
+
+En SQL Server y Oracle el menú «Administración» tiene además las áreas de herramientas del servidor: vistas en pestañas, releídas con «Actualizar», y acciones que muestran el comando y piden confirmación, con las mismas reglas que la instancia. Los botones que preparan una lectura o un script abren el texto en el editor SQL sin ejecutarlo.
+
+**Replicación** (SQL Server): distribuidor, publicaciones y artículos, suscripciones con los comandos pendientes, errores de los agentes y latencia de los tokens. Se puede enviar un token, crear una publicación transaccional de una tabla, añadir una suscripción push, reinicializarla y quitar la publicación. No hay merge, punto a punto, filtros ni script completo.
+
+**Grupos de disponibilidad** (SQL Server): requisitos por base (función activada, edición, recuperación FULL, copia completa, endpoint), creación con dos réplicas, unión de la secundaria, alta y baja de bases, réplicas y listeners, sincronización, preferencia de copias y enrutamiento de lecturas. Si falta un requisito los botones quedan desactivados y dicen cuál. Cada comando vale para el servidor conectado; la reanudación tras un fallo es manual.
+
+**Trasvase de registros** (SQL Server): última copia, traslado y restauración con su retraso y aviso sobre el umbral, errores, comprobación de carpeta, configuración de primario y secundario, registros pendientes, copia de la cola, paso al secundario y eliminación. Cada comando vale para el servidor conectado; no se configura un monitor aparte.
+
+**Cambios en los datos** (SQL Server): estado de captura (CDC) y seguimiento por base y tabla, activación y desactivación, trabajos con su retraso, errores y avisos de tablas con estructura cambiada. Los cambios de un intervalo se abren como consulta en el editor, desde donde se exportan: la captura da valores antes y después, el seguimiento solo claves y operación. Un inicio ya depurado produce un error y no una lista parcial.
+
+**Colas de mensajes**: en Oracle colas, suscriptores y propagación, con creación (contenido RAW), inicio, parada, eliminación, recuento y lectura sin retirar, mensaje de prueba, restauración desde la cola de errores, vaciado y script; en SQL Server colas, servicios, tipos, contratos, rutas, prioridades y mensajes detenidos en transmisión con el motivo. Las lecturas se abren como consulta en el editor. No se modifican permisos ni activación.
+
+**Objetos del servidor**: en SQL Server triggers de servidor y de inicio de sesión, endpoints, credenciales, proxies de trabajos, dispositivos de copia y estado de los servicios; en Oracle triggers de base y de inicio de sesión. Se crean (salvo endpoints), habilitan, deshabilitan y eliminan con confirmación; los secretos se piden al momento y quedan enmascarados. «Cómo volver a entrar» prepara el comando de rescate. Los servicios solo se leen.
+
+**Memoria**: componentes que la consumen, objetos en memoria, concesiones activas y en espera y, en Oracle, las vistas de consejo de SGA, PGA, buffer cache y shared pool. Al cambiar un parámetro se muestra el comando para volver atrás y si hace falta reiniciar.
+
+**Tablas en memoria**: consumo, índices hash con longitud de cadenas, módulos nativos, candidatas según el uso observado y obstáculos a la conversión; en Oracle el almacén columnar, opción de pago, con prioridad y estado de carga.
+
+**Tablas a prueba de manipulación**: ledger en SQL Server (creación, historia con usuario, digest y verificación) y tablas inmutables o blockchain en Oracle. Antes de crear se listan los límites irreversibles; una verificación no ejecutada nunca aparece como correcta.
+
+**FileTable**: en SQL Server requisitos que faltan, activación en la base, creación, lista de carpetas y archivos con tamaño y fechas, renombrado, eliminación y archivos en uso.
+
+**Código externo**: en SQL Server ensamblados con permisos, confianza y uso, funciones vinculadas, lenguajes externos, bibliotecas instaladas y prueba mínima. La app no rebaja la seguridad del servidor.
+
+**Directivas de administración**: en SQL Server directivas, condiciones, destinos e historia de evaluaciones con los incumplimientos; activar, desactivar y eliminar con confirmación.
+
+**Reglas de filas**: directivas de seguridad en SQL Server y PostgreSQL, con prueba por usuario en una transacción anulada; en Oracle reglas, ocultación de columnas (de pago) y auditoría detallada.
+
 <a id="controlli-di-qualità-dei-dati"></a>
 
 ### Controles de calidad de los datos
@@ -2771,6 +2942,62 @@ menú **Análisis**:
 - **Crecimiento**: filas y tamaño de las tablas a lo largo del tiempo. El
   registro está desactivado hasta que lo activas para la conexión, y los
   datos se quedan en el equipo.
+
+<a id="query-nel-codice-delle-applicazioni"></a>
+
+### Consultas en el código de las aplicaciones
+
+**Herramientas › Consultas en el código…** busca instrucciones SQL en los fuentes de una carpeta (Java, C#, Python, JavaScript, COBOL, XML, SQL y scripts) sin ejecutarlas ni tocar los archivos. Cada consulta tiene archivo, línea y valoración: simple, compleja, problemática, no válida o incompleta (compuesta a trozos), con el motivo. «Abrir en el editor» la lleva al editor, donde se puede pedir el plan. El informe se guarda y se compara con el anterior: `+` nueva, `~` cambiada, `-` desaparecida. Puede contener partes reservadas del código. Línea de órdenes: `scan --folder carpeta`.
+
+<a id="stimare-lo-spazio-di-una-tabella"></a>
+
+### Estimar el espacio de una tabla
+
+En el navegador, en el menú de una tabla de Oracle, SQL Server o PostgreSQL, **Estimar el espacio…** calcula cuánto ocuparán la tabla y sus índices, ahora y tras los meses elegidos. Se pueden cambiar filas, crecimiento, relleno, compresión (tamaño comprimido en porcentaje), LOB por fila y longitudes medias, propuestas a partir de las estadísticas o, en SQL Server, de una muestra. La fórmula cuenta filas por página, con un margen del 30 %; Oracle añade la estimación de `DBMS_SPACE`. Se avisa de estadísticas ausentes o antiguas y de espacio libre insuficiente. La compresión avanzada puede requerir una opción de pago. No se crea ni se modifica nada.
+
+<a id="dati-esterni"></a>
+
+### Datos externos
+
+Desde el menú de administración de la conexión, «Datos externos» muestra tablas externas, directorios, orígenes, formatos, credenciales y servidores externos según el motor. La fila elegida muestra las primeras filas, el recuento, el DDL y, en Oracle, el registro y las filas rechazadas. Las órdenes se muestran antes de ejecutarlas; las columnas se pueden detectar desde un archivo de ejemplo y corregir. Las rutas son las que ve el servidor.
+
+<a id="pacchetti-di-integrazione"></a>
+
+### Paquetes de integración
+
+Desde el menú de administración de un motor con T-SQL, «Paquetes de integración» recorre el catálogo SSISDB: carpetas, proyectos con versiones y parámetros, paquetes, entornos y ejecuciones. Se puede desplegar un archivo .ispac, volver a una versión, ejecutar y detener un paquete, leer los mensajes con los errores primero y crear el job. Cada orden se muestra antes; los valores confidenciales no se leen.
+
+<a id="proprietà-estese"></a>
+
+### Propiedades extendidas
+
+Desde el menú de administración de un motor con T-SQL, «Propiedades extendidas» muestra las propiedades con su objeto, valor y tipo. Se pueden buscar por texto, añadir, modificar conservando el tipo y eliminar, viendo siempre antes la orden. El DDL de tablas, vistas y rutinas las incluye.
+
+<a id="modelli-analitici"></a>
+
+### Modelos analíticos
+
+Desde el menú de administración de un motor con T-SQL, «Modelos analíticos» se conecta por HTTPS (XMLA) a un servidor analítico: recorre bases, modelos, medidas, dimensiones, tablas, particiones, roles y sesiones, y ejecuta consultas DAX y MDX. Procesar, copiar y restaurar piden confirmación y no están en las conexiones de solo lectura. La contraseña se pide cada vez y no se guarda.
+
+<a id="server-dei-rapporti"></a>
+
+### Servidor de informes
+
+Desde el menú de administración de un motor con T-SQL, «Servidor de informes» se conecta al portal por REST sobre HTTPS: carpetas, informes, orígenes de datos, permisos, programaciones y suscripciones con el resultado de la última ejecución. Un informe se descarga con sus parámetros en el formato elegido. Los cambios se hacen sobre el contenido JSON, con confirmación; en solo lectura no se escribe.
+
+<a id="database-t-sql-nel-cloud"></a>
+
+### Base de datos T-SQL en la nube
+
+Desde el menú de administración, «Base de datos en la nube» muestra las reglas de red del servidor y de la base, el nivel de servicio, el consumo, las operaciones y las réplicas geográficas. Reglas, nivel, réplicas y conmutación se cambian viendo antes la orden; costes, reglas demasiado amplias y conmutación tienen un aviso más. Si las reglas de red rechazan la conexión, el mensaje indica la dirección y la regla, sin crearla.
+
+<a id="prove-di-carico"></a>
+
+### Pruebas de carga
+
+**Herramientas › Prueba de carga…** ejecuta las consultas de un escenario con varios usuarios a la vez. El escenario es un texto: `utenti=1,10,50` (escalones), `durata`, `riscaldamento` (calentamiento, segundos), `pausa` (milisegundos), `massimo` (tope de sesiones), `modifiche=annulla` (deshacer) o `conferma` (confirmar), y una sección `--- nombre peso=80` por transacción. El informe da transacciones por segundo, percentiles y errores por tipo; se guarda y se compara con uno anterior. En PROD la prueba no arranca, ni con cambios en solo lectura. Línea de órdenes: `load --scenario archivo --connection nombre`.
+
+**Herramientas › Reproducir carga…** vuelve a ejecutar en la conexión elegida una carga registrada: la exportación CSV de los eventos del servidor o un CSV `session,time,sql`. Se indica la conexión de origen, que debe apuntar a otra base; en PROD no arranca. Cada sesión mantiene orden y pausas, también a otra velocidad. Las instrucciones sin valores o incompletas se cuentan y se listan. Las escrituras solo se envían marcando la casilla y confirmando; una lectura también puede llamar a funciones que escriben. El informe no contiene valores, se guarda y se compara.
 
 <a id="8-assistente-ai"></a>
 
@@ -3139,12 +3366,9 @@ Cómo se escribe y se firma un complemento está en [PLUGINS.md](PLUGINS.md).
 
 ### Actualizaciones
 
-Las actualizaciones están desactivadas, a menos que la compilación se haya
-configurado con una dirección y una clave pública. Una compilación normal
-dice «Las actualizaciones no están configuradas en esta compilación.» y no
-usa la red.
+Una compilación configurada con una dirección y una clave pública lee las actualizaciones de un manifiesto firmado. Una compilación normal lee las versiones públicas en GitHub: verifica el SHA-256 del paquete, no una firma, y solo busca por sí sola si activas la comprobación automática.
 
-En una compilación configurada:
+Para actualizar («Omitir esta versión» hace que no se vuelva a proponer sola):
 
 1. Elige **Ayuda › Buscar actualizaciones…**.
 2. Si hay una versión nueva, lee las notas de la versión.

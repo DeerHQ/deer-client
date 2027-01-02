@@ -86,6 +86,20 @@ public final class NetworkRoute implements AutoCloseable {
         return plugin.socksProperties(proxy.host(), proxy.effectivePort());
     }
 
+    /** Una lettura di sistema sul server SSH del tunnel; chiede che il profilo ne abbia uno. */
+    public synchronized SystemProbe.Reading run(SystemProbe probe) throws DatabaseException {
+        effectiveProfile();
+        if (tunnel == null) {
+            throw new ExplainedDatabaseException(Explanation.of(NetworkProblem.TUNNEL_INCOMPLETE));
+        }
+        try {
+            return tunnel.run(probe, timeout);
+        } catch (java.io.IOException e) {
+            throw new ExplainedDatabaseException(Explanation.of(NetworkProblem.TUNNEL_FAILED,
+                    profile.options().ssh().host(), e.getMessage()), e);
+        }
+    }
+
     /**
      * Il profilo da usare per collegarsi: lo stesso, o una copia che punta
      * all'inoltro locale. Apre (o riapre) tunnel e inoltri.

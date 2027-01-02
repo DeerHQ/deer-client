@@ -259,6 +259,7 @@ public final class SqlEditorTab extends Tab implements UnsavedTabs.Item, deer.cl
     private final Button rollback = new Button("Rollback");
     private final ToggleButton autoCommit = new ToggleButton("Auto-commit");
     private final ToggleButton outlineToggle = new ToggleButton();
+    private final MeasuredPlans measured = new MeasuredPlans();
     private final javafx.beans.property.ReadOnlyBooleanWrapper running =
             new javafx.beans.property.ReadOnlyBooleanWrapper(false);
     private final BorderPane root = new BorderPane();
@@ -1235,7 +1236,7 @@ public final class SqlEditorTab extends Tab implements UnsavedTabs.Item, deer.cl
         ToolBar bar = new ToolBar();
         LateNodes.add(bar.getItems(), connection, environment, databaseBox, schemaBox, new javafx.scene.control.Separator(), run,
                 runScript, cancel, forceClose, aiButton, new javafx.scene.control.Separator(), explain, format,
-                outlineToggle, simulation.toggle(), spacer,
+                outlineToggle, measured.toggle(), simulation.toggle(), spacer,
                 largeNote, status, txState, autoCommit, commit, rollback);
         bar.getStyleClass().add("editor-toolbar");
         root.setTop(new VBox(bar));
@@ -1803,6 +1804,44 @@ public final class SqlEditorTab extends Tab implements UnsavedTabs.Item, deer.cl
         }
     }
 
+    /** Gli a capo del testo com'è scritto: {@code "\n"}, {@code "\r\n"}, {@code "\r"}, o vuoto se misti. */
+    String lineEnding() {
+        if (endings == null) {
+            return "\n";
+        }
+        String written = text();
+        boolean crlf = written.contains("\r\n");
+        String rest = written.replace("\r\n", "");
+        boolean cr = rest.indexOf('\r') >= 0;
+        boolean lf = rest.indexOf('\n') >= 0;
+        return (crlf ? 1 : 0) + (cr ? 1 : 0) + (lf ? 1 : 0) > 1 ? "" : crlf ? "\r\n" : cr ? "\r" : "\n";
+    }
+
+    void setLineEnding(String end) {
+        finishLoading();
+        changeEndings(LineEndings.of(text().replaceAll("\r\n|\r|\n", java.util.regex.Matcher.quoteReplacement(end))));
+    }
+
+    /** Il contenuto riletto con un'altra codifica: la scheda torna come il file. */
+    void replaceFromFile(String written) {
+        finishLoading();
+        code.replaceText(written.replaceAll("\r\n|\r", "\n"));
+        endings = LineEndings.of(written);
+        code.getUndoManager().forgetHistory();
+        saving.restore("", false, written);
+        dirty = false;
+        showTitle();
+    }
+
+    boolean hasUnsavedText() {
+        return dirty;
+    }
+
+    /** Riscrive il file anche se il testo è lo stesso: cambia la codifica. */
+    void rewrite() {
+        saving.saveAs(file());
+    }
+
     /** La selezione con i suoi a capo; {@code null} se sono quelli che l'area conserva. */
     String selectionAsWritten() {
         IndexRange selection = code.getSelection();
@@ -1820,7 +1859,7 @@ public final class SqlEditorTab extends Tab implements UnsavedTabs.Item, deer.cl
     private void markDirty() {
         if (!dirty) {
             dirty = true;
-            setText(baseTitle + UNSAVED_MARK);
+            setText(shownTitle() + UNSAVED_MARK);
         }
     }
 
@@ -1847,6 +1886,7 @@ public final class SqlEditorTab extends Tab implements UnsavedTabs.Item, deer.cl
         }
         syncDatabase(session);
         simulation.refresh();
+        measured.engine(plugin());
         if (session.isPresent()) {
             // Con la connessione aperta il catalogo comincia a caricare: completamento,
             // suggerimenti e JOIN rispondono già alla prima richiesta.
@@ -2577,7 +2617,30 @@ public final class SqlEditorTab extends Tab implements UnsavedTabs.Item, deer.cl
         if (p == null) {
             return CompletableFuture.failedFuture(new DatabaseException(I18n.t("editor.noConnection")));
         }
-        return app.sessions().connectEditor(this, p);
+        return app.sessions().connectEditor(this, p).thenCompose(sessionOptions::apply);
+    }
+
+    private final SessionOptions sessionOptions = new SessionOptions(() -> options(true), this::log);
+
+    /** La finestra delle impostazioni di sessione della scheda. */
+    void showSessionSettings() {
+        if (busy()) {
+            return;
+        }
+        List<deer.client.db.SessionSetting> declared = plugin().map(DatabasePlugin::sessionSettings).orElse(List.of());
+        if (declared.isEmpty()) {
+            Fx.error(I18n.t("session.title"), I18n.t("session.unsupported"));
+            return;
+        }
+        if (sessionOptions.edit(declared, code.getScene().getWindow())) {
+            TabMenu.setChanged(this, sessionOptions.changed());
+            showTitle();
+            session().whenComplete((s, e) -> {
+                if (e != null) {
+                    javafx.application.Platform.runLater(() -> log("✗ " + Fx.message(e)));
+                }
+            });
+        }
     }
 
     /** Esegue la selezione, o l'istruzione sotto il cursore. */
@@ -2867,6 +2930,24 @@ public final class SqlEditorTab extends Tab implements UnsavedTabs.Item, deer.cl
         return Optional.of(out);
     }
 
+    /** La selezione, o il nome sotto il cursore; vuoto se non c'è. */
+    public String selectionOrName() {
+        String selected = code.getSelectedText().strip();
+        if (!selected.isEmpty()) {
+            return selected;
+        }
+        int caret = code.getCaretPosition();
+        String text = code.getText();
+        return deer.client.app.sqleditor.IdentifierAt.at(text, caret, flavor())
+                .or(() -> deer.client.app.sqleditor.IdentifierAt.at(text, caret - 1, flavor()))
+                .map(n -> n.name()).orElse("");
+    }
+
+    /** Il valore proposto per un parametro: l'utente lo vede nella finestra, ed entra come valore. */
+    public void proposeParameter(String name, String value) {
+        parameterMemory.put(name, new ParametersDialog.Remembered(ParametersDialog.Kind.TEXT, value));
+    }
+
     /** I valori scelti dall'utente; nessuno se esegue senza sostituire, vuoto se annulla. */
     private Optional<Map<String, ParamValue>> askParameters(java.util.Collection<String> names) {
         if (names.isEmpty()) {
@@ -3055,7 +3136,22 @@ public final class SqlEditorTab extends Tab implements UnsavedTabs.Item, deer.cl
         extras.expect(prepared.stream().map(Prepared::statement).toList());
         Fx.on(session(), s -> {
             PerfTrace.mark(perfId, Phase.SESSION_READY);
-            runNext(s, preparation, sqlTexts, 0, 0, false, target);
+            measured.start(false);
+            if (!measured.wanted()) {
+                runNext(s, preparation, sqlTexts, 0, 0, false, target);
+                return;
+            }
+            String permission = measured.capture().permission();
+            Fx.on(s.mayCapturePlans(database()), allowed -> {
+                measured.start(allowed);
+                if (!allowed) {
+                    log("⚠ " + I18n.t("plan.measured.denied", permission));
+                }
+                runNext(s, preparation, sqlTexts, 0, 0, false, target);
+            }, e -> {
+                log("⚠ " + I18n.t("plan.measured.denied", permission) + " " + Fx.message(e));
+                runNext(s, preparation, sqlTexts, 0, 0, false, target);
+            });
         }, e -> {
             running.set(false);
             log("✗ " + Fx.message(e));
@@ -3137,7 +3233,13 @@ public final class SqlEditorTab extends Tab implements UnsavedTabs.Item, deer.cl
         withoutTimeLimit = false;
         ExecutionOptions options = extras.decorate(unlimited ? options(confirmed).withoutTimeLimit()
                 : options(confirmed)).withTrace(trace)
-                .withDeferredOrigin(deferOrigin()).withLocateTable(true);
+                .withDeferredOrigin(deferOrigin()).withLocateTable(true).withMeasuredPlan(measured.active());
+        if (options.measuredPlan()) {
+            // Dopo i risultati il server manda il piano: le righe successive alla prima pagina non si possono
+            // richiedere, quindi la pagina è più grande.
+            options = measuredPage(options);
+        }
+        ExecutionOptions sent = options;
         long start = System.nanoTime();
         if (lastShown != null && index > 0) {
             lastShown.detachCursor();
@@ -3158,7 +3260,7 @@ public final class SqlEditorTab extends Tab implements UnsavedTabs.Item, deer.cl
                     skipExport(opened, statement, sql);
                     return;
                 }
-                Fx.on(ExecutionExtras.export(session, sql, writer, options), n -> {
+                Fx.on(ExecutionExtras.export(session, sql, writer, sent), n -> {
                     long ms = (System.nanoTime() - start) / 1_000_000;
                     record(session, sql, ms, true, null, n);
                     log("✓ " + firstLine(sql) + " — " + I18n.t("exec.export.done", n, export.file()) + " · " + ms
@@ -3180,10 +3282,12 @@ public final class SqlEditorTab extends Tab implements UnsavedTabs.Item, deer.cl
             return;
         }
         boolean pending = session.transactionPending();
-        var execution = extras.needsSafetyNet(sql) ? extras.executeWithSafetyNet(session, sql, options)
+        var execution = extras.needsSafetyNet(sql) ? extras.executeWithSafetyNet(session, sql, sent)
                 : deer.client.app.objects.ValidityWatch.around(java.util.concurrent.CompletableFuture.completedFuture(session),
-                        DataChange.changesSchema(sql, flavor()), () -> session.execute(sql, options));
-        Fx.on(execution, result -> {
+                        DataChange.changesSchema(sql, flavor()), () -> session.execute(sql, sent));
+        Fx.on(execution, received -> {
+            Optional<ExecutionResult> kept = measured.take(received);
+            ExecutionResult result = kept.orElse(received);
             PerfTrace.mark(trace, Phase.FX_RETURN);
             long ms = (System.nanoTime() - start) / 1_000_000;
             record(session, sql, ms, true, null, switch (result) {
@@ -3203,7 +3307,9 @@ public final class SqlEditorTab extends Tab implements UnsavedTabs.Item, deer.cl
             List<ExecutionResult> others = result.following();
             others.stream().filter(ExecutionResult.Update.class::isInstance)
                     .forEach(r -> report(session, r, shown, target, null));
-            report(session, result, shown, target, statement.resultName());
+            if (kept.isPresent()) {
+                report(session, result, shown, target, statement.resultName());
+            }
             if (DataChange.changesSchema(sql, flavor())) {
                 markCompileErrors(statement, result.warnings());
             }
@@ -3211,7 +3317,7 @@ public final class SqlEditorTab extends Tab implements UnsavedTabs.Item, deer.cl
                 // Un DDL o una procedura: il motore ha confermato da solo.
                 log("⚠ " + I18n.t("editor.implicitCommit"));
             }
-            int next = shown + (rows ? 1 : 0);
+            int next = shown + (rows && kept.isPresent() ? 1 : 0);
             for (ExecutionResult other : others) {
                 if (other instanceof ExecutionResult.Rows) {
                     report(session, other, next++, target, null);
@@ -3477,6 +3583,46 @@ public final class SqlEditorTab extends Tab implements UnsavedTabs.Item, deer.cl
         outputPace.now();
         refreshState();
         extras.scriptFinished(cancelled);
+        showMeasuredPlans();
+    }
+
+    private static ExecutionOptions measuredPage(ExecutionOptions o) {
+        return new ExecutionOptions(o.fetchSize(), Math.max(o.pageSize(), 10_000), o.confirmed(), o.serverOutput(),
+                o.trace(), o.lazyLobs(), o.deferOrigin(), o.wholeValues(), o.locateTable(), o.timeLimitSeconds(),
+                o.database(), true);
+    }
+
+    /** I piani raccolti dall'ultima esecuzione, nel diagramma e nell'albero, uno per istruzione. */
+    private void showMeasuredPlans() {
+        int dropped = measured.dropped();
+        List<ExecutionResult.Rows> found = measured.finish();
+        if (found.isEmpty()) {
+            return;
+        }
+        Optional<deer.client.db.plan.PlanReader> reader = plugin().flatMap(DatabasePlugin::planReader);
+        record Shown(List<List<PlanTree.Node>> plans, List<String> labels, String text) {}
+        Fx.on(CompletableFuture.supplyAsync(() -> {
+            List<List<PlanTree.Node>> plans = new ArrayList<>();
+            List<String> labels = new ArrayList<>();
+            List<String> texts = new ArrayList<>();
+            for (ExecutionResult.Rows rows : found) {
+                ReadPlan read = ReadPlan.of(rows, reader);
+                if (read.nodes().isPresent()) {
+                    plans.add(read.nodes().get());
+                    labels.add(MeasuredPlans.label(plans.size(), read.engineXml()));
+                    texts.add(read.engineXml());
+                }
+            }
+            return new Shown(plans, labels, String.join("\n", texts));
+        }, app.background()), shown -> {
+            mountResults();
+            showPlan(shown.plans(), shown.labels(), shown.text());
+            log("✓ " + I18n.t("plan.measured.collected", shown.plans().size()));
+            shown.labels().forEach(l -> log("  " + l));
+            if (dropped > 0) {
+                log("⚠ " + I18n.t("plan.measured.dropped", MeasuredPlans.LIMIT, dropped));
+            }
+        }, e -> log("✗ " + Fx.message(e)));
     }
 
     private ExecutionOptions options(boolean confirmed) {
@@ -4392,7 +4538,7 @@ public final class SqlEditorTab extends Tab implements UnsavedTabs.Item, deer.cl
             return false;
         }
         baseTitle = created.getFileName().toString();
-        setText(dirty ? baseTitle + UNSAVED_MARK : baseTitle);
+        setText(dirty ? shownTitle() + UNSAVED_MARK : shownTitle());
         return true;
     }
 
@@ -4413,7 +4559,7 @@ public final class SqlEditorTab extends Tab implements UnsavedTabs.Item, deer.cl
             markDirty();
         } else {
             baseTitle = saving.file().getFileName().toString();
-            setText(dirty ? baseTitle + UNSAVED_MARK : baseTitle);
+            setText(dirty ? shownTitle() + UNSAVED_MARK : shownTitle());
         }
         if (changed) {
             showExternalChange(I18n.t("save.external.changed", baseTitle));
@@ -4511,7 +4657,7 @@ public final class SqlEditorTab extends Tab implements UnsavedTabs.Item, deer.cl
             public void saved(Path file, boolean upToDate) {
                 baseTitle = file.getFileName().toString();
                 dirty = !upToDate;
-                setText(upToDate ? baseTitle : baseTitle + UNSAVED_MARK);
+                setText(upToDate ? shownTitle() : shownTitle() + UNSAVED_MARK);
                 showExternalChange(null);
             }
 
@@ -4567,6 +4713,30 @@ public final class SqlEditorTab extends Tab implements UnsavedTabs.Item, deer.cl
                 Fx.error(I18n.t("editor.saveFailed"), error);
             }
         };
+    }
+
+    private String shownTitle() {
+        return TabMenu.title(baseTitle, TabMenu.name(this), saving.file() != null, TabMenu.pinned(this))
+                + TabMenu.changedMark(this);
+    }
+
+    void showTitle() {
+        setText(dirty ? shownTitle() + UNSAVED_MARK : shownTitle());
+    }
+
+    public String tabName() {
+        return TabMenu.name(this);
+    }
+
+    void setTabName(String name) {
+        TabMenu.setName(this, name);
+        showTitle();
+    }
+
+    /** La scheda viene da una sessione: torna fissata e con il suo nome. */
+    public void restoreTab(boolean pinned, String name) {
+        TabMenu.restore(this, pinned, name);
+        showTitle();
     }
 
     public String title() {

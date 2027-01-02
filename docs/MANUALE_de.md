@@ -56,6 +56,8 @@ ein Bildschirmleser läuft, stehen die Szenen still und Sie gehen von Hand
 weiter. Die gezeigten Daten sind erfunden: Keine Datenbank wird berührt.
 Erneut öffnen: **Hilfe › Animierte Einführung**.
 
+In den **Einstellungen** wählst du auch die Skalierung der Oberfläche (100 bis 200 %, ohne Neustart), hohen Kontrast über dem hellen oder dunklen Design und reduzierte Bewegung, die standardmäßig dem System folgt. Der Zoom von Editor und Tabelle bleibt getrennt.
+
 <a id="la-finestra"></a>
 
 ### Das Fenster
@@ -502,6 +504,10 @@ Die Gründe stehen im [ADR 0007](adr/0007-una-connessione-per-profilo.md).
 <a id="cartelle-importazione-ed-esportazione"></a>
 
 ### Ordner, Import und Export
+
+Die **Verbindungstabelle** (bei Import und Export) sortiert und filtert, zeigt Dubletten und nie benutzte Verbindungen, ändert Umgebung, Ordner und Schreibschutz für viele zugleich mit Vorschau und Rückgängig und testet vier gleichzeitig, ohne Passwörter zu erfragen oder zu wiederholen.
+
+Auch Vorlagen aus `.snippet`-Dateien und Verbindungen aus `connections.json` (Oracle) und `.regsrvr` (SQL Server) lassen sich übernehmen, immer ohne Passwörter; im Fenster der Tastenkürzel gibt es „Fertige Schemas“, das Konflikte vorher zeigt und die Rückkehr erlaubt, solange die App offen ist.
 
 Geben Sie im Feld „Ordner“ der Verbindung einen Namen ein: Der Navigator
 gruppiert die Verbindungen nach Ordner. Ein Rechtsklick auf einen Ordner
@@ -1145,6 +1151,42 @@ Oben im Editor wählen Sie die Verbindung im Feld „Verbindung…“. Daneben
 sehen Sie die Umgebung und das Feld „Schema“: das Schema für Objekte, die
 ohne Schema genannt werden.
 
+<a id="codifiche-e-fine-riga"></a>
+
+### Kodierungen und Zeilenenden
+
+Skripte werden in UTF-8 (mit oder ohne BOM), UTF-16 und Einbyte-Kodierungen geöffnet; Binärdateien werden abgelehnt. Bei unsicherer Kodierung fragt die App mit Vorschau. Die Statusleiste zeigt Kodierung und Zeilenende; dort lässt sich mit anderer Kodierung neu öffnen oder speichern und das Zeilenende ändern. Beim Speichern bleiben beide erhalten; ein nicht darstellbares Zeichen stoppt das Schreiben mit Zeile und Spalte. In der Kommandozeile hilft `--encoding`.
+
+<a id="aprire-file-dal-sistema"></a>
+
+### Dateien aus dem System öffnen
+
+Auf das Fenster gezogene Dateien öffnen sich jeweils in einem Tab. Beim Start lassen sich Dateien, `--connection Name` und `--database Name` angeben; läuft die App schon, kommen sie im selben Fenster an. Unter Linux meldet das Paket `.sql` und `.deernb` an, ohne das Standardprogramm zu ändern. Öffnen führt nichts aus.
+
+<a id="menu-delle-schede"></a>
+
+### Tab-Menü
+
+Per Rechtsklick auf den Tab oder über «Datei ▸ Tab» lässt er sich umbenennen (die Datei bleibt), anheften, andere oder rechte Tabs schließen, der Pfad kopieren oder der Ordner zeigen. Angeheftete Tabs stehen vorn, bleiben bei «Alle schließen» und kehren beim Neustart zurück.
+
+<a id="impostazioni-di-sessione"></a>
+
+### Sitzungseinstellungen
+
+Über «Datei ▸ Tab» (oder das Tab-Menü) wählt man für SQL Server und Oracle die Optionen der Sitzung dieses Tabs. Die Anweisungen werden vorher angezeigt, nach dem Neuverbinden erneut gesendet, und ein Tab mit abweichenden Werten trägt ⚙.
+
+<a id="preferiti-da-tastiera"></a>
+
+### Favoriten per Taste
+
+«Datei ▸ Favoriten per Taste» enthält die Befehle für die ersten neun Favoriten der Verbindung; Tasten vergibt man im Kürzelfenster, das Konflikte meldet. Die Auswahl oder der Name unter dem Cursor wird als Wert des ersten Parameters vorgeschlagen: sichtbar und vor dem Ausführen zu bestätigen.
+
+<a id="confrontare-file-e-cartelle"></a>
+
+### Dateien und Ordner vergleichen
+
+«Datei ▸ Zwei Dateien vergleichen» zeigt sie nebeneinander und bearbeitbar, geänderte Wörter unterstrichen; Leerzeichen, Schreibweise und Kommentare lassen sich ignorieren, ohne Zeichenketten zu ändern, Blöcke kopieren, rückgängig machen und speichern, mit Rückfrage bei externer Änderung. «Zwei Ordner vergleichen» listet gleiche, verschiedene und einseitige Dateien und speichert einen Bericht. Grenze: 2 MB je Datei.
+
 <a id="eseguire-unistruzione-o-uno-script"></a>
 
 ### Eine Anweisung oder ein Skript ausführen
@@ -1346,6 +1388,8 @@ Andernfalls bleibt der Text.
 „Ausführen → Warum diese Zeilen?“ zerlegt das aktuelle SELECT in Schritte: Ausgangstabelle, JOINs, WHERE-Bedingungen, Gruppierung, DISTINCT und Begrenzung; CTEs werden in der Auswahlliste gewählt. Das SQL jeder Zählung ist vor dem Start sichtbar. „Zählen“ liest über eine zweite Verbindung innerhalb des Zeitlimits, und „Anhalten“ behält die bereits gezählten Schritte. Der Schritt, der alle Zeilen entfernt, und die vervielfachenden Schritte sind fett, mit den möglichen Ursachen und ihrem SQL; „Beispielzeilen“ zeigt, was verworfen oder wiederholt wird. UNION, rekursive CTEs, durch Kommas getrennte Tabellen und Abfragen mit Funktionen, die Daten ändern könnten, werden nicht zerlegt.
 
 Bei Oracle und SQL Server zeigt der gemessene Plan für jede Operation echte Zeilen, Ausführungen, Zeit und Lesezugriffe, soweit der Server sie liefert. „Abweichung“ markiert die Operationen, deren echte Zeilen mindestens zehnmal mehr oder weniger als geschätzt sind. Bei Oracle braucht es SELECT auf V_$SESSION und V_$SQL_PLAN_STATISTICS_ALL.
+
+„Gemessenen Plan einbeziehen“ in der Editorleiste erfasst die Pläne während der normalen Ausführung: die Anweisung erreicht den Server nur einmal, Änderungen folgen der Transaktion des Tabs, und jede Anweisung, auch innerhalb einer Prozedur, erhält ihren Plan mit Zeit und Zeilen. Vorerst nur auf SQL Server, mit der Berechtigung SHOWPLAN; höchstens 100 Pläne werden behalten, Zeilen über die ersten 10.000 hinaus lassen sich nicht nachladen.
 
 Im Menü der Ausführungsfunktionen bewahrt „Plan speichern…“ den Plan mit Verbindung und Serverversion auf und entfernt auf Wunsch die in der Abfrage geschriebenen Werte; bei SQL Server lässt sich auch die XML-Datei der Engine speichern. „Plan öffnen…“ öffnet ihn ohne Verbindung: mit einem fixierten Plan öffnet sich der Vergleich mit den Unterschieden bei Zeilen, Zeiten und Eigenschaften.
 
@@ -2051,6 +2095,10 @@ Einschränkungen:
 
 ### Eine Datei importieren
 
+**Berichte und Formulare.** Im Werkzeugmenü speichert „Neuer Bericht aus Abfrage…“ die Abfrage, die Gruppenspalten und die zu summierenden Spalten in einer Datei, ohne Passwort und Daten. „Bericht ausführen…“ fragt die `:name`-Parameter ab und schreibt PDF oder HTML mit Zwischensummen und Summe; „Formular öffnen…“ zeigt ein Feld je Parameter, das Raster und den Export. Genutzt wird die Verbindung des Tabs, nur lesend, mit Maskierung; höchstens 10.000 Zeilen.
+
+**Datei › Skript als PDF…** und **Ergebnisse als PDF…** schreiben ein Blatt zum Drucken, mit Verbindung, Datum, Seitenzahl und beim Skript Zeilennummern. Vom Skript zählt die Auswahl, falls vorhanden; vom Raster die gelesenen Zeilen, maskierte Spalten bleiben maskiert. Nicht-lateinische Zeichen werden noch nicht dargestellt.
+
 1. Rechtsklick auf eine Tabelle, „CSV importieren…“. Der Eintrag steht auch
    im Menü „Mehr“ der Seite „Daten“.
 2. Wählen Sie die Datei: CSV, Excel oder JSON. Sehen Sie sich die Vorschau
@@ -2586,6 +2634,129 @@ Bei Oracle und SQL Server hat das Menü der Verbindung «Verwaltung → Instanz 
 
 Aktionen sind aus, bis in der Verbindung «Administrative Aktionen aktivieren» angehakt ist; im Nur-Lese-Modus und bei Verbot durch die Richtlinie bleiben sie aus. Jede zeigt den Befehl und fragt nach Bestätigung. Oracle-Verbindungen haben zudem die «Administrative Rolle» (SYSDBA oder SYSOPER), immer neben der Umgebung sichtbar. Starten und Stoppen der Instanz und der Wechsel der aktuellen Pluggable Database fehlen. Ansichten und Aktionen für Standby und Verfügbarkeitsgruppen wurden nicht an replizierten Servern erprobt.
 
+<a id="offuscare-il-codice-di-oracle"></a>
+
+### Oracle-Code verschleiern
+
+«Verwaltung → Code verschleiern…» nutzt das vom Server gelieferte Package, um Prozeduren, Funktionen sowie Typ- und Package-Bodys unlesbar zu machen; Spezifikationen nur auf Wunsch. Verschleiern ist kein Verschlüsseln.
+
+Zuerst wird der Quelltext jedes Objekts in einem neuen Ordner gespeichert und erneut gelesen; nur Übereinstimmendes gelangt zu Vorschau und Bestätigung, und die Ausgabe nennt das Ergebnis je Objekt.
+
+<a id="risorse-del-server-e-carichi"></a>
+
+### Serverressourcen und Last
+
+Unter Oracle und SQL Server zeigt «Verwaltung → Ressourcen und Last…» Pläne oder Pools, Gruppen, Grenzen, zugeordnete Sitzungen, Verbrauch und bei Oracle Zeitfenster und Dienste.
+
+Jede Änderung läuft über Vorschau und Bestätigung; der Umkehrbefehl lässt sich vor der Änderung im Editor öffnen.
+
+<a id="gruppi-di-dischi-asm"></a>
+
+### ASM-Diskgruppen
+
+Unter Oracle zeigt «Verwaltung → ASM-Diskgruppen…» Gruppen, nutzbaren Platz unter Berücksichtigung der Redundanz, Datenträger mit Fehlern, Dateien, Aliasse und Rebalancing. Die Unterstützung wurde noch nicht an einem echten ASM erprobt.
+
+Datenträger hinzufügen und entfernen, Stärke ändern und Gruppen anlegen laufen über Vorschau und Bestätigung; das Entfernen ist gesperrt, wenn der Platz nicht reicht.
+
+<a id="sistema-del-server-via-ssh"></a>
+
+### System des Servers über SSH
+
+«Verwaltung → System des Servers…» nutzt den SSH-Tunnel der Verbindung, um auf einem Linux-Server CPU, Speicher, Datenträger, Netzwerk, Prozesse, Systemprotokolle und Crontab zu lesen. Die Befehle sind fest, nur lesend und sichtbar; die Suche filtert die gelesenen Zeilen.
+
+<a id="oracle-apex-e-ords"></a>
+
+### Oracle APEX und ORDS
+
+Unter Oracle zeigt «Verwaltung → APEX und REST-Dienste…» Workspaces, Anwendungen, Seiten, REST-Schemas, Module, Handler und Rollen des verbundenen Schemas.
+
+Codesuche und Export öffnen die Abfrage im Editor; Änderungen an Diensten laufen über Vorschau und Bestätigung.
+
+<a id="aggiornamento-di-versione-di-oracle"></a>
+
+### Versionsupgrade von Oracle
+
+Unter Oracle hat «Verwaltung → Versionsupgrade…» eine Registerkarte je vorgesehenem Ziel (19, 21, 23): ungültige Objekte, entfernte oder veraltete Funktionen im Code des Schemas, überholte Parameter und Typen, mit Ersatz und Quelle.
+
+BLOCK kennzeichnet, was nicht mehr funktioniert, CHANGE, was sich ändert, NOT_CHECKED, was nicht geprüft werden konnte, etwa verschleierter Code und dynamisches SQL. Die Analyse liest nur und aktualisiert den Server nicht.
+
+<a id="java-librerie-e-altri-oggetti-di-oracle"></a>
+
+### Java, Bibliotheken und weitere Oracle-Objekte
+«Verwaltung → Java, Bibliotheken und weitere Objekte…» listet Bibliotheken, Operatoren, Indextypes, Cluster, Dimensionen, Kontexte und Java-Objekte des Schemas mit Fehlern und Abhängigkeiten.
+
+- DDL, Rechte und Quelle werden als Abfragen im Editor geöffnet; Kompilieren, Auflösen und Löschen laufen über Vorschau und Bestätigung.
+
+<a id="file-di-rete-di-oracle"></a>
+
+### Netzwerkdateien von Oracle
+«Verwaltung → Netzwerkdateien…» öffnet tnsnames.ora, sqlnet.ora oder listener.ora, prüft die Klammern und speichert nach Bestätigung mit einer .bak-Kopie. «Listener und Dienste…» zeigt Adressen und aktive Dienste des Servers.
+
+- «Prüfen» unterscheidet fehlenden Alias, unerreichbares Netzwerk und fehlenden Listener; der Dienst wird nicht geprüft.
+
+<a id="edizioni-di-oracle"></a>
+
+### Oracle-Editionen
+«Verwaltung → Editionen…» zeigt den Editionsbaum, die aktuelle Edition, eigene oder geerbte Objekte und Codezeilen, die vom Elternteil abweichen.
+
+- Anlegen, Löschen, als Standard setzen, Nutzung erlauben und Benutzer aktivieren laufen über Vorschau und Bestätigung.
+- «Skript zur Nutzung» öffnet im Editor den Befehl zum Wechsel der Edition des Tabs; es gibt auch Vorlagen für Editioning Views und Cross-Edition-Trigger.
+
+<a id="riorganizzazione-in-linea-delle-tabelle-di-oracle"></a>
+
+### Online-Reorganisation von Oracle-Tabellen
+«Verwaltung → Online-Reorganisation…» nutzt DBMS_REDEFINITION: für die gewählte Tabelle werden die Voraussetzungen geprüft, die Zwischentabelle angelegt (Tablespace, Spalten, Partitionen, Komprimierung) und Daten und abhängige Objekte kopiert.
+
+- Laufende Arbeiten werden auch nach dem Schließen der App erkannt: synchronisieren, abschließen oder abbrechen.
+- Bei Fehlern an kopierten Objekten braucht der Abschluss eine eigene Bestätigung.
+
+<a id="oggetti-collezioni-e-cursori-di-oracle-nei-risultati"></a>
+
+### Oracle-Objekte, Collections und Cursor in Ergebnissen
+Ein Objekt, eine Collection oder eine CURSOR(...)-Spalte erscheint in der Zelle als JSON; beim Öffnen des Werts sieht man einen Baum und kann kopieren.
+
+- Gelesen werden bis zu 100 Zeilen oder Elemente und 8 Ebenen; Abgeschnittenes ist mit «@tagliato» markiert. Zusammengesetzte Werte lassen sich nicht ändern.
+
+<a id="ripristino-di-oracle-a-un-istante"></a>
+
+### Oracle auf einen Zeitpunkt wiederherstellen
+Bei Oracle bündelt «Verwaltung → Wiederherstellung auf einen Zeitpunkt…» Wiederherstellungspunkte, das Flashback-Fenster, die Abdeckung durch Sicherungen und Redo, Tablespaces, Pluggable Databases und Dateien.
+
+- Normale und garantierte Punkte werden nach einer Vorschau angelegt und gelöscht.
+- RMAN-Skripte (Zeitpunkt, SCN, Punkt, Duplikat, Tablespace, Pluggable Database, Datei) werden im Editor geöffnet: die App startet sie nicht.
+
+<a id="replica-code-e-altri-oggetti-del-server"></a>
+
+### Replikation, Warteschlangen und weitere Serverobjekte
+
+Bei SQL Server und Oracle enthält das Menü «Verwaltung» auch die Werkzeugbereiche des Servers: Ansichten in Reitern, mit «Aktualisieren» neu gelesen, und Aktionen, die den Befehl zeigen und eine Bestätigung verlangen, mit denselben Regeln wie bei der Instanz. Schaltflächen, die eine Abfrage oder ein Skript vorbereiten, öffnen den Text im SQL-Editor, ohne ihn auszuführen.
+
+**Replikation** (SQL Server): Verteiler, Publikationen und Artikel, Abonnements mit ausstehenden Befehlen, Agentfehler und Token-Latenz. Man kann ein Token senden, eine Transaktionspublikation einer Tabelle anlegen, ein Push-Abonnement hinzufügen, es neu initialisieren und die Publikation entfernen. Merge, Peer-to-Peer, Filter und das vollständige Skript fehlen.
+
+**Verfügbarkeitsgruppen** (SQL Server): Voraussetzungen je Datenbank (Funktion aktiv, Edition, FULL-Wiederherstellung, Vollsicherung, Endpunkt), Anlegen mit zwei Replikaten, Beitritt des sekundären, Hinzufügen und Entfernen von Datenbanken, Replikaten und Listenern, Synchronisierung, Sicherungseinstellung und Leserouting. Fehlt eine Voraussetzung, bleiben die Schaltflächen aus und nennen sie. Jeder Befehl gilt für den verbundenen Server; das Fortsetzen nach einem Fehler erfolgt von Hand.
+
+**Protokollversand** (SQL Server): letzte Sicherung, Kopie und Wiederherstellung mit Rückstand und Warnung über der Schwelle, Fehler, Ordnerprüfung, Einrichtung von Primär- und Sekundärserver, noch anzuwendende Protokolle, Fragmentsicherung, Wechsel auf den Sekundärserver und Entfernen. Jeder Befehl gilt für den verbundenen Server; ein separater Monitor wird nicht eingerichtet.
+
+**Datenänderungen** (SQL Server): Status von Erfassung (CDC) und Nachverfolgung je Datenbank und Tabelle, Aktivieren und Deaktivieren, Aufträge mit Rückstand, Fehler und Warnungen für geänderte Tabellenstrukturen. Die Änderungen eines Bereichs öffnen sich als Abfrage im Editor und lassen sich dort exportieren: die Erfassung liefert Werte vorher und nachher, die Nachverfolgung nur Schlüssel und Operation. Ein bereits bereinigter Beginn erzeugt einen Fehler statt einer Teilliste.
+
+**Nachrichtenwarteschlangen**: bei Oracle Warteschlangen, Abonnenten und Weiterleitung, mit Anlegen (RAW-Inhalt), Starten, Anhalten, Löschen, Zählen und Lesen ohne Entfernen, Testnachricht, Wiederherstellen aus der Fehlerwarteschlange, Leeren und Skript; bei SQL Server Warteschlangen, Dienste, Typen, Verträge, Routen, Prioritäten und in der Übertragung hängende Nachrichten mit Grund. Lesezugriffe öffnen sich als Abfrage im Editor. Rechte und Aktivierung sind nicht änderbar.
+
+**Serverobjekte**: bei SQL Server Server- und Anmeldetrigger, Endpunkte, Anmeldeinformationen, Auftragsproxys, Sicherungsmedien und Dienststatus; bei Oracle Datenbank- und Anmeldetrigger. Sie werden nach Bestätigung angelegt (außer Endpunkte), aktiviert, deaktiviert und gelöscht; Geheimnisse werden beim Ausführen erfragt und maskiert. Für Anmeldetrigger bereitet «Wieder hineinkommen» den Rettungsbefehl vor. Dienste werden nur gelesen.
+
+**Speicher**: verbrauchende Komponenten, Objekte im Speicher, erteilte und wartende Zuteilungen und unter Oracle die Empfehlungssichten für SGA, PGA, Buffer Cache und Shared Pool. Beim Ändern eines Parameters werden auch der Rückweg und ein nötiger Neustart angezeigt.
+
+**In-Memory-Tabellen**: Verbrauch, Hash-Indizes mit Kettenlänge, native Module, Kandidaten aus der beobachteten Nutzung und Konvertierungshindernisse; unter Oracle der kostenpflichtige Spaltenspeicher mit Priorität und Ladestatus.
+
+**Manipulationssichere Tabellen**: Ledger unter SQL Server (Anlegen, Historie mit Benutzer, Digest und Prüfung) und unveränderliche oder Blockchain-Tabellen unter Oracle. Unumkehrbare Grenzen werden vorher genannt; eine nicht ausgeführte Prüfung gilt nie als erfolgreich.
+
+**FileTable**: unter SQL Server fehlende Voraussetzungen, Aktivierung in der Datenbank, Anlegen, Ordner- und Dateiliste mit Größe und Daten, Umbenennen, Löschen und geöffnete Dateien.
+
+**Externer Code**: unter SQL Server Assemblys mit Rechten, Vertrauen und Verwendung, verknüpfte Funktionen, externe Sprachen, installierte Bibliotheken und Minimaltest. Die App senkt die Serversicherheit nie.
+
+**Verwaltungsrichtlinien**: unter SQL Server Richtlinien, Bedingungen, Ziele und Auswertungsverlauf mit Verstößen; Aktivieren, Deaktivieren und Löschen mit Bestätigung.
+
+**Zeilenregeln**: Sicherheitsrichtlinien unter SQL Server und PostgreSQL mit Benutzervorschau in einer zurückgerollten Transaktion; unter Oracle Regeln, Spaltenschwärzung (kostenpflichtig) und detailliertes Auditing.
+
 <a id="controlli-di-qualità-dei-dati"></a>
 
 ### Prüfungen der Datenqualität
@@ -2887,6 +3058,62 @@ Menü **Analyse**:
 - **Wachstum**: Zeilen und Größe der Tabellen im Zeitverlauf. Die
   Aufzeichnung ist ausgeschaltet, bis Sie sie für die Verbindung
   einschalten, und die Daten bleiben auf dem Computer.
+
+<a id="query-nel-codice-delle-applicazioni"></a>
+
+### Abfragen im Anwendungscode
+
+**Werkzeuge › Abfragen im Code…** sucht SQL-Anweisungen in den Quelltexten eines Ordners (Java, C#, Python, JavaScript, COBOL, XML, SQL und Skripte), ohne sie auszuführen oder die Dateien zu ändern. Jede Abfrage hat Datei, Zeile und Bewertung: einfach, komplex, problematisch, ungültig oder unvollständig (aus Stücken zusammengesetzt), mit Grund. „Im Editor öffnen“ bringt sie in den Editor, wo sich der Plan anfordern lässt. Der Bericht lässt sich speichern und vergleichen: `+` neu, `~` geändert, `-` verschwunden. Er kann vertrauliche Teile des Codes enthalten. Kommandozeile: `scan --folder ordner`.
+
+<a id="stimare-lo-spazio-di-una-tabella"></a>
+
+### Den Platz einer Tabelle schätzen
+
+Im Navigator berechnet **Platz schätzen…** im Menü einer Tabelle von Oracle, SQL Server oder PostgreSQL den Platz von Tabelle und Indizes, jetzt und nach den gewählten Monaten. Zeilen, Wachstum, Füllgrad, Komprimierung (komprimierte Größe in Prozent), LOB je Zeile und mittlere Längen sind änderbar; die Längen kommen aus den Statistiken oder, bei SQL Server, aus einer Stichprobe. Die Formel zählt Zeilen je Seite, mit 30 % Spielraum; Oracle ergänzt die Schätzung von `DBMS_SPACE`. Fehlende oder alte Statistiken und zu wenig freier Platz werden gemeldet. Erweiterte Komprimierung kann eine kostenpflichtige Option erfordern. Nichts wird angelegt oder geändert.
+
+<a id="dati-esterni"></a>
+
+### Externe Daten
+
+Im Verwaltungsmenü der Verbindung listet „Externe Daten“ je nach Datenbank externe Tabellen, Verzeichnisse, Datenquellen, Formate, Anmeldeinformationen und Fremdserver auf. Die gewählte Zeile zeigt erste Zeilen, Anzahl, DDL und bei Oracle Protokoll und verworfene Zeilen. Befehle werden vor der Ausführung gezeigt; Spalten lassen sich aus einer Beispieldatei erkennen und korrigieren. Dateipfade gelten aus Sicht des Servers.
+
+<a id="pacchetti-di-integrazione"></a>
+
+### Integrationspakete
+
+Im Verwaltungsmenü einer T-SQL-Datenbank durchsucht „Integrationspakete“ den Katalog SSISDB: Ordner, Projekte mit Versionen und Parametern, Pakete, Umgebungen und Ausführungen. Man kann eine .ispac-Datei bereitstellen, zu einer Version zurückkehren, ein Paket ausführen und anhalten, Meldungen mit Fehlern zuerst lesen und den Job erstellen. Jeder Befehl wird vorher gezeigt; vertrauliche Werte werden nie gelesen.
+
+<a id="proprietà-estese"></a>
+
+### Erweiterte Eigenschaften
+
+Im Verwaltungsmenü einer T-SQL-Datenbank listet „Erweiterte Eigenschaften“ die Eigenschaften mit Objekt, Wert und Typ auf. Man kann sie nach Text durchsuchen, hinzufügen, unter Beibehaltung des Typs ändern und löschen; der Befehl wird immer vorher gezeigt. Das DDL von Tabellen, Sichten und Routinen enthält sie.
+
+<a id="modelli-analitici"></a>
+
+### Analysemodelle
+
+Im Verwaltungsmenü einer T-SQL-Datenbank verbindet sich „Analysemodelle“ über HTTPS (XMLA) mit einem Analyseserver: Datenbanken, Modelle, Measures, Dimensionen, Tabellen, Partitionen, Rollen und Sitzungen durchsuchen sowie DAX- und MDX-Abfragen ausführen. Verarbeiten, Sichern und Wiederherstellen fragen nach und fehlen bei schreibgeschützten Verbindungen. Das Passwort wird jedes Mal abgefragt und nie gespeichert.
+
+<a id="server-dei-rapporti"></a>
+
+### Berichtsserver
+
+Im Verwaltungsmenü einer T-SQL-Datenbank verbindet sich „Berichtsserver“ per REST über HTTPS mit dem Portal: Ordner, Berichte, Datenquellen, Berechtigungen, Zeitpläne und Abonnements mit dem Ergebnis des letzten Laufs. Ein Bericht wird mit Parametern im gewählten Format heruntergeladen. Änderungen erfolgen am JSON-Inhalt mit Bestätigung; schreibgeschützt ist nichts änderbar.
+
+<a id="database-t-sql-nel-cloud"></a>
+
+### T-SQL-Datenbank in der Cloud
+
+Im Verwaltungsmenü zeigt „Datenbank in der Cloud“ Netzwerkregeln von Server und Datenbank, Dienstebene, Verbrauch, Vorgänge und Georeplikate. Regeln, Ebene, Replikate und Umschalten werden nach Ansicht des Befehls geändert; für Kosten, zu weite Regeln und Umschalten gibt es eine zusätzliche Warnung. Lehnen die Netzwerkregeln eine Verbindung ab, nennt die Meldung Adresse und Regel, ohne sie anzulegen.
+
+<a id="prove-di-carico"></a>
+
+### Lasttests
+
+**Werkzeuge › Lasttest…** führt die Abfragen eines Szenarios mit mehreren Benutzern gleichzeitig aus. Das Szenario ist ein Text: `utenti=1,10,50` (Stufen), `durata`, `riscaldamento` (Aufwärmen, Sekunden), `pausa` (Millisekunden), `massimo` (Höchstzahl der Sitzungen), `modifiche=annulla` (zurückrollen) oder `conferma` (bestätigen), dann je Transaktion ein Abschnitt `--- name peso=80`. Der Bericht nennt Transaktionen pro Sekunde, Perzentile und Fehler nach Art; er lässt sich speichern und mit einem früheren vergleichen. Auf PROD startet der Test nie, bei nur lesender Verbindung nicht mit Änderungen. Kommandozeile: `load --scenario datei --connection name`.
+
+**Werkzeuge › Last wiedergeben…** führt eine aufgezeichnete Last auf der gewählten Verbindung erneut aus: den CSV-Export der Serverereignisse oder eine CSV `session,time,sql`. Die Ursprungsverbindung wird angegeben und muss auf eine andere Datenbank zeigen; auf PROD startet es nie. Jede Sitzung behält Reihenfolge und Pausen, auch mit anderer Geschwindigkeit. Anweisungen ohne Werte oder unvollständige werden gezählt und aufgelistet. Schreibzugriffe gehen nur nach Häkchen und Bestätigung hinaus; auch ein Lesezugriff kann schreibende Funktionen aufrufen. Der Bericht enthält keine Werte, lässt sich speichern und vergleichen.
 
 <a id="8-assistente-ai"></a>
 
@@ -3271,12 +3498,9 @@ Wie man ein Plugin schreibt und signiert, steht in [PLUGINS.md](PLUGINS.md).
 
 ### Updates
 
-Updates sind ausgeschaltet, es sei denn, der Build wurde mit einer Adresse
-und einem öffentlichen Schlüssel konfiguriert. Ein normaler Build meldet
-„Updates sind in diesem Build nicht konfiguriert.“ und verwendet das Netz
-nicht.
+Ein mit Adresse und öffentlichem Schlüssel gebautes Programm liest die Updates aus einem signierten Manifest. Ein normaler Build liest die öffentlichen Releases auf GitHub: Er prüft den SHA-256 des Pakets, keine Signatur, und sucht nur dann selbst, wenn du die automatische Suche einschaltest.
 
-In einem konfigurierten Build:
+So aktualisierst du („Diese Version überspringen“ bietet sie nicht mehr von selbst an):
 
 1. Wählen Sie **Hilfe › Nach Updates suchen…**.
 2. Gibt es eine neue Version, lesen Sie die Versionshinweise.

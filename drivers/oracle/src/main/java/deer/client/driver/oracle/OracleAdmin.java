@@ -799,12 +799,84 @@ final class OracleAdmin implements AdminDialect {
     }
 
     @Override
+    public Optional<deer.client.db.admin.NetworkFiles> networkFiles() {
+        return Optional.of(new OracleNetwork());
+    }
+
+    @Override
+    public Optional<deer.client.db.admin.Obfuscation> obfuscation() {
+        return Optional.of(new OracleObfuscation(plugin));
+    }
+
+    @Override
+    public List<deer.client.db.admin.ServerPanel> panels() {
+        return List.of(OracleRestore.panel(), OracleRedefinition.panel(),
+                OracleEditions.panel(), OracleNetwork.panel(),
+                OracleCatalogObjects.panel(), OracleResources.panel(), OracleAsm.panel(), OracleApex.panel(), OracleUpgrade.panel());
+    }
+
+    @Override
     public List<deer.client.db.admin.InstanceAction> instanceActions(String viewId) {
-        return OracleInstance.actions(viewId, plugin);
+        if (viewId.startsWith(OracleRestore.PREFIX)) {
+            return OracleRestore.actions(viewId, plugin);
+        }
+        if (viewId.startsWith(OracleRedefinition.PREFIX)) {
+            return OracleRedefinition.actions(viewId, plugin);
+        }
+        if (viewId.startsWith(OracleEditions.PREFIX)) {
+            return OracleEditions.actions(viewId, plugin);
+        }
+        if (viewId.startsWith(OracleResources.PREFIX)) {
+            return OracleResources.actions(viewId, plugin);
+        }
+        if (viewId.startsWith(OracleAsm.PREFIX)) {
+            return OracleAsm.actions(viewId, plugin);
+        }
+        if (viewId.startsWith(OracleApex.PREFIX)) {
+            return OracleApex.actions(viewId, plugin);
+        }
+        if (viewId.startsWith(OracleUpgrade.PREFIX)) {
+            return OracleUpgrade.actions(plugin);
+        }
+        if (viewId.startsWith(OracleCatalogObjects.PREFIX)) {
+            return OracleCatalogObjects.actions(viewId, plugin);
+        }
+        if (viewId.startsWith("trg.")) {
+            return OracleTriggers.actions(plugin);
+        }
+        if (viewId.startsWith("mem.")) {
+            return OracleMemory.actions(viewId);
+        }
+        if (viewId.startsWith("inm.")) {
+            return OracleInMemory.actions(viewId, plugin);
+        }
+        if (viewId.startsWith("imt.")) {
+            return OracleImmutable.actions(viewId, plugin);
+        }
+        if (viewId.startsWith("rls.")) {
+            return OracleRowRules.actions(viewId);
+        }
+        return viewId.startsWith("aq.") ? OracleQueues.actions(viewId, plugin)
+                : OracleInstance.actions(viewId, plugin);
+    }
+
+    @Override
+    public List<deer.client.db.admin.ToolArea> toolAreas() {
+        return List.of(OracleQueues.area(), OracleTriggers.area(), OracleMemory.area(), OracleInMemory.area(),
+                OracleImmutable.area(), OracleRowRules.area());
     }
 
     @Override
     public List<Explanation> instanceWarnings(String viewId, List<java.util.Map<String, String>> rows) {
+        if (viewId.startsWith(OracleRestore.PREFIX)) {
+            return OracleRestore.warnings(viewId, rows);
+        }
+        if (viewId.startsWith(OracleResources.PREFIX)) {
+            return OracleResources.warnings(viewId, rows);
+        }
+        if (viewId.startsWith(OracleAsm.PREFIX)) {
+            return OracleAsm.warnings(viewId, rows);
+        }
         return OracleInstance.warnings(viewId, rows);
     }
 

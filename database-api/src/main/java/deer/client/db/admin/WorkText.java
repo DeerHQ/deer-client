@@ -1,0 +1,100 @@
+package deer.client.db.admin;
+
+import deer.client.core.Explanation;
+
+/** Testi delle finestre di risorse, ASM, APEX e aggiornamento di versione. */
+public enum WorkText implements Explanation.Code {
+    PERMISSION("Mancano i permessi sulle viste di sistema, o il componente del server non è installato."),
+    RESOURCES("Risorse e carichi"),
+    PLANS("Piani"),
+    LIMITS("Limiti"),
+    GROUPS("Gruppi"),
+    POOLS("Pool di risorse"),
+    ASSIGNMENTS("Regole di assegnazione"),
+    USAGE("Consumo e attese"),
+    SESSIONS("Sessioni assegnate"),
+    WINDOWS("Finestre orarie"),
+    SERVICES("Servizi"),
+    STATE("Stato e classificazione"),
+    STARVED("Attenzione: un gruppo può restare senza risorse."),
+    ACTIVATE("Attiva il piano"),
+    EDITION_NOTE("Richiede l'edizione Enterprise. Vale per tutto il server."),
+    CHANGE_LIMIT("Cambia il limite"),
+    UNDO("Comando inverso"),
+    UNDO_NOTE("Apre nell'editor il comando che riporta il valore di adesso."),
+    NEW_GROUP("Nuovo gruppo"),
+    NEW_POOL("Nuovo pool"),
+    ASSIGN_USER("Assegna un utente"),
+    MAPPING_NOTE("Vale per le sessioni dell'utente scelto."),
+    NEW_SERVICE("Nuovo servizio"),
+    SERVICE_NOTE("Chi si collega con questo servizio ne è colpito."),
+    START("Avvia"),
+    STOP("Ferma"),
+    DELETE("Elimina"),
+    DISABLE("Disattiva il governor"),
+    GOVERNOR_NOTE("Vale per tutto il server; può richiedere l'edizione Enterprise."),
+    NAME("Nome"),
+    PLAN("Piano o pool"),
+    USER("Utente"),
+    LIMIT("CPU massima (percentuale)"),
+    ASM("Gruppi di dischi ASM"),
+    DISK_GROUPS("Gruppo di dischi"),
+    DISKS("Dischi"),
+    FILES("File e alias"),
+    REBALANCE("Ribilanciamento"),
+    NO_MARGIN("Lo spazio non basta per assorbire un guasto: il gruppo è senza margine."),
+    NOT_IN_GROUP("Il disco non fa parte di un gruppo."),
+    DISK_IN_USE("Il disco non è libero."),
+    ADD_DISK("Aggiungi al gruppo"),
+    DROP_DISK("Rimuovi il disco"),
+    REBALANCE_POWER("Potenza del ribilanciamento"),
+    POWER("Potenza"),
+    NEW_DISK_GROUP("Nuovo gruppo di dischi"),
+    DISK_PATH("Percorso del disco"),
+    ASM_NOTE("Modifica l'archiviazione dell'istanza ASM e avvia un ribilanciamento. Serve un collegamento all'istanza ASM con il ruolo adatto."),
+    APEX("APEX e servizi REST"),
+    WORKSPACES("Workspace"),
+    APPLICATIONS("Applicazioni"),
+    PAGES("Pagine"),
+    REST_SCHEMAS("Schemi REST"),
+    MODULES("Moduli REST"),
+    HANDLERS("Gestori"),
+    REST_ROLES("Ruoli REST"),
+    SEARCH_CODE("Cerca nel codice"),
+    TEXT("Testo"),
+    EXPORT_ONE("Esporta in un file solo"),
+    EXPORT_SPLIT("Esporta in più file"),
+    PAGE_CODE("SQL della pagina"),
+    APEX_NOTE("Apre nell'editor la query da eseguire."),
+    REST_SCRIPT("Script del modulo"),
+    PUBLISH("Pubblica"),
+    UNPUBLISH("Ritira"),
+    CHANGE_HANDLER("Cambia il sorgente del gestore"),
+    UPGRADE("Aggiornamento di versione"),
+    UPGRADE_TARGET("Verso la {0}"),
+    OPEN_LINE("Apri il codice alla riga"),
+    NO_LINE("La segnalazione non riguarda una riga di codice."),
+    //+
+    ;
+
+    private final String italian;
+
+    WorkText(String italian) {
+        this.italian = italian;
+    }
+
+    /** Il testo da mostrare, con i suoi valori. */
+    public Explanation text(Object... values) {
+        return Explanation.of(this, values);
+    }
+
+    @Override
+    public String italian() {
+        return italian;
+    }
+
+    @Override
+    public String group() {
+        return "work";
+    }
+}

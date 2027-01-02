@@ -53,6 +53,8 @@ with a screen reader on, the scenes are still and you move on by hand. The
 data shown is made up: no database is touched. To open it again, use
 **Help › Animated introduction**.
 
+In **Preferences** you can also choose the interface scale (100 to 200%, no restart), high contrast on top of the light or dark theme, and reduced motion, which follows the system by default. Editor and grid zoom stay separate.
+
 <a id="la-finestra"></a>
 
 ### The window
@@ -460,6 +462,10 @@ The reasons are in [ADR 0007](adr/0007-una-connessione-per-profilo.md).
 <a id="cartelle-importazione-ed-esportazione"></a>
 
 ### Folders, import and export
+
+**Connection table** (next to import and export) sorts and filters connections, shows duplicates and never used ones, changes environment, folder and read-only for many at once with preview and undo, and tests them four at a time without asking for passwords or retrying.
+
+You can also bring templates from `.snippet` files and connections from `connections.json` (Oracle) and `.regsrvr` (SQL Server), always without passwords; the shortcuts window has "Ready-made schemes", which shows conflicts before applying and lets you go back while the app stays open.
 
 Enter a name in the connection's «Folder» field: the navigator groups
 connections by folder. A right-click on a folder offers «New connection in
@@ -1054,6 +1060,42 @@ At the top of the editor choose the connection in the «Connection…» field.
 Next to it you see the environment and the «Schema» field: the schema for
 objects named without a schema.
 
+<a id="codifiche-e-fine-riga"></a>
+
+### Encodings and line endings
+
+Scripts open in UTF-8 (with or without BOM), UTF-16 and single-byte encodings; binary files are refused. When the encoding is uncertain the app asks, with a preview. The status bar shows encoding and line ending, and from there you reopen or save with another encoding or change the line ending. Saving keeps them; a character missing from the encoding stops the write, giving line and column. On the command line use `--encoding`.
+
+<a id="aprire-file-dal-sistema"></a>
+
+### Opening files from the system
+
+One or more files dropped on the window open in one tab each. At start you can pass files, `--connection name` and `--database name`; if the app is already open they reach the same window. On Linux the package declares `.sql` and `.deernb` without changing the default program. Opening a file never runs it.
+
+<a id="menu-delle-schede"></a>
+
+### Tab menu
+
+Right-click a tab, or use «File ▸ Tab», to rename it (the file is unchanged), pin it, close the others or those to the right, copy the path or show the folder. Pinned tabs stay in front, survive «Close all» and come back on restart.
+
+<a id="impostazioni-di-sessione"></a>
+
+### Session settings
+
+From «File ▸ Tab» (or the tab menu) you choose, for SQL Server and Oracle, the options of that tab's session. The statements are shown before applying, are sent again after reconnecting, and a tab with non-default values is marked ⚙.
+
+<a id="preferiti-da-tastiera"></a>
+
+### Favorites by key
+
+«File ▸ Favorites by key» holds the commands for the first nine favorite queries of the connection; assign keys in the shortcuts window, which reports conflicts. The selection, or the name under the cursor, is proposed as the value of the first parameter: you see it and confirm before running.
+
+<a id="confrontare-file-e-cartelle"></a>
+
+### Comparing files and folders
+
+«File ▸ Compare two files» shows them side by side and editable, with changed words underlined; you can ignore spaces, case and comments without touching strings, copy a block across, undo and save, with confirmation if the file changed outside. «Compare two folders» lists same, different and one-sided files and saves a report. The limit is 2 MB per file.
+
 <a id="eseguire-unistruzione-o-uno-script"></a>
 
 ### Running a statement or a script
@@ -1245,6 +1287,8 @@ the text is shown.
 "Run → Why these rows?" breaks the current SELECT into steps: starting table, JOINs, WHERE conditions, grouping, DISTINCT and limit; CTEs are chosen from the drop-down list. The SQL of every count is shown before anything runs. "Count" reads on a second connection within the time limit and "Stop" keeps the steps already counted. The step that removes all rows and those that multiply them are in bold, with the possible causes and their SQL; "Sample rows" shows what is discarded or repeated. UNION, recursive CTEs, comma-separated tables and queries with functions that might change data are not broken down.
 
 On Oracle and SQL Server the measured plan shows for each operation actual rows, executions, time and reads, where the server provides them. “Estimate gap” marks the operations whose actual rows are at least ten times more or fewer than estimated. Oracle requires SELECT on V_$SESSION and V_$SQL_PLAN_STATISTICS_ALL.
+
+"Include measured plan", on the editor toolbar, collects plans during the normal execution: the statement reaches the server only once, changes follow the tab's transaction, and every statement, including those inside a procedure, gets its own plan with time and rows. SQL Server only for now, with the SHOWPLAN permission; at most 100 plans are kept and rows beyond the first 10,000 cannot be fetched.
 
 In the execution functions menu, “Save plan…” keeps the plan with connection and server version, removing if you wish the values written in the query; with SQL Server you can also save the engine XML file. “Open plan…” reopens it without a connection: with a pinned plan the comparison opens, with the differences in rows, times and properties.
 
@@ -1890,6 +1934,10 @@ Limits:
 
 ### Importing a file
 
+**Reports and forms.** From the tools menu, "New report from query…" saves the query, the group columns and the columns to add up to a file, with no password or data. "Run report…" asks for the `:name` parameters and writes PDF or HTML with subtotals and total; "Open form…" shows a field per parameter, the grid and export. The tab's connection is used, read only, with masking; at most 10,000 rows are read.
+
+**File › Script to PDF…** and **Results to PDF…** write a sheet to print, with connection, date, page number and, for scripts, line numbers. A script uses the selection if there is one; a grid uses the rows already read, and masked columns stay masked. Non-Latin characters are not rendered yet.
+
 1. Right-click a table, «Import CSV…». The item is also in the «More» menu
    of the «Data» page.
 2. Choose the file: CSV, Excel or JSON. Look at the preview.
@@ -2391,6 +2439,129 @@ On Oracle and SQL Server the connection menu has «Administration → Instance (
 
 Actions are off until you tick «Enable administrative actions» in the connection; they stay off in read-only mode and when the policy forbids them. Each one shows the command and asks for confirmation. Oracle connections also have the «Administrative role» (SYSDBA or SYSOPER), always shown next to the environment. Instance startup and shutdown and switching the current pluggable database are not available. Standby and availability group views and actions have not been tried on replicated servers.
 
+<a id="offuscare-il-codice-di-oracle"></a>
+
+### Obfuscating Oracle code
+
+«Administration → Obfuscate code…» uses the package supplied by the server to make procedures, functions and type and package bodies unreadable; specifications only if you choose them. Obfuscating is not encrypting.
+
+First the source of each object is saved in a new folder and read back; only what matches goes on to preview and confirmation, and the output reports the result for each object.
+
+<a id="risorse-del-server-e-carichi"></a>
+
+### Server resources and workloads
+
+On Oracle and SQL Server «Administration → Resources and workloads…» shows plans or pools, groups, limits, assigned sessions, usage and, on Oracle, time windows and services.
+
+Every change goes through preview and confirmation; the reverse command opens in the editor before you change anything.
+
+<a id="gruppi-di-dischi-asm"></a>
+
+### ASM disk groups
+
+On Oracle «Administration → ASM disk groups…» shows groups, usable space including redundancy, disks with errors, files, aliases and rebalance. Support has not yet been tried on a real ASM.
+
+Adding and removing disks, changing the power and creating groups go through preview and confirmation; removal is blocked if there is not enough space.
+
+<a id="sistema-del-server-via-ssh"></a>
+
+### Server system over SSH
+
+«Administration → Server system…» uses the SSH tunnel of the connection to read CPU, memory, disks, network, processes, system logs and crontab on a Linux server. The commands are fixed, read-only and shown; the search filters the lines read.
+
+<a id="oracle-apex-e-ords"></a>
+
+### Oracle APEX and ORDS
+
+On Oracle «Administration → APEX and REST services…» shows workspaces, applications, pages, REST schemas, modules, handlers and roles of the connected schema.
+
+Code search and export open the query in the editor; changes to services go through preview and confirmation.
+
+<a id="aggiornamento-di-versione-di-oracle"></a>
+
+### Oracle version upgrade
+
+On Oracle «Administration → Version upgrade…» has a tab for each supported target (19, 21, 23): invalid objects, removed or deprecated features in the schema code, obsolete parameters and types, with replacement and source.
+
+BLOCK marks what breaks, CHANGE what changes behaviour, NOT_CHECKED what could not be checked, such as obfuscated code and dynamic SQL. The analysis only reads and does not upgrade the server.
+
+<a id="java-librerie-e-altri-oggetti-di-oracle"></a>
+
+### Oracle Java, libraries and other objects
+«Administration → Java, libraries and other objects…» lists libraries, operators, indextypes, clusters, dimensions, contexts and Java objects of the schema, with errors and dependencies.
+
+- DDL, grants and source open in the editor as queries; compile, resolve and drop go through preview and confirmation.
+
+<a id="file-di-rete-di-oracle"></a>
+
+### Oracle network files
+«Administration → Network files…» opens tnsnames.ora, sqlnet.ora or listener.ora, checks parentheses and saves after confirmation, keeping a .bak copy. «Listener and services…» shows the server's addresses and active services.
+
+- «Test» tells apart a missing alias, an unreachable network and a missing listener; the service is not verified.
+
+<a id="edizioni-di-oracle"></a>
+
+### Oracle editions
+«Administration → Editions…» shows the edition tree, the current one, own or inherited objects and the code lines that differ from the parent.
+
+- Create, drop, make default, grant use and enable a user go through preview and confirmation.
+- «Script to use it» opens in the editor the command that switches the tab's edition; there are also templates for editioning views and cross-edition triggers.
+
+<a id="riorganizzazione-in-linea-delle-tabelle-di-oracle"></a>
+
+### Online redefinition of Oracle tables
+«Administration → Online redefinition…» uses DBMS_REDEFINITION: for the chosen table it checks the requirements, creates the interim table (tablespace, columns, partitions, compression) and copies data and dependent objects.
+
+- Jobs in progress are recognised even after closing the app: you can synchronize, finish or abort them.
+- With errors on copied objects, finishing needs a separate confirmation.
+
+<a id="oggetti-collezioni-e-cursori-di-oracle-nei-risultati"></a>
+
+### Oracle objects, collections and cursors in results
+An object, a collection or a CURSOR(...) column appears in the cell as JSON; opening the value shows it as a tree and lets you copy it.
+
+- Up to 100 rows or elements and 8 levels are read; what is cut is marked with «@tagliato». Composite values cannot be edited.
+
+<a id="ripristino-di-oracle-a-un-istante"></a>
+
+### Restoring Oracle to a point in time
+On Oracle, «Administration → Point-in-time restore…» gathers restore points, the Flashback Database window, backup and redo coverage, tablespaces, pluggable databases and files.
+
+- Normal and guaranteed restore points are created and dropped after a preview.
+- RMAN scripts (time, SCN, point, duplicate, tablespace, pluggable database, file) open in the editor: the app does not run them.
+
+<a id="replica-code-e-altri-oggetti-del-server"></a>
+
+### Replication, queues and other server objects
+
+On SQL Server and Oracle the "Administration" menu also has the server tool areas: views in tabs, reloaded with "Refresh", and actions that show the command and ask for confirmation, with the same rules as the instance window. Buttons that prepare a read or a script open the text in the SQL editor without running it.
+
+**Replication** (SQL Server): distributor, publications and articles, subscriptions with pending commands, agent errors and tracer token latency. You can post a token, create a transactional publication of a table, add a push subscription, reinitialize it and remove the publication. Merge, peer-to-peer, filters and the full script are not available.
+
+**Availability groups** (SQL Server): prerequisites per database (feature enabled, edition, FULL recovery, full backup, endpoint), creation with two replicas, joining the secondary, adding and removing databases, replicas and listeners, synchronization, backup preference and read routing. With a missing prerequisite the buttons stay disabled and say which one. Each command applies to the connected server; resuming after a failure halfway is manual.
+
+**Log shipping** (SQL Server): last backup, copy and restore with their delay and a warning beyond the threshold, errors, folder check, primary and secondary setup, logs still to apply, tail backup, switching to the secondary and removal. Each command applies to the connected server; a separate monitor is not configured.
+
+**Data changes** (SQL Server): capture (CDC) and change tracking status per database and table, enabling and disabling, jobs with their delay, errors and warnings for tables whose structure changed. The changes of a range open as a query in the editor, where they can be exported: capture gives values before and after, tracking only keys and operation. A start already cleaned up raises an error instead of a partial list.
+
+**Message queues**: on Oracle queues, subscribers and propagation, with creation (RAW payload), start, stop, drop, count and non-destructive read, test message, restore from the exception queue, purge and script; on SQL Server queues, services, types, contracts, routes, priorities and messages stuck in transmission with the reason. Reads open as queries in the editor. Queue permissions and activation cannot be edited.
+
+**Server objects**: on SQL Server server and logon triggers, endpoints, credentials, job proxies, backup devices and service status; on Oracle database and logon triggers. They are created (except endpoints), enabled, disabled and dropped with confirmation; secrets are asked on the spot and stay masked. For a logon trigger "How to get back in" prepares the recovery command. Services are read-only.
+
+**Memory**: consuming components, cached objects, granted and waiting memory grants and, on Oracle, the advice views for SGA, PGA, buffer cache and shared pool. Changing a parameter also shows the command to go back and tells whether a restart is needed.
+
+**In-memory tables**: consumption, hash indexes with chain length, native modules, candidates from observed usage and conversion obstacles; on Oracle the column store, a paid option, with priority and population status.
+
+**Tamper-evident tables**: ledger on SQL Server (creation, history with user, digest and verification) and immutable or blockchain tables on Oracle. Irreversible limits are listed before creation; a verification that did not run never appears successful.
+
+**FileTable**: on SQL Server missing requirements, database enabling, creation, folder and file listing with size and dates, rename, delete and files in use.
+
+**External code**: on SQL Server assemblies with permissions, trust and usage, linked functions, external languages, installed libraries and a smallest test. The app never lowers server security.
+
+**Management policies**: on SQL Server policies, conditions, targets and evaluation history with non-compliant objects; enable, disable and delete with confirmation.
+
+**Row rules**: security policies on SQL Server and PostgreSQL, with a per-user preview inside a rolled back transaction; on Oracle rules, column redaction (paid) and fine-grained audit.
+
 <a id="controlli-di-qualità-dei-dati"></a>
 
 ### Data quality checks
@@ -2669,6 +2840,62 @@ In the navigator, right-click a connection, a schema or a table,
   foreign keys, indexes, scripts and SQL templates.
 - **Growth**: rows and size of the tables over time. Recording is off until
   you turn it on for the connection, and the data stays on the computer.
+
+<a id="query-nel-codice-delle-applicazioni"></a>
+
+### Queries in application code
+
+**Tools › Queries in code…** looks for SQL statements in the sources of a folder (Java, C#, Python, JavaScript, COBOL, XML, SQL and scripts) without running them or touching the files. Every query has file, line and verdict: simple, complex, problem, invalid or incomplete (built from pieces), with the reason. “Open in editor” brings it to the editor, where you can ask for its plan. The report can be saved and compared with the previous one: `+` new, `~` changed, `-` gone. It may contain confidential parts of the code. Command line: `scan --folder dir`.
+
+<a id="stimare-lo-spazio-di-una-tabella"></a>
+
+### Estimating the size of a table
+
+In the navigator, on a table of Oracle, SQL Server or PostgreSQL, **Estimate size…** computes the space of the table and its indexes, now and after the chosen months. You can change rows, growth, fill factor, compression (compressed size as a percentage), LOB bytes per row and average lengths, proposed from statistics or, on SQL Server, from a sample. The formula counts rows per page, with a 30% margin; Oracle adds the `DBMS_SPACE` estimate. Missing or old statistics and insufficient free space are reported. Advanced compression may require a paid option. Nothing is created or changed.
+
+<a id="dati-esterni"></a>
+
+### External data
+
+From the connection administration menu, “External data” lists external tables, directories, data sources, formats, credentials and foreign servers, depending on the engine. The selected row shows the first rows, the count, the DDL and, on Oracle, the log and bad files. Commands are shown before running; columns can be detected from a sample file and corrected. File paths are those seen by the server.
+
+<a id="pacchetti-di-integrazione"></a>
+
+### Integration packages
+
+From the administration menu of a T-SQL engine, “Integration packages” browses the SSISDB catalog: folders, projects with versions and parameters, packages, environments and executions. You can deploy an .ispac file, restore a version, run and stop a package, read messages with errors first and create the job. Every command is shown first; sensitive values are never read.
+
+<a id="proprietà-estese"></a>
+
+### Extended properties
+
+From the administration menu of a T-SQL engine, “Extended properties” lists the database properties with their object, value and type. You can search them by text, add, edit while keeping the type and delete them, always seeing the command first. The DDL of tables, views and routines includes them.
+
+<a id="modelli-analitici"></a>
+
+### Analytical models
+
+From the administration menu of a T-SQL engine, “Analytical models” connects over HTTPS (XMLA) to an analytics server: it browses databases, models, measures, dimensions, tables, partitions, roles and sessions, and runs DAX and MDX queries. Processing, backup and restore ask for confirmation and are absent on read-only connections. The password is asked every time and never saved.
+
+<a id="server-dei-rapporti"></a>
+
+### Report server
+
+From the administration menu of a T-SQL engine, “Report server” connects to the portal over REST on HTTPS: folders, reports, data sources, permissions, schedules and subscriptions with the outcome of the last run. A report is downloaded with its parameters in the chosen format. Changes are made on the JSON content, with confirmation; read-only connections cannot write.
+
+<a id="database-t-sql-nel-cloud"></a>
+
+### T-SQL database in the cloud
+
+From the administration menu, “Cloud database” shows server and database network rules, service level, usage against limits, operations and geo-replicas. Rules, level, replicas and failover are changed after seeing the command; costs, overly wide rules and failover have an extra warning. When the network rules refuse a connection, the message gives the address and the rule to run, without creating it.
+
+<a id="prove-di-carico"></a>
+
+### Load tests
+
+**Tools › Load test…** runs the queries of a scenario with several users at once. The scenario is a text: `utenti=1,10,50` (user steps), `durata`, `riscaldamento` (warm-up, seconds), `pausa` (milliseconds), `massimo` (session cap), `modifiche=annulla` (rollback) or `conferma` (commit), then one `--- name peso=80` section per transaction. The report gives transactions per second, percentiles and errors by type; it can be saved and compared with an earlier one. The test never starts on PROD, nor with changes on a read-only connection. Command line: `load --scenario file --connection name`.
+
+**Tools › Replay workload…** replays a recorded workload on the chosen connection: the CSV export of server events or a `session,time,sql` CSV. You pick the origin connection, which must point to a different database; it never starts on PROD. Each session keeps its order and pauses, also at a different speed. Statements without values or incomplete are counted and listed. Writes are sent only after ticking the box and confirming; a read can also call functions that write. The report holds no values, can be saved and compared with an earlier one.
 
 <a id="8-assistente-ai"></a>
 
@@ -3025,11 +3252,9 @@ How to write and sign a plugin is in [PLUGINS.md](PLUGINS.md).
 
 ### Updates
 
-Updates are off, unless the build was configured with an address and a
-public key. A normal build says «Updates are not configured in this build.»
-and does not use the network.
+A build configured with an address and a public key reads updates from a signed manifest. A normal build reads the public releases on GitHub: it verifies the SHA-256 of the package, not a signature, and checks on its own only if you turn on automatic checking.
 
-In a configured build:
+To update ("Skip this version" stops it being offered automatically):
 
 1. Choose **Help › Check for updates…**.
 2. If there is a new version, read the release notes.

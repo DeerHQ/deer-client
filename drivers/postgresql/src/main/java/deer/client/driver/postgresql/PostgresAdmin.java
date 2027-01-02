@@ -748,4 +748,20 @@ final class PostgresAdmin implements AdminDialect {
                 + "WHERE c.relrowsecurity AND n.nspname = " + plugin.stringLiteral(table.schema())
                 + " AND c.relname = " + plugin.stringLiteral(table.name()));
     }
+
+    @Override
+    public List<deer.client.db.admin.ToolArea> toolAreas() {
+        return List.of(PostgresRowRules.area());
+    }
+
+    @Override
+    public List<deer.client.db.admin.InstanceAction> instanceActions(String viewId) {
+        return PostgresRowRules.actions(viewId, plugin);
+    }
+
+    @Override
+    public List<deer.client.core.Explanation> instanceWarnings(String viewId,
+            List<java.util.Map<String, String>> rows) {
+        return viewId.equals("rls.tables") ? PostgresRowRules.warnings(rows) : List.of();
+    }
 }

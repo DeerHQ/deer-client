@@ -92,7 +92,9 @@ enum SqlServerText implements Explanation.Code {
     NEEDS_NEW_VERSION("Serve una versione del server più recente."),
     NO_SUCH_COLUMN("La tabella non ha colonne di questo tipo."),
     NEEDS_CLUSTERED_KEY("Serve una chiave primaria clustered."),
-    NEEDS_PRIMARY_XML("Serve prima un indice XML primario.");
+    NEEDS_PRIMARY_XML("Serve prima un indice XML primario."),
+    FIREWALL_BLOCKED("Le regole di rete del server rifiutano l'indirizzo {0}. Per consentirlo, da un indirizzo "
+            + "ammesso esegui nel database master, dopo averlo controllato: {1}");
 
     private final String italian;
 

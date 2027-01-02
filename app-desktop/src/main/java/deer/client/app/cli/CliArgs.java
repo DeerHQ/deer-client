@@ -24,7 +24,7 @@ import java.util.stream.Collectors;
  */
 public final class CliArgs {
     /** Un comando letto. */
-    public sealed interface Command permits RunTask, RunQuality, RunScript, Analyze, RunTests, CheckFormat, ListItems, Help {}
+    public sealed interface Command permits RunTask, RunQuality, RunScript, Analyze, RunTests, RunLoad, ScanCode, CheckFormat, ListItems, Help {}
 
     /** Esegue un'attività salvata o composta; senza il tipo, quella con quel nome se è una sola. */
     public record RunTask(String task, Optional<TaskType> type, boolean yesIKnow) implements Command {}
@@ -59,7 +59,12 @@ public final class CliArgs {
 
     /** Esegue uno script su una connessione, con l'export facoltativo dell'ultima query. */
     public record RunScript(String connection, Path script, Optional<Path> export, boolean yesIKnow,
-            boolean sqlcmd, Map<String, String> defines) implements Command {
+            boolean sqlcmd, Map<String, String> defines, Optional<String> encoding) implements Command {
+        public RunScript(String connection, Path script, Optional<Path> export, boolean yesIKnow,
+                boolean sqlcmd, Map<String, String> defines) {
+            this(connection, script, export, yesIKnow, sqlcmd, defines, Optional.empty());
+        }
+
         /** Senza modalità sqlcmd e senza variabili. */
         public RunScript(String connection, Path script, Optional<Path> export, boolean yesIKnow) {
             this(connection, script, export, yesIKnow, false, Map.of());
@@ -75,6 +80,14 @@ public final class CliArgs {
 
     /** Esegue una suite di test delle routine, col rapporto facoltativo. */
     public record RunTests(Path suite, String connection, Optional<Path> report, boolean yesIKnow)
+            implements Command {}
+
+    /** Una prova di carico; le soglie superate danno un codice d'uscita diverso. */
+    public record RunLoad(Path scenario, String connection, Optional<Path> report, Optional<Path> baseline,
+            Optional<Double> maxP95, Optional<Long> maxErrors, boolean yesIKnow) implements Command {}
+
+    /** Le query dentro il codice di una cartella. */
+    public record ScanCode(Path folder, List<String> excluded, Optional<Path> report, Optional<Path> baseline)
             implements Command {}
 
     /** Segnala i file SQL da formattare, senza scriverli. */
@@ -131,7 +144,12 @@ public final class CliArgs {
             In UAT e PROD, e con istruzioni distruttive, si scrive solo con --yes-i-know.
             Le connessioni in sola lettura non si modificano mai.
             Codici d'uscita: 0 riuscito, 1 fallito, 2 argomenti sbagliati, 3 rifiutato dalle protezioni,
-            4 connessione, attività, insieme di regole o credenziali non trovati.""";
+            4 connessione, attività, insieme di regole o credenziali non trovati.  load --scenario <file> --connection <nome|id> [--report <file>] [--baseline <file>]
+       [--max-p95 <ms>] [--max-errors <n>] [--yes-i-know]
+      prova di carico; esce con 1 se una soglia è superata
+  scan --folder <cartella> [--exclude <glob>]... [--report <file>] [--baseline <file>]
+      elenca le query dentro il codice, senza eseguirle
+""";
 
     private CliArgs() {}
 
@@ -160,6 +178,8 @@ public final class CliArgs {
             case "run" -> run(rest);
             case "analyze" -> analyze(rest);
             case "test" -> test(rest);
+            case "load" -> load(rest);
+            case "scan" -> scan(rest);
             case "format-check" -> formatCheck(rest);
             default -> throw new UsageException("Comando sconosciuto: «" + verb + "»");
         };
@@ -222,6 +242,55 @@ public final class CliArgs {
                 Optional.ofNullable(values.get("--report")).map(Path::of), yes);
     }
 
+    private static Command load(List<String> rest) throws UsageException {
+        Map<String, String> values = new java.util.HashMap<>();
+        boolean yes = false;
+        for (int i = 0; i < rest.size(); i++) {
+            String name = rest.get(i);
+            if (name.equals("--yes-i-know")) {
+                yes = true;
+            } else if (List.of("--scenario", "--connection", "--report", "--baseline", "--max-p95", "--max-errors")
+                    .contains(name) && i + 1 < rest.size()) {
+                values.put(name, rest.get(++i));
+            } else {
+                throw new UsageException("Opzione non valida: «" + name + "»");
+            }
+        }
+        if (!values.containsKey("--scenario") || !values.containsKey("--connection")) {
+            throw new UsageException("load vuole --scenario e --connection");
+        }
+        try {
+            return new RunLoad(Path.of(values.get("--scenario")), values.get("--connection"),
+                    Optional.ofNullable(values.get("--report")).map(Path::of),
+                    Optional.ofNullable(values.get("--baseline")).map(Path::of),
+                    Optional.ofNullable(values.get("--max-p95")).map(Double::valueOf),
+                    Optional.ofNullable(values.get("--max-errors")).map(Long::valueOf), yes);
+        } catch (NumberFormatException e) {
+            throw new UsageException("Soglia non valida: " + e.getMessage());
+        }
+    }
+
+    private static Command scan(List<String> rest) throws UsageException {
+        Path folder = null;
+        Path report = null;
+        Path baseline = null;
+        List<String> excluded = new java.util.ArrayList<>();
+        for (int i = 0; i + 1 < rest.size(); i += 2) {
+            String value = rest.get(i + 1);
+            switch (rest.get(i)) {
+                case "--folder" -> folder = Path.of(value);
+                case "--exclude" -> excluded.add(value);
+                case "--report" -> report = Path.of(value);
+                case "--baseline" -> baseline = Path.of(value);
+                default -> throw new UsageException("Opzione non valida: «" + rest.get(i) + "»");
+            }
+        }
+        if (folder == null || rest.size() % 2 != 0) {
+            throw new UsageException("scan vuole --folder <cartella>");
+        }
+        return new ScanCode(folder, excluded, Optional.ofNullable(report), Optional.ofNullable(baseline));
+    }
+
     private static Command formatCheck(List<String> rest) throws UsageException {
         List<Path> paths = new ArrayList<>();
         Optional<SqlFlavor> dialect = Optional.empty();
@@ -256,6 +325,7 @@ public final class CliArgs {
         String export = null;
         String quality = null;
         String type = null;
+        String encoding = null;
         boolean yes = false;
         boolean sqlcmd = false;
         Map<String, String> defines = new LinkedHashMap<>();
@@ -281,7 +351,7 @@ public final class CliArgs {
             int equalsAt = arg.indexOf('=');
             String option = optionName(arg, equalsAt);
             switch (option) {
-                case "--task", "--connection", "--script", "--export", "--quality", "--type" -> {
+                case "--task", "--connection", "--script", "--export", "--quality", "--type", "--encoding" -> {
                     String value;
                     if (equalsAt >= 0) {
                         value = arg.substring(equalsAt + 1);
@@ -297,6 +367,7 @@ public final class CliArgs {
                         case "--script" -> script;
                         case "--quality" -> quality;
                         case "--type" -> type;
+                        case "--encoding" -> encoding;
                         default -> export;
                     };
                     if (old != null) {
@@ -308,6 +379,7 @@ public final class CliArgs {
                         case "--script" -> script = value;
                         case "--quality" -> quality = value;
                         case "--type" -> type = value;
+                        case "--encoding" -> encoding = value;
                         default -> export = value;
                     }
                 }
@@ -342,7 +414,7 @@ public final class CliArgs {
                             .map(ExportFormat::extension).distinct().collect(Collectors.joining(", ")) + ")");
         }
         return new RunScript(connection, Path.of(script), Optional.ofNullable(export).map(Path::of), yes, sqlcmd,
-                defines);
+                defines, Optional.ofNullable(encoding));
     }
 
     private static String optionName(String arg, int equalsAt) {

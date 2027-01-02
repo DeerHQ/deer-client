@@ -22,10 +22,21 @@ import java.util.function.Function;
  */
 public record InstanceAction(String id, Explanation label, Explanation note, boolean needsRow, List<Field> fields,
         String typeToConfirm, Function<Map<String, String>, Optional<Explanation>> refusal,
-        BiFunction<Map<String, String>, List<String>, List<AdminStatement>> statements) {
+        BiFunction<Map<String, String>, List<String>, List<AdminStatement>> statements, boolean script) {
+
+    /** Un'azione le cui istruzioni si eseguono sul server. */
+    public InstanceAction(String id, Explanation label, Explanation note, boolean needsRow, List<Field> fields,
+            String typeToConfirm, Function<Map<String, String>, Optional<Explanation>> refusal,
+            BiFunction<Map<String, String>, List<String>, List<AdminStatement>> statements) {
+        this(id, label, note, needsRow, fields, typeToConfirm, refusal, statements, false);
+    }
 
     /** Un valore da chiedere; se segreto non si mostra. */
-    public record Field(Explanation label, boolean secret) {}
+    public record Field(Explanation label, boolean secret, boolean optional) {
+        public Field(Explanation label, boolean secret) {
+            this(label, secret, false);
+        }
+    }
 
     /** Copia i campi. */
     public InstanceAction {

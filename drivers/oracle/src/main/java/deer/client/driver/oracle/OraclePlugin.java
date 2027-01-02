@@ -1,5 +1,6 @@
 package deer.client.driver.oracle;
 
+import deer.client.db.SessionSetting;
 import deer.client.db.ScriptDialect;
 import deer.client.db.ControlCharacters;
 import deer.client.db.DbText;
@@ -87,6 +88,11 @@ public final class OraclePlugin implements DatabasePlugin {
     @Override
     public boolean startupRefusedInTransaction(SQLException error) {
         return error.getErrorCode() == 12838 || error.getErrorCode() == 12839;
+    }
+
+    @Override
+    public java.util.Optional<deer.client.db.admin.SizeSource> sizeEstimates() {
+        return java.util.Optional.of(new OracleSizes());
     }
 
     @Override
@@ -312,6 +318,16 @@ public final class OraclePlugin implements DatabasePlugin {
     @Override
     public java.util.Optional<deer.client.db.Recovery> recovery() {
         return java.util.Optional.of(new OracleRecovery());
+    }
+
+    @Override
+    public String composedText(Object value) {
+        return OracleComposite.text(value);
+    }
+
+    @Override
+    public java.util.List<deer.client.db.catalog.ServerCatalogs> catalogs() {
+        return java.util.List.of(new OracleExternalData());
     }
 
     @Override
@@ -1076,6 +1092,19 @@ public final class OraclePlugin implements DatabasePlugin {
 
     /** Oracle cambia lo schema corrente della sessione, non l'utente. */
     @Override
+    public java.util.List<SessionSetting> sessionSettings() {
+        return java.util.List.of(
+                SessionSetting.text("NLS_DATE_FORMAT", "ALTER SESSION SET NLS_DATE_FORMAT = {}", "DD-MON-RR"),
+                SessionSetting.text("NLS_TIMESTAMP_FORMAT", "ALTER SESSION SET NLS_TIMESTAMP_FORMAT = {}", "DD-MON-RR HH.MI.SSXFF AM"),
+                SessionSetting.text("NLS_NUMERIC_CHARACTERS", "ALTER SESSION SET NLS_NUMERIC_CHARACTERS = {}", ".,"),
+                SessionSetting.text("NLS_SORT", "ALTER SESSION SET NLS_SORT = {}", "BINARY"),
+                SessionSetting.text("NLS_COMP", "ALTER SESSION SET NLS_COMP = {}", "BINARY"),
+                SessionSetting.choice("OPTIMIZER_MODE", "ALTER SESSION SET OPTIMIZER_MODE = {}", "ALL_ROWS",
+                        "ALL_ROWS", "FIRST_ROWS_1", "FIRST_ROWS_10", "FIRST_ROWS_100", "FIRST_ROWS_1000"),
+                SessionSetting.number("DDL_LOCK_TIMEOUT", "ALTER SESSION SET DDL_LOCK_TIMEOUT = {}", "0"));
+    }
+
+    @Override
     public Optional<String> setSchemaSql(String schema) {
         return Optional.of("ALTER SESSION SET CURRENT_SCHEMA = " + quoteIdentifier(schema));
     }
@@ -1324,7 +1353,7 @@ public final class OraclePlugin implements DatabasePlugin {
     /** {@code tnsnames.ora}, il file dei nomi di servizio di Oracle Net. */
     @Override
     public List<deer.client.db.ConnectionFileFormat> connectionFileFormats() {
-        return List.of(new TnsNamesFormat());
+        return List.of(new TnsNamesFormat(), new OracleConnectionsJsonFormat());
     }
 
     // ---------------------------------------------------------------------

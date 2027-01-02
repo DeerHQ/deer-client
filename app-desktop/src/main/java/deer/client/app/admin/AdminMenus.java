@@ -72,6 +72,19 @@ public final class AdminMenus {
             menu.getItems().add(item(I18n.t("admin.menu.instance"),
                     () -> InstanceWindow.show(app, p, admin, editor)));
         }
+        admin.networkFiles().ifPresent(files -> menu.getItems().add(item(I18n.t("admin.menu.network"),
+                () -> NetworkFilesWindow.show(app, p, files))));
+        admin.obfuscation().ifPresent(o -> menu.getItems().add(item(I18n.t("admin.menu.obfuscate"),
+                () -> ObfuscationWindow.show(app, p, o, editor))));
+        menu.getItems().add(item(I18n.t("admin.menu.system"), () -> SystemWindow.show(app, p)));
+        for (var panel : admin.panels()) {
+            menu.getItems().add(item(ExplanationTexts.text(panel.title()) + "…",
+                    () -> InstanceWindow.show(app, p, admin, editor, panel)));
+        }
+        for (var area : admin.toolAreas()) {
+            menu.getItems().add(item(ExplanationTexts.text(area.title()) + "…",
+                    () -> InstanceWindow.show(app, p, admin, editor, area)));
+        }
         menu.getItems().add(item(I18n.t("admin.menu.indexes"),
                 () -> AdminWindow.show(app, p, AdminWindow.Section.INDEXES, editor, changed)));
         if (plugin.get().keyVault().isPresent()) {
@@ -92,6 +105,15 @@ public final class AdminMenus {
         }
         admin.performanceHistory().ifPresent(history -> menu.getItems().add(item(I18n.t("admin.menu.history"),
                 () -> PerformanceWindow.show(app, p, history, editor))));
+        plugin.get().analytics().ifPresent(server -> menu.getItems().add(item(I18n.t("analytics.menu"),
+                () -> AnalyticsWindow.show(app, p, server))));
+        if (plugin.get().hasReportServer()) {
+            menu.getItems().add(item(I18n.t("reports.menu"), () -> ReportsWindow.show(app, p)));
+        }
+        for (var catalog : plugin.get().catalogs()) {
+            String key = "catalog.group." + catalog.id();
+            menu.getItems().add(item(I18n.t(key), () -> CatalogWindow.show(app, p, catalog, editor)));
+        }
         return Optional.of(menu);
     }
 
