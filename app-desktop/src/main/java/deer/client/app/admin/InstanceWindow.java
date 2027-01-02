@@ -248,6 +248,7 @@ public final class InstanceWindow {
         final VBox root = new VBox(8);
         final TableView<List<String>> table = new TableView<>();
         final Label warnings = new Label();
+        private final VBox chart = new VBox();
         final Label status = new Label();
         final Label why = new Label();
         private final List<Runnable> enablers = new ArrayList<>();
@@ -309,7 +310,7 @@ public final class InstanceWindow {
             status.setWrapText(true);
             status.getStyleClass().add("muted");
             enablers.forEach(Runnable::run);
-            root.getChildren().addAll(bar, warnings, table, why, status);
+            root.getChildren().addAll(bar, warnings, chart, table, why, status);
             VBox.setVgrow(table, Priority.ALWAYS);
             root.setPadding(new Insets(10));
         }
@@ -351,6 +352,8 @@ public final class InstanceWindow {
                     fillGrid(maps);
                 } else {
                     AdminWindow.fill(table, rows);
+                    AdviceChart.of(columns, rows.rows()).ifPresentOrElse(node -> chart.getChildren().setAll(node),
+                            () -> chart.getChildren().clear());
                 }
                 warnings.setText(String.join("\n", admin.instanceWarnings(view.id(), maps).stream()
                         .map((Explanation w) -> ExplanationTexts.text(w)).toList()));
@@ -359,6 +362,7 @@ public final class InstanceWindow {
             }, e -> {
                 // Senza righe nuove le vecchie non valgono più: le azioni non devono poggiarci.
                 table.getItems().clear();
+                chart.getChildren().clear();
                 warnings.setText("");
                 status.setText(Fx.message(e) + help);
             });

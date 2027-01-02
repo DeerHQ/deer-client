@@ -2372,6 +2372,7 @@ Su SQL Server e Oracle il menu «Amministrazione» ha anche le aree di strumenti
 **Oggetti del server**: su SQL Server trigger del server e di accesso, endpoint, credenziali, proxy dei job, dispositivi di backup e servizi; su Oracle trigger di database e di accesso. Hanno anche cartelle nel navigatore. Si creano, modificano, abilitano, disabilitano ed eliminano con conferma, con gli script senza segreti. Dopo aver creato o abilitato un trigger di accesso si prova una connessione nuova: se fallisce si può disattivarlo dalla connessione ancora aperta. Arresto e riavvio dei servizi mostrano prima le sessioni.
 
 **Memoria**: componenti che la consumano, oggetti in memoria, concessioni in uso e in attesa e, su Oracle, le viste di consiglio per SGA, PGA, buffer cache e shared pool. La modifica di un parametro mostra anche il comando per tornare indietro e dice se serve un riavvio.
+Sopra le viste di consiglio una curva mostra la stima del server col punto attuale (se la raccolta è spenta lo si dice). Dagli oggetti in memoria, dai piani e dalla shared pool si apre l'oggetto o la query nell'editor.
 
 **Tabelle in memoria**: consumo, indici hash con lunghezza delle catene, moduli nativi, candidati dall'uso osservato e ostacoli alla conversione; su Oracle l'area a colonne, opzione a pagamento, con priorità e stato di caricamento.
 

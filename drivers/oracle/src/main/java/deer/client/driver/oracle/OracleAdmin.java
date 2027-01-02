@@ -897,6 +897,9 @@ final class OracleAdmin implements AdminDialect {
 
     @Override
     public List<Explanation> instanceWarnings(String viewId, List<java.util.Map<String, String>> rows) {
+        if (viewId.startsWith("mem.")) {
+            return OracleMemory.warnings(viewId, rows);
+        }
         if (viewId.startsWith(OracleRestore.PREFIX)) {
             return OracleRestore.warnings(viewId, rows);
         }

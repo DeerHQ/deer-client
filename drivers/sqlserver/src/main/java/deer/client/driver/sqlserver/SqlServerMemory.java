@@ -50,8 +50,15 @@ final class SqlServerMemory {
                     "SELECT r.session_id, r.status, r.wait_type, t.text FROM sys.dm_exec_requests r "
                             + "CROSS APPLY sys.dm_exec_sql_text(r.sql_handle) t WHERE r.session_id = "
                             + Long.parseLong(r.get("SESSION_ID")) + ";"));
+            case "mem.objects" -> List.of(query("mem.open", MEM_OPEN, true, (r, v) ->
+                    "SELECT TOP 100 * FROM " + bracket(r.get("SCHEMA_NAME")) + "." + bracket(r.get("OBJECT_NAME")) + ";"));
+            case "mem.plans" -> List.of(query("mem.query", MEM_OPEN_QUERY, true, (r, v) -> r.get("SQL_TEXT")));
             default -> List.of();
         };
+    }
+
+    private static String bracket(String name) {
+        return "[" + name.replace("]", "]]") + "]";
     }
 
     private static String configure(Map<String, String> row, String value) {

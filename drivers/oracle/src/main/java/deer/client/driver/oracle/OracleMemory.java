@@ -5,7 +5,9 @@ import static deer.client.db.admin.ToolKit.query;
 import static deer.client.db.admin.ToolKit.view;
 import static deer.client.db.admin.ToolText.*;
 
+import deer.client.core.Explanation;
 import deer.client.db.admin.InstanceAction;
+import deer.client.db.admin.ToolKit;
 import deer.client.db.admin.ToolArea;
 import java.util.List;
 import java.util.Map;
@@ -25,6 +27,10 @@ final class OracleMemory {
                         + "FETCH FIRST 200 ROWS ONLY"),
                 view("mem.pool", MEM_POOL, MEM_ORA_HELP, "SELECT name AS ITEM, ROUND(bytes / 1048576, 1) AS MB "
                         + "FROM v$sgastat WHERE pool = 'shared pool' ORDER BY bytes DESC FETCH FIRST 100 ROWS ONLY"),
+                view("mem.poolobjects", MEM_POOL_OBJECTS, MEM_HEAVY, "SELECT owner AS OWNER, name AS OBJECT_NAME, "
+                        + "type AS KIND, ROUND(sharable_mem / 1024) AS KB, loads AS LOADS, executions AS EXECUTIONS "
+                        + "FROM v$db_object_cache WHERE owner IS NOT NULL AND sharable_mem > 0 "
+                        + "ORDER BY sharable_mem DESC FETCH FIRST 200 ROWS ONLY"),
                 view("mem.sgaadvice", MEM_SGA_ADVICE, MEM_ADVICE_HELP, "SELECT sga_size AS SIZE_MB, "
                         + "sga_size_factor AS FACTOR, estd_db_time AS ESTIMATED_DB_TIME FROM v$sga_target_advice ORDER BY 1"),
                 view("mem.pgaadvice", MEM_PGA_ADVICE, MEM_ADVICE_HELP, "SELECT ROUND(pga_target_for_estimate / 1048576) "
@@ -50,8 +56,21 @@ final class OracleMemory {
             case "mem.objects" -> List.of(query("mem.open", MEM_OPEN, true, (r, v) ->
                     "SELECT * FROM \"" + r.get("OWNER").replace("\"", "\"\"") + "\".\""
                             + r.get("OBJECT_NAME").replace("\"", "\"\"") + "\" FETCH FIRST 100 ROWS ONLY"));
+            case "mem.poolobjects" -> List.of(query("mem.open", MEM_OPEN, true, (r, v) ->
+                    "TABLE".equals(r.get("KIND")) || "VIEW".equals(r.get("KIND"))
+                            ? "SELECT * FROM \"" + r.get("OWNER").replace("\"", "\"\"") + "\".\""
+                                    + r.get("OBJECT_NAME").replace("\"", "\"\"") + "\" FETCH FIRST 100 ROWS ONLY"
+                            : "SELECT type, line, text FROM dba_source WHERE owner = " + ToolKit.literal(r.get("OWNER"))
+                                    + " AND name = " + ToolKit.literal(r.get("OBJECT_NAME")) + " ORDER BY type, line"));
             default -> List.of();
         };
+    }
+
+    /** Senza raccolta le viste di consiglio sono vuote o spente: lo si dice invece di mostrare una curva. */
+    static List<Explanation> warnings(String viewId, List<Map<String, String>> rows) {
+        boolean off = viewId.endsWith("advice")
+                && (rows.isEmpty() || rows.stream().anyMatch(r -> "OFF".equalsIgnoreCase(r.get("STATUS"))));
+        return off ? List.of(MEM_ADVICE_OFF.text()) : List.of();
     }
 
     private static String alter(Map<String, String> row, String value) {

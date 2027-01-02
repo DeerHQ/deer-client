@@ -224,7 +224,7 @@ public enum ToolText implements Explanation.Code {
     MEM_POOL_ADVICE("Consiglio shared pool"),
     MEM_HELP("Serve VIEW SERVER STATE. I valori in MB sono arrotondati per difetto."),
     MEM_ORA_HELP("Serve SELECT_CATALOG_ROLE. I valori in MB sono arrotondati."),
-    MEM_HEAVY("Lettura costosa: parte solo aprendo questa scheda. Serve il permesso sulle viste di sistema della memoria."),
+    MEM_HEAVY("Lettura costosa: parte solo aprendo questa scheda. Serve VIEW SERVER STATE (motori T-SQL) o SELECT_CATALOG_ROLE (Oracle)."),
     MEM_ADVICE_HELP("Valori stimati dal server; con la raccolta spenta la vista è vuota o lo stato è OFF. Serve SELECT_CATALOG_ROLE."),
     MEM_CHANGE("Cambia valore"),
     MEM_CHANGE_NOTE("Il comando porta in un commento quello per tornare al valore di prima. La colonna RESTART dice se serve un riavvio."),
@@ -431,6 +431,9 @@ public enum ToolText implements Explanation.Code {
     CREDENTIAL_OPT("Credenziale (facoltativa)"),
     REPL_SNAPSHOT("Nuova pubblicazione snapshot"),
     EVENT_OPT("Evento (vuoto: LOGON)"),
+    MEM_POOL_OBJECTS("Oggetti nella shared pool"),
+    MEM_ADVICE_OFF("La raccolta delle statistiche di consiglio è spenta o vuota: non ci sono stime da mostrare. Controllare STATISTICS_LEVEL (TYPICAL o ALL) e DB_CACHE_ADVICE."),
+    MEM_OPEN_QUERY("Apri la query"),
     //+
     ;
 
