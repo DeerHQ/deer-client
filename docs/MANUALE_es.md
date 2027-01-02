@@ -1117,6 +1117,8 @@ Las sentencias se separan con punto y coma. También sirve una línea en blanco,
 si después empieza otra sentencia: una línea en blanco antes de `WHERE` no
 parte un `DELETE`.
 
+«Incluir el plan medido», en la barra del editor, recoge los planes durante la ejecución normal: la instrucción llega al servidor una sola vez, los cambios siguen la transacción de la pestaña y cada instrucción, también las internas de un procedimiento, tiene su plan con tiempo y filas. Por ahora solo en SQL Server, con el permiso SHOWPLAN; se conservan como máximo 100 planes y las filas más allá de las primeras 10.000 no se pueden pedir.
+
 Si cinco segundos después de la cancelación la sentencia sigue en ejecución (el
 controlador o el servidor no la atienden), junto al botón de detener aparece
 «Cerrar la conexión…». Tras una confirmación cierra la conexión del editor y la

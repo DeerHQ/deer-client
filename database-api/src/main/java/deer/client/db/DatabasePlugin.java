@@ -659,6 +659,11 @@ public interface DatabasePlugin extends ConnectionTraits {
         return Optional.empty();
     }
 
+    /** Vuoto se il motore non raccoglie il piano insieme all'esecuzione. */
+    default java.util.Optional<deer.client.db.plan.PlanCapture> planCapture() {
+        return java.util.Optional.empty();
+    }
+
     /** @return come si legge il piano di una query in esecuzione; vuoto se il motore non lo pubblica */
     default java.util.Optional<LivePlanSource> livePlan() {
         return java.util.Optional.empty();

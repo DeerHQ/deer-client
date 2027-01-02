@@ -1071,6 +1071,8 @@ Statements are separated by a semicolon. A blank line works too, if another
 statement starts after it: a blank line before `WHERE` does not split a
 `DELETE`.
 
+"Include measured plan", on the editor toolbar, collects plans during the normal execution: the statement reaches the server only once, changes follow the tab's transaction, and every statement, including those inside a procedure, gets its own plan with time and rows. SQL Server only for now, with the SHOWPLAN permission; at most 100 plans are kept and rows beyond the first 10,000 cannot be fetched.
+
 If the statement is still running five seconds after the cancel request (the
 driver or the server is not listening to it), "Close connection…" appears next
 to the stop button. After a confirmation it closes the editor's connection and

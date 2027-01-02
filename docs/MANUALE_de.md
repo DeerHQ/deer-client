@@ -1162,6 +1162,8 @@ Anweisungen werden durch ein Semikolon getrennt. Auch eine Leerzeile genügt,
 wenn danach eine andere Anweisung beginnt: Eine Leerzeile vor `WHERE` teilt
 ein `DELETE` nicht.
 
+„Gemessenen Plan einbeziehen“ in der Editorleiste erfasst die Pläne während der normalen Ausführung: die Anweisung erreicht den Server nur einmal, Änderungen folgen der Transaktion des Tabs, und jede Anweisung, auch innerhalb einer Prozedur, erhält ihren Plan mit Zeit und Zeilen. Vorerst nur auf SQL Server, mit der Berechtigung SHOWPLAN; höchstens 100 Pläne werden behalten, Zeilen über die ersten 10.000 hinaus lassen sich nicht nachladen.
+
 Läuft die Anweisung fünf Sekunden nach dem Abbruch immer noch (der Treiber
 oder der Server reagiert nicht darauf), erscheint neben der Stopp-Schaltfläche
 „Verbindung schließen…“. Nach einer Bestätigung wird die Verbindung des Editors

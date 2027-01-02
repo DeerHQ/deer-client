@@ -483,6 +483,11 @@ public final class SqlServerPlugin implements DatabasePlugin {
 
     /** Conteggi per operazione delle DMV, dal 2019 accesi senza altre impostazioni. */
     @Override
+    public java.util.Optional<deer.client.db.plan.PlanCapture> planCapture() {
+        return java.util.Optional.of(new SqlServerPlanCapture());
+    }
+
+    @Override
     public java.util.Optional<deer.client.db.LivePlanSource> livePlan() {
         return java.util.Optional.of(new SqlServerLivePlan());
     }

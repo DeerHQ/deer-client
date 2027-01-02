@@ -1155,6 +1155,8 @@ Les instructions sont séparées par un point-virgule. Une ligne vide suffit
 aussi, si une autre instruction commence après : une ligne vide avant `WHERE`
 ne coupe pas un `DELETE`.
 
+« Inclure le plan mesuré », dans la barre de l'éditeur, recueille les plans pendant l'exécution normale : l'instruction arrive une seule fois au serveur, les modifications suivent la transaction de l'onglet et chaque instruction, y compris celles d'une procédure, a son plan avec durée et lignes. Pour l'instant seulement sur SQL Server, avec l'autorisation SHOWPLAN ; au plus 100 plans sont conservés et les lignes au-delà des 10 000 premières ne peuvent pas être demandées.
+
 Si, cinq secondes après l'annulation, l'instruction s'exécute encore (le pilote
 ou le serveur n'en tient pas compte), « Fermer la connexion… » apparaît à côté
 du bouton d'arrêt. Après une confirmation, la connexion de l'éditeur est fermée

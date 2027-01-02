@@ -1084,6 +1084,8 @@ As instruções são separadas por ponto e vírgula. Uma linha em branco também
 serve, se depois começar outra instrução: uma linha em branco antes de `WHERE`
 não divide um `DELETE`.
 
+«Incluir o plano medido», na barra do editor, coleta os planos durante a execução normal: a instrução chega ao servidor uma única vez, as alterações seguem a transação da aba e cada instrução, inclusive as internas de um procedimento, tem o seu plano com tempo e linhas. Por enquanto só no SQL Server, com a permissão SHOWPLAN; são mantidos no máximo 100 planos e as linhas além das primeiras 10.000 não podem ser pedidas.
+
 Se cinco segundos depois do cancelamento a instrução ainda estiver em execução
 (o driver ou o servidor não o atendem), ao lado do botão de parar aparece
 "Fechar a conexão…". Depois de uma confirmação, a conexão do editor é fechada e
