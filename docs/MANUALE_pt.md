@@ -2782,14 +2782,14 @@ O SQL é escrito enquanto você desenha, com as aspas e o limite do
 banco de dados. «Abrir no editor SQL» o leva para um editor: o construtor
 não executa nada. «A partir de SQL…» faz o contrário: você cola um `SELECT`
 e, se o construtor sabe desenhá-lo, ele volta para o desenho; caso contrário
-fica somente leitura e a janela diz por quê (por exemplo `UNION`,
-`NOT`, `EXISTS` ou uma subconsulta no `FROM`).
+fica somente leitura e a janela diz por quê (por exemplo `CROSS JOIN`,
+`USING` ou uma subconsulta no `FROM`).
 
 Enquanto você não digitar o valor, uma condição em uma coluna que não é de texto não entra no SQL.
 
 **Condições e alterações.** Cada condição se liga à anterior com `AND` ou `OR`, os parênteses abrem e fecham nos lados e com uma função (`SUM`, `COUNT`…) ela vai para o `HAVING`. Uma subconsulta é escrita como expressão. «Criar visão…» leva para o editor um `CREATE VIEW` com a consulta desenhada. «Preparar alteração…», com uma única tabela, escreve `INSERT`, `UPDATE` ou `DELETE`, mostra quantas linhas afeta agora e o abre no editor, onde valem as confirmações habituais.
 
-- O construtor desenha também `EXISTS`, `NOT EXISTS`, `NOT IN` e consultas unidas com `UNION` (escolhe-se a parte); o botão direito numa visão da lista a abre no desenho. Numa tabela, «Grades vinculadas» mostra em vários níveis as linhas ligadas à linha escolhida (somente leitura), com disposição salvável e exportação para JSON ou XML.
+- O construtor desenha também `EXISTS`, `NOT EXISTS`, `NOT IN` e consultas unidas com `UNION` (escolhe-se a parte); o botão direito numa visão da lista a abre no desenho. Numa tabela, «Grades vinculadas» mostra em vários níveis as linhas ligadas à linha escolhida, com disposição salvável e exportação para JSON ou XML. As linhas se modificam, acrescentam e excluem onde a tabela tem chave: “Salvar alterações…” mostra as instruções e salva todos os níveis em uma única transação. Uma condição ou um grupo se nega com `NOT`, e “Desenhar subconsulta…” abre a subconsulta num construtor próprio.
 
 <a id="confrontare-i-dati-di-due-tabelle"></a>
 

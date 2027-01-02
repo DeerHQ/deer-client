@@ -95,7 +95,13 @@ public final class QuerySql {
         for (int i = 0; i < conditions.size(); i++) {
             Condition c = conditions.get(i);
             sb.append(i == 0 ? "\n" + keyword + " " : "\n" + INDENT + (c.or() ? "OR " : "AND "));
-            sb.append("(".repeat(Math.max(0, c.open())));
+            int opened = Math.max(0, c.open());
+            if (c.not() < 0) {
+                sb.append("(".repeat(opened));
+            } else {
+                int before = Math.min(c.not(), opened);
+                sb.append("(".repeat(before)).append("NOT ").append("(".repeat(opened - before));
+            }
             depth += Math.max(0, c.open());
             sb.append(condition(c, dialect, textColumn.test(c)));
             int close = Math.min(depth, Math.max(0, c.close()));
@@ -152,7 +158,7 @@ public final class QuerySql {
         List<Condition> unqualified = model.conditions().stream()
                 .filter(c -> c.aggregate() == Aggregate.NONE)
                 .map(c -> new Condition("", c.column(), c.operator(), c.value(), c.expression(), c.aggregate(),
-                        c.or(), c.open(), c.close())).toList();
+                        c.or(), c.open(), c.close(), c.not())).toList();
         // Il tipo della colonna si chiede con l'alias vero.
         String alias = model.tables().getFirst().alias();
         clause(sb, "WHERE", unqualified, dialect, c -> textColumn.test(new Condition(alias, c.column(), c.operator(),

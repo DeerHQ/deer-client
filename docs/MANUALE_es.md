@@ -2836,14 +2836,14 @@ El SQL se escribe mientras dibujas, con las comillas y el límite de la
 base de datos. «Abrir en el editor SQL» lo lleva a un editor: el generador
 no ejecuta nada. «Desde SQL…» hace lo contrario: pegas una `SELECT` y, si
 el generador sabe dibujarla, vuelve al dibujo; si no, queda en solo
-lectura y la ventana indica por qué (por ejemplo `UNION`, `NOT`, `EXISTS`
+lectura y la ventana indica por qué (por ejemplo `CROSS JOIN`, `USING`
 o una subconsulta en el `FROM`).
 
 Mientras no escribas el valor, una condición sobre una columna que no es de texto no entra en el SQL.
 
 **Condiciones y cambios.** Cada condición se enlaza con la anterior con `AND` u `OR`, los paréntesis se abren y se cierran a sus lados y con una función (`SUM`, `COUNT`…) va al `HAVING`. Una subconsulta se escribe como expresión. «Crear vista…» lleva al editor un `CREATE VIEW` con la consulta dibujada. «Preparar cambio…», con una sola tabla, escribe `INSERT`, `UPDATE` o `DELETE`, muestra cuántas filas afecta ahora y lo abre en el editor, donde valen las confirmaciones habituales.
 
-- El constructor dibuja también `EXISTS`, `NOT EXISTS`, `NOT IN` y las consultas unidas con `UNION` (se elige la parte); el botón derecho sobre una vista de la lista la abre en el diseño. En una tabla, «Cuadrículas vinculadas» muestra en varios niveles las filas vinculadas a la elegida (solo lectura), con disposición guardable y exportación a JSON o XML.
+- El constructor dibuja también `EXISTS`, `NOT EXISTS`, `NOT IN` y las consultas unidas con `UNION` (se elige la parte); el botón derecho sobre una vista de la lista la abre en el diseño. En una tabla, «Cuadrículas vinculadas» muestra en varios niveles las filas vinculadas a la elegida, con disposición guardable y exportación a JSON o XML. Las filas se modifican, añaden y eliminan donde la tabla tiene clave: «Guardar cambios…» muestra las sentencias y guarda todos los niveles en una sola transacción. Una condición o un grupo se niega con `NOT`, y «Dibujar subconsulta…» abre la subconsulta en su propio constructor.
 
 <a id="confrontare-i-dati-di-due-tabelle"></a>
 

@@ -14,7 +14,13 @@ import deer.client.db.MetaKind;
 import deer.client.db.MetaNode;
 import deer.client.db.ReferenceDef;
 import deer.client.engine.BoundStatement;
+import deer.client.engine.ConfirmationRequiredException;
+import deer.client.engine.DataEditor;
 import deer.client.engine.DatabaseSession;
+import deer.client.engine.ExecutionOptions;
+import deer.client.engine.RowChange;
+import deer.client.engine.RowChecks;
+import deer.client.engine.ValueFormatter;
 import java.io.File;
 import java.io.IOException;
 import java.io.InputStream;
@@ -23,7 +29,10 @@ import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.util.ArrayList;
+import java.util.IdentityHashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Properties;
 import java.util.concurrent.CompletableFuture;
 import java.util.function.UnaryOperator;
@@ -46,7 +55,8 @@ import javafx.util.Duration;
 
 /**
  * Griglie collegate su più livelli: la riga scelta in una griglia filtra quelle sotto, per chiave esterna o per
- * colonne indicate dall'utente. Solo lettura; disposizione salvabile, contenuto esportabile in JSON o XML.
+ * colonne indicate dall'utente. Dove la tabella ha una chiave le righe si modificano, aggiungono ed eliminano,
+ * e tutti i livelli si salvano in una sola transazione; disposizione salvabile, contenuto esportabile in JSON o XML.
  */
 public final class LinkedGridsWindow {
     private static final int LIMIT = 500;
@@ -62,6 +72,12 @@ public final class LinkedGridsWindow {
         List<String> names = List.of();
         UnaryOperator<List<Object>> mask = UnaryOperator.identity();
         int generation;
+        DataEditor editor;
+        /** Le righe lette modificate o eliminate, per valori della chiave. */
+        final Map<List<Object>, Pending> changed = new LinkedHashMap<>();
+        /** Le righe nuove, con i testi scritti in ciascuna. */
+        final Map<List<Object>, Map<String, String>> inserted = new IdentityHashMap<>();
+        final List<List<Object>> insertedOrder = new ArrayList<>();
 
         Level(MetaNode table, int parent, List<String> parentColumns, List<String> columns) {
             this.table = table;
@@ -70,6 +86,9 @@ public final class LinkedGridsWindow {
             this.columns = columns;
         }
     }
+
+    /** La riga com'era e i testi nuovi; {@code delete} se va eliminata. */
+    private record Pending(Map<String, Object> read, Map<String, String> typed, boolean delete) {}
 
     private final AppContext app;
     private final ConnectionProfile profile;
@@ -92,7 +111,10 @@ public final class LinkedGridsWindow {
         load.setOnAction(e -> w.loadLayout());
         Button export = new Button(I18n.t("linked.export"));
         export.setOnAction(e -> w.export());
-        HBox bar = new HBox(8, save, load, export);
+        Button apply = new Button(I18n.t("linked.apply"));
+        apply.setDisable(w.profile.readOnly());
+        apply.setOnAction(e -> w.apply(false));
+        HBox bar = new HBox(8, apply, save, load, export);
         BorderPane root = new BorderPane(w.grids);
         root.setTop(bar);
         javafx.scene.Scene scene = new javafx.scene.Scene(root, 900, 700);
@@ -103,6 +125,11 @@ public final class LinkedGridsWindow {
             scene.getStylesheets().addAll(Fx.owner().getScene().getStylesheets());
         }
         stage.setScene(scene);
+        stage.setOnCloseRequest(e -> {
+            if (!w.discard()) {
+                e.consume();
+            }
+        });
         stage.show();
         w.add(new Level(table, -1, List.of(), List.of()));
         w.reload(0);
@@ -119,7 +146,30 @@ public final class LinkedGridsWindow {
         Label head = new Label(title);
         head.getStyleClass().add("feature-subtitle");
         A11y.name(level.view, title);
-        VBox box = new VBox(4, new HBox(8, head, link, level.note), level.view);
+        Button newRow = new Button(I18n.t("linked.newRow"));
+        Button delete = new Button(I18n.t("linked.deleteRow"));
+        newRow.setDisable(true);
+        delete.setDisable(true);
+        newRow.setOnAction(e -> newRow(index));
+        delete.setOnAction(e -> deleteRow(level));
+        VBox box = new VBox(4, new HBox(8, head, link, newRow, delete, level.note), level.view);
+        if (!profile.readOnly()) {
+            Fx.on(app.sessions().connect(profile).thenCompose(s -> {
+                try {
+                    return s.metadata().tableInfo(level.table);
+                } catch (DatabaseException e) {
+                    return CompletableFuture.failedFuture(e);
+                }
+            }), info -> {
+                DataEditor editor = new DataEditor(plugin, info);
+                if (editor.canUpdateRows()) {
+                    level.editor = editor;
+                    level.view.setEditable(true);
+                    newRow.setDisable(false);
+                    delete.setDisable(false);
+                }
+            }, e -> level.note.setText(Fx.message(e)));
+        }
         VBox.setVgrow(level.view, Priority.ALWAYS);
         grids.getItems().add(box);
         PauseTransition wait = new PauseTransition(Duration.millis(250));
@@ -142,7 +192,8 @@ public final class LinkedGridsWindow {
         if (level.parent >= 0) {
             Level parent = levels.get(level.parent);
             List<Object> row = parent.view.getSelectionModel().getSelectedItem();
-            if (row == null) {
+            if (row == null || parent.inserted.containsKey(row)) {
+                showInserted(level);
                 reloadChildren(index);
                 return;
             }
@@ -151,6 +202,7 @@ public final class LinkedGridsWindow {
                 Object value = at < 0 ? null : row.get(at);
                 if (value == null) {
                     // Con un NULL nella chiave non c'è nessuna riga collegata.
+                    showInserted(level);
                     reloadChildren(index);
                     return;
                 }
@@ -199,8 +251,9 @@ public final class LinkedGridsWindow {
             for (int i = 0; i < names.size(); i++) {
                 int at = i;
                 TableColumn<List<Object>, String> column = new TableColumn<>(names.get(i));
-                column.setCellValueFactory(c -> new ReadOnlyStringWrapper(text(level.mask.apply(c.getValue())
-                        .get(at))));
+                column.setCellValueFactory(c -> new ReadOnlyStringWrapper(shown(level, c.getValue(), at)));
+                column.setCellFactory(javafx.scene.control.cell.TextFieldTableCell.forTableColumn());
+                column.setOnEditCommit(e -> edit(level, e.getRowValue(), at, e.getNewValue()));
                 column.setSortable(false);
                 level.view.getColumns().add(column);
             }
@@ -208,9 +261,219 @@ public final class LinkedGridsWindow {
         level.mask = Masking.rowMask(profile, rows.columns());
         level.view.getItems().setAll(rows.rows());
         level.note.setText(I18n.t(rows.hasMore() ? "linked.more" : "linked.rows", rows.rows().size()));
+        showInserted(level);
         if (!rows.rows().isEmpty()) {
             level.view.getSelectionModel().select(0);
         }
+    }
+
+    // ------------------------------------------------------------ modifiche
+
+    private static List<Object> key(Level level, List<Object> row) {
+        return level.editor.keyColumns().stream().map(k -> row.get(indexOf(level.names, k))).toList();
+    }
+
+    private Pending pending(Level level, List<Object> row) {
+        return level.editor == null || level.inserted.containsKey(row) ? null : level.changed.get(key(level, row));
+    }
+
+    private String shown(Level level, List<Object> row, int at) {
+        String name = level.names.get(at);
+        Map<String, String> added = level.inserted.get(row);
+        Pending p = pending(level, row);
+        Map<String, String> typed = added != null ? added : p == null ? null : p.typed();
+        String value = typed != null && typed.containsKey(name) ? typed.get(name)
+                : text(level.mask.apply(row).get(at));
+        return p != null && p.delete() ? "✕ " + value : value;
+    }
+
+    private void edit(Level level, List<Object> row, int at, String value) {
+        String name = level.names.get(at);
+        Map<String, String> added = level.inserted.get(row);
+        if (added != null) {
+            added.put(name, value);
+        } else if (level.editor != null && !java.util.Objects.equals(value, shown(level, row, at))) {
+            Object old = row.get(at);
+            // Un valore mascherato, binario o letto solo in parte non si riscrive da qui.
+            if (!java.util.Objects.equals(level.mask.apply(row).get(at), old) || old instanceof byte[]
+                    || old instanceof ValueFormatter.Lob || old instanceof ValueFormatter.Binary
+                    || old != null && ValueFormatter.isPreview(old)) {
+                level.view.refresh();
+                return;
+            }
+            Pending p = level.changed.computeIfAbsent(key(level, row),
+                    k -> new Pending(read(level, row), new LinkedHashMap<>(), false));
+            p.typed().put(name, value);
+        }
+        level.view.refresh();
+    }
+
+    private static Map<String, Object> read(Level level, List<Object> row) {
+        Map<String, Object> out = new LinkedHashMap<>();
+        for (int i = 0; i < level.names.size(); i++) {
+            out.put(level.names.get(i), row.get(i));
+        }
+        return out;
+    }
+
+    private void deleteRow(Level level) {
+        List<Object> row = level.view.getSelectionModel().getSelectedItem();
+        if (row == null) {
+            return;
+        }
+        if (level.inserted.remove(row) != null) {
+            level.insertedOrder.removeIf(r -> r == row);
+            level.view.getItems().removeIf(r -> r == row);
+        } else {
+            List<Object> key = key(level, row);
+            Pending p = level.changed.get(key);
+            if (p != null && p.delete()) {
+                level.changed.remove(key);
+            } else {
+                level.changed.put(key, new Pending(read(level, row), Map.of(), true));
+            }
+        }
+        level.view.refresh();
+    }
+
+    /** Una riga vuota, già legata alla riga scelta nel livello sopra. */
+    private void newRow(int index) {
+        Level level = levels.get(index);
+        if (level.names.isEmpty()) {
+            return;
+        }
+        List<Object> row = new ArrayList<>(java.util.Collections.nCopies(level.names.size(), null));
+        Map<String, String> typed = new LinkedHashMap<>();
+        if (level.parent >= 0) {
+            Level parent = levels.get(level.parent);
+            List<Object> above = parent.view.getSelectionModel().getSelectedItem();
+            if (above == null) {
+                return;
+            }
+            for (int i = 0; i < level.columns.size(); i++) {
+                int from = indexOf(parent.names, level.parentColumns.get(i));
+                int to = indexOf(level.names, level.columns.get(i));
+                if (from >= 0 && to >= 0) {
+                    String value = shown(parent, above, from);
+                    if (!value.isEmpty()) {
+                        typed.put(level.names.get(to), value);
+                    }
+                }
+            }
+        }
+        level.inserted.put(row, typed);
+        level.insertedOrder.add(row);
+        level.view.getItems().add(row);
+        level.view.getSelectionModel().select(level.view.getItems().size() - 1);
+    }
+
+    /** Dopo una lettura rimette le righe nuove che appartengono alla riga scelta sopra. */
+    private void showInserted(Level level) {
+        for (List<Object> row : level.insertedOrder) {
+            if (belongs(level, level.inserted.get(row))) {
+                level.view.getItems().add(row);
+            }
+        }
+    }
+
+    private boolean belongs(Level level, Map<String, String> typed) {
+        if (level.parent < 0) {
+            return true;
+        }
+        Level parent = levels.get(level.parent);
+        List<Object> above = parent.view.getSelectionModel().getSelectedItem();
+        if (above == null) {
+            return false;
+        }
+        for (int i = 0; i < level.columns.size(); i++) {
+            int from = indexOf(parent.names, level.parentColumns.get(i));
+            int to = indexOf(level.names, level.columns.get(i));
+            if (from < 0 || to < 0
+                    || !typed.getOrDefault(level.names.get(to), "").equals(shown(parent, above, from))) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    private boolean pendingChanges() {
+        return levels.stream().anyMatch(l -> !l.changed.isEmpty() || !l.inserted.isEmpty());
+    }
+
+    private boolean discard() {
+        return !pendingChanges() || Fx.confirm(I18n.t("linked.title"), I18n.t("linked.discard"));
+    }
+
+    private static Map<String, Object> values(Level level, Map<String, String> typed) {
+        Map<String, Object> out = new LinkedHashMap<>();
+        typed.forEach((name, text) -> out.put(name,
+                level.editor.coerce(text, level.editor.table().column(name).orElseThrow())));
+        return out;
+    }
+
+    /** Prima le eliminazioni dal basso, poi le righe nuove e le modifiche dall'alto: tutto in una transazione. */
+    private void apply(boolean confirmed) {
+        if (!pendingChanges() || deer.client.app.readonly.ReadOnlyNotice.blocked("data")) {
+            return;
+        }
+        List<BoundStatement> statements = new ArrayList<>();
+        List<RowChecks> checks = new ArrayList<>();
+        try {
+            for (int i = levels.size() - 1; i >= 0; i--) {
+                Level l = levels.get(i);
+                for (Pending p : l.changed.values()) {
+                    if (p.delete()) {
+                        statements.add(l.editor.statement(new RowChange.Delete(p.read())));
+                    }
+                }
+            }
+            for (Level l : levels) {
+                for (List<Object> row : l.insertedOrder) {
+                    statements.add(l.editor.statement(new RowChange.Insert(values(l, l.inserted.get(row)))));
+                }
+            }
+            for (Level l : levels) {
+                List<RowChange> read = new ArrayList<>();
+                for (Pending p : l.changed.values()) {
+                    if (p.delete()) {
+                        read.add(new RowChange.Delete(p.read()));
+                    } else {
+                        RowChange update = new RowChange.Update(p.read(), values(l, p.typed()));
+                        statements.add(l.editor.statement(update));
+                        read.add(update);
+                    }
+                }
+                if (!read.isEmpty()) {
+                    checks.add(l.editor.checks(read));
+                }
+            }
+        } catch (DatabaseException | RuntimeException e) {
+            Fx.error(I18n.t("linked.title"), e);
+            return;
+        }
+        String preview = DataEditor.preview(statements, plugin::shownLiteral);
+        if (!confirmed && !Fx.confirm(I18n.t("linked.title"), I18n.t("linked.confirm") + "\n\n" + preview)) {
+            return;
+        }
+        ExecutionOptions options = new ExecutionOptions(app.settings().fetchSize(), app.settings().pageSize(),
+                confirmed);
+        RowChecks all = checks.isEmpty() ? null : RowChecks.all(checks);
+        Fx.on(app.sessions().connect(profile).thenCompose(s -> s.apply(statements, all, options)), count -> {
+            levels.forEach(l -> {
+                l.changed.clear();
+                l.inserted.clear();
+                l.insertedOrder.clear();
+            });
+            reload(0);
+        }, e -> {
+            if (e instanceof ConfirmationRequiredException c && !confirmed) {
+                if (Fx.confirm(I18n.t("editor.confirm.title"), Fx.message(c) + "\n\n" + preview)) {
+                    apply(true);
+                }
+                return;
+            }
+            Fx.error(I18n.t("linked.title"), e);
+        });
     }
 
     private static String text(Object value) {
@@ -332,6 +595,9 @@ public final class LinkedGridsWindow {
             }
             return p;
         }, app.background()), p -> {
+            if (!discard()) {
+                return;
+            }
             levels.clear();
             grids.getItems().clear();
             for (int i = 0; p.getProperty(i + ".name") != null; i++) {

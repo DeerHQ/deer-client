@@ -2935,13 +2935,13 @@ la base de données. « Ouvrir dans l'éditeur SQL » le place dans un éditeur 
 le générateur n'exécute rien. « Depuis le SQL… » fait l'inverse : vous collez
 un `SELECT` et, si le générateur sait le dessiner, il revient dans le dessin ;
 sinon, il reste en lecture seule et la fenêtre indique pourquoi (par exemple
-`UNION`, `NOT`, `EXISTS` ou une sous-requête dans le `FROM`).
+`CROSS JOIN`, `USING` ou une sous-requête dans le `FROM`).
 
 Tant que vous n'avez pas saisi la valeur, une condition sur une colonne non textuelle n'entre pas dans le SQL.
 
 **Conditions et modifications.** Chaque condition se lie à la précédente par `AND` ou `OR`, les parenthèses s'ouvrent et se ferment de part et d'autre et avec une fonction (`SUM`, `COUNT`…) elle va dans le `HAVING`. Une sous-requête s'écrit comme expression. « Créer une vue… » place dans l'éditeur un `CREATE VIEW` avec la requête dessinée. « Préparer une modification… », avec une seule table, écrit `INSERT`, `UPDATE` ou `DELETE`, montre combien de lignes elle touche maintenant et l'ouvre dans l'éditeur, où s'appliquent les confirmations habituelles.
 
-- Le constructeur dessine aussi `EXISTS`, `NOT EXISTS`, `NOT IN` et les requêtes unies par `UNION` (on choisit la partie) ; un clic droit sur une vue de la liste l'ouvre dans le schéma. Sur une table, « Grilles liées » montre sur plusieurs niveaux les lignes liées à la ligne choisie (lecture seule), avec disposition enregistrable et export en JSON ou XML.
+- Le constructeur dessine aussi `EXISTS`, `NOT EXISTS`, `NOT IN` et les requêtes unies par `UNION` (on choisit la partie) ; un clic droit sur une vue de la liste l'ouvre dans le schéma. Sur une table, « Grilles liées » montre sur plusieurs niveaux les lignes liées à la ligne choisie, avec disposition enregistrable et export en JSON ou XML. Les lignes se modifient, s'ajoutent et se suppriment là où la table a une clé : « Enregistrer les modifications… » montre les instructions et enregistre tous les niveaux dans une seule transaction. Une condition ou un groupe se nie avec `NOT`, et « Dessiner la sous-requête… » ouvre la sous-requête dans son propre constructeur.
 
 <a id="confrontare-i-dati-di-due-tabelle"></a>
 

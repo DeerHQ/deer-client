@@ -437,8 +437,16 @@ public final class QueryParser {
         boolean more = true;
         while (more) {
             int open = 0;
-            while (accept("(")) {
-                open++;
+            int not = -1;
+            while (true) {
+                if (accept("(")) {
+                    open++;
+                } else if (not < 0 && word().equals("NOT") && !peek(1).equalsIgnoreCase("EXISTS")) {
+                    pos++;
+                    not = open;
+                } else {
+                    break;
+                }
             }
             depth += open;
             Aggregate aggregate = Aggregate.NONE;
@@ -480,7 +488,7 @@ public final class QueryParser {
             }
             depth -= close;
             rawConditions.add(new RawCondition(c.ref(), c.operator(), c.value(), c.expression(), aggregate, or, open,
-                    close));
+                    close, not));
             or = word().equals("OR");
             more = or || word().equals("AND");
             if (more) {
@@ -694,7 +702,7 @@ public final class QueryParser {
             String alias = c.aggregate() == Aggregate.COUNT_ROWS ? tables.getFirst().alias()
                     : resolve(c.ref(), tables);
             conditions.add(new Condition(alias, c.ref().column(), c.operator(), c.value(), c.expression(),
-                    c.aggregate(), c.or(), c.open(), c.close()));
+                    c.aggregate(), c.or(), c.open(), c.close(), c.not()));
         }
         boolean aggregated = columns.stream().anyMatch(c -> c.aggregate() != Aggregate.NONE)
                 || conditions.stream().anyMatch(c -> c.aggregate() != Aggregate.NONE);
@@ -951,9 +959,9 @@ public final class QueryParser {
     private record RawColumn(RawRef ref, Aggregate aggregate, String label, String labelName) {}
 
     private record RawCondition(RawRef ref, Operator operator, String value, boolean expression, Aggregate aggregate,
-            boolean or, int open, int close) {
+            boolean or, int open, int close, int not) {
         RawCondition(RawRef ref, Operator operator, String value, boolean expression) {
-            this(ref, operator, value, expression, Aggregate.NONE, false, 0, 0);
+            this(ref, operator, value, expression, Aggregate.NONE, false, 0, 0, -1);
         }
     }
 

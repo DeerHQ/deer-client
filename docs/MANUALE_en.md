@@ -2741,14 +2741,14 @@ The SQL is written as you draw, with the quoting and the limit of the
 database. «Open in SQL editor» brings it into an editor: the builder runs
 nothing. «From SQL…» does the opposite: you paste a `SELECT` and, if the
 builder can draw it, it goes back onto the canvas; otherwise it stays
-read-only and the window says why (for example `UNION`, `NOT`, `EXISTS`
+read-only and the window says why (for example `CROSS JOIN`, `USING`
 or a subquery in `FROM`).
 
 Until you type the value, a condition on a non-text column is left out of the SQL.
 
 **Conditions and changes.** Each condition is linked to the previous one with `AND` or `OR`, parentheses open and close at its sides and with a function (`SUM`, `COUNT`…) it goes into `HAVING`. A subquery is written as an expression. «Create view…» brings into the editor a `CREATE VIEW` with the drawn query. «Prepare change…», with a single table, writes `INSERT`, `UPDATE` or `DELETE`, shows how many rows it affects now and opens it in the editor, where the usual confirmations apply.
 
-- The builder also draws `EXISTS`, `NOT EXISTS`, `NOT IN` and queries joined with `UNION` (you choose the part); right-click on a view in the list opens it in the diagram. On a table, «Linked grids» shows on several levels the rows linked to the selected one (read-only), with a savable layout and export to JSON or XML.
+- The builder also draws `EXISTS`, `NOT EXISTS`, `NOT IN` and queries joined with `UNION` (you choose the part); right-click on a view in the list opens it in the diagram. On a table, «Linked grids» shows on several levels the rows linked to the selected one, with a savable layout and export to JSON or XML. Rows can be edited, added and deleted where the table has a key: “Save changes…” shows the statements and saves all levels in a single transaction. A condition or a group can be negated with `NOT`, and “Draw subquery…” opens the subquery in its own builder.
 
 <a id="confrontare-i-dati-di-due-tabelle"></a>
 

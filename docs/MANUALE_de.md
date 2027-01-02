@@ -2946,13 +2946,13 @@ Limit der Datenbank. „Im SQL-Editor öffnen“ bringt es in einen Editor: Der
 Builder führt nichts aus. „Aus SQL…“ tut das Gegenteil: Sie fügen ein
 `SELECT` ein, und wenn der Builder es zeichnen kann, kehrt es in die
 Zeichnung zurück; sonst bleibt es schreibgeschützt, und das Fenster sagt,
-warum (zum Beispiel `UNION`, `NOT`, `EXISTS` oder eine Unterabfrage im `FROM`).
+warum (zum Beispiel `CROSS JOIN`, `USING` oder eine Unterabfrage im `FROM`).
 
 Solange kein Wert eingegeben ist, kommt eine Bedingung auf einer Nicht-Textspalte nicht ins SQL.
 
 **Bedingungen und Änderungen.** Jede Bedingung wird mit `AND` oder `OR` an die vorherige gebunden, Klammern öffnen und schließen an ihren Seiten, und mit einer Funktion (`SUM`, `COUNT`…) kommt sie ins `HAVING`. Eine Unterabfrage wird als Ausdruck geschrieben. „Sicht erstellen…“ bringt ein `CREATE VIEW` mit der gezeichneten Abfrage in den Editor. „Änderung vorbereiten…“ schreibt bei nur einer Tabelle `INSERT`, `UPDATE` oder `DELETE`, zeigt, wie viele Zeilen es jetzt betrifft, und öffnet es im Editor, wo die üblichen Bestätigungen gelten.
 
-- Der Builder zeichnet auch `EXISTS`, `NOT EXISTS`, `NOT IN` und mit `UNION` verbundene Abfragen (man wählt den Teil); ein Rechtsklick auf eine Sicht in der Liste öffnet sie im Entwurf. Bei einer Tabelle zeigt «Verknüpfte Raster» über mehrere Ebenen die mit der gewählten Zeile verknüpften Zeilen (nur lesend), mit speicherbarer Anordnung und Export nach JSON oder XML.
+- Der Builder zeichnet auch `EXISTS`, `NOT EXISTS`, `NOT IN` und mit `UNION` verbundene Abfragen (man wählt den Teil); ein Rechtsklick auf eine Sicht in der Liste öffnet sie im Entwurf. Bei einer Tabelle zeigt «Verknüpfte Raster» über mehrere Ebenen die mit der gewählten Zeile verknüpften Zeilen, mit speicherbarer Anordnung und Export nach JSON oder XML. Zeilen lassen sich ändern, hinzufügen und löschen, wo die Tabelle einen Schlüssel hat: „Änderungen speichern…“ zeigt die Anweisungen und speichert alle Ebenen in einer einzigen Transaktion. Eine Bedingung oder Gruppe lässt sich mit `NOT` verneinen, und „Unterabfrage zeichnen…“ öffnet die Unterabfrage in einem eigenen Builder.
 
 <a id="confrontare-i-dati-di-due-tabelle"></a>
 
