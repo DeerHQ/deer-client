@@ -2804,6 +2804,12 @@ Desde el menú de administración de un motor con T-SQL, «Paquetes de integraci
 
 Desde el menú de administración de un motor con T-SQL, «Propiedades extendidas» muestra las propiedades con su objeto, valor y tipo. Se pueden buscar por texto, añadir, modificar conservando el tipo y eliminar, viendo siempre antes la orden. El DDL de tablas, vistas y rutinas las incluye.
 
+<a id="modelli-analitici"></a>
+
+### Modelos analíticos
+
+Desde el menú de administración de un motor con T-SQL, «Modelos analíticos» se conecta por HTTPS (XMLA) a un servidor analítico: recorre bases, modelos, medidas, dimensiones, tablas, particiones, roles y sesiones, y ejecuta consultas DAX y MDX. Procesar, copiar y restaurar piden confirmación y no están en las conexiones de solo lectura. La contraseña se pide cada vez y no se guarda.
+
 <a id="prove-di-carico"></a>
 
 ### Pruebas de carga

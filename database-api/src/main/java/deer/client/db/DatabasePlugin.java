@@ -296,6 +296,11 @@ public interface DatabasePlugin extends ConnectionTraits {
         return java.util.List.of();
     }
 
+    /** Il collegamento ai server di modelli analitici della stessa famiglia, se esiste. */
+    default Optional<deer.client.db.analytics.AnalyticsServer> analytics() {
+        return Optional.empty();
+    }
+
     /** La lettura del passato e il recupero, se il motore li ha. */
     default Optional<Recovery> recovery() {
         return Optional.empty();

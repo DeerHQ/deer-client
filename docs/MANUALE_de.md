@@ -2920,6 +2920,12 @@ Im Verwaltungsmenü einer T-SQL-Datenbank durchsucht „Integrationspakete“ de
 
 Im Verwaltungsmenü einer T-SQL-Datenbank listet „Erweiterte Eigenschaften“ die Eigenschaften mit Objekt, Wert und Typ auf. Man kann sie nach Text durchsuchen, hinzufügen, unter Beibehaltung des Typs ändern und löschen; der Befehl wird immer vorher gezeigt. Das DDL von Tabellen, Sichten und Routinen enthält sie.
 
+<a id="modelli-analitici"></a>
+
+### Analysemodelle
+
+Im Verwaltungsmenü einer T-SQL-Datenbank verbindet sich „Analysemodelle“ über HTTPS (XMLA) mit einem Analyseserver: Datenbanken, Modelle, Measures, Dimensionen, Tabellen, Partitionen, Rollen und Sitzungen durchsuchen sowie DAX- und MDX-Abfragen ausführen. Verarbeiten, Sichern und Wiederherstellen fragen nach und fehlen bei schreibgeschützten Verbindungen. Das Passwort wird jedes Mal abgefragt und nie gespeichert.
+
 <a id="prove-di-carico"></a>
 
 ### Lasttests

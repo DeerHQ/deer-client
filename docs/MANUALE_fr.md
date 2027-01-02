@@ -2907,6 +2907,12 @@ Dans le menu d'administration d'un moteur T-SQL, « Packages d'intégration » p
 
 Dans le menu d'administration d'un moteur T-SQL, « Propriétés étendues » liste les propriétés avec leur objet, valeur et type. On les cherche par texte, on en ajoute, on les modifie en gardant le type et on les supprime, la commande étant toujours affichée avant. Le DDL des tables, vues et routines les inclut.
 
+<a id="modelli-analitici"></a>
+
+### Modèles analytiques
+
+Dans le menu d'administration d'un moteur T-SQL, « Modèles analytiques » se connecte en HTTPS (XMLA) à un serveur analytique : il parcourt bases, modèles, mesures, dimensions, tables, partitions, rôles et sessions, et exécute des requêtes DAX et MDX. Traitement, sauvegarde et restauration demandent confirmation et sont absents des connexions en lecture seule. Le mot de passe est demandé à chaque fois et jamais enregistré.
+
 <a id="prove-di-carico"></a>
 
 ### Tests de charge

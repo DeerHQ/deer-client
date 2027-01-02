@@ -2702,6 +2702,12 @@ From the administration menu of a T-SQL engine, “Integration packages” brows
 
 From the administration menu of a T-SQL engine, “Extended properties” lists the database properties with their object, value and type. You can search them by text, add, edit while keeping the type and delete them, always seeing the command first. The DDL of tables, views and routines includes them.
 
+<a id="modelli-analitici"></a>
+
+### Analytical models
+
+From the administration menu of a T-SQL engine, “Analytical models” connects over HTTPS (XMLA) to an analytics server: it browses databases, models, measures, dimensions, tables, partitions, roles and sessions, and runs DAX and MDX queries. Processing, backup and restore ask for confirmation and are absent on read-only connections. The password is asked every time and never saved.
+
 <a id="prove-di-carico"></a>
 
 ### Load tests
