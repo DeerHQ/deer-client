@@ -662,6 +662,8 @@ Limiti:
 - dove un database non sa fare una modifica, lo script porta un commento che
   lo dice.
 
+Un server collegato si espande in cataloghi, tabelle e viste; il DDL di una directory Oracle ne elenca i file dove il server lo permette, e lo dice quando non si può. Se una cartella non si legge, il messaggio indica il permesso di solito necessario.
+
 ### Eseguire procedure e funzioni
 
 Nel navigator, **Esegui…** su una procedura, una funzione o un package (PostgreSQL, Oracle, SQL Server, MySQL e MariaDB) apre un modulo con i parametri. Per ognuno si sceglie un valore, NULL, testo vuoto o il predefinito. La chiamata si vede prima di partire e si può aprire nell'editor. «Prova senza salvare» annulla tutto alla fine, ma non un COMMIT interno alla routine. Uscite, cursori e messaggi compaiono insieme. Gli ultimi valori e i casi di prova si ricordano; quelli marcati «Riservato» non si salvano.

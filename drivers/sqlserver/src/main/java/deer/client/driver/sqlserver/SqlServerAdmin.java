@@ -1181,4 +1181,33 @@ final class SqlServerAdmin implements AdminDialect {
     public List<deer.client.db.admin.UpgradeCheck> upgradeChecks(String viewId) {
         return SqlServerUpgrade.checks(viewId);
     }
+
+    /** Un catalogo del server collegato per cartella, con le sue tabelle e viste. */
+    @Override
+    public List<ObjectFolder> nestedFolders(java.sql.Connection connection, deer.client.db.MetaNode node)
+            throws java.sql.SQLException {
+        if (node.kind() != MetaKind.LINKED_SERVER) {
+            return List.of();
+        }
+        List<ObjectFolder> out = new java.util.ArrayList<>();
+        try (var ps = connection.prepareStatement("EXEC sp_catalogs @server_name = ?")) {
+            ps.setString(1, node.name());
+            try (var rs = ps.executeQuery()) {
+                while (rs.next()) {
+                    String catalog = rs.getString(1);
+                    String from = plugin.quoteIdentifier(node.name()) + "." + plugin.quoteIdentifier(catalog);
+                    out.add(new ObjectFolder(MetaKind.OTHER, deer.client.core.Explanation.of(deer.client.db.DbText.CATALOG_FOLDER, catalog),
+                            "SELECT TABLE_SCHEMA + '.' + TABLE_NAME, TABLE_TYPE FROM " + from
+                                    + ".INFORMATION_SCHEMA.TABLES ORDER BY 1"));
+                }
+            }
+        }
+        return out;
+    }
+
+    @Override
+    public java.util.Optional<String> folderPermission(MetaKind kind) {
+        return java.util.Optional.of(kind == MetaKind.LINKED_SERVER ? "VIEW ANY DEFINITION"
+                : kind == MetaKind.JOB ? "SQLAgentReaderRole (msdb)" : "VIEW DEFINITION");
+    }
 }

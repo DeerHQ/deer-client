@@ -791,7 +791,8 @@ final class OracleAdmin implements AdminDialect {
             try (ResultSet rs = ps.executeQuery()) {
                 if (rs.next() && rs.getString(1) != null) {
                     return Optional.of(rs.getString(1).strip() + "\n"
-                            + (node.kind() == MetaKind.DIRECTORY ? directoryGrants(connection, node) : ""));
+                            + (node.kind() == MetaKind.DIRECTORY
+                                    ? directoryGrants(connection, node) + directoryFiles(connection, node) : ""));
                 }
             }
         }
@@ -1050,5 +1051,34 @@ final class OracleAdmin implements AdminDialect {
     @Override
     public List<deer.client.db.admin.UpgradeCheck> upgradeChecks(String viewId) {
         return OracleUpgrade.checks(viewId);
+    }
+
+    @Override
+    public java.util.Optional<String> folderPermission(MetaKind kind) {
+        return java.util.Optional.of(kind == MetaKind.APP_CONTEXT || kind == MetaKind.OTHER
+                ? "SELECT_CATALOG_ROLE" : "SELECT ANY DICTIONARY");
+    }
+
+    /** I file di una directory, dove il server li sa elencare (Autonomous Database o Amazon RDS). */
+    private String directoryFiles(Connection c, MetaNode node) {
+        for (String sql : List.of("SELECT object_name, bytes FROM TABLE(DBMS_CLOUD.LIST_FILES(?)) ORDER BY 1",
+                "SELECT filename, filesize FROM TABLE(rdsadmin.rds_file_util.listdir(?)) ORDER BY 1")) {
+            try (PreparedStatement ps = c.prepareStatement(sql)) {
+                ps.setString(1, node.name());
+                ps.setMaxRows(1000);
+                try (ResultSet rs = ps.executeQuery()) {
+                    StringBuilder sb = new StringBuilder("\n-- File nella directory:\n");
+                    while (rs.next()) {
+                        sb.append("-- ").append(rs.getString(1).replaceAll("[\r\n]", " ")).append("  ")
+                                .append(rs.getLong(2)).append(" byte\n");
+                    }
+                    return sb.toString();
+                }
+            } catch (SQLException e) {
+                // Quel modo non c'è su questo server: si prova il successivo.
+            }
+        }
+        return "\n-- Elenco dei file non disponibile: il server non lo espone (serve DBMS_CLOUD o rdsadmin),\n"
+                + "-- oppure manca il permesso di leggere la directory.\n";
     }
 }

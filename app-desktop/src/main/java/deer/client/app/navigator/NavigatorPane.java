@@ -703,7 +703,13 @@ public final class NavigatorPane extends BorderPane {
         }
         pending.remove(item);
         restoring.remove(item);
-        item.getChildren().setAll(java.util.List.of(new TreeItem<>(new NavValue.Message(Fx.message(error), true))));
+        String message = Fx.message(error);
+        if (item.getValue() instanceof NavValue.Meta m && m.node().kind() == MetaKind.FOLDER
+                && m.node().folderOf() != null && plugin(profile) != null) {
+            message = plugin(profile).admin().folderPermission(m.node().folderOf())
+                    .map(needed -> Fx.message(error) + "\n" + I18n.t("nav.permission", needed)).orElse(message);
+        }
+        item.getChildren().setAll(java.util.List.of(new TreeItem<>(new NavValue.Message(message, true))));
         loaded.remove(item);
         if (item.getValue() instanceof NavValue.Connection) {
             item.setExpanded(false);

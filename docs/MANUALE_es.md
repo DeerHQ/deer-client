@@ -748,6 +748,8 @@ Límites:
 - donde una base de datos no sabe hacer un cambio, el script lleva un
   comentario que lo indica.
 
+Un servidor vinculado se despliega en catálogos, tablas y vistas; el DDL de un directorio Oracle lista sus archivos donde el servidor lo permite, y lo dice cuando no puede. Si una carpeta no se puede leer, el mensaje indica el permiso normalmente necesario.
+
 <a id="eseguire-procedure-e-funzioni"></a>
 
 ### Ejecutar procedimientos y funciones

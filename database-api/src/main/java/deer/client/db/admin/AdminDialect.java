@@ -574,4 +574,15 @@ public interface AdminDialect {
     default List<UpgradeCheck> upgradeChecks(String viewId) {
         return List.of();
     }
+
+    /** Le cartelle sotto un oggetto del server, come i cataloghi di un server collegato. */
+    default List<deer.client.db.ObjectFolder> nestedFolders(java.sql.Connection connection,
+            deer.client.db.MetaNode node) throws java.sql.SQLException {
+        return List.of();
+    }
+
+    /** Il permesso che di solito serve per leggere una cartella di quel tipo. */
+    default Optional<String> folderPermission(deer.client.db.MetaKind kind) {
+        return Optional.empty();
+    }
 }

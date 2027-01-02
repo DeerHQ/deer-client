@@ -780,6 +780,8 @@ Einschränkungen:
 - wo eine Datenbank eine Änderung nicht beherrscht, enthält das Skript einen
   Kommentar, der darauf hinweist.
 
+Ein Verbindungsserver lässt sich in Kataloge, Tabellen und Sichten aufklappen; die DDL eines Oracle-Verzeichnisses listet seine Dateien, wo der Server es erlaubt, und sagt es, wenn nicht. Ist ein Ordner nicht lesbar, nennt die Meldung das meist nötige Recht.
+
 <a id="eseguire-procedure-e-funzioni"></a>
 
 ### Prozeduren und Funktionen ausführen

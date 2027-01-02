@@ -712,6 +712,8 @@ Limits:
 - where a database cannot make a change, the script carries a comment that
   says so.
 
+A linked server expands into catalogs, tables and views; the DDL of an Oracle directory lists its files where the server allows it, and says so when it cannot. If a folder cannot be read, the message names the permission usually required.
+
 <a id="eseguire-procedure-e-funzioni"></a>
 
 ### Running procedures and functions

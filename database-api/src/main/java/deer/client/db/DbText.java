@@ -44,6 +44,7 @@ public enum DbText implements Explanation.Code {
     PARTITION_FUNCTIONS("Funzioni di partizione"),
     PARTITION_SCHEMES("Schemi di partizione"),
     LINKED_SERVERS("Server collegati"),
+    CATALOG_FOLDER("{0}"),
     ASSEMBLIES("Assembly"),
     KEYS("Chiavi"),
     CERTIFICATES("Certificati"),

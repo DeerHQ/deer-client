@@ -886,6 +886,14 @@ public final class MetadataService implements AutoCloseable {
             }
             case SCHEMA -> schemaFolders(parent.catalog(), parent.schema());
             case FOLDER -> folderContents(parent);
+            case LINKED_SERVER -> {
+                List<MetaNode> folders = new ArrayList<>();
+                for (ObjectFolder f : plugin.admin().nestedFolders(connection(), parent)) {
+                    folders.add(new MetaNode(MetaKind.FOLDER, f.label().message(), null, null, null, f.kind(),
+                            f.sql(), false));
+                }
+                yield folders;
+            }
             case TABLE, VIEW, MATERIALIZED_VIEW, SYSTEM_TABLE -> withPartitions(parent, tableFolders(parent));
             default -> List.of();
         };
@@ -1099,7 +1107,8 @@ public final class MetadataService implements AutoCloseable {
                                         ? rs.getString(3) : null;
                                 boolean elsewhere = childSchema != null && !childSchema.equals(schema);
                                 out.add(new MetaNode(folder.folderOf(), name, catalog, elsewhere ? childSchema : schema,
-                                        table, null, detail, true, elsewhere ? schema : null));
+                                        table, null, detail,
+                                        folder.folderOf() != MetaKind.LINKED_SERVER, elsewhere ? schema : null));
                             }
                         }
                     }

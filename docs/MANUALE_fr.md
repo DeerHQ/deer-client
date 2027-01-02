@@ -774,6 +774,8 @@ Limites :
 - lorsqu'une base de données ne sait pas faire une modification, le script
   contient un commentaire qui l'indique.
 
+Un serveur lié se déplie en catalogues, tables et vues ; le DDL d'un répertoire Oracle liste ses fichiers lorsque le serveur le permet, et le signale sinon. Si un dossier est illisible, le message indique la permission généralement nécessaire.
+
 <a id="eseguire-procedure-e-funzioni"></a>
 
 ### Exécuter des procédures et des fonctions
