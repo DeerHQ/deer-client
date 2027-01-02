@@ -205,12 +205,12 @@ final class CompositeTaskDialog {
             boolean usesSaved = k == CompositeTask.Kind.EXPORT || k == CompositeTask.Kind.TRANSFER;
             saved.setDisable(!usesSaved);
             connection.setDisable(!Set.of(CompositeTask.Kind.SCRIPT, CompositeTask.Kind.QUERY_EXPORT,
-                    CompositeTask.Kind.IMPORT, CompositeTask.Kind.SET).contains(k));
+                    CompositeTask.Kind.IMPORT, CompositeTask.Kind.SET, CompositeTask.Kind.REPORT).contains(k));
             file.setDisable(usesSaved || k == CompositeTask.Kind.WAIT || k == CompositeTask.Kind.SET);
             sql.setDisable(!Set.of(CompositeTask.Kind.QUERY_EXPORT, CompositeTask.Kind.SET,
-                    CompositeTask.Kind.PROGRAM, CompositeTask.Kind.SEND).contains(k));
+                    CompositeTask.Kind.PROGRAM, CompositeTask.Kind.SEND, CompositeTask.Kind.REPORT).contains(k));
             target.setDisable(!Set.of(CompositeTask.Kind.SET, CompositeTask.Kind.IMPORT, CompositeTask.Kind.ZIP,
-                    CompositeTask.Kind.SEND).contains(k));
+                    CompositeTask.Kind.SEND, CompositeTask.Kind.REPORT).contains(k));
             condition.setDisable(k == CompositeTask.Kind.WAIT);
             forEach.setDisable(k == CompositeTask.Kind.WAIT);
             go.setDisable(k == CompositeTask.Kind.WAIT);
