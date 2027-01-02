@@ -2603,6 +2603,7 @@ On SQL Server and Oracle the "Administration" menu also has the server tool area
 **Server objects**: on SQL Server server and logon triggers, endpoints, credentials, job proxies, backup devices and services; on Oracle database and logon triggers. They also have folders in the navigator. They are created, changed, enabled, disabled and dropped with confirmation, with scripts free of secrets. After creating or enabling a logon trigger a new connection is tried: if it fails you can disable the trigger from the connection still open. Stopping and restarting services show the sessions first.
 
 **Memory**: consuming components, cached objects, granted and waiting memory grants and, on Oracle, the advice views for SGA, PGA, buffer cache and shared pool. Changing a parameter also shows the command to go back and tells whether a restart is needed.
+Above the advice views a curve shows the server's estimate with the current point (if collection is off, the window says so). From objects in memory, plans and the shared pool you open the object or the query in the editor.
 
 **In-memory tables**: consumption, hash indexes with chain length, native modules, candidates from observed usage and conversion obstacles; on Oracle the column store, a paid option, with priority and population status.
 

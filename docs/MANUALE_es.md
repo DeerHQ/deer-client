@@ -2692,6 +2692,7 @@ En SQL Server y Oracle el menú «Administración» tiene además las áreas de 
 **Objetos del servidor**: en SQL Server desencadenadores de servidor y de inicio de sesión, endpoints, credenciales, proxies de trabajos, dispositivos de copia y servicios; en Oracle desencadenadores de base y de inicio de sesión. También tienen carpetas en el navegador. Se crean, modifican, habilitan, deshabilitan y eliminan con confirmación, con scripts sin secretos. Tras crear o habilitar un desencadenador de inicio de sesión se prueba una conexión nueva: si falla se puede desactivar desde la conexión aún abierta. Detener y reiniciar servicios muestra antes las sesiones.
 
 **Memoria**: componentes que la consumen, objetos en memoria, concesiones activas y en espera y, en Oracle, las vistas de consejo de SGA, PGA, buffer cache y shared pool. Al cambiar un parámetro se muestra el comando para volver atrás y si hace falta reiniciar.
+Sobre las vistas de consejo una curva muestra la estimación del servidor con el punto actual (si la recogida está apagada, se indica). Desde los objetos en memoria, los planes y la shared pool se abre el objeto o la consulta en el editor.
 
 **Tablas en memoria**: consumo, índices hash con longitud de cadenas, módulos nativos, candidatas según el uso observado y obstáculos a la conversión; en Oracle el almacén columnar, opción de pago, con prioridad y estado de carga.
 

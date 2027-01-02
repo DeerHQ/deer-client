@@ -2788,6 +2788,7 @@ Sur SQL Server et Oracle, le menu « Administration » contient aussi les domain
 **Objets du serveur** : sous SQL Server déclencheurs de serveur et de connexion, points de terminaison, informations d'identification, proxys de travaux, unités de sauvegarde et services ; sous Oracle déclencheurs de base et de connexion. Ils ont aussi des dossiers dans le navigateur. Ils se créent, se modifient, s'activent, se désactivent et se suppriment avec confirmation, avec des scripts sans secrets. Après la création ou l'activation d'un déclencheur de connexion, une nouvelle connexion est essayée : si elle échoue, on peut le désactiver depuis la connexion encore ouverte. L'arrêt et le redémarrage des services montrent d'abord les sessions.
 
 **Mémoire** : composants consommateurs, objets en mémoire, allocations accordées et en attente et, sur Oracle, les vues de conseil SGA, PGA, buffer cache et shared pool. La modification d'un paramètre montre aussi la commande de retour et indique si un redémarrage est requis.
+Au-dessus des vues de conseil, une courbe montre l'estimation du serveur avec le point actuel (si la collecte est désactivée, c'est indiqué). Depuis les objets en mémoire, les plans et le shared pool, on ouvre l'objet ou la requête dans l'éditeur.
 
 **Tables en mémoire** : consommation, index hash avec longueur des chaînes, modules natifs, candidates d'après l'usage observé et obstacles à la conversion ; sur Oracle le magasin en colonnes, option payante, avec priorité et état de chargement.
 

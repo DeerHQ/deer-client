@@ -2797,6 +2797,7 @@ Bei SQL Server und Oracle enthält das Menü «Verwaltung» auch die Werkzeugber
 **Serverobjekte**: bei SQL Server Server- und Anmeldetrigger, Endpunkte, Anmeldeinformationen, Auftragsproxys, Sicherungsmedien und Dienste; bei Oracle Datenbank- und Anmeldetrigger. Sie haben auch Ordner im Navigator. Sie werden mit Bestätigung angelegt, geändert, aktiviert, deaktiviert und gelöscht, mit Skripten ohne Geheimnisse. Nach dem Anlegen oder Aktivieren eines Anmeldetriggers wird eine neue Verbindung getestet: schlägt sie fehl, lässt er sich über die noch offene Verbindung deaktivieren. Beenden und Neustarten von Diensten zeigen zuerst die Sitzungen.
 
 **Speicher**: verbrauchende Komponenten, Objekte im Speicher, erteilte und wartende Zuteilungen und unter Oracle die Empfehlungssichten für SGA, PGA, Buffer Cache und Shared Pool. Beim Ändern eines Parameters werden auch der Rückweg und ein nötiger Neustart angezeigt.
+Über den Ratgeber-Sichten zeigt eine Kurve die Schätzung des Servers mit dem aktuellen Wert (ist die Erfassung aus, wird das gesagt). Aus Objekten im Speicher, Plänen und Shared Pool öffnet man Objekt oder Abfrage im Editor.
 
 **In-Memory-Tabellen**: Verbrauch, Hash-Indizes mit Kettenlänge, native Module, Kandidaten aus der beobachteten Nutzung und Konvertierungshindernisse; unter Oracle der kostenpflichtige Spaltenspeicher mit Priorität und Ladestatus.
 

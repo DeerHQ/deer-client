@@ -2644,6 +2644,7 @@ No SQL Server e no Oracle o menu «Administração» também tem as áreas de fe
 **Objetos do servidor**: no SQL Server gatilhos de servidor e de logon, endpoints, credenciais, proxies de jobs, dispositivos de backup e serviços; no Oracle gatilhos de banco e de logon. Também têm pastas no navegador. Criam-se, alteram-se, habilitam-se, desabilitam-se e eliminam-se com confirmação, com scripts sem segredos. Após criar ou habilitar um gatilho de logon, testa-se uma conexão nova: se falhar, é possível desativá-lo pela conexão ainda aberta. Parar e reiniciar serviços mostra antes as sessões.
 
 **Memória**: componentes que a consomem, objetos em memória, concessões em uso e em espera e, no Oracle, as visões de orientação de SGA, PGA, buffer cache e shared pool. Alterar um parâmetro mostra também o comando para voltar e se é preciso reiniciar.
+Acima das visões de orientação, uma curva mostra a estimativa do servidor com o ponto atual (se a coleta estiver desligada, isso é informado). Dos objetos na memória, planos e shared pool abre-se o objeto ou a consulta no editor.
 
 **Tabelas em memória**: consumo, índices hash com comprimento das cadeias, módulos nativos, candidatas pelo uso observado e obstáculos à conversão; no Oracle a área colunar, opção paga, com prioridade e estado de carga.
 
