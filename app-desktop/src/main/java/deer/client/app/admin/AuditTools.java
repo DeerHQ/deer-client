@@ -47,6 +47,13 @@ final class AuditTools {
                 : new String[] {written.substring(0, dot).strip(), written.substring(dot + 1).strip()};
     }
 
+    private static TextField field(String key) {
+        TextField field = A11y.name(new TextField(), I18n.t(key));
+        field.setPromptText(I18n.t(key));
+        field.setPrefColumnCount(10);
+        return field;
+    }
+
     /** Periodo filtrato dal server e controllo della copertura di una tabella. */
     static List<Node> logFilter(AppContext app, ConnectionProfile profile, AdminDialect admin, Label status,
             Consumer<String> show) {
@@ -55,14 +62,18 @@ final class AuditTools {
         DatePicker to = A11y.name(new DatePicker(LocalDate.now()), I18n.t("audit.to"));
         from.setPrefWidth(130);
         to.setPrefWidth(130);
-        if (admin.auditLogSql("2000-01-01", "2000-01-01").isPresent()) {
+        if (admin.auditLogSql("2000-01-01", "2000-01-01", "", "", "").isPresent()) {
+            TextField user = field("audit.user");
+            TextField object = field("audit.object");
+            TextField action = field("audit.action");
             Button apply = new Button(I18n.t("audit.period"));
             apply.setOnAction(e -> {
                 if (from.getValue() != null && to.getValue() != null) {
-                    admin.auditLogSql(from.getValue().toString(), to.getValue().toString()).ifPresent(show);
+                    admin.auditLogSql(from.getValue().toString(), to.getValue().toString(), user.getText().strip(),
+                            object.getText().strip(), action.getText().strip()).ifPresent(show);
                 }
             });
-            out.addAll(List.of(from, to, apply));
+            out.addAll(List.of(from, to, user, object, action, apply));
         }
         if (admin.auditCoverageSql("s", "t").isPresent()) {
             TextField target = A11y.name(new TextField(), I18n.t("audit.table"));
@@ -148,27 +159,30 @@ final class AuditTools {
         Button preview = new Button(I18n.t("audit.maskPreview"));
         preview.setOnAction(e -> {
             List<String> row = selected.get();
-            if (row == null || row.size() < 4) {
-                return;
+            if (row != null && row.size() >= 4) {
+                preview(app, profile, plugin, admin, row.get(0), row.get(1), row.get(2), row.get(3));
             }
-            var readers = admin.maskedReadersSql(row.get(0), row.get(1));
-            String column = plugin.quoteIdentifier(row.get(2));
-            String sample = plugin.limitRows("SELECT " + column + " FROM " + plugin.quoteIdentifier(row.get(0)) + "."
-                    + plugin.quoteIdentifier(row.get(1)), 5);
-            var who = readers.map(s -> query(app, profile, s))
-                    .orElseGet(() -> CompletableFuture.completedFuture(List.of()));
-            Fx.on(query(app, profile, sample).thenCombine(who, (values, names) -> List.of(values, names)), both -> {
-                StringBuilder text = new StringBuilder();
-                for (List<String> value : both.get(0)) {
-                    text.append(value.getFirst()).append("  →  ").append(masked(row.get(3), value.getFirst()))
-                            .append('\n');
-                }
-                text.append('\n').append(I18n.t("audit.wontSee", String.join(", ",
-                        both.get(1).stream().map(List::getFirst).toList())));
-                Fx.info(I18n.t("audit.maskPreview"), text.toString());
-            }, error -> Fx.error(I18n.t("audit.maskPreview"), error));
         });
         return List.of(preview);
+    }
+
+    /** Prima o dopo aver oscurato: l'effetto sui primi valori e chi non li vedrà. Legge soltanto. */
+    static void preview(AppContext app, ConnectionProfile profile, DatabasePlugin plugin, AdminDialect admin,
+            String schema, String table, String name, String function) {
+        var readers = admin.maskedReadersSql(schema, table);
+        String sample = plugin.limitRows("SELECT " + plugin.quoteIdentifier(name) + " FROM "
+                + plugin.quoteIdentifier(schema) + "." + plugin.quoteIdentifier(table), 5);
+        var who = readers.map(s -> query(app, profile, s))
+                .orElseGet(() -> CompletableFuture.completedFuture(List.of()));
+        Fx.on(query(app, profile, sample).thenCombine(who, (values, names) -> List.of(values, names)), both -> {
+            StringBuilder text = new StringBuilder();
+            for (List<String> value : both.get(0)) {
+                text.append(value.getFirst()).append("  →  ").append(masked(function, value.getFirst())).append('\n');
+            }
+            text.append('\n').append(I18n.t("audit.wontSee",
+                    String.join(", ", both.get(1).stream().map(List::getFirst).toList())));
+            Fx.info(I18n.t("audit.maskPreview"), text.toString());
+        }, error -> Fx.error(I18n.t("audit.maskPreview"), error));
     }
 
     /** L'effetto delle funzioni di oscuramento, per l'anteprima. */

@@ -487,8 +487,11 @@ public interface AdminDialect {
      *
      * @param from la prima data
      * @param to l'ultima
+     * @param user parte del nome di chi ha agito, o vuoto
+     * @param object parte del nome dell'oggetto, o vuoto
+     * @param action parte del nome dell'azione, o vuoto
      */
-    default Optional<String> auditLogSql(String from, String to) {
+    default Optional<String> auditLogSql(String from, String to, String user, String object, String action) {
         return Optional.empty();
     }
 

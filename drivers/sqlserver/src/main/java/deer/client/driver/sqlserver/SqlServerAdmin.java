@@ -1035,19 +1035,24 @@ final class SqlServerAdmin implements AdminDialect {
                 + ")";
     }
 
+    private String like(String column, String part) {
+        return part.isEmpty() ? "" : " AND " + column + " LIKE " + plugin.stringLiteral("%" + part + "%");
+    }
+
     private String object(String schema, String table) {
         return "OBJECT_ID(" + plugin.stringLiteral(qualified(schema, table)) + ")";
     }
 
     @Override
-    public Optional<String> auditLogSql(String from, String to) {
+    public Optional<String> auditLogSql(String from, String to, String user, String object, String action) {
         return Optional.of("SELECT TOP (2000) f.event_time AS time_utc, f.server_principal_name AS [login], "
                 + "f.database_principal_name AS [user], f.action_id AS action, f.database_name AS [database], "
                 + "f.schema_name AS [schema], f.object_name AS [object], f.succeeded, f.statement "
                 + "FROM sys.server_file_audits a CROSS APPLY sys.fn_get_audit_file(a.log_file_path + "
                 + "'*.sqlaudit', DEFAULT, DEFAULT) f WHERE f.event_time >= " + plugin.stringLiteral(from)
-                + " AND f.event_time < DATEADD(day, 1, CAST(" + plugin.stringLiteral(to) + " AS date)) "
-                + "ORDER BY f.event_time DESC");
+                + " AND f.event_time < DATEADD(day, 1, CAST(" + plugin.stringLiteral(to) + " AS date))"
+                + like("f.server_principal_name", user) + like("f.object_name", object) + like("f.action_id", action)
+                + " ORDER BY f.event_time DESC");
     }
 
     @Override

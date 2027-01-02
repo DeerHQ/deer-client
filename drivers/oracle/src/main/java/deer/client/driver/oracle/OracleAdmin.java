@@ -983,11 +983,17 @@ final class OracleAdmin implements AdminDialect {
     }
 
     @Override
-    public Optional<String> auditLogSql(String from, String to) {
+    public Optional<String> auditLogSql(String from, String to, String user, String object, String action) {
         return Optional.of("SELECT event_timestamp, dbusername, action_name, object_schema, object_name, "
                 + "return_code, sql_text FROM unified_audit_trail WHERE event_timestamp >= DATE "
                 + plugin.stringLiteral(from) + " AND event_timestamp < DATE " + plugin.stringLiteral(to)
-                + " + 1 ORDER BY event_timestamp DESC FETCH FIRST 2000 ROWS ONLY");
+                + " + 1" + like("dbusername", user) + like("object_name", object) + like("action_name", action)
+                + " ORDER BY event_timestamp DESC FETCH FIRST 2000 ROWS ONLY");
+    }
+
+    private String like(String column, String part) {
+        return part.isEmpty() ? ""
+                : " AND UPPER(" + column + ") LIKE UPPER(" + plugin.stringLiteral("%" + part + "%") + ")";
     }
 
     @Override

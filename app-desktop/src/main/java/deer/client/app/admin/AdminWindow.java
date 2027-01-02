@@ -307,6 +307,14 @@ public final class AdminWindow {
             form.addRow(1, new Label(I18n.t("sensitive.col.table")), name);
             form.addRow(2, new Label(I18n.t("sensitive.col.column")), column);
             form.addRow(3, new Label(I18n.t("admin.mask.function")), function);
+            Button preview = new Button(I18n.t("audit.maskPreview"));
+            preview.setOnAction(e -> {
+                if (!name.getText().isBlank() && !column.getText().isBlank()) {
+                    AuditTools.preview(app, profile, plugin, admin, schema.getText().strip(), name.getText().strip(),
+                            column.getText().strip(), function.getValue());
+                }
+            });
+            form.add(preview, 1, 4);
             AdminRunDialog.show(app, profile, new AdminRunDialog.Request(I18n.t("admin.mask.new"),
                     I18n.t("admin.mask.header"), form, () -> name.getText().isBlank() || column.getText().isBlank()
                             ? List.of() : List.of(AdminStatement.of(admin.maskSql(schema.getText().strip(),
