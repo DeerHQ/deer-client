@@ -83,7 +83,8 @@ public final class ExportTask {
     public static void exportQuery(AppContext app, ConnectionProfile profile,
             Supplier<CompletableFuture<DatabaseSession>> session, String sql, ExportFormat format, String baseName,
             MetaNode table, Runnable ended) {
-        if (deer.client.app.tools.AdminGuard.refuseExport()) {
+        if (deer.client.app.tools.AdminGuard.refuseExport()
+                || !deer.client.app.admin.ProtectedRead.confirmLeaving(profile)) {
             return;
         }
         // Con colonne sensibili segnate si chiede se includerle; il predefinito è no.

@@ -55,7 +55,7 @@ public final class MultiExportDialog {
 
     /** Apre la finestra per la connessione; la connessione si apre se serve. */
     public static void show(AppContext app, ConnectionProfile profile) {
-        if (AdminGuard.refuseExport()) {
+        if (AdminGuard.refuseExport() || !deer.client.app.admin.ProtectedRead.confirmLeaving(profile)) {
             return;
         }
         String title = I18n.t("tools.export.title", profile.name());

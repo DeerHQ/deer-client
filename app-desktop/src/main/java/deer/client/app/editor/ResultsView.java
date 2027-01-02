@@ -4822,7 +4822,7 @@ public final class ResultsView extends BorderPane {
     }
 
     private void rebuildExportMenu() {
-        export.getItems().setAll(exportMenu(guarded(exportLoaded), guarded(exportAll),
+        export.getItems().setAll(exportMenu(guarded(exportLoaded), exportAll,
                 extraExports == null ? new ExtraExports(List.of(), List.of()) : extraExports.get()));
     }
 
