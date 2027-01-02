@@ -1288,6 +1288,8 @@ the text is shown.
 
 On Oracle and SQL Server the measured plan shows for each operation actual rows, executions, time and reads, where the server provides them. “Estimate gap” marks the operations whose actual rows are at least ten times more or fewer than estimated. Oracle requires SELECT on V_$SESSION and V_$SQL_PLAN_STATISTICS_ALL.
 
+"Include measured plan", on the editor toolbar, collects plans during the normal execution: the statement reaches the server only once, changes follow the tab's transaction, and every statement, including those inside a procedure, gets its own plan with time and rows. SQL Server only for now, with the SHOWPLAN permission; at most 100 plans are kept and rows beyond the first 10,000 cannot be fetched.
+
 In the execution functions menu, “Save plan…” keeps the plan with connection and server version, removing if you wish the values written in the query; with SQL Server you can also save the engine XML file. “Open plan…” reopens it without a connection: with a pinned plan the comparison opens, with the differences in rows, times and properties.
 
 The "Diagram" tab shows the same operations as connected boxes, with thicker
@@ -2838,6 +2840,62 @@ In the navigator, right-click a connection, a schema or a table,
   foreign keys, indexes, scripts and SQL templates.
 - **Growth**: rows and size of the tables over time. Recording is off until
   you turn it on for the connection, and the data stays on the computer.
+
+<a id="query-nel-codice-delle-applicazioni"></a>
+
+### Queries in application code
+
+**Tools › Queries in code…** looks for SQL statements in the sources of a folder (Java, C#, Python, JavaScript, COBOL, XML, SQL and scripts) without running them or touching the files. Every query has file, line and verdict: simple, complex, problem, invalid or incomplete (built from pieces), with the reason. “Open in editor” brings it to the editor, where you can ask for its plan. The report can be saved and compared with the previous one: `+` new, `~` changed, `-` gone. It may contain confidential parts of the code. Command line: `scan --folder dir`.
+
+<a id="stimare-lo-spazio-di-una-tabella"></a>
+
+### Estimating the size of a table
+
+In the navigator, on a table of Oracle, SQL Server or PostgreSQL, **Estimate size…** computes the space of the table and its indexes, now and after the chosen months. You can change rows, growth, fill factor, compression (compressed size as a percentage), LOB bytes per row and average lengths, proposed from statistics or, on SQL Server, from a sample. The formula counts rows per page, with a 30% margin; Oracle adds the `DBMS_SPACE` estimate. Missing or old statistics and insufficient free space are reported. Advanced compression may require a paid option. Nothing is created or changed.
+
+<a id="dati-esterni"></a>
+
+### External data
+
+From the connection administration menu, “External data” lists external tables, directories, data sources, formats, credentials and foreign servers, depending on the engine. The selected row shows the first rows, the count, the DDL and, on Oracle, the log and bad files. Commands are shown before running; columns can be detected from a sample file and corrected. File paths are those seen by the server.
+
+<a id="pacchetti-di-integrazione"></a>
+
+### Integration packages
+
+From the administration menu of a T-SQL engine, “Integration packages” browses the SSISDB catalog: folders, projects with versions and parameters, packages, environments and executions. You can deploy an .ispac file, restore a version, run and stop a package, read messages with errors first and create the job. Every command is shown first; sensitive values are never read.
+
+<a id="proprietà-estese"></a>
+
+### Extended properties
+
+From the administration menu of a T-SQL engine, “Extended properties” lists the database properties with their object, value and type. You can search them by text, add, edit while keeping the type and delete them, always seeing the command first. The DDL of tables, views and routines includes them.
+
+<a id="modelli-analitici"></a>
+
+### Analytical models
+
+From the administration menu of a T-SQL engine, “Analytical models” connects over HTTPS (XMLA) to an analytics server: it browses databases, models, measures, dimensions, tables, partitions, roles and sessions, and runs DAX and MDX queries. Processing, backup and restore ask for confirmation and are absent on read-only connections. The password is asked every time and never saved.
+
+<a id="server-dei-rapporti"></a>
+
+### Report server
+
+From the administration menu of a T-SQL engine, “Report server” connects to the portal over REST on HTTPS: folders, reports, data sources, permissions, schedules and subscriptions with the outcome of the last run. A report is downloaded with its parameters in the chosen format. Changes are made on the JSON content, with confirmation; read-only connections cannot write.
+
+<a id="database-t-sql-nel-cloud"></a>
+
+### T-SQL database in the cloud
+
+From the administration menu, “Cloud database” shows server and database network rules, service level, usage against limits, operations and geo-replicas. Rules, level, replicas and failover are changed after seeing the command; costs, overly wide rules and failover have an extra warning. When the network rules refuse a connection, the message gives the address and the rule to run, without creating it.
+
+<a id="prove-di-carico"></a>
+
+### Load tests
+
+**Tools › Load test…** runs the queries of a scenario with several users at once. The scenario is a text: `utenti=1,10,50` (user steps), `durata`, `riscaldamento` (warm-up, seconds), `pausa` (milliseconds), `massimo` (session cap), `modifiche=annulla` (rollback) or `conferma` (commit), then one `--- name peso=80` section per transaction. The report gives transactions per second, percentiles and errors by type; it can be saved and compared with an earlier one. The test never starts on PROD, nor with changes on a read-only connection. Command line: `load --scenario file --connection name`.
+
+**Tools › Replay workload…** replays a recorded workload on the chosen connection: the CSV export of server events or a `session,time,sql` CSV. You pick the origin connection, which must point to a different database; it never starts on PROD. Each session keeps its order and pauses, also at a different speed. Statements without values or incomplete are counted and listed. Writes are sent only after ticking the box and confirming; a read can also call functions that write. The report holds no values, can be saved and compared with an earlier one.
 
 <a id="8-assistente-ai"></a>
 

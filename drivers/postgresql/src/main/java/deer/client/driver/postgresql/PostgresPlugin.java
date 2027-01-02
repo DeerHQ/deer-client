@@ -69,6 +69,11 @@ public class PostgresPlugin implements DatabasePlugin {
     }
 
     @Override
+    public java.util.Optional<deer.client.db.admin.SizeSource> sizeEstimates() {
+        return java.util.Optional.of(new PostgresSizes());
+    }
+
+    @Override
     public String id() {
         return "postgresql";
     }
@@ -371,6 +376,11 @@ public class PostgresPlugin implements DatabasePlugin {
     }
 
     /** Ruoli, privilegi, manutenzione, partizioni, estensioni, replica logica e statistiche. */
+    @Override
+    public java.util.List<deer.client.db.catalog.ServerCatalogs> catalogs() {
+        return java.util.List.of(new PostgresExternalData());
+    }
+
     @Override
     public deer.client.db.admin.AdminDialect admin() {
         return new PostgresAdmin(this);

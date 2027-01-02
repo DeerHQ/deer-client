@@ -1338,6 +1338,8 @@ queda el texto.
 
 En Oracle y SQL Server el plan medido muestra para cada operación filas reales, ejecuciones, tiempo y lecturas, cuando el servidor las da. «Desviación» marca las operaciones cuyas filas reales son al menos diez veces más o menos que las estimadas. En Oracle hace falta SELECT sobre V_$SESSION y V_$SQL_PLAN_STATISTICS_ALL.
 
+«Incluir el plan medido», en la barra del editor, recoge los planes durante la ejecución normal: la instrucción llega al servidor una sola vez, los cambios siguen la transacción de la pestaña y cada instrucción, también las internas de un procedimiento, tiene su plan con tiempo y filas. Por ahora solo en SQL Server, con el permiso SHOWPLAN; se conservan como máximo 100 planes y las filas más allá de las primeras 10.000 no se pueden pedir.
+
 En el menú de las funciones de ejecución, «Guardar el plan…» conserva el plan con la conexión y la versión del servidor, quitando si quieres los valores escritos en la consulta; con SQL Server también se puede guardar el archivo XML del motor. «Abrir un plan…» lo reabre sin conexión: con un plan fijado se abre la comparación, con las diferencias de filas, tiempos y propiedades.
 
 La pestaña «Diagrama» muestra las mismas operaciones como recuadros unidos, con
@@ -2940,6 +2942,62 @@ menú **Análisis**:
 - **Crecimiento**: filas y tamaño de las tablas a lo largo del tiempo. El
   registro está desactivado hasta que lo activas para la conexión, y los
   datos se quedan en el equipo.
+
+<a id="query-nel-codice-delle-applicazioni"></a>
+
+### Consultas en el código de las aplicaciones
+
+**Herramientas › Consultas en el código…** busca instrucciones SQL en los fuentes de una carpeta (Java, C#, Python, JavaScript, COBOL, XML, SQL y scripts) sin ejecutarlas ni tocar los archivos. Cada consulta tiene archivo, línea y valoración: simple, compleja, problemática, no válida o incompleta (compuesta a trozos), con el motivo. «Abrir en el editor» la lleva al editor, donde se puede pedir el plan. El informe se guarda y se compara con el anterior: `+` nueva, `~` cambiada, `-` desaparecida. Puede contener partes reservadas del código. Línea de órdenes: `scan --folder carpeta`.
+
+<a id="stimare-lo-spazio-di-una-tabella"></a>
+
+### Estimar el espacio de una tabla
+
+En el navegador, en el menú de una tabla de Oracle, SQL Server o PostgreSQL, **Estimar el espacio…** calcula cuánto ocuparán la tabla y sus índices, ahora y tras los meses elegidos. Se pueden cambiar filas, crecimiento, relleno, compresión (tamaño comprimido en porcentaje), LOB por fila y longitudes medias, propuestas a partir de las estadísticas o, en SQL Server, de una muestra. La fórmula cuenta filas por página, con un margen del 30 %; Oracle añade la estimación de `DBMS_SPACE`. Se avisa de estadísticas ausentes o antiguas y de espacio libre insuficiente. La compresión avanzada puede requerir una opción de pago. No se crea ni se modifica nada.
+
+<a id="dati-esterni"></a>
+
+### Datos externos
+
+Desde el menú de administración de la conexión, «Datos externos» muestra tablas externas, directorios, orígenes, formatos, credenciales y servidores externos según el motor. La fila elegida muestra las primeras filas, el recuento, el DDL y, en Oracle, el registro y las filas rechazadas. Las órdenes se muestran antes de ejecutarlas; las columnas se pueden detectar desde un archivo de ejemplo y corregir. Las rutas son las que ve el servidor.
+
+<a id="pacchetti-di-integrazione"></a>
+
+### Paquetes de integración
+
+Desde el menú de administración de un motor con T-SQL, «Paquetes de integración» recorre el catálogo SSISDB: carpetas, proyectos con versiones y parámetros, paquetes, entornos y ejecuciones. Se puede desplegar un archivo .ispac, volver a una versión, ejecutar y detener un paquete, leer los mensajes con los errores primero y crear el job. Cada orden se muestra antes; los valores confidenciales no se leen.
+
+<a id="proprietà-estese"></a>
+
+### Propiedades extendidas
+
+Desde el menú de administración de un motor con T-SQL, «Propiedades extendidas» muestra las propiedades con su objeto, valor y tipo. Se pueden buscar por texto, añadir, modificar conservando el tipo y eliminar, viendo siempre antes la orden. El DDL de tablas, vistas y rutinas las incluye.
+
+<a id="modelli-analitici"></a>
+
+### Modelos analíticos
+
+Desde el menú de administración de un motor con T-SQL, «Modelos analíticos» se conecta por HTTPS (XMLA) a un servidor analítico: recorre bases, modelos, medidas, dimensiones, tablas, particiones, roles y sesiones, y ejecuta consultas DAX y MDX. Procesar, copiar y restaurar piden confirmación y no están en las conexiones de solo lectura. La contraseña se pide cada vez y no se guarda.
+
+<a id="server-dei-rapporti"></a>
+
+### Servidor de informes
+
+Desde el menú de administración de un motor con T-SQL, «Servidor de informes» se conecta al portal por REST sobre HTTPS: carpetas, informes, orígenes de datos, permisos, programaciones y suscripciones con el resultado de la última ejecución. Un informe se descarga con sus parámetros en el formato elegido. Los cambios se hacen sobre el contenido JSON, con confirmación; en solo lectura no se escribe.
+
+<a id="database-t-sql-nel-cloud"></a>
+
+### Base de datos T-SQL en la nube
+
+Desde el menú de administración, «Base de datos en la nube» muestra las reglas de red del servidor y de la base, el nivel de servicio, el consumo, las operaciones y las réplicas geográficas. Reglas, nivel, réplicas y conmutación se cambian viendo antes la orden; costes, reglas demasiado amplias y conmutación tienen un aviso más. Si las reglas de red rechazan la conexión, el mensaje indica la dirección y la regla, sin crearla.
+
+<a id="prove-di-carico"></a>
+
+### Pruebas de carga
+
+**Herramientas › Prueba de carga…** ejecuta las consultas de un escenario con varios usuarios a la vez. El escenario es un texto: `utenti=1,10,50` (escalones), `durata`, `riscaldamento` (calentamiento, segundos), `pausa` (milisegundos), `massimo` (tope de sesiones), `modifiche=annulla` (deshacer) o `conferma` (confirmar), y una sección `--- nombre peso=80` por transacción. El informe da transacciones por segundo, percentiles y errores por tipo; se guarda y se compara con uno anterior. En PROD la prueba no arranca, ni con cambios en solo lectura. Línea de órdenes: `load --scenario archivo --connection nombre`.
+
+**Herramientas › Reproducir carga…** vuelve a ejecutar en la conexión elegida una carga registrada: la exportación CSV de los eventos del servidor o un CSV `session,time,sql`. Se indica la conexión de origen, que debe apuntar a otra base; en PROD no arranca. Cada sesión mantiene orden y pausas, también a otra velocidad. Las instrucciones sin valores o incompletas se cuentan y se listan. Las escrituras solo se envían marcando la casilla y confirmando; una lectura también puede llamar a funciones que escriben. El informe no contiene valores, se guarda y se compara.
 
 <a id="8-assistente-ai"></a>
 

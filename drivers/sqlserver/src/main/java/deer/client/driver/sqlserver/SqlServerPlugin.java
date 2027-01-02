@@ -84,6 +84,11 @@ public final class SqlServerPlugin implements DatabasePlugin {
     }
 
     @Override
+    public java.util.Optional<deer.client.db.admin.SizeSource> sizeEstimates() {
+        return java.util.Optional.of(new SqlServerSizes());
+    }
+
+    @Override
     public String id() {
         return "sqlserver";
     }
@@ -367,6 +372,28 @@ public final class SqlServerPlugin implements DatabasePlugin {
     }
 
     @Override
+    public java.util.Optional<deer.client.db.analytics.AnalyticsServer> analytics() {
+        return java.util.Optional.of(new XmlaAnalytics());
+    }
+
+    @Override
+    public boolean hasReportServer() {
+        return true;
+    }
+
+    @Override
+    public java.util.Optional<deer.client.core.Explanation> connectionAdvice(SQLException refused) {
+        return SqlServerCloud.blockedAddress(refused.getErrorCode(), refused.getMessage()).map(ip ->
+                deer.client.core.Explanation.of(SqlServerText.FIREWALL_BLOCKED, ip, SqlServerCloud.rule(ip)));
+    }
+
+    @Override
+    public java.util.List<deer.client.db.catalog.ServerCatalogs> catalogs() {
+        return java.util.List.of(new SqlServerExternalData(), new SqlServerPackageCatalog(),
+                new SqlServerProperties(), new SqlServerCloud());
+    }
+
+    @Override
     public deer.client.db.admin.AdminDialect admin() {
         return new SqlServerAdmin(this);
     }
@@ -504,6 +531,11 @@ public final class SqlServerPlugin implements DatabasePlugin {
 
     /** Conteggi per operazione delle DMV, dal 2019 accesi senza altre impostazioni. */
     @Override
+    public java.util.Optional<deer.client.db.plan.PlanCapture> planCapture() {
+        return java.util.Optional.of(new SqlServerPlanCapture());
+    }
+
+    @Override
     public java.util.Optional<deer.client.db.LivePlanSource> livePlan() {
         return java.util.Optional.of(new SqlServerLivePlan());
     }
@@ -575,6 +607,15 @@ public final class SqlServerPlugin implements DatabasePlugin {
      */
     @Override
     public String ddl(Connection connection, MetaNode node) throws SQLException {
+        String text = definition(connection, node);
+        return switch (node.kind()) {
+            case TABLE, VIEW, PROCEDURE, FUNCTION, TRIGGER -> text
+                    + SqlServerProperties.script(connection, sys(node.catalog()), objectName(node));
+            default -> text;
+        };
+    }
+
+    private String definition(Connection connection, MetaNode node) throws SQLException {
         return switch (node.kind()) {
             case VIEW, PROCEDURE, FUNCTION, TRIGGER -> {
                 try (PreparedStatement ps = connection.prepareStatement("SELECT OBJECT_DEFINITION(OBJECT_ID(?))")) {

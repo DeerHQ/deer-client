@@ -91,6 +91,11 @@ public final class OraclePlugin implements DatabasePlugin {
     }
 
     @Override
+    public java.util.Optional<deer.client.db.admin.SizeSource> sizeEstimates() {
+        return java.util.Optional.of(new OracleSizes());
+    }
+
+    @Override
     public String id() {
         return "oracle";
     }
@@ -318,6 +323,11 @@ public final class OraclePlugin implements DatabasePlugin {
     @Override
     public String composedText(Object value) {
         return OracleComposite.text(value);
+    }
+
+    @Override
+    public java.util.List<deer.client.db.catalog.ServerCatalogs> catalogs() {
+        return java.util.List.of(new OracleExternalData());
     }
 
     @Override

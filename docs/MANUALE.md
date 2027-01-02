@@ -1176,6 +1176,8 @@ il testo.
 
 Su Oracle e SQL Server il piano misurato mostra per ogni operazione righe vere, esecuzioni, tempo e letture, dove il server le dà. «Scarto» segna le operazioni in cui le righe vere sono almeno dieci volte più o meno di quelle stimate. Su Oracle serve SELECT su V_$SESSION e V_$SQL_PLAN_STATISTICS_ALL.
 
+«Includi il piano misurato», nella barra dell'editor, raccoglie i piani durante l'esecuzione normale: l'istruzione arriva al server una volta sola, le modifiche seguono la transazione della scheda e ogni istruzione, anche interna a una procedura, ha il suo piano con tempo e righe. Per ora solo su SQL Server, con il permesso SHOWPLAN; si tengono al massimo 100 piani e le righe oltre le prime 10.000 non si possono richiedere.
+
 Nel menu delle funzioni di esecuzione, «Salva il piano…» conserva il piano con connessione e versione del server, togliendo se vuoi i valori scritti nella query; con SQL Server si può salvare anche il file XML del motore. «Apri un piano…» lo riapre senza connessione: con un piano fissato si apre il confronto, con le differenze di righe, tempi e proprietà.
 
 La scheda «Diagramma» mostra le stesse operazioni come riquadri collegati, con
@@ -2596,6 +2598,44 @@ menu **Analisi**:
 - **Crescita**: righe e dimensione delle tabelle nel tempo. La
   registrazione è spenta finché non la accendi per la connessione, e i dati
   restano sul computer.
+
+### Query nel codice delle applicazioni
+
+**Strumenti › Query nel codice…** cerca le istruzioni SQL nei sorgenti di una cartella (Java, C#, Python, JavaScript, COBOL, XML, SQL e script) senza eseguirle e senza toccare i file. Ogni query ha file, riga e giudizio: semplice, complessa, problematica, non valida o incompleta (composta a pezzi), con il motivo. «Apri nell'editor» la porta nell'editor, da dove si chiede il piano. Il rapporto si salva e si confronta con il precedente: `+` nuova, `~` cambiata, `-` sparita. Può contenere parti riservate del codice. Da riga di comando: `scan --folder cartella`.
+
+### Stimare lo spazio di una tabella
+
+Nel navigator, menu di una tabella di Oracle, SQL Server o PostgreSQL, **Stima lo spazio…** calcola quanto occuperanno tabella e indici, subito e dopo i mesi scelti. Si cambiano righe, crescita, riempimento, compressione (la dimensione da compressi in percento), LOB per riga e lunghezze medie, proposte dalle statistiche o, su SQL Server, da un campione. La formula conta righe per pagina, con un margine del 30%; Oracle aggiunge la stima di `DBMS_SPACE`. Statistiche mancanti o vecchie e spazio libero insufficiente sono segnalati. Le compressioni avanzate possono richiedere un'opzione a pagamento. Non si crea né si modifica niente.
+
+### Dati esterni
+
+Dal menu di amministrazione della connessione, «Dati esterni» elenca tabelle esterne, directory, origini, formati, credenziali e server remoti secondo il motore. La riga scelta mostra le prime righe, il conteggio, il DDL e, su Oracle, registro e scarto. I comandi si mostrano prima di eseguirli; le colonne si possono rilevare da un file di esempio e correggere. I percorsi dei file sono quelli visti dal server.
+
+### Pacchetti di integrazione
+
+Dal menu di amministrazione di un motore con T-SQL, «Pacchetti di integrazione» sfoglia il catalogo SSISDB: cartelle, progetti con versioni e parametri, pacchetti, ambienti ed esecuzioni. Si può distribuire un file .ispac, tornare a una versione, eseguire e fermare un pacchetto, leggere i messaggi con gli errori per primi e creare il job. Ogni comando si mostra prima; i valori sensibili non si leggono.
+
+### Proprietà estese
+
+Dal menu di amministrazione di un motore con T-SQL, «Proprietà estese» elenca le proprietà del database con il loro oggetto, valore e tipo. Si cercano per testo, si aggiungono, si modificano conservando il tipo e si eliminano, sempre mostrando prima il comando. Il DDL di tabelle, viste e routine le comprende.
+
+### Modelli analitici
+
+Dal menu di amministrazione di un motore con T-SQL, «Modelli analitici» si collega via HTTPS (XMLA) a un server analitico: sfoglia database, modelli, misure, dimensioni, tabelle, partizioni, ruoli e sessioni, ed esegue query DAX e MDX. Elaborazione, backup e ripristino chiedono conferma e mancano sulle connessioni in sola lettura. La password si chiede ogni volta e non si salva.
+
+### Server dei rapporti
+
+Dal menu di amministrazione di un motore con T-SQL, «Server dei rapporti» si collega al portale via REST su HTTPS: cartelle, rapporti, origini dati, permessi, pianificazioni e sottoscrizioni con l'esito dell'ultima esecuzione. Un rapporto si scarica con i suoi parametri nel formato scelto. Le modifiche si fanno sul contenuto JSON, con conferma; in sola lettura non si può scrivere.
+
+### Database T-SQL nel cloud
+
+Dal menu di amministrazione, «Database nel cloud» mostra regole di rete del server e del database, livello di servizio, consumo rispetto ai limiti, operazioni e repliche geografiche. Regole, livello, repliche e passaggio si cambiano vedendo prima il comando; per costi, regole troppo ampie e passaggio c'è un avviso in più. Se il collegamento è rifiutato dalle regole di rete, il messaggio dice l'indirizzo e la regola da eseguire, senza crearla.
+
+### Prove di carico
+
+**Strumenti › Prova di carico…** esegue le query di uno scenario con più utenti insieme. Lo scenario è un testo: `utenti=1,10,50` (gradini), `durata`, `riscaldamento` (secondi), `pausa` (millisecondi), `massimo` (tetto di sessioni), `modifiche=annulla` o `conferma`, poi una sezione `--- nome peso=80` per transazione. Il rapporto dà transazioni al secondo, percentili ed errori per tipo; si salva e si confronta con uno precedente. Su PROD la prova non parte, in sola lettura non parte con modifiche. Da riga di comando: `load --scenario file --connection nome`.
+
+**Strumenti › Riesegui carico…** riesegue sulla connessione scelta un carico registrato: l'esportazione CSV degli eventi del server o un CSV `session,time,sql`. Si indica la connessione d'origine, che deve puntare a un altro database; su PROD non parte. Ogni sessione mantiene ordine e pause, anche a velocità diversa. Le istruzioni senza valori o incomplete sono contate ed elencate. Le scritture partono solo spuntando la casella e confermando; anche una lettura può chiamare funzioni che scrivono. Il rapporto non contiene valori, si salva e si confronta con uno precedente.
 
 ## 8. Assistente AI
 

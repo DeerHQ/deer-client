@@ -1389,6 +1389,8 @@ Andernfalls bleibt der Text.
 
 Bei Oracle und SQL Server zeigt der gemessene Plan für jede Operation echte Zeilen, Ausführungen, Zeit und Lesezugriffe, soweit der Server sie liefert. „Abweichung“ markiert die Operationen, deren echte Zeilen mindestens zehnmal mehr oder weniger als geschätzt sind. Bei Oracle braucht es SELECT auf V_$SESSION und V_$SQL_PLAN_STATISTICS_ALL.
 
+„Gemessenen Plan einbeziehen“ in der Editorleiste erfasst die Pläne während der normalen Ausführung: die Anweisung erreicht den Server nur einmal, Änderungen folgen der Transaktion des Tabs, und jede Anweisung, auch innerhalb einer Prozedur, erhält ihren Plan mit Zeit und Zeilen. Vorerst nur auf SQL Server, mit der Berechtigung SHOWPLAN; höchstens 100 Pläne werden behalten, Zeilen über die ersten 10.000 hinaus lassen sich nicht nachladen.
+
 Im Menü der Ausführungsfunktionen bewahrt „Plan speichern…“ den Plan mit Verbindung und Serverversion auf und entfernt auf Wunsch die in der Abfrage geschriebenen Werte; bei SQL Server lässt sich auch die XML-Datei der Engine speichern. „Plan öffnen…“ öffnet ihn ohne Verbindung: mit einem fixierten Plan öffnet sich der Vergleich mit den Unterschieden bei Zeilen, Zeiten und Eigenschaften.
 
 Der Reiter «Diagramm» zeigt dieselben Operationen als verbundene Kästen, mit
@@ -3056,6 +3058,62 @@ Menü **Analyse**:
 - **Wachstum**: Zeilen und Größe der Tabellen im Zeitverlauf. Die
   Aufzeichnung ist ausgeschaltet, bis Sie sie für die Verbindung
   einschalten, und die Daten bleiben auf dem Computer.
+
+<a id="query-nel-codice-delle-applicazioni"></a>
+
+### Abfragen im Anwendungscode
+
+**Werkzeuge › Abfragen im Code…** sucht SQL-Anweisungen in den Quelltexten eines Ordners (Java, C#, Python, JavaScript, COBOL, XML, SQL und Skripte), ohne sie auszuführen oder die Dateien zu ändern. Jede Abfrage hat Datei, Zeile und Bewertung: einfach, komplex, problematisch, ungültig oder unvollständig (aus Stücken zusammengesetzt), mit Grund. „Im Editor öffnen“ bringt sie in den Editor, wo sich der Plan anfordern lässt. Der Bericht lässt sich speichern und vergleichen: `+` neu, `~` geändert, `-` verschwunden. Er kann vertrauliche Teile des Codes enthalten. Kommandozeile: `scan --folder ordner`.
+
+<a id="stimare-lo-spazio-di-una-tabella"></a>
+
+### Den Platz einer Tabelle schätzen
+
+Im Navigator berechnet **Platz schätzen…** im Menü einer Tabelle von Oracle, SQL Server oder PostgreSQL den Platz von Tabelle und Indizes, jetzt und nach den gewählten Monaten. Zeilen, Wachstum, Füllgrad, Komprimierung (komprimierte Größe in Prozent), LOB je Zeile und mittlere Längen sind änderbar; die Längen kommen aus den Statistiken oder, bei SQL Server, aus einer Stichprobe. Die Formel zählt Zeilen je Seite, mit 30 % Spielraum; Oracle ergänzt die Schätzung von `DBMS_SPACE`. Fehlende oder alte Statistiken und zu wenig freier Platz werden gemeldet. Erweiterte Komprimierung kann eine kostenpflichtige Option erfordern. Nichts wird angelegt oder geändert.
+
+<a id="dati-esterni"></a>
+
+### Externe Daten
+
+Im Verwaltungsmenü der Verbindung listet „Externe Daten“ je nach Datenbank externe Tabellen, Verzeichnisse, Datenquellen, Formate, Anmeldeinformationen und Fremdserver auf. Die gewählte Zeile zeigt erste Zeilen, Anzahl, DDL und bei Oracle Protokoll und verworfene Zeilen. Befehle werden vor der Ausführung gezeigt; Spalten lassen sich aus einer Beispieldatei erkennen und korrigieren. Dateipfade gelten aus Sicht des Servers.
+
+<a id="pacchetti-di-integrazione"></a>
+
+### Integrationspakete
+
+Im Verwaltungsmenü einer T-SQL-Datenbank durchsucht „Integrationspakete“ den Katalog SSISDB: Ordner, Projekte mit Versionen und Parametern, Pakete, Umgebungen und Ausführungen. Man kann eine .ispac-Datei bereitstellen, zu einer Version zurückkehren, ein Paket ausführen und anhalten, Meldungen mit Fehlern zuerst lesen und den Job erstellen. Jeder Befehl wird vorher gezeigt; vertrauliche Werte werden nie gelesen.
+
+<a id="proprietà-estese"></a>
+
+### Erweiterte Eigenschaften
+
+Im Verwaltungsmenü einer T-SQL-Datenbank listet „Erweiterte Eigenschaften“ die Eigenschaften mit Objekt, Wert und Typ auf. Man kann sie nach Text durchsuchen, hinzufügen, unter Beibehaltung des Typs ändern und löschen; der Befehl wird immer vorher gezeigt. Das DDL von Tabellen, Sichten und Routinen enthält sie.
+
+<a id="modelli-analitici"></a>
+
+### Analysemodelle
+
+Im Verwaltungsmenü einer T-SQL-Datenbank verbindet sich „Analysemodelle“ über HTTPS (XMLA) mit einem Analyseserver: Datenbanken, Modelle, Measures, Dimensionen, Tabellen, Partitionen, Rollen und Sitzungen durchsuchen sowie DAX- und MDX-Abfragen ausführen. Verarbeiten, Sichern und Wiederherstellen fragen nach und fehlen bei schreibgeschützten Verbindungen. Das Passwort wird jedes Mal abgefragt und nie gespeichert.
+
+<a id="server-dei-rapporti"></a>
+
+### Berichtsserver
+
+Im Verwaltungsmenü einer T-SQL-Datenbank verbindet sich „Berichtsserver“ per REST über HTTPS mit dem Portal: Ordner, Berichte, Datenquellen, Berechtigungen, Zeitpläne und Abonnements mit dem Ergebnis des letzten Laufs. Ein Bericht wird mit Parametern im gewählten Format heruntergeladen. Änderungen erfolgen am JSON-Inhalt mit Bestätigung; schreibgeschützt ist nichts änderbar.
+
+<a id="database-t-sql-nel-cloud"></a>
+
+### T-SQL-Datenbank in der Cloud
+
+Im Verwaltungsmenü zeigt „Datenbank in der Cloud“ Netzwerkregeln von Server und Datenbank, Dienstebene, Verbrauch, Vorgänge und Georeplikate. Regeln, Ebene, Replikate und Umschalten werden nach Ansicht des Befehls geändert; für Kosten, zu weite Regeln und Umschalten gibt es eine zusätzliche Warnung. Lehnen die Netzwerkregeln eine Verbindung ab, nennt die Meldung Adresse und Regel, ohne sie anzulegen.
+
+<a id="prove-di-carico"></a>
+
+### Lasttests
+
+**Werkzeuge › Lasttest…** führt die Abfragen eines Szenarios mit mehreren Benutzern gleichzeitig aus. Das Szenario ist ein Text: `utenti=1,10,50` (Stufen), `durata`, `riscaldamento` (Aufwärmen, Sekunden), `pausa` (Millisekunden), `massimo` (Höchstzahl der Sitzungen), `modifiche=annulla` (zurückrollen) oder `conferma` (bestätigen), dann je Transaktion ein Abschnitt `--- name peso=80`. Der Bericht nennt Transaktionen pro Sekunde, Perzentile und Fehler nach Art; er lässt sich speichern und mit einem früheren vergleichen. Auf PROD startet der Test nie, bei nur lesender Verbindung nicht mit Änderungen. Kommandozeile: `load --scenario datei --connection name`.
+
+**Werkzeuge › Last wiedergeben…** führt eine aufgezeichnete Last auf der gewählten Verbindung erneut aus: den CSV-Export der Serverereignisse oder eine CSV `session,time,sql`. Die Ursprungsverbindung wird angegeben und muss auf eine andere Datenbank zeigen; auf PROD startet es nie. Jede Sitzung behält Reihenfolge und Pausen, auch mit anderer Geschwindigkeit. Anweisungen ohne Werte oder unvollständige werden gezählt und aufgelistet. Schreibzugriffe gehen nur nach Häkchen und Bestätigung hinaus; auch ein Lesezugriff kann schreibende Funktionen aufrufen. Der Bericht enthält keine Werte, lässt sich speichern und vergleichen.
 
 <a id="8-assistente-ai"></a>
 

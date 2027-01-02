@@ -144,6 +144,11 @@ public final class CockroachPlugin extends PostgresPlugin {
      * ruoli, manutenzione e statistiche sono diversi. Non ne ha.
      */
     @Override
+    public java.util.List<deer.client.db.catalog.ServerCatalogs> catalogs() {
+        return java.util.List.of();
+    }
+
+    @Override
     public deer.client.db.admin.AdminDialect admin() {
         return deer.client.db.admin.AdminDialect.NONE;
     }

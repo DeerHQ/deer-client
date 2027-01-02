@@ -1381,6 +1381,8 @@ Sinon, il reste le texte.
 
 Sur Oracle et SQL Server, le plan mesuré affiche pour chaque opération les lignes réelles, les exécutions, le temps et les lectures, quand le serveur les fournit. « Écart » signale les opérations dont les lignes réelles sont au moins dix fois plus ou moins nombreuses que prévu. Sur Oracle il faut SELECT sur V_$SESSION et V_$SQL_PLAN_STATISTICS_ALL.
 
+« Inclure le plan mesuré », dans la barre de l'éditeur, recueille les plans pendant l'exécution normale : l'instruction arrive une seule fois au serveur, les modifications suivent la transaction de l'onglet et chaque instruction, y compris celles d'une procédure, a son plan avec durée et lignes. Pour l'instant seulement sur SQL Server, avec l'autorisation SHOWPLAN ; au plus 100 plans sont conservés et les lignes au-delà des 10 000 premières ne peuvent pas être demandées.
+
 Dans le menu des fonctions d'exécution, « Enregistrer le plan… » conserve le plan avec la connexion et la version du serveur, en retirant si vous le souhaitez les valeurs écrites dans la requête ; avec SQL Server on peut aussi enregistrer le fichier XML du moteur. « Ouvrir un plan… » le rouvre sans connexion : avec un plan épinglé la comparaison s'ouvre, avec les différences de lignes, de temps et de propriétés.
 
 L'onglet «Diagramme» montre les mêmes opérations comme des cadres reliés, avec
@@ -3043,6 +3045,62 @@ Dans le navigateur, clic droit sur une connexion, un schéma ou une table, menu
 - **Croissance** : lignes et taille des tables dans le temps. L'enregistrement
   est désactivé tant que vous ne l'activez pas pour la connexion, et les
   données restent sur l'ordinateur.
+
+<a id="query-nel-codice-delle-applicazioni"></a>
+
+### Requêtes dans le code des applications
+
+**Outils › Requêtes dans le code…** cherche les instructions SQL dans les sources d'un dossier (Java, C#, Python, JavaScript, COBOL, XML, SQL et scripts) sans les exécuter ni toucher aux fichiers. Chaque requête a fichier, ligne et verdict : simple, complexe, problématique, non valide ou incomplète (composée par morceaux), avec le motif. « Ouvrir dans l'éditeur » la place dans l'éditeur, où l'on peut demander son plan. Le rapport s'enregistre et se compare au précédent : `+` nouvelle, `~` modifiée, `-` disparue. Il peut contenir des parties confidentielles du code. Ligne de commande : `scan --folder dossier`.
+
+<a id="stimare-lo-spazio-di-una-tabella"></a>
+
+### Estimer l’espace d’une table
+
+Dans le navigateur, au menu d’une table Oracle, SQL Server ou PostgreSQL, **Estimer l’espace…** calcule la place de la table et de ses index, maintenant et après les mois choisis. On peut changer lignes, croissance, remplissage, compression (taille compressée en pourcentage), LOB par ligne et longueurs moyennes, proposées d’après les statistiques ou, sur SQL Server, d’après un échantillon. La formule compte les lignes par page, avec une marge de 30 % ; Oracle ajoute l’estimation de `DBMS_SPACE`. Les statistiques absentes ou anciennes et l’espace libre insuffisant sont signalés. La compression avancée peut exiger une option payante. Rien n’est créé ni modifié.
+
+<a id="dati-esterni"></a>
+
+### Données externes
+
+Dans le menu d'administration de la connexion, « Données externes » liste les tables externes, répertoires, sources, formats, identifiants et serveurs distants selon le moteur. La ligne choisie montre les premières lignes, le compte, le DDL et, sous Oracle, le journal et les lignes rejetées. Les commandes sont affichées avant exécution ; les colonnes se détectent depuis un fichier d'exemple et se corrigent. Les chemins sont ceux vus par le serveur.
+
+<a id="pacchetti-di-integrazione"></a>
+
+### Packages d'intégration
+
+Dans le menu d'administration d'un moteur T-SQL, « Packages d'intégration » parcourt le catalogue SSISDB : dossiers, projets avec versions et paramètres, packages, environnements et exécutions. On peut déployer un fichier .ispac, revenir à une version, exécuter et arrêter un package, lire les messages avec les erreurs d'abord et créer le job. Chaque commande est affichée avant ; les valeurs sensibles ne sont jamais lues.
+
+<a id="proprietà-estese"></a>
+
+### Propriétés étendues
+
+Dans le menu d'administration d'un moteur T-SQL, « Propriétés étendues » liste les propriétés avec leur objet, valeur et type. On les cherche par texte, on en ajoute, on les modifie en gardant le type et on les supprime, la commande étant toujours affichée avant. Le DDL des tables, vues et routines les inclut.
+
+<a id="modelli-analitici"></a>
+
+### Modèles analytiques
+
+Dans le menu d'administration d'un moteur T-SQL, « Modèles analytiques » se connecte en HTTPS (XMLA) à un serveur analytique : il parcourt bases, modèles, mesures, dimensions, tables, partitions, rôles et sessions, et exécute des requêtes DAX et MDX. Traitement, sauvegarde et restauration demandent confirmation et sont absents des connexions en lecture seule. Le mot de passe est demandé à chaque fois et jamais enregistré.
+
+<a id="server-dei-rapporti"></a>
+
+### Serveur de rapports
+
+Dans le menu d'administration d'un moteur T-SQL, « Serveur de rapports » se connecte au portail en REST sur HTTPS : dossiers, rapports, sources de données, droits, planifications et abonnements avec le résultat de la dernière exécution. Un rapport se télécharge avec ses paramètres au format choisi. Les modifications portent sur le contenu JSON, avec confirmation ; en lecture seule rien n'est écrit.
+
+<a id="database-t-sql-nel-cloud"></a>
+
+### Base de données T-SQL dans le cloud
+
+Dans le menu d'administration, « Base de données dans le cloud » montre les règles réseau du serveur et de la base, le niveau de service, la consommation, les opérations et les réplicas géographiques. Règles, niveau, réplicas et bascule se modifient après affichage de la commande ; coûts, règles trop larges et bascule ont un avertissement en plus. Si les règles réseau refusent la connexion, le message donne l'adresse et la règle, sans la créer.
+
+<a id="prove-di-carico"></a>
+
+### Tests de charge
+
+**Outils › Test de charge…** exécute les requêtes d'un scénario avec plusieurs utilisateurs à la fois. Le scénario est un texte : `utenti=1,10,50` (paliers), `durata`, `riscaldamento` (mise en chauffe, secondes), `pausa` (millisecondes), `massimo` (plafond de sessions), `modifiche=annulla` (annuler) ou `conferma` (valider), puis une section `--- nom peso=80` par transaction. Le rapport donne les transactions par seconde, les centiles et les erreurs par type ; il s'enregistre et se compare à un précédent. Sur PROD le test ne démarre pas, ni avec des modifications en lecture seule. Ligne de commande : `load --scenario fichier --connection nom`.
+
+**Outils › Rejouer une charge…** rejoue sur la connexion choisie une charge enregistrée : l'export CSV des événements du serveur ou un CSV `session,time,sql`. On indique la connexion d'origine, qui doit viser une autre base ; sur PROD rien ne démarre. Chaque session garde son ordre et ses pauses, même à une autre vitesse. Les instructions sans valeurs ou incomplètes sont comptées et listées. Les écritures ne partent qu'après avoir coché la case et confirmé ; une lecture peut aussi appeler des fonctions qui écrivent. Le rapport ne contient aucune valeur, s'enregistre et se compare.
 
 <a id="8-assistente-ai"></a>
 
