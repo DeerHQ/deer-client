@@ -995,7 +995,7 @@ neben PNG, SVG und GraphML.
 
 ### Datenbankprojekte und Pakete
 
-**Werkzeuge › Datenbankprojekt…** öffnet ein `.sqlproj`-Projekt als Baum aus Dateien und Objekten; Eingabetaste oder Doppelklick öffnet die Datei im Editor. „Aus Datenbank erstellen…“ schreibt aus der aktuellen Verbindung ein neues Projekt, eine Datei pro Objekt.
+**Werkzeuge › Datenbankprojekt…** öffnet ein `.sqlproj`-Projekt als Baum aus Dateien und Objekten; Eingabetaste oder Doppelklick öffnet die Datei im Editor. „Aus Datenbank erstellen…“ schreibt aus der aktuellen Verbindung ein neues Projekt, eine Datei pro Objekt. In Projekten mit Dateiliste folgt die Liste den übernommenen oder entfernten Objekten. Bei „Vergleichen“ kehrt „Die Datenbank ist die Quelle des Vergleichs“ die Richtung zwischen Datenbank und Paket um.
 
 „Verweise prüfen“ meldet genannte, aber fehlende Objekte, Duplikate und fehlende Dateien, mit Sprung zur Zeile. „Erstellen“ nutzt das installierte `dotnet`, nachdem der Befehl gezeigt wurde. „Mit Datenbank vergleichen“ listet die Unterschiede; „Ins Projekt übernehmen“ schreibt nur die Dateien der gewählten Objekte.
 

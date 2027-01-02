@@ -911,7 +911,7 @@ and GraphML.
 
 ### Database projects and packages
 
-**Tools › Database project…** opens a `.sqlproj` project as a tree of files and objects; Enter or a double click opens the file in the editor. “Create from database…” writes a new project from the current connection, one file per object.
+**Tools › Database project…** opens a `.sqlproj` project as a tree of files and objects; Enter or a double click opens the file in the editor. “Create from database…” writes a new project from the current connection, one file per object. In projects that list their files, the list follows the objects brought in or removed. In «Compare», «The database is the source of the comparison» reverses the direction between database and package.
 
 “Check references” reports objects that are named but missing, duplicates and missing files, with a jump to the line. “Build” uses the installed `dotnet`, after showing the command. “Compare with database” lists the differences; “Bring into project” writes only the files of the chosen objects.
 

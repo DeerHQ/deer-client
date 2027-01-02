@@ -954,7 +954,7 @@ PNG, SVG y GraphML.
 
 ### Proyectos de base de datos y paquetes
 
-**Herramientas › Proyecto de base de datos…** abre un proyecto `.sqlproj` como árbol de archivos y objetos; Intro o doble clic abre el archivo en el editor. «Crear desde la base de datos…» escribe un proyecto nuevo desde la conexión actual, un archivo por objeto.
+**Herramientas › Proyecto de base de datos…** abre un proyecto `.sqlproj` como árbol de archivos y objetos; Intro o doble clic abre el archivo en el editor. «Crear desde la base de datos…» escribe un proyecto nuevo desde la conexión actual, un archivo por objeto. En los proyectos que enumeran sus archivos, la lista sigue a los objetos traídos o quitados. En «Comparar», «La base de datos es el origen de la comparación» invierte la dirección entre base y paquete.
 
 «Comprobar referencias» señala objetos nombrados pero ausentes, duplicados y archivos que faltan, con salto a la línea. «Compilar» usa el `dotnet` instalado, tras mostrar la orden. «Comparar con la base de datos» enumera las diferencias; «Llevar al proyecto» escribe solo los archivos de los objetos elegidos.
 

@@ -925,7 +925,7 @@ SVG e GraphML.
 
 ### Projetos de banco de dados e pacotes
 
-**Ferramentas › Projeto de banco de dados…** abre um projeto `.sqlproj` como árvore de arquivos e objetos; Enter ou duplo clique abre o arquivo no editor. «Criar a partir do banco…» grava um projeto novo a partir da conexão atual, um arquivo por objeto.
+**Ferramentas › Projeto de banco de dados…** abre um projeto `.sqlproj` como árvore de arquivos e objetos; Enter ou duplo clique abre o arquivo no editor. «Criar a partir do banco…» grava um projeto novo a partir da conexão atual, um arquivo por objeto. Nos projetos que listam os arquivos, a lista acompanha os objetos trazidos ou removidos. Em «Comparar», «O banco de dados é a origem da comparação» inverte a direção entre banco e pacote.
 
 «Verificar referências» aponta objetos citados mas ausentes, duplicados e arquivos que faltam, com salto para a linha. «Compilar» usa o `dotnet` instalado, depois de mostrar o comando. «Comparar com o banco» lista as diferenças; «Levar para o projeto» grava só os arquivos dos objetos escolhidos.
 

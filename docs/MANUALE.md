@@ -844,7 +844,7 @@ SVG e GraphML.
 
 ### Progetti di database e pacchetti
 
-**Strumenti › Progetto di database…** apre un progetto `.sqlproj` come albero di file e oggetti; Invio o doppio clic apre il file nell'editor. «Crea dal database…» scrive un progetto nuovo dalla connessione in uso, un file per oggetto.
+**Strumenti › Progetto di database…** apre un progetto `.sqlproj` come albero di file e oggetti; Invio o doppio clic apre il file nell'editor. «Crea dal database…» scrive un progetto nuovo dalla connessione in uso, un file per oggetto. Nei progetti che elencano i file, l'elenco segue gli oggetti riportati o tolti. In «Confronta», «Il database è l'origine del confronto» inverte la direzione fra database e pacchetto.
 
 «Controlla riferimenti» segnala oggetti nominati ma assenti, doppioni e file mancanti, con il salto alla riga. «Costruisci» usa il `dotnet` installato, dopo aver mostrato il comando. «Confronta col database» elenca le differenze; «Porta nel progetto» scrive solo i file degli oggetti scelti.
 
