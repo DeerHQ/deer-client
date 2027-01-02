@@ -23,7 +23,17 @@ public record CompositeTask(String name, List<Step> steps) {
         /** Esegue un'attività salvata di copia tra database. */
         TRANSFER,
         /** Aspetta qualche secondo. */
-        WAIT
+        WAIT,
+        /** Dà un valore a una variabile: {@code taskName} è il nome, il valore un testo o la prima cella di una query. */
+        SET,
+        /** Importa il file in una tabella ({@code taskName}, come {@code schema.tabella}). */
+        IMPORT,
+        /** Avvia un programma scelto dall'utente ({@code file}), senza shell; {@code sql}: un argomento per riga. */
+        PROGRAM,
+        /** Comprime la cartella {@code file} nel file ZIP {@code taskName}. */
+        ZIP,
+        /** Invia i file ({@code file}, separati da {@code ;}) alla destinazione {@code taskName}; {@code sql}: oggetto. */
+        SEND
     }
 
     /**
@@ -37,9 +47,22 @@ public record CompositeTask(String name, List<Step> steps) {
      * @param format il formato dell'export della query ({@code CSV}, {@code JSON}…), vuoto per dedurlo dal file
      * @param seconds i secondi d'attesa
      * @param continueOnFailure vero per passare al passo successivo anche se questo fallisce
+     * @param condition quando eseguire il passo ({@link StepFlow#holds}); vuoto per sempre
+     * @param forEach su che cosa ripeterlo, con {@code ${item}} nei campi; vuoto per una volta sola
      */
     public record Step(Kind kind, String taskName, String connectionId, String file, String sql, String format,
-            int seconds, boolean continueOnFailure) {
+            int seconds, boolean continueOnFailure, String condition, String forEach) {
+        /** Un passo senza condizione e senza ripetizione. */
+        public Step(Kind kind, String taskName, String connectionId, String file, String sql, String format,
+                int seconds, boolean continueOnFailure) {
+            this(kind, taskName, connectionId, file, sql, format, seconds, continueOnFailure, "", "");
+        }
+
+        /** Lo stesso passo con condizione e ripetizione. */
+        public Step withFlow(String when, String over) {
+            return new Step(kind, taskName, connectionId, file, sql, format, seconds, continueOnFailure, when, over);
+        }
+
         /** Normalizza i campi. */
         public Step {
             Objects.requireNonNull(kind, "kind");
@@ -49,6 +72,8 @@ public record CompositeTask(String name, List<Step> steps) {
             sql = sql == null ? "" : sql;
             format = format == null ? "" : format;
             seconds = Math.max(0, seconds);
+            condition = condition == null ? "" : condition;
+            forEach = forEach == null ? "" : forEach;
         }
 
         /** Un passo che esegue uno script. */

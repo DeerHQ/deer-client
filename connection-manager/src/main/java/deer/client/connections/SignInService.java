@@ -264,8 +264,13 @@ public final class SignInService {
         require(s.tokenUrl(), s.clientId());
         String secret = bound(CredentialKeys.signInSecret(profile.id()), s)
                 .orElseThrow(() -> problem(SignInProblem.SECRET_MISSING));
-        Map<String, String> form = form("grant_type", "client_credentials", "client_id", s.clientId(),
-                "client_secret", secret);
+        Map<String, String> form = form("grant_type", "client_credentials", "client_id", s.clientId());
+        if (ClientCertificate.is(secret)) {
+            form.put("client_assertion_type", "urn:ietf:params:oauth:client-assertion-type:jwt-bearer");
+            form.put("client_assertion", ClientCertificate.assertion(secret, s.clientId(), s.tokenUrl()));
+        } else {
+            form.put("client_secret", secret);
+        }
         if (!s.scope().isEmpty()) {
             form.put("scope", s.scope());
         }

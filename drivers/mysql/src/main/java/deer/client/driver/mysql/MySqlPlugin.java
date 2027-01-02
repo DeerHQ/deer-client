@@ -202,4 +202,31 @@ public final class MySqlPlugin extends MySqlFamilyPlugin {
     public java.util.Optional<String> lockTimeoutStatement(int seconds) {
         return java.util.Optional.of("SET SESSION lock_wait_timeout = " + seconds);
     }
+
+    @Override
+    public java.util.Set<deer.client.core.SignIn.Kind> signInKinds() {
+        return java.util.EnumSet.allOf(deer.client.core.SignIn.Kind.class);
+    }
+
+    /** Il gettone viaggia come password: solo dentro una connessione cifrata e verificata. */
+    @Override
+    public void applyToken(java.util.Properties props, String token) {
+        String mode = props.getProperty("sslMode", "PREFERRED");
+        if (mode.equalsIgnoreCase("DISABLED") || mode.equalsIgnoreCase("PREFERRED")) {
+            props.setProperty("sslMode", "VERIFY_IDENTITY");
+        }
+        props.setProperty("password", token);
+    }
+
+    @Override
+    public java.util.List<String> versionTypes(int majorVersion) {
+        java.util.List<String> types = new java.util.ArrayList<>();
+        if (majorVersion >= 8) {
+            types.add("JSON");
+        }
+        if (majorVersion >= 9) {
+            types.add("VECTOR(3)");
+        }
+        return types;
+    }
 }

@@ -311,8 +311,10 @@ public final class SchedulerWindow {
     }
 
     private void saveJob(ScheduledJob j) {
-        ScheduleStore store = automation.schedules();
-        change(() -> store.save(j));
+        Automation a = automation;
+        ScheduleStore store = a.schedules();
+        change(() -> store.save(!j.allowProtectedWrites() || j.target() == ScheduledJob.Target.QUALITY ? j
+                : j.withApproved(a.fingerprint(a.taskOf(j.target(), j.targetName())))));
     }
 
     // --------------------------------------------------------- attività composte

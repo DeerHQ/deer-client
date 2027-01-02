@@ -342,6 +342,45 @@ public final class SchemaScript {
         };
     }
 
+    private static final Set<String> BEFORE_NAME = Set.of("TABLE", "VIEW", "PROCEDURE", "PROC", "FUNCTION",
+            "PACKAGE", "BODY", "SEQUENCE", "TRIGGER", "SYNONYM", "TYPE", "ON", "EXISTS", "END");
+
+    /**
+     * «Crea come»: il DDL con un altro nome per l'oggetto. Vincoli e indici prendono nomi nuovi, per non
+     * urtare quelli dell'originale; colonne, stringhe e commenti restano come sono.
+     */
+    public static String copyAs(String sql, String name, String newName) {
+        StringBuilder out = new StringBuilder();
+        String last = "";
+        List<String> t = tokens(sql);
+        for (int i = 0; i < t.size(); i++) {
+            String token = t.get(i);
+            String id = identifier(token);
+            String before = last.toUpperCase(Locale.ROOT);
+            int next = i + 1;
+            while (next < t.size() && t.get(next).isBlank()) {
+                next++;
+            }
+            boolean qualifier = next < t.size() && t.get(next).equals(".");
+            if (id != null && !qualifier && (before.equals("CONSTRAINT") || before.equals("INDEX"))
+                    && !id.equalsIgnoreCase("ON")) {
+                String renamed = id.toLowerCase(Locale.ROOT).contains(name.toLowerCase(Locale.ROOT))
+                        ? id.replaceAll("(?i)" + Pattern.quote(name), Matcher.quoteReplacement(newName))
+                        : id + "_" + newName;
+                out.append(quotedLike(token, renamed));
+            } else if (id != null && !qualifier && id.equalsIgnoreCase(name)
+                    && (last.equals(".") || BEFORE_NAME.contains(before))) {
+                out.append(quotedLike(token, newName));
+            } else {
+                out.append(token);
+            }
+            if (!token.isBlank()) {
+                last = token;
+            }
+        }
+        return out.toString();
+    }
+
     /**
      * Un'istruzione chiusa come la vuole il motore: il punto e virgola se manca, e {@code GO} nei dialetti a lotti,
      * dove viste e routine devono stare da sole.

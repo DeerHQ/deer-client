@@ -318,6 +318,11 @@ public interface AdminDialect {
         return List.of();
     }
 
+    /** Stato, data di modifica e altre proprietà degli oggetti di una cartella, con una query sola. */
+    default java.util.Optional<FolderProperties> folderProperties(MetaNode folder) {
+        return java.util.Optional.empty();
+    }
+
     /** Le azioni senza modulo su un oggetto, per esempio la prova di un collegamento. */
     default List<ObjectCommand> commands(MetaNode node) {
         return List.of();
@@ -500,5 +505,48 @@ public interface AdminDialect {
     /** Avvio e arresto dell'istanza, dove il motore li permette da una connessione. */
     default java.util.Optional<InstancePower> instancePower() {
         return java.util.Optional.empty();
+    }
+
+    /**
+     * Il registro di audit fra due date (`aaaa-mm-gg`, estremi compresi), filtrato dal server.
+     *
+     * @param from la prima data
+     * @param to l'ultima
+     * @param user parte del nome di chi ha agito, o vuoto
+     * @param object parte del nome dell'oggetto, o vuoto
+     * @param action parte del nome dell'azione, o vuoto
+     */
+    default Optional<String> auditLogSql(String from, String to, String user, String object, String action) {
+        return Optional.empty();
+    }
+
+    /**
+     * Una riga con due valori: quante regole attive registrano la tabella e la data della registrazione più
+     * vecchia rimasta.
+     */
+    default Optional<String> auditCoverageSql(String schema, String table) {
+        return Optional.empty();
+    }
+
+    /**
+     * La nuova regola di audit ordinaria, da mostrare e confermare.
+     *
+     * @param actions {@code SELECT}, {@code INSERT}, {@code UPDATE}, {@code DELETE}
+     * @param name il nome della regola
+     * @param audit l'audit del server che la raccoglie, dove serve
+     */
+    default Optional<String> auditRuleSql(String schema, String table, List<String> actions, String name,
+            String audit) {
+        return Optional.empty();
+    }
+
+    /** Chi legge la tabella senza il permesso di vedere in chiaro: nomi in una colonna. */
+    default Optional<String> maskedReadersSql(String schema, String table) {
+        return Optional.empty();
+    }
+
+    /** Chi legge la tabella: chi vedrà di più se una regola sulle righe si spegne. */
+    default Optional<String> tableReadersSql(String schema, String table) {
+        return Optional.empty();
     }
 }

@@ -641,8 +641,9 @@ final class OracleAdmin implements AdminDialect {
 
     @Override
     public List<ObjectForm> forms(MetaNode node) {
-        if (node.kind() != MetaKind.FOLDER) {
-            return List.of();
+        OracleStructureForms structure = new OracleStructureForms(plugin);
+        if (node.kind() != MetaKind.FOLDER || node.folderOf() == MetaKind.TABLE) {
+            return structure.forms(node);
         }
         return switch (node.folderOf()) {
             case DB_LINK -> List.of(databaseLinkForm());
@@ -704,13 +705,31 @@ final class OracleAdmin implements AdminDialect {
     }
 
     @Override
+    public Optional<deer.client.db.admin.FolderProperties> folderProperties(MetaNode folder) {
+        String type = switch (folder.folderOf()) {
+            case TABLE, VIEW, PROCEDURE, FUNCTION, PACKAGE, TRIGGER, SEQUENCE, SYNONYM, TYPE ->
+                    folder.folderOf().name();
+            case MATERIALIZED_VIEW -> "MATERIALIZED VIEW";
+            default -> null;
+        };
+        if (type == null || folder.schema() == null) {
+            return Optional.empty();
+        }
+        return Optional.of(new deer.client.db.admin.FolderProperties("SELECT o.object_name, o.status, "
+                + "TO_CHAR(o.last_ddl_time, 'YYYY-MM-DD HH24:MI'), t.num_rows FROM all_objects o "
+                + "LEFT JOIN all_tables t ON t.owner = o.owner AND t.table_name = o.object_name "
+                + "WHERE o.owner = ? AND o.object_type = ?", List.of(folder.schema(), type),
+                List.of(DbText.COL_STATUS.text(), DbText.COL_MODIFIED.text(), DbText.COL_ROWS.text()), 1));
+    }
+
+    @Override
     public List<ObjectCommand> commands(MetaNode node) {
         if (node.kind() == MetaKind.DB_LINK) {
             return List.of(new ObjectCommand(DbText.TEST_LINK.text(),
                     List.of(AdminStatement.of("SELECT 1 FROM DUAL@" + linkName(node.name())))));
         }
         if (node.kind() != MetaKind.MATERIALIZED_VIEW) {
-            return List.of();
+            return new OracleStructureForms(plugin).commands(node);
         }
         return List.of(refresh(DbText.REFRESH_COMPLETE, node, "C"), refresh(DbText.REFRESH_FAST, node, "F"));
     }
@@ -971,5 +990,35 @@ final class OracleAdmin implements AdminDialect {
         return List.of("SELECT 1 FROM all_policies WHERE enable = 'YES' AND object_owner = " + owner
                         + " AND object_name = " + name,
                 "SELECT 1 FROM redaction_columns WHERE object_owner = " + owner + " AND object_name = " + name);
+    }
+
+    @Override
+    public Optional<String> auditLogSql(String from, String to, String user, String object, String action) {
+        return Optional.of("SELECT event_timestamp, dbusername, action_name, object_schema, object_name, "
+                + "return_code, sql_text FROM unified_audit_trail WHERE event_timestamp >= DATE "
+                + plugin.stringLiteral(from) + " AND event_timestamp < DATE " + plugin.stringLiteral(to)
+                + " + 1" + like("dbusername", user) + like("object_name", object) + like("action_name", action)
+                + " ORDER BY event_timestamp DESC FETCH FIRST 2000 ROWS ONLY");
+    }
+
+    private String like(String column, String part) {
+        return part.isEmpty() ? ""
+                : " AND UPPER(" + column + ") LIKE UPPER(" + plugin.stringLiteral("%" + part + "%") + ")";
+    }
+
+    @Override
+    public Optional<String> auditCoverageSql(String schema, String table) {
+        return Optional.of("SELECT (SELECT COUNT(*) FROM audit_unified_enabled_policies e JOIN "
+                + "audit_unified_policies p ON p.policy_name = e.policy_name WHERE p.object_schema = "
+                + plugin.stringLiteral(schema) + " AND p.object_name = " + plugin.stringLiteral(table)
+                + "), (SELECT TO_CHAR(MIN(event_timestamp), 'YYYY-MM-DD') FROM unified_audit_trail) FROM dual");
+    }
+
+    @Override
+    public Optional<String> auditRuleSql(String schema, String table, List<String> actions, String name,
+            String audit) {
+        String target = plugin.quoteIdentifier(schema) + "." + plugin.quoteIdentifier(table);
+        return Optional.of("CREATE AUDIT POLICY " + plugin.quoteIdentifier(name) + " ACTIONS "
+                + String.join(", ", actions.stream().map(a -> a + " ON " + target).toList()));
     }
 }

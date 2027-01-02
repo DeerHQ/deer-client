@@ -55,6 +55,7 @@ import java.util.Set;
  * @param allowProductionDebug il debug delle routine è permesso in PROD; senza, è spento
  * @param forbidLicensedDiagnostics niente statistiche del server che chiedono una licenza aggiuntiva
  * @param forbidAdminActions niente azioni amministrative sull'istanza (redo, database collegabili, repliche)
+ * @param forbidSending niente invio di file per posta o SFTP
  * @param sources i file da cui viene la policy
  * @param errors i problemi trovati nei file, con il file davanti: non vuoto vuol dire tutte le
  *     restrizioni accese
@@ -73,7 +74,18 @@ public record AdminPolicy(
         boolean forbidAdminActions,
         List<String> sources,
         List<Explanation> errors,
-        boolean forbidCatalogIndex) {
+        boolean forbidCatalogIndex,
+        boolean forbidSending) {
+
+    /** Senza il divieto di invio. */
+    public AdminPolicy(boolean readOnlyAll, Set<Environment> readOnlyEnvironments, boolean forbidExport,
+            boolean forbidAiAssistant, boolean forbidPlugins, boolean forceConfirmations, int maxStatementSeconds,
+            boolean forbidRestoreCopies, boolean allowProductionDebug, boolean forbidLicensedDiagnostics,
+            boolean forbidAdminActions, List<String> sources, List<Explanation> errors, boolean forbidCatalogIndex) {
+        this(readOnlyAll, readOnlyEnvironments, forbidExport, forbidAiAssistant, forbidPlugins, forceConfirmations,
+                maxStatementSeconds, forbidRestoreCopies, allowProductionDebug, forbidLicensedDiagnostics,
+                forbidAdminActions, sources, errors, forbidCatalogIndex, false);
+    }
 
     /** Il nome del file della policy. */
     public static final String FILE = "policy.json";
@@ -91,7 +103,8 @@ public record AdminPolicy(
     private static final ObjectMapper MAPPER = new ObjectMapper();
     private static final Set<String> FIELDS = Set.of("format", "readOnly", "forbidExport", "forbidAiAssistant",
             "forbidPlugins", "forceConfirmations", "maxStatementSeconds", "forbidRestoreCopies",
-            "forbidCatalogIndex", "allowProductionDebug", "forbidLicensedDiagnostics", "forbidAdminActions");
+            "forbidCatalogIndex", "allowProductionDebug", "forbidLicensedDiagnostics", "forbidAdminActions",
+            "forbidSending");
 
     public AdminPolicy {
         readOnlyEnvironments = readOnlyEnvironments == null || readOnlyEnvironments.isEmpty() ? Set.of()
@@ -112,14 +125,14 @@ public record AdminPolicy(
     public static AdminPolicy lockedDown(String source, Object error) {
         return new AdminPolicy(true, EnumSet.allOf(Environment.class), true, true, true, true,
                 LOCKED_STATEMENT_SECONDS, true, false, true, true, List.of(source),
-                List.of(Explanation.of(FileProblem.IN_FILE, source, error)), true);
+                List.of(Explanation.of(FileProblem.IN_FILE, source, error)), true, true);
     }
 
     /** Vero se almeno una restrizione è accesa. */
     public boolean restricts() {
         return readOnlyAll || !readOnlyEnvironments.isEmpty() || forbidExport || forbidAiAssistant || forbidPlugins
                 || forceConfirmations || maxStatementSeconds > 0 || forbidRestoreCopies || forbidCatalogIndex
-                || forbidLicensedDiagnostics || forbidAdminActions;
+                || forbidLicensedDiagnostics || forbidAdminActions || forbidSending;
     }
 
     /** Vero se le connessioni di questo ambiente si aprono in sola lettura. */
@@ -169,7 +182,8 @@ public record AdminPolicy(
                 allowProductionDebug && other.allowProductionDebug,
                 forbidLicensedDiagnostics || other.forbidLicensedDiagnostics,
                 forbidAdminActions || other.forbidAdminActions, src, err,
-                forbidCatalogIndex || other.forbidCatalogIndex);
+                forbidCatalogIndex || other.forbidCatalogIndex,
+                forbidSending || other.forbidSending);
     }
 
     /**
@@ -256,7 +270,7 @@ public record AdminPolicy(
                 seconds(root, "maxStatementSeconds"), flag(root, "forbidRestoreCopies"),
                 flag(root, "allowProductionDebug"),
                 flag(root, "forbidLicensedDiagnostics"), flag(root, "forbidAdminActions"), List.of(source), List.of(),
-                flag(root, "forbidCatalogIndex"));
+                flag(root, "forbidCatalogIndex"), flag(root, "forbidSending"));
     }
 
     private static ExplainedArgumentException rejected(PolicyProblem problem, Object... args) {

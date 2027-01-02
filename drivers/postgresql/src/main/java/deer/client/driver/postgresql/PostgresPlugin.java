@@ -2097,4 +2097,47 @@ public class PostgresPlugin implements DatabasePlugin {
         }
         return out;
     }
+    @Override
+    public java.util.Optional<String> createIfMissing(MetaNode node, String ddl) {
+        String name = stringLiteral(qualified(node));
+        String by = "n.nspname = " + stringLiteral(node.schema()) + " AND ";
+        String missing = switch (node.kind()) {
+            case TABLE, VIEW, MATERIALIZED_VIEW, SEQUENCE -> "to_regclass(" + name + ") IS NULL";
+            case TYPE -> "to_regtype(" + name + ") IS NULL";
+            case FUNCTION, PROCEDURE -> "NOT EXISTS (SELECT 1 FROM pg_proc p JOIN pg_namespace n ON n.oid = "
+                    + "p.pronamespace WHERE " + by + "p.proname = " + stringLiteral(node.name()) + ")";
+            case TRIGGER -> "NOT EXISTS (SELECT 1 FROM pg_trigger t JOIN pg_class c ON c.oid = t.tgrelid JOIN "
+                    + "pg_namespace n ON n.oid = c.relnamespace WHERE " + by + "t.tgname = "
+                    + stringLiteral(node.name()) + ")";
+            default -> null;
+        };
+        if (missing == null) {
+            return java.util.Optional.empty();
+        }
+        StringBuilder out = new StringBuilder("DO $se_manca$\nBEGIN\n  IF " + missing + " THEN\n");
+        for (String statement : deer.client.db.IfMissing.statements(flavor(), ddl)) {
+            out.append("    EXECUTE $istruzione$").append(statement).append("$istruzione$;\n");
+        }
+        return java.util.Optional.of(out.append("  END IF;\nEND\n$se_manca$;\n").toString());
+    }
+
+    @Override
+    public java.util.List<deer.client.db.AdminScript> adminScripts() {
+        return java.util.List.of(
+                new deer.client.db.AdminScript("sessions", 1, "pg_read_all_stats",
+                        "SELECT pid, usename, datname, state, client_addr, application_name, query_start FROM pg_stat_activity ORDER BY query_start"),
+                new deer.client.db.AdminScript("blocking", 1, "pg_read_all_stats",
+                        "SELECT pid, pg_blocking_pids(pid) AS blocked_by, wait_event, state FROM pg_stat_activity WHERE cardinality(pg_blocking_pids(pid)) > 0"),
+                new deer.client.db.AdminScript("sizes", 1, "CONNECT",
+                        "SELECT datname, pg_size_pretty(pg_database_size(datname)) AS size FROM pg_database WHERE NOT datistemplate ORDER BY pg_database_size(datname) DESC"));
+    }
+
+
+    @Override
+    public java.util.Optional<String> fingerprintSql(MetaNode table, java.util.List<String> columns, String filter) {
+        String cols = String.join(", ", columns.stream().map(this::quoteIdentifier).toList());
+        return java.util.Optional.of("SELECT COUNT(*), COALESCE(SUM(('x' || substr(md5(ROW(deer_rows.*)::text), 1, 15))::bit(60)"
+                + "::bigint), 0) FROM (SELECT " + cols + " FROM " + qualified(table)
+                + (filter.isEmpty() ? "" : " WHERE (" + filter + "\n)") + ") deer_rows");
+    }
 }

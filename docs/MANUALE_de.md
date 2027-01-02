@@ -372,6 +372,7 @@ Wählen Sie im Reiter «Anmeldung» der Verbindung, wie Sie sich anmelden. Postg
 - «Firmenidentität im Browser»: Der Systembrowser öffnet sich und übernimmt auch den zweiten Faktor. Die Anwendung sieht das Passwort nie.
 - «Identität des Rechners»: Das Token kommt vom Metadatendienst des Rechners, ohne Geheimnisse.
 - «Anwendungsdienst»: Anwendungs-ID und Geheimnis, aufbewahrt im Speicher des Systems.
+- Ein Anwendungsdienst kann statt des Geheimnisses ein Zertifikat verwenden («Zertifikat…»: unverschlüsselter RSA-Schlüssel und Zertifikat als PEM, im Anmeldedatenspeicher aufbewahrt). Token werden auch von MySQL, Oracle und ClickHouse über eine verschlüsselte Verbindung angenommen und an die nativen Sicherungswerkzeuge übergeben. Noch keine Anmeldeart gilt als unterstützt: Es fehlt der Test an einem Server.
 
 Das Token wird erneuert, wenn eine neue Verbindung nötig ist; eine laufende Abfrage wird nicht unterbrochen. Das verwendete Konto steht in der Statusleiste. «Benutzer wechseln» und «Abmelden» schließen zuerst die offenen Verbindungen. Auf der Befehlszeile endet eine Anmeldung, die den Browser braucht, sofort mit einem Fehler.
 
@@ -677,7 +678,7 @@ ein Kommentar hin.
 
 Hat der Server mehrere Datenbanken mit eigenen Schemas, stehen unter der Verbindung die Datenbanken, und die Objekte jeder einzelnen werden erst beim Öffnen gelesen. Eine Datenbank, die sich nicht öffnen lässt, bleibt mit dem Grund in der Liste: offline, wird wiederhergestellt, nicht verfügbar, keine Zugriffsberechtigung. Systemdatenbanken erscheinen mit **Fenster › Systemobjekte anzeigen**. In „Schemas und Tabellen filtern…“ wählen Sie, welche Datenbanken angezeigt werden, oder nur die des Profils.
 
-Jeder Editor-Tab zeigt seine Datenbank in einer Liste: Ihre Wahl oder ein erfolgreiches `USE` gilt nur für diesen Tab. Bei offener Transaktion fragt der Wechsel nach und schließt sie nicht. Die Vervollständigung schlägt die Objekte der Profildatenbank vor. Für Objekte einer anderen Datenbank bietet der Baum weder Anlegen, Strukturänderung, Umbenennen noch Löschen an, und der Quelltext lässt sich nicht ändern.
+Jeder Editor-Tab zeigt seine Datenbank in einer Liste: Ihre Wahl oder ein erfolgreiches `USE` gilt nur für diesen Tab. Bei offener Transaktion fragt der Wechsel nach und schließt sie nicht. Vervollständigung, Beschreibung beim Überfahren und Öffnen folgen der Datenbank der Registerkarte und dreiteiligen Namen. Für Objekte einer anderen Datenbank bietet der Baum weder Anlegen, Strukturänderung, Umbenennen noch Löschen an, und der Quelltext lässt sich nicht ändern.
 
 <a id="le-pagine-di-un-oggetto"></a>
 
@@ -792,6 +793,7 @@ Weitere Aktionen für Objekte, immer mit vorher angezeigtem Befehl:
 - **Oracle**: Ordner für Typen, Logs und Aktualisierungsgruppen, unter der Verbindung Verzeichnisse und öffentliche Synonyme. Über das Menü legt man Datenbank-Links, Verzeichnisse und materialisierte Sichten an, testet einen Datenbank-Link, aktualisiert eine materialisierte Sicht sofort und löscht eine Tabelle mit PURGE, ohne Papierkorb.
 - **SQL Server**: Typen, Datenbanktrigger, Partitionsfunktionen und -schemas, Verbindungsserver (anlegen, Anmeldung zuordnen, testen, löschen); Assemblys, Schlüssel und Zertifikate nur lesend.
 - Das Kennwort eines Datenbank-Links oder Verbindungsservers wird im Formular eingegeben und erscheint nicht in der Vorschau.
+- **Spaltenliste…** auf einem Ordner: Sortieren, Mehrfachauswahl, Eigenschaften, wählbare Spalten (Status, Änderungsdatum, Zeilen, soweit die Datenbank sie liefert) und Filter nach Name, Schema und Datum, unter einem Namen speicherbar.
 
 <a id="vincoli-e-trigger"></a>
 
@@ -805,6 +807,17 @@ Bei Oracle, SQL Server und PostgreSQL hat die Registerkarte einer Tabelle die Se
 
 Jede Anweisung wird zuerst angezeigt und läuft nur mit „Ausführen“; Nur-Lesen und geschützte Umgebungen gelten wie sonst.
 
+<a id="partizioni-spazio-e-indici"></a>
+
+### Partitionen, Speicher und Indizes
+
+Bei Oracle und SQL Server hat das Menü von Ordnern, Tabellen, Partitionen und Indizes Formulare, die die Anweisung vor dem Ausführen zeigen.
+
+- Neue Tabelle mit Tablespace oder Dateigruppen, Komprimierung, LOBs, temporär oder indexorganisiert, und partitionierte Tabelle; berechnete Spalten und Identitätsspalten.
+- Bitmap-, Ausdrucks-, umgekehrte, komprimierte, unsichtbare und lokale Indizes (Oracle); eingeschlossene Spalten, Filter und Dateigruppe (SQL Server).
+- Partitionen: aufteilen, zusammenführen, verschieben, leeren, umbenennen, austauschen und gleitendes Fenster, das bei zweimaliger Ausführung keine Zeilen verliert. Bei SQL Server auch Partitionsfunktionen und -schemas.
+- Kostenpflichtige Oracle-Optionen wie die Partitionierung werden erst nach Ankreuzen des Lizenzfelds verwendet.
+
 <a id="ricerca-nel-testo-e-indici-speciali"></a>
 
 ### Volltextsuche und Spezialindizes
@@ -814,6 +827,8 @@ Bei SQL Server bietet das Menü einer Datenbank, eines Schemas oder einer Tabell
 „Suche testen“ sucht Wörter oder eine Wortfolge und sagt, ob ein Wort ignoriert wird, der Index nachhinkt oder der Text wirklich fehlt.
 
 Das Tabellenmenü hat außerdem „Neuer XML-, JSON- oder Vektorindex…“. Der Navigator listet XML-Schemasammlungen auf, und das DDL einer Tabelle enthält sie samt XML-Indizes. JSON- und Vektorindizes brauchen die neuesten Versionen und sind noch nicht getestet.
+
+- Der Tabellendesigner bietet die Typen json und vector an, wo die Serverversion sie kennt, und die Wertanzeige nennt die Dimension eines Vektors.
 
 <a id="il-diagramma-er"></a>
 
@@ -872,6 +887,7 @@ Anführungszeichen nie. Das Kästchen neben einem Objekt (oder die Leertaste)
 wählt, ob es ins Ziel übernommen wird. Das Skript folgt der Reihenfolge der
 Abhängigkeiten und meldet zirkuläre. Was nicht gelesen werden konnte, wird
 aufgelistet, und der Vergleich gilt als unvollständig.
+Auch benutzerdefinierte Typen, Oracle-Jobs und MySQL-Events werden verglichen.
 
 In PostgreSQL zählen Vererbung (`INHERITS`), Partitionen und `UNLOGGED`-Tabellen:
 Tabellen, die sich darin unterscheiden, gelten unter `STRUCTURE` als geändert.
@@ -1079,6 +1095,8 @@ Je Spalte sehen Sie den wahrscheinlichen Typ, den Anteil und die Sicherheit, nie
 
 Unter **Verwaltung** listen SQL Server und Oracle Zeilenregeln, maskierte Spalten, Überwachungsregeln und das Überwachungsprotokoll. Das Filterfeld durchsucht die gelesenen Zeilen. Ein leeres Protokoll heißt nicht, dass es keine Zugriffe gab. Auf SQL Server können Sie auch Spalten maskieren oder freigeben, UNMASK erteilen oder entziehen und eine Zeilenregel ein- oder ausschalten: Der Befehl wird vorher gezeigt. Der Datenreiter warnt, wenn eine Tabelle Regeln hat.
 
+- Im Audit-Protokoll lässt sich ein gewählter Zeitraum lesen und fragen, ob eine Tabelle protokolliert wird: Ohne Abdeckung sagt die App nicht «kein Zugriff». «Neue Audit-Regel…» zeigt den Befehl vor der Ausführung. Unter SQL Server probiert «Vorschau und wer nicht sieht…» die Maskierung an wenigen Zeilen, und beim Abschalten einer Zeilenregel wird genannt, wer mehr Daten sieht.
+
 <a id="note-sugli-oggetti"></a>
 
 ### Notizen zu Objekten
@@ -1131,6 +1149,9 @@ Definition neu geschrieben wird, und dort gibt es den Vorschlag nicht.
 - **Speichern…** schreibt eine einzige Datei oder, mit einer Datei pro Objekt, einen Ordner mit in Abhängigkeitsreihenfolge nummerierten Dateien und dem Hauptskript `00_main.sql`, das alle enthält. Die Daten werden beim Speichern gelesen.
 - Bei reiner Struktur lässt sich das Skript auch im Editor öffnen. Zweimaliges Erzeugen desselben Schemas ergibt identische Dateien.
 - Benutzer, Rollen, Jobs, Verbindungen zu anderen Datenbanken und Rechte auf Routinen sind nicht enthalten.
+- **Nur anlegen, wenn nicht vorhanden** ist die dritte Erstellungsart, auch im Menü eines Objekts; **Erstellen als…** öffnet den Quelltext mit neuem Namen im Editor.
+- Bei einem anderen, bereits vorhandenen Schemanamen werden dort gleichnamige Objekte übersprungen und in der Zusammenfassung genannt.
+- **Momentaufnahme speichern…** schreibt das DDL der Schemas ohne Daten in eine Datei; **Zwei Momentaufnahmen vergleichen…** zeigt die Änderungen, auch ohne Verbindung.
 
 Auf einem Objekt im Navigator schreibt **Erstellungsskript** **CREATE** oder **DROP und CREATE** in den Editor oder direkt in eine Datei. Die Datenbankdokumentation führt auch Packages, Trigger, Sequenzen und Synonyme auf.
 
@@ -2137,6 +2158,7 @@ Kodierung er sie lesen soll, und zeigt, wie ein Stück des Textes aussähe.
 - «Abgelehnte Zeilen speichern…» erzeugt eine CSV mit dem Grund, zum Korrigieren und erneuten Laden.
 - Bei einer Excel-Datei wählst du das Blatt; bei einem Text mit fester Breite lassen sich mit «Spalten mit fester Breite…» die Spalten in der Vorschau markieren.
 - «Einstellungen speichern…» und «Einstellungen laden…» verwenden Modus, Schlüssel und Zuordnung für eine andere Datei.
+- Bei einer Excel-Datei mit mehreren Blättern schickt «Mehrere Blätter…» jedes Blatt in eine vorhandene oder neue Tabelle und beachtet dabei die Fremdschlüssel. Lehnt die Datenbank Zeilen ab, lässt sich der Import zeilenweise wiederholen und die abgelehnten Zeilen lassen sich speichern. Unter Oracle schreibt «Für SQL*Loader und externe Tabelle exportieren…» CSV, Steuerdatei und DDL zur Nutzung mit eigenen Werkzeugen.
 
 Auf einem Schema schlägt «Neue Tabelle aus einer Datei…» Namen und Typen nach dem Lesen der ganzen Datei vor; Namen, Typen, Schlüssel und Pflichtspalten lassen sich mit sichtbarem `CREATE TABLE` ändern. Auf einer Tabelle mit Primärschlüssel schreibt «Als MERGE exportieren…» eine Datei mit Anweisungen, die zweimal ohne Dubletten ausgeführt werden kann.
 
@@ -2416,6 +2438,8 @@ Ein geöffnetes Fenster „Aufgaben“ wird beim Speichern einer Aufgabe
 aktualisiert. Wurde die ausgewählte Aufgabe geändert oder existiert sie nicht
 mehr, wenn Sie auf „Ausführen“ oder „Löschen“ klicken, weist der Client darauf
 hin und führt weder etwas aus noch löscht er etwas.
+
+- In zusammengesetzten Aufgaben kann ein Schritt eine Verbindungsgruppe, eine Bedingung (`ok`, `failed`, `exists`, `${n} > 0`) und eine Wiederholung (`values`, `files`, `rows`, `group`) mit `${item}` verwenden; es gibt Schritte zum Importieren, Komprimieren, Starten eines Programms ohne Shell und Senden von Dateien per E-Mail oder SFTP an eingerichtete, aktivierte Ziele. «Probelauf» zeigt, was geschehen würde. Ändert sich ein Skript, darf der Zeitplan nicht mehr schreiben, bis er erneut gespeichert wird. «Administrationsskripte…» bietet nur lesende Abfragen; unter «Verbindungsgruppen» lässt sich die gemeinsame Serverliste von SQL Server lesen.
 
 <a id="eseguire-uno-script-da-file"></a>
 
@@ -2928,6 +2952,8 @@ Solange kein Wert eingegeben ist, kommt eine Bedingung auf einer Nicht-Textspalt
 
 **Bedingungen und Änderungen.** Jede Bedingung wird mit `AND` oder `OR` an die vorherige gebunden, Klammern öffnen und schließen an ihren Seiten, und mit einer Funktion (`SUM`, `COUNT`…) kommt sie ins `HAVING`. Eine Unterabfrage wird als Ausdruck geschrieben. „Sicht erstellen…“ bringt ein `CREATE VIEW` mit der gezeichneten Abfrage in den Editor. „Änderung vorbereiten…“ schreibt bei nur einer Tabelle `INSERT`, `UPDATE` oder `DELETE`, zeigt, wie viele Zeilen es jetzt betrifft, und öffnet es im Editor, wo die üblichen Bestätigungen gelten.
 
+- Der Builder zeichnet auch `EXISTS`, `NOT EXISTS`, `NOT IN` und mit `UNION` verbundene Abfragen (man wählt den Teil); ein Rechtsklick auf eine Sicht in der Liste öffnet sie im Entwurf. Bei einer Tabelle zeigt «Verknüpfte Raster» über mehrere Ebenen die mit der gewählten Zeile verknüpften Zeilen (nur lesend), mit speicherbarer Anordnung und Export nach JSON oder XML.
+
 <a id="confrontare-i-dati-di-due-tabelle"></a>
 
 ### Die Daten zweier Tabellen vergleichen
@@ -2961,6 +2987,8 @@ einer Datei.
 Von der Datenbank berechnete Spalten werden verglichen, aber das Skript
 schreibt sie nicht und listet sie am Anfang auf. Weicht eine Zeile nur dort
 ab, kann kein Skript sie angleichen, und das Fenster sagt es vorher.
+
+- Zwischen zwei Verbindungen derselben PostgreSQL- oder MySQL-Engine nutzt der Vergleich zuerst vom Server berechnete Prüfsummen. Die Wiederaufnahme gilt auch nach dem Schließen des Fensters. Bei verknüpften Testdaten wählt «Generatoren…» die Generatoren Spalte für Spalte, sie werden im Projekt gespeichert.
 
 <a id="dati-di-prima-e-cestino"></a>
 

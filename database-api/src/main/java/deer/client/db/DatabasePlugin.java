@@ -1777,6 +1777,11 @@ public interface DatabasePlugin extends ConnectionTraits {
                 "CHAR(10)", "VARCHAR(255)", "DATE", "TIME", "TIMESTAMP");
     }
 
+    /** I tipi che esistono solo da una certa versione del server, da aggiungere a quelli proposti. */
+    default List<String> versionTypes(int majorVersion) {
+        return List.of();
+    }
+
     /**
      * La definizione di una colonna in un {@code CREATE TABLE} o in un
      * {@code ADD COLUMN}: nome tra virgolette, tipo, {@code DEFAULT} e
@@ -2372,6 +2377,15 @@ public interface DatabasePlugin extends ConnectionTraits {
     }
 
     /**
+     * Il DDL di un oggetto, con i suoi permessi, che lo crea solo se manca e non tocca quello presente.
+     *
+     * @return vuoto se il motore non lo sa scrivere per questo oggetto
+     */
+    default java.util.Optional<String> createIfMissing(MetaNode node, String ddl) {
+        return java.util.Optional.empty();
+    }
+
+    /**
      * Toglie un oggetto: {@code DROP <tipo> nome}, con {@code CASCADE} se
      * richiesto e {@link #supportsDropCascade()}, mai per un trigger. Un indice usa
      * {@link #dropIndexSql}; per i tipi che non si tolgono da soli
@@ -2558,6 +2572,51 @@ public interface DatabasePlugin extends ConnectionTraits {
     /** Vero quando il {@code MERGE} richiede una chiave primaria o un indice univoco. */
     default boolean mergeRequiresUniqueKey() {
         return false;
+    }
+
+    /**
+     * Una query che dà in una riga il numero di righe e un'impronta del loro contenuto, indipendente
+     * dall'ordine, calcolata dal server. Due impronte si confrontano solo fra connessioni dello stesso motore.
+     *
+     * @param columns le colonne da leggere
+     * @param filter la condizione, vuota per tutte le righe
+     */
+    default java.util.Optional<String> fingerprintSql(MetaNode table, List<String> columns, String filter) {
+        return java.util.Optional.empty();
+    }
+
+    /** L'inizio dell'istruzione che riscrive una vista che c'è già, prima del nome. */
+    default String replaceViewPrefix() {
+        return "CREATE OR REPLACE VIEW ";
+    }
+
+    /**
+     * La lettura dell'elenco dei server tenuto su un server centrale, se il motore ne ha uno: colonne
+     * cartella (con {@code /}), nome e server.
+     */
+    default java.util.Optional<String> sharedServersSql() {
+        return java.util.Optional.empty();
+    }
+
+    /** Script di amministrazione di sola lettura che il motore propone. */
+    default List<AdminScript> adminScripts() {
+        return List.of();
+    }
+
+    /** Vero se il motore ha un caricatore e tabelle esterne di cui scrivere i file ({@link #bulkLoadFiles}). */
+    default boolean offersBulkLoadFiles() {
+        return false;
+    }
+
+    /**
+     * Il file di controllo e il DDL di tabella esterna per un CSV di dati.
+     *
+     * @param columns le colonne, nell'ordine dei campi del file
+     * @param dataName il nome del file di dati, senza cartella
+     */
+    default java.util.Optional<BulkLoadFiles> bulkLoadFiles(MetaNode table, List<ColumnDef> columns,
+            String dataName) {
+        return java.util.Optional.empty();
     }
 
     /**

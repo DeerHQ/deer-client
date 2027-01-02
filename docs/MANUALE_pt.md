@@ -347,6 +347,7 @@ Na guia «Acesso» da conexão escolha como entrar. PostgreSQL, SQL Server, Snow
 - «Identidade da empresa no navegador»: abre o navegador do sistema, que cuida também do segundo fator. O aplicativo nunca vê a senha.
 - «Identidade da máquina»: o token vem do serviço de metadados da máquina, sem segredos.
 - «Serviço de aplicação»: ID do aplicativo e segredo, guardado no cofre do sistema.
+- Um serviço de aplicação pode usar um certificado em vez do segredo («Certificado…»: chave RSA não cifrada e certificado em PEM, guardados no cofre de credenciais). O token também é aceito por MySQL, Oracle e ClickHouse, em conexão cifrada, e passa para as ferramentas nativas de cópia. Nenhum tipo de acesso é declarado suportado ainda: falta o teste num servidor.
 
 O token é renovado quando é preciso uma nova conexão; uma consulta em andamento não é interrompida. A conta em uso aparece na barra de status. «Trocar de usuário» e «Sair» fecham antes as conexões abertas. Na linha de comando, um acesso que precisa do navegador termina logo com um erro.
 
@@ -624,7 +625,7 @@ si (`CROSS JOIN`) são indicados por um comentário.
 
 Quando o servidor tem vários bancos de dados com seus esquemas, os bancos aparecem abaixo da conexão, e os objetos de cada um só são lidos quando você o abre. Um banco que não pode ser aberto continua na lista com o motivo: offline, em restauração, indisponível, sem permissão de acesso. Os de sistema aparecem com **Janela › Mostrar objetos de sistema**. Em «Filtrar esquemas e tabelas…» você escolhe quais bancos mostrar, ou somente o do perfil.
 
-Cada aba do editor mostra seu banco de dados em uma lista: a escolha, ou um `USE` bem-sucedido, vale só para essa aba. Com uma transação aberta a troca pede confirmação e não a encerra. O preenchimento automático propõe os objetos do banco do perfil. Para um objeto de outro banco a árvore não oferece criar, alterar a estrutura, renomear nem excluir, e o código-fonte não pode ser alterado.
+Cada aba do editor mostra seu banco de dados em uma lista: a escolha, ou um `USE` bem-sucedido, vale só para essa aba. Com uma transação aberta a troca pede confirmação e não a encerra. O preenchimento automático, a descrição ao passar o mouse e a abertura seguem o banco da aba e os nomes de três partes. Para um objeto de outro banco a árvore não oferece criar, alterar a estrutura, renomear nem excluir, e o código-fonte não pode ser alterado.
 
 <a id="le-pagine-di-un-oggetto"></a>
 
@@ -735,6 +736,7 @@ Outras ações sobre os objetos, sempre com o comando mostrado antes:
 - **Oracle**: pastas de tipos, logs e grupos de atualização, e sob a conexão diretórios e sinônimos públicos. Pelo menu criam-se database links, diretórios e visões materializadas, testa-se um database link, atualiza-se agora uma visão materializada e apaga-se uma tabela com PURGE, sem passar pela lixeira.
 - **SQL Server**: tipos, gatilhos de banco de dados, funções e esquemas de partição, servidores vinculados (criar, associar um logon, testar, apagar); assemblies, chaves e certificados só para leitura.
 - A senha de um database link ou de um servidor vinculado é digitada no formulário e não aparece na prévia.
+- **Lista em colunas…** numa pasta: ordenação, seleção múltipla, propriedades, colunas à escolha (estado, data de alteração, linhas quando o banco as fornece) e filtros por nome, esquema e data, que podem ser salvos com um nome.
 
 <a id="vincoli-e-trigger"></a>
 
@@ -748,6 +750,17 @@ No Oracle, SQL Server e PostgreSQL a aba de uma tabela tem a página “Restriç
 
 Cada comando é mostrado antes e só é executado com “Executar”; somente leitura e ambientes protegidos valem como no resto.
 
+<a id="partizioni-spazio-e-indici"></a>
+
+### Partições, armazenamento e índices
+
+No Oracle e no SQL Server o menu de pastas, tabelas, partições e índices tem formulários que mostram o comando antes de executá-lo.
+
+- Tabela nova com tablespace ou grupos de arquivos, compressão, LOB, temporária ou organizada por índice, e tabela particionada; colunas calculadas e de identidade.
+- Índices bitmap, sobre expressão, reversos, comprimidos, invisíveis e locais (Oracle); colunas incluídas, filtro e grupo de arquivos (SQL Server).
+- Partições: dividir, unir, mover, esvaziar, renomear, trocar e janela deslizante, que executada duas vezes não perde linhas. No SQL Server também funções e esquemas de partição.
+- As opções pagas do Oracle, como o particionamento, só são usadas depois de marcar a caixa da licença.
+
 <a id="ricerca-nel-testo-e-indici-speciali"></a>
 
 ### Pesquisa de texto e índices especiais
@@ -757,6 +770,8 @@ Com SQL Server, o menu de um banco, esquema ou tabela tem «Pesquisa de texto…
 «Testar uma pesquisa» procura palavras ou uma frase e diz se uma palavra é ignorada, se o índice está atrasado ou se o texto realmente não existe.
 
 O menu de uma tabela tem também «Novo índice XML, JSON ou vetorial…». O navegador lista as coleções de esquemas XML, e o DDL de uma tabela as inclui com os índices XML. Os índices JSON e vetoriais exigem as versões mais recentes e ainda não foram testados.
+
+- O projetista de tabelas oferece os tipos json e vector onde a versão do servidor os tem, e o visualizador de valores mostra a dimensão de um vetor.
 
 <a id="il-diagramma-er"></a>
 
@@ -810,6 +825,7 @@ comentários e o nome do esquema, nunca o conteúdo dos textos entre aspas. A
 caixa ao lado de um objeto (ou a barra de espaço) escolhe se ele vai para o
 destino. O script segue a ordem das dependências e avisa das circulares. O
 que não pôde ser lido é listado, e a comparação aparece como incompleta.
+Tipos definidos pelo usuário, jobs do Oracle e eventos do MySQL também são comparados.
 
 No PostgreSQL a herança (`INHERITS`), as partições e as tabelas `UNLOGGED`
 contam: tabelas que diferem nisso aparecem alteradas, em `STRUCTURE`. O script
@@ -1004,6 +1020,8 @@ Para cada coluna vê o tipo provável, a percentagem e a confiança, nunca os va
 
 Em **Administração**, SQL Server e Oracle listam regras sobre linhas, colunas ocultas, regras de auditoria e o registo de auditoria. O campo de filtro procura nas linhas lidas. Um registo vazio não significa que não houve acessos. No SQL Server também pode ocultar ou revelar uma coluna, conceder ou revogar UNMASK e ativar ou desativar uma regra sobre linhas: o comando é mostrado antes. O separador de dados avisa quando uma tabela tem regras.
 
+- No registro de auditoria é possível ler um período escolhido e perguntar se uma tabela é auditada: sem cobertura o aplicativo não diz «nenhum acesso». «Nova regra de auditoria…» mostra o comando antes de executá-lo. No SQL Server «Prévia e quem não vê…» testa o mascaramento em poucas linhas, e ao desligar uma regra de linhas informa quem verá mais dados.
+
 <a id="note-sugli-oggetti"></a>
 
 ### Notas sobre os objetos
@@ -1054,6 +1072,9 @@ colunas sem reescrever a definição delas, e ali a proposta não aparece.
 - **Salvar…** grava um único arquivo ou, com um arquivo por objeto, uma pasta com os arquivos numerados em ordem de dependência e o script principal `00_main.sql`, que contém todos. Os dados são lidos ao salvar.
 - Com somente a estrutura o script também abre no editor. Duas gerações do mesmo esquema dão arquivos idênticos.
 - Usuários, papéis, jobs, ligações a outros bancos e permissões em rotinas não são incluídos.
+- **Criar somente se não existir** é a terceira opção de criação, também no menu de um objeto; **Criar como…** abre no editor o código com um nome novo.
+- Com outro nome de esquema já existente, os objetos de mesmo nome são ignorados e listados no resumo.
+- **Salvar fotografia…** grava em arquivo o DDL dos esquemas, sem dados; **Comparar duas fotografias…** mostra o que mudou, mesmo sem conexão.
 
 Em um objeto do navegador, **Script de criação** grava **CREATE** ou **DROP e CREATE** no editor ou diretamente em um arquivo. A documentação do banco lista também pacotes, gatilhos, sequências e sinônimos.
 
@@ -2009,6 +2030,7 @@ codificação lê-lo e mostra como ficaria um pedaço do texto.
 - «Salvar as linhas rejeitadas…» cria um CSV com o motivo, para corrigir e recarregar.
 - Em um arquivo Excel escolhe-se a planilha; para um texto de largura fixa «Colunas de largura fixa…» permite marcar as colunas na prévia.
 - «Salvar configurações…» e «Carregar configurações…» reaproveitam modo, chave e associação em outro arquivo.
+- Com um arquivo Excel de várias planilhas, «Várias planilhas…» envia cada planilha para uma tabela, existente ou nova, respeitando as chaves estrangeiras. Se o banco rejeitar linhas, é possível repetir uma linha por vez e salvar as rejeitadas. No Oracle, «Exportar para SQL*Loader e tabela externa…» grava o CSV, o arquivo de controle e o DDL, para usar com as próprias ferramentas.
 
 Em um esquema, «Nova tabela a partir de um arquivo…» propõe nomes e tipos lendo o arquivo inteiro; mudam-se nomes, tipos, chave e colunas obrigatórias vendo o `CREATE TABLE`. Em uma tabela com chave primária, «Exportar como MERGE…» grava um arquivo de instruções que pode ser executado duas vezes sem duplicatas.
 
@@ -2271,6 +2293,8 @@ client avisa.
 Uma janela «Tarefas» aberta é atualizada quando você salva uma tarefa. Se a
 selecionada mudou ou já não existe quando você pressiona «Executar» ou
 «Excluir», o client avisa e não executa nem exclui nada.
+
+- Nas tarefas compostas um passo pode usar um grupo de conexões, uma condição (`ok`, `failed`, `exists`, `${n} > 0`) e uma repetição (`values`, `files`, `rows`, `group`) com `${item}`; há passos para importar, compactar, executar um programa sem shell e enviar arquivos por e-mail ou SFTP para destinos configurados e ligados. «Simulação» lista o que faria. Se um script muda, o agendamento não pode mais escrever até ser salvo de novo. «Scripts de administração…» oferece consultas somente leitura; em «Grupos de conexões» lê-se a lista compartilhada de servidores do SQL Server.
 
 <a id="eseguire-uno-script-da-file"></a>
 
@@ -2765,6 +2789,8 @@ Enquanto você não digitar o valor, uma condição em uma coluna que não é de
 
 **Condições e alterações.** Cada condição se liga à anterior com `AND` ou `OR`, os parênteses abrem e fecham nos lados e com uma função (`SUM`, `COUNT`…) ela vai para o `HAVING`. Uma subconsulta é escrita como expressão. «Criar visão…» leva para o editor um `CREATE VIEW` com a consulta desenhada. «Preparar alteração…», com uma única tabela, escreve `INSERT`, `UPDATE` ou `DELETE`, mostra quantas linhas afeta agora e o abre no editor, onde valem as confirmações habituais.
 
+- O construtor desenha também `EXISTS`, `NOT EXISTS`, `NOT IN` e consultas unidas com `UNION` (escolhe-se a parte); o botão direito numa visão da lista a abre no desenho. Numa tabela, «Grades vinculadas» mostra em vários níveis as linhas ligadas à linha escolhida (somente leitura), com disposição salvável e exportação para JSON ou XML.
+
 <a id="confrontare-i-dati-di-due-tabelle"></a>
 
 ### Comparar os dados de duas tabelas
@@ -2795,6 +2821,8 @@ se você confirma. «Relatório HTML…» salva a comparação em um arquivo.
 As colunas calculadas pelo banco são comparadas, mas o script não as escreve
 e as lista no início. Se uma linha difere só nelas, nenhum script pode
 deixá-la igual, e a janela diz isso antes de mostrá-lo.
+
+- Entre duas conexões do mesmo motor PostgreSQL ou MySQL a comparação usa primeiro impressões calculadas pelo servidor. A retomada vale também depois de fechar a janela. Nos dados de teste ligados «Geradores…» escolhe os geradores coluna por coluna, salvos no projeto.
 
 <a id="dati-di-prima-e-cestino"></a>
 

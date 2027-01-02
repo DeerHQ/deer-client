@@ -125,6 +125,10 @@ final class SshTunnel implements AutoCloseable {
                 throw new ExplainedIOException(Explanation.of(NetworkProblem.SSH_TIMEOUT));
             }
             auth.verify(timeout);
+            if (targetHost == null) {
+                // Solo la sessione, per trasferire file.
+                return new SshTunnel(client, session, null);
+            }
             SshdSocketAddress bound = session.startLocalPortForwarding(new SshdSocketAddress("127.0.0.1", 0),
                     new SshdSocketAddress(targetHost, targetPort));
             LOG.info("Tunnel SSH aperto: 127.0.0.1:{} → {} → {}:{}", bound.getPort(), ssh.host(), targetHost,
@@ -143,6 +147,10 @@ final class SshTunnel implements AutoCloseable {
     }
 
     /** Esegue una lettura fissa sul server SSH del tunnel. */
+    ClientSession session() {
+        return session;
+    }
+
     SystemProbe.Reading run(SystemProbe probe, Duration timeout) throws IOException {
         var out = new java.io.ByteArrayOutputStream();
         var err = new java.io.ByteArrayOutputStream();

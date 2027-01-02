@@ -305,6 +305,7 @@ Nella scheda «Accesso» della connessione scegli come entrare. PostgreSQL, SQL 
 - «Identità aziendale nel browser»: si apre il browser del sistema, che gestisce anche il secondo fattore. L'app non vede la password.
 - «Identità della macchina»: il gettone arriva dal servizio dei metadati della macchina, senza segreti.
 - «Servizio applicativo»: ID dell'applicazione e segreto, conservato nell'archivio del sistema.
+- Un servizio applicativo può usare un certificato al posto del segreto («Certificato…»: chiave RSA non cifrata e certificato in PEM, conservati nell'archivio credenziali). Il gettone è accettato anche da MySQL, Oracle e ClickHouse, con connessione cifrata, e passa agli strumenti nativi di salvataggio. Nessun tipo di accesso è ancora dichiarato supportato: manca la prova su un server.
 
 Il gettone si rinnova quando serve una nuova connessione; una query in corso non si interrompe. L'account in uso è nella barra di stato. «Cambia utente» ed «Esci» chiudono prima le connessioni aperte. Dalla riga di comando un accesso che richiede il browser termina subito con un errore.
 
@@ -569,7 +570,7 @@ alias. Gli altri vincoli non usati e i gruppi di tabelle non collegati fra loro
 
 Dove il server ha più database con i loro schemi, sotto la connessione ci sono i database, e gli oggetti di ciascuno si leggono solo quando lo apri. Un database che non si può aprire resta in elenco con il motivo: non in linea, in ripristino, non disponibile, senza permesso di accesso. Quelli di sistema si vedono con **Finestra › Mostra oggetti di sistema**. In «Filtra schemi e tabelle…» scegli quali database mostrare, o solo quello del profilo.
 
-Ogni scheda dell'editor mostra il suo database in un elenco: la scelta, o una `USE` riuscita, vale solo per quella scheda. Con una transazione aperta il cambio chiede conferma e non la chiude. Il completamento propone gli oggetti del database del profilo. Per un oggetto di un altro database l'albero non offre di crearne, modificarne la struttura, rinominarlo o eliminarlo, e il sorgente non si modifica.
+Ogni scheda dell'editor mostra il suo database in un elenco: la scelta, o una `USE` riuscita, vale solo per quella scheda. Con una transazione aperta il cambio chiede conferma e non la chiude. Completamento, descrizione al passaggio del mouse e apertura seguono il database della scheda e i nomi a tre parti. Per un oggetto di un altro database l'albero non offre di crearne, modificarne la struttura, rinominarlo o eliminarlo, e il sorgente non si modifica.
 
 ### Le pagine di un oggetto
 
@@ -672,6 +673,7 @@ Altre azioni sugli oggetti, sempre con il comando mostrato prima:
 - **Oracle**: cartelle di tipi, log e gruppi di aggiornamento, e sotto la connessione directory e sinonimi pubblici. Dal menu si creano database link, directory e viste materializzate, si prova un database link, si aggiorna adesso una vista materializzata e si elimina una tabella con PURGE, che non passa dal cestino.
 - **SQL Server**: tipi, trigger di database, funzioni e schemi di partizione, server collegati (crea, associa un accesso, prova, elimina); assembly, chiavi e certificati in sola lettura.
 - La password di un database link o di un server collegato si scrive nel modulo e nell'anteprima non compare.
+- **Elenco a colonne…** su una cartella: ordinamento, selezione multipla, proprietà, colonne a scelta (stato, data di modifica, righe dove il database le dà) e filtri per nome, schema e data, salvabili con un nome.
 
 ### Vincoli e trigger
 
@@ -683,6 +685,15 @@ Su Oracle, SQL Server e PostgreSQL la scheda di una tabella ha la pagina «Vinco
 
 Ogni comando si vede prima e parte solo con «Esegui»; la sola lettura e gli ambienti protetti valgono come altrove.
 
+### Partizioni, spazio e indici
+
+Su Oracle e SQL Server il menu di cartelle, tabelle, partizioni e indici ha moduli che mostrano il comando prima di eseguirlo.
+
+- Tabella nuova con tablespace o gruppi di file, compressione, LOB, temporanea o a indice, e tabella partizionata; colonne calcolate e ad aumento automatico.
+- Indici bitmap, su espressione, inversi, compressi, invisibili e locali (Oracle); con colonne incluse, filtro e gruppo di file (SQL Server).
+- Partizioni: dividi, unisci, sposta, svuota, rinomina, scambia e finestra scorrevole, che eseguita due volte non perde righe. Su SQL Server anche funzioni e schemi di partizione.
+- Le opzioni Oracle a pagamento, come il partizionamento, si usano solo dopo aver spuntato la casella della licenza.
+
 ### Ricerca nel testo e indici speciali
 
 Con SQL Server, il menu di un database, di uno schema o di una tabella ha «Ricerca nel testo…»: indici con colonne, lingua, chiave e modo di aggiornamento, righe indicizzate, in attesa e in errore, e ultimo aggiornamento. Da qui si creano, modificano ed eliminano indici e cataloghi e si avvia il popolamento; ogni istruzione si vede prima, e quello completo può pesare sul server. Se il componente manca o la tabella non ha una chiave adatta, la finestra dice perché.
@@ -690,6 +701,8 @@ Con SQL Server, il menu di un database, di uno schema o di una tabella ha «Rice
 «Prova una ricerca» cerca parole o una frase e dice se una parola è ignorata, se l'indice è in ritardo o se il testo manca davvero.
 
 Il menu di una tabella ha anche «Nuovo indice XML, JSON o vettoriale…». Il navigator elenca le raccolte di schemi XML, e il DDL di una tabella le comprende insieme agli indici XML. Gli indici JSON e vettoriali richiedono le versioni più recenti, non ancora provate.
+
+- Il progettista di tabelle propone i tipi json e vector dove la versione del server li ha, e il visualizzatore del valore mostra la dimensione di un vettore.
 
 ### Il diagramma ER
 
@@ -738,6 +751,7 @@ testi fra apici. La casella accanto a un oggetto (o la barra spaziatrice)
 sceglie se portarlo nella destinazione. Lo script segue l'ordine delle
 dipendenze e segnala quelle circolari. Ciò che non si è potuto leggere è
 elencato, e il confronto risulta incompleto.
+Anche tipi definiti dall'utente, job di Oracle ed eventi di MySQL entrano nel confronto.
 
 In PostgreSQL ereditarietà (`INHERITS`), partizioni e tabelle `UNLOGGED` contano:
 due tabelle che le hanno diverse risultano cambiate, alla voce `STRUCTURE`. Lo
@@ -914,6 +928,8 @@ Per ogni colonna vedi il tipo probabile, la percentuale e la sicurezza, mai i va
 
 In **Amministrazione**, SQL Server e Oracle elencano regole sulle righe, colonne oscurate, regole di audit e registro di audit. Il campo di filtro cerca fra le righe lette. Un registro vuoto non vuol dire che non ci siano stati accessi. Su SQL Server puoi anche oscurare o scoprire una colonna, concedere o revocare UNMASK e accendere o spegnere una regola sulle righe: il comando si vede prima. La scheda dati avvisa quando una tabella ha regole.
 
+- Nel registro di audit si può leggere un periodo scelto e chiedere se una tabella è registrata: senza copertura l'app non dice «nessun accesso». «Nuova regola di audit…» mostra il comando prima di eseguirlo. Su SQL Server «Anteprima e chi non vede…» prova l'oscuramento su poche righe, e spegnendo una regola sulle righe si legge chi vedrà più dati.
+
 ### Note sugli oggetti
 
 Una nota spiega a che cosa serve un oggetto, da dove vengono i dati, che
@@ -960,6 +976,9 @@ senza riscriverne la definizione, e lì la proposta non c'è.
 - **Salva…** scrive un file solo o, con un file per oggetto, una cartella con i file numerati in ordine di dipendenza e lo script principale `00_main.sql`, che li contiene tutti. I dati si leggono al salvataggio.
 - Con la sola struttura lo script si apre anche nell'editor. Due generazioni dello stesso schema danno file identici.
 - Utenti, ruoli, job, collegamenti ad altri database e permessi sulle routine non sono inclusi.
+- **Crea solo se manca** è la terza scelta di creazione, anche dal menu di un oggetto; **Crea come…** apre nell'editor il sorgente con un nome nuovo.
+- Con un altro nome di schema che esiste già, gli oggetti omonimi di là si saltano e compaiono nel riepilogo.
+- **Salva fotografia…** scrive su file il DDL degli schemi, senza dati; **Confronta due fotografie…** mostra che cosa è cambiato, anche senza connessione.
 
 Su un oggetto del navigator, **Script di creazione** scrive **CREATE** o **DROP e CREATE** nell'editor o direttamente su file. La documentazione del database elenca anche package, trigger, sequenze e sinonimi.
 
@@ -1816,6 +1835,7 @@ e mostra come verrebbe un pezzo del testo.
 - «Salva le righe scartate…» crea un CSV con il motivo, da correggere e ricaricare.
 - Di un file Excel si sceglie il foglio; per un testo a larghezza fissa «Colonne a larghezza fissa…» fa segnare le colonne nell'anteprima.
 - «Salva impostazioni…» e «Carica impostazioni…» riusano modo, chiave e abbinamento su un altro file.
+- Con un file Excel a più fogli, «Più fogli…» manda ogni foglio in una tabella, esistente o nuova, rispettando le chiavi esterne. Se il database rifiuta delle righe, si può ripetere una riga alla volta e salvare quelle rifiutate. Su Oracle, «Esporta per SQL*Loader e tabella esterna…» scrive il CSV, il file di controllo e il DDL; il file va usato con i propri strumenti.
 
 Su uno schema, «Nuova tabella da un file…» propone nomi e tipi leggendo tutto il file; si cambiano nomi, tipi, chiave e colonne obbligatorie vedendo il `CREATE TABLE`. Su una tabella con chiave primaria, «Esporta come MERGE…» scrive un file di istruzioni che si può eseguire due volte senza doppioni.
 
@@ -2052,6 +2072,8 @@ più, il client lo dice.
 La finestra «Attività» aperta si aggiorna quando salvi un'attività. Se quella
 scelta è cambiata o non c'è più quando premi «Esegui» o «Elimina», il client
 lo dice e non esegue né elimina nulla.
+
+- Nelle attività composte un passo può usare un gruppo di connessioni, una condizione (`ok`, `failed`, `exists`, `${n} > 0`) e una ripetizione (`values`, `files`, `rows`, `group`) con `${item}`; ci sono passi per importare, comprimere, avviare un programma senza shell e inviare file per posta o SFTP a destinazioni configurate e accese. «Prova a vuoto» elenca che cosa farebbe. Se uno script cambia, la pianificazione non può più scrivere finché non la salvi di nuovo. «Script di amministrazione…» propone query di sola lettura; in «Gruppi di connessioni» si legge l'elenco server condiviso di SQL Server.
 
 ### Eseguire uno script da file
 
@@ -2488,6 +2510,8 @@ Finché non scrivi il valore, una condizione su una colonna che non è di testo 
 
 **Condizioni e modifiche.** Ogni condizione si lega alla precedente con `AND` o `OR`, le parentesi si aprono e si chiudono ai suoi lati e con una funzione (`SUM`, `COUNT`…) finisce nell'`HAVING`. Una sottoquery si scrive come espressione. «Crea vista…» porta nell'editor un `CREATE VIEW` con la query disegnata. «Prepara modifica…», con una sola tabella, scrive `INSERT`, `UPDATE` o `DELETE`, mostra quante righe tocca adesso e lo apre nell'editor, dove valgono le conferme solite.
 
+- Il costruttore disegna anche `EXISTS`, `NOT EXISTS`, `NOT IN` e le query unite con `UNION` (si sceglie la parte); il tasto destro su una vista nell'elenco la apre nel disegno. Su una tabella, «Griglie collegate» mostra su più livelli le righe collegate alla riga scelta (sola lettura), con disposizione salvabile ed esportazione in JSON o XML.
+
 ### Confrontare i dati di due tabelle
 
 Scegli **Strumenti › Confronto dei dati…**.
@@ -2516,6 +2540,8 @@ se confermi. «Rapporto HTML…» salva il confronto in un file.
 Le colonne calcolate dal database si confrontano, ma lo script non le scrive
 e le elenca in testa. Se una riga è diversa solo lì, nessuno script la può
 rendere uguale, e la finestra lo dice prima di mostrarlo.
+
+- Fra due connessioni dello stesso motore PostgreSQL o MySQL il confronto usa prima le impronte calcolate dal server. La ripresa vale anche dopo aver chiuso la finestra. Nei dati di prova collegati «Generatori…» sceglie i generatori colonna per colonna, salvati nel progetto.
 
 ### Dati di prima e cestino
 

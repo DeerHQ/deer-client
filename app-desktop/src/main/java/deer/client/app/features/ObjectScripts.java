@@ -20,7 +20,13 @@ final class ObjectScripts {
 
     private static final Set<MetaKind> COMPARED = Set.of(MetaKind.VIEW, MetaKind.MATERIALIZED_VIEW,
             MetaKind.PROCEDURE, MetaKind.FUNCTION, MetaKind.PACKAGE, MetaKind.TRIGGER, MetaKind.SEQUENCE,
-            MetaKind.SYNONYM);
+            MetaKind.SYNONYM, MetaKind.TYPE, MetaKind.JOB);
+
+    /** Gli eventi pianificati stanno fra gli «altri» oggetti: del resto di quel tipo non si sa il sorgente. */
+    private static boolean compared(deer.client.db.ObjectFolder f) {
+        return COMPARED.contains(f.kind())
+                || f.kind() == MetaKind.OTHER && f.label().equals(deer.client.db.DbText.EVENTS.text());
+    }
 
     /** Uno schema letto, con il plugin che serve a scrivere lo script. */
     record Read(ObjectComparison.Side side, DatabasePlugin plugin) {}
@@ -31,7 +37,7 @@ final class ObjectScripts {
             List<MetaNode> folders = new ArrayList<>();
             folders.add(MetadataService.viewsFolder(ref.catalog(), ref.schema()));
             folders.add(MetaNode.folder(MetaKind.PROCEDURE, "", ref.catalog(), ref.schema(), null));
-            plugin.extraFolders().stream().filter(f -> COMPARED.contains(f.kind())).forEach(f -> folders.add(
+            plugin.extraFolders().stream().filter(ObjectScripts::compared).forEach(f -> folders.add(
                     new MetaNode(MetaKind.FOLDER, f.label().message(), ref.catalog(), ref.schema(), null, f.kind(),
                             f.sql(), false)));
             List<MetaNode> nodes = new ArrayList<>();
@@ -43,7 +49,9 @@ final class ObjectScripts {
                         unreadable.add(new ObjectComparison.Unreadable(folder.folderOf(), "", label,
                                 deer.client.app.Fx.message(e)));
                     } else {
-                        found.stream().filter(n -> COMPARED.contains(n.kind())).forEach(nodes::add);
+                        found.stream().filter(n -> COMPARED.contains(n.kind())
+                                || n.kind() == MetaKind.OTHER && folder.folderOf() == MetaKind.OTHER)
+                                .forEach(nodes::add);
                     }
                     return null;
                 }));
@@ -108,7 +116,7 @@ final class ObjectScripts {
             if (d.change() == Change.REMOVED) {
                 continue;
             }
-            List<String> out = d.kind() == MetaKind.SEQUENCE ? before : after;
+            List<String> out = d.kind() == MetaKind.SEQUENCE || d.kind() == MetaKind.TYPE ? before : after;
             MetaNode from = d.source().node();
             String text = d.source().text();
             String schema = target.schema() != null ? target.schema() : target.catalog();
@@ -123,7 +131,9 @@ final class ObjectScripts {
             MetaNode node = new MetaNode(from.kind(), d.target().node().name(), target.catalog(), target.schema(),
                     d.target().node().table(), null, d.target().node().detail(), true);
             try {
-                if (d.kind() == MetaKind.SEQUENCE || d.kind() == MetaKind.SYNONYM) {
+                // Tipi, job ed eventi non si riscrivono sul posto: rifarli vuol dire eliminarli, e si chiede.
+                if (d.kind() == MetaKind.SEQUENCE || d.kind() == MetaKind.SYNONYM || d.kind() == MetaKind.TYPE
+                        || d.kind() == MetaKind.JOB || d.kind() == MetaKind.OTHER) {
                     // Rifare una sequenza perde il valore a cui è arrivata: come le eliminazioni, si chiede.
                     String drop = plugin.dropSql(node, false);
                     out.add(drops ? closed(drop, plugin) : skipped(drop));

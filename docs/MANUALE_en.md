@@ -342,6 +342,7 @@ In the “Sign-in” tab of the connection choose how to get in. PostgreSQL, SQL
 - “Company identity in the browser”: the system browser opens and handles the second factor too. The app never sees the password.
 - “Machine identity”: the token comes from the machine's metadata service, with no secrets.
 - “Application service”: application ID and secret, kept in the system store.
+- An application service can use a certificate instead of the secret («Certificate…»: unencrypted RSA key and certificate in PEM, kept in the credential store). Tokens are also accepted by MySQL, Oracle and ClickHouse, over an encrypted connection, and are passed to the native backup tools. No sign-in type is declared supported yet: a server test is missing.
 
 The token is renewed when a new connection is needed; a running query is not interrupted. The account in use is shown in the status bar. “Switch user” and “Sign out” close the open connections first. From the command line, a sign-in that needs the browser ends at once with an error.
 
@@ -616,7 +617,7 @@ The other keys left unused and the groups of tables not linked to each other
 
 Where the server has several databases with their schemas, the databases are listed under the connection, and the objects of each one are read only when you open it. A database that cannot be opened stays in the list with the reason: offline, restoring, unavailable, no access permission. System databases are shown with **Window › Show system objects**. In «Filter schemas and tables…» you choose which databases to show, or only the profile one.
 
-Each editor tab shows its database in a list: your choice, or a successful `USE`, applies to that tab only. With an open transaction the change asks for confirmation and does not close it. Completion proposes the objects of the profile database. For an object of another database the tree does not offer to create, change the structure, rename or drop, and the source cannot be edited.
+Each editor tab shows its database in a list: your choice, or a successful `USE`, applies to that tab only. With an open transaction the change asks for confirmation and does not close it. Completion, hover descriptions and opening follow the tab's database and three-part names. For an object of another database the tree does not offer to create, change the structure, rename or drop, and the source cannot be edited.
 
 <a id="le-pagine-di-un-oggetto"></a>
 
@@ -724,6 +725,7 @@ More actions on objects, always with the command shown first:
 - **Oracle**: folders for types, logs and refresh groups, and under the connection directories and public synonyms. From the menu you can create database links, directories and materialized views, test a database link, refresh a materialized view now and drop a table with PURGE, which skips the recycle bin.
 - **SQL Server**: types, database triggers, partition functions and schemes, linked servers (create, map a login, test, drop); assemblies, keys and certificates are read-only.
 - The password of a database link or linked server is typed in the form and does not appear in the preview.
+- **Column list…** on a folder: sorting, multiple selection, properties, choosable columns (status, change date, rows where the database provides them) and filters by name, schema and date, which can be saved under a name.
 
 <a id="vincoli-e-trigger"></a>
 
@@ -737,6 +739,17 @@ On Oracle, SQL Server and PostgreSQL a table tab has the “Constraints” page:
 
 Every statement is shown first and runs only with “Run”; read-only mode and protected environments apply as elsewhere.
 
+<a id="partizioni-spazio-e-indici"></a>
+
+### Partitions, storage and indexes
+
+On Oracle and SQL Server the menu of folders, tables, partitions and indexes has forms that show the statement before running it.
+
+- New table with tablespace or filegroups, compression, LOBs, temporary or index organized, and partitioned table; computed and identity columns.
+- Bitmap, expression, reverse, compressed, invisible and local indexes (Oracle); included columns, filter and filegroup (SQL Server).
+- Partitions: split, merge, move, truncate, rename, exchange and sliding window, which loses no rows when run twice. On SQL Server also partition functions and schemes.
+- Paid Oracle options, such as partitioning, are used only after ticking the licence box.
+
 <a id="ricerca-nel-testo-e-indici-speciali"></a>
 
 ### Full-text search and special indexes
@@ -746,6 +759,8 @@ With SQL Server, the menu of a database, schema or table has “Full-text search
 “Try a search” looks for words or a phrase and tells whether a word is ignored, the index is behind or the text is really missing.
 
 The table menu also has “New XML, JSON or vector index…”. The navigator lists XML schema collections, and the DDL of a table includes them with its XML indexes. JSON and vector indexes need the most recent versions and have not been tested yet.
+
+- The table designer offers the json and vector types where the server version has them, and the value viewer shows the dimension of a vector.
 
 <a id="il-diagramma-er"></a>
 
@@ -798,6 +813,7 @@ be ignored, never the content of quoted text. The checkbox next to an object
 (or the space bar) chooses whether to apply it to the target. The script
 follows dependency order and reports circular ones. Whatever could not be
 read is listed, and the comparison is shown as incomplete.
+User-defined types, Oracle jobs and MySQL events are compared as well.
 
 In PostgreSQL, inheritance (`INHERITS`), partitions and `UNLOGGED` tables count:
 tables that differ in them show as changed, under `STRUCTURE`. The script does
@@ -990,6 +1006,8 @@ For each column you see the likely type, the percentage and the confidence, neve
 
 In **Administration**, SQL Server and Oracle list row policies, masked columns, audit policies and the audit log. The filter field searches the rows read. An empty log does not mean there was no access. On SQL Server you can also mask or unmask a column, grant or revoke UNMASK and switch a row policy on or off: the command is shown first. The data tab warns when a table has rules.
 
+- In the audit log you can read a chosen period and ask whether a table is audited: without coverage the app does not say «no access». «New audit rule…» shows the command before running it. On SQL Server «Preview and who cannot see…» tries the mask on a few rows, and turning a row rule off tells who will see more data.
+
 <a id="note-sugli-oggetti"></a>
 
 ### Notes on objects
@@ -1041,6 +1059,9 @@ offered.
 - **Save…** writes a single file or, with one file per object, a folder with files numbered in dependency order and the main script `00_main.sql`, which contains them all. Data is read when saving.
 - With structure only the script can also be opened in the editor. Generating the same schema twice gives identical files.
 - Users, roles, jobs, links to other databases and permissions on routines are not included.
+- **Create only if missing** is the third creation choice, also from an object's menu; **Create as…** opens the source with a new name in the editor.
+- With another schema name that already exists, objects with the same name there are skipped and listed in the summary.
+- **Save snapshot…** writes the schemas' DDL to a file, without data; **Compare two snapshots…** shows what changed, even without a connection.
 
 On a navigator object, **Creation script** writes **CREATE** or **DROP and CREATE** in the editor or straight to a file. The database documentation also lists packages, triggers, sequences and synonyms.
 
@@ -1974,6 +1995,7 @@ how a piece of the text would look.
 - «Save rejected rows…» creates a CSV with the reason, to fix and load again.
 - For an Excel file you choose the sheet; for a fixed-width text «Fixed-width columns…» lets you mark the columns in the preview.
 - «Save settings…» and «Load settings…» reuse mode, key and mapping on another file.
+- With an Excel file with several sheets, «Several sheets…» sends each sheet to a table, existing or new, following the foreign keys. If the database rejects rows, you can run again one row at a time and save the rejected ones. On Oracle, «Export for SQL*Loader and external table…» writes the CSV, the control file and the DDL, to be used with your own tools.
 
 On a schema, «New table from a file…» suggests names and types after reading the whole file; you can change names, types, key and required columns while seeing the `CREATE TABLE`. On a table with a primary key, «Export as MERGE…» writes a file of statements that can run twice without duplicates.
 
@@ -2233,6 +2255,8 @@ exists, the client says so.
 An open «Tasks» window updates when you save a task. If the selected one has
 changed or no longer exists when you press «Run» or «Delete», the client says
 so and neither runs nor deletes anything.
+
+- In composite tasks a step can use a connection group, a condition (`ok`, `failed`, `exists`, `${n} > 0`) and a repetition (`values`, `files`, `rows`, `group`) with `${item}`; there are steps to import, zip, run a program without a shell and send files by mail or SFTP to configured and enabled destinations. «Dry run» lists what it would do. If a script changes, the schedule can no longer write until you save it again. «Administration scripts…» offers read-only queries; «Connection groups» can read the shared server list of SQL Server.
 
 <a id="eseguire-uno-script-da-file"></a>
 
@@ -2724,6 +2748,8 @@ Until you type the value, a condition on a non-text column is left out of the SQ
 
 **Conditions and changes.** Each condition is linked to the previous one with `AND` or `OR`, parentheses open and close at its sides and with a function (`SUM`, `COUNT`…) it goes into `HAVING`. A subquery is written as an expression. «Create view…» brings into the editor a `CREATE VIEW` with the drawn query. «Prepare change…», with a single table, writes `INSERT`, `UPDATE` or `DELETE`, shows how many rows it affects now and opens it in the editor, where the usual confirmations apply.
 
+- The builder also draws `EXISTS`, `NOT EXISTS`, `NOT IN` and queries joined with `UNION` (you choose the part); right-click on a view in the list opens it in the diagram. On a table, «Linked grids» shows on several levels the rows linked to the selected one (read-only), with a savable layout and export to JSON or XML.
+
 <a id="confrontare-i-dati-di-due-tabelle"></a>
 
 ### Comparing the data of two tables
@@ -2754,6 +2780,8 @@ if you confirm. «HTML report…» saves the comparison to a file.
 Columns computed by the database are compared, but the script does not write
 them and lists them at the top. If a row differs only there, no script can
 make it equal, and the window says so before showing it.
+
+- Between two connections of the same PostgreSQL or MySQL engine the comparison first uses fingerprints computed by the server. Resume also works after closing the window. In linked test data «Generators…» chooses the generators column by column, saved in the project.
 
 <a id="dati-di-prima-e-cestino"></a>
 

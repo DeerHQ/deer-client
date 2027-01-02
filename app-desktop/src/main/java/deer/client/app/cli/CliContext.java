@@ -100,6 +100,14 @@ public final class CliContext implements AutoCloseable {
         this.settings = Settings.read(config.resolve("settings.json")).orElse(Settings.defaults()).normalized();
     }
 
+    public Path configDir() {
+        return directories.config();
+    }
+
+    public CredentialService credentials() {
+        return credentials;
+    }
+
     public AppDirectories directories() {
         return directories;
     }

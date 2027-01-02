@@ -814,12 +814,34 @@ final class SqlServerAdmin implements AdminDialect {
             return List.of(loginForm(node.name()));
         }
         return node.kind() == MetaKind.FOLDER && node.folderOf() == MetaKind.LINKED_SERVER
-                ? List.of(linkedServerForm()) : List.of();
+                ? List.of(linkedServerForm()) : new SqlServerStructureForms(plugin).forms(node);
+    }
+
+    @Override
+    public Optional<deer.client.db.admin.FolderProperties> folderProperties(MetaNode folder) {
+        String types = switch (folder.folderOf()) {
+            case TABLE -> "'U'";
+            case VIEW -> "'V'";
+            case PROCEDURE -> "'P', 'PC'";
+            case FUNCTION -> "'FN', 'IF', 'TF', 'FS', 'FT'";
+            case SEQUENCE -> "'SO'";
+            case SYNONYM -> "'SN'";
+            case TRIGGER -> "'TR'";
+            default -> null;
+        };
+        if (types == null || folder.schema() == null) {
+            return Optional.empty();
+        }
+        return Optional.of(new deer.client.db.admin.FolderProperties("SELECT o.name, "
+                + "CONVERT(varchar(16), o.modify_date, 120), (SELECT SUM(p.rows) FROM sys.partitions p "
+                + "WHERE p.object_id = o.object_id AND p.index_id IN (0, 1)) FROM sys.objects o "
+                + "WHERE SCHEMA_NAME(o.schema_id) = ? AND o.type IN (" + types + ")", List.of(folder.schema()),
+                List.of(DbText.COL_MODIFIED.text(), DbText.COL_ROWS.text()), 0));
     }
 
     @Override
     public List<ObjectCommand> commands(MetaNode node) {
-        return node.kind() != MetaKind.LINKED_SERVER ? List.of()
+        return node.kind() != MetaKind.LINKED_SERVER ? new SqlServerStructureForms(plugin).commands(node)
                 : List.of(new ObjectCommand(DbText.TEST_LINK.text(),
                         List.of(AdminStatement.of("EXEC sp_testlinkedserver " + unicode(node.name())))));
     }
@@ -884,8 +906,14 @@ final class SqlServerAdmin implements AdminDialect {
                     + "+ CAST(t.precision AS varchar(3)) + ', ' + CAST(t.scale AS varchar(3)) + ')' ELSE '' END "
                     + "+ CASE WHEN t.is_nullable = 1 THEN ' NULL;' ELSE ' NOT NULL;' END END FROM sys.types t "
                     + "WHERE t.is_user_defined = 1 AND t.name = ? AND SCHEMA_NAME(t.schema_id) = ?", node.name(),
-                    node.schema());
-            case PARTITION_FUNCTION, PARTITION_SCHEME, LINKED_SERVER, ASSEMBLY, CRYPTO_KEY, CERTIFICATE -> "";
+                    node.schema()) instanceof String scalar && !scalar.isBlank() ? scalar
+                    : single(connection, SqlServerDefinitions.TABLE_TYPE, node.name(), node.schema());
+            case PARTITION_FUNCTION -> single(connection, SqlServerDefinitions.PARTITION_FUNCTION, node.name());
+            case PARTITION_SCHEME -> single(connection, SqlServerDefinitions.PARTITION_SCHEME, node.name());
+            case LINKED_SERVER -> single(connection, SqlServerDefinitions.LINKED_SERVER, node.name());
+            case ASSEMBLY -> single(connection, SqlServerDefinitions.ASSEMBLY, node.name());
+            // Delle chiavi e dei certificati il server non dà un comando che li ricrei.
+            case CRYPTO_KEY, CERTIFICATE -> "";
             default -> null;
         };
         if (other != null) {
@@ -1081,5 +1109,68 @@ final class SqlServerAdmin implements AdminDialect {
     public String rowPolicySql(String schema, String policy, boolean enabled) {
         return "ALTER SECURITY POLICY " + qualified(schema, policy) + " WITH (STATE = " + (enabled ? "ON" : "OFF")
                 + ")";
+    }
+
+    private String like(String column, String part) {
+        return part.isEmpty() ? "" : " AND " + column + " LIKE " + plugin.stringLiteral("%" + part + "%");
+    }
+
+    private String object(String schema, String table) {
+        return "OBJECT_ID(" + plugin.stringLiteral(qualified(schema, table)) + ")";
+    }
+
+    @Override
+    public Optional<String> auditLogSql(String from, String to, String user, String object, String action) {
+        return Optional.of("SELECT TOP (2000) f.event_time AS time_utc, f.server_principal_name AS [login], "
+                + "f.database_principal_name AS [user], f.action_id AS action, f.database_name AS [database], "
+                + "f.schema_name AS [schema], f.object_name AS [object], f.succeeded, f.statement "
+                + "FROM sys.server_file_audits a CROSS APPLY sys.fn_get_audit_file(a.log_file_path + "
+                + "'*.sqlaudit', DEFAULT, DEFAULT) f WHERE f.event_time >= " + plugin.stringLiteral(from)
+                + " AND f.event_time < DATEADD(day, 1, CAST(" + plugin.stringLiteral(to) + " AS date))"
+                + like("f.server_principal_name", user) + like("f.object_name", object) + like("f.action_id", action)
+                + " ORDER BY f.event_time DESC");
+    }
+
+    @Override
+    public Optional<String> auditCoverageSql(String schema, String table) {
+        String object = object(schema, table);
+        return Optional.of("SELECT (SELECT COUNT(*) FROM sys.database_audit_specifications s JOIN "
+                + "sys.database_audit_specification_details d ON d.database_specification_id = "
+                + "s.database_specification_id WHERE s.is_state_enabled = 1 AND (d.major_id = " + object
+                + " OR d.audit_action_name = 'SCHEMA_OBJECT_ACCESS_GROUP')) + (SELECT COUNT(*) FROM "
+                + "sys.server_audit_specifications s JOIN sys.server_audit_specification_details d ON "
+                + "d.server_specification_id = s.server_specification_id WHERE s.is_state_enabled = 1 AND "
+                + "d.audit_action_name = 'SCHEMA_OBJECT_ACCESS_GROUP'), (SELECT CONVERT(varchar(10), "
+                + "MIN(f.event_time), 23) FROM sys.server_file_audits a CROSS APPLY sys.fn_get_audit_file("
+                + "a.log_file_path + '*.sqlaudit', DEFAULT, DEFAULT) f)");
+    }
+
+    @Override
+    public Optional<String> auditRuleSql(String schema, String table, List<String> actions, String name,
+            String audit) {
+        String target = "OBJECT::" + qualified(schema, table);
+        return Optional.of("CREATE DATABASE AUDIT SPECIFICATION " + plugin.quoteIdentifier(name)
+                + " FOR SERVER AUDIT " + plugin.quoteIdentifier(audit) + " "
+                + String.join(", ", actions.stream().map(a -> "ADD (" + a + " ON " + target + " BY public)")
+                        .toList()) + " WITH (STATE = ON)");
+    }
+
+    @Override
+    public Optional<String> tableReadersSql(String schema, String table) {
+        return Optional.of("SELECT name FROM sys.database_principals WHERE type IN ('S', 'U', 'G', 'E', 'X') "
+                + "AND name NOT IN ('sys', 'INFORMATION_SCHEMA', 'guest') AND name IN (SELECT USER_NAME("
+                + "p.grantee_principal_id) FROM sys.database_permissions p WHERE p.state IN ('G', 'W') AND "
+                + "p.permission_name = 'SELECT' AND (p.class = 0 OR p.major_id = " + object(schema, table)
+                + " OR (p.class = 3 AND p.major_id = SCHEMA_ID(" + plugin.stringLiteral(schema) + "))) "
+                + "UNION SELECT USER_NAME(m.member_principal_id) FROM sys.database_role_members m WHERE "
+                + "USER_NAME(m.role_principal_id) IN ('db_datareader', 'db_owner')) ORDER BY 1");
+    }
+
+    @Override
+    public Optional<String> maskedReadersSql(String schema, String table) {
+        return tableReadersSql(schema, table).map(sql -> sql.replace(" ORDER BY 1", " AND name NOT IN ("
+                + "SELECT USER_NAME(grantee_principal_id) FROM sys.database_permissions WHERE permission_name = "
+                + "'UNMASK' AND state IN ('G', 'W') UNION SELECT USER_NAME(member_principal_id) FROM "
+                + "sys.database_role_members WHERE USER_NAME(role_principal_id) = 'db_owner') ORDER BY 1"));
     }
 }

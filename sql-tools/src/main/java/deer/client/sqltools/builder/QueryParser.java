@@ -464,13 +464,16 @@ public final class QueryParser {
                     aggregate = dist ? Aggregate.COUNT_DISTINCT : Aggregate.valueOf(w);
                 }
                 expect(")");
+            } else if (w.equals("EXISTS") || w.equals("NOT") && peek(1).equalsIgnoreCase("EXISTS")) {
+                ref = new RawRef(null, "*");
+                aggregate = Aggregate.COUNT_ROWS;
             } else {
-                if (w.equals("NOT") || w.equals("EXISTS")) {
+                if (w.equals("NOT")) {
                     throw new Unsupported(Problem.COMPLEX_CONDITION, w);
                 }
                 ref = ref();
             }
-            RawCondition c = condition(ref);
+            RawCondition c = aggregate == Aggregate.COUNT_ROWS && !having ? exists(ref) : condition(ref);
             int close = 0;
             while (close < depth && accept(")")) {
                 close++;
@@ -489,6 +492,24 @@ public final class QueryParser {
         }
     }
 
+    /** {@code [NOT] EXISTS (sottoquery)}: la sottoquery resta com'è scritta. */
+    private RawCondition exists(RawRef ref) throws Unsupported {
+        boolean not = acceptWord("NOT");
+        expectWord("EXISTS");
+        expect("(");
+        int first = pos;
+        if (!word().equals("SELECT")) {
+            throw new Unsupported(Problem.COMPLEX_CONDITION, "EXISTS");
+        }
+        for (int depth = 0; pos < tokens.size() && (depth > 0 || !is(")")); pos++) {
+            depth += is("(") ? 1 : is(")") ? -1 : 0;
+        }
+        Token end = tokens.get(pos - 1);
+        expect(")");
+        return new RawCondition(ref, not ? Operator.NOT_EXISTS : Operator.EXISTS,
+                sql.substring(tokens.get(first).start(), end.end()), true);
+    }
+
     private RawCondition condition(RawRef ref) throws Unsupported {
         String w = word();
         if (w.equals("IS")) {
@@ -497,7 +518,8 @@ public final class QueryParser {
             expectWord("NULL");
             return new RawCondition(ref, not ? Operator.IS_NOT_NULL : Operator.IS_NULL, "", false);
         }
-        if (w.equals("NOT")) {
+        boolean negatedIn = w.equals("NOT") && peek(1).equalsIgnoreCase("IN");
+        if (w.equals("NOT") && !negatedIn) {
             pos++;
             expectWord("LIKE");
             return value(ref, Operator.NOT_LIKE);
@@ -506,8 +528,9 @@ public final class QueryParser {
             pos++;
             return value(ref, Operator.LIKE);
         }
-        if (w.equals("IN")) {
-            pos++;
+        if (w.equals("IN") || negatedIn) {
+            Operator in = negatedIn ? Operator.NOT_IN : Operator.IN;
+            pos += negatedIn ? 2 : 1;
             expect("(");
             int first = pos;
             if (word().equals("SELECT")) {
@@ -517,7 +540,7 @@ public final class QueryParser {
                 }
                 Token end = tokens.get(pos - 1);
                 expect(")");
-                return new RawCondition(ref, Operator.IN, sql.substring(tokens.get(first).start(), end.end()), true);
+                return new RawCondition(ref, in, sql.substring(tokens.get(first).start(), end.end()), true);
             }
             List<String> values = new ArrayList<>();
             boolean plain = true;
@@ -533,13 +556,14 @@ public final class QueryParser {
             Token last = tokens.get(pos - 1);
             expect(")");
             // Il testo tra le parentesi è già com'è scritta una lista nel costruttore, apici compresi.
-            return new RawCondition(ref, Operator.IN, plain ? String.join(", ", values)
+            return new RawCondition(ref, in, plain ? String.join(", ", values)
                     : sql.substring(tokens.get(first).start(), last.end()), !plain);
         }
         Token op = current();
         Optional<Operator> o = op == null || op.type() != TokenType.OPERATOR ? Optional.empty()
                 : Operator.of(op.text());
-        if (o.isEmpty() || o.get().unary() || o.get() == Operator.IN) {
+        if (o.isEmpty() || o.get().unary() || o.get() == Operator.IN
+                || o.get() == Operator.NOT_IN || o.get() == Operator.EXISTS || o.get() == Operator.NOT_EXISTS) {
             throw new Unsupported(Problem.EXPRESSION, text());
         }
         pos++;

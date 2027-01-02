@@ -170,6 +170,7 @@ public record QueryModel(List<Table> tables, List<Join> joins, List<Column> colu
     /** Un operatore di confronto del {@code WHERE}. */
     public enum Operator {
         EQ("="), NE("<>"), LT("<"), LE("<="), GT(">"), GE(">="), LIKE("LIKE"), NOT_LIKE("NOT LIKE"), IN("IN"),
+        NOT_IN("NOT IN"), EXISTS("EXISTS"), NOT_EXISTS("NOT EXISTS"),
         IS_NULL("IS NULL"), IS_NOT_NULL("IS NOT NULL");
 
         private final String sql;

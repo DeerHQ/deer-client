@@ -1460,4 +1460,61 @@ public final class SqlServerPlugin implements DatabasePlugin {
     public java.util.Optional<deer.client.db.RunStatistics> runStatistics() {
         return java.util.Optional.of(new SqlServerRunStatistics());
     }
+    @Override
+    public java.util.Optional<String> createIfMissing(MetaNode node, String ddl) {
+        String name = "N'" + qualified(node).replace("'", "''") + "'";
+        String missing = switch (node.kind()) {
+            case TABLE, VIEW, SEQUENCE, PROCEDURE, FUNCTION, TRIGGER, SYNONYM -> "OBJECT_ID(" + name + ") IS NULL";
+            case TYPE -> "TYPE_ID(" + name + ") IS NULL";
+            default -> null;
+        };
+        if (missing == null) {
+            return java.util.Optional.empty();
+        }
+        StringBuilder out = new StringBuilder("IF " + missing + "\nBEGIN\n");
+        for (String statement : deer.client.db.IfMissing.statements(flavor(), ddl)) {
+            out.append("  EXEC sys.sp_executesql N'").append(statement.replace("'", "''")).append("';\n");
+        }
+        return java.util.Optional.of(out.append("END;\n").toString());
+    }
+
+    @Override
+    public java.util.List<deer.client.db.AdminScript> adminScripts() {
+        return java.util.List.of(
+                new deer.client.db.AdminScript("sessions", 1, "VIEW SERVER STATE",
+                        "SELECT session_id, login_name, status, host_name, program_name, cpu_time, logical_reads FROM sys.dm_exec_sessions WHERE is_user_process = 1 ORDER BY cpu_time DESC"),
+                new deer.client.db.AdminScript("blocking", 1, "VIEW SERVER STATE",
+                        "SELECT session_id, blocking_session_id, wait_type, wait_time, command FROM sys.dm_exec_requests WHERE blocking_session_id <> 0"),
+                new deer.client.db.AdminScript("sizes", 1, "VIEW ANY DEFINITION",
+                        "SELECT DB_NAME(database_id) AS database_name, SUM(CAST(size AS bigint)) * 8 / 1024 AS size_mb FROM sys.master_files GROUP BY database_id ORDER BY size_mb DESC"),
+                new deer.client.db.AdminScript("backups", 1, "SELECT on msdb",
+                        "SELECT d.name, MAX(b.backup_finish_date) AS last_backup FROM sys.databases d LEFT JOIN msdb.dbo.backupset b ON b.database_name = d.name GROUP BY d.name ORDER BY last_backup"));
+    }
+
+    @Override
+    public String replaceViewPrefix() {
+        return "CREATE OR ALTER VIEW ";
+    }
+
+    @Override
+    public java.util.Optional<String> sharedServersSql() {
+        return java.util.Optional.of("WITH g AS (SELECT server_group_id, CAST(N'' AS nvarchar(4000)) AS path "
+                + "FROM msdb.dbo.sysmanagement_shared_server_groups WHERE parent_id IS NULL UNION ALL "
+                + "SELECT c.server_group_id, CAST(CASE WHEN g.path = N'' THEN c.name ELSE g.path + N'/' + c.name END "
+                + "AS nvarchar(4000)) FROM msdb.dbo.sysmanagement_shared_server_groups c "
+                + "JOIN g ON c.parent_id = g.server_group_id) "
+                + "SELECT g.path, s.name, s.server_name FROM msdb.dbo.sysmanagement_shared_registered_servers s "
+                + "JOIN g ON g.server_group_id = s.server_group_id");
+    }
+
+
+    @Override
+    public java.util.List<String> versionTypes(int majorVersion) {
+        java.util.List<String> types = new java.util.ArrayList<>();
+        if (majorVersion >= 17) {
+            types.add("json");
+            types.add("vector(3)");
+        }
+        return types;
+    }
 }

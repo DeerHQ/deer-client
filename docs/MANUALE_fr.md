@@ -369,6 +369,7 @@ Dans l'onglet « Connexion au compte » de la connexion, choisissez comment entr
 - « Identité d'entreprise dans le navigateur » : le navigateur du système s'ouvre et gère aussi le second facteur. L'application ne voit jamais le mot de passe.
 - « Identité de la machine » : le jeton vient du service de métadonnées de la machine, sans secrets.
 - « Service applicatif » : ID d'application et secret, conservé dans le coffre du système.
+- Un service applicatif peut utiliser un certificat à la place du secret (« Certificat… » : clé RSA non chiffrée et certificat en PEM, conservés dans le coffre d'identifiants). Le jeton est aussi accepté par MySQL, Oracle et ClickHouse, sur une connexion chiffrée, et transmis aux outils natifs de sauvegarde. Aucun type d'accès n'est encore déclaré pris en charge : il manque l'essai sur un serveur.
 
 Le jeton est renouvelé quand une nouvelle connexion est nécessaire ; une requête en cours n'est pas interrompue. Le compte utilisé figure dans la barre d'état. « Changer d'utilisateur » et « Se déconnecter » ferment d'abord les connexions ouvertes. En ligne de commande, un accès qui exige le navigateur se termine aussitôt par une erreur.
 
@@ -672,7 +673,7 @@ lien entre eux (`CROSS JOIN`) sont signalés par un commentaire.
 
 Quand le serveur a plusieurs bases avec leurs schémas, les bases sont listées sous la connexion, et les objets de chacune ne sont lus qu'à son ouverture. Une base impossible à ouvrir reste dans la liste avec la raison : hors ligne, en restauration, indisponible, pas d'autorisation d'accès. Les bases système s'affichent avec **Fenêtre › Afficher les objets système**. Dans « Filtrer schémas et tables… » vous choisissez les bases à afficher, ou seulement celle du profil.
 
-Chaque onglet de l'éditeur montre sa base dans une liste : votre choix, ou un `USE` réussi, ne vaut que pour cet onglet. Avec une transaction ouverte, le changement demande confirmation et ne la ferme pas. La complétion propose les objets de la base du profil. Pour un objet d'une autre base, l'arbre ne propose ni création, ni modification de structure, ni renommage, ni suppression, et le code source n'est pas modifiable.
+Chaque onglet de l'éditeur montre sa base dans une liste : votre choix, ou un `USE` réussi, ne vaut que pour cet onglet. Avec une transaction ouverte, le changement demande confirmation et ne la ferme pas. La complétion, la description au survol et l'ouverture suivent la base de l'onglet et les noms en trois parties. Pour un objet d'une autre base, l'arbre ne propose ni création, ni modification de structure, ni renommage, ni suppression, et le code source n'est pas modifiable.
 
 <a id="le-pagine-di-un-oggetto"></a>
 
@@ -786,6 +787,7 @@ Autres actions sur les objets, toujours avec la commande affichée d'abord :
 - **Oracle** : dossiers des types, journaux et groupes d'actualisation, et sous la connexion les répertoires et synonymes publics. Le menu permet de créer des liens de base de données, des répertoires et des vues matérialisées, de tester un lien, d'actualiser tout de suite une vue matérialisée et de supprimer une table avec PURGE, sans passer par la corbeille.
 - **SQL Server** : types, déclencheurs de base de données, fonctions et schémas de partition, serveurs liés (créer, associer une connexion, tester, supprimer) ; assemblys, clés et certificats en lecture seule.
 - Le mot de passe d'un lien de base de données ou d'un serveur lié se saisit dans le formulaire et n'apparaît pas dans l'aperçu.
+- **Liste en colonnes…** sur un dossier : tri, sélection multiple, propriétés, colonnes au choix (état, date de modification, lignes quand la base les donne) et filtres par nom, schéma et date, enregistrables sous un nom.
 
 <a id="vincoli-e-trigger"></a>
 
@@ -799,6 +801,17 @@ Avec Oracle, SQL Server et PostgreSQL, l'onglet d'une table a la page « Contrai
 
 Chaque instruction est d'abord affichée et ne part qu'avec « Exécuter » ; la lecture seule et les environnements protégés s'appliquent comme ailleurs.
 
+<a id="partizioni-spazio-e-indici"></a>
+
+### Partitions, stockage et index
+
+Avec Oracle et SQL Server, le menu des dossiers, tables, partitions et index propose des formulaires qui affichent l'instruction avant de l'exécuter.
+
+- Nouvelle table avec tablespace ou groupes de fichiers, compression, LOB, temporaire ou organisée en index, et table partitionnée ; colonnes calculées et d'identité.
+- Index bitmap, sur expression, inversés, compressés, invisibles et locaux (Oracle) ; colonnes incluses, filtre et groupe de fichiers (SQL Server).
+- Partitions : diviser, fusionner, déplacer, vider, renommer, échanger et fenêtre glissante, qui exécutée deux fois ne perd aucune ligne. Avec SQL Server aussi les fonctions et schémas de partition.
+- Les options payantes d'Oracle, comme le partitionnement, ne servent qu'après avoir coché la case de licence.
+
 <a id="ricerca-nel-testo-e-indici-speciali"></a>
 
 ### Recherche en texte intégral et index spéciaux
@@ -808,6 +821,8 @@ Avec SQL Server, le menu d'une base, d'un schéma ou d'une table propose « Rech
 « Essayer une recherche » cherche des mots ou une phrase et indique si un mot est ignoré, si l'index est en retard ou si le texte manque vraiment.
 
 Le menu d'une table propose aussi « Nouvel index XML, JSON ou vectoriel… ». Le navigateur liste les collections de schémas XML, et le DDL d'une table les inclut avec ses index XML. Les index JSON et vectoriels demandent les versions les plus récentes et n'ont pas encore été testés.
+
+- Le concepteur de tables propose les types json et vector quand la version du serveur les possède, et la visionneuse de valeur affiche la dimension d'un vecteur.
 
 <a id="il-diagramma-er"></a>
 
@@ -867,6 +882,7 @@ apostrophes. La case à côté d'un objet (ou la barre d'espace) choisit de
 l'appliquer ou non à la cible. Le script suit l'ordre des dépendances et
 signale les circulaires. Ce qui n'a pas pu être lu est listé, et la
 comparaison est signalée comme incomplète.
+Les types définis par l'utilisateur, les jobs Oracle et les événements MySQL sont aussi comparés.
 
 Dans PostgreSQL, l'héritage (`INHERITS`), les partitions et les tables `UNLOGGED`
 comptent : des tables qui diffèrent sur ces points apparaissent modifiées, sous
@@ -1070,6 +1086,8 @@ Pour chaque colonne on voit le type probable, le pourcentage et la fiabilité, j
 
 Dans **Administration**, SQL Server et Oracle listent les règles sur les lignes, les colonnes masquées, les règles d'audit et le journal d'audit. Le champ de filtre cherche dans les lignes lues. Un journal vide ne veut pas dire qu'il n'y a eu aucun accès. Sur SQL Server on peut aussi masquer ou démasquer une colonne, accorder ou révoquer UNMASK et activer ou désactiver une règle sur les lignes : la commande est montrée avant. L'onglet des données avertit quand une table a des règles.
 
+- Dans le journal d'audit, on peut lire une période choisie et demander si une table est auditée : sans couverture, l'application ne dit pas « aucun accès ». « Nouvelle règle d'audit… » montre la commande avant de l'exécuter. Sous SQL Server, « Aperçu et qui ne voit pas… » essaie le masquage sur quelques lignes, et l'extinction d'une règle sur les lignes indique qui verra plus de données.
+
 <a id="note-sugli-oggetti"></a>
 
 ### Notes sur les objets
@@ -1123,6 +1141,9 @@ définition, et là, la proposition n'existe pas.
 - **Enregistrer…** écrit un seul fichier ou, avec un fichier par objet, un dossier de fichiers numérotés dans l'ordre des dépendances et le script principal `00_main.sql`, qui les contient tous. Les données sont lues à l'enregistrement.
 - Avec la structure seule, le script s'ouvre aussi dans l'éditeur. Deux générations du même schéma donnent des fichiers identiques.
 - Les utilisateurs, rôles, tâches, liens vers d'autres bases et droits sur les routines ne sont pas inclus.
+- **Créer seulement si absent** est le troisième choix de création, aussi depuis le menu d'un objet ; **Créer comme…** ouvre dans l'éditeur le source avec un nouveau nom.
+- Avec un autre nom de schéma déjà existant, les objets de même nom sont ignorés et listés dans le résumé.
+- **Enregistrer un instantané…** écrit dans un fichier le DDL des schémas, sans données ; **Comparer deux instantanés…** montre les changements, même sans connexion.
 
 Sur un objet du navigateur, **Script de création** écrit **CREATE** ou **DROP et CREATE** dans l'éditeur ou directement dans un fichier. La documentation de la base liste aussi les packages, déclencheurs, séquences et synonymes.
 
@@ -2126,6 +2147,7 @@ et montre ce que donnerait un morceau du texte.
 - «Enregistrer les lignes rejetées…» crée un CSV avec le motif, à corriger et recharger.
 - Pour un fichier Excel on choisit la feuille ; pour un texte à largeur fixe, «Colonnes à largeur fixe…» permet de marquer les colonnes dans l'aperçu.
 - «Enregistrer les réglages…» et «Charger les réglages…» réutilisent mode, clé et correspondance sur un autre fichier.
+- Avec un fichier Excel à plusieurs feuilles, «Plusieurs feuilles…» envoie chaque feuille dans une table, existante ou nouvelle, en respectant les clés étrangères. Si la base refuse des lignes, on peut recommencer ligne par ligne et enregistrer les lignes refusées. Sous Oracle, «Exporter pour SQL*Loader et table externe…» écrit le CSV, le fichier de contrôle et le DDL, à utiliser avec ses propres outils.
 
 Sur un schéma, «Nouvelle table à partir d'un fichier…» propose noms et types en lisant tout le fichier ; on modifie noms, types, clé et colonnes obligatoires en voyant le `CREATE TABLE`. Sur une table avec clé primaire, «Exporter en MERGE…» écrit un fichier d'instructions qui peut être exécuté deux fois sans doublons.
 
@@ -2404,6 +2426,8 @@ Une fenêtre « Tâches » ouverte se met à jour quand vous enregistrez une tâ
 Si la tâche sélectionnée a changé ou n'existe plus quand vous appuyez sur
 « Exécuter » ou « Supprimer », le client l'indique et n'exécute ni ne supprime
 rien.
+
+- Dans les tâches composées, une étape peut utiliser un groupe de connexions, une condition (`ok`, `failed`, `exists`, `${n} > 0`) et une répétition (`values`, `files`, `rows`, `group`) avec `${item}` ; des étapes permettent d'importer, compresser, lancer un programme sans shell et envoyer des fichiers par courriel ou SFTP vers des destinations configurées et allumées. «Essai à blanc» énumère ce qu'elle ferait. Si un script change, la planification ne peut plus écrire tant qu'elle n'est pas enregistrée à nouveau. «Scripts d'administration…» propose des requêtes en lecture seule ; «Groupes de connexions» lit la liste de serveurs partagée de SQL Server.
 
 <a id="eseguire-uno-script-da-file"></a>
 
@@ -2917,6 +2941,8 @@ Tant que vous n'avez pas saisi la valeur, une condition sur une colonne non text
 
 **Conditions et modifications.** Chaque condition se lie à la précédente par `AND` ou `OR`, les parenthèses s'ouvrent et se ferment de part et d'autre et avec une fonction (`SUM`, `COUNT`…) elle va dans le `HAVING`. Une sous-requête s'écrit comme expression. « Créer une vue… » place dans l'éditeur un `CREATE VIEW` avec la requête dessinée. « Préparer une modification… », avec une seule table, écrit `INSERT`, `UPDATE` ou `DELETE`, montre combien de lignes elle touche maintenant et l'ouvre dans l'éditeur, où s'appliquent les confirmations habituelles.
 
+- Le constructeur dessine aussi `EXISTS`, `NOT EXISTS`, `NOT IN` et les requêtes unies par `UNION` (on choisit la partie) ; un clic droit sur une vue de la liste l'ouvre dans le schéma. Sur une table, « Grilles liées » montre sur plusieurs niveaux les lignes liées à la ligne choisie (lecture seule), avec disposition enregistrable et export en JSON ou XML.
+
 <a id="confrontare-i-dati-di-due-tabelle"></a>
 
 ### Comparer les données de deux tables
@@ -2950,6 +2976,8 @@ Les colonnes calculées par la base sont comparées, mais le script ne les
 écrit pas et les énumère en tête. Si une ligne ne diffère que là, aucun
 script ne peut la rendre identique, et la fenêtre le dit avant de
 l'afficher.
+
+- Entre deux connexions du même moteur PostgreSQL ou MySQL, la comparaison utilise d'abord des empreintes calculées par le serveur. La reprise fonctionne aussi après la fermeture de la fenêtre. Dans les données de test liées, « Générateurs… » choisit les générateurs colonne par colonne, enregistrés dans le projet.
 
 <a id="dati-di-prima-e-cestino"></a>
 

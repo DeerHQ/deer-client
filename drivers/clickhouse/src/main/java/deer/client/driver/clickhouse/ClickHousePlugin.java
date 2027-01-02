@@ -563,4 +563,17 @@ public final class ClickHousePlugin implements DatabasePlugin {
                 "LowCardinality(Nullable(String))").contains(type);
         return Optional.of(string ? name : "toString(" + name + ")");
     }
+
+    @Override
+    public java.util.Set<deer.client.core.SignIn.Kind> signInKinds() {
+        return java.util.EnumSet.allOf(deer.client.core.SignIn.Kind.class);
+    }
+
+    /** Il gettone va nell'intestazione {@code Bearer}, sempre con TLS. */
+    @Override
+    public void applyToken(java.util.Properties props, String token) {
+        props.remove("password");
+        props.setProperty("ssl", "true");
+        props.setProperty("access_token", token);
+    }
 }

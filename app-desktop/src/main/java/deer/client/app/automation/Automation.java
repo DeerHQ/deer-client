@@ -7,6 +7,7 @@ import deer.client.analysis.monitor.MonitorStore;
 import deer.client.analysis.composite.CompositeRunner;
 import deer.client.analysis.composite.CompositeStore;
 import deer.client.analysis.composite.CompositeTask;
+import deer.client.analysis.composite.TaskFingerprint;
 import deer.client.analysis.composite.RunHistory;
 import deer.client.analysis.composite.RunRecord;
 import deer.client.analysis.growth.GrowthSettings;
@@ -308,7 +309,9 @@ public final class Automation {
         return new TaskEngine(app.connections()::byId, sessions,
                 new SavedTasks(app.platform().directories().config()), app.settings().fetchSize(),
                 app.settings().pageSize(), accepted).withFlavors(p -> app.plugins().byId(p.driverId())
-                        .map(deer.client.db.DatabasePlugin::flavor).orElse(deer.client.sql.SqlFlavor.STANDARD));
+                        .map(deer.client.db.DatabasePlugin::flavor).orElse(deer.client.sql.SqlFlavor.STANDARD))
+                .withExtras(TaskEngine.groupsIn(app.platform().directories().config()),
+                        new TaskSender(app.platform().directories().config(), app.credentials()));
     }
 
     /**
@@ -336,6 +339,15 @@ public final class Automation {
                 ? CompositeTask.Step.export(t.name(), false) : CompositeTask.Step.transfer(t.name(), false)));
     }
 
+    /** L'impronta di ciò che l'attività esegue, attività salvate e script compresi. */
+    public String fingerprint(CompositeTask task) throws IOException {
+        List<String> names = task.steps().stream().map(CompositeTask.Step::taskName).toList();
+        String saved = new SavedTasks(app.platform().directories().config()).all().stream()
+                .filter(t -> names.contains(t.name())).map(String::valueOf).sorted()
+                .collect(java.util.stream.Collectors.joining("\n"));
+        return TaskFingerprint.of(task, saved);
+    }
+
     /**
      * Esegue un'attività in background, registrandola nella storia e nelle
      * attività in corso, con una notifica alla fine.
@@ -352,7 +364,7 @@ public final class Automation {
         TaskSessions sessions = new TaskSessions(app.sessions());
         TaskEngine engine = engine(accepted, sessions);
         AutomationTexts.RunTexts texts = AutomationTexts.run();
-        CompositeRunner runner = new CompositeRunner(engine::execute, Thread::sleep, Clock.systemDefaultZone(), texts);
+        CompositeRunner runner = new CompositeRunner(TaskExecution.of(engine), Thread::sleep, Clock.systemDefaultZone(), texts);
         return CompletableFuture.supplyAsync(() -> {
             try (sessions) {
                 return runner.run(task, trigger, cancelled::get, r -> {
@@ -526,14 +538,21 @@ public final class Automation {
             return;
         }
         CompositeTask task;
+        boolean accepted = job.allowProtectedWrites();
         try {
             task = taskOf(job.target(), job.targetName());
+            if (accepted && (job.approved() == null || !job.approved().equals(fingerprint(task)))) {
+                // Ciò che era stato autorizzato è cambiato: si esegue senza il permesso di scrivere.
+                accepted = false;
+                Notifications.notify(Notifications.Level.WARNING, I18n.t("sched.expired", job.targetName()),
+                        I18n.t("sched.expired.text"));
+            }
         } catch (IOException e) {
             Notifications.notify(Notifications.Level.ERROR, I18n.t("auto.notify.failed", job.targetName()),
                     Fx.message(e));
             done.run();
             return;
         }
-        run(task, "pianificata", job.allowProtectedWrites(), r -> { }).whenComplete((r, e) -> done.run());
+        run(task, "pianificata", accepted, r -> { }).whenComplete((r, e) -> done.run());
     }
 }

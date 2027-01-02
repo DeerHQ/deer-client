@@ -60,8 +60,9 @@ final class RegisteredServersFormat implements ConnectionFileFormat {
                     port = Integer.parseInt(server.substring(comma + 1).strip());
                     host = server.substring(0, comma);
                 }
-                out.add(ImportedConnection.of(name.isEmpty() ? server : name, "sqlserver", "sqlserver",
-                        host.replaceFirst("^tcp:", ""), port, "", user.find() ? user.group(1).strip() : ""));
+                out.add(new ImportedConnection(name.isEmpty() ? server : name, "sqlserver", "sqlserver",
+                        host.replaceFirst("^tcp:", ""), port, "", user.find() ? user.group(1).strip() : "", "",
+                        java.util.Map.of(), folder(child(s, "Parent")), null, List.of(), null));
             }
         } catch (ParserConfigurationException | SAXException e) {
             throw new ExplainedIOException(Explanation.of(SqlServerImportProblem.NOT_REGISTERED_SERVERS));
@@ -70,6 +71,20 @@ final class RegisteredServersFormat implements ConnectionFileFormat {
             throw new ExplainedIOException(Explanation.of(SqlServerImportProblem.NOT_REGISTERED_SERVERS));
         }
         return out;
+    }
+
+    /** I sottogruppi dall'indirizzo del padre: {@code …/DatabaseEngineServerGroup/ServerGroup/A/ServerGroup/B}. */
+    static String folder(String parent) {
+        int root = parent.indexOf("DatabaseEngineServerGroup");
+        if (root < 0) {
+            return "";
+        }
+        List<String> names = new ArrayList<>();
+        String[] parts = parent.substring(root).split("/");
+        for (int i = 1; i + 1 < parts.length; i += 2) {
+            names.add(parts[i + 1].replace("%2f", "/").strip());
+        }
+        return String.join("/", names);
     }
 
     private static String child(Element server, String name) {

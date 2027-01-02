@@ -1083,6 +1083,20 @@ public final class OraclePlugin implements DatabasePlugin {
         return DdlWriter.unsupported(OracleNote.SCHEMA_IS_USER, quoteIdentifier(name));
     }
 
+    @Override
+    public boolean offersBulkLoadFiles() {
+        return true;
+    }
+
+    @Override
+    public java.util.Optional<deer.client.db.BulkLoadFiles> bulkLoadFiles(MetaNode table, List<ColumnDef> columns,
+            String dataName) {
+        MetaNode external = new MetaNode(table.kind(), table.name() + "_EXT", table.catalog(), table.schema(), null,
+                null, "", false);
+        return java.util.Optional.of(OracleBulkLoad.files(qualified(table), qualified(external), columns, dataName,
+                this::quoteIdentifier));
+    }
+
     /** {@code MERGE} con la riga in {@code SELECT ... FROM DUAL}, senza {@code AS} per gli alias. */
     @Override
     public String mergeSql(MetaNode table, List<String> columns, List<String> key, List<String> values) {
@@ -1507,5 +1521,64 @@ public final class OraclePlugin implements DatabasePlugin {
             }
         }
         return out;
+    }
+    @Override
+    public java.util.Optional<String> createIfMissing(MetaNode node, String ddl) {
+        String type = switch (node.kind()) {
+            case TABLE, VIEW, SEQUENCE, PROCEDURE, FUNCTION, PACKAGE, TRIGGER, SYNONYM, TYPE -> node.kind().name();
+            case MATERIALIZED_VIEW -> "MATERIALIZED VIEW";
+            default -> null;
+        };
+        if (type == null) {
+            return java.util.Optional.empty();
+        }
+        String owner = node.schema() == null || node.schema().isEmpty()
+                ? "SYS_CONTEXT('USERENV', 'CURRENT_SCHEMA')" : stringLiteral(node.schema());
+        StringBuilder out = new StringBuilder("DECLARE\n  n NUMBER;\nBEGIN\n  SELECT COUNT(*) INTO n FROM "
+                + "all_objects WHERE owner = " + owner + " AND object_name = " + stringLiteral(node.name())
+                + " AND object_type = '" + type + "';\n  IF n = 0 THEN\n");
+        for (String statement : deer.client.db.IfMissing.statements(flavor(), ddl)) {
+            out.append("    EXECUTE IMMEDIATE ").append(stringLiteral(statement)).append(";\n");
+        }
+        return java.util.Optional.of(out.append("  END IF;\nEND;\n/\n").toString());
+    }
+
+    @Override
+    public java.util.List<deer.client.db.AdminScript> adminScripts() {
+        return java.util.List.of(
+                new deer.client.db.AdminScript("sessions", 1, "SELECT_CATALOG_ROLE",
+                        "SELECT sid, serial#, username, status, machine, program FROM v$session WHERE type = 'USER'"),
+                new deer.client.db.AdminScript("blocking", 1, "SELECT_CATALOG_ROLE",
+                        "SELECT sid, blocking_session, event, seconds_in_wait FROM v$session WHERE blocking_session IS NOT NULL"),
+                new deer.client.db.AdminScript("sizes", 1, "SELECT_CATALOG_ROLE",
+                        "SELECT owner, ROUND(SUM(bytes) / 1048576) AS size_mb FROM dba_segments GROUP BY owner ORDER BY size_mb DESC"),
+                new deer.client.db.AdminScript("invalid", 1, "SELECT_CATALOG_ROLE",
+                        "SELECT owner, object_type, object_name FROM dba_objects WHERE status <> 'VALID' ORDER BY 1, 2, 3"));
+    }
+
+
+    @Override
+    public java.util.Set<deer.client.core.SignIn.Kind> signInKinds() {
+        return java.util.EnumSet.allOf(deer.client.core.SignIn.Kind.class);
+    }
+
+    /** Con un gettone ojdbc non vuole utente e password; il server lo accetta solo su TCPS. */
+    @Override
+    public void applyToken(java.util.Properties props, String token) {
+        props.remove("user");
+        props.remove("password");
+        props.setProperty("oracle.jdbc.accessToken", token);
+    }
+
+    @Override
+    public java.util.List<String> versionTypes(int majorVersion) {
+        java.util.List<String> types = new java.util.ArrayList<>();
+        if (majorVersion >= 21) {
+            types.add("JSON");
+        }
+        if (majorVersion >= 23) {
+            types.add("VECTOR(3, FLOAT32)");
+        }
+        return types;
     }
 }

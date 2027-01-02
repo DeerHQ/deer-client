@@ -254,6 +254,8 @@ public final class AdminWindow {
 
     private final class ViewTab {
         final ServerView view;
+        /** La query mostrata: quella della vista, o filtrata dal server. */
+        private String sql;
         final VBox root = new VBox(8);
         final TableView<List<String>> table = new TableView<>();
         final Label status = new Label();
@@ -305,6 +307,14 @@ public final class AdminWindow {
             form.addRow(1, new Label(I18n.t("sensitive.col.table")), name);
             form.addRow(2, new Label(I18n.t("sensitive.col.column")), column);
             form.addRow(3, new Label(I18n.t("admin.mask.function")), function);
+            Button preview = new Button(I18n.t("audit.maskPreview"));
+            preview.setOnAction(e -> {
+                if (!name.getText().isBlank() && !column.getText().isBlank()) {
+                    AuditTools.preview(app, profile, plugin, admin, schema.getText().strip(), name.getText().strip(),
+                            column.getText().strip(), function.getValue());
+                }
+            });
+            form.add(preview, 1, 4);
             AdminRunDialog.show(app, profile, new AdminRunDialog.Request(I18n.t("admin.mask.new"),
                     I18n.t("admin.mask.header"), form, () -> name.getText().isBlank() || column.getText().isBlank()
                             ? List.of() : List.of(AdminStatement.of(admin.maskSql(schema.getText().strip(),
@@ -315,6 +325,7 @@ public final class AdminWindow {
 
         ViewTab(ServerView view) {
             this.view = view;
+            sql = view.sql();
             A11y.name(table, ExplanationTexts.text(view.title()));
             table.setPlaceholder(new Label(I18n.t("admin.view.empty")));
             Button refresh = new Button(I18n.t("tools.refresh"));
@@ -351,6 +362,8 @@ public final class AdminWindow {
                     remove.setOnAction(e -> selectedRow().ifPresent(r -> runSql(I18n.t("admin.mask.drop"),
                             I18n.t("admin.mask.dropHeader"), admin.dropMaskSql(r.get(0), r.get(1), r.get(2)))));
                     bar.getChildren().addAll(add, remove);
+                    bar.getChildren().addAll(AuditTools.maskButtons(app, profile, plugin, admin,
+                            () -> table.getSelectionModel().getSelectedItem()));
                 }
                 case ServerView.UNMASK -> {
                     TextField user = new TextField();
@@ -368,11 +381,19 @@ public final class AdminWindow {
                     on.setOnAction(e -> selectedRow().ifPresent(r -> runSql(I18n.t("admin.policy.on"),
                             I18n.t("admin.policy.onHeader", r.get(1)), admin.rowPolicySql(r.get(0), r.get(1), true))));
                     Button off = new Button(I18n.t("admin.policy.off"));
-                    off.setOnAction(e -> selectedRow().ifPresent(r -> runSql(I18n.t("admin.policy.off"),
-                            I18n.t("admin.policy.offHeader", r.get(1), r.get(3)),
-                            admin.rowPolicySql(r.get(0), r.get(1), false))));
+                    off.setOnAction(e -> selectedRow().ifPresent(r -> AuditTools.readersThen(app, profile, admin,
+                            r.get(3), readers -> runSql(I18n.t("admin.policy.off"),
+                                    I18n.t("admin.policy.offHeader", r.get(1), r.get(3)) + readers,
+                                    admin.rowPolicySql(r.get(0), r.get(1), false)))));
                     bar.getChildren().addAll(on, off);
                 }
+                case "auditLog" -> bar.getChildren().addAll(AuditTools.logFilter(app, profile, admin, status,
+                        chosen -> {
+                            sql = chosen;
+                            load();
+                        }));
+                case "auditSpecs" -> bar.getChildren().add(AuditTools.newRule(app, profile, admin, openInEditor,
+                        this::loadAndNotify));
                 default -> {
                     // Solo in lettura.
                 }
@@ -396,7 +417,7 @@ public final class AdminWindow {
         CompletableFuture<TextRows> load() {
             CompletableFuture<TextRows> f = app.sessions().connect(profile).thenCompose(s -> {
                 try {
-                    return s.metadata().query(view.sql(), 5000);
+                    return s.metadata().query(sql, 5000);
                 } catch (deer.client.db.DatabaseException e) {
                     return CompletableFuture.failedFuture(e);
                 }
