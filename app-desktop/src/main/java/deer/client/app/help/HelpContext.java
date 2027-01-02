@@ -133,6 +133,7 @@ public final class HelpContext {
             entry("filediff.second", HelpTopic.HISTORY),
             entry("encoding.reopen", HelpTopic.HISTORY),
             entry("session.title", HelpTopic.HISTORY),
+            entry("tools.manage", HelpTopic.RUN),
             entry("tabs.rename", HelpTopic.HISTORY),
             entry("versions.title", HelpTopic.HISTORY),
             entry("searchFiles.title", HelpTopic.HISTORY),
