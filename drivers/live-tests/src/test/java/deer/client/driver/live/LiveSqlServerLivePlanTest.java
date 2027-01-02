@@ -29,8 +29,12 @@ class LiveSqlServerLivePlanTest {
                     first = watcher.liveSteps(session).join();
                 }
                 assertFalse(first.isEmpty(), "nessuna operazione misurata");
-                Thread.sleep(1500);
-                List<LivePlanSource.Step> second = watcher.liveSteps(session).join();
+                List<LivePlanSource.Step> second = first;
+                // Su un server carico le prime righe possono tardare: si aspetta che crescano, non un tempo fisso.
+                for (int i = 0; i < 60 && total(second) <= total(first); i++) {
+                    Thread.sleep(500);
+                    second = watcher.liveSteps(session).join();
+                }
                 assertTrue(total(second) > total(first), first + " poi " + second);
                 assertFalse(running.isDone(), "la lettura non deve fermare la query");
             } finally {
