@@ -81,11 +81,11 @@ public final class Theme {
 
     /** Vero se la modalità presentazione è accesa. */
     private static volatile int scale = 100;
-    private static volatile boolean highContrast;
+    private static volatile Boolean highContrast;
     private static volatile Boolean reducedMotion;
 
     /** Scala, alto contrasto e movimento: valgono subito in tutte le finestre. */
-    public static void setAppearance(int percent, boolean contrast, Boolean motion) {
+    public static void setAppearance(int percent, Boolean contrast, Boolean motion) {
         scale = percent;
         Icons.FACTOR.set(percent / 100.0);
         highContrast = contrast;
@@ -101,6 +101,20 @@ public final class Theme {
     /** La scala dell'interfaccia: 1 al 100%. */
     public static javafx.beans.property.ReadOnlyDoubleProperty scaleFactor() {
         return Icons.FACTOR;
+    }
+
+    /** La scelta manuale, o il contrasto elevato del sistema dove si può leggere (Windows). */
+    private static boolean highContrast() {
+        Boolean choice = highContrast;
+        if (choice != null) {
+            return choice;
+        }
+        try {
+            return Boolean.TRUE.equals(Platform.getPreferences().get("Windows.SPI.HighContrast"));
+        } catch (RuntimeException e) {
+            // Senza toolkit (nei test) le preferenze del sistema non ci sono.
+            return false;
+        }
     }
 
     /** La scelta manuale, o la preferenza del sistema. */
@@ -124,7 +138,7 @@ public final class Theme {
                 url("shell.css"), url("grid.css"), url("sqleditor.css"), url("objects.css"), url("tools.css"),
                 url("ai.css"), url("analysis.css"), url("interfaccia.css"), url("home.css"),
                 url("help.css"), url("dark".equals(resolve(theme)) ? "dark.css" : "light.css")));
-        if (highContrast) {
+        if (highContrast()) {
             out.add(url("dark".equals(resolve(theme)) ? "contrast-dark.css" : "contrast-light.css"));
         }
         String fonts = Fonts.stylesheet();

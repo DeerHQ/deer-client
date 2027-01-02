@@ -305,7 +305,8 @@ Che cosa ne segue:
   Preferenze (scalano caratteri, icone, larghezze fisse, colonne, finestre e
   lo zoom dei diagrammi), ma le finestre non sono state guardate a 125-200% né
   a 1366×768, e il riconoscimento in scala di grigi non è stato provato. Il
-  contrasto elevato del sistema non si legge.
+  contrasto elevato del sistema si legge solo su Windows, finché non si sceglie
+  a mano, e non è stato provato.
 - I colori dell'ambiente sono fissati nel nucleo: l'interfaccia li adatta,
   non li cambia.
 
