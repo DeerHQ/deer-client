@@ -2576,6 +2576,14 @@ Sur Oracle et SQL Server, le menu de la connexion propose « Administration → 
 
 Les actions sont désactivées tant que « Activer les actions d'administration » n'est pas coché dans la connexion ; elles le restent en lecture seule et si la politique les interdit. Chacune montre la commande et demande confirmation. Les connexions Oracle ont aussi le « Rôle d'administration » (SYSDBA ou SYSOPER), toujours visible près de l'environnement. Le démarrage et l'arrêt de l'instance et le changement de base enfichable courante n'y sont pas. Les vues et actions de standby et de groupes de disponibilité n'ont pas été essayées sur des serveurs répliqués.
 
+<a id="riorganizzazione-in-linea-delle-tabelle-di-oracle"></a>
+
+### Réorganisation en ligne des tables Oracle
+«Administration → Réorganisation en ligne…» utilise DBMS_REDEFINITION : pour la table choisie elle vérifie les prérequis, crée la table intermédiaire (tablespace, colonnes, partitions, compression) et copie données et objets dépendants.
+
+- Les travaux en cours sont reconnus même après fermeture de l'application : on les synchronise, termine ou annule.
+- En cas d'erreurs sur les objets copiés, terminer demande une confirmation à part.
+
 <a id="oggetti-collezioni-e-cursori-di-oracle-nei-risultati"></a>
 
 ### Objets, collections et curseurs Oracle dans les résultats

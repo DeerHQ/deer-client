@@ -2432,6 +2432,14 @@ No Oracle e no SQL Server o menu da conexão tem «Administração → Instânci
 
 As ações ficam desligadas até marcar «Ativar as ações administrativas» na conexão; continuam desligadas em somente leitura e se a política as proibir. Cada uma mostra o comando e pede confirmação. As conexões Oracle têm também o «Papel administrativo» (SYSDBA ou SYSOPER), sempre visível ao lado do ambiente. Não há partida e parada da instância nem troca do banco plugável em uso. As visões e ações de standby e grupos de disponibilidade não foram testadas em servidores replicados.
 
+<a id="riorganizzazione-in-linea-delle-tabelle-di-oracle"></a>
+
+### Reorganização online de tabelas Oracle
+«Administração → Reorganização online…» usa DBMS_REDEFINITION: para a tabela escolhida verifica os requisitos, cria a provisória (tablespace, colunas, partições, compressão) e copia dados e objetos dependentes.
+
+- Trabalhos em andamento são reconhecidos mesmo após fechar o aplicativo: sincronizar, concluir ou cancelar.
+- Com erros em objetos copiados, concluir exige uma confirmação à parte.
+
 <a id="oggetti-collezioni-e-cursori-di-oracle-nei-risultati"></a>
 
 ### Objetos, coleções e cursores do Oracle nos resultados

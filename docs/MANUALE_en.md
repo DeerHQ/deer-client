@@ -2391,6 +2391,14 @@ On Oracle and SQL Server the connection menu has «Administration → Instance (
 
 Actions are off until you tick «Enable administrative actions» in the connection; they stay off in read-only mode and when the policy forbids them. Each one shows the command and asks for confirmation. Oracle connections also have the «Administrative role» (SYSDBA or SYSOPER), always shown next to the environment. Instance startup and shutdown and switching the current pluggable database are not available. Standby and availability group views and actions have not been tried on replicated servers.
 
+<a id="riorganizzazione-in-linea-delle-tabelle-di-oracle"></a>
+
+### Online redefinition of Oracle tables
+«Administration → Online redefinition…» uses DBMS_REDEFINITION: for the chosen table it checks the requirements, creates the interim table (tablespace, columns, partitions, compression) and copies data and dependent objects.
+
+- Jobs in progress are recognised even after closing the app: you can synchronize, finish or abort them.
+- With errors on copied objects, finishing needs a separate confirmation.
+
 <a id="oggetti-collezioni-e-cursori-di-oracle-nei-risultati"></a>
 
 ### Oracle objects, collections and cursors in results

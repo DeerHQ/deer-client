@@ -2200,6 +2200,12 @@ Su Oracle e SQL Server il menu della connessione ha «Amministrazione → Istanz
 
 Le azioni sono spente finché non si spunta «Abilita le azioni amministrative» nella connessione; restano spente in sola lettura e se la policy le vieta. Ognuna mostra il comando e chiede conferma. Per Oracle la connessione ha anche il «Ruolo amministrativo» (SYSDBA o SYSOPER), sempre visibile accanto all'ambiente. L'avvio e l'arresto dell'istanza e il cambio del database collegabile in uso non ci sono. Le viste e le azioni su standby e gruppi di disponibilità non sono state provate su server replicati.
 
+### Riorganizzazione in linea delle tabelle di Oracle
+«Amministrazione → Riorganizzazione in linea…» usa DBMS_REDEFINITION: dalla tabella scelta controlla i requisiti, crea la provvisoria (tablespace, colonne, partizioni, compressione), copia dati e oggetti dipendenti.
+
+- I lavori in corso si riconoscono anche dopo aver chiuso l'app: si sincronizzano, si completano o si annullano.
+- Con errori sugli oggetti copiati, completare richiede una conferma a parte.
+
 ### Oggetti, collezioni e cursori di Oracle nei risultati
 Un oggetto, una collezione o una colonna CURSOR(...) compare in cella come JSON; aprendo il valore si esplora ad albero e si copia.
 

@@ -2586,6 +2586,14 @@ Bei Oracle und SQL Server hat das Menü der Verbindung «Verwaltung → Instanz 
 
 Aktionen sind aus, bis in der Verbindung «Administrative Aktionen aktivieren» angehakt ist; im Nur-Lese-Modus und bei Verbot durch die Richtlinie bleiben sie aus. Jede zeigt den Befehl und fragt nach Bestätigung. Oracle-Verbindungen haben zudem die «Administrative Rolle» (SYSDBA oder SYSOPER), immer neben der Umgebung sichtbar. Starten und Stoppen der Instanz und der Wechsel der aktuellen Pluggable Database fehlen. Ansichten und Aktionen für Standby und Verfügbarkeitsgruppen wurden nicht an replizierten Servern erprobt.
 
+<a id="riorganizzazione-in-linea-delle-tabelle-di-oracle"></a>
+
+### Online-Reorganisation von Oracle-Tabellen
+«Verwaltung → Online-Reorganisation…» nutzt DBMS_REDEFINITION: für die gewählte Tabelle werden die Voraussetzungen geprüft, die Zwischentabelle angelegt (Tablespace, Spalten, Partitionen, Komprimierung) und Daten und abhängige Objekte kopiert.
+
+- Laufende Arbeiten werden auch nach dem Schließen der App erkannt: synchronisieren, abschließen oder abbrechen.
+- Bei Fehlern an kopierten Objekten braucht der Abschluss eine eigene Bestätigung.
+
 <a id="oggetti-collezioni-e-cursori-di-oracle-nei-risultati"></a>
 
 ### Oracle-Objekte, Collections und Cursor in Ergebnissen

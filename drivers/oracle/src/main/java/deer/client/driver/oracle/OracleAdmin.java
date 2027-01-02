@@ -800,13 +800,16 @@ final class OracleAdmin implements AdminDialect {
 
     @Override
     public List<deer.client.db.admin.ServerPanel> panels() {
-        return List.of(OracleRestore.panel());
+        return List.of(OracleRestore.panel(), OracleRedefinition.panel());
     }
 
     @Override
     public List<deer.client.db.admin.InstanceAction> instanceActions(String viewId) {
         if (viewId.startsWith(OracleRestore.PREFIX)) {
             return OracleRestore.actions(viewId, plugin);
+        }
+        if (viewId.startsWith(OracleRedefinition.PREFIX)) {
+            return OracleRedefinition.actions(viewId, plugin);
         }
         return OracleInstance.actions(viewId, plugin);
     }
