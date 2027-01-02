@@ -7,6 +7,7 @@ import deer.client.app.shell.FileDialogs;
 import deer.client.app.ui.A11y;
 import deer.client.core.ConnectionProfile;
 import deer.client.db.admin.AdminStatement;
+import deer.client.db.catalog.ReadErrors;
 import deer.client.db.catalog.ServerCatalogs;
 import deer.client.engine.TextRows;
 import deer.client.transfer.CsvReader;
@@ -184,7 +185,7 @@ public final class CatalogWindow {
             if (action.onRow()) {
                 b.disableProperty().bind(table.getSelectionModel().selectedItemProperty().isNull());
             }
-            b.setOnAction(e -> run(page, action));
+            b.setOnAction(e -> check(page, action));
             bar.getChildren().add(b);
         }
     }
@@ -219,14 +220,22 @@ public final class CatalogWindow {
                 StringBuilder all = new StringBuilder();
                 rows.rows().forEach(r -> all.append(String.join(" ", r.stream().map(String::valueOf).toList()))
                         .append('\n'));
-                detailText.setText(all.toString());
+                detailText.setText(located(all.toString()));
             } else {
                 fill(detailTable, rows);
             }
         }, e -> {
             detailText.setVisible(true);
-            detailText.setText(Fx.message(e));
+            detailText.setText(located(Fx.message(e)));
         });
+    }
+
+    /** In testa al testo, la riga e la colonna che non si convertono, se il server le dice. */
+    private static String located(String message) {
+        StringBuilder out = new StringBuilder();
+        ReadErrors.find(message).forEach(at -> out.append(I18n.t("catalog.badRow", Long.toString(at.row()),
+                at.column())).append('\n'));
+        return out.isEmpty() ? message : out.append('\n').append(message).toString();
     }
 
     private static void fill(TableView<List<String>> view, TextRows rows) {
@@ -239,6 +248,23 @@ public final class CatalogWindow {
             view.getColumns().add(column);
         }
         view.getItems().setAll(rows.rows());
+    }
+
+    /** Componenti e permessi che mancano si dicono prima; se non si leggono si va avanti. */
+    private void check(ServerCatalogs.Page page, ServerCatalogs.Action action) {
+        String sql = catalog.missingSql(action.id());
+        if (sql.isEmpty()) {
+            run(page, action);
+            return;
+        }
+        Map<String, String> selected = row();
+        Fx.on(query(sql).handle((rows, failed) -> rows == null ? "" : String.join(", ",
+                rows.rows().stream().map(r -> r.getFirst()).toList())), missing -> {
+            if (row().equals(selected) && (missing.isEmpty() || Fx.confirm(text("action", action.id()),
+                    I18n.t("catalog.missing", missing)))) {
+                run(page, action);
+            }
+        }, e -> status.setText(Fx.message(e)));
     }
 
     private void run(ServerCatalogs.Page page, ServerCatalogs.Action action) {

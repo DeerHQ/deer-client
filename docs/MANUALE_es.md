@@ -3019,7 +3019,7 @@ En el navegador, en el menú de una tabla de Oracle, SQL Server o PostgreSQL, **
 
 ### Datos externos
 
-Desde el menú de administración de la conexión, «Datos externos» muestra tablas externas, directorios, orígenes, formatos, credenciales y servidores externos según el motor. La fila elegida muestra las primeras filas, el recuento, el DDL y, en Oracle, el registro y las filas rechazadas. Las órdenes se muestran antes de ejecutarlas; las columnas se pueden detectar desde un archivo de ejemplo y corregir. Las rutas son las que ve el servidor.
+Desde el menú de administración de la conexión, «Datos externos» muestra tablas externas, directorios, orígenes, formatos, credenciales y servidores externos según el motor. La fila elegida muestra las primeras filas, el recuento, el DDL y, en Oracle, el registro y las filas rechazadas. Las órdenes se muestran antes de ejecutarlas; las columnas se pueden detectar desde un archivo de ejemplo y corregir. Las rutas son las que ve el servidor. Antes de un comando la aplicación dice si parece faltar un componente o un permiso. Cuando un valor no se convierte, muestra arriba la fila y la columna, si el servidor las indica. En Oracle el registro y el fichero de descartes se abren con los nombres escritos en los parámetros de acceso, y «Formatos de archivo» los enumera por tabla.
 
 <a id="pacchetti-di-integrazione"></a>
 

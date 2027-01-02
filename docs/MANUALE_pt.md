@@ -2961,7 +2961,7 @@ No navegador, no menu de uma tabela do Oracle, SQL Server ou PostgreSQL, **Estim
 
 ### Dados externos
 
-No menu de administração da conexão, “Dados externos” lista tabelas externas, diretórios, fontes, formatos, credenciais e servidores externos conforme o motor. A linha escolhida mostra as primeiras linhas, a contagem, o DDL e, no Oracle, o log e as linhas rejeitadas. Os comandos são mostrados antes de executar; as colunas podem ser detectadas de um arquivo de exemplo e corrigidas. Os caminhos são os vistos pelo servidor.
+No menu de administração da conexão, “Dados externos” lista tabelas externas, diretórios, fontes, formatos, credenciais e servidores externos conforme o motor. A linha escolhida mostra as primeiras linhas, a contagem, o DDL e, no Oracle, o log e as linhas rejeitadas. Os comandos são mostrados antes de executar; as colunas podem ser detectadas de um arquivo de exemplo e corrigidas. Os caminhos são os vistos pelo servidor. Antes de um comando o aplicativo diz se parece faltar um componente ou uma permissão. Quando um valor não se converte, mostra no topo a linha e a coluna, se o servidor as informar. No Oracle o log e o arquivo de rejeitados abrem com os nomes escritos nos parâmetros de acesso, e “Formatos de arquivo” os lista por tabela.
 
 <a id="pacchetti-di-integrazione"></a>
 

@@ -2667,7 +2667,7 @@ Nel navigator, menu di una tabella di Oracle, SQL Server o PostgreSQL, **Stima l
 
 ### Dati esterni
 
-Dal menu di amministrazione della connessione, «Dati esterni» elenca tabelle esterne, directory, origini, formati, credenziali e server remoti secondo il motore. La riga scelta mostra le prime righe, il conteggio, il DDL e, su Oracle, registro e scarto. I comandi si mostrano prima di eseguirli; le colonne si possono rilevare da un file di esempio e correggere. I percorsi dei file sono quelli visti dal server.
+Dal menu di amministrazione della connessione, «Dati esterni» elenca tabelle esterne, directory, origini, formati, credenziali e server remoti secondo il motore. La riga scelta mostra le prime righe, il conteggio, il DDL e, su Oracle, registro e scarto. I comandi si mostrano prima di eseguirli; le colonne si possono rilevare da un file di esempio e correggere. I percorsi dei file sono quelli visti dal server. Prima di un comando l'app dice se sembra mancare un componente o un permesso. Quando un valore non si converte, mostra in testa la riga e la colonna, se il server le dice. Su Oracle registro e scarto si aprono con i nomi scritti nei parametri di accesso, e «Formati di file» li elenca per tabella.
 
 ### Pacchetti di integrazione
 

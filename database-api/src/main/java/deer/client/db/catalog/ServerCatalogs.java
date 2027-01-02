@@ -18,6 +18,14 @@ public interface ServerCatalogs {
 
     List<Page> pages();
 
+    /**
+     * La query che dice che cosa manca per un comando, prima di chiederlo: una riga per ogni componente o
+     * permesso che non c'è, nella prima colonna. Vuota se non c'è niente da controllare.
+     */
+    default String missingSql(String action) {
+        return "";
+    }
+
     /** Il tipo di colonna del motore per un tipo riconosciuto in un file ({@code INTEGER}, {@code DATE}…). */
     default String columnType(String kind) {
         return "VARCHAR(4000)";

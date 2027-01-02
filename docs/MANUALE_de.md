@@ -3134,7 +3134,7 @@ Im Navigator berechnet **Platz schätzen…** im Menü einer Tabelle von Oracle,
 
 ### Externe Daten
 
-Im Verwaltungsmenü der Verbindung listet „Externe Daten“ je nach Datenbank externe Tabellen, Verzeichnisse, Datenquellen, Formate, Anmeldeinformationen und Fremdserver auf. Die gewählte Zeile zeigt erste Zeilen, Anzahl, DDL und bei Oracle Protokoll und verworfene Zeilen. Befehle werden vor der Ausführung gezeigt; Spalten lassen sich aus einer Beispieldatei erkennen und korrigieren. Dateipfade gelten aus Sicht des Servers.
+Im Verwaltungsmenü der Verbindung listet „Externe Daten“ je nach Datenbank externe Tabellen, Verzeichnisse, Datenquellen, Formate, Anmeldeinformationen und Fremdserver auf. Die gewählte Zeile zeigt erste Zeilen, Anzahl, DDL und bei Oracle Protokoll und verworfene Zeilen. Befehle werden vor der Ausführung gezeigt; Spalten lassen sich aus einer Beispieldatei erkennen und korrigieren. Dateipfade gelten aus Sicht des Servers. Vor einem Befehl meldet die App, ob offenbar eine Komponente oder eine Berechtigung fehlt. Lässt sich ein Wert nicht umwandeln, zeigt sie oben Zeile und Spalte, sofern der Server sie nennt. Bei Oracle öffnen sich Protokoll und Ausschussdatei mit den Namen aus den Zugriffsparametern, und „Dateiformate“ listet diese je Tabelle.
 
 <a id="pacchetti-di-integrazione"></a>
 

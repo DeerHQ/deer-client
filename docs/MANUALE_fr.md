@@ -3122,7 +3122,7 @@ Dans le navigateur, au menu d’une table Oracle, SQL Server ou PostgreSQL, **Es
 
 ### Données externes
 
-Dans le menu d'administration de la connexion, « Données externes » liste les tables externes, répertoires, sources, formats, identifiants et serveurs distants selon le moteur. La ligne choisie montre les premières lignes, le compte, le DDL et, sous Oracle, le journal et les lignes rejetées. Les commandes sont affichées avant exécution ; les colonnes se détectent depuis un fichier d'exemple et se corrigent. Les chemins sont ceux vus par le serveur.
+Dans le menu d'administration de la connexion, « Données externes » liste les tables externes, répertoires, sources, formats, identifiants et serveurs distants selon le moteur. La ligne choisie montre les premières lignes, le compte, le DDL et, sous Oracle, le journal et les lignes rejetées. Les commandes sont affichées avant exécution ; les colonnes se détectent depuis un fichier d'exemple et se corrigent. Les chemins sont ceux vus par le serveur. Avant une commande, l'application indique si un composant ou une autorisation semble manquer. Quand une valeur ne se convertit pas, elle affiche en tête la ligne et la colonne, si le serveur les donne. Sur Oracle, le journal et le fichier des rejets s'ouvrent avec les noms écrits dans les paramètres d'accès, et « Formats de fichier » les liste par table.
 
 <a id="pacchetti-di-integrazione"></a>
 

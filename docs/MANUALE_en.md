@@ -2917,7 +2917,7 @@ In the navigator, on a table of Oracle, SQL Server or PostgreSQL, **Estimate siz
 
 ### External data
 
-From the connection administration menu, “External data” lists external tables, directories, data sources, formats, credentials and foreign servers, depending on the engine. The selected row shows the first rows, the count, the DDL and, on Oracle, the log and bad files. Commands are shown before running; columns can be detected from a sample file and corrected. File paths are those seen by the server.
+From the connection administration menu, “External data” lists external tables, directories, data sources, formats, credentials and foreign servers, depending on the engine. The selected row shows the first rows, the count, the DDL and, on Oracle, the log and bad files. Commands are shown before running; columns can be detected from a sample file and corrected. File paths are those seen by the server. Before a command the app says whether a component or a permission seems to be missing. When a value cannot be converted, it shows the row and column first, if the server reports them. On Oracle the log and bad files open with the names written in the access parameters, and “File formats” lists those per table.
 
 <a id="pacchetti-di-integrazione"></a>
 
