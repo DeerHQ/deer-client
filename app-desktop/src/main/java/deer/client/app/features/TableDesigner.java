@@ -94,6 +94,8 @@ public final class TableDesigner extends BorderPane {
     private final Label modeLabel = new Label();
     private final Label schemaLabel = new Label();
     private final Label problemsLabel = new Label();
+    /** I tipi che il server ha solo dalla sua versione. */
+    private List<String> versionTypes = List.of();
     private final ObservableList<String> typeChoices = FXCollections.observableArrayList(COMMON_TYPES);
     private final ObservableList<ColumnRow> columns = FXCollections.observableArrayList(ColumnRow::observables);
     private final ObservableList<IndexRow> indexes = FXCollections.observableArrayList(IndexRow::observables);
@@ -162,6 +164,10 @@ public final class TableDesigner extends BorderPane {
         d.columnLineage = (t, c) -> deer.client.app.insight.LineageWindow.show(app, null, profile, t.catalog(),
                 t.schema(), t.name(), c);
         d.lockSession = () -> app.sessions().connect(profile);
+        Fx.on(app.sessions().connect(profile).thenCompose(s -> s.versionTypes()), types -> {
+            d.versionTypes = types;
+            types.stream().filter(t -> !d.typeChoices.contains(t)).forEach(d.typeChoices::add);
+        }, e -> { });
         var flavor = app.plugins().byId(profile.driverId()).map(deer.client.db.DatabasePlugin::flavor)
                 .orElse(deer.client.sql.SqlFlavor.STANDARD);
         d.statements = script -> new deer.client.sql.SqlScriptSplitter(flavor).split(script).stream()
@@ -565,6 +571,7 @@ public final class TableDesigner extends BorderPane {
         nameField.setText(spec.table().name());
         commentField.setText(spec.comment());
         Set<String> types = new LinkedHashSet<>(COMMON_TYPES);
+        types.addAll(versionTypes);
         for (ColumnSpec c : spec.columns()) {
             if (!c.type().isEmpty()) {
                 types.add(c.type());

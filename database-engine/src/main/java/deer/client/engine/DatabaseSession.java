@@ -2611,6 +2611,11 @@ public final class DatabaseSession implements AutoCloseable {
         return metadata;
     }
 
+    /** @return i tipi in più della versione del server */
+    public CompletableFuture<java.util.List<String>> versionTypes() {
+        return submit(() -> plugin.versionTypes(connection.getMetaData().getDatabaseMajorVersion()));
+    }
+
     /** @return nome e versione del server, per chi salva un piano */
     public CompletableFuture<String> serverDescription() {
         return submit(() -> connection.getMetaData().getDatabaseProductName() + " "

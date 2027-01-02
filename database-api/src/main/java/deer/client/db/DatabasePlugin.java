@@ -1752,6 +1752,11 @@ public interface DatabasePlugin extends ConnectionTraits {
                 "CHAR(10)", "VARCHAR(255)", "DATE", "TIME", "TIMESTAMP");
     }
 
+    /** I tipi che esistono solo da una certa versione del server, da aggiungere a quelli proposti. */
+    default List<String> versionTypes(int majorVersion) {
+        return List.of();
+    }
+
     /**
      * La definizione di una colonna in un {@code CREATE TABLE} o in un
      * {@code ADD COLUMN}: nome tra virgolette, tipo, {@code DEFAULT} e

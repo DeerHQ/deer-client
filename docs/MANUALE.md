@@ -699,6 +699,8 @@ Con SQL Server, il menu di un database, di uno schema o di una tabella ha «Rice
 
 Il menu di una tabella ha anche «Nuovo indice XML, JSON o vettoriale…». Il navigator elenca le raccolte di schemi XML, e il DDL di una tabella le comprende insieme agli indici XML. Gli indici JSON e vettoriali richiedono le versioni più recenti, non ancora provate.
 
+- Il progettista di tabelle propone i tipi json e vector dove la versione del server li ha, e il visualizzatore del valore mostra la dimensione di un vettore.
+
 ### Il diagramma ER
 
 ![Un diagramma ER](assets/er-light.png)

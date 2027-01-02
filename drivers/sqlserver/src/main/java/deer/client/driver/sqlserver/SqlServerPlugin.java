@@ -1453,4 +1453,14 @@ public final class SqlServerPlugin implements DatabasePlugin {
                 + "JOIN g ON g.server_group_id = s.server_group_id");
     }
 
+
+    @Override
+    public java.util.List<String> versionTypes(int majorVersion) {
+        java.util.List<String> types = new java.util.ArrayList<>();
+        if (majorVersion >= 17) {
+            types.add("json");
+            types.add("vector(3)");
+        }
+        return types;
+    }
 }

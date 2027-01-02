@@ -819,6 +819,8 @@ Avec SQL Server, le menu d'une base, d'un schéma ou d'une table propose « Rech
 
 Le menu d'une table propose aussi « Nouvel index XML, JSON ou vectoriel… ». Le navigateur liste les collections de schémas XML, et le DDL d'une table les inclut avec ses index XML. Les index JSON et vectoriels demandent les versions les plus récentes et n'ont pas encore été testés.
 
+- Le concepteur de tables propose les types json et vector quand la version du serveur les possède, et la visionneuse de valeur affiche la dimension d'un vecteur.
+
 <a id="il-diagramma-er"></a>
 
 ### Le diagramme ER

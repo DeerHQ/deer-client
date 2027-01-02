@@ -217,4 +217,16 @@ public final class MySqlPlugin extends MySqlFamilyPlugin {
         }
         props.setProperty("password", token);
     }
+
+    @Override
+    public java.util.List<String> versionTypes(int majorVersion) {
+        java.util.List<String> types = new java.util.ArrayList<>();
+        if (majorVersion >= 8) {
+            types.add("JSON");
+        }
+        if (majorVersion >= 9) {
+            types.add("VECTOR(3)");
+        }
+        return types;
+    }
 }

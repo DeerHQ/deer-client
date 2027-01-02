@@ -768,6 +768,8 @@ Com SQL Server, o menu de um banco, esquema ou tabela tem «Pesquisa de texto…
 
 O menu de uma tabela tem também «Novo índice XML, JSON ou vetorial…». O navegador lista as coleções de esquemas XML, e o DDL de uma tabela as inclui com os índices XML. Os índices JSON e vetoriais exigem as versões mais recentes e ainda não foram testados.
 
+- O projetista de tabelas oferece os tipos json e vector onde a versão do servidor os tem, e o visualizador de valores mostra a dimensão de um vetor.
+
 <a id="il-diagramma-er"></a>
 
 ### O diagrama ER

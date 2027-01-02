@@ -757,6 +757,8 @@ With SQL Server, the menu of a database, schema or table has “Full-text search
 
 The table menu also has “New XML, JSON or vector index…”. The navigator lists XML schema collections, and the DDL of a table includes them with its XML indexes. JSON and vector indexes need the most recent versions and have not been tested yet.
 
+- The table designer offers the json and vector types where the server version has them, and the value viewer shows the dimension of a vector.
+
 <a id="il-diagramma-er"></a>
 
 ### The ER diagram

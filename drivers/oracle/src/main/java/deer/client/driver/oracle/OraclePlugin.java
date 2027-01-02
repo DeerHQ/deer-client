@@ -1523,4 +1523,16 @@ public final class OraclePlugin implements DatabasePlugin {
         props.remove("password");
         props.setProperty("oracle.jdbc.accessToken", token);
     }
+
+    @Override
+    public java.util.List<String> versionTypes(int majorVersion) {
+        java.util.List<String> types = new java.util.ArrayList<>();
+        if (majorVersion >= 21) {
+            types.add("JSON");
+        }
+        if (majorVersion >= 23) {
+            types.add("VECTOR(3, FLOAT32)");
+        }
+        return types;
+    }
 }

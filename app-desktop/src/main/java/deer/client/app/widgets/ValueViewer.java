@@ -296,7 +296,8 @@ public final class ValueViewer extends BorderPane {
         this.image = null;
         this.empty = false;
         title.setText(column);
-        typeLabel.setText(type);
+        int dimension = dimension(type, source);
+        typeLabel.setText(dimension > 0 ? type + " · " + I18n.t("widgets.value.dimension", dimension) : type);
         ValueMode detected = ValueFormats.detect(type, value);
         if (binaryLength >= 0 && (detected == ValueMode.IMAGE || detected == ValueMode.PDF)) {
             // Di un'immagine o di un PDF a metà non si disegna niente.
@@ -352,6 +353,16 @@ public final class ValueViewer extends BorderPane {
         setNull.setDisable(true);
         apply.setDisable(true);
         saveFile.setDisable(true);
+    }
+
+    /** Quanti numeri ha un vettore scritto come {@code [a,b,c]}; 0 se non è un vettore. */
+    private static int dimension(String type, String text) {
+        String t = text == null ? "" : text.strip();
+        if (!type.toLowerCase(java.util.Locale.ROOT).contains("vector") || !t.startsWith("[") || !t.endsWith("]")
+                || t.length() < 3) {
+            return 0;
+        }
+        return (int) t.chars().filter(c -> c == ',').count() + 1;
     }
 
     /**

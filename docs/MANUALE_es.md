@@ -793,6 +793,8 @@ Con SQL Server, el menú de una base de datos, un esquema o una tabla tiene «B�
 
 El menú de una tabla tiene también «Nuevo índice XML, JSON o vectorial…». El navegador lista las colecciones de esquemas XML, y el DDL de una tabla las incluye junto con los índices XML. Los índices JSON y vectoriales requieren las versiones más recientes y aún no se han probado.
 
+- El diseñador de tablas propone los tipos json y vector donde la versión del servidor los tiene, y el visor de valores muestra la dimensión de un vector.
+
 <a id="il-diagramma-er"></a>
 
 ### El diagrama ER

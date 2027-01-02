@@ -825,6 +825,8 @@ Bei SQL Server bietet das Menü einer Datenbank, eines Schemas oder einer Tabell
 
 Das Tabellenmenü hat außerdem „Neuer XML-, JSON- oder Vektorindex…“. Der Navigator listet XML-Schemasammlungen auf, und das DDL einer Tabelle enthält sie samt XML-Indizes. JSON- und Vektorindizes brauchen die neuesten Versionen und sind noch nicht getestet.
 
+- Der Tabellendesigner bietet die Typen json und vector an, wo die Serverversion sie kennt, und die Wertanzeige nennt die Dimension eines Vektors.
+
 <a id="il-diagramma-er"></a>
 
 ### Das ER-Diagramm
