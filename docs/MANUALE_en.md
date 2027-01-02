@@ -3127,6 +3127,8 @@ is not included.
 
 **Administration → Analyze a group of queries…** collects queries from `.sql` files, views and routines, executed queries and cached plans, and passes them to the same analysis. “Estimated sizes” shows the space of each index and the indexes it would make redundant; with a limit in MB it also lists those left out. “Remember plans” and, after a change of statistics, parameters, version or database, “Compare with remembered plans” list the queries whose plan changed.
 
+In the window comparing two periods, where the server keeps query history, the “Worse by metric” tab compares the mean per execution of duration, CPU, reads, writes, memory or the chosen metric among the heaviest queries of the second period. A metric the version lacks is reported as unavailable.
+
 <a id="ottimizza-con-lai"></a>
 
 ### Optimize with AI

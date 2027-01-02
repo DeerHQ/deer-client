@@ -2847,6 +2847,8 @@ in più sulle scritture non è compreso.
 
 **Amministrazione → Analizza un gruppo di query…** raccoglie query da file `.sql`, da viste e routine, dalle query eseguite e dai piani in memoria, e le passa alla stessa analisi. «Dimensioni stimate» mostra lo spazio di ogni indice e gli indici che renderebbe superflui; con un limite in MB elenca anche gli esclusi. «Ricorda i piani» e, dopo un cambio di statistiche, parametri, versione o database, «Confronta con i piani ricordati» elencano le query il cui piano è cambiato.
 
+Nella finestra di confronto fra due periodi, dove il server ha la storia delle query, la scheda «Peggiorate per metrica» confronta la media per esecuzione di durata, CPU, letture, scritture, memoria o della metrica scelta, fra le query più pesanti del secondo periodo. Una metrica che la versione non ha è indicata come non disponibile.
+
 ### Ottimizza con l'AI
 
 **Editor SQL › Ottimizza con l'AI…** chiede all'assistente perché una query è

@@ -3349,6 +3349,8 @@ requêtes exécutées. Le coût supplémentaire des écritures n'est pas compris
 
 **Administration → Analyser un groupe de requêtes…** réunit des requêtes issues de fichiers `.sql`, de vues et routines, des requêtes exécutées et des plans en mémoire, et les soumet à la même analyse. « Tailles estimées » montre l'espace de chaque index et ceux qu'il rendrait superflus ; avec une limite en Mo, les exclus sont aussi listés. « Mémoriser les plans » puis, après un changement de statistiques, de paramètres, de version ou de base, « Comparer aux plans mémorisés » listent les requêtes dont le plan a changé.
 
+Dans la fenêtre de comparaison de deux périodes, quand le serveur garde l'historique des requêtes, l'onglet « Dégradées par métrique » compare la moyenne par exécution de la durée, du CPU, des lectures, écritures, de la mémoire ou de la métrique choisie parmi les requêtes les plus lourdes de la seconde période. Une métrique absente de la version est indiquée comme indisponible.
+
 <a id="ottimizza-con-lai"></a>
 
 ### Optimiser avec l'IA

@@ -3236,6 +3236,8 @@ no está incluido.
 
 **Administración → Analizar un grupo de consultas…** reúne consultas de archivos `.sql`, vistas y rutinas, consultas ejecutadas y planes en memoria, y las pasa al mismo análisis. «Tamaños estimados» muestra el espacio de cada índice y los índices que haría innecesarios; con un límite en MB enumera también los excluidos. «Recordar los planes» y, tras un cambio de estadísticas, parámetros, versión o base de datos, «Comparar con los planes recordados» enumeran las consultas cuyo plan cambió.
 
+En la ventana que compara dos periodos, donde el servidor guarda el historial de consultas, la pestaña «Empeoradas por métrica» compara la media por ejecución de duración, CPU, lecturas, escrituras, memoria o la métrica elegida entre las consultas más pesadas del segundo periodo. Una métrica que la versión no tiene se indica como no disponible.
+
 <a id="ottimizza-con-lai"></a>
 
 ### Optimizar con IA
