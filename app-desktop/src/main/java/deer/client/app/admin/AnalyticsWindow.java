@@ -111,7 +111,8 @@ public final class AnalyticsWindow {
             }
         });
         FlowPane bar = new FlowPane(8, 8, url, user, password, login.remember(), connect, run, cancel);
-        if (!profile.readOnly()) {
+        if (!app.policy().apply(profile).readOnly()
+                && !deer.client.app.tools.AdminGuard.policy().forbidAdminActions()) {
             for (String command : List.of("process", "backup", "restore")) {
                 String key = "analytics." + command;
                 Button b = new Button(I18n.t(key));
