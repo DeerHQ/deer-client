@@ -105,6 +105,17 @@ public final class QueryStats {
     }
 
     private boolean save(DatabaseSession session, TextRows start, TextRows rows) {
+        try {
+            record(store(), settings.read(), session, start, rows);
+            return true;
+        } catch (IOException | SQLException e) {
+            throw new CompletionException(e);
+        }
+    }
+
+    /** Scrive una fotografia nel file locale e toglie ciò che supera durata e spazio; anche per la riga di comando. */
+    public static void record(QueryStatsStore store, QueryStatsSettings.Document limits, DatabaseSession session,
+            TextRows start, TextRows rows) throws SQLException {
         List<QueryStatsStore.Read> reads = new ArrayList<>();
         for (List<String> r : rows.rows()) {
             if (r.get(1) != null) {
@@ -113,15 +124,9 @@ public final class QueryStats {
             }
         }
         long serverStart = start.rows().isEmpty() ? 0 : (long) number(start.rows().getFirst().getFirst());
-        try {
-            QueryStatsSettings.Document d = settings.read();
-            store().record(session.profile().id(), Instant.now(), serverStart,
-                    rows.rows().size() >= QueryHistory.MAX_COUNTERS, reads, session.plugin().flavor());
-            store().prune(Instant.now(), d.days(), d.megabytes() * 1_000_000L);
-            return true;
-        } catch (IOException | SQLException e) {
-            throw new CompletionException(e);
-        }
+        store.record(session.profile().id(), Instant.now(), serverStart,
+                rows.rows().size() >= QueryHistory.MAX_COUNTERS, reads, session.plugin().flavor());
+        store.prune(Instant.now(), limits.days(), limits.megabytes() * 1_000_000L);
     }
 
     /** Un testo letto dal server, vuoto se manca. */

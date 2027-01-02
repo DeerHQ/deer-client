@@ -24,7 +24,7 @@ import java.util.stream.Collectors;
  */
 public final class CliArgs {
     /** Un comando letto. */
-    public sealed interface Command permits RunTask, RunQuality, RunScript, Analyze, RunTests, RunLoad, ScanCode, CheckFormat, ListItems, Help {}
+    public sealed interface Command permits RunTask, RunQuality, RunScript, Analyze, RunTests, RunLoad, ScanCode, QueryStatsTake, CheckFormat, ListItems, Help {}
 
     /** Esegue un'attività salvata o composta; senza il tipo, quella con quel nome se è una sola. */
     public record RunTask(String task, Optional<TaskType> type, boolean yesIKnow) implements Command {}
@@ -93,6 +93,9 @@ public final class CliArgs {
     /** Segnala i file SQL da formattare, senza scriverli. */
     public record CheckFormat(List<Path> paths, Optional<SqlFlavor> dialect) implements Command {}
 
+    /** Fotografie dei contatori delle query: una, o {@code count} a distanza di {@code everyMinutes}. */
+    public record QueryStatsTake(String connection, int count, int everyMinutes) implements Command {}
+
     /** Elenca connessioni o attività. */
     public record ListItems(What what) implements Command {}
 
@@ -149,6 +152,8 @@ public final class CliArgs {
       prova di carico; esce con 1 se una soglia è superata
   scan --folder <cartella> [--exclude <glob>]... [--report <file>] [--baseline <file>]
       elenca le query dentro il codice, senza eseguirle
+  query-stats --connection <nome|id> [--count <n>] [--every <minuti>]
+      fotografa i contatori delle query lente (solo letture) nel file locale
 """;
 
     private CliArgs() {}
@@ -180,6 +185,7 @@ public final class CliArgs {
             case "test" -> test(rest);
             case "load" -> load(rest);
             case "scan" -> scan(rest);
+            case "query-stats" -> queryStats(rest);
             case "format-check" -> formatCheck(rest);
             default -> throw new UsageException("Comando sconosciuto: «" + verb + "»");
         };
@@ -240,6 +246,30 @@ public final class CliArgs {
         }
         return new RunTests(Path.of(values.get("--suite")), values.get("--connection"),
                 Optional.ofNullable(values.get("--report")).map(Path::of), yes);
+    }
+
+    private static Command queryStats(List<String> rest) throws UsageException {
+        Map<String, String> values = new java.util.HashMap<>();
+        for (int i = 0; i < rest.size(); i += 2) {
+            String name = rest.get(i);
+            if (!List.of("--connection", "--count", "--every").contains(name) || i + 1 >= rest.size()) {
+                throw new UsageException("Opzione non valida: «" + name + "»");
+            }
+            values.put(name, rest.get(i + 1));
+        }
+        if (!values.containsKey("--connection")) {
+            throw new UsageException("query-stats vuole --connection");
+        }
+        try {
+            int count = Integer.parseInt(values.getOrDefault("--count", "1"));
+            int every = Integer.parseInt(values.getOrDefault("--every", "60"));
+            if (count < 1 || every < 1) {
+                throw new UsageException("--count e --every vogliono un numero maggiore di zero");
+            }
+            return new QueryStatsTake(values.get("--connection"), count, every);
+        } catch (NumberFormatException e) {
+            throw new UsageException("--count e --every vogliono un numero intero");
+        }
     }
 
     private static Command load(List<String> rest) throws UsageException {
