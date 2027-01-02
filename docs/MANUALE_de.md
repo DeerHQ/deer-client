@@ -1058,7 +1058,7 @@ So findest du einen Text in Sichten, Prozeduren, Funktionen, Packages, Triggern 
 
 1. Wähle **Navigieren › Im Quellcode suchen…**.
 2. Gib den Text ein. Möglich sind regulärer Ausdruck, ganzes Wort, Groß-/Kleinschreibung sowie das Auslassen von Kommentaren oder Text in Anführungszeichen.
-3. Hake „Datenbank“ an und wähle Verbindung, Schema und Typen; mit einem „Skriptordner“ wird derselbe Text auch in Dateien gesucht.
+3. Hake „Datenbank“ an und wähle Verbindung, Schema und Typen; mit einem „Skriptordner“ wird derselbe Text auch in Dateien gesucht. Bei SQL Server lassen sich unter „Datenbanken“ mehrere Datenbanken desselben Servers wählen; bei einem einzelnen Wort sortiert der Server vorab die Objekte aus, die es sicher nicht enthalten.
 4. Drücke „Suchen“. Jede Zeile nennt Herkunft, Objekt, Zeilennummer und Kontext; darunter erscheint der Quellcode an dieser Stelle. „Objekt öffnen“ oder ein Doppelklick öffnet das Objekt.
 
 „Status“ und „Geändert seit“ gelten für Oracle, SQL Server und, bei Routinen, MySQL und MariaDB. Verschlüsselte, verschleierte oder nicht erlaubte Objekte stehen unter „Nicht geprüft“. „Speichern…“ behält die Suche, nicht die Quelltexte; „Exportieren…“ schreibt die Treffer als CSV. Systemobjekte werden nur durchsucht, wenn der Navigator sie zeigt.

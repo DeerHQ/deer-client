@@ -307,6 +307,32 @@ public final class MetadataService implements AutoCloseable {
         });
     }
 
+    /** Gli oggetti con sorgente di un database del server ({@link DatabasePlugin#listsDatabases}). */
+    public CompletableFuture<List<MetaNode>> sourceObjects(String catalog, Set<MetaKind> kinds) {
+        var wanted = new java.util.HashSet<>(plugin.sourceKinds());
+        wanted.retainAll(kinds);
+        if (wanted.isEmpty()) {
+            return CompletableFuture.completedFuture(List.of());
+        }
+        return in(catalog, () -> new MetadataSearch(plugin, connection(), showSystemObjects)
+                .search("*", wanted, Integer.MAX_VALUE).stream()
+                .filter(n -> wanted.contains(n.kind()) && plugin.hasOwnSource(n))
+                .map(n -> n.catalog() != null ? n : new MetaNode(n.kind(), n.name(), catalog, n.schema(), n.table(),
+                        n.folderOf(), n.detail(), n.leaf(), n.parentSchema()))
+                .toList());
+    }
+
+    /** {@link DatabasePlugin#sourcesWithout} nel database dato, o in quello corrente. */
+    public CompletableFuture<Set<String>> sourcesWithout(String catalog, String word) {
+        return in(catalog, () -> plugin.sourcesWithout(connection(), word));
+    }
+
+    /** Come {@link #objectStates(String)}, in un altro database del server. */
+    public CompletableFuture<java.util.Map<String, deer.client.db.ObjectState>> objectStates(String catalog,
+            String container) {
+        return in(catalog, () -> plugin.objectStates(connection(), container));
+    }
+
     /**
      * Gli oggetti di cui si può leggere il sorgente, per la ricerca di un
      * testo. Gli oggetti di sistema seguono l'impostazione del navigator.

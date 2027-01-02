@@ -983,7 +983,7 @@ Para encontrar um texto em views, procedimentos, funções, packages, triggers e
 
 1. Escolha **Navegar › Pesquisar no código-fonte…**.
 2. Digite o texto. Você pode pedir expressão regular, palavra inteira, maiúsculas, e ignorar comentários ou textos entre aspas.
-3. Marque «Banco de dados» e escolha a conexão, o esquema e os tipos; indique também uma «Pasta de scripts» para pesquisar o mesmo texto nos arquivos.
+3. Marque «Banco de dados» e escolha a conexão, o esquema e os tipos; indique também uma «Pasta de scripts» para pesquisar o mesmo texto nos arquivos. No SQL Server, «Bancos de dados» permite escolher vários bancos do mesmo servidor; com uma única palavra o servidor descarta antes os objetos que com certeza não a contêm.
 4. Clique em «Pesquisar». Cada linha mostra origem, objeto, número da linha e contexto; abaixo aparece o código naquele ponto. «Abrir o objeto», ou o duplo clique, abre o objeto.
 
 «Estado» e «Modificados desde» valem no Oracle, no SQL Server e, para rotinas, no MySQL e no MariaDB. Objetos criptografados, ofuscados ou sem permissão aparecem em «Não verificados». «Salvar…» guarda a pesquisa, não o código; «Exportar…» grava os resultados em CSV. Os objetos de sistema só são pesquisados se o navegador os mostrar.

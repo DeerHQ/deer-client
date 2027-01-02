@@ -895,7 +895,7 @@ Per trovare un testo dentro viste, procedure, funzioni, package, trigger e tipi:
 
 1. Scegli **Naviga › Cerca nel sorgente…**.
 2. Scrivi il testo. Puoi chiedere l'espressione regolare, la parola intera, le maiuscole, e di escludere commenti o testi fra apici.
-3. Spunta «Database» e scegli la connessione, lo schema e i tipi; indica anche una «Cartella degli script» per cercare lo stesso testo nei file.
+3. Spunta «Database» e scegli la connessione, lo schema e i tipi; indica anche una «Cartella degli script» per cercare lo stesso testo nei file. Su SQL Server «Database» permette di scegliere più database dello stesso server; per una parola sola il server scarta prima gli oggetti che di certo non la contengono.
 4. Premi «Cerca». Ogni riga dice origine, oggetto, numero di riga e contesto; sotto compare il sorgente in quel punto. «Apri l’oggetto», o il doppio clic, apre l'oggetto.
 
 «Stato» e «Modificati dal» valgono su Oracle, SQL Server e, per le routine, MySQL e MariaDB. Gli oggetti cifrati, offuscati o senza permesso sono in «Non controllati». «Salva…» tiene la ricerca, non i sorgenti; «Esporta…» scrive i risultati in CSV. Gli oggetti di sistema si cercano solo se il navigator li mostra.

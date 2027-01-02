@@ -2075,4 +2075,26 @@ public class PostgresPlugin implements DatabasePlugin {
             default -> null;
         });
     }
+
+    @Override
+    public java.util.Set<String> sourcesWithout(Connection connection, String word) throws SQLException {
+        java.util.Set<String> out = new java.util.HashSet<>();
+        try (var statement = connection.prepareStatement("""
+                SELECT n.nspname, p.proname
+                FROM pg_catalog.pg_proc p
+                JOIN pg_catalog.pg_namespace n ON n.oid = p.pronamespace
+                WHERE p.prokind IN ('f', 'p') AND n.nspname NOT IN ('pg_catalog', 'information_schema')
+                GROUP BY n.nspname, p.proname
+                HAVING bool_and(lower(pg_catalog.pg_get_functiondef(p.oid)) NOT LIKE lower(?))
+                """)) {
+            statement.setString(1, "%" + word + "%");
+            try (var rows = statement.executeQuery()) {
+                while (rows.next()) {
+                    out.add(DatabasePlugin.sourceKey(MetaKind.PROCEDURE, rows.getString(1), rows.getString(2)));
+                    out.add(DatabasePlugin.sourceKey(MetaKind.FUNCTION, rows.getString(1), rows.getString(2)));
+                }
+            }
+        }
+        return out;
+    }
 }

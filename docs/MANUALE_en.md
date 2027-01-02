@@ -969,7 +969,7 @@ To find a text inside views, procedures, functions, packages, triggers and types
 
 1. Choose **Navigate › Search in source code…**.
 2. Enter the text. You can ask for a regular expression, whole word, match case, and skip comments or quoted text.
-3. Tick "Database" and choose the connection, schema and types; you can also give a "Script folder" to search the same text in files.
+3. Tick "Database" and choose the connection, schema and types; you can also give a "Script folder" to search the same text in files. On SQL Server «Databases» lets you choose several databases of the same server; for a single word the server first discards the objects that certainly do not contain it.
 4. Press "Search". Each row shows origin, object, line number and context; the source at that point appears below. "Open object", or a double click, opens the object.
 
 "Status" and "Modified since" work on Oracle, SQL Server and, for routines, MySQL and MariaDB. Encrypted, obfuscated or unauthorized objects are listed under "Not checked". "Save…" keeps the search, not the sources; "Export…" writes the results as CSV. System objects are searched only if the navigator shows them.
