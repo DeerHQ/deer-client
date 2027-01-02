@@ -2058,6 +2058,7 @@ codificación leerlo y muestra cómo quedaría un trozo del texto.
 - «Guardar las filas rechazadas…» crea un CSV con el motivo, para corregir y volver a cargar.
 - En un archivo Excel se elige la hoja; para un texto de ancho fijo «Columnas de ancho fijo…» permite marcar las columnas en la vista previa.
 - «Guardar ajustes…» y «Cargar ajustes…» reutilizan modo, clave y asignación en otro archivo.
+- Con un archivo Excel de varias hojas, «Varias hojas…» lleva cada hoja a una tabla, existente o nueva, respetando las claves externas. Si la base de datos rechaza filas, se puede repetir fila a fila y guardar las rechazadas. En Oracle, «Exportar para SQL*Loader y tabla externa…» escribe el CSV, el archivo de control y el DDL, para usarlos con las propias herramientas.
 
 En un esquema, «Nueva tabla desde un archivo…» propone nombres y tipos leyendo todo el archivo; se cambian nombres, tipos, clave y columnas obligatorias viendo el `CREATE TABLE`. En una tabla con clave primaria, «Exportar como MERGE…» escribe un archivo de instrucciones que se puede ejecutar dos veces sin duplicados.
 

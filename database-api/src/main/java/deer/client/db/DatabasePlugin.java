@@ -2538,6 +2538,22 @@ public interface DatabasePlugin extends ConnectionTraits {
         return false;
     }
 
+    /** Vero se il motore ha un caricatore e tabelle esterne di cui scrivere i file ({@link #bulkLoadFiles}). */
+    default boolean offersBulkLoadFiles() {
+        return false;
+    }
+
+    /**
+     * Il file di controllo e il DDL di tabella esterna per un CSV di dati.
+     *
+     * @param columns le colonne, nell'ordine dei campi del file
+     * @param dataName il nome del file di dati, senza cartella
+     */
+    default java.util.Optional<BulkLoadFiles> bulkLoadFiles(MetaNode table, List<ColumnDef> columns,
+            String dataName) {
+        return java.util.Optional.empty();
+    }
+
     /**
      * Inserisce una riga o la aggiorna se la chiave esiste già. Il
      * predefinito è il {@code MERGE} dello standard SQL, con la riga in

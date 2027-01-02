@@ -184,12 +184,20 @@ public final class ImportCsvDialog {
                     preview(app, profile, table, source);
                     return;
                 }
-                ChoiceDialog<String> choice = new ChoiceDialog<>(sheets.getFirst(), sheets);
+                String several = I18n.t("import.sheets.all");
+                List<String> choices = new ArrayList<>(sheets);
+                choices.add(several);
+                ChoiceDialog<String> choice = new ChoiceDialog<>(sheets.getFirst(), choices);
                 choice.initOwner(Fx.owner());
                 choice.setTitle(I18n.t("import.title", table.qualifiedName()));
                 choice.setHeaderText(I18n.t("import.sheet"));
-                choice.showAndWait().ifPresent(sheet -> preview(app, profile, table,
-                        new Source(file, NOT_CSV, null, null, sheet, null)));
+                choice.showAndWait().ifPresent(sheet -> {
+                    if (sheet.equals(several)) {
+                        SheetsImport.show(app, profile, table, file, sheets);
+                    } else {
+                        preview(app, profile, table, new Source(file, NOT_CSV, null, null, sheet, null));
+                    }
+                });
             });
             default -> preview(app, profile, table, source);
         }
@@ -546,6 +554,48 @@ public final class ImportCsvDialog {
                 }
                 return;
             }
+            task.failed(e);
+            if (e instanceof deer.client.db.DatabaseException && reason != EngineProblem.ROWS_KEPT) {
+                // Tutto annullato: si può ripetere una riga alla volta, mettendo da parte quelle rifiutate.
+                if (Fx.confirm(title, Fx.message(e) + "\n\n" + I18n.t("import.skipFailed"))) {
+                    read(app, table, source.file(), null, () -> openRows(app, source), again ->
+                            insertOneByOne(app, profile, table, source, plan, types, options, confirmed, again));
+                }
+                return;
+            }
+            Fx.error(title, e);
+        });
+    }
+
+    private static void insertOneByOne(AppContext app, ConnectionProfile profile, MetaNode table, Source source,
+            CsvImportPlan plan, List<ImportType> types, ImportOptions options, boolean confirmed,
+            RecordReader reader) {
+        ConvertedRows rows = plan.convert(reader, types, options);
+        List<ImportComparison.Rejected> rejected = new ArrayList<>();
+        java.util.function.Consumer<ImportComparison.Rejected> keep = r -> {
+            if (rejected.size() < ImportComparison.MAX_ROWS) {
+                rejected.add(r);
+            }
+        };
+        rows.onRejected(keep);
+        ExecutionOptions exec = new ExecutionOptions(app.settings().fetchSize(), app.settings().pageSize(), confirmed);
+        String title = I18n.t("import.title", table.qualifiedName());
+        AtomicBoolean cancelled = new AtomicBoolean();
+        BackgroundTasks.Task task = app.tasks().startWithCancellationRequest(title, () -> cancelled.set(true));
+        Fx.on(app.sessions().connect(profile).thenCompose(s -> s.insertRowsSkippingFailures(table, rows.columns(),
+                rows, exec, cancelled::get, detail -> keep.accept(new ImportComparison.Rejected(rows.line(),
+                        rows.fields(), Explanation.of(EngineProblem.IMPORT_ROW, rows.line(), detail)))))
+                .whenCompleteAsync((n, e) -> closeQuietly(reader), app.background()), n -> {
+            task.done("");
+            deer.client.app.grid.TableChanges.changed(profile.id(), table);
+            String message = I18n.t("import.done", n.inserted(), table.qualifiedName());
+            if (rejected.isEmpty()) {
+                Fx.info(title, message);
+            } else {
+                ImportFiles.offerRejected(app, title, message + "\n\n" + I18n.t("import.rejected", rejected.size()),
+                        plan.header(), rejected);
+            }
+        }, e -> {
             task.failed(e);
             Fx.error(title, e);
         });

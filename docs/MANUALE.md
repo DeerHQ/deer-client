@@ -1822,6 +1822,7 @@ e mostra come verrebbe un pezzo del testo.
 - «Salva le righe scartate…» crea un CSV con il motivo, da correggere e ricaricare.
 - Di un file Excel si sceglie il foglio; per un testo a larghezza fissa «Colonne a larghezza fissa…» fa segnare le colonne nell'anteprima.
 - «Salva impostazioni…» e «Carica impostazioni…» riusano modo, chiave e abbinamento su un altro file.
+- Con un file Excel a più fogli, «Più fogli…» manda ogni foglio in una tabella, esistente o nuova, rispettando le chiavi esterne. Se il database rifiuta delle righe, si può ripetere una riga alla volta e salvare quelle rifiutate. Su Oracle, «Esporta per SQL*Loader e tabella esterna…» scrive il CSV, il file di controllo e il DDL; il file va usato con i propri strumenti.
 
 Su uno schema, «Nuova tabella da un file…» propone nomi e tipi leggendo tutto il file; si cambiano nomi, tipi, chiave e colonne obbligatorie vedendo il `CREATE TABLE`. Su una tabella con chiave primaria, «Esporta come MERGE…» scrive un file di istruzioni che si può eseguire due volte senza doppioni.
 

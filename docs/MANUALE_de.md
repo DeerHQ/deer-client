@@ -2146,6 +2146,7 @@ Kodierung er sie lesen soll, und zeigt, wie ein Stück des Textes aussähe.
 - «Abgelehnte Zeilen speichern…» erzeugt eine CSV mit dem Grund, zum Korrigieren und erneuten Laden.
 - Bei einer Excel-Datei wählst du das Blatt; bei einem Text mit fester Breite lassen sich mit «Spalten mit fester Breite…» die Spalten in der Vorschau markieren.
 - «Einstellungen speichern…» und «Einstellungen laden…» verwenden Modus, Schlüssel und Zuordnung für eine andere Datei.
+- Bei einer Excel-Datei mit mehreren Blättern schickt «Mehrere Blätter…» jedes Blatt in eine vorhandene oder neue Tabelle und beachtet dabei die Fremdschlüssel. Lehnt die Datenbank Zeilen ab, lässt sich der Import zeilenweise wiederholen und die abgelehnten Zeilen lassen sich speichern. Unter Oracle schreibt «Für SQL*Loader und externe Tabelle exportieren…» CSV, Steuerdatei und DDL zur Nutzung mit eigenen Werkzeugen.
 
 Auf einem Schema schlägt «Neue Tabelle aus einer Datei…» Namen und Typen nach dem Lesen der ganzen Datei vor; Namen, Typen, Schlüssel und Pflichtspalten lassen sich mit sichtbarem `CREATE TABLE` ändern. Auf einer Tabelle mit Primärschlüssel schreibt «Als MERGE exportieren…» eine Datei mit Anweisungen, die zweimal ohne Dubletten ausgeführt werden kann.
 

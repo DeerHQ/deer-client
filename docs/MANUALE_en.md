@@ -1982,6 +1982,7 @@ how a piece of the text would look.
 - «Save rejected rows…» creates a CSV with the reason, to fix and load again.
 - For an Excel file you choose the sheet; for a fixed-width text «Fixed-width columns…» lets you mark the columns in the preview.
 - «Save settings…» and «Load settings…» reuse mode, key and mapping on another file.
+- With an Excel file with several sheets, «Several sheets…» sends each sheet to a table, existing or new, following the foreign keys. If the database rejects rows, you can run again one row at a time and save the rejected ones. On Oracle, «Export for SQL*Loader and external table…» writes the CSV, the control file and the DDL, to be used with your own tools.
 
 On a schema, «New table from a file…» suggests names and types after reading the whole file; you can change names, types, key and required columns while seeing the `CREATE TABLE`. On a table with a primary key, «Export as MERGE…» writes a file of statements that can run twice without duplicates.
 

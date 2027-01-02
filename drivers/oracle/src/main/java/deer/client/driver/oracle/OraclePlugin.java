@@ -1068,6 +1068,20 @@ public final class OraclePlugin implements DatabasePlugin {
         return DdlWriter.unsupported(OracleNote.SCHEMA_IS_USER, quoteIdentifier(name));
     }
 
+    @Override
+    public boolean offersBulkLoadFiles() {
+        return true;
+    }
+
+    @Override
+    public java.util.Optional<deer.client.db.BulkLoadFiles> bulkLoadFiles(MetaNode table, List<ColumnDef> columns,
+            String dataName) {
+        MetaNode external = new MetaNode(table.kind(), table.name() + "_EXT", table.catalog(), table.schema(), null,
+                null, "", false);
+        return java.util.Optional.of(OracleBulkLoad.files(qualified(table), qualified(external), columns, dataName,
+                this::quoteIdentifier));
+    }
+
     /** {@code MERGE} con la riga in {@code SELECT ... FROM DUAL}, senza {@code AS} per gli alias. */
     @Override
     public String mergeSql(MetaNode table, List<String> columns, List<String> key, List<String> values) {

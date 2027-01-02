@@ -112,8 +112,13 @@ public final class DataMenu {
         if (node.kind() != MetaKind.TABLE) {
             return List.of(copy);
         }
-        return List.of(copy, item(I18n.t("anonymize.menu"), () -> deer.client.app.anonymize.AnonymizeDialog.show(
-                app, p, node)), item(I18n.t("merge.export"), () -> MergeExport.export(app, p, node)));
+        List<MenuItem> out = new java.util.ArrayList<>(List.of(copy, item(I18n.t("anonymize.menu"),
+                () -> deer.client.app.anonymize.AnonymizeDialog.show(app, p, node)),
+                item(I18n.t("merge.export"), () -> MergeExport.export(app, p, node))));
+        if (app.plugins().byId(p.driverId()).map(d -> d.offersBulkLoadFiles()).orElse(false)) {
+            out.add(item(I18n.t("loader.export"), () -> LoaderExport.export(app, p, node)));
+        }
+        return out;
     }
 
     /**

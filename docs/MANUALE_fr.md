@@ -2134,6 +2134,7 @@ et montre ce que donnerait un morceau du texte.
 - «Enregistrer les lignes rejetées…» crée un CSV avec le motif, à corriger et recharger.
 - Pour un fichier Excel on choisit la feuille ; pour un texte à largeur fixe, «Colonnes à largeur fixe…» permet de marquer les colonnes dans l'aperçu.
 - «Enregistrer les réglages…» et «Charger les réglages…» réutilisent mode, clé et correspondance sur un autre fichier.
+- Avec un fichier Excel à plusieurs feuilles, «Plusieurs feuilles…» envoie chaque feuille dans une table, existante ou nouvelle, en respectant les clés étrangères. Si la base refuse des lignes, on peut recommencer ligne par ligne et enregistrer les lignes refusées. Sous Oracle, «Exporter pour SQL*Loader et table externe…» écrit le CSV, le fichier de contrôle et le DDL, à utiliser avec ses propres outils.
 
 Sur un schéma, «Nouvelle table à partir d'un fichier…» propose noms et types en lisant tout le fichier ; on modifie noms, types, clé et colonnes obligatoires en voyant le `CREATE TABLE`. Sur une table avec clé primaire, «Exporter en MERGE…» écrit un fichier d'instructions qui peut être exécuté deux fois sans doublons.
 

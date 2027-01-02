@@ -3107,6 +3107,79 @@ public final class DatabaseSession implements AutoCloseable {
         });
     }
 
+    /**
+     * Inserisce una riga alla volta: quella che il database rifiuta si annulla da sola (savepoint) e il suo
+     * errore va a {@code failed}, le altre restano.
+     *
+     * @param failed riceve il messaggio, sul thread della sessione, subito dopo la riga letta da {@code rows}
+     */
+    public CompletableFuture<InsertedRows> insertRowsSkippingFailures(MetaNode table, List<String> columns,
+            Iterator<List<Object>> rows, ExecutionOptions options, BooleanSupplier cancelled,
+            java.util.function.Consumer<String> failed) {
+        List<String> names = List.copyOf(columns);
+        try {
+            ReadOnlyModeException.check("import", "l'inserimento delle righe");
+            SimulationBarrier.check(profile.id());
+            guardWrite(StatementKind.DML, options);
+        } catch (DatabaseException e) {
+            return CompletableFuture.failedFuture(e);
+        }
+        return submit(() -> {
+            failIfSessionStateLost();
+            ensureConnected();
+            boolean pendingBefore = transactionPending;
+            try {
+                cancelRequested = false;
+                List<ColumnDef> all = plugin.tableInfo(connection, table).columns();
+                List<ColumnDef> defs = new ArrayList<>();
+                for (String name : names) {
+                    defs.add(all.stream().filter(c -> c.name().equals(name)).findFirst()
+                            .orElseThrow(() -> new ExplainedDatabaseException(
+                                    Explanation.of(EngineProblem.NO_COLUMN_IN, name, table.qualifiedName()))));
+                }
+                String sql = "INSERT INTO " + plugin.qualified(table) + " ("
+                        + String.join(", ", names.stream().map(plugin::quoteIdentifier).toList()) + ") VALUES ("
+                        + String.join(", ", names.stream().map(n -> "?").toList()) + ")";
+                ImportRows source = new ImportRows(rows, defs, null, cancelled, false);
+                return inTransaction(() -> {
+                    long written = 0;
+                    try (PreparedStatement ps = connection.prepareStatement(sql)) {
+                        running.set(ps);
+                        while (source.hasNext()) {
+                            source.checkCancelled();
+                            Savepoint row = mark();
+                            try {
+                                List<Object> values = source.next();
+                                for (int i = 0; i < values.size(); i++) {
+                                    DataEditor.bind(ps, i + 1, values.get(i), plugin);
+                                }
+                                written += ps.executeUpdate();
+                                releaseQuietly(row);
+                            } catch (SQLException | DatabaseException e) {
+                                source.checkCancelled();
+                                if (e instanceof SQLException lost && ConnectionHealth.isLost(lost, connection)) {
+                                    throw lost;
+                                }
+                                if (row != null) {
+                                    connection.rollback(row);
+                                }
+                                failed.accept(e.getMessage());
+                            }
+                        }
+                    } finally {
+                        running.set(null);
+                        source.free();
+                    }
+                    logStatement(StatementKind.DML, sql + " " + deer.client.db.SqlComment.of(ScriptNote.ROWS,
+                            written));
+                    return new InsertedRows(written, 0, true);
+                });
+            } catch (SQLException e) {
+                return afterFailure(e, pendingBefore, null);
+            }
+        });
+    }
+
     private InsertedRows insertNow(MetaNode table, List<String> names, Iterator<List<Object>> rows, int size,
             Predicate<DatabaseException> changes, BooleanSupplier cancelled, boolean preserveText)
             throws SQLException, DatabaseException {

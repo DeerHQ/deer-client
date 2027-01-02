@@ -2017,6 +2017,7 @@ codificação lê-lo e mostra como ficaria um pedaço do texto.
 - «Salvar as linhas rejeitadas…» cria um CSV com o motivo, para corrigir e recarregar.
 - Em um arquivo Excel escolhe-se a planilha; para um texto de largura fixa «Colunas de largura fixa…» permite marcar as colunas na prévia.
 - «Salvar configurações…» e «Carregar configurações…» reaproveitam modo, chave e associação em outro arquivo.
+- Com um arquivo Excel de várias planilhas, «Várias planilhas…» envia cada planilha para uma tabela, existente ou nova, respeitando as chaves estrangeiras. Se o banco rejeitar linhas, é possível repetir uma linha por vez e salvar as rejeitadas. No Oracle, «Exportar para SQL*Loader e tabela externa…» grava o CSV, o arquivo de controle e o DDL, para usar com as próprias ferramentas.
 
 Em um esquema, «Nova tabela a partir de um arquivo…» propõe nomes e tipos lendo o arquivo inteiro; mudam-se nomes, tipos, chave e colunas obrigatórias vendo o `CREATE TABLE`. Em uma tabela com chave primária, «Exportar como MERGE…» grava um arquivo de instruções que pode ser executado duas vezes sem duplicatas.
 
