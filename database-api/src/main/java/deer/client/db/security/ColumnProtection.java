@@ -58,8 +58,13 @@ public interface ColumnProtection {
     long encrypt(Connection connection, Column column, LongConsumer copied, BooleanSupplier cancelled)
             throws SQLException;
 
-    /** Mette nei parametri i valori scritti come testo ({@code null} per NULL), con il tipo della colonna. */
-    void bind(PreparedStatement statement, List<String> values) throws SQLException;
+    /**
+     * Mette nei parametri i valori scritti come testo ({@code null} per NULL), con il tipo della colonna protetta
+     * a cui l'istruzione li confronta o li assegna.
+     *
+     * @param sql l'istruzione, con un {@code ?} per valore
+     */
+    void bind(PreparedStatement statement, String sql, List<String> values) throws SQLException;
 
     /** L'impronta del certificato di {@code master}, o vuoto. */
     String thumbprint(Connection connection, String certificate) throws SQLException;

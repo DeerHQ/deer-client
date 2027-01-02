@@ -15,6 +15,13 @@ import java.util.Set;
  * {@link Kind#UNKNOWN} e riprende dall'istruzione dopo.
  */
 public final class TsqlParser {
+    private static final Set<String> JOIN_HINTS = Set.of("LOOP", "HASH", "MERGE",
+            "REMOTE", "REDUCE", "REPLICATE", "REDISTRIBUTE");
+    private static final Set<String> TABLE_HINTS = Set.of("NOLOCK", "READUNCOMMITTED", "UPDLOCK",
+            "ROWLOCK", "HOLDLOCK", "TABLOCK", "TABLOCKX",
+                "PAGLOCK", "XLOCK", "READPAST", "READCOMMITTED", "NOWAIT", "INDEX", "FORCESEEK");
+    private static final Set<String> NAME_STOPS = Set.of("FROM", "WHERE", "SELECT", "SET", "VALUES", "ORDER", "GROUP");
+    private static final Set<String> NEGATED = Set.of("IN", "LIKE", "BETWEEN");
     /** Le parole riservate: non possono essere un alias scritto senza virgolette. */
     private static final Set<String> RESERVED = words("ADD ALL ALTER AND ANY AS ASC AUTHORIZATION BACKUP BEGIN"
             + " BETWEEN BREAK BROWSE BULK BY CASCADE CASE CHECK CHECKPOINT CLOSE CLUSTERED COALESCE COLLATE COLUMN"
@@ -626,7 +633,7 @@ public final class TsqlParser {
         } else if (isAny("LEFT", "RIGHT", "FULL")) {
             i = word(1).equals("OUTER") ? 2 : 1;
         }
-        if (Set.of("LOOP", "HASH", "MERGE", "REMOTE", "REDUCE", "REPLICATE", "REDISTRIBUTE").contains(word(i))
+        if (JOIN_HINTS.contains(word(i))
                 && i > 0) {
             i++;
         }
@@ -725,8 +732,7 @@ public final class TsqlParser {
     }
 
     private static boolean isHint(String w) {
-        return Set.of("NOLOCK", "READUNCOMMITTED", "UPDLOCK", "ROWLOCK", "HOLDLOCK", "TABLOCK", "TABLOCKX",
-                "PAGLOCK", "XLOCK", "READPAST", "READCOMMITTED", "NOWAIT", "INDEX", "FORCESEEK").contains(w);
+        return TABLE_HINTS.contains(w);
     }
 
     /** Un nome anche a più parti: {@code db..t}, {@code a.[b]}, {@code @t}. */
@@ -736,7 +742,7 @@ public final class TsqlParser {
             // parti vuote iniziali
         }
         if (!type(Type.WORD) && !type(Type.QUOTED) && !type(Type.VARIABLE) && !type(Type.STRING)
-                || type(Type.WORD) && Set.of("FROM", "WHERE", "SELECT", "SET", "VALUES", "ORDER", "GROUP").contains(word(0))) {
+                || type(Type.WORD) && NAME_STOPS.contains(word(0))) {
             if (eof() || NO_VALUE.contains(word(0))) {
                 throw error("");
             }
@@ -1533,7 +1539,7 @@ public final class TsqlParser {
                 } else {
                     throw unknown();
                 }
-            } else if (w.equals("NOT") && Set.of("IN", "LIKE", "BETWEEN").contains(word(1))) {
+            } else if (w.equals("NOT") && NEGATED.contains(word(1))) {
                 pos++;
             } else if (w.equals("IN")) {
                 pos++;

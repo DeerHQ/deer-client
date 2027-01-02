@@ -66,8 +66,9 @@ class LiveSqlServerColumnProtectionTest {
                 assertEquals("2", first(admin, "SELECT COUNT(*) FROM dc_protetta"));
                 assertNotEquals("uno", first(admin, "SELECT codice FROM dc_protetta WHERE id = 1"));
                 String found = clear.<String>readAside(c -> {
-                    try (PreparedStatement ps = c.prepareStatement("SELECT id FROM dc_protetta WHERE codice = ?")) {
-                        protection.bind(ps, List.of("due"));
+                    String sql = "SELECT id FROM dc_protetta WHERE codice = ? AND id < ?";
+                    try (PreparedStatement ps = c.prepareStatement(sql)) {
+                        protection.bind(ps, sql, List.of("due", "9"));
                         try (ResultSet rs = ps.executeQuery()) {
                             return rs.next() ? rs.getString(1) : "";
                         }

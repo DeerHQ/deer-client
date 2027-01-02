@@ -10,7 +10,6 @@ import java.security.GeneralSecurityException;
 import java.security.SecureRandom;
 import java.sql.Connection;
 import java.sql.Date;
-import java.sql.ParameterMetaData;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
@@ -19,7 +18,9 @@ import java.sql.Timestamp;
 import java.sql.Types;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.HashMap;
 import java.util.HexFormat;
+import java.util.Locale;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -319,12 +320,60 @@ final class SqlServerColumnProtection implements ColumnProtection {
     }
 
     @Override
-    public void bind(PreparedStatement ps, List<String> values) throws SQLException {
-        ParameterMetaData md = ps.getParameterMetaData();
+    public void bind(PreparedStatement ps, String sql, List<String> values) throws SQLException {
+        // Il server non sa descrivere i parametri che toccano colonne protette: il tipo si legge dal catalogo.
+        List<String> names = ParameterColumns.of(sql);
+        Map<String, Declared> known = protectedColumns(ps.getConnection(), sql);
         for (int i = 1; i <= values.size(); i++) {
-            set(ps, i, md.getParameterType(i), md.getParameterTypeName(i), md.getPrecision(i), md.getScale(i),
-                    values.get(i - 1));
+            String name = i <= names.size() ? names.get(i - 1) : "";
+            Declared d = known.getOrDefault(name.toLowerCase(Locale.ROOT), Declared.TEXT);
+            set(ps, i, d.type(), d.name(), d.precision(), d.scale(), values.get(i - 1));
         }
+    }
+
+    /** Il tipo di una colonna; un testo qualunque per le altre, che il server converte da sé. */
+    private record Declared(int type, String name, int precision, int scale) {
+        static final Declared TEXT = new Declared(Types.NVARCHAR, "nvarchar", 0, 0);
+    }
+
+    /** Le colonne protette delle tabelle nominate nell'istruzione, per nome in minuscolo. */
+    private static Map<String, Declared> protectedColumns(Connection c, String sql) throws SQLException {
+        Map<String, Declared> out = new HashMap<>();
+        String text = sql.toLowerCase(Locale.ROOT);
+        try (Statement st = c.createStatement();
+                ResultSet rs = st.executeQuery("SELECT c.name, t.name, c.precision, c.scale, o.name "
+                        + "FROM sys.columns c JOIN sys.types t ON t.user_type_id = c.user_type_id "
+                        + "JOIN sys.objects o ON o.object_id = c.object_id WHERE c.encryption_type IS NOT NULL")) {
+            while (rs.next()) {
+                if (text.contains(rs.getString(5).toLowerCase(Locale.ROOT))) {
+                    String type = rs.getString(2);
+                    out.put(rs.getString(1).toLowerCase(Locale.ROOT),
+                            new Declared(jdbcType(type), type, rs.getInt(3), rs.getInt(4)));
+                }
+            }
+        }
+        return out;
+    }
+
+    static int jdbcType(String type) {
+        return switch (type) {
+            case "int" -> Types.INTEGER;
+            case "bigint" -> Types.BIGINT;
+            case "smallint" -> Types.SMALLINT;
+            case "tinyint" -> Types.TINYINT;
+            case "bit" -> Types.BIT;
+            case "char", "uniqueidentifier" -> Types.CHAR;
+            case "varchar" -> Types.VARCHAR;
+            case "nchar" -> Types.NCHAR;
+            case "decimal", "numeric" -> Types.DECIMAL;
+            case "date" -> Types.DATE;
+            case "datetime2" -> Types.TIMESTAMP;
+            case "float" -> Types.DOUBLE;
+            case "real" -> Types.REAL;
+            case "binary" -> Types.BINARY;
+            case "varbinary" -> Types.VARBINARY;
+            default -> Types.NVARCHAR;
+        };
     }
 
     /** Il valore con il tipo esatto della colonna: la cifratura non ammette conversioni sul server. */

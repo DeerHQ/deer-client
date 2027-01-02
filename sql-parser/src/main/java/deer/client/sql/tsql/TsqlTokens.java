@@ -21,6 +21,8 @@ final class TsqlTokens {
     /** {@code tolerant}: nel lotto c'è qualcosa che non si legge, e non si possono dare errori. */
     record Batch(List<Token> tokens, boolean tolerant) {}
 
+    private static final java.util.regex.Pattern PREFIX = java.util.regex.Pattern.compile("@{1,2}|#{1,2}|\\$");
+    private static final java.util.regex.Pattern NAME = java.util.regex.Pattern.compile("[\\p{L}\\p{N}_$#@]+");
     private static final Set<String> PAIRS = Set.of("<>", "!=", "<=", ">=", "!<", "!>", "+=", "-=", "*=", "/=",
             "%=", "&=", "|=", "^=", "::", "||");
 
@@ -75,8 +77,8 @@ final class TsqlTokens {
             boolean joined = last != null && last.end() == start;
             boolean first = newLine;
             newLine = false;
-            if (joined && (last.text().matches("@{1,2}|#{1,2}|\\$") && text.matches("[\\p{L}\\p{N}_$#@]+")
-                    || last.text().matches("@|#") && text.equals(last.text()))) {
+            if (joined && (PREFIX.matcher(last.text()).matches() && NAME.matcher(text).matches()
+                    || text.equals(last.text()) && (text.equals("@") || text.equals("#")))) {
                 current.removeLast();
                 start = last.start();
                 first = last.firstOnLine();

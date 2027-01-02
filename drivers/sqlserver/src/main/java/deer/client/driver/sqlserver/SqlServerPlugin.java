@@ -631,7 +631,7 @@ public final class SqlServerPlugin implements DatabasePlugin {
     public String ddl(Connection connection, MetaNode node) throws SQLException {
         String text = definition(connection, node);
         if (node.kind() == MetaKind.TABLE) {
-            text += SqlServerSpaceOptions.script(connection, sys(node.catalog()), objectName(node));
+            text += SqlServerSpaceOptions.script(connection, sys(node.catalog()) + ".", objectName(node));
         }
         String full = text;
         return switch (node.kind()) {

@@ -159,7 +159,7 @@ public final class ProtectedRead {
 
             @Override
             public void set(CallableStatement statement) throws java.sql.SQLException {
-                protection.bind(statement, bound.values());
+                protection.bind(statement, bound.sql(), bound.values());
             }
 
             @Override

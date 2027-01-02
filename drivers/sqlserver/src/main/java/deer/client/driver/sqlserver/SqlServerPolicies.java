@@ -141,7 +141,8 @@ final class SqlServerPolicies {
         for (String[] level : filters) {
             levels.append("EXEC msdb.dbo.sp_syspolicy_add_target_set_level @target_set_id = @target, ")
                     .append("@type_skeleton = ").append(n(level[0])).append(", @level_name = ").append(n(level[1]))
-                    .append(", @condition_name = ").append(n(level[2])).append(";\n");
+                    .append(", @condition_name = ").append(n(level[2]))
+                    .append(", @target_set_level_id = 0;\n");
         }
         return (category.isEmpty() ? "" : "IF NOT EXISTS (SELECT 1 FROM msdb.dbo.syspolicy_policy_categories "
                 + "WHERE name = " + n(category) + ")\nBEGIN\n  DECLARE @category int;\n"

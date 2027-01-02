@@ -32,7 +32,8 @@ class LiveSqlServerGrammarTest {
         try (DatabaseSession s = engine.open()) {
             for (String script : read("validi.sql").split("(?m)^====\\R")) {
                 // I segnaposto sono del client: al server non arrivano mai.
-                if (script.contains("${")) {
+                // E gli interruttori della sola analisi il controllo li rifiuta di proposito.
+                if (script.contains("${") || script.matches("(?s).*\\b(PARSEONLY|NOEXEC|FMTONLY)\\b.*")) {
                     continue;
                 }
                 List<SyntaxProblem> problems = SyntaxCheck.run(s, script).join();
