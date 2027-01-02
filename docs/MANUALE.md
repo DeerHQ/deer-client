@@ -608,6 +608,7 @@ Nel sorgente di procedure, funzioni, trigger e package, a sinistra c'è la strut
 - F12 o Ctrl/Cmd+clic va alla dichiarazione, il mouse fermo su un nome la descrive, Ctrl+Spazio completa i nomi del codice e sotto il testo compare la firma della chiamata che scrivi.
 - Con Oracle specifica e corpo di un package stanno in due schede: F4 passa dall'una all'altra e «Salva» riguarda quella aperta. «Compila…» sceglie ottimizzazione, debug, avvisi, PL/Scope e compilazione nativa.
 - Se l'oggetto è cambiato sul server, prima di salvare si confrontano i due testi. Dal menu «Crea» del navigator si parte da un modello o da un oggetto esistente, con l'anteprima del codice. Con la connessione aperta, completamento, firma e descrizione conoscono anche le routine, i membri dei package, i sinonimi e i tipi del server (dopo `EXEC` compaiono i parametri), e il mouse su una colonna ne dice tipo e tabella. Nella finestra «Nuovo…» «Salva come modello» tiene il tuo codice al posto del modello di partenza.
+- Con Oracle «Modifica il codice» rinomina variabili, parametri, cursori e routine interne nel loro blocco, estrae la selezione in una procedura locale, toglie le variabili non usate e aggiunge o toglie stampe di traccia. Ogni modifica si vede in anteprima e cambia solo il testo: per salvarlo serve «Salva».
 
 Su Oracle lo spazio delle tabelle di un altro schema richiede la lettura di
 `DBA_SEGMENTS`.

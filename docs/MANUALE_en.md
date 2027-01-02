@@ -657,6 +657,7 @@ In the source of procedures, functions, triggers and packages, the code outline 
 - F12 or Ctrl/Cmd+click goes to the declaration, resting the mouse on a name describes it, Ctrl+Space completes the names in the code, and the signature of the call you are typing appears below the text.
 - With Oracle the specification and the body of a package are in two tabs: F4 switches between them and "Save" applies to the open one. "Compile…" chooses optimization, debug, warnings, PL/Scope and native compilation.
 - If the object has changed on the server, the two texts are compared before saving. From the "Create" menu of the navigator you start from a template or from an existing object, with a preview of the code. With the connection open, completion, signature and descriptions also know the routines, package members, synonyms and types on the server (after `EXEC` the parameters are offered), and hovering over a column shows its type and table. In the “New…” window “Save as template” keeps your code in place of the built-in template.
+- With Oracle, “Refactor” renames variables, parameters, cursors and inner routines within their block, extracts the selection into a local procedure, removes unused variables and adds or removes trace output. Every change is previewed and only edits the text: “Save” writes it.
 
 On Oracle, the size of tables in another schema requires read access to
 `DBA_SEGMENTS`.

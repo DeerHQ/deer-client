@@ -163,6 +163,10 @@ final class SourcePage extends BorderPane {
         declaration.setTooltip(new Tooltip("F12"));
         declaration.setOnAction(e -> goToDeclaration(current(), current().code.getCaretPosition()));
         ToolBar bar = new ToolBar(save, reload, copy, open, declaration, swapPart, spacer, state);
+        if (plugin.flavor().slashTerminator() && !locked()) {
+            bar.getItems().add(bar.getItems().indexOf(spacer),
+                    RefactorMenu.button(() -> current().code, plugin.flavor()));
+        }
         if (locked()) {
             bar.getItems().remove(save);
         } else if (plugin.supportsCompileOptions(node.kind())) {
