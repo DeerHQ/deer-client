@@ -814,6 +814,8 @@ Avec Oracle et SQL Server, le menu des dossiers, tables, partitions et index pro
 - Partitions : diviser, fusionner, déplacer, vider, renommer, échanger et fenêtre glissante, qui exécutée deux fois ne perd aucune ligne. Avec SQL Server aussi les fonctions et schémas de partition.
 - Les options payantes d'Oracle, comme le partitionnement, ne servent qu'après avoir coché la case de licence.
 
+Une table a les pages « Partitions » et « Espace », et le concepteur l'onglet « Stockage et partitions » avec les valeurs actuelles : sans modification il ne propose rien. Les options absentes du serveur sont désactivées avec le motif, avant une opération vous voyez les index touchés et les différences qui empêcheraient un échange, et les index peuvent aussi être partitionnés globalement.
+
 <a id="ricerca-nel-testo-e-indici-speciali"></a>
 
 ### Recherche en texte intégral et index spéciaux

@@ -788,6 +788,8 @@ En Oracle y SQL Server el menú de carpetas, tablas, particiones e índices tien
 - Particiones: dividir, combinar, mover, vaciar, renombrar, intercambiar y ventana deslizante, que ejecutada dos veces no pierde filas. En SQL Server también funciones y esquemas de partición.
 - Las opciones de pago de Oracle, como el particionado, se usan solo tras marcar la casilla de la licencia.
 
+La tabla tiene las páginas «Particiones» y «Espacio», y el diseñador la pestaña «Almacenamiento y particiones» con los valores actuales: sin cambios no propone nada. Las opciones que el servidor no tiene aparecen desactivadas con el motivo, antes de una operación ves los índices afectados y las diferencias que impedirían un intercambio, y los índices también se pueden particionar globalmente.
+
 <a id="ricerca-nel-testo-e-indici-speciali"></a>
 
 ### Búsqueda de texto e índices especiales

@@ -94,6 +94,7 @@ public enum DbText implements Explanation.Code {
     FIELD_PREFIX_COMPRESSION("Colonne di prefisso da comprimere"),
     FIELD_INVISIBLE("Invisibile"),
     FIELD_LOCAL_INDEX("Partizionato come la tabella"),
+    FIELD_GLOBAL_INDEX("Indice globale partizionato"),
     FIELD_LEAVE_INDEXES("Non aggiornare gli indici (restano inutilizzabili)"),
     FIELD_BOUNDARY("Limite o valori"),
     FIELD_FIRST_PARTITION("Nome della prima partizione"),

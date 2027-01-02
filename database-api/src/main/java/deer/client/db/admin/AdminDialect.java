@@ -585,4 +585,22 @@ public interface AdminDialect {
     default Optional<String> folderPermission(deer.client.db.MetaKind kind) {
         return Optional.empty();
     }
+
+    /** Le pagine di dettaglio di una tabella, come partizioni e spazio. */
+    default List<ServerView> tableViews(deer.client.db.MetaNode table) {
+        return List.of();
+    }
+
+    /** Una riga con le opzioni di adesso della tabella: le colonne si chiamano come i campi dei moduli. */
+    default Optional<String> tableOptionsSql(deer.client.db.MetaNode table) {
+        return Optional.empty();
+    }
+
+    /**
+     * Le opzioni che questo server non ha, per versione o edizione: righe con il
+     * campo, la scelta (vuota se vale per tutto il campo) e il nome di ciò che manca.
+     */
+    default Optional<String> unavailableOptionsSql() {
+        return Optional.empty();
+    }
 }

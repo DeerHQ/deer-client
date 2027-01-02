@@ -13,7 +13,19 @@ import java.util.function.Function;
  * @param statements le istruzioni dai valori dei campi, per identificativo; lista vuota se manca qualcosa
  */
 public record ObjectForm(Explanation title, List<Field> fields,
-        Function<Map<String, String>, List<AdminStatement>> statements) {
+        Function<Map<String, String>, List<AdminStatement>> statements,
+        Function<Map<String, String>, String> impact) {
+
+    /** Un modulo senza verifica degli effetti. */
+    public ObjectForm(Explanation title, List<Field> fields,
+            Function<Map<String, String>, List<AdminStatement>> statements) {
+        this(title, fields, statements, null);
+    }
+
+    /** Con la query che dice, prima, che cosa l'operazione tocca: una riga di testo per effetto. */
+    public ObjectForm withImpact(Function<Map<String, String>, String> query) {
+        return new ObjectForm(title, fields, statements, query);
+    }
 
     /** Come si disegna un campo. */
     public enum Type {

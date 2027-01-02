@@ -696,6 +696,8 @@ Su Oracle e SQL Server il menu di cartelle, tabelle, partizioni e indici ha modu
 - Partizioni: dividi, unisci, sposta, svuota, rinomina, scambia e finestra scorrevole, che eseguita due volte non perde righe. Su SQL Server anche funzioni e schemi di partizione.
 - Le opzioni Oracle a pagamento, come il partizionamento, si usano solo dopo aver spuntato la casella della licenza.
 
+La tabella ha le pagine «Partizioni» e «Spazio», e la progettazione la scheda «Spazio e partizioni» con i valori di adesso: senza modifiche non propone niente. Le opzioni che il server non ha sono spente con il motivo, prima di un'operazione vedi gli indici toccati e le differenze che impedirebbero uno scambio, e gli indici si possono partizionare anche globalmente.
+
 ### Ricerca nel testo e indici speciali
 
 Con SQL Server, il menu di un database, di uno schema o di una tabella ha «Ricerca nel testo…»: indici con colonne, lingua, chiave e modo di aggiornamento, righe indicizzate, in attesa e in errore, e ultimo aggiornamento. Da qui si creano, modificano ed eliminano indici e cataloghi e si avvia il popolamento; ogni istruzione si vede prima, e quello completo può pesare sul server. Se il componente manca o la tabella non ha una chiave adatta, la finestra dice perché.

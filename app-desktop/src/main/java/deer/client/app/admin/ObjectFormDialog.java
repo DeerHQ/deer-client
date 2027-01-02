@@ -33,6 +33,13 @@ final class ObjectFormDialog {
     /** Come sopra, con i campi che partono dai valori dati; una password non si riempie mai. */
     static void show(AppContext app, ConnectionProfile profile, ObjectForm form, Map<String, String> initial,
             Consumer<String> editor, Runnable done) {
+        show(app, profile, form, initial, false, editor, done);
+    }
+
+    /** @param onlyChanges vero se, coi valori di partenza intatti, non c'è niente da eseguire */
+    static void show(AppContext app, ConnectionProfile profile, ObjectForm form, Map<String, String> initial,
+            boolean onlyChanges, Consumer<String> editor, Runnable done) {
+        Map<String, Node> nodes = new LinkedHashMap<>();
         GridPane grid = new GridPane();
         grid.setHgap(8);
         grid.setVgap(6);
@@ -81,14 +88,22 @@ final class ObjectFormDialog {
                 }
             };
             A11y.name(input, label);
+            nodes.put(field.id(), input);
             Label shown = new Label(label);
             shown.setLabelFor(input);
             grid.addRow(row++, shown, input);
         }
+        boolean comparable = onlyChanges && !initial.isEmpty()
+                && values.keySet().containsAll(initial.keySet());
+        FormChecks.options(app, profile, nodes);
+        FormChecks.impact(app, profile, form, grid, row, values, dependencies);
         String title = ExplanationTexts.text(form.title());
         AdminRunDialog.show(app, profile, new AdminRunDialog.Request(title, null, grid, () -> {
             Map<String, String> now = new LinkedHashMap<>();
             values.forEach((id, value) -> now.put(id, value.get() == null ? "" : value.get()));
+            if (comparable && initial.entrySet().stream().allMatch(e -> e.getValue().equals(now.get(e.getKey())))) {
+                return List.of();
+            }
             return form.statements().apply(now);
         }, dependencies), editor, done);
     }

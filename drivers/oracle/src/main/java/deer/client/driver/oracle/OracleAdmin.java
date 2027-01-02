@@ -1081,4 +1081,49 @@ final class OracleAdmin implements AdminDialect {
         return "\n-- Elenco dei file non disponibile: il server non lo espone (serve DBMS_CLOUD o rdsadmin),\n"
                 + "-- oppure manca il permesso di leggere la directory.\n";
     }
+
+    @Override
+    public List<deer.client.db.admin.ServerView> tableViews(MetaNode table) {
+        String owner = plugin.stringLiteral(table.schema());
+        String name = plugin.stringLiteral(table.name());
+        return List.of(
+                new deer.client.db.admin.ServerView("ora.table.partitions",
+                        deer.client.db.admin.WorkText.PARTITION_DETAILS.text(),
+                        "SELECT partition_position, partition_name, high_value, tablespace_name, compression, "
+                                + "num_rows, blocks, subpartition_count FROM all_tab_partitions WHERE table_owner = "
+                                + owner + " AND table_name = " + name + " ORDER BY partition_position",
+                        deer.client.db.admin.WorkText.PERMISSION.text()),
+                new deer.client.db.admin.ServerView("ora.table.space",
+                        deer.client.db.admin.WorkText.SPACE_DETAILS.text(),
+                        "SELECT segment_name, partition_name, segment_type, tablespace_name, bytes, blocks, extents "
+                                + "FROM dba_segments WHERE owner = " + owner + " AND (segment_name = " + name
+                                + " OR segment_name IN (SELECT index_name FROM all_indexes WHERE table_owner = "
+                                + owner + " AND table_name = " + name + ") OR segment_name IN (SELECT segment_name "
+                                + "FROM all_lobs WHERE owner = " + owner + " AND table_name = " + name
+                                + ")) ORDER BY bytes DESC",
+                        deer.client.db.admin.WorkText.PERMISSION.text()));
+    }
+
+    @Override
+    public java.util.Optional<String> tableOptionsSql(MetaNode table) {
+        return java.util.Optional.of("SELECT tablespace_name AS tablespace, CASE compression WHEN 'ENABLED' THEN "
+                + "CASE compress_for WHEN 'BASIC' THEN 'ROW STORE COMPRESS BASIC' "
+                + "ELSE 'ROW STORE COMPRESS ADVANCED' END ELSE 'NOCOMPRESS' END AS compression FROM all_tables "
+                + "WHERE owner = " + plugin.stringLiteral(table.schema()) + " AND table_name = "
+                + plugin.stringLiteral(table.name()));
+    }
+
+    @Override
+    public java.util.Optional<String> unavailableOptionsSql() {
+        List<String> parts = new java.util.ArrayList<>();
+        for (String[] o : new String[][] {
+                {"Partitioning", "method", ""}, {"Partitioning", "submethod", ""}, {"Partitioning", "local", ""},
+                {"Partitioning", "global", ""}, {"Bit-mapped indexes", "type", "BITMAP"},
+                {"Advanced Compression", "compression", "ROW STORE COMPRESS ADVANCED"},
+                {"Advanced Compression", "lobCompression", ""}}) {
+            parts.add("SELECT '" + o[1] + "', '" + o[2] + "', parameter FROM v$option WHERE parameter = '" + o[0]
+                    + "' AND value = 'FALSE'");
+        }
+        return java.util.Optional.of(String.join(" UNION ALL ", parts));
+    }
 }

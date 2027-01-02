@@ -820,6 +820,8 @@ Bei Oracle und SQL Server hat das Menü von Ordnern, Tabellen, Partitionen und I
 - Partitionen: aufteilen, zusammenführen, verschieben, leeren, umbenennen, austauschen und gleitendes Fenster, das bei zweimaliger Ausführung keine Zeilen verliert. Bei SQL Server auch Partitionsfunktionen und -schemas.
 - Kostenpflichtige Oracle-Optionen wie die Partitionierung werden erst nach Ankreuzen des Lizenzfelds verwendet.
 
+Eine Tabelle hat die Seiten „Partitionen“ und „Speicherplatz“ und der Designer den Tab „Speicher und Partitionen“ mit den aktuellen Werten: ohne Änderungen schlägt er nichts vor. Fehlende Optionen sind mit Begründung deaktiviert, vor einer Operation siehst du die betroffenen Indizes und die Unterschiede, die einen Austausch verhindern würden, und Indizes lassen sich auch global partitionieren.
+
 <a id="ricerca-nel-testo-e-indici-speciali"></a>
 
 ### Volltextsuche und Spezialindizes

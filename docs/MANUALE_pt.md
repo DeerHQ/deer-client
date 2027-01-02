@@ -763,6 +763,8 @@ No Oracle e no SQL Server o menu de pastas, tabelas, partições e índices tem 
 - Partições: dividir, unir, mover, esvaziar, renomear, trocar e janela deslizante, que executada duas vezes não perde linhas. No SQL Server também funções e esquemas de partição.
 - As opções pagas do Oracle, como o particionamento, só são usadas depois de marcar a caixa da licença.
 
+A tabela tem as páginas «Partições» e «Espaço», e o projetista a aba «Armazenamento e partições» com os valores atuais: sem alterações não propõe nada. As opções que o servidor não tem ficam desativadas com o motivo, antes de uma operação você vê os índices afetados e as diferenças que impediriam uma troca, e os índices também podem ser particionados globalmente.
+
 <a id="ricerca-nel-testo-e-indici-speciali"></a>
 
 ### Pesquisa de texto e índices especiais

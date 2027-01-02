@@ -752,6 +752,8 @@ On Oracle and SQL Server the menu of folders, tables, partitions and indexes has
 - Partitions: split, merge, move, truncate, rename, exchange and sliding window, which loses no rows when run twice. On SQL Server also partition functions and schemes.
 - Paid Oracle options, such as partitioning, are used only after ticking the licence box.
 
+A table has "Partitions" and "Space" pages, and the designer a "Storage and partitions" tab with the current values: with no changes it proposes nothing. Options the server lacks are disabled with the reason, before an operation you see the indexes affected and the differences that would prevent an exchange, and indexes can also be partitioned globally.
+
 <a id="ricerca-nel-testo-e-indici-speciali"></a>
 
 ### Full-text search and special indexes

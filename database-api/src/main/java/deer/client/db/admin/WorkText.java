@@ -108,6 +108,8 @@ public enum WorkText implements Explanation.Code {
     SAVE_SCRIPT("Salva lo script…"),
     TRY_REST("Prova l'indirizzo…"),
     OPEN_SOURCE("Apri l'oggetto alla riga"),
+    PARTITION_DETAILS("Partizioni"),
+    SPACE_DETAILS("Spazio"),
     //+
     ;
 

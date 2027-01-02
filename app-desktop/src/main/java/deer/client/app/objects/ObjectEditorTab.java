@@ -245,6 +245,10 @@ public final class ObjectEditorTab extends Tab implements TabOfObject {
                 constraintsTab.setGraphic(Icons.get(Icon.CHECK));
                 pages.getTabs().add(pages.getTabs().indexOf(indexes) + 1, constraintsTab);
             }
+            if (node.kind() == MetaKind.TABLE) {
+                plugin.admin().tableViews(node).forEach(v -> pages.getTabs()
+                        .add(deer.client.app.admin.TableDetails.tab(app, profile, v)));
+            }
             loadInfo();
         } else if (node.kind().hasRows()) {
             pages.getTabs().addAll(properties, dependenciesTab, grantsTab, statsTab, sourceTab, dataTab);
