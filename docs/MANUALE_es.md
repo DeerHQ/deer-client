@@ -2488,6 +2488,14 @@ Las acciones están desactivadas hasta marcar «Activar las acciones administrat
 
 Primero se guarda el código de cada objeto en una carpeta nueva y se vuelve a leer; solo lo que coincide pasa a la vista previa y la confirmación, y la salida indica el resultado de cada objeto.
 
+<a id="risorse-del-server-e-carichi"></a>
+
+### Recursos del servidor y cargas
+
+En Oracle y SQL Server «Administración → Recursos y cargas…» muestra planes o grupos de recursos, grupos, límites, sesiones asignadas, consumo y, en Oracle, ventanas horarias y servicios.
+
+Cada cambio pasa por vista previa y confirmación; el comando inverso se abre en el editor antes de cambiar.
+
 <a id="java-librerie-e-altri-oggetti-di-oracle"></a>
 
 ### Java, bibliotecas y otros objetos de Oracle

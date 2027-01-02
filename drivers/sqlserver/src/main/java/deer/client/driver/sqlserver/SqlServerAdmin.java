@@ -76,12 +76,23 @@ final class SqlServerAdmin implements AdminDialect {
 
     @Override
     public List<deer.client.db.admin.InstanceAction> instanceActions(String viewId) {
+        if (viewId.startsWith(SqlServerResources.PREFIX)) {
+            return SqlServerResources.actions(viewId, plugin);
+        }
         return SqlServerInstance.actions(viewId, plugin);
     }
 
     @Override
     public List<Explanation> instanceWarnings(String viewId, List<java.util.Map<String, String>> rows) {
+        if (viewId.startsWith(SqlServerResources.PREFIX)) {
+            return SqlServerResources.warnings(viewId, rows);
+        }
         return SqlServerInstance.warnings(viewId, rows);
+    }
+
+    @Override
+    public List<deer.client.db.admin.ServerPanel> panels() {
+        return List.of(SqlServerResources.panel());
     }
 
     private static String unicode(String text) {

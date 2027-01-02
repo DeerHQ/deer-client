@@ -2399,6 +2399,14 @@ Actions are off until you tick «Enable administrative actions» in the connecti
 
 First the source of each object is saved in a new folder and read back; only what matches goes on to preview and confirmation, and the output reports the result for each object.
 
+<a id="risorse-del-server-e-carichi"></a>
+
+### Server resources and workloads
+
+On Oracle and SQL Server «Administration → Resources and workloads…» shows plans or pools, groups, limits, assigned sessions, usage and, on Oracle, time windows and services.
+
+Every change goes through preview and confirmation; the reverse command opens in the editor before you change anything.
+
 <a id="java-librerie-e-altri-oggetti-di-oracle"></a>
 
 ### Oracle Java, libraries and other objects

@@ -2584,6 +2584,14 @@ Les actions sont désactivées tant que « Activer les actions d'administration 
 
 La source de chaque objet est d'abord enregistrée dans un nouveau dossier puis relue ; seul ce qui concorde passe à l'aperçu et à la confirmation, et la sortie indique le résultat de chaque objet.
 
+<a id="risorse-del-server-e-carichi"></a>
+
+### Ressources du serveur et charges
+
+Sur Oracle et SQL Server, «Administration → Ressources et charges…» montre les plans ou pools, groupes, limites, sessions affectées, consommation et, sur Oracle, fenêtres horaires et services.
+
+Chaque modification passe par un aperçu et une confirmation ; la commande inverse s'ouvre dans l'éditeur avant de modifier.
+
 <a id="java-librerie-e-altri-oggetti-di-oracle"></a>
 
 ### Java, bibliothèques et autres objets Oracle

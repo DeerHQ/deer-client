@@ -2206,6 +2206,12 @@ Le azioni sono spente finché non si spunta «Abilita le azioni amministrative»
 
 Prima il sorgente di ogni oggetto si salva in una cartella nuova e si rilegge; solo ciò che coincide passa all'anteprima e alla conferma, e l'output dice l'esito di ogni oggetto.
 
+### Risorse del server e carichi
+
+Su Oracle e SQL Server «Amministrazione → Risorse e carichi…» mostra piani o pool, gruppi, limiti, sessioni assegnate, consumo e, su Oracle, finestre orarie e servizi.
+
+Ogni modifica passa da anteprima e conferma; il comando inverso si apre nell'editor prima di cambiare.
+
 ### Java, librerie e altri oggetti di Oracle
 «Amministrazione → Java, librerie e altri oggetti…» elenca librerie, operatori, indextype, cluster, dimensioni, contesti e oggetti Java dello schema, con errori e dipendenze.
 

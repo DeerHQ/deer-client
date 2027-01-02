@@ -2594,6 +2594,14 @@ Aktionen sind aus, bis in der Verbindung «Administrative Aktionen aktivieren» 
 
 Zuerst wird der Quelltext jedes Objekts in einem neuen Ordner gespeichert und erneut gelesen; nur Übereinstimmendes gelangt zu Vorschau und Bestätigung, und die Ausgabe nennt das Ergebnis je Objekt.
 
+<a id="risorse-del-server-e-carichi"></a>
+
+### Serverressourcen und Last
+
+Unter Oracle und SQL Server zeigt «Verwaltung → Ressourcen und Last…» Pläne oder Pools, Gruppen, Grenzen, zugeordnete Sitzungen, Verbrauch und bei Oracle Zeitfenster und Dienste.
+
+Jede Änderung läuft über Vorschau und Bestätigung; der Umkehrbefehl lässt sich vor der Änderung im Editor öffnen.
+
 <a id="java-librerie-e-altri-oggetti-di-oracle"></a>
 
 ### Java, Bibliotheken und weitere Oracle-Objekte

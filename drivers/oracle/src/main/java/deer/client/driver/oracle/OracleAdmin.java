@@ -812,7 +812,7 @@ final class OracleAdmin implements AdminDialect {
     public List<deer.client.db.admin.ServerPanel> panels() {
         return List.of(OracleRestore.panel(), OracleRedefinition.panel(),
                 OracleEditions.panel(), OracleNetwork.panel(),
-                OracleCatalogObjects.panel());
+                OracleCatalogObjects.panel(), OracleResources.panel());
     }
 
     @Override
@@ -826,6 +826,9 @@ final class OracleAdmin implements AdminDialect {
         if (viewId.startsWith(OracleEditions.PREFIX)) {
             return OracleEditions.actions(viewId, plugin);
         }
+        if (viewId.startsWith(OracleResources.PREFIX)) {
+            return OracleResources.actions(viewId, plugin);
+        }
         if (viewId.startsWith(OracleCatalogObjects.PREFIX)) {
             return OracleCatalogObjects.actions(viewId, plugin);
         }
@@ -836,6 +839,9 @@ final class OracleAdmin implements AdminDialect {
     public List<Explanation> instanceWarnings(String viewId, List<java.util.Map<String, String>> rows) {
         if (viewId.startsWith(OracleRestore.PREFIX)) {
             return OracleRestore.warnings(viewId, rows);
+        }
+        if (viewId.startsWith(OracleResources.PREFIX)) {
+            return OracleResources.warnings(viewId, rows);
         }
         return OracleInstance.warnings(viewId, rows);
     }
