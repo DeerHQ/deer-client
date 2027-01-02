@@ -66,6 +66,16 @@ class WorkspaceStateTest {
     }
 
     @Test
+    void gruppiENomiDelleSchedeSiRitrovano() throws Exception {
+        var groups = new WorkspaceState.Groups(List.of(1, 2), 0, 2, 0.4,
+                List.of(new WorkspaceState.Mark(2, true, "Ordini")));
+        var store = new JsonFileStore<>(dir.resolve("gruppi.json"), WorkspaceState.class);
+        store.write(new WorkspaceState(List.of(), 0, null, null, List.of(), groups));
+
+        assertEquals(groups, store.read().orElseThrow().groups());
+    }
+
+    @Test
     void unaCellaModificataNonPrendeIlRisultatoDelFile() {
         Notebook.Result result = new Notebook.Result("2026-12-24T08:00:00Z", 0, false, 3L, null, null, null, null);
         Notebook saved = new Notebook(Notebook.FORMAT, "", null, List.of(

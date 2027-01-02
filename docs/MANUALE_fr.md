@@ -1191,7 +1191,7 @@ Les fichiers déposés sur la fenêtre s'ouvrent chacun dans un onglet. Au déma
 
 ### Menu des onglets
 
-Par clic droit sur l'onglet, ou « Fichier ▸ Onglet », on le renomme (le fichier ne change pas), on l'épingle, on ferme les autres ou ceux de droite, on copie le chemin ou on affiche le dossier. Les onglets épinglés restent devant, survivent à « Tout fermer » et reviennent à la réouverture.
+Par clic droit sur l'onglet, ou « Fichier ▸ Onglet », on le renomme (le fichier ne change pas), on l'épingle, on ferme les autres ou ceux de droite, on copie le chemin ou on affiche le dossier. Les onglets épinglés restent devant, survivent à « Tout fermer » et reviennent à la réouverture. « Déplacer dans l'autre groupe », ou un onglet glissé sur le bord droit, place à côté un second groupe d'onglets : on peut ensuite les glisser de l'un à l'autre, et le groupe disparaît avec le dernier. Le nom et l'épinglage valent aussi pour les notebooks et les objets.
 
 Le même menu divise le script en deux vues, en haut et en bas ou côte à côte, chacune avec son curseur et son défilement et une seule annulation : les commandes de l'éditeur utilisent le curseur de la vue où vous êtes. On peut aussi donner une couleur à la connexion : elle apparaît en petit carré sur l'onglet et à côté du signe de l'environnement, sans le remplacer. La division et les couleurs se retrouvent à la réouverture.
 

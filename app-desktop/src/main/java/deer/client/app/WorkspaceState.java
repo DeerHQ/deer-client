@@ -18,7 +18,36 @@ import java.util.Objects;
  *     a parte perché una versione precedente legga ancora gli editor
  */
 public record WorkspaceState(List<Editor> editors, int selected, Layout layout, List<String> connections,
-        List<OtherTab> others) {
+        List<OtherTab> others, Groups groups) {
+
+    /** Un gruppo solo, senza nomi sulle schede che non sono script. */
+    public WorkspaceState(List<Editor> editors, int selected, Layout layout, List<String> connections,
+            List<OtherTab> others) {
+        this(editors, selected, layout, connections, others, null);
+    }
+
+    /**
+     * I due gruppi di schede. Le posizioni sono fra tutte le schede salvate, come in {@link OtherTab}.
+     *
+     * @param second le schede del secondo gruppo
+     * @param firstShown la scheda visibile nel primo gruppo, o -1
+     * @param secondShown la scheda visibile nel secondo, o -1
+     * @param divider dove sta il divisore fra i due
+     * @param marks nome e fissaggio delle schede che non sono script
+     */
+    public record Groups(List<Integer> second, int firstShown, int secondShown, double divider, List<Mark> marks) {
+        public Groups {
+            second = second == null ? List.of() : second.stream().filter(Objects::nonNull).toList();
+            marks = marks == null ? List.of() : marks.stream().filter(Objects::nonNull).toList();
+        }
+    }
+
+    /** Nome scelto e fissaggio della scheda in quella posizione. */
+    public record Mark(int position, boolean pinned, String name) {
+        public Mark {
+            name = name == null ? "" : name;
+        }
+    }
 
     /** Un elenco mancante o una scheda incompleta non fanno perdere le altre. */
     public WorkspaceState {

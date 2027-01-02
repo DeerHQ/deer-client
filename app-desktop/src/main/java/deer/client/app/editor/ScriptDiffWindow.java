@@ -98,7 +98,7 @@ final class ScriptDiffWindow {
                     }, app.background())));
         }
         if (tab.getTabPane() != null) {
-            for (Tab t : tab.getTabPane().getTabs()) {
+            for (Tab t : TabGroups.allOpen(tab)) {
                 if (t instanceof SqlEditorTab other && other != tab) {
                     String text = other.code().getText();
                     out.add(new Source(I18n.t("writing.diff.tab", other.editorTitle()),

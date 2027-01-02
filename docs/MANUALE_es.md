@@ -1153,7 +1153,7 @@ Los archivos arrastrados a la ventana se abren cada uno en una pestaña. Al arra
 
 ### Menú de pestañas
 
-Con el botón derecho en la pestaña, o desde «Archivo ▸ Pestaña», se renombra (el archivo no cambia), se fija, se cierran las demás o las de la derecha, se copia la ruta o se muestra la carpeta. Las fijadas van delante, sobreviven a «Cerrar todas» y vuelven al reabrir.
+Con el botón derecho en la pestaña, o desde «Archivo ▸ Pestaña», se renombra (el archivo no cambia), se fija, se cierran las demás o las de la derecha, se copia la ruta o se muestra la carpeta. Las fijadas van delante, sobreviven a «Cerrar todas» y vuelven al reabrir. «Mover al otro grupo», o una pestaña arrastrada al borde derecho, coloca al lado un segundo grupo de pestañas: después se arrastran de uno a otro, y el grupo desaparece con la última. El nombre y la fijación valen también para cuadernos y objetos.
 
 Desde el mismo menú se divide el script en dos vistas, arriba y abajo o lado a lado, cada una con su cursor y desplazamiento y un único «Deshacer»: las órdenes del editor usan el cursor de la vista en la que estás. También se puede dar un color a la conexión: aparece como un cuadradito en la pestaña y junto a la marca del entorno, sin sustituirla. La división y los colores se recuperan al reabrir.
 

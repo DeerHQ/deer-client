@@ -1120,7 +1120,7 @@ Arquivos arrastados para a janela abrem cada um em uma aba. Na inicialização �
 
 ### Menu das abas
 
-Com o botão direito na aba, ou em «Arquivo ▸ Aba», é possível renomear (o arquivo não muda), fixar, fechar as outras ou as da direita, copiar o caminho ou mostrar a pasta. As abas fixadas ficam à frente, permanecem em «Fechar todas» e voltam ao reabrir.
+Com o botão direito na aba, ou em «Arquivo ▸ Aba», é possível renomear (o arquivo não muda), fixar, fechar as outras ou as da direita, copiar o caminho ou mostrar a pasta. As abas fixadas ficam à frente, permanecem em «Fechar todas» e voltam ao reabrir. «Mover para o outro grupo», ou uma aba arrastada até a borda direita, coloca ao lado um segundo grupo de abas: depois dá para arrastá-las de um para o outro, e o grupo some com a última. Nome e fixação valem também para notebooks e objetos.
 
 Pelo mesmo menu divide-se o script em duas vistas, em cima e embaixo ou lado a lado, cada uma com o seu cursor e rolagem e um único «Desfazer»: os comandos do editor usam o cursor da vista em que você está. Também se pode dar uma cor à conexão: aparece como um quadradinho na aba e ao lado do sinal do ambiente, sem substituí-lo. A divisão e as cores voltam ao reabrir.
 

@@ -6,12 +6,10 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 import java.util.function.Consumer;
-import javafx.collections.ListChangeListener;
 import javafx.scene.control.ContextMenu;
 import javafx.scene.control.Menu;
 import javafx.scene.control.MenuItem;
 import javafx.scene.control.Tab;
-import javafx.scene.control.TabPane;
 import javafx.scene.control.TextInputDialog;
 import javafx.scene.input.Clipboard;
 import javafx.scene.input.ClipboardContent;
@@ -28,23 +26,20 @@ public final class TabMenu {
 
         void close(List<Tab> tabs);
 
+        /** Porta la scheda nell'altro gruppo. */
+        void move(Tab tab);
+
         void showFolder(Path folder);
     }
 
-    private final TabPane tabs;
     private final Host host;
 
-    public TabMenu(TabPane tabs, Host host) {
-        this.tabs = tabs;
+    public TabMenu(Host host) {
         this.host = host;
-        tabs.getTabs().addListener((ListChangeListener<Tab>) change -> {
-            while (change.next()) {
-                change.getAddedSubList().forEach(this::install);
-            }
-        });
     }
 
-    private void install(Tab tab) {
+    /** Il menu contestuale della scheda, se non ne ha già uno suo. */
+    public void install(Tab tab) {
         if (tab.getContextMenu() == null) {
             ContextMenu menu = new ContextMenu();
             menu.getItems().setAll(items(() -> tab));
@@ -62,22 +57,23 @@ public final class TabMenu {
         out.add(item("tabs.rename", tab == null, on, this::rename));
         out.add(item(pinned(tab) ? "tabs.unpin" : "tabs.pin", tab == null, on, t -> pin(t, !pinned(t))));
         out.add(item("tabs.closeOthers", tab == null, on,
-                t -> host.close(tabs.getTabs().stream().filter(x -> x != t && !pinned(x)).toList())));
-        out.add(item("tabs.closeRight", tab == null, on, t -> host.close(tabs.getTabs()
-                .subList(tabs.getTabs().indexOf(t) + 1, tabs.getTabs().size()).stream()
+                t -> host.close(group(t).stream().filter(x -> x != t && !pinned(x)).toList())));
+        out.add(item("tabs.closeRight", tab == null, on, t -> host.close(group(t)
+                .subList(group(t).indexOf(t) + 1, group(t).size()).stream()
                 .filter(x -> !pinned(x)).toList())));
-        out.add(item("tabs.copyPath", tab != null && editor != null && file == null, on, t -> {
+        out.add(item("tabs.copyPath", editor == null || file == null, on, t -> {
             if (t instanceof SqlEditorTab e && e.file() != null) {
                 ClipboardContent content = new ClipboardContent();
                 content.putString(e.file().toAbsolutePath().toString());
                 Clipboard.getSystemClipboard().setContent(content);
             }
         }));
-        out.add(item("tabs.showFolder", tab != null && editor != null && file == null, on, t -> {
+        out.add(item("tabs.showFolder", editor == null || file == null, on, t -> {
             if (t instanceof SqlEditorTab e && e.file() != null) {
                 host.showFolder(e.file().toAbsolutePath().getParent());
             }
         }));
+        out.add(item("tabs.moveToOtherGroup", tab == null, on, host::move));
         MenuItem session = item("session.title", tab != null && editor == null, on, t -> {
             if (t instanceof SqlEditorTab e) {
                 e.showSessionSettings();
@@ -113,22 +109,32 @@ public final class TabMenu {
         item.setDisable(disabled);
         item.setOnAction(e -> {
             Tab t = on.get();
-            if (t != null && tabs.getTabs().contains(t)) {
+            if (t != null && t.getTabPane() != null) {
                 action.accept(host.real(t));
             }
         });
         return item;
     }
 
+    private static List<Tab> group(Tab tab) {
+        return tab.getTabPane().getTabs();
+    }
+
     private void rename(Tab tab) {
-        if (!(tab instanceof SqlEditorTab editor)) {
-            return;
-        }
-        TextInputDialog dialog = new TextInputDialog(editor.tabName());
-        dialog.initOwner(tabs.getScene().getWindow());
+        SqlEditorTab editor = tab instanceof SqlEditorTab e ? e : null;
+        TextInputDialog dialog = new TextInputDialog(editor == null ? name(tab) : editor.tabName());
+        dialog.initOwner(tab.getTabPane().getScene().getWindow());
         dialog.setTitle(I18n.t("tabs.rename"));
-        dialog.setHeaderText(I18n.t(editor.file() == null ? "tabs.renameHint" : "tabs.renameFileHint"));
-        dialog.showAndWait().ifPresent(name -> editor.setTabName(name.strip()));
+        dialog.setHeaderText(I18n.t(editor != null && editor.file() != null ? "tabs.renameFileHint"
+                : "tabs.renameHint"));
+        dialog.showAndWait().ifPresent(name -> {
+            if (editor != null) {
+                editor.setTabName(name.strip());
+            } else {
+                setName(tab, name.strip());
+                relabel(tab);
+            }
+        });
     }
 
     public static boolean pinned(Tab tab) {
@@ -157,14 +163,46 @@ public final class TabMenu {
         tab.getProperties().put(PINNED, pin);
         if (tab instanceof SqlEditorTab editor) {
             editor.showTitle();
+        } else {
+            relabel(tab);
         }
-        tabs.getTabs().sort(Comparator.comparing(t -> !pinned(t)));
+        tab.getTabPane().getTabs().sort(Comparator.comparing(t -> !pinned(t)));
     }
 
     /** Lo stato salvato nella sessione, rimesso sulla scheda. */
     public static void restore(Tab tab, boolean pinned, String name) {
         tab.getProperties().put(PINNED, pinned);
         tab.getProperties().put(NAME, name);
+    }
+
+    /** Nome e fissaggio di una scheda passano a quella che ne prende il posto, o tornano dalla sessione. */
+    public static void carry(Tab tab, boolean pinned, String name) {
+        if (pinned || !name.isEmpty()) {
+            restore(tab, pinned, name);
+            relabel(tab);
+        }
+    }
+
+    /**
+     * Il titolo di una scheda che non è uno script: notebook e oggetti lo riscrivono da sé, quindi si
+     * tiene il loro e ci si rimette sopra il nome scelto.
+     */
+    private static void relabel(Tab tab) {
+        if (tab.getProperties().putIfAbsent("deer.base", java.util.Objects.toString(tab.getText(), "")) == null) {
+            tab.textProperty().addListener((o, a, b) -> {
+                if (!java.util.Objects.equals(b, tab.getProperties().get("deer.shown"))) {
+                    tab.getProperties().put("deer.base", java.util.Objects.toString(b, ""));
+                    show(tab);
+                }
+            });
+        }
+        show(tab);
+    }
+
+    private static void show(Tab tab) {
+        String shown = title((String) tab.getProperties().get("deer.base"), name(tab), true, pinned(tab));
+        tab.getProperties().put("deer.shown", shown);
+        tab.setText(shown);
     }
 
     /** Il titolo visibile: il nome scelto, con il nome del file fra parentesi perché non è stato rinominato. */
