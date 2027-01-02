@@ -18,6 +18,7 @@ final class SqlServerCode {
         return new ToolArea("code", CODE.text(), List.of(
                 view("code.assemblies", CODE_ASSEMBLIES, CODE_HELP, "SELECT a.name AS ASSEMBLY_NAME, "
                         + "a.permission_set_desc AS PERMISSION_SET, a.clr_name AS CLR_NAME, a.create_date AS CREATED, "
+                        + "CASE WHEN a.clr_name LIKE '%publickeytoken=null%' THEN 'NO' ELSE 'YES' END AS STRONG_NAME, "
                         + "CASE WHEN EXISTS (SELECT 1 FROM sys.assembly_files f JOIN sys.trusted_assemblies t "
                         + "ON t.hash = HASHBYTES('SHA2_512', f.content) WHERE f.assembly_id = a.assembly_id) "
                         + "THEN 'YES' ELSE 'NO' END AS IN_TRUSTED_LIST FROM sys.assemblies a "
