@@ -2734,9 +2734,12 @@ BLOCK signale ce qui casse, CHANGE ce qui change, NOT_CHECKED ce qui n'a pas pu 
 <a id="file-di-rete-di-oracle"></a>
 
 ### Fichiers réseau d'Oracle
-«Administration → Fichiers réseau…» ouvre tnsnames.ora, sqlnet.ora ou listener.ora, vérifie les parenthèses et enregistre après confirmation en gardant une copie .bak. «Listener et services…» montre les adresses et services actifs du serveur.
+« Administration → Fichiers réseau… » ouvre et enregistre tnsnames.ora, sqlnet.ora et listener.ora : elle vérifie les parenthèses, conserve les commentaires, montre les lignes modifiées et crée la copie .bak.
 
-- «Tester» distingue alias absent, réseau injoignable et listener absent ; le service n'est pas vérifié.
+- Chaque entrée se modifie seule, aussi avec les champs HOST, PORT et SERVICE_NAME ; les fichiers inclus par IFILE s'ouvrent depuis la liste.
+- Le test d'un alias, sans identifiants, distingue nom non défini, réseau injoignable, listener absent et service inconnu.
+- L'état, le démarrage et l'arrêt du listener utilisent le lsnrctl installé, ici ou sur un autre ordinateur par ssh à clé, après confirmation.
+- Dans la fenêtre de connexion, « Depuis LDAP… » et « Depuis un wallet… » remplissent l'URL. Le mot de passe du wallet n'est pas géré.
 
 <a id="edizioni-di-oracle"></a>
 

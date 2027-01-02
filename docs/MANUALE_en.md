@@ -2549,9 +2549,12 @@ BLOCK marks what breaks, CHANGE what changes behaviour, NOT_CHECKED what could n
 <a id="file-di-rete-di-oracle"></a>
 
 ### Oracle network files
-«Administration → Network files…» opens tnsnames.ora, sqlnet.ora or listener.ora, checks parentheses and saves after confirmation, keeping a .bak copy. «Listener and services…» shows the server's addresses and active services.
+«Administration → Network files…» opens and saves tnsnames.ora, sqlnet.ora and listener.ora: it checks parentheses, keeps comments, shows the changed lines and creates the .bak copy.
 
-- «Test» tells apart a missing alias, an unreachable network and a missing listener; the service is not verified.
+- Each entry can be edited on its own, also with the HOST, PORT and SERVICE_NAME fields; files included with IFILE open from the list.
+- The alias test, without credentials, tells apart undefined name, unreachable network, missing listener and unknown service.
+- Listener status, start and stop use the installed lsnrctl, here or on another computer over key-based ssh, after confirmation.
+- In the connection window «From LDAP…» and «From wallet…» fill in the URL. The wallet password is not handled.
 
 <a id="edizioni-di-oracle"></a>
 

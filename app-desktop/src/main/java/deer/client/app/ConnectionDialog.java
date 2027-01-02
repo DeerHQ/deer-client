@@ -75,6 +75,8 @@ final class ConnectionDialog {
     private final CheckBox oracleSid = new CheckBox(I18n.t("conn.oracleSid"));
     private final Label oracleEditionLabel = new Label(I18n.t("conn.oracleEdition"));
     private final TextField oracleEdition = new TextField();
+    private final Button ldapButton = new Button(I18n.t("conn.fromLdap"));
+    private final Button walletButton = new Button(I18n.t("conn.fromWallet"));
     private final CheckBox adminActions = new CheckBox(I18n.t("conn.adminActions"));
     /** Il ruolo amministrativo di Oracle: vuoto, «sysdba» o «sysoper». */
     private final javafx.scene.control.ComboBox<String> oracleRole = new javafx.scene.control.ComboBox<>(
@@ -308,6 +310,9 @@ final class ConnectionDialog {
 
         GridPane advanced = grid();
         advanced.addRow(0, new Label(I18n.t("conn.jdbcUrl")), customUrl);
+        ldapButton.setOnAction(e -> OracleAddresses.ldap(app, driverId(), customUrl));
+        walletButton.setOnAction(e -> OracleAddresses.wallet(app, driverId(), customUrl));
+        advanced.add(new HBox(6, ldapButton, walletButton), 2, 0);
         advanced.addRow(1, new Label(I18n.t("conn.properties")), properties);
         TitledPane advancedPane = new TitledPane(I18n.t("conn.advanced"), advanced);
         advancedPane.setExpanded(false);
@@ -977,6 +982,10 @@ final class ConnectionDialog {
     }
 
     private void showEdition(boolean on) {
+        ldapButton.setVisible(on);
+        ldapButton.setManaged(on);
+        walletButton.setVisible(on);
+        walletButton.setManaged(on);
         oracleEditionLabel.setVisible(on);
         oracleEditionLabel.setManaged(on);
         oracleEdition.setVisible(on);

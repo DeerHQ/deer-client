@@ -2328,9 +2328,12 @@ BLOCK indica ciò che si rompe, CHANGE ciò che cambia, NOT_CHECKED ciò che non
 - DDL, permessi e sorgente si aprono nell'editor come query; compilare, risolvere ed eliminare passano da anteprima e conferma.
 
 ### File di rete di Oracle
-«Amministrazione → File di rete…» apre tnsnames.ora, sqlnet.ora o listener.ora, controlla le parentesi e salva dopo conferma, lasciando una copia .bak. «Listener e servizi…» mostra indirizzi e servizi attivi del server.
+«Amministrazione → File di rete…» apre e salva tnsnames.ora, sqlnet.ora e listener.ora: controlla le parentesi, conserva i commenti, mostra le righe cambiate e crea la copia .bak.
 
-- «Prova» distingue alias assente, rete irraggiungibile e listener assente; il servizio non è verificato.
+- Ogni voce si modifica da sola, anche con i campi HOST, PORT e SERVICE_NAME; i file inclusi con IFILE si aprono dall'elenco.
+- La prova di un alias, senza credenziali, distingue nome non definito, rete irraggiungibile, listener assente e servizio sconosciuto.
+- Stato, avvio e arresto del listener usano lsnrctl installato, qui o su un altro computer con ssh a chiave, dopo conferma.
+- Nella finestra di connessione «Da LDAP…» e «Da wallet…» compilano l'URL. La password del wallet non è gestita.
 
 ### Edizioni di Oracle
 «Amministrazione → Edizioni…» mostra l'albero delle edizioni, quella corrente, gli oggetti propri o ereditati e le differenze dal genitore. L'edizione della scheda è scritta nella barra dell'editor.

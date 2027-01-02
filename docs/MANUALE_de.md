@@ -2743,9 +2743,12 @@ BLOCK kennzeichnet, was nicht mehr funktioniert, CHANGE, was sich ändert, NOT_C
 <a id="file-di-rete-di-oracle"></a>
 
 ### Netzwerkdateien von Oracle
-«Verwaltung → Netzwerkdateien…» öffnet tnsnames.ora, sqlnet.ora oder listener.ora, prüft die Klammern und speichert nach Bestätigung mit einer .bak-Kopie. «Listener und Dienste…» zeigt Adressen und aktive Dienste des Servers.
+«Verwaltung → Netzwerkdateien…» öffnet und speichert tnsnames.ora, sqlnet.ora und listener.ora: prüft die Klammern, erhält Kommentare, zeigt die geänderten Zeilen und legt die .bak-Kopie an.
 
-- «Prüfen» unterscheidet fehlenden Alias, unerreichbares Netzwerk und fehlenden Listener; der Dienst wird nicht geprüft.
+- Jeder Eintrag lässt sich einzeln ändern, auch über die Felder HOST, PORT und SERVICE_NAME; mit IFILE eingebundene Dateien öffnet man aus der Liste.
+- Der Aliastest ohne Anmeldedaten unterscheidet fehlenden Namen, unerreichbares Netz, fehlenden Listener und unbekannten Dienst.
+- Status, Start und Stopp des Listeners nutzen das installierte lsnrctl, lokal oder auf einem anderen Rechner per ssh mit Schlüssel, nach Bestätigung.
+- Im Verbindungsfenster füllen «Aus LDAP…» und «Aus Wallet…» die URL aus. Das Wallet-Passwort wird nicht verwaltet.
 
 <a id="edizioni-di-oracle"></a>
 

@@ -2638,9 +2638,12 @@ BLOCK indica lo que se rompe, CHANGE lo que cambia, NOT_CHECKED lo que no se pud
 <a id="file-di-rete-di-oracle"></a>
 
 ### Archivos de red de Oracle
-«Administración → Archivos de red…» abre tnsnames.ora, sqlnet.ora o listener.ora, comprueba los paréntesis y guarda tras confirmar, dejando una copia .bak. «Listener y servicios…» muestra las direcciones y los servicios activos del servidor.
+«Administración → Archivos de red…» abre y guarda tnsnames.ora, sqlnet.ora y listener.ora: comprueba los paréntesis, conserva los comentarios, muestra las líneas cambiadas y crea la copia .bak.
 
-- «Probar» distingue alias ausente, red inalcanzable y listener ausente; el servicio no se verifica.
+- Cada entrada se modifica por separado, también con los campos HOST, PORT y SERVICE_NAME; los archivos incluidos con IFILE se abren desde la lista.
+- La prueba de un alias, sin credenciales, distingue nombre no definido, red inalcanzable, listener ausente y servicio desconocido.
+- Estado, inicio y parada del listener usan el lsnrctl instalado, aquí o en otro equipo por ssh con clave, tras confirmar.
+- En la ventana de conexión «Desde LDAP…» y «Desde wallet…» rellenan la URL. La contraseña del wallet no se gestiona.
 
 <a id="edizioni-di-oracle"></a>
 
