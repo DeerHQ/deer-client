@@ -240,6 +240,7 @@ public final class HelpContext {
             entry("system.window.title", HelpTopic.INSTANCE),
             entry("admin.maintenance.title", HelpTopic.SESSIONS),
             entry("jobs.title", HelpTopic.SESSIONS),
+            entry("jobs.objects.title", HelpTopic.SESSIONS),
             entry("jobs.form.title", HelpTopic.SESSIONS),
             entry("jobs.startFrom", HelpTopic.SESSIONS),
             entry("jobs.sharedTitle", HelpTopic.SESSIONS),

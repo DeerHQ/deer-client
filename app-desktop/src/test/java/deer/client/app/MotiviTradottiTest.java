@@ -51,6 +51,7 @@ import deer.client.db.DatabaseException;
 import deer.client.db.DatabasePlugin;
 import deer.client.db.DbProblem;
 import deer.client.db.DbText;
+import deer.client.db.jobs.JobObjectText;
 import deer.client.db.jobs.JobText;
 import deer.client.db.ExplainedDatabaseException;
 import deer.client.db.ObjectFolder;
@@ -126,7 +127,7 @@ class MotiviTradottiTest {
         List<Explanation.Code> out = new ArrayList<>();
         for (Class<?> c : List.of(FileProblem.class, CronField.class, ScheduleProblem.class, QualityProblem.class,
                 OsJobProblem.class, CompositeProblem.class, DashboardProblem.class, ImportProblem.class,
-                DbProblem.class, TransferProblem.class, MockProblem.class, EngineProblem.class, NetworkProblem.class,
+                DbProblem.class, TransferProblem.class, MockProblem.class, EngineProblem.class, JobObjectText.class, NetworkProblem.class,
                 PluginProblem.class,
                 AnonymizeProblem.class, VirtualKeyProblem.class, GrowthProblem.class, ModelProblem.class,
                 SqlProblem.class,
