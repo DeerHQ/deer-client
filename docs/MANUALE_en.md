@@ -2556,25 +2556,30 @@ BLOCK marks what breaks, CHANGE what changes behaviour, NOT_CHECKED what could n
 <a id="edizioni-di-oracle"></a>
 
 ### Oracle editions
-«Administration → Editions…» shows the edition tree, the current one, own or inherited objects and the code lines that differ from the parent.
+«Administration → Editions…» shows the edition tree, the current one, own or inherited objects and the differences from the parent. The tab's edition is written in the editor bar.
 
-- Create, drop, make default, grant use and enable a user go through preview and confirmation.
-- «Script to use it» opens in the editor the command that switches the tab's edition; there are also templates for editioning views and cross-edition triggers.
+- The edition is chosen per connection («Edition» field) or per tab with the ALTER SESSION script; it survives a reconnection.
+- Compiling an inherited object asks for confirmation: a copy is created in the current edition.
+- The comparison script shows the code lines that differ between any two editions.
+- Before dropping an edition the objects that are lost are listed. Enabling a user cannot be undone.
 
 <a id="riorganizzazione-in-linea-delle-tabelle-di-oracle"></a>
 
 ### Online redefinition of Oracle tables
-«Administration → Online redefinition…» uses DBMS_REDEFINITION: for the chosen table it checks the requirements, creates the interim table (tablespace, columns, partitions, compression) and copies data and dependent objects.
+«Administration → Online reorganisation…» uses DBMS_REDEFINITION: for the chosen table, also in another schema, it checks requirements, privileges and space before creating anything, creates the interim table (tablespace, columns, partitions, compression) and copies data, comments and dependent objects.
 
-- Jobs in progress are recognised even after closing the app: you can synchronize, finish or abort them.
-- With errors on copied objects, finishing needs a separate confirmation.
+- The jobs tab shows copy progress, sizes, changes waiting to be synchronised and the duration of the last synchronisation: they estimate the final lock.
+- Jobs left halfway are reported at connection: they can be synchronised, finished or aborted.
+- With errors on copied objects, finishing requires a separate confirmation.
 
 <a id="oggetti-collezioni-e-cursori-di-oracle-nei-risultati"></a>
 
 ### Oracle objects, collections and cursors in results
-An object, a collection or a CURSOR(...) column appears in the cell as JSON; opening the value shows it as a tree and lets you copy it.
+An object, a collection or a CURSOR(...) column shows in the cell as a summary (type, number of elements, first values); opening the value explores it as a tree and copies it.
 
-- Up to 100 rows or elements and 8 levels are read; what is cut is marked with «@tagliato». Composite values cannot be edited.
+- Up to 100 rows or elements and 8 levels are read; what is cut is marked «@tagliato». Composite values cannot be edited.
+- Collections open as a grid; «Flatten the composite column…» puts attributes in columns, to copy or save as CSV. It also works for arrays and structs of other engines.
+- JSON export keeps the structure.
 
 <a id="ripristino-di-oracle-a-un-istante"></a>
 
@@ -2582,7 +2587,10 @@ An object, a collection or a CURSOR(...) column appears in the cell as JSON; ope
 On Oracle, «Administration → Point-in-time restore…» gathers restore points, the Flashback Database window, backup and redo coverage, tablespaces, pluggable databases and files.
 
 - Normal and guaranteed restore points are created and dropped after a preview.
-- RMAN scripts (time, SCN, point, duplicate, tablespace, pluggable database, file) open in the editor: the app does not run them.
+- The timeline draws backups, redo, points and the Flashback window, with the list below.
+- A time or SCN outside the coverage produces no script.
+- RMAN scripts (time, SCN, point, duplicate, tablespace, pluggable database, file) open in the editor. With administrative actions enabled they can also run with the RMAN installed on your computer (for the duplicate the auxiliary alias must be in the wallet).
+- Before running, the objects changed after the chosen point are listed, and repeated in the confirmation.
 
 <a id="replica-code-e-altri-oggetti-del-server"></a>
 

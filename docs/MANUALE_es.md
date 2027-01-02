@@ -2645,33 +2645,41 @@ BLOCK indica lo que se rompe, CHANGE lo que cambia, NOT_CHECKED lo que no se pud
 <a id="edizioni-di-oracle"></a>
 
 ### Ediciones de Oracle
-«Administración → Ediciones…» muestra el árbol de ediciones, la actual, los objetos propios o heredados y las líneas de código distintas del padre.
+«Administración → Ediciones…» muestra el árbol de ediciones, la actual, los objetos propios o heredados y las diferencias con la superior. La edición de la pestaña aparece en la barra del editor.
 
-- Crear, eliminar, hacer predeterminada, conceder uso y habilitar un usuario pasan por vista previa y confirmación.
-- «Script para usarla» abre en el editor el comando que cambia la edición de la pestaña; hay también plantillas de vista de edición y trigger entre ediciones.
+- La edición se elige por conexión (campo «Edición») o por pestaña con el script ALTER SESSION; se mantiene tras una reconexión.
+- Compilar un objeto heredado pide confirmación: nace una copia en la edición actual.
+- El script de comparación muestra las líneas de código distintas entre dos ediciones cualesquiera.
+- Antes de eliminar una edición se listan los objetos que se pierden. Habilitar a un usuario no se puede deshacer.
 
 <a id="riorganizzazione-in-linea-delle-tabelle-di-oracle"></a>
 
 ### Reorganización en línea de tablas Oracle
-«Administración → Reorganización en línea…» usa DBMS_REDEFINITION: para la tabla elegida comprueba los requisitos, crea la provisional (tablespace, columnas, particiones, compresión) y copia datos y objetos dependientes.
+«Administración → Reorganización en línea…» usa DBMS_REDEFINITION: para la tabla elegida, también de otro esquema, comprueba requisitos, permisos y espacio antes de crear nada, crea la tabla provisional (tablespace, columnas, particiones, compresión) y copia datos, comentarios y objetos dependientes.
 
-- Los trabajos en curso se reconocen incluso tras cerrar la aplicación: se sincronizan, completan o anulan.
-- Con errores en objetos copiados, completar exige una confirmación aparte.
+- La pestaña de trabajos muestra el avance de la copia, los tamaños, los cambios pendientes de sincronizar y la duración de la última sincronización: son la estimación del bloqueo final.
+- Los trabajos a medias se avisan al conectar: se sincronizan, se completan o se anulan.
+- Con errores en los objetos copiados, completar exige una confirmación aparte.
 
 <a id="oggetti-collezioni-e-cursori-di-oracle-nei-risultati"></a>
 
 ### Objetos, colecciones y cursores de Oracle en los resultados
-Un objeto, una colección o una columna CURSOR(...) aparece en la celda como JSON; al abrir el valor se explora como árbol y se puede copiar.
+Un objeto, una colección o una columna CURSOR(...) aparece en la celda como resumen (tipo, número de elementos, primeros valores); al abrir el valor se explora en árbol y se copia.
 
-- Se leen hasta 100 filas o elementos y 8 niveles; lo recortado se marca con «@tagliato». Los valores compuestos no se modifican.
+- Se leen hasta 100 filas o elementos y 8 niveles; lo recortado se indica con «@tagliato». Los valores compuestos no se modifican.
+- Las colecciones se abren como cuadrícula; «Aplanar la columna compuesta…» pone los atributos en columnas, para copiar o guardar en CSV. Vale también para arrays y estructuras de otros motores.
+- En la exportación JSON se mantiene la estructura.
 
 <a id="ripristino-di-oracle-a-un-istante"></a>
 
 ### Restaurar Oracle a un instante
 En Oracle, «Administración → Restauración a un instante…» reúne puntos de restauración, la ventana de Flashback Database, la cobertura de copias y redo, tablespaces, bases conectables y archivos.
 
-- Los puntos normales y garantizados se crean y eliminan tras una vista previa.
-- Los scripts RMAN (instante, SCN, punto, duplicado, tablespace, base conectable, archivo) se abren en el editor: la aplicación no los ejecuta.
+- Los puntos de restauración normales y garantizados se crean y eliminan tras una vista previa.
+- La línea temporal dibuja copias, redo, puntos y la ventana de Flashback, con la lista debajo.
+- Un instante o un SCN fuera de la cobertura no genera el script.
+- Los scripts RMAN (instante, SCN, punto, duplicado, tablespace, base conectable, archivo) se abren en el editor. Con las acciones administrativas activas también se ejecutan con el RMAN instalado en el equipo (para el duplicado el alias auxiliar debe estar en el wallet).
+- Antes de ejecutar se listan los objetos cambiados después del punto elegido, repetidos en la confirmación.
 
 <a id="replica-code-e-altri-oggetti-del-server"></a>
 

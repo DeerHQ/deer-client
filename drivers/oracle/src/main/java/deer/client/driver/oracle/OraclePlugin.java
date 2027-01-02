@@ -1142,6 +1142,27 @@ public final class OraclePlugin implements DatabasePlugin {
     // Strumenti e copia (blocco E)
 
     @Override
+    public Optional<String> sessionLabel(Connection connection) throws SQLException {
+        return OracleEditionSession.current(connection);
+    }
+
+    @Override
+    public Optional<String> restoreSchemaSql(Connection connection) throws SQLException {
+        Optional<String> schema = currentSchema(connection).flatMap(this::setSchemaSql);
+        return OracleEditionSession.restore(connection, schema);
+    }
+
+    @Override
+    public boolean compiles(String sql) {
+        return OracleCompilationDiagnostics.compiled(sql) != null;
+    }
+
+    @Override
+    public Optional<List<String>> copyOnCompile(Connection connection, String sql) throws SQLException {
+        return OracleEditionSession.copyOnCompile(connection, sql);
+    }
+
+    @Override
     public Optional<deer.client.db.backup.DataPump> dataPump() {
         return Optional.of(new OracleDataPump());
     }

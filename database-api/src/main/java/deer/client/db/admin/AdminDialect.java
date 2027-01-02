@@ -401,6 +401,16 @@ public interface AdminDialect {
         return List.of();
     }
 
+    /** La query che elenca che cosa si perde con un'azione su una riga, da mostrare prima di confermarla. */
+    default Optional<String> affectedQuery(String actionId, java.util.Map<String, String> row) {
+        return Optional.empty();
+    }
+
+    /** I lavori lasciati a metà, uno per riga, da segnalare alla connessione. */
+    default Optional<String> interruptedWorkQuery() {
+        return Optional.empty();
+    }
+
     /** Altre finestre di viste, ognuna con la sua voce nel menu di amministrazione. */
     default List<ServerPanel> panels() {
         return List.of();

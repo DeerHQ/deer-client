@@ -175,6 +175,7 @@ public final class DatabaseSession implements AutoCloseable {
      * più uno. Lo scrive solo il thread della sessione, lo legge chiunque.
      */
     private volatile String movedSchema;
+    private volatile String sessionLabel;
     /** L'istruzione che rimette quello schema su una connessione riaperta. Solo sul thread della sessione. */
     private String restoreSchema;
     /** Il database a cui tornare dopo il lavoro di una scheda, {@code null} se non si è spostata. */
@@ -187,7 +188,7 @@ public final class DatabaseSession implements AutoCloseable {
     private boolean schemaLost;
     /** Le parole che, dopo {@code SET}, {@code RESET} o in {@code set_config}, riguardano lo schema. */
     private static final java.util.regex.Pattern SCHEMA_WORDS = java.util.regex.Pattern.compile(
-            "(?i)search_path|schema|\\brole\\b|authorization|\\breset\\s+all\\b");
+            "(?i)search_path|schema|\\brole\\b|authorization|\\breset\\s+all\\b|\\bedition\\b");
     private volatile boolean transactionPending;
     /**
      * La query consegnata prima di chiedere al server se ha scritto, o {@code null} se si sa già: chi decide
@@ -382,6 +383,7 @@ public final class DatabaseSession implements AutoCloseable {
         this.connection = connection;
         this.homeCatalog = catalogOf(connection);
         this.serverSessionId = readSessionId(plugin, connection);
+        this.sessionLabel = readSessionLabel(plugin, connection);
         this.mainOpener = mainOpener;
         this.metadataOpener = metadataOpener;
         this.side = new SideConnection(metadataOpener,
@@ -1345,8 +1347,34 @@ public final class DatabaseSession implements AutoCloseable {
         };
     }
 
+    private static String readSessionLabel(DatabasePlugin plugin, Connection connection) {
+        try {
+            return plugin.sessionLabel(connection).orElse(null);
+        } catch (SQLException | RuntimeException | AbstractMethodError e) {
+            LOG.debug("Contesto della sessione non letto: {}", e.getMessage());
+            return null;
+        }
+    }
+
+    /** L'edizione, o ciò che il motore tiene in vista, com'era all'ultimo cambio; senza viaggi. */
+    public Optional<String> sessionLabel() {
+        return Optional.ofNullable(sessionLabel);
+    }
+
+    /** Se compilare {@code sql} crea una copia nell'edizione corrente: nome ed edizione di partenza. */
+    public CompletableFuture<Optional<List<String>>> copyOnCompile(String sql) {
+        if (!plugin.compiles(sql)) {
+            return CompletableFuture.completedFuture(Optional.empty());
+        }
+        return submitKeepingRead(0, () -> {
+            ensureConnected();
+            return plugin.copyOnCompile(connection, sql);
+        });
+    }
+
     /** Rilegge lo schema della sessione e come rimetterlo. Solo sul thread della sessione; non lancia. */
     private void rememberSchema() {
+        sessionLabel = readSessionLabel(plugin, connection);
         if (plugin.setSchemaSql("x").isEmpty()) {
             return;
         }
@@ -1838,6 +1866,7 @@ public final class DatabaseSession implements AutoCloseable {
         }
         connection = fresh;
         serverSessionId = readSessionId(plugin, fresh);
+        sessionLabel = readSessionLabel(plugin, fresh);
         borrowedFrom = null;
         explicitTransaction = false;
         autoCommitState = auto;

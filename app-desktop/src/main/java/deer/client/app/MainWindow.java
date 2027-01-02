@@ -413,6 +413,7 @@ final class MainWindow implements NavigatorPane.Actions {
         app.sessions().addListener(eventsWatcher);
         app.sessions().addListener(deer.client.app.tools.TraceRecordings.watcher(app));
         app.sessions().addListener(deer.client.app.admin.SingleUserWatch.watcher(app));
+        app.sessions().addListener(deer.client.app.admin.InterruptedWorkWatch.watcher(app));
         app.sessions().addTransactionListener(transactionListener);
         applyKeymap();
         deer.client.app.shell.Keymap.addListener(keymapListener);

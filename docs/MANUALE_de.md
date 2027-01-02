@@ -2750,33 +2750,41 @@ BLOCK kennzeichnet, was nicht mehr funktioniert, CHANGE, was sich ändert, NOT_C
 <a id="edizioni-di-oracle"></a>
 
 ### Oracle-Editionen
-«Verwaltung → Editionen…» zeigt den Editionsbaum, die aktuelle Edition, eigene oder geerbte Objekte und Codezeilen, die vom Elternteil abweichen.
+«Verwaltung → Editionen…» zeigt den Editionsbaum, die aktuelle Edition, eigene oder geerbte Objekte und die Unterschiede zur übergeordneten. Die Edition des Tabs steht in der Editorleiste.
 
-- Anlegen, Löschen, als Standard setzen, Nutzung erlauben und Benutzer aktivieren laufen über Vorschau und Bestätigung.
-- «Skript zur Nutzung» öffnet im Editor den Befehl zum Wechsel der Edition des Tabs; es gibt auch Vorlagen für Editioning Views und Cross-Edition-Trigger.
+- Die Edition wird je Verbindung (Feld «Edition») oder je Tab mit dem ALTER-SESSION-Skript gewählt; sie bleibt nach einer Neuverbindung erhalten.
+- Das Kompilieren eines geerbten Objekts fragt nach: es entsteht eine Kopie in der aktuellen Edition.
+- Das Vergleichsskript zeigt die abweichenden Codezeilen zwischen zwei beliebigen Editionen.
+- Vor dem Löschen einer Edition werden die verlorenen Objekte aufgelistet. Das Aktivieren eines Benutzers ist unumkehrbar.
 
 <a id="riorganizzazione-in-linea-delle-tabelle-di-oracle"></a>
 
 ### Online-Reorganisation von Oracle-Tabellen
-«Verwaltung → Online-Reorganisation…» nutzt DBMS_REDEFINITION: für die gewählte Tabelle werden die Voraussetzungen geprüft, die Zwischentabelle angelegt (Tablespace, Spalten, Partitionen, Komprimierung) und Daten und abhängige Objekte kopiert.
+«Verwaltung → Online-Reorganisation…» verwendet DBMS_REDEFINITION: für die gewählte Tabelle, auch in einem anderen Schema, werden Voraussetzungen, Rechte und Platz geprüft, bevor etwas angelegt wird; dann entsteht die Zwischentabelle (Tablespace, Spalten, Partitionen, Komprimierung), und Daten, Kommentare und abhängige Objekte werden kopiert.
 
-- Laufende Arbeiten werden auch nach dem Schließen der App erkannt: synchronisieren, abschließen oder abbrechen.
+- Die Auftragsansicht zeigt Kopierfortschritt, Größen, noch nicht synchronisierte Änderungen und die Dauer der letzten Synchronisierung: daraus ergibt sich die Schätzung der Schlusssperre.
+- Halb fertige Arbeiten werden beim Verbinden gemeldet: synchronisieren, abschließen oder abbrechen.
 - Bei Fehlern an kopierten Objekten braucht der Abschluss eine eigene Bestätigung.
 
 <a id="oggetti-collezioni-e-cursori-di-oracle-nei-risultati"></a>
 
 ### Oracle-Objekte, Collections und Cursor in Ergebnissen
-Ein Objekt, eine Collection oder eine CURSOR(...)-Spalte erscheint in der Zelle als JSON; beim Öffnen des Werts sieht man einen Baum und kann kopieren.
+Ein Objekt, eine Sammlung oder eine CURSOR(...)-Spalte erscheint in der Zelle als Zusammenfassung (Typ, Anzahl der Elemente, erste Werte); beim Öffnen wird der Wert als Baum erkundet und kopiert.
 
 - Gelesen werden bis zu 100 Zeilen oder Elemente und 8 Ebenen; Abgeschnittenes ist mit «@tagliato» markiert. Zusammengesetzte Werte lassen sich nicht ändern.
+- Sammlungen öffnen sich als Raster; «Zusammengesetzte Spalte flach anzeigen…» stellt die Attribute in Spalten, zum Kopieren oder Speichern als CSV. Das gilt auch für Arrays und Strukturen anderer Engines.
+- Beim JSON-Export bleibt die Struktur erhalten.
 
 <a id="ripristino-di-oracle-a-un-istante"></a>
 
 ### Oracle auf einen Zeitpunkt wiederherstellen
-Bei Oracle bündelt «Verwaltung → Wiederherstellung auf einen Zeitpunkt…» Wiederherstellungspunkte, das Flashback-Fenster, die Abdeckung durch Sicherungen und Redo, Tablespaces, Pluggable Databases und Dateien.
+Unter Oracle sammelt «Verwaltung → Wiederherstellung auf einen Zeitpunkt…» Wiederherstellungspunkte, das Flashback-Database-Fenster, die Abdeckung durch Backups und Redo, Tablespaces, Pluggable Databases und Dateien.
 
-- Normale und garantierte Punkte werden nach einer Vorschau angelegt und gelöscht.
-- RMAN-Skripte (Zeitpunkt, SCN, Punkt, Duplikat, Tablespace, Pluggable Database, Datei) werden im Editor geöffnet: die App startet sie nicht.
+- Normale und garantierte Wiederherstellungspunkte werden nach einer Vorschau erstellt und gelöscht.
+- Die Zeitleiste zeichnet Backups, Redo, Punkte und das Flashback-Fenster, mit der Liste darunter.
+- Ein Zeitpunkt oder eine SCN außerhalb der Abdeckung ergibt kein Skript.
+- RMAN-Skripte (Zeitpunkt, SCN, Punkt, Duplikat, Tablespace, Pluggable Database, Datei) öffnen sich im Editor. Bei aktivierten Verwaltungsaktionen lassen sie sich auch mit dem auf dem Rechner installierten RMAN starten (für das Duplikat muss der Alias der Hilfsinstanz im Wallet stehen).
+- Vor dem Start werden die nach dem Punkt geänderten Objekte aufgelistet und in der Bestätigung wiederholt.
 
 <a id="replica-code-e-altri-oggetti-del-server"></a>
 

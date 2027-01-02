@@ -838,6 +838,16 @@ final class OracleAdmin implements AdminDialect {
     }
 
     @Override
+    public Optional<String> affectedQuery(String actionId, java.util.Map<String, String> row) {
+        return actionId.equals("edition.drop") ? OracleEditions.lost(plugin, row) : Optional.empty();
+    }
+
+    @Override
+    public Optional<String> interruptedWorkQuery() {
+        return Optional.of(OracleRedefinition.INTERRUPTED_SQL);
+    }
+
+    @Override
     public List<deer.client.db.admin.ServerPanel> panels() {
         return List.of(OracleRestore.panel(), OracleRedefinition.panel(),
                 OracleEditions.panel(), OracleNetwork.panel(),

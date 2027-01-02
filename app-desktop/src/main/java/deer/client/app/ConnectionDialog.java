@@ -73,6 +73,8 @@ final class ConnectionDialog {
     private final TextField database = new TextField();
     private final Button browse = Icons.only(new Button(), Icon.FOLDER, I18n.t("conn.browse"));
     private final CheckBox oracleSid = new CheckBox(I18n.t("conn.oracleSid"));
+    private final Label oracleEditionLabel = new Label(I18n.t("conn.oracleEdition"));
+    private final TextField oracleEdition = new TextField();
     private final CheckBox adminActions = new CheckBox(I18n.t("conn.adminActions"));
     /** Il ruolo amministrativo di Oracle: vuoto, «sysdba» o «sysoper». */
     private final javafx.scene.control.ComboBox<String> oracleRole = new javafx.scene.control.ComboBox<>(
@@ -270,6 +272,8 @@ final class ConnectionDialog {
         HBox.setHgrow(database, Priority.ALWAYS);
         main.addRow(r++, databaseLabel, new HBox(6, database, browse));
         main.add(oracleSid, 1, r++);
+        A11y.name(oracleEdition, I18n.t("conn.oracleEdition"));
+        main.addRow(r++, oracleEditionLabel, oracleEdition);
         oracleRole.setConverter(new javafx.util.StringConverter<>() {
             @Override
             public String toString(String role) {
@@ -656,11 +660,13 @@ final class ConnectionDialog {
         autoCommit.setSelected(p.autoCommit());
         customUrl.setText(p.customUrl());
         oracleSid.setSelected(Boolean.parseBoolean(p.properties().getOrDefault("deer.oracle.sid", "false")));
+        oracleEdition.setText(p.properties().getOrDefault("oracle.jdbc.editionName", ""));
         adminActions.setSelected(Boolean.parseBoolean(p.properties().get("deer.adminActions")));
         oracleRole.setValue(p.properties().getOrDefault("internal_logon", ""));
         StringBuilder props = new StringBuilder();
         p.properties().forEach((k, v) -> {
-            if (!k.equals("deer.oracle.sid") && !k.equals("deer.adminActions") && !k.equals("internal_logon")) {
+            if (!k.equals("deer.oracle.sid") && !k.equals("deer.adminActions") && !k.equals("internal_logon")
+                    && !k.equals("oracle.jdbc.editionName")) {
                 props.append(k).append('=').append(v).append('\n');
             }
         });
@@ -711,6 +717,7 @@ final class ConnectionDialog {
             // Con il driver che manca ogni campo si può leggere e correggere.
             browse.setVisible(false);
             oracleSid.setVisible(oracleSid.isSelected());
+            showEdition(!oracleEdition.getText().isEmpty());
             oracleRoleLabel.setVisible(!oracleRole.getValue().isEmpty());
             databaseLabel.setText(I18n.t("conn.database"));
             return;
@@ -727,6 +734,7 @@ final class ConnectionDialog {
         savePassword.setDisable(!credentials || commands.passwordFromCommand() || signIn.token());
         browse.setVisible(file);
         oracleSid.setVisible(p.id().equals("oracle"));
+        showEdition(p.id().equals("oracle"));
         oracleRoleLabel.setVisible(p.id().equals("oracle"));
         databaseLabel.setText(file ? I18n.t("conn.file") : p.id().equals("oracle") ? I18n.t("conn.service")
                 : I18n.t("conn.database"));
@@ -851,6 +859,9 @@ final class ConnectionDialog {
         if (oracleSid.isSelected() && (driver.getValue() == null || driverId().equals("oracle"))) {
             props.put("deer.oracle.sid", "true");
         }
+        if (oracleEdition.isVisible() && !oracleEdition.getText().isBlank()) {
+            props.put("oracle.jdbc.editionName", oracleEdition.getText().strip());
+        }
         if (oracleRoleLabel.isVisible() && !oracleRole.getValue().isEmpty()) {
             props.put("internal_logon", oracleRole.getValue());
         }
@@ -963,5 +974,12 @@ final class ConnectionDialog {
         } catch (deer.client.platform.CredentialException e) {
             return typed;
         }
+    }
+
+    private void showEdition(boolean on) {
+        oracleEditionLabel.setVisible(on);
+        oracleEditionLabel.setManaged(on);
+        oracleEdition.setVisible(on);
+        oracleEdition.setManaged(on);
     }
 }

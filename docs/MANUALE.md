@@ -2333,27 +2333,35 @@ BLOCK indica ciò che si rompe, CHANGE ciò che cambia, NOT_CHECKED ciò che non
 - «Prova» distingue alias assente, rete irraggiungibile e listener assente; il servizio non è verificato.
 
 ### Edizioni di Oracle
-«Amministrazione → Edizioni…» mostra l'albero delle edizioni, quella corrente, gli oggetti propri o ereditati e le righe di codice diverse dal genitore.
+«Amministrazione → Edizioni…» mostra l'albero delle edizioni, quella corrente, gli oggetti propri o ereditati e le differenze dal genitore. L'edizione della scheda è scritta nella barra dell'editor.
 
-- Creare, eliminare, rendere predefinita, concedere l'uso e abilitare un utente passano da anteprima e conferma.
-- «Script per usarla» apre nell'editor il comando che cambia edizione alla scheda; ci sono anche i modelli di vista di edizione e trigger fra edizioni.
+- L'edizione si sceglie per connessione (campo «Edizione») o per scheda con lo script ALTER SESSION; resta dopo una riconnessione.
+- Compilare un oggetto ereditato chiede conferma: ne nasce una copia nell'edizione corrente.
+- Lo script di confronto mostra le righe di codice diverse fra due edizioni qualsiasi.
+- Prima di eliminare un'edizione si elencano gli oggetti che si perdono. Abilitare un utente non si annulla.
 
 ### Riorganizzazione in linea delle tabelle di Oracle
-«Amministrazione → Riorganizzazione in linea…» usa DBMS_REDEFINITION: dalla tabella scelta controlla i requisiti, crea la provvisoria (tablespace, colonne, partizioni, compressione), copia dati e oggetti dipendenti.
+«Amministrazione → Riorganizzazione in linea…» usa DBMS_REDEFINITION: dalla tabella scelta, anche di un altro schema, controlla requisiti, permessi e spazio prima di creare qualsiasi oggetto, crea la provvisoria (tablespace, colonne, partizioni, compressione), copia dati, commenti e oggetti dipendenti.
 
-- I lavori in corso si riconoscono anche dopo aver chiuso l'app: si sincronizzano, si completano o si annullano.
+- La scheda dei lavori mostra avanzamento della copia, dimensioni, modifiche in attesa di sincronizzazione e durata dell'ultima: sono la stima del blocco finale.
+- I lavori rimasti a metà sono segnalati alla connessione: si sincronizzano, si completano o si annullano.
 - Con errori sugli oggetti copiati, completare richiede una conferma a parte.
 
 ### Oggetti, collezioni e cursori di Oracle nei risultati
-Un oggetto, una collezione o una colonna CURSOR(...) compare in cella come JSON; aprendo il valore si esplora ad albero e si copia.
+Un oggetto, una collezione o una colonna CURSOR(...) compare in cella come riassunto (tipo, numero di elementi, primi valori); aprendo il valore si esplora ad albero e si copia.
 
 - Si leggono fino a 100 righe o elementi e 8 livelli; ciò che è tagliato è indicato da «@tagliato». I valori composti non si modificano.
+- Le collezioni si aprono come griglia; «Appiattisci la colonna composta…» mette gli attributi in colonne, da copiare o salvare in CSV. Vale anche per array e strutture degli altri motori.
+- Nell'esportazione JSON la struttura resta tale.
 
 ### Ripristino di Oracle a un istante
 Su Oracle «Amministrazione → Ripristino a un istante…» raccoglie punti di ripristino, finestra di Flashback Database, copertura di backup e redo, tablespace, database collegabili e file.
 
 - Punti di ripristino normali e garantiti si creano ed eliminano dopo l'anteprima.
-- Gli script RMAN (istante, SCN, punto, duplicato, tablespace, database collegabile, file) si aprono nell'editor: l'app non li avvia.
+- La linea del tempo disegna backup, redo, punti e finestra di Flashback, con l'elenco sotto.
+- Un istante o un SCN fuori dalla copertura non produce lo script.
+- Gli script RMAN (istante, SCN, punto, duplicato, tablespace, database collegabile, file) si aprono nell'editor. Con le azioni amministrative attive si avviano anche con l'RMAN installato sul computer (per il duplicato l'alias ausiliario deve stare nel wallet).
+- Prima dell'avvio si elencano gli oggetti cambiati dopo il punto scelto, ripetuti nella conferma.
 
 ### Replica, code e altri oggetti del server
 

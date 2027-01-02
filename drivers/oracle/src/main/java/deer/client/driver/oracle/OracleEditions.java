@@ -9,6 +9,7 @@ import deer.client.db.admin.ServerPanel;
 import deer.client.db.admin.ServerView;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.function.BiFunction;
 
 /** Le edizioni: albero, oggetti propri o ereditati, differenze di codice e comandi. */
@@ -63,11 +64,40 @@ final class OracleEditions {
                                 + plugin.quoteIdentifier(OracleRestore.value(v.get(0))) + " ENABLE EDITIONS;"))),
                 action("session", SESSION, SESSION_NOTE, List.of(), null, true,
                         (row, v) -> "ALTER SESSION SET EDITION = " + name.apply(row, "") + ";"),
-                action("view", VIEW, TEMPLATE_NOTE, List.of(), null, true, (row, v) ->
-                        "CREATE OR REPLACE EDITIONING VIEW view_name AS\n  SELECT column_1, column_2 FROM table_name;"),
-                action("trigger", TRIGGER, TEMPLATE_NOTE, List.of(), null, true, (row, v) ->
-                        "CREATE OR REPLACE TRIGGER trigger_name\n  BEFORE INSERT OR UPDATE ON table_name\n"
-                                + "  FOR EACH ROW\n  FORWARD CROSSEDITION\n  DISABLE\nBEGIN\n  NULL;\nEND;\n/"));
+                action("view", VIEW, TEMPLATE_NOTE, List.of(VIEW_NAME, TABLE, COLUMNS), null, true, (row, v) ->
+                        "CREATE OR REPLACE EDITIONING VIEW " + plugin.quoteIdentifier(OracleRestore.value(v.get(0)))
+                                + " AS\n  SELECT " + OracleRestore.value(v.get(2)) + " FROM "
+                                + plugin.quoteIdentifier(OracleRestore.value(v.get(1))) + ";"),
+                action("trigger", TRIGGER, TEMPLATE_NOTE, List.of(TRIGGER_NAME, TABLE), null, true, (row, v) ->
+                        "CREATE OR REPLACE TRIGGER " + plugin.quoteIdentifier(OracleRestore.value(v.get(0)))
+                                + "\n  BEFORE INSERT OR UPDATE ON "
+                                + plugin.quoteIdentifier(OracleRestore.value(v.get(1)))
+                                + "\n  FOR EACH ROW\n  FORWARD CROSSEDITION\n  DISABLE\nBEGIN\n  NULL;\nEND;\n/"),
+                action("compare", COMPARE, COMPARE_NOTE, List.of(OTHER), null, true, (row, v) ->
+                        compare(plugin.stringLiteral(row.get("NAME")),
+                                plugin.stringLiteral(OracleRestore.value(v.get(0))))));
+    }
+
+    /** Le righe diverse fra il codice che le due edizioni vedono: ciascuna eredita dall'antenato più vicino. */
+    static String compare(String first, String second) {
+        String chain = "SELECT %d AS side, edition_name, LEVEL AS depth FROM all_editions START WITH edition_name = "
+                + "%s CONNECT BY PRIOR parent_edition_name = edition_name";
+        return "WITH chain AS (\n  " + chain.formatted(1, first) + "\n  UNION ALL\n  " + chain.formatted(2, second)
+                + "\n), src AS (\n  SELECT c.side, s.name, s.type, s.line, s.text, DENSE_RANK() OVER (PARTITION BY "
+                + "c.side, s.name, s.type ORDER BY c.depth) AS rk\n  FROM all_source_ae s JOIN chain c ON "
+                + "c.edition_name = s.edition_name\n  WHERE s.owner = SYS_CONTEXT('USERENV', 'CURRENT_SCHEMA')\n)\n"
+                + "SELECT NVL(a.name, b.name) AS name, NVL(a.type, b.type) AS type, NVL(a.line, b.line) AS line,\n"
+                + "       a.text AS first_text, b.text AS second_text\n"
+                + "FROM (SELECT * FROM src WHERE side = 1 AND rk = 1) a\n"
+                + "FULL OUTER JOIN (SELECT * FROM src WHERE side = 2 AND rk = 1) b\n"
+                + "  ON a.name = b.name AND a.type = b.type AND a.line = b.line\n"
+                + "WHERE DECODE(a.text, b.text, 0, 1) = 1\nORDER BY 1, 2, 3;";
+    }
+
+    /** Ciò che l'eliminazione di un'edizione perde: le versioni compilate in essa. */
+    static Optional<String> lost(OraclePlugin plugin, Map<String, String> row) {
+        return Optional.of("SELECT owner || '.' || object_name || ' (' || object_type || ')' FROM dba_objects_ae "
+                + "WHERE edition_name = " + plugin.stringLiteral(row.get("NAME")) + " ORDER BY 1");
     }
 
     private static InstanceAction action(String id, OracleEditionText label, OracleEditionText note,

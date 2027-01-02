@@ -181,6 +181,7 @@ public final class SqlEditorTab extends Tab implements UnsavedTabs.Item, deer.cl
     private final CompletionPopup completion = new CompletionPopup(code);
     private final ComboBox<ConnectionProfile> connection = new ComboBox<>();
     private final ComboBox<String> schemaBox = new ComboBox<>();
+    private final Label editionLabel = new Label();
     private final ComboBox<String> databaseBox = new ComboBox<>();
     /** Il database scelto in questa scheda, {@code null} per quello del profilo. */
     private String tabDatabase;
@@ -1253,7 +1254,7 @@ public final class SqlEditorTab extends Tab implements UnsavedTabs.Item, deer.cl
         Region spacer = new Region();
         HBox.setHgrow(spacer, Priority.ALWAYS);
         ToolBar bar = new ToolBar();
-        LateNodes.add(bar.getItems(), connection, environment, databaseBox, schemaBox, new javafx.scene.control.Separator(), run,
+        LateNodes.add(bar.getItems(), connection, environment, databaseBox, schemaBox, editionLabel, new javafx.scene.control.Separator(), run,
                 runScript, cancel, forceClose, aiButton, new javafx.scene.control.Separator(), explain, format,
                 outlineToggle, measured.toggle(), simulation.toggle(), spacer,
                 largeNote, status, txState, autoCommit, commit, rollback);
@@ -2262,6 +2263,10 @@ public final class SqlEditorTab extends Tab implements UnsavedTabs.Item, deer.cl
      * anche un'altra scheda, e lo cambia un «SET search_path» o un «USE» scritto a mano.
      */
     private void syncSchema() {
+        String edition = openSession().flatMap(DatabaseSession::sessionLabel).orElse("");
+        editionLabel.setText(edition.isEmpty() ? "" : I18n.t("editor.edition", edition));
+        editionLabel.setVisible(!edition.isEmpty());
+        editionLabel.setManaged(!edition.isEmpty());
         Optional<String> moved = openSession().flatMap(DatabaseSession::movedSchema);
         if (moved.isEmpty() || moved.get().equals(activeSchema == null ? "" : activeSchema)) {
             return;
@@ -3316,7 +3321,21 @@ public final class SqlEditorTab extends Tab implements UnsavedTabs.Item, deer.cl
             if (!checked.get().equals(sql)) {
                 texts.set(index, Substitution.unchanged(checked.get()));
             }
-            runChecked(session, script, texts, index, shown, false, target);
+            runUnlessCopy(session, script, texts, index, shown, target);
+        }, e -> runUnlessCopy(session, script, texts, index, shown, target));
+    }
+
+    /** Prima di compilare un oggetto ereditato da un'altra edizione dice che ne nasce una copia. */
+    private void runUnlessCopy(DatabaseSession session, Preparation script, List<Substitution> texts, int index,
+            int shown, Target target) {
+        Fx.on(session.copyOnCompile(texts.get(index).sql()), copy -> {
+            if (copy.isPresent()) {
+                ask(SqlActionDialog.confirmRun(app, session.profile()) + "\n\n"
+                        + I18n.t("editor.editionCopy", copy.get().get(0), copy.get().get(1)),
+                        session, script, texts, index, shown, target);
+            } else {
+                runChecked(session, script, texts, index, shown, false, target);
+            }
         }, e -> runChecked(session, script, texts, index, shown, false, target));
     }
 

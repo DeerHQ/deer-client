@@ -198,7 +198,10 @@ public final class InstanceWindow {
         dialog.setResizable(true);
         ButtonType open = new ButtonType(I18n.t("object.openInEditor"), ButtonBar.ButtonData.OK_DONE);
         dialog.getDialogPane().getButtonTypes().addAll(open, ButtonType.CANCEL);
-        dialog.getDialogPane().setContent(new VBox(8, note, form, text, problem));
+        VBox content = new VBox(8, note, form, text, problem);
+        RmanScriptExtras rman = new RmanScriptExtras(app, profile);
+        rman.install(dialog, content);
+        dialog.getDialogPane().setContent(content);
         dialog.getDialogPane().setPrefWidth(720);
         Runnable compute = () -> {
             String out = "";
@@ -211,6 +214,7 @@ public final class InstanceWindow {
             text.setText(out);
             problem.setText(why);
             dialog.getDialogPane().lookupButton(open).setDisable(out.isEmpty());
+            rman.update(dialog, out);
         };
         form.getChildren().stream().filter(n -> n instanceof TextInputControl)
                 .forEach(n -> ((TextInputControl) n).textProperty().addListener((o, a, b) -> compute.run()));
@@ -219,6 +223,7 @@ public final class InstanceWindow {
             if (dialog.getResult() == open && openInEditor != null) {
                 openInEditor.accept(text.getText() + "\n");
             }
+            rman.closed(dialog, text.getText());
         });
         dialog.show();
     }
@@ -230,6 +235,7 @@ public final class InstanceWindow {
         final Label warnings = new Label();
         final Label status = new Label();
         final Label why = new Label();
+        private final TimelinePane timeline = new TimelinePane();
         private final List<Runnable> enablers = new ArrayList<>();
         private List<String> columns = List.of();
 
@@ -289,7 +295,7 @@ public final class InstanceWindow {
             status.setWrapText(true);
             status.getStyleClass().add("muted");
             enablers.forEach(Runnable::run);
-            root.getChildren().addAll(bar, warnings, table, why, status);
+            root.getChildren().addAll(bar, warnings, timeline, table, why, status);
             VBox.setVgrow(table, Priority.ALWAYS);
             root.setPadding(new Insets(10));
         }
@@ -311,6 +317,7 @@ public final class InstanceWindow {
                 } else {
                     AdminWindow.fill(table, rows);
                 }
+                timeline.show(maps);
                 warnings.setText(String.join("\n", admin.instanceWarnings(view.id(), maps).stream()
                         .map((Explanation w) -> ExplanationTexts.text(w)).toList()));
                 enablers.forEach(Runnable::run);
@@ -373,8 +380,8 @@ public final class InstanceWindow {
                         inputs.stream().map(TextInputControl::getText).toList()));
                 return;
             }
-            AdminRunDialog.show(app, profile, new AdminRunDialog.Request(title,
-                    ExplanationTexts.text(action.note()), form, () -> {
+            withAffected(action, row, affected -> AdminRunDialog.show(app, profile, new AdminRunDialog.Request(title,
+                    ExplanationTexts.text(action.note()) + affected, form, () -> {
                         if (expected != null && !expected.equals(typed.getText())) {
                             throw new IllegalArgumentException(I18n.t("instance.typeName", expected));
                         }
@@ -393,7 +400,26 @@ public final class InstanceWindow {
                             }
                         });
                         load();
-                    });
+                    }));
+        }
+
+        /** Chiama {@code open} con l'elenco di ciò che si perde, letto prima; vuoto se l'azione non ne ha. */
+        private void withAffected(InstanceAction action, Map<String, String> row, Consumer<String> open) {
+            String sql = admin.affectedQuery(action.id(), row).orElse(null);
+            if (sql == null) {
+                open.accept("");
+                return;
+            }
+            var read = app.sessions().connect(profile).thenComposeAsync(s -> {
+                try {
+                    return s.metadata().query(sql, 40);
+                } catch (deer.client.db.DatabaseException e) {
+                    return CompletableFuture.failedFuture(e);
+                }
+            });
+            Fx.on(read, rows -> open.accept(rows.rows().isEmpty() ? "" : "\n" + String.join("\n",
+                    rows.rows().stream().map(r -> String.valueOf(r.get(0))).toList())),
+                    e -> open.accept("\n" + Fx.message(e)));
         }
     }
 }

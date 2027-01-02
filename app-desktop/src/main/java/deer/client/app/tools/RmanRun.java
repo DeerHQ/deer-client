@@ -24,7 +24,7 @@ import javafx.scene.control.TextField;
 import javafx.scene.layout.HBox;
 
 /** Avvia lo script con l'RMAN installato dall'utente: collegamento e script passano dallo standard input. */
-final class RmanRun {
+public final class RmanRun {
     private final AppContext app;
     private final ConnectionProfile profile;
     private final DataPump pump;
@@ -34,6 +34,7 @@ final class RmanRun {
     private final Button stop = new Button(I18n.t("backup.rman.stop"));
     private final HBox bar;
     private NativeToolRunner runner;
+    private String losses = "";
 
     RmanRun(AppContext app, ConnectionProfile profile, DataPump pump) {
         this.app = app;
@@ -45,6 +46,19 @@ final class RmanRun {
         folder.setText(home == null ? "" : Path.of(home, "bin").toString());
         stop.setDisable(true);
         bar = new HBox(8, new Label(I18n.t("backup.rman.folder")), folder, sysdba, run, stop);
+    }
+
+    /** La finestra che avvia uno script di ripristino già scritto; la conferma elenca ciò che si perde. */
+    public static void open(AppContext app, ConnectionProfile profile, DataPump pump, String script, String losses) {
+        RmanRun rman = new RmanRun(app, profile, pump);
+        rman.losses = losses.isEmpty() ? "" : "\n\n" + I18n.t("instance.rman.lost") + "\n"
+                + losses.lines().limit(20).collect(java.util.stream.Collectors.joining("\n"));
+        rman.sysdba.setSelected(true);
+        var statements = List.of(deer.client.db.admin.AdminStatement.of(script));
+        var dialog = AdminRunDialog.show(app, profile, new AdminRunDialog.Request(I18n.t("backup.rman.run"), "",
+                rman.bar(), () -> statements, List.of(),
+                new AdminRunDialog.Extras(() -> "", () -> false, null, false)), null, null);
+        rman.attach(dialog, () -> script);
     }
 
     Node bar() {
@@ -76,7 +90,8 @@ final class RmanRun {
                 return;
             }
             String title = I18n.t("backup.rman.run");
-            if (Fx.confirm(title, deer.client.app.objects.SqlActionDialog.confirmRun(app, profile) + "\n\n" + text)) {
+            if (Fx.confirm(title, deer.client.app.objects.SqlActionDialog.confirmRun(app, profile) + "\n\n" + text
+                    + losses)) {
                 start(dialog, title, text);
             }
         });

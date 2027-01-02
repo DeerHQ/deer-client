@@ -2741,33 +2741,41 @@ BLOCK signale ce qui casse, CHANGE ce qui change, NOT_CHECKED ce qui n'a pas pu 
 <a id="edizioni-di-oracle"></a>
 
 ### Éditions Oracle
-«Administration → Éditions…» montre l'arbre des éditions, l'édition courante, les objets propres ou hérités et les lignes de code différentes du parent.
+« Administration → Éditions… » affiche l'arbre des éditions, l'édition courante, les objets propres ou hérités et les différences avec la parente. L'édition de l'onglet est écrite dans la barre de l'éditeur.
 
-- Créer, supprimer, rendre par défaut, accorder l'usage et activer un utilisateur passent par un aperçu et une confirmation.
-- «Script pour l'utiliser» ouvre dans l'éditeur la commande qui change l'édition de l'onglet ; il y a aussi des modèles de vue d'édition et de trigger inter-éditions.
+- L'édition se choisit par connexion (champ « Édition ») ou par onglet avec le script ALTER SESSION ; elle est conservée après une reconnexion.
+- Compiler un objet hérité demande confirmation : une copie naît dans l'édition courante.
+- Le script de comparaison montre les lignes de code qui diffèrent entre deux éditions quelconques.
+- Avant de supprimer une édition, les objets perdus sont listés. Activer un utilisateur est irréversible.
 
 <a id="riorganizzazione-in-linea-delle-tabelle-di-oracle"></a>
 
 ### Réorganisation en ligne des tables Oracle
-«Administration → Réorganisation en ligne…» utilise DBMS_REDEFINITION : pour la table choisie elle vérifie les prérequis, crée la table intermédiaire (tablespace, colonnes, partitions, compression) et copie données et objets dépendants.
+« Administration → Réorganisation en ligne… » utilise DBMS_REDEFINITION : pour la table choisie, même d'un autre schéma, elle vérifie prérequis, droits et espace avant de créer quoi que ce soit, crée la table intermédiaire (tablespace, colonnes, partitions, compression) et copie données, commentaires et objets dépendants.
 
-- Les travaux en cours sont reconnus même après fermeture de l'application : on les synchronise, termine ou annule.
+- L'onglet des travaux montre l'avancement de la copie, les tailles, les modifications en attente de synchronisation et la durée de la dernière : ils estiment le verrou final.
+- Les travaux restés à moitié sont signalés à la connexion : on les synchronise, les termine ou les annule.
 - En cas d'erreurs sur les objets copiés, terminer demande une confirmation à part.
 
 <a id="oggetti-collezioni-e-cursori-di-oracle-nei-risultati"></a>
 
 ### Objets, collections et curseurs Oracle dans les résultats
-Un objet, une collection ou une colonne CURSOR(...) apparaît dans la cellule en JSON ; en ouvrant la valeur on l'explore en arbre et on la copie.
+Un objet, une collection ou une colonne CURSOR(...) apparaît dans la cellule sous forme de résumé (type, nombre d'éléments, premières valeurs) ; à l'ouverture la valeur s'explore en arbre et se copie.
 
-- Jusqu'à 100 lignes ou éléments et 8 niveaux sont lus ; ce qui est coupé est marqué «@tagliato». Les valeurs composées ne se modifient pas.
+- Jusqu'à 100 lignes ou éléments et 8 niveaux sont lus ; ce qui est coupé est signalé par « @tagliato ». Les valeurs composées ne se modifient pas.
+- Les collections s'ouvrent en grille ; « Aplatir la colonne composée… » met les attributs en colonnes, à copier ou enregistrer en CSV. Cela vaut aussi pour les tableaux et structures des autres moteurs.
+- L'export JSON conserve la structure.
 
 <a id="ripristino-di-oracle-a-un-istante"></a>
 
 ### Restaurer Oracle à un instant
-Sous Oracle, «Administration → Restauration à un instant…» réunit les points de restauration, la fenêtre Flashback Database, la couverture des sauvegardes et du redo, les tablespaces, les bases enfichables et les fichiers.
+Sur Oracle, « Administration → Restauration à un instant… » réunit les points de restauration, la fenêtre Flashback Database, la couverture des sauvegardes et du redo, les tablespaces, les bases enfichables et les fichiers.
 
-- Les points normaux et garantis sont créés et supprimés après un aperçu.
-- Les scripts RMAN (instant, SCN, point, duplication, tablespace, base enfichable, fichier) s'ouvrent dans l'éditeur : l'application ne les lance pas.
+- Les points de restauration normaux et garantis se créent et se suppriment après un aperçu.
+- La chronologie dessine sauvegardes, redo, points et fenêtre Flashback, avec la liste en dessous.
+- Un instant ou un SCN hors couverture ne produit pas de script.
+- Les scripts RMAN (instant, SCN, point, duplicata, tablespace, base enfichable, fichier) s'ouvrent dans l'éditeur. Avec les actions d'administration activées, ils se lancent aussi avec le RMAN installé sur l'ordinateur (pour le duplicata, l'alias auxiliaire doit être dans le wallet).
+- Avant le lancement, les objets modifiés après le point choisi sont listés et repris dans la confirmation.
 
 <a id="replica-code-e-altri-oggetti-del-server"></a>
 
