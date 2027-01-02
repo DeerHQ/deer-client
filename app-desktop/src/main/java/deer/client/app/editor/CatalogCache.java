@@ -709,6 +709,15 @@ final class CatalogCache implements CatalogView {
         return plugin != null && plugin.usesCatalogs() && (!plugin.usesSchemas() || schemas.isEmpty());
     }
 
+    /** Dove stanno gli oggetti nominati senza nome davanti; {@code database} è quello della scheda, o null. */
+    RoutineCatalog.Place place(String database) {
+        String key = defaultKey();
+        if (key == null || key.equals(NO_SCHEMA)) {
+            return new RoutineCatalog.Place(database, null);
+        }
+        return catalogMode() ? new RoutineCatalog.Place(key, null) : new RoutineCatalog.Place(database, key);
+    }
+
     /** La chiave degli oggetti nominati senza schema. */
     private String defaultKey() {
         if (catalogMode() || plugin == null || !plugin.usesSchemas()) {

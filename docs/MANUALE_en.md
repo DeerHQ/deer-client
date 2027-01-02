@@ -656,7 +656,8 @@ In the source of procedures, functions, triggers and packages, the code outline 
 - The tree lists routines, variables, cursors and blocks; search by name, and a click or Enter goes to the line.
 - F12 or Ctrl/Cmd+click goes to the declaration, resting the mouse on a name describes it, Ctrl+Space completes the names in the code, and the signature of the call you are typing appears below the text.
 - With Oracle the specification and the body of a package are in two tabs: F4 switches between them and "Save" applies to the open one. "Compile…" chooses optimization, debug, warnings, PL/Scope and native compilation.
-- If the object has changed on the server, the two texts are compared before saving. From the "Create" menu of the navigator you start from a template or from an existing object, with a preview of the code.
+- If the object has changed on the server, the two texts are compared before saving. From the "Create" menu of the navigator you start from a template or from an existing object, with a preview of the code. With the connection open, completion, signature and descriptions also know the routines, package members, synonyms and types on the server (after `EXEC` the parameters are offered), and hovering over a column shows its type and table. In the “New…” window “Save as template” keeps your code in place of the built-in template.
+- With Oracle, “Refactor” renames variables, parameters, cursors and inner routines within their block, extracts the selection into a local procedure or function, removes unused variables and adds or removes trace output. Every change is previewed and only edits the text: “Save” writes it.
 
 On Oracle, the size of tables in another schema requires read access to
 `DBA_SEGMENTS`.
@@ -910,7 +911,7 @@ and GraphML.
 
 ### Database projects and packages
 
-**Tools › Database project…** opens a `.sqlproj` project as a tree of files and objects; Enter or a double click opens the file in the editor. “Create from database…” writes a new project from the current connection, one file per object.
+**Tools › Database project…** opens a `.sqlproj` project as a tree of files and objects; Enter or a double click opens the file in the editor. “Create from database…” writes a new project from the current connection, one file per object. In projects that list their files, the list follows the objects brought in or removed. In «Compare», «The database is the source of the comparison» reverses the direction between database and package.
 
 “Check references” reports objects that are named but missing, duplicates and missing files, with a jump to the line. “Build” uses the installed `dotnet`, after showing the command. “Compare with database” lists the differences; “Bring into project” writes only the files of the chosen objects.
 
@@ -968,7 +969,7 @@ To find a text inside views, procedures, functions, packages, triggers and types
 
 1. Choose **Navigate › Search in source code…**.
 2. Enter the text. You can ask for a regular expression, whole word, match case, and skip comments or quoted text.
-3. Tick "Database" and choose the connection, schema and types; you can also give a "Script folder" to search the same text in files.
+3. Tick "Database" and choose the connection, schema and types; you can also give a "Script folder" to search the same text in files. On SQL Server «Databases» lets you choose several databases of the same server; for a single word the server first discards the objects that certainly do not contain it.
 4. Press "Search". Each row shows origin, object, line number and context; the source at that point appears below. "Open object", or a double click, opens the object.
 
 "Status" and "Modified since" work on Oracle, SQL Server and, for routines, MySQL and MariaDB. Encrypted, obfuscated or unauthorized objects are listed under "Not checked". "Save…" keeps the search, not the sources; "Export…" writes the results as CSV. System objects are searched only if the navigator shows them.
@@ -1205,7 +1206,7 @@ Scripts written for Oracle or SQL Server run without cleaning them up, with “R
 - SQL Server, with “sqlcmd mode” on: `:setvar`, `$(name)`, `:r`, `:connect`, `:on error`, `:out`, `:exit`. `GO 5` repeats the batch five times even with the mode off.
 - Before starting you see, with the line, missing files, unsupported commands, files that will be overwritten and variables to fill in. `CONNECT` only uses the name of a saved connection: a password written in the text is discarded. `HOST` and `!!` are never run.
 
-From the command line the same scripts run with `--sqlcmd` and `--define name=value`. Limits: `VARIABLE` and `PRINT` are not supported; `COLUMN`, `BREAK` and `TTITLE` are reported and have no effect.
+The same scripts run from the command line with `--sqlcmd` and `--define name=value`. On Oracle `VARIABLE` declares parameters used as `:name` and shown with `PRINT`, cursors included; `COLUMN` (HEADING, FORMAT, NOPRINT), `BREAK ON` and `TTITLE`/`BTITLE` apply to the text output.
 
 <a id="completamento"></a>
 
@@ -1250,7 +1251,7 @@ The lines of the `@set`, `@include` and `@export` commands stay as written.
 Cmd+/ (Ctrl+/) comments or uncomments the lines; Cmd+Alt+/ (Ctrl+Alt+/) does
 it as a block. «Upper case» and «Lower case» are in the right-click menu.
 
-With an Oracle connection, blocks, procedures, functions, packages, type bodies and triggers are indented too; blocks of other engines stay as written. If the result cannot be proven identical, or the code is incomplete, the text stays as it was and the log gives the line. Nothing between `-- @formatter:off` and `-- @formatter:on` is touched.
+With an Oracle or SQL Server connection, blocks, procedures, functions, packages, type bodies and triggers are indented too; blocks of other engines stay as written. If the result cannot be proven identical, or the code is incomplete, the text stays as it was and the log gives the line. Nothing between `-- @formatter:off` and `-- @formatter:on` is touched.
 
 On the same page you align parameters and assignments, change letter case only, try the choices on your own code and save named profiles. «Save to project» writes `.deer-format.properties` in the scripts folder: it applies to the whole team and to the command line ([CLI.md](CLI.md)).
 
@@ -1408,7 +1409,7 @@ With a SQL Server connection the editor marks certain errors as you type and say
 - A statement of an unknown form only gets the note "unrecognized form".
 - **Execution › Check on server** sends the script on a separate connection with `SET PARSEONLY ON`: nothing runs, and errors come back on the lines.
 - The server checks syntax only, not object names.
-- A script containing `PARSEONLY`, `NOEXEC` or `FMTONLY` is not sent.
+- A script containing `PARSEONLY`, `NOEXEC` or `FMTONLY` is not sent. If the answer is slow, “Cancel” closes that connection.
 
 <a id="simulazione"></a>
 
@@ -1440,6 +1441,7 @@ A query the simulated world cannot run, because it uses a function of the real e
 - In the “Rules” tab you switch rules off, read the examples, write your own text or structure rules and try them at once, and save the set to a file for the team.
 - “Save baseline…” records today’s findings; “Only new since…” shows only what was added, even if lines have moved.
 - “HTML report…” saves findings and metrics on your computer. The command line has `analyze`.
+- On the “Plans” tab, “Check estimated plans” asks the server for the plan of the SQL statements in the code and flags full scans and cartesian products, without running them.
 
 <a id="trovare-e-sostituire"></a>
 
@@ -1468,6 +1470,7 @@ The gestures are in the editor context menu, **Lines and blocks**. Each one is u
 - Cmd/Ctrl+Shift+B jumps between the start and end of BEGIN, IF, LOOP and CASE; Cmd/Ctrl+Alt+W surrounds the lines with a block valid for the dialect.
 - Cmd/Ctrl+F2 sets a bookmark, F4 and Shift+F4 cycle through them; Cmd/Ctrl+Alt+1…9 sets numbered ones and Cmd/Ctrl+1…9 goes back to them. Bookmarks and folds stay with the tab.
 - Cmd/Ctrl+Alt+R records a macro and Cmd/Ctrl+Alt+P repeats it. A macro types and moves the cursor, it never runs anything.
+- A macro can be saved with a name and a shortcut (“Save macro…”, “Saved macros…”). Cmd/Ctrl+Alt+M opens the template library by object type, with search: insert with Enter or by dragging. “Preferred aliases…” tells completion which alias to use for each table.
 - **Copy as string** prepares the query for Java, C#, Python or JavaScript; **Paste query from code** does the opposite.
 
 A template can ask for values written as `<name, type, value>`: they appear when you expand it, or with **Fill in template parameters**. In **Preferences › Writing** you can turn off automatic indentation and block highlighting and write automatic replacements. In the favorites and history windows, **Export…** and **Import…** work on the chosen entries.
@@ -1551,7 +1554,7 @@ folder…». Each view, procedure, function, trigger or package has its file; th
 window says whether it is the same, changed in the database, in the file or in
 both, and moves the change either way after showing the differences. Towards
 the database the SQL runs only with «Run». After saving from the Source page
-it offers to update the file and prepare the commit.
+it offers to update the file and prepare the commit. The same happens after a successful CREATE or ALTER in the editor. Tables, sequences, synonyms and types also have their file, but existing ones are changed by hand.
 
 On the Source page of a linked schema, «I'm working on it» writes a mark with
 an expiry, «Release» removes it. It warns and does not lock; colleagues see it
@@ -1625,7 +1628,7 @@ not in the Latin alphabet become `?`.
 
 Before an `ALTER TABLE`, `CREATE INDEX`, `DROP INDEX`, `DROP TABLE` or `TRUNCATE`, deer client says what will be locked, whether the table will be rewritten, how big it is and how many sessions use it, when the server reports it. In protected environments a window opens; elsewhere the notice goes to the output tab. Rules exist for PostgreSQL and SQL Server; otherwise it says the effect is unknown.
 
-The variant that locks less and the maximum lock wait are proposed SQL: it opens in a new editor and runs only if you run it. The same notice appears in the table designer and in schema compare.
+The variant that locks less and the maximum lock wait are proposed SQL: it opens in a new editor and runs only if you run it. The same notice appears in the table designer and in schema compare. For SET NOT NULL (PostgreSQL 12 and later) and for primary and unique keys it is a sequence of steps to commit one at a time; on SQL Server keys propose ONLINE = ON.
 
 <a id="5-risultati-e-dati"></a>
 
@@ -1767,7 +1770,7 @@ in ClickHouse, shows «No key: rows can only be added».
 
 ### Cascade effect of a DELETE
 
-Before deleting you can choose «Show cascade effect»: in the editor or grid menu, in «Show SQL» and in the confirmation windows. A tree shows the rows deleted by cascade, the references set to null, the constraints that would make the statement fail and the triggers that may fire, whose effect is not computed. It only reads; if a limit stops the count it says «at least N» or «not counted». It works for a DELETE on a single table; virtual keys are not counted.
+Before deleting you can choose «Show cascade effect»: in the editor or grid menu, in «Show SQL» and in the confirmation windows. A tree shows the rows deleted by cascade, the references set to null, the constraints that would make the statement fail and the triggers that may fire, whose effect is not computed. It only reads; if a limit stops the count it says «at least N» or «not counted». It works for a DELETE on a single table; virtual keys are not counted. It also follows the effects of SET NULL and SET DEFAULT on keys that reference the changed columns, using their update rule, and marks as blocking a literal default with no referenced row.
 
 <a id="quando-un-risultato-sql-è-modificabile"></a>
 

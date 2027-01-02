@@ -1,6 +1,7 @@
 package deer.client.app.features;
 
 import deer.client.core.ConnectionProfile;
+import deer.client.db.DatabasePlugin;
 import deer.client.db.MetaKind;
 import deer.client.db.MetaNode;
 import deer.client.db.ObjectState;
@@ -13,6 +14,7 @@ import java.nio.file.Path;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.Locale;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -29,7 +31,21 @@ final class SourceSearch {
     enum Status { ALL, VALID, INVALID }
 
     /** Quali oggetti del database guardare. */
-    record Filter(String schema, Set<MetaKind> kinds, Status status, LocalDate modifiedSince) {}
+    record Filter(String schema, Set<MetaKind> kinds, Status status, LocalDate modifiedSince,
+            List<String> databases, String word) {}
+
+    /** Le parole delle intestazioni, che il client può aggiungere al codice del server. */
+    private static final String HEADER = "create or replace force editionable noneditionable alter view "
+            + "procedure function trigger package type body";
+
+    /**
+     * Il testo cercato, se si può far fare al server il primo filtro: una parola sola che non sta nelle
+     * intestazioni. Altrimenti {@code null}.
+     */
+    static String serverWord(String text, boolean regex) {
+        return !regex && text.matches("[\\p{L}\\p{N}_$#]{3,}") && !HEADER.contains(text.toLowerCase(Locale.ROOT))
+                ? text : null;
+    }
 
     /**
      * Un risultato: un oggetto del database ({@code node}) o un file
@@ -79,9 +95,25 @@ final class SourceSearch {
 
     void database(ConnectionProfile profile, MetadataService metadata, SqlFlavor flavor, Filter filter) {
         String schema = filter.schema().strip();
-        List<MetaNode> objects = CatalogWalk.await(metadata.sourceObjects(filter.kinds()), cancelled).stream()
-                .filter(n -> schema.isEmpty() || container(n).equalsIgnoreCase(schema))
-                .toList();
+        // Senza scelta si guarda il database della connessione.
+        List<String> databases = filter.databases().isEmpty()
+                ? java.util.Collections.singletonList(null) : filter.databases();
+        List<MetaNode> objects = new ArrayList<>();
+        Set<String> without = new java.util.HashSet<>();
+        for (String database : databases) {
+            CatalogWalk.await(database == null ? metadata.sourceObjects(filter.kinds())
+                    : metadata.sourceObjects(database, filter.kinds()), cancelled).stream()
+                    .filter(n -> schema.isEmpty() || container(n).equalsIgnoreCase(schema))
+                    .forEach(objects::add);
+            if (filter.word() != null) {
+                try {
+                    CatalogWalk.await(metadata.sourcesWithout(database, filter.word()), cancelled)
+                            .forEach(key -> without.add(database + "|" + key));
+                } catch (java.util.concurrent.CompletionException e) {
+                    // Senza il filtro del server si leggono tutti.
+                }
+            }
+        }
         Map<String, Map<String, ObjectState>> states = new HashMap<>();
         int done = 0;
         for (MetaNode node : objects) {
@@ -89,12 +121,17 @@ final class SourceSearch {
                 return;
             }
             listener.progress(++done, objects.size());
+            String database = filter.databases().isEmpty() ? null : node.catalog();
+            if (excluded(node, database, filter.word(), without)) {
+                continue;
+            }
             String name = node.kind().name() + " " + node.distinctName();
             try {
                 if (filter.status() != Status.ALL || filter.modifiedSince() != null) {
                     String container = container(node);
-                    ObjectState state = states.computeIfAbsent(container,
-                            c -> CatalogWalk.await(metadata.objectStates(c), cancelled))
+                    ObjectState state = states.computeIfAbsent(database + "|" + container,
+                            c -> CatalogWalk.await(database == null ? metadata.objectStates(container)
+                                    : metadata.objectStates(database, container), cancelled))
                             .get(ObjectState.key(container, node.name()));
                     if (!matches(state, filter)) {
                         continue;
@@ -113,6 +150,16 @@ final class SourceSearch {
                 listener.unchecked(name);
             }
         }
+    }
+
+    private static boolean excluded(MetaNode node, String database, String word, Set<String> without) {
+        if (word == null || without.isEmpty()) {
+            return false;
+        }
+        String schema = container(node);
+        // Il nome compare nell'intestazione, anche quando il codice del server non lo contiene.
+        return !(schema + "." + node.name()).toLowerCase(Locale.ROOT).contains(word.toLowerCase(Locale.ROOT))
+                && without.contains(database + "|" + DatabasePlugin.sourceKey(node.kind(), schema, node.name()));
     }
 
     private boolean matches(ObjectState state, Filter filter) {

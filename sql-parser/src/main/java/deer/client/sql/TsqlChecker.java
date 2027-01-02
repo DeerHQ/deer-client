@@ -531,9 +531,12 @@ public final class TsqlChecker {
                     || i > 0 && t.get(i - 1).variable())) {
                 Tok name = prev.equals("CREATE") ? t.get(i + 1) : t.get(i - 1);
                 columns(t, prev.equals("CREATE") ? i + 2 : i + 1, name.text().toLowerCase(Locale.ROOT));
-            } else if (k.is("TABLE") && prev.equals("ALTER") || k.is("INTO") && !word(t, from).equals("INSERT")) {
+            } else if (k.is("TABLE") && prev.equals("ALTER") && i + 1 < t.size()) {
+                altered(t, i + 1, to);
+            } else if (k.is("INTO") && !word(t, from).equals("INSERT") && !prev.equals("INSERT")
+                    && !prev.equals("MERGE")) {
                 if (i + 1 < t.size()) {
-                    temps.remove(t.get(i + 1).text().toLowerCase(Locale.ROOT));
+                    selectedInto(t, from, i);
                 }
             } else if ((k.is("FROM") || k.is("JOIN")) && i + 1 < t.size()) {
                 int j = i + 1;
@@ -552,6 +555,7 @@ public final class TsqlChecker {
                 }
             }
         }
+        unqualified(t, from, to);
         for (int i = from; i + 2 < to; i++) {
             if (!word(t, i + 1).equals(".") || word(t, i - 1).equals(".") || word(t, i + 3).equals(".")
                     || word(t, i + 3).equals("(")) {
@@ -563,6 +567,141 @@ public final class TsqlChecker {
             if (columns != null && column.name() && !column.text().startsWith("$")
                     && !columns.contains(bare(column.text()))) {
                 add(column, Code.UNKNOWN_TEMP_COLUMN, column.text());
+            }
+        }
+    }
+
+    /** Le colonne dopo {@code ALTER TABLE #t ADD} o {@code DROP COLUMN}; con altro restano quelle che erano. */
+    private void altered(List<Tok> t, int name, int to) {
+        String table = t.get(name).text().toLowerCase(Locale.ROOT);
+        Set<String> known = temps.get(table);
+        if (known == null) {
+            return;
+        }
+        // DROP e ADD aprono un'istruzione nuova: le colonne si leggono oltre il taglio.
+        int i = name + 1;
+        boolean add = word(t, i).equals("ADD");
+        boolean drop = word(t, i).equals("DROP") && word(t, i + 1).equals("COLUMN");
+        if (!add && !drop) {
+            return;
+        }
+        int depth = 0;
+        for (int j = i + (add ? 1 : 2); j < t.size(); j++) {
+            Tok k = t.get(j);
+            String prev = word(t, j - 1);
+            if (depth == 0 && (k.is(";") || NEW_STATEMENT.contains(k.word()) && !prev.equals(","))) {
+                break;
+            }
+            boolean first = depth == 0 && (j == i + (add ? 1 : 2) || prev.equals(",")
+                    || drop && prev.equals("EXISTS"));
+            if (first && k.name() && !NOT_A_COLUMN.contains(k.word()) && !k.is("IF")) {
+                if (add) {
+                    known.add(bare(k.text()));
+                } else {
+                    known.remove(bare(k.text()));
+                }
+            }
+            depth += k.is("(") ? 1 : k.is(")") ? -1 : 0;
+        }
+    }
+
+    /** Le colonne di {@code SELECT … INTO #t}; se un nome non si ricava, la tabella resta sconosciuta. */
+    private void selectedInto(List<Tok> t, int from, int into) {
+        String table = t.get(into + 1).text().toLowerCase(Locale.ROOT);
+        temps.remove(table);
+        if (!t.get(into + 1).temp()) {
+            return;
+        }
+        int select = into - 1;
+        while (select >= from && !t.get(select).is("SELECT")) {
+            select--;
+        }
+        if (select < from) {
+            return;
+        }
+        int item = select + 1;
+        if (word(t, item).equals("DISTINCT") || word(t, item).equals("ALL")) {
+            item++;
+        }
+        if (word(t, item).equals("TOP")) {
+            item += 2;
+            if (word(t, item - 1).equals("(")) {
+                while (item < into && !word(t, item - 1).equals(")")) {
+                    item++;
+                }
+            }
+        }
+        Set<String> found = new HashSet<>();
+        int depth = 0;
+        for (int i = item; i <= into; i++) {
+            String w = i == into ? "," : word(t, i);
+            if (depth == 0 && w.equals(",")) {
+                if (i == item) {
+                    return;
+                }
+                Tok last = t.get(i - 1);
+                String before = i - 2 >= item ? word(t, i - 2) : "";
+                if (word(t, item + 1).equals("=")) {
+                    found.add(bare(t.get(item).text()));
+                } else if (last.name() && !last.is("END") && (i - 1 == item || !before.matches("[-+*/%=&|^]"))) {
+                    found.add(bare(last.text()));
+                } else {
+                    return;
+                }
+                item = i + 1;
+            }
+            depth += w.equals("(") ? 1 : w.equals(")") ? -1 : 0;
+        }
+        temps.put(table, found);
+    }
+
+    /** Parole che stanno al posto di una colonna senza esserlo. */
+    private static final Set<String> NILADIC = words("NULL CURRENT_TIMESTAMP CURRENT_USER SESSION_USER SYSTEM_USER"
+            + " USER CURRENT_DATE DEFAULT");
+
+    /**
+     * Le colonne senza nome davanti, quando l'istruzione legge o modifica una sola tabella temporanea. Si
+     * guardano solo i posti dove un nome è di sicuro una colonna.
+     */
+    private void unqualified(List<Tok> t, int from, int to) {
+        String first = word(t, from);
+        int table = -1;
+        int selects = 0;
+        for (int i = from; i < to; i++) {
+            String w = word(t, i);
+            selects += w.equals("SELECT") ? 1 : 0;
+            if (w.equals("JOIN") || w.equals("APPLY") || w.equals("UNION") || w.equals("EXISTS")) {
+                return;
+            }
+            if (table < 0 && i + 1 < to && (first.equals("SELECT") && w.equals("FROM")
+                    || first.equals("UPDATE") && i == from || first.equals("DELETE") && i == from)) {
+                table = first.equals("DELETE") && word(t, i + 1).equals("FROM") ? i + 2 : i + 1;
+            }
+        }
+        if (table < 0 || table >= to || selects > (first.equals("SELECT") ? 1 : 0)) {
+            return;
+        }
+        Set<String> columns = temps.get(t.get(table).text().toLowerCase(Locale.ROOT));
+        int after = table + 1;
+        // Un'altra sorgente dopo la virgola: il nome potrebbe essere suo.
+        if (columns == null || word(t, after).equals(",") || word(t, after + 1).equals(",")
+                || word(t, after + 2).equals(",")) {
+            return;
+        }
+        for (int i = from + 1; i < to; i++) {
+            Tok k = t.get(i);
+            if (!k.name() || NILADIC.contains(k.word()) || k.text().startsWith("$")) {
+                continue;
+            }
+            String prev = word(t, i - 1);
+            String next = word(t, i + 1);
+            boolean listed = first.equals("SELECT") && i < table && (prev.equals("SELECT") || prev.equals(","))
+                    && (next.equals(",") || next.equals("FROM") || next.equals("INTO"));
+            boolean compared = (prev.equals("WHERE") || prev.equals("AND") || prev.equals("OR")
+                    || first.equals("UPDATE") && (prev.equals("SET") || prev.equals(",")))
+                    && (next.equals("=") || next.equals("<") || next.equals(">"));
+            if ((listed || compared) && !columns.contains(bare(k.text()))) {
+                add(k, Code.UNKNOWN_TEMP_COLUMN, k.text());
             }
         }
     }

@@ -607,7 +607,8 @@ Nel sorgente di procedure, funzioni, trigger e package, a sinistra c'è la strut
 - L'albero elenca routine, variabili, cursori e blocchi; si cerca per nome e un clic o Invio porta alla riga.
 - F12 o Ctrl/Cmd+clic va alla dichiarazione, il mouse fermo su un nome la descrive, Ctrl+Spazio completa i nomi del codice e sotto il testo compare la firma della chiamata che scrivi.
 - Con Oracle specifica e corpo di un package stanno in due schede: F4 passa dall'una all'altra e «Salva» riguarda quella aperta. «Compila…» sceglie ottimizzazione, debug, avvisi, PL/Scope e compilazione nativa.
-- Se l'oggetto è cambiato sul server, prima di salvare si confrontano i due testi. Dal menu «Crea» del navigator si parte da un modello o da un oggetto esistente, con l'anteprima del codice.
+- Se l'oggetto è cambiato sul server, prima di salvare si confrontano i due testi. Dal menu «Crea» del navigator si parte da un modello o da un oggetto esistente, con l'anteprima del codice. Con la connessione aperta, completamento, firma e descrizione conoscono anche le routine, i membri dei package, i sinonimi e i tipi del server (dopo `EXEC` compaiono i parametri), e il mouse su una colonna ne dice tipo e tabella. Nella finestra «Nuovo…» «Salva come modello» tiene il tuo codice al posto del modello di partenza.
+- Con Oracle «Modifica il codice» rinomina variabili, parametri, cursori e routine interne nel loro blocco, estrae la selezione in una procedura o funzione locale, toglie le variabili non usate e aggiunge o toglie stampe di traccia. Ogni modifica si vede in anteprima e cambia solo il testo: per salvarlo serve «Salva».
 
 Su Oracle lo spazio delle tabelle di un altro schema richiede la lettura di
 `DBA_SEGMENTS`.
@@ -843,7 +844,7 @@ SVG e GraphML.
 
 ### Progetti di database e pacchetti
 
-**Strumenti › Progetto di database…** apre un progetto `.sqlproj` come albero di file e oggetti; Invio o doppio clic apre il file nell'editor. «Crea dal database…» scrive un progetto nuovo dalla connessione in uso, un file per oggetto.
+**Strumenti › Progetto di database…** apre un progetto `.sqlproj` come albero di file e oggetti; Invio o doppio clic apre il file nell'editor. «Crea dal database…» scrive un progetto nuovo dalla connessione in uso, un file per oggetto. Nei progetti che elencano i file, l'elenco segue gli oggetti riportati o tolti. In «Confronta», «Il database è l'origine del confronto» inverte la direzione fra database e pacchetto.
 
 «Controlla riferimenti» segnala oggetti nominati ma assenti, doppioni e file mancanti, con il salto alla riga. «Costruisci» usa il `dotnet` installato, dopo aver mostrato il comando. «Confronta col database» elenca le differenze; «Porta nel progetto» scrive solo i file degli oggetti scelti.
 
@@ -894,7 +895,7 @@ Per trovare un testo dentro viste, procedure, funzioni, package, trigger e tipi:
 
 1. Scegli **Naviga › Cerca nel sorgente…**.
 2. Scrivi il testo. Puoi chiedere l'espressione regolare, la parola intera, le maiuscole, e di escludere commenti o testi fra apici.
-3. Spunta «Database» e scegli la connessione, lo schema e i tipi; indica anche una «Cartella degli script» per cercare lo stesso testo nei file.
+3. Spunta «Database» e scegli la connessione, lo schema e i tipi; indica anche una «Cartella degli script» per cercare lo stesso testo nei file. Su SQL Server «Database» permette di scegliere più database dello stesso server; per una parola sola il server scarta prima gli oggetti che di certo non la contengono.
 4. Premi «Cerca». Ogni riga dice origine, oggetto, numero di riga e contesto; sotto compare il sorgente in quel punto. «Apri l’oggetto», o il doppio clic, apre l'oggetto.
 
 «Stato» e «Modificati dal» valgono su Oracle, SQL Server e, per le routine, MySQL e MariaDB. Gli oggetti cifrati, offuscati o senza permesso sono in «Non controllati». «Salva…» tiene la ricerca, non i sorgenti; «Esporta…» scrive i risultati in CSV. Gli oggetti di sistema si cercano solo se il navigator li mostra.
@@ -1103,7 +1104,7 @@ Gli script scritti per Oracle o per SQL Server si eseguono senza ripulirli, con 
 - SQL Server, con «Modalità sqlcmd» accesa: `:setvar`, `$(nome)`, `:r`, `:connect`, `:on error`, `:out`, `:exit`. `GO 5` ripete il lotto cinque volte anche a modalità spenta.
 - Prima di partire si vedono, con la riga, file mancanti, comandi non supportati, file che saranno sovrascritti e variabili da riempire. `CONNECT` usa solo il nome di una connessione salvata: la password scritta nel testo si scarta. `HOST` e `!!` non vengono mai eseguiti.
 
-Da riga di comando gli stessi script si eseguono con `--sqlcmd` e `--define nome=valore`. Limiti: `VARIABLE` e `PRINT` non sono supportati; `COLUMN`, `BREAK` e `TTITLE` sono segnalati e non hanno effetto.
+Da riga di comando gli stessi script si eseguono con `--sqlcmd` e `--define nome=valore`. Su Oracle `VARIABLE` dichiara parametri usati come `:nome` e mostrati con `PRINT`, cursori compresi; `COLUMN` (HEADING, FORMAT, NOPRINT), `BREAK ON` e `TTITLE`/`BTITLE` valgono nell'uscita in testo.
 
 ### Completamento
 
@@ -1143,7 +1144,7 @@ scritte.
 Cmd+/ (Ctrl+/) commenta o scommenta le righe; Cmd+Alt+/ (Ctrl+Alt+/) lo fa
 a blocco. «Maiuscolo» e «Minuscolo» sono nel tasto destro.
 
-Con la connessione Oracle si rientrano anche blocchi, procedure, funzioni, package, corpi di tipo e trigger; i blocchi degli altri motori restano come sono scritti. Se il risultato non si dimostra uguale, o il codice è incompleto, il testo resta com'era e il registro dice la riga. Fra `-- @formatter:off` e `-- @formatter:on` non si tocca niente.
+Con la connessione Oracle o SQL Server si rientrano anche blocchi, procedure, funzioni, package, corpi di tipo e trigger; i blocchi degli altri motori restano come sono scritti. Se il risultato non si dimostra uguale, o il codice è incompleto, il testo resta com'era e il registro dice la riga. Fra `-- @formatter:off` e `-- @formatter:on` non si tocca niente.
 
 Nella stessa pagina si allineano parametri e assegnazioni, si cambiano solo maiuscole e minuscole, si provano le scelte sul proprio codice e si salvano profili con nome. «Salva nel progetto» scrive `.deer-format.properties` nella cartella degli script: vale per tutto il team e anche da riga di comando ([CLI.md](CLI.md)).
 
@@ -1285,7 +1286,7 @@ Con una connessione SQL Server l'editor segnala mentre scrivi gli errori certi e
 - Un'istruzione di forma sconosciuta ha solo la nota «forma non riconosciuta».
 - **Esecuzione › Controlla sul server** manda lo script su una connessione a parte con `SET PARSEONLY ON`: non esegue nulla, e gli errori tornano sulle righe.
 - Il server controlla la sola sintassi, non i nomi degli oggetti.
-- Uno script che contiene `PARSEONLY`, `NOEXEC` o `FMTONLY` non viene inviato.
+- Uno script che contiene `PARSEONLY`, `NOEXEC` o `FMTONLY` non viene inviato. Se la risposta tarda, «Annulla» chiude quella connessione.
 
 ### Simulazione
 
@@ -1313,6 +1314,7 @@ Una query che il mondo simulato non sa eseguire, perché usa una funzione del so
 - Nella scheda «Regole» si spengono le regole, si leggono gli esempi, si scrivono regole proprie di testo o di struttura provandole subito, e si salva l’insieme in un file per il team.
 - «Salva base…» fissa le segnalazioni di oggi; «Solo i nuovi rispetto a…» mostra soltanto ciò che si è aggiunto, anche se le righe si sono spostate.
 - «Rapporto HTML…» salva sul computer segnalazioni e metriche. Da riga di comando c’è `analyze`.
+- Nella scheda «Piani», «Controlla i piani stimati» chiede al server il piano delle istruzioni SQL scritte nel codice e segnala scansioni complete e prodotti cartesiani, senza eseguirle.
 
 ### Trovare e sostituire
 
@@ -1337,6 +1339,7 @@ I gesti stanno nel menu contestuale dell’editor, **Righe e blocchi**. Ognuno s
 - Cmd/Ctrl+Maiusc+B salta fra l’inizio e la fine di BEGIN, IF, LOOP e CASE; Cmd/Ctrl+Alt+W avvolge le righe in un blocco valido per il dialetto.
 - Cmd/Ctrl+F2 mette un segnalibro, F4 e Maiusc+F4 li scorrono; Cmd/Ctrl+Alt+1…9 mette quelli numerati e Cmd/Ctrl+1…9 ci torna. Segnalibri e pieghe restano con la scheda.
 - Cmd/Ctrl+Alt+R registra una macro e Cmd/Ctrl+Alt+P la ripete. Una macro scrive e muove il cursore, non esegue.
+- Una macro si salva con nome e scorciatoia («Salva la macro…», «Macro salvate…»). Cmd/Ctrl+Alt+M apre la raccolta dei modelli per tipo di oggetto, con ricerca: si inseriscono con Invio o trascinandoli. «Alias preferiti…» dice al completamento quale alias usare per ogni tabella.
 - **Copia come stringa** prepara la query per Java, C#, Python o JavaScript; **Incolla la query dal codice** fa il contrario.
 
 Un modello può chiedere valori scritti come `<nome, tipo, valore>`: compaiono quando lo espandi, o con **Compila i parametri del modello**. In **Preferenze › Scrittura** si spengono il rientro automatico e l’evidenziazione dei blocchi e si scrivono le sostituzioni automatiche. Nelle finestre delle preferite e della cronologia, **Esporta…** e **Importa…** lavorano sulle voci scelte.
@@ -1418,7 +1421,7 @@ una cartella del repository…». Ogni vista, procedura, funzione, trigger o
 package ha il suo file; la finestra dice se è uguale, cambiato nel database,
 nel file o in entrambi, e porta la modifica in una direzione o nell'altra dopo
 aver mostrato le differenze. Verso il database l'SQL parte solo con «Esegui».
-Dopo un salvataggio dalla pagina Sorgente propone di aggiornare il file e di
+Dopo un salvataggio dalla pagina Sorgente propone di aggiornare il file e di Lo stesso dopo un CREATE o ALTER riuscito nell'editor. Anche tabelle, sequenze, sinonimi e tipi hanno il loro file, ma quelli che esistono già si modificano a mano.
 preparare il commit.
 
 Nella pagina Sorgente di uno schema collegato, «Ci sto lavorando» scrive una
@@ -1491,7 +1494,7 @@ dell'alfabeto latino diventano `?`.
 
 Prima di un `ALTER TABLE`, `CREATE INDEX`, `DROP INDEX`, `DROP TABLE` o `TRUNCATE` deer client dice che cosa sarà bloccato, se la tabella sarà riscritta, quanto è grande e quante sessioni la usano, quando il server lo rende noto. Negli ambienti protetti si apre una finestra; altrove l’avviso va nella scheda di output. Le regole sono per PostgreSQL e SQL Server; negli altri casi compare «effetto non noto».
 
-La variante che blocca meno e il tempo massimo di attesa sono SQL proposto: si apre in un editor nuovo e parte solo se lo esegui tu. Lo stesso avviso è nel progettista di tabelle e nel confronto schemi.
+La variante che blocca meno e il tempo massimo di attesa sono SQL proposto: si apre in un editor nuovo e parte solo se lo esegui tu. Lo stesso avviso è nel progettista di tabelle e nel confronto schemi. Per SET NOT NULL (PostgreSQL 12 e successivi) e per chiavi primarie e uniche è una sequenza di passi da confermare uno per volta; su SQL Server le chiavi propongono ONLINE = ON.
 
 ## 5. Risultati e dati
 
@@ -1622,7 +1625,7 @@ quella di ClickHouse, mostra «Nessuna chiave: si possono solo aggiungere righe�
 
 ### Effetto a catena di un DELETE
 
-Prima di cancellare puoi scegliere «Mostra l'effetto a catena»: nel menu dell'editor o della griglia, in «Mostra SQL» e nelle finestre di conferma. Un albero indica le righe cancellate a cascata, i riferimenti azzerati, i vincoli che farebbero fallire l'istruzione e i trigger che possono partire, il cui effetto non è calcolato. Usa sole letture; se un limite ferma il conteggio scrive «almeno N» o «non contato». Vale per un DELETE su una sola tabella; le chiavi virtuali non contano.
+Prima di cancellare puoi scegliere «Mostra l'effetto a catena»: nel menu dell'editor o della griglia, in «Mostra SQL» e nelle finestre di conferma. Un albero indica le righe cancellate a cascata, i riferimenti azzerati, i vincoli che farebbero fallire l'istruzione e i trigger che possono partire, il cui effetto non è calcolato. Usa sole letture; se un limite ferma il conteggio scrive «almeno N» o «non contato». Vale per un DELETE su una sola tabella; le chiavi virtuali non contano. Segue anche gli effetti di SET NULL e SET DEFAULT sulle chiavi che riferiscono le colonne cambiate, con la regola di aggiornamento, e segna come bloccante un predefinito scritto che non trova la riga riferita.
 
 ### Quando un risultato SQL è modificabile
 

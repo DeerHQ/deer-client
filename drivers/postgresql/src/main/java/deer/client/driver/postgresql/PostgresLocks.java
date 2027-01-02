@@ -9,6 +9,9 @@ import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.util.Locale;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 import java.util.List;
 import java.util.OptionalInt;
 import java.util.OptionalLong;
@@ -28,7 +31,10 @@ final class PostgresLocks {
             rule(DdlOperation.ADD_COLUMN_EXPRESSION, LockBlock.BOTH, null, ALTER),
             rule(DdlOperation.DROP_COLUMN, LockBlock.BOTH, false, ALTER),
             rule(DdlOperation.ALTER_COLUMN_TYPE, LockBlock.BOTH, null, ALTER),
-            rule(DdlOperation.SET_NOT_NULL, LockBlock.BOTH, false, ALTER),
+            rule(DdlOperation.SET_NOT_NULL, LockBlock.BOTH, false, ALTER).upTo(11),
+            // Dalla 12 un CHECK già convalidato evita la lettura della tabella.
+            LockRule.of(DdlOperation.SET_NOT_NULL, 12, LockBlock.BOTH, false, ALTER)
+                    .with(LockVariant.NOT_NULL_STEPS, PostgresLocks::notNullSteps),
             rule(DdlOperation.ADD_FOREIGN_KEY, LockBlock.WRITES, false, ALTER)
                     .with(LockVariant.NOT_VALID, sql -> sql + " NOT VALID"),
             rule(DdlOperation.ADD_FOREIGN_KEY_NOT_VALID, LockBlock.WRITES, false, ALTER),
@@ -36,8 +42,10 @@ final class PostgresLocks {
                     .with(LockVariant.NOT_VALID, sql -> sql + " NOT VALID"),
             rule(DdlOperation.ADD_CHECK_NOT_VALID, LockBlock.BOTH, false, ALTER),
             rule(DdlOperation.VALIDATE_CONSTRAINT, LockBlock.NEITHER, false, ALTER),
-            rule(DdlOperation.ADD_PRIMARY_KEY, LockBlock.BOTH, false, ALTER),
-            rule(DdlOperation.ADD_UNIQUE, LockBlock.BOTH, false, ALTER),
+            rule(DdlOperation.ADD_PRIMARY_KEY, LockBlock.BOTH, false, ALTER)
+                    .with(LockVariant.INDEX_THEN_CONSTRAINT, PostgresLocks::indexThenConstraint),
+            rule(DdlOperation.ADD_UNIQUE, LockBlock.BOTH, false, ALTER)
+                    .with(LockVariant.INDEX_THEN_CONSTRAINT, PostgresLocks::indexThenConstraint),
             rule(DdlOperation.CREATE_INDEX, LockBlock.WRITES, false, CREATE)
                     .with(LockVariant.CONCURRENT_CREATE,
                             sql -> sql.replaceFirst("(?i)\\bINDEX\\b", "INDEX CONCURRENTLY")),
@@ -50,6 +58,49 @@ final class PostgresLocks {
             rule(DdlOperation.DROP_TABLE, LockBlock.BOTH, false, LOCKS),
             rule(DdlOperation.TRUNCATE, LockBlock.BOTH, null, LOCKS),
             rule(DdlOperation.RENAME, LockBlock.BOTH, false, ALTER));
+
+    private static final String ID = "(?:\"(?:[^\"]|\"\")+\"|[\\p{L}\\p{N}_$]+)";
+    private static final String TABLE = "ALTER\\s+TABLE\\s+(?:IF\\s+EXISTS\\s+)?(?:ONLY\\s+)?((?:" + ID + "\\.)*("
+            + ID + "))\\s+";
+    private static final Pattern NOT_NULL = Pattern.compile(
+            TABLE + "ALTER\\s+(?:COLUMN\\s+)?(" + ID + ")\\s+SET\\s+NOT\\s+NULL", Pattern.CASE_INSENSITIVE);
+    // Solo la forma semplice: con opzioni o clausole in più non si riscrive.
+    private static final Pattern KEY = Pattern.compile(TABLE + "ADD\\s+(?:CONSTRAINT\\s+(" + ID + ")\\s+)?"
+            + "(PRIMARY\\s+KEY|UNIQUE)\\s*\\(\\s*(" + ID + "(?:\\s*,\\s*" + ID + ")*)\\s*\\)",
+            Pattern.CASE_INSENSITIVE);
+
+    static String notNullSteps(String sql) {
+        Matcher m = NOT_NULL.matcher(sql);
+        if (!m.matches()) {
+            return null;
+        }
+        String alter = "ALTER TABLE " + m.group(1);
+        String check = name(m.group(2), m.group(3), "nn");
+        return alter + " ADD CONSTRAINT " + check + " CHECK (" + m.group(3) + " IS NOT NULL) NOT VALID;\n"
+                + alter + " VALIDATE CONSTRAINT " + check + ";\n"
+                + sql + ";\n"
+                + alter + " DROP CONSTRAINT " + check;
+    }
+
+    static String indexThenConstraint(String sql) {
+        Matcher m = KEY.matcher(sql);
+        if (!m.matches()) {
+            return null;
+        }
+        boolean primary = m.group(4).toUpperCase(Locale.ROOT).startsWith("PRIMARY");
+        String name = m.group(3) != null ? m.group(3)
+                : primary ? name(m.group(2), "pkey") : name(m.group(2), m.group(5), "key");
+        return "CREATE UNIQUE INDEX CONCURRENTLY " + name + " ON " + m.group(1) + " (" + m.group(5) + ");\n"
+                + "ALTER TABLE " + m.group(1) + " ADD CONSTRAINT " + name + (primary ? " PRIMARY KEY" : " UNIQUE")
+                + " USING INDEX " + name;
+    }
+
+    /** Un nome composto dai pezzi, fra virgolette se serve. */
+    private static String name(String... parts) {
+        String joined = String.join("_", parts).replace("\"", "").replaceAll("\\s*,\\s*", "_");
+        return joined.matches("[A-Za-z0-9_]+") && String.join("", parts).indexOf('"') < 0 ? joined
+                : '"' + joined + '"';
+    }
 
     private PostgresLocks() {}
 

@@ -719,7 +719,8 @@ Im Quelltext von Prozeduren, Funktionen, Triggern und Packages steht links die C
 - Der Baum listet Routinen, Variablen, Cursor und Blöcke; gesucht wird nach Namen, ein Klick oder die Eingabetaste springt zur Zeile.
 - F12 oder Strg/Cmd+Klick geht zur Deklaration, der ruhende Mauszeiger beschreibt einen Namen, Strg+Leertaste vervollständigt die Namen des Codes, und unter dem Text erscheint die Signatur des Aufrufs.
 - Bei Oracle stehen Spezifikation und Rumpf eines Packages in zwei Registern: F4 wechselt zwischen ihnen, „Speichern“ gilt für das offene. „Kompilieren…“ wählt Optimierung, Debug, Warnungen, PL/Scope und native Kompilierung.
-- Wurde das Objekt auf dem Server geändert, werden vor dem Speichern beide Texte verglichen. Im Menü „Erstellen“ des Navigators beginnt man mit einer Vorlage oder einem vorhandenen Objekt, mit Vorschau des Codes.
+- Wurde das Objekt auf dem Server geändert, werden vor dem Speichern beide Texte verglichen. Im Menü „Erstellen“ des Navigators beginnt man mit einer Vorlage oder einem vorhandenen Objekt, mit Vorschau des Codes. Bei offener Verbindung kennen Vervollständigung, Signatur und Beschreibung auch die Routinen, Package-Mitglieder, Synonyme und Typen des Servers (nach `EXEC` erscheinen die Parameter), und der Mauszeiger über einer Spalte zeigt Typ und Tabelle. Im Fenster „Neu …“ ersetzt „Als Vorlage speichern“ die mitgelieferte Vorlage durch deinen Code.
+- Mit Oracle benennt „Code ändern“ Variablen, Parameter, Cursor und innere Routinen in ihrem Block um, lagert die Auswahl in eine lokale Prozedur oder Funktion aus, entfernt unbenutzte Variablen und fügt Trace-Ausgaben ein oder entfernt sie. Jede Änderung wird vorab gezeigt und ändert nur den Text: geschrieben wird mit „Speichern“.
 
 Unter Oracle erfordert die Größe von Tabellen eines anderen Schemas
 Lesezugriff auf `DBA_SEGMENTS`.
@@ -994,7 +995,7 @@ neben PNG, SVG und GraphML.
 
 ### Datenbankprojekte und Pakete
 
-**Werkzeuge › Datenbankprojekt…** öffnet ein `.sqlproj`-Projekt als Baum aus Dateien und Objekten; Eingabetaste oder Doppelklick öffnet die Datei im Editor. „Aus Datenbank erstellen…“ schreibt aus der aktuellen Verbindung ein neues Projekt, eine Datei pro Objekt.
+**Werkzeuge › Datenbankprojekt…** öffnet ein `.sqlproj`-Projekt als Baum aus Dateien und Objekten; Eingabetaste oder Doppelklick öffnet die Datei im Editor. „Aus Datenbank erstellen…“ schreibt aus der aktuellen Verbindung ein neues Projekt, eine Datei pro Objekt. In Projekten mit Dateiliste folgt die Liste den übernommenen oder entfernten Objekten. Bei „Vergleichen“ kehrt „Die Datenbank ist die Quelle des Vergleichs“ die Richtung zwischen Datenbank und Paket um.
 
 „Verweise prüfen“ meldet genannte, aber fehlende Objekte, Duplikate und fehlende Dateien, mit Sprung zur Zeile. „Erstellen“ nutzt das installierte `dotnet`, nachdem der Befehl gezeigt wurde. „Mit Datenbank vergleichen“ listet die Unterschiede; „Ins Projekt übernehmen“ schreibt nur die Dateien der gewählten Objekte.
 
@@ -1057,7 +1058,7 @@ So findest du einen Text in Sichten, Prozeduren, Funktionen, Packages, Triggern 
 
 1. Wähle **Navigieren › Im Quellcode suchen…**.
 2. Gib den Text ein. Möglich sind regulärer Ausdruck, ganzes Wort, Groß-/Kleinschreibung sowie das Auslassen von Kommentaren oder Text in Anführungszeichen.
-3. Hake „Datenbank“ an und wähle Verbindung, Schema und Typen; mit einem „Skriptordner“ wird derselbe Text auch in Dateien gesucht.
+3. Hake „Datenbank“ an und wähle Verbindung, Schema und Typen; mit einem „Skriptordner“ wird derselbe Text auch in Dateien gesucht. Bei SQL Server lassen sich unter „Datenbanken“ mehrere Datenbanken desselben Servers wählen; bei einem einzelnen Wort sortiert der Server vorab die Objekte aus, die es sicher nicht enthalten.
 4. Drücke „Suchen“. Jede Zeile nennt Herkunft, Objekt, Zeilennummer und Kontext; darunter erscheint der Quellcode an dieser Stelle. „Objekt öffnen“ oder ein Doppelklick öffnet das Objekt.
 
 „Status“ und „Geändert seit“ gelten für Oracle, SQL Server und, bei Routinen, MySQL und MariaDB. Verschlüsselte, verschleierte oder nicht erlaubte Objekte stehen unter „Nicht geprüft“. „Speichern…“ behält die Suche, nicht die Quelltexte; „Exportieren…“ schreibt die Treffer als CSV. Systemobjekte werden nur durchsucht, wenn der Navigator sie zeigt.
@@ -1300,7 +1301,7 @@ Für Oracle oder SQL Server geschriebene Skripte laufen ohne Nachbearbeitung, mi
 - SQL Server, mit eingeschaltetem «sqlcmd-Modus»: `:setvar`, `$(name)`, `:r`, `:connect`, `:on error`, `:out`, `:exit`. `GO 5` wiederholt den Stapel fünfmal, auch ohne den Modus.
 - Vor dem Start sieht man mit Zeilennummer fehlende Dateien, nicht unterstützte Befehle, Dateien, die überschrieben werden, und auszufüllende Variablen. `CONNECT` verwendet nur den Namen einer gespeicherten Verbindung: ein Kennwort im Text wird verworfen. `HOST` und `!!` werden nie ausgeführt.
 
-Auf der Kommandozeile laufen dieselben Skripte mit `--sqlcmd` und `--define name=wert`. Grenzen: `VARIABLE` und `PRINT` werden nicht unterstützt; `COLUMN`, `BREAK` und `TTITLE` werden gemeldet und haben keine Wirkung.
+Dieselben Skripte laufen auf der Kommandozeile mit `--sqlcmd` und `--define name=wert`. Bei Oracle deklariert `VARIABLE` Parameter, die als `:name` verwendet und mit `PRINT` angezeigt werden, auch Cursor; `COLUMN` (HEADING, FORMAT, NOPRINT), `BREAK ON` und `TTITLE`/`BTITLE` wirken in der Textausgabe.
 
 <a id="completamento"></a>
 
@@ -1351,7 +1352,7 @@ Cmd+/ (Strg+/) kommentiert die Zeilen ein oder aus; Cmd+Alt+/ (Strg+Alt+/)
 tut dies als Block. „Großbuchstaben“ und „Kleinbuchstaben“ finden Sie im
 Rechtsklickmenü.
 
-Mit einer Oracle-Verbindung werden auch Blöcke, Prozeduren, Funktionen, Packages, Typrümpfe und Trigger eingerückt; Blöcke anderer Systeme bleiben wie geschrieben. Lässt sich nicht beweisen, dass das Ergebnis gleich ist, oder ist der Code unvollständig, bleibt der Text unverändert und das Protokoll nennt die Zeile. Zwischen `-- @formatter:off` und `-- @formatter:on` wird nichts geändert.
+Mit einer Oracle- oder SQL-Server-Verbindung werden auch Blöcke, Prozeduren, Funktionen, Packages, Typrümpfe und Trigger eingerückt; Blöcke anderer Systeme bleiben wie geschrieben. Lässt sich nicht beweisen, dass das Ergebnis gleich ist, oder ist der Code unvollständig, bleibt der Text unverändert und das Protokoll nennt die Zeile. Zwischen `-- @formatter:off` und `-- @formatter:on` wird nichts geändert.
 
 Auf derselben Seite richten Sie Parameter und Zuweisungen aus, ändern nur die Groß-/Kleinschreibung, testen die Einstellungen am eigenen Code und speichern benannte Profile. „Im Projekt speichern“ schreibt `.deer-format.properties` in den Skriptordner: Das gilt für das ganze Team und auch für die Kommandozeile ([CLI.md](CLI.md)).
 
@@ -1514,7 +1515,7 @@ Bei einer SQL-Server-Verbindung markiert der Editor beim Tippen sichere Fehler u
 - Eine Anweisung unbekannter Form erhält nur den Hinweis „nicht erkannte Form“.
 - **Ausführung › Auf dem Server prüfen** sendet das Skript über eine eigene Verbindung mit `SET PARSEONLY ON`: Nichts wird ausgeführt, die Fehler erscheinen auf den Zeilen.
 - Der Server prüft nur die Syntax, nicht die Objektnamen.
-- Ein Skript mit `PARSEONLY`, `NOEXEC` oder `FMTONLY` wird nicht gesendet.
+- Ein Skript mit `PARSEONLY`, `NOEXEC` oder `FMTONLY` wird nicht gesendet. Lässt die Antwort auf sich warten, schließt „Abbrechen“ diese Verbindung.
 
 <a id="simulazione"></a>
 
@@ -1546,6 +1547,7 @@ Eine Abfrage, die die simulierte Welt nicht ausführen kann, weil sie eine Funkt
 - Im Reiter „Regeln“ Regeln abschalten, Beispiele lesen, eigene Text- oder Strukturregeln schreiben und sofort testen und den Satz als Datei für das Team speichern.
 - „Basis speichern…“ hält die heutigen Befunde fest; „Nur neue seit…“ zeigt nur Hinzugekommenes, auch wenn Zeilen verschoben sind.
 - „HTML-Bericht…“ speichert Befunde und Metriken auf dem Computer. Für die Befehlszeile gibt es `analyze`.
+- Im Reiter „Pläne“ holt „Geschätzte Pläne prüfen“ vom Server den Plan der SQL-Anweisungen im Code und meldet Full Scans und kartesische Produkte, ohne sie auszuführen.
 
 <a id="trovare-e-sostituire"></a>
 
@@ -1576,6 +1578,7 @@ Die Aktionen stehen im Kontextmenü des Editors unter **Zeilen und Blöcke**. Je
 - Cmd/Strg+Umschalt+B springt zwischen Anfang und Ende von BEGIN, IF, LOOP und CASE; Cmd/Strg+Alt+W umgibt die Zeilen mit einem für den Dialekt gültigen Block.
 - Cmd/Strg+F2 setzt ein Lesezeichen, F4 und Umschalt+F4 blättern; Cmd/Strg+Alt+1…9 setzt nummerierte und Cmd/Strg+1…9 kehrt dorthin zurück. Lesezeichen und Faltungen bleiben beim Tab.
 - Cmd/Strg+Alt+R zeichnet ein Makro auf, Cmd/Strg+Alt+P wiederholt es. Ein Makro schreibt und bewegt den Cursor, es führt nichts aus.
+- Ein Makro lässt sich mit Namen und Tastenkürzel speichern („Makro speichern…“, „Gespeicherte Makros…“). Cmd/Ctrl+Alt+M öffnet die Vorlagensammlung nach Objekttyp mit Suche: Einfügen mit Enter oder per Ziehen. „Bevorzugte Aliase…“ legt fest, welchen Alias die Vervollständigung je Tabelle nutzt.
 - **Als Zeichenkette kopieren** bereitet die Abfrage für Java, C#, Python oder JavaScript auf; **Abfrage aus Code einfügen** macht das Gegenteil.
 
 Eine Vorlage kann Werte in der Form `<Name, Typ, Wert>` abfragen: beim Erweitern oder mit **Vorlagenparameter ausfüllen**. Unter **Einstellungen › Schreiben** lassen sich automatisches Einrücken und Blockhervorhebung abschalten und automatische Ersetzungen eintragen. In den Fenstern für Favoriten und Verlauf arbeiten **Exportieren…** und **Importieren…** mit den gewählten Einträgen.
@@ -1670,7 +1673,7 @@ Um ein Schema mit einem Ordner zu verbinden, Rechtsklick auf das Schema, «Mit
 einem Repository-Ordner verbinden…». Jede Sicht, Prozedur, Funktion, jeder
 Trigger und jedes Package hat eine Datei; das Fenster zeigt, ob gleich, in der
 Datenbank, in der Datei oder in beiden geändert, und überträgt die Änderung in
-eine Richtung, nachdem die Unterschiede gezeigt wurden. Zur Datenbank läuft
+eine Richtung, nachdem die Unterschiede gezeigt wurden. Zur Datenbank läuft Dasselbe geschieht nach einem erfolgreichen CREATE oder ALTER im Editor. Auch Tabellen, Sequenzen, Synonyme und Typen haben ihre Datei, vorhandene werden aber von Hand geändert.
 das SQL nur mit «Ausführen». Nach dem Speichern von der Quelltextseite wird
 angeboten, die Datei zu aktualisieren und den Commit vorzubereiten.
 
@@ -1755,7 +1758,7 @@ werden Zeichen, die nicht zum lateinischen Alphabet gehören, zu `?`.
 
 Vor `ALTER TABLE`, `CREATE INDEX`, `DROP INDEX`, `DROP TABLE` oder `TRUNCATE` sagt deer client, was gesperrt wird, ob die Tabelle neu geschrieben wird, wie groß sie ist und wie viele Sitzungen sie benutzen, soweit der Server es meldet. In geschützten Umgebungen öffnet sich ein Fenster; sonst steht der Hinweis in der Ausgabe. Regeln gibt es für PostgreSQL und SQL Server; sonst ist die Wirkung unbekannt.
 
-Die Variante mit weniger Sperren und die maximale Wartezeit sind vorgeschlagenes SQL: Es öffnet sich in einem neuen Editor und läuft nur, wenn du es ausführst. Derselbe Hinweis erscheint im Tabellendesigner und im Schemavergleich.
+Die Variante mit weniger Sperren und die maximale Wartezeit sind vorgeschlagenes SQL: Es öffnet sich in einem neuen Editor und läuft nur, wenn du es ausführst. Derselbe Hinweis erscheint im Tabellendesigner und im Schemavergleich. Für SET NOT NULL (ab PostgreSQL 12) sowie für Primär- und Eindeutigkeitsschlüssel ist es eine Folge einzeln zu bestätigender Schritte; bei SQL Server wird für Schlüssel ONLINE = ON vorgeschlagen.
 
 <a id="5-risultati-e-dati"></a>
 
@@ -1914,7 +1917,7 @@ hinzugefügt werden“.
 
 ### Kaskadeneffekt eines DELETE
 
-Vor dem Löschen können Sie „Kaskadeneffekt anzeigen“ wählen: im Menü des Editors oder der Tabelle, in „SQL anzeigen“ und in den Bestätigungsfenstern. Ein Baum zeigt die kaskadiert gelöschten Zeilen, die auf NULL gesetzten Verweise, die Einschränkungen, an denen die Anweisung scheitern würde, und die Trigger, die ausgelöst werden können und deren Wirkung nicht berechnet wird. Es wird nur gelesen; hält eine Grenze die Zählung an, steht dort „mindestens N“ oder „nicht gezählt“. Gilt für ein DELETE auf einer einzigen Tabelle; virtuelle Schlüssel zählen nicht.
+Vor dem Löschen können Sie „Kaskadeneffekt anzeigen“ wählen: im Menü des Editors oder der Tabelle, in „SQL anzeigen“ und in den Bestätigungsfenstern. Ein Baum zeigt die kaskadiert gelöschten Zeilen, die auf NULL gesetzten Verweise, die Einschränkungen, an denen die Anweisung scheitern würde, und die Trigger, die ausgelöst werden können und deren Wirkung nicht berechnet wird. Es wird nur gelesen; hält eine Grenze die Zählung an, steht dort „mindestens N“ oder „nicht gezählt“. Gilt für ein DELETE auf einer einzigen Tabelle; virtuelle Schlüssel zählen nicht. Es verfolgt auch die Folgen von SET NULL und SET DEFAULT auf Schlüssel, die die geänderten Spalten referenzieren, nach deren Aktualisierungsregel, und markiert einen festen Standardwert ohne referenzierte Zeile als blockierend.
 
 <a id="quando-un-risultato-sql-è-modificabile"></a>
 

@@ -14,10 +14,11 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Set;
 
-/** Gli errori lasciati nel catalogo da un CREATE PL/SQL riuscito con avvisi. */
+/** Gli errori lasciati nel catalogo da un CREATE riuscito con avvisi: PL/SQL e viste FORCE. */
 final class OracleCompilationDiagnostics {
     private static final int COMPLETED_WITH_WARNING = 17110;
-    private static final Set<String> TYPES = Set.of("PROCEDURE", "FUNCTION", "PACKAGE", "TRIGGER", "TYPE");
+    private static final Set<String> TYPES = Set.of("PROCEDURE", "FUNCTION", "PACKAGE", "TRIGGER", "TYPE",
+            "VIEW");
     private static final String ERRORS = """
             SELECT line, position, text
             FROM all_errors
@@ -144,9 +145,9 @@ final class OracleCompilationDiagnostics {
             return null;
         }
         int index = word(tokens, 1).equals("OR") && word(tokens, 2).equals("REPLACE") ? 3 : 1;
-        switch (word(tokens, index)) {
-            case "EDITIONABLE", "NONEDITIONABLE" -> index++;
-            default -> { }
+        // Anche FORCE e NO FORCE: è così che una vista nasce con errori.
+        while (Set.of("EDITIONABLE", "NONEDITIONABLE", "NO", "FORCE", "EDITIONING").contains(word(tokens, index))) {
+            index++;
         }
         String type = word(tokens, index++);
         if (!TYPES.contains(type)) {

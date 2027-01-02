@@ -700,7 +700,10 @@ public final class ExecutionExtras {
             Fx.error(title, refused);
             return;
         }
-        Fx.on(host.session().thenCompose(s -> SyntaxCheck.run(s, script)), problems -> {
+        var cancel = new CompletableFuture<Void>();
+        var waiting = new SyntaxCheckProgress(cancel);
+        Fx.on(host.session().thenCompose(s -> SyntaxCheck.run(s, script, cancel)), problems -> {
+            waiting.close();
             int first = host.showServerProblems(script, problems);
             if (problems.isEmpty()) {
                 host.log("✓ " + title + ": " + I18n.t("exec.syntaxCheck.ok"));
@@ -713,6 +716,11 @@ public final class ExecutionExtras {
                 host.goTo(first);
             }
         }, e -> {
+            waiting.close();
+            if (cancel.isDone()) {
+                host.log("⊘ " + title + ": " + I18n.t("exec.syntaxCheck.cancelled"));
+                return;
+            }
             host.log("✗ " + title + ": " + Fx.message(e));
             Fx.error(title, e);
         });

@@ -61,6 +61,7 @@ final class PackagePane {
     private final TextArea variables = new TextArea();
     private final TextArea output = new TextArea();
     private final CheckBox dataLoss = new CheckBox(I18n.t("proj.dataLoss"));
+    private final CheckBox databaseFirst = new CheckBox(I18n.t("proj.databaseIsSource"));
     private final Button run = new Button(I18n.t("proj.run"));
     private final Button apply = new Button(I18n.t("proj.apply"));
     private final Label status = new Label();
@@ -128,7 +129,14 @@ final class PackagePane {
         }
         variables.textProperty().addListener((o, old, t) -> changed());
         changed();
-        VBox box = new VBox(8, form, dataLoss, new HBox(6, run, apply, cancel), output, status);
+        for (TextField field : List.of(other)) {
+            field.textProperty().addListener((o, old, t) -> databaseFirst.setDisable(
+                    task.getValue() != Task.COMPARE || !t.isBlank()));
+        }
+        task.valueProperty().addListener((o, old, t) -> databaseFirst.setDisable(
+                t != Task.COMPARE || !other.getText().isBlank()));
+        databaseFirst.setDisable(true);
+        VBox box = new VBox(8, form, databaseFirst, dataLoss, new HBox(6, run, apply, cancel), output, status);
         VBox.setVgrow(output, Priority.ALWAYS);
         box.setPadding(new Insets(10));
         return box;
@@ -294,19 +302,35 @@ final class PackagePane {
         String right = other.getText().strip();
         List<String> connection;
         try {
-            connection = onDatabase ? connection(false, name) : null;
+            connection = onDatabase ? connection(databaseFirst.isSelected(), name) : null;
         } catch (IOException e) {
             failed(e);
             return;
         }
         busy();
-        Fx.on(packageOf(left).thenCompose(from -> (onDatabase ? CompletableFuture.completedFuture(connection)
-                : packageOf(Path.of(right)).thenApply(to -> packages.fileTarget(to, name)))
-                .thenCompose(target -> report(from, target, null, Map.of(), List.of()))), report -> {
+        boolean reversed = onDatabase && databaseFirst.isSelected();
+        CompletableFuture<DeployReport> compared = reversed
+                ? packageOf(left).thenCompose(to -> extracted(connection, packages.fileTarget(to, name)))
+                : packageOf(left).thenCompose(from -> (onDatabase ? CompletableFuture.completedFuture(connection)
+                        : packageOf(Path.of(right)).thenApply(to -> packages.fileTarget(to, name)))
+                        .thenCompose(target -> report(from, target, null, Map.of(), List.of())));
+        Fx.on(compared, report -> {
                     show(report);
                     done(report.operations().isEmpty() ? I18n.t("proj.same")
                             : I18n.t("proj.compared", report.operations().size()));
                 }, this::failed);
+    }
+
+    /** Il database come origine: la sua struttura si estrae in un pacchetto temporaneo e poi si confronta. */
+    private CompletableFuture<DeployReport> extracted(List<String> connection, List<String> target) {
+        return app.inBackground(PackagePane::temporary).thenCompose(dir -> {
+            Path file = dir.resolve("database." + packages.packageExtensions().getFirst());
+            CompletableFuture<Void> ran = new CompletableFuture<>();
+            Fx.later(() -> tool(new Request(Action.EXTRACT, file, connection, null, null, Map.of(), false), List.of())
+                    .whenComplete((x, e) -> complete(ran, e)));
+            return ran.thenCompose(x -> report(file, target, null, Map.of(), List.of()))
+                    .whenCompleteAsync((r, e) -> delete(dir));
+        });
     }
 
     private static Path temporary() {

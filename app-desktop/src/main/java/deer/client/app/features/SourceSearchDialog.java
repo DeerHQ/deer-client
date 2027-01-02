@@ -31,6 +31,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.BiConsumer;
 import java.util.function.Function;
 import java.util.regex.PatternSyntaxException;
+import deer.client.engine.MetadataService;
 import javafx.beans.property.ReadOnlyStringWrapper;
 import javafx.collections.FXCollections;
 import javafx.collections.ObservableList;
@@ -68,7 +69,7 @@ public final class SourceSearchDialog {
     /** Una ricerca salvata: che cosa si cerca e dove, mai i sorgenti. */
     record Saved(String name, String text, boolean regex, boolean wholeWord, boolean caseSensitive,
             boolean skipComments, boolean skipStrings, String connectionId, boolean database, String schema,
-            List<MetaKind> kinds, String status, String modifiedSince, String folder) {}
+            List<MetaKind> kinds, String status, String modifiedSince, String folder, List<String> databases) {}
 
     /** Il file delle ricerche salvate. */
     record SavedFile(List<Saved> searches) {}
@@ -86,6 +87,10 @@ public final class SourceSearchDialog {
     private final CheckBox database = new CheckBox(I18n.t("sourceSearch.database"));
     private final ComboBox<ConnectionProfile> connection = new ComboBox<>();
     private final TextField schema = new TextField();
+    /** I database dello stesso server; nessuno scelto vuol dire quello della connessione. */
+    private final javafx.scene.control.MenuButton databases =
+            new javafx.scene.control.MenuButton(I18n.t("sourceSearch.databases"));
+    private List<String> wantedDatabases = List.of();
     private final Map<MetaKind, CheckBox> kinds = new EnumMap<>(MetaKind.class);
     private final ComboBox<SourceSearch.Status> status = new ComboBox<>();
     private final DatePicker since = new DatePicker();
@@ -117,7 +122,44 @@ public final class SourceSearchDialog {
         connection.setValue(profile != null && connection.getItems().contains(profile) ? profile
                 : connection.getItems().stream().findFirst().orElse(null));
         database.setSelected(connection.getValue() != null);
+        loadDatabases();
         loadSaved();
+    }
+
+    private void loadDatabases() {
+        ConnectionProfile profile = connection.getValue();
+        databases.getItems().clear();
+        databases.setVisible(false);
+        if (profile == null || !app.plugins().byId(profile.driverId()).map(p -> p.listsDatabases()).orElse(false)) {
+            return;
+        }
+        app.sessions().connect(profile)
+                .thenComposeAsync(s -> {
+                    try {
+                        return s.metadata().children(MetadataService.DATABASES);
+                    } catch (deer.client.db.DatabaseException e) {
+                        return CompletableFuture.failedFuture(e);
+                    }
+                }, app.background())
+                .whenComplete((nodes, e) -> Fx.later(() -> {
+                    if (connection.getValue() != profile || e != null) {
+                        return;
+                    }
+                    databases.getItems().setAll(nodes.stream().map(n -> {
+                        var item = new javafx.scene.control.CheckMenuItem(n.name());
+                        item.setSelected(wantedDatabases.contains(n.name()));
+                        // Il testo è il nome del server: i trattini bassi non sono scorciatoie.
+                        item.setMnemonicParsing(false);
+                        return item;
+                    }).toList());
+                    databases.setVisible(!nodes.isEmpty());
+                }));
+    }
+
+    private List<String> selectedDatabases() {
+        return databases.getItems().isEmpty() ? wantedDatabases : databases.getItems().stream()
+                .filter(i -> ((javafx.scene.control.CheckMenuItem) i).isSelected())
+                .map(javafx.scene.control.MenuItem::getText).toList();
     }
 
     /** Mostra la finestra, non modale. */
@@ -151,6 +193,13 @@ public final class SourceSearchDialog {
         A11y.name(connection, I18n.t("sourceSearch.connection"));
         schema.setPromptText(I18n.t("sourceSearch.schema"));
         A11y.name(schema, I18n.t("sourceSearch.schema"));
+        A11y.name(databases, I18n.t("sourceSearch.databases"));
+        databases.setVisible(false);
+        databases.managedProperty().bind(databases.visibleProperty());
+        connection.valueProperty().addListener((o, a, b) -> {
+            wantedDatabases = List.of();
+            loadDatabases();
+        });
 
         FlowPane kindRow = new FlowPane(12, 4, new Label(I18n.t("sourceSearch.kinds")));
         for (MetaKind kind : List.of(MetaKind.VIEW, MetaKind.MATERIALIZED_VIEW, MetaKind.PROCEDURE,
@@ -232,7 +281,7 @@ public final class SourceSearchDialog {
 
         VBox content = new VBox(8, new HBox(8, text, run, saved, save),
                 new FlowPane(12, 4, regex, word, matchCase, noComments, noStrings),
-                new HBox(8, database, new Label(I18n.t("sourceSearch.connection")), connection, schema),
+                new HBox(8, database, new Label(I18n.t("sourceSearch.connection")), connection, databases, schema),
                 kindRow,
                 new HBox(8, new Label(I18n.t("sourceSearch.status")), status,
                         new Label(I18n.t("sourceSearch.after")), since),
@@ -266,7 +315,9 @@ public final class SourceSearchDialog {
     }
 
     private String origin(SourceSearch.Row row) {
-        return row.node() == null ? I18n.t("sourceSearch.originFile") : row.profile().name();
+        return row.node() == null ? I18n.t("sourceSearch.originFile")
+                : selectedDatabases().size() > 1 && row.node().catalog() != null
+                        ? row.profile().name() + " · " + row.node().catalog() : row.profile().name();
     }
 
     private static String kind(SourceSearch.Row row) {
@@ -323,7 +374,8 @@ public final class SourceSearchDialog {
             return;
         }
         SourceSearch.Filter filter = new SourceSearch.Filter(schema.getText(), selectedKinds(), status.getValue(),
-                since.getValue());
+                since.getValue(), List.copyOf(selectedDatabases()),
+                SourceSearch.serverWord(text.getText(), regex.isSelected()));
         SqlFlavor flavor = profile == null ? SqlFlavor.STANDARD
                 : app.plugins().byId(profile.driverId()).map(p -> p.flavor()).orElse(SqlFlavor.STANDARD);
         AtomicBoolean cancelled = new AtomicBoolean();
@@ -486,7 +538,8 @@ public final class SourceSearchDialog {
         Saved search = new Saved(name, text.getText(), regex.isSelected(), word.isSelected(), matchCase.isSelected(),
                 noComments.isSelected(), noStrings.isSelected(), profile == null ? null : String.valueOf(profile.id()),
                 database.isSelected(), schema.getText(), List.copyOf(selectedKinds()), status.getValue().name(),
-                since.getValue() == null ? null : since.getValue().toString(), folder.getText());
+                since.getValue() == null ? null : since.getValue().toString(), folder.getText(),
+                List.copyOf(selectedDatabases()));
         CompletableFuture.supplyAsync(() -> {
             List<Saved> list = new ArrayList<>(readSaved());
             list.removeIf(s -> s.name().equals(name));
@@ -524,5 +577,7 @@ public final class SourceSearchDialog {
         status.setValue(SourceSearch.Status.valueOf(s.status()));
         since.setValue(s.modifiedSince() == null ? null : LocalDate.parse(s.modifiedSince()));
         folder.setText(s.folder());
+        wantedDatabases = s.databases() == null ? List.of() : s.databases();
+        loadDatabases();
     }
 }

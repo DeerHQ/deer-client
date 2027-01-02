@@ -141,6 +141,30 @@ public final class MetadataService implements AutoCloseable {
         });
     }
 
+    /** Routine, package, sinonimi e tipi di uno schema, per completamento e firme. */
+    public CompletableFuture<List<MetaNode>> codeObjects(String catalog, String schema) {
+        return in(catalog, () -> {
+            List<MetaNode> out = new ArrayList<>();
+            for (MetaNode folder : schemaFolders(catalog, schema)) {
+                MetaKind kind = folder.kind() == MetaKind.FOLDER ? folder.folderOf() : folder.kind();
+                if (kind == MetaKind.PROCEDURE || kind == MetaKind.PACKAGE || kind == MetaKind.SYNONYM
+                        || kind == MetaKind.TYPE) {
+                    out.addAll(readChildren(folder));
+                }
+            }
+            return out;
+        });
+    }
+
+    /** I parametri di una routine, o dei membri di un package; vuoto se il motore non li dice. */
+    public CompletableFuture<List<deer.client.db.Routines.Routine>> routineParameters(MetaNode node) {
+        var routines = plugin.routines();
+        if (routines.isEmpty()) {
+            return CompletableFuture.completedFuture(List.of());
+        }
+        return in(node.catalog(), () -> routines.get().describe(connection(), node));
+    }
+
     /** Le colonne di una tabella, per l'autocompletamento e l'editor dati. */
     public CompletableFuture<List<MetaNode>> columns(MetaNode table) {
         return in(table.catalog(), () -> readColumns(table));
@@ -281,6 +305,32 @@ public final class MetadataService implements AutoCloseable {
             java.util.Optional<String> admin = plugin.admin().ddl(connection(), node);
             return admin.isPresent() ? admin.get() : plugin.ddl(connection(), node);
         });
+    }
+
+    /** Gli oggetti con sorgente di un database del server ({@link DatabasePlugin#listsDatabases}). */
+    public CompletableFuture<List<MetaNode>> sourceObjects(String catalog, Set<MetaKind> kinds) {
+        var wanted = new java.util.HashSet<>(plugin.sourceKinds());
+        wanted.retainAll(kinds);
+        if (wanted.isEmpty()) {
+            return CompletableFuture.completedFuture(List.of());
+        }
+        return in(catalog, () -> new MetadataSearch(plugin, connection(), showSystemObjects)
+                .search("*", wanted, Integer.MAX_VALUE).stream()
+                .filter(n -> wanted.contains(n.kind()) && plugin.hasOwnSource(n))
+                .map(n -> n.catalog() != null ? n : new MetaNode(n.kind(), n.name(), catalog, n.schema(), n.table(),
+                        n.folderOf(), n.detail(), n.leaf(), n.parentSchema()))
+                .toList());
+    }
+
+    /** {@link DatabasePlugin#sourcesWithout} nel database dato, o in quello corrente. */
+    public CompletableFuture<Set<String>> sourcesWithout(String catalog, String word) {
+        return in(catalog, () -> plugin.sourcesWithout(connection(), word));
+    }
+
+    /** Come {@link #objectStates(String)}, in un altro database del server. */
+    public CompletableFuture<java.util.Map<String, deer.client.db.ObjectState>> objectStates(String catalog,
+            String container) {
+        return in(catalog, () -> plugin.objectStates(connection(), container));
     }
 
     /**

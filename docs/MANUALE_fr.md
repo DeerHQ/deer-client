@@ -713,7 +713,8 @@ Dans le source des procédures, fonctions, déclencheurs et packages, la structu
 - L'arbre liste routines, variables, curseurs et blocs ; on cherche par nom, un clic ou Entrée mène à la ligne.
 - F12 ou Ctrl/Cmd+clic va à la déclaration, la souris posée sur un nom la décrit, Ctrl+Espace complète les noms du code et la signature de l'appel saisi apparaît sous le texte.
 - Avec Oracle, la spécification et le corps d'un package sont dans deux onglets : F4 passe de l'un à l'autre et « Enregistrer » concerne celui qui est ouvert. « Compiler… » choisit optimisation, débogage, avertissements, PL/Scope et compilation native.
-- Si l'objet a changé sur le serveur, les deux textes sont comparés avant l'enregistrement. Le menu « Créer » du navigateur part d'un modèle ou d'un objet existant, avec l'aperçu du code.
+- Si l'objet a changé sur le serveur, les deux textes sont comparés avant l'enregistrement. Le menu « Créer » du navigateur part d'un modèle ou d'un objet existant, avec l'aperçu du code. Connexion ouverte, la complétion, la signature et la description connaissent aussi les routines, les membres de package, les synonymes et les types du serveur (après `EXEC`, les paramètres sont proposés), et la souris sur une colonne indique son type et sa table. Dans la fenêtre « Nouveau… », « Enregistrer comme modèle » remplace le modèle d'origine par votre code.
+- Avec Oracle, « Modifier le code » renomme variables, paramètres, curseurs et routines internes dans leur bloc, extrait la sélection en procédure ou fonction locale, retire les variables inutilisées et ajoute ou retire des traces. Chaque modification est prévisualisée et ne change que le texte : « Enregistrer » l'écrit.
 
 Sous Oracle, l'espace des tables d'un autre schéma demande de pouvoir lire
 `DBA_SEGMENTS`.
@@ -986,7 +987,7 @@ SVG et GraphML.
 
 ### Projets de base de données et paquets
 
-**Outils › Projet de base de données…** ouvre un projet `.sqlproj` en arborescence de fichiers et d'objets ; Entrée ou un double clic ouvre le fichier dans l'éditeur. « Créer depuis la base… » écrit un nouveau projet à partir de la connexion en cours, un fichier par objet.
+**Outils › Projet de base de données…** ouvre un projet `.sqlproj` en arborescence de fichiers et d'objets ; Entrée ou un double clic ouvre le fichier dans l'éditeur. « Créer depuis la base… » écrit un nouveau projet à partir de la connexion en cours, un fichier par objet. Dans les projets qui listent leurs fichiers, la liste suit les objets rapportés ou retirés. Dans « Comparer », « La base de données est la source de la comparaison » inverse le sens entre base et paquet.
 
 « Vérifier les références » signale les objets nommés mais absents, les doublons et les fichiers manquants, avec saut à la ligne. « Construire » utilise le `dotnet` installé, après avoir montré la commande. « Comparer avec la base » liste les différences ; « Reporter dans le projet » n'écrit que les fichiers des objets choisis.
 
@@ -1048,7 +1049,7 @@ Pour trouver un texte dans les vues, procédures, fonctions, packages, déclench
 
 1. Choisissez **Naviguer › Chercher dans le code source…**.
 2. Saisissez le texte. Vous pouvez demander une expression régulière, le mot entier, la casse, et ignorer les commentaires ou le texte entre apostrophes.
-3. Cochez « Base de données » et choisissez la connexion, le schéma et les types ; indiquez aussi un « Dossier de scripts » pour chercher le même texte dans les fichiers.
+3. Cochez « Base de données » et choisissez la connexion, le schéma et les types ; indiquez aussi un « Dossier de scripts » pour chercher le même texte dans les fichiers. Sur SQL Server, « Bases de données » permet de choisir plusieurs bases du même serveur ; pour un seul mot, le serveur écarte d'abord les objets qui ne le contiennent certainement pas.
 4. Appuyez sur « Chercher ». Chaque ligne indique l'origine, l'objet, le numéro de ligne et le contexte ; le code à cet endroit apparaît en dessous. « Ouvrir l’objet », ou un double clic, ouvre l'objet.
 
 « État » et « Modifiés depuis » fonctionnent sur Oracle, SQL Server et, pour les routines, MySQL et MariaDB. Les objets chiffrés, brouillés ou sans autorisation figurent dans « Non contrôlés ». « Enregistrer… » conserve la recherche, pas le code ; « Exporter… » écrit les résultats en CSV. Les objets système ne sont examinés que si le navigateur les affiche.
@@ -1293,7 +1294,7 @@ Les scripts écrits pour Oracle ou SQL Server s'exécutent sans retouche, avec �
 - SQL Server, avec le « Mode sqlcmd » activé : `:setvar`, `$(nom)`, `:r`, `:connect`, `:on error`, `:out`, `:exit`. `GO 5` répète le lot cinq fois même sans ce mode.
 - Avant le départ on voit, avec la ligne, les fichiers manquants, les commandes non prises en charge, les fichiers qui seront écrasés et les variables à remplir. `CONNECT` n'utilise que le nom d'une connexion enregistrée : le mot de passe écrit dans le texte est écarté. `HOST` et `!!` ne sont jamais exécutés.
 
-En ligne de commande les mêmes scripts s'exécutent avec `--sqlcmd` et `--define nom=valeur`. Limites : `VARIABLE` et `PRINT` ne sont pas pris en charge ; `COLUMN`, `BREAK` et `TTITLE` sont signalés et restent sans effet.
+En ligne de commande, les mêmes scripts s'exécutent avec `--sqlcmd` et `--define nom=valeur`. Sur Oracle, `VARIABLE` déclare des paramètres utilisés comme `:nom` et affichés avec `PRINT`, curseurs compris ; `COLUMN` (HEADING, FORMAT, NOPRINT), `BREAK ON` et `TTITLE`/`BTITLE` s'appliquent à la sortie texte.
 
 <a id="completamento"></a>
 
@@ -1342,7 +1343,7 @@ Cmd+/ (Ctrl+/) commente ou décommente les lignes ; Cmd+Alt+/ (Ctrl+Alt+/) le
 fait par bloc. « Majuscules » et « Minuscules » sont dans le menu du clic
 droit.
 
-Avec une connexion Oracle, les blocs, procédures, fonctions, packages, corps de type et déclencheurs sont aussi indentés ; les blocs des autres moteurs restent tels quels. Si le résultat ne peut pas être prouvé identique, ou si le code est incomplet, le texte ne change pas et le journal indique la ligne. Rien n'est touché entre `-- @formatter:off` et `-- @formatter:on`.
+Avec une connexion Oracle ou SQL Server, les blocs, procédures, fonctions, packages, corps de type et déclencheurs sont aussi indentés ; les blocs des autres moteurs restent tels quels. Si le résultat ne peut pas être prouvé identique, ou si le code est incomplet, le texte ne change pas et le journal indique la ligne. Rien n'est touché entre `-- @formatter:off` et `-- @formatter:on`.
 
 Sur la même page, on aligne paramètres et affectations, on change uniquement la casse, on essaie les choix sur son code et on enregistre des profils nommés. « Enregistrer dans le projet » écrit `.deer-format.properties` dans le dossier des scripts : il vaut pour toute l'équipe et en ligne de commande ([CLI.md](CLI.md)).
 
@@ -1505,7 +1506,7 @@ Avec une connexion SQL Server, l'éditeur signale pendant la saisie les erreurs 
 - Une instruction de forme inconnue reçoit seulement la note « forme non reconnue ».
 - **Exécution › Vérifier sur le serveur** envoie le script sur une connexion à part avec `SET PARSEONLY ON` : rien n'est exécuté, et les erreurs reviennent sur les lignes.
 - Le serveur ne vérifie que la syntaxe, pas les noms des objets.
-- Un script contenant `PARSEONLY`, `NOEXEC` ou `FMTONLY` n'est pas envoyé.
+- Un script contenant `PARSEONLY`, `NOEXEC` ou `FMTONLY` n'est pas envoyé. Si la réponse tarde, « Annuler » ferme cette connexion.
 
 <a id="simulazione"></a>
 
@@ -1537,6 +1538,7 @@ Une requête que le monde simulé ne sait pas exécuter, parce qu'elle utilise u
 - L’onglet « Règles » permet de désactiver des règles, lire les exemples, écrire vos règles de texte ou de structure et les essayer aussitôt, et enregistrer le jeu dans un fichier pour l’équipe.
 - « Enregistrer la base… » fige les signalements du jour ; « Nouveaux seulement depuis… » ne montre que les ajouts, même si les lignes ont bougé.
 - « Rapport HTML… » enregistre signalements et métriques sur l’ordinateur. En ligne de commande : `analyze`.
+- Dans l'onglet « Plans », « Vérifier les plans estimés » demande au serveur le plan des instructions SQL du code et signale les parcours complets et les produits cartésiens, sans les exécuter.
 
 <a id="trovare-e-sostituire"></a>
 
@@ -1567,6 +1569,7 @@ Les gestes sont dans le menu contextuel de l’éditeur, **Lignes et blocs**. Ch
 - Cmd/Ctrl+Maj+B saute entre le début et la fin de BEGIN, IF, LOOP et CASE ; Cmd/Ctrl+Alt+W entoure les lignes d’un bloc valide pour le dialecte.
 - Cmd/Ctrl+F2 pose un signet, F4 et Maj+F4 les parcourent ; Cmd/Ctrl+Alt+1…9 pose les signets numérotés et Cmd/Ctrl+1…9 y revient. Signets et plis restent avec l’onglet.
 - Cmd/Ctrl+Alt+R enregistre une macro et Cmd/Ctrl+Alt+P la répète. Une macro écrit et déplace le curseur, elle n’exécute rien.
+- Une macro s'enregistre avec un nom et un raccourci (« Enregistrer la macro… », « Macros enregistrées… »). Cmd/Ctrl+Alt+M ouvre la bibliothèque de modèles par type d'objet, avec recherche : insertion avec Entrée ou par glisser-déposer. « Alias préférés… » indique à la complétion l'alias à utiliser pour chaque table.
 - **Copier comme chaîne** prépare la requête pour Java, C#, Python ou JavaScript ; **Coller la requête depuis du code** fait l’inverse.
 
 Un modèle peut demander des valeurs écrites `<nom, type, valeur>` : elles apparaissent à l’expansion ou avec **Remplir les paramètres du modèle**. Dans **Préférences › Écriture**, on désactive le retrait automatique et le surlignage des blocs et on saisit les remplacements automatiques. Dans les fenêtres des favorites et de l’historique, **Exporter…** et **Importer…** agissent sur les entrées choisies.
@@ -1661,7 +1664,7 @@ dossier du dépôt… ». Chaque vue, procédure, fonction, trigger ou package a
 fichier ; la fenêtre indique s'il est identique, modifié dans la base, dans le
 fichier ou des deux côtés, et porte la modification dans un sens ou dans
 l'autre après avoir montré les différences. Vers la base, le SQL ne part
-qu'avec « Exécuter ». Après un enregistrement depuis la page Source, elle
+qu'avec « Exécuter ». Après un enregistrement depuis la page Source, elle Il en va de même après un CREATE ou ALTER réussi dans l'éditeur. Tables, séquences, synonymes et types ont aussi leur fichier, mais ceux qui existent se modifient à la main.
 propose de mettre à jour le fichier et de préparer le commit.
 
 Sur la page Source d'un schéma lié, « J'y travaille » écrit un signalement
@@ -1744,7 +1747,7 @@ caractères qui ne sont pas de l'alphabet latin deviennent `?`.
 
 Avant un `ALTER TABLE`, `CREATE INDEX`, `DROP INDEX`, `DROP TABLE` ou `TRUNCATE`, deer client indique ce qui sera verrouillé, si la table sera réécrite, sa taille et combien de sessions l’utilisent, quand le serveur le communique. En environnement protégé une fenêtre s’ouvre; ailleurs l’avis va dans la sortie. Les règles couvrent PostgreSQL et SQL Server; sinon l’effet est inconnu.
 
-La variante qui verrouille moins et l’attente maximale sont du SQL proposé: il s’ouvre dans un nouvel éditeur et ne s’exécute que si vous le lancez. Le même avis apparaît dans le concepteur de tables et la comparaison de schémas.
+La variante qui verrouille moins et l’attente maximale sont du SQL proposé: il s’ouvre dans un nouvel éditeur et ne s’exécute que si vous le lancez. Le même avis apparaît dans le concepteur de tables et la comparaison de schémas. Pour SET NOT NULL (PostgreSQL 12 et suivants) et pour les clés primaires et uniques, c'est une suite d'étapes à valider une par une ; sur SQL Server les clés proposent ONLINE = ON.
 
 <a id="5-risultati-e-dati"></a>
 
@@ -1901,7 +1904,7 @@ ClickHouse, affiche « Pas de clé : seules des lignes peuvent être ajoutées �
 
 ### Effet en cascade d'un DELETE
 
-Avant de supprimer, vous pouvez choisir « Afficher l'effet en cascade » : dans le menu de l'éditeur ou de la grille, dans « Afficher le SQL » et dans les fenêtres de confirmation. Un arbre indique les lignes supprimées en cascade, les références mises à NULL, les contraintes qui feraient échouer l'instruction et les déclencheurs susceptibles de se lancer, dont l'effet n'est pas calculé. Il ne fait que lire ; si une limite arrête le comptage, il écrit « au moins N » ou « non compté ». Cela vaut pour un DELETE sur une seule table ; les clés virtuelles ne comptent pas.
+Avant de supprimer, vous pouvez choisir « Afficher l'effet en cascade » : dans le menu de l'éditeur ou de la grille, dans « Afficher le SQL » et dans les fenêtres de confirmation. Un arbre indique les lignes supprimées en cascade, les références mises à NULL, les contraintes qui feraient échouer l'instruction et les déclencheurs susceptibles de se lancer, dont l'effet n'est pas calculé. Il ne fait que lire ; si une limite arrête le comptage, il écrit « au moins N » ou « non compté ». Cela vaut pour un DELETE sur une seule table ; les clés virtuelles ne comptent pas. Il suit aussi les effets de SET NULL et SET DEFAULT sur les clés qui référencent les colonnes modifiées, selon leur règle de mise à jour, et signale comme bloquante une valeur par défaut littérale sans ligne référencée.
 
 <a id="quando-un-risultato-sql-è-modificabile"></a>
 

@@ -27,6 +27,10 @@ final class SqlServerLocks {
             rule(DdlOperation.ALTER_COLUMN_TYPE, LockBlock.BOTH, null, ALTER),
             rule(DdlOperation.ADD_FOREIGN_KEY, LockBlock.BOTH, false, ALTER),
             rule(DdlOperation.ADD_CHECK, LockBlock.BOTH, false, ALTER),
+            rule(DdlOperation.ADD_PRIMARY_KEY, LockBlock.BOTH, null, ALTER)
+                    .with(LockVariant.ONLINE_INDEX, SqlServerLocks::onlineKey),
+            rule(DdlOperation.ADD_UNIQUE, LockBlock.BOTH, null, ALTER)
+                    .with(LockVariant.ONLINE_INDEX, SqlServerLocks::onlineKey),
             // Mentre costruisce l'indice le letture passano, ma alla fine prende Sch-M e lo tiene fino alla
             // conferma della transazione: anche le letture restano ferme, come vede LiveDdlLockTest.
             rule(DdlOperation.CREATE_INDEX, LockBlock.BOTH, false, CREATE)
@@ -38,6 +42,12 @@ final class SqlServerLocks {
             rule(DdlOperation.TRUNCATE, LockBlock.BOTH, false, DOC + "t-sql/statements/truncate-table-transact-sql"));
 
     private SqlServerLocks() {}
+
+    /** Solo il vincolo senza opzioni: dopo la parentesi delle colonne non c'è altro. */
+    static String onlineKey(String sql) {
+        return sql.endsWith(")") && !sql.toUpperCase(java.util.Locale.ROOT).matches("(?s).*\\bWITH\\b.*")
+                ? sql + " WITH (ONLINE = ON)" : null;
+    }
 
     private static LockRule rule(DdlOperation op, LockBlock blocks, Boolean rewrites, String reference) {
         return LockRule.of(op, 13, blocks, rewrites, reference);

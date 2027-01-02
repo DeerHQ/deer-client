@@ -206,6 +206,21 @@ public interface DatabasePlugin extends ConnectionTraits {
     }
 
     /**
+     * Il primo filtro della ricerca nei sorgenti, fatto dal server: gli oggetti il cui codice di certo non
+     * contiene la parola, senza distinguere le maiuscole. Chiavi di {@link #sourceKey}; chi non c'è si legge.
+     *
+     * @param word lettere, cifre, {@code _ $ #}
+     */
+    default java.util.Set<String> sourcesWithout(Connection connection, String word) throws SQLException {
+        return java.util.Set.of();
+    }
+
+    /** La chiave di un oggetto per {@link #sourcesWithout}. */
+    static String sourceKey(MetaKind kind, String schema, String name) {
+        return kind.name() + ":" + (schema + "." + name).toLowerCase(java.util.Locale.ROOT);
+    }
+
+    /**
      * Schemi di sistema, nascosti finché l'utente non chiede di vederli. Per i
      * motori che partono dai cataloghi ({@link #usesCatalogs()}) vale anche
      * per i cataloghi: i database di sistema si nascondono allo stesso modo.

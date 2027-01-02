@@ -170,7 +170,7 @@ public final class OraclePlugin implements DatabasePlugin {
     public ScriptDialect scriptDialect() {
         return new ScriptDialect(ScriptDialect.Style.SQLPLUS, Set.of("@", "@@", "START", "DEFINE", "UNDEFINE",
                 "ACCEPT", "PROMPT", "SET", "SPOOL", "EXECUTE", "DESCRIBE", "SHOW", "WHENEVER", "REMARK", "CONNECT",
-                "EXIT", "QUIT"));
+                "EXIT", "QUIT", "VARIABLE", "PRINT"));
     }
 
     @Override
@@ -1461,5 +1461,36 @@ public final class OraclePlugin implements DatabasePlugin {
                 return rows.next() ? String.valueOf(rows.getString(1)) : "";
             }
         }
+    }
+
+    @Override
+    public java.util.Set<String> sourcesWithout(Connection connection, String word) throws SQLException {
+        java.util.Set<String> out = new java.util.HashSet<>();
+        try (var statement = connection.prepareStatement("""
+                SELECT owner, name, REPLACE(type, ' BODY')
+                FROM all_source
+                WHERE owner NOT IN (SELECT username FROM all_users WHERE oracle_maintained = 'Y')
+                GROUP BY owner, name, REPLACE(type, ' BODY')
+                HAVING SUM(CASE WHEN UPPER(text) LIKE UPPER(?)
+                        OR (line = 1 AND LOWER(text) LIKE '%wrapped%') THEN 1 ELSE 0 END) = 0
+                """)) {
+            statement.setString(1, "%" + word + "%");
+            try (var rows = statement.executeQuery()) {
+                while (rows.next()) {
+                    MetaKind kind = switch (rows.getString(3)) {
+                        case "PROCEDURE" -> MetaKind.PROCEDURE;
+                        case "FUNCTION" -> MetaKind.FUNCTION;
+                        case "PACKAGE" -> MetaKind.PACKAGE;
+                        case "TRIGGER" -> MetaKind.TRIGGER;
+                        case "TYPE" -> MetaKind.TYPE;
+                        default -> null;
+                    };
+                    if (kind != null) {
+                        out.add(DatabasePlugin.sourceKey(kind, rows.getString(1), rows.getString(2)));
+                    }
+                }
+            }
+        }
+        return out;
     }
 }

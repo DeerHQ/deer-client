@@ -1406,4 +1406,33 @@ public final class SqlServerPlugin implements DatabasePlugin {
     public List<SyntaxProblem> checkSyntax(Connection connection, String script) throws SQLException {
         return SqlServerSyntaxCheck.run(connection, script);
     }
+
+    @Override
+    public java.util.Set<String> sourcesWithout(Connection connection, String word) throws SQLException {
+        java.util.Set<String> out = new java.util.HashSet<>();
+        try (var statement = connection.prepareStatement("""
+                SELECT s.name, o.name, o.type
+                FROM sys.sql_modules m
+                JOIN sys.objects o ON o.object_id = m.object_id
+                JOIN sys.schemas s ON s.schema_id = o.schema_id
+                WHERE m.definition IS NOT NULL AND LOWER(m.definition) NOT LIKE LOWER(?)
+                """)) {
+            statement.setString(1, "%" + word + "%");
+            try (var rows = statement.executeQuery()) {
+                while (rows.next()) {
+                    MetaKind kind = switch (rows.getString(3).strip()) {
+                        case "V" -> MetaKind.VIEW;
+                        case "P" -> MetaKind.PROCEDURE;
+                        case "FN", "IF", "TF" -> MetaKind.FUNCTION;
+                        case "TR" -> MetaKind.TRIGGER;
+                        default -> null;
+                    };
+                    if (kind != null) {
+                        out.add(DatabasePlugin.sourceKey(kind, rows.getString(1), rows.getString(2)));
+                    }
+                }
+            }
+        }
+        return out;
+    }
 }

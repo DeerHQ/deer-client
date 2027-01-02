@@ -8,6 +8,8 @@ import java.nio.file.Path;
 import java.nio.file.PathMatcher;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 import java.util.stream.Stream;
 import javax.xml.XMLConstants;
 import javax.xml.parsers.DocumentBuilderFactory;
@@ -41,6 +43,58 @@ public record SqlProject(Path file, List<Path> sources, List<String> missing) {
         String n = file.getFileName().toString();
         int dot = n.lastIndexOf('.');
         return dot > 0 ? n.substring(0, dot) : n;
+    }
+
+    /** Aggiunge all'elenco un file che il progetto, così com'è scritto, non comprenderebbe. */
+    void list(Path source) throws IOException {
+        if (open(file).sources().contains(source.toAbsolutePath().normalize())) {
+            return;
+        }
+        String text = Files.readString(file);
+        Matcher last = BUILD.matcher(text);
+        int start = -1;
+        int end = -1;
+        while (last.find()) {
+            start = last.start();
+            end = last.end();
+        }
+        if (start < 0) {
+            return;
+        }
+        // Stesso rientro della voce di prima.
+        String indent = text.substring(text.lastIndexOf('\n', start) + 1, start);
+        String newline = text.contains("\r\n") ? "\r\n" : "\n";
+        Files.writeString(file, text.substring(0, end) + newline + (indent.isBlank() ? indent : "    ")
+                + "<Build Include=\"" + item(source) + "\" />" + text.substring(end));
+    }
+
+    /** Toglie dall'elenco la voce di un file solo. */
+    void unlist(Path source) throws IOException {
+        String text = Files.readString(file);
+        Matcher m = BUILD.matcher(text);
+        String wanted = item(source);
+        while (m.find()) {
+            if (m.group(1).replace('/', '\\').equalsIgnoreCase(wanted)) {
+                int from = text.lastIndexOf('\n', m.start()) + 1;
+                int to = m.end();
+                if (text.substring(from, m.start()).isBlank()) {
+                    int eol = text.indexOf('\n', to);
+                    to = eol >= 0 && text.substring(to, eol).isBlank() ? eol + 1 : to;
+                } else {
+                    from = m.start();
+                }
+                Files.writeString(file, text.substring(0, from) + text.substring(to));
+                return;
+            }
+        }
+    }
+
+    private static final Pattern BUILD =
+            Pattern.compile("<Build\\s+Include=\"([^\"]*)\"\\s*(?:/>|>[\\s\\S]*?</Build>)");
+
+    private String item(Path source) {
+        return root().relativize(source.toAbsolutePath().normalize()).toString().replace('/', '\\')
+                .replace("&", "&amp;");
     }
 
     /**
