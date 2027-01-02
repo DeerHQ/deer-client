@@ -1172,7 +1172,7 @@ En «Archivo ▸ Favoritas por tecla» están las órdenes de las nueve primeras
 
 ### Comparar archivos y carpetas
 
-«Archivo ▸ Comparar dos archivos» los muestra en paralelo y editables, con las palabras cambiadas subrayadas; se pueden ignorar espacios, mayúsculas y comentarios sin tocar las cadenas, copiar un bloque, deshacer y guardar, con confirmación si el archivo cambió fuera. «Comparar dos carpetas» lista archivos iguales, distintos o de un solo lado y guarda el informe. El límite es de 2 MB por archivo.
+«Archivo ▸ Comparar dos archivos» los muestra en paralelo y editables, con las palabras cambiadas subrayadas; se pueden ignorar espacios, mayúsculas y comentarios sin tocar las cadenas, copiar un bloque, deshacer y guardar, con confirmación si el archivo cambió fuera. «Comparar dos carpetas» lista archivos iguales, distintos o de un solo lado y guarda el informe. El límite es de 2 MB por archivo. «Comparar dos textos…» abre las dos vistas vacías para pegarlos; «Informe» guarda las líneas distintas también para dos archivos o dos textos.
 
 <a id="eseguire-unistruzione-o-uno-script"></a>
 

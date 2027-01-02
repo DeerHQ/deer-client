@@ -1210,7 +1210,7 @@ En cochant « Valeurs par défaut des onglets de cette connexion », les valeurs
 
 ### Comparer des fichiers et des dossiers
 
-« Fichier ▸ Comparer deux fichiers » les affiche côte à côte et modifiables, les mots changés soulignés ; on peut ignorer espaces, casse et commentaires sans toucher aux chaînes, copier un bloc, annuler et enregistrer, avec confirmation si le fichier a changé à l'extérieur. « Comparer deux dossiers » liste les fichiers identiques, différents ou d'un seul côté et enregistre un rapport. Limite : 2 Mo par fichier.
+« Fichier ▸ Comparer deux fichiers » les affiche côte à côte et modifiables, les mots changés soulignés ; on peut ignorer espaces, casse et commentaires sans toucher aux chaînes, copier un bloc, annuler et enregistrer, avec confirmation si le fichier a changé à l'extérieur. « Comparer deux dossiers » liste les fichiers identiques, différents ou d'un seul côté et enregistre un rapport. Limite : 2 Mo par fichier. « Comparer deux textes… » ouvre les deux vues vides pour les coller ; « Rapport » enregistre aussi les lignes différentes de deux fichiers ou de deux textes.
 
 <a id="eseguire-unistruzione-o-uno-script"></a>
 

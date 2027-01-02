@@ -1027,7 +1027,7 @@ In «File ▸ Preferiti da tastiera» ci sono i comandi per le prime nove query 
 
 ### Confrontare file e cartelle
 
-«File ▸ Confronta due file» li affianca, modificabili, con le parole cambiate sottolineate; si possono ignorare spazi, maiuscole e commenti senza toccare le stringhe, copiare un blocco da un lato all'altro, annullare e salvare, con conferma se il file è cambiato fuori. «Confronta due cartelle» elenca file uguali, diversi o presenti da un solo lato e salva il rapporto. Il limite per file è 2 MB.
+«File ▸ Confronta due file» li affianca, modificabili, con le parole cambiate sottolineate; si possono ignorare spazi, maiuscole e commenti senza toccare le stringhe, copiare un blocco da un lato all'altro, annullare e salvare, con conferma se il file è cambiato fuori. «Confronta due cartelle» elenca file uguali, diversi o presenti da un solo lato e salva il rapporto. Il limite per file è 2 MB. «Confronta due testi…» apre le due viste vuote per incollarli; «Rapporto» salva le righe diverse anche per due file o due testi.
 
 ### Eseguire un'istruzione o uno script
 

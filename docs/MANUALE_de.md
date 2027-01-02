@@ -1217,7 +1217,7 @@ Mit dem Häkchen „Vorgabe für Tabs dieser Verbindung“ gelten die Werte auch
 
 ### Dateien und Ordner vergleichen
 
-«Datei ▸ Zwei Dateien vergleichen» zeigt sie nebeneinander und bearbeitbar, geänderte Wörter unterstrichen; Leerzeichen, Schreibweise und Kommentare lassen sich ignorieren, ohne Zeichenketten zu ändern, Blöcke kopieren, rückgängig machen und speichern, mit Rückfrage bei externer Änderung. «Zwei Ordner vergleichen» listet gleiche, verschiedene und einseitige Dateien und speichert einen Bericht. Grenze: 2 MB je Datei.
+«Datei ▸ Zwei Dateien vergleichen» zeigt sie nebeneinander und bearbeitbar, geänderte Wörter unterstrichen; Leerzeichen, Schreibweise und Kommentare lassen sich ignorieren, ohne Zeichenketten zu ändern, Blöcke kopieren, rückgängig machen und speichern, mit Rückfrage bei externer Änderung. «Zwei Ordner vergleichen» listet gleiche, verschiedene und einseitige Dateien und speichert einen Bericht. Grenze: 2 MB je Datei. „Zwei Texte vergleichen…“ öffnet die beiden Ansichten leer zum Einfügen; „Bericht“ speichert die abweichenden Zeilen auch für zwei Dateien oder Texte.
 
 <a id="eseguire-unistruzione-o-uno-script"></a>
 

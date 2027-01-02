@@ -727,6 +727,7 @@ final class MainWindow implements NavigatorPane.Actions {
                 tabSubmenu(),
                 action("filediff.files", (String) null, deer.client.app.editor.CompareFilesWindow::chooseFiles),
                 action("filediff.folders", (String) null, deer.client.app.editor.CompareFilesWindow::chooseFolders),
+                action("filediff.texts", (String) null, deer.client.app.editor.CompareFilesWindow::chooseTexts),
                 submenu("favorites.keys", this::favoriteSlots),
                 action("menu.reopenClosed", "Shortcut+Shift+T", this::reopenClosed),
                 action("menu.forgetClosed", (String) null, this::forgetClosed),

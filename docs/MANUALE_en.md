@@ -1126,7 +1126,7 @@ Ticking "Default for tabs of this connection" makes the values apply to new tabs
 
 ### Comparing files and folders
 
-«File ▸ Compare two files» shows them side by side and editable, with changed words underlined; you can ignore spaces, case and comments without touching strings, copy a block across, undo and save, with confirmation if the file changed outside. «Compare two folders» lists same, different and one-sided files and saves a report. The limit is 2 MB per file.
+«File ▸ Compare two files» shows them side by side and editable, with changed words underlined; you can ignore spaces, case and comments without touching strings, copy a block across, undo and save, with confirmation if the file changed outside. «Compare two folders» lists same, different and one-sided files and saves a report. The limit is 2 MB per file. "Compare two texts…" opens the two views empty so you can paste into them; "Report" saves the differing lines for two files or two texts too.
 
 <a id="eseguire-unistruzione-o-uno-script"></a>
 
