@@ -88,6 +88,8 @@ public final class HelpContext {
             entry("report.title", HelpTopic.SAVED_TASKS),
             entry("conn.title", HelpTopic.NEW_CONNECTION),
             entry("conn.driverChooser.title", HelpTopic.NEW_CONNECTION),
+            entry("conn.fromLdap", HelpTopic.NEW_CONNECTION),
+            entry("conn.fromWallet", HelpTopic.NEW_CONNECTION),
             entry("conn.cmd.confirmTitle", HelpTopic.NEW_CONNECTION),
             entry("discovery.title", HelpTopic.NEW_CONNECTION),
             entry("driver.downloading", HelpTopic.DRIVERS),
