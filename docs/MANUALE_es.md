@@ -2480,6 +2480,14 @@ En Oracle y SQL Server el menú de la conexión tiene «Administración → Inst
 
 Las acciones están desactivadas hasta marcar «Activar las acciones administrativas» en la conexión; siguen desactivadas en solo lectura y si la política las prohíbe. Cada una muestra el comando y pide confirmación. Las conexiones de Oracle tienen además el «Rol administrativo» (SYSDBA o SYSOPER), siempre visible junto al entorno. No están el arranque y la parada de la instancia ni el cambio de la base conectable en uso. Las vistas y acciones de standby y grupos de disponibilidad no se han probado en servidores replicados.
 
+<a id="replica-code-e-altri-oggetti-del-server"></a>
+
+### Replicación, colas y otros objetos del servidor
+
+En SQL Server y Oracle el menú «Administración» tiene además las áreas de herramientas del servidor: vistas en pestañas, releídas con «Actualizar», y acciones que muestran el comando y piden confirmación, con las mismas reglas que la instancia. Los botones que preparan una lectura o un script abren el texto en el editor SQL sin ejecutarlo.
+
+**Replicación** (SQL Server): distribuidor, publicaciones y artículos, suscripciones con los comandos pendientes, errores de los agentes y latencia de los tokens. Se puede enviar un token, crear una publicación transaccional de una tabla, añadir una suscripción push, reinicializarla y quitar la publicación. No hay merge, punto a punto, filtros ni script completo.
+
 <a id="controlli-di-qualità-dei-dati"></a>
 
 ### Controles de calidad de los datos

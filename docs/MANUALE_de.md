@@ -2586,6 +2586,14 @@ Bei Oracle und SQL Server hat das Menü der Verbindung «Verwaltung → Instanz 
 
 Aktionen sind aus, bis in der Verbindung «Administrative Aktionen aktivieren» angehakt ist; im Nur-Lese-Modus und bei Verbot durch die Richtlinie bleiben sie aus. Jede zeigt den Befehl und fragt nach Bestätigung. Oracle-Verbindungen haben zudem die «Administrative Rolle» (SYSDBA oder SYSOPER), immer neben der Umgebung sichtbar. Starten und Stoppen der Instanz und der Wechsel der aktuellen Pluggable Database fehlen. Ansichten und Aktionen für Standby und Verfügbarkeitsgruppen wurden nicht an replizierten Servern erprobt.
 
+<a id="replica-code-e-altri-oggetti-del-server"></a>
+
+### Replikation, Warteschlangen und weitere Serverobjekte
+
+Bei SQL Server und Oracle enthält das Menü «Verwaltung» auch die Werkzeugbereiche des Servers: Ansichten in Reitern, mit «Aktualisieren» neu gelesen, und Aktionen, die den Befehl zeigen und eine Bestätigung verlangen, mit denselben Regeln wie bei der Instanz. Schaltflächen, die eine Abfrage oder ein Skript vorbereiten, öffnen den Text im SQL-Editor, ohne ihn auszuführen.
+
+**Replikation** (SQL Server): Verteiler, Publikationen und Artikel, Abonnements mit ausstehenden Befehlen, Agentfehler und Token-Latenz. Man kann ein Token senden, eine Transaktionspublikation einer Tabelle anlegen, ein Push-Abonnement hinzufügen, es neu initialisieren und die Publikation entfernen. Merge, Peer-to-Peer, Filter und das vollständige Skript fehlen.
+
 <a id="controlli-di-qualità-dei-dati"></a>
 
 ### Prüfungen der Datenqualität

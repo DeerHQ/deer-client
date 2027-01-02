@@ -2391,6 +2391,14 @@ On Oracle and SQL Server the connection menu has «Administration → Instance (
 
 Actions are off until you tick «Enable administrative actions» in the connection; they stay off in read-only mode and when the policy forbids them. Each one shows the command and asks for confirmation. Oracle connections also have the «Administrative role» (SYSDBA or SYSOPER), always shown next to the environment. Instance startup and shutdown and switching the current pluggable database are not available. Standby and availability group views and actions have not been tried on replicated servers.
 
+<a id="replica-code-e-altri-oggetti-del-server"></a>
+
+### Replication, queues and other server objects
+
+On SQL Server and Oracle the "Administration" menu also has the server tool areas: views in tabs, reloaded with "Refresh", and actions that show the command and ask for confirmation, with the same rules as the instance window. Buttons that prepare a read or a script open the text in the SQL editor without running it.
+
+**Replication** (SQL Server): distributor, publications and articles, subscriptions with pending commands, agent errors and tracer token latency. You can post a token, create a transactional publication of a table, add a push subscription, reinitialize it and remove the publication. Merge, peer-to-peer, filters and the full script are not available.
+
 <a id="controlli-di-qualità-dei-dati"></a>
 
 ### Data quality checks

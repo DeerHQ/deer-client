@@ -4,6 +4,8 @@ import deer.client.app.AppContext;
 import deer.client.app.ExplanationTexts;
 import deer.client.app.Fx;
 import deer.client.app.I18n;
+import deer.client.app.help.HelpContext;
+import deer.client.app.help.HelpTopic;
 import deer.client.app.tools.AdminGuard;
 import deer.client.app.ui.A11y;
 import deer.client.app.ui.OpenWindows;
@@ -13,6 +15,11 @@ import deer.client.db.admin.AdminDialect;
 import deer.client.db.admin.InstanceAction;
 import deer.client.db.admin.InstanceViews;
 import deer.client.db.admin.ServerView;
+import deer.client.db.admin.AdminStatement;
+import deer.client.db.admin.ToolArea;
+import deer.client.db.admin.ToolText;
+import javafx.scene.control.ButtonType;
+import javafx.scene.control.Dialog;
 import deer.client.engine.TextRows;
 import java.util.ArrayList;
 import java.util.List;
@@ -55,6 +62,7 @@ public final class InstanceWindow {
     private final TabPane tabs = new TabPane();
     private final List<ViewTab> views = new ArrayList<>();
     private Stage stage;
+    private ToolArea area;
 
     private InstanceWindow(AppContext app, ConnectionProfile profile, AdminDialect admin,
             Consumer<String> openInEditor) {
@@ -74,6 +82,22 @@ public final class InstanceWindow {
         InstanceWindow w = new InstanceWindow(app, profile, admin, openInEditor);
         w.build();
         OpenWindows.opened(w.stage, w, profile);
+        last = w;
+        return w;
+    }
+
+    /** La finestra di un'area di strumenti, una per area e connessione. */
+    public static InstanceWindow show(AppContext app, ConnectionProfile profile, AdminDialect admin,
+            Consumer<String> openInEditor, ToolArea area) {
+        InstanceWindow already = OpenWindows.find(InstanceWindow.class, profile, area.id()).orElse(null);
+        if (already != null) {
+            return already;
+        }
+        InstanceWindow w = new InstanceWindow(app, profile, admin, openInEditor);
+        w.area = area;
+        w.build();
+        HelpContext.tag(w.stage, HelpTopic.SERVER_TOOLS);
+        OpenWindows.opened(w.stage, w, profile, area.id());
         last = w;
         return w;
     }
@@ -101,7 +125,7 @@ public final class InstanceWindow {
 
     private void build() {
         tabs.setTabClosingPolicy(TabPane.TabClosingPolicy.UNAVAILABLE);
-        for (ServerView v : admin.instanceViews()) {
+        for (ServerView v : area == null ? admin.instanceViews() : area.views()) {
             ViewTab vt = new ViewTab(v);
             views.add(vt);
             tabs.getTabs().add(new Tab(ExplanationTexts.text(v.title()), vt.root));
@@ -109,7 +133,8 @@ public final class InstanceWindow {
         tabs.getSelectionModel().selectedItemProperty().addListener((o, a, t) -> loadTab(t));
         VBox root = new VBox(tabs);
         VBox.setVgrow(tabs, Priority.ALWAYS);
-        stage = AdminWindows.open(I18n.t("instance.window.title", profile.name()), root, 1080, 640);
+        stage = AdminWindows.open(area == null ? I18n.t("instance.window.title", profile.name())
+                : ExplanationTexts.text(area.title()) + " · " + profile.name(), root, 1080, 640);
         loadTab(tabs.getSelectionModel().getSelectedItem());
     }
 
@@ -159,7 +184,7 @@ public final class InstanceWindow {
                 Button b = new Button(ExplanationTexts.text(a.label()));
                 Runnable enable = () -> {
                     Map<String, String> row = row(table, columns);
-                    b.setDisable(off != null || a.needsRow() && (row == null || a.refusal().apply(row).isPresent()));
+                    b.setDisable(off != null && !a.opensInEditor() || a.needsRow() && (row == null || a.refusal().apply(row).isPresent()));
                 };
                 enablers.add(enable);
                 b.setOnAction(e -> run(a));
@@ -233,9 +258,18 @@ public final class InstanceWindow {
             table.getItems().setAll(InstanceViews.grid(rows));
         }
 
+        private void open(InstanceAction action, Map<String, String> row, List<String> values) {
+            openInEditor.accept(String.join("\n", action.statements().apply(row, values).stream()
+                    .map(AdminStatement::shown).toList()));
+        }
+
         private void run(InstanceAction action) {
             Map<String, String> row = action.needsRow() ? row(table, columns) : Map.of();
-            if (row == null || offReason(profile) != null) {
+            if (row == null || offReason(profile) != null && !action.opensInEditor()) {
+                return;
+            }
+            if (action.opensInEditor() && action.fields().isEmpty()) {
+                open(action, row, List.of());
                 return;
             }
             GridPane form = new GridPane();
@@ -249,6 +283,17 @@ public final class InstanceWindow {
                 form.addRow(inputs.size(), new Label(label), input);
                 GridPane.setHgrow(input, Priority.ALWAYS);
                 inputs.add(input);
+            }
+            if (action.opensInEditor()) {
+                Dialog<ButtonType> dialog = new Dialog<>();
+                dialog.initOwner(stage);
+                dialog.setTitle(ExplanationTexts.text(action.label()));
+                dialog.getDialogPane().setContent(form);
+                dialog.getDialogPane().getButtonTypes().addAll(ButtonType.OK, ButtonType.CANCEL);
+                if (dialog.showAndWait().orElse(ButtonType.CANCEL) == ButtonType.OK) {
+                    open(action, row, inputs.stream().map(TextInputControl::getText).toList());
+                }
+                return;
             }
             TextField typed = new TextField();
             String expected = action.typeToConfirm() == null ? null : row.get(action.typeToConfirm());
@@ -265,6 +310,13 @@ public final class InstanceWindow {
                     ExplanationTexts.text(action.note()), form, () -> {
                         if (expected != null && !expected.equals(typed.getText())) {
                             throw new IllegalArgumentException(I18n.t("instance.typeName", expected));
+                        }
+                        for (int i = 0; i < inputs.size(); i++) {
+                            InstanceAction.Field field = action.fields().get(i);
+                            if (!field.optional() && inputs.get(i).getText().isBlank()) {
+                                throw new IllegalArgumentException(ExplanationTexts.text(ToolText.REQUIRED.text())
+                                        + " " + ExplanationTexts.text(field.label()));
+                            }
                         }
                         return action.statements().apply(row, inputs.stream().map(TextInputControl::getText).toList());
                     }, dependencies), openInEditor, () -> {

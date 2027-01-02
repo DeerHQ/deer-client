@@ -2576,6 +2576,14 @@ Sur Oracle et SQL Server, le menu de la connexion propose « Administration → 
 
 Les actions sont désactivées tant que « Activer les actions d'administration » n'est pas coché dans la connexion ; elles le restent en lecture seule et si la politique les interdit. Chacune montre la commande et demande confirmation. Les connexions Oracle ont aussi le « Rôle d'administration » (SYSDBA ou SYSOPER), toujours visible près de l'environnement. Le démarrage et l'arrêt de l'instance et le changement de base enfichable courante n'y sont pas. Les vues et actions de standby et de groupes de disponibilité n'ont pas été essayées sur des serveurs répliqués.
 
+<a id="replica-code-e-altri-oggetti-del-server"></a>
+
+### Réplication, files d'attente et autres objets du serveur
+
+Sur SQL Server et Oracle, le menu « Administration » contient aussi les domaines d'outils du serveur : des vues en onglets, relues avec « Actualiser », et des actions qui montrent la commande et demandent confirmation, avec les mêmes règles que l'instance. Les boutons qui préparent une lecture ou un script ouvrent le texte dans l'éditeur SQL sans l'exécuter.
+
+**Réplication** (SQL Server) : distributeur, publications et articles, abonnements avec les commandes en attente, erreurs des agents et latence des jetons. On peut envoyer un jeton, créer une publication transactionnelle d'une table, ajouter un abonnement push, le réinitialiser et supprimer la publication. La fusion, le pair-à-pair, les filtres et le script complet manquent.
+
 <a id="controlli-di-qualità-dei-dati"></a>
 
 ### Contrôles de qualité des données

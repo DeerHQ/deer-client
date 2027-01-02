@@ -76,7 +76,13 @@ final class SqlServerAdmin implements AdminDialect {
 
     @Override
     public List<deer.client.db.admin.InstanceAction> instanceActions(String viewId) {
-        return SqlServerInstance.actions(viewId, plugin);
+        return viewId.startsWith("repl.") ? SqlServerReplication.actions(viewId, plugin)
+                : SqlServerInstance.actions(viewId, plugin);
+    }
+
+    @Override
+    public List<deer.client.db.admin.ToolArea> toolAreas() {
+        return List.of(SqlServerReplication.area());
     }
 
     @Override
