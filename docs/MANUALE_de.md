@@ -1157,6 +1157,12 @@ Skripte werden in UTF-8 (mit oder ohne BOM), UTF-16 und Einbyte-Kodierungen geö
 
 Auf das Fenster gezogene Dateien öffnen sich jeweils in einem Tab. Beim Start lassen sich Dateien, `--connection Name` und `--database Name` angeben; läuft die App schon, kommen sie im selben Fenster an. Unter Linux meldet das Paket `.sql` und `.deernb` an, ohne das Standardprogramm zu ändern. Öffnen führt nichts aus.
 
+<a id="menu-delle-schede"></a>
+
+### Tab-Menü
+
+Per Rechtsklick auf den Tab oder über «Datei ▸ Tab» lässt er sich umbenennen (die Datei bleibt), anheften, andere oder rechte Tabs schließen, der Pfad kopieren oder der Ordner zeigen. Angeheftete Tabs stehen vorn, bleiben bei «Alle schließen» und kehren beim Neustart zurück.
+
 <a id="eseguire-unistruzione-o-uno-script"></a>
 
 ### Eine Anweisung oder ein Skript ausführen

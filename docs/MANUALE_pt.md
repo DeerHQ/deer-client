@@ -1079,6 +1079,12 @@ Os scripts abrem em UTF-8 (com ou sem BOM), UTF-16 e codificações de um byte; 
 
 Arquivos arrastados para a janela abrem cada um em uma aba. Na inicialização é possível indicar arquivos, `--connection nome` e `--database nome`; com o aplicativo aberto, chegam à mesma janela. No Linux o pacote declara `.sql` e `.deernb` sem mudar o programa padrão. Abrir um arquivo não executa nada.
 
+<a id="menu-delle-schede"></a>
+
+### Menu das abas
+
+Com o botão direito na aba, ou em «Arquivo ▸ Aba», é possível renomear (o arquivo não muda), fixar, fechar as outras ou as da direita, copiar o caminho ou mostrar a pasta. As abas fixadas ficam à frente, permanecem em «Fechar todas» e voltam ao reabrir.
+
 <a id="eseguire-unistruzione-o-uno-script"></a>
 
 ### Executar uma instrução ou um script

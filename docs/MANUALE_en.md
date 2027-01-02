@@ -1066,6 +1066,12 @@ Scripts open in UTF-8 (with or without BOM), UTF-16 and single-byte encodings; b
 
 One or more files dropped on the window open in one tab each. At start you can pass files, `--connection name` and `--database name`; if the app is already open they reach the same window. On Linux the package declares `.sql` and `.deernb` without changing the default program. Opening a file never runs it.
 
+<a id="menu-delle-schede"></a>
+
+### Tab menu
+
+Right-click a tab, or use «File ▸ Tab», to rename it (the file is unchanged), pin it, close the others or those to the right, copy the path or show the folder. Pinned tabs stay in front, survive «Close all» and come back on restart.
+
 <a id="eseguire-unistruzione-o-uno-script"></a>
 
 ### Running a statement or a script

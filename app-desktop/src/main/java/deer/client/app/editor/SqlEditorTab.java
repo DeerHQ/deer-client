@@ -1829,7 +1829,7 @@ public final class SqlEditorTab extends Tab implements UnsavedTabs.Item, deer.cl
         code.getUndoManager().forgetHistory();
         saving.restore("", false, written);
         dirty = false;
-        setText(file().getFileName().toString());
+        showTitle();
     }
 
     boolean hasUnsavedText() {
@@ -1858,7 +1858,7 @@ public final class SqlEditorTab extends Tab implements UnsavedTabs.Item, deer.cl
     private void markDirty() {
         if (!dirty) {
             dirty = true;
-            setText(baseTitle + UNSAVED_MARK);
+            setText(shownTitle() + UNSAVED_MARK);
         }
     }
 
@@ -4430,7 +4430,7 @@ public final class SqlEditorTab extends Tab implements UnsavedTabs.Item, deer.cl
             return false;
         }
         baseTitle = created.getFileName().toString();
-        setText(dirty ? baseTitle + UNSAVED_MARK : baseTitle);
+        setText(dirty ? shownTitle() + UNSAVED_MARK : shownTitle());
         return true;
     }
 
@@ -4451,7 +4451,7 @@ public final class SqlEditorTab extends Tab implements UnsavedTabs.Item, deer.cl
             markDirty();
         } else {
             baseTitle = saving.file().getFileName().toString();
-            setText(dirty ? baseTitle + UNSAVED_MARK : baseTitle);
+            setText(dirty ? shownTitle() + UNSAVED_MARK : shownTitle());
         }
         if (changed) {
             showExternalChange(I18n.t("save.external.changed", baseTitle));
@@ -4549,7 +4549,7 @@ public final class SqlEditorTab extends Tab implements UnsavedTabs.Item, deer.cl
             public void saved(Path file, boolean upToDate) {
                 baseTitle = file.getFileName().toString();
                 dirty = !upToDate;
-                setText(upToDate ? baseTitle : baseTitle + UNSAVED_MARK);
+                setText(upToDate ? shownTitle() : shownTitle() + UNSAVED_MARK);
                 showExternalChange(null);
             }
 
@@ -4605,6 +4605,29 @@ public final class SqlEditorTab extends Tab implements UnsavedTabs.Item, deer.cl
                 Fx.error(I18n.t("editor.saveFailed"), error);
             }
         };
+    }
+
+    private String shownTitle() {
+        return TabMenu.title(baseTitle, TabMenu.name(this), saving.file() != null, TabMenu.pinned(this));
+    }
+
+    void showTitle() {
+        setText(dirty ? shownTitle() + UNSAVED_MARK : shownTitle());
+    }
+
+    public String tabName() {
+        return TabMenu.name(this);
+    }
+
+    void setTabName(String name) {
+        TabMenu.setName(this, name);
+        showTitle();
+    }
+
+    /** La scheda viene da una sessione: torna fissata e con il suo nome. */
+    public void restoreTab(boolean pinned, String name) {
+        TabMenu.restore(this, pinned, name);
+        showTitle();
     }
 
     public String title() {

@@ -1112,6 +1112,12 @@ Los scripts se abren en UTF-8 (con o sin BOM), UTF-16 y codificaciones de un byt
 
 Los archivos arrastrados a la ventana se abren cada uno en una pestaña. Al arrancar se pueden indicar archivos, `--connection nombre` y `--database nombre`; con la aplicación abierta llegan a la misma ventana. En Linux el paquete declara `.sql` y `.deernb` sin cambiar el programa predeterminado. Abrir un archivo no ejecuta nada.
 
+<a id="menu-delle-schede"></a>
+
+### Menú de pestañas
+
+Con el botón derecho en la pestaña, o desde «Archivo ▸ Pestaña», se renombra (el archivo no cambia), se fija, se cierran las demás o las de la derecha, se copia la ruta o se muestra la carpeta. Las fijadas van delante, sobreviven a «Cerrar todas» y vuelven al reabrir.
+
 <a id="eseguire-unistruzione-o-uno-script"></a>
 
 ### Ejecutar una sentencia o un script
