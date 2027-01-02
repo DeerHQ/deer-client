@@ -100,7 +100,7 @@ final class SqlServerAdmin implements AdminDialect {
     @Override
     public List<deer.client.db.admin.ToolArea> toolAreas() {
         return List.of(SqlServerReplication.area(), SqlServerAvailability.area(plugin),
-                SqlServerLogShipping.area(), SqlServerChanges.area(),
+                SqlServerLogShipping.area(plugin), SqlServerChanges.area(),
                 SqlServerQueues.area(), SqlServerObjects.area(), SqlServerMemory.area(),
                 SqlServerInMemory.area(), SqlServerLedger.area(),
                 SqlServerFileTables.area(), SqlServerCode.area(),

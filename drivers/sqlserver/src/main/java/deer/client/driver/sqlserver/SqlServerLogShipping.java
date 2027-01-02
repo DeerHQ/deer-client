@@ -15,7 +15,7 @@ import java.util.Map;
 final class SqlServerLogShipping {
     private SqlServerLogShipping() {}
 
-    static ToolArea area() {
+    static ToolArea area(SqlServerPlugin plugin) {
         return new ToolArea("ls", LS.text(), List.of(
                 view("ls.primary", LS_PRIMARY, LS_HELP, "SELECT primary_database AS DATABASE_NAME, "
                         + "last_backup_file AS LAST_BACKUP_FILE, last_backup_date AS LAST_BACKUP, "
@@ -33,7 +33,8 @@ final class SqlServerLogShipping {
                 view("ls.errors", LS_ERRORS, LS_HELP, "SELECT TOP 500 log_time AS TIME, database_name AS "
                         + "DATABASE_NAME, CASE agent_type WHEN 0 THEN 'backup' WHEN 1 THEN 'copy' ELSE 'restore' END "
                         + "AS STEP, message AS MESSAGE FROM msdb.dbo.log_shipping_monitor_error_detail "
-                        + "ORDER BY log_time DESC")));
+                        + "ORDER BY log_time DESC")),
+                SqlServerLogShippingPlans.plans(plugin));
     }
 
     static List<Explanation> warnings(String viewId, List<Map<String, String>> rows) {
@@ -61,6 +62,9 @@ final class SqlServerLogShipping {
                             + "file_is_a_directory, parent_directory_exists FROM sys.dm_os_file_exists("
                             + n(v.get(0)) + ");", FOLDER),
                     change("ls.addprimary", LS_ADD_PRIMARY, LS_ADD_PRIMARY_NOTE, false, null, (r, v) -> List.of(
+                            "IF ISNULL((SELECT file_is_a_directory FROM sys.dm_os_file_exists("
+                                    + n(v.get(1)) + ")), 0) <> 1\n    THROW 50000, "
+                                    + "N'Cartella non raggiungibile / folder not reachable', 1;",
                             "EXEC master.dbo.sp_add_log_shipping_primary_database @database = " + n(v.get(0))
                                     + ", @backup_directory = " + n(v.get(1)) + ", @backup_share = " + n(v.get(2))
                                     + ", @backup_job_name = " + n("LSBackup_" + v.get(0))
@@ -119,7 +123,7 @@ final class SqlServerLogShipping {
         };
     }
 
-    private static String schedule(String job, String minutes) {
+    static String schedule(String job, String minutes) {
         return "EXEC msdb.dbo.sp_add_jobschedule @job_name = " + n(job) + ", @name = " + n(job)
                 + ", @freq_type = 4, @freq_interval = 1, @freq_subday_type = 4, @freq_subday_interval = "
                 + SqlServerAvailability.number(minutes) + ";";

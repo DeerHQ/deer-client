@@ -383,6 +383,23 @@ public enum ToolText implements Explanation.Code {
     STEP_BACKUP_NOW("Backup per l'inizializzazione"),
     STEP_RESTORE("Ripristino senza recupero"),
     STEP_ADD_DB("Il database entra nel gruppo"),
+    LS_PLAN("Configurazione guidata"),
+    LS_PLAN_NOTE("Controlla cartelle, recupero e servizio dei job, configura primario e secondario (con backup iniziale e ripristino senza recupero) e avvia i job. Nessuna password: i job usano l'account del servizio degli agenti."),
+    LS_MISSING_PLAN("Quali log mancano"),
+    LS_MISSING_PLAN_NOTE("Legge sul secondario l'ultimo file ripristinato ed elenca per nome i backup del log fatti dopo sul primario."),
+    MONITOR_OPT("Server monitor (nome, facoltativo)"),
+    PRIMARY_SERVER_NAME("Nome del server primario"),
+    SECONDARY_SERVER_NAME("Nome del server secondario"),
+    BACKUP_LOCAL("Cartella dei backup (vista dal primario)"),
+    BACKUP_SHARE("Condivisione di rete della stessa cartella"),
+    COPY_FOLDER("Cartella di destinazione sul secondario"),
+    STEP_AGENT("Il servizio degli agenti è avviato"),
+    STEP_LS_PRIMARY("Job di backup sul primario"),
+    STEP_LS_REGISTER("Il secondario è registrato sul primario"),
+    STEP_LS_SECONDARY("Job di copia e ripristino sul secondario"),
+    STEP_LS_START("Avvio dei job"),
+    STEP_LAST_RESTORED("Ultimo file ripristinato sul secondario"),
+    STEP_MISSING_LOGS("Log ancora da applicare (per nome)"),
     //+
     ;
 
