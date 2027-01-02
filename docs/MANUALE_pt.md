@@ -1085,6 +1085,12 @@ Arquivos arrastados para a janela abrem cada um em uma aba. Na inicialização �
 
 Com o botão direito na aba, ou em «Arquivo ▸ Aba», é possível renomear (o arquivo não muda), fixar, fechar as outras ou as da direita, copiar o caminho ou mostrar a pasta. As abas fixadas ficam à frente, permanecem em «Fechar todas» e voltam ao reabrir.
 
+<a id="impostazioni-di-sessione"></a>
+
+### Configurações da sessão
+
+Em «Arquivo ▸ Aba» (ou no menu da aba) escolhem-se, para SQL Server e Oracle, as opções da sessão daquela aba. As instruções são mostradas antes de aplicar, reenviadas após reconectar, e a aba com valores fora do padrão leva ⚙.
+
 <a id="eseguire-unistruzione-o-uno-script"></a>
 
 ### Executar uma instrução ou um script

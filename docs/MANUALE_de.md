@@ -1163,6 +1163,12 @@ Auf das Fenster gezogene Dateien öffnen sich jeweils in einem Tab. Beim Start l
 
 Per Rechtsklick auf den Tab oder über «Datei ▸ Tab» lässt er sich umbenennen (die Datei bleibt), anheften, andere oder rechte Tabs schließen, der Pfad kopieren oder der Ordner zeigen. Angeheftete Tabs stehen vorn, bleiben bei «Alle schließen» und kehren beim Neustart zurück.
 
+<a id="impostazioni-di-sessione"></a>
+
+### Sitzungseinstellungen
+
+Über «Datei ▸ Tab» (oder das Tab-Menü) wählt man für SQL Server und Oracle die Optionen der Sitzung dieses Tabs. Die Anweisungen werden vorher angezeigt, nach dem Neuverbinden erneut gesendet, und ein Tab mit abweichenden Werten trägt ⚙.
+
 <a id="eseguire-unistruzione-o-uno-script"></a>
 
 ### Eine Anweisung oder ein Skript ausführen

@@ -2615,7 +2615,30 @@ public final class SqlEditorTab extends Tab implements UnsavedTabs.Item, deer.cl
         if (p == null) {
             return CompletableFuture.failedFuture(new DatabaseException(I18n.t("editor.noConnection")));
         }
-        return app.sessions().connectEditor(this, p);
+        return app.sessions().connectEditor(this, p).thenCompose(sessionOptions::apply);
+    }
+
+    private final SessionOptions sessionOptions = new SessionOptions(() -> options(true), this::log);
+
+    /** La finestra delle impostazioni di sessione della scheda. */
+    void showSessionSettings() {
+        if (busy()) {
+            return;
+        }
+        List<deer.client.db.SessionSetting> declared = plugin().map(DatabasePlugin::sessionSettings).orElse(List.of());
+        if (declared.isEmpty()) {
+            Fx.error(I18n.t("session.title"), I18n.t("session.unsupported"));
+            return;
+        }
+        if (sessionOptions.edit(declared, code.getScene().getWindow())) {
+            TabMenu.setChanged(this, sessionOptions.changed());
+            showTitle();
+            session().whenComplete((s, e) -> {
+                if (e != null) {
+                    javafx.application.Platform.runLater(() -> log("✗ " + Fx.message(e)));
+                }
+            });
+        }
     }
 
     /** Esegue la selezione, o l'istruzione sotto il cursore. */
@@ -4608,7 +4631,8 @@ public final class SqlEditorTab extends Tab implements UnsavedTabs.Item, deer.cl
     }
 
     private String shownTitle() {
-        return TabMenu.title(baseTitle, TabMenu.name(this), saving.file() != null, TabMenu.pinned(this));
+        return TabMenu.title(baseTitle, TabMenu.name(this), saving.file() != null, TabMenu.pinned(this))
+                + TabMenu.changedMark(this);
     }
 
     void showTitle() {

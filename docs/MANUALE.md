@@ -981,6 +981,10 @@ Uno o più file trascinati sulla finestra si aprono ognuno in una scheda. All'av
 
 Con il tasto destro sulla scheda, o da «File ▸ Scheda», si rinomina (il file resta com'è), si fissa, si chiudono le altre o quelle a destra, si copia il percorso o si mostra la cartella. Le schede fissate stanno davanti, restano con «Chiudi tutte» e si ritrovano alla riapertura.
 
+### Impostazioni di sessione
+
+Da «File ▸ Scheda» (o dal menu della scheda) si scelgono, per SQL Server e Oracle, le opzioni della sessione di quella scheda. Le istruzioni si vedono prima di applicarle, si rimandano dopo una riconnessione e la scheda con valori diversi dal predefinito porta il segno ⚙.
+
 ### Eseguire un'istruzione o uno script
 
 | Per | Fai |

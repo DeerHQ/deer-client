@@ -1156,6 +1156,12 @@ Les fichiers déposés sur la fenêtre s'ouvrent chacun dans un onglet. Au déma
 
 Par clic droit sur l'onglet, ou « Fichier ▸ Onglet », on le renomme (le fichier ne change pas), on l'épingle, on ferme les autres ou ceux de droite, on copie le chemin ou on affiche le dossier. Les onglets épinglés restent devant, survivent à « Tout fermer » et reviennent à la réouverture.
 
+<a id="impostazioni-di-sessione"></a>
+
+### Réglages de session
+
+Par « Fichier ▸ Onglet » (ou le menu de l'onglet), on choisit pour SQL Server et Oracle les options de la session de cet onglet. Les instructions sont affichées avant application, renvoyées après reconnexion, et l'onglet aux valeurs modifiées porte ⚙.
+
 <a id="eseguire-unistruzione-o-uno-script"></a>
 
 ### Exécuter une instruction ou un script

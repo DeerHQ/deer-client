@@ -1,5 +1,6 @@
 package deer.client.driver.sqlserver;
 
+import deer.client.db.SessionSetting;
 import deer.client.db.ScriptDialect;
 import deer.client.db.SyntaxProblem;
 import deer.client.db.ControlCharacters;
@@ -65,6 +66,21 @@ public final class SqlServerPlugin implements DatabasePlugin {
     @Override
     public boolean startupRefusedInTransaction(SQLException error) {
         return error.getErrorCode() == 41368 || error.getErrorCode() == 7391;
+    }
+
+    @Override
+    public java.util.List<SessionSetting> sessionSettings() {
+        return java.util.List.of(
+                SessionSetting.choice("NOCOUNT", "SET NOCOUNT {}", "OFF", "ON", "OFF"),
+                SessionSetting.choice("ARITHABORT", "SET ARITHABORT {}", "OFF", "ON", "OFF"),
+                SessionSetting.choice("ANSI_NULLS", "SET ANSI_NULLS {}", "ON", "ON", "OFF"),
+                SessionSetting.choice("ANSI_WARNINGS", "SET ANSI_WARNINGS {}", "ON", "ON", "OFF"),
+                SessionSetting.choice("ANSI_PADDING", "SET ANSI_PADDING {}", "ON", "ON", "OFF"),
+                SessionSetting.choice("QUOTED_IDENTIFIER", "SET QUOTED_IDENTIFIER {}", "ON", "ON", "OFF"),
+                SessionSetting.choice("XACT_ABORT", "SET XACT_ABORT {}", "OFF", "ON", "OFF"),
+                SessionSetting.choice("DEADLOCK_PRIORITY", "SET DEADLOCK_PRIORITY {}", "NORMAL", "LOW", "NORMAL", "HIGH"),
+                SessionSetting.number("LOCK_TIMEOUT", "SET LOCK_TIMEOUT {}", "-1"),
+                SessionSetting.number("ROWCOUNT", "SET ROWCOUNT {}", "0"));
     }
 
     @Override

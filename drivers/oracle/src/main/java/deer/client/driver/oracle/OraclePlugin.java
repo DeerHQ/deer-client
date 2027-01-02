@@ -1,5 +1,6 @@
 package deer.client.driver.oracle;
 
+import deer.client.db.SessionSetting;
 import deer.client.db.ScriptDialect;
 import deer.client.db.ControlCharacters;
 import deer.client.db.DbText;
@@ -1075,6 +1076,19 @@ public final class OraclePlugin implements DatabasePlugin {
     }
 
     /** Oracle cambia lo schema corrente della sessione, non l'utente. */
+    @Override
+    public java.util.List<SessionSetting> sessionSettings() {
+        return java.util.List.of(
+                SessionSetting.text("NLS_DATE_FORMAT", "ALTER SESSION SET NLS_DATE_FORMAT = {}", "DD-MON-RR"),
+                SessionSetting.text("NLS_TIMESTAMP_FORMAT", "ALTER SESSION SET NLS_TIMESTAMP_FORMAT = {}", "DD-MON-RR HH.MI.SSXFF AM"),
+                SessionSetting.text("NLS_NUMERIC_CHARACTERS", "ALTER SESSION SET NLS_NUMERIC_CHARACTERS = {}", ".,"),
+                SessionSetting.text("NLS_SORT", "ALTER SESSION SET NLS_SORT = {}", "BINARY"),
+                SessionSetting.text("NLS_COMP", "ALTER SESSION SET NLS_COMP = {}", "BINARY"),
+                SessionSetting.choice("OPTIMIZER_MODE", "ALTER SESSION SET OPTIMIZER_MODE = {}", "ALL_ROWS",
+                        "ALL_ROWS", "FIRST_ROWS_1", "FIRST_ROWS_10", "FIRST_ROWS_100", "FIRST_ROWS_1000"),
+                SessionSetting.number("DDL_LOCK_TIMEOUT", "ALTER SESSION SET DDL_LOCK_TIMEOUT = {}", "0"));
+    }
+
     @Override
     public Optional<String> setSchemaSql(String schema) {
         return Optional.of("ALTER SESSION SET CURRENT_SCHEMA = " + quoteIdentifier(schema));

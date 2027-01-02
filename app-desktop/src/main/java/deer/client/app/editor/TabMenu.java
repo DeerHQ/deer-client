@@ -77,6 +77,12 @@ public final class TabMenu {
                 host.showFolder(e.file().toAbsolutePath().getParent());
             }
         }));
+        MenuItem session = item("session.title", tab != null && editor == null, on, t -> {
+            if (t instanceof SqlEditorTab e) {
+                e.showSessionSettings();
+            }
+        });
+        out.add(session);
         return out;
     }
 
@@ -105,6 +111,15 @@ public final class TabMenu {
 
     public static boolean pinned(Tab tab) {
         return tab != null && Boolean.TRUE.equals(tab.getProperties().get(PINNED));
+    }
+
+    static void setChanged(Tab tab, boolean changed) {
+        tab.getProperties().put("deer.session", changed);
+    }
+
+    /** Il segno sulla scheda con impostazioni di sessione diverse da quelle del motore. */
+    static String changedMark(Tab tab) {
+        return Boolean.TRUE.equals(tab.getProperties().get("deer.session")) ? " ⚙" : "";
     }
 
     public static String name(Tab tab) {
