@@ -1125,6 +1125,8 @@ Pelo mesmo menu divide-se o script em duas vistas, em cima e embaixo ou lado a l
 
 Em «Arquivo ▸ Aba» (ou no menu da aba) escolhem-se, para SQL Server e Oracle, as opções da sessão daquela aba. As instruções são mostradas antes de aplicar, reenviadas após reconectar, e a aba com valores fora do padrão leva ⚙.
 
+Marcando «Padrão para as abas desta conexão», os valores valem também para as abas novas, após uma reconexão e ao reabrir. «Descartar resultados», na barra do editor, lê todas as linhas sem guardá-las e informa o tempo e o número de linhas; as confirmações são as de uma execução normal.
+
 <a id="preferiti-da-tastiera"></a>
 
 ### Favoritas por tecla

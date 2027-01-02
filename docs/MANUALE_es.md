@@ -1158,6 +1158,8 @@ Desde el mismo menú se divide el script en dos vistas, arriba y abajo o lado a 
 
 Desde «Archivo ▸ Pestaña» (o el menú de la pestaña) se eligen, para SQL Server y Oracle, las opciones de la sesión de esa pestaña. Las instrucciones se ven antes de aplicarlas, se reenvían al reconectar y la pestaña con valores no predeterminados lleva ⚙.
 
+Al marcar «Predeterminado para las pestañas de esta conexión», los valores se aplican también a las pestañas nuevas, tras una reconexión y al reabrir. «Descartar resultados», en la barra del editor, lee todas las filas sin conservarlas e indica el tiempo y el número de filas; las confirmaciones son las de una ejecución normal.
+
 <a id="preferiti-da-tastiera"></a>
 
 ### Favoritas por tecla

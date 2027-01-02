@@ -1203,6 +1203,8 @@ Per Rechtsklick auf den Tab oder über «Datei ▸ Tab» lässt er sich umbenenn
 
 Über «Datei ▸ Tab» (oder das Tab-Menü) wählt man für SQL Server und Oracle die Optionen der Sitzung dieses Tabs. Die Anweisungen werden vorher angezeigt, nach dem Neuverbinden erneut gesendet, und ein Tab mit abweichenden Werten trägt ⚙.
 
+Mit dem Häkchen „Vorgabe für Tabs dieser Verbindung“ gelten die Werte auch für neue Tabs, nach einer Neuverbindung und beim nächsten Öffnen. „Ergebnisse verwerfen“ in der Editorleiste liest alle Zeilen, ohne sie zu behalten, und meldet Zeit und Zeilenzahl; die Bestätigungen sind dieselben wie bei einer normalen Ausführung.
+
 <a id="preferiti-da-tastiera"></a>
 
 ### Favoriten per Taste

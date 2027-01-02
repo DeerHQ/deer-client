@@ -1112,6 +1112,8 @@ The same menu splits the script into two views, top and bottom or side by side, 
 
 From «File ▸ Tab» (or the tab menu) you choose, for SQL Server and Oracle, the options of that tab's session. The statements are shown before applying, are sent again after reconnecting, and a tab with non-default values is marked ⚙.
 
+Ticking "Default for tabs of this connection" makes the values apply to new tabs too, after a reconnection and when you reopen. "Discard results", on the editor toolbar, reads all rows without keeping them and reports time and row count; confirmations are the same as for a normal execution.
+
 <a id="preferiti-da-tastiera"></a>
 
 ### Favorites by key

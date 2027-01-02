@@ -1017,6 +1017,8 @@ Dallo stesso menu si divide lo script in due viste, sopra e sotto o affiancate, 
 
 Da «File ▸ Scheda» (o dal menu della scheda) si scelgono, per SQL Server e Oracle, le opzioni della sessione di quella scheda. Le istruzioni si vedono prima di applicarle, si rimandano dopo una riconnessione e la scheda con valori diversi dal predefinito porta il segno ⚙.
 
+Spuntando «Predefiniti per le schede di questa connessione» i valori valgono anche per le schede nuove, dopo una riconnessione e alla riapertura. «Scarta i risultati», nella barra dell'editor, legge tutte le righe senza tenerle e riporta tempo e numero di righe; le conferme restano quelle di un'esecuzione normale.
+
 ### Preferiti da tastiera
 
 In «File ▸ Preferiti da tastiera» ci sono i comandi per le prime nove query preferite della connessione; il tasto si assegna dalla finestra delle scorciatoie, che segnala i conflitti. La selezione, o il nome sotto il cursore, è proposta come valore del primo parametro: si vede e si conferma prima di eseguire.

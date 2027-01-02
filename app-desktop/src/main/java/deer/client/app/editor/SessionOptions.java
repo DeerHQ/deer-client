@@ -12,6 +12,7 @@ import java.util.concurrent.CompletableFuture;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
 import javafx.scene.control.ButtonType;
+import javafx.scene.control.CheckBox;
 import javafx.scene.control.ComboBox;
 import javafx.scene.control.Dialog;
 import javafx.scene.control.Label;
@@ -37,9 +38,29 @@ final class SessionOptions {
     private DatabaseSession reset;
     private CompletableFuture<DatabaseSession> applying;
 
-    SessionOptions(Supplier<ExecutionOptions> options, Consumer<String> log) {
+    private final Supplier<SessionDefaults> defaults;
+    private final Consumer<Boolean> mark;
+    /** La connessione delle scelte, e vero se l'utente le ha fatte in questa scheda. */
+    private String connection = "";
+    private boolean edited;
+
+    SessionOptions(Supplier<ExecutionOptions> options, Consumer<String> log, Supplier<SessionDefaults> defaults,
+            Consumer<Boolean> mark) {
         this.options = options;
         this.log = log;
+        this.defaults = defaults;
+        this.mark = mark;
+    }
+
+    /** Una scheda che cambia connessione lascia le scelte dell'altra. */
+    private synchronized void forConnection(String id) {
+        if (!id.equals(connection)) {
+            connection = id;
+            edited = false;
+            chosen.clear();
+            removed.clear();
+            applied = null;
+        }
     }
 
     boolean changed() {
@@ -53,7 +74,9 @@ final class SessionOptions {
         return out;
     }
 
-    synchronized CompletableFuture<DatabaseSession> apply(DatabaseSession session) {
+    synchronized CompletableFuture<DatabaseSession> apply(DatabaseSession session, String connectionId,
+            List<SessionSetting> declared) {
+        forConnection(connectionId);
         if (session == applied) {
             return applying;
         }
@@ -63,13 +86,9 @@ final class SessionOptions {
         }
         applied = session;
         reset = session;
-        CompletableFuture<DatabaseSession> done = CompletableFuture.completedFuture(session);
-        for (String statement : statements(chosen, removed)) {
-            done = done.thenCompose(s -> s.execute(statement, options.get()).thenApply(r -> {
-                javafx.application.Platform.runLater(() -> log.accept("✓ " + statement));
-                return s;
-            }));
-        }
+        // Senza scelte della scheda valgono i predefiniti della connessione.
+        CompletableFuture<DatabaseSession> done = declared.isEmpty() ? CompletableFuture.completedFuture(session)
+                : defaults.get().read(connectionId, declared).thenCompose(saved -> send(session, saved));
         applying = done.whenComplete((s, e) -> {
             if (e != null) {
                 synchronized (this) {
@@ -80,8 +99,27 @@ final class SessionOptions {
         return applying;
     }
 
+    private synchronized CompletableFuture<DatabaseSession> send(DatabaseSession session,
+            Map<SessionSetting, String> saved) {
+        if (!edited) {
+            chosen.clear();
+            chosen.putAll(saved);
+            boolean different = changed();
+            javafx.application.Platform.runLater(() -> mark.accept(different));
+        }
+        CompletableFuture<DatabaseSession> done = CompletableFuture.completedFuture(session);
+        for (String statement : statements(chosen, removed)) {
+            done = done.thenCompose(s -> s.execute(statement, options.get()).thenApply(r -> {
+                javafx.application.Platform.runLater(() -> log.accept("✓ " + statement));
+                return s;
+            }));
+        }
+        return done;
+    }
+
     /** @return vero se qualcosa è cambiato e va applicato */
-    boolean edit(List<SessionSetting> declared, Window owner) {
+    boolean edit(String connectionId, List<SessionSetting> declared, Window owner) {
+        forConnection(connectionId);
         GridPane grid = new GridPane();
         grid.setHgap(8);
         grid.setVgap(6);
@@ -125,7 +163,8 @@ final class SessionOptions {
         dialog.initOwner(owner);
         dialog.setTitle(I18n.t("session.title"));
         dialog.setHeaderText(I18n.t("session.hint"));
-        dialog.getDialogPane().setContent(new VBox(8, grid, preview));
+        CheckBox keep = new CheckBox(I18n.t("session.saveDefault"));
+        dialog.getDialogPane().setContent(new VBox(8, grid, preview, keep));
         dialog.getDialogPane().getButtonTypes().setAll(ButtonType.APPLY, ButtonType.CANCEL);
         if (dialog.showAndWait().filter(ButtonType.APPLY::equals).isEmpty()) {
             return false;
@@ -144,6 +183,10 @@ final class SessionOptions {
             chosen.putAll(next);
             // Anche sulla sessione già aperta: si rimanda tutto alla prossima richiesta.
             applied = null;
+            edited = true;
+        }
+        if (keep.isSelected()) {
+            defaults.get().save(connectionId, next);
         }
         return true;
     }

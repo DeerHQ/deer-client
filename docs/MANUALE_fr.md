@@ -1196,6 +1196,8 @@ Le même menu divise le script en deux vues, en haut et en bas ou côte à côte
 
 Par « Fichier ▸ Onglet » (ou le menu de l'onglet), on choisit pour SQL Server et Oracle les options de la session de cet onglet. Les instructions sont affichées avant application, renvoyées après reconnexion, et l'onglet aux valeurs modifiées porte ⚙.
 
+En cochant « Valeurs par défaut des onglets de cette connexion », les valeurs valent aussi pour les nouveaux onglets, après une reconnexion et à la réouverture. « Ignorer les résultats », dans la barre de l'éditeur, lit toutes les lignes sans les garder et indique la durée et le nombre de lignes ; les confirmations sont celles d'une exécution normale.
+
 <a id="preferiti-da-tastiera"></a>
 
 ### Favoris au clavier

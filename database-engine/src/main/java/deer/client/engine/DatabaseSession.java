@@ -3812,7 +3812,8 @@ public final class DatabaseSession implements AutoCloseable {
                 mayHaveRun = call || SqlScriptSplitter.batch(sql, plugin.flavor());
                 hasRows = own ? executeInReadTransaction(statement, sql) : executeStatement(statement, sql, kind);
                 mayHaveRun = true;
-                if (call || capture != null || SqlScriptSplitter.severalResults(sql, plugin.flavor())) {
+                if (call || capture != null || options.discardRows()
+                        || SqlScriptSplitter.severalResults(sql, plugin.flavor())) {
                     several = readAll(statement, hasRows, sql, kind, options, start, call);
                 }
                 if (plans != null) {
@@ -4134,7 +4135,19 @@ public final class DatabaseSession implements AutoCloseable {
                     throw new CancelledBeforeRun();
                 }
                 boolean retain = false;
-                if (isRows) {
+                if (isRows && options.discardRows()) {
+                    long count = 0;
+                    try (ResultSet rs = statement.getResultSet()) {
+                        while (rs.next()) {
+                            if (cancelRequested) {
+                                throw new CancelledBeforeRun();
+                            }
+                            count++;
+                        }
+                    }
+                    results.add(new ExecutionResult.Update(sql, kind, Duration.ofNanos(System.nanoTime() - start),
+                            List.of(), count));
+                } else if (isRows) {
                     ResultSet rs = statement.getResultSet();
                     List<ColumnInfo> columns = columns(rs.getMetaData(), plugin);
                     List<List<Object>> rows = new ArrayList<>();
