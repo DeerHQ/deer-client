@@ -167,6 +167,7 @@ class MotiviTradottiTest {
                 Class.forName("deer.client.driver.oracle.OracleProblem"),
                 Class.forName("deer.client.driver.postgresql.PgProblem"), deer.client.db.admin.InstanceText.class,
                 Class.forName("deer.client.driver.oracle.OracleInstanceText"),
+                Class.forName("deer.client.driver.oracle.OracleCatalogText"),
                 Class.forName("deer.client.driver.oracle.OracleNetworkText"),
                 Class.forName("deer.client.driver.oracle.OracleEditionText"),
                 Class.forName("deer.client.driver.oracle.OracleRedefText"),

@@ -2391,6 +2391,13 @@ On Oracle and SQL Server the connection menu has «Administration → Instance (
 
 Actions are off until you tick «Enable administrative actions» in the connection; they stay off in read-only mode and when the policy forbids them. Each one shows the command and asks for confirmation. Oracle connections also have the «Administrative role» (SYSDBA or SYSOPER), always shown next to the environment. Instance startup and shutdown and switching the current pluggable database are not available. Standby and availability group views and actions have not been tried on replicated servers.
 
+<a id="java-librerie-e-altri-oggetti-di-oracle"></a>
+
+### Oracle Java, libraries and other objects
+«Administration → Java, libraries and other objects…» lists libraries, operators, indextypes, clusters, dimensions, contexts and Java objects of the schema, with errors and dependencies.
+
+- DDL, grants and source open in the editor as queries; compile, resolve and drop go through preview and confirmation.
+
 <a id="file-di-rete-di-oracle"></a>
 
 ### Oracle network files

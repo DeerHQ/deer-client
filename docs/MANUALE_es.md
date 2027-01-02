@@ -2480,6 +2480,13 @@ En Oracle y SQL Server el menú de la conexión tiene «Administración → Inst
 
 Las acciones están desactivadas hasta marcar «Activar las acciones administrativas» en la conexión; siguen desactivadas en solo lectura y si la política las prohíbe. Cada una muestra el comando y pide confirmación. Las conexiones de Oracle tienen además el «Rol administrativo» (SYSDBA o SYSOPER), siempre visible junto al entorno. No están el arranque y la parada de la instancia ni el cambio de la base conectable en uso. Las vistas y acciones de standby y grupos de disponibilidad no se han probado en servidores replicados.
 
+<a id="java-librerie-e-altri-oggetti-di-oracle"></a>
+
+### Java, bibliotecas y otros objetos de Oracle
+«Administración → Java, bibliotecas y otros objetos…» lista bibliotecas, operadores, indextypes, clústeres, dimensiones, contextos y objetos Java del esquema, con errores y dependencias.
+
+- DDL, permisos y fuente se abren en el editor como consultas; compilar, resolver y eliminar pasan por vista previa y confirmación.
+
 <a id="file-di-rete-di-oracle"></a>
 
 ### Archivos de red de Oracle

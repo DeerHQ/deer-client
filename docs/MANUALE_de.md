@@ -2586,6 +2586,13 @@ Bei Oracle und SQL Server hat das Menü der Verbindung «Verwaltung → Instanz 
 
 Aktionen sind aus, bis in der Verbindung «Administrative Aktionen aktivieren» angehakt ist; im Nur-Lese-Modus und bei Verbot durch die Richtlinie bleiben sie aus. Jede zeigt den Befehl und fragt nach Bestätigung. Oracle-Verbindungen haben zudem die «Administrative Rolle» (SYSDBA oder SYSOPER), immer neben der Umgebung sichtbar. Starten und Stoppen der Instanz und der Wechsel der aktuellen Pluggable Database fehlen. Ansichten und Aktionen für Standby und Verfügbarkeitsgruppen wurden nicht an replizierten Servern erprobt.
 
+<a id="java-librerie-e-altri-oggetti-di-oracle"></a>
+
+### Java, Bibliotheken und weitere Oracle-Objekte
+«Verwaltung → Java, Bibliotheken und weitere Objekte…» listet Bibliotheken, Operatoren, Indextypes, Cluster, Dimensionen, Kontexte und Java-Objekte des Schemas mit Fehlern und Abhängigkeiten.
+
+- DDL, Rechte und Quelle werden als Abfragen im Editor geöffnet; Kompilieren, Auflösen und Löschen laufen über Vorschau und Bestätigung.
+
 <a id="file-di-rete-di-oracle"></a>
 
 ### Netzwerkdateien von Oracle

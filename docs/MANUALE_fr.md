@@ -2576,6 +2576,13 @@ Sur Oracle et SQL Server, le menu de la connexion propose « Administration → 
 
 Les actions sont désactivées tant que « Activer les actions d'administration » n'est pas coché dans la connexion ; elles le restent en lecture seule et si la politique les interdit. Chacune montre la commande et demande confirmation. Les connexions Oracle ont aussi le « Rôle d'administration » (SYSDBA ou SYSOPER), toujours visible près de l'environnement. Le démarrage et l'arrêt de l'instance et le changement de base enfichable courante n'y sont pas. Les vues et actions de standby et de groupes de disponibilité n'ont pas été essayées sur des serveurs répliqués.
 
+<a id="java-librerie-e-altri-oggetti-di-oracle"></a>
+
+### Java, bibliothèques et autres objets Oracle
+«Administration → Java, bibliothèques et autres objets…» liste bibliothèques, opérateurs, indextypes, clusters, dimensions, contextes et objets Java du schéma, avec erreurs et dépendances.
+
+- DDL, droits et source s'ouvrent dans l'éditeur sous forme de requêtes ; compiler, résoudre et supprimer passent par un aperçu et une confirmation.
+
 <a id="file-di-rete-di-oracle"></a>
 
 ### Fichiers réseau d'Oracle

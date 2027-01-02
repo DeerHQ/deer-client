@@ -806,7 +806,8 @@ final class OracleAdmin implements AdminDialect {
     @Override
     public List<deer.client.db.admin.ServerPanel> panels() {
         return List.of(OracleRestore.panel(), OracleRedefinition.panel(),
-                OracleEditions.panel(), OracleNetwork.panel());
+                OracleEditions.panel(), OracleNetwork.panel(),
+                OracleCatalogObjects.panel());
     }
 
     @Override
@@ -819,6 +820,9 @@ final class OracleAdmin implements AdminDialect {
         }
         if (viewId.startsWith(OracleEditions.PREFIX)) {
             return OracleEditions.actions(viewId, plugin);
+        }
+        if (viewId.startsWith(OracleCatalogObjects.PREFIX)) {
+            return OracleCatalogObjects.actions(viewId, plugin);
         }
         return OracleInstance.actions(viewId, plugin);
     }
