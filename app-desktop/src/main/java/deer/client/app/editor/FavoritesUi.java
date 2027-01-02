@@ -102,6 +102,22 @@ public final class FavoritesUi {
         return done;
     }
 
+    /**
+     * Aggiunge o sostituisce più preferite, in coda alle altre modifiche.
+     *
+     * @param app il contesto
+     * @param favorites le preferite
+     * @return finito quando il file è scritto
+     */
+    public static CompletableFuture<Void> putAll(AppContext app,
+            java.util.List<deer.client.app.sqleditor.FavoriteQueries.Favorite> favorites) {
+        return change(app, store -> {
+            for (var f : favorites) {
+                store.put(f);
+            }
+        });
+    }
+
     /** Dimentica le preferite lette: la prossima richiesta rilegge il file, cambiato da fuori. */
     public static void reload(AppContext app) {
         STORES.remove(app.platform().directories().config());

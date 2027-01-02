@@ -47,13 +47,35 @@ public final class SnippetFiles {
      * @throws IOException se non si legge o non è un file di snippet
      */
     public static List<SqlTemplate> read(Path file) throws IOException {
+        return readReport(file).snippets();
+    }
+
+    /** Perché una voce del file non si importa. */
+    public enum Skip {
+        NO_NAME, NO_TEXT, UNREADABLE
+    }
+
+    /** Una voce saltata: il suo nome (o il posto nell'elenco) e il motivo. */
+    public record Skipped(String name, Skip reason) {}
+
+    /** Gli snippet letti e le voci saltate. */
+    public record Report(List<SqlTemplate> snippets, List<Skipped> skipped) {}
+
+    /**
+     * Come {@link #read}, dicendo anche che cosa si è saltato.
+     *
+     * @param file il file
+     * @return snippet e voci saltate
+     * @throws IOException se non si legge o non è un file di snippet
+     */
+    public static Report readReport(Path file) throws IOException {
         String content = Files.readString(file, StandardCharsets.UTF_8);
         if (String.valueOf(file.getFileName()).toLowerCase(java.util.Locale.ROOT).endsWith(".snippet")) {
             List<SqlTemplate> xml = SnippetXml.parse(content);
             if (xml.isEmpty()) {
                 throw new IOException(I18n.t("snippets.notSnippetFile"));
             }
-            return xml;
+            return new Report(xml, List.of());
         }
         JsonNode root = JSON.readTree(content);
         JsonNode list = root == null ? null : root.isArray() ? root : root.has("snippets") ? root.get("snippets")
@@ -62,15 +84,21 @@ public final class SnippetFiles {
             throw new IOException(I18n.t("snippets.notSnippetFile"));
         }
         List<SqlTemplate> out = new ArrayList<>();
+        List<Skipped> skipped = new ArrayList<>();
+        int position = 0;
         for (JsonNode n : list) {
+            position++;
             String name = n.path("name").asText("");
             JsonNode textNode = n.path("text");
             String text = textNode.asText("");
             if (!name.isBlank() && (textNode.isTextual() || !text.isEmpty())) {
                 out.add(new SqlTemplate(name, n.path("description").asText(""), text));
+            } else {
+                skipped.add(name.isBlank() ? new Skipped("#" + position, Skip.NO_NAME)
+                        : new Skipped(name, Skip.NO_TEXT));
             }
         }
-        return out;
+        return new Report(out, skipped);
     }
 
     /**

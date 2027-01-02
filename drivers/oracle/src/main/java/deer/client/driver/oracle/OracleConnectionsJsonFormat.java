@@ -29,6 +29,22 @@ final class OracleConnectionsJsonFormat implements ConnectionFileFormat {
     }
 
     @Override
+    public List<String> unrecognized(String content) {
+        List<String> out = new ArrayList<>();
+        try {
+            for (JsonNode c : new ObjectMapper().readTree(content).path("connections")) {
+                if (c.path("info").path("hostname").asText("").isEmpty()
+                        && c.path("info").path("customUrl").asText("").isEmpty()) {
+                    out.add(c.path("name").asText("?"));
+                }
+            }
+        } catch (IOException e) {
+            return List.of();
+        }
+        return out;
+    }
+
+    @Override
     public List<ImportedConnection> parse(String content) throws IOException {
         JsonNode list;
         try {

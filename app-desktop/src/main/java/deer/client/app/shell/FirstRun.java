@@ -42,14 +42,17 @@ public final class FirstRun {
      *
      * @param created chiamata con la connessione d'esempio quando il database è pronto
      * @param tour fa partire il giro guidato
+     * @param habits apre la procedura per portare le proprie abitudini
      */
-    public static void offer(AppContext app, Consumer<ConnectionProfile> created, Runnable tour) {
+    public static void offer(AppContext app, Consumer<ConnectionProfile> created, Runnable tour,
+            Runnable habits) {
         CheckBox sample = new CheckBox(I18n.t("firstrun.sample"));
         boolean canCreate = app.plugins().byId(SampleDatabase.DRIVER).isPresent();
         sample.setSelected(canCreate);
         sample.setDisable(!canCreate);
         CheckBox guided = new CheckBox(I18n.t("firstrun.tour"));
         guided.setSelected(true);
+        CheckBox bring = new CheckBox(I18n.t("firstrun.habits"));
         Label text = new Label(I18n.t("firstrun.text"));
         text.setWrapText(true);
         text.setMaxWidth(520);
@@ -63,7 +66,7 @@ public final class FirstRun {
         dialog.initOwner(Fx.owner());
         dialog.setTitle(I18n.t("firstrun.title"));
         dialog.setHeaderText(I18n.t("firstrun.header"));
-        dialog.getDialogPane().setContent(new VBox(10, text, sample, guided));
+        dialog.getDialogPane().setContent(new VBox(10, text, sample, guided, bring));
         dialog.getDialogPane().setExpandableContent(new VBox(6, new Label(I18n.t("firstrun.sqlShown")), sql));
         ButtonType start = new ButtonType(I18n.t("firstrun.start"), ButtonBar.ButtonData.OK_DONE);
         ButtonType skip = new ButtonType(I18n.t("firstrun.skip"), ButtonBar.ButtonData.CANCEL_CLOSE);
@@ -79,6 +82,9 @@ public final class FirstRun {
                 tour.run();
             }
         };
+        if (bring.isSelected()) {
+            habits.run();
+        }
         if (sample.isSelected()) {
             Fx.on(create(app), p -> {
                 created.accept(p);

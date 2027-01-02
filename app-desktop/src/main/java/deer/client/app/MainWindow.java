@@ -746,6 +746,8 @@ final class MainWindow implements NavigatorPane.Actions {
                         action("menu.importConnections", (String) null, this::importConnections),
                         action("menu.importFromTools", (String) null, () -> deer.client.app.tools.ImportFromToolDialog
                                 .open(app, this::connectionsChanged, null, null)),
+                        action("menu.habits", (String) null,
+                                () -> deer.client.app.shell.HabitsWizard.show(app, this::connectionsChanged)),
                         action("menu.exportConnections", (String) null, this::exportConnections),
                         action("menu.connectionTable", (String) null,
                                 () -> deer.client.app.tools.ConnectionTableWindow.show(app, this::connectionsChanged)),
@@ -3008,7 +3010,8 @@ final class MainWindow implements NavigatorPane.Actions {
             Platform.runLater(() -> deer.client.app.intro.IntroWindow.show(() -> {
                 // Un giro scelto dall'aiuto durante l'introduzione è già partito: la proposta torna al prossimo avvio.
                 if (deer.client.app.shell.GuidedTour.running() == null) {
-                    deer.client.app.shell.FirstRun.offer(app, this::sampleCreated, this::startTour);
+                    deer.client.app.shell.FirstRun.offer(app, this::sampleCreated, this::startTour,
+                            () -> deer.client.app.shell.HabitsWizard.show(app, this::connectionsChanged));
                 }
             }));
         }

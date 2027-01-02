@@ -466,7 +466,7 @@ The reasons are in [ADR 0007](adr/0007-una-connessione-per-profilo.md).
 
 **Connection table** (next to import and export) sorts and filters connections, shows duplicates and never used ones, changes environment, folder and read-only for many at once with preview and undo, and tests them four at a time without asking for passwords or retrying.
 
-You can also bring templates from `.snippet` files and connections from `connections.json` (Oracle) and `.regsrvr` (SQL Server), always without passwords; the shortcuts window has "Ready-made schemes", which shows conflicts before applying and lets you go back while the app stays open.
+You can also bring templates from `.snippet` files and connections from `connections.json` (Oracle) and `.regsrvr` (SQL Server), always without passwords; the shortcuts window has "Ready-made schemes", which shows conflicts before applying and lets you go back while the app stays open. "Tools → Bring your habits with you…", also offered at first start, gathers the steps: connections, templates, favorite queries (one `.sql` file per favorite) and shortcuts; before importing you choose item by item, existing ones are replaced only if you tick them, and the report lists the skipped items.
 
 Enter a name in the connection's «Folder» field: the navigator groups
 connections by folder. A right-click on a folder offers «New connection in
