@@ -1097,6 +1097,12 @@ Em «Arquivo ▸ Aba» (ou no menu da aba) escolhem-se, para SQL Server e Oracle
 
 Em «Arquivo ▸ Favoritas por tecla» estão os comandos das nove primeiras consultas favoritas da conexão; a tecla é definida na janela de atalhos, que avisa sobre conflitos. A seleção, ou o nome sob o cursor, é proposta como valor do primeiro parâmetro: você vê e confirma antes de executar.
 
+<a id="confrontare-file-e-cartelle"></a>
+
+### Comparar arquivos e pastas
+
+«Arquivo ▸ Comparar dois arquivos» mostra-os lado a lado e editáveis, com as palavras alteradas sublinhadas; é possível ignorar espaços, maiúsculas e comentários sem tocar nas strings, copiar um bloco, desfazer e salvar, com confirmação se o arquivo mudou por fora. «Comparar duas pastas» lista arquivos iguais, diferentes ou de um só lado e salva o relatório. O limite é de 2 MB por arquivo.
+
 <a id="eseguire-unistruzione-o-uno-script"></a>
 
 ### Executar uma instrução ou um script

@@ -1175,6 +1175,12 @@ Per Rechtsklick auf den Tab oder über «Datei ▸ Tab» lässt er sich umbenenn
 
 «Datei ▸ Favoriten per Taste» enthält die Befehle für die ersten neun Favoriten der Verbindung; Tasten vergibt man im Kürzelfenster, das Konflikte meldet. Die Auswahl oder der Name unter dem Cursor wird als Wert des ersten Parameters vorgeschlagen: sichtbar und vor dem Ausführen zu bestätigen.
 
+<a id="confrontare-file-e-cartelle"></a>
+
+### Dateien und Ordner vergleichen
+
+«Datei ▸ Zwei Dateien vergleichen» zeigt sie nebeneinander und bearbeitbar, geänderte Wörter unterstrichen; Leerzeichen, Schreibweise und Kommentare lassen sich ignorieren, ohne Zeichenketten zu ändern, Blöcke kopieren, rückgängig machen und speichern, mit Rückfrage bei externer Änderung. «Zwei Ordner vergleichen» listet gleiche, verschiedene und einseitige Dateien und speichert einen Bericht. Grenze: 2 MB je Datei.
+
 <a id="eseguire-unistruzione-o-uno-script"></a>
 
 ### Eine Anweisung oder ein Skript ausführen

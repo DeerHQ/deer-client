@@ -155,6 +155,7 @@
 .sql-diff .diff-deleted { -fx-background-color: -dc-row-deleted; }
 .sql-diff .diff-inserted { -fx-background-color: -dc-row-new; }
 .sql-diff .diff-changed { -fx-background-color: -dc-changed; }
+.sql-diff .diff-word { -rtfx-underline-color: -dc-red; -rtfx-underline-width: 1.5px; }
 .sql-diff .diff-filler { -fx-background-color: -dc-surface-alt; }
 
 /* Il piano come testo. */

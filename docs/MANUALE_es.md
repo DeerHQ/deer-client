@@ -1130,6 +1130,12 @@ Desde «Archivo ▸ Pestaña» (o el menú de la pestaña) se eligen, para SQL S
 
 En «Archivo ▸ Favoritas por tecla» están las órdenes de las nueve primeras consultas favoritas de la conexión; la tecla se asigna en la ventana de atajos, que avisa de conflictos. La selección, o el nombre bajo el cursor, se propone como valor del primer parámetro: se ve y se confirma antes de ejecutar.
 
+<a id="confrontare-file-e-cartelle"></a>
+
+### Comparar archivos y carpetas
+
+«Archivo ▸ Comparar dos archivos» los muestra en paralelo y editables, con las palabras cambiadas subrayadas; se pueden ignorar espacios, mayúsculas y comentarios sin tocar las cadenas, copiar un bloque, deshacer y guardar, con confirmación si el archivo cambió fuera. «Comparar dos carpetas» lista archivos iguales, distintos o de un solo lado y guarda el informe. El límite es de 2 MB por archivo.
+
 <a id="eseguire-unistruzione-o-uno-script"></a>
 
 ### Ejecutar una sentencia o un script

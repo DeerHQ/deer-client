@@ -717,6 +717,8 @@ final class MainWindow implements NavigatorPane.Actions {
                 action("menu.closeTab", "Shortcut+W", this::closeCurrentTab),
                 action("menu.closeAll", "Shortcut+Shift+W", this::closeAllTabs),
                 tabSubmenu(),
+                action("filediff.files", (String) null, deer.client.app.editor.CompareFilesWindow::chooseFiles),
+                action("filediff.folders", (String) null, deer.client.app.editor.CompareFilesWindow::chooseFolders),
                 submenu("favorites.keys", this::favoriteSlots),
                 action("menu.reopenClosed", "Shortcut+Shift+T", this::reopenClosed),
                 action("menu.forgetClosed", (String) null, this::forgetClosed),

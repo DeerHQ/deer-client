@@ -1084,6 +1084,12 @@ From «File ▸ Tab» (or the tab menu) you choose, for SQL Server and Oracle, t
 
 «File ▸ Favorites by key» holds the commands for the first nine favorite queries of the connection; assign keys in the shortcuts window, which reports conflicts. The selection, or the name under the cursor, is proposed as the value of the first parameter: you see it and confirm before running.
 
+<a id="confrontare-file-e-cartelle"></a>
+
+### Comparing files and folders
+
+«File ▸ Compare two files» shows them side by side and editable, with changed words underlined; you can ignore spaces, case and comments without touching strings, copy a block across, undo and save, with confirmation if the file changed outside. «Compare two folders» lists same, different and one-sided files and saves a report. The limit is 2 MB per file.
+
 <a id="eseguire-unistruzione-o-uno-script"></a>
 
 ### Running a statement or a script

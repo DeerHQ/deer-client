@@ -1168,6 +1168,12 @@ Par « Fichier ▸ Onglet » (ou le menu de l'onglet), on choisit pour SQL Serve
 
 « Fichier ▸ Favoris au clavier » contient les commandes des neuf premières requêtes favorites de la connexion ; la touche s'attribue dans la fenêtre des raccourcis, qui signale les conflits. La sélection, ou le nom sous le curseur, est proposée comme valeur du premier paramètre : on la voit et on confirme avant l'exécution.
 
+<a id="confrontare-file-e-cartelle"></a>
+
+### Comparer des fichiers et des dossiers
+
+« Fichier ▸ Comparer deux fichiers » les affiche côte à côte et modifiables, les mots changés soulignés ; on peut ignorer espaces, casse et commentaires sans toucher aux chaînes, copier un bloc, annuler et enregistrer, avec confirmation si le fichier a changé à l'extérieur. « Comparer deux dossiers » liste les fichiers identiques, différents ou d'un seul côté et enregistre un rapport. Limite : 2 Mo par fichier.
+
 <a id="eseguire-unistruzione-o-uno-script"></a>
 
 ### Exécuter une instruction ou un script
