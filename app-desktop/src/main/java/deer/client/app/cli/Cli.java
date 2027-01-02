@@ -121,6 +121,7 @@ public final class Cli {
             return switch (command) {
                 case CliArgs.ListItems l -> list(ctx, l.what());
                 case CliArgs.RunScript r -> runScript(ctx, r);
+                case CliArgs.RunReport r -> runReport(ctx, r);
                 case CliArgs.RunTask t -> runTask(ctx, t);
                 case CliArgs.RunQuality q -> runQuality(ctx, q);
                 case CliArgs.RunHealth h -> runHealth(ctx, h);
@@ -263,6 +264,28 @@ public final class Cli {
                     }
                 }).withExtras(TaskEngine.groupsIn(ctx.configDir()),
                         new deer.client.app.automation.TaskSender(ctx.configDir(), ctx.credentials()));
+    }
+
+    private int runReport(CliContext ctx, CliArgs.RunReport r) {
+        List<ConnectionProfile> found = ctx.connections(r.connection());
+        if (found.size() != 1) {
+            err.println("deer-client: «" + r.connection() + "» non indica una connessione sola (vedi list "
+                    + "connections)");
+            return found.isEmpty() ? MISSING : USAGE;
+        }
+        ConnectionProfile profile = found.getFirst();
+        try {
+            long rows = deer.client.app.report.ReportCommand.run(ctx.open(profile), profile,
+                    ctx.plugin(profile).flavor(), r.definition(), r.defines(), r.export());
+            err.println("deer-client: report scritto, " + rows + " righe");
+            return OK;
+        } catch (CliContext.MissingException e) {
+            err.println("deer-client: " + e.getMessage());
+            return MISSING;
+        } catch (Exception e) {
+            err.println("deer-client: errore: " + message(e));
+            return FAILED;
+        }
     }
 
     private int runScript(CliContext ctx, CliArgs.RunScript r) {

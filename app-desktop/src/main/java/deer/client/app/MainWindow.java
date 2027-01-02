@@ -2127,6 +2127,7 @@ final class MainWindow implements NavigatorPane.Actions {
                 action("menu.reportNew", (String) null, () -> currentEditor().ifPresent(t -> deer.client.app.report
                         .ReportActions.create(t.code().getSelectedText().isEmpty() ? t.code().getText()
                                 : t.code().getSelectedText()))),
+                action("menu.reportEdit", (String) null, () -> deer.client.app.report.ReportActions.edit(app)),
                 action("menu.reportRun", (String) null, () -> currentEditor().flatMap(SqlEditorTab::profile)
                         .ifPresent(p -> deer.client.app.report.ReportActions.run(app, p))),
                 action("menu.formOpen", (String) null, () -> currentEditor().flatMap(SqlEditorTab::profile)
@@ -4114,6 +4115,18 @@ final class MainWindow implements NavigatorPane.Actions {
                 return;
             }
             profile = profile.withDatabase(start.database());
+        }
+        if (start.form() != null) {
+            if (profile == null) {
+                Fx.error("Deer Client", I18n.t("start.formAlone"));
+                return;
+            }
+            // Solo uso: la finestra principale, con editor e menu, si mette da parte.
+            if (Fx.mainWindow() instanceof javafx.stage.Stage main) {
+                main.setIconified(true);
+            }
+            deer.client.app.report.ReportActions.form(app, profile, start.form());
+            return;
         }
         if (profile != null && start.files().isEmpty()) {
             openEditorWith(profile, "");

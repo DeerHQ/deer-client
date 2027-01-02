@@ -32,6 +32,11 @@ public record CompositeTask(String name, List<Step> steps) {
         PROGRAM,
         /** Comprime la cartella {@code file} nel file ZIP {@code taskName}. */
         ZIP,
+        /**
+         * Esegue il report {@code file} su una connessione e lo scrive in {@code taskName}; {@code sql}: un
+         * parametro {@code nome=valore} per riga.
+         */
+        REPORT,
         /** Invia i file ({@code file}, separati da {@code ;}) alla destinazione {@code taskName}; {@code sql}: oggetto. */
         SEND
     }

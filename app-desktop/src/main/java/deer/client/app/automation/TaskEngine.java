@@ -39,6 +39,7 @@ import java.nio.file.Path;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.CompletionException;
 import java.util.concurrent.atomic.AtomicLong;
@@ -520,6 +521,19 @@ public final class TaskEngine {
                 }
             }
             case SET -> throw new IllegalStateException("SET");
+            case REPORT -> {
+                Map<String, String> values = new java.util.LinkedHashMap<>();
+                for (String line : step.sql().split("\n")) {
+                    int at = line.indexOf('=');
+                    if (at > 0) {
+                        values.put(line.substring(0, at).strip(), line.substring(at + 1));
+                    }
+                }
+                ConnectionProfile p = profile(step.connectionId());
+                long rows = deer.client.app.report.ReportCommand.run(opener.open(p), p, flavorOf.apply(p),
+                        Path.of(step.file()), values, Path.of(step.taskName()));
+                log.accept(I18n.t("task.exported", String.valueOf(rows), step.taskName()));
+            }
             case IMPORT -> importFile(step, log);
             case PROGRAM -> runProgram(step, log);
             case ZIP -> zip(Path.of(step.file()), Path.of(step.taskName()), log);

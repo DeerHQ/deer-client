@@ -52,6 +52,12 @@ public final class PrintDialog {
      */
     public static void show(Executor background, List<String> columns, boolean diagram,
             Function<PrintOptions, byte[]> pdf) {
+        show(background, columns, diagram, pdf, List.of());
+    }
+
+    /** Come sopra, con altri pulsanti accanto a «Salva» e «Stampa». */
+    public static void show(Executor background, List<String> columns, boolean diagram,
+            Function<PrintOptions, byte[]> pdf, List<Button> extra) {
         CheckBox landscape = new CheckBox(I18n.t("print.landscape"));
         Spinner<Integer> margin = A11y.name(new Spinner<>(5, 40, 15), I18n.t("print.margins"));
         Spinner<Integer> scale = A11y.name(new Spinner<>(25, 200, 100, 5), I18n.t("print.scale"));
@@ -163,7 +169,9 @@ public final class PrintDialog {
         print.setOnAction(e -> print(background, stage, current[0], landscape.isSelected(), status));
         options.setPadding(new Insets(10));
         options.setPrefWidth(220);
-        HBox buttons = new HBox(8, save, print, status);
+        HBox buttons = new HBox(8, save, print);
+        buttons.getChildren().addAll(extra);
+        buttons.getChildren().add(status);
         buttons.setPadding(new Insets(10));
         BorderPane root = new BorderPane(preview);
         root.setLeft(options);

@@ -24,7 +24,7 @@ import java.util.stream.Collectors;
  */
 public final class CliArgs {
     /** Un comando letto. */
-    public sealed interface Command permits RunTask, RunQuality, RunHealth, RunScript, Analyze, RunTests, RunLoad, ScanCode, QueryStatsTake, CheckFormat, ListItems, Help {}
+    public sealed interface Command permits RunTask, RunQuality, RunHealth, RunScript, RunReport, Analyze, RunTests, RunLoad, ScanCode, QueryStatsTake, CheckFormat, ListItems, Help {}
 
     /** Esegue un'attività salvata o composta; senza il tipo, quella con quel nome se è una sola. */
     public record RunTask(String task, Optional<TaskType> type, boolean yesIKnow) implements Command {}
@@ -78,6 +78,9 @@ public final class CliArgs {
      * Controlla il codice di una cartella ({@code folder} e {@code engine}) o di uno schema
      * ({@code connection} e {@code schema}); le altre voci sono {@code null} se non date.
      */
+    public record RunReport(String connection, Path definition, Path export, Map<String, String> defines)
+            implements Command {}
+
     public record Analyze(Path folder, String engine, String connection, String schema, Path rules, Path baseline,
             Path saveBaseline, Path report) implements Command {}
 
@@ -135,6 +138,8 @@ public final class CliArgs {
                   esegue uno script (se il nome è di più connessioni serve l'id); con --export il risultato dell'ultima query va nel file
                   (il formato viene dall'estensione: csv, tsv, json, jsonl, xlsx, sql, md, html, xml, txt)
                   con --sqlcmd accende la modalità sqlcmd; --define nome=valore (ripetibile) riempie le variabili
+              run --connection <nome|id> --report <file.json> --export <file.pdf|html|xlsx> [--define nome=valore]
+                  esegue un report (solo letture); ogni parametro della query vuole il suo --define
               analyze --folder <cartella> --engine oracle
               analyze --connection <nome|id> --schema <schema>
                   controlla il codice senza eseguirlo; facoltativi --rules <file>, --baseline <file>
@@ -381,6 +386,7 @@ public final class CliArgs {
         String task = null;
         String connection = null;
         String script = null;
+        String report = null;
         String export = null;
         String quality = null;
         String type = null;
@@ -410,7 +416,7 @@ public final class CliArgs {
             int equalsAt = arg.indexOf('=');
             String option = optionName(arg, equalsAt);
             switch (option) {
-                case "--task", "--connection", "--script", "--export", "--quality", "--type", "--encoding" -> {
+                case "--task", "--connection", "--script", "--report", "--export", "--quality", "--type", "--encoding" -> {
                     String value;
                     if (equalsAt >= 0) {
                         value = arg.substring(equalsAt + 1);
@@ -424,6 +430,7 @@ public final class CliArgs {
                         case "--task" -> task;
                         case "--connection" -> connection;
                         case "--script" -> script;
+                        case "--report" -> report;
                         case "--quality" -> quality;
                         case "--type" -> type;
                         case "--encoding" -> encoding;
@@ -436,6 +443,7 @@ public final class CliArgs {
                         case "--task" -> task = value;
                         case "--connection" -> connection = value;
                         case "--script" -> script = value;
+                        case "--report" -> report = value;
                         case "--quality" -> quality = value;
                         case "--type" -> type = value;
                         case "--encoding" -> encoding = value;
@@ -444,6 +452,13 @@ public final class CliArgs {
                 }
                 default -> throw new UsageException("Opzione sconosciuta: «" + arg + "»");
             }
+        }
+        if (report != null) {
+            if (task != null || script != null || quality != null || type != null || sqlcmd || yes
+                    || encoding != null || connection == null || export == null) {
+                throw new UsageException("--report vuole --connection ed --export, con --define per i parametri");
+            }
+            return new RunReport(connection, Path.of(report), Path.of(export), defines);
         }
         if (type != null && task == null) {
             throw new UsageException("--type va con --task");

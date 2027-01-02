@@ -21,7 +21,7 @@ public final class TaskFingerprint {
             MessageDigest digest = MessageDigest.getInstance("SHA-256");
             digest.update((task + alsoCovered).getBytes(StandardCharsets.UTF_8));
             for (CompositeTask.Step s : task.steps()) {
-                if (s.kind() == CompositeTask.Kind.SCRIPT) {
+                if (s.kind() == CompositeTask.Kind.SCRIPT || s.kind() == CompositeTask.Kind.REPORT) {
                     if (s.file().contains("${")) {
                         return null;
                     }

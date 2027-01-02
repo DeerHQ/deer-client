@@ -30,6 +30,7 @@ public final class AutomationTexts {
     public static String step(CompositeTask.Step step) {
         return switch (step.kind()) {
             case SCRIPT -> I18n.t("run.step.script", step.file());
+            case REPORT -> I18n.t("run.step.report", step.file(), step.taskName());
             case EXPORT -> I18n.t("run.step.export", step.taskName());
             case QUERY_EXPORT -> I18n.t("run.step.queryExport", step.file());
             case TRANSFER -> I18n.t("run.step.copy", step.taskName());
