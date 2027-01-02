@@ -924,6 +924,8 @@ in einem Kommentar und behält den vorhandenen Index.
 
 „Routinetests…“ (Menü Werkzeuge, oder „Test erstellen…“ per Rechtsklick auf eine Prozedur oder Funktion) speichert Prüfungen zum erneuten Ausführen. Jeder Fall hat Vorbereitung, Aufruf, Aufräumen und Prüfungen eines Werts, der Zeilen eines Ergebnisses, des Inhalts einer Abfrage oder eines erwarteten Fehlers.
 
+Mit Oracle bietet das Fenster zusätzlich „Zeilenprofil“ (Zeit und Ausführungen jeder Zeile, die langsamste zuerst, mit dem Unterschied zum vorherigen Profil), „Profil aller Fälle“ mit dem Filter für nie ausgeführte Zeilen, „Aufrufbaum“ mit Eigen- und Gesamtzeit und „utPLSQL-Suiten…“, das die Suiten des Schemas ausführt und ihre Zahlen meldet. Die Daten des Aufrufs werden zurückgerollt; fehlen Komponenten oder Rechte, erscheint das Skript für die Administration, und nichts wird installiert.
+
 „Aus Ausführung aufzeichnen…“ führt den Aufruf aus und schlägt vor, was geprüft wird. Im Aufruf ist `:out_name` ein Ausgabewert und `:cursor_name` ein Cursor; `${name}` ist eine Variable, und geheime Namen werden nicht gespeichert.
 
 Alles läuft in einer Transaktion, die am Ende zurückgerollt wird. Ein COMMIT in der Routine lässt sich nicht rückgängig machen: Die App warnt vorher und, falls erkannt, auch im Ergebnis, und bestätigt dann das Aufräumen. Ändert sich die Signatur, ist der Fall zu aktualisieren. Im Nur-Lesen-Modus startet er nicht; in Produktion ist eine eigene Wahl nötig.

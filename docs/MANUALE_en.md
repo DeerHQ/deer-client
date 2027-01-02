@@ -844,6 +844,8 @@ script says so in a comment and keeps the index that is there.
 
 “Routine tests…” (Tools menu, or “Create a test…” by right-clicking a procedure or function) saves checks you can run again. Each case has setup, call, cleanup and checks on a value, on the rows of a result, on the content read by a query or on an expected error.
 
+With Oracle the window also has “Line profile” (time and executions of each line, slowest first, with the difference from the previous profile), “Profile all cases” with the only-never-executed lines filter, “Call tree” with own and total time, and “utPLSQL suites…”, which runs the suites of the schema and reports their counts. The data changed by the call is rolled back; if components or permissions are missing you get the script for the administrator, and nothing is installed.
+
 “Record from a run…” runs the call and suggests what to check. In the call `:out_name` is an output value and `:cursor_name` a cursor; `${name}` is a variable, and secret names are not saved.
 
 Everything runs in a transaction that is rolled back at the end. A COMMIT inside the routine cannot be undone: the app warns beforehand and, if it detects it, in the outcome too, then commits the cleanup. If the routine signature changes, the case needs updating. It does not run in read-only mode; on production it asks for a separate choice.

@@ -783,6 +783,8 @@ c'è.
 
 «Test delle routine…» (menu Strumenti, o «Crea un test…» col clic destro su una procedura o funzione) salva delle prove da rieseguire. Ogni caso ha preparazione, chiamata, pulizia e verifiche su un valore, sulle righe di un risultato, sul contenuto letto da una query o su un errore atteso.
 
+Con Oracle la finestra ha anche «Profilo righe» (tempo ed esecuzioni di ogni riga, dalla più lenta, con la differenza dal profilo precedente), «Profilo di tutti i casi» con le sole righe mai eseguite, «Albero delle chiamate» con tempo proprio e totale e «Suite utPLSQL…», che esegue le suite dello schema e ne riporta i conteggi. I dati della chiamata vengono annullati; se mancano componenti o permessi compare lo script per chi amministra, senza installare nulla.
+
 «Registra da un'esecuzione…» esegue la chiamata e propone che cosa verificare. Nella chiamata `:out_nome` è un valore in uscita e `:cursor_nome` un cursore; `${nome}` è una variabile, e i nomi riservati non si salvano.
 
 Tutto gira in una transazione che alla fine si annulla. Un COMMIT dentro la routine non si annulla: l'app avvisa prima e, se lo rileva, anche nell'esito, poi conferma la pulizia. Se la firma della routine cambia, il caso risulta da aggiornare. In sola lettura non parte; in produzione chiede una scelta a parte.

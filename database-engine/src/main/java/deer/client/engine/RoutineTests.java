@@ -336,6 +336,59 @@ public final class RoutineTests {
         });
     }
 
+    /** Un lavoro di sola lettura, o che annulla da sé, sulla connessione della sessione. */
+    public interface Work<T> {
+        T apply(Connection c) throws SQLException;
+    }
+
+    public static <T> CompletableFuture<T> on(DatabaseSession session, Work<T> work) {
+        return session.onConnection(work::apply);
+    }
+
+    /** Chi misura la chiamata di un caso: riceve la connessione e il modo di eseguirla. */
+    public interface Measure<T> {
+        T measure(Connection c, deer.client.db.RoutineProfiler.Body call) throws SQLException;
+    }
+
+    /**
+     * Prepara i dati del caso, ne fa misurare la chiamata e annulla tutto. Valgono gli stessi rifiuti dei test.
+     */
+    public static <T> CompletableFuture<T> measure(DatabaseSession session, Case test, Map<String, String> secrets,
+            boolean allowProduction, Measure<T> work) {
+        DatabasePlugin plugin = session.plugin();
+        Optional<Result> refused = refusal(plugin, session.profile(), test, secrets, allowProduction);
+        if (refused.isPresent()) {
+            return CompletableFuture.failedFuture(new IllegalStateException(
+                    refused.get().refusal() + " " + refused.get().detail()));
+        }
+        Map<String, String> values = values(test, secrets);
+        return session.onConnection(c -> {
+            if (!c.getAutoCommit()) {
+                throw new SQLException(Refusal.OPEN_TRANSACTION.name());
+            }
+            c.setAutoCommit(false);
+            try {
+                for (String sql : script(plugin, replace(test.setup(), values))) {
+                    statement(session, c, sql);
+                }
+                return work.measure(c, () -> call(session, c, replace(test.call(), values), new ArrayList<>()));
+            } catch (SQLException e) {
+                throw new SQLException(mask(e.getMessage(), test, values), e.getSQLState(), e.getErrorCode());
+            } finally {
+                try {
+                    c.rollback();
+                    for (String sql : script(plugin, replace(test.cleanup(), values))) {
+                        statement(session, c, sql);
+                    }
+                    c.commit();
+                } finally {
+                    session.realignTransaction();
+                    c.setAutoCommit(true);
+                }
+            }
+        });
+    }
+
     private static Result execute(DatabaseSession session, Connection c, Case test, Map<String, String> values)
             throws SQLException {
         DatabasePlugin plugin = session.plugin();

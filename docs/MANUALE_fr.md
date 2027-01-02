@@ -917,6 +917,8 @@ garde l'index existant.
 
 « Tests de routines… » (menu Outils, ou « Créer un test… » par clic droit sur une procédure ou une fonction) enregistre des vérifications à rejouer. Chaque cas a une préparation, un appel, un nettoyage et des vérifications sur une valeur, sur les lignes d'un résultat, sur le contenu lu par une requête ou sur une erreur attendue.
 
+Avec Oracle, la fenêtre offre aussi « Profil par lignes » (temps et exécutions de chaque ligne, la plus lente d'abord, avec la différence par rapport au profil précédent), « Profil de tous les cas » avec le filtre des lignes jamais exécutées, « Arbre des appels » avec temps propre et total et « Suites utPLSQL… », qui exécute les suites du schéma et rapporte leurs décomptes. Les données de l'appel sont annulées ; s'il manque des composants ou des droits, le script pour l'administrateur s'affiche et rien n'est installé.
+
 « Enregistrer depuis une exécution… » exécute l'appel et propose quoi vérifier. Dans l'appel, `:out_nom` est une valeur de sortie et `:cursor_nom` un curseur ; `${nom}` est une variable, et les noms réservés ne sont pas enregistrés.
 
 Tout s'exécute dans une transaction annulée à la fin. Un COMMIT dans la routine ne peut pas être annulé : l'application prévient avant et, si elle le détecte, aussi dans le résultat, puis valide le nettoyage. Si la signature de la routine change, le cas est à mettre à jour. Rien ne s'exécute en lecture seule ; en production un choix à part est demandé.

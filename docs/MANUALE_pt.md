@@ -858,6 +858,8 @@ diz isso em um comentário e mantém o índice que existe.
 
 “Testes de rotinas…” (menu Ferramentas, ou “Criar um teste…” com o botão direito em um procedimento ou função) salva verificações para executar de novo. Cada caso tem preparação, chamada, limpeza e verificações de um valor, das linhas de um resultado, do conteúdo lido por uma consulta ou de um erro esperado.
 
+Com o Oracle a janela tem ainda «Perfil por linhas» (tempo e execuções de cada linha, da mais lenta, com a diferença em relação ao perfil anterior), «Perfil de todos os casos» com o filtro de linhas nunca executadas, «Árvore de chamadas» com tempo próprio e total e «Suítes utPLSQL…», que executa as suítes do esquema e informa as contagens. Os dados da chamada são desfeitos; se faltarem componentes ou permissões aparece o script para o administrador, sem instalar nada.
+
 “Gravar a partir de uma execução…” executa a chamada e propõe o que verificar. Na chamada `:out_nome` é um valor de saída e `:cursor_nome` um cursor; `${nome}` é uma variável, e os nomes reservados não são salvos.
 
 Tudo roda em uma transação desfeita no fim. Um COMMIT dentro da rotina não pode ser desfeito: o aplicativo avisa antes e, se o detectar, também no resultado, e depois confirma a limpeza. Se a assinatura da rotina mudar, o caso precisa ser atualizado. Em somente leitura não executa; em produção pede uma escolha à parte.

@@ -745,6 +745,11 @@ public final class OraclePlugin implements DatabasePlugin {
     }
 
     @Override
+    public Optional<deer.client.db.RoutineProfiler> profiler() {
+        return Optional.of(new OracleProfiler());
+    }
+
+    @Override
     public Optional<deer.client.db.debug.RoutineDebugger> debugger() {
         return Optional.of(new OracleDebugger());
     }

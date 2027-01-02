@@ -5,6 +5,11 @@ import deer.client.core.Explanation;
 /** I testi che il driver Oracle dà all'interfaccia. */
 enum OracleText implements Explanation.Code {
     SPACE_OBJECTS("Segmenti più grandi"),
+    PROFILE_PACKAGE("Manca il permesso di eseguire DBMS_PROFILER."),
+    PROFILE_TABLES("Mancano le tabelle del profilo (proftab.sql)."),
+    HPROF_PACKAGE("Manca il permesso di eseguire DBMS_HPROF."),
+    HPROF_TABLES("Mancano le tabelle del profilo delle chiamate."),
+    UTPLSQL_MISSING("utPLSQL non è installato o non è visibile a questo utente."),
     DEBUG_CONNECT("Manca il privilegio DEBUG CONNECT SESSION."),
     DEBUG_PRIVILEGE("La routine è di un altro schema: serve il privilegio DEBUG sull'oggetto."),
     DEBUG_KEEP_SEQUENCES("I numeri presi dalle sequenze non tornano indietro."),

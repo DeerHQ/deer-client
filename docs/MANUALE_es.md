@@ -885,6 +885,8 @@ hay.
 
 «Pruebas de rutinas…» (menú Herramientas, o «Crear una prueba…» con clic derecho en un procedimiento o función) guarda pruebas que se pueden repetir. Cada caso tiene preparación, llamada, limpieza y comprobaciones de un valor, de las filas de un resultado, del contenido leído por una consulta o de un error esperado.
 
+Con Oracle la ventana tiene además «Perfil por líneas» (tiempo y ejecuciones de cada línea, de la más lenta, con la diferencia respecto al perfil anterior), «Perfil de todos los casos» con el filtro de líneas nunca ejecutadas, «Árbol de llamadas» con tiempo propio y total y «Suites utPLSQL…», que ejecuta las suites del esquema e informa sus recuentos. Los datos de la llamada se anulan; si faltan componentes o permisos aparece el script para quien administra, sin instalar nada.
+
 «Grabar desde una ejecución…» ejecuta la llamada y propone qué comprobar. En la llamada `:out_nombre` es un valor de salida y `:cursor_nombre` un cursor; `${nombre}` es una variable, y los nombres reservados no se guardan.
 
 Todo se ejecuta en una transacción que al final se deshace. Un COMMIT dentro de la rutina no se puede deshacer: la aplicación avisa antes y, si lo detecta, también en el resultado, y después confirma la limpieza. Si cambia la firma de la rutina, el caso queda por actualizar. En solo lectura no se ejecuta; en producción pide una elección aparte.
