@@ -2509,7 +2509,7 @@ Una base que quedó en usuario único se avisa también al conectar, con el coma
 - Los valores escritos en las instrucciones siguen ocultos hasta elegir **Mostrar los valores**; aun así quedan en la memoria y en los archivos del servidor.
 - **Abrir un archivo del servidor** lee un archivo de eventos a través del servidor.
 
-Se necesitan los permisos VIEW SERVER STATE y ALTER ANY EVENT SESSION. Azure SQL Database no está gestionado.
+Se necesitan los permisos VIEW SERVER STATE y ALTER ANY EVENT SESSION. En Azure SQL Database las sesiones son por base de datos, con los permisos VIEW DATABASE STATE y ALTER ANY DATABASE EVENT SESSION.
 
 <a id="cifratura-chiavi-e-certificati"></a>
 

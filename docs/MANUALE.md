@@ -2221,7 +2221,7 @@ Un database rimasto a utente singolo è segnalato anche alla connessione, con il
 - I valori scritti nelle istruzioni restano nascosti finché non si sceglie **Mostra i valori**; restano però nella memoria e nei file del server.
 - **Apri un file del server** legge un file di eventi attraverso il server.
 
-Servono i permessi VIEW SERVER STATE e ALTER ANY EVENT SESSION. Azure SQL Database non è gestito.
+Servono i permessi VIEW SERVER STATE e ALTER ANY EVENT SESSION. Su Azure SQL Database le sessioni sono per database, con i permessi VIEW DATABASE STATE e ALTER ANY DATABASE EVENT SESSION.
 
 ### Cifratura, chiavi e certificati
 

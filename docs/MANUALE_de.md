@@ -2615,7 +2615,7 @@ Eine im Einzelbenutzermodus gebliebene Datenbank wird auch beim Verbinden gemeld
 - In Anweisungen geschriebene Werte bleiben verborgen, bis **Werte anzeigen** gewählt wird; im Speicher und in den Dateien des Servers stehen sie trotzdem.
 - **Datei auf dem Server öffnen** liest eine Ereignisdatei über den Server.
 
-Die Berechtigungen VIEW SERVER STATE und ALTER ANY EVENT SESSION sind nötig. Azure SQL Database wird nicht unterstützt.
+Die Berechtigungen VIEW SERVER STATE und ALTER ANY EVENT SESSION sind nötig. Bei Azure SQL Database gelten die Sitzungen je Datenbank, mit den Berechtigungen VIEW DATABASE STATE und ALTER ANY DATABASE EVENT SESSION.
 
 <a id="cifratura-chiavi-e-certificati"></a>
 

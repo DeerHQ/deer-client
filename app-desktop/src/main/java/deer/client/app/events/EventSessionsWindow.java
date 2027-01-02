@@ -65,7 +65,7 @@ public final class EventSessionsWindow {
         this.app = app;
         this.session = session;
         this.profile = session.profile();
-        this.api = session.plugin().eventSessions().orElseThrow();
+        this.api = EventRecordings.api(session);
         this.data = new EventDataPane(session.plugin().flavor());
     }
 
@@ -85,11 +85,13 @@ public final class EventSessionsWindow {
                 Fx.info(title, I18n.t("events.unsupported", PluginNames.of(s.plugin())));
                 return;
             }
-            EventSessionsWindow window = new EventSessionsWindow(app, s);
-            window.open(title);
-            if (recordSession > 0 && !profile.readOnly()) {
-                window.quickStart(EventSessions.Template.ONE_SESSION, recordSession);
-            }
+            Fx.on(EventRecordings.resolve(s), form -> {
+                EventSessionsWindow window = new EventSessionsWindow(app, s);
+                window.open(title);
+                if (recordSession > 0 && !profile.readOnly()) {
+                    window.quickStart(EventSessions.Template.ONE_SESSION, recordSession);
+                }
+            }, e -> Fx.error(title, e));
         }, e -> Fx.error(title, e));
     }
 

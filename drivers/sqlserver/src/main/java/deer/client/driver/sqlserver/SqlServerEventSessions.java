@@ -41,8 +41,38 @@ final class SqlServerEventSessions implements EventSessions {
 
     private final SqlServerPlugin plugin;
 
+    /** Vero su Azure SQL Database: le sessioni stanno nel database, non nel server. */
+    private final boolean database;
+
     SqlServerEventSessions(SqlServerPlugin plugin) {
+        this(plugin, false);
+    }
+
+    private SqlServerEventSessions(SqlServerPlugin plugin, boolean database) {
         this.plugin = plugin;
+        this.database = database;
+    }
+
+    @Override
+    public EventSessions forServer(Connection connection) throws SQLException {
+        try (var st = connection.createStatement();
+                ResultSet rs = st.executeQuery("SELECT CAST(SERVERPROPERTY('EngineEdition') AS int)")) {
+            rs.next();
+            return new SqlServerEventSessions(plugin, rs.getInt(1) == 5);
+        }
+    }
+
+    /** I nomi delle viste di catalogo e di stato hanno due forme parallele. */
+    private String catalog(String suffix) {
+        return (database ? "sys.database_event_session" : "sys.server_event_session") + suffix;
+    }
+
+    private String running(String suffix) {
+        return (database ? "sys.dm_xe_database_session" : "sys.dm_xe_session") + suffix;
+    }
+
+    private String scope() {
+        return database ? " ON DATABASE" : " ON SERVER";
     }
 
     private String q(String name) {
@@ -58,11 +88,12 @@ final class SqlServerEventSessions implements EventSessions {
         String sql = "SELECT CAST(SERVERPROPERTY('EngineEdition') AS int), "
                 + "HAS_PERMS_BY_NAME(NULL, NULL, 'VIEW SERVER STATE'), "
                 + "HAS_PERMS_BY_NAME(NULL, NULL, 'ALTER ANY EVENT SESSION')";
+        if (database) {
+            sql = "SELECT 0, HAS_PERMS_BY_NAME(DB_NAME(), 'DATABASE', 'VIEW DATABASE STATE'), "
+                    + "HAS_PERMS_BY_NAME(DB_NAME(), 'DATABASE', 'ALTER ANY DATABASE EVENT SESSION')";
+        }
         try (var st = connection.createStatement(); ResultSet rs = st.executeQuery(sql)) {
             rs.next();
-            if (rs.getInt(1) == 5) {
-                return Optional.of(SqlServerText.EVENTS_AZURE.text());
-            }
             return rs.getInt(2) == 1 && rs.getInt(3) == 1 ? Optional.empty()
                     : Optional.of(SqlServerText.EVENTS_PERMISSION.text());
         }
@@ -70,8 +101,8 @@ final class SqlServerEventSessions implements EventSessions {
 
     @Override
     public List<SessionInfo> sessions(Connection connection) throws SQLException {
-        String sql = "SELECT s.name, CASE WHEN r.name IS NULL THEN 0 ELSE 1 END FROM sys.server_event_sessions s "
-                + "LEFT JOIN sys.dm_xe_sessions r ON r.name = s.name ORDER BY s.name";
+        String sql = "SELECT s.name, CASE WHEN r.name IS NULL THEN 0 ELSE 1 END FROM " + catalog("s")
+                + " s LEFT JOIN " + running("s") + " r ON r.name = s.name ORDER BY s.name";
         List<SessionInfo> out = new ArrayList<>();
         try (var st = connection.createStatement(); ResultSet rs = st.executeQuery(sql)) {
             while (rs.next()) {
@@ -118,7 +149,7 @@ final class SqlServerEventSessions implements EventSessions {
         int id;
         try (PreparedStatement st = connection.prepareStatement("SELECT event_session_id, max_memory, "
                 + "event_retention_mode_desc, max_dispatch_latency, max_event_size, memory_partition_mode_desc, "
-                + "track_causality, startup_state FROM sys.server_event_sessions WHERE name = ?")) {
+                + "track_causality, startup_state FROM " + catalog("s") + " WHERE name = ?")) {
             st.setString(1, name);
             try (ResultSet rs = st.executeQuery()) {
                 if (!rs.next()) {
@@ -137,7 +168,7 @@ final class SqlServerEventSessions implements EventSessions {
         }
         Map<Integer, Map<String, String>> fields = new LinkedHashMap<>();
         try (var st = connection.createStatement(); ResultSet rs = st.executeQuery(
-                "SELECT object_id, name, value FROM sys.server_event_session_fields WHERE event_session_id = " + id)) {
+                "SELECT object_id, name, value FROM " + catalog("_fields") + " WHERE event_session_id = " + id)) {
             while (rs.next()) {
                 Object value = rs.getObject(3);
                 if (value != null) {
@@ -148,7 +179,7 @@ final class SqlServerEventSessions implements EventSessions {
         }
         Map<Integer, List<String>> actions = new LinkedHashMap<>();
         try (var st = connection.createStatement(); ResultSet rs = st.executeQuery(
-                "SELECT event_id, package, name FROM sys.server_event_session_actions WHERE event_session_id = " + id)) {
+                "SELECT event_id, package, name FROM " + catalog("_actions") + " WHERE event_session_id = " + id)) {
             while (rs.next()) {
                 actions.computeIfAbsent(rs.getInt(1), k -> new ArrayList<>())
                         .add(rs.getString(2) + "." + rs.getString(3));
@@ -156,8 +187,8 @@ final class SqlServerEventSessions implements EventSessions {
         }
         List<SessionSpec.Event> events = new ArrayList<>();
         try (var st = connection.createStatement(); ResultSet rs = st.executeQuery(
-                "SELECT event_id, package, name, predicate FROM sys.server_event_session_events "
-                        + "WHERE event_session_id = " + id + " ORDER BY event_id")) {
+                "SELECT event_id, package, name, predicate FROM " + catalog("_events")
+                        + " WHERE event_session_id = " + id + " ORDER BY event_id")) {
             while (rs.next()) {
                 events.add(new SessionSpec.Event(rs.getString(2) + "." + rs.getString(3),
                         actions.getOrDefault(rs.getInt(1), List.of()),
@@ -166,7 +197,7 @@ final class SqlServerEventSessions implements EventSessions {
         }
         List<TargetSpec> targets = new ArrayList<>();
         try (var st = connection.createStatement(); ResultSet rs = st.executeQuery(
-                "SELECT target_id, package, name FROM sys.server_event_session_targets WHERE event_session_id = " + id
+                "SELECT target_id, package, name FROM " + catalog("_targets") + " WHERE event_session_id = " + id
                         + " ORDER BY target_id")) {
             while (rs.next()) {
                 targets.add(new TargetSpec(rs.getString(2) + "." + rs.getString(3),
@@ -193,7 +224,7 @@ final class SqlServerEventSessions implements EventSessions {
             case ERRORS -> List.of(event("sqlserver.error_reported", "[severity]>=(11)"));
             // blocked_process_report arriva solo se il server ha una «blocked process threshold».
             case BLOCKING -> List.of(event("sqlserver.blocked_process_report", ""),
-                    event("sqlserver.xml_deadlock_report", ""),
+                    event(database ? "sqlserver.database_xml_deadlock_report" : "sqlserver.xml_deadlock_report", ""),
                     event("sqlserver.lock_timeout_greater_than_zero", ""));
             case ONE_SESSION -> List.of(event("sqlserver.sql_batch_completed", one),
                     event("sqlserver.rpc_completed", one), event("sqlserver.error_reported", one));
@@ -268,7 +299,7 @@ final class SqlServerEventSessions implements EventSessions {
         }
         List<String> options = new ArrayList<>();
         spec.options().forEach((k, v) -> options.add(k + " = " + v));
-        return "CREATE EVENT SESSION " + q(spec.name()) + " ON SERVER\n" + String.join(",\n", clauses)
+        return "CREATE EVENT SESSION " + q(spec.name()) + scope() + "\n" + String.join(",\n", clauses)
                 // la grammatica vuole la virgola fra eventi e fra destinazioni, non fra i due gruppi
                 + (targets.isEmpty() ? "" : "\n" + String.join(",\n", targets))
                 + (options.isEmpty() ? "" : "\nWITH (" + String.join(", ", options) + ")") + ";";
@@ -282,12 +313,12 @@ final class SqlServerEventSessions implements EventSessions {
 
     @Override
     public String startSql(String name) {
-        return "ALTER EVENT SESSION " + q(name) + " ON SERVER STATE = START;";
+        return "ALTER EVENT SESSION " + q(name) + scope() + " STATE = START;";
     }
 
     @Override
     public String stopSql(String name) {
-        return "ALTER EVENT SESSION " + q(name) + " ON SERVER STATE = STOP;";
+        return "ALTER EVENT SESSION " + q(name) + scope() + " STATE = STOP;";
     }
 
     @Override
@@ -295,7 +326,7 @@ final class SqlServerEventSessions implements EventSessions {
         if (system(name)) {
             throw new IllegalArgumentException(name);
         }
-        return "DROP EVENT SESSION " + q(name) + " ON SERVER;";
+        return "DROP EVENT SESSION " + q(name) + scope() + ";";
     }
 
     @Override
@@ -310,7 +341,8 @@ final class SqlServerEventSessions implements EventSessions {
         long dropped = 0;
         try (PreparedStatement st = connection.prepareStatement("SELECT t.target_name, "
                 + "CAST(t.target_data AS nvarchar(max)), s.dropped_event_count + s.dropped_buffer_count "
-                + "FROM sys.dm_xe_sessions s JOIN sys.dm_xe_session_targets t ON t.event_session_address = s.address "
+                + "FROM " + running("s") + " s JOIN " + running("_targets")
+                + " t ON t.event_session_address = s.address "
                 + "WHERE s.name = ?")) {
             st.setString(1, name);
             try (ResultSet rs = st.executeQuery()) {

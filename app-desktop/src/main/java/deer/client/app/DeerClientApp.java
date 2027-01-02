@@ -154,7 +154,10 @@ public final class DeerClientApp extends Application {
     @Override
     public void stop() {
         deer.client.app.automation.Automation.stop();
+        // Anche uscendo senza passare dalla chiusura della finestra principale.
+        deer.client.app.events.EventRecordings.stopNow();
         if (app != null) {
+            deer.client.app.tools.TraceRecordings.stopNow(app);
             app.close();
         }
         if (Boolean.getBoolean(AOT_TRAINING)) {

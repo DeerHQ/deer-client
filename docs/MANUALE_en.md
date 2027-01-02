@@ -2420,7 +2420,7 @@ A database left in single user mode is also reported at connection time, with th
 - Values written in statements stay hidden until you choose **Show values**; they still remain in the server memory and files.
 - **Open a server file** reads an event file through the server.
 
-The VIEW SERVER STATE and ALTER ANY EVENT SESSION permissions are required. Azure SQL Database is not handled.
+The VIEW SERVER STATE and ALTER ANY EVENT SESSION permissions are required. On Azure SQL Database sessions are per database, with the VIEW DATABASE STATE and ALTER ANY DATABASE EVENT SESSION permissions.
 
 <a id="cifratura-chiavi-e-certificati"></a>
 

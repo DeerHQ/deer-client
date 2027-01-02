@@ -57,6 +57,20 @@ public final class TraceRecordings {
         return done;
     }
 
+    /** All'uscita da qualsiasi via: spegne le tracce rimaste, aspettando poco. */
+    public static void stopNow(AppContext app) {
+        CompletableFuture<?>[] all = List.copyOf(ACTIVE).stream().map(t -> stop(app, t.session(),
+                t.session().plugin().serverActivity().flatMap(a -> a.trace()).orElseThrow(), t.id()))
+                .toArray(CompletableFuture[]::new);
+        try {
+            CompletableFuture.allOf(all).get(5, java.util.concurrent.TimeUnit.SECONDS);
+        } catch (java.util.concurrent.ExecutionException | java.util.concurrent.TimeoutException e) {
+            // Resta l'avviso alla connessione successiva.
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+        }
+    }
+
     /**
      * Prima di chiudere l'applicazione spegne le tracce accese e poi chiama {@code again}.
      *

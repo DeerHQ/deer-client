@@ -2605,7 +2605,7 @@ Une base restée en mode mono-utilisateur est aussi signalée à la connexion, a
 - Les valeurs écrites dans les instructions restent masquées tant qu'on ne choisit pas **Afficher les valeurs** ; elles restent pourtant dans la mémoire et les fichiers du serveur.
 - **Ouvrir un fichier du serveur** lit un fichier d'événements à travers le serveur.
 
-Les autorisations VIEW SERVER STATE et ALTER ANY EVENT SESSION sont requises. Azure SQL Database n'est pas géré.
+Les autorisations VIEW SERVER STATE et ALTER ANY EVENT SESSION sont requises. Sur Azure SQL Database, les sessions sont propres à chaque base, avec les permissions VIEW DATABASE STATE et ALTER ANY DATABASE EVENT SESSION.
 
 <a id="cifratura-chiavi-e-certificati"></a>
 

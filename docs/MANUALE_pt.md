@@ -2461,7 +2461,7 @@ Um banco deixado em usuário único também é avisado na conexão, com o comand
 - Os valores escritos nas instruções ficam ocultos até escolher **Mostrar os valores**; ainda assim ficam na memória e nos arquivos do servidor.
 - **Abrir um arquivo do servidor** lê um arquivo de eventos através do servidor.
 
-São necessárias as permissões VIEW SERVER STATE e ALTER ANY EVENT SESSION. O Azure SQL Database não é tratado.
+São necessárias as permissões VIEW SERVER STATE e ALTER ANY EVENT SESSION. No Azure SQL Database as sessões são por banco de dados, com as permissões VIEW DATABASE STATE e ALTER ANY DATABASE EVENT SESSION.
 
 <a id="cifratura-chiavi-e-certificati"></a>
 
