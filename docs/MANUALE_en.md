@@ -621,7 +621,7 @@ Each editor tab shows its database in a list: your choice, or a successful `USE`
 
 <a id="le-pagine-di-un-oggetto"></a>
 
-### The pages of an object
+### The pages of an object Where the server does not allow changing database on the same connection, as with some managed services, the app opens one connection per database: with an open transaction it does not move to another one, and says so.
 
 Right-click an object, then «Open», «Open data» or «Show DDL». A tab opens
 with the pages at the bottom. For a table:

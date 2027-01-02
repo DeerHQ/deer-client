@@ -179,6 +179,11 @@ public final class DatabaseSession implements AutoCloseable {
     private String restoreSchema;
     /** Il database a cui tornare dopo il lavoro di una scheda, {@code null} se non si è spostata. */
     private String borrowedFrom;
+    /** Chi apre una connessione su un altro database, dove questa non ci può passare; {@code null} se non serve. */
+    private java.util.function.Function<String, ConnectionFactory.Opener> databaseOpener;
+    /** Le connessioni degli altri database, per nome. Solo sul thread della sessione. */
+    private final java.util.Map<String, Connection> elsewhere = new java.util.HashMap<>();
+    private boolean separateDatabases;
     /** Vero se lo schema è stato cambiato e non si sa rimetterlo. Solo sul thread della sessione. */
     private boolean schemaUnrestorable;
     /** Il catalogo all'apertura, per i motori che non salvano con il catalogo nel nome; anche {@code null}. */
@@ -970,6 +975,7 @@ public final class DatabaseSession implements AutoCloseable {
             failIfSessionStateLost();
             ensureConnected(retryableRead);
             align(options.database());
+            failIfStrayed(options.database());
             failIfSchemaLost();
             PerfTrace.mark(trace, Phase.CONNECTED);
             if (confirmImplicitCommit != null && commitsPending(sql) && !confirmImplicitCommit.getAsBoolean()) {
@@ -1045,6 +1051,7 @@ public final class DatabaseSession implements AutoCloseable {
             failIfSessionStateLost();
             ensureConnected();
             align(options.database());
+            failIfStrayed(options.database());
             failIfSchemaLost();
             if (held != null) {
                 throw new ExplainedDatabaseException(Explanation.of(EngineProblem.CHANGE_PENDING));
@@ -1603,10 +1610,60 @@ public final class DatabaseSession implements AutoCloseable {
         String now = database != null ? database : connection.getCatalog();
         String target = wanted != null ? wanted : borrowedFrom;
         if (!target.equals(now)) {
-            connection.setCatalog(target);
+            if (!separateDatabases) {
+                try {
+                    connection.setCatalog(target);
+                } catch (SQLException e) {
+                    if (databaseOpener == null) {
+                        throw e;
+                    }
+                    separateDatabases = true;
+                }
+            }
+            if (separateDatabases && !moveTo(now, target)) {
+                return;
+            }
         }
         database = target;
         borrowedFrom = wanted == null ? null : borrowedFrom != null ? borrowedFrom : now;
+    }
+
+    /**
+     * Passa alla connessione di un altro database, aprendola se serve. Con una transazione aperta non si
+     * passa: quello che non chiede un database, come Commit e Rollback, resta dov'è la transazione.
+     */
+    private boolean moveTo(String from, String target) throws SQLException {
+        if (transactionPending || explicitTransaction) {
+            return false;
+        }
+        Connection next = elsewhere.remove(target);
+        if (next == null || next.isClosed()) {
+            try {
+                next = databaseOpener.apply(target).open();
+            } catch (DatabaseException e) {
+                throw new SQLException(e.getMessage(), e);
+            }
+            ConnectionCounter.opened(profile.id(), ConnectionCounter.Role.EDITOR);
+        }
+        next.setAutoCommit(connection.getAutoCommit());
+        elsewhere.put(from, connection);
+        connection = next;
+        serverSessionId = readSessionId(plugin, next);
+        return true;
+    }
+
+    /** Dopo {@link #align}: un'istruzione non va nel database di una transazione aperta altrove. */
+    private void failIfStrayed(String wanted) throws DatabaseException {
+        if (separateDatabases) {
+            String target = wanted != null ? wanted : borrowedFrom;
+            if (target != null && !target.equals(database)) {
+                throw new ExplainedDatabaseException(Explanation.of(EngineProblem.DATABASE_PENDING));
+            }
+        }
+    }
+
+    void otherDatabases(java.util.function.Function<String, ConnectionFactory.Opener> opener) {
+        this.databaseOpener = opener;
     }
 
     /** Il database di apertura della connessione, o {@code null} se il driver non lo dice. */
@@ -1790,6 +1847,8 @@ public final class DatabaseSession implements AutoCloseable {
         forgetReadTransaction();
         ConnectionHealth.closeQuietly(cursor);
         ConnectionHealth.closeQuietly(connection);
+        elsewhere.values().forEach(ConnectionHealth::closeQuietly);
+        elsewhere.clear();
         Connection fresh;
         try {
             fresh = mainOpener.open();
@@ -2623,6 +2682,7 @@ public final class DatabaseSession implements AutoCloseable {
     public synchronized MetadataService metadata() throws DatabaseException {
         if (metadata == null) {
             metadata = new MetadataService(plugin, catalogOpener, profile.id());
+            metadata.otherDatabases(databaseOpener);
         }
         return metadata;
     }
@@ -2923,6 +2983,7 @@ public final class DatabaseSession implements AutoCloseable {
             failIfSessionStateLost();
             ensureConnected();
             align(options.database());
+            failIfStrayed(options.database());
             failIfSchemaLost();
             cancelRequested = false;
             if (kind.modifies()) {
@@ -5329,6 +5390,7 @@ public final class DatabaseSession implements AutoCloseable {
             }
             schemaSettled();
             connection.close();
+            elsewhere.values().forEach(ConnectionHealth::closeQuietly);
             return null;
         });
         try {

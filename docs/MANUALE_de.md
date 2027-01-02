@@ -672,7 +672,7 @@ Objekt des aktiven Tabs.
 Sind mehrere Tabellen ausgewählt (Cmd+Klick, Strg+Klick), verbindet „SQL
 generieren › SELECT mit JOIN“ sie über die Fremdschlüssel. Zwei Schlüssel
 derselben Tabelle auf dieselbe Tabelle sind zwei Rollen: Die Zieltabelle
-erscheint zweimal, mit zwei Aliasen. Auf die übrigen nicht verwendeten Schlüssel
+erscheint zweimal, mit zwei Aliasen. Auf die übrigen nicht verwendeten Schlüssel Wo der Server den Datenbankwechsel innerhalb derselben Verbindung nicht zulässt, wie bei manchen verwalteten Diensten, öffnet die App je Datenbank eine Verbindung: Bei offener Transaktion wechselt sie nicht und sagt das.
 und auf Gruppen von Tabellen ohne Verbindung untereinander (`CROSS JOIN`) weist
 ein Kommentar hin.
 

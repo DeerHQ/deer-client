@@ -625,7 +625,7 @@ si (`CROSS JOIN`) são indicados por um comentário.
 
 Quando o servidor tem vários bancos de dados com seus esquemas, os bancos aparecem abaixo da conexão, e os objetos de cada um só são lidos quando você o abre. Um banco que não pode ser aberto continua na lista com o motivo: offline, em restauração, indisponível, sem permissão de acesso. Os de sistema aparecem com **Janela › Mostrar objetos de sistema**. Em «Filtrar esquemas e tabelas…» você escolhe quais bancos mostrar, ou somente o do perfil.
 
-Cada aba do editor mostra seu banco de dados em uma lista: a escolha, ou um `USE` bem-sucedido, vale só para essa aba. Com uma transação aberta a troca pede confirmação e não a encerra. O preenchimento automático, a descrição ao passar o mouse e a abertura seguem o banco da aba e os nomes de três partes. Para um objeto de outro banco a árvore não oferece criar, alterar a estrutura, renomear nem excluir, e o código-fonte não pode ser alterado.
+Cada aba do editor mostra seu banco de dados em uma lista: a escolha, ou um `USE` bem-sucedido, vale só para essa aba. Com uma transação aberta a troca pede confirmação e não a encerra. O preenchimento automático, a descrição ao passar o mouse e a abertura seguem o banco da aba e os nomes de três partes. Para um objeto de outro banco a árvore não oferece criar, alterar a estrutura, renomear nem excluir, e o código-fonte não pode ser alterado. Onde o servidor não permite trocar de banco na mesma conexão, como em alguns serviços gerenciados, o aplicativo abre uma conexão por banco: com uma transação aberta não passa para outro, e avisa.
 
 <a id="le-pagine-di-un-oggetto"></a>
 

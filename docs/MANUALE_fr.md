@@ -667,7 +667,7 @@ l'objet de l'onglet actif.
 
 Avec plusieurs tables sélectionnées (Cmd+clic, Ctrl+clic), « Générer le SQL ›
 SELECT avec JOIN » les relie par leurs clés étrangères. Deux clés de la même
-table vers la même table sont deux rôles : la table visée apparaît deux fois,
+table vers la même table sont deux rôles : la table visée apparaît deux fois, Là où le serveur ne permet pas de changer de base en restant connecté, comme dans certains services gérés, l'application ouvre une connexion par base : avec une transaction ouverte, elle ne passe pas à une autre et le dit.
 avec deux alias. Les autres clés non utilisées et les groupes de tables sans
 lien entre eux (`CROSS JOIN`) sont signalés par un commentaire.
 

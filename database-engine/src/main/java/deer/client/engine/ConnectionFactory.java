@@ -275,11 +275,31 @@ public final class ConnectionFactory {
         Map<String, String> catalogProps = plugin.catalogConnectionProperties();
         Opener catalog = catalogProps.isEmpty() ? metadata
                 : later(profile, plugin, route, () -> open(profile, driver, plugin, route, pw, catalogProps), false);
-        return new DatabaseSession(profile, plugin, main, prepared, metadata, catalog, () -> {
+        DatabaseSession session = new DatabaseSession(profile, plugin, main, prepared, metadata, catalog, () -> {
             route.close();
             Arrays.fill(pw, '\0');
             afterDisconnect(profile);
         }, isolation::get);
+        if (plugin.listsDatabases()) {
+            // Dove il database non si cambia restando connessi (certi servizi gestiti) se ne apre una per database.
+            session.otherDatabases(database -> later(profile, plugin, route,
+                    () -> onDatabase(open(profile.withDatabase(database), driver, plugin, route, pw,
+                            Map.of("databaseName", database), database), database), true));
+        }
+        return session;
+    }
+
+    /** La connessione, se è davvero sul database chiesto: un URL scritto a mano può portare altrove. */
+    private static Connection onDatabase(Connection connection, String database) throws DatabaseException {
+        try {
+            if (database.equalsIgnoreCase(connection.getCatalog())) {
+                return connection;
+            }
+            connection.close();
+        } catch (SQLException e) {
+            throw new DatabaseException(e.getMessage(), e);
+        }
+        throw new DatabaseException(database);
     }
 
     /** Il livello di isolamento della connessione; {@code TRANSACTION_NONE} se il driver non lo dice. */
@@ -377,12 +397,17 @@ public final class ConnectionFactory {
     /** Una connessione dopo la prima: con l'accesso aziendale il gettone si rinnova qui, senza chiedere nulla. */
     private Connection open(ConnectionProfile profile, Driver driver, DatabasePlugin plugin, NetworkRoute route,
             char[] pw, Map<String, String> extra) throws DatabaseException {
+        return open(profile, driver, plugin, route, pw, extra, null);
+    }
+
+    private Connection open(ConnectionProfile profile, Driver driver, DatabasePlugin plugin, NetworkRoute route,
+            char[] pw, Map<String, String> extra, String database) throws DatabaseException {
         if (!profile.options().signIn().token()) {
-            return connect(driver, plugin, route, pw, extra);
+            return connect(driver, plugin, route, pw, extra, database);
         }
         char[] now = tokens(profile).token(profile, false, () -> false);
         try {
-            return connect(driver, plugin, route, now, extra);
+            return connect(driver, plugin, route, now, extra, database);
         } finally {
             Arrays.fill(now, '\0');
         }
@@ -720,7 +745,13 @@ public final class ConnectionFactory {
 
     private static Connection connect(Driver driver, DatabasePlugin plugin, NetworkRoute route, char[] pw,
             Map<String, String> extra) throws DatabaseException {
-        ConnectionProfile target = route.effectiveProfile();
+        return connect(driver, plugin, route, pw, extra, null);
+    }
+
+    private static Connection connect(Driver driver, DatabasePlugin plugin, NetworkRoute route, char[] pw,
+            Map<String, String> extra, String database) throws DatabaseException {
+        ConnectionProfile target = database == null ? route.effectiveProfile()
+                : route.effectiveProfile().withDatabase(database);
         String url;
         try {
             url = plugin.jdbcUrl(target);
