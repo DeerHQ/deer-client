@@ -1060,6 +1060,12 @@ objects named without a schema.
 
 Scripts open in UTF-8 (with or without BOM), UTF-16 and single-byte encodings; binary files are refused. When the encoding is uncertain the app asks, with a preview. The status bar shows encoding and line ending, and from there you reopen or save with another encoding or change the line ending. Saving keeps them; a character missing from the encoding stops the write, giving line and column. On the command line use `--encoding`.
 
+<a id="aprire-file-dal-sistema"></a>
+
+### Opening files from the system
+
+One or more files dropped on the window open in one tab each. At start you can pass files, `--connection name` and `--database name`; if the app is already open they reach the same window. On Linux the package declares `.sql` and `.deernb` without changing the default program. Opening a file never runs it.
+
 <a id="eseguire-unistruzione-o-uno-script"></a>
 
 ### Running a statement or a script

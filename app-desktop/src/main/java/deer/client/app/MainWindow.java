@@ -2314,7 +2314,8 @@ final class MainWindow implements NavigatorPane.Actions {
         if (selectScript(target, then)) {
             return;
         }
-        ConnectionProfile profile = navigator.selectedProfile().orElse(null);
+        ConnectionProfile profile = outsideProfile != null ? outsideProfile
+                : navigator.selectedProfile().orElse(null);
         // Una scheda chiusa può aver lasciato il file ancora in scrittura: vale quel testo.
         Optional<String> writing = SqlEditorTab.pendingText(app.writes(), target);
         if (writing.isPresent()) {
@@ -3879,6 +3880,56 @@ final class MainWindow implements NavigatorPane.Actions {
 
     void openEditorWith(ConnectionProfile profile, String sql) {
         openEditor(profile, sql, false);
+    }
+
+    private ConnectionProfile outsideProfile;
+
+    void acceptFileDrops() {
+        stage.getScene().addEventHandler(javafx.scene.input.DragEvent.DRAG_OVER, e -> {
+            if (e.getDragboard().hasFiles() && !e.isConsumed()) {
+                e.acceptTransferModes(javafx.scene.input.TransferMode.COPY);
+                e.consume();
+            }
+        });
+        stage.getScene().addEventHandler(javafx.scene.input.DragEvent.DRAG_DROPPED, e -> {
+            if (e.getDragboard().hasFiles() && !e.isConsumed()) {
+                e.getDragboard().getFiles().forEach(f -> openFile(f.toPath()));
+                e.setDropCompleted(true);
+                e.consume();
+            }
+        });
+    }
+
+    /** File, connessione e database chiesti all'avvio o da un'altra copia: si aprono, non si eseguono. */
+    void openFromOutside(StartArguments start) {
+        if (!start.unknown().isEmpty()) {
+            Fx.error("Deer Client", I18n.t("start.unknownOption", String.join(", ", start.unknown())));
+        }
+        ConnectionProfile profile = null;
+        if (start.connection() != null) {
+            profile = app.connections().all().stream()
+                    .filter(p -> p.name().equalsIgnoreCase(start.connection())).findFirst().orElse(null);
+            if (profile == null) {
+                Fx.error("Deer Client", I18n.t("start.noConnection", start.connection()));
+                return;
+            }
+        }
+        if (start.database() != null) {
+            if (profile == null) {
+                Fx.error("Deer Client", I18n.t("start.databaseAlone"));
+                return;
+            }
+            profile = profile.withDatabase(start.database());
+        }
+        if (profile != null && start.files().isEmpty()) {
+            openEditorWith(profile, "");
+        }
+        outsideProfile = profile;
+        try {
+            start.files().forEach(this::openFile);
+        } finally {
+            outsideProfile = null;
+        }
     }
 
     void openPath(Path file) {

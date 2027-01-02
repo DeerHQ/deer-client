@@ -1144,6 +1144,12 @@ objets nommés sans schéma.
 
 Les scripts s'ouvrent en UTF-8 (avec ou sans BOM), UTF-16 et encodages sur un octet ; un fichier binaire est refusé. En cas de doute, l'application demande, avec un aperçu. La barre d'état montre l'encodage et la fin de ligne ; on peut y rouvrir ou enregistrer avec un autre encodage, ou changer la fin de ligne. L'enregistrement les conserve ; un caractère absent de l'encodage arrête l'écriture en indiquant ligne et colonne. En ligne de commande : `--encoding`.
 
+<a id="aprire-file-dal-sistema"></a>
+
+### Ouvrir des fichiers depuis le système
+
+Les fichiers déposés sur la fenêtre s'ouvrent chacun dans un onglet. Au démarrage on peut indiquer des fichiers, `--connection nom` et `--database nom` ; si l'application est ouverte, ils arrivent dans la même fenêtre. Sous Linux, le paquet déclare `.sql` et `.deernb` sans changer le programme par défaut. Ouvrir un fichier n'exécute rien.
+
 <a id="eseguire-unistruzione-o-uno-script"></a>
 
 ### Exécuter une instruction ou un script

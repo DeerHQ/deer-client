@@ -46,6 +46,11 @@ public final class Launcher {
             }
         }
         System.setProperty("deerclient.logs", logs.toString());
+        // Un doppio clic con l'applicazione aperta non ne avvia una seconda.
+        var start = StartArguments.parse(java.util.List.of(args), Path.of(""));
+        if (!start.isEmpty() && start.unknown().isEmpty() && SingleInstance.forward(dirs.data(), start.lines())) {
+            return;
+        }
         // I servizi si preparano su un altro thread mentre JavaFX parte.
         EarlyContext.begin();
         deer.client.app.ui.PlatformFonts.prepare(dirs.cache());

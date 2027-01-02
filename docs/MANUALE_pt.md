@@ -1073,6 +1073,12 @@ esquema.
 
 Os scripts abrem em UTF-8 (com ou sem BOM), UTF-16 e codificações de um byte; um arquivo binário é recusado. Se a codificação for incerta, o aplicativo pergunta, com uma prévia. A barra de status mostra codificação e fim de linha, e por ali se reabre ou salva com outra codificação ou se muda o fim de linha. Salvar os mantém; um caractere ausente na codificação interrompe a gravação indicando linha e coluna. Na linha de comando use `--encoding`.
 
+<a id="aprire-file-dal-sistema"></a>
+
+### Abrir arquivos pelo sistema
+
+Arquivos arrastados para a janela abrem cada um em uma aba. Na inicialização é possível indicar arquivos, `--connection nome` e `--database nome`; com o aplicativo aberto, chegam à mesma janela. No Linux o pacote declara `.sql` e `.deernb` sem mudar o programa padrão. Abrir um arquivo não executa nada.
+
 <a id="eseguire-unistruzione-o-uno-script"></a>
 
 ### Executar uma instrução ou um script

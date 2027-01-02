@@ -403,6 +403,11 @@ fun jpackageArgs(type: String, destination: File): List<String> {
                 // postinst e prerm che non falliscono dove il menu non si può scrivere, e copyright, la
                 // licenza del .deb: vedi src/packaging/linux/.
                 "--resource-dir", packaging.dir("linux").asFile.absolutePath)
+            // I tipi di file si registrano solo su Linux: la voce del menu li dichiara senza diventare
+            // il programma predefinito, che resta una scelta dell'utente.
+            listOf("sql", "deernb").forEach {
+                args += listOf("--file-associations", packaging.file("file-$it.properties").asFile.absolutePath)
+            }
             if (type == "deb") {
                 // jpackage ricava le dipendenze dalle librerie del runtime Java. Quelle native di
                 // JavaFX stanno dentro il jar e non le vede: GTK 3, OpenGL e XF86VidMode vanno

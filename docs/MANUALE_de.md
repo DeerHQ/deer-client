@@ -1151,6 +1151,12 @@ ohne Schema genannt werden.
 
 Skripte werden in UTF-8 (mit oder ohne BOM), UTF-16 und Einbyte-Kodierungen geöffnet; Binärdateien werden abgelehnt. Bei unsicherer Kodierung fragt die App mit Vorschau. Die Statusleiste zeigt Kodierung und Zeilenende; dort lässt sich mit anderer Kodierung neu öffnen oder speichern und das Zeilenende ändern. Beim Speichern bleiben beide erhalten; ein nicht darstellbares Zeichen stoppt das Schreiben mit Zeile und Spalte. In der Kommandozeile hilft `--encoding`.
 
+<a id="aprire-file-dal-sistema"></a>
+
+### Dateien aus dem System öffnen
+
+Auf das Fenster gezogene Dateien öffnen sich jeweils in einem Tab. Beim Start lassen sich Dateien, `--connection Name` und `--database Name` angeben; läuft die App schon, kommen sie im selben Fenster an. Unter Linux meldet das Paket `.sql` und `.deernb` an, ohne das Standardprogramm zu ändern. Öffnen führt nichts aus.
+
 <a id="eseguire-unistruzione-o-uno-script"></a>
 
 ### Eine Anweisung oder ein Skript ausführen
