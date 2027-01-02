@@ -126,7 +126,7 @@ public final class RoutineCatalog {
         List<String> params = new ArrayList<>();
         for (int i = 0; i < r.parameters().size(); i++) {
             Routines.Parameter p = r.parameters().get(i);
-            String value = p.defaultText() != null ? " = " + p.defaultText() : p.hasDefault() ? " = …" : "";
+            String value = p.defaultText() != null ? " = " + p.defaultText() : p.hasDefault() && !p.name().startsWith("@") ? " = …" : "";
             String one = (p.name().isEmpty() ? "" : p.name() + " ") + p.direction() + " " + p.type() + value;
             params.add(i == current ? "«" + one + "»" : one);
         }
