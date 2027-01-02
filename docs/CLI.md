@@ -200,3 +200,9 @@ predefinita.
 
 Lo scenario è quello della finestra «Prova di carico» (MANUALE). `--yes-i-know` serve se modifica i dati. Esce con
 1 se il p95 o gli errori superano la soglia, 3 se la prova è rifiutata (PROD, o sola lettura con modifiche).
+
+## Query nel codice
+
+`scan --folder <cartella> [--exclude <glob>]... [--report <file>] [--baseline <file>]`
+
+Come «Query nel codice» (MANUALE): non serve una connessione e non si esegue niente.

@@ -25,6 +25,8 @@ import deer.client.app.automation.AutomationTexts;
 import deer.client.app.automation.ScriptChanges;
 import deer.client.app.automation.TaskEngine;
 import deer.client.app.automation.WriteGuard;
+import deer.client.analysis.codescan.CodeScanner;
+import deer.client.analysis.codescan.ScanReport;
 import deer.client.app.load.LoadTestWindow;
 import deer.client.engine.load.LoadReport;
 import deer.client.engine.load.LoadRunner;
@@ -108,6 +110,9 @@ public final class Cli {
         if (command instanceof CliArgs.CheckFormat f) {
             return checkFormat(f);
         }
+        if (command instanceof CliArgs.ScanCode s) {
+            return scanCode(s);
+        }
         try (CliContext ctx = contexts.create()) {
             return switch (command) {
                 case CliArgs.ListItems l -> list(ctx, l.what());
@@ -118,6 +123,7 @@ public final class Cli {
                 case CliArgs.RunTests t -> runTests(ctx, t);
                 case CliArgs.RunLoad l -> runLoad(ctx, l);
                 case CliArgs.CheckFormat f -> checkFormat(f);
+                case CliArgs.ScanCode s -> scanCode(s);
                 case CliArgs.Help h -> OK;
             };
         } catch (CliContext.MissingException e) {
@@ -511,6 +517,28 @@ public final class Cli {
             err.println("deer-client: " + e.getMessage());
             return MISSING;
         } catch (Exception e) {
+            err.println("deer-client: errore: " + message(e));
+            return FAILED;
+        }
+    }
+
+    private int scanCode(CliArgs.ScanCode command) {
+        try {
+            var result = CodeScanner.scan(command.folder(), command.excluded());
+            result.queries().forEach(q -> out.println(ScanReport.line(q)));
+            result.skipped().forEach(s -> err.println("deer-client: saltato: " + s));
+            if (command.baseline().isPresent()) {
+                var before = ScanReport.read(java.nio.file.Files.readString(command.baseline().get()));
+                ScanReport.compare(before, result).forEach(out::println);
+            }
+            if (command.report().isPresent()) {
+                java.nio.file.Files.writeString(command.report().get(), ScanReport.save(result));
+            }
+            return OK;
+        } catch (NoSuchFileException e) {
+            err.println("deer-client: non trovato: " + e.getMessage());
+            return MISSING;
+        } catch (IOException | IllegalArgumentException e) {
             err.println("deer-client: errore: " + message(e));
             return FAILED;
         }

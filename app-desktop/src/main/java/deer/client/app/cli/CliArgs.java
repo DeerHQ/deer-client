@@ -24,7 +24,7 @@ import java.util.stream.Collectors;
  */
 public final class CliArgs {
     /** Un comando letto. */
-    public sealed interface Command permits RunTask, RunQuality, RunScript, Analyze, RunTests, RunLoad, CheckFormat, ListItems, Help {}
+    public sealed interface Command permits RunTask, RunQuality, RunScript, Analyze, RunTests, RunLoad, ScanCode, CheckFormat, ListItems, Help {}
 
     /** Esegue un'attività salvata o composta; senza il tipo, quella con quel nome se è una sola. */
     public record RunTask(String task, Optional<TaskType> type, boolean yesIKnow) implements Command {}
@@ -80,6 +80,10 @@ public final class CliArgs {
     /** Una prova di carico; le soglie superate danno un codice d'uscita diverso. */
     public record RunLoad(Path scenario, String connection, Optional<Path> report, Optional<Path> baseline,
             Optional<Double> maxP95, Optional<Long> maxErrors, boolean yesIKnow) implements Command {}
+
+    /** Le query dentro il codice di una cartella. */
+    public record ScanCode(Path folder, List<String> excluded, Optional<Path> report, Optional<Path> baseline)
+            implements Command {}
 
     /** Segnala i file SQL da formattare, senza scriverli. */
     public record CheckFormat(List<Path> paths, Optional<SqlFlavor> dialect) implements Command {}
@@ -138,6 +142,8 @@ public final class CliArgs {
             4 connessione, attività, insieme di regole o credenziali non trovati.  load --scenario <file> --connection <nome|id> [--report <file>] [--baseline <file>]
        [--max-p95 <ms>] [--max-errors <n>] [--yes-i-know]
       prova di carico; esce con 1 se una soglia è superata
+  scan --folder <cartella> [--exclude <glob>]... [--report <file>] [--baseline <file>]
+      elenca le query dentro il codice, senza eseguirle
 """;
 
     private CliArgs() {}
@@ -168,6 +174,7 @@ public final class CliArgs {
             case "analyze" -> analyze(rest);
             case "test" -> test(rest);
             case "load" -> load(rest);
+            case "scan" -> scan(rest);
             case "format-check" -> formatCheck(rest);
             default -> throw new UsageException("Comando sconosciuto: «" + verb + "»");
         };
@@ -256,6 +263,27 @@ public final class CliArgs {
         } catch (NumberFormatException e) {
             throw new UsageException("Soglia non valida: " + e.getMessage());
         }
+    }
+
+    private static Command scan(List<String> rest) throws UsageException {
+        Path folder = null;
+        Path report = null;
+        Path baseline = null;
+        List<String> excluded = new java.util.ArrayList<>();
+        for (int i = 0; i + 1 < rest.size(); i += 2) {
+            String value = rest.get(i + 1);
+            switch (rest.get(i)) {
+                case "--folder" -> folder = Path.of(value);
+                case "--exclude" -> excluded.add(value);
+                case "--report" -> report = Path.of(value);
+                case "--baseline" -> baseline = Path.of(value);
+                default -> throw new UsageException("Opzione non valida: «" + rest.get(i) + "»");
+            }
+        }
+        if (folder == null || rest.size() % 2 != 0) {
+            throw new UsageException("scan vuole --folder <cartella>");
+        }
+        return new ScanCode(folder, excluded, Optional.ofNullable(report), Optional.ofNullable(baseline));
     }
 
     private static Command formatCheck(List<String> rest) throws UsageException {

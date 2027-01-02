@@ -2877,6 +2877,12 @@ Dans le navigateur, clic droit sur une connexion, un schéma ou une table, menu
   est désactivé tant que vous ne l'activez pas pour la connexion, et les
   données restent sur l'ordinateur.
 
+<a id="query-nel-codice-delle-applicazioni"></a>
+
+### Requêtes dans le code des applications
+
+**Outils › Requêtes dans le code…** cherche les instructions SQL dans les sources d'un dossier (Java, C#, Python, JavaScript, COBOL, XML, SQL et scripts) sans les exécuter ni toucher aux fichiers. Chaque requête a fichier, ligne et verdict : simple, complexe, problématique, non valide ou incomplète (composée par morceaux), avec le motif. « Ouvrir dans l'éditeur » la place dans l'éditeur, où l'on peut demander son plan. Le rapport s'enregistre et se compare au précédent : `+` nouvelle, `~` modifiée, `-` disparue. Il peut contenir des parties confidentielles du code. Ligne de commande : `scan --folder dossier`.
+
 <a id="prove-di-carico"></a>
 
 ### Tests de charge

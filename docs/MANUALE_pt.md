@@ -2716,6 +2716,12 @@ menu **Análise**:
   registro fica desligado até você ligá-lo para a conexão, e os dados
   ficam no computador.
 
+<a id="query-nel-codice-delle-applicazioni"></a>
+
+### Consultas no código das aplicações
+
+**Ferramentas › Consultas no código…** procura instruções SQL nos fontes de uma pasta (Java, C#, Python, JavaScript, COBOL, XML, SQL e scripts) sem executá-las nem alterar os arquivos. Cada consulta tem arquivo, linha e avaliação: simples, complexa, problemática, inválida ou incompleta (montada em pedaços), com o motivo. “Abrir no editor” leva-a ao editor, onde se pode pedir o plano. O relatório pode ser salvo e comparado com o anterior: `+` nova, `~` alterada, `-` desaparecida. Pode conter partes reservadas do código. Linha de comando: `scan --folder pasta`.
+
 <a id="prove-di-carico"></a>
 
 ### Testes de carga

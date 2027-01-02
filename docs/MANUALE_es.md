@@ -2774,6 +2774,12 @@ menú **Análisis**:
   registro está desactivado hasta que lo activas para la conexión, y los
   datos se quedan en el equipo.
 
+<a id="query-nel-codice-delle-applicazioni"></a>
+
+### Consultas en el código de las aplicaciones
+
+**Herramientas › Consultas en el código…** busca instrucciones SQL en los fuentes de una carpeta (Java, C#, Python, JavaScript, COBOL, XML, SQL y scripts) sin ejecutarlas ni tocar los archivos. Cada consulta tiene archivo, línea y valoración: simple, compleja, problemática, no válida o incompleta (compuesta a trozos), con el motivo. «Abrir en el editor» la lleva al editor, donde se puede pedir el plan. El informe se guarda y se compara con el anterior: `+` nueva, `~` cambiada, `-` desaparecida. Puede contener partes reservadas del código. Línea de órdenes: `scan --folder carpeta`.
+
 <a id="prove-di-carico"></a>
 
 ### Pruebas de carga

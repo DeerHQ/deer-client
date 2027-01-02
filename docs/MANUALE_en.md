@@ -2672,6 +2672,12 @@ In the navigator, right-click a connection, a schema or a table,
 - **Growth**: rows and size of the tables over time. Recording is off until
   you turn it on for the connection, and the data stays on the computer.
 
+<a id="query-nel-codice-delle-applicazioni"></a>
+
+### Queries in application code
+
+**Tools › Queries in code…** looks for SQL statements in the sources of a folder (Java, C#, Python, JavaScript, COBOL, XML, SQL and scripts) without running them or touching the files. Every query has file, line and verdict: simple, complex, problem, invalid or incomplete (built from pieces), with the reason. “Open in editor” brings it to the editor, where you can ask for its plan. The report can be saved and compared with the previous one: `+` new, `~` changed, `-` gone. It may contain confidential parts of the code. Command line: `scan --folder dir`.
+
 <a id="prove-di-carico"></a>
 
 ### Load tests

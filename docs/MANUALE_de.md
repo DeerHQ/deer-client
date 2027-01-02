@@ -2890,6 +2890,12 @@ Menü **Analyse**:
   Aufzeichnung ist ausgeschaltet, bis Sie sie für die Verbindung
   einschalten, und die Daten bleiben auf dem Computer.
 
+<a id="query-nel-codice-delle-applicazioni"></a>
+
+### Abfragen im Anwendungscode
+
+**Werkzeuge › Abfragen im Code…** sucht SQL-Anweisungen in den Quelltexten eines Ordners (Java, C#, Python, JavaScript, COBOL, XML, SQL und Skripte), ohne sie auszuführen oder die Dateien zu ändern. Jede Abfrage hat Datei, Zeile und Bewertung: einfach, komplex, problematisch, ungültig oder unvollständig (aus Stücken zusammengesetzt), mit Grund. „Im Editor öffnen“ bringt sie in den Editor, wo sich der Plan anfordern lässt. Der Bericht lässt sich speichern und vergleichen: `+` neu, `~` geändert, `-` verschwunden. Er kann vertrauliche Teile des Codes enthalten. Kommandozeile: `scan --folder ordner`.
+
 <a id="prove-di-carico"></a>
 
 ### Lasttests
