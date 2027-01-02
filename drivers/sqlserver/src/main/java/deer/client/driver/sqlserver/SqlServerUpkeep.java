@@ -76,19 +76,31 @@ final class SqlServerUpkeep implements Upkeep {
 
     // ------------------------------------------------------------------ indici
 
+    /** La frammentazione di un columnstore sono le righe cancellate: la vista c'è da SQL Server 2016. */
+    private static String columnstore(String column) {
+        return "CASE WHEN i.type IN (5, 6) THEN " + column;
+    }
+
     private static String indexQuery(String mode) {
-        return "SELECT s.name, o.name, i.name, i.index_id, i.is_disabled, i.fill_factor, "
-                + "COALESCE(p.pages, 0), COALESCE(p.fragmentation, 0), COALESCE(p.density, -1), "
-                + "COALESCE(u.user_seeks + u.user_scans + u.user_lookups, 0) AS reads "
+        return "SELECT s.name, o.name, COALESCE(i.name, N''), i.index_id, i.is_disabled, i.fill_factor, "
+                + columnstore("COALESCE(z.pages, 0)") + " ELSE COALESCE(p.pages, 0) END, "
+                + columnstore("COALESCE(z.deleted, 0)") + " ELSE COALESCE(p.fragmentation, 0) END, "
+                + columnstore("-1") + " ELSE COALESCE(p.density, -1) END, "
+                + "COALESCE(u.user_seeks + u.user_scans + u.user_lookups, 0) AS reads, i.type "
                 + "FROM sys.indexes i JOIN sys.objects o ON o.object_id = i.object_id AND o.type = 'U' "
                 + "AND o.is_ms_shipped = 0 JOIN sys.schemas s ON s.schema_id = o.schema_id "
                 + "OUTER APPLY (SELECT SUM(f.page_count) AS pages, SUM(f.avg_fragmentation_in_percent * f.page_count) "
                 + "/ NULLIF(SUM(f.page_count), 0) AS fragmentation, AVG(f.avg_page_space_used_in_percent) AS density "
                 + "FROM sys.dm_db_index_physical_stats(DB_ID(), i.object_id, i.index_id, NULL, '" + mode + "') f "
                 + "WHERE f.index_level = 0 AND f.alloc_unit_type_desc = 'IN_ROW_DATA') p "
+                + "OUTER APPLY (SELECT (SELECT SUM(d.used_page_count) FROM sys.dm_db_partition_stats d "
+                + "WHERE d.object_id = i.object_id AND d.index_id = i.index_id) AS pages, (SELECT "
+                + "SUM(r.deleted_rows) * 100.0 / NULLIF(SUM(r.total_rows), 0) "
+                + "FROM sys.dm_db_column_store_row_group_physical_stats r WHERE r.object_id = i.object_id "
+                + "AND r.index_id = i.index_id) AS deleted) z "
                 + "LEFT JOIN sys.dm_db_index_usage_stats u ON u.database_id = DB_ID() "
                 + "AND u.object_id = i.object_id AND u.index_id = i.index_id "
-                + "WHERE i.type IN (1, 2) AND i.is_hypothetical = 0";
+                + "WHERE i.type IN (0, 1, 2, 5, 6) AND i.is_hypothetical = 0";
     }
 
     @Override
@@ -110,9 +122,11 @@ final class SqlServerUpkeep implements Upkeep {
                 String s = rs.getString(1);
                 String t = rs.getString(2);
                 String i = rs.getString(3);
-                out.add(new IndexHealth(s, t, i, rs.getInt(4) == 1, rs.getBoolean(5), rs.getLong(7),
+                int type = rs.getInt(11);
+                Shape shape = type == 0 ? Shape.HEAP : type == 5 || type == 6 ? Shape.COLUMNSTORE : Shape.ROWSTORE;
+                out.add(new IndexHealth(s, t, i, rs.getInt(4) <= 1 || type == 5, rs.getBoolean(5), rs.getLong(7),
                         rs.getDouble(8), rs.getDouble(9), rs.getInt(6), rs.getLong(10),
-                        resumable.getOrDefault(s + "\n" + t + "\n" + i, Resumable.NONE)));
+                        resumable.getOrDefault(s + "\n" + t + "\n" + i, Resumable.NONE), shape));
             }
         }
         return out;
@@ -141,16 +155,18 @@ final class SqlServerUpkeep implements Upkeep {
     @Override
     public String rebuildSql(IndexHealth index, Rebuild options) {
         List<String> with = new ArrayList<>();
-        if (options.fillFactor() > 0 && options.fillFactor() <= 100) {
+        boolean rows = index.shape() == Shape.ROWSTORE;
+        if (rows && options.fillFactor() > 0 && options.fillFactor() <= 100) {
             with.add("FILLFACTOR = " + options.fillFactor());
         }
         if (options.online() || options.resumable()) {
             with.add("ONLINE = ON");
         }
-        if (options.resumable()) {
+        if (rows && options.resumable()) {
             with.add("RESUMABLE = ON");
         }
-        return alter(index) + "REBUILD" + (with.isEmpty() ? "" : " WITH (" + String.join(", ", with) + ")") + ";";
+        String target = index.heap() ? "ALTER TABLE " + table(index.schema(), index.table()) + " " : alter(index);
+        return target + "REBUILD" + (with.isEmpty() ? "" : " WITH (" + String.join(", ", with) + ")") + ";";
     }
 
     @Override
@@ -443,15 +459,26 @@ final class SqlServerUpkeep implements Upkeep {
         for (MaintenancePlan.Step step : plan.steps()) {
             String insert = "\nINSERT INTO @work (step, command)\n";
             switch (step) {
+                // Un nome senza cartella finisce in quella dei backup del server.
+                case BACKUP -> sql.append(insert)
+                        .append("SELECT N'backup', N'BACKUP DATABASE ' + QUOTENAME(DB_NAME()) + N' TO DISK = N''' ")
+                        .append("+ REPLACE(DB_NAME(), N'''', N'''''') + N'_' + REPLACE(REPLACE(REPLACE(CONVERT(")
+                        .append("nvarchar(19), SYSDATETIME(), 126), N'-', N''), N':', N''), N'T', N'_') ")
+                        .append("+ N'.bak'' WITH CHECKSUM';\n");
                 case INDEXES -> sql.append(insert)
-                        .append("SELECT N'indexes', N'ALTER INDEX ' + QUOTENAME(i.name) + N' ON ' + QUOTENAME(s.name)")
-                        .append(" + N'.' + QUOTENAME(o.name) + CASE WHEN p.fragmentation >= ")
-                        .append(number(t.rebuildAt())).append(" THEN N' REBUILD' ELSE N' REORGANIZE' END\n")
+                        .append("SELECT N'indexes', CASE WHEN i.type = 0 THEN N'ALTER TABLE ' + QUOTENAME(s.name) + N'.' ")
+                        .append("+ QUOTENAME(o.name) + N' REBUILD' ELSE N'ALTER INDEX ' + QUOTENAME(i.name) + N' ON ' ")
+                        .append("+ QUOTENAME(s.name) + N'.' + QUOTENAME(o.name) + CASE WHEN ")
+                        .append(columnstore("z.deleted")).append(" ELSE p.fragmentation END >= ")
+                        .append(number(t.rebuildAt())).append(" THEN N' REBUILD' ELSE N' REORGANIZE' END END\n")
                         .append(indexQuery("LIMITED").substring(indexQuery("LIMITED").indexOf(" FROM sys.indexes")))
-                        .append(" AND i.is_disabled = 0 AND p.pages >= ").append(t.minPages())
+                        .append(" AND i.is_disabled = 0 AND ").append(columnstore("z.pages"))
+                        .append(" ELSE p.pages END >= ").append(t.minPages())
                         .append(" AND COALESCE(u.user_seeks + u.user_scans + u.user_lookups, 0) >= ")
-                        .append(t.minReads()).append(" AND p.fragmentation >= ")
-                        .append(number(Math.min(t.reorganizeAt(), t.rebuildAt()))).append(excluded)
+                        .append(t.minReads()).append(" AND ").append(columnstore("z.deleted"))
+                        .append(" ELSE p.fragmentation END >= CASE WHEN i.type = 0 THEN ")
+                        .append(number(t.rebuildAt())).append(" ELSE ")
+                        .append(number(Math.min(t.reorganizeAt(), t.rebuildAt()))).append(" END").append(excluded)
                         .append("\nORDER BY s.name, o.name, i.index_id;\n");
                 case STATISTICS -> sql.append(insert)
                         .append("SELECT N'statistics', N'UPDATE STATISTICS ' + QUOTENAME(s.name) + N'.' ")

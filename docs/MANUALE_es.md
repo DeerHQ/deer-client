@@ -2462,6 +2462,8 @@ Con un servidor que usa T-SQL, la entrada «Medición y plan de mantenimiento…
 
 Las pestañas «Estadísticas», «Compresión» y «Comprobaciones» listan las estadísticas con antigüedad, muestra, modificaciones e histograma, estiman la compresión y comprueban la integridad sin ofrecer reparaciones. La pestaña «Plan» compone los pasos, con orden, límite de tiempo y objetos excluidos, y los guarda como script, tarea de la aplicación o trabajo del servidor. Cada cambio muestra el SQL y pide confirmación; en solo lectura quedan solo las lecturas.
 
+La medición incluye también los heaps (tablas sin índice agrupado, que solo se pueden reconstruir) y los índices de almacén de columnas, cuyo porcentaje es el de las filas borradas. El plan puede empezar con un paso de **Copia completa**, escrita en la carpeta de copias del servidor.
+
 <a id="deadlock-già-avvenuti"></a>
 
 ### Interbloqueos pasados

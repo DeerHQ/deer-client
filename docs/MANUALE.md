@@ -2181,6 +2181,8 @@ Con un server che usa T-SQL, la voce «Misura e piano di manutenzione…» della
 
 Le schede «Statistiche», «Compressione» e «Controlli» elencano le statistiche con età, campione, modifiche e istogramma, stimano la compressione e controllano l'integrità senza offrire riparazioni. La scheda «Piano» compone i passi, con ordine, limite di tempo e oggetti esclusi, e li salva come script, attività dell'app o job del server. Ogni modifica mostra l'SQL e chiede conferma; in sola lettura restano solo le letture.
 
+La misura comprende anche gli heap (le tabelle senza indice cluster, che si possono solo ricostruire) e gli indici a colonne, per i quali la percentuale è quella delle righe cancellate. Il piano può cominciare con un passo di **Backup completo**, scritto nella cartella dei backup del server.
+
 ### Deadlock già avvenuti
 
 Scegli **Strumenti › Monitoraggio › Deadlock…** per sapere chi si è bloccato con chi. Con una connessione a SQL Server il client legge i deadlock che il server conserva ancora; con **Apri file…** legge un rapporto `.xdl`, anche senza connessione.

@@ -24,6 +24,9 @@ public interface Upkeep {
     /** Lo stato di una ricostruzione sospendibile. */
     enum Resumable { NONE, RUNNING, PAUSED }
 
+    /** Com'è fatto: l'heap è la tabella senza indice cluster, e non ha nome. */
+    enum Shape { ROWSTORE, HEAP, COLUMNSTORE }
+
     /**
      * La misura di un indice.
      *
@@ -32,7 +35,18 @@ public interface Upkeep {
      * @param reads letture registrate dall'ultimo avvio del server
      */
     record IndexHealth(String schema, String table, String index, boolean holdsData, boolean disabled, long pages,
-            double fragmentation, double density, int fillFactor, long reads, Resumable resumable) {}
+            double fragmentation, double density, int fillFactor, long reads, Resumable resumable, Shape shape) {
+        /** Un indice a righe. */
+        public IndexHealth(String schema, String table, String index, boolean holdsData, boolean disabled, long pages,
+                double fragmentation, double density, int fillFactor, long reads, Resumable resumable) {
+            this(schema, table, index, holdsData, disabled, pages, fragmentation, density, fillFactor, reads,
+                    resumable, Shape.ROWSTORE);
+        }
+
+        public boolean heap() {
+            return shape == Shape.HEAP;
+        }
+    }
 
     /**
      * Una statistica.

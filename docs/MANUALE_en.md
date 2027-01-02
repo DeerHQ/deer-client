@@ -2374,6 +2374,8 @@ With a server that speaks T-SQL, the entry “Measure and maintenance plan…”
 
 The “Statistics”, “Compression” and “Checks” tabs list statistics with age, sample, modifications and histogram, estimate compression and check integrity without offering repairs. The “Plan” tab composes the steps, with order, time limit and excluded objects, and saves them as a script, an app task or a server job. Every change shows the SQL and asks for confirmation; on read-only connections only the reads remain.
 
+The measurement also covers heaps (tables without a clustered index, which can only be rebuilt) and columnstore indexes, for which the percentage is that of deleted rows. The plan can start with a **Full database backup** step, written to the server backup folder.
+
 <a id="deadlock-già-avvenuti"></a>
 
 ### Past deadlocks

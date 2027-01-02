@@ -39,7 +39,8 @@ public final class UpkeepAdvice {
         if (index.fragmentation() >= t.rebuildAt()) {
             return new Advice(Action.REBUILD, Reason.HIGH);
         }
-        if (index.fragmentation() >= t.reorganizeAt()) {
+        // Un heap si può solo ricostruire.
+        if (index.fragmentation() >= t.reorganizeAt() && !index.heap()) {
             return new Advice(Action.REORGANIZE, Reason.MODERATE);
         }
         return new Advice(Action.LEAVE, Reason.LOW);

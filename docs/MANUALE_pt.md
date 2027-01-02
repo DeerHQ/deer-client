@@ -2415,6 +2415,8 @@ Com um servidor que usa T-SQL, a entrada «Medição e plano de manutenção…�
 
 As abas «Estatísticas», «Compressão» e «Verificações» listam as estatísticas com idade, amostra, modificações e histograma, estimam a compressão e verificam a integridade sem oferecer reparos. A aba «Plano» compõe os passos, com ordem, limite de tempo e objetos excluídos, e os salva como script, tarefa do aplicativo ou job do servidor. Cada alteração mostra o SQL e pede confirmação; em somente leitura restam apenas as leituras.
 
+A medição abrange também os heaps (tabelas sem índice clusterizado, que só podem ser reconstruídas) e os índices columnstore, nos quais o percentual é o das linhas excluídas. O plano pode começar com um passo de **Backup completo**, gravado na pasta de backups do servidor.
+
 <a id="deadlock-già-avvenuti"></a>
 
 ### Deadlocks passados

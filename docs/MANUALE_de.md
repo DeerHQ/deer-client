@@ -2567,6 +2567,8 @@ Bei einem Server mit T-SQL öffnet der Eintrag „Messung und Wartungsplan…“
 
 Die Reiter „Statistiken“, „Komprimierung“ und „Prüfungen“ listen Statistiken mit Alter, Stichprobe, Änderungen und Histogramm, schätzen die Komprimierung und prüfen die Integrität, ohne Reparaturen anzubieten. Der Reiter „Plan“ stellt die Schritte mit Reihenfolge, Zeitlimit und ausgeschlossenen Objekten zusammen und speichert sie als Skript, App-Aufgabe oder Serverjob. Jede Änderung zeigt das SQL und verlangt eine Bestätigung; bei Nur-Lese-Verbindungen bleibt nur das Lesen.
 
+Die Messung umfasst auch Heaps (Tabellen ohne gruppierten Index, die nur neu aufgebaut werden können) und Columnstore-Indizes, bei denen der Prozentsatz den gelöschten Zeilen entspricht. Der Plan kann mit einem Schritt **Vollständige Datenbanksicherung** beginnen, geschrieben in den Sicherungsordner des Servers.
+
 <a id="deadlock-già-avvenuti"></a>
 
 ### Vergangene Deadlocks

@@ -2557,6 +2557,8 @@ Avec un serveur utilisant T-SQL, l'entrée « Mesure et plan de maintenance… �
 
 Les onglets « Statistiques », « Compression » et « Contrôles » listent les statistiques avec âge, échantillon, modifications et histogramme, estiment la compression et vérifient l'intégrité sans proposer de réparation. L'onglet « Plan » compose les étapes, avec ordre, limite de temps et objets exclus, et les enregistre en script, tâche de l'application ou travail du serveur. Chaque modification montre le SQL et demande confirmation ; en lecture seule il ne reste que les lectures.
 
+La mesure comprend aussi les tas (tables sans index cluster, que l’on peut seulement reconstruire) et les index columnstore, dont le pourcentage est celui des lignes supprimées. Le plan peut commencer par une étape de **Sauvegarde complète**, écrite dans le dossier des sauvegardes du serveur.
+
 <a id="deadlock-già-avvenuti"></a>
 
 ### Interblocages passés
