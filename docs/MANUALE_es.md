@@ -690,7 +690,7 @@ En el código de procedimientos, funciones, triggers y paquetes, a la izquierda 
 - El árbol lista rutinas, variables, cursores y bloques; se busca por nombre y un clic o Intro lleva a la línea.
 - F12 o Ctrl/Cmd+clic va a la declaración, el ratón quieto sobre un nombre la describe, Ctrl+Espacio completa los nombres del código y bajo el texto aparece la firma de la llamada que escribes.
 - Con Oracle la especificación y el cuerpo de un paquete están en dos pestañas: F4 pasa de una a otra y «Guardar» afecta a la abierta. «Compilar…» elige optimización, depuración, avisos, PL/Scope y compilación nativa.
-- Si el objeto ha cambiado en el servidor, antes de guardar se comparan los dos textos. Desde el menú «Crear» del navegador se parte de un modelo o de un objeto existente, con vista previa del código.
+- Si el objeto ha cambiado en el servidor, antes de guardar se comparan los dos textos. Desde el menú «Crear» del navegador se parte de un modelo o de un objeto existente, con vista previa del código. Con la conexión abierta, el autocompletado, la firma y la descripción conocen también las rutinas, los miembros de paquetes, los sinónimos y los tipos del servidor (tras `EXEC` aparecen los parámetros), y el ratón sobre una columna indica su tipo y tabla. En la ventana «Nuevo…», «Guardar como plantilla» usa tu código en lugar de la plantilla original.
 
 En Oracle, el espacio de las tablas de otro esquema requiere poder leer
 `DBA_SEGMENTS`.

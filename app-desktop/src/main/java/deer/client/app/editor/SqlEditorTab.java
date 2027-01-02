@@ -273,6 +273,10 @@ public final class SqlEditorTab extends Tab implements UnsavedTabs.Item, deer.cl
     private final Popup hover = new Popup();
     private SqlCompleter completer = new SqlCompleter();
     private final CodeAssist assist = new CodeAssist();
+    /** La firma della chiamata che si sta scrivendo. */
+    private final Label signature = new Label();
+    private RoutineCatalog routineCatalog;
+    private String routineCatalogProfile;
     private String completerDialect;
     private CatalogCache catalog;
     /** Vero dopo un DDL in una transazione non ancora confermata o annullata. */
@@ -396,6 +400,7 @@ public final class SqlEditorTab extends Tab implements UnsavedTabs.Item, deer.cl
         LateNodes.add(bars.getChildren(), buildExternalBanner(), simulation.banner(), blocking, findBar, ai.askBar(),
                 ai.bar());
         editorPane.setTop(bars);
+        editorPane.setBottom(signature);
         writing.install(editorPane, bottom);
         installTableDrop(editorPane.getCenter());
         buildOutline();
@@ -962,6 +967,10 @@ public final class SqlEditorTab extends Tab implements UnsavedTabs.Item, deer.cl
         });
         highlight();
         completion.setProvider(this::completions);
+        signature.getStyleClass().add("mono");
+        signature.managedProperty().bind(signature.visibleProperty());
+        signature.visibleProperty().bind(signature.textProperty().isNotEmpty());
+        code.caretPositionProperty().addListener((o, a, b) -> updateSignature());
         // Una parola che è l'abbreviazione di un modello vince sul completamento aperto.
         completion.setTabFirst(this::expandTemplate);
         completion.setPending(() -> catalog != null && catalog.pending());
@@ -1980,6 +1989,8 @@ public final class SqlEditorTab extends Tab implements UnsavedTabs.Item, deer.cl
         List<Completion> found = completer.complete(code.getText(), caret, flavor(),
                 c == null ? deer.client.sqltools.CatalogView.EMPTY : c);
         List<CompletionItem> out = new ArrayList<>(assist.completions(code.getText(), flavor(), caret));
+        routineCatalog().ifPresent(r -> out.addAll(r.completions(assist.structure(code.getText(), flavor()),
+                code.getText(), caret, c.place(database()), c.schemas())));
         for (Completion x : found) {
             if (out.size() >= 200) {
                 break;
@@ -1988,6 +1999,32 @@ public final class SqlEditorTab extends Tab implements UnsavedTabs.Item, deer.cl
                     x.detail() == null ? "" : x.detail(), x.replaceStart(), x.replaceEnd(), x.note()));
         }
         return out;
+    }
+
+    /** I nomi di routine del server, della connessione della scheda. */
+    private Optional<RoutineCatalog> routineCatalog() {
+        Optional<ConnectionProfile> p = profile();
+        if (p.isEmpty() || catalog() == null) {
+            return Optional.empty();
+        }
+        if (!p.get().id().equals(routineCatalogProfile)) {
+            routineCatalogProfile = p.get().id();
+            routineCatalog = new RoutineCatalog(app, p.get(), this::updateSignature);
+        }
+        return Optional.of(routineCatalog);
+    }
+
+    private void updateSignature() {
+        int caret = code.getCaretPosition();
+        // Oltre questa misura la struttura a ogni movimento del cursore costerebbe troppo.
+        if (code.getLength() > deer.client.app.sqleditor.IdentifierAt.MAX_TEXT) {
+            signature.setText("");
+            return;
+        }
+        String local = assist.signature(code.getText(), flavor(), caret);
+        signature.setText(!local.isEmpty() ? local : routineCatalog().map(r -> r.signature(
+                assist.structure(code.getText(), flavor()), caret, catalog().place(database()), catalog().schemas()))
+                .orElse(""));
     }
 
     /**
@@ -2403,6 +2440,15 @@ public final class SqlEditorTab extends Tab implements UnsavedTabs.Item, deer.cl
         box.getChildren().addAll(writing.hover(index));
         assist.hover(code.getText(), flavor(), index).ifPresent(text -> box.getChildren().add(new Label(text)));
         Optional<TableRef> table = tableAt(index);
+        CatalogCache known = catalog();
+        if (table.isEmpty() && known != null) {
+            ColumnHover.describe(code.getText(), index, flavor(), known)
+                    .forEach(line -> box.getChildren().add(new Label(line)));
+            deer.client.app.sqleditor.IdentifierAt.at(code.getText(), index, flavor())
+                    .flatMap(n -> routineCatalog().flatMap(r -> r.hover(n.schema(), n.name(),
+                            known.place(database()), known.schemas())))
+                    .ifPresent(text -> box.getChildren().add(new Label(text)));
+        }
         if (table.isPresent()) {
             TableRef t = table.get();
             Label title = new Label((t.schema() == null ? "" : t.schema() + ".") + t.name() + " · "

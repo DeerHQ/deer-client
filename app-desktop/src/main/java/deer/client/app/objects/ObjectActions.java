@@ -61,7 +61,13 @@ public final class ObjectActions {
             String table, Consumer<String> openInEditor, Runnable done) {
         String template = plugin(app, profile).sourceTemplate(kind, schema, "new_object", table).orElseThrow();
         String key = "code.new." + kind.name().toLowerCase(java.util.Locale.ROOT);
-        sourceDialog(app, profile, I18n.t(key), template, "new_object", null, openInEditor, done);
+        DatabasePlugin plugin = plugin(app, profile);
+        String qualified = plugin.inSchema(schema, "new_object");
+        var own = new UserTemplates(app.platform().directories().data(), plugin.id(), kind.name());
+        Fx.on(java.util.concurrent.CompletableFuture.supplyAsync(() -> own.read(qualified, "new_object")),
+                mine -> sourceDialog(app, profile, I18n.t(key), mine.orElse(template), "new_object", null,
+                        new Template(own, schema, template), openInEditor, done),
+                e -> Fx.error(I18n.t(key), e));
     }
 
     /** Crea un oggetto nuovo a partire dal codice di uno che c'è, che resta com'è. */
@@ -69,12 +75,12 @@ public final class ObjectActions {
             Consumer<String> openInEditor, Runnable done) {
         Fx.on(app.sessions().connect(profile).thenCompose(s -> s.sourceDefinition(node)),
                 read -> sourceDialog(app, profile, I18n.t("code.new.from"), read.text(), node.name() + "_copy",
-                        node.name(), openInEditor, done),
+                        node.name(), null, openInEditor, done),
                 e -> Fx.error(I18n.t("code.new.from"), e));
     }
 
     private static void sourceDialog(AppContext app, ConnectionProfile profile, String title, String source,
-            String initial, String original, Consumer<String> openInEditor, Runnable done) {
+            String initial, String original, Template model, Consumer<String> openInEditor, Runnable done) {
         var flavor = plugin(app, profile).flavor();
         TextField name = new TextField(initial);
         TextArea code = new TextArea(deer.client.sql.CodeStructure.renamed(source, initial, flavor));
@@ -89,12 +95,44 @@ public final class ObjectActions {
         GridPane form = form();
         row(form, 0, I18n.t("objects.name"), name);
         row(form, 1, I18n.t("objects.source"), code);
+        if (model != null) {
+            row(form, 2, "", templateButtons(app, profile, model, name, code));
+        }
         // Con il nome dell'originale, o senza un nome valido, non si esegue nulla.
         SqlActionDialog.show(app, profile, new SqlActionDialog.Request(title,
                 I18n.t("code.new.header", profile.name()), form,
                 () -> !PLAIN_NAME.matcher(name.getText()).matches() || name.getText().equalsIgnoreCase(original)
                         ? "" : code.getText(),
                 List.of(name.textProperty(), code.textProperty())), openInEditor, done);
+    }
+
+    /** Il modello dell'utente per la finestra di creazione. */
+    private record Template(UserTemplates own, String schema, String builtIn) {}
+
+    private static javafx.scene.Node templateButtons(AppContext app, ConnectionProfile profile, Template model,
+            TextField name, TextArea code) {
+        var plugin = plugin(app, profile);
+        var saved = new javafx.scene.control.Label();
+        var save = new javafx.scene.control.Button(I18n.t("code.template.save"));
+        save.setOnAction(e -> {
+            String text = code.getText();
+            String object = name.getText();
+            if (!PLAIN_NAME.matcher(object).matches()) {
+                return;
+            }
+            Fx.on(java.util.concurrent.CompletableFuture.runAsync(
+                    () -> model.own().save(text, plugin.inSchema(model.schema(), object), object)),
+                    v -> saved.setText(I18n.t("code.template.saved")),
+                    x -> Fx.error(I18n.t("code.template.save"), x));
+        });
+        var reset = new javafx.scene.control.Button(I18n.t("code.template.reset"));
+        reset.setOnAction(e -> {
+            saved.setText("");
+            code.setText(deer.client.sql.CodeStructure.renamed(model.builtIn(), name.getText(), plugin.flavor()));
+            Fx.on(java.util.concurrent.CompletableFuture.runAsync(model.own()::reset), v -> {},
+                    x -> Fx.error(I18n.t("code.template.reset"), x));
+        });
+        return new javafx.scene.layout.HBox(8, save, reset, saved);
     }
 
     /** Crea uno schema (un database, per i motori in cui il database fa da schema). */

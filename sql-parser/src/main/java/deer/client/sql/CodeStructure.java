@@ -226,6 +226,21 @@ public final class CodeStructure {
 
     /** La chiamata aperta nella posizione: tra parentesi, o dopo {@code EXEC} nome. */
     public Optional<Call> callAt(int offset) {
+        return invocationAt(offset).flatMap(i -> call(i, offset));
+    }
+
+    /**
+     * La chiamata che si sta scrivendo, anche se la routine non è dichiarata nel testo.
+     *
+     * @param qualifier il nome prima del punto, o {@code null}
+     * @param name il nome della routine
+     * @param argument l'indice del parametro corrente
+     * @param exec vero dopo {@code EXEC}: gli argomenti stanno senza parentesi
+     */
+    public record Invocation(String qualifier, String name, int argument, boolean exec) {}
+
+    /** La chiamata alla posizione: nome e argomento corrente. */
+    public Optional<Invocation> invocationAt(int offset) {
         int last = -1;
         while (last + 1 < tokens.size() && tokens.get(last + 1).end() <= offset) {
             last++;
@@ -242,7 +257,7 @@ public final class CodeStructure {
                 depth++;
             } else if (s.equals("(")) {
                 if (depth == 0) {
-                    return i == 0 ? Optional.empty() : call(i - 1, commas, offset);
+                    return i == 0 ? Optional.empty() : invocation(i - 1, commas, false);
                 }
                 depth--;
             } else if (s.equals(",") && depth == 0) {
@@ -252,24 +267,28 @@ public final class CodeStructure {
                 while (name + 2 <= last && tokens.get(name + 1).text().equals(".")) {
                     name += 2;
                 }
-                return name <= last ? call(name, commas, offset) : Optional.empty();
+                return name <= last ? invocation(name, commas, true) : Optional.empty();
             }
         }
         return Optional.empty();
     }
 
-    private Optional<Call> call(int name, int argument, int offset) {
+    private Optional<Invocation> invocation(int name, int argument, boolean exec) {
         Token t = tokens.get(name);
         if (!word(t)) {
             return Optional.empty();
         }
         String qualifier = name >= 2 && tokens.get(name - 1).text().equals(".") ? tokens.get(name - 2).text() : null;
-        List<Node> found = declarations(qualifier, t.text(), offset);
-        if (found.isEmpty() && qualifier != null) {
-            found = declarations(null, t.text(), offset);
+        return Optional.of(new Invocation(qualifier, t.text(), argument, exec));
+    }
+
+    private Optional<Call> call(Invocation i, int offset) {
+        List<Node> found = declarations(i.qualifier(), i.name(), offset);
+        if (found.isEmpty() && i.qualifier() != null) {
+            found = declarations(null, i.name(), offset);
         }
         List<Node> routines = found.stream().filter(Node::routine).toList();
-        return routines.isEmpty() ? Optional.empty() : Optional.of(new Call(routines, argument));
+        return routines.isEmpty() ? Optional.empty() : Optional.of(new Call(routines, i.argument()));
     }
 
     private List<Node> all() {

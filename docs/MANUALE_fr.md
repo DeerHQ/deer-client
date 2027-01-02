@@ -713,7 +713,7 @@ Dans le source des procédures, fonctions, déclencheurs et packages, la structu
 - L'arbre liste routines, variables, curseurs et blocs ; on cherche par nom, un clic ou Entrée mène à la ligne.
 - F12 ou Ctrl/Cmd+clic va à la déclaration, la souris posée sur un nom la décrit, Ctrl+Espace complète les noms du code et la signature de l'appel saisi apparaît sous le texte.
 - Avec Oracle, la spécification et le corps d'un package sont dans deux onglets : F4 passe de l'un à l'autre et « Enregistrer » concerne celui qui est ouvert. « Compiler… » choisit optimisation, débogage, avertissements, PL/Scope et compilation native.
-- Si l'objet a changé sur le serveur, les deux textes sont comparés avant l'enregistrement. Le menu « Créer » du navigateur part d'un modèle ou d'un objet existant, avec l'aperçu du code.
+- Si l'objet a changé sur le serveur, les deux textes sont comparés avant l'enregistrement. Le menu « Créer » du navigateur part d'un modèle ou d'un objet existant, avec l'aperçu du code. Connexion ouverte, la complétion, la signature et la description connaissent aussi les routines, les membres de package, les synonymes et les types du serveur (après `EXEC`, les paramètres sont proposés), et la souris sur une colonne indique son type et sa table. Dans la fenêtre « Nouveau… », « Enregistrer comme modèle » remplace le modèle d'origine par votre code.
 
 Sous Oracle, l'espace des tables d'un autre schéma demande de pouvoir lire
 `DBA_SEGMENTS`.

@@ -100,6 +100,7 @@ final class SourcePage extends BorderPane {
     private final SplitPane split = new SplitPane();
     private final CodeOutline outline = new CodeOutline(this::jump);
     private final Label signature = new Label();
+    private deer.client.app.editor.RoutineCatalog server;
     private final PauseTransition analyze = new PauseTransition(javafx.util.Duration.millis(300));
     private final Tooltip hover = new Tooltip();
     private final Button swapPart = new Button(I18n.t("code.specBody"));
@@ -125,6 +126,7 @@ final class SourcePage extends BorderPane {
         this.app = app;
         this.profile = profile;
         this.node = node;
+        this.server = new deer.client.app.editor.RoutineCatalog(app, profile, this::serverLoaded);
         this.plugin = plugin;
         this.metadata = metadata;
         this.openSql = openSql;
@@ -204,10 +206,14 @@ final class SourcePage extends BorderPane {
             updateState();
             analyze.playFromStart();
         });
-        code.caretPositionProperty().addListener((o, a, b) -> signature.setText(
-                part.assist.signature(code.getText(), plugin.flavor(), Math.min(b, code.getLength()))));
+        code.caretPositionProperty().addListener((o, a, b) -> showSignature(part));
         part.completion = new CompletionPopup(code);
-        part.completion.setProvider(caret -> part.assist.completions(code.getText(), plugin.flavor(), caret));
+        part.completion.setProvider(caret -> {
+            var out = new java.util.ArrayList<>(part.assist.completions(code.getText(), plugin.flavor(), caret));
+            out.addAll(server.completions(part.assist.structure(code.getText(), plugin.flavor()), code.getText(),
+                    caret, here(), java.util.List.of()));
+            return out;
+        });
         code.addEventFilter(KeyEvent.KEY_PRESSED, e -> {
             if (e.getCode() == KeyCode.SPACE && e.isControlDown() && !locked()) {
                 part.completion.show();
@@ -454,6 +460,24 @@ final class SourcePage extends BorderPane {
         code.moveTo(Math.min(offset, code.getLength()));
         code.showParagraphAtCenter(code.getCurrentParagraph());
         code.requestFocus();
+    }
+
+    private void serverLoaded() {
+        if (!parts.isEmpty()) {
+            showSignature(current());
+        }
+    }
+
+    private void showSignature(Part part) {
+        CodeArea code = part.code;
+        int caret = Math.min(code.getCaretPosition(), code.getLength());
+        String local = part.assist.signature(code.getText(), plugin.flavor(), caret);
+        signature.setText(!local.isEmpty() ? local : server.signature(
+                part.assist.structure(code.getText(), plugin.flavor()), caret, here(), java.util.List.of()));
+    }
+
+    private deer.client.app.editor.RoutineCatalog.Place here() {
+        return new deer.client.app.editor.RoutineCatalog.Place(node.catalog(), node.schema());
     }
 
     private boolean goToDeclaration(Part part, int index) {

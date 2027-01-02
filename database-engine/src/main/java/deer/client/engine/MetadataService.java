@@ -141,6 +141,30 @@ public final class MetadataService implements AutoCloseable {
         });
     }
 
+    /** Routine, package, sinonimi e tipi di uno schema, per completamento e firme. */
+    public CompletableFuture<List<MetaNode>> codeObjects(String catalog, String schema) {
+        return in(catalog, () -> {
+            List<MetaNode> out = new ArrayList<>();
+            for (MetaNode folder : schemaFolders(catalog, schema)) {
+                MetaKind kind = folder.kind() == MetaKind.FOLDER ? folder.folderOf() : folder.kind();
+                if (kind == MetaKind.PROCEDURE || kind == MetaKind.PACKAGE || kind == MetaKind.SYNONYM
+                        || kind == MetaKind.TYPE) {
+                    out.addAll(readChildren(folder));
+                }
+            }
+            return out;
+        });
+    }
+
+    /** I parametri di una routine, o dei membri di un package; vuoto se il motore non li dice. */
+    public CompletableFuture<List<deer.client.db.Routines.Routine>> routineParameters(MetaNode node) {
+        var routines = plugin.routines();
+        if (routines.isEmpty()) {
+            return CompletableFuture.completedFuture(List.of());
+        }
+        return in(node.catalog(), () -> routines.get().describe(connection(), node));
+    }
+
     /** Le colonne di una tabella, per l'autocompletamento e l'editor dati. */
     public CompletableFuture<List<MetaNode>> columns(MetaNode table) {
         return in(table.catalog(), () -> readColumns(table));
