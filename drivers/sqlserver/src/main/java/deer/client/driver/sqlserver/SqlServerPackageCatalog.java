@@ -39,7 +39,7 @@ final class SqlServerPackageCatalog implements ServerCatalogs {
                         List.of(Detail.rows("versions", r -> "SELECT object_version_lsn AS version, created_by,"
                                 + " created_time, restored_by, last_restored_time FROM SSISDB.catalog.object_versions"
                                 + " WHERE object_type = 20 AND object_id = " + number(r.get("project_id"))
-                                + " ORDER BY created_time DESC")),
+                                + " ORDER BY created_time DESC"),
                                 Detail.rows("parameters", r -> "SELECT object_name, parameter_name, data_type,"
                                         + " required, sensitive, CASE WHEN sensitive = 1 THEN N'********' ELSE"
                                         + " CAST(design_default_value AS nvarchar(4000)) END AS design_value,"
