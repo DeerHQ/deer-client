@@ -2200,6 +2200,12 @@ Su Oracle e SQL Server il menu della connessione ha «Amministrazione → Istanz
 
 Le azioni sono spente finché non si spunta «Abilita le azioni amministrative» nella connessione; restano spente in sola lettura e se la policy le vieta. Ognuna mostra il comando e chiede conferma. Per Oracle la connessione ha anche il «Ruolo amministrativo» (SYSDBA o SYSOPER), sempre visibile accanto all'ambiente. L'avvio e l'arresto dell'istanza e il cambio del database collegabile in uso non ci sono. Le viste e le azioni su standby e gruppi di disponibilità non sono state provate su server replicati.
 
+### Edizioni di Oracle
+«Amministrazione → Edizioni…» mostra l'albero delle edizioni, quella corrente, gli oggetti propri o ereditati e le righe di codice diverse dal genitore.
+
+- Creare, eliminare, rendere predefinita, concedere l'uso e abilitare un utente passano da anteprima e conferma.
+- «Script per usarla» apre nell'editor il comando che cambia edizione alla scheda; ci sono anche i modelli di vista di edizione e trigger fra edizioni.
+
 ### Riorganizzazione in linea delle tabelle di Oracle
 «Amministrazione → Riorganizzazione in linea…» usa DBMS_REDEFINITION: dalla tabella scelta controlla i requisiti, crea la provvisoria (tablespace, colonne, partizioni, compressione), copia dati e oggetti dipendenti.
 

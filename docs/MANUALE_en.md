@@ -2391,6 +2391,14 @@ On Oracle and SQL Server the connection menu has «Administration → Instance (
 
 Actions are off until you tick «Enable administrative actions» in the connection; they stay off in read-only mode and when the policy forbids them. Each one shows the command and asks for confirmation. Oracle connections also have the «Administrative role» (SYSDBA or SYSOPER), always shown next to the environment. Instance startup and shutdown and switching the current pluggable database are not available. Standby and availability group views and actions have not been tried on replicated servers.
 
+<a id="edizioni-di-oracle"></a>
+
+### Oracle editions
+«Administration → Editions…» shows the edition tree, the current one, own or inherited objects and the code lines that differ from the parent.
+
+- Create, drop, make default, grant use and enable a user go through preview and confirmation.
+- «Script to use it» opens in the editor the command that switches the tab's edition; there are also templates for editioning views and cross-edition triggers.
+
 <a id="riorganizzazione-in-linea-delle-tabelle-di-oracle"></a>
 
 ### Online redefinition of Oracle tables

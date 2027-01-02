@@ -2576,6 +2576,14 @@ Sur Oracle et SQL Server, le menu de la connexion propose « Administration → 
 
 Les actions sont désactivées tant que « Activer les actions d'administration » n'est pas coché dans la connexion ; elles le restent en lecture seule et si la politique les interdit. Chacune montre la commande et demande confirmation. Les connexions Oracle ont aussi le « Rôle d'administration » (SYSDBA ou SYSOPER), toujours visible près de l'environnement. Le démarrage et l'arrêt de l'instance et le changement de base enfichable courante n'y sont pas. Les vues et actions de standby et de groupes de disponibilité n'ont pas été essayées sur des serveurs répliqués.
 
+<a id="edizioni-di-oracle"></a>
+
+### Éditions Oracle
+«Administration → Éditions…» montre l'arbre des éditions, l'édition courante, les objets propres ou hérités et les lignes de code différentes du parent.
+
+- Créer, supprimer, rendre par défaut, accorder l'usage et activer un utilisateur passent par un aperçu et une confirmation.
+- «Script pour l'utiliser» ouvre dans l'éditeur la commande qui change l'édition de l'onglet ; il y a aussi des modèles de vue d'édition et de trigger inter-éditions.
+
 <a id="riorganizzazione-in-linea-delle-tabelle-di-oracle"></a>
 
 ### Réorganisation en ligne des tables Oracle

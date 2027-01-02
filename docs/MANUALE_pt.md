@@ -2432,6 +2432,14 @@ No Oracle e no SQL Server o menu da conexão tem «Administração → Instânci
 
 As ações ficam desligadas até marcar «Ativar as ações administrativas» na conexão; continuam desligadas em somente leitura e se a política as proibir. Cada uma mostra o comando e pede confirmação. As conexões Oracle têm também o «Papel administrativo» (SYSDBA ou SYSOPER), sempre visível ao lado do ambiente. Não há partida e parada da instância nem troca do banco plugável em uso. As visões e ações de standby e grupos de disponibilidade não foram testadas em servidores replicados.
 
+<a id="edizioni-di-oracle"></a>
+
+### Edições do Oracle
+«Administração → Edições…» mostra a árvore de edições, a atual, os objetos próprios ou herdados e as linhas de código diferentes do pai.
+
+- Criar, excluir, tornar padrão, conceder uso e habilitar um usuário passam por prévia e confirmação.
+- «Script para usá-la» abre no editor o comando que muda a edição da aba; há também modelos de editioning view e de trigger entre edições.
+
 <a id="riorganizzazione-in-linea-delle-tabelle-di-oracle"></a>
 
 ### Reorganização online de tabelas Oracle

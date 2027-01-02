@@ -2586,6 +2586,14 @@ Bei Oracle und SQL Server hat das Menü der Verbindung «Verwaltung → Instanz 
 
 Aktionen sind aus, bis in der Verbindung «Administrative Aktionen aktivieren» angehakt ist; im Nur-Lese-Modus und bei Verbot durch die Richtlinie bleiben sie aus. Jede zeigt den Befehl und fragt nach Bestätigung. Oracle-Verbindungen haben zudem die «Administrative Rolle» (SYSDBA oder SYSOPER), immer neben der Umgebung sichtbar. Starten und Stoppen der Instanz und der Wechsel der aktuellen Pluggable Database fehlen. Ansichten und Aktionen für Standby und Verfügbarkeitsgruppen wurden nicht an replizierten Servern erprobt.
 
+<a id="edizioni-di-oracle"></a>
+
+### Oracle-Editionen
+«Verwaltung → Editionen…» zeigt den Editionsbaum, die aktuelle Edition, eigene oder geerbte Objekte und Codezeilen, die vom Elternteil abweichen.
+
+- Anlegen, Löschen, als Standard setzen, Nutzung erlauben und Benutzer aktivieren laufen über Vorschau und Bestätigung.
+- «Skript zur Nutzung» öffnet im Editor den Befehl zum Wechsel der Edition des Tabs; es gibt auch Vorlagen für Editioning Views und Cross-Edition-Trigger.
+
 <a id="riorganizzazione-in-linea-delle-tabelle-di-oracle"></a>
 
 ### Online-Reorganisation von Oracle-Tabellen
