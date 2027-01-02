@@ -2690,6 +2690,12 @@ In the navigator, on a table of Oracle, SQL Server or PostgreSQL, **Estimate siz
 
 From the connection administration menu, “External data” lists external tables, directories, data sources, formats, credentials and foreign servers, depending on the engine. The selected row shows the first rows, the count, the DDL and, on Oracle, the log and bad files. Commands are shown before running; columns can be detected from a sample file and corrected. File paths are those seen by the server.
 
+<a id="pacchetti-di-integrazione"></a>
+
+### Integration packages
+
+From the administration menu of a T-SQL engine, “Integration packages” browses the SSISDB catalog: folders, projects with versions and parameters, packages, environments and executions. You can deploy an .ispac file, restore a version, run and stop a package, read messages with errors first and create the job. Every command is shown first; sensitive values are never read.
+
 <a id="prove-di-carico"></a>
 
 ### Load tests

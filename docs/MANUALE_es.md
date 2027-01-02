@@ -2792,6 +2792,12 @@ En el navegador, en el menú de una tabla de Oracle, SQL Server o PostgreSQL, **
 
 Desde el menú de administración de la conexión, «Datos externos» muestra tablas externas, directorios, orígenes, formatos, credenciales y servidores externos según el motor. La fila elegida muestra las primeras filas, el recuento, el DDL y, en Oracle, el registro y las filas rechazadas. Las órdenes se muestran antes de ejecutarlas; las columnas se pueden detectar desde un archivo de ejemplo y corregir. Las rutas son las que ve el servidor.
 
+<a id="pacchetti-di-integrazione"></a>
+
+### Paquetes de integración
+
+Desde el menú de administración de un motor con T-SQL, «Paquetes de integración» recorre el catálogo SSISDB: carpetas, proyectos con versiones y parámetros, paquetes, entornos y ejecuciones. Se puede desplegar un archivo .ispac, volver a una versión, ejecutar y detener un paquete, leer los mensajes con los errores primero y crear el job. Cada orden se muestra antes; los valores confidenciales no se leen.
+
 <a id="prove-di-carico"></a>
 
 ### Pruebas de carga

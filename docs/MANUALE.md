@@ -2480,6 +2480,10 @@ Nel navigator, menu di una tabella di Oracle, SQL Server o PostgreSQL, **Stima l
 
 Dal menu di amministrazione della connessione, «Dati esterni» elenca tabelle esterne, directory, origini, formati, credenziali e server remoti secondo il motore. La riga scelta mostra le prime righe, il conteggio, il DDL e, su Oracle, registro e scarto. I comandi si mostrano prima di eseguirli; le colonne si possono rilevare da un file di esempio e correggere. I percorsi dei file sono quelli visti dal server.
 
+### Pacchetti di integrazione
+
+Dal menu di amministrazione di un motore con T-SQL, «Pacchetti di integrazione» sfoglia il catalogo SSISDB: cartelle, progetti con versioni e parametri, pacchetti, ambienti ed esecuzioni. Si può distribuire un file .ispac, tornare a una versione, eseguire e fermare un pacchetto, leggere i messaggi con gli errori per primi e creare il job. Ogni comando si mostra prima; i valori sensibili non si leggono.
+
 ### Prove di carico
 
 **Strumenti › Prova di carico…** esegue le query di uno scenario con più utenti insieme. Lo scenario è un testo: `utenti=1,10,50` (gradini), `durata`, `riscaldamento` (secondi), `pausa` (millisecondi), `massimo` (tetto di sessioni), `modifiche=annulla` o `conferma`, poi una sezione `--- nome peso=80` per transazione. Il rapporto dà transazioni al secondo, percentili ed errori per tipo; si salva e si confronta con uno precedente. Su PROD la prova non parte, in sola lettura non parte con modifiche. Da riga di comando: `load --scenario file --connection nome`.

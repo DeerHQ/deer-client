@@ -2734,6 +2734,12 @@ No navegador, no menu de uma tabela do Oracle, SQL Server ou PostgreSQL, **Estim
 
 No menu de administração da conexão, “Dados externos” lista tabelas externas, diretórios, fontes, formatos, credenciais e servidores externos conforme o motor. A linha escolhida mostra as primeiras linhas, a contagem, o DDL e, no Oracle, o log e as linhas rejeitadas. Os comandos são mostrados antes de executar; as colunas podem ser detectadas de um arquivo de exemplo e corrigidas. Os caminhos são os vistos pelo servidor.
 
+<a id="pacchetti-di-integrazione"></a>
+
+### Pacotes de integração
+
+No menu de administração de um mecanismo T-SQL, “Pacotes de integração” percorre o catálogo SSISDB: pastas, projetos com versões e parâmetros, pacotes, ambientes e execuções. É possível implantar um arquivo .ispac, voltar a uma versão, executar e parar um pacote, ler as mensagens com os erros primeiro e criar o job. Cada comando é mostrado antes; os valores confidenciais não são lidos.
+
 <a id="prove-di-carico"></a>
 
 ### Testes de carga

@@ -23,9 +23,9 @@ public interface ServerCatalogs {
         return "VARCHAR(4000)";
     }
 
-    /** Il tipo di un campo dei moduli; {@code COLUMNS} è un elenco «nome tipo», uno per riga. */
+    /** Il tipo di un campo dei moduli; {@code COLUMNS} è un elenco «nome tipo», uno per riga; {@code FILE} è un file locale, dato in esadecimale. */
     enum FieldType {
-        TEXT, PASSWORD, MULTILINE, CHOICE, CHECK, COLUMNS
+        TEXT, PASSWORD, MULTILINE, CHOICE, CHECK, COLUMNS, FILE
     }
 
     record Field(String id, FieldType type, List<String> choices, String initial) {

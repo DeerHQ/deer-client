@@ -261,6 +261,14 @@ public final class CatalogWindow {
                     dependencies.add(box.valueProperty());
                     yield box;
                 }
+                case FILE -> {
+                    var hex = new javafx.beans.property.SimpleStringProperty("");
+                    Button choose = new Button(I18n.t("catalog.choose"));
+                    choose.setOnAction(e -> readFile(choose, hex));
+                    values.put(field.id(), hex::get);
+                    dependencies.add(hex);
+                    yield choose;
+                }
                 case CHECK -> {
                     CheckBox box = new CheckBox();
                     values.put(field.id(), () -> String.valueOf(box.isSelected()));
@@ -287,6 +295,24 @@ public final class CatalogWindow {
                     List<AdminStatement> list = action.statements().apply(row, now);
                     return list;
                 }, dependencies), editor, () -> load(page));
+    }
+
+    private void readFile(Button button, javafx.beans.property.StringProperty hex) {
+        java.io.File file = FileDialogs.open(FileDialogs.Kind.IMPORT, new javafx.stage.FileChooser(),
+                button.getScene().getWindow());
+        if (file == null) {
+            return;
+        }
+        Fx.on(CompletableFuture.supplyAsync(() -> {
+            try {
+                return java.util.HexFormat.of().formatHex(java.nio.file.Files.readAllBytes(file.toPath()));
+            } catch (IOException e) {
+                throw new java.io.UncheckedIOException(e);
+            }
+        }), content -> {
+            button.setText(file.getName());
+            hex.set(content);
+        }, e -> status.setText(Fx.message(e)));
     }
 
     /** Riconosce le colonne da un file di esempio locale; restano da correggere a mano. */

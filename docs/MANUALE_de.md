@@ -2908,6 +2908,12 @@ Im Navigator berechnet **Platz schätzen…** im Menü einer Tabelle von Oracle,
 
 Im Verwaltungsmenü der Verbindung listet „Externe Daten“ je nach Datenbank externe Tabellen, Verzeichnisse, Datenquellen, Formate, Anmeldeinformationen und Fremdserver auf. Die gewählte Zeile zeigt erste Zeilen, Anzahl, DDL und bei Oracle Protokoll und verworfene Zeilen. Befehle werden vor der Ausführung gezeigt; Spalten lassen sich aus einer Beispieldatei erkennen und korrigieren. Dateipfade gelten aus Sicht des Servers.
 
+<a id="pacchetti-di-integrazione"></a>
+
+### Integrationspakete
+
+Im Verwaltungsmenü einer T-SQL-Datenbank durchsucht „Integrationspakete“ den Katalog SSISDB: Ordner, Projekte mit Versionen und Parametern, Pakete, Umgebungen und Ausführungen. Man kann eine .ispac-Datei bereitstellen, zu einer Version zurückkehren, ein Paket ausführen und anhalten, Meldungen mit Fehlern zuerst lesen und den Job erstellen. Jeder Befehl wird vorher gezeigt; vertrauliche Werte werden nie gelesen.
+
 <a id="prove-di-carico"></a>
 
 ### Lasttests
