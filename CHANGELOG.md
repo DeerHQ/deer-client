@@ -5,6 +5,8 @@ le versioni seguono il versionamento semantico.
 
 ## [Non rilasciato]
 
+## [0.1.4] - 2027-01-02
+
 ### Aggiunto
 
 - **Prova di un indice invisibile su Oracle.** Dal consiglio o dall'analisi del carico si crea un indice che solo una
