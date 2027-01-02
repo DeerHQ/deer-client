@@ -209,6 +209,12 @@ public final class AiAssistantDialog {
         includeRows.setSelected(false);
         includeRows.setWrapText(true);
         includeRows.selectedProperty().addListener((o, a, b) -> {
+            var hidden = deer.client.app.admin.ProtectedRead.refusal(profile);
+            if (b && hidden.isPresent()) {
+                includeRows.setSelected(false);
+                deer.client.app.Fx.error(includeRows.getText(), hidden.get());
+                return;
+            }
             if (b) {
                 loadSamples();
             }
@@ -417,6 +423,9 @@ public final class AiAssistantDialog {
             }
             samples.put(key, new SchemaContext.Rows(List.of(), List.of()));
             samplesLoading++;
+            if (deer.client.app.admin.ProtectedRead.active(profile)) {
+                continue;
+            }
             String sql = plugin.previewQuery(info.table(), SAMPLE_ROWS);
             Fx.on(metadata().thenCompose(md -> md.query(sql, SAMPLE_ROWS)), rows -> {
                 samplesLoading--;

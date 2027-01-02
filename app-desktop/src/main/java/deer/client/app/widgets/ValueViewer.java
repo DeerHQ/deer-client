@@ -149,7 +149,19 @@ public final class ValueViewer extends BorderPane {
     /** L'area del testo: ciò che si copia non ha gli a capo aggiunti per la visualizzazione. */
     private final class PartArea extends TextArea {
         @Override
+        public void cut() {
+            // Rifiutata la copia, il testo non si taglia.
+            if (!getSelectedText().isEmpty() && deer.client.app.admin.ProtectedRead.confirmLeaving(ValueViewer.this)) {
+                super.copy();
+                deleteText(getSelection());
+            }
+        }
+
+        @Override
         public void copy() {
+            if (!getSelectedText().isEmpty() && !deer.client.app.admin.ProtectedRead.confirmLeaving(ValueViewer.this)) {
+                return;
+            }
             if (!shownPart.folded()) {
                 super.copy();
                 return;
@@ -783,6 +795,9 @@ public final class ValueViewer extends BorderPane {
     }
 
     private void saveToFile() {
+        if (!deer.client.app.admin.ProtectedRead.confirmLeaving(this)) {
+            return;
+        }
         javafx.stage.FileChooser chooser = new javafx.stage.FileChooser();
         chooser.setTitle(I18n.t("grid.value.saveFile"));
         String ext = value instanceof byte[] b && ValueFormats.imageFormat(b) != null

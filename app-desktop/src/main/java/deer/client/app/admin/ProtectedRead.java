@@ -13,15 +13,18 @@ import deer.client.sql.SqlFlavor;
 import deer.client.sqltools.ParamValue;
 import deer.client.sqltools.ProtectedParameters;
 import java.sql.CallableStatement;
+import java.util.Arrays;
 import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.function.BooleanSupplier;
 import java.util.function.Supplier;
 import javafx.beans.InvalidationListener;
 import javafx.beans.WeakInvalidationListener;
 import javafx.collections.FXCollections;
 import javafx.collections.ObservableSet;
 import javafx.scene.Node;
+import javafx.scene.control.Label;
 
 /**
  * La lettura in chiaro delle colonne protette: si accende per una
@@ -32,24 +35,94 @@ public final class ProtectedRead {
     private static final Map<String, ColumnProtection> READING = new ConcurrentHashMap<>();
     private static final ObservableSet<String> SHOWN = FXCollections.observableSet();
 
+    private static final Object BADGE = new Object();
+    private static final Object SOURCE = new Object();
+
     private ProtectedRead() {}
 
     public static boolean active(String profileId) {
         return READING.containsKey(profileId);
     }
 
-    /** Tiene visibile il segno di una scheda finché la sua connessione legge in chiaro. */
-    public static void onChange(Object owner, Node badge, Supplier<String> profileId) {
-        InvalidationListener listener = o -> badge.setVisible(active(profileId.get()));
-        // La scheda tiene l'ascoltatore attraverso il suo segno: chiusa, si libera.
-        badge.getProperties().put(owner, listener);
-        SHOWN.addListener(new WeakInvalidationListener(listener));
+    public static boolean active(ConnectionProfile profile) {
+        return profile != null && active(profile.id());
     }
 
-    /** Vero se si può copiare o esportare: in chiaro si chiede conferma. */
-    public static boolean confirmLeaving(ConnectionProfile profile) {
-        return profile == null || !active(profile.id())
-                || Fx.confirm(I18n.t("admin.protect.leaveTitle"), I18n.t("admin.protect.leave", profile.name()));
+    /** Tiene visibile il segno di una scheda finché la sua connessione legge in chiaro. */
+    public static void onChange(Object owner, Node badge, Supplier<String> profileId) {
+        watch(owner, badge, () -> active(profileId.get()));
+    }
+
+    private static void watch(Object owner, Node badge, BooleanSupplier shown) {
+        InvalidationListener listener = o -> badge.setVisible(shown.getAsBoolean());
+        // Il segno tiene il suo ascoltatore: chiusa la finestra, si libera.
+        badge.getProperties().put(owner, listener);
+        SHOWN.addListener(new WeakInvalidationListener(listener));
+        listener.invalidated(SHOWN);
+    }
+
+    /** Il segno «in chiaro» per una finestra che mostra valori di queste connessioni. */
+    public static Label badge(Supplier<ConnectionProfile[]> profiles) {
+        Label badge = new Label(I18n.t("admin.protect.badge"));
+        badge.getStyleClass().add("environment-badge");
+        badge.setStyle("-fx-background-color: -dc-red; -fx-text-fill: white;");
+        badge.managedProperty().bind(badge.visibleProperty());
+        watch(BADGE, badge, () -> first(profiles.get()).isPresent());
+        return badge;
+    }
+
+    /** Dopo che la finestra ha cambiato connessione. */
+    public static void refresh(Node badge) {
+        if (badge.getProperties().get(BADGE) instanceof InvalidationListener listener) {
+            listener.invalidated(SHOWN);
+        }
+    }
+
+    /** La prima delle connessioni che legge in chiaro; le {@code null} si saltano. */
+    static Optional<ConnectionProfile> first(ConnectionProfile... profiles) {
+        return Arrays.stream(profiles).filter(ProtectedRead::active).findFirst();
+    }
+
+    /** Dice di quali connessioni sono i valori mostrati sotto questo nodo. */
+    public static void source(Node node, Supplier<ConnectionProfile[]> profiles) {
+        node.getProperties().put(SOURCE, profiles);
+    }
+
+    /** Le connessioni del contenitore più vicino che le ha dichiarate. */
+    static ConnectionProfile[] sourceOf(Node node) {
+        for (Node n = node; n != null; n = n.getParent()) {
+            if (n.hasProperties() && n.getProperties().get(SOURCE) instanceof Supplier<?> s) {
+                return (ConnectionProfile[]) s.get();
+            }
+        }
+        return new ConnectionProfile[0];
+    }
+
+    /**
+     * Il solo controllo per ogni uscita dei valori: vero se possono uscire
+     * dall'applicazione. Se una connessione legge in chiaro si chiede conferma.
+     */
+    public static boolean confirmLeaving(ConnectionProfile... profiles) {
+        Optional<ConnectionProfile> clear = first(profiles);
+        return clear.isEmpty() || Fx.confirm(I18n.t("admin.protect.leaveTitle"),
+                I18n.t("admin.protect.leave", clear.get().name()));
+    }
+
+    /** Come {@link #confirmLeaving(ConnectionProfile...)}, per un pannello dentro una griglia. */
+    public static boolean confirmLeaving(Node node) {
+        return confirmLeaving(sourceOf(node));
+    }
+
+    /** Dove non si può chiedere conferma: il motivo del rifiuto, o vuoto. */
+    public static Optional<String> refusal(ConnectionProfile... profiles) {
+        return first(profiles).map(p -> I18n.t("admin.protect.unattended", p.name()));
+    }
+
+    /** Come {@link #refusal}, con un'eccezione. */
+    public static void requireHidden(ConnectionProfile... profiles) {
+        refusal(profiles).ifPresent(reason -> {
+            throw new IllegalStateException(reason);
+        });
     }
 
     /** L'istruzione con i valori come parametri; vuota se non ha valori. */
@@ -105,6 +178,15 @@ public final class ProtectedRead {
         READING.remove(profile.id());
         SHOWN.remove(profile.id());
         return true;
+    }
+
+    /** Solo per le prove: accende la lettura in chiaro senza un server. */
+    static void forTest(String profileId, ColumnProtection protection) {
+        if (protection == null) {
+            READING.remove(profileId);
+        } else {
+            READING.put(profileId, protection);
+        }
     }
 
     private static String secretKey(ConnectionProfile profile) {

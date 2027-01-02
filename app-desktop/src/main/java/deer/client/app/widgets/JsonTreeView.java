@@ -70,6 +70,9 @@ public final class JsonTreeView extends BorderPane {
         problem.getStyleClass().add("value-problem");
         problem.setWrapText(true);
         copyPath.setOnAction(e -> selectedPath().ifPresent(p -> {
+            if (!deer.client.app.admin.ProtectedRead.confirmLeaving(this)) {
+                return;
+            }
             ClipboardContent c = new ClipboardContent();
             c.putString(JsonDocument.pathText(p));
             Clipboard.getSystemClipboard().setContent(c);

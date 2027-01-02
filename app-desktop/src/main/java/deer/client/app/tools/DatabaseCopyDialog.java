@@ -273,6 +273,9 @@ final class DatabaseCopyDialog {
         if (!Fx.confirm(I18n.t("dbcopy.run"), I18n.t("dbcopy.confirm", source.name(), p.target().name()))) {
             return;
         }
+        if (!deer.client.app.admin.ProtectedRead.confirmLeaving(source)) {
+            return;
+        }
         run.setDisable(true);
         preview.setDisable(true);
         status.setText(I18n.t("script.writing"));

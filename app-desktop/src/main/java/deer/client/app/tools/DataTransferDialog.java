@@ -143,7 +143,9 @@ public final class DataTransferDialog {
             Runnable[] start = new Runnable[1];
             start[0] = () -> copy(app, source, target.getValue(), selected, targetCatalog.getText(),
                     targetSchema.getText(), create.isSelected(), batch.getValue(), false, run, cancel, status, title);
-            start[0].run();
+            if (deer.client.app.admin.ProtectedRead.confirmLeaving(source.profile())) {
+                start[0].run();
+            }
         });
         stage.setOnHidden(e -> cancel.fire());
     }

@@ -2577,7 +2577,7 @@ En SQL Server, **Administración › Cifrado, claves y certificados…** indica 
 
 - Cada certificado caducado o que caduca en menos de 90 días tiene su aviso, igual que el que no tiene ninguna copia registrada. Si el servidor no dice si existe una copia, la ventana escribe «no se sabe».
 - **Nueva clave…** crea la clave maestra, certificados y claves asimétricas y simétricas; **Copia de seguridad…** copia en archivos del servidor la clave maestra o un certificado. El SQL se muestra antes, con las contraseñas ocultas, y solo se ejecuta con la confirmación.
-- **Leer las columnas protegidas…** reabre la conexión con un almacén de claves PKCS12 (Always Encrypted): apagado al principio, las pestañas muestran «COLUMNAS EN CLARO», copiar y exportar piden confirmación y los valores de las variables se envían como parámetros. Así se crean claves de columna y se cifran columnas existentes en una transacción verificada.
+- **Leer las columnas protegidas…** reabre la conexión con un almacén de claves PKCS12 (Always Encrypted): apagado al principio, las pestañas y las cuadrículas muestran «COLUMNAS EN CLARO», toda salida de los valores (copiar, exportar, transferir, comparar) pide confirmación, las tareas programadas y los asistentes la rechazan y los valores de las variables se envían como parámetros. Así se crean claves de columna y se cifran columnas existentes en una transacción verificada.
 - **Cifrar una base de datos…** activa TDE solo después de reabrir la copia del certificado en un servidor de prueba.
 
 Límite: los enclaves seguros no están disponibles.

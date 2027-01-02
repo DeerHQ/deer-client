@@ -232,6 +232,9 @@ public final class RecordView extends BorderPane {
     }
 
     private void copySelection() {
+        if (!deer.client.app.admin.ProtectedRead.confirmLeaving(this)) {
+            return;
+        }
         List<Field> chosen = table.getSelectionModel().getSelectedItems();
         List<Field> source = chosen.isEmpty() ? filtered : chosen;
         put(ValueFormats.recordText(source.stream().map(Field::name).toList(),

@@ -104,7 +104,7 @@ public final class ReportActions {
             finished[0] = true;
             waiting.close();
             if (!cancelled[0]) {
-                preview(app, definition, values, parts);
+                preview(app, profile, definition, values, parts);
             }
         }, e -> {
             finished[0] = true;
@@ -115,7 +115,7 @@ public final class ReportActions {
         });
     }
 
-    private static void preview(AppContext app, ReportDefinition definition, Map<String, String> values,
+    private static void preview(AppContext app, ConnectionProfile profile, ReportDefinition definition, Map<String, String> values,
             List<ReportData.Part> parts) {
         var texts = ReportOutput.texts(definition, values);
         String page = I18n.t("print.page");
@@ -133,6 +133,10 @@ public final class ReportActions {
                         x -> Fx.error(I18n.t("report.title"), x));
             }
         });
+        // L'anteprima salva e stampa: la conferma viene prima.
+        if (!deer.client.app.admin.ProtectedRead.confirmLeaving(profile)) {
+            return;
+        }
         PrintDialog.show(app.background(), List.of(), false,
                 options -> ReportOutput.pdf(texts, parts, page, options), List.of(other));
     }

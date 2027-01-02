@@ -552,6 +552,9 @@ public final class ResultsView extends BorderPane {
         setCenter(body);
         setBottom(bar);
         top.getChildren().add(toolbar);
+        deer.client.app.admin.ProtectedRead.source(this, () -> new deer.client.core.ConnectionProfile[] {maskingProfile.get()});
+        plainBadge = deer.client.app.admin.ProtectedRead.badge(() -> new deer.client.core.ConnectionProfile[] {maskingProfile.get()});
+        top.getChildren().add(plainBadge);
         setTop(top);
         features.install();
         Simulations.changes().addListener(new WeakInvalidationListener(simulationPaging));
@@ -1007,6 +1010,7 @@ public final class ResultsView extends BorderPane {
             // Le righe arrivano già ordinate dal server: le frecce mostrano quell'ordine.
             setServerSortIndicators(serverSort);
         }
+        deer.client.app.admin.ProtectedRead.refresh(plainBadge);
         staleNote = null;
         simulationNote = null;
         lobValues.clear();
@@ -1191,12 +1195,14 @@ public final class ResultsView extends BorderPane {
 
     /** La connessione delle righe, per mascherare le colonne sensibili ({@link deer.client.app.privacy.Masking}). */
     private java.util.function.Supplier<deer.client.core.ConnectionProfile> maskingProfile = () -> null;
+    private final Label plainBadge;
     /** La nota di un risultato salvato in una sessione precedente, o {@code null}. */
     private String staleNote;
 
     /** Dice di quale connessione sono le righe: le colonne sensibili arrivano già mascherate. */
     public void setMaskingProfile(java.util.function.Supplier<deer.client.core.ConnectionProfile> profile) {
         this.maskingProfile = profile == null ? () -> null : profile;
+        deer.client.app.admin.ProtectedRead.refresh(plainBadge);
     }
 
     /** Le righe caricate, nell'ordine d'arrivo (già mascherate). */
@@ -2550,7 +2556,7 @@ public final class ResultsView extends BorderPane {
                 ? CompositeText.parse(v.toString()).orElse(null) : null;
         if (composed instanceof List<?>) {
             javafx.scene.control.Button grid = new javafx.scene.control.Button(I18n.t("grid.composite.open"));
-            grid.setOnAction(e -> CompositeGrid.show(columns.get(col).label(), composed));
+            grid.setOnAction(e -> CompositeGrid.show(columns.get(col).label(), composed, maskingProfile.get()));
             valueViewer.get().setTypeTools(grid);
         }
         if (partial) {
@@ -3618,7 +3624,7 @@ public final class ResultsView extends BorderPane {
             Object v = plain(row, col);
             values.add(v == null ? null : CompositeText.parse(v.toString()).orElse(v.toString()));
         }
-        CompositeGrid.show(columns.get(col).label(), values);
+        CompositeGrid.show(columns.get(col).label(), values, maskingProfile.get());
     }
 
     private static CheckMenuItem check(javafx.beans.property.BooleanProperty open, String text) {
@@ -4110,7 +4116,10 @@ public final class ResultsView extends BorderPane {
         if (sqlTable == null) {
             sql = "-- " + I18n.t("grid.sql.placeholder", SqlGenerator.PLACEHOLDER_TABLE) + "\n" + sql;
         }
-        GridDialogs.showSql(I18n.t("grid.sql.title", label), sql);
+        // INSERT e UPDATE portano con sé i valori delle righe.
+        if (kind != SqlGenerator.Kind.INSERT && kind != SqlGenerator.Kind.UPDATE || mayLeave()) {
+            GridDialogs.showSql(I18n.t("grid.sql.title", label), sql);
+        }
     }
 
     // ----------------------------------------------------------- riferimenti

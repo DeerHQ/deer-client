@@ -370,6 +370,10 @@ public final class TableSetCompareWindow {
     private void showScript() {
         List<Outcome> chosen = lines.getItems().stream().filter(l -> l.selected.get() && l.outcome != null)
                 .map(l -> l.outcome).toList();
+        // Lo script porta i valori di una connessione nell'altra.
+        if (!deer.client.app.admin.ProtectedRead.confirmLeaving(left.profile.getValue(), rightProfile)) {
+            return;
+        }
         String sql;
         try {
             sql = TableSetCompare.script(chosen, rightSession);

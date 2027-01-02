@@ -268,6 +268,10 @@ public final class CopyTableDialog {
 
     private static void run(AppContext app, ConnectionProfile source, MetaNode table, TableInfo info, Plan plan,
             DialogWork work, java.util.function.Consumer<ConnectionProfile> done, boolean confirmed) {
+        // La seconda passata (confermata) ha già avuto il suo sì.
+        if (!confirmed && !deer.client.app.admin.ProtectedRead.confirmLeaving(source)) {
+            return;
+        }
         TableCopy copy = new TableCopy(ChangedValues.ask(app), askImplicitCommit(app));
         String title = I18n.t("copyTable.title", table.qualifiedName());
         var task = app.tasks().start(title, copy::cancel);

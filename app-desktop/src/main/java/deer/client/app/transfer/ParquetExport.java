@@ -121,7 +121,7 @@ public final class ParquetExport {
 
     /** Esporta le righe caricate nella griglia, come le mostra. */
     public static void exportLoaded(AppContext app, ResultsView view) {
-        if (deer.client.app.tools.AdminGuard.refuseExport()) {
+        if (deer.client.app.tools.AdminGuard.refuseExport() || !deer.client.app.admin.ProtectedRead.confirmLeaving(view)) {
             return;
         }
         LoadedRows rows = view.snapshotRows();

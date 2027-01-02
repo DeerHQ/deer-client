@@ -681,6 +681,9 @@ public final class PivotPanel extends BorderPane {
     }
 
     private void chooseExcel() {
+        if (!deer.client.app.admin.ProtectedRead.confirmLeaving(this)) {
+            return;
+        }
         File file = FileDialogs.save(FileDialogs.Kind.EXPORT,
                 chooser(I18n.t("grid.pivot.excel"), "pivot.xlsx", "Excel", "*.xlsx"), window());
         if (file != null) {
@@ -761,6 +764,9 @@ public final class PivotPanel extends BorderPane {
     }
 
     private void chooseCsv() {
+        if (!deer.client.app.admin.ProtectedRead.confirmLeaving(this)) {
+            return;
+        }
         if (csv() == null) {
             return;
         }

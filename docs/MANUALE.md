@@ -2285,7 +2285,7 @@ Su SQL Server, **Amministrazione › Cifratura, chiavi e certificati…** dice q
 
 - Ogni certificato che scade entro 90 giorni o è scaduto ha il suo avviso, come quello di cui non risulta una copia. Se il server non dice se la copia esiste, la finestra scrive «non noto».
 - **Nuova chiave…** crea chiave principale, certificati e chiavi asimmetriche e simmetriche; **Copia di sicurezza…** copia in file del server la chiave principale o un certificato. L'SQL si vede prima, con le password coperte, e parte solo con la conferma.
-- **Leggi le colonne protette…** riapre la connessione con un file di chiavi PKCS12 (Always Encrypted): è spenta in partenza, le schede mostrano «COLONNE IN CHIARO», copia ed export chiedono conferma e i valori delle variabili partono come parametri. Con lettura attiva si creano le chiavi di colonna e si cifrano colonne esistenti, in una transazione con verifica.
+- **Leggi le colonne protette…** riapre la connessione con un file di chiavi PKCS12 (Always Encrypted): è spenta in partenza, schede e griglie mostrano «COLONNE IN CHIARO», ogni uscita dei valori (copia, export, copie, confronti) chiede conferma, attività pianificate e assistenti la rifiutano e i valori delle variabili partono come parametri. Con lettura attiva si creano le chiavi di colonna e si cifrano colonne esistenti, in una transazione con verifica.
 - **Cifra un database…** attiva TDE solo dopo che la copia del certificato è stata riaperta su un server di prova.
 
 Limite: le enclave sicure non sono disponibili.

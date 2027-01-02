@@ -157,6 +157,7 @@ public final class NotebookTab extends Tab implements UnsavedTabs.Item, CellView
         status.getStyleClass().addAll("muted", "nb-status");
         status.setMaxWidth(Double.MAX_VALUE);
         root.setBottom(status);
+        deer.client.app.admin.ProtectedRead.source(root, () -> profiles().toArray(deer.client.core.ConnectionProfile[]::new));
         setContent(root);
         load(notebook);
         setOnCloseRequest(e -> {
@@ -896,6 +897,9 @@ public final class NotebookTab extends Tab implements UnsavedTabs.Item, CellView
     // ------------------------------------------------------------ export
 
     private void chooseExport(boolean pdf) {
+        if (!deer.client.app.admin.ProtectedRead.confirmLeaving(profiles().toArray(deer.client.core.ConnectionProfile[]::new))) {
+            return;
+        }
         FileChooser chooser = new FileChooser();
         String ext = pdf ? "pdf" : "html";
         chooser.setTitle(I18n.t(pdf ? "notebook.export.pdf" : "notebook.export.html"));

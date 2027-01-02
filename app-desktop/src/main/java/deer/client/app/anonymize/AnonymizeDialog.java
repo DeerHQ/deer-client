@@ -644,6 +644,9 @@ public final class AnonymizeDialog {
     /** La destinazione scelta; vuoto se non va bene, e il motivo l'utente l'ha già visto. */
     private CompletableFuture<Optional<Target>> target() {
         String title = I18n.t("anonymize.title", start.qualifiedName());
+        if (!deer.client.app.admin.ProtectedRead.confirmLeaving(source)) {
+            return CompletableFuture.completedFuture(Optional.empty());
+        }
         if (toFile.isSelected()) {
             if (AdminGuard.refuseExport()) {
                 return CompletableFuture.completedFuture(Optional.empty());

@@ -211,6 +211,9 @@ final class FormWindow {
     }
 
     private void save(List<ReportData.Part> parts, Map<String, String> values) {
+        if (!deer.client.app.admin.ProtectedRead.confirmLeaving(profile)) {
+            return;
+        }
         FileChooser chooser = new FileChooser();
         chooser.getExtensionFilters().add(new FileChooser.ExtensionFilter("PDF, HTML, Excel", "*.pdf", "*.html",
                 "*.xlsx"));

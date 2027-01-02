@@ -2682,7 +2682,7 @@ Bei SQL Server zeigt **Verwaltung › Verschlüsselung, Schlüssel und Zertifika
 
 - Jedes abgelaufene oder innerhalb von 90 Tagen ablaufende Zertifikat hat seine Warnung, ebenso eines ohne verzeichnete Sicherung. Sagt der Server nicht, ob eine Sicherung existiert, steht dort „unbekannt“.
 - **Neuer Schlüssel…** legt Hauptschlüssel, Zertifikate sowie asymmetrische und symmetrische Schlüssel an; **Sichern…** kopiert den Hauptschlüssel oder ein Zertifikat in Dateien auf dem Server. Das SQL wird vorher mit verdeckten Kennwörtern gezeigt und läuft erst nach Bestätigung.
-- **Geschützte Spalten lesen…** öffnet die Verbindung mit einer PKCS12-Schlüsseldatei neu (Always Encrypted): anfangs aus, die Reiter zeigen „SPALTEN IM KLARTEXT“, Kopie und Export fragen nach und Variablenwerte werden als Parameter gesendet. Dabei lassen sich Spaltenschlüssel erstellen und vorhandene Spalten in einer geprüften Transaktion verschlüsseln.
+- **Geschützte Spalten lesen…** öffnet die Verbindung mit einer PKCS12-Schlüsseldatei neu (Always Encrypted): anfangs aus, Reiter und Raster zeigen „SPALTEN IM KLARTEXT“, jede Ausgabe der Werte (Kopie, Export, Übertragung, Vergleich) fragt nach, geplante Aufgaben und Assistenten lehnen sie ab und Variablenwerte werden als Parameter gesendet. Dabei lassen sich Spaltenschlüssel erstellen und vorhandene Spalten in einer geprüften Transaktion verschlüsseln.
 - **Datenbank verschlüsseln…** aktiviert TDE erst, nachdem die Zertifikatskopie auf einem Testserver geöffnet wurde.
 
 Grenze: Sichere Enklaven sind nicht verfügbar.
