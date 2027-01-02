@@ -3116,7 +3116,7 @@ Dans le navigateur, clic droit sur une connexion, un schéma ou une table, menu
 
 ### Estimer l’espace d’une table
 
-Dans le navigateur, au menu d’une table Oracle, SQL Server ou PostgreSQL, **Estimer l’espace…** calcule la place de la table et de ses index, maintenant et après les mois choisis. On peut changer lignes, croissance, remplissage, compression (taille compressée en pourcentage), LOB par ligne et longueurs moyennes, proposées d’après les statistiques ou, sur SQL Server, d’après un échantillon. La formule compte les lignes par page, avec une marge de 30 % ; Oracle ajoute l’estimation de `DBMS_SPACE`. Les statistiques absentes ou anciennes et l’espace libre insuffisant sont signalés. La compression avancée peut exiger une option payante. Rien n’est créé ni modifié.
+Dans le navigateur, au menu d’une table Oracle, SQL Server ou PostgreSQL, **Estimer l’espace…** calcule la place de la table et de ses index, maintenant et après les mois choisis. On peut changer lignes, croissance, remplissage, compression (taille compressée en pourcentage), LOB par ligne et longueurs moyennes, proposées d’après les statistiques ou, sur SQL Server, d’après un échantillon. La formule compte les lignes par page, avec une marge de 30 % ; Oracle ajoute l’estimation de `DBMS_SPACE`. Les statistiques absentes ou anciennes et l’espace libre insuffisant sont signalés. La compression avancée peut exiger une option payante. Rien n’est créé ni modifié. L'estimation s'ouvre aussi depuis le concepteur de tables, avant de créer l'objet, avec des longueurs tirées des types déclarés. Pour les index d'une table existante, Oracle donne aussi sa propre estimation, qui utilise la table temporaire des plans.
 
 <a id="dati-esterni"></a>
 

@@ -3128,7 +3128,7 @@ Menü **Analyse**:
 
 ### Den Platz einer Tabelle schätzen
 
-Im Navigator berechnet **Platz schätzen…** im Menü einer Tabelle von Oracle, SQL Server oder PostgreSQL den Platz von Tabelle und Indizes, jetzt und nach den gewählten Monaten. Zeilen, Wachstum, Füllgrad, Komprimierung (komprimierte Größe in Prozent), LOB je Zeile und mittlere Längen sind änderbar; die Längen kommen aus den Statistiken oder, bei SQL Server, aus einer Stichprobe. Die Formel zählt Zeilen je Seite, mit 30 % Spielraum; Oracle ergänzt die Schätzung von `DBMS_SPACE`. Fehlende oder alte Statistiken und zu wenig freier Platz werden gemeldet. Erweiterte Komprimierung kann eine kostenpflichtige Option erfordern. Nichts wird angelegt oder geändert.
+Im Navigator berechnet **Platz schätzen…** im Menü einer Tabelle von Oracle, SQL Server oder PostgreSQL den Platz von Tabelle und Indizes, jetzt und nach den gewählten Monaten. Zeilen, Wachstum, Füllgrad, Komprimierung (komprimierte Größe in Prozent), LOB je Zeile und mittlere Längen sind änderbar; die Längen kommen aus den Statistiken oder, bei SQL Server, aus einer Stichprobe. Die Formel zählt Zeilen je Seite, mit 30 % Spielraum; Oracle ergänzt die Schätzung von `DBMS_SPACE`. Fehlende oder alte Statistiken und zu wenig freier Platz werden gemeldet. Erweiterte Komprimierung kann eine kostenpflichtige Option erfordern. Nichts wird angelegt oder geändert. Die Schätzung lässt sich auch aus dem Tabellendesigner öffnen, bevor das Objekt angelegt wird, mit Längen aus den deklarierten Typen. Für die Indizes einer vorhandenen Tabelle liefert Oracle zusätzlich eine eigene Schätzung, die die temporäre Plantabelle nutzt.
 
 <a id="dati-esterni"></a>
 

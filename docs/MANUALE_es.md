@@ -3013,7 +3013,7 @@ menú **Análisis**:
 
 ### Estimar el espacio de una tabla
 
-En el navegador, en el menú de una tabla de Oracle, SQL Server o PostgreSQL, **Estimar el espacio…** calcula cuánto ocuparán la tabla y sus índices, ahora y tras los meses elegidos. Se pueden cambiar filas, crecimiento, relleno, compresión (tamaño comprimido en porcentaje), LOB por fila y longitudes medias, propuestas a partir de las estadísticas o, en SQL Server, de una muestra. La fórmula cuenta filas por página, con un margen del 30 %; Oracle añade la estimación de `DBMS_SPACE`. Se avisa de estadísticas ausentes o antiguas y de espacio libre insuficiente. La compresión avanzada puede requerir una opción de pago. No se crea ni se modifica nada.
+En el navegador, en el menú de una tabla de Oracle, SQL Server o PostgreSQL, **Estimar el espacio…** calcula cuánto ocuparán la tabla y sus índices, ahora y tras los meses elegidos. Se pueden cambiar filas, crecimiento, relleno, compresión (tamaño comprimido en porcentaje), LOB por fila y longitudes medias, propuestas a partir de las estadísticas o, en SQL Server, de una muestra. La fórmula cuenta filas por página, con un margen del 30 %; Oracle añade la estimación de `DBMS_SPACE`. Se avisa de estadísticas ausentes o antiguas y de espacio libre insuficiente. La compresión avanzada puede requerir una opción de pago. No se crea ni se modifica nada. La estimación se abre también desde el diseñador de tablas, antes de crear el objeto, con longitudes tomadas de los tipos declarados. Para los índices de una tabla existente Oracle da además su propia estimación, que usa la tabla temporal de planes.
 
 <a id="dati-esterni"></a>
 

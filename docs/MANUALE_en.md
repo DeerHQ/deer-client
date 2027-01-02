@@ -2911,7 +2911,7 @@ In the navigator, right-click a connection, a schema or a table,
 
 ### Estimating the size of a table
 
-In the navigator, on a table of Oracle, SQL Server or PostgreSQL, **Estimate size…** computes the space of the table and its indexes, now and after the chosen months. You can change rows, growth, fill factor, compression (compressed size as a percentage), LOB bytes per row and average lengths, proposed from statistics or, on SQL Server, from a sample. The formula counts rows per page, with a 30% margin; Oracle adds the `DBMS_SPACE` estimate. Missing or old statistics and insufficient free space are reported. Advanced compression may require a paid option. Nothing is created or changed.
+In the navigator, on a table of Oracle, SQL Server or PostgreSQL, **Estimate size…** computes the space of the table and its indexes, now and after the chosen months. You can change rows, growth, fill factor, compression (compressed size as a percentage), LOB bytes per row and average lengths, proposed from statistics or, on SQL Server, from a sample. The formula counts rows per page, with a 30% margin; Oracle adds the `DBMS_SPACE` estimate. Missing or old statistics and insufficient free space are reported. Advanced compression may require a paid option. Nothing is created or changed. The estimate also opens from the table designer, before creating the object, with lengths taken from the declared types. For the indexes of an existing table Oracle also gives its own estimate, which uses the temporary plan table.
 
 <a id="dati-esterni"></a>
 

@@ -13,7 +13,10 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.OptionalLong;
 
-/** Lunghezze dalle statistiche e stima di {@code DBMS_SPACE}, che non crea oggetti. */
+/**
+ * Lunghezze dalle statistiche e stime di {@code DBMS_SPACE}, che non creano oggetti; quella di un indice
+ * scrive solo nella tabella temporanea dei piani.
+ */
 final class OracleSizes implements SizeSource {
     @Override
     public Lengths lengths(Connection connection, TableInfo table) throws SQLException {
@@ -43,6 +46,36 @@ final class OracleSizes implements SizeSource {
     @Override
     public Layout layout() {
         return new Layout(8192, 120, 5, 10);
+    }
+
+    @Override
+    public OptionalLong serverIndexBytes(Connection connection, TableInfo table, java.util.List<String> columns)
+            throws SQLException {
+        String target = quoted(table.table().schema()) + "." + quoted(table.table().name());
+        String list = String.join(", ", columns.stream().map(OracleSizes::quoted).toList());
+        try {
+            return indexCost(connection, "CREATE INDEX deer_client_est ON " + target + " (" + list + ")");
+        } catch (SQLException e) {
+            if (e.getErrorCode() != 1408) {
+                throw e;
+            }
+            // Colonne già indicizzate: la costante in coda le rende un elenco nuovo, di poco più largo.
+            return indexCost(connection, "CREATE INDEX deer_client_est ON " + target + " (" + list + ", 0)");
+        }
+    }
+
+    private static String quoted(String name) {
+        return '"' + name.replace("\"", "\"\"") + '"';
+    }
+
+    private static OptionalLong indexCost(Connection connection, String ddl) throws SQLException {
+        try (CallableStatement st = connection.prepareCall("DECLARE used NUMBER; allocated NUMBER; "
+                + "BEGIN DBMS_SPACE.CREATE_INDEX_COST(?, used, allocated); ? := allocated; END;")) {
+            st.setString(1, ddl);
+            st.registerOutParameter(2, Types.NUMERIC);
+            st.execute();
+            return OptionalLong.of(st.getLong(2));
+        }
     }
 
     @Override
