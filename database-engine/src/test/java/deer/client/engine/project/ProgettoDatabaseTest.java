@@ -51,4 +51,20 @@ class ProgettoDatabaseTest {
         assertTrue(Files.readString(dir.resolve("t7.sql")).contains("bigint"));
         assertEquals(altro, Files.readString(dir.resolve("t8.sql")));
     }
+
+    @Test
+    void lElencoDelProgettoSegueIFileAggiuntiETolti(@org.junit.jupiter.api.io.TempDir java.nio.file.Path root)
+            throws java.io.IOException {
+        var file = root.resolve("p.sqlproj");
+        java.nio.file.Files.writeString(file,
+                "<Project>\n  <ItemGroup>\n    <Build Include=\"a.sql\" />\n  </ItemGroup>\n</Project>\n");
+        java.nio.file.Files.writeString(root.resolve("a.sql"), "SELECT 1");
+        java.nio.file.Files.writeString(root.resolve("b.sql"), "SELECT 2");
+        SqlProject project = SqlProject.open(file);
+        project.list(root.resolve("b.sql"));
+        org.junit.jupiter.api.Assertions.assertEquals(2, SqlProject.open(file).sources().size());
+        project.unlist(root.resolve("a.sql"));
+        org.junit.jupiter.api.Assertions.assertEquals(java.util.List.of(), SqlProject.open(file).missing());
+        org.junit.jupiter.api.Assertions.assertEquals(1, SqlProject.open(file).sources().size());
+    }
 }

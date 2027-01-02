@@ -41,7 +41,15 @@ public final class SizeEstimateWindow {
     /** Dopo quanti giorni le statistiche si dicono vecchie. */
     private static final int OLD_DAYS = 30;
 
-    private record Read(TableInfo table, SizeSource.Lengths lengths, long free) {}
+    /** Un indice da stimare. */
+    public record Key(String name, List<String> columns) {}
+
+    /** Una colonna di una tabella in progetto. */
+    public record Planned(String name, String type, int length) {}
+
+    /** @param table la tabella vera, {@code null} se è solo un progetto */
+    private record Read(String name, List<String> columns, List<Key> indexes, TableInfo table,
+            SizeSource.Lengths lengths, long free) {}
 
     private final AppContext app;
     private final ConnectionProfile profile;
@@ -58,6 +66,7 @@ public final class SizeEstimateWindow {
     private Read read;
     private OptionalLong server = OptionalLong.empty();
     private String serverFor = "";
+    private final Map<String, Long> serverIndexes = new LinkedHashMap<>();
 
     private SizeEstimateWindow(AppContext app, ConnectionProfile profile, SizeSource source) {
         this.app = app;
@@ -69,7 +78,7 @@ public final class SizeEstimateWindow {
         plugin.sizeEstimates().ifPresent(source -> new SizeEstimateWindow(app, profile, source).open(plugin, table));
     }
 
-    private void open(DatabasePlugin plugin, MetaNode node) {
+    private void form(String name) {
         GridPane form = new GridPane();
         form.setHgap(8);
         form.setVgap(4);
@@ -103,42 +112,84 @@ public final class SizeEstimateWindow {
             stage.initOwner(Fx.mainWindow());
         }
         stage.setScene(scene);
-        stage.setTitle(I18n.t("size.title", node.name()));
+        stage.setTitle(I18n.t("size.title", name));
         output.setText(I18n.t("load.running"));
         stage.show();
-        var session = app.sessions().connect(profile);
-        var data = session.thenCompose(s -> {
+    }
+
+    /** La stima di una tabella in progetto: le lunghezze vengono dai tipi dichiarati, e si cambiano. */
+    public static void design(AppContext app, ConnectionProfile profile, DatabasePlugin plugin, String name,
+            List<Planned> columns, List<Key> indexes) {
+        plugin.sizeEstimates().ifPresent(source -> {
+            var window = new SizeEstimateWindow(app, profile, source);
+            window.form(name);
+            Map<String, Double> average = new LinkedHashMap<>();
+            columns.forEach(c -> average.put(c.name(), SizeEstimate.declaredWidth(c.type(), c.length())));
+            var lengths = new SizeSource.Lengths(average, SizeSource.Origin.DECLARED, -1, null);
+            var free = app.sessions().connect(profile).thenCompose(s -> s.readAside(c -> window.free(plugin, c)));
+            Fx.on(free, found -> window.show(new Read(name, List.copyOf(average.keySet()), indexes, null,
+                    lengths, found)), e -> window.output.setText(Fx.message(e)));
+        });
+    }
+
+    private long free(DatabasePlugin plugin, java.sql.Connection c) throws SQLException {
+        var space = plugin.admin().space();
+        if (space.isPresent()) {
+            try {
+                return space.get().files(c).stream().filter(f -> f.kind() == SpaceFile.Kind.DATA)
+                        .mapToLong(f -> Math.max(0, f.freeBytes())).sum();
+            } catch (SQLException e) {
+                // Senza il permesso lo spazio libero resta sconosciuto, e lo si dice.
+            }
+        }
+        return -1;
+    }
+
+    private void open(DatabasePlugin plugin, MetaNode node) {
+        form(node.name());
+        var data = app.sessions().connect(profile).thenCompose(s -> {
             deer.client.engine.MetadataService metadata;
             try {
                 metadata = s.metadata();
             } catch (deer.client.db.DatabaseException e) {
                 return CompletableFuture.failedFuture(e);
             }
-            return metadata.tableInfo(node).thenCompose(table -> s.readAside(c -> {
-                    SizeSource.Lengths found = source.lengths(c, table);
-                    long free = -1;
-                    var space = plugin.admin().space();
-                    if (space.isPresent()) {
-                        try {
-                            free = space.get().files(c).stream().filter(f -> f.kind() == SpaceFile.Kind.DATA)
-                                    .mapToLong(f -> Math.max(0, f.freeBytes())).sum();
-                        } catch (SQLException e) {
-                            // Senza il permesso lo spazio libero resta sconosciuto, e lo si dice.
-                        }
-                    }
-                    return new Read(table, found, free);
-                }));
+            return metadata.tableInfo(node).thenCompose(table -> s.readAside(c -> new Read(
+                    table.table().name(), table.columns().stream().map(col -> col.name()).toList(),
+                    table.indexes().stream().map(i -> new Key(i.name(), i.columns())).toList(), table,
+                    source.lengths(c, table), free(plugin, c))));
         });
-        Fx.on(data, done -> {
-            read = done;
-            StringBuilder text = new StringBuilder();
-            done.table().columns().forEach(c -> text.append(c.name()).append('=')
-                    .append(Math.round(done.lengths().average()
-                            .getOrDefault(c.name(), (double) SizeEstimate.UNKNOWN_LENGTH)))
-                    .append('\n'));
-            lengths.setText(text.toString());
-            rows.setText(Long.toString(Math.max(0, done.lengths().rows())));
-        }, e -> output.setText(Fx.message(e)));
+        Fx.on(data, this::show, e -> output.setText(Fx.message(e)));
+    }
+
+    private void show(Read done) {
+        read = done;
+        StringBuilder text = new StringBuilder();
+        done.columns().forEach(c -> text.append(c).append('=')
+                .append(Math.round(done.lengths().average()
+                        .getOrDefault(c, (double) SizeEstimate.UNKNOWN_LENGTH)))
+                .append('\n'));
+        lengths.setText(text.toString());
+        rows.setText(Long.toString(Math.max(0, done.lengths().rows())));
+        estimate();
+        if (done.table() != null) {
+            askServerIndexes();
+        }
+    }
+
+    /** Dove il server stima gli indici lo si chiede una volta: conta le righe delle statistiche, non le ipotesi. */
+    private void askServerIndexes() {
+        for (Key key : read.indexes()) {
+            TableInfo table = read.table();
+            var asked = app.sessions().connect(profile).thenCompose(
+                    s -> s.readAside(c -> source.serverIndexBytes(c, table, key.columns())));
+            Fx.on(asked, found -> found.ifPresent(bytes -> {
+                serverIndexes.put(key.name(), bytes);
+                estimate();
+            }), e -> {
+                // Senza il permesso resta la formula.
+            });
+        }
     }
 
     private void estimate() {
@@ -167,8 +218,8 @@ public final class SizeEstimateWindow {
         long totalNow = now;
         long totalLater = later;
         String formula = I18n.t("size.formula");
-        out.add(I18n.t("size.line", read.table().table().name(), mb(now), mb(later), formula));
-        for (var index : read.table().indexes()) {
+        out.add(I18n.t("size.line", read.name(), mb(now), mb(later), formula));
+        for (Key index : read.indexes()) {
             double key = SizeEstimate.width(index.columns(), average);
             long indexNow = SizeEstimate.index(layout, key, a.rows(), a);
             long indexLater = SizeEstimate.index(layout, key, a.rowsLater(), a);
@@ -176,14 +227,19 @@ public final class SizeEstimateWindow {
             totalLater += indexLater;
             out.add(I18n.t("size.line", index.name(), mb(indexNow), mb(indexLater), formula));
         }
+        serverIndexes.forEach((name, bytes) -> out.add(I18n.t("size.serverIndex", name, mb(bytes))));
         out.add(I18n.t("size.total", mb(totalNow), mb(totalLater), SizeEstimate.MARGIN));
         if (server.isPresent()) {
             out.add(I18n.t("size.server", mb(server.getAsLong())));
         }
-        String originKey = read.lengths().origin() == SizeSource.Origin.SAMPLE ? "size.fromSample" : "size.fromStats";
+        String originKey = switch (read.lengths().origin()) {
+            case SAMPLE -> "size.fromSample";
+            case STATISTICS -> "size.fromStats";
+            case DECLARED -> "size.fromTypes";
+        };
         out.add(I18n.t(originKey));
         LocalDate analyzed = read.lengths().analyzed();
-        if (read.lengths().average().size() < read.table().columns().size()) {
+        if (read.lengths().average().size() < read.columns().size()) {
             out.add(I18n.t("size.missingStats"));
         } else if (analyzed != null && analyzed.isBefore(LocalDate.now().minusDays(OLD_DAYS))) {
             out.add(I18n.t("size.oldStats", analyzed));

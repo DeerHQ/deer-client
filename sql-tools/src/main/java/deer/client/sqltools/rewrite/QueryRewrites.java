@@ -50,6 +50,7 @@ public final class QueryRewrites {
             }
         }
         orToUnionAll(sql, tokens).ifPresent(out::add);
+        ScalarSubqueryRewrite.propose(sql, tokens).ifPresent(out::add);
         out.sort(Comparator.comparingInt(Rewrite::start));
         return out;
     }

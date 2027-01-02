@@ -28,10 +28,12 @@ l'installazione che stai usando.
 
 ```text
 run --task <nome> [--type saved|composite] [--yes-i-know]
+run --health <nome|id> [--report <file.html>]
 run --quality <insieme>
 run --connection <nome|id> --script <file.sql> [--export <file>] [--yes-i-know]
 test --suite <file.json> --connection <nome|id> [--report <file.xml>] [--yes-i-know]
 format-check [--dialect <nome>] <file o cartella>...
+query-stats --connection <nome|id> [--count <n>] [--every <minuti>]
 list connections|tasks
 help
 ```
@@ -46,6 +48,9 @@ Per un valore che inizia con `--`, puoi unirlo all'opzione con `=`. Per esempio,
   ordine; un passo che fallisce ferma tutto, se non è segnato «continua se
   fallisce». L'esecuzione finisce nella storia del pianificatore, con avvio
   `cli`.
+- `run --health` esegue i controlli di salute di una connessione (solo
+  letture), salva il rapporto ed esce con 1 se un controllo fallisce o non si
+  può eseguire.
 - `run --quality` esegue un insieme di regole di qualità dei dati, cercato
   per nome nella cartella delle regole scelta nell'applicazione. Legge
   soltanto, quindi non vuole `--yes-i-know` in nessun ambiente. Su stdout va
@@ -80,6 +85,7 @@ Per un valore che inizia con `--`, puoi unirlo all'opzione con `=`. Per esempio,
   `--report` scrive un XML in formato JUnit. Esce con 1 se un test non passa,
   con 3 se tutti sono rifiutati dalle protezioni; in UAT e PROD vuole
   `--yes-i-know`.
+- `run --connection nome --report definizione.json --export esito.pdf` esegue un report (solo letture) e lo scrive in PDF, HTML o Excel; ogni parametro `:nome` vuole il suo `--define nome=valore`.
 - `format-check` segnala i file SQL da formattare, senza scriverli: su stdout
   va un file per riga (e le righe che il formattatore non può toccare), ed esce
   con 1 se ce ne sono. Le scelte vengono dal file `.deer-format.properties`
@@ -206,3 +212,13 @@ Lo scenario è quello della finestra «Prova di carico» (MANUALE). `--yes-i-kno
 `scan --folder <cartella> [--exclude <glob>]... [--report <file>] [--baseline <file>]`
 
 Come «Query nel codice» (MANUALE): non serve una connessione e non si esegue niente.
+
+## Fotografie delle query
+
+`query-stats --connection <nome|id>` legge i contatori delle query lente e li salva nello stesso file locale della finestra di confronto, con i valori mascherati e i limiti di durata e spazio scelti lì. Con `--count` e `--every` ne fa più d'una a distanza di minuti; altrimenti si ripete con un job del sistema operativo. Legge soltanto.
+
+## upgrade-check
+
+`deer-client --cli upgrade-check --connection <nome|id> --target <versione> [--report <file.tsv>] [--previous <file.tsv>]`
+
+Rapporto di aggiornamento di versione, in sola lettura: 19, 21, 23 per Oracle; 2019, 2022, 2025, azure per SQL Server. Esce con 1 se ci sono blocchi; per una destinazione senza regole esce con errore.

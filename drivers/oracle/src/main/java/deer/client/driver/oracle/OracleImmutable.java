@@ -5,14 +5,42 @@ import static deer.client.db.admin.ToolKit.query;
 import static deer.client.db.admin.ToolKit.view;
 import static deer.client.db.admin.ToolText.*;
 
+import deer.client.db.MetaNode;
 import deer.client.db.admin.InstanceAction;
 import deer.client.db.admin.ToolArea;
+import java.sql.Connection;
+import java.sql.PreparedStatement;
+import java.sql.ResultSet;
+import java.sql.SQLException;
 import java.util.List;
 import java.util.Map;
 
 /** Tabelle immutabili e a catena di blocchi: regole di conservazione, creazione e verifica. */
 final class OracleImmutable {
     private OracleImmutable() {}
+
+    /** Segna nell'albero le tabelle immutabili e a catena di blocchi dello schema. */
+    static List<MetaNode> annotate(Connection connection, String schema, List<MetaNode> nodes) {
+        Map<String, String> found = new java.util.HashMap<>();
+        for (String kind : List.of("immutable", "blockchain")) {
+            try (PreparedStatement ps = connection.prepareStatement("SELECT table_name FROM all_" + kind
+                    + "_tables WHERE owner = ?")) {
+                ps.setString(1, schema);
+                try (ResultSet rs = ps.executeQuery()) {
+                    while (rs.next()) {
+                        found.put(rs.getString(1), kind);
+                    }
+                }
+            } catch (SQLException e) {
+                // Un server senza questi tipi di tabella non ha la vista.
+                continue;
+            }
+        }
+        return nodes.stream().map(n -> !found.containsKey(n.name()) ? n : new MetaNode(n.kind(), n.name(),
+                n.catalog(), n.schema(), n.table(), n.folderOf(), n.detail() == null || n.detail().isEmpty()
+                        ? found.get(n.name()) : found.get(n.name()) + " · " + n.detail(), n.leaf(),
+                n.parentSchema())).toList();
+    }
 
     static ToolArea area() {
         return new ToolArea("imt", LEDGER.text(), List.of(

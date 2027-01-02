@@ -113,7 +113,7 @@ public final class MetadataService implements AutoCloseable {
     public static final MetaNode DATABASES = MetaNode.folder(MetaKind.CATALOG, "databases", null, null, null);
 
     public CompletableFuture<List<MetaNode>> children(MetaNode parent) {
-        return in(parent.catalog(), () -> readChildren(parent));
+        return in(parent.catalog(), () -> plugin.annotate(connection(), parent, readChildren(parent)));
     }
 
     /**
@@ -130,7 +130,14 @@ public final class MetadataService implements AutoCloseable {
             if (catalog.equals(before)) {
                 return call.call();
             }
-            c.setCatalog(catalog);
+            try {
+                c.setCatalog(catalog);
+            } catch (SQLException e) {
+                if (databaseOpener == null) {
+                    throw e;
+                }
+                return elsewhere(catalog, call);
+            }
             try {
                 return call.call();
             } finally {
@@ -139,6 +146,56 @@ public final class MetadataService implements AutoCloseable {
                 }
             }
         });
+    }
+
+    /** La lettura su una connessione di quel database, dove quella dei metadati non ci può passare. */
+    private <T> T elsewhere(String catalog, SqlCall<T> call) throws SQLException {
+        Connection own = connection;
+        connection = others.get(catalog);
+        if (connection == null) {
+            try {
+                connection = databaseOpener.apply(catalog).open();
+                ConnectionCounter.opened(profileId, ConnectionCounter.Role.METADATA);
+                connection.setAutoCommit(true);
+            } catch (DatabaseException e) {
+                connection = own;
+                throw new SQLException(e.getMessage(), e);
+            }
+        }
+        try {
+            return call.call();
+        } finally {
+            others.put(catalog, connection);
+            connection = own;
+        }
+    }
+
+    void otherDatabases(java.util.function.Function<String, ConnectionFactory.Opener> opener) {
+        this.databaseOpener = opener;
+    }
+
+    /** Routine, package, sinonimi e tipi di uno schema, per completamento e firme. */
+    public CompletableFuture<List<MetaNode>> codeObjects(String catalog, String schema) {
+        return in(catalog, () -> {
+            List<MetaNode> out = new ArrayList<>();
+            for (MetaNode folder : schemaFolders(catalog, schema)) {
+                MetaKind kind = folder.kind() == MetaKind.FOLDER ? folder.folderOf() : folder.kind();
+                if (kind == MetaKind.PROCEDURE || kind == MetaKind.PACKAGE || kind == MetaKind.SYNONYM
+                        || kind == MetaKind.TYPE) {
+                    out.addAll(readChildren(folder));
+                }
+            }
+            return out;
+        });
+    }
+
+    /** I parametri di una routine, o dei membri di un package; vuoto se il motore non li dice. */
+    public CompletableFuture<List<deer.client.db.Routines.Routine>> routineParameters(MetaNode node) {
+        var routines = plugin.routines();
+        if (routines.isEmpty()) {
+            return CompletableFuture.completedFuture(List.of());
+        }
+        return in(node.catalog(), () -> routines.get().describe(connection(), node));
     }
 
     /** Le colonne di una tabella, per l'autocompletamento e l'editor dati. */
@@ -283,6 +340,32 @@ public final class MetadataService implements AutoCloseable {
         });
     }
 
+    /** Gli oggetti con sorgente di un database del server ({@link DatabasePlugin#listsDatabases}). */
+    public CompletableFuture<List<MetaNode>> sourceObjects(String catalog, Set<MetaKind> kinds) {
+        var wanted = new java.util.HashSet<>(plugin.sourceKinds());
+        wanted.retainAll(kinds);
+        if (wanted.isEmpty()) {
+            return CompletableFuture.completedFuture(List.of());
+        }
+        return in(catalog, () -> new MetadataSearch(plugin, connection(), showSystemObjects)
+                .search("*", wanted, Integer.MAX_VALUE).stream()
+                .filter(n -> wanted.contains(n.kind()) && plugin.hasOwnSource(n))
+                .map(n -> n.catalog() != null ? n : new MetaNode(n.kind(), n.name(), catalog, n.schema(), n.table(),
+                        n.folderOf(), n.detail(), n.leaf(), n.parentSchema()))
+                .toList());
+    }
+
+    /** {@link DatabasePlugin#sourcesWithout} nel database dato, o in quello corrente. */
+    public CompletableFuture<Set<String>> sourcesWithout(String catalog, String word) {
+        return in(catalog, () -> plugin.sourcesWithout(connection(), word));
+    }
+
+    /** Come {@link #objectStates(String)}, in un altro database del server. */
+    public CompletableFuture<java.util.Map<String, deer.client.db.ObjectState>> objectStates(String catalog,
+            String container) {
+        return in(catalog, () -> plugin.objectStates(connection(), container));
+    }
+
     /**
      * Gli oggetti di cui si può leggere il sorgente, per la ricerca di un
      * testo. Gli oggetti di sistema seguono l'impostazione del navigator.
@@ -413,6 +496,12 @@ public final class MetadataService implements AutoCloseable {
 
     /** Come {@link #query}, con i valori passati come parametri e mai uniti al testo. */
     public CompletableFuture<Bound> queryBound(String sql, List<Object> values, int maxRows) {
+        return queryBound(sql, values, maxRows, stop -> { });
+    }
+
+    /** Come {@link #queryBound}, dando a chi chiama il modo di annullare l'istruzione in corso. */
+    public CompletableFuture<Bound> queryBound(String sql, List<Object> values, int maxRows,
+            java.util.function.Consumer<Runnable> cancel) {
         try {
             ReadOnlyModeException.check(sql, plugin.flavor());
         } catch (ReadOnlyModeException e) {
@@ -420,6 +509,14 @@ public final class MetadataService implements AutoCloseable {
         }
         return submit(() -> {
             try (var st = connection().prepareStatement(sql)) {
+                cancel.accept(() -> {
+                    try {
+                        st.cancel();
+                    } catch (java.sql.SQLException e) {
+                        org.slf4j.LoggerFactory.getLogger(MetadataService.class)
+                                .warn("Annullamento non riuscito: {}", e.getMessage());
+                    }
+                });
                 st.setMaxRows(Math.max(1, maxRows));
                 for (int i = 0; i < values.size(); i++) {
                     st.setObject(i + 1, values.get(i));
@@ -782,9 +879,21 @@ public final class MetadataService implements AutoCloseable {
             out.add(MetaNode.folder(MetaKind.ROLE, "Utenti e ruoli", null, null, null));
         }
         for (ObjectFolder f : admin.serverFolders()) {
+            if (f.probe() != null && !present(f.probe())) {
+                continue;
+            }
             out.add(new MetaNode(MetaKind.FOLDER, f.label().message(), null, null, null, f.kind(), f.sql(), false));
         }
         return out;
+    }
+
+    /** Vero se la sonda trova righe: senza il componente, o senza permessi, la cartella non si mostra. */
+    private boolean present(String probe) {
+        try (var st = connection().createStatement(); ResultSet rs = st.executeQuery(probe)) {
+            return rs.next();
+        } catch (SQLException e) {
+            return false;
+        }
     }
 
     /** I database del server e le cartelle del server; degli oggetti non si legge niente. */
@@ -824,6 +933,14 @@ public final class MetadataService implements AutoCloseable {
             }
             case SCHEMA -> schemaFolders(parent.catalog(), parent.schema());
             case FOLDER -> folderContents(parent);
+            case LINKED_SERVER -> {
+                List<MetaNode> folders = new ArrayList<>();
+                for (ObjectFolder f : plugin.admin().nestedFolders(connection(), parent)) {
+                    folders.add(new MetaNode(MetaKind.FOLDER, f.label().message(), null, null, null, f.kind(),
+                            f.sql(), false));
+                }
+                yield folders;
+            }
             case TABLE, VIEW, MATERIALIZED_VIEW, SYSTEM_TABLE -> withPartitions(parent, tableFolders(parent));
             default -> List.of();
         };
@@ -931,6 +1048,7 @@ public final class MetadataService implements AutoCloseable {
                     folderContents(new MetaNode(MetaKind.FOLDER, materialized.label().message(), catalog, schema, null,
                             materialized.kind(), materialized.sql(), false)).forEach(n -> elsewhere.add(n.name()));
                 }
+                java.util.Map<String, String> notes = plugin.tableNotes(connection(), catalog, schema);
                 try (ResultSet rs = md.getTables(catalog, JdbcNames.pattern(schema), "%",
                         wanted.toArray(String[]::new))) {
                     while (rs.next()) {
@@ -943,8 +1061,8 @@ public final class MetadataService implements AutoCloseable {
                         if (!showSystemObjects && kind == MetaKind.SYSTEM_TABLE || elsewhere.contains(name)) {
                             continue;
                         }
-                        out.add(new MetaNode(kind, name, catalog, schema, null, null, nullToEmpty(rs.getString("REMARKS")),
-                                false));
+                        out.add(new MetaNode(kind, name, catalog, schema, null, null,
+                                notes.getOrDefault(name, nullToEmpty(rs.getString("REMARKS"))), false));
                     }
                 }
             }
@@ -1036,7 +1154,8 @@ public final class MetadataService implements AutoCloseable {
                                         ? rs.getString(3) : null;
                                 boolean elsewhere = childSchema != null && !childSchema.equals(schema);
                                 out.add(new MetaNode(folder.folderOf(), name, catalog, elsewhere ? childSchema : schema,
-                                        table, null, detail, true, elsewhere ? schema : null));
+                                        table, null, detail,
+                                        folder.folderOf() != MetaKind.LINKED_SERVER, elsewhere ? schema : null));
                             }
                         }
                     }
@@ -1130,6 +1249,9 @@ public final class MetadataService implements AutoCloseable {
     private DatabaseMetaData md() throws SQLException {
         return connection().getMetaData();
     }
+
+    private java.util.function.Function<String, ConnectionFactory.Opener> databaseOpener;
+    private final java.util.Map<String, Connection> others = new java.util.HashMap<>();
 
     private Connection connection() throws SQLException {
         if (connection != null && !usable(connection)) {
@@ -1250,6 +1372,7 @@ public final class MetadataService implements AutoCloseable {
                 if (connection != null) {
                     connection.close();
                 }
+                others.values().forEach(ConnectionHealth::closeQuietly);
             } catch (SQLException ignored) {
                 // In chiusura non c'è altro da fare.
             }

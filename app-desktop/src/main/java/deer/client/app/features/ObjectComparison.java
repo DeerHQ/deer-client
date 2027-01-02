@@ -3,6 +3,7 @@ package deer.client.app.features;
 import deer.client.app.features.SchemaComparison.Change;
 import deer.client.db.MetaKind;
 import deer.client.db.MetaNode;
+import deer.client.db.SchemaProperty;
 import deer.client.sql.SqlFlavor;
 import deer.client.sql.SqlLexer;
 import deer.client.sql.Token;
@@ -29,8 +30,12 @@ public final class ObjectComparison {
     /** Che cosa non conta nel confronto dei sorgenti. */
     public record Options(boolean ignoreSpaces, boolean ignoreComments, boolean ignoreSchema, boolean ignoreCase) {}
 
-    /** Un oggetto letto. */
-    public record Source(MetaNode node, String text) {}
+    /** Un oggetto letto; {@code property} c'è solo per le proprietà descrittive. */
+    public record Source(MetaNode node, String text, SchemaProperty property) {
+        public Source(MetaNode node, String text) {
+            this(node, text, null);
+        }
+    }
 
     /** Un oggetto, o un elenco di oggetti ({@code name} vuoto), che non si è potuto leggere. */
     public record Unreadable(MetaKind kind, String name, String side, String reason) {}

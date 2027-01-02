@@ -4,6 +4,7 @@ import deer.client.app.AppContext;
 import deer.client.app.Fx;
 import deer.client.app.I18n;
 import deer.client.app.ui.A11y;
+import deer.client.app.ui.PlainCodeArea;
 import deer.client.core.ConnectionProfile;
 import deer.client.db.analytics.AnalyticsServer;
 import java.net.URI;
@@ -16,6 +17,9 @@ import javafx.beans.property.ReadOnlyStringWrapper;
 import javafx.geometry.Insets;
 import javafx.geometry.Orientation;
 import javafx.scene.control.Button;
+import javafx.scene.control.ButtonType;
+import javafx.scene.control.ComboBox;
+import javafx.scene.control.Dialog;
 import javafx.scene.control.Label;
 import javafx.scene.control.PasswordField;
 import javafx.scene.control.SplitPane;
@@ -61,7 +65,7 @@ public final class AnalyticsWindow {
     private final ConnectionProfile profile;
     private final AnalyticsServer server;
     private final TreeView<Node> tree = new TreeView<>(new TreeItem<>(new Node("", null)));
-    private final TextArea query = new TextArea();
+    private final PlainCodeArea query = new PlainCodeArea();
     private final TableView<List<String>> table = new TableView<>();
     private final Label status = new Label();
     private volatile AnalyticsServer.Session session;
@@ -87,8 +91,13 @@ public final class AnalyticsWindow {
         A11y.name(url, I18n.t("analytics.url"));
         A11y.name(user, I18n.t("catalog.field.user"));
         A11y.name(password, I18n.t("catalog.field.password"));
+        ServiceLogin login = new ServiceLogin(app, "analytics", profile.id());
+        login.load(url, user, password);
         Button connect = new Button(I18n.t("analytics.connect"));
-        connect.setOnAction(e -> connect(url.getText().strip(), user.getText(), password));
+        connect.setOnAction(e -> {
+            login.save(url.getText().strip(), user.getText(), password.getText());
+            connect(url.getText().strip(), user.getText(), password);
+        });
         Button run = new Button(I18n.t("objects.run"));
         run.setOnAction(e -> runQuery());
         Button cancel = new Button(I18n.t("admin.run.stop"));
@@ -101,15 +110,24 @@ public final class AnalyticsWindow {
                 }, x -> { });
             }
         });
-        FlowPane bar = new FlowPane(8, 8, url, user, password, connect, run, cancel);
-        if (!profile.readOnly()) {
+        FlowPane bar = new FlowPane(8, 8, url, user, password, login.remember(), connect, run, cancel);
+        if (!app.policy().apply(profile).readOnly()
+                && !deer.client.app.tools.AdminGuard.policy().forbidAdminActions()) {
             for (String command : List.of("process", "backup", "restore")) {
                 String key = "analytics." + command;
                 Button b = new Button(I18n.t(key));
                 b.setOnAction(e -> command(command));
                 bar.getChildren().add(b);
             }
+            Button role = new Button(I18n.t("analytics.role.edit"));
+            role.setOnAction(e -> editRole(false));
+            Button removeRole = new Button(I18n.t("analytics.role.delete"));
+            removeRole.setOnAction(e -> deleteRole());
+            bar.getChildren().addAll(role, removeRole);
         }
+        Button script = new Button(I18n.t("analytics.role.script"));
+        script.setOnAction(e -> editRole(true));
+        bar.getChildren().add(script);
         A11y.name(tree, I18n.t("analytics.models"));
         tree.setShowRoot(false);
         tree.setPrefWidth(220);
@@ -119,12 +137,12 @@ public final class AnalyticsWindow {
             }
         });
         query.getStyleClass().add("mono");
-        query.setPromptText(I18n.t("analytics.query"));
+        query.textProperty().addListener((o, a, text) -> query.setStyleSpans(0, DaxMdxHighlighter.highlight(text)));
         A11y.name(query, I18n.t("analytics.query"));
         A11y.name(table, I18n.t("catalog.rows"));
         status.setWrapText(true);
         status.getStyleClass().add("muted");
-        SplitPane right = new SplitPane(query, table);
+        SplitPane right = new SplitPane(new org.fxmisc.flowless.VirtualizedScrollPane<>(query), table);
         right.setOrientation(Orientation.VERTICAL);
         right.setDividerPositions(0.3);
         SplitPane split = new SplitPane(tree, right);
@@ -234,7 +252,90 @@ public final class AnalyticsWindow {
         String tmsl = tmsl(command, database, value);
         if (Fx.confirm(I18n.t("analytics.confirm.title"),
                 deer.client.app.objects.SqlActionDialog.confirmRun(app, profile) + "\n\n" + tmsl)) {
-            background(() -> s.execute(database, tmsl), this::fill);
+            execute(s, database, tmsl);
+        }
+    }
+
+    /** Dopo un comando si rilegge la voce aperta, così la data di elaborazione è quella nuova. */
+    private void execute(AnalyticsServer.Session s, String database, String tmsl) {
+        background(() -> s.execute(database, tmsl), done -> {
+            TreeItem<Node> item = tree.getSelectionModel().getSelectedItem();
+            if (item != null && item.getValue().kind() != null) {
+                load(item.getValue());
+            }
+        });
+    }
+
+    /** Il nome del ruolo della riga scelta nell'elenco dei ruoli. */
+    private String chosenRole() {
+        TreeItem<Node> item = tree.getSelectionModel().getSelectedItem();
+        List<String> row = table.getSelectionModel().getSelectedItem();
+        int name = table.getColumns().stream().map(TableColumn::getText).toList().indexOf("Name");
+        return item != null && item.getValue().kind() == Kind.ROLES && row != null && name >= 0 ? row.get(name) : null;
+    }
+
+    /** Il ruolo scelto come comando TMSL, o la sua modifica dei membri e del permesso. */
+    private void editRole(boolean scriptOnly) {
+        AnalyticsServer.Session s = session;
+        String database = database();
+        String name = chosenRole();
+        if (s == null) {
+            return;
+        }
+        if (name == null) {
+            status.setText(I18n.t("analytics.role.choose"));
+            return;
+        }
+        background(() -> AnalyticsRoles.read(s, database, name), role -> {
+            if (scriptOnly) {
+                query.replaceText(AnalyticsRoles.createOrReplace(database, role));
+                return;
+            }
+            if (deer.client.app.readonly.ReadOnlyNotice.blocked("admin")) {
+                return;
+            }
+            ComboBox<String> permission = new ComboBox<>();
+            permission.getItems().addAll(AnalyticsRoles.permissions());
+            permission.setValue(role.permission());
+            TextArea members = new TextArea(String.join("\n", role.members()));
+            members.setPrefRowCount(8);
+            A11y.name(permission, I18n.t("analytics.role.permission"));
+            A11y.name(members, I18n.t("analytics.role.members"));
+            VBox box = new VBox(6, new Label(I18n.t("analytics.role.permission")), permission,
+                    new Label(I18n.t("analytics.role.members")), members);
+            Dialog<ButtonType> ask = new Dialog<>();
+            ask.setTitle(I18n.t("analytics.role.edit"));
+            ask.setHeaderText(name);
+            ask.getDialogPane().setContent(box);
+            ask.getDialogPane().getButtonTypes().addAll(ButtonType.OK, ButtonType.CANCEL);
+            if (ask.showAndWait().filter(ButtonType.OK::equals).isEmpty()) {
+                return;
+            }
+            String tmsl = AnalyticsRoles.createOrReplace(database, new AnalyticsRoles.Role(name, role.description(),
+                    permission.getValue(), members.getText().lines().map(String::strip).filter(l -> !l.isEmpty())
+                            .toList(), role.providers(), role.filters()));
+            if (Fx.confirm(I18n.t("analytics.confirm.title"),
+                    deer.client.app.objects.SqlActionDialog.confirmRun(app, profile) + "\n\n" + tmsl)) {
+                execute(s, database, tmsl);
+            }
+        });
+    }
+
+    private void deleteRole() {
+        AnalyticsServer.Session s = session;
+        String name = chosenRole();
+        if (s == null || deer.client.app.readonly.ReadOnlyNotice.blocked("admin")) {
+            return;
+        }
+        if (name == null) {
+            status.setText(I18n.t("analytics.role.choose"));
+            return;
+        }
+        String database = database();
+        String tmsl = AnalyticsRoles.delete(database, name);
+        if (Fx.confirm(I18n.t("analytics.confirm.title"),
+                deer.client.app.objects.SqlActionDialog.confirmRun(app, profile) + "\n\n" + tmsl)) {
+            execute(s, database, tmsl);
         }
     }
 
@@ -257,8 +358,16 @@ public final class AnalyticsWindow {
         };
     }
 
-    private static String json(String text) {
+    static String json(String text) {
         return "\"" + text.replace("\\", "\\\\").replace("\"", "\\\"") + "\"";
+    }
+
+    private static double number(String text) {
+        try {
+            return Double.parseDouble(text);
+        } catch (NumberFormatException e) {
+            return Double.NaN;
+        }
     }
 
     private void fill(AnalyticsServer.Table rows) {
@@ -268,6 +377,11 @@ public final class AnalyticsWindow {
             TableColumn<List<String>, String> column = new TableColumn<>(rows.columns().get(i));
             column.setCellValueFactory(c -> new ReadOnlyStringWrapper(c.getValue().get(index)));
             column.setPrefWidth(160);
+            if (rows.numeric(i)) {
+                column.setStyle("-fx-alignment: CENTER-RIGHT;");
+                column.setComparator(java.util.Comparator.nullsFirst(java.util.Comparator
+                        .comparingDouble(AnalyticsWindow::number)));
+            }
             table.getColumns().add(column);
         }
         table.getItems().setAll(rows.rows());

@@ -50,11 +50,14 @@ public final class SavedTasksDialog {
         TableView<SavedTasks.Task> table = A11y.name(new TableView<>(), I18n.t("access.savedTasksTable"));
         table.setPlaceholder(new Label(I18n.t("tools.tasks.empty")));
         table.getColumns().add(column(I18n.t("tools.tasks.name"), SavedTasks.Task::name));
-        table.getColumns().add(column(I18n.t("tools.tasks.kind"), t -> t.kind() == SavedTasks.Kind.EXPORT
-                ? I18n.t("tools.tasks.export", t.format()) : I18n.t("tools.tasks.copy")));
+        table.getColumns().add(column(I18n.t("tools.tasks.kind"), t -> switch (t.kind()) {
+            case EXPORT -> I18n.t("tools.tasks.export", t.format());
+            case COPY -> I18n.t("tools.tasks.copy");
+            case BACKUP -> I18n.t("tools.tasks.backup");
+        }));
         table.getColumns().add(column(I18n.t("tools.tasks.source"), t -> name(app, t.sourceProfileId())));
         table.getColumns().add(column(I18n.t("tools.tasks.target"), t -> t.kind() == SavedTasks.Kind.EXPORT
-                ? t.folder() : name(app, t.targetProfileId()) + (t.targetSchema().isEmpty() ? "" : " · "
+                ? t.folder() : t.backup() != null ? t.backup().database() + " · " + t.backup().folder() : name(app, t.targetProfileId()) + (t.targetSchema().isEmpty() ? "" : " · "
                         + t.targetSchema())));
         table.getColumns().add(column(I18n.t("tools.tables"), t -> String.join(", ", t.tables().stream()
                 .map(SavedTasks.TableRef::name).toList())));
@@ -91,6 +94,16 @@ public final class SavedTasksDialog {
             if (source.isEmpty() || (t.kind() == SavedTasks.Kind.COPY && target.isEmpty())) {
                 view.idle.run();
                 Fx.error(title, I18n.t("tools.tasks.missingConnection"));
+                return;
+            }
+            if (t.kind() == SavedTasks.Kind.BACKUP) {
+                view.idle.run();
+                var backup = app.plugins().byId(source.get().driverId()).flatMap(p -> p.serverBackup());
+                if (backup.isPresent() && t.backup() != null) {
+                    ServerBackupDialog.show(app, source.get(), backup.get(), t.backup());
+                } else {
+                    Fx.error(title, I18n.t("tools.tasks.missingConnection"));
+                }
                 return;
             }
             TransferJobs jobs = new TransferJobs(ChangedValues.ask(app), CopyTableDialog.askImplicitCommit(app));

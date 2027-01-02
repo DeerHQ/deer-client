@@ -8,6 +8,7 @@ import deer.client.db.MetaNode;
 import deer.client.db.advisor.MissingIndex;
 import deer.client.db.advisor.PlanStep;
 import deer.client.db.advisor.QueryPlans;
+import deer.client.db.advisor.StructureAdvice;
 import deer.client.db.advisor.ServerMissingIndexes;
 import java.sql.Connection;
 import java.sql.ResultSet;
@@ -29,6 +30,28 @@ final class SqlServerPlans implements QueryPlans {
 
     SqlServerPlans(DatabasePlugin plugin) {
         this.plugin = plugin;
+    }
+
+    @Override
+    public List<Hinted> hintVariants(String sql) {
+        String text = sql.strip().replaceAll("[;\\s]+$", "");
+        if (java.util.regex.Pattern.compile("(?i)\\bOPTION\\s*\\(").matcher(text).find()) {
+            return List.of();
+        }
+        return java.util.stream.Stream.of("HASH JOIN", "LOOP JOIN", "MERGE JOIN", "FORCE ORDER")
+                .map(h -> new Hinted(h, text + "\nOPTION (" + h + ")")).toList();
+    }
+
+    @Override
+    public java.util.Optional<String> structureScript(StructureAdvice.Kind kind, String table, String query) {
+        return java.util.Optional.of(switch (kind) {
+            case COLUMNSTORE -> "CREATE NONCLUSTERED COLUMNSTORE INDEX ix_columnstore ON " + table + " (<columns>);";
+            case SUMMARY_VIEW -> "CREATE VIEW dbo.v_summary WITH SCHEMABINDING AS\n" + query + ";\nGO\n"
+                    + "CREATE UNIQUE CLUSTERED INDEX ix_summary ON dbo.v_summary (<group by columns>);";
+            case PARTITION -> "CREATE PARTITION FUNCTION pf_range (date) AS RANGE RIGHT FOR VALUES (<boundaries>);\n"
+                    + "CREATE PARTITION SCHEME ps_range AS PARTITION pf_range ALL TO ([PRIMARY]);\n"
+                    + "CREATE CLUSTERED INDEX cix_range ON " + table + " (<column>) ON ps_range(<column>);";
+        });
     }
 
     @Override

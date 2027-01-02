@@ -63,6 +63,12 @@ public final class SchemaScript {
     /** Legge gli oggetti dei tipi dati negli schemi dati. Non sul thread dell'interfaccia. */
     public static Read read(DatabasePlugin plugin, Connection connection, List<Place> places, Set<MetaKind> kinds,
             boolean grants) throws SQLException {
+        return read(plugin, connection, places, kinds, grants, true);
+    }
+
+    /** Come sopra, con la scelta di lasciare fuori le proprietà descrittive degli oggetti. */
+    public static Read read(DatabasePlugin plugin, Connection connection, List<Place> places, Set<MetaKind> kinds,
+            boolean grants, boolean properties) throws SQLException {
         List<MetaNode> found = kinds.isEmpty() ? List.of()
                 : new MetadataSearch(plugin, connection, false).search("*", kinds, Integer.MAX_VALUE);
         Map<String, MetaNode> unique = new LinkedHashMap<>();
@@ -87,7 +93,9 @@ public final class SchemaScript {
             boolean readable;
             try {
                 var admin = plugin.admin().ddl(connection, node);
-                ddl = (admin.isPresent() ? admin.get() : plugin.ddl(connection, node)).strip();
+                ddl = (admin.isPresent() ? admin.get()
+                        : properties ? plugin.ddl(connection, node) : plugin.ddlWithoutProperties(connection, node))
+                        .strip();
                 readable = hasCode(ddl);
             } catch (SQLException | RuntimeException e) {
                 ddl = "-- " + node.qualifiedName().replaceAll("\\R", " ") + ": "
@@ -106,6 +114,15 @@ public final class SchemaScript {
                 }
             }
             List<String> given = new ArrayList<>();
+            if (grants && (node.kind() == MetaKind.PROCEDURE || node.kind() == MetaKind.FUNCTION
+                    || node.kind() == MetaKind.PACKAGE)) {
+                try {
+                    given.addAll(plugin.routineGrants(connection, node));
+                    given.sort(null);
+                } catch (SQLException | RuntimeException ex) {
+                    unreadGrants.add(node.qualifiedName() + ": " + ex.getMessage());
+                }
+            }
             if (grants && node.kind().hasRows()) {
                 try {
                     for (GrantDef g : plugin.grants(connection, node)) {
@@ -340,6 +357,45 @@ public final class SchemaScript {
             case '[' -> "[" + name.replace("]", "]]") + "]";
             default -> name;
         };
+    }
+
+    private static final Set<String> BEFORE_NAME = Set.of("TABLE", "VIEW", "PROCEDURE", "PROC", "FUNCTION",
+            "PACKAGE", "BODY", "SEQUENCE", "TRIGGER", "SYNONYM", "TYPE", "ON", "EXISTS", "END");
+
+    /**
+     * «Crea come»: il DDL con un altro nome per l'oggetto. Vincoli e indici prendono nomi nuovi, per non
+     * urtare quelli dell'originale; colonne, stringhe e commenti restano come sono.
+     */
+    public static String copyAs(String sql, String name, String newName) {
+        StringBuilder out = new StringBuilder();
+        String last = "";
+        List<String> t = tokens(sql);
+        for (int i = 0; i < t.size(); i++) {
+            String token = t.get(i);
+            String id = identifier(token);
+            String before = last.toUpperCase(Locale.ROOT);
+            int next = i + 1;
+            while (next < t.size() && t.get(next).isBlank()) {
+                next++;
+            }
+            boolean qualifier = next < t.size() && t.get(next).equals(".");
+            if (id != null && !qualifier && (before.equals("CONSTRAINT") || before.equals("INDEX"))
+                    && !id.equalsIgnoreCase("ON")) {
+                String renamed = id.toLowerCase(Locale.ROOT).contains(name.toLowerCase(Locale.ROOT))
+                        ? id.replaceAll("(?i)" + Pattern.quote(name), Matcher.quoteReplacement(newName))
+                        : id + "_" + newName;
+                out.append(quotedLike(token, renamed));
+            } else if (id != null && !qualifier && id.equalsIgnoreCase(name)
+                    && (last.equals(".") || BEFORE_NAME.contains(before))) {
+                out.append(quotedLike(token, newName));
+            } else {
+                out.append(token);
+            }
+            if (!token.isBlank()) {
+                last = token;
+            }
+        }
+        return out.toString();
     }
 
     /**

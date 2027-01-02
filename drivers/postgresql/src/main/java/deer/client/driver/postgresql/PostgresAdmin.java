@@ -764,4 +764,10 @@ final class PostgresAdmin implements AdminDialect {
             List<java.util.Map<String, String>> rows) {
         return viewId.equals("rls.tables") ? PostgresRowRules.warnings(rows) : List.of();
     }
+
+    @Override
+    public java.util.Optional<String> processSessionQuery(long pid) {
+        return java.util.Optional.of("SELECT pid, usename, datname, state, query FROM pg_stat_activity "
+                + "WHERE pid = " + pid);
+    }
 }

@@ -99,7 +99,9 @@ public final class SlowQueryAnalysis {
     public static List<IndexProposal> indexes(List<Analyzed> results, DatabasePlugin plugin) {
         return IndexProposal.group(results.stream().map(Analyzed::report).toList(),
                 schema -> schema != null && plugin.isSystemSchema(schema)).stream()
-                .sorted(Comparator.comparingDouble((IndexProposal p) -> totalMillis(p, results)).reversed()).toList();
+                // A parità di tempo, come per le query senza misure, prima chi ne serve di più.
+                .sorted(Comparator.comparingDouble((IndexProposal p) -> totalMillis(p, results))
+                        .thenComparingInt(p -> p.queries().size()).reversed()).toList();
     }
 
     /** Il tempo totale delle query che un indice aiuterebbe. */

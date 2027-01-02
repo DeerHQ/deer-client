@@ -22,6 +22,7 @@ import deer.client.db.SqlComment;
 import deer.client.engine.DatabaseSession;
 import deer.client.engine.ExecutionOptions;
 import deer.client.engine.SchemaScript;
+import deer.client.engine.SchemaSnapshot;
 import deer.client.transfer.ExportFormat;
 import deer.client.transfer.ExportOptions;
 import deer.client.transfer.Exporters;
@@ -75,7 +76,7 @@ public final class SchemaScriptDialog {
     }
 
     private enum Creation {
-        CREATE, DROP_CREATE
+        CREATE, DROP_CREATE, IF_MISSING
     }
 
     private enum Naming {
@@ -84,7 +85,7 @@ public final class SchemaScriptDialog {
 
     /** Lo script pronto: gli oggetti nell'ordine di creazione, con il loro testo, e il riepilogo. */
     private record Built(DatabaseSession session, String header, String drops, List<Part> parts,
-            List<SchemaScript.Item> tables, SchemaScript.Rewrite rewrite, String summary) {}
+            List<SchemaScript.Item> tables, SchemaScript.Rewrite rewrite, String summary, SchemaSnapshot snapshot) {}
 
     private record Part(String name, String text) {}
 
@@ -101,6 +102,7 @@ public final class SchemaScriptDialog {
     private final TextField newSpace = new TextField();
     private final Map<MetaKind, CheckBox> kinds = new EnumMap<>(MetaKind.class);
     private final CheckBox grants = new CheckBox(I18n.t("script.grants"));
+    private final CheckBox properties = new CheckBox(I18n.t("features.compare.properties"));
     private final CheckBox filePerObject = new CheckBox(I18n.t("script.filePerObject"));
     private final Button preview = new Button(I18n.t("script.preview"));
     private final Button save = new Button(I18n.t("script.save"));
@@ -108,6 +110,7 @@ public final class SchemaScriptDialog {
     private final TextArea summary = new TextArea();
     private final TextArea text = new TextArea();
     private final Label status = new Label();
+    private final Button snapshot = new Button(I18n.t("script.snapshot.save"));
     private String catalogOnly;
     private Built built;
     private Stage stage;
@@ -192,6 +195,11 @@ public final class SchemaScriptDialog {
         }
         grants.setSelected(true);
         types.getChildren().add(grants);
+        if (app.plugins().byId(profile.driverId()).map(deer.client.db.DatabasePlugin::hasSchemaProperties)
+                .orElse(false)) {
+            properties.setSelected(true);
+            types.getChildren().add(properties);
+        }
         newSchema.disableProperty().bind(schemaNaming.valueProperty().isNotEqualTo(Naming.REPLACE));
         newSpace.disableProperty().bind(spaceNaming.valueProperty().isNotEqualTo(Naming.REPLACE));
         schemaNaming.disableProperty().bind(allSchemas.selectedProperty());
@@ -212,7 +220,7 @@ public final class SchemaScriptDialog {
 
         for (var property : List.of(schema.valueProperty(), content.valueProperty(), creation.valueProperty(),
                 schemaNaming.valueProperty(), spaceNaming.valueProperty(), newSchema.textProperty(),
-                newSpace.textProperty(), allSchemas.selectedProperty(), grants.selectedProperty())) {
+                newSpace.textProperty(), allSchemas.selectedProperty(), grants.selectedProperty(), properties.selectedProperty())) {
             property.addListener(o -> forget());
         }
         kinds.values().forEach(b -> b.selectedProperty().addListener(o -> forget()));
@@ -232,7 +240,16 @@ public final class SchemaScriptDialog {
         VBox.setVgrow(text, Priority.ALWAYS);
         status.getStyleClass().add("tool-status");
         status.setWrapText(true);
-        VBox box = new VBox(10, g, new HBox(8, preview, save, editor), status, label("script.summary", summary),
+        snapshot.setOnAction(e -> saveSnapshot());
+        Button compare = new Button(I18n.t("script.snapshot.compare"));
+        compare.setOnAction(e -> compareSnapshots());
+        Button trial = new Button(I18n.t("script.trial"));
+        trial.disableProperty().bind(allSchemas.selectedProperty());
+        trial.setOnAction(e -> SchemaTrial.run(app, profile, schema.getValue(), List.copyOf(schema.getItems()),
+                kinds.entrySet().stream().filter(k -> k.getValue().isSelected()).map(Map.Entry::getKey)
+                        .collect(java.util.stream.Collectors.toCollection(LinkedHashSet::new)),
+                stage, status::setText, this::showDifference));
+        VBox box = new VBox(10, g, new HBox(8, preview, save, editor, snapshot, compare, trial), status, label("script.summary", summary),
                 summary, label("script.previewText", text), text);
         box.setPadding(new Insets(12));
         return box;
@@ -249,6 +266,7 @@ public final class SchemaScriptDialog {
         built = null;
         save.setDisable(true);
         editor.setDisable(true);
+        snapshot.setDisable(true);
         summary.clear();
         text.clear();
     }
@@ -315,8 +333,10 @@ public final class SchemaScriptDialog {
             });
         }
         boolean withGrants = grants.isSelected() && what != Content.DATA;
+        boolean withProperties = properties.isSelected();
         boolean drop = creation.getValue() == Creation.DROP_CREATE && what != Content.DATA;
         String from = allSchemas.isSelected() ? null : refs.getFirst().schema();
+        boolean ifMissing = creation.getValue() == Creation.IF_MISSING && what != Content.DATA;
         SchemaScript.Rewrite rewrite = new SchemaScript.Rewrite(from,
                 from == null ? null : target(schemaNaming.getValue(), newSchema.getText()),
                 target(spaceNaming.getValue(), newSpace.getText()));
@@ -325,10 +345,25 @@ public final class SchemaScriptDialog {
         String title = String.join(", ", refs.stream().map(SchemaRef::label).toList());
         preview.setDisable(true);
         status.setText(I18n.t("doc.reading"));
+        List<SchemaRef> schemas = List.copyOf(schema.getItems());
         CompletableFuture<Built> work = session().thenCompose(s -> {
             try {
-                return s.metadata().read(connection -> SchemaScript.read(s.plugin(), connection, places, wanted,
-                        withGrants)).thenApply(read -> compose(s, title, read, what, drop, rewrite));
+                // Con un altro nome di schema che esiste già, gli oggetti omonimi di là fermano i propri.
+                List<SchemaScript.Place> destination = rewrite.newSchema() == null || rewrite.newSchema().isEmpty()
+                        || drop || ifMissing ? List.of() : schemas.stream()
+                                .filter(r -> rewrite.newSchema().equals(r.schema()))
+                                .map(r -> new SchemaScript.Place(r.catalog(), r.schema())).toList();
+                return s.metadata().read(connection -> {
+                    SchemaScript.Read read = SchemaScript.read(s.plugin(), connection, places, wanted, withGrants,
+                            withProperties);
+                    Set<String> present = new java.util.HashSet<>();
+                    if (!destination.isEmpty()) {
+                        SchemaScript.read(s.plugin(), connection, destination, wanted, false).items()
+                                .forEach(i -> present.add(i.node().kind() + " " + i.node().name()));
+                    }
+                    return Map.entry(read, present);
+                }).thenApply(found -> compose(s, title, found.getKey(), what, drop, ifMissing, rewrite,
+                        found.getValue()));
             } catch (DatabaseException e) {
                 return CompletableFuture.failedFuture(e);
             }
@@ -337,6 +372,7 @@ public final class SchemaScriptDialog {
             preview.setDisable(false);
             built = b;
             save.setDisable(false);
+            snapshot.setDisable(what == Content.DATA);
             editor.setDisable(what != Content.STRUCTURE);
             summary.setText(b.summary());
             text.setText(whole(b));
@@ -356,7 +392,7 @@ public final class SchemaScriptDialog {
     }
 
     private static Built compose(DatabaseSession session, String title, SchemaScript.Read read, Content what,
-            boolean drop, SchemaScript.Rewrite rewrite) {
+            boolean drop, boolean ifMissing, SchemaScript.Rewrite rewrite, Set<String> present) {
         DatabasePlugin plugin = session.plugin();
         SchemaScript.Ordered ordered = SchemaScript.order(read.items());
         StringBuilder header = new StringBuilder(SqlComment.text(I18n.t("script.header", title))).append('\n');
@@ -376,11 +412,24 @@ public final class SchemaScriptDialog {
             if (what == Content.DATA) {
                 continue;
             }
+            if (present.contains(item.node().kind() + " " + item.node().name())) {
+                problems.add(I18n.t("script.conflict", name));
+                continue;
+            }
             StringBuilder b = new StringBuilder(SchemaScript.closed(plugin,
                     SchemaScript.rewrite(item.ddl(), rewrite)));
             if (!item.grants().isEmpty()) {
                 b.append(SchemaScript.closed(plugin, SchemaScript.rewrite(String.join("\n", item.grants()),
                         rewrite)));
+            }
+            if (ifMissing) {
+                var guarded = plugin.createIfMissing(inScript(item.node(), rewrite), b.toString());
+                if (guarded.isEmpty()) {
+                    // Meglio un commento che un oggetto che la seconda volta darebbe errore.
+                    problems.add(I18n.t("script.noIfMissing", name));
+                    continue;
+                }
+                b = new StringBuilder(SchemaScript.closed(plugin, guarded.get()));
             }
             String file = item.node().kind().name().toLowerCase(Locale.ROOT) + "_" + name;
             parts.add(new Part(file, b.toString()));
@@ -396,9 +445,86 @@ public final class SchemaScriptDialog {
         List<SchemaScript.Item> tables = what == Content.STRUCTURE ? List.of()
                 : ordered.items().stream().filter(i -> i.node().kind() == MetaKind.TABLE && i.info() != null)
                         .toList();
+        if (ifMissing && what == Content.BOTH) {
+            String warning = I18n.t("script.ifMissingData");
+            problems.add(warning);
+            header.append(SqlComment.text(warning)).append('\n');
+        }
         String counts = I18n.t("script.counts", ordered.items().size(), problems.size() - 1);
         return new Built(session, header.toString(), drops.toString(), parts, tables, rewrite,
-                counts + "\n" + String.join("\n", problems));
+                counts + "\n" + String.join("\n", problems),
+                SchemaSnapshot.of(java.time.LocalDateTime.now().withNano(0).toString(), ordered.items()));
+    }
+
+    /** L'oggetto come lo nomina lo script, dopo la sostituzione dello schema. */
+    private static deer.client.db.MetaNode inScript(deer.client.db.MetaNode n, SchemaScript.Rewrite r) {
+        String schema = r.newSchema() != null && r.schema() != null && r.schema().equalsIgnoreCase(n.schema())
+                ? r.newSchema() : n.schema();
+        return new deer.client.db.MetaNode(n.kind(), n.name(), n.catalog(), schema, n.table(), n.folderOf(),
+                n.detail(), n.leaf());
+    }
+
+    private static FileChooser snapshotChooser(String title) {
+        FileChooser chooser = new FileChooser();
+        chooser.setTitle(title);
+        chooser.getExtensionFilters().add(new FileChooser.ExtensionFilter("snapshot", "*.snapshot"));
+        return chooser;
+    }
+
+    private void saveSnapshot() {
+        Built b = built;
+        if (b == null) {
+            return;
+        }
+        FileChooser chooser = snapshotChooser(I18n.t("script.snapshot.save"));
+        chooser.setInitialFileName("schema.snapshot");
+        File file = FileDialogs.save(FileDialogs.Kind.EXPORT, chooser, stage);
+        if (file == null) {
+            return;
+        }
+        Fx.on(CompletableFuture.runAsync(() -> {
+            try {
+                b.snapshot().write(file.toPath());
+            } catch (java.io.IOException e) {
+                throw new java.io.UncheckedIOException(e);
+            }
+        }), done -> status.setText(I18n.t("script.snapshot.saved", file.getName())),
+                e -> status.setText(Fx.message(e)));
+    }
+
+    /** Due file scelti dall'utente, il vecchio e il nuovo: non serve alcuna connessione. */
+    private void compareSnapshots() {
+        File older = FileDialogs.open(FileDialogs.Kind.EXPORT,
+                snapshotChooser(I18n.t("script.snapshot.older")), stage);
+        File newer = older == null ? null : FileDialogs.open(FileDialogs.Kind.EXPORT,
+                snapshotChooser(I18n.t("script.snapshot.newer")), stage);
+        if (newer == null) {
+            return;
+        }
+        record Both(SchemaSnapshot a, SchemaSnapshot b) {}
+        Fx.on(CompletableFuture.supplyAsync(() -> {
+            try {
+                return new Both(SchemaSnapshot.read(older.toPath()), SchemaSnapshot.read(newer.toPath()));
+            } catch (java.io.IOException e) {
+                throw new java.io.UncheckedIOException(e);
+            }
+        }), both -> showDifference(both.a(), both.b()), e -> status.setText(Fx.message(e)));
+    }
+
+    private void showDifference(SchemaSnapshot a, SchemaSnapshot b) {
+        forget();
+        SchemaSnapshot.Difference d = a.compare(b);
+        status.setText(I18n.t("script.snapshot.dates", a.date(), b.date()));
+        StringBuilder head = new StringBuilder(d.none() ? I18n.t("script.snapshot.same") : "");
+        d.added().forEach(k -> head.append("+ ").append(k).append('\n'));
+        d.removed().forEach(k -> head.append("- ").append(k).append('\n'));
+        d.changed().forEach(k -> head.append("* ").append(k).append('\n'));
+        summary.setText(head.toString());
+        StringBuilder body = new StringBuilder();
+        d.changed().forEach(k -> body.append("=== ").append(k).append("\n--- ").append(a.date()).append('\n')
+                .append(a.objects().get(k)).append("\n+++ ").append(b.date()).append('\n')
+                .append(b.objects().get(k)).append("\n\n"));
+        text.setText(body.toString());
     }
 
     /** Lo script della struttura in un testo solo. */

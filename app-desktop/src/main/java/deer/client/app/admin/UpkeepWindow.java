@@ -138,7 +138,7 @@ public final class UpkeepWindow {
     private Node indexes() {
         TableView<Row> rows = new TableView<>();
         column(rows, "upkeep.col.table", r -> r.index().schema() + "." + r.index().table());
-        column(rows, "upkeep.col.index", r -> r.index().index());
+        column(rows, "upkeep.col.index", r -> r.index().heap() ? I18n.t("upkeep.heap") : r.index().index());
         column(rows, "upkeep.col.pages", r -> String.valueOf(r.index().pages()));
         column(rows, "upkeep.col.fragmentation", r -> percent(r.index().fragmentation()));
         column(rows, "upkeep.col.density", r -> r.index().density() < 0 ? "" : percent(r.index().density()));
@@ -202,12 +202,12 @@ public final class UpkeepWindow {
                     && !Fx.confirm(I18n.t("upkeep.disable"), I18n.t("upkeep.disableData"))) {
                 return;
             }
-            run("upkeep.disable", chosen.stream().map(upkeep::disableSql).toList());
+            run("upkeep.disable", chosen.stream().filter(i -> !i.heap()).map(upkeep::disableSql).toList());
         });
         FlowPane buttons = new FlowPane(8, 6, apply,
                 change("upkeep.rebuild", () -> run("upkeep.rebuild", selected(rows).stream().map(rebuild).toList())),
                 change("upkeep.reorganize", () -> run("upkeep.reorganize",
-                        selected(rows).stream().map(upkeep::reorganizeSql).toList())),
+                        selected(rows).stream().filter(i -> !i.heap()).map(upkeep::reorganizeSql).toList())),
                 disable,
                 change("upkeep.pause", () -> run("upkeep.pause",
                         selected(rows).stream().map(upkeep::pauseSql).toList())),
@@ -371,7 +371,7 @@ public final class UpkeepWindow {
     private Node plan() {
         for (MaintenancePlan.Step step : MaintenancePlan.Step.values()) {
             steps.getItems().add(new Choice(step, new javafx.beans.property.SimpleBooleanProperty(
-                    step != MaintenancePlan.Step.HISTORY)));
+                    step != MaintenancePlan.Step.HISTORY && step != MaintenancePlan.Step.BACKUP)));
         }
         steps.setCellFactory(CheckBoxListCell.forListView(Choice::on, new StringConverter<>() {
             @Override

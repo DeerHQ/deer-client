@@ -29,7 +29,8 @@ public final class AdminMenus {
 
     /** Il sottomenu della connessione, se il driver si conosce. */
     public static Optional<Menu> connectionMenu(AppContext app, ConnectionProfile p, Consumer<String> editor,
-            Runnable changed) {
+            Runnable changed,
+            Consumer<MetaNode> reveal) {
         Optional<DatabasePlugin> plugin = RoleEditor.plugin(app, p);
         if (plugin.isEmpty()) {
             return Optional.empty();
@@ -63,7 +64,7 @@ public final class AdminMenus {
             menu.getItems().add(item(I18n.t("admin.menu.server"),
                     () -> AdminWindow.show(app, p, AdminWindow.Section.SERVER, editor, changed)));
         }
-        plugin.get().restore().ifPresent(restore -> menu.getItems().add(item(I18n.t("admin.menu.restore"),
+        plugin.get().restore().filter(r -> !RestoreWindow.unavailable(p.id())).ifPresent(restore -> menu.getItems().add(item(I18n.t("admin.menu.restore"),
                 () -> RestoreWindow.show(app, p, restore, editor))));
         if (admin.space().isPresent()) {
             menu.getItems().add(item(I18n.t("admin.menu.space"), () -> SpaceWindow.show(app, p)));
@@ -72,14 +73,31 @@ public final class AdminMenus {
             menu.getItems().add(item(I18n.t("admin.menu.instance"),
                     () -> InstanceWindow.show(app, p, admin, editor)));
         }
+        // Un'istanza spenta non ha una sessione: le voci stanno nel menu, non nella finestra «Istanza».
+        if (InstanceWindow.offReason(p) == null) {
+            admin.instancePower().ifPresent(power -> {
+                menu.getItems().add(item(I18n.t("admin.menu.startup"),
+                        () -> InstancePowerDialog.startup(app, p, power)));
+                menu.getItems().add(item(I18n.t("admin.menu.shutdown"),
+                        () -> InstancePowerDialog.shutdown(app, p, power)));
+            });
+        }
         admin.networkFiles().ifPresent(files -> menu.getItems().add(item(I18n.t("admin.menu.network"),
                 () -> NetworkFilesWindow.show(app, p, files))));
         admin.obfuscation().ifPresent(o -> menu.getItems().add(item(I18n.t("admin.menu.obfuscate"),
                 () -> ObfuscationWindow.show(app, p, o, editor))));
-        menu.getItems().add(item(I18n.t("admin.menu.system"), () -> SystemWindow.show(app, p)));
+        MenuItem system = item(I18n.t("admin.menu.system"), () -> SystemWindow.show(app, p));
+        String systemOff = SystemWindow.offReason(p);
+        if (systemOff != null) {
+            system.setDisable(true);
+            system.setText(system.getText() + " — " + systemOff);
+        }
+        menu.getItems().add(system);
         for (var panel : admin.panels()) {
-            menu.getItems().add(item(ExplanationTexts.text(panel.title()) + "…",
-                    () -> InstanceWindow.show(app, p, admin, editor, panel)));
+            MenuItem entry = item(ExplanationTexts.text(panel.title()) + "…",
+                    () -> InstanceWindow.show(app, p, admin, editor, panel));
+            menu.getItems().add(entry);
+            PanelProbe.check(app, p, panel, entry);
         }
         for (var area : admin.toolAreas()) {
             menu.getItems().add(item(ExplanationTexts.text(area.title()) + "…",
@@ -90,6 +108,10 @@ public final class AdminMenus {
         if (plugin.get().keyVault().isPresent()) {
             menu.getItems().add(item(I18n.t("admin.menu.keys"),
                     () -> EncryptionWindow.show(app, p, plugin.get(), editor)));
+        }
+        if (admin.queryPlans().isPresent()) {
+            menu.getItems().add(item(I18n.t("admin.menu.queryGroup"),
+                    () -> QueryGroupWindow.show(app, p, plugin.get(), editor)));
         }
         if (admin.slowQueries().isPresent()) {
             menu.getItems().add(item(I18n.t("admin.menu.slowQueries"),
@@ -110,9 +132,11 @@ public final class AdminMenus {
         if (plugin.get().hasReportServer()) {
             menu.getItems().add(item(I18n.t("reports.menu"), () -> ReportsWindow.show(app, p)));
         }
+        plugin.get().serviceApi().ifPresent(api -> menu.getItems().add(item(I18n.t("cloud.menu"),
+                () -> CloudServiceWindow.show(app, p, api))));
         for (var catalog : plugin.get().catalogs()) {
             String key = "catalog.group." + catalog.id();
-            menu.getItems().add(item(I18n.t(key), () -> CatalogWindow.show(app, p, catalog, editor)));
+            menu.getItems().add(item(I18n.t(key), () -> CatalogWindow.show(app, p, catalog, editor, reveal)));
         }
         return Optional.of(menu);
     }

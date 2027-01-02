@@ -7,10 +7,13 @@ import deer.client.app.shell.FileDialogs;
 import deer.client.app.ui.A11y;
 import deer.client.app.ui.OpenWindows;
 import deer.client.core.ConnectionProfile;
+import deer.client.engine.load.LoadParameters;
 import deer.client.engine.load.LoadReport;
 import deer.client.engine.load.LoadRunner;
 import deer.client.engine.load.LoadScenario;
 import deer.client.engine.load.LoadSessions;
+import deer.client.engine.load.ReadyLoads;
+import deer.client.engine.load.ServerProbe;
 import deer.client.sql.SqlFlavor;
 import java.io.File;
 import java.io.IOException;
@@ -59,6 +62,8 @@ public final class LoadTestWindow {
     private final Stage stage = new Stage();
     private volatile LoadRunner runner;
     private LoadReport report;
+    private Path folder;
+    private Consumer<String> editor;
 
     private LoadTestWindow(AppContext app, ConnectionProfile profile, SqlFlavor flavor) {
         this.app = app;
@@ -66,12 +71,13 @@ public final class LoadTestWindow {
         this.flavor = flavor;
     }
 
-    public static void show(AppContext app, ConnectionProfile profile, SqlFlavor flavor) {
+    public static void show(AppContext app, ConnectionProfile profile, SqlFlavor flavor, Consumer<String> editor) {
         LoadTestWindow w = OpenWindows.find(LoadTestWindow.class, profile).orElse(null);
         if (w == null) {
             w = new LoadTestWindow(app, profile, flavor);
             w.open();
         }
+        w.editor = editor;
         w.stage.toFront();
     }
 
@@ -82,6 +88,8 @@ public final class LoadTestWindow {
         stop.setOnAction(e -> stop());
         save.setOnAction(e -> saveReport());
         compare.setOnAction(e -> compare());
+        Button ready = new Button(I18n.t("load.ready"));
+        ready.setOnAction(e -> ready());
         stop.setDisable(true);
         save.setDisable(true);
         compare.setDisable(true);
@@ -89,7 +97,7 @@ public final class LoadTestWindow {
         A11y.name(scenario, I18n.t("load.scenario"));
         A11y.name(output, I18n.t("load.report"));
         VBox root = new VBox(8, new Label(I18n.t("load.help")), scenario,
-                new HBox(8, openFile, start, stop, save, compare), output);
+                new HBox(8, openFile, ready, start, stop, save, compare), output);
         VBox.setVgrow(scenario, Priority.ALWAYS);
         VBox.setVgrow(output, Priority.ALWAYS);
         root.setPadding(new Insets(10));
@@ -109,8 +117,25 @@ public final class LoadTestWindow {
     private void openScenario() {
         File file = FileDialogs.open(FileDialogs.Kind.SCRIPT, new FileChooser(), stage);
         if (file != null) {
+            folder = file.toPath().getParent();
             read(file.toPath(), scenario::setText);
         }
+    }
+
+    /** Un carico pronto: lo scenario qui, lo script delle tabelle e dei dati nell'editor. */
+    private void ready() {
+        String transactional = I18n.t("load.ready.transactional");
+        String analytic = I18n.t("load.ready.analytic");
+        var dialog = new javafx.scene.control.ChoiceDialog<>(transactional, transactional, analytic);
+        dialog.initOwner(stage);
+        dialog.setTitle(I18n.t("load.ready"));
+        dialog.setHeaderText(I18n.t("load.ready.help"));
+        dialog.showAndWait().ifPresent(chosen -> {
+            ReadyLoads.Kind kind = chosen.equals(transactional)
+                    ? ReadyLoads.Kind.TRANSACTIONAL : ReadyLoads.Kind.ANALYTIC;
+            scenario.setText(ReadyLoads.scenario(kind));
+            editor.accept(ReadyLoads.setup(kind, 4));
+        });
     }
 
     private void read(Path file, Consumer<String> then) {
@@ -144,8 +169,11 @@ public final class LoadTestWindow {
                 return;
             }
         }
+        var parameters = new java.util.concurrent.atomic.AtomicReference<>(LoadParameters.NONE);
         LoadRunner current = new LoadRunner(parsed, () -> LoadSessions.client(
-                app.sessions().connectTask(profile).get(), parsed.commit(), app.sessions()::releaseTask));
+                app.sessions().connectTask(profile).get(), parsed.commit(), parameters.get(),
+                app.sessions()::releaseTask));
+        Path base = folder;
         runner = current;
         start.setDisable(true);
         stop.setDisable(false);
@@ -153,7 +181,22 @@ public final class LoadTestWindow {
         Map<String, String> config = config(profile, parsed);
         Fx.on(CompletableFuture.supplyAsync(() -> {
             try {
-                return current.run(config);
+                var own = app.sessions().connectTask(profile).get();
+                try {
+                    parameters.set(LoadParameters.load(parsed.parameters(), base, own));
+                    parameters.get().check(parsed);
+                    ServerProbe probe = new ServerProbe(own);
+                    var configuration = probe.configuration();
+                    probe.start(parsed.warmupSeconds());
+                    try {
+                        LoadReport measured = current.run(config).with(configuration);
+                        return measured.with(probe.stop());
+                    } finally {
+                        probe.stop();
+                    }
+                } finally {
+                    app.sessions().releaseTask(own);
+                }
             } catch (Exception e) {
                 throw new java.util.concurrent.CompletionException(e);
             }

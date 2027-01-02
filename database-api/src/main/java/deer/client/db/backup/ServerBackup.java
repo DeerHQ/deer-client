@@ -52,6 +52,11 @@ public interface ServerBackup {
     /** Perché la richiesta non può partire; vuoto se può. */
     List<Explanation> problems(Overview overview, Request request);
 
+    /** Se quella cartella esiste sul server; vuoto se non si può sapere. */
+    default Optional<Boolean> folderExists(Connection connection, String folder) {
+        return Optional.empty();
+    }
+
     /** La percentuale del backup o della verifica in corso su quel database, se il server la dice. */
     Optional<Integer> percent(Connection connection, String database) throws SQLException;
 }

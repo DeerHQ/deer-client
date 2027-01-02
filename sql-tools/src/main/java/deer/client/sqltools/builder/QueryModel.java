@@ -170,6 +170,7 @@ public record QueryModel(List<Table> tables, List<Join> joins, List<Column> colu
     /** Un operatore di confronto del {@code WHERE}. */
     public enum Operator {
         EQ("="), NE("<>"), LT("<"), LE("<="), GT(">"), GE(">="), LIKE("LIKE"), NOT_LIKE("NOT LIKE"), IN("IN"),
+        NOT_IN("NOT IN"), EXISTS("EXISTS"), NOT_EXISTS("NOT EXISTS"),
         IS_NULL("IS NULL"), IS_NOT_NULL("IS NOT NULL");
 
         private final String sql;
@@ -219,9 +220,16 @@ public record QueryModel(List<Table> tables, List<Join> joins, List<Column> colu
      * @param or vero se si lega alla precedente con {@code OR}
      * @param open parentesi aperte prima
      * @param close parentesi chiuse dopo
+     * @param not dove sta un {@code NOT}: dopo quante delle parentesi aperte prima; negativo se non c'è
      */
     public record Condition(String alias, String column, Operator operator, String value, boolean expression,
-            Aggregate aggregate, boolean or, int open, int close) {
+            Aggregate aggregate, boolean or, int open, int close, int not) {
+        /** Senza {@code NOT}. */
+        public Condition(String alias, String column, Operator operator, String value, boolean expression,
+                Aggregate aggregate, boolean or, int open, int close) {
+            this(alias, column, operator, value, expression, aggregate, or, open, close, -1);
+        }
+
         /** Normalizza i campi. */
         public Condition {
             Objects.requireNonNull(alias, "alias");
@@ -238,12 +246,17 @@ public record QueryModel(List<Table> tables, List<Join> joins, List<Column> colu
 
         /** La stessa condizione con un altro valore. */
         public Condition withValue(String newValue, boolean isExpression) {
-            return new Condition(alias, column, operator, newValue, isExpression, aggregate, or, open, close);
+            return new Condition(alias, column, operator, newValue, isExpression, aggregate, or, open, close, not);
         }
 
         /** La stessa condizione con altre parentesi. */
         public Condition withParentheses(int opened, int closed) {
-            return new Condition(alias, column, operator, value, expression, aggregate, or, opened, closed);
+            return new Condition(alias, column, operator, value, expression, aggregate, or, opened, closed, not);
+        }
+
+        /** La stessa condizione con il {@code NOT} altrove, o senza. */
+        public Condition withNot(int position) {
+            return new Condition(alias, column, operator, value, expression, aggregate, or, open, close, position);
         }
     }
 
@@ -251,15 +264,22 @@ public record QueryModel(List<Table> tables, List<Join> joins, List<Column> colu
     public static List<Condition> without(List<Condition> conditions, Predicate<Condition> drop) {
         List<Condition> out = new ArrayList<>();
         int carried = 0;
+        int carriedNot = -1;
         for (Condition c : conditions) {
             boolean having = c.aggregate() != Aggregate.NONE;
             if (!drop.test(c)) {
-                out.add(c.withParentheses(c.open() + carried, c.close()));
+                int not = carriedNot >= 0 ? carriedNot : c.not() < 0 ? -1 : c.not() + carried;
+                out.add(c.withParentheses(c.open() + carried, c.close()).withNot(not));
                 carried = 0;
+                carriedNot = -1;
                 continue;
             }
             int net = c.open() - c.close();
             if (net > 0) {
+                // Il NOT di un gruppo che continua passa con le sue parentesi.
+                if (c.not() >= 0 && c.not() < net && carriedNot < 0) {
+                    carriedNot = carried + c.not();
+                }
                 carried += net;
             } else if (net < 0) {
                 int closed = -net;

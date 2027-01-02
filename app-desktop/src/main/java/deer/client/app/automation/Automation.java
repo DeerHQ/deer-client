@@ -1,8 +1,13 @@
 package deer.client.app.automation;
 
+import java.io.UncheckedIOException;
+import deer.client.db.DatabaseException;
+import deer.client.app.tools.HealthRun;
+import deer.client.analysis.monitor.MonitorStore;
 import deer.client.analysis.composite.CompositeRunner;
 import deer.client.analysis.composite.CompositeStore;
 import deer.client.analysis.composite.CompositeTask;
+import deer.client.analysis.composite.TaskFingerprint;
 import deer.client.analysis.composite.RunHistory;
 import deer.client.analysis.composite.RunRecord;
 import deer.client.analysis.growth.GrowthSettings;
@@ -304,7 +309,9 @@ public final class Automation {
         return new TaskEngine(app.connections()::byId, sessions,
                 new SavedTasks(app.platform().directories().config()), app.settings().fetchSize(),
                 app.settings().pageSize(), accepted).withFlavors(p -> app.plugins().byId(p.driverId())
-                        .map(deer.client.db.DatabasePlugin::flavor).orElse(deer.client.sql.SqlFlavor.STANDARD));
+                        .map(deer.client.db.DatabasePlugin::flavor).orElse(deer.client.sql.SqlFlavor.STANDARD))
+                .withExtras(TaskEngine.groupsIn(app.platform().directories().config()),
+                        new TaskSender(app.platform().directories().config(), app.credentials()));
     }
 
     /**
@@ -319,6 +326,16 @@ public final class Automation {
         }
     }
 
+    /** Esegue un'attività salvata per nome: per i pulsanti dei moduli, già confermati. */
+    public String runSavedNamed(String name) throws Exception {
+        SavedTasks.Task t = new SavedTasks(app.platform().directories().config()).all().stream()
+                .filter(x -> x.name().equals(name)).findFirst()
+                .orElseThrow(() -> new IOException(I18n.t("task.savedNotFound", name)));
+        try (TaskSessions sessions = new TaskSessions(app.sessions())) {
+            return engine(true, sessions).runSaved(t, line -> { });
+        }
+    }
+
     /** L'attività da eseguire per un job: la composta, o quella salvata come passo unico. */
     public CompositeTask taskOf(ScheduledJob.Target target, String name) throws IOException {
         if (target == ScheduledJob.Target.COMPOSITE) {
@@ -330,6 +347,15 @@ public final class Automation {
                 .orElseThrow(() -> new IOException(I18n.t("task.savedNotFound", name)));
         return new CompositeTask(t.name(), List.of(t.kind() == SavedTasks.Kind.EXPORT
                 ? CompositeTask.Step.export(t.name(), false) : CompositeTask.Step.transfer(t.name(), false)));
+    }
+
+    /** L'impronta di ciò che l'attività esegue, attività salvate e script compresi. */
+    public String fingerprint(CompositeTask task) throws IOException {
+        List<String> names = task.steps().stream().map(CompositeTask.Step::taskName).toList();
+        String saved = new SavedTasks(app.platform().directories().config()).all().stream()
+                .filter(t -> names.contains(t.name())).map(String::valueOf).sorted()
+                .collect(java.util.stream.Collectors.joining("\n"));
+        return TaskFingerprint.of(task, saved);
     }
 
     /**
@@ -348,7 +374,7 @@ public final class Automation {
         TaskSessions sessions = new TaskSessions(app.sessions());
         TaskEngine engine = engine(accepted, sessions);
         AutomationTexts.RunTexts texts = AutomationTexts.run();
-        CompositeRunner runner = new CompositeRunner(engine::execute, Thread::sleep, Clock.systemDefaultZone(), texts);
+        CompositeRunner runner = new CompositeRunner(TaskExecution.of(engine), Thread::sleep, Clock.systemDefaultZone(), texts);
         return CompletableFuture.supplyAsync(() -> {
             try (sessions) {
                 return runner.run(task, trigger, cancelled::get, r -> {
@@ -454,6 +480,54 @@ public final class Automation {
         return finished;
     }
 
+    /** Le connessioni di cui si sanno controllare le condizioni. */
+    List<String> healthTargets() {
+        return app.sqlConnections().stream().filter(p -> {
+            try {
+                return !app.connectionFactory().plugin(p).monitor().checks().isEmpty();
+            } catch (DatabaseException e) {
+                return false;
+            }
+        }).map(ConnectionProfile::name).toList();
+    }
+
+    /** I controlli di salute di una connessione: salva il rapporto e avvisa se qualcosa non va. */
+    public CompletableFuture<Void> runHealth(String connection, String trigger) {
+        var profile = app.sqlConnections().stream().filter(p -> p.name().equals(connection)).findFirst()
+                .orElse(null);
+        CompletableFuture<Void> result;
+        if (profile == null) {
+            result = CompletableFuture.failedFuture(new IOException(I18n.t("sched.healthMissing", connection)));
+        } else {
+            MonitorStore store = new MonitorStore(app.platform().directories().config());
+            result = app.sessions().connect(profile).thenCompose(session -> {
+                try {
+                    return session.metadata().read(c -> HealthRun.run(c, session.plugin().monitor()));
+                } catch (DatabaseException e) {
+                    return CompletableFuture.failedFuture(e);
+                }
+            }).thenAcceptAsync(report -> {
+                try {
+                    HealthRun.store(store, profile.id(), report);
+                } catch (IOException e) {
+                    throw new UncheckedIOException(e);
+                }
+                if (!HealthRun.passed(report)) {
+                    Notifications.notify(Notifications.Level.ERROR, I18n.t("sched.healthFailed", connection),
+                            HealthRun.lines(report).stream().filter(l -> !l.get(1).equals("PASSED")).limit(5)
+                                    .map(l -> l.get(0) + " " + l.get(2)).collect(java.util.stream.Collectors
+                                            .joining("\n")));
+                }
+            }, app.background());
+        }
+        return result.whenComplete((r, e) -> {
+            if (e != null) {
+                Notifications.notify(Notifications.Level.ERROR, I18n.t("sched.healthFailed", connection),
+                        Fx.message(e));
+            }
+        });
+    }
+
     private void runScheduled(ScheduledJob job, Runnable done) {
         if (job.target() == ScheduledJob.Target.QUALITY) {
             QualityRuleSet set;
@@ -469,15 +543,26 @@ public final class Automation {
             runQuality(set, "pianificata").whenComplete((r, e) -> done.run());
             return;
         }
+        if (job.target() == ScheduledJob.Target.HEALTH) {
+            runHealth(job.targetName(), "pianificata").whenComplete((r, e) -> done.run());
+            return;
+        }
         CompositeTask task;
+        boolean accepted = job.allowProtectedWrites();
         try {
             task = taskOf(job.target(), job.targetName());
+            if (accepted && (job.approved() == null || !job.approved().equals(fingerprint(task)))) {
+                // Ciò che era stato autorizzato è cambiato: si esegue senza il permesso di scrivere.
+                accepted = false;
+                Notifications.notify(Notifications.Level.WARNING, I18n.t("sched.expired", job.targetName()),
+                        I18n.t("sched.expired.text"));
+            }
         } catch (IOException e) {
             Notifications.notify(Notifications.Level.ERROR, I18n.t("auto.notify.failed", job.targetName()),
                     Fx.message(e));
             done.run();
             return;
         }
-        run(task, "pianificata", job.allowProtectedWrites(), r -> { }).whenComplete((r, e) -> done.run());
+        run(task, "pianificata", accepted, r -> { }).whenComplete((r, e) -> done.run());
     }
 }

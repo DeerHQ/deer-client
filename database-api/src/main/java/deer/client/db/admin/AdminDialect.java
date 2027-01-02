@@ -2,6 +2,7 @@ package deer.client.db.admin;
 
 import deer.client.db.MetaNode;
 import deer.client.db.ObjectFolder;
+import deer.client.core.Secret;
 import java.sql.Connection;
 import java.sql.SQLException;
 import java.util.List;
@@ -102,6 +103,25 @@ public interface AdminDialect {
     }
 
     // ------------------------------------------------------------------ permessi
+
+    /** Come i permessi chiamano chi li riceve: di solito è il nome. */
+    default String grantee(RoleInfo role) {
+        return role.name();
+    }
+
+    /** Utenti senza accesso, ruoli del server e ruoli applicazione. */
+    default List<PrincipalAction> principalActions() {
+        return List.of();
+    }
+
+    /**
+     * @param member l'accesso da aggiungere o togliere da un ruolo del server
+     * @param password solo per un ruolo applicazione
+     */
+    default AdminStatement principal(PrincipalAction action, String name, String member,
+            Secret password) {
+        throw new UnsupportedOperationException();
+    }
 
     /** I livelli su cui si concede; vuota se i permessi non si gestiscono da qui. */
     default List<PermissionLevel> permissionLevels() {
@@ -298,6 +318,11 @@ public interface AdminDialect {
         return List.of();
     }
 
+    /** Stato, data di modifica e altre proprietà degli oggetti di una cartella, con una query sola. */
+    default java.util.Optional<FolderProperties> folderProperties(MetaNode folder) {
+        return java.util.Optional.empty();
+    }
+
     /** Le azioni senza modulo su un oggetto, per esempio la prova di un collegamento. */
     default List<ObjectCommand> commands(MetaNode node) {
         return List.of();
@@ -374,6 +399,21 @@ public interface AdminDialect {
      */
     default List<ServerView> instanceViews() {
         return List.of();
+    }
+
+    /** La query che elenca che cosa si perde con un'azione su una riga, da mostrare prima di confermarla. */
+    default Optional<String> affectedQuery(String actionId, java.util.Map<String, String> row) {
+        return Optional.empty();
+    }
+
+    /** Il caricamento di programmi dell'utente nel database. */
+    default Optional<ProgramUpload> programUpload() {
+        return Optional.empty();
+    }
+
+    /** I lavori lasciati a metà, uno per riga, da segnalare alla connessione. */
+    default Optional<String> interruptedWorkQuery() {
+        return Optional.empty();
     }
 
     /** Altre finestre di viste, ognuna con la sua voce nel menu di amministrazione. */
@@ -476,4 +516,106 @@ public interface AdminDialect {
     default String rowPolicySql(String schema, String policy, boolean enabled) {
         throw new UnsupportedOperationException();
     }
+
+    /** Avvio e arresto dell'istanza, dove il motore li permette da una connessione. */
+    default java.util.Optional<InstancePower> instancePower() {
+        return java.util.Optional.empty();
+    }
+
+    /**
+     * Il registro di audit fra due date (`aaaa-mm-gg`, estremi compresi), filtrato dal server.
+     *
+     * @param from la prima data
+     * @param to l'ultima
+     * @param user parte del nome di chi ha agito, o vuoto
+     * @param object parte del nome dell'oggetto, o vuoto
+     * @param action parte del nome dell'azione, o vuoto
+     */
+    default Optional<String> auditLogSql(String from, String to, String user, String object, String action) {
+        return Optional.empty();
+    }
+
+    /**
+     * Una riga con due valori: quante regole attive registrano la tabella e la data della registrazione più
+     * vecchia rimasta.
+     */
+    default Optional<String> auditCoverageSql(String schema, String table) {
+        return Optional.empty();
+    }
+
+    /**
+     * La nuova regola di audit ordinaria, da mostrare e confermare.
+     *
+     * @param actions {@code SELECT}, {@code INSERT}, {@code UPDATE}, {@code DELETE}
+     * @param name il nome della regola
+     * @param audit l'audit del server che la raccoglie, dove serve
+     */
+    default Optional<String> auditRuleSql(String schema, String table, List<String> actions, String name,
+            String audit) {
+        return Optional.empty();
+    }
+
+    /** Chi legge la tabella senza il permesso di vedere in chiaro: nomi in una colonna. */
+    default Optional<String> maskedReadersSql(String schema, String table) {
+        return Optional.empty();
+    }
+
+    /** Chi legge la tabella: chi vedrà di più se una regola sulle righe si spegne. */
+    default Optional<String> tableReadersSql(String schema, String table) {
+        return Optional.empty();
+    }
+
+    /** La query che dice quale sessione serve il processo del sistema operativo con quel numero. */
+    default Optional<String> processSessionQuery(long pid) {
+        return Optional.empty();
+    }
+
+    /** Le regole della vista di aggiornamento; vuoto se la vista non è un rapporto di aggiornamento. */
+    default List<UpgradeCheck> upgradeChecks(String viewId) {
+        return List.of();
+    }
+
+    /** Le cartelle sotto un oggetto del server, come i cataloghi di un server collegato. */
+    default List<deer.client.db.ObjectFolder> nestedFolders(java.sql.Connection connection,
+            deer.client.db.MetaNode node) throws java.sql.SQLException {
+        return List.of();
+    }
+
+    /** Il permesso che di solito serve per leggere una cartella di quel tipo. */
+    default Optional<String> folderPermission(deer.client.db.MetaKind kind) {
+        return Optional.empty();
+    }
+
+    /** Le pagine di dettaglio di una tabella, come partizioni e spazio. */
+    default List<ServerView> tableViews(deer.client.db.MetaNode table) {
+        return List.of();
+    }
+
+    /** Una riga con le opzioni di adesso della tabella: le colonne si chiamano come i campi dei moduli. */
+    default Optional<String> tableOptionsSql(deer.client.db.MetaNode table) {
+        return Optional.empty();
+    }
+
+    /**
+     * Le opzioni che questo server non ha, per versione o edizione: righe con il
+     * campo, la scelta (vuota se vale per tutto il campo) e il nome di ciò che manca.
+     */
+    default Optional<String> unavailableOptionsSql() {
+        return Optional.empty();
+    }
+    /** I file tenuti dal server come righe di tabella, se il motore li offre. */
+    default Optional<FileStore> fileStore() {
+        return Optional.empty();
+    }
+
+    /** Gli assembly da file, se il motore li ha. */
+    default Optional<AssemblyStore> assemblyStore() {
+        return Optional.empty();
+    }
+
+    /** La valutazione a richiesta dei criteri del server, se il motore li ha. */
+    default Optional<PolicyStore> policyStore() {
+        return Optional.empty();
+    }
+
 }

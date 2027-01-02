@@ -176,4 +176,32 @@ public interface Recovery {
     default String rewind(DatabasePlugin plugin, Table table, Point point) {
         throw new UnsupportedOperationException();
     }
+
+    /** Vero se il motore sa cercare le modifiche nei propri log. */
+    default boolean redoSearch() {
+        return false;
+    }
+
+    /** Che cosa cercare; {@code user} vuoto per tutti. */
+    record RedoFilter(String schema, String table, String user, Instant from, Instant to, ZoneOffset offset) {}
+
+    /** Una modifica trovata; {@code undo} è vuoto se il server non dà l'SQL inverso. */
+    record RedoChange(String time, String user, String operation, String redo, String undo) {}
+
+    /**
+     * Le modifiche trovate, al massimo {@code max}.
+     *
+     * @param supplemental falso se il server non registra i dati supplementari: l'SQL può essere incompleto
+     * @param complete falso se qualche log del periodo non c'è più
+     */
+    record RedoResult(List<RedoChange> changes, boolean supplemental, boolean complete, boolean truncated) {
+        public RedoResult {
+            changes = List.copyOf(changes);
+        }
+    }
+
+    /** Legge soltanto: apre e chiude una sessione di analisi, senza modificare dati. */
+    default RedoResult redo(Connection connection, RedoFilter filter, int max) throws SQLException {
+        throw new UnsupportedOperationException();
+    }
 }

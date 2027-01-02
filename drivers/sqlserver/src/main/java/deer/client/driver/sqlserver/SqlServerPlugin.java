@@ -407,6 +407,28 @@ public final class SqlServerPlugin implements DatabasePlugin {
     }
 
     @Override
+    public java.util.Map<String, String> tableNotes(Connection connection, String catalog, String schema) {
+        String sys = (catalog == null || catalog.isBlank() ? "" : quoteIdentifier(catalog) + ".") + "sys.";
+        java.util.Map<String, String> out = new java.util.HashMap<>();
+        // Una sola passata su sys.tables: un join con sé stessa, con migliaia di tabelle, dura minuti.
+        try (var ps = connection.prepareStatement("SELECT OBJECT_NAME(t.history_table_id, d.id), "
+                + "OBJECT_SCHEMA_NAME(t.object_id, d.id) + '.' + t.name FROM " + sys + "tables t "
+                + "CROSS JOIN (SELECT COALESCE(DB_ID(?), DB_ID()) AS id) d "
+                + "WHERE t.temporal_type = 2 AND OBJECT_SCHEMA_NAME(t.history_table_id, d.id) = ?")) {
+            ps.setString(1, catalog == null || catalog.isBlank() ? null : catalog);
+            ps.setString(2, schema);
+            try (var rs = ps.executeQuery()) {
+                while (rs.next()) {
+                    out.put(rs.getString(1), "SYSTEM_VERSIONING HISTORY · " + rs.getString(2));
+                }
+            }
+        } catch (SQLException e) {
+            // Versioni senza tabelle temporali: nessuna nota.
+        }
+        return out;
+    }
+
+    @Override
     public java.util.Optional<deer.client.db.restore.RestoreDialect> restore() {
         return java.util.Optional.of(new SqlServerRestore());
     }
@@ -613,6 +635,67 @@ public final class SqlServerPlugin implements DatabasePlugin {
                     + SqlServerProperties.script(connection, sys(node.catalog()), objectName(node));
             default -> text;
         };
+    }
+
+    @Override
+    public java.util.Optional<deer.client.db.cloud.ServiceApi> serviceApi() {
+        return java.util.Optional.of(SqlServerCloudApi.API);
+    }
+
+    /** L'istantanea vale solo se il database la consente ({@code ALLOW_SNAPSHOT_ISOLATION}). */
+    @Override
+    public boolean beginSnapshot(Connection connection) throws SQLException {
+        try (var statement = connection.createStatement(); ResultSet rs = statement.executeQuery(
+                "SELECT snapshot_isolation_state FROM sys.databases WHERE database_id = DB_ID()")) {
+            if (!rs.next() || rs.getInt(1) != 1) {
+                return false;
+            }
+        }
+        // Il livello proprio del driver.
+        connection.setTransactionIsolation(4096);
+        connection.setAutoCommit(false);
+        return true;
+    }
+
+    /** Impronta dai byte di ogni valore: nessuna conversione in testo che possa perdere cifre. */
+    @Override
+    public java.util.Optional<String> fingerprintSql(MetaNode table, java.util.List<String> columns,
+            String filter) {
+        StringBuilder row = new StringBuilder("CAST(0x AS varbinary(max))");
+        for (String column : columns) {
+            String bytes = "CAST(" + quoteIdentifier(column) + " AS varbinary(max))";
+            row.append(" + ISNULL(0x01 + CAST(DATALENGTH(").append(bytes).append(") AS binary(8)) + ")
+                    .append(bytes).append(", 0x00)");
+        }
+        return java.util.Optional.of("SELECT COUNT_BIG(*), COALESCE(SUM(CAST(CONVERT(bigint, SUBSTRING("
+                + "HASHBYTES('SHA2_256', " + row + "), 1, 6)) AS decimal(38, 0))), 0) FROM " + qualified(table)
+                + (filter.isEmpty() ? "" : " WHERE (" + filter + "\n)"));
+    }
+
+    @Override
+    public java.util.Optional<String> reportHistorySql(String database, String path, boolean onlyFailed) {
+        String where = (path.isEmpty() ? "" : " AND ItemPath = N" + deer.client.db.catalog.CatalogSql.literal(path))
+                + (onlyFailed ? " AND Status <> 'rsSuccess'" : "");
+        return java.util.Optional.of("SELECT TOP 1000 TimeStart, UserName, ItemPath, Status, RequestType, Format,"
+                + " Parameters, TimeEnd, InstanceName, CAST(AdditionalInfo AS nvarchar(4000)) AS AdditionalInfo"
+                + " FROM [" + database.replace("]", "]]") + "].dbo.ExecutionLog3 WHERE 1 = 1" + where
+                + " ORDER BY TimeStart DESC");
+    }
+
+    @Override
+    public boolean hasSchemaProperties() {
+        return true;
+    }
+
+    @Override
+    public java.util.List<deer.client.db.SchemaProperty> schemaProperties(Connection connection, String catalog,
+            String schema, String as) throws SQLException {
+        return SqlServerProperties.ofSchema(connection, sys(catalog), schema, as);
+    }
+
+    @Override
+    public String ddlWithoutProperties(Connection connection, MetaNode node) throws SQLException {
+        return definition(connection, node);
     }
 
     private String definition(Connection connection, MetaNode node) throws SQLException {
@@ -1406,4 +1489,121 @@ public final class SqlServerPlugin implements DatabasePlugin {
     public List<SyntaxProblem> checkSyntax(Connection connection, String script) throws SQLException {
         return SqlServerSyntaxCheck.run(connection, script);
     }
+
+    @Override
+    public java.util.Set<String> sourcesWithout(Connection connection, String word) throws SQLException {
+        java.util.Set<String> out = new java.util.HashSet<>();
+        try (var statement = connection.prepareStatement("""
+                SELECT s.name, o.name, o.type
+                FROM sys.sql_modules m
+                JOIN sys.objects o ON o.object_id = m.object_id
+                JOIN sys.schemas s ON s.schema_id = o.schema_id
+                WHERE m.definition IS NOT NULL AND LOWER(m.definition) NOT LIKE LOWER(?)
+                """)) {
+            statement.setString(1, "%" + word + "%");
+            try (var rows = statement.executeQuery()) {
+                while (rows.next()) {
+                    MetaKind kind = switch (rows.getString(3).strip()) {
+                        case "V" -> MetaKind.VIEW;
+                        case "P" -> MetaKind.PROCEDURE;
+                        case "FN", "IF", "TF" -> MetaKind.FUNCTION;
+                        case "TR" -> MetaKind.TRIGGER;
+                        default -> null;
+                    };
+                    if (kind != null) {
+                        out.add(DatabasePlugin.sourceKey(kind, rows.getString(1), rows.getString(2)));
+                    }
+                }
+            }
+        }
+        return out;
+    }
+
+    @Override
+    public java.util.Optional<deer.client.db.RunStatistics> runStatistics() {
+        return java.util.Optional.of(new SqlServerRunStatistics());
+    }
+    @Override
+    public java.util.Optional<String> createIfMissing(MetaNode node, String ddl) {
+        String name = "N'" + qualified(node).replace("'", "''") + "'";
+        String missing = switch (node.kind()) {
+            case TABLE, VIEW, SEQUENCE, PROCEDURE, FUNCTION, TRIGGER, SYNONYM -> "OBJECT_ID(" + name + ") IS NULL";
+            case TYPE -> "TYPE_ID(" + name + ") IS NULL";
+            default -> null;
+        };
+        if (missing == null) {
+            return java.util.Optional.empty();
+        }
+        StringBuilder out = new StringBuilder("IF " + missing + "\nBEGIN\n");
+        for (String statement : deer.client.db.IfMissing.statements(flavor(), ddl)) {
+            out.append("  EXEC sys.sp_executesql N'").append(statement.replace("'", "''")).append("';\n");
+        }
+        return java.util.Optional.of(out.append("END;\n").toString());
+    }
+
+    @Override
+    public java.util.List<deer.client.db.AdminScript> adminScripts() {
+        return java.util.List.of(
+                new deer.client.db.AdminScript("sessions", 1, "VIEW SERVER STATE",
+                        "SELECT session_id, login_name, status, host_name, program_name, cpu_time, logical_reads FROM sys.dm_exec_sessions WHERE is_user_process = 1 ORDER BY cpu_time DESC"),
+                new deer.client.db.AdminScript("blocking", 1, "VIEW SERVER STATE",
+                        "SELECT session_id, blocking_session_id, wait_type, wait_time, command FROM sys.dm_exec_requests WHERE blocking_session_id <> 0"),
+                new deer.client.db.AdminScript("sizes", 1, "VIEW ANY DEFINITION",
+                        "SELECT DB_NAME(database_id) AS database_name, SUM(CAST(size AS bigint)) * 8 / 1024 AS size_mb FROM sys.master_files GROUP BY database_id ORDER BY size_mb DESC"),
+                new deer.client.db.AdminScript("backups", 1, "SELECT on msdb",
+                        "SELECT d.name, MAX(b.backup_finish_date) AS last_backup FROM sys.databases d LEFT JOIN msdb.dbo.backupset b ON b.database_name = d.name GROUP BY d.name ORDER BY last_backup"));
+    }
+
+    @Override
+    public String replaceViewPrefix() {
+        return "CREATE OR ALTER VIEW ";
+    }
+
+    @Override
+    public java.util.Optional<String> sharedServersSql() {
+        return java.util.Optional.of("WITH g AS (SELECT server_group_id, CAST(N'' AS nvarchar(4000)) AS path "
+                + "FROM msdb.dbo.sysmanagement_shared_server_groups WHERE parent_id IS NULL UNION ALL "
+                + "SELECT c.server_group_id, CAST(CASE WHEN g.path = N'' THEN c.name ELSE g.path + N'/' + c.name END "
+                + "AS nvarchar(4000)) FROM msdb.dbo.sysmanagement_shared_server_groups c "
+                + "JOIN g ON c.parent_id = g.server_group_id) "
+                + "SELECT g.path, s.name, s.server_name FROM msdb.dbo.sysmanagement_shared_registered_servers s "
+                + "JOIN g ON g.server_group_id = s.server_group_id");
+    }
+
+
+    @Override
+    public java.util.List<String> versionTypes(int majorVersion) {
+        java.util.List<String> types = new java.util.ArrayList<>();
+        if (majorVersion >= 17) {
+            types.add("json");
+            types.add("vector(3)");
+        }
+        return types;
+    }
+    @Override
+    public List<MetaNode> annotate(Connection connection, MetaNode parent, List<MetaNode> nodes) {
+        return parent.folderOf() == MetaKind.TABLE && parent.schema() != null
+                ? SqlServerLedger.annotate(connection, parent.schema(), nodes) : nodes;
+    }
+
+    @Override
+    public List<String> routineGrants(Connection connection, MetaNode routine) throws SQLException {
+        try (PreparedStatement ps = connection.prepareStatement("SELECT p.state_desc, p.permission_name, u.name "
+                + "FROM sys.database_permissions p JOIN sys.database_principals u "
+                + "ON u.principal_id = p.grantee_principal_id WHERE p.class = 1 AND p.major_id = OBJECT_ID(?) "
+                + "ORDER BY 3, 2")) {
+            ps.setString(1, qualified(routine));
+            List<String> out = new java.util.ArrayList<>();
+            try (ResultSet rs = ps.executeQuery()) {
+                while (rs.next()) {
+                    String state = rs.getString(1);
+                    boolean option = "GRANT_WITH_GRANT_OPTION".equals(state);
+                    out.add((option ? "GRANT" : state) + " " + rs.getString(2) + " ON " + qualified(routine) + " TO "
+                            + quoteIdentifier(rs.getString(3)) + (option ? " WITH GRANT OPTION" : "") + ";");
+                }
+            }
+            return out;
+        }
+    }
+
 }

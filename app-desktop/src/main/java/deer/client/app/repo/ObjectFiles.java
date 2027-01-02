@@ -18,9 +18,13 @@ import java.util.stream.Stream;
 public final class ObjectFiles {
     private ObjectFiles() {}
 
-    /** I tipi che hanno un testo da rimettere nel database. */
-    public static final List<MetaKind> KINDS = List.of(MetaKind.VIEW, MetaKind.MATERIALIZED_VIEW,
+    /** I tipi il cui testo si rimette nel database sostituendolo. */
+    public static final List<MetaKind> REPLACEABLE = List.of(MetaKind.VIEW, MetaKind.MATERIALIZED_VIEW,
             MetaKind.PROCEDURE, MetaKind.FUNCTION, MetaKind.TRIGGER, MetaKind.PACKAGE);
+
+    /** I tipi con un file per oggetto; quelli non sostituibili, se esistono già, si modificano a mano. */
+    public static final List<MetaKind> KINDS = java.util.stream.Stream.concat(REPLACEABLE.stream(),
+            java.util.stream.Stream.of(MetaKind.TABLE, MetaKind.SEQUENCE, MetaKind.SYNONYM, MetaKind.TYPE)).toList();
 
     /** Il percorso relativo del file di un oggetto. Un carattere non adatto a un nome di file si scrive {@code %XX}. */
     public static String relativePath(MetaNode node) {

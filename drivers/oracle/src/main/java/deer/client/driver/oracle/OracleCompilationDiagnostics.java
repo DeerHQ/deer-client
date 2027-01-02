@@ -14,10 +14,11 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Set;
 
-/** Gli errori lasciati nel catalogo da un CREATE PL/SQL riuscito con avvisi. */
+/** Gli errori lasciati nel catalogo da un CREATE riuscito con avvisi: PL/SQL e viste FORCE. */
 final class OracleCompilationDiagnostics {
     private static final int COMPLETED_WITH_WARNING = 17110;
-    private static final Set<String> TYPES = Set.of("PROCEDURE", "FUNCTION", "PACKAGE", "TRIGGER", "TYPE");
+    private static final Set<String> TYPES = Set.of("PROCEDURE", "FUNCTION", "PACKAGE", "TRIGGER", "TYPE",
+            "VIEW");
     private static final String ERRORS = """
             SELECT line, position, text
             FROM all_errors
@@ -131,7 +132,31 @@ final class OracleCompilationDiagnostics {
         return false;
     }
 
-    private record PlSqlObject(String owner, String name, String type) {}
+    record PlSqlObject(String owner, String name, String type) {}
+
+    /** L'oggetto che l'istruzione compila, con CREATE OR REPLACE o ALTER … COMPILE; {@code null} se nessuno. */
+    static PlSqlObject compiled(String sql) {
+        List<Token> tokens = new SqlLexer(SqlFlavor.ORACLE).tokenize(sql).stream().filter(Token::significant)
+                .toList();
+        if (word(tokens, 0).equals("ALTER")) {
+            if (tokens.stream().noneMatch(t -> t.text().equalsIgnoreCase("COMPILE"))) {
+                return null;
+            }
+            String type = word(tokens, 1);
+            boolean body = tokens.stream().anyMatch(t -> t.text().equalsIgnoreCase("BODY"));
+            String name = identifier(tokens, 2);
+            if (!TYPES.contains(type) || name == null) {
+                return null;
+            }
+            String object = body ? type + " BODY" : type;
+            if (word(tokens, 3).equals(".")) {
+                String qualified = identifier(tokens, 4);
+                return qualified == null ? null : new PlSqlObject(name, qualified, object);
+            }
+            return new PlSqlObject(null, name, object);
+        }
+        return word(tokens, 1).equals("OR") ? createdObject(tokens) : null;
+    }
 
     /** Tiene conto di commenti, nomi tra virgolette e dello schema indicato nel DDL. */
     private static PlSqlObject createdObject(String sql) {
@@ -144,9 +169,9 @@ final class OracleCompilationDiagnostics {
             return null;
         }
         int index = word(tokens, 1).equals("OR") && word(tokens, 2).equals("REPLACE") ? 3 : 1;
-        switch (word(tokens, index)) {
-            case "EDITIONABLE", "NONEDITIONABLE" -> index++;
-            default -> { }
+        // Anche FORCE e NO FORCE: è così che una vista nasce con errori.
+        while (Set.of("EDITIONABLE", "NONEDITIONABLE", "NO", "FORCE", "EDITIONING").contains(word(tokens, index))) {
+            index++;
         }
         String type = word(tokens, index++);
         if (!TYPES.contains(type)) {

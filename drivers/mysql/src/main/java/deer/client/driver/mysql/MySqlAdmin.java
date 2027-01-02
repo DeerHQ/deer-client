@@ -1,5 +1,12 @@
 package deer.client.driver.mysql;
 
+import java.util.Map;
+import java.util.HashMap;
+import deer.client.db.admin.Securable;
+import deer.client.db.admin.PermissionList;
+import deer.client.db.admin.PermissionLevel;
+import deer.client.db.admin.PermissionAction;
+import deer.client.db.admin.Permission;
 import deer.client.db.DbText;
 import deer.client.core.ExplainedArgumentException;
 import deer.client.core.Explanation;
@@ -314,6 +321,133 @@ final class MySqlAdmin implements AdminDialect {
         return p;
     }
 
+    // ------------------------------------------------------------------ permessi effettivi
+
+    @Override
+    public String grantee(RoleInfo role) {
+        return mariadb && !role.canLogin() ? role.name() : role.name() + "@" + hostOf(role.host());
+    }
+
+    /** «DATABASE» sono i privilegi globali ({@code *.*}), «SCHEMA» quelli di un database. */
+    @Override
+    public List<PermissionLevel> permissionLevels() {
+        return List.of(PermissionLevel.DATABASE, PermissionLevel.SCHEMA, PermissionLevel.OBJECT,
+                PermissionLevel.COLUMN, PermissionLevel.ROUTINE);
+    }
+
+    @Override
+    public List<String> privileges(PermissionLevel level) {
+        return switch (level) {
+            case DATABASE -> List.of("SELECT", "INSERT", "UPDATE", "DELETE", "CREATE", "DROP", "ALTER", "EXECUTE",
+                    "PROCESS", "RELOAD", "FILE", "CREATE USER", "SHOW DATABASES", "SUPER", "SHUTDOWN");
+            case SCHEMA -> List.of("SELECT", "INSERT", "UPDATE", "DELETE", "CREATE", "DROP", "ALTER", "INDEX",
+                    "EXECUTE", "CREATE VIEW", "CREATE ROUTINE", "ALTER ROUTINE", "TRIGGER", "REFERENCES", "EVENT");
+            case OBJECT -> tablePrivileges();
+            case COLUMN -> List.of("SELECT", "INSERT", "UPDATE", "REFERENCES");
+            case ROUTINE -> List.of("EXECUTE", "ALTER ROUTINE", "FUNCTION EXECUTE", "FUNCTION ALTER ROUTINE");
+            default -> List.of();
+        };
+    }
+
+    @Override
+    public boolean powerful(String privilege) {
+        return Set.of("SUPER", "FILE", "SHUTDOWN", "CREATE USER").contains(privilege);
+    }
+
+    @Override
+    public PermissionList permissions(Connection connection) throws SQLException {
+        List<Permission> out = new ArrayList<>();
+        information(connection, out, "USER_PRIVILEGES", "'', '', ''", PermissionLevel.DATABASE);
+        information(connection, out, "SCHEMA_PRIVILEGES", "TABLE_SCHEMA, '', ''", PermissionLevel.SCHEMA);
+        information(connection, out, "TABLE_PRIVILEGES", "TABLE_SCHEMA, TABLE_NAME, ''", PermissionLevel.OBJECT);
+        information(connection, out, "COLUMN_PRIVILEGES", "TABLE_SCHEMA, TABLE_NAME, COLUMN_NAME",
+                PermissionLevel.COLUMN);
+        Map<String, List<String>> memberships = new HashMap<>();
+        boolean complete = false;
+        try (var st = connection.createStatement()) {
+            try (ResultSet rs = st.executeQuery("SELECT User, Host, Db, Routine_name, Routine_type, Proc_priv "
+                    + "FROM mysql.procs_priv")) {
+                while (rs.next()) {
+                    String who = mariadb && rs.getString(2).isEmpty() ? rs.getString(1)
+                            : rs.getString(1) + "@" + rs.getString(2);
+                    Securable on = new Securable(PermissionLevel.ROUTINE, rs.getString(3), rs.getString(4), "");
+                    String prefix = "FUNCTION".equalsIgnoreCase(rs.getString(5)) ? "FUNCTION " : "";
+                    String set = String.valueOf(rs.getString(6)).toUpperCase(Locale.ROOT);
+                    for (String p : List.of("EXECUTE", "ALTER ROUTINE")) {
+                        if (set.contains(p)) {
+                            out.add(new Permission(who, on, prefix + p, false, set.contains("GRANT"), ""));
+                        }
+                    }
+                }
+            }
+            String members = mariadb ? "SELECT CONCAT(User, '@', Host), Role FROM mysql.roles_mapping"
+                    : "SELECT CONCAT(TO_USER, '@', TO_HOST), CONCAT(FROM_USER, '@', FROM_HOST) FROM mysql.role_edges";
+            try (ResultSet rs = st.executeQuery(members)) {
+                while (rs.next()) {
+                    // Un ruolo di MariaDB membro di un altro ha l'host vuoto.
+                    String who = rs.getString(1).endsWith("@") ? rs.getString(1).substring(0,
+                            rs.getString(1).length() - 1) : rs.getString(1);
+                    memberships.computeIfAbsent(who, k -> new ArrayList<>()).add(rs.getString(2));
+                }
+            }
+            complete = true;
+        } catch (SQLException e) {
+            // Senza lettura sullo schema mysql il server mostra solo i permessi propri: l'elenco è parziale.
+        }
+        return new PermissionList(out, memberships, complete);
+    }
+
+    private void information(Connection connection, List<Permission> out, String view, String columns,
+            PermissionLevel level) throws SQLException {
+        try (var st = connection.createStatement(); ResultSet rs = st.executeQuery("SELECT GRANTEE, PRIVILEGE_TYPE, "
+                + "IS_GRANTABLE, " + columns + " FROM information_schema." + view
+                + " WHERE PRIVILEGE_TYPE <> 'USAGE'")) {
+            while (rs.next()) {
+                out.add(new Permission(grantee(rs.getString(1)),
+                        new Securable(level, rs.getString(4), rs.getString(5), rs.getString(6)), rs.getString(2),
+                        false, "YES".equalsIgnoreCase(rs.getString(3)), ""));
+            }
+        }
+    }
+
+    /** {@code 'utente'@'host'} diventa {@code utente@host}; un ruolo di MariaDB resta il solo nome. */
+    static String grantee(String quoted) {
+        int at = quoted.lastIndexOf("'@'");
+        if (at < 0) {
+            return quoted.replace("'", "");
+        }
+        String user = quoted.substring(1, at);
+        String host = quoted.substring(at + 3, quoted.length() - 1);
+        return host.isEmpty() ? user : user + "@" + host;
+    }
+
+    @Override
+    public AdminStatement permission(PermissionAction action, Securable on, String privilege, String grantee,
+            boolean grantable) {
+        if (!privilege.matches("[A-Z][A-Z_ ]*") || action == PermissionAction.DENY) {
+            throw new ExplainedArgumentException(Explanation.of(DbProblem.UNKNOWN_PRIVILEGE, privilege));
+        }
+        boolean needsSchema = on.level() != PermissionLevel.DATABASE;
+        boolean needsName = needsSchema && on.level() != PermissionLevel.SCHEMA;
+        if (needsSchema && on.schema().isEmpty() || needsName && on.name().isEmpty()
+                || on.level() == PermissionLevel.COLUMN && on.column().isEmpty()) {
+            throw new ExplainedArgumentException(Explanation.of(DbProblem.NAME_REQUIRED));
+        }
+        boolean function = privilege.startsWith("FUNCTION ");
+        String what = (function ? privilege.substring("FUNCTION ".length()) : privilege)
+                + (on.level() == PermissionLevel.COLUMN ? " (" + q(on.column()) + ")" : "");
+        String target = switch (on.level()) {
+            case DATABASE -> "*.*";
+            case SCHEMA -> q(on.schema()) + ".*";
+            case ROUTINE -> (function ? "FUNCTION " : "PROCEDURE ") + q(on.schema()) + "." + q(on.name());
+            default -> q(on.schema()) + "." + q(on.name());
+        };
+        String who = roleAccount(grantee);
+        return AdminStatement.of(action == PermissionAction.GRANT
+                ? "GRANT " + what + " ON " + target + " TO " + who + (grantable ? " WITH GRANT OPTION" : "") + ";"
+                : "REVOKE " + what + " ON " + target + " FROM " + who + ";");
+    }
+
     // ------------------------------------------------------------------ manutenzione
 
     @Override
@@ -437,5 +571,11 @@ final class MySqlAdmin implements AdminDialect {
                 MySqlText.SCHEMA_OFF.text(),
                 MySqlText.SCHEMA_HOWTO.text(),
                 MySqlText.SCHEMA_PERMISSION.text()));
+    }
+
+    @Override
+    public java.util.Optional<String> processSessionQuery(long pid) {
+        return java.util.Optional.of("SELECT processlist_id, processlist_user, processlist_db, processlist_state, "
+                + "processlist_info FROM performance_schema.threads WHERE thread_os_id = " + pid);
     }
 }

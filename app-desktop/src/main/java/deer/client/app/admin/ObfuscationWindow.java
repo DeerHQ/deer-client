@@ -52,6 +52,7 @@ final class ObfuscationWindow {
     private final CheckBox specifications = new CheckBox(I18n.t("obfuscate.specifications"));
     private final Label status = new Label();
     private final Button run = new Button(I18n.t("obfuscate.run"));
+    private final Button export = new Button(I18n.t("obfuscate.toFile"));
     private Stage stage;
 
     private ObfuscationWindow(AppContext app, ConnectionProfile profile, Obfuscation dialect,
@@ -83,6 +84,7 @@ final class ObfuscationWindow {
         });
         A11y.name(list, I18n.t("obfuscate.objects"));
         run.setOnAction(e -> run());
+        export.setOnAction(e -> toFile());
         run.setDisable(profile.readOnly());
         Label note = new Label(I18n.t("obfuscate.note"));
         note.setWrapText(true);
@@ -90,7 +92,7 @@ final class ObfuscationWindow {
         if (profile.readOnly()) {
             status.setText(I18n.t("objects.readOnlyConnection"));
         }
-        VBox root = new VBox(8, note, list, specifications, run, status);
+        VBox root = new VBox(8, note, list, specifications, new javafx.scene.layout.HBox(8, run, export), status);
         root.setPadding(new Insets(10));
         VBox.setVgrow(list, Priority.ALWAYS);
         stage = AdminWindows.open(I18n.t("obfuscate.window.title", profile.name()), root, 640, 560);
@@ -108,6 +110,62 @@ final class ObfuscationWindow {
                 rows -> list.getItems().setAll(rows.rows().stream()
                         .map(r -> new Item(r.get(0), r.get(1), r.get(2))).toList()),
                 e -> status.setText(Fx.message(e)));
+    }
+
+    /** I file offuscati in una cartella a parte: il database si legge soltanto, gli originali non si toccano. */
+    private void toFile() {
+        List<Item> chosen = List.copyOf(list.getSelectionModel().getSelectedItems());
+        if (chosen.isEmpty()) {
+            return;
+        }
+        File directory = FileDialogs.directory(FileDialogs.Kind.EXPORT, new DirectoryChooser(), stage);
+        if (directory == null) {
+            return;
+        }
+        boolean withSpecifications = specifications.isSelected();
+        Path folder = directory.toPath().resolve("offuscati-"
+                + LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyyMMdd-HHmmss")));
+        export.setDisable(true);
+        CompletableFuture<String> work = app.sessions().connect(profile).thenApplyAsync(s -> {
+            StringBuilder report = new StringBuilder();
+            for (Item item : chosen) {
+                String label = item.type() + " " + item.name();
+                try {
+                    List<String> lines = !dialect.allowed(item.type())
+                            || dialect.specification(item.type()) && !withSpecifications ? List.of()
+                                    : s.metadata()
+                                            .query(dialect.sourceSql(item.owner(), item.name(), item.type()),
+                                                    1_000_000)
+                                            .join().rows().stream().map(r -> r.get(0) == null ? "" : r.get(0))
+                                            .toList();
+                    if (lines.isEmpty() || dialect.obfuscated(lines)) {
+                        report.append(I18n.t("obfuscate.skipped", label)).append('\n');
+                        continue;
+                    }
+                    String wrapped = String.join("", s.metadata().query(dialect.wrappedSql(lines), 100_000).join()
+                            .rows().stream().map(r -> r.get(0)).toList());
+                    Files.createDirectories(folder);
+                    Files.writeString(folder.resolve((item.name() + "." + item.type())
+                            .replaceAll("[^\\w.$#-]", "_") + ".plb"), wrapped.stripTrailing() + "\n/\n",
+                            StandardCharsets.UTF_8, StandardOpenOption.CREATE_NEW);
+                } catch (DatabaseException e) {
+                    throw new java.util.concurrent.CompletionException(e);
+                } catch (IOException e) {
+                    throw new UncheckedIOException(e);
+                } catch (java.util.concurrent.CompletionException e) {
+                    // Un oggetto che il server rifiuta non ferma gli altri.
+                    report.append(label).append(": ").append(Fx.message(e)).append('\n');
+                }
+            }
+            return report.toString();
+        });
+        Fx.on(work, report -> {
+            export.setDisable(false);
+            status.setText(report + I18n.t("obfuscate.written", folder));
+        }, e -> {
+            export.setDisable(false);
+            status.setText(Fx.message(e));
+        });
     }
 
     private void run() {

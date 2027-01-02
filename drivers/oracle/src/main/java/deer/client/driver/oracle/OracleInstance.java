@@ -93,6 +93,11 @@ final class OracleInstance {
                             (row, v) -> one("ALTER DATABASE DROP LOGFILE MEMBER "
                                     + plugin.stringLiteral(row.get("MEMBER")) + ";")));
             case "instance.pdbs" -> List.of(
+                    // Il contenitore si cambia nella sessione dell'editor: si apre l'istruzione, la lancia l'utente.
+                    new InstanceAction("pdb.use", OracleInstanceText.USE_PDB.text(),
+                            OracleInstanceText.USE_PDB_NOTE.text(), true, List.of(), null,
+                            row -> Optional.empty(),
+                            (row, v) -> one("ALTER SESSION SET CONTAINER = " + pdb(plugin, row) + ";"), true),
                     new InstanceAction("pdb.open", OPEN.text(), OPEN_NOTE.text(), true, List.of(), null,
                             row -> open(row) ? Optional.of(ALREADY_OPEN.text()) : Optional.empty(),
                             (row, v) -> one("ALTER PLUGGABLE DATABASE " + pdb(plugin, row) + " OPEN;")),

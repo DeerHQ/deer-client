@@ -19,10 +19,33 @@ import java.util.function.Function;
  * @param typeToConfirm la colonna il cui valore va riscritto per confermare, o {@code null}
  * @param refusal perché per quella riga non si può fare; la riga ha per chiave il nome di colonna in maiuscolo
  * @param statements le istruzioni, dalla riga e dai valori dei campi
+ * @param impact la query che elenca o conta ciò che l'azione tocca, mostrata prima di confermare; o {@code null}
+ * @param probeUndo se c'è, dopo l'esecuzione si prova una connessione nuova e se fallisce si propone questa istruzione
  */
 public record InstanceAction(String id, Explanation label, Explanation note, boolean needsRow, List<Field> fields,
         String typeToConfirm, Function<Map<String, String>, Optional<Explanation>> refusal,
-        BiFunction<Map<String, String>, List<String>, List<AdminStatement>> statements, boolean script) {
+        BiFunction<Map<String, String>, List<String>, List<AdminStatement>> statements, boolean script,
+        Function<Map<String, String>, String> impact,
+        BiFunction<Map<String, String>, List<String>, String> probeUndo) {
+
+    /** Un'azione senza conteggio né prova. */
+    public InstanceAction(String id, Explanation label, Explanation note, boolean needsRow, List<Field> fields,
+            String typeToConfirm, Function<Map<String, String>, Optional<Explanation>> refusal,
+            BiFunction<Map<String, String>, List<String>, List<AdminStatement>> statements, boolean script) {
+        this(id, label, note, needsRow, fields, typeToConfirm, refusal, statements, script, null, null);
+    }
+
+    /** La stessa azione, che prima di confermare mostra il risultato della query. */
+    public InstanceAction showing(Function<Map<String, String>, String> query) {
+        return new InstanceAction(id, label, note, needsRow, fields, typeToConfirm, refusal, statements, script,
+                query, probeUndo);
+    }
+
+    /** La stessa azione, provata poi con una connessione nuova. */
+    public InstanceAction probed(BiFunction<Map<String, String>, List<String>, String> undo) {
+        return new InstanceAction(id, label, note, needsRow, fields, typeToConfirm, refusal, statements, script,
+                impact, undo);
+    }
 
     /** Un'azione le cui istruzioni si eseguono sul server. */
     public InstanceAction(String id, Explanation label, Explanation note, boolean needsRow, List<Field> fields,

@@ -39,6 +39,7 @@ import java.nio.file.Path;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.CompletionException;
 import java.util.concurrent.atomic.AtomicLong;
@@ -90,6 +91,9 @@ public final class TaskEngine {
     public String runSaved(SavedTasks.Task task, Consumer<String> log) throws Exception {
         ConnectionProfile source = profile(task.sourceProfileId());
         DatabaseSession target = null;
+        if (task.kind() == SavedTasks.Kind.BACKUP) {
+            throw new RefusedException(I18n.t("tasks.backupInteractive", task.name()));
+        }
         if (task.kind() == SavedTasks.Kind.COPY) {
             ConnectionProfile dest = profile(task.targetProfileId());
             if (deer.client.core.ReadOnlyMode.isOn()) {
@@ -469,11 +473,28 @@ public final class TaskEngine {
     public void execute(CompositeTask.Step step, Consumer<String> log) throws Exception {
         switch (step.kind()) {
             case SCRIPT -> {
-                ConnectionProfile p = profile(step.connectionId());
                 String script = ScriptFiles.read(Path.of(step.file()));
-                int failed = runScript(p, script, null, log).failed();
-                if (failed > 0) {
-                    throw new IOException(I18n.t("task.statementsFailed", String.valueOf(failed)));
+                List<String> failures = new java.util.ArrayList<>();
+                for (ConnectionProfile p : targets(step.connectionId())) {
+                    try {
+                        log.accept(p.name() + " (" + p.environment() + ")");
+                        int failed = runScript(p, script, null, log).failed();
+                        if (failed > 0) {
+                            throw new IOException(I18n.t("task.statementsFailed", String.valueOf(failed)));
+                        }
+                    } catch (InterruptedException e) {
+                        throw e;
+                    } catch (Exception e) {
+                        if (!step.connectionId().startsWith(GROUP)) {
+                            throw e;
+                        }
+                        // Su un gruppo le altre connessioni si provano lo stesso.
+                        log.accept(p.name() + ": " + Fx.message(e));
+                        failures.add(p.name());
+                    }
+                }
+                if (!failures.isEmpty()) {
+                    throw new IOException(I18n.t("task.group.failed", String.join(", ", failures)));
                 }
             }
             case EXPORT, TRANSFER -> {
@@ -487,13 +508,252 @@ public final class TaskEngine {
                 runSaved(t, log);
             }
             case QUERY_EXPORT -> {
+                for (ConnectionProfile p : targets(step.connectionId())) {
+                    String written = step.file();
+                    if (step.connectionId().startsWith(GROUP)) {
+                        // Un file per connessione: lo stesso si sovrascriverebbe.
+                        int dot = written.lastIndexOf('.');
+                        String part = "-" + p.name().replaceAll("[^\\p{L}\\p{N}_-]", "_");
+                        written = dot > 0 ? written.substring(0, dot) + part + written.substring(dot) : written + part;
+                    }
+                    long rows = exportQuery(opener.open(p), step.sql(), queryExportPath(written));
+                    log.accept(I18n.t("task.exported", String.valueOf(rows), written));
+                }
+            }
+            case SET -> throw new IllegalStateException("SET");
+            case REPORT -> {
+                Map<String, String> values = new java.util.LinkedHashMap<>();
+                for (String line : step.sql().split("\n")) {
+                    int at = line.indexOf('=');
+                    if (at > 0) {
+                        values.put(line.substring(0, at).strip(), line.substring(at + 1));
+                    }
+                }
                 ConnectionProfile p = profile(step.connectionId());
-                Path file = queryExportPath(step.file());
-                long rows = exportQuery(opener.open(p), step.sql(), file);
-                log.accept(I18n.t("task.exported", String.valueOf(rows), step.file()));
+                long rows = deer.client.app.report.ReportCommand.run(opener.open(p), p, flavorOf.apply(p),
+                        Path.of(step.file()), values, Path.of(step.taskName()));
+                log.accept(I18n.t("task.exported", String.valueOf(rows), step.taskName()));
+            }
+            case IMPORT -> importFile(step, log);
+            case PROGRAM -> runProgram(step, log);
+            case ZIP -> zip(Path.of(step.file()), Path.of(step.taskName()), log);
+            case SEND -> {
+                if (sender == null) {
+                    throw new IOException(I18n.t("send.forbidden"));
+                }
+                sender.send(step.taskName(), step.sql(), Arrays.stream(step.file().split(";")).map(String::strip)
+                        .filter(f -> !f.isEmpty()).map(Path::of).toList(), log);
             }
             case WAIT -> Thread.sleep(step.seconds() * 1000L);
+            case SCHEMA_COMPARE -> TaskSteps.compareSchemas(step, opener.open(profile(step.connectionId())),
+                    opener.open(profile(step.taskName())), log);
+            case DATA_COMPARE -> TaskSteps.compareData(step, opener.open(profile(step.connectionId())),
+                    opener.open(profile(step.taskName())), log);
+            case DOCUMENT -> TaskSteps.document(step, profile(step.connectionId()).name(),
+                    opener.open(profile(step.connectionId())), log);
+            case HEALTH -> TaskSteps.health(step, profile(step.connectionId()).name(),
+                    opener.open(profile(step.connectionId())), log);
+            case ANALYZE -> TaskSteps.analyze(step, opener.open(profile(step.connectionId())), log);
         }
+    }
+
+    private static final String GROUP = "group:";
+    private Function<String, List<String>> groups = name -> List.of();
+    private TaskSender sender;
+
+    /** Chi dà le connessioni di un gruppo e chi invia i file. */
+    public TaskEngine withExtras(Function<String, List<String>> groupMembers, TaskSender files) {
+        this.groups = groupMembers;
+        this.sender = files;
+        return this;
+    }
+
+    /** I membri di un gruppo, letti dal file dei gruppi. */
+    public static Function<String, List<String>> groupsIn(Path configDir) {
+        return name -> {
+            try {
+                return new deer.client.connections.ConnectionGroups(configDir).all().stream()
+                        .filter(g -> g.name().equals(name)).findFirst().map(g -> g.members()).orElse(List.of());
+            } catch (IOException e) {
+                throw new java.io.UncheckedIOException(e);
+            }
+        };
+    }
+
+    private List<ConnectionProfile> targets(String id) throws IOException {
+        if (!id.startsWith(GROUP)) {
+            return List.of(profile(id));
+        }
+        List<ConnectionProfile> out = new java.util.ArrayList<>();
+        for (String member : groups.apply(id.substring(GROUP.length()))) {
+            out.add(profile(member));
+        }
+        if (out.isEmpty()) {
+            throw new MissingException(I18n.t("task.group.empty", id.substring(GROUP.length())));
+        }
+        return out;
+    }
+
+    /** Gli elementi di una ripetizione: {@code values a,b}, {@code files modello}, {@code rows SELECT…}, {@code group nome}. */
+    public List<String> items(CompositeTask.Step step) throws Exception {
+        String over = step.forEach().strip();
+        int space = over.indexOf(' ');
+        String kind = space < 0 ? over : over.substring(0, space);
+        String rest = space < 0 ? "" : over.substring(space + 1).strip();
+        switch (kind) {
+            case "values" -> {
+                return Arrays.stream(rest.split(",")).map(String::strip).toList();
+            }
+            case "files" -> {
+                Path pattern = Path.of(rest);
+                Path folder = pattern.toAbsolutePath().getParent();
+                try (var found = Files.newDirectoryStream(folder, pattern.getFileName().toString())) {
+                    List<String> out = new java.util.ArrayList<>();
+                    found.forEach(f -> out.add(f.toString()));
+                    out.sort(null);
+                    return out;
+                }
+            }
+            case "rows" -> {
+                return firstColumn(step.connectionId(), rest);
+            }
+            case "group" -> {
+                return groups.apply(rest);
+            }
+            default -> throw new IOException(I18n.t("task.loop.unknown", over));
+        }
+    }
+
+    /** Il valore di una variabile: il testo, o con una connessione la prima cella della query. */
+    public String value(CompositeTask.Step step) throws Exception {
+        if (step.connectionId().isEmpty()) {
+            return step.sql();
+        }
+        List<String> column = firstColumn(step.connectionId(), step.sql());
+        return column.isEmpty() ? "" : column.getFirst();
+    }
+
+    private List<String> firstColumn(String connectionId, String sql) throws Exception {
+        ConnectionProfile p = profile(connectionId);
+        requireRead(sql, flavorOf.apply(p));
+        List<String> out = new java.util.ArrayList<>();
+        stream(opener.open(p), sql, new RowWriter() {
+            @Override
+            public void start(List<ColumnInfo> columns) {
+                // Serve solo la prima colonna.
+            }
+
+            @Override
+            public void row(List<Object> values) throws IOException {
+                if (out.size() >= 10_000) {
+                    throw new IOException(I18n.t("task.loop.tooMany"));
+                }
+                out.add(values.getFirst() == null ? "" : String.valueOf(values.getFirst()));
+            }
+
+            @Override
+            public void end() {
+                // Niente da chiudere.
+            }
+
+            @Override
+            public void close() {
+                // Niente da chiudere.
+            }
+        });
+        return out;
+    }
+
+    private void importFile(CompositeTask.Step step, Consumer<String> log) throws Exception {
+        ConnectionProfile p = profile(step.connectionId());
+        if (deer.client.core.ReadOnlyMode.isOn() || p.readOnly() || p.environment().isProtected() && !accepted) {
+            throw new RefusedException(I18n.t("task.copy.protected", p.name(), p.environment()));
+        }
+        Path file = Path.of(step.file());
+        String name = file.getFileName().toString().toLowerCase(Locale.ROOT);
+        int dot = step.taskName().lastIndexOf('.');
+        var table = new deer.client.db.MetaNode(deer.client.db.MetaKind.TABLE, step.taskName().substring(dot + 1),
+                null, dot < 0 ? null : step.taskName().substring(0, dot), null, null, "", false);
+        DatabaseSession s = opener.open(p);
+        var info = s.metadata().tableInfo(table).join();
+        try (var reader = name.endsWith(".xlsx") ? deer.client.transfer.XlsxReader.open(file)
+                : name.endsWith(".json") ? deer.client.transfer.JsonRecordReader.open(file)
+                : name.endsWith(".xml") ? deer.client.transfer.XmlRecordReader.open(file)
+                : deer.client.transfer.CsvReader.open(file, java.nio.charset.StandardCharsets.UTF_8, null)) {
+            List<String> header = reader.next();
+            if (header == null) {
+                throw new IOException(I18n.t("import.empty"));
+            }
+            var plan = deer.client.transfer.CsvImportPlan.propose(header,
+                    info.columns().stream().map(c -> c.name()).toList());
+            if (plan.mappedTargets().isEmpty()) {
+                throw new IOException(I18n.t("import.noMapping"));
+            }
+            var rows = plan.convert(reader,
+                    info.columns().stream().map(c -> deer.client.app.transfer.ImportCsvDialog.typeOf(c, s.plugin()))
+                            .toList(), deer.client.transfer.ImportOptions.proposedFor(reader));
+            var inserted = s.insertRows(table, rows.columns(), rows, 500, exec, null).join();
+            commit(s);
+            log.accept(I18n.t("import.done", inserted.inserted(), table.qualifiedName()));
+            if (rows.rejectedRows() > 0) {
+                throw new IOException(I18n.t("import.rejected", rows.rejectedRows()));
+            }
+        } catch (CompletionException e) {
+            throw unwrap(e);
+        }
+    }
+
+    /** Il programma scelto dall'utente, con i suoi argomenti: nessuna shell li interpreta. */
+    private static void runProgram(CompositeTask.Step step, Consumer<String> log) throws Exception {
+        Path program = Path.of(step.file());
+        String name = String.valueOf(program.getFileName()).toLowerCase(Locale.ROOT);
+        // Su Windows un .bat passa comunque da cmd, che interpreta gli argomenti.
+        if (!program.isAbsolute() || !Files.isRegularFile(program) || name.endsWith(".bat")
+                || name.endsWith(".cmd")) {
+            throw new IOException(I18n.t("task.program.invalid", step.file()));
+        }
+        List<String> command = new java.util.ArrayList<>(List.of(program.toString()));
+        step.sql().lines().filter(l -> !l.isBlank()).forEach(command::add);
+        Process process = new ProcessBuilder(command).redirectErrorStream(true).start();
+        try (var out = process.inputReader()) {
+            process.getOutputStream().close();
+            String line;
+            int kept = 0;
+            while ((line = out.readLine()) != null) {
+                if (kept++ < 200) {
+                    log.accept(line);
+                }
+            }
+            int exit = process.waitFor();
+            if (exit != 0) {
+                throw new IOException(I18n.t("task.program.failed", String.valueOf(exit)));
+            }
+        } finally {
+            process.destroy();
+        }
+    }
+
+    private static void zip(Path folder, Path target, Consumer<String> log) throws IOException {
+        Path destination = target.toAbsolutePath().normalize();
+        if (!Files.isDirectory(folder)) {
+            throw new IOException(I18n.t("send.noFile", folder));
+        }
+        Path part = destination.resolveSibling(destination.getFileName() + ".part");
+        int count = 0;
+        try (var files = Files.walk(folder);
+                var out = new java.util.zip.ZipOutputStream(Files.newOutputStream(part))) {
+            for (Path file : (Iterable<Path>) files.filter(Files::isRegularFile)::iterator) {
+                Path real = file.toAbsolutePath().normalize();
+                if (real.equals(part) || real.equals(destination)) {
+                    continue;
+                }
+                out.putNextEntry(new java.util.zip.ZipEntry(folder.relativize(file).toString().replace('\\', '/')));
+                Files.copy(file, out);
+                count++;
+            }
+        }
+        Files.move(part, destination, java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+        log.accept(I18n.t("task.zipped", String.valueOf(count), destination));
     }
 
     private Function<ConnectionProfile, SqlFlavor> flavorOf = p -> SqlFlavor.STANDARD;

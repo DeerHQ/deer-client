@@ -60,6 +60,7 @@ public final class PlanDiagramView extends BorderPane {
     private final CheckBox withQuery = new CheckBox(I18n.t("plan.diagram.withQuery"));
     private final Label status = new Label();
     private final Scale zoom = new Scale(1, 1);
+    private final javafx.beans.value.ChangeListener<Number> uiListener;
     private final List<VBox> views = new ArrayList<>();
     private PlanGraph graph = PlanGraph.of(List.of());
     private List<String> sqls = List.of();
@@ -74,6 +75,10 @@ public final class PlanDiagramView extends BorderPane {
         query.setManaged(false);
         query.setVisible(false);
         zoomed.getTransforms().add(zoom);
+        var factor = deer.client.app.ui.Theme.scaleFactor();
+        zoom(factor.get());
+        uiListener = (o, a, b) -> zoom(zoom.getX() * b.doubleValue() / a.doubleValue());
+        factor.addListener(new javafx.beans.value.WeakChangeListener<>(uiListener));
         scroll.setPannable(true);
         details.setEditable(false);
         details.setWrapText(true);
@@ -339,6 +344,30 @@ public final class PlanDiagramView extends BorderPane {
                 select(i, true);
             }
         }
+    }
+
+    /** Il diagramma come si stampa: riquadri con il loro testo e titoli delle istruzioni. */
+    record Printed(List<deer.client.app.print.DiagramPages.Box> boxes, List<String> titles, List<Double> titleTops) {}
+
+    Printed printed() {
+        var made = new java.util.IdentityHashMap<PlanGraph.Box, deer.client.app.print.DiagramPages.Box>();
+        List<deer.client.app.print.DiagramPages.Box> boxes = new ArrayList<>();
+        for (PlanGraph.Box b : graph.boxes()) {
+            PlanTree.Node n = b.node();
+            var box = new deer.client.app.print.DiagramPages.Box(b.x(), b.y(), PlanGraph.WIDTH, PlanGraph.HEIGHT,
+                    List.of(n.operation(), rowsText(n),
+                            n.cost().isEmpty() ? "" : I18n.t("sqleditor.plan.cost") + " " + n.cost(), marks(b)),
+                    b.parent() == null ? null : made.get(b.parent()));
+            made.put(b, box);
+            boxes.add(box);
+        }
+        List<String> titles = new ArrayList<>();
+        List<Double> tops = new ArrayList<>();
+        for (int i = 0; i < graph.statements().size(); i++) {
+            titles.add(I18n.t("plan.diagram.statement", i + 1));
+            tops.add(graph.statements().get(i).top());
+        }
+        return new Printed(boxes, titles, tops);
     }
 
     private void export() {

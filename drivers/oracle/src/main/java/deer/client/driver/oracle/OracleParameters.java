@@ -70,16 +70,36 @@ final class OracleParameters implements DatabaseManagement {
     }
 
     @Override
+    public List<String> instances(Connection c) throws SQLException {
+        try (Statement st = c.createStatement();
+                ResultSet rs = st.executeQuery("SELECT instance_name FROM gv$instance ORDER BY inst_id")) {
+            List<String> out = new ArrayList<>();
+            while (rs.next()) {
+                out.add(rs.getString(1));
+            }
+            return out.size() > 1 ? out : List.of();
+        }
+    }
+
+    @Override
     public Change set(Setting parameter, String newValue, Scope scope) {
+        return set(parameter, newValue, scope, "");
+    }
+
+    @Override
+    public Change set(Setting parameter, String newValue, Scope scope, String instance) {
         String name = parameter.id();
         if (!name.matches("[A-Za-z0-9_$]+")) {
             throw new IllegalArgumentException(name);
         }
         Scope where = parameter.restart() ? Scope.FILE : scope;
         String old = where == Scope.MEMORY ? parameter.inUse() : parameter.value();
-        String back = old.isEmpty() && where == Scope.FILE ? "ALTER SYSTEM RESET " + name + " SCOPE = SPFILE"
-                : statement(name, old, where);
-        return new Change(List.of(AdminStatement.of(statement(name, newValue, where))),
+        // I valori letti sono quelli dell'istanza collegata e del file comune: l'inverso vale per quella scelta.
+        String sid = instance == null || instance.isBlank() ? "" : " SID = '" + instance.replace("'", "''") + "'";
+        String back = old.isEmpty() && where == Scope.FILE
+                ? "ALTER SYSTEM RESET " + name + " SCOPE = SPFILE" + sid
+                : statement(name, old, where) + sid;
+        return new Change(List.of(AdminStatement.of(statement(name, newValue, where) + sid)),
                 List.of(AdminStatement.of(back)), parameter.restart(), false, null);
     }
 

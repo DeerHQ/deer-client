@@ -12,6 +12,7 @@ import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.WeakHashMap;
 import java.util.concurrent.CompletableFuture;
@@ -28,7 +29,40 @@ public final class EventRecordings {
     private static final List<Recording> ACTIVE = new ArrayList<>();
     private static final Set<DatabaseSession> CHECKED = Collections.newSetFromMap(new WeakHashMap<>());
 
+    private static final Map<DatabaseSession, EventSessions> FORMS = new WeakHashMap<>();
+
     private EventRecordings() {}
+
+    /** La forma delle sessioni di eventi per il server di questa connessione. */
+    static EventSessions api(DatabaseSession session) {
+        return FORMS.getOrDefault(session, session.plugin().eventSessions().orElseThrow());
+    }
+
+    /** Legge una volta che server è, prima di scrivere istruzioni. */
+    static CompletableFuture<EventSessions> resolve(DatabaseSession session) {
+        EventSessions generic = session.plugin().eventSessions().orElseThrow();
+        try {
+            return session.metadata().read(generic::forServer).thenApplyAsync(form -> {
+                FORMS.put(session, form);
+                return form;
+            }, Fx::later);
+        } catch (deer.client.db.DatabaseException e) {
+            return CompletableFuture.failedFuture(e);
+        }
+    }
+
+    /** All'uscita dell'applicazione da qualsiasi via: spegne ciò che è rimasto, aspettando poco. */
+    public static void stopNow() {
+        CompletableFuture<?>[] all = ACTIVE.stream().map(Recording::session).distinct().toList().stream()
+                .map(EventRecordings::stopAll).toArray(CompletableFuture[]::new);
+        try {
+            CompletableFuture.allOf(all).get(5, java.util.concurrent.TimeUnit.SECONDS);
+        } catch (java.util.concurrent.ExecutionException | java.util.concurrent.TimeoutException e) {
+            // Resta l'avviso alla connessione successiva.
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+        }
+    }
 
     static void started(DatabaseSession session, String name, Limits limits) {
         stopped(session, name);
@@ -45,7 +79,7 @@ public final class EventRecordings {
 
     /** Spegne le registrazioni di una sessione; se non riesce, l'avviso arriva alla connessione successiva. */
     static CompletableFuture<Void> stopAll(DatabaseSession session) {
-        EventSessions api = session.plugin().eventSessions().orElseThrow();
+        EventSessions api = api(session);
         List<Recording> mine = of(session);
         ACTIVE.removeAll(mine);
         if (mine.isEmpty()) {
@@ -86,19 +120,20 @@ public final class EventRecordings {
         }
         // Quelle di una connessione caduta non si possono più spegnere da qui: devono comparire nell'avviso.
         ACTIVE.removeIf(r -> r.session() != session && r.session().profile().id().equals(session.profile().id()));
-        CompletableFuture<List<SessionInfo>> found;
-        try {
-            found = session.metadata().read(api::sessions);
-        } catch (deer.client.db.DatabaseException e) {
-            return;
-        }
+        CompletableFuture<List<SessionInfo>> found = resolve(session).thenCompose(form -> {
+            try {
+                return session.metadata().read(form::sessions);
+            } catch (deer.client.db.DatabaseException e) {
+                return CompletableFuture.failedFuture(e);
+            }
+        });
         Fx.on(found, list -> {
             List<String> left = list.stream().filter(s -> s.own() && s.running())
                     .map(SessionInfo::name)
                     .filter(n -> of(session).stream().noneMatch(r -> r.name().equals(n))).toList();
             if (!left.isEmpty()) {
                 Fx.info(I18n.t("events.title.short"), I18n.t("events.leftover", session.profile().name(),
-                        String.join("\n", left.stream().map(api::stopSql).toList())));
+                        String.join("\n", left.stream().map(api(session)::stopSql).toList())));
             }
         }, e -> {
             // Senza permessi non si vede nulla: la finestra degli eventi lo spiega.

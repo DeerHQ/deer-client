@@ -23,7 +23,9 @@ import deer.client.db.ExecutionResult;
 import deer.client.db.MetaNode;
 import deer.client.db.RowSink;
 import deer.client.db.ServerMessage;
+import deer.client.db.RunStatistics;
 import deer.client.db.plan.PlanFile;
+import deer.client.engine.StatisticsRun;
 import deer.client.engine.BoundStatement;
 import deer.client.engine.CascadeCount;
 import deer.client.engine.DataChange;
@@ -101,6 +103,9 @@ public final class ExecutionExtras {
         /** Mostra nella scheda «Piano» un piano riaperto da file. */
         void showPlan(List<PlanTree.Node> nodes, String sql, String text);
 
+        /** Chiede il piano stimato di un'istruzione e lo mostra, senza eseguirla. */
+        void explain(String sql);
+
         /** Il testo intero dell'editor. */
         String script();
 
@@ -124,6 +129,7 @@ public final class ExecutionExtras {
     private final DetachableTabs detachable;
     private final SplitPane split;
     private final ConcurrentLinkedQueue<ServerMessage> pendingOutput = new ConcurrentLinkedQueue<>();
+    private final List<StatisticsRun.Run> runs = new ArrayList<>();
     private PlanCompareWindow.PinnedPlan lastPlan;
     private String lastXml = "";
     private PlanCompareWindow.PinnedPlan pinned;
@@ -249,6 +255,11 @@ public final class ExecutionExtras {
         items.add(action("exec.plan.unpin", this::unpinPlan));
         items.add(action("exec.plan.save", this::savePlan));
         items.add(action("exec.plan.open", this::openPlan));
+        items.add(action("exec.plan.fromHistory", this::planFromHistory));
+        items.add(action("exec.plan.cached", this::cachedPlan));
+        items.add(new SeparatorMenuItem());
+        items.add(action("stats.run", () -> measureStatistics(false)));
+        items.add(action("stats.trace", () -> measureStatistics(true)));
         items.add(new SeparatorMenuItem());
         items.add(action("exec.commands.action", ExecutionDialogs::showCommandsHelp));
         return items;
@@ -700,7 +711,10 @@ public final class ExecutionExtras {
             Fx.error(title, refused);
             return;
         }
-        Fx.on(host.session().thenCompose(s -> SyntaxCheck.run(s, script)), problems -> {
+        var cancel = new CompletableFuture<Void>();
+        var waiting = new SyntaxCheckProgress(cancel);
+        Fx.on(host.session().thenCompose(s -> SyntaxCheck.run(s, script, cancel)), problems -> {
+            waiting.close();
             int first = host.showServerProblems(script, problems);
             if (problems.isEmpty()) {
                 host.log("✓ " + title + ": " + I18n.t("exec.syntaxCheck.ok"));
@@ -713,6 +727,11 @@ public final class ExecutionExtras {
                 host.goTo(first);
             }
         }, e -> {
+            waiting.close();
+            if (cancel.isDone()) {
+                host.log("⊘ " + title + ": " + I18n.t("exec.syntaxCheck.cancelled"));
+                return;
+            }
             host.log("✗ " + title + ": " + Fx.message(e));
             Fx.error(title, e);
         });
@@ -754,6 +773,123 @@ public final class ExecutionExtras {
     }
 
     // ------------------------------------------------------------ piani
+
+    /** Esegue l'istruzione corrente misurandola, dopo averlo detto, e la affianca alle precedenti. */
+    private void measureStatistics(boolean trace) {
+        var statistics = host.plugin().flatMap(DatabasePlugin::runStatistics);
+        var profile = host.profile();
+        if (statistics.isEmpty() || profile.isEmpty() || trace && !statistics.get().traces()) {
+            Fx.info(I18n.t("stats.title"), I18n.t("stats.unsupported"));
+            return;
+        }
+        var prepared = host.preparedCurrent(true);
+        if (prepared.isEmpty() || prepared.get().size() != 1) {
+            Fx.info(I18n.t("stats.title"), I18n.t("stats.oneStatement"));
+            return;
+        }
+        String sql = prepared.get().getFirst();
+        if (!Fx.confirm(I18n.t("stats.title"), I18n.t("stats.warning") + "\n\n"
+                + deer.client.app.ui.OneLine.of(sql, 400))) {
+            return;
+        }
+        Fx.on(app.sessions().connectTask(profile.get()), session -> {
+            if (!StatisticsRun.measurable(session, sql)) {
+                app.sessions().releaseTask(session);
+                Fx.info(I18n.t("stats.title"), I18n.t("stats.notMeasurable"));
+                return;
+            }
+            Fx.on(StatisticsRun.run(session, statistics.get(), sql, trace)
+                    .whenComplete((r, e) -> app.sessions().releaseTask(session)), run -> {
+                        runs.add(run);
+                        if (runs.size() > StatisticsWindow.KEPT) {
+                            runs.removeFirst();
+                        }
+                        StatisticsWindow.show(List.copyOf(runs));
+                    }, e -> Fx.error(I18n.t("stats.title"),
+                            Fx.message(e) + "\n\n" + I18n.t("stats.permission", statistics.get().permission())));
+        }, e -> Fx.error(I18n.t("stats.title"), e));
+    }
+
+    /** Il piano stimato di una query eseguita in passato, sulla connessione dell'editor: non la riesegue. */
+    private void planFromHistory() {
+        var history = app.history();
+        if (history.isEmpty() || host.profile().isEmpty()) {
+            Fx.info(I18n.t("exec.plan.fromHistory"), I18n.t("exec.plan.noHistory"));
+            return;
+        }
+        Fx.on(CompletableFuture.supplyAsync(() -> {
+            try {
+                return history.get().recent(200, "", 100_000);
+            } catch (java.sql.SQLException e) {
+                throw new CompletionException(e);
+            }
+        }, app.background()), entries -> pick("exec.plan.fromHistory", entries,
+                e -> deer.client.app.ui.OneLine.of(e.sql(), 100), chosen -> host.explain(chosen.sql())),
+                e -> Fx.error(I18n.t("exec.plan.fromHistory"), e));
+    }
+
+    /** Il piano realmente usato da un'istruzione ancora in memoria sul server. */
+    private void cachedPlan() {
+        var statistics = host.plugin().flatMap(DatabasePlugin::runStatistics).filter(s -> s.cachesPlans());
+        var profile = host.profile();
+        if (statistics.isEmpty() || profile.isEmpty()) {
+            Fx.info(I18n.t("exec.plan.cached"), I18n.t("stats.unsupported"));
+            return;
+        }
+        var dialog = new javafx.scene.control.TextInputDialog();
+        dialog.setTitle(I18n.t("exec.plan.cached"));
+        dialog.setHeaderText(I18n.t("exec.plan.cachedSearch"));
+        dialog.initOwner(window());
+        String search = dialog.showAndWait().map(String::strip).orElse("");
+        if (search.isEmpty()) {
+            return;
+        }
+        RunStatistics source = statistics.get();
+        String denied = I18n.t("stats.permission", source.permission());
+        Fx.on(app.sessions().connectTask(profile.get()), session -> Fx.on(
+                StatisticsRun.cached(session, source, search), found -> {
+                    if (found.isEmpty()) {
+                        app.sessions().releaseTask(session);
+                        Fx.info(I18n.t("exec.plan.cached"), I18n.t("exec.plan.cachedNone"));
+                        return;
+                    }
+                    var picked = new java.util.concurrent.atomic.AtomicBoolean();
+                    pick("exec.plan.cached", found, s -> s.id() + " / " + s.child() + "  "
+                            + deer.client.app.ui.OneLine.of(s.text(), 90), chosen -> {
+                                picked.set(true);
+                                Fx.on(StatisticsRun.cachedPlan(session, source, chosen)
+                                        .whenComplete((r, e) -> app.sessions().releaseTask(session)), roots -> {
+                                            var nodes = roots.stream().map(PlanTree.Node::of).toList();
+                                            host.showPlan(nodes, chosen.text(), chosen.text());
+                                            planShown(chosen.text(), nodes, "");
+                                        }, e -> Fx.error(I18n.t("exec.plan.cached"), e));
+                            });
+                    if (!picked.get()) {
+                        app.sessions().releaseTask(session);
+                    }
+                }, e -> {
+                    app.sessions().releaseTask(session);
+                    Fx.error(I18n.t("exec.plan.cached"), Fx.message(e) + "\n\n" + denied);
+                }), e -> Fx.error(I18n.t("exec.plan.cached"), e));
+    }
+
+    /** Una scelta da un elenco, anche quando due voci si scrivono allo stesso modo. */
+    private <T> void pick(String titleKey, List<T> items, java.util.function.Function<T, String> text,
+            java.util.function.Consumer<T> then) {
+        if (items.isEmpty()) {
+            Fx.info(I18n.t(titleKey), I18n.t("exec.plan.noHistory"));
+            return;
+        }
+        List<String> labels = new ArrayList<>();
+        for (int i = 0; i < items.size(); i++) {
+            labels.add((i + 1) + ". " + text.apply(items.get(i)));
+        }
+        var dialog = new javafx.scene.control.ChoiceDialog<>(labels.getFirst(), labels);
+        dialog.setTitle(I18n.t(titleKey));
+        dialog.setHeaderText(I18n.t(titleKey));
+        dialog.initOwner(window());
+        dialog.showAndWait().ifPresent(chosen -> then.accept(items.get(labels.indexOf(chosen))));
+    }
 
     /** Un piano è stato mostrato: si ricorda, e se c'è un piano fissato si confrontano. */
     void planShown(String sql, List<PlanTree.Node> nodes, String engineXml) {

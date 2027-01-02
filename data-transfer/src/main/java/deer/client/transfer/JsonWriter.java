@@ -1,7 +1,10 @@
 package deer.client.transfer;
 
+import com.fasterxml.jackson.core.JsonFactory;
+import deer.client.db.ColumnInfo;
 import java.io.IOException;
 import java.io.Writer;
+import java.sql.Types;
 import java.util.List;
 
 /**
@@ -10,6 +13,8 @@ import java.util.List;
  * 8601; byte in esadecimale. Senza intestazione ogni riga è un array invece di un oggetto.
  */
 final class JsonWriter extends TextRowWriter {
+
+    private static final JsonFactory JSON = new JsonFactory();
 
     private final boolean lines;
     private List<String> keys = List.of();
@@ -44,7 +49,12 @@ final class JsonWriter extends TextRowWriter {
                 string(b, keys.get(i));
                 b.append(':');
             }
-            value(b, values.get(i));
+            String composed = composed(columns.get(i), values.get(i));
+            if (composed == null) {
+                value(b, values.get(i));
+            } else {
+                b.append(composed);
+            }
         }
         b.append(options.header() ? '}' : ']');
         if (lines) {
@@ -59,6 +69,28 @@ final class JsonWriter extends TextRowWriter {
             out.write(first ? "]\n" : "\n]\n");
         }
         super.writeEnd();
+    }
+
+    /** Un valore composto che è già JSON resta struttura, non diventa una stringa; {@code null} per gli altri. */
+    private static String composed(ColumnInfo column, Object v) {
+        int type = column.jdbcType();
+        // -10 è il cursore di Oracle.
+        if (!(v instanceof String s) || type != Types.STRUCT && type != Types.ARRAY && type != Types.REF_CURSOR
+                && type != -10 || !s.startsWith("[") && !s.startsWith("{\"")) {
+            return null;
+        }
+        try (var in = JSON.createParser(s)) {
+            int depth = 0;
+            for (var t = in.nextToken(); t != null; t = in.nextToken()) {
+                depth += t.isStructStart() ? 1 : t.isStructEnd() ? -1 : 0;
+                if (depth == 0) {
+                    return in.nextToken() == null ? s : null;
+                }
+            }
+            return null;
+        } catch (IOException e) {
+            return null;
+        }
     }
 
     private void value(StringBuilder b, Object v) {

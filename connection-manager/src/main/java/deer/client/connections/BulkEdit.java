@@ -9,16 +9,23 @@ import java.util.Locale;
 import java.util.Map;
 
 /** La modifica in blocco dei soli campi scelti: {@code null} lascia il campo com'è. */
-public record BulkEdit(Environment environment, String folder, Boolean readOnly) {
+public record BulkEdit(Environment environment, String folder, Boolean readOnly, String host, Integer port,
+        String database, String user, Boolean autoCommit) {
+
+    public BulkEdit(Environment environment, String folder, Boolean readOnly) {
+        this(environment, folder, readOnly, null, null, null, null, null);
+    }
 
     /** I profili che cambiano davvero, già modificati. */
     public List<ConnectionProfile> apply(List<ConnectionProfile> chosen) {
         List<ConnectionProfile> out = new ArrayList<>();
         for (ConnectionProfile p : chosen) {
-            ConnectionProfile next = new ConnectionProfile(p.id(), p.name(), p.driverId(), p.host(), p.port(),
-                    p.database(), p.user(), p.customUrl(), p.properties(),
+            ConnectionProfile next = new ConnectionProfile(p.id(), p.name(), p.driverId(),
+                    host == null ? p.host() : host, port == null ? p.port() : port,
+                    database == null ? p.database() : database, user == null ? p.user() : user, p.customUrl(), p.properties(),
                     environment == null ? p.environment() : environment, folder == null ? p.folder() : folder,
-                    readOnly == null ? p.readOnly() : readOnly, p.autoCommit(), p.savePassword(), p.options());
+                    readOnly == null ? p.readOnly() : readOnly,
+                    autoCommit == null ? p.autoCommit() : autoCommit, p.savePassword(), p.options());
             if (!next.equals(p)) {
                 out.add(next);
             }

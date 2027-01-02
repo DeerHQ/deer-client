@@ -35,10 +35,14 @@ final class ScheduleDialog {
 
     private ScheduleDialog() {}
 
+    private static boolean readsOnly(ScheduledJob.Target target) {
+        return target == ScheduledJob.Target.QUALITY || target == ScheduledJob.Target.HEALTH;
+    }
+
     /** Crea una pianificazione con l'insieme di regole già selezionato. */
     static Optional<ScheduledJob> addQuality(String name, SchedulerCore scheduler) {
         return show(null, new Choice(ScheduledJob.Target.QUALITY, name),
-                List.of(), List.of(), List.of(name), scheduler);
+                List.of(), List.of(), List.of(name), List.of(), scheduler);
     }
 
     /**
@@ -51,13 +55,13 @@ final class ScheduleDialog {
      * @param scheduler il pianificatore che calcola la prossima esecuzione
      */
     static Optional<ScheduledJob> edit(ScheduledJob job, List<String> saved, List<String> composite,
-            List<String> quality, SchedulerCore scheduler) {
+            List<String> quality, List<String> health, SchedulerCore scheduler) {
         Choice initial = job == null ? null : new Choice(job.target(), job.targetName());
-        return show(job, initial, saved, composite, quality, scheduler);
+        return show(job, initial, saved, composite, quality, health, scheduler);
     }
 
     private static Optional<ScheduledJob> show(ScheduledJob job, Choice initial, List<String> saved,
-            List<String> composite, List<String> quality, SchedulerCore scheduler) {
+            List<String> composite, List<String> quality, List<String> health, SchedulerCore scheduler) {
         Dialog<ScheduledJob> dialog = new Dialog<>();
         dialog.setTitle(I18n.t(job == null ? "sched.new" : "sched.edit"));
         if (Fx.owner() != null) {
@@ -81,6 +85,7 @@ final class ScheduleDialog {
                 return null;
             }
         });
+        health.forEach(n -> task.getItems().add(new Choice(ScheduledJob.Target.HEALTH, n)));
         if (initial != null && task.getItems().contains(initial)) {
             task.setValue(initial);
         }
@@ -120,7 +125,7 @@ final class ScheduleDialog {
         protectedWrites.setWrapText(true);
         // Le regole di qualità leggono soltanto: la spunta non le riguarda.
         protectedWrites.disableProperty().bind(javafx.beans.binding.Bindings.createBooleanBinding(
-                () -> task.getValue() != null && task.getValue().target() == ScheduledJob.Target.QUALITY,
+                () -> task.getValue() != null && readsOnly(task.getValue().target()),
                 task.valueProperty()));
         Label next = new Label();
         next.setWrapText(true);
@@ -193,7 +198,7 @@ final class ScheduleDialog {
             Schedule sc = build(kind.getValue(), time.getText(), dayBoxes, minutes.getValue(), cron.getText());
             return new ScheduledJob(job == null ? UUID.randomUUID().toString() : job.id(), task.getValue().target(),
                     task.getValue().name(), sc, enabled.isSelected(),
-                    protectedWrites.isSelected() && task.getValue().target() != ScheduledJob.Target.QUALITY,
+                    protectedWrites.isSelected() && !readsOnly(task.getValue().target()),
                     job == null ? System.currentTimeMillis() : job.createdMillis(), lastRunMillis);
         });
         return dialog.showAndWait();
@@ -223,6 +228,7 @@ final class ScheduleDialog {
             case SAVED_TASK -> I18n.t("sched.saved", name);
             case COMPOSITE -> I18n.t("sched.composite", name);
             case QUALITY -> I18n.t("sched.quality", name);
+            case HEALTH -> I18n.t("sched.health", name);
         };
     }
 

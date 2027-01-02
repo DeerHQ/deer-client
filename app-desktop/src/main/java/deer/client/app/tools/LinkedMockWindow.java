@@ -97,6 +97,69 @@ public final class LinkedMockWindow {
         }
     }
 
+    /** I generatori scelti a mano, per tabella e colonna. */
+    private final Map<String, GeneratorSpec> generators = new HashMap<>();
+
+    private static List<MockColumn> plan(TableInfo info, List<ParentKeys> parents, LinkedMock project) {
+        List<MockColumn> plan = plan(info, parents, project.language());
+        plan.replaceAll(c -> {
+            GeneratorSpec chosen = project.generators().get(LinkedMock.key(info.table().qualifiedName(), c.name()));
+            return chosen == null ? c : c.withSpec(chosen);
+        });
+        return plan;
+    }
+
+    /** I generatori di una tabella, colonna per colonna. */
+    private void chooseGenerators(Line line) {
+        ConnectionProfile p = profile.getValue();
+        String lang = language.getValue();
+        Fx.on(app.sessions().connect(p).thenCompose(s -> {
+            try {
+                return s.metadata().tableInfo(line.table);
+            } catch (DatabaseException e) {
+                return CompletableFuture.failedFuture(e);
+            }
+        }), info -> {
+            var grid = new javafx.scene.layout.GridPane();
+            grid.setHgap(6);
+            grid.setVgap(4);
+            List<MockDataDialog.ColumnEditor> editors = new ArrayList<>();
+            List<MockColumn> suggested = MockPlans.suggest(info, lang);
+            for (MockColumn c : suggested) {
+                var editor = new MockDataDialog.ColumnEditor(c);
+                GeneratorSpec chosen = generators.get(LinkedMock.key(line.name, c.name()));
+                if (chosen != null) {
+                    editor.set(chosen);
+                }
+                editors.add(editor);
+                grid.addRow(editors.size(), editor.name, editor.kind, editor.from, editor.to, editor.step,
+                        editor.values, editor.nulls, editor.unique);
+            }
+            var dialog = new javafx.scene.control.Dialog<javafx.scene.control.ButtonType>();
+            dialog.initOwner(stage);
+            dialog.setTitle(I18n.t("linkedmock.generators") + " · " + line.name);
+            dialog.setResizable(true);
+            var scroll = new javafx.scene.control.ScrollPane(grid);
+            scroll.setPrefSize(900, 420);
+            dialog.getDialogPane().setContent(scroll);
+            dialog.getDialogPane().getButtonTypes().addAll(javafx.scene.control.ButtonType.OK,
+                    javafx.scene.control.ButtonType.CANCEL);
+            if (dialog.showAndWait().orElse(null) != javafx.scene.control.ButtonType.OK) {
+                return;
+            }
+            for (int i = 0; i < editors.size(); i++) {
+                String key = LinkedMock.key(line.name, suggested.get(i).name());
+                GeneratorSpec spec = editors.get(i).toColumn().spec();
+                // Si tiene solo ciò che è diverso dalla proposta.
+                if (spec.equals(suggested.get(i).spec())) {
+                    generators.remove(key);
+                } else {
+                    generators.put(key, spec);
+                }
+            }
+        }, e -> status.setText("✗ " + Fx.message(e)));
+    }
+
     private LinkedMockWindow(AppContext app) {
         this.app = app;
     }
@@ -145,6 +208,14 @@ public final class LinkedMockWindow {
         A11y.name(ratio, I18n.t("linkedmock.ratio"));
         HBox detail = new HBox(8, new Label(I18n.t("datasets.rows")), rows, new Label(I18n.t("linkedmock.parent")),
                 parent, new Label(I18n.t("linkedmock.ratio")), ratio);
+        Button choose = new Button(I18n.t("linkedmock.generators"));
+        choose.setOnAction(e -> {
+            Line line = lines.getSelectionModel().getSelectedItem();
+            if (line != null) {
+                chooseGenerators(line);
+            }
+        });
+        detail.getChildren().add(choose);
         detail.setAlignment(Pos.CENTER_LEFT);
         detail.setDisable(true);
         lines.getSelectionModel().selectedItemProperty().addListener((o, a, line) -> {
@@ -244,7 +315,8 @@ public final class LinkedMockWindow {
         if (entries.isEmpty()) {
             throw new IllegalArgumentException(I18n.t("linkedmock.choose"));
         }
-        return new LinkedMock(Long.parseLong(seed.getText().strip()), language.getValue(), entries);
+        return new LinkedMock(Long.parseLong(seed.getText().strip()), language.getValue(), entries,
+                Map.copyOf(generators));
     }
 
     private void apply() {
@@ -253,6 +325,8 @@ public final class LinkedMockWindow {
         }
         seed.setText(Long.toString(pending.seed()));
         language.setValue(pending.language());
+        generators.clear();
+        generators.putAll(pending.generators());
         Map<String, LinkedMock.Entry> wanted = new HashMap<>();
         pending.entries().forEach(e -> wanted.put(e.table(), e));
         pending = null;
@@ -396,7 +470,7 @@ public final class LinkedMockWindow {
                 for (int k = 0; k < existing.size(); k++) {
                     parents.add(predicted(info.foreignKeys().get(k), existing.get(k), order, made));
                 }
-                return MockDataDialog.sequenceStarts(s, info.table(), plan(info, parents, project.language()))
+                return MockDataDialog.sequenceStarts(s, info.table(), plan(info, parents, project))
                         .thenApplyAsync(plan -> {
                             long count = counts.get(info.table().qualifiedName());
                             LinkedMock.Rows data = LinkedMock.rows(info, plan, parents, project.seed(), count);
@@ -501,7 +575,7 @@ public final class LinkedMockWindow {
                         // Le chiavi dei padri si leggono dopo averli inseriti: sono quelle vere.
                         chain = chain.thenCompose(x -> MockDataDialog.parentKeys(s, info).thenCompose(parents ->
                                 MockDataDialog.sequenceStarts(s, info.table(),
-                                        plan(info, parents, project.language())).thenComposeAsync(plan -> {
+                                        plan(info, parents, project)).thenComposeAsync(plan -> {
                                             LinkedMock.Rows data = LinkedMock.rows(info, plan, parents,
                                                     project.seed(), counts.get(info.table().qualifiedName()));
                                             return s.insertBatch(info.table(),

@@ -65,9 +65,8 @@ public final class EditorTabMarks {
         HBox marks = new HBox(5, dot);
         marks.setAlignment(Pos.CENTER_LEFT);
         marks.getStyleClass().add("tab-marks");
-        if (env.isProtected()) {
-            marks.getChildren().add(chip(env));
-        }
+        // Il nome scritto, non solo il colore: si distingue anche in scala di grigi.
+        marks.getChildren().add(chip(env));
         if (marksNow.simulated()) {
             // La simulazione si vede anche dal titolo della scheda.
             tab.getStyleClass().add("tab-simulation");

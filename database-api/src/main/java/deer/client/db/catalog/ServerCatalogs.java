@@ -18,6 +18,34 @@ public interface ServerCatalogs {
 
     List<Page> pages();
 
+    /**
+     * La query che dice che cosa manca per un comando, prima di chiederlo: una riga per ogni componente o
+     * permesso che non c'è, nella prima colonna. Vuota se non c'è niente da controllare.
+     */
+    default String missingSql(String action) {
+        return "";
+    }
+
+    /** L'oggetto del navigator di cui parla una riga, se ce n'è uno. */
+    default java.util.Optional<deer.client.db.MetaNode> locate(Map<String, String> row) {
+        return java.util.Optional.empty();
+    }
+
+    /** Se le righe di una pagina si possono mostrare nel navigator. */
+    default boolean locates() {
+        return false;
+    }
+
+    /** Se di un comando si possono vedere le differenze prima di eseguirlo. */
+    default boolean previews(String action) {
+        return false;
+    }
+
+    /** La query delle differenze fra ciò che c'è e ciò che il comando porterebbe; si calcola fuori da FX. */
+    default String previewSql(String action, Map<String, String> row, Map<String, String> form) {
+        return "";
+    }
+
     /** Il tipo di colonna del motore per un tipo riconosciuto in un file ({@code INTEGER}, {@code DATE}…). */
     default String columnType(String kind) {
         return "VARCHAR(4000)";

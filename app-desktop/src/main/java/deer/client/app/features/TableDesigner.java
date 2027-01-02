@@ -94,6 +94,8 @@ public final class TableDesigner extends BorderPane {
     private final Label modeLabel = new Label();
     private final Label schemaLabel = new Label();
     private final Label problemsLabel = new Label();
+    /** I tipi che il server ha solo dalla sua versione. */
+    private List<String> versionTypes = List.of();
     private final ObservableList<String> typeChoices = FXCollections.observableArrayList(COMMON_TYPES);
     private final ObservableList<ColumnRow> columns = FXCollections.observableArrayList(ColumnRow::observables);
     private final ObservableList<IndexRow> indexes = FXCollections.observableArrayList(IndexRow::observables);
@@ -113,6 +115,8 @@ public final class TableDesigner extends BorderPane {
     private final Tab sqlTab = new Tab(I18n.t("features.designer.tab.sql"));
     private final Button applyButton = deer.client.app.ui.Icons.with(new Button(I18n.t("features.designer.apply")), deer.client.app.ui.Icon.CHECK);
     private int newColumns;
+    private final Button sizeButton = new Button(I18n.t("features.designer.size"));
+    private Runnable estimateSize;
 
     /**
      * Il progettista di una tabella nuova.
@@ -155,6 +159,23 @@ public final class TableDesigner extends BorderPane {
                 new TableRef(catalog, schema, ""), onApply, onOpenInEditor));
     }
 
+    /** La stima dello spazio di ciò che la finestra mostra adesso, chiave primaria compresa. */
+    private void estimateSize(AppContext app, ConnectionProfile profile, deer.client.db.DatabasePlugin plugin) {
+        columnTable.edit(-1, null);
+        indexTable.edit(-1, null);
+        TableSpec spec = currentSpec();
+        var keys = new ArrayList<deer.client.app.load.SizeEstimateWindow.Key>();
+        List<String> primary = spec.columns().stream().filter(ColumnSpec::primaryKey).map(ColumnSpec::name)
+                .toList();
+        if (!primary.isEmpty()) {
+            keys.add(new deer.client.app.load.SizeEstimateWindow.Key("PK", primary));
+        }
+        spec.indexes().forEach(i -> keys.add(new deer.client.app.load.SizeEstimateWindow.Key(i.name(), i.columns())));
+        deer.client.app.load.SizeEstimateWindow.design(app, profile, plugin, spec.table().name(),
+                spec.columns().stream().map(c -> new deer.client.app.load.SizeEstimateWindow.Planned(c.name(),
+                        c.type(), c.length())).toList(), keys);
+    }
+
     /** Impatto e lineage delle colonne che esistono già: servono appena la tabella è nel database. */
     private static TableDesigner withInsight(AppContext app, ConnectionProfile profile, TableDesigner d) {
         d.columnDropCheck = (t, c, go) -> deer.client.app.insight.ImpactDialog.beforeDrop(app, profile,
@@ -162,11 +183,32 @@ public final class TableDesigner extends BorderPane {
         d.columnLineage = (t, c) -> deer.client.app.insight.LineageWindow.show(app, null, profile, t.catalog(),
                 t.schema(), t.name(), c);
         d.lockSession = () -> app.sessions().connect(profile);
+        Fx.on(app.sessions().connect(profile).thenCompose(s -> s.versionTypes()), types -> {
+            d.versionTypes = types;
+            types.stream().filter(t -> !d.typeChoices.contains(t)).forEach(d.typeChoices::add);
+        }, e -> { });
         var flavor = app.plugins().byId(profile.driverId()).map(deer.client.db.DatabasePlugin::flavor)
                 .orElse(deer.client.sql.SqlFlavor.STANDARD);
         d.statements = script -> new deer.client.sql.SqlScriptSplitter(flavor).split(script).stream()
                 .map(deer.client.sql.SqlStatement::text).toList();
         d.showMode();
+        var admin = app.plugins().byId(profile.driverId()).map(p -> p.admin()).orElse(null);
+        if (admin != null && d.target != null) {
+            boolean exists = d.original != null;
+            MetaNode node = exists ? new MetaNode(deer.client.db.MetaKind.TABLE, d.target.name(), d.target.catalog(),
+                    d.target.schema(), null, null, "", false)
+                    : MetaNode.folder(deer.client.db.MetaKind.TABLE, "Tabelle", d.target.catalog(),
+                            d.target.schema(), null);
+            if (!admin.forms(node).isEmpty()) {
+                d.tabs.getTabs().add(d.tabs.getTabs().indexOf(d.sqlTab), deer.client.app.admin.TableDetails.options(
+                        app, profile, node, d.onOpenInEditor));
+            }
+        }
+        app.plugins().byId(profile.driverId()).filter(p -> p.sizeEstimates().isPresent()).ifPresent(p -> {
+            d.sizeButton.setVisible(true);
+            d.sizeButton.setManaged(true);
+            d.estimateSize = () -> d.estimateSize(app, profile, p);
+        });
         return d;
     }
 
@@ -391,7 +433,10 @@ public final class TableDesigner extends BorderPane {
         deer.client.app.ui.Icons.with(open, deer.client.app.ui.Icon.EXTERNAL);
         applyButton.setOnAction(e -> apply());
         applyButton.setDefaultButton(true);
-        HBox bottom = new HBox(8, problemsLabel, preview, open, applyButton);
+        sizeButton.setOnAction(e -> estimateSize.run());
+        sizeButton.setVisible(false);
+        sizeButton.setManaged(false);
+        HBox bottom = new HBox(8, problemsLabel, sizeButton, preview, open, applyButton);
         bottom.setAlignment(Pos.CENTER_RIGHT);
         bottom.setPadding(new Insets(6, 8, 6, 8));
         bottom.getStyleClass().add("feature-bar");
@@ -565,6 +610,7 @@ public final class TableDesigner extends BorderPane {
         nameField.setText(spec.table().name());
         commentField.setText(spec.comment());
         Set<String> types = new LinkedHashSet<>(COMMON_TYPES);
+        types.addAll(versionTypes);
         for (ColumnSpec c : spec.columns()) {
             if (!c.type().isEmpty()) {
                 types.add(c.type());

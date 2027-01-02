@@ -57,6 +57,15 @@ public final class CatalogSql {
         return out;
     }
 
+    /** Una query con una riga per ogni nome la cui condizione di mancanza è vera: coppie nome e condizione. */
+    public static String missing(String from, String... pairs) {
+        List<String> parts = new ArrayList<>();
+        for (int i = 0; i < pairs.length; i += 2) {
+            parts.add("SELECT " + literal(pairs[i]) + " AS missing" + from + " WHERE " + pairs[i + 1]);
+        }
+        return String.join(" UNION ALL ", parts);
+    }
+
     public static List<AdminStatement> one(String sql) {
         return List.of(AdminStatement.of(sql));
     }

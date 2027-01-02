@@ -71,7 +71,7 @@ public final class ProjectSync {
 
     /**
      * Porta nel progetto una differenza: scrive, crea o toglie il file di quel
-     * solo oggetto. Un progetto con l'elenco esplicito dei file va aggiornato a mano.
+     * solo oggetto. Dove il progetto elenca i file, l'elenco si aggiorna con lui.
      *
      * @return il file toccato
      */
@@ -81,6 +81,7 @@ public final class ProjectSync {
         }
         if (d.state() == State.ONLY_PROJECT) {
             Files.delete(d.file());
+            project.unlist(d.file());
             return d.file();
         }
         Path file = d.file() != null ? d.file() : newFile(project.root(), d.database());
@@ -89,6 +90,9 @@ public final class ProjectSync {
         }
         Files.createDirectories(file.getParent());
         Files.writeString(file, d.database().ddl().stripTrailing() + "\n");
+        if (d.file() == null) {
+            project.list(file);
+        }
         return file;
     }
 }

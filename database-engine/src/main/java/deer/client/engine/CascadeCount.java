@@ -263,9 +263,12 @@ public final class CascadeCount {
                         : rule(ref, "SET DEFAULT") ? Effect.SET_DEFAULT : Effect.BLOCK;
                 long rows = NOT_COUNTED;
                 boolean complete = !truncated;
+                List<Object[]> changed = new ArrayList<>();
+                Table target = null;
                 try {
                     check();
                     Table child = table(node);
+                    target = child;
                     // Con il conteggio fermo non si sa quali righe spariranno comunque.
                     if (!truncated || restrict) {
                         Set<List<Object>> keys = new LinkedHashSet<>();
@@ -276,8 +279,9 @@ public final class CascadeCount {
                                 List<Object> id = id(child, row);
                                 if (id == null) {
                                     loose++;
-                                } else if (restrict || !child.rows.containsKey(id)) {
-                                    keys.add(id);
+                                    changed.add(row);
+                                } else if ((restrict || !child.rows.containsKey(id)) && keys.add(id)) {
+                                    changed.add(row);
                                 }
                             }
                         }
@@ -297,9 +301,113 @@ public final class CascadeCount {
                     out.add(new Entry(node.qualifiedName(), parent.node.qualifiedName(), parent.depth + 1, effect,
                             ref.key().name(), rows, complete));
                 }
+                if (rows > 0 && target != null && effect != Effect.BLOCK) {
+                    try {
+                        if (effect == Effect.SET_DEFAULT && defaultWithoutParent(parent, target, ref.key())) {
+                            out.add(new Entry(node.qualifiedName(), parent.node.qualifiedName(), parent.depth + 1,
+                                    Effect.BLOCK, ref.key().name(), rows, complete));
+                        } else {
+                            downstream(target, ref.key().columns(), changed, parent.depth + 2, effect, new LinkedHashSet<>(),
+                                    out);
+                        }
+                    } catch (SQLException e) {
+                        // Il resto del resoconto vale comunque.
+                        truncated = true;
+                    } catch (Stop stop) {
+                        truncated = true;
+                    }
+                }
             }
         }
         return out;
+    }
+
+    /**
+     * Le colonne appena azzerate o riportate al predefinito possono essere
+     * riferite da altre chiavi: lì vale la regola di aggiornamento.
+     */
+    private void downstream(Table table, List<String> updated, List<Object[]> rows, int depth, Effect effect,
+            Set<String> visited, List<Entry> out) throws SQLException, Stop {
+        for (ReferenceDef ref : table.refs) {
+            List<String> touched = new ArrayList<>();
+            for (int i = 0; i < ref.key().refColumns().size(); i++) {
+                int at = i;
+                if (updated.stream().anyMatch(ref.key().refColumns().get(at)::equalsIgnoreCase)) {
+                    touched.add(ref.key().columns().get(at));
+                }
+            }
+            if (touched.isEmpty() || !visited.add(edge(table, ref))) {
+                continue;
+            }
+            if (depth > limits.depth()) {
+                throw new Stop();
+            }
+            Table child = table(table.node.otherTable(ref.schema(), ref.table()));
+            List<Object[]> changed = new ArrayList<>();
+            for (List<Object[]> chunk : matching(child, ref.key(),
+                    values(table, ref.key(), rows, new LinkedHashSet<>()))) {
+                for (Object[] row : chunk) {
+                    List<Object> id = id(child, row);
+                    if (id == null || !child.rows.containsKey(id)) {
+                        changed.add(row);
+                    }
+                }
+            }
+            if (changed.isEmpty()) {
+                continue;
+            }
+            String rule = ref.key().onUpdate();
+            Effect next = rule.equalsIgnoreCase("CASCADE") ? effect
+                    : rule.equalsIgnoreCase("SET NULL") ? Effect.SET_NULL
+                    : rule.equalsIgnoreCase("SET DEFAULT") ? Effect.SET_DEFAULT : Effect.BLOCK;
+            if (next == Effect.SET_NULL && touched.stream()
+                    .anyMatch(name -> child.info.column(name).map(col -> !col.nullable()).orElse(false))) {
+                next = Effect.BLOCK;
+            }
+            out.add(new Entry(child.node.qualifiedName(), table.node.qualifiedName(), depth, next, ref.key().name(),
+                    changed.size(), !truncated));
+            if (next != Effect.BLOCK) {
+                downstream(child, touched, changed, depth + 1, next, visited, out);
+            }
+        }
+    }
+
+    /** Vero se il predefinito, quando è un valore scritto, non punta a nessuna riga che resterà. */
+    private boolean defaultWithoutParent(Table parent, Table child, ForeignKeyDef key) throws SQLException, Stop {
+        List<Object> values = new ArrayList<>();
+        for (String column : key.columns()) {
+            String text = child.info.column(column).map(c -> c.defaultValue()).orElse(null);
+            Object value = literal(text);
+            if (value == null) {
+                return false;
+            }
+            values.add(value);
+        }
+        for (List<Object[]> chunk : matching(parent,
+                new ForeignKeyDef("", key.refColumns(), null, "", key.refColumns(), null, null), List.of(values))) {
+            for (Object[] row : chunk) {
+                List<Object> id = id(parent, row);
+                if (id == null || !parent.rows.containsKey(id)) {
+                    return false;
+                }
+            }
+        }
+        return true;
+    }
+
+    /** Un predefinito che è un numero o una stringa; {@code null} per espressioni, NULL o assente. */
+    static Object literal(String text) {
+        if (text == null) {
+            return null;
+        }
+        String s = text.strip().replaceFirst("::[\\w \"]+(\\(\\d+\\))?$", "");
+        while (s.length() > 1 && s.startsWith("(") && s.endsWith(")")) {
+            s = s.substring(1, s.length() - 1).strip();
+        }
+        if (s.matches("-?\\d+(\\.\\d+)?")) {
+            return new java.math.BigDecimal(s);
+        }
+        return s.matches("N?'([^']|'')*'") ? s.substring(s.indexOf('\'') + 1, s.length() - 1).replace("''", "'") : null;
     }
 
     /** Il resoconto fin qui; i trigger si leggono solo alla fine. */

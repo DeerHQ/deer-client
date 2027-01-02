@@ -165,7 +165,7 @@ public final class PermissionsWindow {
             // Un elenco parziale si dichiara tale, mai presentato come completo.
             warning.setText(d.list().complete() ? "" : I18n.t("admin.perm.partial"));
             warning.setManaged(!d.list().complete());
-            other.getItems().setAll(d.roles().stream().map(RoleInfo::name).filter(n -> !n.equals(grantee)).toList());
+            other.getItems().setAll(d.roles().stream().map(admin::grantee).filter(n -> !n.equals(grantee)).toList());
             needData.forEach(b -> b.setDisable(false));
         }, e -> table.setPlaceholder(new Label(Fx.message(e))));
         return f;
@@ -273,7 +273,7 @@ public final class PermissionsWindow {
     // ------------------------------------------------------------------ confronto e copia
 
     private RoleInfo role(String name) {
-        return data.roles().stream().filter(r -> r.name().equals(name)).findFirst().orElse(null);
+        return data.roles().stream().filter(r -> admin.grantee(r).equals(name)).findFirst().orElse(null);
     }
 
     private static RoleSpec spec(RoleInfo r, List<String> memberOf) {
@@ -305,7 +305,7 @@ public final class PermissionsWindow {
                 differences.getItems().add(I18n.t("admin.perm.onlyRole", target.name(), r));
             }
         }
-        List<Permissions.Difference> found = Permissions.differences(source.name(), target.name(),
+        List<Permissions.Difference> found = Permissions.differences(admin.grantee(source), admin.grantee(target),
                 data.list().permissions());
         for (Permissions.Difference d : found) {
             Permission p = d.permission();
@@ -321,10 +321,10 @@ public final class PermissionsWindow {
                     List<AdminStatement> out = new ArrayList<>();
                     // Prima le revoche: dopo cancellerebbero anche ciò che si è appena concesso.
                     found.stream().filter(d -> !d.onlyFirst()).forEach(d -> out.add(admin.permission(
-                            PermissionAction.REVOKE, d.permission().on(), d.permission().privilege(), target.name(),
+                            PermissionAction.REVOKE, d.permission().on(), d.permission().privilege(), admin.grantee(target),
                             false)));
                     found.stream().filter(Permissions.Difference::onlyFirst)
-                            .forEach(d -> out.add(give(d.permission(), target.name())));
+                            .forEach(d -> out.add(give(d.permission(), admin.grantee(target))));
                     if (!source.memberOf().equals(target.memberOf())) {
                         out.addAll(admin.alterRole(target, spec(target, source.memberOf())));
                     }
@@ -367,7 +367,7 @@ public final class PermissionsWindow {
                         options.isSelected() ? source.connectionLimit() : -1,
                         roles.isSelected() ? source.memberOf() : List.of(), secret)));
                 if (permissions.isSelected()) {
-                    data.list().permissions().stream().filter(p -> p.grantee().equals(source.name()))
+                    data.list().permissions().stream().filter(p -> p.grantee().equals(admin.grantee(source)))
                             .forEach(p -> out.add(give(p, newName)));
                 }
                 // La creazione di Oracle concede già CREATE SESSION: la stessa istruzione una volta sola.

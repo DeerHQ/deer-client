@@ -18,6 +18,14 @@ public interface EventSessions {
     /** I modelli dell'avvio rapido. */
     enum Template { SLOW_QUERIES, ERRORS, BLOCKING, ONE_SESSION }
 
+    /**
+     * La forma adatta a questo server, per i servizi che hanno le sessioni di eventi per database e
+     * non per server; chi la riceve la usa per tutto, anche per le istruzioni.
+     */
+    default EventSessions forServer(Connection connection) throws SQLException {
+        return this;
+    }
+
     /** Perché qui non si può registrare (permessi, edizione), o vuoto. */
     Optional<Explanation> problem(Connection connection) throws SQLException;
 

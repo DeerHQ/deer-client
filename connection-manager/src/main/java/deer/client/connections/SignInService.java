@@ -114,6 +114,52 @@ public final class SignInService {
         }
     }
 
+    /**
+     * Un gettone per un altro servizio con la stessa identità del profilo, per esempio quello di gestione del
+     * servizio cloud. Non si salva e non sostituisce quello del database.
+     *
+     * @param scope l'ambito richiesto, che finisce in {@code /.default}
+     */
+    public char[] serviceToken(ConnectionProfile profile, String scope, BooleanSupplier cancelled)
+            throws DatabaseException {
+        SignIn s = profile.options().signIn();
+        switch (s.kind()) {
+            case APPLICATION -> {
+                return applicationToken(profile, s, scope);
+            }
+            case MACHINE -> {
+                // Il servizio dei metadati prende l'ambito come risorsa nell'indirizzo.
+                String resource = "resource=" + URLEncoder.encode(scope.replace("/.default", "/"),
+                        StandardCharsets.UTF_8);
+                String url = s.tokenUrl().matches(".*[?&]resource=.*")
+                        ? s.tokenUrl().replaceAll("resource=[^&]*", resource)
+                        : s.tokenUrl() + (s.tokenUrl().contains("?") ? "&" : "?") + resource;
+                Reply reply = send(HttpRequest.newBuilder(checked(url, true)).timeout(Duration.ofSeconds(20))
+                        .header("Metadata", "true").GET().build());
+                return access(reply);
+            }
+            case BROWSER -> {
+                // Con il gettone di rinnovo dell'accesso al database; se non c'è, prima si entra.
+                String key = CredentialKeys.signInToken(profile.id());
+                if (bound(key, s).isEmpty()) {
+                    Arrays.fill(token(profile, true, cancelled), '\0');
+                }
+                String refresh = bound(key, s).orElseThrow(() -> problem(SignInProblem.EXPIRED));
+                return access(post(s, form("grant_type", "refresh_token", "client_id", s.clientId(),
+                        "refresh_token", refresh, "scope", scope)));
+            }
+            default -> throw new IllegalStateException("profilo senza gettone");
+        }
+    }
+
+    private char[] access(Reply reply) throws DatabaseException {
+        String token = reply.body().path("access_token").asText();
+        if (!reply.ok() || token.isEmpty()) {
+            throw refused(reply.body());
+        }
+        return token.toCharArray();
+    }
+
     /** Toglie i gettoni: la connessione successiva chiede di nuovo l'accesso. */
     public CredentialService.Change signOut(String profileId) {
         Token old = tokens.remove(profileId);
@@ -261,19 +307,32 @@ public final class SignInService {
     }
 
     private char[] applicationToken(ConnectionProfile profile, SignIn s) throws DatabaseException {
-        require(s.tokenUrl(), s.clientId());
-        String secret = bound(CredentialKeys.signInSecret(profile.id()), s)
-                .orElseThrow(() -> problem(SignInProblem.SECRET_MISSING));
-        Map<String, String> form = form("grant_type", "client_credentials", "client_id", s.clientId(),
-                "client_secret", secret);
-        if (!s.scope().isEmpty()) {
-            form.put("scope", s.scope());
-        }
-        Reply reply = post(s, form);
+        Reply reply = applicationReply(profile, s, s.scope());
         if (!reply.ok()) {
             throw refused(reply.body());
         }
         return keep(profile, s, reply.body(), "", s.clientId());
+    }
+
+    private char[] applicationToken(ConnectionProfile profile, SignIn s, String scope) throws DatabaseException {
+        return access(applicationReply(profile, s, scope));
+    }
+
+    private Reply applicationReply(ConnectionProfile profile, SignIn s, String scope) throws DatabaseException {
+        require(s.tokenUrl(), s.clientId());
+        String secret = bound(CredentialKeys.signInSecret(profile.id()), s)
+                .orElseThrow(() -> problem(SignInProblem.SECRET_MISSING));
+        Map<String, String> form = form("grant_type", "client_credentials", "client_id", s.clientId());
+        if (ClientCertificate.is(secret)) {
+            form.put("client_assertion_type", "urn:ietf:params:oauth:client-assertion-type:jwt-bearer");
+            form.put("client_assertion", ClientCertificate.assertion(secret, s.clientId(), s.tokenUrl()));
+        } else {
+            form.put("client_secret", secret);
+        }
+        if (!scope.isEmpty()) {
+            form.put("scope", scope);
+        }
+        return post(s, form);
     }
 
     private char[] keep(ConnectionProfile profile, SignIn s, JsonNode body, String oldRefresh, String fallback)

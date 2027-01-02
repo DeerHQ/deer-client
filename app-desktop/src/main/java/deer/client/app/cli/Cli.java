@@ -1,5 +1,10 @@
 package deer.client.app.cli;
 
+import java.nio.file.Files;
+import deer.client.engine.UpgradeReport;
+import deer.client.app.tools.HealthRun;
+import deer.client.analysis.monitor.MonitorStore;
+import deer.client.analysis.monitor.HealthReport;
 import java.util.Map;
 import java.util.Locale;
 import java.util.LinkedHashMap;
@@ -117,13 +122,17 @@ public final class Cli {
             return switch (command) {
                 case CliArgs.ListItems l -> list(ctx, l.what());
                 case CliArgs.RunScript r -> runScript(ctx, r);
+                case CliArgs.RunReport r -> runReport(ctx, r);
                 case CliArgs.RunTask t -> runTask(ctx, t);
                 case CliArgs.RunQuality q -> runQuality(ctx, q);
+                case CliArgs.RunHealth h -> runHealth(ctx, h);
                 case CliArgs.Analyze a -> analyze(ctx, a);
                 case CliArgs.RunTests t -> runTests(ctx, t);
                 case CliArgs.RunLoad l -> runLoad(ctx, l);
                 case CliArgs.CheckFormat f -> checkFormat(f);
                 case CliArgs.ScanCode s -> scanCode(s);
+                case CliArgs.QueryStatsTake q -> CliQueryStats.run(ctx, q, out, err);
+                case CliArgs.RunUpgrade u -> runUpgrade(ctx, u);
                 case CliArgs.Help h -> OK;
             };
         } catch (CliContext.MissingException e) {
@@ -255,7 +264,30 @@ public final class Cli {
                     } catch (DatabaseException e) {
                         return deer.client.sql.SqlFlavor.STANDARD;
                     }
-                });
+                }).withExtras(TaskEngine.groupsIn(ctx.configDir()),
+                        new deer.client.app.automation.TaskSender(ctx.configDir(), ctx.credentials()));
+    }
+
+    private int runReport(CliContext ctx, CliArgs.RunReport r) {
+        List<ConnectionProfile> found = ctx.connections(r.connection());
+        if (found.size() != 1) {
+            err.println("deer-client: «" + r.connection() + "» non indica una connessione sola (vedi list "
+                    + "connections)");
+            return found.isEmpty() ? MISSING : USAGE;
+        }
+        ConnectionProfile profile = found.getFirst();
+        try {
+            long rows = deer.client.app.report.ReportCommand.run(ctx.open(profile), profile,
+                    ctx.plugin(profile).flavor(), r.definition(), r.defines(), r.export());
+            err.println("deer-client: report scritto, " + rows + " righe");
+            return OK;
+        } catch (CliContext.MissingException e) {
+            err.println("deer-client: " + e.getMessage());
+            return MISSING;
+        } catch (Exception e) {
+            err.println("deer-client: errore: " + message(e));
+            return FAILED;
+        }
     }
 
     private int runScript(CliContext ctx, CliArgs.RunScript r) {
@@ -503,9 +535,19 @@ public final class Cli {
                 err.println("deer-client: lo scenario modifica i dati: serve --yes-i-know");
                 return REFUSED;
             }
-            LoadReport report = new LoadRunner(scenario,
-                    () -> LoadSessions.client(ctx.openNew(profile), scenario.commit(), s -> s.close()))
-                    .run(LoadTestWindow.config(profile, scenario));
+            LoadReport report;
+            try (var own = ctx.openNew(profile)) {
+                var parameters = deer.client.engine.load.LoadParameters.load(scenario.parameters(),
+                        l.scenario().toAbsolutePath().getParent(), own);
+                parameters.check(scenario);
+                var probe = new deer.client.engine.load.ServerProbe(own);
+                var configuration = probe.configuration();
+                probe.start(scenario.warmupSeconds());
+                report = new LoadRunner(scenario, () -> LoadSessions.client(
+                        ctx.openNew(profile), scenario.commit(), parameters, s -> s.close()))
+                        .run(LoadTestWindow.config(profile, scenario)).with(configuration);
+                report = report.with(probe.stop());
+            }
             report.lines().forEach(out::println);
             if (l.baseline().isPresent()) {
                 report.compare(LoadReport.read(java.nio.file.Files.readString(l.baseline().get())))
@@ -529,7 +571,8 @@ public final class Cli {
 
     private int scanCode(CliArgs.ScanCode command) {
         try {
-            var result = CodeScanner.scan(command.folder(), command.excluded());
+            var result = CodeScanner.scan(command.folder(), command.included(), command.excluded(),
+                    command.binaries());
             result.queries().forEach(q -> out.println(ScanReport.line(q)));
             result.skipped().forEach(s -> err.println("deer-client: saltato: " + s));
             if (command.baseline().isPresent()) {
@@ -583,7 +626,7 @@ public final class Cli {
         err.println("deer-client: attività «" + task.name() + "», " + counted(task.steps().size(), "passo", "passi"));
         boolean[] refused = {false};
         boolean[] missing = {false};
-        CompositeRunner runner = new CompositeRunner((step, log) -> {
+        CompositeRunner runner = new CompositeRunner(deer.client.app.automation.TaskExecution.of(engine, (step, log) -> {
             try {
                 engine.execute(step, log);
             } catch (TaskEngine.RefusedException e) {
@@ -593,7 +636,7 @@ public final class Cli {
                 missing[0] = true;
                 throw e;
             }
-        }, Thread::sleep, Clock.systemDefaultZone(), AutomationTexts.run());
+        }), Thread::sleep, Clock.systemDefaultZone(), AutomationTexts.run());
         int[] printed = {0};
         RunRecord run = runner.run(task, "cli", () -> false, r -> {
             for (RunRecord.StepRun s : r.steps()) {
@@ -650,6 +693,72 @@ public final class Cli {
         }
         err.println("deer-client: esito " + run.status());
         return run.status() == QualityRun.Status.OK ? OK : FAILED;
+    }
+
+    private int runHealth(CliContext ctx, CliArgs.RunHealth h) throws IOException {
+        var found = ctx.connections(h.connection());
+        if (found.size() != 1) {
+            err.println("deer-client: connessione non trovata o non univoca: «" + h.connection() + "»");
+            return MISSING;
+        }
+        ConnectionProfile profile = found.getFirst();
+        HealthReport report;
+        try {
+            DatabaseSession session = ctx.open(profile);
+            report = session.metadata().read(c -> HealthRun.run(c, session.plugin().monitor())).get();
+        } catch (IOException e) {
+            err.println("deer-client: " + e.getMessage());
+            return MISSING;
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            return FAILED;
+        } catch (Exception e) {
+            err.println("deer-client: errore: " + message(e));
+            return FAILED;
+        }
+        HealthRun.lines(report).forEach(l -> out.println(String.join("\t", l)));
+        HealthRun.store(new MonitorStore(ctx.directories().config()), profile.id(), report);
+        if (h.report().isPresent()) {
+            Files.writeString(h.report().get(), HealthRun.html(profile.name(), report));
+        }
+        return HealthRun.passed(report) ? OK : FAILED;
+    }
+
+    private int runUpgrade(CliContext ctx, CliArgs.RunUpgrade u) throws IOException {
+        var found = ctx.connections(u.connection());
+        if (found.size() != 1) {
+            err.println("deer-client: connessione non trovata o non univoca: «" + u.connection() + "»");
+            return MISSING;
+        }
+        try {
+            DatabaseSession session = ctx.open(found.getFirst());
+            var admin = session.plugin().admin();
+            var checks = admin.panels().stream().filter(p -> p.id().equals("upgrade")).flatMap(p -> p.views().stream())
+                    .filter(v -> v.id().endsWith(".upgrade." + u.target())).findFirst()
+                    .map(v -> admin.upgradeChecks(v.id())).orElse(java.util.List.of());
+            if (checks.isEmpty()) {
+                err.println("deer-client: nessuna regola per la destinazione «" + u.target() + "»");
+                return MISSING;
+            }
+            var rows = session.metadata().read(c -> UpgradeReport.run(c, checks)).get();
+            String report = UpgradeReport.write(rows);
+            out.print(report);
+            if (u.report().isPresent()) {
+                Files.writeString(u.report().get(), report);
+            }
+            if (u.previous().isPresent()) {
+                var c = UpgradeReport.compare(UpgradeReport.read(Files.readString(u.previous().get())), rows);
+                out.println("risolti: " + c.resolved().size() + ", nuovi: " + c.added().size() + ", rimasti: "
+                        + c.remaining().size());
+            }
+            return UpgradeReport.blocked(rows) ? FAILED : OK;
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            return FAILED;
+        } catch (Exception e) {
+            err.println("deer-client: errore: " + message(e));
+            return FAILED;
+        }
     }
 
     private static String message(Throwable e) {

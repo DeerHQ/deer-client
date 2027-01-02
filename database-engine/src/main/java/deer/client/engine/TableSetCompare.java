@@ -6,11 +6,17 @@ import deer.client.db.SqlComment;
 import deer.client.db.TableInfo;
 import deer.client.db.TableOrder;
 import java.math.BigDecimal;
+import java.sql.Connection;
+import java.sql.SQLException;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.LinkedHashMap;
 import java.util.List;
+import deer.client.db.ForeignKeyDef;
+import java.util.Locale;
+import java.util.Set;
+import java.util.HashSet;
 import java.util.Map;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionException;
@@ -83,6 +89,40 @@ public final class TableSetCompare {
         }
     }
 
+    /** Una connessione tenuta per tutto il confronto, nella sua transazione di sola lettura. */
+    private record Held(SideConnection.Lease lease, Connection connection) implements AutoCloseable {
+        static Held open(DatabaseSession s) {
+            try {
+                SideConnection.Lease lease = s.leaseSideConnection();
+                // Con un'impostazione cambiata non si riusa.
+                lease.discard();
+                if (s.plugin().beginSnapshot(lease.connection())) {
+                    return new Held(lease, lease.connection());
+                }
+                lease.close();
+            } catch (DatabaseException | SQLException e) {
+                // Senza istantanea si legge come sempre, e il riepilogo lo avvisa.
+                LOG.debug("Istantanea non disponibile: {}", e.getMessage());
+            }
+            return null;
+        }
+
+        @Override
+        public void close() {
+            try {
+                connection.rollback();
+            } catch (SQLException e) {
+                LOG.debug("Fine dell'istantanea: {}", e.getMessage());
+            }
+            lease.close();
+        }
+    }
+
+    private static final org.slf4j.Logger LOG = org.slf4j.LoggerFactory.getLogger(TableSetCompare.class);
+
+    private volatile boolean coherent;
+    private Held heldLeft;
+    private Held heldRight;
     private volatile boolean cancelled;
     private volatile DataCompare running;
 
@@ -93,6 +133,11 @@ public final class TableSetCompare {
         if (current != null) {
             current.cancel();
         }
+    }
+
+    /** Vero se l'ultimo confronto ha letto tutte le tabelle, nelle due parti, allo stesso istante. */
+    public boolean coherent() {
+        return coherent;
     }
 
     /** Vero se ogni tabella è stata confrontata ed è uguale. */
@@ -113,10 +158,26 @@ public final class TableSetCompare {
         done.stream().filter(Outcome::finished).forEach(o -> kept.put(o.item(), o));
         CompletableFuture<List<Outcome>> out = new CompletableFuture<>();
         Thread.ofVirtual().name("confronto-tabelle").start(() -> {
-            try {
+            try (Held a = Held.open(left); Held b = Held.open(right)) {
+                heldLeft = a;
+                heldRight = b;
+                // Con esiti tenuti da prima le letture non sono dello stesso momento.
+                coherent = a != null && b != null && items.stream().noneMatch(kept::containsKey);
                 List<Outcome> outcomes = new ArrayList<>();
                 for (Item item : List.copyOf(items)) {
-                    Outcome o = kept.containsKey(item) ? kept.get(item) : one(left, right, item);
+                    Outcome o;
+                    if (kept.containsKey(item)) {
+                        o = kept.get(item);
+                    } else {
+                        var first = savepoint(heldLeft);
+                        var second = savepoint(heldRight);
+                        o = one(left, right, item);
+                        // Un errore su PostgreSQL ferma la transazione: si torna a prima di quella tabella.
+                        if (o.status() == Status.FAILED) {
+                            back(heldLeft, first);
+                            back(heldRight, second);
+                        }
+                    }
                     outcomes.add(o);
                     progress.accept(o);
                 }
@@ -126,6 +187,44 @@ public final class TableSetCompare {
             }
         });
         return out;
+    }
+
+    private static java.sql.Savepoint savepoint(Held held) {
+        try {
+            return held == null ? null : held.connection().setSavepoint();
+        } catch (SQLException e) {
+            return null;
+        }
+    }
+
+    private static void back(Held held, java.sql.Savepoint point) {
+        if (held != null && point != null) {
+            try {
+                held.connection().rollback(point);
+            } catch (SQLException e) {
+                LOG.debug("Ritorno al punto di salvataggio: {}", e.getMessage());
+            }
+        }
+    }
+
+    /** La prima riga di una lettura, sulla connessione dell'istantanea se c'è. */
+    private static List<String> firstRow(DatabaseSession s, Held held, String sql) throws DatabaseException {
+        if (held == null) {
+            return s.metadata().query(sql, 1).join().rows().getFirst();
+        }
+        try {
+            ReadOnlyModeException.check(sql, s.plugin().flavor());
+            try (var statement = held.connection().createStatement(); var rs = statement.executeQuery(sql)) {
+                rs.next();
+                List<String> out = new ArrayList<>();
+                for (int i = 1; i <= rs.getMetaData().getColumnCount(); i++) {
+                    out.add(rs.getString(i));
+                }
+                return out;
+            }
+        } catch (SQLException e) {
+            throw DatabaseException.of(e);
+        }
     }
 
     private Outcome one(DatabaseSession left, DatabaseSession right, Item item) {
@@ -139,8 +238,12 @@ public final class TableSetCompare {
             return Outcome.of(item, Status.UNPAIRED);
         }
         try {
-            long l = count(left, item.left(), item.filter());
-            long r = count(right, item.right(), item.filter());
+            Outcome quick = fingerprint(left, right, item);
+            if (quick != null) {
+                return quick;
+            }
+            long l = count(left, heldLeft, item.left(), item.filter());
+            long r = count(right, heldRight, item.right(), item.filter());
             List<String> keys = item.keys().isEmpty()
                     ? left.metadata().tableInfo(item.left()).join().primaryKey() : item.keys();
             if (keys.isEmpty()) {
@@ -149,6 +252,9 @@ public final class TableSetCompare {
             }
             DataCompare compare = new DataCompare().excluding(item.excluded())
                     .tolerating(item.tolerance(), item.seconds());
+            if (heldLeft != null && heldRight != null) {
+                compare.holding(heldLeft.connection(), heldRight.connection());
+            }
             running = compare;
             if (cancelled) {
                 return Outcome.of(item, Status.PENDING);
@@ -175,7 +281,57 @@ public final class TableSetCompare {
         }
     }
 
-    private static long count(DatabaseSession s, MetaNode table, String filter)
+    /**
+     * Le impronte calcolate dai due server, quando sono dello stesso motore: «uguale» senza leggere le righe.
+     * {@code null} se non si può o se sono diverse, e allora si confrontano i valori.
+     */
+    private Outcome fingerprint(DatabaseSession left, DatabaseSession right, Item item)
+            throws DatabaseException {
+        if (!left.plugin().id().equals(right.plugin().id()) || item.filter().contains(";")) {
+            return null;
+        }
+        try {
+            List<String> columns = columns(left, item.left(), item.excluded());
+            List<String> other = columns(right, item.right(), item.excluded());
+            if (!columns.equals(other)) {
+                return null;
+            }
+            var a = left.plugin().fingerprintSql(item.left(), columns, item.filter());
+            var b = right.plugin().fingerprintSql(item.right(), columns, item.filter());
+            if (a.isEmpty() || b.isEmpty()) {
+                return null;
+            }
+            var x = savepoint(heldLeft);
+            var y = savepoint(heldRight);
+            List<String> first;
+            List<String> second;
+            try {
+                first = firstRow(left, heldLeft, a.get());
+                second = firstRow(right, heldRight, b.get());
+            } catch (DatabaseException e) {
+                back(heldLeft, x);
+                back(heldRight, y);
+                // Per esempio un tipo che il server non trasforma: si confronta leggendo.
+                return null;
+            }
+            if (!first.equals(second)) {
+                return null;
+            }
+            long rows = Long.parseLong(first.getFirst().strip());
+            return new Outcome(item, Status.EQUAL, rows, rows, null, null, null, Instant.now());
+        } catch (CompletionException e) {
+            // Per esempio un tipo che il server non trasforma in testo: si confronta leggendo.
+            return null;
+        }
+    }
+
+    private static List<String> columns(DatabaseSession s, MetaNode table, List<String> excluded)
+            throws DatabaseException {
+        return s.metadata().tableInfo(table).join().columns().stream().map(c -> c.name())
+                .filter(n -> excluded.stream().noneMatch(n::equalsIgnoreCase)).toList();
+    }
+
+    private static long count(DatabaseSession s, Held held, MetaNode table, String filter)
             throws DatabaseException {
         if (filter.contains(";")) {
             throw new deer.client.db.ExplainedDatabaseException(
@@ -183,7 +339,7 @@ public final class TableSetCompare {
         }
         String sql = "SELECT COUNT(*) FROM " + s.plugin().qualified(table)
                 + (filter.isEmpty() ? "" : " WHERE (" + filter + "\n)");
-        return Long.parseLong(s.metadata().query(sql, 1).join().rows().getFirst().getFirst().strip());
+        return Long.parseLong(firstRow(s, held, sql).getFirst().strip());
     }
 
     /**
@@ -212,14 +368,28 @@ public final class TableSetCompare {
         }
         StringBuilder deletes = new StringBuilder();
         StringBuilder changes = new StringBuilder();
+        StringBuilder late = new StringBuilder();
+        // Un padre da cui una figlia si sposta si svuota solo dopo che la figlia punta al nuovo.
+        Set<String> left = new HashSet<>();
         for (TableInfo info : order.order()) {
-            DataCompare.Result result = byInfo.get(info).result();
+            DataCompare.Result r = byInfo.get(info).result();
+            for (ForeignKeyDef fk : info.foreignKeys()) {
+                if (r.differences().stream().anyMatch(d -> d.kind() == DataCompare.Kind.DIFFERENT && d.changed()
+                        .stream().anyMatch(i -> fk.columns().stream()
+                                .anyMatch(r.rightColumns().get(i)::equalsIgnoreCase)))) {
+                    left.add(fk.refTable().toLowerCase(Locale.ROOT));
+                }
+            }
+        }
+        for (TableInfo info : order.order()) {
+            DataCompare.Result result = SelfReferences.sorted(byInfo.get(info).result(), info);
             List<String> statements = DataCompareScript.scriptStatements(result, target, info);
             // Tutte le righe solo a destra sono nelle prime istruzioni.
             int cut = Math.min(statements.size(), (int) result.differences().stream()
                     .filter(d -> d.kind() == DataCompare.Kind.ONLY_RIGHT).count());
             if (cut > 0) {
-                deletes.insert(0, block(info, statements.subList(0, cut)));
+                StringBuilder into = left.contains(info.table().name().toLowerCase(Locale.ROOT)) ? late : deletes;
+                into.insert(0, block(info, statements.subList(0, cut)));
             }
             StringBuilder head = new StringBuilder();
             if (result.truncated()) {
@@ -243,6 +413,10 @@ public final class TableSetCompare {
         if (!changes.isEmpty()) {
             note(sb, ScriptNote.TABLE_CHANGES);
             sb.append(changes);
+        }
+        if (!late.isEmpty()) {
+            note(sb, ScriptNote.TABLE_DELETES);
+            sb.append(late);
         }
         return sb.toString();
     }

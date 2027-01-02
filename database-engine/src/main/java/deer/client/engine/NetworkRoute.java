@@ -86,6 +86,33 @@ public final class NetworkRoute implements AutoCloseable {
         return plugin.socksProperties(proxy.host(), proxy.effectivePort());
     }
 
+    /** Cerca in tutto un registro, leggendolo a flusso. */
+    public synchronized SystemProbe.Reading search(SystemProbe probe, String wanted) throws DatabaseException {
+        return onTunnel(t -> t.search(probe, wanted, 1000, timeout.multipliedBy(6)));
+    }
+
+    /** Sostituisce il crontab dell'utente collegato con il testo dato. */
+    public synchronized SystemProbe.Reading writeCrontab(String content) throws DatabaseException {
+        return onTunnel(t -> t.writeCrontab(content, timeout));
+    }
+
+    private interface TunnelCall {
+        SystemProbe.Reading on(SshTunnel tunnel) throws java.io.IOException;
+    }
+
+    private SystemProbe.Reading onTunnel(TunnelCall call) throws DatabaseException {
+        effectiveProfile();
+        if (tunnel == null) {
+            throw new ExplainedDatabaseException(Explanation.of(NetworkProblem.TUNNEL_INCOMPLETE));
+        }
+        try {
+            return call.on(tunnel);
+        } catch (java.io.IOException e) {
+            throw new ExplainedDatabaseException(Explanation.of(NetworkProblem.TUNNEL_FAILED,
+                    profile.options().ssh().host(), e.getMessage()), e);
+        }
+    }
+
     /** Una lettura di sistema sul server SSH del tunnel; chiede che il profilo ne abbia uno. */
     public synchronized SystemProbe.Reading run(SystemProbe probe) throws DatabaseException {
         effectiveProfile();

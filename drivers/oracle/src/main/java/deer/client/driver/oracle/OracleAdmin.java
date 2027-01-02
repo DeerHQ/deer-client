@@ -53,6 +53,11 @@ import java.util.Set;
  * il DDL di job, database link e code, query lente da {@code V$SQL}.
  */
 final class OracleAdmin implements AdminDialect {
+    @Override
+    public java.util.Optional<deer.client.db.admin.PlanStore> planStore() {
+        return java.util.Optional.of(new OraclePlanStore());
+    }
+
     private final OraclePlugin plugin;
 
     OracleAdmin(OraclePlugin plugin) {
@@ -616,13 +621,15 @@ final class OracleAdmin implements AdminDialect {
 
     @Override
     public List<ObjectFolder> serverFolders() {
-        return List.of(
+        List<ObjectFolder> folders = new java.util.ArrayList<>(List.of(
                 new ObjectFolder(MetaKind.DIRECTORY, DbText.DIRECTORIES.text(),
                         "SELECT directory_name, directory_path FROM all_directories ORDER BY 1"),
                 new ObjectFolder(MetaKind.PUBLIC_SYNONYM, DbText.PUBLIC_SYNONYMS.text(),
                         "SELECT synonym_name, table_owner || '.' || table_name FROM all_synonyms "
                                 + "WHERE owner = 'PUBLIC' AND table_owner NOT IN "
-                                + "(SELECT username FROM all_users WHERE oracle_maintained = 'Y') ORDER BY 1"));
+                                + "(SELECT username FROM all_users WHERE oracle_maintained = 'Y') ORDER BY 1")));
+        folders.addAll(OracleApex.folders());
+        return folders;
     }
 
     /** Il nome di un database link va nell'istruzione senza virgolette: solo i caratteri che può avere. */
@@ -636,8 +643,9 @@ final class OracleAdmin implements AdminDialect {
 
     @Override
     public List<ObjectForm> forms(MetaNode node) {
-        if (node.kind() != MetaKind.FOLDER) {
-            return List.of();
+        OracleStructureForms structure = new OracleStructureForms(plugin);
+        if (node.kind() != MetaKind.FOLDER || node.folderOf() == MetaKind.TABLE) {
+            return structure.forms(node);
         }
         return switch (node.folderOf()) {
             case DB_LINK -> List.of(databaseLinkForm());
@@ -699,13 +707,31 @@ final class OracleAdmin implements AdminDialect {
     }
 
     @Override
+    public Optional<deer.client.db.admin.FolderProperties> folderProperties(MetaNode folder) {
+        String type = switch (folder.folderOf()) {
+            case TABLE, VIEW, PROCEDURE, FUNCTION, PACKAGE, TRIGGER, SEQUENCE, SYNONYM, TYPE ->
+                    folder.folderOf().name();
+            case MATERIALIZED_VIEW -> "MATERIALIZED VIEW";
+            default -> null;
+        };
+        if (type == null || folder.schema() == null) {
+            return Optional.empty();
+        }
+        return Optional.of(new deer.client.db.admin.FolderProperties("SELECT o.object_name, o.status, "
+                + "TO_CHAR(o.last_ddl_time, 'YYYY-MM-DD HH24:MI'), t.num_rows FROM all_objects o "
+                + "LEFT JOIN all_tables t ON t.owner = o.owner AND t.table_name = o.object_name "
+                + "WHERE o.owner = ? AND o.object_type = ?", List.of(folder.schema(), type),
+                List.of(DbText.COL_STATUS.text(), DbText.COL_MODIFIED.text(), DbText.COL_ROWS.text()), 1));
+    }
+
+    @Override
     public List<ObjectCommand> commands(MetaNode node) {
         if (node.kind() == MetaKind.DB_LINK) {
             return List.of(new ObjectCommand(DbText.TEST_LINK.text(),
                     List.of(AdminStatement.of("SELECT 1 FROM DUAL@" + linkName(node.name())))));
         }
         if (node.kind() != MetaKind.MATERIALIZED_VIEW) {
-            return List.of();
+            return new OracleStructureForms(plugin).commands(node);
         }
         return List.of(refresh(DbText.REFRESH_COMPLETE, node, "C"), refresh(DbText.REFRESH_FAST, node, "F"));
     }
@@ -765,7 +791,8 @@ final class OracleAdmin implements AdminDialect {
             try (ResultSet rs = ps.executeQuery()) {
                 if (rs.next() && rs.getString(1) != null) {
                     return Optional.of(rs.getString(1).strip() + "\n"
-                            + (node.kind() == MetaKind.DIRECTORY ? directoryGrants(connection, node) : ""));
+                            + (node.kind() == MetaKind.DIRECTORY
+                                    ? directoryGrants(connection, node) + directoryFiles(connection, node) : ""));
                 }
             }
         }
@@ -794,6 +821,11 @@ final class OracleAdmin implements AdminDialect {
     // ------------------------------------------------------------------ istanza
 
     @Override
+    public java.util.Optional<deer.client.db.admin.InstancePower> instancePower() {
+        return java.util.Optional.of(new OraclePower());
+    }
+
+    @Override
     public List<deer.client.db.admin.ServerView> instanceViews() {
         return OracleInstance.views();
     }
@@ -806,6 +838,21 @@ final class OracleAdmin implements AdminDialect {
     @Override
     public Optional<deer.client.db.admin.Obfuscation> obfuscation() {
         return Optional.of(new OracleObfuscation(plugin));
+    }
+
+    @Override
+    public Optional<String> affectedQuery(String actionId, java.util.Map<String, String> row) {
+        return actionId.equals("edition.drop") ? OracleEditions.lost(plugin, row) : Optional.empty();
+    }
+
+    @Override
+    public Optional<deer.client.db.admin.ProgramUpload> programUpload() {
+        return Optional.of(new OracleJavaUpload());
+    }
+
+    @Override
+    public Optional<String> interruptedWorkQuery() {
+        return Optional.of(OracleRedefinition.INTERRUPTED_SQL);
     }
 
     @Override
@@ -868,6 +915,13 @@ final class OracleAdmin implements AdminDialect {
 
     @Override
     public List<Explanation> instanceWarnings(String viewId, List<java.util.Map<String, String>> rows) {
+        if (viewId.equals("rls.options")) {
+            return rows.stream().filter(r -> "FALSE".equalsIgnoreCase(r.get("AVAILABLE")))
+                    .map(r -> Explanation.of(deer.client.db.admin.ToolText.RLS_OPTION_OFF, r.get("FEATURE"))).toList();
+        }
+        if (viewId.startsWith("mem.")) {
+            return OracleMemory.warnings(viewId, rows);
+        }
         if (viewId.startsWith(OracleRestore.PREFIX)) {
             return OracleRestore.warnings(viewId, rows);
         }
@@ -961,5 +1015,122 @@ final class OracleAdmin implements AdminDialect {
         return List.of("SELECT 1 FROM all_policies WHERE enable = 'YES' AND object_owner = " + owner
                         + " AND object_name = " + name,
                 "SELECT 1 FROM redaction_columns WHERE object_owner = " + owner + " AND object_name = " + name);
+    }
+
+    @Override
+    public Optional<String> auditLogSql(String from, String to, String user, String object, String action) {
+        return Optional.of("SELECT event_timestamp, dbusername, action_name, object_schema, object_name, "
+                + "return_code, sql_text FROM unified_audit_trail WHERE event_timestamp >= DATE "
+                + plugin.stringLiteral(from) + " AND event_timestamp < DATE " + plugin.stringLiteral(to)
+                + " + 1" + like("dbusername", user) + like("object_name", object) + like("action_name", action)
+                + " ORDER BY event_timestamp DESC FETCH FIRST 2000 ROWS ONLY");
+    }
+
+    private String like(String column, String part) {
+        return part.isEmpty() ? ""
+                : " AND UPPER(" + column + ") LIKE UPPER(" + plugin.stringLiteral("%" + part + "%") + ")";
+    }
+
+    @Override
+    public Optional<String> auditCoverageSql(String schema, String table) {
+        return Optional.of("SELECT (SELECT COUNT(*) FROM audit_unified_enabled_policies e JOIN "
+                + "audit_unified_policies p ON p.policy_name = e.policy_name WHERE p.object_schema = "
+                + plugin.stringLiteral(schema) + " AND p.object_name = " + plugin.stringLiteral(table)
+                + "), (SELECT TO_CHAR(MIN(event_timestamp), 'YYYY-MM-DD') FROM unified_audit_trail) FROM dual");
+    }
+
+    @Override
+    public Optional<String> auditRuleSql(String schema, String table, List<String> actions, String name,
+            String audit) {
+        String target = plugin.quoteIdentifier(schema) + "." + plugin.quoteIdentifier(table);
+        return Optional.of("CREATE AUDIT POLICY " + plugin.quoteIdentifier(name) + " ACTIONS "
+                + String.join(", ", actions.stream().map(a -> a + " ON " + target).toList()));
+    }
+
+    @Override
+    public java.util.Optional<String> processSessionQuery(long pid) {
+        return java.util.Optional.of("SELECT s.sid, s.serial#, s.username, s.status, s.program, s.sql_id, "
+                + "q.sql_text FROM v$process p JOIN v$session s ON s.paddr = p.addr "
+                + "LEFT JOIN v$sql q ON q.sql_id = s.sql_id AND q.child_number = s.sql_child_number "
+                + "WHERE p.spid = '" + pid + "'");
+    }
+
+    @Override
+    public List<deer.client.db.admin.UpgradeCheck> upgradeChecks(String viewId) {
+        return OracleUpgrade.checks(viewId);
+    }
+
+    @Override
+    public java.util.Optional<String> folderPermission(MetaKind kind) {
+        return java.util.Optional.of(kind == MetaKind.APP_CONTEXT || kind == MetaKind.OTHER
+                ? "SELECT_CATALOG_ROLE" : "SELECT ANY DICTIONARY");
+    }
+
+    /** I file di una directory, dove il server li sa elencare (Autonomous Database o Amazon RDS). */
+    private String directoryFiles(Connection c, MetaNode node) {
+        for (String sql : List.of("SELECT object_name, bytes FROM TABLE(DBMS_CLOUD.LIST_FILES(?)) ORDER BY 1",
+                "SELECT filename, filesize FROM TABLE(rdsadmin.rds_file_util.listdir(?)) ORDER BY 1")) {
+            try (PreparedStatement ps = c.prepareStatement(sql)) {
+                ps.setString(1, node.name());
+                ps.setMaxRows(1000);
+                try (ResultSet rs = ps.executeQuery()) {
+                    StringBuilder sb = new StringBuilder("\n-- File nella directory:\n");
+                    while (rs.next()) {
+                        sb.append("-- ").append(rs.getString(1).replaceAll("[\r\n]", " ")).append("  ")
+                                .append(rs.getLong(2)).append(" byte\n");
+                    }
+                    return sb.toString();
+                }
+            } catch (SQLException e) {
+                // Quel modo non c'è su questo server: si prova il successivo.
+            }
+        }
+        return "\n-- Elenco dei file non disponibile: il server non lo espone (serve DBMS_CLOUD o rdsadmin),\n"
+                + "-- oppure manca il permesso di leggere la directory.\n";
+    }
+
+    @Override
+    public List<deer.client.db.admin.ServerView> tableViews(MetaNode table) {
+        String owner = plugin.stringLiteral(table.schema());
+        String name = plugin.stringLiteral(table.name());
+        return List.of(
+                new deer.client.db.admin.ServerView("ora.table.partitions",
+                        deer.client.db.admin.WorkText.PARTITION_DETAILS.text(),
+                        "SELECT partition_position, partition_name, high_value, tablespace_name, compression, "
+                                + "num_rows, blocks, subpartition_count FROM all_tab_partitions WHERE table_owner = "
+                                + owner + " AND table_name = " + name + " ORDER BY partition_position",
+                        deer.client.db.admin.WorkText.PERMISSION.text()),
+                new deer.client.db.admin.ServerView("ora.table.space",
+                        deer.client.db.admin.WorkText.SPACE_DETAILS.text(),
+                        "SELECT segment_name, partition_name, segment_type, tablespace_name, bytes, blocks, extents "
+                                + "FROM dba_segments WHERE owner = " + owner + " AND (segment_name = " + name
+                                + " OR segment_name IN (SELECT index_name FROM all_indexes WHERE table_owner = "
+                                + owner + " AND table_name = " + name + ") OR segment_name IN (SELECT segment_name "
+                                + "FROM all_lobs WHERE owner = " + owner + " AND table_name = " + name
+                                + ")) ORDER BY bytes DESC",
+                        deer.client.db.admin.WorkText.PERMISSION.text()));
+    }
+
+    @Override
+    public java.util.Optional<String> tableOptionsSql(MetaNode table) {
+        return java.util.Optional.of("SELECT tablespace_name AS tablespace, CASE compression WHEN 'ENABLED' THEN "
+                + "CASE compress_for WHEN 'BASIC' THEN 'ROW STORE COMPRESS BASIC' "
+                + "ELSE 'ROW STORE COMPRESS ADVANCED' END ELSE 'NOCOMPRESS' END AS compression FROM all_tables "
+                + "WHERE owner = " + plugin.stringLiteral(table.schema()) + " AND table_name = "
+                + plugin.stringLiteral(table.name()));
+    }
+
+    @Override
+    public java.util.Optional<String> unavailableOptionsSql() {
+        List<String> parts = new java.util.ArrayList<>();
+        for (String[] o : new String[][] {
+                {"Partitioning", "method", ""}, {"Partitioning", "submethod", ""}, {"Partitioning", "local", ""},
+                {"Partitioning", "global", ""}, {"Bit-mapped indexes", "type", "BITMAP"},
+                {"Advanced Compression", "compression", "ROW STORE COMPRESS ADVANCED"},
+                {"Advanced Compression", "lobCompression", ""}}) {
+            parts.add("SELECT '" + o[1] + "', '" + o[2] + "', parameter FROM v$option WHERE parameter = '" + o[0]
+                    + "' AND value = 'FALSE'");
+        }
+        return java.util.Optional.of(String.join(" UNION ALL ", parts));
     }
 }

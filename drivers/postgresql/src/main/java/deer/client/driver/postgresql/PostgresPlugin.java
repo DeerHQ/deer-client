@@ -2075,4 +2075,99 @@ public class PostgresPlugin implements DatabasePlugin {
             default -> null;
         });
     }
+
+    @Override
+    public java.util.Set<String> sourcesWithout(Connection connection, String word) throws SQLException {
+        java.util.Set<String> out = new java.util.HashSet<>();
+        try (var statement = connection.prepareStatement("""
+                SELECT n.nspname, p.proname
+                FROM pg_catalog.pg_proc p
+                JOIN pg_catalog.pg_namespace n ON n.oid = p.pronamespace
+                WHERE p.prokind IN ('f', 'p') AND n.nspname NOT IN ('pg_catalog', 'information_schema')
+                GROUP BY n.nspname, p.proname
+                HAVING bool_and(lower(pg_catalog.pg_get_functiondef(p.oid)) NOT LIKE lower(?))
+                """)) {
+            statement.setString(1, "%" + word + "%");
+            try (var rows = statement.executeQuery()) {
+                while (rows.next()) {
+                    out.add(DatabasePlugin.sourceKey(MetaKind.PROCEDURE, rows.getString(1), rows.getString(2)));
+                    out.add(DatabasePlugin.sourceKey(MetaKind.FUNCTION, rows.getString(1), rows.getString(2)));
+                }
+            }
+        }
+        return out;
+    }
+    @Override
+    public java.util.Optional<String> createIfMissing(MetaNode node, String ddl) {
+        String name = stringLiteral(qualified(node));
+        String by = "n.nspname = " + stringLiteral(node.schema()) + " AND ";
+        String missing = switch (node.kind()) {
+            case TABLE, VIEW, MATERIALIZED_VIEW, SEQUENCE -> "to_regclass(" + name + ") IS NULL";
+            case TYPE -> "to_regtype(" + name + ") IS NULL";
+            case FUNCTION, PROCEDURE -> "NOT EXISTS (SELECT 1 FROM pg_proc p JOIN pg_namespace n ON n.oid = "
+                    + "p.pronamespace WHERE " + by + "p.proname = " + stringLiteral(node.name()) + ")";
+            case TRIGGER -> "NOT EXISTS (SELECT 1 FROM pg_trigger t JOIN pg_class c ON c.oid = t.tgrelid JOIN "
+                    + "pg_namespace n ON n.oid = c.relnamespace WHERE " + by + "t.tgname = "
+                    + stringLiteral(node.name()) + ")";
+            default -> null;
+        };
+        if (missing == null) {
+            return java.util.Optional.empty();
+        }
+        StringBuilder out = new StringBuilder("DO $se_manca$\nBEGIN\n  IF " + missing + " THEN\n");
+        for (String statement : deer.client.db.IfMissing.statements(flavor(), ddl)) {
+            out.append("    EXECUTE $istruzione$").append(statement).append("$istruzione$;\n");
+        }
+        return java.util.Optional.of(out.append("  END IF;\nEND\n$se_manca$;\n").toString());
+    }
+
+    @Override
+    public java.util.List<deer.client.db.AdminScript> adminScripts() {
+        return java.util.List.of(
+                new deer.client.db.AdminScript("sessions", 1, "pg_read_all_stats",
+                        "SELECT pid, usename, datname, state, client_addr, application_name, query_start FROM pg_stat_activity ORDER BY query_start"),
+                new deer.client.db.AdminScript("blocking", 1, "pg_read_all_stats",
+                        "SELECT pid, pg_blocking_pids(pid) AS blocked_by, wait_event, state FROM pg_stat_activity WHERE cardinality(pg_blocking_pids(pid)) > 0"),
+                new deer.client.db.AdminScript("sizes", 1, "CONNECT",
+                        "SELECT datname, pg_size_pretty(pg_database_size(datname)) AS size FROM pg_database WHERE NOT datistemplate ORDER BY pg_database_size(datname) DESC"));
+    }
+
+
+    @Override
+    public boolean beginSnapshot(Connection connection) throws SQLException {
+        connection.setTransactionIsolation(Connection.TRANSACTION_REPEATABLE_READ);
+        connection.setAutoCommit(false);
+        return true;
+    }
+
+    @Override
+    public java.util.Optional<String> fingerprintSql(MetaNode table, java.util.List<String> columns, String filter) {
+        String cols = String.join(", ", columns.stream().map(this::quoteIdentifier).toList());
+        return java.util.Optional.of("SELECT COUNT(*), COALESCE(SUM(('x' || substr(md5(ROW(deer_rows.*)::text), 1, 15))::bit(60)"
+                + "::bigint), 0) FROM (SELECT " + cols + " FROM " + qualified(table)
+                + (filter.isEmpty() ? "" : " WHERE (" + filter + "\n)") + ") deer_rows");
+    }
+    @Override
+    public List<String> routineGrants(Connection connection, MetaNode routine) throws SQLException {
+        // Ogni sovraccarico ha i suoi permessi, con la sua firma.
+        try (PreparedStatement ps = connection.prepareStatement("SELECT CASE p.prokind WHEN 'p' THEN 'PROCEDURE' "
+                + "ELSE 'FUNCTION' END, pg_catalog.pg_get_function_identity_arguments(p.oid), "
+                + "CASE WHEN a.grantee = 0 THEN 'PUBLIC' ELSE pg_catalog.quote_ident("
+                + "pg_catalog.pg_get_userbyid(a.grantee)) END, a.is_grantable FROM pg_catalog.pg_proc p "
+                + "JOIN pg_catalog.pg_namespace n ON n.oid = p.pronamespace CROSS JOIN LATERAL "
+                + "pg_catalog.aclexplode(p.proacl) a WHERE n.nspname = ? AND p.proname = ? "
+                + "AND a.grantee <> p.proowner ORDER BY 2, 3")) {
+            ps.setString(1, routine.schema());
+            ps.setString(2, routine.name());
+            List<String> out = new java.util.ArrayList<>();
+            try (ResultSet rs = ps.executeQuery()) {
+                while (rs.next()) {
+                    out.add("GRANT EXECUTE ON " + rs.getString(1) + " " + qualified(routine) + "(" + rs.getString(2)
+                            + ") TO " + rs.getString(3) + (rs.getBoolean(4) ? " WITH GRANT OPTION" : "") + ";");
+                }
+            }
+            return out;
+        }
+    }
+
 }

@@ -17,6 +17,9 @@ public sealed interface NavValue {
     /** Il nodo «Segnalibri» in cima all'albero: sotto ci sono gli oggetti con un segnalibro. */
     record Bookmarks(String label) implements NavValue {}
 
+    /** Le cartelle degli oggetti del server: la radice, senza vista, e una voce per vista. */
+    record ServerObjects(ConnectionProfile profile, String areaId, String viewId, String label) implements NavValue {}
+
     record Connection(ConnectionProfile profile) implements NavValue {
         @Override
         public String label() {

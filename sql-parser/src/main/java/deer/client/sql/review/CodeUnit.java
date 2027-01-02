@@ -26,4 +26,9 @@ public interface CodeUnit {
 
     /** Le istruzioni SQL scritte nel codice. */
     List<Range> sql();
+
+    /** I nomi di variabili e parametri dichiarati qui: nel SQL estratto sono valori, non colonne. */
+    default java.util.Set<String> variables() {
+        return java.util.Set.of();
+    }
 }

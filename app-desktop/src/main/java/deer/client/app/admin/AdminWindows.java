@@ -6,10 +6,10 @@ import javafx.scene.Scene;
 import javafx.stage.Stage;
 
 /** Le finestre dell'amministrazione: non modali, con lo stile della finestra principale. */
-final class AdminWindows {
+public final class AdminWindows {
     private AdminWindows() {}
 
-    static Stage open(String title, Parent content, double width, double height) {
+    public static Stage open(String title, Parent content, double width, double height) {
         Stage stage = new Stage();
         content.getStyleClass().add("tool-window");
         Scene scene = new Scene(content, width, height);

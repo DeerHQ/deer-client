@@ -591,7 +591,7 @@ public final class MockDataDialog {
     // ------------------------------------------------------------------ una colonna
 
     /** I campi del generatore di una colonna. */
-    private static final class ColumnEditor {
+    static final class ColumnEditor {
         final MockColumn column;
         final Label name = new Label();
         final ComboBox<GeneratorKind> kind = new ComboBox<>(FXCollections.observableArrayList(

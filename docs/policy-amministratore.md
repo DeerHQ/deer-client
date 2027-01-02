@@ -61,6 +61,10 @@ Ogni campo è facoltativo; un campo assente vale `false`, e per
 | `forbidRestoreCopies` | `true` / `false` | Vieta le copie locali delle righe per «Rimetti com'era…». |
 | `allowProductionDebug` | `true` / `false` | Permette il debug delle routine nelle connessioni PROD. Senza il campo è spento; con due file di policy serve in entrambi. La sola lettura resta più forte. |
 | `forbidLicensedDiagnostics` | `true` / `false` | La storia delle prestazioni non usa le statistiche del server che chiedono una licenza aggiuntiva (AWR, ASH, ADDM): resta solo la fonte senza licenza. Le versioni di Deer Client precedenti non conoscono il campo e, trovandolo, accendono tutte le restrizioni. |
+| `forbidSending` | `true` / `false` | Le attività non inviano file per posta o SFTP, anche se una destinazione è configurata. |
+| `forbidUpdateCheck` | `true` / `false` | L'app non apre connessioni di rete per cercare o scaricare aggiornamenti, neppure a mano. |
+| `forbidRestCalls` | `true` / `false` | Niente prova degli indirizzi REST (ORDS) dall'applicazione. |
+| `forbidSystemAccess` | `true` / `false` | Niente lettura del sistema del server via SSH né modifica del crontab. |
 | `forbidAdminActions` | `true` / `false` | Niente azioni amministrative sull'istanza (redo, database collegabili, passaggio a una replica), anche dove la connessione le abilita. |
 
 ## File non valido: tutto chiuso

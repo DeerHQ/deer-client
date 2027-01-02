@@ -112,6 +112,13 @@ class TsqlCheckerTest {
     }
 
     @Test
+    void leColonneDiSelectIntoEAlterSiControllano() {
+        String script = "SELECT id, name AS n INTO #a FROM dbo.t\nALTER TABLE #a ADD extra int\n"
+                + "SELECT id, n, extra FROM #a\nSELECT nope FROM #a\nUPDATE #a SET boh = 1";
+        assertEquals(List.of("nope", "boh"), TsqlChecker.check(script).stream().map(TsqlProblem::detail).toList());
+    }
+
+    @Test
     void cinquemilaRighe() {
         String script = "SELECT a, b FROM t WHERE a = 1;\n".repeat(5000);
         TsqlChecker.check(script);

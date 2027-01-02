@@ -117,6 +117,7 @@ public interface DatabasePlugin extends ConnectionTraits {
         props.putAll(profile.properties());
         // Le scelte dell'applicazione salvate nel profilo non vanno al driver.
         props.remove("deer.adminActions");
+        props.remove("deer.systemAccess");
         if (!profile.user().isEmpty()) {
             props.setProperty("user", profile.user());
         }
@@ -206,6 +207,21 @@ public interface DatabasePlugin extends ConnectionTraits {
     }
 
     /**
+     * Il primo filtro della ricerca nei sorgenti, fatto dal server: gli oggetti il cui codice di certo non
+     * contiene la parola, senza distinguere le maiuscole. Chiavi di {@link #sourceKey}; chi non c'è si legge.
+     *
+     * @param word lettere, cifre, {@code _ $ #}
+     */
+    default java.util.Set<String> sourcesWithout(Connection connection, String word) throws SQLException {
+        return java.util.Set.of();
+    }
+
+    /** La chiave di un oggetto per {@link #sourcesWithout}. */
+    static String sourceKey(MetaKind kind, String schema, String name) {
+        return kind.name() + ":" + (schema + "." + name).toLowerCase(java.util.Locale.ROOT);
+    }
+
+    /**
      * Schemi di sistema, nascosti finché l'utente non chiede di vederli. Per i
      * motori che partono dai cataloghi ({@link #usesCatalogs()}) vale anche
      * per i cataloghi: i database di sistema si nascondono allo stesso modo.
@@ -240,6 +256,16 @@ public interface DatabasePlugin extends ConnectionTraits {
     /** Cartelle aggiuntive per schema: sequenze, trigger, sinonimi, package. */
     default List<ObjectFolder> extraFolders() {
         return List.of();
+    }
+
+    /** Misure della sessione, traccia e piani in memoria; vuoto dove non ci sono. */
+    default Optional<RunStatistics> runStatistics() {
+        return Optional.empty();
+    }
+
+    /** Profilo e suite di test delle routine; vuoto dove non ci sono. */
+    default Optional<RoutineProfiler> profiler() {
+        return Optional.empty();
     }
 
     /** Il debugger delle routine; vuoto dove non c'è. */
@@ -304,6 +330,15 @@ public interface DatabasePlugin extends ConnectionTraits {
     /** Vero se la famiglia del motore ha un server dei rapporti con interfaccia REST. */
     default boolean hasReportServer() {
         return false;
+    }
+
+    /**
+     * I nodi dell'albero appena letti, con le note che solo il motore sa aggiungere (per esempio quali
+     * tabelle sono a prova di manomissione).
+     */
+    default List<MetaNode> annotate(Connection connection, MetaNode parent, List<MetaNode> nodes)
+            throws SQLException {
+        return nodes;
     }
 
     /** Che cosa fare quando il server rifiuta il collegamento per un motivo noto. */
@@ -859,6 +894,37 @@ public interface DatabasePlugin extends ConnectionTraits {
         return AssignedColumns.NONE;
     }
 
+    /** Il servizio di gestione del cloud che ospita il database, se il motore ne ha uno. */
+    default java.util.Optional<deer.client.db.cloud.ServiceApi> serviceApi() {
+        return java.util.Optional.empty();
+    }
+
+    /**
+     * La query della storia delle esecuzioni nel database di un server dei rapporti, dalla più recente, con le
+     * colonne dell'utente, della data, dell'esito; vuota se il motore non ne ospita.
+     *
+     * @param path solo le esecuzioni di questo rapporto, o vuoto per tutte
+     */
+    default java.util.Optional<String> reportHistorySql(String database, String path, boolean onlyFailed) {
+        return java.util.Optional.empty();
+    }
+
+    /** Se il motore ha proprietà descrittive sugli oggetti, oltre ai commenti. */
+    default boolean hasSchemaProperties() {
+        return false;
+    }
+
+    /** Le proprietà di uno schema, con le istruzioni scritte per lo schema {@code as}. */
+    default java.util.List<SchemaProperty> schemaProperties(Connection connection, String catalog, String schema,
+            String as) throws SQLException {
+        return java.util.List.of();
+    }
+
+    /** Il DDL senza le proprietà descrittive, per chi sceglie di escluderle. */
+    default String ddlWithoutProperties(Connection connection, MetaNode node) throws SQLException {
+        return ddl(connection, node);
+    }
+
     /**
      * Il DDL di un oggetto del navigator. L'implementazione predefinita
      * scrive il {@code CREATE TABLE} da {@link #tableInfo} e il
@@ -1273,6 +1339,21 @@ public interface DatabasePlugin extends ConnectionTraits {
     default Optional<String> restoreSchemaSql(Connection connection) throws SQLException {
         Optional<String> current = currentSchema(connection);
         return current.isPresent() ? setSchemaSql(current.get()) : Optional.empty();
+    }
+
+    /** Ciò che della sessione si tiene sempre in vista, come l'edizione di Oracle; vuoto se il motore non ne ha. */
+    default Optional<String> sessionLabel(Connection connection) throws SQLException {
+        return Optional.empty();
+    }
+
+    /** Vero se l'istruzione compila un oggetto che potrebbe nascere come copia nell'edizione corrente. */
+    default boolean compiles(String sql) {
+        return false;
+    }
+
+    /** Il nome dell'oggetto e l'edizione da cui è ereditato, se compilarlo ne crea una copia. */
+    default Optional<List<String>> copyOnCompile(Connection connection, String sql) throws SQLException {
+        return Optional.empty();
     }
 
     /** Come il motore legge un nome scritto in una query. Il predefinito non lo presume. */
@@ -1752,6 +1833,11 @@ public interface DatabasePlugin extends ConnectionTraits {
                 "CHAR(10)", "VARCHAR(255)", "DATE", "TIME", "TIMESTAMP");
     }
 
+    /** I tipi che esistono solo da una certa versione del server, da aggiungere a quelli proposti. */
+    default List<String> versionTypes(int majorVersion) {
+        return List.of();
+    }
+
     /**
      * La definizione di una colonna in un {@code CREATE TABLE} o in un
      * {@code ADD COLUMN}: nome tra virgolette, tipo, {@code DEFAULT} e
@@ -1966,6 +2052,14 @@ public interface DatabasePlugin extends ConnectionTraits {
      */
     default List<ReferenceDef> references(Connection connection, MetaNode table) throws SQLException {
         return readsReferences() ? JdbcObjects.references(connection.getMetaData(), table) : List.of();
+    }
+
+    /**
+     * Le istruzioni {@code GRANT} di una routine o di un package, per gli script di uno schema; vuoto se il
+     * motore non le dice.
+     */
+    default List<String> routineGrants(Connection connection, MetaNode routine) throws SQLException {
+        return List.of();
     }
 
     /**
@@ -2324,6 +2418,15 @@ public interface DatabasePlugin extends ConnectionTraits {
             case PARTITION_FUNCTION -> "PARTITION FUNCTION";
             case PARTITION_SCHEME -> "PARTITION SCHEME";
             case LINKED_SERVER -> "SERVER";
+            case LIBRARY -> "LIBRARY";
+            case OPERATOR -> "OPERATOR";
+            case INDEXTYPE -> "INDEXTYPE";
+            case CLUSTER -> "CLUSTER";
+            case DIMENSION -> "DIMENSION";
+            case APP_CONTEXT -> "CONTEXT";
+            case JAVA_SOURCE -> "JAVA SOURCE";
+            case JAVA_CLASS -> "JAVA CLASS";
+            case JAVA_RESOURCE -> "JAVA RESOURCE";
             default -> "";
         };
     }
@@ -2344,6 +2447,15 @@ public interface DatabasePlugin extends ConnectionTraits {
     /** Vero se il dialetto accetta {@code CASCADE} in {@code DROP}. */
     default boolean supportsDropCascade() {
         return true;
+    }
+
+    /**
+     * Il DDL di un oggetto, con i suoi permessi, che lo crea solo se manca e non tocca quello presente.
+     *
+     * @return vuoto se il motore non lo sa scrivere per questo oggetto
+     */
+    default java.util.Optional<String> createIfMissing(MetaNode node, String ddl) {
+        return java.util.Optional.empty();
     }
 
     /**
@@ -2390,6 +2502,12 @@ public interface DatabasePlugin extends ConnectionTraits {
     /** Svuota una tabella: {@code TRUNCATE TABLE nome}. */
     default String truncateSql(MetaNode table) {
         return "TRUNCATE TABLE " + qualified(table) + ";";
+    }
+
+    /** Una nota per le tabelle di uno schema (nome → nota), mostrata nel navigator. */
+    default java.util.Map<String, String> tableNotes(Connection connection, String catalog, String schema)
+            throws SQLException {
+        return java.util.Map.of();
     }
 
     /** Svuota le tabelle selezionate. Il predefinito usa un'istruzione per tabella. */
@@ -2527,6 +2645,60 @@ public interface DatabasePlugin extends ConnectionTraits {
     /** Vero quando il {@code MERGE} richiede una chiave primaria o un indice univoco. */
     default boolean mergeRequiresUniqueKey() {
         return false;
+    }
+
+    /**
+     * Apre sulla connessione una transazione di sola lettura che vede tutte le tabelle allo stesso istante, per
+     * chi le confronta una dopo l'altra. La connessione poi si chiude. Falso, senza toccarla, se il motore o il
+     * database non lo permettono.
+     */
+    default boolean beginSnapshot(Connection connection) throws SQLException {
+        return false;
+    }
+
+    /**
+     * Una query che dà in una riga il numero di righe e un'impronta del loro contenuto, indipendente
+     * dall'ordine, calcolata dal server. Due impronte si confrontano solo fra connessioni dello stesso motore.
+     *
+     * @param columns le colonne da leggere
+     * @param filter la condizione, vuota per tutte le righe
+     */
+    default java.util.Optional<String> fingerprintSql(MetaNode table, List<String> columns, String filter) {
+        return java.util.Optional.empty();
+    }
+
+    /** L'inizio dell'istruzione che riscrive una vista che c'è già, prima del nome. */
+    default String replaceViewPrefix() {
+        return "CREATE OR REPLACE VIEW ";
+    }
+
+    /**
+     * La lettura dell'elenco dei server tenuto su un server centrale, se il motore ne ha uno: colonne
+     * cartella (con {@code /}), nome e server.
+     */
+    default java.util.Optional<String> sharedServersSql() {
+        return java.util.Optional.empty();
+    }
+
+    /** Script di amministrazione di sola lettura che il motore propone. */
+    default List<AdminScript> adminScripts() {
+        return List.of();
+    }
+
+    /** Vero se il motore ha un caricatore e tabelle esterne di cui scrivere i file ({@link #bulkLoadFiles}). */
+    default boolean offersBulkLoadFiles() {
+        return false;
+    }
+
+    /**
+     * Il file di controllo e il DDL di tabella esterna per un CSV di dati.
+     *
+     * @param columns le colonne, nell'ordine dei campi del file
+     * @param dataName il nome del file di dati, senza cartella
+     */
+    default java.util.Optional<BulkLoadFiles> bulkLoadFiles(MetaNode table, List<ColumnDef> columns,
+            String dataName) {
+        return java.util.Optional.empty();
     }
 
     /**

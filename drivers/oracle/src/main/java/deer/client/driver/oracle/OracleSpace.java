@@ -200,22 +200,87 @@ final class OracleSpace implements SpaceDialect {
     }
 
     @Override
+    public Optional<String> statisticsSql(String nameFilter) {
+        String like = nameFilter.isBlank() ? ""
+                : " AND t.table_name LIKE " + text("%" + nameFilter.strip().toUpperCase(java.util.Locale.ROOT) + "%");
+        return Optional.of("SELECT t.owner, t.table_name, t.num_rows, t.sample_size, t.last_analyzed, "
+                + "s.stattype_locked, s.stale_stats, (SELECT COUNT(*) FROM dba_tab_col_statistics c "
+                + "WHERE c.owner = t.owner AND c.table_name = t.table_name AND c.histogram <> 'NONE') AS histograms "
+                + "FROM dba_tables t LEFT JOIN dba_tab_statistics s ON s.owner = t.owner "
+                + "AND s.table_name = t.table_name AND s.object_type = 'TABLE' WHERE t.owner" + OWNERS + like
+                + " ORDER BY 1, 2 FETCH FIRST 500 ROWS ONLY");
+    }
+
+    @Override
+    public List<String> statisticsActionSql(StatisticsAction action, String owner, String table,
+            StatisticsChoice choice) {
+        String own = "ownname => " + text("\"" + owner + "\"");
+        String target = own + ", tabname => " + text("\"" + table + "\"");
+        String body = switch (action) {
+            case GATHER -> "  DBMS_STATS.GATHER_TABLE_STATS(" + target + ", estimate_percent => "
+                    + (choice.percent() > 0 ? String.valueOf(Math.min(choice.percent(), 100))
+                            : "DBMS_STATS.AUTO_SAMPLE_SIZE")
+                    + ", method_opt => 'FOR ALL COLUMNS SIZE " + (choice.histograms() ? "AUTO" : "1")
+                    + "', cascade => TRUE);\n";
+            case LOCK -> "  DBMS_STATS.LOCK_TABLE_STATS(" + target + ");\n";
+            case UNLOCK -> "  DBMS_STATS.UNLOCK_TABLE_STATS(" + target + ");\n";
+            case EXPORT -> "  SELECT COUNT(*) INTO n FROM all_tables WHERE owner = " + text(owner)
+                    + " AND table_name = 'DC_STATS';\n  IF n = 0 THEN\n    DBMS_STATS.CREATE_STAT_TABLE(" + own
+                    + ", stattab => 'DC_STATS');\n  END IF;\n  DBMS_STATS.EXPORT_TABLE_STATS(" + target
+                    + ", stattab => 'DC_STATS', statid => " + text(tag(choice)) + ");\n";
+            case IMPORT -> "  DBMS_STATS.IMPORT_TABLE_STATS(" + target + ", stattab => 'DC_STATS', statid => "
+                    + text(tag(choice)) + ");\n";
+            case RESTORE -> {
+                if (!choice.asOf().strip().matches("\\d{4}-\\d{2}-\\d{2} \\d{2}:\\d{2}")) {
+                    throw new IllegalArgumentException("AAAA-MM-GG HH:MM");
+                }
+                yield "  DBMS_STATS.RESTORE_TABLE_STATS(" + target + ", as_of_timestamp => TO_TIMESTAMP("
+                        + text(choice.asOf().strip()) + ", 'YYYY-MM-DD HH24:MI'));\n";
+            }
+        };
+        String declare = action == StatisticsAction.EXPORT ? "DECLARE\n  n PLS_INTEGER;\n" : "";
+        return List.of(declare + "BEGIN\n" + body + "END;");
+    }
+
+    private static String tag(StatisticsChoice choice) {
+        String tag = choice.tag().strip().toUpperCase(java.util.Locale.ROOT);
+        if (!tag.matches("[A-Z][A-Z0-9_]{0,29}")) {
+            throw new IllegalArgumentException("A-Z 0-9 _");
+        }
+        return tag;
+    }
+
+    @Override
     public Optional<String> reclaimSql(long minMb) {
         long bytes = Math.max(0, minMb) * 1024 * 1024;
         // Recuperabile: lo spazio del segmento meno le righe stimate dalle statistiche (10% di margine).
         return Optional.of("SELECT * FROM (SELECT 'TABLE' AS kind, t.owner, t.table_name AS name, "
                 + "CAST(NULL AS VARCHAR2(128)) AS lob_column, ROUND(s.bytes / 1048576, 1) AS used_mb, "
                 + "ROUND(GREATEST(s.bytes - t.num_rows * t.avg_row_len * 1.1, 0) / 1048576, 1) AS reclaimable_mb, "
-                + "t.chain_cnt AS chained_rows FROM dba_tables t JOIN dba_segments s ON s.owner = t.owner "
+                + "t.chain_cnt AS chained_rows, CAST(NULL AS VARCHAR2(128)) AS partition_name FROM dba_tables t JOIN dba_segments s ON s.owner = t.owner "
                 + "AND s.segment_name = t.table_name AND s.segment_type = 'TABLE' WHERE t.owner" + OWNERS
                 + " AND (s.bytes - t.num_rows * t.avg_row_len * 1.1 >= " + bytes + " OR t.chain_cnt > 0) "
-                + "UNION ALL SELECT 'INDEX', i.owner, i.index_name, NULL, ROUND(s.bytes / 1048576, 1), NULL, NULL "
+                + "UNION ALL SELECT 'INDEX', i.owner, i.index_name, NULL, ROUND(s.bytes / 1048576, 1), NULL, NULL, NULL "
                 + "FROM dba_indexes i JOIN dba_segments s ON s.owner = i.owner AND s.segment_name = i.index_name "
                 + "AND s.segment_type = 'INDEX' WHERE i.index_type <> 'LOB' AND i.owner" + OWNERS
                 + " AND s.bytes >= " + bytes + " UNION ALL SELECT 'LOB', l.owner, l.table_name, l.column_name, "
-                + "ROUND(s.bytes / 1048576, 1), NULL, NULL FROM dba_lobs l JOIN dba_segments s "
+                + "ROUND(s.bytes / 1048576, 1), NULL, NULL, NULL FROM dba_lobs l JOIN dba_segments s "
                 + "ON s.owner = l.owner AND s.segment_name = l.segment_name AND s.segment_type = 'LOBSEGMENT' "
                 + "WHERE l.owner" + OWNERS + " AND s.bytes >= " + bytes
+                + " UNION ALL SELECT 'PARTITION', p.table_owner, p.table_name, NULL, ROUND(s.bytes / 1048576, 1), "
+                + "ROUND(GREATEST(s.bytes - p.num_rows * p.avg_row_len * 1.1, 0) / 1048576, 1), p.chain_cnt, "
+                + "p.partition_name FROM dba_tab_partitions p JOIN dba_segments s ON s.owner = p.table_owner "
+                + "AND s.segment_name = p.table_name AND s.partition_name = p.partition_name "
+                + "AND s.segment_type = 'TABLE PARTITION' WHERE p.table_owner" + OWNERS
+                + " AND (s.bytes - p.num_rows * p.avg_row_len * 1.1 >= " + bytes + " OR p.chain_cnt > 0)"
+                + " UNION ALL SELECT 'INDEX PARTITION', s.owner, s.segment_name, NULL, "
+                + "ROUND(s.bytes / 1048576, 1), NULL, NULL, s.partition_name FROM dba_segments s "
+                + "WHERE s.segment_type = 'INDEX PARTITION' AND s.owner" + OWNERS + " AND s.bytes >= " + bytes
+                + " UNION ALL SELECT 'LOB PARTITION', l.table_owner, l.table_name, l.column_name, "
+                + "ROUND(s.bytes / 1048576, 1), NULL, NULL, l.partition_name FROM dba_lob_partitions l "
+                + "JOIN dba_segments s ON s.owner = l.table_owner AND s.segment_name = l.lob_name "
+                + "AND s.partition_name = l.lob_partition_name WHERE l.table_owner" + OWNERS
+                + " AND s.bytes >= " + bytes
                 + ") ORDER BY reclaimable_mb DESC NULLS LAST, used_mb DESC");
     }
 
@@ -225,6 +290,19 @@ final class OracleSpace implements SpaceDialect {
         String name = q(owner) + "." + q(row.get(2));
         String to = tablespace.isBlank() ? "" : " TABLESPACE " + q(tablespace.strip());
         switch (row.get(0)) {
+            case "PARTITION" -> {
+                return List.of("ALTER TABLE " + name + " MOVE PARTITION " + q(row.get(7)) + to + " UPDATE INDEXES;");
+            }
+            case "INDEX PARTITION" -> {
+                return List.of("ALTER INDEX " + name + " REBUILD PARTITION " + q(row.get(7)) + to + ";");
+            }
+            case "LOB PARTITION" -> {
+                String where = tablespace.isBlank()
+                        ? lobPartitionTablespace(connection, owner, row.get(2), row.get(3), row.get(7))
+                        : tablespace.strip();
+                return List.of("ALTER TABLE " + name + " MOVE PARTITION " + q(row.get(7)) + " LOB (" + q(row.get(3))
+                        + ") STORE AS (TABLESPACE " + q(where) + ");");
+            }
             case "INDEX" -> {
                 return List.of("ALTER INDEX " + name + " REBUILD" + to + ";");
             }
@@ -250,6 +328,23 @@ final class OracleSpace implements SpaceDialect {
                     }
                 }
                 return out;
+            }
+        }
+    }
+
+    private static String lobPartitionTablespace(Connection connection, String owner, String table, String column,
+            String partition) throws SQLException {
+        try (PreparedStatement ps = connection.prepareStatement("SELECT tablespace_name FROM all_lob_partitions "
+                + "WHERE table_owner = ? AND table_name = ? AND column_name = ? AND partition_name = ?")) {
+            ps.setString(1, owner);
+            ps.setString(2, table);
+            ps.setString(3, column);
+            ps.setString(4, partition);
+            try (ResultSet rs = ps.executeQuery()) {
+                if (rs.next() && rs.getString(1) != null) {
+                    return rs.getString(1);
+                }
+                throw new SQLException("LOB " + owner + "." + table + "." + column + " " + partition);
             }
         }
     }

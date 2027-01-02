@@ -175,10 +175,16 @@ public final class DatabaseSession implements AutoCloseable {
      * più uno. Lo scrive solo il thread della sessione, lo legge chiunque.
      */
     private volatile String movedSchema;
+    private volatile String sessionLabel;
     /** L'istruzione che rimette quello schema su una connessione riaperta. Solo sul thread della sessione. */
     private String restoreSchema;
     /** Il database a cui tornare dopo il lavoro di una scheda, {@code null} se non si è spostata. */
     private String borrowedFrom;
+    /** Chi apre una connessione su un altro database, dove questa non ci può passare; {@code null} se non serve. */
+    private java.util.function.Function<String, ConnectionFactory.Opener> databaseOpener;
+    /** Le connessioni degli altri database, per nome. Solo sul thread della sessione. */
+    private final java.util.Map<String, Connection> elsewhere = new java.util.HashMap<>();
+    private boolean separateDatabases;
     /** Vero se lo schema è stato cambiato e non si sa rimetterlo. Solo sul thread della sessione. */
     private boolean schemaUnrestorable;
     /** Il catalogo all'apertura, per i motori che non salvano con il catalogo nel nome; anche {@code null}. */
@@ -187,7 +193,7 @@ public final class DatabaseSession implements AutoCloseable {
     private boolean schemaLost;
     /** Le parole che, dopo {@code SET}, {@code RESET} o in {@code set_config}, riguardano lo schema. */
     private static final java.util.regex.Pattern SCHEMA_WORDS = java.util.regex.Pattern.compile(
-            "(?i)search_path|schema|\\brole\\b|authorization|\\breset\\s+all\\b");
+            "(?i)search_path|schema|\\brole\\b|authorization|\\breset\\s+all\\b|\\bedition\\b");
     private volatile boolean transactionPending;
     /**
      * La query consegnata prima di chiedere al server se ha scritto, o {@code null} se si sa già: chi decide
@@ -382,6 +388,7 @@ public final class DatabaseSession implements AutoCloseable {
         this.connection = connection;
         this.homeCatalog = catalogOf(connection);
         this.serverSessionId = readSessionId(plugin, connection);
+        this.sessionLabel = readSessionLabel(plugin, connection);
         this.mainOpener = mainOpener;
         this.metadataOpener = metadataOpener;
         this.side = new SideConnection(metadataOpener,
@@ -947,6 +954,16 @@ public final class DatabaseSession implements AutoCloseable {
     /** Se richiesta, la conferma del commit implicito si fa nello stesso turno dell'istruzione. */
     CompletableFuture<ExecutionResult> execute(String sql, ExecutionOptions options,
             BooleanSupplier confirmImplicitCommit) {
+        return execute(sql, options, confirmImplicitCommit, null);
+    }
+
+    /** Come {@link #execute}, con i parametri di uno script legati all'istruzione. */
+    public CompletableFuture<ExecutionResult> executeBound(String sql, ExecutionOptions options, ScriptBinds binds) {
+        return execute(sql, options, null, binds);
+    }
+
+    private CompletableFuture<ExecutionResult> execute(String sql, ExecutionOptions options,
+            BooleanSupplier confirmImplicitCommit, ScriptBinds binds) {
         StatementKind kind = SqlClassifier.classify(sql, plugin.flavor());
         try {
             ReadOnlyModeException.check(sql, plugin.flavor());
@@ -960,6 +977,7 @@ public final class DatabaseSession implements AutoCloseable {
             failIfSessionStateLost();
             ensureConnected(retryableRead);
             align(options.database());
+            failIfStrayed(options.database());
             failIfSchemaLost();
             PerfTrace.mark(trace, Phase.CONNECTED);
             if (confirmImplicitCommit != null && commitsPending(sql) && !confirmImplicitCommit.getAsBoolean()) {
@@ -972,6 +990,7 @@ public final class DatabaseSession implements AutoCloseable {
             boolean pendingBefore = transactionPending;
             boolean switched = smartBegin(kind);
             try {
+                scriptBinds = binds;
                 ExecutionResult result = runCopied(sql, kind, options);
                 if (movesSchema(sql)) {
                     rememberSchema();
@@ -989,9 +1008,14 @@ public final class DatabaseSession implements AutoCloseable {
             } catch (RuntimeException e) {
                 smartUndo(switched);
                 throw e;
+            } finally {
+                scriptBinds = null;
             }
         });
     }
+
+    /** I parametri dell'istruzione in corso, solo sul thread della sessione. */
+    private ScriptBinds scriptBinds;
 
     /**
      * Esegue più istruzioni, tutte o nessuna: in auto-commit in una transazione sua, confermata alla
@@ -1029,6 +1053,7 @@ public final class DatabaseSession implements AutoCloseable {
             failIfSessionStateLost();
             ensureConnected();
             align(options.database());
+            failIfStrayed(options.database());
             failIfSchemaLost();
             if (held != null) {
                 throw new ExplainedDatabaseException(Explanation.of(EngineProblem.CHANGE_PENDING));
@@ -1329,8 +1354,34 @@ public final class DatabaseSession implements AutoCloseable {
         };
     }
 
+    private static String readSessionLabel(DatabasePlugin plugin, Connection connection) {
+        try {
+            return plugin.sessionLabel(connection).orElse(null);
+        } catch (SQLException | RuntimeException | AbstractMethodError e) {
+            LOG.debug("Contesto della sessione non letto: {}", e.getMessage());
+            return null;
+        }
+    }
+
+    /** L'edizione, o ciò che il motore tiene in vista, com'era all'ultimo cambio; senza viaggi. */
+    public Optional<String> sessionLabel() {
+        return Optional.ofNullable(sessionLabel);
+    }
+
+    /** Se compilare {@code sql} crea una copia nell'edizione corrente: nome ed edizione di partenza. */
+    public CompletableFuture<Optional<List<String>>> copyOnCompile(String sql) {
+        if (!plugin.compiles(sql)) {
+            return CompletableFuture.completedFuture(Optional.empty());
+        }
+        return submitKeepingRead(0, () -> {
+            ensureConnected();
+            return plugin.copyOnCompile(connection, sql);
+        });
+    }
+
     /** Rilegge lo schema della sessione e come rimetterlo. Solo sul thread della sessione; non lancia. */
     private void rememberSchema() {
+        sessionLabel = readSessionLabel(plugin, connection);
         if (plugin.setSchemaSql("x").isEmpty()) {
             return;
         }
@@ -1587,10 +1638,60 @@ public final class DatabaseSession implements AutoCloseable {
         String now = database != null ? database : connection.getCatalog();
         String target = wanted != null ? wanted : borrowedFrom;
         if (!target.equals(now)) {
-            connection.setCatalog(target);
+            if (!separateDatabases) {
+                try {
+                    connection.setCatalog(target);
+                } catch (SQLException e) {
+                    if (databaseOpener == null) {
+                        throw e;
+                    }
+                    separateDatabases = true;
+                }
+            }
+            if (separateDatabases && !moveTo(now, target)) {
+                return;
+            }
         }
         database = target;
         borrowedFrom = wanted == null ? null : borrowedFrom != null ? borrowedFrom : now;
+    }
+
+    /**
+     * Passa alla connessione di un altro database, aprendola se serve. Con una transazione aperta non si
+     * passa: quello che non chiede un database, come Commit e Rollback, resta dov'è la transazione.
+     */
+    private boolean moveTo(String from, String target) throws SQLException {
+        if (transactionPending || explicitTransaction) {
+            return false;
+        }
+        Connection next = elsewhere.remove(target);
+        if (next == null || next.isClosed()) {
+            try {
+                next = databaseOpener.apply(target).open();
+            } catch (DatabaseException e) {
+                throw new SQLException(e.getMessage(), e);
+            }
+            ConnectionCounter.opened(profile.id(), ConnectionCounter.Role.EDITOR);
+        }
+        next.setAutoCommit(connection.getAutoCommit());
+        elsewhere.put(from, connection);
+        connection = next;
+        serverSessionId = readSessionId(plugin, next);
+        return true;
+    }
+
+    /** Dopo {@link #align}: un'istruzione non va nel database di una transazione aperta altrove. */
+    private void failIfStrayed(String wanted) throws DatabaseException {
+        if (separateDatabases) {
+            String target = wanted != null ? wanted : borrowedFrom;
+            if (target != null && !target.equals(database)) {
+                throw new ExplainedDatabaseException(Explanation.of(EngineProblem.DATABASE_PENDING));
+            }
+        }
+    }
+
+    void otherDatabases(java.util.function.Function<String, ConnectionFactory.Opener> opener) {
+        this.databaseOpener = opener;
     }
 
     /** Il database di apertura della connessione, o {@code null} se il driver non lo dice. */
@@ -1774,6 +1875,8 @@ public final class DatabaseSession implements AutoCloseable {
         forgetReadTransaction();
         ConnectionHealth.closeQuietly(cursor);
         ConnectionHealth.closeQuietly(connection);
+        elsewhere.values().forEach(ConnectionHealth::closeQuietly);
+        elsewhere.clear();
         Connection fresh;
         try {
             fresh = mainOpener.open();
@@ -1822,6 +1925,7 @@ public final class DatabaseSession implements AutoCloseable {
         }
         connection = fresh;
         serverSessionId = readSessionId(plugin, fresh);
+        sessionLabel = readSessionLabel(plugin, fresh);
         borrowedFrom = null;
         explicitTransaction = false;
         autoCommitState = auto;
@@ -2607,8 +2711,14 @@ public final class DatabaseSession implements AutoCloseable {
     public synchronized MetadataService metadata() throws DatabaseException {
         if (metadata == null) {
             metadata = new MetadataService(plugin, catalogOpener, profile.id());
+            metadata.otherDatabases(databaseOpener);
         }
         return metadata;
+    }
+
+    /** @return i tipi in più della versione del server */
+    public CompletableFuture<java.util.List<String>> versionTypes() {
+        return submit(() -> plugin.versionTypes(connection.getMetaData().getDatabaseMajorVersion()));
     }
 
     /** @return nome e versione del server, per chi salva un piano */
@@ -2902,6 +3012,7 @@ public final class DatabaseSession implements AutoCloseable {
             failIfSessionStateLost();
             ensureConnected();
             align(options.database());
+            failIfStrayed(options.database());
             failIfSchemaLost();
             cancelRequested = false;
             if (kind.modifies()) {
@@ -3101,6 +3212,79 @@ public final class DatabaseSession implements AutoCloseable {
             boolean pendingBefore = transactionPending;
             try {
                 return insertNow(table, names, rows, size, changes, cancelled, preserveText);
+            } catch (SQLException e) {
+                return afterFailure(e, pendingBefore, null);
+            }
+        });
+    }
+
+    /**
+     * Inserisce una riga alla volta: quella che il database rifiuta si annulla da sola (savepoint) e il suo
+     * errore va a {@code failed}, le altre restano.
+     *
+     * @param failed riceve il messaggio, sul thread della sessione, subito dopo la riga letta da {@code rows}
+     */
+    public CompletableFuture<InsertedRows> insertRowsSkippingFailures(MetaNode table, List<String> columns,
+            Iterator<List<Object>> rows, ExecutionOptions options, BooleanSupplier cancelled,
+            java.util.function.Consumer<String> failed) {
+        List<String> names = List.copyOf(columns);
+        try {
+            ReadOnlyModeException.check("import", "l'inserimento delle righe");
+            SimulationBarrier.check(profile.id());
+            guardWrite(StatementKind.DML, options);
+        } catch (DatabaseException e) {
+            return CompletableFuture.failedFuture(e);
+        }
+        return submit(() -> {
+            failIfSessionStateLost();
+            ensureConnected();
+            boolean pendingBefore = transactionPending;
+            try {
+                cancelRequested = false;
+                List<ColumnDef> all = plugin.tableInfo(connection, table).columns();
+                List<ColumnDef> defs = new ArrayList<>();
+                for (String name : names) {
+                    defs.add(all.stream().filter(c -> c.name().equals(name)).findFirst()
+                            .orElseThrow(() -> new ExplainedDatabaseException(
+                                    Explanation.of(EngineProblem.NO_COLUMN_IN, name, table.qualifiedName()))));
+                }
+                String sql = "INSERT INTO " + plugin.qualified(table) + " ("
+                        + String.join(", ", names.stream().map(plugin::quoteIdentifier).toList()) + ") VALUES ("
+                        + String.join(", ", names.stream().map(n -> "?").toList()) + ")";
+                ImportRows source = new ImportRows(rows, defs, null, cancelled, false);
+                return inTransaction(() -> {
+                    long written = 0;
+                    try (PreparedStatement ps = connection.prepareStatement(sql)) {
+                        running.set(ps);
+                        while (source.hasNext()) {
+                            source.checkCancelled();
+                            Savepoint row = mark();
+                            try {
+                                List<Object> values = source.next();
+                                for (int i = 0; i < values.size(); i++) {
+                                    DataEditor.bind(ps, i + 1, values.get(i), plugin);
+                                }
+                                written += ps.executeUpdate();
+                                releaseQuietly(row);
+                            } catch (SQLException | DatabaseException e) {
+                                source.checkCancelled();
+                                if (e instanceof SQLException lost && ConnectionHealth.isLost(lost, connection)) {
+                                    throw lost;
+                                }
+                                if (row != null) {
+                                    connection.rollback(row);
+                                }
+                                failed.accept(e.getMessage());
+                            }
+                        }
+                    } finally {
+                        running.set(null);
+                        source.free();
+                    }
+                    logStatement(StatementKind.DML, sql + " " + deer.client.db.SqlComment.of(ScriptNote.ROWS,
+                            written));
+                    return new InsertedRows(written, 0, true);
+                });
             } catch (SQLException e) {
                 return afterFailure(e, pendingBefore, null);
             }
@@ -3676,10 +3860,13 @@ public final class DatabaseSession implements AutoCloseable {
         long start = System.nanoTime();
         deer.client.db.plan.PlanCapture capture = options.measuredPlan() && kind != StatementKind.TRANSACTION
                 ? plugin.planCapture().orElse(null) : null;
+        deer.client.db.plan.PlanCapture.Reading plans = null;
         if (capture != null) {
             runSetting(capture.enable());
+            plans = capture.start(connection);
         }
-        Statement statement = connection.createStatement();
+        Statement statement = scriptBinds == null ? connection.createStatement()
+                : connection.prepareCall(plugin.serverText(scriptBinds.sql()));
         running.set(statement);
         // Un COMMIT scritto dall'utente su una transazione fallita: il server l'annulla senza dare errore.
         boolean confirming = kind == StatementKind.TRANSACTION && confirmsTransaction(sql);
@@ -3715,8 +3902,12 @@ public final class DatabaseSession implements AutoCloseable {
                 mayHaveRun = call || SqlScriptSplitter.batch(sql, plugin.flavor());
                 hasRows = own ? executeInReadTransaction(statement, sql) : executeStatement(statement, sql, kind);
                 mayHaveRun = true;
-                if (call || capture != null || SqlScriptSplitter.severalResults(sql, plugin.flavor())) {
+                if (call || capture != null || options.discardRows()
+                        || SqlScriptSplitter.severalResults(sql, plugin.flavor())) {
                     several = readAll(statement, hasRows, sql, kind, options, start, call);
+                }
+                if (plans != null) {
+                    several = withPlans(several, plans, sql, kind, start);
                 }
                 PerfTrace.mark(trace, Phase.EXECUTED);
             } catch (SQLException e) {
@@ -4034,7 +4225,19 @@ public final class DatabaseSession implements AutoCloseable {
                     throw new CancelledBeforeRun();
                 }
                 boolean retain = false;
-                if (isRows) {
+                if (isRows && options.discardRows()) {
+                    long count = 0;
+                    try (ResultSet rs = statement.getResultSet()) {
+                        while (rs.next()) {
+                            if (cancelRequested) {
+                                throw new CancelledBeforeRun();
+                            }
+                            count++;
+                        }
+                    }
+                    results.add(new ExecutionResult.Update(sql, kind, Duration.ofNanos(System.nanoTime() - start),
+                            List.of(), count));
+                } else if (isRows) {
                     ResultSet rs = statement.getResultSet();
                     List<ColumnInfo> columns = columns(rs.getMetaData(), plugin);
                     List<List<Object>> rows = new ArrayList<>();
@@ -4067,6 +4270,23 @@ public final class DatabaseSession implements AutoCloseable {
             }
             throw e;
         }
+    }
+
+    /** Aggiunge ai risultati i piani letti a parte; se non si leggono, l'istruzione resta riuscita. */
+    private static ResultPages withPlans(ResultPages pages, deer.client.db.plan.PlanCapture.Reading plans,
+            String sql, StatementKind kind, long start) {
+        List<ExecutionResult> results = new ArrayList<>(pages.results());
+        try {
+            for (var plan : plans.read()) {
+                List<ColumnInfo> columns = plan.labels().stream()
+                        .map(l -> new ColumnInfo(l, "VARCHAR", java.sql.Types.VARCHAR, "", 0, 0)).toList();
+                results.add(new ExecutionResult.Rows(sql, kind, Duration.ofNanos(System.nanoTime() - start),
+                        List.of(), columns, plan.rows(), false));
+            }
+        } catch (SQLException e) {
+            LOG.warn("Piano misurato non letto: {}", e.getMessage());
+        }
+        return new ResultPages(results, pages.first());
     }
 
     /** Un risultato solo, il primo con righe se c'è, seguito dagli altri. */
@@ -4222,6 +4442,12 @@ public final class DatabaseSession implements AutoCloseable {
     }
 
     private boolean executeStatement(Statement statement, String sql, StatementKind kind) throws SQLException {
+        if (scriptBinds != null && statement instanceof java.sql.CallableStatement call) {
+            scriptBinds.set(call);
+            boolean rows = call.execute();
+            scriptBinds.read(call);
+            return rows;
+        }
         if (!smartQuery(kind) || !connection.getAutoCommit()) {
             return statement.execute(plugin.serverText(sql));
         }
@@ -5228,6 +5454,7 @@ public final class DatabaseSession implements AutoCloseable {
             }
             schemaSettled();
             connection.close();
+            elsewhere.values().forEach(ConnectionHealth::closeQuietly);
             return null;
         });
         try {

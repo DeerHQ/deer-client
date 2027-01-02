@@ -73,10 +73,15 @@ final class ConnectionDialog {
     private final TextField database = new TextField();
     private final Button browse = Icons.only(new Button(), Icon.FOLDER, I18n.t("conn.browse"));
     private final CheckBox oracleSid = new CheckBox(I18n.t("conn.oracleSid"));
+    private final Label oracleEditionLabel = new Label(I18n.t("conn.oracleEdition"));
+    private final TextField oracleEdition = new TextField();
+    private final Button ldapButton = new Button(I18n.t("conn.fromLdap"));
+    private final Button walletButton = new Button(I18n.t("conn.fromWallet"));
     private final CheckBox adminActions = new CheckBox(I18n.t("conn.adminActions"));
+    private final CheckBox systemAccess = new CheckBox(I18n.t("conn.systemAccess"));
     /** Il ruolo amministrativo di Oracle: vuoto, «sysdba» o «sysoper». */
     private final javafx.scene.control.ComboBox<String> oracleRole = new javafx.scene.control.ComboBox<>(
-            javafx.collections.FXCollections.observableArrayList("", "sysdba", "sysoper"));
+            javafx.collections.FXCollections.observableArrayList("", "sysdba", "sysoper", "sysasm"));
     private final Label oracleRoleLabel = new Label(I18n.t("conn.oracleRole"));
     private final TextField user = new TextField();
     private SignInPane signIn;
@@ -270,6 +275,8 @@ final class ConnectionDialog {
         HBox.setHgrow(database, Priority.ALWAYS);
         main.addRow(r++, databaseLabel, new HBox(6, database, browse));
         main.add(oracleSid, 1, r++);
+        A11y.name(oracleEdition, I18n.t("conn.oracleEdition"));
+        main.addRow(r++, oracleEditionLabel, oracleEdition);
         oracleRole.setConverter(new javafx.util.StringConverter<>() {
             @Override
             public String toString(String role) {
@@ -290,6 +297,7 @@ final class ConnectionDialog {
         oracleRoleLabel.setVisible(false);
         main.addRow(r++, oracleRoleLabel, oracleRole);
         main.add(adminActions, 1, r++);
+        main.add(systemAccess, 1, r++);
         main.addRow(r++, new Label(I18n.t("conn.user")), user);
         main.addRow(r++, new Label(I18n.t("password.label")), password);
         // Le tre caselle vanno a capo invece di tagliarsi, nelle lingue con le parole lunghe.
@@ -304,6 +312,9 @@ final class ConnectionDialog {
 
         GridPane advanced = grid();
         advanced.addRow(0, new Label(I18n.t("conn.jdbcUrl")), customUrl);
+        ldapButton.setOnAction(e -> OracleAddresses.ldap(app, driverId(), customUrl));
+        walletButton.setOnAction(e -> OracleAddresses.wallet(app, driverId(), customUrl));
+        advanced.add(new HBox(6, ldapButton, walletButton), 2, 0);
         advanced.addRow(1, new Label(I18n.t("conn.properties")), properties);
         TitledPane advancedPane = new TitledPane(I18n.t("conn.advanced"), advanced);
         advancedPane.setExpanded(false);
@@ -656,11 +667,15 @@ final class ConnectionDialog {
         autoCommit.setSelected(p.autoCommit());
         customUrl.setText(p.customUrl());
         oracleSid.setSelected(Boolean.parseBoolean(p.properties().getOrDefault("deer.oracle.sid", "false")));
+        oracleEdition.setText(p.properties().getOrDefault("oracle.jdbc.editionName", ""));
         adminActions.setSelected(Boolean.parseBoolean(p.properties().get("deer.adminActions")));
         oracleRole.setValue(p.properties().getOrDefault("internal_logon", ""));
+        systemAccess.setSelected(Boolean.parseBoolean(p.properties().get("deer.systemAccess")));
         StringBuilder props = new StringBuilder();
         p.properties().forEach((k, v) -> {
-            if (!k.equals("deer.oracle.sid") && !k.equals("deer.adminActions") && !k.equals("internal_logon")) {
+            if (!k.equals("deer.oracle.sid") && !k.equals("deer.adminActions") && !k.equals("internal_logon")
+                    && !k.equals("deer.systemAccess")
+                    && !k.equals("oracle.jdbc.editionName")) {
                 props.append(k).append('=').append(v).append('\n');
             }
         });
@@ -711,6 +726,7 @@ final class ConnectionDialog {
             // Con il driver che manca ogni campo si può leggere e correggere.
             browse.setVisible(false);
             oracleSid.setVisible(oracleSid.isSelected());
+            showEdition(!oracleEdition.getText().isEmpty());
             oracleRoleLabel.setVisible(!oracleRole.getValue().isEmpty());
             databaseLabel.setText(I18n.t("conn.database"));
             return;
@@ -727,6 +743,7 @@ final class ConnectionDialog {
         savePassword.setDisable(!credentials || commands.passwordFromCommand() || signIn.token());
         browse.setVisible(file);
         oracleSid.setVisible(p.id().equals("oracle"));
+        showEdition(p.id().equals("oracle"));
         oracleRoleLabel.setVisible(p.id().equals("oracle"));
         databaseLabel.setText(file ? I18n.t("conn.file") : p.id().equals("oracle") ? I18n.t("conn.service")
                 : I18n.t("conn.database"));
@@ -851,11 +868,17 @@ final class ConnectionDialog {
         if (oracleSid.isSelected() && (driver.getValue() == null || driverId().equals("oracle"))) {
             props.put("deer.oracle.sid", "true");
         }
+        if (oracleEdition.isVisible() && !oracleEdition.getText().isBlank()) {
+            props.put("oracle.jdbc.editionName", oracleEdition.getText().strip());
+        }
         if (oracleRoleLabel.isVisible() && !oracleRole.getValue().isEmpty()) {
             props.put("internal_logon", oracleRole.getValue());
         }
         if (adminActions.isSelected()) {
             props.put("deer.adminActions", "true");
+        }
+        if (systemAccess.isSelected()) {
+            props.put("deer.systemAccess", "true");
         }
         Integer portValue = port.getValue();
         return new ConnectionProfile(original.id(), name.getText(), driverId(), host.getText(),
@@ -963,5 +986,16 @@ final class ConnectionDialog {
         } catch (deer.client.platform.CredentialException e) {
             return typed;
         }
+    }
+
+    private void showEdition(boolean on) {
+        ldapButton.setVisible(on);
+        ldapButton.setManaged(on);
+        walletButton.setVisible(on);
+        walletButton.setManaged(on);
+        oracleEditionLabel.setVisible(on);
+        oracleEditionLabel.setManaged(on);
+        oracleEdition.setVisible(on);
+        oracleEdition.setManaged(on);
     }
 }

@@ -12,9 +12,20 @@ import java.util.List;
  * @param title il titolo, usato anche per la voce di menu
  * @param views le viste, una per scheda
  */
-public record ServerPanel(String id, Explanation title, List<ServerView> views) {
+public record ServerPanel(String id, Explanation title, List<ServerView> views, String probe,
+        Explanation absent) {
     /** Copia le viste. */
     public ServerPanel {
         views = List.copyOf(views);
+    }
+
+    /** Una finestra sempre disponibile. */
+    public ServerPanel(String id, Explanation title, List<ServerView> views) {
+        this(id, title, views, null, null);
+    }
+
+    /** La voce si spegne con {@code absent} se {@code probe} non trova righe. */
+    public ServerPanel onlyWith(String probe, Explanation absent) {
+        return new ServerPanel(id, title, views, probe, absent);
     }
 }

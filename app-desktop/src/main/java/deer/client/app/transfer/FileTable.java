@@ -58,7 +58,7 @@ final class FileTable {
         }, e -> Fx.error(I18n.t("paste.title"), e));
     }
 
-    private static void read(AppContext app, ConnectionProfile profile, String catalog, String schema, Path file,
+    static void read(AppContext app, ConnectionProfile profile, String catalog, String schema, Path file,
             String sheet, Runnable created) {
         String name = file.getFileName().toString();
         int dot = name.lastIndexOf('.');

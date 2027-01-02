@@ -148,7 +148,8 @@ class LiveSqlServerDdlTest {
             try {
                 String ddl = s.metadata().ddl(engine.node(MetaKind.TABLE, "dc_limiti")).join();
                 String note = ddl.lines().takeWhile(l -> l.startsWith("--")).collect(Collectors.joining(" "));
-                assertTrue(note.contains("CHECK dc_ck ([qta]>(0))") && note.contains("[mail] MASKED"), ddl);
+                assertTrue(note.contains("[mail] MASKED") && !note.contains("dc_ck"), ddl);
+                assertTrue(ddl.contains("CONSTRAINT [dc_ck] CHECK ([qta]>(0))"), ddl);
                 assertTrue(ddl.contains("\nCREATE TABLE"), ddl);
             } finally {
                 exec(s, "DROP TABLE IF EXISTS dbo.dc_limiti");

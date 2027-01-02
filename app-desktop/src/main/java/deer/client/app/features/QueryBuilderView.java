@@ -30,6 +30,7 @@ import deer.client.sqltools.builder.QueryModel.Order;
 import deer.client.sqltools.builder.QueryModel.Table;
 import deer.client.sqltools.builder.QueryParser;
 import deer.client.sqltools.builder.QuerySql;
+import deer.client.sqltools.builder.UnionParts;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
@@ -199,6 +200,14 @@ public final class QueryBuilderView extends BorderPane {
             }
         });
         tableList.setTooltip(new Tooltip(I18n.t("builder.dragHint")));
+        javafx.scene.control.MenuItem edit = new javafx.scene.control.MenuItem(I18n.t("builder.openView"));
+        javafx.scene.control.ContextMenu viewMenu = new javafx.scene.control.ContextMenu(edit);
+        tableList.setContextMenu(viewMenu);
+        viewMenu.setOnShowing(e -> {
+            MetaNode chosen = tableList.getSelectionModel().getSelectedItem();
+            edit.setDisable(chosen == null || chosen.kind() != MetaKind.VIEW);
+        });
+        edit.setOnAction(e -> openView(tableList.getSelectionModel().getSelectedItem()));
         Label tablesTitle = new Label(I18n.t("builder.tables"));
         tablesTitle.getStyleClass().add("feature-subtitle");
         tablesTitle.setWrapText(true);
@@ -272,13 +281,25 @@ public final class QueryBuilderView extends BorderPane {
         Button clear = FeatureSupport.button(I18n.t("builder.clear"), null, this::clear);
         Button view = FeatureSupport.button(I18n.t("builder.view"), null, this::askView);
         Button change = FeatureSupport.button(I18n.t("builder.change"), null, this::askChange);
+        javafx.scene.control.MenuButton unions = new javafx.scene.control.MenuButton("UNION");
+        for (String operator : List.of("UNION", "UNION ALL")) {
+            javafx.scene.control.MenuItem item = new javafx.scene.control.MenuItem(operator);
+            item.setOnAction(e -> addPart(operator));
+            unions.getItems().add(item);
+        }
+        javafx.scene.control.MenuItem drop = new javafx.scene.control.MenuItem(I18n.t("builder.removePart"));
+        drop.setOnAction(e -> removePart());
+        unions.getItems().add(drop);
+        partChoice.setAccessibleText("UNION");
+        partChoice.getSelectionModel().selectedIndexProperty().addListener((o, a, b) -> showPart(b.intValue()));
+        showUnion();
         Label sqlTitle = new Label("SQL");
         sqlTitle.getStyleClass().add("feature-subtitle");
-        FlowPane sqlButtons = WholeButtons.row(fromSql, clear, copy, view, change, open);
+        FlowPane sqlButtons = WholeButtons.row(fromSql, clear, copy, unions, view, change, open);
         sqlButtons.setAlignment(Pos.CENTER_RIGHT);
         HBox.setHgrow(sqlButtons, Priority.ALWAYS);
         WholeButtons.keep(List.of(sqlTitle));
-        HBox sqlBar = new HBox(8, sqlTitle, sqlButtons);
+        HBox sqlBar = new HBox(8, sqlTitle, partChoice, sqlButtons);
         sqlBar.setAlignment(Pos.CENTER_LEFT);
         sqlBar.getStyleClass().add("feature-toolbar");
         sqlBar.setPadding(new Insets(4, 6, 4, 6));
@@ -416,6 +437,12 @@ public final class QueryBuilderView extends BorderPane {
     }
 
     private void clear() {
+        union = null;
+        showUnion();
+        clearDrawing();
+    }
+
+    private void clearDrawing() {
         for (TableBox b : boxes.values()) {
             canvas.getChildren().remove(b);
         }
@@ -455,8 +482,9 @@ public final class QueryBuilderView extends BorderPane {
     private void updateSql() {
         if (!readOnlyText) {
             sql.setEditable(false);
-            sql.setText(QuerySql.generate(model.withConditions(QueryModel.without(model.conditions(),
-                    this::waitsForValue)), dialect, this::textColumn));
+            String drawn = QuerySql.generate(model.withConditions(QueryModel.without(model.conditions(),
+                    this::waitsForValue)), dialect, this::textColumn);
+            sql.setText(union == null ? drawn : unionWith(drawn).join());
         }
     }
 
@@ -635,6 +663,9 @@ public final class QueryBuilderView extends BorderPane {
             CheckBox expr = new CheckBox(I18n.t("builder.expression"));
             expr.setSelected(c.expression());
             expr.setTooltip(new Tooltip(I18n.t("builder.expressionTip")));
+            CheckBox not = new CheckBox("NOT");
+            not.setSelected(c.not() >= 0);
+            not.setTooltip(new Tooltip(I18n.t("builder.notTip")));
             Runnable save = () -> {
                 ColumnName selected = column.getValue();
                 if (updating || selected == null) {
@@ -644,8 +675,9 @@ public final class QueryBuilderView extends BorderPane {
                 Aggregate function = selected.countRows() ? Aggregate.COUNT_ROWS
                         : aggregate.getValue() == Aggregate.COUNT_ROWS ? Aggregate.COUNT : aggregate.getValue();
                 next.set(index, new Condition(selected.alias(), selected.column(), op.getValue(), value.getText(),
-                        expr.isSelected(), function, "OR".equals(link.getValue()), open.getValue(),
-                        close.getValue()));
+                        expr.isSelected() || op.getValue() == Operator.EXISTS
+                                || op.getValue() == Operator.NOT_EXISTS, function, "OR".equals(link.getValue()), open.getValue(),
+                        close.getValue(), !not.isSelected() ? -1 : Math.max(0, model.conditions().get(index).not())));
                 setModel(model.withConditions(next));
             };
             column.valueProperty().addListener((o, a, b) -> save.run());
@@ -653,6 +685,7 @@ public final class QueryBuilderView extends BorderPane {
             expr.selectedProperty().addListener((o, a, b) -> save.run());
             aggregate.valueProperty().addListener((o, a, b) -> save.run());
             link.valueProperty().addListener((o, a, b) -> save.run());
+            not.selectedProperty().addListener((o, a, b) -> save.run());
             open.valueProperty().addListener((o, a, b) -> save.run());
             close.valueProperty().addListener((o, a, b) -> save.run());
             Label noValue = muted(I18n.t("builder.noValue"));
@@ -675,9 +708,43 @@ public final class QueryBuilderView extends BorderPane {
                 Condition gone = model.conditions().get(index);
                 setModel(model.withConditions(QueryModel.without(model.conditions(), x -> x == gone)));
             });
-            FlowPane row = WholeButtons.row(head, open, aggregate, column, op, value, expr, close, remove);
+            Button subquery = small(I18n.t("builder.subquery"), () -> drawSubquery(index));
+            subquery.setDisable(c.operator().unary());
+            FlowPane row = WholeButtons.row(head, not, open, aggregate, column, op, value, expr, subquery, close,
+                    remove);
             conditionRows.getChildren().addAll(row, noValue);
         }
+    }
+
+    /** La sottoquery di una condizione, disegnata in un costruttore suo; con OK il suo testo torna nel valore. */
+    private void drawSubquery(int index) {
+        Condition c = model.conditions().get(index);
+        String text = c.value().strip();
+        if (text.startsWith("(") && text.endsWith(")")) {
+            text = text.substring(1, text.length() - 1).strip();
+        }
+        QueryBuilderView inner = new QueryBuilderView(app, profile, openInEditor);
+        inner.allTables.setAll(allTables);
+        if (text.regionMatches(true, 0, "SELECT", 0, 6)) {
+            inner.loadSql(text);
+        }
+        var dialog = new javafx.scene.control.Dialog<javafx.scene.control.ButtonType>();
+        FeatureSupport.style(dialog);
+        dialog.setTitle(I18n.t("builder.subquery"));
+        inner.setPrefSize(1000, 650);
+        dialog.getDialogPane().setContent(inner);
+        dialog.setResizable(true);
+        dialog.getDialogPane().getButtonTypes().addAll(javafx.scene.control.ButtonType.OK,
+                javafx.scene.control.ButtonType.CANCEL);
+        if (dialog.showAndWait().orElse(null) != javafx.scene.control.ButtonType.OK || inner.sql().isBlank()) {
+            return;
+        }
+        String drawn = inner.sql().strip().replaceFirst(";$", "");
+        boolean bare = c.operator() == Operator.IN || c.operator() == Operator.NOT_IN
+                || c.operator() == Operator.EXISTS || c.operator() == Operator.NOT_EXISTS;
+        List<Condition> next = new ArrayList<>(model.conditions());
+        next.set(index, c.withValue(bare ? drawn : "(" + drawn + ")", true));
+        setModel(model.withConditions(next));
     }
 
     private static ComboBox<Integer> parentheses(String symbol, int value, String name) {
@@ -713,9 +780,14 @@ public final class QueryBuilderView extends BorderPane {
         d.initOwner(getScene() == null ? null : getScene().getWindow());
         d.setTitle(I18n.t("builder.view"));
         d.setHeaderText(I18n.t("builder.viewName"));
+        if (editedView != null) {
+            d.getEditor().setText(editedView.name());
+        }
         String body = sql.getText();
         d.showAndWait().map(String::strip).filter(n -> !n.isEmpty()).ifPresent(
-                name -> openInEditor.accept("CREATE VIEW " + dialect.qualified(null, name) + " AS\n" + body));
+                name -> openInEditor.accept((editedView != null && name.equals(editedView.name())
+                        ? plugin.replaceViewPrefix() + dialect.qualified(editedView.schema(), name)
+                        : "CREATE VIEW " + dialect.qualified(null, name)) + " AS\n" + body));
     }
 
     private record Field(String column, boolean text, TextField value, CheckBox expression) {}
@@ -981,6 +1053,27 @@ public final class QueryBuilderView extends BorderPane {
      * @return vero se la query è tornata nel disegno
      */
     public CompletableFuture<Boolean> loadSql(String text) {
+        UnionParts parts = UnionParts.split(text, flavor);
+        if (parts.queries().size() > 1) {
+            // Il disegno si apre solo se ogni parte si disegna: il testo non perde nulla.
+            for (String query : parts.queries()) {
+                QueryParser.Result one = QueryParser.parse(query, flavor);
+                if (one.model().isEmpty()) {
+                    unsupported(text, one.problem(), one.detail());
+                    return CompletableFuture.completedFuture(false);
+                }
+            }
+            union = parts;
+            part = 0;
+            showUnion();
+            return loadPart(parts.queries().getFirst());
+        }
+        union = null;
+        showUnion();
+        return loadPart(text);
+    }
+
+    private CompletableFuture<Boolean> loadPart(String text) {
         QueryParser.Result r = QueryParser.parse(text, flavor);
         if (r.model().isEmpty()) {
             unsupported(text, r.problem(), r.detail());
@@ -1009,7 +1102,7 @@ public final class QueryBuilderView extends BorderPane {
             }
             nodes.add(node.get());
         }
-        clear();
+        clearDrawing();
         List<CompletableFuture<TableInfo>> reads = new ArrayList<>();
         for (MetaNode node : nodes) {
             reads.add(metadata().thenCompose(md -> md.tableInfo(node)));
@@ -1046,6 +1139,86 @@ public final class QueryBuilderView extends BorderPane {
         });
         return done;
     }
+
+    /** La query con più parti, {@code null} se è una sola; quella disegnata è {@link #part}. */
+    private UnionParts union;
+    private int part;
+    private final ComboBox<String> partChoice = new ComboBox<>();
+
+    private UnionParts unionWith(String drawn) {
+        List<String> queries = new ArrayList<>(union.queries());
+        queries.set(part, drawn);
+        return new UnionParts(queries, union.operators());
+    }
+
+    private void showUnion() {
+        boolean before = updating;
+        updating = true;
+        partChoice.getItems().clear();
+        if (union != null) {
+            for (int i = 0; i < union.queries().size(); i++) {
+                partChoice.getItems().add((i + 1) + (i == 0 ? "" : " · " + union.operators().get(i - 1)));
+            }
+            partChoice.getSelectionModel().select(part);
+        }
+        partChoice.setVisible(union != null);
+        partChoice.setManaged(union != null);
+        updating = before;
+    }
+
+    /** Passa a un'altra parte, tenendo ciò che è disegnato in quella di adesso. */
+    private void showPart(int next) {
+        if (updating || union == null || next < 0 || next == part || readOnlyText) {
+            return;
+        }
+        String drawn = QuerySql.generate(model.withConditions(QueryModel.without(model.conditions(),
+                this::waitsForValue)), dialect, this::textColumn);
+        union = unionWith(drawn);
+        part = next;
+        loadPart(union.queries().get(next));
+    }
+
+    /** Aggiunge una parte copiata da quella di adesso, da cambiare nel disegno. */
+    private void addPart(String operator) {
+        if (readOnlyText || model.tables().isEmpty()) {
+            return;
+        }
+        String drawn = QuerySql.generate(model.withConditions(QueryModel.without(model.conditions(),
+                this::waitsForValue)), dialect, this::textColumn);
+        UnionParts now = union == null ? new UnionParts(List.of(drawn), List.of()) : unionWith(drawn);
+        List<String> queries = new ArrayList<>(now.queries());
+        List<String> operators = new ArrayList<>(now.operators());
+        queries.add(drawn);
+        operators.add(operator);
+        union = new UnionParts(queries, operators);
+        part = queries.size() - 1;
+        showUnion();
+        updateSql();
+    }
+
+    /** Toglie la parte disegnata adesso. */
+    private void removePart() {
+        if (union == null) {
+            return;
+        }
+        List<String> queries = new ArrayList<>(union.queries());
+        List<String> operators = new ArrayList<>(union.operators());
+        queries.remove(part);
+        operators.remove(Math.max(0, part - 1));
+        String next = queries.get(0);
+        union = queries.size() > 1 ? new UnionParts(queries, operators) : null;
+        part = 0;
+        showUnion();
+        loadPart(next);
+    }
+
+    /** Apre nel disegno il testo di una vista esistente. */
+    private void openView(MetaNode view) {
+        Fx.on(metadata().thenCompose(md -> md.ddl(view)), ddl -> loadSql(UnionParts.viewBody(ddl, flavor))
+                .thenAccept(drawn -> editedView = view), e -> Fx.error(I18n.t("builder.title"), e));
+    }
+
+    private MetaNode editedView;
 
     /** Mostra la query com'è, in sola lettura, con il motivo per cui non si disegna. */
     private void unsupported(String text, QueryParser.Problem problem, String detail) {

@@ -35,7 +35,16 @@ public enum MetaKind {
     CERTIFICATE,
     XML_SCHEMA,
     TEXT_INDEX,
-    TEXT_CATALOG;
+    TEXT_CATALOG,
+    LIBRARY,
+    OPERATOR,
+    INDEXTYPE,
+    CLUSTER,
+    DIMENSION,
+    APP_CONTEXT,
+    JAVA_SOURCE,
+    JAVA_CLASS,
+    JAVA_RESOURCE;
 
     /** Vero per gli oggetti che contengono righe e si possono aprire nell'editor dati. */
     public boolean hasRows() {

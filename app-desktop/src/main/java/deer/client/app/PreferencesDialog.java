@@ -118,7 +118,9 @@ final class PreferencesDialog {
         ComboBox<Integer> uiScale = new ComboBox<>(FXCollections.observableArrayList(100, 125, 150, 175, 200));
         uiScale.getSelectionModel().select(Integer.valueOf(shell.scale()));
         CheckBox contrast = new CheckBox(I18n.t("prefs.highContrast"));
-        contrast.setSelected(shell.contrast());
+        contrast.setAllowIndeterminate(true);
+        contrast.setIndeterminate(shell.contrast() == null);
+        contrast.setSelected(Boolean.TRUE.equals(shell.contrast()));
         CheckBox calm = new CheckBox(I18n.t("prefs.reducedMotion"));
         calm.setAllowIndeterminate(true);
         calm.setIndeterminate(shell.reducedMotion() == null);
@@ -312,7 +314,10 @@ final class PreferencesDialog {
         UpdateService updates = UpdateDialog.service(app);
         AutoUpdateChoice autoUpdates = new AutoUpdateChoice(app.writes(), updates);
         advanced.addRow(2, new Label(I18n.t("prefs.updates")), autoUpdates.node());
-        if (!updates.configured()) {
+        if (app.policy().forbidUpdateCheck()) {
+            autoUpdates.node().setDisable(true);
+            advanced.add(hint(I18n.t("updates.forbidden")), 1, 3);
+        } else if (!updates.configured()) {
             advanced.add(hint(I18n.t("updates.notConfigured")), 1, 3);
         }
         Settings.Connections cn = s.connections();
@@ -473,10 +478,11 @@ final class PreferencesDialog {
         }
         int percent = uiScale.getValue() == null ? shell.scale() : uiScale.getValue();
         Boolean motion = calm.isIndeterminate() ? null : calm.isSelected();
-        if (percent != shell.scale() || contrast.isSelected() != shell.contrast()
+        Boolean strong = contrast.isIndeterminate() ? null : contrast.isSelected();
+        if (percent != shell.scale() || !java.util.Objects.equals(strong, shell.contrast())
                 || !java.util.Objects.equals(motion, shell.reducedMotion())) {
-            ShellSettings.current().update(sp -> sp.withAppearance(percent, contrast.isSelected(), motion));
-            deer.client.app.ui.Theme.setAppearance(percent, contrast.isSelected(), motion);
+            ShellSettings.current().update(sp -> sp.withAppearance(percent, strong, motion));
+            deer.client.app.ui.Theme.setAppearance(percent, strong, motion);
         }
         autoUpdates.save();
         ai.save();

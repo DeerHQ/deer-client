@@ -29,7 +29,7 @@ class ScriptProgramTest {
 
     @Test
     void variabiliDaChiedereEComandiSegnalati() {
-        var program = oracle("DEFINE a = 1\nUPDATE t\nSET x = &a, y = &manca;\nHOST rm -rf x\nVARIABLE n NUMBER\n");
+        var program = oracle("DEFINE a = 1\nUPDATE t\nSET x = &a, y = &manca;\nHOST rm -rf x\nCOMPUTE SUM OF n\n");
         assertEquals(Set.of("MANCA"), program.variables().keySet());
         assertEquals(List.of("UPDATE t\nSET x = &a, y = &manca"), program.statements());
         assertTrue(program.blocked());

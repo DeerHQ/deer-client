@@ -150,15 +150,12 @@ public final class SnippetsPreferencesPage {
         if (f == null) {
             return;
         }
-        app.fileWork().show(I18n.t("snippets.import"), f.toPath(), () -> SnippetFiles.read(f.toPath()), read -> {
-            long existing = read.stream().filter(t -> list.getItems().stream()
-                    .anyMatch(o -> o.name().equalsIgnoreCase(t.name()))).count();
-            if (existing > 0 && !deer.client.app.Fx.confirm(I18n.t("snippets.import"),
-                    I18n.t("snippets.overwrite", existing))) {
-                return;
-            }
-            list.getItems().setAll(SnippetFiles.merge(list.getItems(), read));
-            problems.setText(I18n.t("snippets.imported", read.size()));
+        app.fileWork().show(I18n.t("snippets.import"), f.toPath(), () -> SnippetFiles.readReport(f.toPath()), read -> {
+            deer.client.app.tools.ImportPreviewDialog.snippets(root.getScene().getWindow(), list.getItems(), read)
+                    .ifPresent(chosen -> {
+                        list.getItems().setAll(SnippetFiles.merge(list.getItems(), chosen));
+                        problems.setText(I18n.t("snippets.imported", chosen.size()));
+                    });
         });
     }
 

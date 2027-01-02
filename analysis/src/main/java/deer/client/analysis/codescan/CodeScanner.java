@@ -25,6 +25,10 @@ public final class CodeScanner {
     private static final List<String> EXTENSIONS =
             List.of("java", "cs", "py", "js", "ts", "cbl", "cob", "cpy", "xml", "sql", "sh", "ps1");
     private static final long MAX_BYTES = 5_000_000;
+    private static final long MAX_BINARY_BYTES = 30_000_000;
+    /** I binari letti solo a richiesta; degli archivi Java si aprono le classi. */
+    private static final List<String> BINARIES = List.of("class", "jar", "exe", "dll", "so", "dylib");
+    private static final Pattern PRINTABLE = Pattern.compile("[\\x20-\\x7E\\t\\r\\n\\u00A0-\\u024F]{12,}");
 
     private static final Pattern SQL = Pattern.compile("(?is)^\\s*(select\\b.+|insert\\s+into\\b.+|update\\s+\\S+\\s+set\\b.*"
             + "|delete\\s+from\\b.+|merge\\s+into\\b.+|with\\s+\\w+(\\s*\\([^)]*\\))?\\s+as\\s*\\(.*)");
@@ -62,8 +66,18 @@ public final class CodeScanner {
      * @param excluded schemi «glob» sul percorso relativo
      */
     public static Result scan(Path folder, List<String> excluded) throws IOException {
-        List<PathMatcher> matchers = excluded.stream().filter(g -> !g.isBlank())
-                .map(g -> FileSystems.getDefault().getPathMatcher("glob:" + g.strip())).toList();
+        return scan(folder, List.of(), excluded, false);
+    }
+
+    /**
+     * @param included schemi «glob»: se ce ne sono, si leggono solo i percorsi che ne rispettano uno
+     * @param binaries vero per cercare anche nei binari: si trovano solo i testi scritti per intero, non
+     *     cifrati né compressi (salvo le classi dentro un jar), e senza numero di riga
+     */
+    public static Result scan(Path folder, List<String> included, List<String> excluded, boolean binaries)
+            throws IOException {
+        List<PathMatcher> matchers = globs(excluded);
+        List<PathMatcher> only = globs(included);
         List<Query> queries = new ArrayList<>();
         List<String> skipped = new ArrayList<>();
         Files.walkFileTree(folder, new SimpleFileVisitor<>() {
@@ -74,6 +88,18 @@ public final class CodeScanner {
                 String extension = name.substring(name.lastIndexOf('.') + 1).toLowerCase(Locale.ROOT);
                 if (matchers.stream().anyMatch(m -> m.matches(relative))) {
                     skipped.add(name + " (excluded)");
+                } else if (!only.isEmpty() && only.stream().noneMatch(m -> m.matches(relative))) {
+                    return FileVisitResult.CONTINUE;
+                } else if (binaries && BINARIES.contains(extension)) {
+                    if (attributes.size() > MAX_BINARY_BYTES) {
+                        skipped.add(name + " (too large)");
+                    } else {
+                        try {
+                            queries.addAll(binary(name, file, skipped));
+                        } catch (IOException e) {
+                            skipped.add(name + " (unreadable)");
+                        }
+                    }
                 } else if (!EXTENSIONS.contains(extension)) {
                     return FileVisitResult.CONTINUE;
                 } else if (attributes.size() > MAX_BYTES) {
@@ -99,6 +125,53 @@ public final class CodeScanner {
         queries.sort(Comparator.comparing(Query::file).thenComparingInt(Query::line));
         skipped.sort(null);
         return new Result(queries, skipped);
+    }
+
+    private static List<PathMatcher> globs(List<String> patterns) {
+        return patterns.stream().filter(g -> !g.isBlank())
+                .map(g -> FileSystems.getDefault().getPathMatcher("glob:" + g.strip())).toList();
+    }
+
+    private static List<Query> binary(String name, Path file, List<String> skipped) throws IOException {
+        if (!name.toLowerCase(Locale.ROOT).endsWith(".jar")) {
+            return strings(name, Files.readAllBytes(file));
+        }
+        List<Query> out = new ArrayList<>();
+        try (var jar = new java.util.zip.ZipFile(file.toFile())) {
+            var entries = jar.entries();
+            while (entries.hasMoreElements()) {
+                var entry = entries.nextElement();
+                if (entry.getName().endsWith(".class")) {
+                    try (var in = jar.getInputStream(entry)) {
+                        byte[] bytes = in.readNBytes((int) MAX_BYTES + 1);
+                        if (bytes.length > MAX_BYTES) {
+                            skipped.add(name + "!/" + entry.getName() + " (too large)");
+                        } else {
+                            out.addAll(strings(name + "!/" + entry.getName(), bytes));
+                        }
+                    }
+                }
+            }
+        }
+        return out;
+    }
+
+    /** I testi leggibili di un binario, in UTF-8 e in UTF-16, che sono istruzioni SQL. */
+    static List<Query> strings(String file, byte[] bytes) {
+        List<Query> out = new ArrayList<>();
+        var seen = new java.util.HashSet<String>();
+        for (String text : List.of(new String(bytes, java.nio.charset.StandardCharsets.UTF_8),
+                new String(bytes, java.nio.charset.StandardCharsets.UTF_16LE),
+                new String(bytes, 1, Math.max(0, bytes.length - 1), java.nio.charset.StandardCharsets.UTF_16LE))) {
+            Matcher m = PRINTABLE.matcher(text);
+            while (m.find()) {
+                String sql = m.group().replaceAll("\\s+", " ").strip();
+                if (SQL.matcher(sql).matches() && seen.add(sql)) {
+                    out.add(judge(file, 0, sql, false));
+                }
+            }
+        }
+        return out;
     }
 
     /** Le query di un file; il nome decide il linguaggio. */
@@ -167,7 +240,13 @@ public final class CodeScanner {
         int start = literal.start();
         boolean formatted = start > 0 && (source.charAt(start - 1) == 'f' || source.charAt(start - 1) == '$')
                 && text.contains("{");
-        return joined || formatted || text.contains("${");
+        int before = start - 1;
+        while (before >= 0 && Character.isWhitespace(source.charAt(before))) {
+            before--;
+        }
+        // Anche una variabile messa davanti: «prefisso + "SELECT …"».
+        boolean prefixed = before >= 0 && "+&".indexOf(source.charAt(before)) >= 0;
+        return joined || prefixed || formatted || text.contains("${");
     }
 
     private static void add(List<Query> out, String file, String content, int at, String text, boolean composed) {

@@ -1106,4 +1106,34 @@ abstract sealed class MySqlFamilyPlugin implements DatabasePlugin permits MySqlP
     public String lockedQuery(String select) {
         return select + "\nFOR UPDATE";
     }
+    @Override
+    public java.util.Optional<String> createIfMissing(deer.client.db.MetaNode node, String ddl) {
+        return deer.client.db.IfMissing.clause(flavor(), ddl, java.util.Set.of("TABLE"));
+    }
+
+
+    @Override
+    public java.util.List<deer.client.db.AdminScript> adminScripts() {
+        return java.util.List.of(
+                new deer.client.db.AdminScript("sessions", 1, "PROCESS", "SHOW FULL PROCESSLIST"),
+                new deer.client.db.AdminScript("sizes", 1, "SELECT",
+                        "SELECT table_schema, ROUND(SUM(data_length + index_length) / 1048576) AS size_mb "
+                                + "FROM information_schema.tables GROUP BY table_schema ORDER BY size_mb DESC"));
+    }
+
+    @Override
+    public boolean beginSnapshot(Connection connection) throws SQLException {
+        connection.setTransactionIsolation(Connection.TRANSACTION_REPEATABLE_READ);
+        connection.setAutoCommit(false);
+        return true;
+    }
+
+    @Override
+    public java.util.Optional<String> fingerprintSql(MetaNode table, java.util.List<String> columns, String filter) {
+        String cols = String.join(", ", columns.stream().map(this::quoteIdentifier).toList());
+        return java.util.Optional.of("SELECT COUNT(*), COALESCE(SUM(CAST(CONV(LEFT(MD5("
+                + "JSON_ARRAY(" + cols + ")), 15), 16, 10) "
+                + "AS UNSIGNED)), 0) FROM (SELECT " + cols + " FROM " + qualified(table)
+                + (filter.isEmpty() ? "" : " WHERE (" + filter + "\n)") + ") deer_rows");
+    }
 }

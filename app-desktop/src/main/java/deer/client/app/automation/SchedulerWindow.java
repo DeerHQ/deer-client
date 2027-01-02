@@ -232,7 +232,7 @@ public final class SchedulerWindow {
                         return;
                     }
                     ScheduleDialog.edit(form.job(), form.names().saved(), form.names().composites(),
-                            form.names().quality(), a.scheduler()).ifPresent(w::saveJob);
+                            form.names().quality(), automation.healthTargets(), a.scheduler()).ifPresent(w::saveJob);
                 });
     }
 
@@ -311,8 +311,10 @@ public final class SchedulerWindow {
     }
 
     private void saveJob(ScheduledJob j) {
-        ScheduleStore store = automation.schedules();
-        change(() -> store.save(j));
+        Automation a = automation;
+        ScheduleStore store = a.schedules();
+        change(() -> store.save(!j.allowProtectedWrites() || j.target() == ScheduledJob.Target.QUALITY ? j
+                : j.withApproved(a.fingerprint(a.taskOf(j.target(), j.targetName())))));
     }
 
     // --------------------------------------------------------- attività composte
@@ -430,6 +432,13 @@ public final class SchedulerWindow {
                                     (open, e) -> open.status.setText(Fx.message(e)));
                         }
                     });
+            return;
+        }
+        if (target == ScheduledJob.Target.HEALTH) {
+            status.setText(I18n.t("health.reading"));
+            Fx.onWhileAlive(a.runHealth(name, "manuale"), this,
+                    (open, r) -> open.status.setText(I18n.t("sched.healthDone", name)),
+                    (open, e) -> open.status.setText(Fx.message(e)));
             return;
         }
         ask(() -> a.taskOf(target, name), (w, task) -> {

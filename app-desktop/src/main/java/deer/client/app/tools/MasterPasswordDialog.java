@@ -246,15 +246,19 @@ public final class MasterPasswordDialog {
             return;
         }
         CredentialService credentials = app.credentials();
-        List<String> keys = app.knownCredentialKeys();
+        List<String> known = app.knownCredentialKeys();
         CompletableFuture<CredentialService.Rewrite> job = CompletableFuture.supplyAsync(() -> {
             try {
+                // Anche le password delle destinazioni di invio vanno cifrate di nuovo.
+                List<String> keys = new java.util.ArrayList<>(known);
+                new deer.client.analysis.send.SendStore(app.platform().directories().config()).all()
+                        .forEach(d -> keys.add(d.secretKey()));
                 return switch (mode) {
                     case ENABLE -> credentials.enableMasterPassword(r.next(), keys);
                     case CHANGE -> credentials.changeMasterPassword(r.current(), r.next(), keys);
                     case DISABLE -> credentials.disableMasterPassword(r.current(), keys);
                 };
-            } catch (deer.client.platform.CredentialException e) {
+            } catch (deer.client.platform.CredentialException | java.io.IOException e) {
                 throw new CompletionException(e);
             } finally {
                 r.clear();

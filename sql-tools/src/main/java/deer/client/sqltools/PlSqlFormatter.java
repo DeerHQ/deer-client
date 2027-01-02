@@ -144,6 +144,16 @@ final class PlSqlFormatter {
                 stack.push(new Block(Kind.DECL));
                 return i + 1;
             }
+            case "BEFORE", "AFTER", "INSTEAD" -> {
+                // Le sezioni di un trigger composto: «BEFORE EACH ROW IS … END BEFORE EACH ROW;».
+                if (top() != Kind.DECL) {
+                    return other(i);
+                }
+                int end = until(i, "IS");
+                write(i, end, stack.size());
+                stack.push(new Block(Kind.DECL));
+                return end;
+            }
             case "END" -> {
                 if (top() == Kind.WHEN) {
                     stack.pop();
@@ -275,6 +285,11 @@ final class PlSqlFormatter {
             }
             if (is(j, ";")) {
                 write(i, j + 1, stack.size());
+                return j + 1;
+            }
+            if (trigger && w.equals("TRIGGER") && word(j - 1).equals("COMPOUND")) {
+                write(i, j + 1, stack.size());
+                stack.push(new Block(Kind.DECL));
                 return j + 1;
             }
             if (trigger && j > i && (w.equals("BEGIN") || w.equals("DECLARE"))) {

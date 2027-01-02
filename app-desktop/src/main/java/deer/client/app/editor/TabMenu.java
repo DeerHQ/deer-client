@@ -8,6 +8,7 @@ import java.util.List;
 import java.util.function.Consumer;
 import javafx.collections.ListChangeListener;
 import javafx.scene.control.ContextMenu;
+import javafx.scene.control.Menu;
 import javafx.scene.control.MenuItem;
 import javafx.scene.control.Tab;
 import javafx.scene.control.TabPane;
@@ -83,6 +84,27 @@ public final class TabMenu {
             }
         });
         out.add(session);
+        boolean noEditor = tab != null && editor == null;
+        Menu color = new Menu(I18n.t("tabs.color"));
+        color.setDisable(noEditor || editor != null && editor.profile().isEmpty());
+        for (String choice : java.util.stream.Stream.concat(java.util.stream.Stream.of(""),
+                ConnectionColors.CHOICES.stream()).toList()) {
+            String key = "tabs.color." + (choice.isEmpty() ? "none" : choice);
+            color.getItems().add(item(key, false, on, t -> {
+                if (t instanceof SqlEditorTab e) {
+                    e.setConnectionColor(choice);
+                }
+            }));
+        }
+        out.add(color);
+        for (String mode : List.of(EditorSplit.BELOW, EditorSplit.SIDE, EditorSplit.NONE)) {
+            String key = "tabs.split." + (mode.isEmpty() ? "none" : mode);
+            out.add(item(key, noEditor, on, t -> {
+                if (t instanceof SqlEditorTab e) {
+                    e.splitView(mode);
+                }
+            }));
+        }
         return out;
     }
 

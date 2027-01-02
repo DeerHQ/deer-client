@@ -24,8 +24,17 @@ import java.util.Set;
  * @param seed il seme
  * @param language la lingua di nomi e città
  * @param entries le tabelle, con le loro quantità
+ * @param generators i generatori scelti a mano, per {@link #key}
  */
-public record LinkedMock(long seed, String language, List<Entry> entries) {
+public record LinkedMock(long seed, String language, List<Entry> entries, Map<String, GeneratorSpec> generators) {
+
+    public LinkedMock(long seed, String language, List<Entry> entries) {
+        this(seed, language, entries, Map.of());
+    }
+
+    public static String key(String table, String column) {
+        return table + "\n" + column;
+    }
 
     /**
      * Quante righe per una tabella.
@@ -52,6 +61,7 @@ public record LinkedMock(long seed, String language, List<Entry> entries) {
     /** Copia l'elenco. */
     public LinkedMock {
         entries = List.copyOf(entries);
+        generators = Map.copyOf(generators);
     }
 
     /** La generazione su un ambiente di produzione è sempre vietata. */
@@ -173,6 +183,14 @@ public record LinkedMock(long seed, String language, List<Entry> entries) {
             p.setProperty("parent." + i, e.parent());
             p.setProperty("ratio." + i, e.ratio().toPlainString());
         }
+        int n = 0;
+        for (var e : new java.util.TreeMap<>(generators).entrySet()) {
+            GeneratorSpec g = e.getValue();
+            p.setProperty("gen." + n, e.getKey());
+            p.setProperty("gen." + n++ + ".spec", String.join("\u0001", g.kind().name(), g.from(), g.to(),
+                    Integer.toString(g.step()), g.values(), g.pattern(), g.language(),
+                    Integer.toString(g.nullPercent()), Boolean.toString(g.unique())));
+        }
         p.store(out, "Deer Client");
     }
 
@@ -192,6 +210,16 @@ public record LinkedMock(long seed, String language, List<Entry> entries) {
             entries.add(new Entry(p.getProperty("table." + i), Long.parseLong(p.getProperty("rows." + i, "0")),
                     p.getProperty("parent." + i, ""), new BigDecimal(p.getProperty("ratio." + i, "1"))));
         }
-        return new LinkedMock(Long.parseLong(p.getProperty("seed")), p.getProperty("language", "it"), entries);
+        Map<String, GeneratorSpec> generators = new java.util.HashMap<>();
+        for (int i = 0; p.getProperty("gen." + i) != null; i++) {
+            String[] f = p.getProperty("gen." + i + ".spec", "").split("\u0001", -1);
+            if (f.length == 9) {
+                generators.put(p.getProperty("gen." + i), new GeneratorSpec(GeneratorKind.valueOf(f[0]), f[1], f[2],
+                        Integer.parseInt(f[3]), f[4], f[5], f[6], Integer.parseInt(f[7]),
+                        Boolean.parseBoolean(f[8])));
+            }
+        }
+        return new LinkedMock(Long.parseLong(p.getProperty("seed")), p.getProperty("language", "it"), entries,
+                generators);
     }
 }

@@ -25,7 +25,7 @@ final class PostgresRowRules {
                         + "AND n.nspname NOT IN ('pg_catalog', 'information_schema') ORDER BY 1, 2"),
                 view("rls.policies", RLS_POLICIES, RLS_PG_HELP, "SELECT schemaname AS \"SCHEMA_NAME\", "
                         + "tablename AS \"TABLE_NAME\", policyname AS \"POLICY_NAME\", cmd AS \"OPERATION\", "
-                        + "roles::text AS \"ROLES\", qual AS \"PREDICATE\", with_check AS \"WITH_CHECK\" "
+                        + "permissive AS \"PERMISSIVE\", array_to_string(roles, ',') AS \"ROLES\", qual AS \"PREDICATE\", with_check AS \"WITH_CHECK\" "
                         + "FROM pg_policies ORDER BY 1, 2, 3")));
     }
 
@@ -48,15 +48,38 @@ final class PostgresRowRules {
                             "ALTER TABLE " + table(plugin, r) + " DISABLE ROW LEVEL SECURITY")),
                     change("rls.create", RLS_CREATE, RLS_PG_CREATE_NOTE, true, null, (r, v) -> List.of(
                             create(plugin, r, v)), RLS_NAME, RLS_ROLE, RLS_CONDITION),
+                    change("rls.grant", RLS_GRANT, RLS_NOTE, true, null, (r, v) -> List.of(
+                            "GRANT SELECT ON " + table(plugin, r) + " TO " + plugin.quoteIdentifier(v.get(0))), RLS_ROLE),
+                    change("rls.revoke", RLS_REVOKE, RLS_NOTE, true, null, (r, v) -> List.of(
+                            "REVOKE SELECT ON " + table(plugin, r) + " FROM " + plugin.quoteIdentifier(v.get(0))),
+                            RLS_ROLE),
                     query("rls.preview", RLS_PREVIEW, true, (r, v) -> "BEGIN;\n" + create(plugin, r, v) + ";\nALTER TABLE "
                             + table(plugin, r) + " ENABLE ROW LEVEL SECURITY;\nSET LOCAL ROLE "
                             + plugin.quoteIdentifier(v.get(1)) + ";\nSELECT * FROM " + table(plugin, r)
                             + " LIMIT 100;\nROLLBACK;", RLS_NAME, RLS_ROLE, RLS_CONDITION));
-            case "rls.policies" -> List.of(change("rls.drop", OBJECT_DROP, RLS_NOTE, true, "POLICY_NAME",
-                    (r, v) -> List.of("DROP POLICY " + plugin.quoteIdentifier(r.get("POLICY_NAME")) + " ON "
-                            + table(plugin, r))));
+            case "rls.policies" -> List.of(
+                    change("rls.alter", RLS_EDIT, RLS_NOTE, true, null, (r, v) -> List.of(
+                            "ALTER POLICY " + plugin.quoteIdentifier(r.get("POLICY_NAME")) + " ON " + table(plugin, r)
+                                    + " TO " + plugin.quoteIdentifier(v.get(0)) + " USING (" + v.get(1) + ")"),
+                            RLS_ROLE, RLS_CONDITION),
+                    query("rls.inverse", RLS_INVERSE, true, (r, v) -> inverse(plugin, r)),
+                    change("rls.drop", OBJECT_DROP, RLS_NOTE, true, "POLICY_NAME", (r, v) -> List.of(
+                            "DROP POLICY " + plugin.quoteIdentifier(r.get("POLICY_NAME")) + " ON " + table(plugin, r))));
             default -> List.of();
         };
+    }
+
+    /** La regola com'è ora, per rimetterla dopo una modifica o un'eliminazione. */
+    private static String inverse(PostgresPlugin plugin, Map<String, String> row) {
+        String roles = String.join(", ", java.util.Arrays.stream(row.get("ROLES").split(","))
+                .map(x -> x.equals("public") ? "PUBLIC" : plugin.quoteIdentifier(x)).toList());
+        String using = row.get("PREDICATE");
+        String check = row.get("WITH_CHECK");
+        return "DROP POLICY IF EXISTS " + plugin.quoteIdentifier(row.get("POLICY_NAME")) + " ON "
+                + table(plugin, row) + ";\nCREATE POLICY " + plugin.quoteIdentifier(row.get("POLICY_NAME")) + " ON "
+                + table(plugin, row) + " AS " + row.get("PERMISSIVE") + " FOR " + row.get("OPERATION") + " TO "
+                + roles + (using == null || using.isEmpty() ? "" : " USING (" + using + ")")
+                + (check == null || check.isEmpty() ? "" : " WITH CHECK (" + check + ")") + ";";
     }
 
     private static String create(PostgresPlugin plugin, Map<String, String> row, List<String> v) {

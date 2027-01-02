@@ -26,6 +26,9 @@ public final class Icons {
 
     private Icons() {}
 
+    /** La scala dell'interfaccia (1 = 100%): le icone la seguono anche se sono già a schermo. */
+    static final javafx.beans.property.DoubleProperty FACTOR = new javafx.beans.property.SimpleDoubleProperty(1);
+
     /** L'icona a 16 pixel. */
     public static Node get(Icon icon) {
         return get(icon, SIZE);
@@ -46,14 +49,16 @@ public final class Icons {
             }
             shapes.getChildren().add(path);
         }
-        if (size != SIZE) {
-            shapes.getTransforms().add(new Scale(size / SIZE, size / SIZE, 0, 0));
-        }
+        Scale scale = new Scale();
+        scale.xProperty().bind(FACTOR.multiply(size / SIZE));
+        scale.yProperty().bind(FACTOR.multiply(size / SIZE));
+        shapes.getTransforms().add(scale);
         Pane box = new Pane(shapes);
         box.getStyleClass().addAll("icon", "icon-" + icon.cssName());
-        box.setMinSize(size, size);
-        box.setPrefSize(size, size);
-        box.setMaxSize(size, size);
+        for (var side : java.util.List.of(box.minWidthProperty(), box.prefWidthProperty(), box.maxWidthProperty(),
+                box.minHeightProperty(), box.prefHeightProperty(), box.maxHeightProperty())) {
+            side.bind(FACTOR.multiply(size));
+        }
         box.setMouseTransparent(true);
         box.getProperties().put(Icon.class, icon);
         return box;
@@ -123,6 +128,10 @@ public final class Icons {
             case CRYPTO_KEY, CERTIFICATE -> Icon.PRIMARY_KEY;
             case XML_SCHEMA -> Icon.CODE;
             case TEXT_INDEX, TEXT_CATALOG -> Icon.INDEX;
+            case LIBRARY, JAVA_CLASS, JAVA_RESOURCE -> Icon.PACKAGE;
+            case OPERATOR, INDEXTYPE, DIMENSION, APP_CONTEXT -> Icon.OTHER;
+            case CLUSTER -> Icon.TABLE;
+            case JAVA_SOURCE -> Icon.CODE;
         };
     }
 }

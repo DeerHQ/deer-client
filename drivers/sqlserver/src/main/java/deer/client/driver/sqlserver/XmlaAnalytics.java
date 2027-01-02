@@ -145,12 +145,14 @@ final class XmlaAnalytics implements AnalyticsServer {
             throw new IOException(((Element) errors.item(0)).getAttribute("Description"));
         }
         Map<String, String> columns = new LinkedHashMap<>();
+        Map<String, String> types = new LinkedHashMap<>();
         NodeList elements = root.getElementsByTagNameNS("http://www.w3.org/2001/XMLSchema", "element");
         for (int i = 0; i < elements.getLength(); i++) {
             Element e = (Element) elements.item(i);
             String field = e.getAttributeNS("urn:schemas-microsoft-com:xml-sql", "field");
             if (!field.isEmpty()) {
                 columns.put(e.getAttribute("name"), field);
+                types.put(e.getAttribute("name"), e.getAttribute("type"));
             }
         }
         List<List<String>> rows = new ArrayList<>();
@@ -171,7 +173,8 @@ final class XmlaAnalytics implements AnalyticsServer {
                 r.add(null);
             }
         });
-        return new Table(List.copyOf(columns.values()), rows);
+        return new Table(List.copyOf(columns.values()), rows,
+                columns.keySet().stream().map(k -> types.getOrDefault(k, "")).toList());
     }
 
     static String decode(String name) {

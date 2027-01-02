@@ -6,12 +6,9 @@ import deer.client.app.I18n;
 import deer.client.app.shell.ShellSettings;
 import deer.client.app.ui.OpenWindows;
 import deer.client.connections.BulkEdit;
-import deer.client.connections.NetworkProfileStore;
-import deer.client.core.ConnectionOptions;
 import deer.client.core.ConnectionProfile;
 import deer.client.core.Environment;
 import deer.client.core.Secret;
-import deer.client.db.DatabasePlugin;
 import deer.client.engine.ConnectAttempt;
 import deer.client.engine.RouteSecrets;
 import java.time.Instant;
@@ -27,7 +24,9 @@ import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.function.Consumer;
 import java.util.function.Function;
+import java.util.stream.Collectors;
 import javafx.beans.property.ReadOnlyStringWrapper;
 import javafx.collections.FXCollections;
 import javafx.collections.transformation.FilteredList;
@@ -61,16 +60,20 @@ public final class ConnectionTableWindow {
     private final Map<String, String> outcomes = new ConcurrentHashMap<>();
     private final Button undo = new Button(I18n.t("conntable.undo"));
     private List<ConnectionProfile> previous = List.of();
+    private final Consumer<ConnectionProfile> forget;
+    private volatile ConnectionMemory.Data memory = ConnectionMemory.Data.EMPTY;
     private ExecutorService testing;
 
-    private ConnectionTableWindow(AppContext app, Runnable changed) {
+    private ConnectionTableWindow(AppContext app, Runnable changed, Consumer<ConnectionProfile> forget) {
+        this.forget = forget;
         this.app = app;
         this.changed = changed;
     }
 
-    public static void show(AppContext app, Runnable changed) {
+    /** @param forget toglie un profilo già confermato */
+    public static void show(AppContext app, Runnable changed, Consumer<ConnectionProfile> forget) {
         if (!OpenWindows.front(ConnectionTableWindow.class)) {
-            new ConnectionTableWindow(app, changed).open();
+            new ConnectionTableWindow(app, changed, forget).open();
         }
     }
 
@@ -94,7 +97,15 @@ public final class ConnectionTableWindow {
         column("conntable.readOnly", p -> p.readOnly() ? "✓" : "");
         column("conntable.lastUsed", p -> used.containsKey(p.id())
                 ? date.format(Instant.ofEpochMilli(used.get(p.id()))) : "");
-        column("conntable.outcome", p -> outcomes.getOrDefault(p.id(), ""));
+        column("conntable.outcome", p -> outcomes.containsKey(p.id()) ? outcomes.get(p.id())
+                : memory.tests().containsKey(p.id()) ? memory.tests().get(p.id()).outcome() : "");
+        column("conntable.version", p -> memory.tests().containsKey(p.id())
+                ? memory.tests().get(p.id()).version() : "");
+        column("conntable.autoOpen", p -> memory.autoOpen().contains(p.id()) ? "✓" : "");
+        Fx.on(app.inBackground(() -> ConnectionMemory.read(app)), data -> {
+            memory = data;
+            table.refresh();
+        }, e -> Fx.error(I18n.t("conntable.title"), e));
 
         TextField search = new TextField();
         search.setPromptText(I18n.t("conntable.filter"));
@@ -120,10 +131,31 @@ public final class ConnectionTableWindow {
         CheckBox setFolder = new CheckBox(I18n.t("conntable.setFolder"));
         ComboBox<String> readOnly = new ComboBox<>(FXCollections.observableArrayList("✓", "✗"));
         readOnly.setPromptText(I18n.t("conntable.readOnly"));
+        TextField host = field("conn.host");
+        TextField port = field("conn.port");
+        TextField database = field("conntable.database");
+        TextField user = field("conn.user");
+        ComboBox<String> autoCommit = new ComboBox<>(FXCollections.observableArrayList("✓", "✗"));
+        autoCommit.setPromptText(I18n.t("conntable.autoCommit"));
         Button apply = new Button(I18n.t("conntable.apply"));
-        apply.setOnAction(e -> edit(new BulkEdit(environment.getValue(),
-                setFolder.isSelected() ? folder.getText().strip() : null,
-                readOnly.getValue() == null ? null : readOnly.getValue().equals("✓"))));
+        apply.setOnAction(e -> {
+            Integer number = null;
+            if (!port.getText().isBlank()) {
+                if (!port.getText().strip().matches("\\d{1,5}")) {
+                    Fx.info(I18n.t("conntable.title"), I18n.t("conntable.badPort"));
+                    return;
+                }
+                number = Integer.parseInt(port.getText().strip());
+            }
+            edit(new BulkEdit(environment.getValue(), setFolder.isSelected() ? folder.getText().strip() : null,
+                    readOnly.getValue() == null ? null : readOnly.getValue().equals("✓"), written(host), number,
+                    written(database), written(user),
+                    autoCommit.getValue() == null ? null : autoCommit.getValue().equals("✓")));
+        });
+        Button autoOpen = new Button(I18n.t("conntable.autoOpenToggle"));
+        autoOpen.setOnAction(e -> toggleAutoOpen(List.copyOf(table.getSelectionModel().getSelectedItems())));
+        Button delete = new Button(I18n.t("conntable.delete"));
+        delete.setOnAction(e -> delete(List.copyOf(table.getSelectionModel().getSelectedItems())));
         undo.setDisable(true);
         undo.setOnAction(e -> {
             save(previous);
@@ -136,7 +168,8 @@ public final class ConnectionTableWindow {
         stop.setOnAction(e -> stop());
 
         FlowPane top = new FlowPane(8, 8, search, duplicates, unused);
-        FlowPane bottom = new FlowPane(8, 8, environment, setFolder, folder, readOnly, apply, undo, test, stop);
+        FlowPane bottom = new FlowPane(8, 8, environment, setFolder, folder, readOnly, host, port, database,
+                user, autoCommit, apply, undo, test, stop, autoOpen, delete);
         VBox root = new VBox(8, top, table, bottom);
         VBox.setVgrow(table, Priority.ALWAYS);
         root.setPadding(new Insets(12));
@@ -150,6 +183,44 @@ public final class ConnectionTableWindow {
         c.setCellValueFactory(d -> new ReadOnlyStringWrapper(value.apply(d.getValue())));
         c.setPrefWidth(110);
         table.getColumns().add(c);
+    }
+
+    private static TextField field(String key) {
+        TextField field = new TextField();
+        field.setPromptText(I18n.t(key));
+        field.setAccessibleText(I18n.t(key));
+        field.setPrefColumnCount(10);
+        return field;
+    }
+
+    private static String written(TextField field) {
+        return field.getText().isBlank() ? null : field.getText().strip();
+    }
+
+    private void toggleAutoOpen(List<ConnectionProfile> chosen) {
+        if (chosen.isEmpty()) {
+            return;
+        }
+        boolean add = !chosen.stream().allMatch(p -> memory.autoOpen().contains(p.id()));
+        List<String> ids = chosen.stream().map(ConnectionProfile::id).toList();
+        Fx.on(app.inBackground(() -> ConnectionMemory.update(app, data -> data.autoOpen(ids, add))), data -> {
+            memory = data;
+            table.refresh();
+        }, e -> Fx.error(I18n.t("conntable.title"), e));
+    }
+
+    private void delete(List<ConnectionProfile> chosen) {
+        if (chosen.isEmpty()) {
+            return;
+        }
+        String names = chosen.stream().map(ConnectionProfile::name).collect(Collectors.joining("\n"));
+        if (!Fx.confirm(I18n.t("conn.deleteTitle"), I18n.t("conntable.deleteText", chosen.size(), names))) {
+            return;
+        }
+        chosen.forEach(forget);
+        previous = List.of();
+        undo.setDisable(true);
+        items.setAll(app.connections().all());
     }
 
     private void edit(BulkEdit change) {
@@ -181,7 +252,9 @@ public final class ConnectionTableWindow {
     }
 
     private static String describe(ConnectionProfile p) {
-        return p.environment().name() + " / " + p.folder() + (p.readOnly() ? " / " + I18n.t("conntable.readOnly") : "");
+        return String.join(" / ", p.environment().name(), p.folder(), p.user() + "@" + p.host() + ":" + p.port(),
+                p.database()) + (p.readOnly() ? " / " + I18n.t("conntable.readOnly") : "")
+                + (p.autoCommit() ? " / " + I18n.t("conntable.autoCommit") : "");
     }
 
     private void save(List<ConnectionProfile> profiles) {
@@ -211,12 +284,22 @@ public final class ConnectionTableWindow {
                     if (testing == pool) {
                         outcomes.put(p.id(), result);
                         table.refresh();
+                        remember(p.id(), result);
                     }
                 });
             });
         }
         pool.shutdown();
         table.refresh();
+    }
+
+    /** L'esito e la versione restano per la prossima volta. */
+    private void remember(String id, String result) {
+        Fx.on(app.inBackground(() -> ConnectionMemory.update(app, data -> data.tested(id, result))),
+                data -> {
+                    memory = data;
+                    table.refresh();
+                }, e -> Fx.error(I18n.t("conntable.title"), e));
     }
 
     private void stop() {
@@ -231,18 +314,11 @@ public final class ConnectionTableWindow {
     /** Solo le connessioni dirette con password salvata, o senza password: le altre si provano a mano. */
     private String tested(ConnectionProfile p) {
         try {
-            NetworkProfileStore.Resolved route = app.networkProfiles().resolve(app.policy().apply(p));
-            ConnectionProfile target = route.profile();
-            DatabasePlugin plugin = app.plugins().byId(target.driverId()).orElse(null);
-            ConnectionOptions options = target.options();
-            if (plugin == null || route.network() != null || options.ssh().enabled() || options.proxy().enabled()
-                    || options.hooks().credentialCommand().present() || options.signIn().token()) {
+            if (ConnectionMemory.needsGesture(app, p)) {
                 return I18n.t("conntable.manual");
             }
+            ConnectionProfile target = app.networkProfiles().resolve(app.policy().apply(p)).profile();
             Secret saved = app.credentials().password(p).orElse(null);
-            if (saved == null && plugin.usesCredentials(target.customUrl()) && !target.user().isEmpty()) {
-                return I18n.t("conntable.manual");
-            }
             try (Secret pw = saved == null ? Secret.of("") : saved; RouteSecrets none = RouteSecrets.ofSsh(null)) {
                 return "✓ " + app.connectionFactory().testRoute(target, pw, none, new ConnectAttempt());
             }

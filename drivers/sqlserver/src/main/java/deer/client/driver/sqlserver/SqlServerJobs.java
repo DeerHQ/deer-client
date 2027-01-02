@@ -512,4 +512,9 @@ final class SqlServerJobs implements ServerJobs {
         }
         return out;
     }
+
+    @Override
+    public List<deer.client.db.jobs.JobObjectKind> objectKinds() {
+        return SqlServerJobObjects.kinds();
+    }
 }

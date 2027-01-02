@@ -2013,8 +2013,17 @@ public final class ResultsView extends BorderPane {
                     boolean longText = s.length() > 60 || shown.cuts(s) || s.indexOf('\n') >= 0 || s.indexOf('\r') >= 0
                             || CellKind.looksJson(s);
                     int limit = shown.limit(getTableColumn() == null ? 0 : getTableColumn().getWidth());
-                    text = CellFormats.text(s, limit);
-                    shownChars = s.length() > limit ? limit : Integer.MAX_VALUE;
+                    var composed = index < columns.size() && CompositeText.composite(columns.get(index))
+                            ? CompositeText.parse(s) : java.util.Optional.empty();
+                    if (composed.isPresent()) {
+                        // Un oggetto o una collezione si riassume: il valore intero si apre a parte.
+                        text = CompositeText.summary(composed.get());
+                        shownChars = text.length();
+                        longText = true;
+                    } else {
+                        text = CellFormats.text(s, limit);
+                        shownChars = s.length() > limit ? limit : Integer.MAX_VALUE;
+                    }
                     if (kind == CellKind.UUID || CellKind.isUuid(s)) {
                         wanted |= C_MONO;
                     }
@@ -2537,6 +2546,13 @@ public final class ResultsView extends BorderPane {
         valueViewer.get().show(columns.get(col).label(), columns.get(col).typeName(), v);
         valueViewer.get().setEditable(!partial && canEdit(row, col));
         features.valueShown(valueViewer.get(), row, col, v);
+        Object composed = CompositeText.composite(columns.get(col)) && v != null
+                ? CompositeText.parse(v.toString()).orElse(null) : null;
+        if (composed instanceof List<?>) {
+            javafx.scene.control.Button grid = new javafx.scene.control.Button(I18n.t("grid.composite.open"));
+            grid.setOnAction(e -> CompositeGrid.show(columns.get(col).label(), composed));
+            valueViewer.get().setTypeTools(grid);
+        }
         if (partial) {
             valueViewer.get().setProblem(I18n.t(editing != null ? "grid.value.previewOnly" : "grid.value.onlyStart"));
         }
@@ -3557,6 +3573,10 @@ public final class ResultsView extends BorderPane {
                 item(I18n.t("results.copyAsMarkdown"), () -> copyAs(ExportFormat.MARKDOWN)),
                 item(I18n.t("results.copyAsInsert"), () -> copyAs(ExportFormat.SQL_INSERT)));
         items.add(copyAs);
+        int current = currentColumn();
+        if (current >= 0 && current < columns.size() && CompositeText.composite(columns.get(current))) {
+            items.add(item(I18n.t("grid.composite.column"), () -> openCompositeColumn(current)));
+        }
         items.add(new SeparatorMenuItem());
         items.add(filterMenu());
         items.add(generateMenu());
@@ -3589,6 +3609,16 @@ public final class ResultsView extends BorderPane {
         }
         items.addAll(features.contextItems());
         menu.getItems().setAll(items);
+    }
+
+    /** I valori composti delle righe lette, uno per riga e appiattiti in colonne. */
+    private void openCompositeColumn(int col) {
+        List<Object> values = new ArrayList<>();
+        for (List<Object> row : sorted) {
+            Object v = plain(row, col);
+            values.add(v == null ? null : CompositeText.parse(v.toString()).orElse(v.toString()));
+        }
+        CompositeGrid.show(columns.get(col).label(), values);
     }
 
     private static CheckMenuItem check(javafx.beans.property.BooleanProperty open, String text) {
@@ -4883,7 +4913,8 @@ public final class ResultsView extends BorderPane {
 
     /** Vero se la cella si può modificare ora. */
     boolean canEdit(List<Object> row, int col) {
-        return isEditable() && editing.editableColumns().contains(col) && writable(row);
+        return isEditable() && editing.editableColumns().contains(col) && writable(row)
+                && !CompositeText.readOnly(columns.get(col));
     }
 
     /** Vero se le modifiche della riga si possono salvare: senza una chiave, solo quelle di una riga nuova. */

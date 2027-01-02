@@ -47,10 +47,20 @@ public final class NativeToolRunner {
      * @return il codice d'uscita
      */
     public CompletableFuture<Integer> start(NativeCommand command, Consumer<String> onLine) {
+        return start(command.command(), command.environment(), "", onLine);
+    }
+
+    /** Come sopra, per un programma che legge ordini e segreti dallo standard input. */
+    public CompletableFuture<Integer> start(java.util.List<String> command, String input, Consumer<String> onLine) {
+        return start(command, java.util.Map.of(), input, onLine);
+    }
+
+    private CompletableFuture<Integer> start(java.util.List<String> command, java.util.Map<String, String> environment,
+            String input, Consumer<String> onLine) {
         return CompletableFuture.supplyAsync(() -> {
-            ProcessBuilder builder = new ProcessBuilder(command.command());
+            ProcessBuilder builder = new ProcessBuilder(command);
             builder.redirectErrorStream(true);
-            builder.environment().putAll(command.environment());
+            builder.environment().putAll(environment);
             Process p = null;
             try {
                 if (cancelled) {
@@ -62,7 +72,9 @@ public final class NativeToolRunner {
                     // «Annulla» arrivato mentre il processo partiva: non l'ha visto.
                     p.destroy();
                 }
-                p.getOutputStream().close();
+                try (var out = p.getOutputStream()) {
+                    out.write(input.getBytes(StandardCharsets.UTF_8));
+                }
                 // ISO 8859-1 tiene ogni byte com'è: la codifica si sceglie riga per riga, in decode.
                 try (BufferedReader in = new BufferedReader(new InputStreamReader(p.getInputStream(),
                         StandardCharsets.ISO_8859_1))) {

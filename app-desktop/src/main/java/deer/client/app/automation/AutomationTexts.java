@@ -30,10 +30,21 @@ public final class AutomationTexts {
     public static String step(CompositeTask.Step step) {
         return switch (step.kind()) {
             case SCRIPT -> I18n.t("run.step.script", step.file());
+            case REPORT -> I18n.t("run.step.report", step.file(), step.taskName());
             case EXPORT -> I18n.t("run.step.export", step.taskName());
             case QUERY_EXPORT -> I18n.t("run.step.queryExport", step.file());
             case TRANSFER -> I18n.t("run.step.copy", step.taskName());
             case WAIT -> I18n.t("run.step.wait", String.valueOf(step.seconds()));
+            case SET -> I18n.t("run.step.set", step.taskName());
+            case IMPORT -> I18n.t("run.step.import", step.file(), step.taskName());
+            case PROGRAM -> I18n.t("run.step.program", step.file());
+            case ZIP -> I18n.t("run.step.zip", step.file(), step.taskName());
+            case SEND -> I18n.t("run.step.send", step.taskName(), step.file());
+            case SCHEMA_COMPARE -> I18n.t("run.step.schemaCompare", step.file());
+            case DATA_COMPARE -> I18n.t("run.step.dataCompare", step.file());
+            case DOCUMENT -> I18n.t("run.step.document", step.file());
+            case HEALTH -> I18n.t("run.step.health", step.file());
+            case ANALYZE -> I18n.t("run.step.analyze", step.file());
         };
     }
 

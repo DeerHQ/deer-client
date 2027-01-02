@@ -95,6 +95,10 @@ public final class NavigatorPane extends BorderPane {
 
         void openEditor(ConnectionProfile profile, String sql, boolean run);
 
+        default void openEditorAt(ConnectionProfile profile, String sql, int line) {
+            openEditor(profile, sql, false);
+        }
+
         /** Apre l'editor di un oggetto (tabella, vista, procedura…) sulla scheda data. */
         void openObject(ConnectionProfile profile, MetaNode node, deer.client.app.objects.ObjectEditorTab.Page page);
 
@@ -684,6 +688,9 @@ public final class NavigatorPane extends BorderPane {
 
     /** Tutte le voci del nodo sono nell'albero: il conteggio della cartella e chi aspettava. */
     private void loadedAll(TreeItem<NavValue> item, int count, long readAt) {
+        if (item.getValue() instanceof NavValue.Connection c) {
+            addServerObjects(item, c.profile());
+        }
         loaded.put(item, readAt);
         if (item.getValue() instanceof NavValue.Meta m && m.node().kind() == MetaKind.FOLDER) {
             counts.put(item, count);
@@ -699,7 +706,13 @@ public final class NavigatorPane extends BorderPane {
         }
         pending.remove(item);
         restoring.remove(item);
-        item.getChildren().setAll(java.util.List.of(new TreeItem<>(new NavValue.Message(Fx.message(error), true))));
+        String message = Fx.message(error);
+        if (item.getValue() instanceof NavValue.Meta m && m.node().kind() == MetaKind.FOLDER
+                && m.node().folderOf() != null && plugin(profile) != null) {
+            message = plugin(profile).admin().folderPermission(m.node().folderOf())
+                    .map(needed -> Fx.message(error) + "\n" + I18n.t("nav.permission", needed)).orElse(message);
+        }
+        item.getChildren().setAll(java.util.List.of(new TreeItem<>(new NavValue.Message(message, true))));
         loaded.remove(item);
         if (item.getValue() instanceof NavValue.Connection) {
             item.setExpanded(false);
@@ -1361,10 +1374,43 @@ public final class NavigatorPane extends BorderPane {
                 + (n.table() == null || n.table().isEmpty() ? "" : " · " + n.table());
     }
 
+    /** In fondo alla connessione, le cartelle degli oggetti del server che il plugin sa elencare. */
+    private void addServerObjects(TreeItem<NavValue> connection, ConnectionProfile p) {
+        DatabasePlugin plugin = plugin(p);
+        if (plugin == null || plugin.admin() == null || connection.getChildren().stream()
+                .anyMatch(c -> c.getValue() instanceof NavValue.ServerObjects)) {
+            return;
+        }
+        for (var area : plugin.admin().toolAreas()) {
+            if (area.id().equals("srv") || area.id().equals("trg")) {
+                TreeItem<NavValue> folder = new TreeItem<>(new NavValue.ServerObjects(p, area.id(), null,
+                        ExplanationTexts.text(area.title())));
+                for (var view : area.views()) {
+                    folder.getChildren().add(new TreeItem<>(new NavValue.ServerObjects(p, area.id(), view.id(),
+                            ExplanationTexts.text(view.title()))));
+                }
+                connection.getChildren().add(folder);
+            }
+        }
+    }
+
+    private void openServerObjects(NavValue.ServerObjects o) {
+        DatabasePlugin plugin = plugin(o.profile());
+        plugin.admin().toolAreas().stream().filter(a -> a.id().equals(o.areaId())).findFirst().ifPresent(area ->
+                deer.client.app.admin.InstanceWindow.show(app, o.profile(), plugin.admin(), editor(o.profile()), area)
+                        .select(o.viewId()));
+    }
+
     // ------------------------------------------------------------- azioni
 
     private void defaultAction(TreeItem<NavValue> item) {
         if (item == null) {
+            return;
+        }
+        if (item.getValue() instanceof NavValue.ServerObjects o) {
+            if (o.viewId() != null) {
+                openServerObjects(o);
+            }
             return;
         }
         if (item.getValue() instanceof NavValue.Connection c && actions.nonSql(c.profile())) {
@@ -1414,7 +1460,15 @@ public final class NavigatorPane extends BorderPane {
                     item(I18n.t("nav.edit"), () -> actions.editConnection(c.profile())),
                     item(I18n.t("nav.delete"), () -> actions.deleteConnection(c.profile())));
             case NavValue.Connection c -> connectionMenu(menu, item, c.profile());
-            case NavValue.Meta m -> metaMenu(menu, item, m);
+            case NavValue.Meta m -> {
+                metaMenu(menu, item, m);
+                customActions(menu, m);
+            }
+            case NavValue.ServerObjects o -> {
+                if (o.viewId() != null) {
+                    menu.getItems().add(item(I18n.t("nav.serverObjects.open"), () -> openServerObjects(o)));
+                }
+            }
             case NavValue.Folder f -> menu.getItems().add(item(I18n.t("nav.newConnectionHere"),
                     () -> actions.newConnection(f.label())));
             case NavValue.Bookmarks b -> menu.getItems().add(item(I18n.t("navigator.clearBookmarks"), () -> {
@@ -1433,6 +1487,43 @@ public final class NavigatorPane extends BorderPane {
         }
         Menus.tidySeparators(menu.getItems());
         return menu;
+    }
+
+    /** Le azioni dell'utente per questo tipo di oggetto. */
+    private void customActions(ContextMenu menu, NavValue.Meta m) {
+        DatabasePlugin own = plugin(m.profile());
+        if (own == null) {
+            return;
+        }
+        boolean first = true;
+        for (var action : deer.client.app.tools.CustomCommands.cached().actions()) {
+            if (action.kind() != m.node().kind()) {
+                continue;
+            }
+            if (first) {
+                menu.getItems().add(new SeparatorMenuItem());
+                first = false;
+            }
+            MenuItem entry = item(action.name(), () -> {
+                String schema = m.node().schema();
+                String name = (schema == null || schema.isEmpty() ? "" : own.quoteIdentifier(schema) + ".")
+                        + own.quoteIdentifier(m.node().name());
+                String sql = action.sql().replace(deer.client.app.tools.CustomCommands.NAME, name);
+                var statements = new deer.client.sql.SqlScriptSplitter(own.flavor()).split(sql);
+                // Parte da sola solo una lettura; il resto si vede nell'editor e lo esegue l'utente.
+                boolean reads = statements.size() == 1 && deer.client.sql.SqlClassifier
+                        .classify(statements.getFirst().text(), own.flavor()) == deer.client.sql.StatementKind.QUERY;
+                actions.openEditor(m.profile(), sql, reads);
+            });
+            entry.setMnemonicParsing(false);
+            menu.getItems().add(entry);
+        }
+    }
+
+    /** Il nome dell'oggetto scelto, se ce n'è uno solo. */
+    public Optional<String> selectedObjectName() {
+        List<NavValue.Meta> selected = selectedObjects();
+        return selected.size() == 1 ? Optional.of(selected.getFirst().node().name()) : Optional.empty();
     }
 
     /** Annulla le aperture in corso dei profili selezionati; vero se ce n'era almeno una. */
@@ -1494,7 +1585,8 @@ public final class NavigatorPane extends BorderPane {
         tools.add(item(I18n.t("nav.search"), () -> actions.searchDatabase(p)));
         tools.add(item(I18n.t("notes.menu") + "…", () -> deer.client.app.notes.NoteDialog.show(app, p, null)));
         tools.add(item(I18n.t("nav.sessions"), () -> actions.openSessions(p)));
-        deer.client.app.admin.AdminMenus.connectionMenu(app, p, editor(p), changed(p, item, List.of()))
+        deer.client.app.admin.AdminMenus.connectionMenu(app, p, editor(p), changed(p, item, List.of()),
+                node -> reveal(p, node))
                 .ifPresent(tools::add);
         boolean filtered = !store.filter(p.id()).isEmpty();
         tools.add(item(filtered ? I18n.t("navigator.filterEditActive") : I18n.t("navigator.filterEdit"),
@@ -1656,6 +1748,10 @@ public final class NavigatorPane extends BorderPane {
             if (!create.getItems().isEmpty()) {
                 menu.getItems().add(create);
             }
+        }
+        if (!bookmark && !foreign && n.kind() == MetaKind.FOLDER) {
+            menu.getItems().add(item(I18n.t("folderlist.menu"), () -> FolderListWindow.show(app, p, n,
+                    object -> actions.openObject(p, object, ObjectEditorTab.Page.PROPERTIES))));
         }
         if (!bookmark && !foreign) {
             menu.getItems().addAll(deer.client.app.admin.AdminMenus.nodeItems(app, p, n, editor(p),
@@ -1853,7 +1949,17 @@ public final class NavigatorPane extends BorderPane {
     }
 
     private Consumer<String> editor(ConnectionProfile p) {
-        return sql -> actions.openEditor(p, sql, false);
+        return new deer.client.app.admin.LineEditor() {
+            @Override
+            public void accept(String sql) {
+                actions.openEditor(p, sql, false);
+            }
+
+            @Override
+            public void openAt(String sql, int line) {
+                actions.openEditorAt(p, sql, line);
+            }
+        };
     }
 
     /** Dopo un'esecuzione riuscita: ricarica attorno al nodo e avvisa la finestra. */
@@ -1890,6 +1996,11 @@ public final class NavigatorPane extends BorderPane {
                     sql -> actions.openEditor(m.profile(), sql, false))));
             menu.getItems().add(item(I18n.t(toFile), () -> withScript(m, drop, sql -> saveScript(m, sql))));
         }
+        menu.getItems().add(item(I18n.t("script.object.ifMissing"), () -> withIfMissing(m,
+                sql -> actions.openEditor(m.profile(), sql, false))));
+        menu.getItems().add(item(I18n.t("script.object.ifMissingFile"), () -> withIfMissing(m,
+                sql -> saveScript(m, sql))));
+        menu.getItems().add(item(I18n.t("script.object.createAs"), () -> createAs(m)));
         return menu;
     }
 
@@ -1903,6 +2014,34 @@ public final class NavigatorPane extends BorderPane {
             then.accept(drop ? deer.client.engine.SchemaScript.closed(plugin, plugin.dropSql(m.node(), false))
                     + "\n" + create : create);
         });
+    }
+
+    private void withIfMissing(NavValue.Meta m, Consumer<String> then) {
+        DatabasePlugin plugin = plugin(m.profile());
+        if (plugin == null) {
+            return;
+        }
+        withDdl(List.of(m), ddl -> then.accept(plugin.createIfMissing(m.node(), ddl)
+                .map(sql -> deer.client.engine.SchemaScript.closed(plugin, sql))
+                .orElse(deer.client.db.SqlComment.text(I18n.t("script.noIfMissing", m.node().qualifiedName()))
+                        + "\n")));
+    }
+
+    /** Il sorgente con un nome nuovo, nell'editor: si rivede e si esegue da lì. */
+    private void createAs(NavValue.Meta m) {
+        DatabasePlugin plugin = plugin(m.profile());
+        if (plugin == null) {
+            return;
+        }
+        javafx.scene.control.TextInputDialog ask = new javafx.scene.control.TextInputDialog(m.node().name() + "_2");
+        ask.setTitle(I18n.t("script.object.createAs"));
+        ask.setHeaderText(m.node().qualifiedName());
+        ask.setContentText(I18n.t("script.object.newName"));
+        ask.initOwner(getScene().getWindow());
+        ask.showAndWait().map(String::strip).filter(name -> !name.isEmpty() && !name.equals(m.node().name()))
+                .ifPresent(name -> withDdl(List.of(m), ddl -> actions.openEditor(m.profile(),
+                        deer.client.engine.SchemaScript.closed(plugin,
+                                deer.client.engine.SchemaScript.copyAs(ddl, m.node().name(), name)), false)));
     }
 
     private void saveScript(NavValue.Meta m, String sql) {
@@ -2268,6 +2407,11 @@ public final class NavigatorPane extends BorderPane {
                     if (getTooltip() != null) {
                         setAccessibleHelp(getTooltip().getText());
                     }
+                }
+                case NavValue.ServerObjects o -> {
+                    setText(null);
+                    setGraphic(node(Icons.get(o.viewId() == null ? Icon.FOLDER : Icon.CHECK), o.label(), null));
+                    setTooltip(null);
                 }
                 case NavValue.Folder f -> {
                     HBox box = node(Icons.get(Icon.FOLDER), f.label(), null);

@@ -39,6 +39,9 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.concurrent.CompletableFuture;
 import java.util.function.Consumer;
+import javafx.scene.control.ContextMenu;
+import javafx.scene.control.MenuButton;
+import javafx.scene.control.MenuItem;
 import javafx.beans.property.ReadOnlyStringWrapper;
 import javafx.collections.FXCollections;
 import javafx.geometry.Insets;
@@ -126,6 +129,9 @@ public final class ServerHealthWindow {
         Readings readings = new Readings();
         TabPane tabs = new TabPane(tab("health.tab.overview", overview()), tab("health.tab.board", readings.board()),
                 tab("health.tab.waits", readings.waits()), tab("health.tab.checks", checks()),
+                tab("health.tab.history", HealthHistoryPane.of(store, profile.id(),
+                        monitor.indicators().stream().map(ServerMonitor.Indicator::id).toList(),
+                        id -> name("health.indicator.", id))),
                 tab("health.tab.reports", reports()), tab("health.tab.compare", compare()),
                 tab("health.tab.log", log()));
         tabs.setTabClosingPolicy(TabPane.TabClosingPolicy.UNAVAILABLE);
@@ -218,14 +224,47 @@ public final class ServerHealthWindow {
             Button remove = button("health.threshold.remove", () -> threshold(indicator.getValue().id(), null));
             Button now = button("health.readNow", this::sample);
             Button locks = button("health.locks", () -> LockMonitorDialog.show(app, profile));
+            ContextMenu go = destinations();
+            MenuButton goTo = new MenuButton(t("health.goTo"));
+            destinations().getItems().forEach(goTo.getItems()::add);
+            chart.setOnMouseClicked(e -> go.show(chart, e.getScreenX(), e.getScreenY()));
             Label note = new Label(t("health.alerts.note"));
             note.setWrapText(true);
             alerts.setPrefHeight(90);
-            VBox box = new VBox(8, flow(now, periodic, seconds, locks), values,
+            VBox box = new VBox(8, flow(now, periodic, seconds, locks, goTo), values,
                     flow(indicator, direction, limit, new Label(t("health.minimum")), minimum, set, remove), chart,
                     new Label(t("health.alerts")), alerts, note);
             chart.setPrefHeight(220);
             return scroll(box);
+        }
+
+        /** Dove guardare il problema che il grafico mostra. */
+        private ContextMenu destinations() {
+            ContextMenu menu = new ContextMenu();
+            destination(menu, "health.goTo.sessions", () -> LockMonitorDialog.show(app, profile));
+            monitor.reports().stream().filter(r -> r.id().equals("disk") || r.id().equals("files")).findFirst()
+                    .ifPresent(r -> destination(menu, "health.goTo.files", () -> fetch(r, grid -> {
+                        TableView<List<String>> table = table("health.goTo.files", List.of());
+                        columns(table, grid.columns());
+                        table.getItems().setAll(grid.rows());
+                        ToolWindow.open(t("health.goTo.files"), new VBox(table), 700, 420);
+                    })));
+            if (session.plugin().eventSessions().isPresent()) {
+                destination(menu, "health.goTo.events",
+                        () -> deer.client.app.events.EventSessionsWindow.show(app, profile));
+            }
+            if (session.plugin().admin().queryPlans()
+                    .map(deer.client.db.advisor.QueryPlans::readsMissingIndexes).orElse(false)) {
+                destination(menu, "health.goTo.indexes", () -> deer.client.app.admin.MissingIndexesWindow.show(app,
+                        profile, session.plugin(), sql -> { }));
+            }
+            return menu;
+        }
+
+        private void destination(ContextMenu menu, String key, Runnable open) {
+            MenuItem item = new MenuItem(t(key));
+            item.setOnAction(e -> open.run());
+            menu.getItems().add(item);
         }
 
         private void threshold(String id, ThresholdWatch.Threshold value) {
@@ -298,6 +337,7 @@ public final class ServerHealthWindow {
             busy = false;
             long nanos = System.nanoTime();
             List<List<String>> rows = new ArrayList<>();
+            Map<String, Double> kept = new LinkedHashMap<>();
             for (var i : monitor.indicators()) {
                 String name = name("health.indicator.", i.id());
                 double v = s.values().getOrDefault(i.id(), Double.NaN);
@@ -312,6 +352,7 @@ public final class ServerHealthWindow {
                             number(a.limit()), t("health.alert.next"))));
                 }
                 if (!Double.isNaN(value)) {
+                    kept.put(i.id(), value);
                     ServerDashboard.add(history.computeIfAbsent(i.id(), k -> new XYChart.Series<>()),
                             (nanos - begin) / 1e9, value);
                 }
@@ -322,6 +363,9 @@ public final class ServerHealthWindow {
                         error != null ? error : watch != null && watch.raised() ? t("health.exceeded") : ""));
             }
             values.getItems().setAll(rows);
+            long at = System.currentTimeMillis();
+            String id = profile.id();
+            write(() -> store.append(id, at, kept));
             if (s.waitError() != null) {
                 status.setText(s.waitError());
                 return;
@@ -430,18 +474,10 @@ public final class ServerHealthWindow {
         Button run = button("health.checks.run", () -> {
             status.setText(t("health.reading"));
             String id = profile.id();
-            var reading = read(session, (c, p) -> {
-                List<HealthReport.Result> results = new ArrayList<>();
-                for (var check : monitor.checks()) {
-                    results.add(run(c, check));
-                }
-                return new HealthReport(LocalDateTime.now().format(DateTimeFormatter.ISO_LOCAL_DATE_TIME), results);
-            });
+            var reading = read(session, (c, p) -> HealthRun.run(c, monitor));
             Fx.on(reading.thenApplyAsync(report -> {
                 try {
-                    var previous = store.lastReport(id);
-                    store.saveReport(id, report);
-                    return Map.entry(report, previous);
+                    return Map.entry(report, HealthRun.store(store, id, report));
                 } catch (IOException e) {
                     throw new UncheckedIOException(e);
                 }
@@ -458,19 +494,6 @@ public final class ServerHealthWindow {
         });
         VBox.setVgrow(table, Priority.ALWAYS);
         return new VBox(8, flow(run, export), summary, table);
-    }
-
-    private static HealthReport.Result run(Connection c, ServerMonitor.Check check) {
-        try {
-            List<HealthReport.Problem> problems = grid(c, check.sql(), 500).rows().stream()
-                    .map(r -> new HealthReport.Problem(Objects.toString(r.get(0), ""),
-                            Objects.toString(r.get(1), ""))).toList();
-            return new HealthReport.Result(check.id(), check.area(),
-                    problems.isEmpty() ? HealthReport.Status.PASSED : HealthReport.Status.FAILED, problems, "");
-        } catch (SQLException e) {
-            return new HealthReport.Result(check.id(), check.area(), HealthReport.Status.NOT_RUN, List.of(),
-                    check.permission() + " · " + e.getMessage());
-        }
     }
 
     private static List<List<String>> rows(HealthReport report, HealthReport.Change change) {
@@ -620,6 +643,13 @@ public final class ServerHealthWindow {
                 filter.run();
                 status.setText(I18n.t("health.rows", read.size()));
             }, e -> status.setText(t("health.notRun") + " (" + chosen.permission() + "): " + Fx.message(e)));
+        });
+        Label explanation = new Label();
+        explanation.setWrapText(true);
+        table.getSelectionModel().selectedItemProperty().addListener((o, a, row) -> {
+            String code = row == null ? "" : LogEntries.code(row.get(2));
+            String key = "health.explain." + code;
+            explanation.setText(code.isEmpty() ? "" : I18n.t(key));
         });
         Button rotate = button("health.log.rotate", () -> {
             String sql = choice.getValue().rotate().orElseThrow();

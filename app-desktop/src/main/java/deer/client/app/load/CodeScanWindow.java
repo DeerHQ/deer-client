@@ -18,6 +18,7 @@ import java.util.function.Consumer;
 import javafx.geometry.Insets;
 import javafx.scene.Scene;
 import javafx.scene.control.Button;
+import javafx.scene.control.CheckBox;
 import javafx.scene.control.Label;
 import javafx.scene.control.ListView;
 import javafx.scene.control.TextArea;
@@ -34,6 +35,10 @@ public final class CodeScanWindow {
     private final AppContext app;
     private final Consumer<String> open;
     private final TextField excluded = new TextField("**/node_modules/**, **/target/**, **/build/**");
+    private final TextField included = new TextField();
+    private final CheckBox binaries = new CheckBox(I18n.t("scan.binaries"));
+    private final Button group = new Button(I18n.t("scan.group"));
+    private Consumer<List<String>> analyze;
     private final ListView<CodeScanner.Query> list = new ListView<>();
     private final TextArea output = new TextArea();
     private final Button choose = new Button(I18n.t("scan.folder"));
@@ -48,9 +53,14 @@ public final class CodeScanWindow {
         this.open = open;
     }
 
-    /** @param open apre una query in un editor, senza eseguirla */
-    public static void show(AppContext app, Consumer<String> open) {
-        new CodeScanWindow(app, open).window();
+    /**
+     * @param open apre una query in un editor, senza eseguirla
+     * @param analyze legge i piani stimati di un gruppo di query sulla connessione scelta
+     */
+    public static void show(AppContext app, Consumer<String> open, Consumer<List<String>> analyze) {
+        CodeScanWindow window = new CodeScanWindow(app, open);
+        window.analyze = analyze;
+        window.window();
     }
 
     private void window() {
@@ -60,6 +70,11 @@ public final class CodeScanWindow {
         editor.setOnAction(e -> open.accept("-- " + list.getSelectionModel().getSelectedItem().file() + ":"
                 + list.getSelectionModel().getSelectedItem().line() + "\n"
                 + list.getSelectionModel().getSelectedItem().sql()));
+        group.setOnAction(e -> analyze.accept(chosen().stream()
+                .filter(q -> q.level() != CodeScanner.Level.INCOMPLETE && q.level() != CodeScanner.Level.INVALID)
+                .map(CodeScanner.Query::sql).distinct().toList()));
+        group.setDisable(true);
+        list.getSelectionModel().setSelectionMode(javafx.scene.control.SelectionMode.MULTIPLE);
         save.setDisable(true);
         compare.setDisable(true);
         editor.disableProperty().bind(list.getSelectionModel().selectedItemProperty().isNull());
@@ -72,11 +87,13 @@ public final class CodeScanWindow {
         });
         output.setEditable(false);
         A11y.name(excluded, I18n.t("scan.excluded"));
+        A11y.name(included, I18n.t("scan.included"));
         A11y.name(list, I18n.t("scan.queries"));
         A11y.name(output, I18n.t("load.report"));
         VBox root = new VBox(8, new Label(I18n.t("scan.help")),
-                new HBox(8, new Label(I18n.t("scan.excluded")), excluded, choose), list,
-                new HBox(8, editor, save, compare), output);
+                new HBox(8, new Label(I18n.t("scan.included")), included,
+                        new Label(I18n.t("scan.excluded")), excluded, binaries, choose), list,
+                new HBox(8, editor, group, save, compare), output);
         HBox.setHgrow(excluded, Priority.ALWAYS);
         VBox.setVgrow(list, Priority.ALWAYS);
         root.setPadding(new Insets(10));
@@ -91,17 +108,25 @@ public final class CodeScanWindow {
         stage.show();
     }
 
+    /** Le selezionate, o tutte se non se n'è scelta più di una. */
+    private List<CodeScanner.Query> chosen() {
+        var selected = list.getSelectionModel().getSelectedItems();
+        return selected.size() > 1 ? List.copyOf(selected) : List.copyOf(list.getItems());
+    }
+
     private void scan() {
         File folder = FileDialogs.directory(FileDialogs.Kind.OTHER, new DirectoryChooser(), stage);
         if (folder == null) {
             return;
         }
         List<String> globs = Arrays.asList(excluded.getText().split(","));
+        List<String> only = Arrays.asList(included.getText().split(","));
+        boolean binary = binaries.isSelected();
         choose.setDisable(true);
         output.setText(I18n.t("load.running"));
         Fx.on(CompletableFuture.supplyAsync(() -> {
             try {
-                return CodeScanner.scan(folder.toPath(), globs);
+                return CodeScanner.scan(folder.toPath(), only, globs, binary);
             } catch (IOException e) {
                 throw new UncheckedIOException(e);
             }
@@ -110,6 +135,7 @@ public final class CodeScanWindow {
             result = found;
             list.getItems().setAll(found.queries());
             save.setDisable(false);
+            group.setDisable(found.queries().isEmpty());
             compare.setDisable(false);
             output.setText(I18n.t("scan.found", found.queries().size(), found.skipped().size()) + "\n"
                     + String.join("\n", found.skipped()));

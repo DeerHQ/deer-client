@@ -95,7 +95,13 @@ public final class QuerySql {
         for (int i = 0; i < conditions.size(); i++) {
             Condition c = conditions.get(i);
             sb.append(i == 0 ? "\n" + keyword + " " : "\n" + INDENT + (c.or() ? "OR " : "AND "));
-            sb.append("(".repeat(Math.max(0, c.open())));
+            int opened = Math.max(0, c.open());
+            if (c.not() < 0) {
+                sb.append("(".repeat(opened));
+            } else {
+                int before = Math.min(c.not(), opened);
+                sb.append("(".repeat(before)).append("NOT ").append("(".repeat(opened - before));
+            }
             depth += Math.max(0, c.open());
             sb.append(condition(c, dialect, textColumn.test(c)));
             int close = Math.min(depth, Math.max(0, c.close()));
@@ -152,7 +158,7 @@ public final class QuerySql {
         List<Condition> unqualified = model.conditions().stream()
                 .filter(c -> c.aggregate() == Aggregate.NONE)
                 .map(c -> new Condition("", c.column(), c.operator(), c.value(), c.expression(), c.aggregate(),
-                        c.or(), c.open(), c.close())).toList();
+                        c.or(), c.open(), c.close(), c.not())).toList();
         // Il tipo della colonna si chiede con l'alias vero.
         String alias = model.tables().getFirst().alias();
         clause(sb, "WHERE", unqualified, dialect, c -> textColumn.test(new Condition(alias, c.column(), c.operator(),
@@ -205,16 +211,19 @@ public final class QuerySql {
         if (op.unary()) {
             return left + " " + op.sql();
         }
-        if (op == Operator.IN) {
+        if (op == Operator.EXISTS || op == Operator.NOT_EXISTS) {
+            return op.sql() + " (" + value(c.value(), true, dialect) + ")";
+        }
+        if (op == Operator.IN || op == Operator.NOT_IN) {
             if (c.expression()) {
-                return left + " IN (" + value(c.value(), true, dialect) + ")";
+                return left + " " + op.sql() + " (" + value(c.value(), true, dialect) + ")";
             }
             List<String> values = new ArrayList<>();
             for (Item item : splitList(c.value())) {
                 values.add(text || item.quoted() ? dialect.stringLiteral(item.text())
                         : value(item.text(), false, dialect));
             }
-            return left + " IN (" + String.join(", ", values) + ")";
+            return left + " " + op.sql() + " (" + String.join(", ", values) + ")";
         }
         String right = text && !c.expression() ? dialect.stringLiteral(c.value())
                 : value(c.value(), c.expression(), dialect);

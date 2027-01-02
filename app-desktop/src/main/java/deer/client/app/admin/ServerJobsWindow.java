@@ -153,6 +153,10 @@ public final class ServerJobsWindow {
         }
         bar.getChildren().addAll(button("jobs.script", () -> selected(this::showScript)),
                 button("jobs.overlaps", this::showOverlaps));
+        if (!jobs.objectKinds().isEmpty()) {
+            bar.getChildren().add(button("jobs.objects",
+                    () -> JobObjectsWindow.show(app, profile, jobs.objectKinds(), openInEditor)));
+        }
 
         detail.setEditable(false);
         detail.setWrapText(true);

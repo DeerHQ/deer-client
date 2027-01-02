@@ -30,6 +30,8 @@
   `ExecutionOptions.database` porta la connessione su quel database prima dell'istruzione, e il lavoro
   successivo che non ne chiede uno torna a quello di apertura. La `USE` di una scheda non vale così per le
   altre né per la griglia, anche con la connessione condivisa.
+  Dove il server non lascia cambiare database restando connessi, la sessione apre una connessione per
+  database e passa dall'una all'altra; con una transazione aperta non passa.
 
 ## Conseguenze
 

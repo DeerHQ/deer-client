@@ -7,6 +7,7 @@ import static deer.client.db.catalog.CatalogSql.need;
 import static deer.client.db.catalog.CatalogSql.one;
 import static deer.client.db.catalog.CatalogSql.secret;
 
+import deer.client.db.catalog.CatalogSql;
 import deer.client.db.catalog.ServerCatalogs;
 import java.util.List;
 import java.util.Map;
@@ -18,6 +19,25 @@ final class SqlServerExternalData implements ServerCatalogs {
     @Override
     public String id() {
         return "external";
+    }
+
+    @Override
+    public String missingSql(String action) {
+        return switch (action) {
+            case "newExternalTable" -> CatalogSql.missing("",
+                    "PolyBase", "CAST(SERVERPROPERTY('IsPolyBaseInstalled') AS int) = 0",
+                    "CREATE TABLE", denied("CREATE TABLE"));
+            case "newSource" -> CatalogSql.missing("", "ALTER ANY EXTERNAL DATA SOURCE",
+                    denied("ALTER ANY EXTERNAL DATA SOURCE"));
+            case "newFormat" -> CatalogSql.missing("", "ALTER ANY EXTERNAL FILE FORMAT",
+                    denied("ALTER ANY EXTERNAL FILE FORMAT"));
+            case "newCredential" -> CatalogSql.missing("", "CONTROL", denied("CONTROL"));
+            default -> "";
+        };
+    }
+
+    private static String denied(String permission) {
+        return "HAS_PERMS_BY_NAME(DB_NAME(), 'DATABASE', '" + permission + "') = 0";
     }
 
     @Override
@@ -51,6 +71,10 @@ final class SqlServerExternalData implements ServerCatalogs {
                         List.of(new Action("newExternalTable", false, List.of(Field.text("name"), Field.text("source"),
                                 Field.text("format"), Field.text("file"), Field.of("columns", FieldType.COLUMNS)),
                                 (r, f) -> one(create(f))),
+                                new Action("gatherStats", true, List.of(Field.text("column")),
+                                        (r, f) -> one("CREATE STATISTICS "
+                                                + bracketed("st_" + r.get("name") + "_" + need(f, "column")) + " ON "
+                                                + name(r) + " (" + bracketed(need(f, "column")) + ") WITH FULLSCAN")),
                                 new Action("dropTable", true, List.of(),
                                         (r, f) -> one("DROP EXTERNAL TABLE " + name(r))))),
                 new Page("sources", "SELECT d.name, d.type_desc, d.location, c.name AS credential"

@@ -17,7 +17,7 @@ import java.util.List;
 public record MaintenancePlan(List<Step> steps, UpkeepAdvice.Thresholds thresholds, int stalePercent,
         int staleDays, int minutes, List<String> excluded, int historyDays) {
     /** Che cosa può fare un piano. */
-    public enum Step { INDEXES, STATISTICS, CHECK, HISTORY }
+    public enum Step { BACKUP, INDEXES, STATISTICS, CHECK, HISTORY }
 
     /** Copia le liste e toglie i modelli vuoti. */
     public MaintenancePlan {

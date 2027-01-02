@@ -30,6 +30,12 @@ public final class ServerBackupDialog {
 
     /** Apre la finestra. */
     public static AdminRunDialog show(AppContext app, ConnectionProfile profile, ServerBackup backup) {
+        return show(app, profile, backup, null);
+    }
+
+    /** Apre la finestra con le scelte di un'attività salvata. */
+    static AdminRunDialog show(AppContext app, ConnectionProfile profile, ServerBackup backup,
+            SavedTasks.BackupChoices saved) {
         ComboBox<String> database = combo("backup.server.database");
         database.setValue(profile.database());
         ComboBox<ServerBackup.Type> type = new ComboBox<>();
@@ -67,7 +73,10 @@ public final class ServerBackupDialog {
         form.addRow(4, new Label(I18n.t("backup.server.credential")), credential);
         form.addRow(5, new Label(I18n.t("backup.server.certificate")), certificate);
         Button save = new Button(I18n.t("backup.server.save"));
-        VBox root = new VBox(6, form, new HBox(12, copyOnly, compression, checksum, verify), information, save);
+        Button keep = new Button(I18n.t("backup.server.keep"));
+        String[] missing = {""};
+        VBox root = new VBox(6, form, new HBox(12, copyOnly, compression, checksum, verify), information,
+                new HBox(8, save, keep));
 
         java.util.function.Supplier<ServerBackup.Request> request = () -> new ServerBackup.Request(
                 value(database), type.getValue(), value(part), destination.getText().strip(), credential.getText(),
@@ -77,6 +86,9 @@ public final class ServerBackupDialog {
             ServerBackup.Request r = request.get();
             List<String> problems = known[0] == null ? List.of()
                     : backup.problems(known[0], r).stream().map(ExplanationTexts::text).toList();
+            if (!missing[0].isEmpty() && r.destination().startsWith(missing[0])) {
+                throw new IllegalArgumentException(I18n.t("backup.server.noFolder", missing[0]));
+            }
             if (!problems.isEmpty()) {
                 throw new IllegalArgumentException(String.join("\n", problems));
             }
@@ -108,6 +120,28 @@ public final class ServerBackupDialog {
                 destination.setText(base.endsWith(slash) ? base + name : base + slash + name);
             }
         };
+        Runnable check = () -> {
+            String base = value(folder).strip();
+            missing[0] = "";
+            if (!base.isEmpty() && !base.contains("://")) {
+                Fx.on(app.sessions().connect(profile)
+                        .thenCompose(s -> s.readAside(c -> backup.folderExists(c, base))), exists -> {
+                            if (base.equals(value(folder).strip()) && !exists.orElse(true)) {
+                                missing[0] = base;
+                                loaded.set(loaded.get() + 1);
+                            }
+                        }, e -> { });
+            }
+        };
+        Label kept = new Label();
+        root.getChildren().add(kept);
+        keep.setOnAction(e -> MultiExportDialog.askName().ifPresent(name -> MultiExportDialog.saveTask(app,
+                new SavedTasks.Task(name, SavedTasks.Kind.BACKUP, profile.id(), List.of(), "", "", "", "", "",
+                        false, 0, new SavedTasks.BackupChoices(value(database), type.getValue().name(), value(part),
+                                value(folder).strip(), credential.getText(), copyOnly.isSelected(),
+                                compression.isSelected(), checksum.isSelected(), value(certificate),
+                                verify.isSelected())),
+                kept, I18n.t("backup.server.keep"))));
         Runnable parts = () -> {
             boolean file = type.getValue() == ServerBackup.Type.FILE;
             boolean group = type.getValue() == ServerBackup.Type.FILEGROUP;
@@ -136,6 +170,13 @@ public final class ServerBackupDialog {
                 information.setText(I18n.t("backup.server.onServer") + "\n"
                         + I18n.t("backup.server.information", o.sizeMegabytes(), o.edition()));
                 parts.run();
+                if (saved != null && name.equals(saved.database())) {
+                    certificate.setValue(saved.certificate());
+                    if (!saved.folder().isEmpty()) {
+                        folder.setValue(saved.folder());
+                    }
+                    part.setValue(saved.part().isEmpty() ? null : saved.part());
+                }
                 suggest.run();
                 loaded.set(loaded.get() + 1);
             }, e -> information.setText(Fx.message(e)));
@@ -145,7 +186,19 @@ public final class ServerBackupDialog {
             parts.run();
             suggest.run();
         });
-        folder.valueProperty().addListener((o, a, b) -> suggest.run());
+        folder.valueProperty().addListener((o, a, b) -> {
+            suggest.run();
+            check.run();
+        });
+        if (saved != null) {
+            database.setValue(saved.database());
+            type.setValue(ServerBackup.Type.valueOf(saved.type()));
+            credential.setText(saved.credential());
+            copyOnly.setSelected(saved.copyOnly());
+            compression.setSelected(saved.compression());
+            checksum.setSelected(saved.checksum());
+            verify.setSelected(saved.verify());
+        }
         parts.run();
         load.run();
         return dialog;

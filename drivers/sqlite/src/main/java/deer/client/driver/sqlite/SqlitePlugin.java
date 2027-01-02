@@ -1015,4 +1015,9 @@ public final class SqlitePlugin implements DatabasePlugin {
             return rows.next() ? rows.getString(1) : "";
         }
     }
+    @Override
+    public java.util.Optional<String> createIfMissing(deer.client.db.MetaNode node, String ddl) {
+        return deer.client.db.IfMissing.clause(flavor(), ddl, java.util.Set.of("TABLE", "VIEW", "INDEX", "TRIGGER"));
+    }
+
 }

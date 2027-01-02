@@ -170,7 +170,7 @@ public final class OraclePlugin implements DatabasePlugin {
     public ScriptDialect scriptDialect() {
         return new ScriptDialect(ScriptDialect.Style.SQLPLUS, Set.of("@", "@@", "START", "DEFINE", "UNDEFINE",
                 "ACCEPT", "PROMPT", "SET", "SPOOL", "EXECUTE", "DESCRIBE", "SHOW", "WHENEVER", "REMARK", "CONNECT",
-                "EXIT", "QUIT"));
+                "EXIT", "QUIT", "VARIABLE", "PRINT"));
     }
 
     @Override
@@ -303,6 +303,24 @@ public final class OraclePlugin implements DatabasePlugin {
                         "SELECT job_name, LOWER(state) FROM all_scheduler_jobs WHERE owner = ? ORDER BY 1"),
                 new ObjectFolder(MetaKind.DB_LINK, DbText.DB_LINKS.text(),
                         "SELECT db_link, username FROM all_db_links WHERE owner = ? ORDER BY 1"),
+                new ObjectFolder(MetaKind.LIBRARY, DbText.LIBRARIES.text(),
+                        "SELECT library_name, NULL FROM all_libraries WHERE owner = ? ORDER BY 1"),
+                new ObjectFolder(MetaKind.OPERATOR, DbText.OPERATORS.text(),
+                        "SELECT operator_name, NULL FROM all_operators WHERE owner = ? ORDER BY 1"),
+                new ObjectFolder(MetaKind.INDEXTYPE, DbText.INDEXTYPES.text(),
+                        "SELECT indextype_name, NULL FROM all_indextypes WHERE owner = ? ORDER BY 1"),
+                new ObjectFolder(MetaKind.CLUSTER, DbText.CLUSTERS.text(),
+                        "SELECT cluster_name, NULL FROM all_clusters WHERE owner = ? ORDER BY 1"),
+                new ObjectFolder(MetaKind.DIMENSION, DbText.DIMENSIONS.text(),
+                        "SELECT dimension_name, NULL FROM all_dimensions WHERE owner = ? ORDER BY 1"),
+                new ObjectFolder(MetaKind.APP_CONTEXT, DbText.CONTEXTS.text(),
+                        "SELECT namespace, package FROM dba_context WHERE schema = ? ORDER BY 1"),
+                new ObjectFolder(MetaKind.JAVA_SOURCE, DbText.JAVA_SOURCES.text(),
+                        "SELECT object_name, LOWER(status) FROM all_objects WHERE owner = ? AND object_type = 'JAVA SOURCE' ORDER BY 1"),
+                new ObjectFolder(MetaKind.JAVA_CLASS, DbText.JAVA_CLASSES.text(),
+                        "SELECT object_name, LOWER(status) FROM all_objects WHERE owner = ? AND object_type = 'JAVA CLASS' ORDER BY 1"),
+                new ObjectFolder(MetaKind.JAVA_RESOURCE, DbText.JAVA_RESOURCES.text(),
+                        "SELECT object_name, LOWER(status) FROM all_objects WHERE owner = ? AND object_type = 'JAVA RESOURCE' ORDER BY 1"),
                 new ObjectFolder(MetaKind.QUEUE, DbText.QUEUES.text(),
                         "SELECT name, LOWER(queue_type) FROM all_queues WHERE owner = ? ORDER BY 1"),
                 new ObjectFolder(MetaKind.TYPE, DbText.TYPES.text(),
@@ -434,6 +452,11 @@ public final class OraclePlugin implements DatabasePlugin {
     }
 
     @Override
+    public Optional<deer.client.db.plan.PlanCapture> planCapture() {
+        return Optional.of(new OraclePlanCapture());
+    }
+
+    @Override
     public Optional<deer.client.db.plan.PlanReader> planReader() {
         return Optional.of(new OracleMeasuredPlan());
     }
@@ -464,7 +487,8 @@ public final class OraclePlugin implements DatabasePlugin {
     @Override
     public List<deer.client.db.CompileError> compileErrors(Connection connection, MetaNode node, String source)
             throws SQLException {
-        return OracleCompilationDiagnostics.read(connection, node, source);
+        return node.kind() == MetaKind.JAVA_SOURCE ? OracleJavaSource.errors(connection, node)
+                : OracleCompilationDiagnostics.read(connection, node, source);
     }
 
     @Override
@@ -612,6 +636,33 @@ public final class OraclePlugin implements DatabasePlugin {
      * tabella e una vista materializzata seguono gli altri indici, commenti e trigger, se ci sono.
      */
     @Override
+    public boolean beginSnapshot(Connection connection) throws SQLException {
+        connection.setTransactionIsolation(Connection.TRANSACTION_SERIALIZABLE);
+        connection.setAutoCommit(false);
+        return true;
+    }
+
+    /**
+     * Impronta da {@code STANDARD_HASH} di ogni valore, senza passare dal testo. Con un LOB il server rifiuta la
+     * query e si leggono le righe.
+     */
+    @Override
+    public java.util.Optional<String> fingerprintSql(MetaNode table, java.util.List<String> columns,
+            String filter) {
+        java.util.List<String> chunks = new java.util.ArrayList<>();
+        // A blocchi, perché il testo concatenato resti entro il limite di una stringa.
+        for (int from = 0; from < columns.size(); from += 60) {
+            chunks.add("RAWTOHEX(STANDARD_HASH(" + String.join(" || ", columns
+                    .subList(from, Math.min(columns.size(), from + 60)).stream().map(c -> "CASE WHEN "
+                            + quoteIdentifier(c) + " IS NULL THEN 'N' ELSE RAWTOHEX(STANDARD_HASH("
+                            + quoteIdentifier(c) + ", 'SHA256')) END").toList()) + ", 'SHA256'))");
+        }
+        return java.util.Optional.of("SELECT COUNT(*), NVL(SUM(TO_NUMBER(SUBSTR(RAWTOHEX(STANDARD_HASH("
+                + String.join(" || ", chunks) + ", 'SHA256')), 1, 12), 'XXXXXXXXXXXX')), 0) FROM " + qualified(table)
+                + (filter.isEmpty() ? "" : " WHERE (" + filter + "\n)"));
+    }
+
+    @Override
     public String ddl(Connection connection, MetaNode node) throws SQLException {
         String type = switch (node.kind()) {
             case TABLE, SYSTEM_TABLE -> "TABLE";
@@ -625,6 +676,8 @@ public final class OraclePlugin implements DatabasePlugin {
             case TYPE -> "TYPE";
             case SYNONYM -> "SYNONYM";
             case INDEX -> "INDEX";
+            case LIBRARY, OPERATOR, INDEXTYPE, CLUSTER, DIMENSION, JAVA_SOURCE -> node.kind().name();
+            case APP_CONTEXT -> "CONTEXT";
             default -> null;
         };
         if (type == null) {
@@ -634,7 +687,8 @@ public final class OraclePlugin implements DatabasePlugin {
                 + "DBMS_METADATA.SESSION_TRANSFORM, 'SQLTERMINATOR', TRUE); END;")) {
             cs.execute();
         }
-        StringBuilder sb = new StringBuilder(line(metadata(connection, type, node.name(), node.schema())));
+        StringBuilder sb = new StringBuilder(line(metadata(connection, type, node.name(),
+                type.equals("CONTEXT") ? null : node.schema())));
         if (type.equals("TABLE")) {
             for (String index : ownIndexes(connection, node)) {
                 append(sb, index);
@@ -742,6 +796,21 @@ public final class OraclePlugin implements DatabasePlugin {
             case TYPE -> "CREATE OR REPLACE TYPE " + n + " AS OBJECT (\n    id NUMBER,\n    name VARCHAR2(100)\n);\n/\n";
             default -> null;
         });
+    }
+
+    @Override
+    public Optional<deer.client.db.RunStatistics> runStatistics() {
+        return Optional.of(new OracleRunStatistics());
+    }
+
+    @Override
+    public Optional<deer.client.db.RoutineProfiler> profiler() {
+        return Optional.of(new OracleProfiler());
+    }
+
+    @Override
+    public Optional<deer.client.db.debug.RoutineDebugger> debugger() {
+        return Optional.of(new OracleDebugger());
     }
 
     @Override
@@ -1026,6 +1095,7 @@ public final class OraclePlugin implements DatabasePlugin {
             return "DROP USER " + quoteIdentifier(node.name()) + (cascade ? " CASCADE;" : ";");
         }
         return switch (node.kind()) {
+            case APP_CONTEXT -> "DROP CONTEXT " + quoteIdentifier(node.name()) + ";";
             case DB_LINK -> dropDatabaseLink(node);
             case QUEUE -> {
                 String queue = stringLiteral(qualified(node));
@@ -1066,6 +1136,20 @@ public final class OraclePlugin implements DatabasePlugin {
     @Override
     public String createSchemaSql(String name) {
         return DdlWriter.unsupported(OracleNote.SCHEMA_IS_USER, quoteIdentifier(name));
+    }
+
+    @Override
+    public boolean offersBulkLoadFiles() {
+        return true;
+    }
+
+    @Override
+    public java.util.Optional<deer.client.db.BulkLoadFiles> bulkLoadFiles(MetaNode table, List<ColumnDef> columns,
+            String dataName) {
+        MetaNode external = new MetaNode(table.kind(), table.name() + "_EXT", table.catalog(), table.schema(), null,
+                null, "", false);
+        return java.util.Optional.of(OracleBulkLoad.files(qualified(table), qualified(external), columns, dataName,
+                this::quoteIdentifier));
     }
 
     /** {@code MERGE} con la riga in {@code SELECT ... FROM DUAL}, senza {@code AS} per gli alias. */
@@ -1111,6 +1195,34 @@ public final class OraclePlugin implements DatabasePlugin {
 
     // ---------------------------------------------------------------------
     // Strumenti e copia (blocco E)
+
+    @Override
+    public Optional<String> sessionLabel(Connection connection) throws SQLException {
+        return OracleEditionSession.current(connection);
+    }
+
+    @Override
+    public Optional<String> restoreSchemaSql(Connection connection) throws SQLException {
+        Optional<String> schema = currentSchema(connection).flatMap(this::setSchemaSql);
+        return OracleEditionSession.restore(connection, schema);
+    }
+
+    /** Un sorgente Java si modifica come il resto del codice: l'istruzione che lo ricrea. */
+    @Override
+    public SourceDefinition definitionOf(Connection connection, MetaNode node) throws SQLException {
+        return node.kind() == MetaKind.JAVA_SOURCE ? SourceDefinition.of(OracleJavaSource.read(connection, node,
+                qualified(node))) : DatabasePlugin.super.definitionOf(connection, node);
+    }
+
+    @Override
+    public boolean compiles(String sql) {
+        return OracleCompilationDiagnostics.compiled(sql) != null;
+    }
+
+    @Override
+    public Optional<List<String>> copyOnCompile(Connection connection, String sql) throws SQLException {
+        return OracleEditionSession.copyOnCompile(connection, sql);
+    }
 
     @Override
     public Optional<deer.client.db.backup.DataPump> dataPump() {
@@ -1462,4 +1574,120 @@ public final class OraclePlugin implements DatabasePlugin {
             }
         }
     }
+
+    @Override
+    public java.util.Set<String> sourcesWithout(Connection connection, String word) throws SQLException {
+        java.util.Set<String> out = new java.util.HashSet<>();
+        try (var statement = connection.prepareStatement("""
+                SELECT owner, name, REPLACE(type, ' BODY')
+                FROM all_source
+                WHERE owner NOT IN (SELECT username FROM all_users WHERE oracle_maintained = 'Y')
+                GROUP BY owner, name, REPLACE(type, ' BODY')
+                HAVING SUM(CASE WHEN UPPER(text) LIKE UPPER(?)
+                        OR (line = 1 AND LOWER(text) LIKE '%wrapped%') THEN 1 ELSE 0 END) = 0
+                """)) {
+            statement.setString(1, "%" + word + "%");
+            try (var rows = statement.executeQuery()) {
+                while (rows.next()) {
+                    MetaKind kind = switch (rows.getString(3)) {
+                        case "PROCEDURE" -> MetaKind.PROCEDURE;
+                        case "FUNCTION" -> MetaKind.FUNCTION;
+                        case "PACKAGE" -> MetaKind.PACKAGE;
+                        case "TRIGGER" -> MetaKind.TRIGGER;
+                        case "TYPE" -> MetaKind.TYPE;
+                        default -> null;
+                    };
+                    if (kind != null) {
+                        out.add(DatabasePlugin.sourceKey(kind, rows.getString(1), rows.getString(2)));
+                    }
+                }
+            }
+        }
+        return out;
+    }
+    @Override
+    public java.util.Optional<String> createIfMissing(MetaNode node, String ddl) {
+        String type = switch (node.kind()) {
+            case TABLE, VIEW, SEQUENCE, PROCEDURE, FUNCTION, PACKAGE, TRIGGER, SYNONYM, TYPE -> node.kind().name();
+            case MATERIALIZED_VIEW -> "MATERIALIZED VIEW";
+            default -> null;
+        };
+        if (type == null) {
+            return java.util.Optional.empty();
+        }
+        String owner = node.schema() == null || node.schema().isEmpty()
+                ? "SYS_CONTEXT('USERENV', 'CURRENT_SCHEMA')" : stringLiteral(node.schema());
+        StringBuilder out = new StringBuilder("DECLARE\n  n NUMBER;\nBEGIN\n  SELECT COUNT(*) INTO n FROM "
+                + "all_objects WHERE owner = " + owner + " AND object_name = " + stringLiteral(node.name())
+                + " AND object_type = '" + type + "';\n  IF n = 0 THEN\n");
+        for (String statement : deer.client.db.IfMissing.statements(flavor(), ddl)) {
+            out.append("    EXECUTE IMMEDIATE ").append(stringLiteral(statement)).append(";\n");
+        }
+        return java.util.Optional.of(out.append("  END IF;\nEND;\n/\n").toString());
+    }
+
+    @Override
+    public java.util.List<deer.client.db.AdminScript> adminScripts() {
+        return java.util.List.of(
+                new deer.client.db.AdminScript("sessions", 1, "SELECT_CATALOG_ROLE",
+                        "SELECT sid, serial#, username, status, machine, program FROM v$session WHERE type = 'USER'"),
+                new deer.client.db.AdminScript("blocking", 1, "SELECT_CATALOG_ROLE",
+                        "SELECT sid, blocking_session, event, seconds_in_wait FROM v$session WHERE blocking_session IS NOT NULL"),
+                new deer.client.db.AdminScript("sizes", 1, "SELECT_CATALOG_ROLE",
+                        "SELECT owner, ROUND(SUM(bytes) / 1048576) AS size_mb FROM dba_segments GROUP BY owner ORDER BY size_mb DESC"),
+                new deer.client.db.AdminScript("invalid", 1, "SELECT_CATALOG_ROLE",
+                        "SELECT owner, object_type, object_name FROM dba_objects WHERE status <> 'VALID' ORDER BY 1, 2, 3"));
+    }
+
+
+    @Override
+    public java.util.Set<deer.client.core.SignIn.Kind> signInKinds() {
+        return java.util.EnumSet.allOf(deer.client.core.SignIn.Kind.class);
+    }
+
+    /** Con un gettone ojdbc non vuole utente e password; il server lo accetta solo su TCPS. */
+    @Override
+    public void applyToken(java.util.Properties props, String token) {
+        props.remove("user");
+        props.remove("password");
+        props.setProperty("oracle.jdbc.accessToken", token);
+    }
+
+    @Override
+    public java.util.List<String> versionTypes(int majorVersion) {
+        java.util.List<String> types = new java.util.ArrayList<>();
+        if (majorVersion >= 21) {
+            types.add("JSON");
+        }
+        if (majorVersion >= 23) {
+            types.add("VECTOR(3, FLOAT32)");
+        }
+        return types;
+    }
+    @Override
+    public List<MetaNode> annotate(Connection connection, MetaNode parent, List<MetaNode> nodes) {
+        return parent.folderOf() == MetaKind.TABLE && parent.schema() != null
+                ? OracleImmutable.annotate(connection, parent.schema(), nodes) : nodes;
+    }
+
+    @Override
+    public List<String> routineGrants(Connection connection, MetaNode routine) throws SQLException {
+        try (PreparedStatement ps = connection.prepareStatement("SELECT grantee, grantable FROM all_tab_privs "
+                + "WHERE table_schema = ? AND table_name = ? AND privilege = 'EXECUTE' AND grantee <> table_schema "
+                + "ORDER BY 1")) {
+            ps.setString(1, routine.schema());
+            ps.setString(2, routine.name());
+            List<String> out = new java.util.ArrayList<>();
+            try (ResultSet rs = ps.executeQuery()) {
+                while (rs.next()) {
+                    String who = rs.getString(1);
+                    out.add("GRANT EXECUTE ON " + qualified(routine) + " TO "
+                            + (who.equals("PUBLIC") ? who : quoteIdentifier(who))
+                            + ("YES".equals(rs.getString(2)) ? " WITH GRANT OPTION" : "") + ";");
+                }
+            }
+            return out;
+        }
+    }
+
 }

@@ -12,6 +12,8 @@ propri. Le uniche connessioni di rete sono quelle che chiedi tu:
 | Il provider AI che configuri (per esempio `api.anthropic.com`, o un server locale come Ollama) | solo quando premi «Invia», «Genera SQL» o «Spiega query», o un'azione AI che chiede «Invia», e quando premi «Aggiorna elenco» dei modelli |
 | GitHub (`github.com/DeerHQ/deer-ai-models` e `github.com/ggml-org/llama.cpp`) | solo quando premi «Scarica modello» per il modello Deer AI SQL, o accetti la stessa domanda accendendo la Simulazione; dopo, il modello gira sul computer su `127.0.0.1` e le richieste non escono |
 | Il modello della simulazione, solo su questo computer: Deer AI SQL su `127.0.0.1`, o un servizio che scegli (per esempio Ollama su `localhost:11434`) | solo con la Simulazione accesa, alla prima query su una tabella: parte lo schema delle tabelle, mai un dato del database |
+| Il server di posta o SFTP che configuri tu | solo se crei una destinazione di invio, l'accendi e un'attività ha un passo «Invia»: partono i file indicati nel passo, ai destinatari mostrati; la password sta nell'archivio delle credenziali e la policy può vietare l'invio (`forbidSending`) |
+| Il server REST (ORDS) che scrivi nella finestra di prova | solo quando premi «Invia»: partono metodo, indirizzo, parametri, corpo e, se li scrivi, utente e password (solo HTTPS, salvati nel portachiavi se lo chiedi); la policy può vietarlo (`forbidRestCalls`) |
 | Nessuno: il server MCP ascolta solo su `127.0.0.1` | se lo accendi in Preferenze › Server MCP; risponde agli agenti di questo computer che hanno il token |
 
 L'assistente AI è spento finché non scegli un provider nelle preferenze. A

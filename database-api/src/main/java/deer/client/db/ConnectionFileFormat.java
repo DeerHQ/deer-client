@@ -57,4 +57,14 @@ public interface ConnectionFileFormat {
      * @throws IOException se il file non è del formato
      */
     List<ImportedConnection> parse(String content) throws IOException;
+
+    /**
+     * Le voci del file che non si riconoscono e quindi non arrivano da {@code parse}, per il rapporto.
+     *
+     * @param content il file, già letto bene da {@code parse}
+     * @return i nomi delle voci saltate
+     */
+    default java.util.List<String> unrecognized(String content) {
+        return java.util.List.of();
+    }
 }

@@ -146,7 +146,12 @@ final class CatalogCache implements CatalogView {
      *     dentro vede ciò che c'è, senza che la lettura riparta
      */
     CatalogCache(AppContext app, ConnectionProfile profile, Runnable onLoaded, Runnable onFailed) {
-        this(profile, app.plugins().byId(profile.driverId()).orElse(null), host(app, profile), onLoaded, onFailed);
+        this(app, profile, null, onLoaded, onFailed);
+    }
+
+    CatalogCache(AppContext app, ConnectionProfile profile, String database, Runnable onLoaded, Runnable onFailed) {
+        this(profile, app.plugins().byId(profile.driverId()).orElse(null), host(app, profile, database), onLoaded,
+                onFailed);
     }
 
     CatalogCache(ConnectionProfile profile, DatabasePlugin plugin, Host host, Runnable onLoaded, Runnable onFailed) {
@@ -157,7 +162,15 @@ final class CatalogCache implements CatalogView {
         this.onFailed = onFailed;
     }
 
-    private static Host host(AppContext app, ConnectionProfile profile) {
+    /** Gli schemi di un database diverso da quello della connessione, presi dall'elenco del server. */
+    private static CompletableFuture<List<MetaNode>> schemasOf(MetadataCache cache, MetadataService md,
+            String database) {
+        return cache.children(md, MetadataService.DATABASES).thenCompose(all -> all.stream()
+                .filter(d -> d.name().equalsIgnoreCase(database)).findFirst()
+                .map(d -> cache.children(md, d)).orElseGet(() -> CompletableFuture.completedFuture(List.of())));
+    }
+
+    private static Host host(AppContext app, ConnectionProfile profile, String database) {
         return new Host() {
             @Override
             public MetadataCache cache() {
@@ -169,7 +182,7 @@ final class CatalogCache implements CatalogView {
                 return metadata(app, profile).map(md -> new Reader() {
                     @Override
                     public CompletableFuture<List<MetaNode>> roots(MetadataCache cache) {
-                        return cache.roots(md);
+                        return database == null ? cache.roots(md) : schemasOf(cache, md, database);
                     }
 
                     @Override
@@ -187,7 +200,9 @@ final class CatalogCache implements CatalogView {
 
             @Override
             public CompletableFuture<Optional<CatalogIndex.Snapshot>> stored() {
-                return LocalCatalog.of(app).snapshotLater(profile);
+                // La copia locale è del database della connessione.
+                return database == null ? LocalCatalog.of(app).snapshotLater(profile)
+                        : CompletableFuture.completedFuture(Optional.empty());
             }
 
             @Override
@@ -707,6 +722,15 @@ final class CatalogCache implements CatalogView {
     /** Vero se gli oggetti si cercano per catalogo e non per schema, come in MySQL. */
     private boolean catalogMode() {
         return plugin != null && plugin.usesCatalogs() && (!plugin.usesSchemas() || schemas.isEmpty());
+    }
+
+    /** Dove stanno gli oggetti nominati senza nome davanti; {@code database} è quello della scheda, o null. */
+    RoutineCatalog.Place place(String database) {
+        String key = defaultKey();
+        if (key == null || key.equals(NO_SCHEMA)) {
+            return new RoutineCatalog.Place(database, null);
+        }
+        return catalogMode() ? new RoutineCatalog.Place(key, null) : new RoutineCatalog.Place(database, key);
     }
 
     /** La chiave degli oggetti nominati senza schema. */

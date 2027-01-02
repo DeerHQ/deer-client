@@ -59,4 +59,12 @@ public interface PlanStore {
 
     /** Accende o spegne la correzione automatica. */
     List<AdminStatement> autoCorrection(boolean on);
+
+    /**
+     * La gestione dei piani approvati, dove c'è: in quel caso suggerimenti, guide e raccomandazioni di questa
+     * interfaccia non si usano.
+     */
+    default java.util.Optional<PlanBaselines> baselines() {
+        return java.util.Optional.empty();
+    }
 }

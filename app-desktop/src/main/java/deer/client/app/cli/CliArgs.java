@@ -24,7 +24,7 @@ import java.util.stream.Collectors;
  */
 public final class CliArgs {
     /** Un comando letto. */
-    public sealed interface Command permits RunTask, RunQuality, RunScript, Analyze, RunTests, RunLoad, ScanCode, CheckFormat, ListItems, Help {}
+    public sealed interface Command permits RunTask, RunQuality, RunHealth, RunScript, RunReport, Analyze, RunTests, RunLoad, ScanCode, QueryStatsTake, CheckFormat, ListItems, RunUpgrade, Help {}
 
     /** Esegue un'attività salvata o composta; senza il tipo, quella con quel nome se è una sola. */
     public record RunTask(String task, Optional<TaskType> type, boolean yesIKnow) implements Command {}
@@ -57,6 +57,13 @@ public final class CliArgs {
     /** Esegue un insieme di regole di qualità dei dati: solo letture. */
     public record RunQuality(String ruleSet) implements Command {}
 
+    /** I controlli di salute di una connessione, con il rapporto HTML a richiesta. */
+    public record RunHealth(String connection, Optional<Path> report) implements Command {}
+
+    /** Il rapporto di aggiornamento di una connessione verso una versione. */
+    public record RunUpgrade(String connection, String target, Optional<Path> report, Optional<Path> previous)
+            implements Command {}
+
     /** Esegue uno script su una connessione, con l'export facoltativo dell'ultima query. */
     public record RunScript(String connection, Path script, Optional<Path> export, boolean yesIKnow,
             boolean sqlcmd, Map<String, String> defines, Optional<String> encoding) implements Command {
@@ -75,6 +82,9 @@ public final class CliArgs {
      * Controlla il codice di una cartella ({@code folder} e {@code engine}) o di uno schema
      * ({@code connection} e {@code schema}); le altre voci sono {@code null} se non date.
      */
+    public record RunReport(String connection, Path definition, Path export, Map<String, String> defines)
+            implements Command {}
+
     public record Analyze(Path folder, String engine, String connection, String schema, Path rules, Path baseline,
             Path saveBaseline, Path report) implements Command {}
 
@@ -87,11 +97,15 @@ public final class CliArgs {
             Optional<Double> maxP95, Optional<Long> maxErrors, boolean yesIKnow) implements Command {}
 
     /** Le query dentro il codice di una cartella. */
-    public record ScanCode(Path folder, List<String> excluded, Optional<Path> report, Optional<Path> baseline)
+    public record ScanCode(Path folder, List<String> included, List<String> excluded, boolean binaries,
+            Optional<Path> report, Optional<Path> baseline)
             implements Command {}
 
     /** Segnala i file SQL da formattare, senza scriverli. */
     public record CheckFormat(List<Path> paths, Optional<SqlFlavor> dialect) implements Command {}
+
+    /** Fotografie dei contatori delle query: una, o {@code count} a distanza di {@code everyMinutes}. */
+    public record QueryStatsTake(String connection, int count, int everyMinutes) implements Command {}
 
     /** Elenca connessioni o attività. */
     public record ListItems(What what) implements Command {}
@@ -122,10 +136,15 @@ public final class CliArgs {
               run --quality <insieme>
                   esegue un insieme di regole di qualità dei dati (solo letture);
                   esce con 1 se una regola è violata o non si può controllare
+              run --health <nome|id> [--report <file.html>]
+                  esegue i controlli di salute (solo letture) e salva il rapporto della connessione;
+                  esce con 1 se un controllo fallisce o non si può eseguire
               run --connection <nome|id> --script <file.sql> [--export <file>] [--yes-i-know]
                   esegue uno script (se il nome è di più connessioni serve l'id); con --export il risultato dell'ultima query va nel file
                   (il formato viene dall'estensione: csv, tsv, json, jsonl, xlsx, sql, md, html, xml, txt)
                   con --sqlcmd accende la modalità sqlcmd; --define nome=valore (ripetibile) riempie le variabili
+              run --connection <nome|id> --report <file.json> --export <file.pdf|html|xlsx> [--define nome=valore]
+                  esegue un report (solo letture); ogni parametro della query vuole il suo --define
               analyze --folder <cartella> --engine oracle
               analyze --connection <nome|id> --schema <schema>
                   controlla il codice senza eseguirlo; facoltativi --rules <file>, --baseline <file>
@@ -147,8 +166,12 @@ public final class CliArgs {
             4 connessione, attività, insieme di regole o credenziali non trovati.  load --scenario <file> --connection <nome|id> [--report <file>] [--baseline <file>]
        [--max-p95 <ms>] [--max-errors <n>] [--yes-i-know]
       prova di carico; esce con 1 se una soglia è superata
-  scan --folder <cartella> [--exclude <glob>]... [--report <file>] [--baseline <file>]
+  scan --folder <cartella> [--include <glob>]... [--exclude <glob>]... [--binary] [--report <file>] [--baseline <file>]
       elenca le query dentro il codice, senza eseguirle
+  query-stats --connection <nome|id> [--count <n>] [--every <minuti>]
+      fotografa i contatori delle query lente (solo letture) nel file locale
+  upgrade-check --connection <nome> --target <versione> [--report <file.tsv>] [--previous <file.tsv>]
+      rapporto di aggiornamento di versione (sola lettura); esce con 1 se ci sono blocchi
 """;
 
     private CliArgs() {}
@@ -180,7 +203,9 @@ public final class CliArgs {
             case "test" -> test(rest);
             case "load" -> load(rest);
             case "scan" -> scan(rest);
+            case "query-stats" -> queryStats(rest);
             case "format-check" -> formatCheck(rest);
+            case "upgrade-check" -> upgradeCheck(rest);
             default -> throw new UsageException("Comando sconosciuto: «" + verb + "»");
         };
     }
@@ -242,6 +267,30 @@ public final class CliArgs {
                 Optional.ofNullable(values.get("--report")).map(Path::of), yes);
     }
 
+    private static Command queryStats(List<String> rest) throws UsageException {
+        Map<String, String> values = new java.util.HashMap<>();
+        for (int i = 0; i < rest.size(); i += 2) {
+            String name = rest.get(i);
+            if (!List.of("--connection", "--count", "--every").contains(name) || i + 1 >= rest.size()) {
+                throw new UsageException("Opzione non valida: «" + name + "»");
+            }
+            values.put(name, rest.get(i + 1));
+        }
+        if (!values.containsKey("--connection")) {
+            throw new UsageException("query-stats vuole --connection");
+        }
+        try {
+            int count = Integer.parseInt(values.getOrDefault("--count", "1"));
+            int every = Integer.parseInt(values.getOrDefault("--every", "60"));
+            if (count < 1 || every < 1) {
+                throw new UsageException("--count e --every vogliono un numero maggiore di zero");
+            }
+            return new QueryStatsTake(values.get("--connection"), count, every);
+        } catch (NumberFormatException e) {
+            throw new UsageException("--count e --every vogliono un numero intero");
+        }
+    }
+
     private static Command load(List<String> rest) throws UsageException {
         Map<String, String> values = new java.util.HashMap<>();
         boolean yes = false;
@@ -275,20 +324,25 @@ public final class CliArgs {
         Path report = null;
         Path baseline = null;
         List<String> excluded = new java.util.ArrayList<>();
-        for (int i = 0; i + 1 < rest.size(); i += 2) {
-            String value = rest.get(i + 1);
-            switch (rest.get(i)) {
+        List<String> included = new java.util.ArrayList<>();
+        boolean binaries = rest.contains("--binary");
+        List<String> options = rest.stream().filter(a -> !a.equals("--binary")).toList();
+        for (int i = 0; i + 1 < options.size(); i += 2) {
+            String value = options.get(i + 1);
+            switch (options.get(i)) {
+                case "--include" -> included.add(value);
                 case "--folder" -> folder = Path.of(value);
                 case "--exclude" -> excluded.add(value);
                 case "--report" -> report = Path.of(value);
                 case "--baseline" -> baseline = Path.of(value);
-                default -> throw new UsageException("Opzione non valida: «" + rest.get(i) + "»");
+                default -> throw new UsageException("Opzione non valida: «" + options.get(i) + "»");
             }
         }
-        if (folder == null || rest.size() % 2 != 0) {
+        if (folder == null || options.size() % 2 != 0) {
             throw new UsageException("scan vuole --folder <cartella>");
         }
-        return new ScanCode(folder, excluded, Optional.ofNullable(report), Optional.ofNullable(baseline));
+        return new ScanCode(folder, included, excluded, binaries, Optional.ofNullable(report),
+                Optional.ofNullable(baseline));
     }
 
     private static Command formatCheck(List<String> rest) throws UsageException {
@@ -318,10 +372,61 @@ public final class CliArgs {
         return new CheckFormat(paths, dialect);
     }
 
+    private static Command upgradeCheck(List<String> rest) throws UsageException {
+        String connection = null;
+        String target = null;
+        Path report = null;
+        Path previous = null;
+        for (int i = 0; i < rest.size(); i++) {
+            String arg = rest.get(i);
+            int eq = arg.indexOf('=');
+            String option = eq < 0 ? arg : arg.substring(0, eq);
+            if (eq < 0 && i + 1 >= rest.size()) {
+                throw new UsageException(option + " vuole un valore");
+            }
+            String value = eq < 0 ? rest.get(++i) : arg.substring(eq + 1);
+            switch (option) {
+                case "--connection" -> connection = value;
+                case "--target" -> target = value;
+                case "--report" -> report = Path.of(value);
+                case "--previous" -> previous = Path.of(value);
+                default -> throw new UsageException("Opzione sconosciuta: «" + option + "»");
+            }
+        }
+        if (connection == null || target == null) {
+            throw new UsageException("upgrade-check vuole --connection e --target");
+        }
+        return new RunUpgrade(connection, target, Optional.ofNullable(report), Optional.ofNullable(previous));
+    }
+
+    private static Command health(List<String> rest) throws UsageException {
+        String connection = null;
+        Path report = null;
+        for (int i = 0; i < rest.size(); i++) {
+            String arg = rest.get(i);
+            int eq = arg.indexOf('=');
+            String option = eq < 0 ? arg : arg.substring(0, eq);
+            if (eq < 0 && i + 1 >= rest.size()) {
+                throw new UsageException(option + " vuole un valore");
+            }
+            String value = eq < 0 ? rest.get(++i) : arg.substring(eq + 1);
+            switch (option) {
+                case "--health" -> connection = value;
+                case "--report" -> report = Path.of(value);
+                default -> throw new UsageException("Opzione sconosciuta: «" + option + "»");
+            }
+        }
+        return new RunHealth(connection, Optional.ofNullable(report));
+    }
+
     private static Command run(List<String> rest) throws UsageException {
+        if (!rest.isEmpty() && (rest.getFirst().equals("--health") || rest.getFirst().startsWith("--health="))) {
+            return health(rest);
+        }
         String task = null;
         String connection = null;
         String script = null;
+        String report = null;
         String export = null;
         String quality = null;
         String type = null;
@@ -351,7 +456,7 @@ public final class CliArgs {
             int equalsAt = arg.indexOf('=');
             String option = optionName(arg, equalsAt);
             switch (option) {
-                case "--task", "--connection", "--script", "--export", "--quality", "--type", "--encoding" -> {
+                case "--task", "--connection", "--script", "--report", "--export", "--quality", "--type", "--encoding" -> {
                     String value;
                     if (equalsAt >= 0) {
                         value = arg.substring(equalsAt + 1);
@@ -365,6 +470,7 @@ public final class CliArgs {
                         case "--task" -> task;
                         case "--connection" -> connection;
                         case "--script" -> script;
+                        case "--report" -> report;
                         case "--quality" -> quality;
                         case "--type" -> type;
                         case "--encoding" -> encoding;
@@ -377,6 +483,7 @@ public final class CliArgs {
                         case "--task" -> task = value;
                         case "--connection" -> connection = value;
                         case "--script" -> script = value;
+                        case "--report" -> report = value;
                         case "--quality" -> quality = value;
                         case "--type" -> type = value;
                         case "--encoding" -> encoding = value;
@@ -385,6 +492,13 @@ public final class CliArgs {
                 }
                 default -> throw new UsageException("Opzione sconosciuta: «" + arg + "»");
             }
+        }
+        if (report != null) {
+            if (task != null || script != null || quality != null || type != null || sqlcmd || yes
+                    || encoding != null || connection == null || export == null) {
+                throw new UsageException("--report vuole --connection ed --export, con --define per i parametri");
+            }
+            return new RunReport(connection, Path.of(report), Path.of(export), defines);
         }
         if (type != null && task == null) {
             throw new UsageException("--type va con --task");

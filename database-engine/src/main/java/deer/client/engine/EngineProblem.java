@@ -68,6 +68,8 @@ public enum EngineProblem implements Explanation.Code {
     LOST_PENDING(
             "La connessione è caduta ed è stata riaperta: le modifiche non confermate della transazione aperta "
             + "sono andate perse. L'istruzione non è stata eseguita di nuovo. ({0})"),
+    DATABASE_PENDING("Su questo server ogni database ha la sua connessione: conferma o annulla la transazione "
+            + "aperta prima di lavorare su un altro database. L'istruzione non è stata eseguita."),
     SCHEMA_NOT_RESTORED("La connessione è stata riaperta, ma lo schema scelto non si è potuto ripristinare: "
             + "la sessione è in quello predefinito. L'istruzione non è stata eseguita: scegli di nuovo lo schema."),
     LOST_WRITE(

@@ -9,9 +9,13 @@ import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Types;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Optional;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 
 /**
@@ -218,6 +222,63 @@ final class OracleDataPump implements DataPump {
     @Override
     public List<String> directories(Connection c) throws SQLException {
         return column(c, "SELECT directory_name FROM all_directories ORDER BY 1");
+    }
+
+    @Override
+    public Map<String, Access> directoryAccess(Connection c) {
+        Map<String, Access> out = new LinkedHashMap<>();
+        String mine = "(p.grantee IN (USER, 'PUBLIC') OR p.grantee IN (SELECT role FROM session_roles))";
+        String any = "EXISTS (SELECT 1 FROM session_privs WHERE privilege = 'CREATE ANY DIRECTORY')";
+        try (PreparedStatement st = c.prepareStatement("SELECT d.directory_name, "
+                + "CASE WHEN " + any + " THEN 1 ELSE MAX(CASE p.privilege WHEN 'READ' THEN 1 ELSE 0 END) END, "
+                + "CASE WHEN " + any + " THEN 1 ELSE MAX(CASE p.privilege WHEN 'WRITE' THEN 1 ELSE 0 END) END "
+                + "FROM all_directories d LEFT JOIN all_tab_privs p ON p.table_name = d.directory_name AND " + mine
+                + " GROUP BY d.directory_name");
+                ResultSet rs = st.executeQuery()) {
+            while (rs.next()) {
+                out.put(rs.getString(1), new Access(rs.getInt(2) == 1, rs.getInt(3) == 1));
+            }
+        } catch (SQLException e) {
+            return Map.of();
+        }
+        return out;
+    }
+
+    @Override
+    public boolean runsWithRman(String script) {
+        return OracleRestore.runsWithRman(script);
+    }
+
+    @Override
+    public java.util.Optional<String> lossQuery(String script) {
+        return OracleRestore.lossQuery(script);
+    }
+
+    @Override
+    public String rmanConnect(String jdbcUrl, String user, char[] password, boolean sysdba) {
+        if (user.isBlank()) {
+            return "CONNECT TARGET /";
+        }
+        String pwd = new String(password);
+        int at = jdbcUrl.indexOf('@');
+        // Virgolette e a capo non si possono citare nella stringa di connessione di RMAN.
+        require(at >= 0 && pwd.indexOf('"') < 0 && pwd.indexOf('\n') < 0 && pwd.indexOf('\'') < 0
+                && user.indexOf('"') < 0 && user.indexOf('\'') < 0);
+        return "CONNECT TARGET '" + user + "/\"" + pwd + "\"@" + jdbcUrl.substring(at + 1)
+                + (sysdba ? " AS SYSDBA" : " AS SYSBACKUP") + "'";
+    }
+
+    private static final Pattern CREATE_TABLE = Pattern.compile(
+            "(?m)^\\s*CREATE (?:GLOBAL TEMPORARY )?TABLE \"([^\"]+)\"\\.\"([^\"]+)\"");
+
+    @Override
+    public List<String> tablesInDdl(String ddl) {
+        List<String> out = new ArrayList<>();
+        Matcher m = CREATE_TABLE.matcher(ddl);
+        while (m.find()) {
+            out.add(m.group(1) + "." + m.group(2));
+        }
+        return out.stream().distinct().toList();
     }
 
     @Override

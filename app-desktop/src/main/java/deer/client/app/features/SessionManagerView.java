@@ -60,6 +60,7 @@ public final class SessionManagerView extends BorderPane {
     private final Button terminateButton = deer.client.app.ui.Icons.with(new Button(I18n.t("features.sessions.terminate")), deer.client.app.ui.Icon.CLOSE);
     private final Label status = new Label();
     private final Button planButton = new Button(I18n.t("features.sessions.plan"));
+    private final HBox sessionActions = new HBox(8);
     private final ComboBox<String> column = new ComboBox<>();
     private final ComboBox<String> groupBy = new ComboBox<>();
     private final ComboBox<String> rankBy = new ComboBox<>();
@@ -123,6 +124,20 @@ public final class SessionManagerView extends BorderPane {
         livePlan = open;
         livePlanButton.setVisible(true);
         livePlanButton.setManaged(true);
+    }
+
+    /** Aggiunge un pulsante sulla sessione scelta, che riceve il suo identificatore. */
+    public void addSessionAction(String label, java.util.function.Consumer<String> open) {
+        Button button = new Button(label);
+        button.setMinWidth(Region.USE_PREF_SIZE);
+        button.disableProperty().bind(table.getSelectionModel().selectedItemProperty().isNull());
+        button.setOnAction(e -> {
+            List<Object> row = table.getSelectionModel().getSelectedItem();
+            if (row != null && !row.isEmpty() && row.getFirst() != null) {
+                open.accept(String.valueOf(row.getFirst()));
+            }
+        });
+        sessionActions.getChildren().add(button);
     }
 
     /** Ferma l'aggiornamento automatico; da chiamare quando la vista si chiude. */
@@ -205,7 +220,7 @@ public final class SessionManagerView extends BorderPane {
         top.setAlignment(Pos.CENTER_LEFT);
         HBox choices = new HBox(8, new Label(I18n.t("features.sessions.filterColumn")), column,
                 new Label(I18n.t("features.sessions.groupBy")), groupBy,
-                new Label(I18n.t("features.sessions.rankBy")), rankBy, planButton);
+                new Label(I18n.t("features.sessions.rankBy")), rankBy, planButton, sessionActions);
         choices.setAlignment(Pos.CENTER_LEFT);
         planButton.setVisible(source.hasPlan());
         planButton.setManaged(source.hasPlan());
