@@ -947,6 +947,16 @@ public final class DatabaseSession implements AutoCloseable {
     /** Se richiesta, la conferma del commit implicito si fa nello stesso turno dell'istruzione. */
     CompletableFuture<ExecutionResult> execute(String sql, ExecutionOptions options,
             BooleanSupplier confirmImplicitCommit) {
+        return execute(sql, options, confirmImplicitCommit, null);
+    }
+
+    /** Come {@link #execute}, con i parametri di uno script legati all'istruzione. */
+    public CompletableFuture<ExecutionResult> executeBound(String sql, ExecutionOptions options, ScriptBinds binds) {
+        return execute(sql, options, null, binds);
+    }
+
+    private CompletableFuture<ExecutionResult> execute(String sql, ExecutionOptions options,
+            BooleanSupplier confirmImplicitCommit, ScriptBinds binds) {
         StatementKind kind = SqlClassifier.classify(sql, plugin.flavor());
         try {
             ReadOnlyModeException.check(sql, plugin.flavor());
@@ -972,6 +982,7 @@ public final class DatabaseSession implements AutoCloseable {
             boolean pendingBefore = transactionPending;
             boolean switched = smartBegin(kind);
             try {
+                scriptBinds = binds;
                 ExecutionResult result = runCopied(sql, kind, options);
                 if (movesSchema(sql)) {
                     rememberSchema();
@@ -989,9 +1000,14 @@ public final class DatabaseSession implements AutoCloseable {
             } catch (RuntimeException e) {
                 smartUndo(switched);
                 throw e;
+            } finally {
+                scriptBinds = null;
             }
         });
     }
+
+    /** I parametri dell'istruzione in corso, solo sul thread della sessione. */
+    private ScriptBinds scriptBinds;
 
     /**
      * Esegue più istruzioni, tutte o nessuna: in auto-commit in una transazione sua, confermata alla
@@ -3679,7 +3695,8 @@ public final class DatabaseSession implements AutoCloseable {
         if (capture != null) {
             runSetting(capture.enable());
         }
-        Statement statement = connection.createStatement();
+        Statement statement = scriptBinds == null ? connection.createStatement()
+                : connection.prepareCall(plugin.serverText(scriptBinds.sql()));
         running.set(statement);
         // Un COMMIT scritto dall'utente su una transazione fallita: il server l'annulla senza dare errore.
         boolean confirming = kind == StatementKind.TRANSACTION && confirmsTransaction(sql);
@@ -4222,6 +4239,12 @@ public final class DatabaseSession implements AutoCloseable {
     }
 
     private boolean executeStatement(Statement statement, String sql, StatementKind kind) throws SQLException {
+        if (scriptBinds != null && statement instanceof java.sql.CallableStatement call) {
+            scriptBinds.set(call);
+            boolean rows = call.execute();
+            scriptBinds.read(call);
+            return rows;
+        }
         if (!smartQuery(kind) || !connection.getAutoCommit()) {
             return statement.execute(plugin.serverText(sql));
         }

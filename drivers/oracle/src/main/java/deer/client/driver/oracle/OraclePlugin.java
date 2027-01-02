@@ -170,7 +170,7 @@ public final class OraclePlugin implements DatabasePlugin {
     public ScriptDialect scriptDialect() {
         return new ScriptDialect(ScriptDialect.Style.SQLPLUS, Set.of("@", "@@", "START", "DEFINE", "UNDEFINE",
                 "ACCEPT", "PROMPT", "SET", "SPOOL", "EXECUTE", "DESCRIBE", "SHOW", "WHENEVER", "REMARK", "CONNECT",
-                "EXIT", "QUIT"));
+                "EXIT", "QUIT", "VARIABLE", "PRINT"));
     }
 
     @Override

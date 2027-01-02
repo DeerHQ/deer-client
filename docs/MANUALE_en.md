@@ -1206,7 +1206,7 @@ Scripts written for Oracle or SQL Server run without cleaning them up, with “R
 - SQL Server, with “sqlcmd mode” on: `:setvar`, `$(name)`, `:r`, `:connect`, `:on error`, `:out`, `:exit`. `GO 5` repeats the batch five times even with the mode off.
 - Before starting you see, with the line, missing files, unsupported commands, files that will be overwritten and variables to fill in. `CONNECT` only uses the name of a saved connection: a password written in the text is discarded. `HOST` and `!!` are never run.
 
-From the command line the same scripts run with `--sqlcmd` and `--define name=value`. Limits: `VARIABLE` and `PRINT` are not supported; `COLUMN`, `BREAK` and `TTITLE` are reported and have no effect.
+The same scripts run from the command line with `--sqlcmd` and `--define name=value`. On Oracle `VARIABLE` declares parameters used as `:name` and shown with `PRINT`, cursors included; `COLUMN` (HEADING, FORMAT, NOPRINT), `BREAK ON` and `TTITLE`/`BTITLE` apply to the text output.
 
 <a id="completamento"></a>
 

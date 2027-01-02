@@ -74,6 +74,8 @@ public final class ScriptInterpreter {
     private volatile boolean cancelled;
     private volatile DatabaseSession session;
     private boolean restoreAutoCommit;
+    private final ScriptVariables binds = new ScriptVariables();
+    private final ScriptLayout layout = new ScriptLayout();
     private boolean define = true;
     private boolean echo;
     private boolean feedback = true;
@@ -201,9 +203,52 @@ public final class ScriptInterpreter {
             case SHOW_ERRORS -> {
                 return showErrors(substitute(node.text()));
             }
+            case VARIABLE -> {
+                String[] parts = node.text().split(" ", 2);
+                binds.declare(parts[0], parts[1], node.value());
+            }
+            case PRINT -> {
+                return printVariables(node.text());
+            }
+            case LAYOUT -> layout.command(node.text(), node.value());
             case EXIT -> { }
         }
         return true;
+    }
+
+    private boolean printVariables(String names) throws IOException {
+        List<ScriptVariables.Variable> wanted = new ArrayList<>();
+        if (names.isBlank()) {
+            wanted.addAll(binds.all());
+        } else {
+            for (String name : names.split("[\\s,]+")) {
+                var found = binds.get(name.startsWith(":") ? name.substring(1) : name);
+                if (found.isEmpty()) {
+                    return failure("PRINT " + name, Explanation.of(EngineProblem.SCRIPT_UNDEFINED, name), "", 0);
+                }
+                wanted.add(found.get());
+            }
+        }
+        for (ScriptVariables.Variable v : wanted) {
+            if (v.value instanceof ScriptVariables.Cursor cursor) {
+                var printer = layout.new Printer(cursor.columns());
+                writeAll(printer.header());
+                for (List<Object> row : cursor.rows()) {
+                    writeAll(printer.row(row));
+                }
+                writeAll(printer.footer());
+            } else {
+                write(v.name, true);
+                write(v.value == null ? "" : v.value.toString(), true);
+            }
+        }
+        return true;
+    }
+
+    private void writeAll(List<String> lines) throws IOException {
+        for (String line : lines) {
+            write(line, true);
+        }
     }
 
     private void connect(String name) throws Exception {
@@ -251,8 +296,10 @@ public final class ScriptInterpreter {
         List<ServerMessage> output = new ArrayList<>();
         try {
             host.check(session, sql);
-            ExecutionResult result = session.execute(sql,
-                    serverOutput ? options.withServerOutput(output::addAll) : options).join();
+            ExecutionOptions o = serverOutput ? options.withServerOutput(output::addAll) : options;
+            var bound = binds.binds(sql);
+            ExecutionResult result = (bound.isPresent() ? session.executeBound(sql, o, bound.get())
+                    : session.execute(sql, o)).join();
             for (ServerMessage m : output) {
                 write(m.text(), true);
             }
@@ -319,18 +366,25 @@ public final class ScriptInterpreter {
             return update.count();
         }
         ExecutionResult.Rows rows = (ExecutionResult.Rows) result;
-        String header = String.join("\t", rows.columns().stream().map(ColumnInfo::label).toList());
-        write(header, false);
+        var printer = layout.new Printer(rows.columns().stream().map(ColumnInfo::label).toList());
+        for (String line : printer.header()) {
+            write(line, false);
+        }
         long count = 0;
         while (true) {
             for (List<Object> row : rows.rows()) {
-                write(String.join("\t", row.stream().map(v -> v == null ? "" : v.toString()).toList()), false);
+                for (String line : printer.row(row)) {
+                    write(line, false);
+                }
                 count++;
             }
             if (!rows.hasMore() || spool == null || cancelled) {
                 break;
             }
             rows = session.fetchMore(options.pageSize()).join();
+        }
+        for (String line : printer.footer()) {
+            write(line, false);
         }
         if (feedback) {
             writeSpool("(" + count + ")");

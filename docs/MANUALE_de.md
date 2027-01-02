@@ -1301,7 +1301,7 @@ Für Oracle oder SQL Server geschriebene Skripte laufen ohne Nachbearbeitung, mi
 - SQL Server, mit eingeschaltetem «sqlcmd-Modus»: `:setvar`, `$(name)`, `:r`, `:connect`, `:on error`, `:out`, `:exit`. `GO 5` wiederholt den Stapel fünfmal, auch ohne den Modus.
 - Vor dem Start sieht man mit Zeilennummer fehlende Dateien, nicht unterstützte Befehle, Dateien, die überschrieben werden, und auszufüllende Variablen. `CONNECT` verwendet nur den Namen einer gespeicherten Verbindung: ein Kennwort im Text wird verworfen. `HOST` und `!!` werden nie ausgeführt.
 
-Auf der Kommandozeile laufen dieselben Skripte mit `--sqlcmd` und `--define name=wert`. Grenzen: `VARIABLE` und `PRINT` werden nicht unterstützt; `COLUMN`, `BREAK` und `TTITLE` werden gemeldet und haben keine Wirkung.
+Dieselben Skripte laufen auf der Kommandozeile mit `--sqlcmd` und `--define name=wert`. Bei Oracle deklariert `VARIABLE` Parameter, die als `:name` verwendet und mit `PRINT` angezeigt werden, auch Cursor; `COLUMN` (HEADING, FORMAT, NOPRINT), `BREAK ON` und `TTITLE`/`BTITLE` wirken in der Textausgabe.
 
 <a id="completamento"></a>
 

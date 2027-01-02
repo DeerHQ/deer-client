@@ -43,7 +43,8 @@ public final class ScriptProgram {
 
     /** I comandi del client. */
     public enum Kind {
-        SQL, DEFINE, UNDEFINE, ACCEPT, PROMPT, SET, SPOOL, WHENEVER, EXIT, CONNECT, DESCRIBE, SHOW_ERRORS
+        SQL, DEFINE, UNDEFINE, ACCEPT, PROMPT, SET, SPOOL, WHENEVER, EXIT, CONNECT, DESCRIBE, SHOW_ERRORS,
+        VARIABLE, PRINT, LAYOUT
     }
 
     /**
@@ -227,7 +228,7 @@ public final class ScriptProgram {
     private static final Set<String> HOST = Set.of("HOST", "HO");
     private static final Set<String> LAYOUT = Set.of("COL", "COLUMN", "BRE", "BREAK", "TTI", "TTITLE", "BTI",
             "BTITLE", "CLEAR", "CL");
-    private static final Set<String> UNSUPPORTED = Set.of("VAR", "VARIABLE", "PRINT", "PRI", "COMPUTE", "DISCONNECT",
+    private static final Set<String> UNSUPPORTED = Set.of("COMPUTE", "DISCONNECT",
             "DISC", "PAUSE", "EDIT", "PASSWORD", "STARTUP", "SHUTDOWN", "STORE", "REPFOOTER", "REPHEADER");
 
     private static String word(String line) {
@@ -241,6 +242,8 @@ public final class ScriptProgram {
     private static String canonical(String word) {
         return switch (word) {
             case "DEF", "DEFINE" -> "DEFINE";
+            case "VAR", "VARIABLE" -> "VARIABLE";
+            case "PRI", "PRINT" -> "PRINT";
             case "UNDEF", "UNDEFINE" -> "UNDEFINE";
             case "ACC", "ACCEPT" -> "ACCEPT";
             case "PRO", "PROMPT" -> "PROMPT";
@@ -383,7 +386,7 @@ public final class ScriptProgram {
         }
         String word = word(command);
         if (LAYOUT.contains(word)) {
-            issue(EngineProblem.SCRIPT_LAYOUT, file, line, false, word);
+            layout(word, command.substring(word.length()).strip(), file, line);
             return;
         }
         String name = canonical(word);
@@ -461,8 +464,35 @@ public final class ScriptProgram {
                 String target = at >= 0 ? rest.substring(at + 1) : rest.contains("/") ? "" : rest;
                 connect(unquote(target), file, line);
             }
+            case "VARIABLE" -> variable(rest, file, line);
+            case "PRINT" -> add(Kind.PRINT, rest, "", file, line);
             default -> issue(EngineProblem.SCRIPT_UNSUPPORTED, file, line, true, name);
         }
+    }
+
+    private static final Pattern VARIABLE = Pattern.compile(
+            "(?i)([A-Za-z_][A-Za-z0-9_$#]*)\\s+([A-Za-z0-9_]+(?:\\s*\\([^)]*\\))?)(?:\\s*=\\s*(.+))?");
+
+    private void variable(String rest, String file, int line) {
+        Matcher m = VARIABLE.matcher(rest);
+        if (!m.matches() || ScriptVariables.type(m.group(2)).isEmpty()) {
+            issue(EngineProblem.SCRIPT_UNSUPPORTED, file, line, true, "VARIABLE " + rest);
+            return;
+        }
+        String initial = m.group(3) == null ? "" : unquote(m.group(3));
+        add(Kind.VARIABLE, m.group(1) + " " + m.group(2).replaceAll("\\s+", ""), initial, file, line);
+    }
+
+    private void layout(String word, String rest, String file, int line) {
+        String name = word.startsWith("COL") ? "COLUMN" : word.startsWith("BRE") ? "BREAK"
+                : word.startsWith("TTI") ? "TTITLE" : word.startsWith("BTI") ? "BTITLE" : "CLEAR";
+        while (rest.endsWith(";")) {
+            rest = rest.substring(0, rest.length() - 1).strip();
+        }
+        if (!new ScriptLayout().command(name, rest)) {
+            issue(EngineProblem.SCRIPT_LAYOUT, file, line, false, name + " " + rest);
+        }
+        add(Kind.LAYOUT, name, rest, file, line);
     }
 
     private void define(String name, String value, String file, int line) {

@@ -1294,7 +1294,7 @@ Les scripts écrits pour Oracle ou SQL Server s'exécutent sans retouche, avec �
 - SQL Server, avec le « Mode sqlcmd » activé : `:setvar`, `$(nom)`, `:r`, `:connect`, `:on error`, `:out`, `:exit`. `GO 5` répète le lot cinq fois même sans ce mode.
 - Avant le départ on voit, avec la ligne, les fichiers manquants, les commandes non prises en charge, les fichiers qui seront écrasés et les variables à remplir. `CONNECT` n'utilise que le nom d'une connexion enregistrée : le mot de passe écrit dans le texte est écarté. `HOST` et `!!` ne sont jamais exécutés.
 
-En ligne de commande les mêmes scripts s'exécutent avec `--sqlcmd` et `--define nom=valeur`. Limites : `VARIABLE` et `PRINT` ne sont pas pris en charge ; `COLUMN`, `BREAK` et `TTITLE` sont signalés et restent sans effet.
+En ligne de commande, les mêmes scripts s'exécutent avec `--sqlcmd` et `--define nom=valeur`. Sur Oracle, `VARIABLE` déclare des paramètres utilisés comme `:nom` et affichés avec `PRINT`, curseurs compris ; `COLUMN` (HEADING, FORMAT, NOPRINT), `BREAK ON` et `TTITLE`/`BTITLE` s'appliquent à la sortie texte.
 
 <a id="completamento"></a>
 
