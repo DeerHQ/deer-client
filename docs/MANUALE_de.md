@@ -2712,6 +2712,8 @@ Unter Oracle zeigt «Verwaltung → ASM-Diskgruppen…» Gruppen, nutzbaren Plat
 
 Datenträger hinzufügen und entfernen, Stärke ändern und Gruppen anlegen laufen über Vorschau und Bestätigung; das Entfernen ist gesperrt, wenn der Platz nicht reicht.
 
+Außerdem: ein Tab für Fehlergruppen, Ein- und Aushängen, Attribute, Löschen einer leeren Gruppe und die Redundanz einer neuen Gruppe. Für die ASM-Instanz wähle in der Verbindung die Rolle SYSASM; ohne ASM ist der Menüeintrag deaktiviert.
+
 <a id="sistema-del-server-via-ssh"></a>
 
 ### System des Servers über SSH

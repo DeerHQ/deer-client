@@ -2518,6 +2518,8 @@ On Oracle «Administration → ASM disk groups…» shows groups, usable space i
 
 Adding and removing disks, changing the power and creating groups go through preview and confirmation; removal is blocked if there is not enough space.
 
+There are also a failure group tab, mount, dismount, attributes, dropping an empty disk group, and the redundancy of a new group. For the ASM instance choose the SYSASM role in the connection; without ASM the menu entry is disabled.
+
 <a id="sistema-del-server-via-ssh"></a>
 
 ### Server system over SSH

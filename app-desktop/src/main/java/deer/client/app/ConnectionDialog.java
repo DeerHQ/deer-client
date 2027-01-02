@@ -80,7 +80,7 @@ final class ConnectionDialog {
     private final CheckBox adminActions = new CheckBox(I18n.t("conn.adminActions"));
     /** Il ruolo amministrativo di Oracle: vuoto, «sysdba» o «sysoper». */
     private final javafx.scene.control.ComboBox<String> oracleRole = new javafx.scene.control.ComboBox<>(
-            javafx.collections.FXCollections.observableArrayList("", "sysdba", "sysoper"));
+            javafx.collections.FXCollections.observableArrayList("", "sysdba", "sysoper", "sysasm"));
     private final Label oracleRoleLabel = new Label(I18n.t("conn.oracleRole"));
     private final TextField user = new TextField();
     private SignInPane signIn;

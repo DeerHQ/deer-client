@@ -88,6 +88,16 @@ public enum WorkText implements Explanation.Code {
     CLASSIFIERS("Funzioni di classificazione"),
     NEW_CLASSIFIER("Nuova funzione di classificazione"),
     ACTIVATE_CLASSIFIER("Attiva la funzione"),
+    FAIL_GROUPS("Gruppi di guasto"),
+    FAIL_GROUP("Gruppo di guasto (facoltativo)"),
+    NO_ASM("ASM non è in uso su questo server"),
+    DISK_PATHS("Percorsi dei dischi (separati da virgole)"),
+    REDUNDANCY("Ridondanza: EXTERNAL, NORMAL o HIGH (vuoto: NORMAL)"),
+    MOUNT("Monta"),
+    DISMOUNT("Smonta"),
+    SET_ATTRIBUTE("Imposta un attributo"),
+    ATTRIBUTE("Attributo"),
+    DROP_DISK_GROUP("Elimina il gruppo"),
     //+
     ;
 

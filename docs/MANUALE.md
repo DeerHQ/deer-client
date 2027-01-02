@@ -2307,6 +2307,8 @@ Su Oracle «Amministrazione → Gruppi di dischi ASM…» mostra gruppi, spazio 
 
 Aggiungere e rimuovere dischi, cambiare la potenza e creare gruppi passano da anteprima e conferma; la rimozione è bloccata se lo spazio non basta.
 
+Ci sono anche la scheda dei gruppi di guasto, il montaggio, lo smontaggio, gli attributi e l'eliminazione di un gruppo vuoto, e la ridondanza del nuovo gruppo. Per l'istanza ASM scegli il ruolo SYSASM nella connessione; senza ASM la voce del menu è spenta.
+
 ### Sistema del server via SSH
 
 «Amministrazione → Sistema del server…» usa il tunnel SSH della connessione per leggere su un server Linux CPU, memoria, dischi, rete, processi, registri di sistema e crontab. I comandi sono fissi, di sola lettura e mostrati; la ricerca filtra le righe lette.

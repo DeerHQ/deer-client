@@ -2703,6 +2703,8 @@ Sur Oracle, «Administration → Groupes de disques ASM…» montre les groupes,
 
 Ajouter et retirer des disques, changer la puissance et créer des groupes passent par un aperçu et une confirmation ; le retrait est bloqué si l'espace ne suffit pas.
 
+On trouve aussi un onglet des groupes de défaillance, le montage, le démontage, les attributs, la suppression d'un groupe vide et la redondance d'un nouveau groupe. Pour l'instance ASM, choisissez le rôle SYSASM dans la connexion ; sans ASM, l'entrée du menu est désactivée.
+
 <a id="sistema-del-server-via-ssh"></a>
 
 ### Système du serveur via SSH

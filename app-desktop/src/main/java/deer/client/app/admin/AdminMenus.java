@@ -87,8 +87,10 @@ public final class AdminMenus {
                 () -> ObfuscationWindow.show(app, p, o, editor))));
         menu.getItems().add(item(I18n.t("admin.menu.system"), () -> SystemWindow.show(app, p)));
         for (var panel : admin.panels()) {
-            menu.getItems().add(item(ExplanationTexts.text(panel.title()) + "…",
-                    () -> InstanceWindow.show(app, p, admin, editor, panel)));
+            MenuItem entry = item(ExplanationTexts.text(panel.title()) + "…",
+                    () -> InstanceWindow.show(app, p, admin, editor, panel));
+            menu.getItems().add(entry);
+            PanelProbe.check(app, p, panel, entry);
         }
         for (var area : admin.toolAreas()) {
             menu.getItems().add(item(ExplanationTexts.text(area.title()) + "…",
