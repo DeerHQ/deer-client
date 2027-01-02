@@ -2448,6 +2448,8 @@ No SQL Server e no Oracle o menu «Administração» também tem as áreas de fe
 
 **Filas de mensagens**: no Oracle filas, assinantes e propagação, com criação (conteúdo RAW), início, parada, exclusão, contagem e leitura sem remover, mensagem de teste, restauração da fila de erros, limpeza e script; no SQL Server filas, serviços, tipos, contratos, rotas, prioridades e mensagens paradas em transmissão com o motivo. As leituras abrem como consulta no editor. Permissões e ativação não são editáveis.
 
+**Objetos do servidor**: no SQL Server gatilhos de servidor e de logon, endpoints, credenciais, proxies de jobs, dispositivos de backup e estado dos serviços; no Oracle gatilhos de banco e de logon. São criados (exceto endpoints), habilitados, desabilitados e excluídos com confirmação; os segredos são pedidos na hora e ficam mascarados. «Como voltar a entrar» prepara o comando de recuperação. Os serviços são somente leitura.
+
 <a id="controlli-di-qualità-dei-dati"></a>
 
 ### Verificações de qualidade dos dados

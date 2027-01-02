@@ -2602,6 +2602,8 @@ Bei SQL Server und Oracle enthält das Menü «Verwaltung» auch die Werkzeugber
 
 **Nachrichtenwarteschlangen**: bei Oracle Warteschlangen, Abonnenten und Weiterleitung, mit Anlegen (RAW-Inhalt), Starten, Anhalten, Löschen, Zählen und Lesen ohne Entfernen, Testnachricht, Wiederherstellen aus der Fehlerwarteschlange, Leeren und Skript; bei SQL Server Warteschlangen, Dienste, Typen, Verträge, Routen, Prioritäten und in der Übertragung hängende Nachrichten mit Grund. Lesezugriffe öffnen sich als Abfrage im Editor. Rechte und Aktivierung sind nicht änderbar.
 
+**Serverobjekte**: bei SQL Server Server- und Anmeldetrigger, Endpunkte, Anmeldeinformationen, Auftragsproxys, Sicherungsmedien und Dienststatus; bei Oracle Datenbank- und Anmeldetrigger. Sie werden nach Bestätigung angelegt (außer Endpunkte), aktiviert, deaktiviert und gelöscht; Geheimnisse werden beim Ausführen erfragt und maskiert. Für Anmeldetrigger bereitet «Wieder hineinkommen» den Rettungsbefehl vor. Dienste werden nur gelesen.
+
 <a id="controlli-di-qualità-dei-dati"></a>
 
 ### Prüfungen der Datenqualität

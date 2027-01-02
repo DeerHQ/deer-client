@@ -82,6 +82,7 @@ final class SqlServerAdmin implements AdminDialect {
             case "ls." -> SqlServerLogShipping.actions(viewId, plugin);
             case "cdc." -> SqlServerChanges.actions(viewId, plugin);
             case "sb." -> SqlServerQueues.actions(viewId, plugin);
+            case "srv." -> SqlServerObjects.actions(viewId, plugin);
             default -> SqlServerInstance.actions(viewId, plugin);
         };
     }
@@ -90,7 +91,7 @@ final class SqlServerAdmin implements AdminDialect {
     public List<deer.client.db.admin.ToolArea> toolAreas() {
         return List.of(SqlServerReplication.area(), SqlServerAvailability.area(),
                 SqlServerLogShipping.area(), SqlServerChanges.area(),
-                SqlServerQueues.area());
+                SqlServerQueues.area(), SqlServerObjects.area());
     }
 
     @Override

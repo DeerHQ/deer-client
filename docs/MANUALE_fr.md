@@ -2592,6 +2592,8 @@ Sur SQL Server et Oracle, le menu « Administration » contient aussi les domain
 
 **Files de messages** : sur Oracle files, abonnés et propagation, avec création (contenu RAW), démarrage, arrêt, suppression, comptage et lecture sans retrait, message de test, restauration depuis la file d'erreurs, vidage et script ; sur SQL Server files, services, types, contrats, routes, priorités et messages bloqués en transmission avec la raison. Les lectures s'ouvrent comme requêtes dans l'éditeur. Les droits et l'activation ne se modifient pas.
 
+**Objets du serveur** : sur SQL Server déclencheurs serveur et de connexion, points de terminaison, informations d'identification, proxys des travaux, unités de sauvegarde et état des services ; sur Oracle déclencheurs de base et de connexion. Ils se créent (sauf les points de terminaison), s'activent, se désactivent et se suppriment avec confirmation ; les secrets sont demandés à l'exécution et masqués. « Comment revenir » prépare la commande de secours. Les services sont en lecture seule.
+
 <a id="controlli-di-qualità-dei-dati"></a>
 
 ### Contrôles de qualité des données

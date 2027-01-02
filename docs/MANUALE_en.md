@@ -2407,6 +2407,8 @@ On SQL Server and Oracle the "Administration" menu also has the server tool area
 
 **Message queues**: on Oracle queues, subscribers and propagation, with creation (RAW payload), start, stop, drop, count and non-destructive read, test message, restore from the exception queue, purge and script; on SQL Server queues, services, types, contracts, routes, priorities and messages stuck in transmission with the reason. Reads open as queries in the editor. Queue permissions and activation cannot be edited.
 
+**Server objects**: on SQL Server server and logon triggers, endpoints, credentials, job proxies, backup devices and service status; on Oracle database and logon triggers. They are created (except endpoints), enabled, disabled and dropped with confirmation; secrets are asked on the spot and stay masked. For a logon trigger "How to get back in" prepares the recovery command. Services are read-only.
+
 <a id="controlli-di-qualità-dei-dati"></a>
 
 ### Data quality checks

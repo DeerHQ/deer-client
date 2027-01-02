@@ -2496,6 +2496,8 @@ En SQL Server y Oracle el menú «Administración» tiene además las áreas de 
 
 **Colas de mensajes**: en Oracle colas, suscriptores y propagación, con creación (contenido RAW), inicio, parada, eliminación, recuento y lectura sin retirar, mensaje de prueba, restauración desde la cola de errores, vaciado y script; en SQL Server colas, servicios, tipos, contratos, rutas, prioridades y mensajes detenidos en transmisión con el motivo. Las lecturas se abren como consulta en el editor. No se modifican permisos ni activación.
 
+**Objetos del servidor**: en SQL Server triggers de servidor y de inicio de sesión, endpoints, credenciales, proxies de trabajos, dispositivos de copia y estado de los servicios; en Oracle triggers de base y de inicio de sesión. Se crean (salvo endpoints), habilitan, deshabilitan y eliminan con confirmación; los secretos se piden al momento y quedan enmascarados. «Cómo volver a entrar» prepara el comando de rescate. Los servicios solo se leen.
+
 <a id="controlli-di-qualità-dei-dati"></a>
 
 ### Controles de calidad de los datos
