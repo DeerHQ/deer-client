@@ -2496,10 +2496,9 @@ With actions enabled, **Shut down instance…** and **Start instance…** (Oracl
 <a id="offuscare-il-codice-di-oracle"></a>
 
 ### Obfuscating Oracle code
+«Administration → Obfuscate code…» uses the server's package to make procedures, functions and type and package bodies unreadable; specifications only if you choose them. Obfuscating is not encrypting.
 
-«Administration → Obfuscate code…» uses the package supplied by the server to make procedures, functions and type and package bodies unreadable; specifications only if you choose them. Obfuscating is not encrypting.
-
-First the source of each object is saved in a new folder and read back; only what matches goes on to preview and confirmation, and the output reports the result for each object.
+First each object's source is saved to a new folder and read back; only what matches goes to the preview and confirmation, and the output reports each object's outcome. «Obfuscate to file…» instead writes the obfuscated .plb files without changing the database.
 
 <a id="risorse-del-server-e-carichi"></a>
 

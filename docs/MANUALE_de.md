@@ -2690,10 +2690,9 @@ Bei aktivierten Aktionen zeigen **Instanz herunterfahren…** und **Instanz star
 <a id="offuscare-il-codice-di-oracle"></a>
 
 ### Oracle-Code verschleiern
+«Verwaltung → Code verschleiern…» macht mit dem Serverpaket Prozeduren, Funktionen und Typ- und Package-Bodys unlesbar; Spezifikationen nur, wenn Sie sie wählen. Verschleiern ist nicht Verschlüsseln.
 
-«Verwaltung → Code verschleiern…» nutzt das vom Server gelieferte Package, um Prozeduren, Funktionen sowie Typ- und Package-Bodys unlesbar zu machen; Spezifikationen nur auf Wunsch. Verschleiern ist kein Verschlüsseln.
-
-Zuerst wird der Quelltext jedes Objekts in einem neuen Ordner gespeichert und erneut gelesen; nur Übereinstimmendes gelangt zu Vorschau und Bestätigung, und die Ausgabe nennt das Ergebnis je Objekt.
+Zuerst wird der Quelltext jedes Objekts in einen neuen Ordner gespeichert und zurückgelesen; nur was übereinstimmt, kommt in Vorschau und Bestätigung, und die Ausgabe nennt das Ergebnis je Objekt. «In Datei verschleiern…» schreibt dagegen die verschleierten .plb-Dateien, ohne die Datenbank zu ändern.
 
 <a id="risorse-del-server-e-carichi"></a>
 

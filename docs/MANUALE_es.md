@@ -2585,10 +2585,9 @@ Con las acciones activas, **Detener instancia…** y **Arrancar instancia…** (
 <a id="offuscare-il-codice-di-oracle"></a>
 
 ### Ofuscar el código de Oracle
-
 «Administración → Ofuscar el código…» usa el paquete del servidor para hacer ilegibles procedimientos, funciones y cuerpos de tipos y paquetes; las especificaciones solo si las eliges. Ofuscar no es cifrar.
 
-Primero se guarda el código de cada objeto en una carpeta nueva y se vuelve a leer; solo lo que coincide pasa a la vista previa y la confirmación, y la salida indica el resultado de cada objeto.
+Primero el código de cada objeto se guarda en una carpeta nueva y se relee; solo lo que coincide pasa a la vista previa y a la confirmación, y la salida dice el resultado de cada objeto. «Ofuscar a archivo…» escribe en cambio los archivos .plb ofuscados sin cambiar la base de datos.
 
 <a id="risorse-del-server-e-carichi"></a>
 

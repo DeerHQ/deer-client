@@ -2537,10 +2537,9 @@ Com as ações ativas, **Parar instância…** e **Iniciar instância…** (Orac
 <a id="offuscare-il-codice-di-oracle"></a>
 
 ### Ofuscar o código do Oracle
+«Administração → Ofuscar o código…» usa o pacote do servidor para tornar ilegíveis procedimentos, funções e corpos de tipos e pacotes; as especificações só se você escolher. Ofuscar não é criptografar.
 
-«Administração → Ofuscar o código…» usa o pacote fornecido pelo servidor para tornar ilegíveis procedimentos, funções e corpos de tipos e pacotes; especificações apenas se você escolher. Ofuscar não é criptografar.
-
-Primeiro o código de cada objeto é salvo em uma pasta nova e relido; só o que coincide segue para a pré-visualização e a confirmação, e a saída informa o resultado de cada objeto.
+Primeiro o código de cada objeto é salvo em uma pasta nova e relido; só o que coincide passa para a prévia e a confirmação, e a saída informa o resultado de cada objeto. «Ofuscar para arquivo…» grava os arquivos .plb ofuscados sem alterar o banco.
 
 <a id="risorse-del-server-e-carichi"></a>
 

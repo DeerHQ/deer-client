@@ -2289,10 +2289,9 @@ Le azioni sono spente finché non si spunta «Abilita le azioni amministrative»
 Con le azioni attive, **Arresta istanza…** e **Avvia istanza…** (Oracle, ruolo SYSDBA o SYSOPER) mostrano i passi, chiedono la password e il nome della connessione; l'arresto elenca le sessioni interrotte e chiude la connessione senza ricollegarsi. «Usa in un editor» prepara il cambio di database collegabile e le viste possono aggiornarsi ogni 10 secondi.
 
 ### Offuscare il codice di Oracle
-
 «Amministrazione → Offusca il codice…» usa il pacchetto fornito dal server per rendere illeggibili procedure, funzioni e corpi di tipi e package; le specifiche solo se le scegli. Offuscare non è cifrare.
 
-Prima il sorgente di ogni oggetto si salva in una cartella nuova e si rilegge; solo ciò che coincide passa all'anteprima e alla conferma, e l'output dice l'esito di ogni oggetto.
+Prima il sorgente di ogni oggetto si salva in una cartella nuova e si rilegge; solo ciò che coincide passa all'anteprima e alla conferma, e l'output dice l'esito di ogni oggetto. «Offusca su file…» scrive invece i file .plb offuscati senza cambiare il database.
 
 ### Risorse del server e carichi
 

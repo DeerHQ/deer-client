@@ -52,16 +52,34 @@ final class OracleObfuscation implements Obfuscation {
         return !lines.isEmpty() && lines.getFirst().strip().toLowerCase(Locale.ROOT).endsWith(" wrapped");
     }
 
+    /** {@code DBMS_DDL.WRAP} in una funzione della query: nessun oggetto si crea. */
+    @Override
+    public String wrappedSql(List<String> lines) {
+        return "WITH FUNCTION obscured RETURN CLOB IS\n  l DBMS_SQL.VARCHAR2A;\n  r DBMS_SQL.VARCHAR2A;\n  c CLOB;\n"
+                + "BEGIN\n" + assignments(lines)
+                + "  r := SYS.DBMS_DDL.WRAP(ddl => l, lb => 1, ub => " + lines.size() + ");\n"
+                + "  FOR i IN r.FIRST .. r.LAST LOOP\n    c := c || r(i);\n  END LOOP;\n  RETURN c;\nEND;\n"
+                + "t AS (SELECT /*+ MATERIALIZE */ obscured() AS c FROM dual)\n"
+                + "SELECT DBMS_LOB.SUBSTR(c, 1000, (LEVEL - 1) * 1000 + 1) FROM t "
+                + "CONNECT BY LEVEL <= CEIL(DBMS_LOB.GETLENGTH(c) / 1000)";
+    }
+
+    private String assignments(List<String> lines) {
+        StringBuilder out = new StringBuilder();
+        for (int i = 0; i < lines.size(); i++) {
+            out.append("  l(").append(i + 1).append(") := ");
+            if (i == 0) {
+                out.append("'CREATE OR REPLACE ' || ");
+            }
+            out.append(plugin.stringLiteral(lines.get(i))).append(";\n");
+        }
+        return out.toString();
+    }
+
     @Override
     public List<AdminStatement> wrap(String owner, String name, String type, List<String> lines) {
         StringBuilder block = new StringBuilder("DECLARE\n  l DBMS_SQL.VARCHAR2A;\n  s VARCHAR2(30);\nBEGIN\n");
-        for (int i = 0; i < lines.size(); i++) {
-            block.append("  l(").append(i + 1).append(") := ");
-            if (i == 0) {
-                block.append("'CREATE OR REPLACE ' || ");
-            }
-            block.append(plugin.stringLiteral(lines.get(i))).append(";\n");
-        }
+        block.append(assignments(lines));
         String who = plugin.stringLiteral(type + " " + name);
         block.append("  SYS.DBMS_DDL.CREATE_WRAPPED(ddl => l, lb => 1, ub => ").append(lines.size()).append(");\n")
                 .append("  SELECT status INTO s FROM all_objects WHERE owner = ").append(plugin.stringLiteral(owner))

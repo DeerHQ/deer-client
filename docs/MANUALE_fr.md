@@ -2681,10 +2681,9 @@ Avec les actions activées, **Arrêter l’instance…** et **Démarrer l’inst
 <a id="offuscare-il-codice-di-oracle"></a>
 
 ### Obscurcir le code Oracle
+« Administration → Obfusquer le code… » utilise le paquet fourni par le serveur pour rendre illisibles procédures, fonctions et corps de types et de packages ; les spécifications seulement si vous les choisissez. Obfusquer n'est pas chiffrer.
 
-«Administration → Obscurcir le code…» utilise le package fourni par le serveur pour rendre illisibles les procédures, fonctions et corps de types et de packages ; les spécifications seulement sur demande. Obscurcir n'est pas chiffrer.
-
-La source de chaque objet est d'abord enregistrée dans un nouveau dossier puis relue ; seul ce qui concorde passe à l'aperçu et à la confirmation, et la sortie indique le résultat de chaque objet.
+D'abord le source de chaque objet est enregistré dans un nouveau dossier et relu ; seul ce qui concorde passe à l'aperçu et à la confirmation, et la sortie donne le résultat de chaque objet. « Obfusquer vers un fichier… » écrit au contraire les fichiers .plb obfusqués sans modifier la base.
 
 <a id="risorse-del-server-e-carichi"></a>
 
