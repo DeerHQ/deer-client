@@ -16,7 +16,9 @@ class LiveSqlServerMeasuredPlanTest {
         LiveEngine engine = LiveEngine.require();
         assumeTrue(engine.id().equals("sqlserver"), engine.id() + ": la prova è per SQL Server");
         try (DatabaseSession session = engine.open()) {
-            var result = session.execute("SELECT 1; SELECT 2", ExecutionOptions.DEFAULT.withMeasuredPlan(true)).join();
+            // Senza una tabella il server non produce un piano.
+            var result = session.execute("SELECT TOP 1 name FROM sys.objects; SELECT TOP 1 name FROM sys.types",
+                    ExecutionOptions.DEFAULT.withMeasuredPlan(true)).join();
             assertEquals(3, result.following().size(), "due risultati e due piani");
         }
     }
