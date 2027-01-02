@@ -463,6 +463,8 @@ The reasons are in [ADR 0007](adr/0007-una-connessione-per-profilo.md).
 
 ### Folders, import and export
 
+**Connection table** (next to import and export) sorts and filters connections, shows duplicates and never used ones, changes environment, folder and read-only for many at once with preview and undo, and tests them four at a time without asking for passwords or retrying.
+
 You can also bring templates from `.snippet` files and connections from `connections.json` (Oracle) and `.regsrvr` (SQL Server), always without passwords; the shortcuts window has "Ready-made schemes", which shows conflicts before applying and lets you go back while the app stays open.
 
 Enter a name in the connection's «Folder» field: the navigator groups

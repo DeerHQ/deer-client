@@ -738,6 +738,8 @@ final class MainWindow implements NavigatorPane.Actions {
                         action("menu.importFromTools", (String) null, () -> deer.client.app.tools.ImportFromToolDialog
                                 .open(app, this::connectionsChanged, null, null)),
                         action("menu.exportConnections", (String) null, this::exportConnections),
+                        action("menu.connectionTable", (String) null,
+                                () -> deer.client.app.tools.ConnectionTableWindow.show(app, this::connectionsChanged)),
                         new SeparatorMenuItem(),
                         action("menu.networkProfiles", (String) null,
                                 () -> deer.client.app.network.NetworkProfilesDialog.show(app)))),

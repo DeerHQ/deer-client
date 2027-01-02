@@ -505,6 +505,8 @@ Die Gründe stehen im [ADR 0007](adr/0007-una-connessione-per-profilo.md).
 
 ### Ordner, Import und Export
 
+Die **Verbindungstabelle** (bei Import und Export) sortiert und filtert, zeigt Dubletten und nie benutzte Verbindungen, ändert Umgebung, Ordner und Schreibschutz für viele zugleich mit Vorschau und Rückgängig und testet vier gleichzeitig, ohne Passwörter zu erfragen oder zu wiederholen.
+
 Auch Vorlagen aus `.snippet`-Dateien und Verbindungen aus `connections.json` (Oracle) und `.regsrvr` (SQL Server) lassen sich übernehmen, immer ohne Passwörter; im Fenster der Tastenkürzel gibt es „Fertige Schemas“, das Konflikte vorher zeigt und die Rückkehr erlaubt, solange die App offen ist.
 
 Geben Sie im Feld „Ordner“ der Verbindung einen Namen ein: Der Navigator

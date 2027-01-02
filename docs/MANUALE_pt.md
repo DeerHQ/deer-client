@@ -470,6 +470,8 @@ As razões estão no [ADR 0007](adr/0007-una-connessione-per-profilo.md).
 
 ### Pastas, importação e exportação
 
+A **Tabela de conexões** (junto de importar e exportar) ordena e filtra, mostra duplicadas e nunca usadas, muda ambiente, pasta e somente leitura de várias de uma vez com prévia e desfazer, e testa quatro por vez sem pedir senhas nem tentar de novo.
+
 Também é possível trazer modelos de arquivos `.snippet` e conexões de `connections.json` (Oracle) e `.regsrvr` (SQL Server), sempre sem senhas; a janela de atalhos tem «Esquemas prontos», que mostra os conflitos antes de aplicar e permite voltar atrás enquanto o aplicativo estiver aberto.
 
 Digite um nome no campo «Pasta» da conexão: o navegador agrupa as conexões

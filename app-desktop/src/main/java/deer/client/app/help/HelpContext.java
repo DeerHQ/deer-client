@@ -83,6 +83,7 @@ public final class HelpContext {
             entry("qhist.set.title", HelpTopic.SERVER_QUERY_HISTORY),
             entry("qhist.clear", HelpTopic.SERVER_QUERY_HISTORY),
             entry("quality.set.new", HelpTopic.QUALITY),
+            entry("conntable.title", HelpTopic.NEW_CONNECTION),
             entry("conn.title", HelpTopic.NEW_CONNECTION),
             entry("conn.driverChooser.title", HelpTopic.NEW_CONNECTION),
             entry("conn.cmd.confirmTitle", HelpTopic.NEW_CONNECTION),
