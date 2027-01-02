@@ -1492,6 +1492,7 @@ Una consulta que el mundo simulado no sabe ejecutar, porque usa una función sol
 - En la pestaña «Reglas» se desactivan reglas, se leen los ejemplos, se escriben reglas propias de texto o estructura probándolas al momento y se guarda el conjunto en un archivo para el equipo.
 - «Guardar base…» fija los hallazgos de hoy; «Solo nuevos desde…» muestra solo lo añadido, aunque las líneas se hayan movido.
 - «Informe HTML…» guarda hallazgos y métricas en el equipo. En la línea de órdenes está `analyze`.
+- En la pestaña «Planes», «Revisar los planes estimados» pide al servidor el plan de las instrucciones SQL del código y señala recorridos completos y productos cartesianos, sin ejecutarlas.
 
 <a id="trovare-e-sostituire"></a>
 

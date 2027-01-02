@@ -1458,6 +1458,7 @@ Uma consulta que o mundo simulado não sabe executar, porque usa uma função qu
 - Na aba “Regras” você desliga regras, lê os exemplos, escreve regras próprias de texto ou estrutura testando na hora e salva o conjunto em um arquivo para a equipe.
 - “Salvar base…” fixa os apontamentos de hoje; “Só os novos desde…” mostra apenas o que foi acrescentado, mesmo que as linhas tenham mudado de lugar.
 - “Relatório HTML…” salva apontamentos e métricas no computador. Na linha de comando há `analyze`.
+- Na aba «Planos», «Verificar os planos estimados» pede ao servidor o plano das instruções SQL do código e aponta varreduras completas e produtos cartesianos, sem executá-las.
 
 <a id="trovare-e-sostituire"></a>
 

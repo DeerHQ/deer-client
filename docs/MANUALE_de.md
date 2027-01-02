@@ -1546,6 +1546,7 @@ Eine Abfrage, die die simulierte Welt nicht ausführen kann, weil sie eine Funkt
 - Im Reiter „Regeln“ Regeln abschalten, Beispiele lesen, eigene Text- oder Strukturregeln schreiben und sofort testen und den Satz als Datei für das Team speichern.
 - „Basis speichern…“ hält die heutigen Befunde fest; „Nur neue seit…“ zeigt nur Hinzugekommenes, auch wenn Zeilen verschoben sind.
 - „HTML-Bericht…“ speichert Befunde und Metriken auf dem Computer. Für die Befehlszeile gibt es `analyze`.
+- Im Reiter „Pläne“ holt „Geschätzte Pläne prüfen“ vom Server den Plan der SQL-Anweisungen im Code und meldet Full Scans und kartesische Produkte, ohne sie auszuführen.
 
 <a id="trovare-e-sostituire"></a>
 

@@ -54,4 +54,12 @@ final class PlsqlUnit implements CodeUnit {
     public List<Range> sql() {
         return sql;
     }
+
+    @Override
+    public java.util.Set<String> variables() {
+        var out = new java.util.HashSet<String>();
+        variables.forEach(d -> out.add(d.name()));
+        parameters.forEach(d -> out.add(d.name()));
+        return out;
+    }
 }

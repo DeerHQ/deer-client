@@ -4,6 +4,7 @@ import deer.client.app.AppContext;
 import deer.client.app.Fx;
 import deer.client.app.I18n;
 import deer.client.app.shell.FileDialogs;
+import deer.client.app.review.ReviewPlans;
 import deer.client.app.review.ReviewSources;
 import deer.client.app.review.ReviewTexts;
 import deer.client.app.ui.OpenWindows;
@@ -30,6 +31,7 @@ import java.util.List;
 import java.util.Set;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.atomic.AtomicBoolean;
+import javafx.application.Platform;
 import javafx.geometry.Insets;
 import javafx.scene.Node;
 import javafx.scene.control.Button;
@@ -80,6 +82,8 @@ public final class CodeReviewWindow {
     private Path folder;
     private Path baseline;
     private CodeReport report;
+    private final ListView<String> plans = new ListView<>();
+    private List<CodeAnalyzer.Source> analyzed = List.of();
     private AtomicBoolean cancel = new AtomicBoolean();
     private Stage stage;
 
@@ -187,13 +191,16 @@ public final class CodeReviewWindow {
         cells(ignored, f -> ReviewTexts.line(f) + "  — " + f.reason(), "review.ignored");
         cells(metrics, ReviewTexts::line, "review.metrics");
         cells(unread, ReviewTexts::line, "review.unread");
+        cells(plans, s -> s, "review.plans");
+        VBox planPane = new VBox(6, button("review.plans.run", this::checkPlans), plans);
+        VBox.setVgrow(plans, Priority.ALWAYS);
         detail.setAccessibleText(I18n.t("review.why"));
         findings.getSelectionModel().selectedItemProperty().addListener((o, a, f) -> detail.setText(
                 f == null ? "" : ReviewTexts.why(f) + "\n\n" + f.code()));
         VBox first = new VBox(6, findings, detail);
         VBox.setVgrow(findings, Priority.ALWAYS);
         TabPane tabs = new TabPane(tab("review.findings", first), tab("review.ignored", ignored),
-                tab("review.metrics", metrics), tab("review.unread", unread), tab("review.rules", rulesPane()));
+                tab("review.metrics", metrics), tab("review.unread", unread), tab("review.plans", planPane), tab("review.rules", rulesPane()));
         status.getStyleClass().add("tool-status");
         status.setWrapText(true);
         VBox box = new VBox(8, source, objects, actions, tabs, status);
@@ -457,6 +464,24 @@ public final class CodeReviewWindow {
         }, e -> status.setText(Fx.message(e)));
     }
 
+    /** Il piano stimato delle istruzioni del codice appena analizzato. */
+    private void checkPlans() {
+        DatabasePlugin plugin = engine.getValue();
+        if (report == null || profile == null || plugin == null || !plugin.id().equals(profile.driverId())) {
+            status.setText(I18n.t(report == null ? "review.runFirst" : "review.plans.needsConnection"));
+            return;
+        }
+        AtomicBoolean cancelled = new AtomicBoolean();
+        cancel = cancelled;
+        status.setText(I18n.t("review.plans.running"));
+        List<CodeAnalyzer.Source> list = analyzed;
+        Fx.on(app.sessions().connect(profile).thenCompose(s -> ReviewPlans.check(s,
+                plugin.codeLanguage().orElseThrow(), plugin.flavor(), list, cancelled::get)), found -> {
+            plans.getItems().setAll(found);
+            status.setText(I18n.t("review.plans.done", found.size()));
+        }, e -> status.setText(cancelled.get() ? I18n.t("review.cancelled") : Fx.message(e)));
+    }
+
     /** Analizza la cartella, o gli oggetti scelti (tutti se non se ne sceglie nessuno). */
     public CompletableFuture<CodeReport> run() {
         CompletableFuture<CodeReport> shown = new CompletableFuture<>();
@@ -484,7 +509,12 @@ public final class CodeReviewWindow {
         }) : metadata().thenCompose(md -> ReviewSources.sources(md, chosen, cancelled::get));
         long[] started = {System.nanoTime()};
         Fx.on(sources.thenApplyAsync(list -> {
-            CodeReport all = analyzer.analyze(list, cancelled::get, n -> { });
+            analyzed = list;
+            CodeReport all = analyzer.analyze(list, cancelled::get, n -> Platform.runLater(() -> {
+                if (!cancelled.get() && !shown.isDone()) {
+                    status.setText(I18n.t("review.progress", n, list.size()));
+                }
+            }));
             try {
                 return base == null ? all : all.since(base);
             } catch (IOException e) {
@@ -492,6 +522,7 @@ public final class CodeReviewWindow {
             }
         }), r -> {
             report = r;
+            plans.getItems().clear();
             findings.getItems().setAll(r.findings());
             ignored.getItems().setAll(r.ignored());
             metrics.getItems().setAll(r.metrics());

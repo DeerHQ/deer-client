@@ -1440,6 +1440,7 @@ A query the simulated world cannot run, because it uses a function of the real e
 - In the “Rules” tab you switch rules off, read the examples, write your own text or structure rules and try them at once, and save the set to a file for the team.
 - “Save baseline…” records today’s findings; “Only new since…” shows only what was added, even if lines have moved.
 - “HTML report…” saves findings and metrics on your computer. The command line has `analyze`.
+- On the “Plans” tab, “Check estimated plans” asks the server for the plan of the SQL statements in the code and flags full scans and cartesian products, without running them.
 
 <a id="trovare-e-sostituire"></a>
 

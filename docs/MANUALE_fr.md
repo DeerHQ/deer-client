@@ -1537,6 +1537,7 @@ Une requête que le monde simulé ne sait pas exécuter, parce qu'elle utilise u
 - L’onglet « Règles » permet de désactiver des règles, lire les exemples, écrire vos règles de texte ou de structure et les essayer aussitôt, et enregistrer le jeu dans un fichier pour l’équipe.
 - « Enregistrer la base… » fige les signalements du jour ; « Nouveaux seulement depuis… » ne montre que les ajouts, même si les lignes ont bougé.
 - « Rapport HTML… » enregistre signalements et métriques sur l’ordinateur. En ligne de commande : `analyze`.
+- Dans l'onglet « Plans », « Vérifier les plans estimés » demande au serveur le plan des instructions SQL du code et signale les parcours complets et les produits cartésiens, sans les exécuter.
 
 <a id="trovare-e-sostituire"></a>
 

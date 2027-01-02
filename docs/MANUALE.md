@@ -1313,6 +1313,7 @@ Una query che il mondo simulato non sa eseguire, perché usa una funzione del so
 - Nella scheda «Regole» si spengono le regole, si leggono gli esempi, si scrivono regole proprie di testo o di struttura provandole subito, e si salva l’insieme in un file per il team.
 - «Salva base…» fissa le segnalazioni di oggi; «Solo i nuovi rispetto a…» mostra soltanto ciò che si è aggiunto, anche se le righe si sono spostate.
 - «Rapporto HTML…» salva sul computer segnalazioni e metriche. Da riga di comando c’è `analyze`.
+- Nella scheda «Piani», «Controlla i piani stimati» chiede al server il piano delle istruzioni SQL scritte nel codice e segnala scansioni complete e prodotti cartesiani, senza eseguirle.
 
 ### Trovare e sostituire
 
