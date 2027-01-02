@@ -2488,6 +2488,8 @@ En SQL Server y Oracle el menú «Administración» tiene además las áreas de 
 
 **Replicación** (SQL Server): distribuidor, publicaciones y artículos, suscripciones con los comandos pendientes, errores de los agentes y latencia de los tokens. Se puede enviar un token, crear una publicación transaccional de una tabla, añadir una suscripción push, reinicializarla y quitar la publicación. No hay merge, punto a punto, filtros ni script completo.
 
+**Grupos de disponibilidad** (SQL Server): requisitos por base (función activada, edición, recuperación FULL, copia completa, endpoint), creación con dos réplicas, unión de la secundaria, alta y baja de bases, réplicas y listeners, sincronización, preferencia de copias y enrutamiento de lecturas. Si falta un requisito los botones quedan desactivados y dicen cuál. Cada comando vale para el servidor conectado; la reanudación tras un fallo es manual.
+
 <a id="controlli-di-qualità-dei-dati"></a>
 
 ### Controles de calidad de los datos

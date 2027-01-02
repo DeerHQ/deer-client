@@ -2594,6 +2594,8 @@ Bei SQL Server und Oracle enthält das Menü «Verwaltung» auch die Werkzeugber
 
 **Replikation** (SQL Server): Verteiler, Publikationen und Artikel, Abonnements mit ausstehenden Befehlen, Agentfehler und Token-Latenz. Man kann ein Token senden, eine Transaktionspublikation einer Tabelle anlegen, ein Push-Abonnement hinzufügen, es neu initialisieren und die Publikation entfernen. Merge, Peer-to-Peer, Filter und das vollständige Skript fehlen.
 
+**Verfügbarkeitsgruppen** (SQL Server): Voraussetzungen je Datenbank (Funktion aktiv, Edition, FULL-Wiederherstellung, Vollsicherung, Endpunkt), Anlegen mit zwei Replikaten, Beitritt des sekundären, Hinzufügen und Entfernen von Datenbanken, Replikaten und Listenern, Synchronisierung, Sicherungseinstellung und Leserouting. Fehlt eine Voraussetzung, bleiben die Schaltflächen aus und nennen sie. Jeder Befehl gilt für den verbundenen Server; das Fortsetzen nach einem Fehler erfolgt von Hand.
+
 <a id="controlli-di-qualità-dei-dati"></a>
 
 ### Prüfungen der Datenqualität

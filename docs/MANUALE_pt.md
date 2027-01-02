@@ -2440,6 +2440,8 @@ No SQL Server e no Oracle o menu «Administração» também tem as áreas de fe
 
 **Replicação** (SQL Server): distribuidor, publicações e artigos, assinaturas com os comandos pendentes, erros dos agentes e latência dos tokens. É possível enviar um token, criar uma publicação transacional de uma tabela, adicionar uma assinatura push, reinicializá-la e remover a publicação. Não há merge, ponto a ponto, filtros nem script completo.
 
+**Grupos de disponibilidade** (SQL Server): requisitos por banco (recurso habilitado, edição, recuperação FULL, backup completo, endpoint), criação com duas réplicas, junção da secundária, inclusão e remoção de bancos, réplicas e listeners, sincronização, preferência de backup e roteamento de leitura. Com um requisito faltando os botões ficam desligados e dizem qual. Cada comando vale para o servidor conectado; a retomada após uma falha é manual.
+
 <a id="controlli-di-qualità-dei-dati"></a>
 
 ### Verificações de qualidade dos dados

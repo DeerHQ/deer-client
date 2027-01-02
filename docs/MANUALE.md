@@ -2210,6 +2210,8 @@ Su SQL Server e Oracle il menu «Amministrazione» ha anche le aree di strumenti
 
 **Replica** (SQL Server): distributore, pubblicazioni e articoli, sottoscrizioni con i comandi in attesa, errori degli agenti e latenza dei token di prova. Si può inviare un token, creare una pubblicazione transazionale di una tabella, aggiungere una sottoscrizione push, reinizializzarla e rimuovere la pubblicazione. Merge, peer-to-peer, filtri e script completo non ci sono.
 
+**Gruppi di disponibilità** (SQL Server): requisiti per database (funzione abilitata, edizione, recupero FULL, backup completo, endpoint), creazione con due repliche, unione della secondaria, aggiunta e rimozione di database, repliche e listener, sincronizzazione, preferenza dei backup e instradamento delle letture. Con un requisito mancante i pulsanti restano spenti e dicono quale. Ogni comando vale per il server collegato; la ripresa dopo un errore a metà è manuale.
+
 ### Controlli di qualità dei dati
 
 Le regole dicono che cosa deve essere vero nei dati; il client le controlla

@@ -2584,6 +2584,8 @@ Sur SQL Server et Oracle, le menu « Administration » contient aussi les domain
 
 **Réplication** (SQL Server) : distributeur, publications et articles, abonnements avec les commandes en attente, erreurs des agents et latence des jetons. On peut envoyer un jeton, créer une publication transactionnelle d'une table, ajouter un abonnement push, le réinitialiser et supprimer la publication. La fusion, le pair-à-pair, les filtres et le script complet manquent.
 
+**Groupes de disponibilité** (SQL Server) : prérequis par base (fonction activée, édition, récupération FULL, sauvegarde complète, point de terminaison), création avec deux réplicas, jonction du secondaire, ajout et retrait de bases, réplicas et écouteurs, synchronisation, préférence de sauvegarde et routage en lecture. S'il manque un prérequis, les boutons restent désactivés et le disent. Chaque commande vaut pour le serveur connecté ; la reprise après un échec est manuelle.
+
 <a id="controlli-di-qualità-dei-dati"></a>
 
 ### Contrôles de qualité des données
