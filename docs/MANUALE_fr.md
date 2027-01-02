@@ -2800,6 +2800,7 @@ Dans le navigateur, ces tables sont signalées (ledger, immutable, blockchain) e
 « Parcourir les fichiers » liste dossiers et fichiers avec taille et dates et les téléverse, télécharge et supprime en flux, avec annulation : le fichier téléchargé n'arrive dans le dossier choisi que complet, et les écrasements et suppressions sont confirmés. Sur un serveur Linux ou avec FILESTREAM désactivé, la fenêtre en dit la raison.
 
 **Code externe** : sur SQL Server les assemblys avec droits, confiance et usage, les fonctions liées, les langages externes, les bibliothèques installées et un test minimal. L'application n'abaisse jamais la sécurité du serveur.
+Un assembly s'enregistre, se met à jour et s'exporte depuis un fichier : on voit d'abord s'il est signé et, si le serveur le refuserait, pourquoi et comment y remédier (le script qui le déclare fiable s'ouvre dans l'éditeur, sans être exécuté). On crée des fonctions et procédures liées et les bibliothèques sont listées avec leur version.
 
 **Stratégies de gestion** : sur SQL Server stratégies, conditions, cibles et historique des évaluations avec les écarts ; activation, désactivation et suppression avec confirmation.
 

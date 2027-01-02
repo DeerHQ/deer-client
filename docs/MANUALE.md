@@ -2385,6 +2385,7 @@ Nel navigator queste tabelle sono segnate (ledger, immutable, blockchain) e lo s
 Da «Sfoglia file» si elencano cartelle e file con dimensione e date e si caricano, scaricano ed eliminano a flusso, con annullamento: il file scaricato arriva nella cartella scelta solo se completo, e sovrascritture ed eliminazioni si confermano. Su un server Linux o con FILESTREAM spento la finestra dice il motivo.
 
 **Codice esterno**: su SQL Server assembly con permessi, attendibilità e uso, funzioni collegate, linguaggi esterni, librerie installate e prova minima. L'app non abbassa la sicurezza del server.
+Un assembly si registra, si aggiorna e si esporta da file: prima si vede se è firmato e, se il server lo rifiuterebbe, perché e come rimediare (lo script per dichiararlo attendibile si apre nell'editor, non si esegue). Si creano funzioni e procedure collegate, e le librerie si elencano con la versione.
 
 **Criteri di gestione**: su SQL Server criteri, condizioni, destinazioni e storia delle valutazioni con gli oggetti fuori regola; abilitazione, disabilitazione ed eliminazione con conferma.
 

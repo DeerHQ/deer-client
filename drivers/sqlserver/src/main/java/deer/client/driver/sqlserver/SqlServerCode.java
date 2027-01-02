@@ -38,24 +38,39 @@ final class SqlServerCode {
                             + "UNION ALL SELECT 'assembly', a.name, NULL, NULL FROM sys.assembly_references x "
                             + "JOIN sys.assemblies a ON a.assembly_id = x.assembly_id WHERE x.referenced_assembly_id = "
                             + assemblyId(r) + ";"),
-                    query("code.export", CODE_EXPORT, true, (r, v) -> "SELECT name, content FROM sys.assembly_files "
-                            + "WHERE assembly_id = " + assemblyId(r) + ";"),
                     change("code.function", CODE_FUNCTION, CODE_FUNCTION_NOTE, true, null, (r, v) -> List.of(
                             "CREATE FUNCTION " + plugin.quoteIdentifier(v.get(0)) + "." + plugin.quoteIdentifier(v.get(1))
                                     + " (" + v.get(2) + ") RETURNS " + v.get(3) + " AS EXTERNAL NAME "
                                     + plugin.quoteIdentifier(r.get("ASSEMBLY_NAME")) + "."
                                     + plugin.quoteIdentifier(v.get(4)) + "." + plugin.quoteIdentifier(v.get(5)) + ";"),
                             SCHEMA, CODE_NAME, CODE_PARAMETERS_OPT, CODE_RETURNS, CODE_CLASS, CODE_METHOD),
+                    change("code.procedure", CODE_PROCEDURE, CODE_FUNCTION_NOTE, true, null, (r, v) -> List.of(
+                            "CREATE PROCEDURE " + plugin.quoteIdentifier(v.get(0)) + "."
+                                    + plugin.quoteIdentifier(v.get(1)) + " " + v.get(2) + " AS EXTERNAL NAME "
+                                    + plugin.quoteIdentifier(r.get("ASSEMBLY_NAME")) + "."
+                                    + plugin.quoteIdentifier(v.get(3)) + "." + plugin.quoteIdentifier(v.get(4)) + ";"),
+                            SCHEMA, CODE_NAME, CODE_PARAMETERS_OPT, CODE_CLASS, CODE_METHOD),
                     change("code.drop", OBJECT_DROP, CODE_DROP_NOTE, true, "ASSEMBLY_NAME", (r, v) -> List.of(
                             "DROP ASSEMBLY " + plugin.quoteIdentifier(r.get("ASSEMBLY_NAME")) + ";")));
             case "code.languages" -> List.of(
                     query("code.test", CODE_TEST, true, (r, v) -> "EXEC sp_execute_external_script @language = N'"
                             + r.get("LANGUAGE_NAME").replace("'", "''") + "', @script = N'"
                             + (r.get("LANGUAGE_NAME").equalsIgnoreCase("python") ? "print(1)" : "print(\"ok\")") + "';"),
+                    query("code.packages", CODE_PACKAGES, true, (r, v) -> packages(r.get("LANGUAGE_NAME"))),
                     change("code.enable", CODE_ENABLE, CODE_ENABLE_NOTE, false, null, (r, v) -> List.of(
                             "EXEC sp_configure 'external scripts enabled', 1; RECONFIGURE WITH OVERRIDE;")));
             default -> List.of();
         };
+    }
+
+    /** Le librerie con la versione, chieste al linguaggio: si apre nell'editor, non si scarica niente. */
+    static String packages(String language) {
+        String script = language.equalsIgnoreCase("python")
+                ? "import pkg_resources, pandas\nOutputDataSet = pandas.DataFrame([(d.project_name, d.version) "
+                        + "for d in pkg_resources.working_set])"
+                : "OutputDataSet <- as.data.frame(installed.packages()[, c(''Package'', ''Version'')])";
+        return "EXEC sp_execute_external_script @language = N'" + language.replace("'", "''") + "', @script = N'"
+                + script + "'\nWITH RESULT SETS ((name nvarchar(200), version nvarchar(100)));";
     }
 
     private static String assemblyId(Map<String, String> row) {

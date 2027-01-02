@@ -2615,6 +2615,7 @@ In the navigator these tables are marked (ledger, immutable, blockchain) and the
 "Browse files" lists folders and files with size and dates and uploads, downloads and deletes them as streams, with cancel: a downloaded file reaches the chosen folder only when complete, and overwrites and deletions are confirmed. On a Linux server or with FILESTREAM off the window says why.
 
 **External code**: on SQL Server assemblies with permissions, trust and usage, linked functions, external languages, installed libraries and a smallest test. The app never lowers server security.
+An assembly is registered, updated and exported from a file: first you see whether it is signed and, if the server would refuse it, why and how to fix it (the script that trusts it opens in the editor, it is not run). Linked functions and procedures can be created, and libraries are listed with their version.
 
 **Management policies**: on SQL Server policies, conditions, targets and evaluation history with non-compliant objects; enable, disable and delete with confirmation.
 

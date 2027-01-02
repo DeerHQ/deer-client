@@ -554,4 +554,9 @@ public interface AdminDialect {
         return Optional.empty();
     }
 
+    /** Gli assembly da file, se il motore li ha. */
+    default Optional<AssemblyStore> assemblyStore() {
+        return Optional.empty();
+    }
+
 }

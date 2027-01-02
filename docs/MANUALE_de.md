@@ -2809,6 +2809,7 @@ Im Navigator sind diese Tabellen markiert (ledger, immutable, blockchain), und d
 „Dateien durchsuchen“ listet Ordner und Dateien mit Größe und Datum und lädt, speichert und löscht sie als Datenstrom, mit Abbruch: Eine heruntergeladene Datei gelangt nur vollständig in den gewählten Ordner, Überschreiben und Löschen werden bestätigt. Unter Linux oder bei ausgeschaltetem FILESTREAM nennt das Fenster den Grund.
 
 **Externer Code**: unter SQL Server Assemblys mit Rechten, Vertrauen und Verwendung, verknüpfte Funktionen, externe Sprachen, installierte Bibliotheken und Minimaltest. Die App senkt die Serversicherheit nie.
+Eine Assembly wird aus einer Datei registriert, aktualisiert und exportiert: Zuvor sieht man, ob sie signiert ist und, falls der Server sie ablehnen würde, warum und wie man es behebt (das Vertrauens-Skript öffnet sich im Editor und wird nicht ausgeführt). Verknüpfte Funktionen und Prozeduren lassen sich anlegen, Bibliotheken werden mit Version aufgelistet.
 
 **Verwaltungsrichtlinien**: unter SQL Server Richtlinien, Bedingungen, Ziele und Auswertungsverlauf mit Verstößen; Aktivieren, Deaktivieren und Löschen mit Bestätigung.
 

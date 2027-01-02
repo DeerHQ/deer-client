@@ -2704,6 +2704,7 @@ En el navegador estas tablas aparecen marcadas (ledger, immutable, blockchain) y
 «Examinar archivos» muestra carpetas y archivos con tamaño y fechas y los sube, descarga y elimina en flujo, con cancelación: el archivo descargado llega a la carpeta elegida solo si está completo, y las sobrescrituras y eliminaciones se confirman. En un servidor Linux o con FILESTREAM apagado la ventana explica el motivo.
 
 **Código externo**: en SQL Server ensamblados con permisos, confianza y uso, funciones vinculadas, lenguajes externos, bibliotecas instaladas y prueba mínima. La app no rebaja la seguridad del servidor.
+Un ensamblado se registra, actualiza y exporta desde un archivo: antes se ve si está firmado y, si el servidor lo rechazaría, por qué y cómo corregirlo (el script que lo declara de confianza se abre en el editor y no se ejecuta). Se crean funciones y procedimientos vinculados y las bibliotecas se listan con su versión.
 
 **Directivas de administración**: en SQL Server directivas, condiciones, destinos e historia de evaluaciones con los incumplimientos; activar, desactivar y eliminar con confirmación.
 

@@ -2656,6 +2656,7 @@ No navegador essas tabelas são marcadas (ledger, immutable, blockchain) e o scr
 «Procurar arquivos» lista pastas e arquivos com tamanho e datas e os envia, baixa e exclui em fluxo, com cancelamento: o arquivo baixado chega à pasta escolhida só se completo, e substituições e exclusões são confirmadas. Num servidor Linux ou com FILESTREAM desligado a janela explica o motivo.
 
 **Código externo**: no SQL Server assemblies com permissões, confiança e uso, funções vinculadas, linguagens externas, bibliotecas instaladas e teste mínimo. O app não reduz a segurança do servidor.
+Um assembly é registrado, atualizado e exportado a partir de arquivo: antes se vê se está assinado e, se o servidor o recusaria, por quê e como corrigir (o script que o declara confiável abre no editor, sem executar). Criam-se funções e procedimentos vinculados e as bibliotecas são listadas com a versão.
 
 **Políticas de gerenciamento**: no SQL Server políticas, condições, destinos e histórico de avaliações com violações; ativar, desativar e excluir com confirmação.
 

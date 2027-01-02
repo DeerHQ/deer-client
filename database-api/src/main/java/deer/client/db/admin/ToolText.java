@@ -291,7 +291,6 @@ public enum ToolText implements Explanation.Code {
     CODE_LIBRARIES("Librerie installate"),
     CODE_HELP("Serve VIEW DEFINITION; i linguaggi esterni richiedono componenti installati sul server. Un assembly non attendibile viene rifiutato: la strada è firmarlo o registrarne l'hash fra quelli attendibili, non abilitare TRUSTWORTHY né spegnere il controllo."),
     CODE_USES("Chi lo usa"),
-    CODE_EXPORT("Leggi il file registrato"),
     CODE_FUNCTION("Crea funzione collegata"),
     CODE_FUNCTION_NOTE("La funzione eseguirà codice dell'assembly dentro il server."),
     CODE_NAME("Nome della funzione"),
@@ -445,6 +444,14 @@ public enum ToolText implements Explanation.Code {
     LEDGER_SNAPSHOT("Isolamento snapshot abilitato"),
     FT_OFF_LINUX("Questo server è su Linux: FILESTREAM e FileTable non ci sono."),
     FT_OFF_LEVEL("FILESTREAM è spento sull'istanza: va attivato dal gestore di configurazione del server."),
+    CODE_PROCEDURE("Nuova procedura collegata"),
+    CODE_PACKAGES("Librerie installate e versioni"),
+    CODE_NOT_MANAGED("Il file non sembra un assembly .NET: il server lo rifiuterebbe."),
+    CODE_SIGNED("Il file è firmato."),
+    CODE_UNSIGNED("Il file non è firmato."),
+    CODE_REFUSED_SIGNED("Non è attendibile (clr strict security). Correzione: creare dal file firmato una chiave asimmetrica o un certificato e un login con UNSAFE ASSEMBLY, oppure aggiungere l'hash agli assembly attendibili."),
+    CODE_REFUSED_UNSIGNED("Non è attendibile (clr strict security) e non è firmato. Correzione: firmarlo e creare chiave o certificato con un login UNSAFE ASSEMBLY, oppure aggiungere l'hash agli assembly attendibili. Non serve allentare la sicurezza."),
+    CODE_CLR_OFF("«clr enabled» è spento: l'assembly si registra, ma il suo codice non si esegue. L'app non lo attiva."),
     //+
     ;
 

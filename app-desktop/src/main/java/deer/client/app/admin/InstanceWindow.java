@@ -292,6 +292,24 @@ public final class InstanceWindow {
                 });
                 bar.getChildren().add(browse);
             }
+            if (view.id().equals("code.assemblies") && admin.assemblyStore().isPresent()) {
+                var store = admin.assemblyStore().get();
+                Button register = new Button(I18n.t("assembly.register"));
+                Button update = new Button(I18n.t("assembly.update"));
+                Button export = new Button(I18n.t("assembly.export"));
+                register.setDisable(off != null);
+                enablers.add(() -> {
+                    update.setDisable(off != null || row(table, columns) == null);
+                    export.setDisable(row(table, columns) == null);
+                });
+                register.setOnAction(e -> AssemblyActions.register(app, profile, store, null, stage, openInEditor,
+                        this::load));
+                update.setOnAction(e -> AssemblyActions.register(app, profile, store,
+                        row(table, columns).get("ASSEMBLY_NAME"), stage, openInEditor, this::load));
+                export.setOnAction(e -> AssemblyActions.export(app, profile, store,
+                        row(table, columns).get("ASSEMBLY_NAME"), stage));
+                bar.getChildren().addAll(register, update, export);
+            }
             List<InstanceAction> actions = admin.instanceActions(view.id());
             for (InstanceAction a : actions) {
                 Button b = new Button(ExplanationTexts.text(a.label()));
