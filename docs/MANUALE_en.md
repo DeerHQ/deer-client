@@ -2407,6 +2407,14 @@ On Oracle and SQL Server «Administration → Resources and workloads…» shows
 
 Every change goes through preview and confirmation; the reverse command opens in the editor before you change anything.
 
+<a id="gruppi-di-dischi-asm"></a>
+
+### ASM disk groups
+
+On Oracle «Administration → ASM disk groups…» shows groups, usable space including redundancy, disks with errors, files, aliases and rebalance. Support has not yet been tried on a real ASM.
+
+Adding and removing disks, changing the power and creating groups go through preview and confirmation; removal is blocked if there is not enough space.
+
 <a id="java-librerie-e-altri-oggetti-di-oracle"></a>
 
 ### Oracle Java, libraries and other objects

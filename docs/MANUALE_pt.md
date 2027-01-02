@@ -2448,6 +2448,14 @@ No Oracle e no SQL Server «Administração → Recursos e cargas…» mostra pl
 
 Toda alteração passa por pré-visualização e confirmação; o comando inverso pode ser aberto no editor antes de alterar.
 
+<a id="gruppi-di-dischi-asm"></a>
+
+### Grupos de discos ASM
+
+No Oracle «Administração → Grupos de discos ASM…» mostra grupos, espaço utilizável com a redundância, discos com erros, arquivos, aliases e rebalanceamento. O suporte ainda não foi testado em um ASM real.
+
+Adicionar e remover discos, mudar a potência e criar grupos passam por pré-visualização e confirmação; a remoção é bloqueada se não houver espaço.
+
 <a id="java-librerie-e-altri-oggetti-di-oracle"></a>
 
 ### Java, bibliotecas e outros objetos do Oracle

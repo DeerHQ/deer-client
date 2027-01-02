@@ -37,6 +37,21 @@ public enum WorkText implements Explanation.Code {
     PLAN("Piano o pool"),
     USER("Utente"),
     LIMIT("CPU massima (percentuale)"),
+    ASM("Gruppi di dischi ASM"),
+    DISK_GROUPS("Gruppo di dischi"),
+    DISKS("Dischi"),
+    FILES("File e alias"),
+    REBALANCE("Ribilanciamento"),
+    NO_MARGIN("Lo spazio non basta per assorbire un guasto: il gruppo è senza margine."),
+    NOT_IN_GROUP("Il disco non fa parte di un gruppo."),
+    DISK_IN_USE("Il disco non è libero."),
+    ADD_DISK("Aggiungi al gruppo"),
+    DROP_DISK("Rimuovi il disco"),
+    REBALANCE_POWER("Potenza del ribilanciamento"),
+    POWER("Potenza"),
+    NEW_DISK_GROUP("Nuovo gruppo di dischi"),
+    DISK_PATH("Percorso del disco"),
+    ASM_NOTE("Modifica l'archiviazione dell'istanza ASM e avvia un ribilanciamento. Serve un collegamento all'istanza ASM con il ruolo adatto."),
     //+
     ;
 

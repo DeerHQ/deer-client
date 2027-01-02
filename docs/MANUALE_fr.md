@@ -2592,6 +2592,14 @@ Sur Oracle et SQL Server, «Administration → Ressources et charges…» montre
 
 Chaque modification passe par un aperçu et une confirmation ; la commande inverse s'ouvre dans l'éditeur avant de modifier.
 
+<a id="gruppi-di-dischi-asm"></a>
+
+### Groupes de disques ASM
+
+Sur Oracle, «Administration → Groupes de disques ASM…» montre les groupes, l'espace utilisable avec la redondance, les disques et leurs erreurs, fichiers, alias et rééquilibrage. La prise en charge n'a pas encore été essayée sur un vrai ASM.
+
+Ajouter et retirer des disques, changer la puissance et créer des groupes passent par un aperçu et une confirmation ; le retrait est bloqué si l'espace ne suffit pas.
+
 <a id="java-librerie-e-altri-oggetti-di-oracle"></a>
 
 ### Java, bibliothèques et autres objets Oracle

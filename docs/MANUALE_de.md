@@ -2602,6 +2602,14 @@ Unter Oracle und SQL Server zeigt «Verwaltung → Ressourcen und Last…» Plä
 
 Jede Änderung läuft über Vorschau und Bestätigung; der Umkehrbefehl lässt sich vor der Änderung im Editor öffnen.
 
+<a id="gruppi-di-dischi-asm"></a>
+
+### ASM-Diskgruppen
+
+Unter Oracle zeigt «Verwaltung → ASM-Diskgruppen…» Gruppen, nutzbaren Platz unter Berücksichtigung der Redundanz, Datenträger mit Fehlern, Dateien, Aliasse und Rebalancing. Die Unterstützung wurde noch nicht an einem echten ASM erprobt.
+
+Datenträger hinzufügen und entfernen, Stärke ändern und Gruppen anlegen laufen über Vorschau und Bestätigung; das Entfernen ist gesperrt, wenn der Platz nicht reicht.
+
 <a id="java-librerie-e-altri-oggetti-di-oracle"></a>
 
 ### Java, Bibliotheken und weitere Oracle-Objekte

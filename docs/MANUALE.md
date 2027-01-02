@@ -2212,6 +2212,12 @@ Su Oracle e SQL Server «Amministrazione → Risorse e carichi…» mostra piani
 
 Ogni modifica passa da anteprima e conferma; il comando inverso si apre nell'editor prima di cambiare.
 
+### Gruppi di dischi ASM
+
+Su Oracle «Amministrazione → Gruppi di dischi ASM…» mostra gruppi, spazio usabile con la ridondanza, dischi con errori, file, alias e ribilanciamento. Il supporto non è ancora stato provato su un ASM vero.
+
+Aggiungere e rimuovere dischi, cambiare la potenza e creare gruppi passano da anteprima e conferma; la rimozione è bloccata se lo spazio non basta.
+
 ### Java, librerie e altri oggetti di Oracle
 «Amministrazione → Java, librerie e altri oggetti…» elenca librerie, operatori, indextype, cluster, dimensioni, contesti e oggetti Java dello schema, con errori e dipendenze.
 
