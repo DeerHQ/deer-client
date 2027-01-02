@@ -18,6 +18,7 @@ enum OracleProblem implements Explanation.Code {
     NO_MEASURE("Su Oracle il piano misurato si chiede solo per le query che leggono."),
     NO_MEASURE_GRANT("Il piano misurato vuole SELECT su V_$SESSION e V_$SQL_PLAN_STATISTICS_ALL (per esempio con "
             + "SELECT_CATALOG_ROLE): chiedilo all'amministratore. Il piano stimato resta disponibile."),
+    NO_TRIAL_INDEX("Si può provare come invisibile solo un indice ordinario, non unico, su colonne di una tabella."),
     NO_PLAN("Oracle non ha dato un piano per questa istruzione.");
 
     private final String italian;

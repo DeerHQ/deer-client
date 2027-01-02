@@ -1375,7 +1375,7 @@ Wrong estimates and sorts on disk can only be seen by measuring: «Measure
 by running the query» really runs it, after a confirmation, and applies
 only to queries that read.
 
-On Oracle, “Measure by running the query” collects the statistics of the last execution (`V$SQL_PLAN_STATISTICS_ALL`) and also reports wrong estimates and sorts on disk; it needs SELECT on `V_$SESSION` and `V_$SQL_PLAN_STATISTICS_ALL`. Indexes are not tried before creating them. Row counts come from statistics: gather them if a table has none, otherwise a full read may go unreported.
+On Oracle, “Measure by running the query” collects the statistics of the last execution (`V$SQL_PLAN_STATISTICS_ALL`) and also reports wrong estimates and sorts on disk; it needs SELECT on `V_$SESSION` and `V_$SQL_PLAN_STATISTICS_ALL`. Indexes are only tried with the invisible index trial, described further below. Row counts come from statistics: gather them if a table has none, otherwise a full read may go unreported.
 
 With SQL Server the advisor reads the XML plan, also from **Slow queries** and for AI optimization. It also reports expensive operators, implicit conversions, missing statistics, comparisons spilled to disk (only when measuring) and the indexes the plan says are missing. “Server missing indexes” reads the server views: it merges similar suggestions, compares them with the existing indexes, says when extending one is enough and since when the counters are valid; they reset on restart. The `VIEW SERVER STATE` permission is required. Suggestions do not pick the best column order and ignore the cost on writes.
 
@@ -3217,8 +3217,10 @@ and after, and how many queries get better, get worse or do not change. Clear
 «Count» for the ones you do not want in the count. On the other databases, Oracle
 included, the list shows the queries the index can help and those that write
 to its table, without a cost «after».
-In no case is the index created or are the queries run. The extra cost on writes
+This comparison neither creates the index nor runs the queries. The extra cost on writes
 is not included.
+
+*
 
 **Administration → Analyze a group of queries…** collects queries from `.sql` files, views and routines, executed queries and cached plans, and passes them to the same analysis. “Estimated sizes” shows the space of each index and the indexes it would make redundant; with a limit in MB it also lists those left out. “Remember plans” and, after a change of statistics, parameters, version or database, “Compare with remembered plans” list the queries whose plan changed. For each index it also says how many writes of the group will have to update it. For each row written it also estimates the extra space and the pages read and written, from the column widths and the index depth, and shows the formula. For each row written it also estimates the extra space and the pages read and written, from the column widths and the index depth, and shows the formula.
 

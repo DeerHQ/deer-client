@@ -7,6 +7,9 @@ le versioni seguono il versionamento semantico.
 
 ### Aggiunto
 
+- **Prova di un indice invisibile su Oracle.** Dal consiglio o dall'analisi del carico si crea un indice che solo una
+  connessione a parte usa, si vede il costo delle query prima e dopo senza eseguirle e l'indice si toglie da sé. Con
+  conferma ogni volta, mai in produzione o in sola lettura.
 - **Durata massima delle query.** Una connessione può fermare da sola le istruzioni che durano troppo. Il limite si
   sceglie per connessione o per ambiente, l'amministratore può imporne uno, e il messaggio dice in che stato resta
   la transazione. Vale anche nei notebook, nelle attività e da riga di comando.
