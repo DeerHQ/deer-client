@@ -621,13 +621,15 @@ final class OracleAdmin implements AdminDialect {
 
     @Override
     public List<ObjectFolder> serverFolders() {
-        return List.of(
+        List<ObjectFolder> folders = new java.util.ArrayList<>(List.of(
                 new ObjectFolder(MetaKind.DIRECTORY, DbText.DIRECTORIES.text(),
                         "SELECT directory_name, directory_path FROM all_directories ORDER BY 1"),
                 new ObjectFolder(MetaKind.PUBLIC_SYNONYM, DbText.PUBLIC_SYNONYMS.text(),
                         "SELECT synonym_name, table_owner || '.' || table_name FROM all_synonyms "
                                 + "WHERE owner = 'PUBLIC' AND table_owner NOT IN "
-                                + "(SELECT username FROM all_users WHERE oracle_maintained = 'Y') ORDER BY 1"));
+                                + "(SELECT username FROM all_users WHERE oracle_maintained = 'Y') ORDER BY 1")));
+        folders.addAll(OracleApex.folders());
+        return folders;
     }
 
     /** Il nome di un database link va nell'istruzione senza virgolette: solo i caratteri che può avere. */

@@ -27,7 +27,9 @@ final class PanelProbe {
         });
         // Con un errore (di solito un permesso) la voce resta: la finestra lo dice per esteso.
         Fx.on(read, rows -> {
-            if (rows.rows().isEmpty()) {
+            if (rows.rows().isEmpty() && panel.absent() == null) {
+                entry.setVisible(false);
+            } else if (rows.rows().isEmpty()) {
                 entry.setDisable(true);
                 entry.setText(entry.getText() + " — " + ExplanationTexts.text(panel.absent()));
             }

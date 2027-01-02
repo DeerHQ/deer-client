@@ -98,6 +98,15 @@ public enum WorkText implements Explanation.Code {
     SET_ATTRIBUTE("Imposta un attributo"),
     ATTRIBUTE("Attributo"),
     DROP_DISK_GROUP("Elimina il gruppo"),
+    APEX_WORKSPACES("Workspace APEX"),
+    APEX_APPLICATIONS("Applicazioni APEX"),
+    APEX_PAGES("Pagine APEX"),
+    TEMPLATES("Modelli"),
+    APEX_PERMISSION("Per APEX serve APEX_ADMINISTRATOR_ROLE o un workspace assegnato allo schema; per i servizi REST lo schema deve essere abilitato a ORDS."),
+    SAVE_ONE("Salva l'esportazione…"),
+    SAVE_SPLIT("Salva in più file…"),
+    SAVE_SCRIPT("Salva lo script…"),
+    TRY_REST("Prova l'indirizzo…"),
     //+
     ;
 

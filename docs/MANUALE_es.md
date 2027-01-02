@@ -2625,6 +2625,8 @@ En Oracle «Administración → APEX y servicios REST…» muestra espacios de t
 
 La búsqueda en el código y la exportación abren la consulta en el editor; los cambios en los servicios pasan por vista previa y confirmación.
 
+El navegador muestra carpetas de espacios de trabajo, aplicaciones y páginas APEX cuando APEX existe. La exportación y el script de un módulo también se guardan en archivos; «Probar la dirección…» llama a un gestor REST con método, parámetros y cuerpo, pide confirmación para lo que modifica, se bloquea para esos métodos en solo lectura y con la política `forbidRestCalls`, y guarda las credenciales solo en el llavero.
+
 <a id="aggiornamento-di-versione-di-oracle"></a>
 
 ### Actualización de versión de Oracle

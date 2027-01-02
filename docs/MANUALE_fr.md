@@ -2721,6 +2721,8 @@ Sur Oracle, «Administration → APEX et services REST…» montre les espaces d
 
 La recherche dans le code et l'exportation ouvrent la requête dans l'éditeur ; les modifications des services passent par un aperçu et une confirmation.
 
+Le navigateur affiche des dossiers pour les espaces de travail, applications et pages APEX lorsqu'APEX est présent. L'export et le script d'un module s'enregistrent aussi dans des fichiers ; « Essayer l'adresse… » appelle un gestionnaire REST avec méthode, paramètres et corps, demande une confirmation pour ce qui modifie, est bloqué pour ces méthodes en lecture seule et par la politique `forbidRestCalls`, et garde les identifiants uniquement dans le trousseau.
+
 <a id="aggiornamento-di-versione-di-oracle"></a>
 
 ### Mise à niveau de version Oracle

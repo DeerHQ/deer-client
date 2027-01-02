@@ -2536,6 +2536,8 @@ On Oracle «Administration → APEX and REST services…» shows workspaces, app
 
 Code search and export open the query in the editor; changes to services go through preview and confirmation.
 
+The navigator shows folders for APEX workspaces, applications and pages when APEX is present. The export and a module script can also be saved to files; "Try the address…" calls a REST handler with method, parameters and body, asks for confirmation for anything that changes data, is blocked for those methods on read-only connections and by the `forbidRestCalls` policy, and keeps credentials only in the keychain.
+
 <a id="aggiornamento-di-versione-di-oracle"></a>
 
 ### Oracle version upgrade

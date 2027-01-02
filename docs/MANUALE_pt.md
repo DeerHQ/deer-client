@@ -2577,6 +2577,8 @@ No Oracle «Administração → APEX e serviços REST…» mostra workspaces, ap
 
 A busca no código e a exportação abrem a consulta no editor; as alterações nos serviços passam por pré-visualização e confirmação.
 
+O navegador mostra pastas de espaços de trabalho, aplicações e páginas APEX quando o APEX existe. A exportação e o script de um módulo também são salvos em arquivos; «Testar o endereço…» chama um manipulador REST com método, parâmetros e corpo, pede confirmação para o que altera dados, fica bloqueado para esses métodos em somente leitura e pela política `forbidRestCalls`, e guarda as credenciais apenas no chaveiro.
+
 <a id="aggiornamento-di-versione-di-oracle"></a>
 
 ### Atualização de versão do Oracle

@@ -37,7 +37,8 @@ import java.util.Set;
  *   "allowProductionDebug": true,
  *   "forbidLicensedDiagnostics": true,
  *   "forbidAdminActions": true,
- *   "forbidSystemAccess": true
+ *   "forbidSystemAccess": true,
+ *   "forbidRestCalls": true
  * }
  * }</pre>
  *
@@ -58,6 +59,7 @@ import java.util.Set;
  * @param forbidAdminActions niente azioni amministrative sull'istanza (redo, database collegabili, repliche)
  * @param forbidSending niente invio di file per posta o SFTP
  * @param forbidSystemAccess niente lettura del sistema del server via SSH né modifica del crontab
+ * @param forbidRestCalls niente prova degli indirizzi REST
  * @param sources i file da cui viene la policy
  * @param errors i problemi trovati nei file, con il file davanti: non vuoto vuol dire tutte le
  *     restrizioni accese
@@ -78,7 +80,8 @@ public record AdminPolicy(
         List<Explanation> errors,
         boolean forbidCatalogIndex,
         boolean forbidSending,
-        boolean forbidSystemAccess) {
+        boolean forbidSystemAccess,
+        boolean forbidRestCalls) {
 
     /** Senza il divieto di leggere il sistema. */
     public AdminPolicy(boolean readOnlyAll, Set<Environment> readOnlyEnvironments, boolean forbidExport,
@@ -88,7 +91,7 @@ public record AdminPolicy(
             boolean forbidSending) {
         this(readOnlyAll, readOnlyEnvironments, forbidExport, forbidAiAssistant, forbidPlugins, forceConfirmations,
                 maxStatementSeconds, forbidRestoreCopies, allowProductionDebug, forbidLicensedDiagnostics,
-                forbidAdminActions, sources, errors, forbidCatalogIndex, forbidSending, false);
+                forbidAdminActions, sources, errors, forbidCatalogIndex, forbidSending, false, false);
     }
 
     /** Senza il divieto di invio. */
@@ -118,7 +121,7 @@ public record AdminPolicy(
     private static final Set<String> FIELDS = Set.of("format", "readOnly", "forbidExport", "forbidAiAssistant",
             "forbidPlugins", "forceConfirmations", "maxStatementSeconds", "forbidRestoreCopies",
             "forbidCatalogIndex", "allowProductionDebug", "forbidLicensedDiagnostics", "forbidAdminActions",
-            "forbidSending", "forbidSystemAccess");
+            "forbidSending", "forbidSystemAccess", "forbidRestCalls");
 
     public AdminPolicy {
         readOnlyEnvironments = readOnlyEnvironments == null || readOnlyEnvironments.isEmpty() ? Set.of()
@@ -139,14 +142,14 @@ public record AdminPolicy(
     public static AdminPolicy lockedDown(String source, Object error) {
         return new AdminPolicy(true, EnumSet.allOf(Environment.class), true, true, true, true,
                 LOCKED_STATEMENT_SECONDS, true, false, true, true, List.of(source),
-                List.of(Explanation.of(FileProblem.IN_FILE, source, error)), true, true, true);
+                List.of(Explanation.of(FileProblem.IN_FILE, source, error)), true, true, true, true);
     }
 
     /** Vero se almeno una restrizione è accesa. */
     public boolean restricts() {
         return readOnlyAll || !readOnlyEnvironments.isEmpty() || forbidExport || forbidAiAssistant || forbidPlugins
                 || forceConfirmations || maxStatementSeconds > 0 || forbidRestoreCopies || forbidCatalogIndex
-                || forbidLicensedDiagnostics || forbidAdminActions || forbidSending || forbidSystemAccess;
+                || forbidLicensedDiagnostics || forbidAdminActions || forbidSending || forbidSystemAccess || forbidRestCalls;
     }
 
     /** Vero se le connessioni di questo ambiente si aprono in sola lettura. */
@@ -198,7 +201,8 @@ public record AdminPolicy(
                 forbidAdminActions || other.forbidAdminActions, src, err,
                 forbidCatalogIndex || other.forbidCatalogIndex,
                 forbidSending || other.forbidSending,
-                forbidSystemAccess || other.forbidSystemAccess);
+                forbidSystemAccess || other.forbidSystemAccess,
+                forbidRestCalls || other.forbidRestCalls);
     }
 
     /**
@@ -286,7 +290,7 @@ public record AdminPolicy(
                 flag(root, "allowProductionDebug"),
                 flag(root, "forbidLicensedDiagnostics"), flag(root, "forbidAdminActions"), List.of(source), List.of(),
                 flag(root, "forbidCatalogIndex"), flag(root, "forbidSending"),
-                flag(root, "forbidSystemAccess"));
+                flag(root, "forbidSystemAccess"), flag(root, "forbidRestCalls"));
     }
 
     private static ExplainedArgumentException rejected(PolicyProblem problem, Object... args) {

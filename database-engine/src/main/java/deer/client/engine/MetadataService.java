@@ -832,9 +832,21 @@ public final class MetadataService implements AutoCloseable {
             out.add(MetaNode.folder(MetaKind.ROLE, "Utenti e ruoli", null, null, null));
         }
         for (ObjectFolder f : admin.serverFolders()) {
+            if (f.probe() != null && !present(f.probe())) {
+                continue;
+            }
             out.add(new MetaNode(MetaKind.FOLDER, f.label().message(), null, null, null, f.kind(), f.sql(), false));
         }
         return out;
+    }
+
+    /** Vero se la sonda trova righe: senza il componente, o senza permessi, la cartella non si mostra. */
+    private boolean present(String probe) {
+        try (var st = connection().createStatement(); ResultSet rs = st.executeQuery(probe)) {
+            return rs.next();
+        } catch (SQLException e) {
+            return false;
+        }
     }
 
     /** I database del server e le cartelle del server; degli oggetti non si legge niente. */

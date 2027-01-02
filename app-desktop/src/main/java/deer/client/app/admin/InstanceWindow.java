@@ -377,6 +377,15 @@ public final class InstanceWindow {
             inputs.forEach(i -> dependencies.add(i.textProperty()));
             dependencies.add(typed.textProperty());
             String title = ExplanationTexts.text(action.label());
+            if (action.id().startsWith("app.")) {
+                String first = action.statements().apply(row, List.of()).getFirst().sql();
+                if (action.id().equals("app.rest")) {
+                    RestTryWindow.show(app, profile, first);
+                } else {
+                    ExportSave.choose(app, profile, stage, first);
+                }
+                return;
+            }
             if (action.script()) {
                 script(action, form, () -> action.statements().apply(row,
                         inputs.stream().map(TextInputControl::getText).toList()));

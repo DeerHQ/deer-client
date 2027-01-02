@@ -12,4 +12,9 @@ import deer.client.core.Explanation;
  * @param label nome della cartella
  * @param sql query parametrizzata
  */
-public record ObjectFolder(MetaKind kind, Explanation label, String sql) {}
+public record ObjectFolder(MetaKind kind, Explanation label, String sql, String probe) {
+    /** Una cartella che si mostra sempre. */
+    public ObjectFolder(MetaKind kind, Explanation label, String sql) {
+        this(kind, label, sql, null);
+    }
+}

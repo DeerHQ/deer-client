@@ -2730,6 +2730,8 @@ Unter Oracle zeigt «Verwaltung → APEX und REST-Dienste…» Workspaces, Anwen
 
 Codesuche und Export öffnen die Abfrage im Editor; Änderungen an Diensten laufen über Vorschau und Bestätigung.
 
+Der Navigator zeigt Ordner für APEX-Workspaces, -Anwendungen und -Seiten, wenn APEX vorhanden ist. Export und Modulskript lassen sich auch in Dateien speichern; «Adresse testen…» ruft einen REST-Handler mit Methode, Parametern und Rumpf auf, verlangt für ändernde Aufrufe eine Bestätigung, ist dafür bei schreibgeschützten Verbindungen sowie durch die Richtlinie `forbidRestCalls` gesperrt und hält Zugangsdaten nur im Schlüsselbund.
+
 <a id="aggiornamento-di-versione-di-oracle"></a>
 
 ### Versionsupgrade von Oracle

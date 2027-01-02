@@ -2321,6 +2321,8 @@ Su Oracle «Amministrazione → APEX e servizi REST…» mostra workspace, appli
 
 La ricerca nel codice e l'esportazione aprono la query nell'editor; le modifiche ai servizi passano da anteprima e conferma.
 
+Il navigator ha le cartelle di workspace, applicazioni e pagine APEX quando APEX c'è. L'esportazione e lo script di un modulo si salvano anche su file; «Prova l'indirizzo…» chiama un gestore REST scegliendo metodo, parametri e corpo, chiede conferma per ciò che modifica, è bloccata in sola lettura per quei metodi e dalla policy `forbidRestCalls`, e tiene le credenziali solo nel portachiavi.
+
 ### Aggiornamento di versione di Oracle
 
 Su Oracle «Amministrazione → Aggiornamento di versione…» ha una scheda per ogni destinazione prevista (19, 21, 23): oggetti non validi, funzioni tolte o deprecate nel codice dello schema, parametri e tipi superati, con la sostituzione e la fonte.
