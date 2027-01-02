@@ -224,6 +224,7 @@ public final class HelpContext {
             entry("panel.window.title", HelpTopic.INSTANCE),
             entry("network.window.title", HelpTopic.INSTANCE),
             entry("obfuscate.window.title", HelpTopic.INSTANCE),
+            entry("system.window.title", HelpTopic.INSTANCE),
             entry("admin.maintenance.title", HelpTopic.SESSIONS),
             entry("jobs.title", HelpTopic.SESSIONS),
             entry("jobs.form.title", HelpTopic.SESSIONS),

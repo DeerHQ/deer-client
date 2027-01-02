@@ -142,6 +142,26 @@ final class SshTunnel implements AutoCloseable {
         }
     }
 
+    /** Esegue una lettura fissa sul server SSH del tunnel. */
+    SystemProbe.Reading run(SystemProbe probe, Duration timeout) throws IOException {
+        var out = new java.io.ByteArrayOutputStream();
+        var err = new java.io.ByteArrayOutputStream();
+        try (var channel = session.createExecChannel(probe.command())) {
+            channel.setOut(out);
+            channel.setErr(err);
+            channel.open().verify(timeout);
+            var events = channel.waitFor(java.util.EnumSet.of(org.apache.sshd.client.channel.ClientChannelEvent.CLOSED),
+                    timeout);
+            if (events.contains(org.apache.sshd.client.channel.ClientChannelEvent.TIMEOUT)) {
+                throw new ExplainedIOException(Explanation.of(NetworkProblem.SSH_TIMEOUT));
+            }
+            Integer exit = channel.getExitStatus();
+            return new SystemProbe.Reading(exit == null ? -1 : exit,
+                    out.toString(java.nio.charset.StandardCharsets.UTF_8),
+                    err.toString(java.nio.charset.StandardCharsets.UTF_8));
+        }
+    }
+
     private static Iterable<KeyPair> keys(ClientSession session, SshSettings ssh, char[] passphrase)
             throws IOException, GeneralSecurityException, DatabaseException {
         if (ssh.privateKey().isEmpty()) {

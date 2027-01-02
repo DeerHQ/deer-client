@@ -2415,6 +2415,12 @@ On Oracle «Administration → ASM disk groups…» shows groups, usable space i
 
 Adding and removing disks, changing the power and creating groups go through preview and confirmation; removal is blocked if there is not enough space.
 
+<a id="sistema-del-server-via-ssh"></a>
+
+### Server system over SSH
+
+«Administration → Server system…» uses the SSH tunnel of the connection to read CPU, memory, disks, network, processes, system logs and crontab on a Linux server. The commands are fixed, read-only and shown; the search filters the lines read.
+
 <a id="java-librerie-e-altri-oggetti-di-oracle"></a>
 
 ### Oracle Java, libraries and other objects

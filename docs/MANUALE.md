@@ -2218,6 +2218,10 @@ Su Oracle «Amministrazione → Gruppi di dischi ASM…» mostra gruppi, spazio 
 
 Aggiungere e rimuovere dischi, cambiare la potenza e creare gruppi passano da anteprima e conferma; la rimozione è bloccata se lo spazio non basta.
 
+### Sistema del server via SSH
+
+«Amministrazione → Sistema del server…» usa il tunnel SSH della connessione per leggere su un server Linux CPU, memoria, dischi, rete, processi, registri di sistema e crontab. I comandi sono fissi, di sola lettura e mostrati; la ricerca filtra le righe lette.
+
 ### Java, librerie e altri oggetti di Oracle
 «Amministrazione → Java, librerie e altri oggetti…» elenca librerie, operatori, indextype, cluster, dimensioni, contesti e oggetti Java dello schema, con errori e dipendenze.
 

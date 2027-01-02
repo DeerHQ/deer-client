@@ -2504,6 +2504,12 @@ En Oracle «Administración → Grupos de discos ASM…» muestra grupos, espaci
 
 Añadir y quitar discos, cambiar la potencia y crear grupos pasan por vista previa y confirmación; la retirada se bloquea si no hay espacio suficiente.
 
+<a id="sistema-del-server-via-ssh"></a>
+
+### Sistema del servidor por SSH
+
+«Administración → Sistema del servidor…» usa el túnel SSH de la conexión para leer en un servidor Linux CPU, memoria, discos, red, procesos, registros del sistema y crontab. Los comandos son fijos, de solo lectura y visibles; la búsqueda filtra las líneas leídas.
+
 <a id="java-librerie-e-altri-oggetti-di-oracle"></a>
 
 ### Java, bibliotecas y otros objetos de Oracle
