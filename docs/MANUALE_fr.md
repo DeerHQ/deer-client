@@ -2517,6 +2517,8 @@ Pour Oracle et SQL Server, **Administration → Travaux du serveur…** (aussi d
 - On active, désactive, lance (dans SQL Server aussi depuis une étape), arrête et supprime ; on crée et modifie avec un formulaire, avec étapes et planifications. Chaque commande est montrée avant et ne part qu'après confirmation. En lecture seule, on ne peut que consulter.
 - « Script complet » recrée le travail ; « Chevauchements » liste les travaux qui se croisent dans les prochains lancements. Opérateurs, alertes, journal du courrier, chaînes et travaux DBMS_JOB se consultent dans **Listes du serveur…**.
 
+« Autres objets… » crée et modifie les opérateurs, les alertes (avec l’opérateur à prévenir ou le job à démarrer), les comptes et profils de messagerie et, sous Oracle, les programmes, calendriers, classes, fenêtres et chaînes avec leurs étapes et règles ; un job DBMS_JOB peut passer au Scheduler. Chaque commande est montrée avant ; le mot de passe de messagerie reste masqué et le message d’essai ne part qu’après la confirmation qui montre le destinataire.
+
 <a id="utenti-ruoli-e-permessi"></a>
 
 ### Utilisateurs, rôles et autorisations

@@ -2334,6 +2334,8 @@ For Oracle and SQL Server, **Administration → Server jobs…** (also from the 
 - You can enable, disable, start (in SQL Server also from a step), stop and delete; you create and edit with a form, including steps and schedules. Every command is shown first and runs only if confirmed. In read-only mode you can only look.
 - “Full script” recreates the job; “Overlaps” lists the jobs that collide in their next runs. Operators, alerts, mail log, chains and DBMS_JOB jobs can be viewed in **Server lists…**.
 
+"Other objects…" creates and edits operators, alerts (with the operator to notify or the job to start), mail accounts and profiles and, on Oracle, programs, schedules, job classes, windows, chains with steps and rules; a DBMS_JOB job can be moved to the Scheduler. Every command is shown first; the mail password stays masked and the test message is sent only after the confirmation that shows the recipient.
+
 <a id="utenti-ruoli-e-permessi"></a>
 
 ### Users, roles and permissions

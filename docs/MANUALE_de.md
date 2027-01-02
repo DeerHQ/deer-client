@@ -2527,6 +2527,8 @@ Für Oracle und SQL Server zeigt **Administration → Serveraufträge…** (auch
 - Aufträge lassen sich aktivieren, deaktivieren, starten (in SQL Server auch ab einem Schritt), anhalten und löschen; anlegen und ändern geht über ein Formular mit Schritten und Zeitplänen. Jeder Befehl wird vorher gezeigt und läuft erst nach Bestätigung. Im Nur-Lesen-Modus kann man nur ansehen.
 - «Vollständiges Skript» legt den Auftrag neu an; «Überschneidungen» nennt die Aufträge, die sich bei den nächsten Starts überlappen. Operatoren, Warnungen, Mailprotokoll, Ketten und DBMS_JOB-Aufträge stehen unter **Serverlisten…**.
 
+„Weitere Objekte…“ erstellt und ändert Operatoren, Warnungen (mit dem zu benachrichtigenden Operator oder dem zu startenden Job), Mailkonten und -profile und bei Oracle Programme, Zeitpläne, Jobklassen, Zeitfenster und Ketten mit Schritten und Regeln; ein DBMS_JOB-Job lässt sich in den Scheduler überführen. Jeder Befehl wird vorher gezeigt; das Mailpasswort bleibt maskiert und die Testnachricht wird erst nach der Bestätigung mit dem Empfänger gesendet.
+
 <a id="utenti-ruoli-e-permessi"></a>
 
 ### Benutzer, Rollen und Berechtigungen

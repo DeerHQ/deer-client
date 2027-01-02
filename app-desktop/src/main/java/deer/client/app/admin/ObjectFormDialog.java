@@ -27,6 +27,12 @@ final class ObjectFormDialog {
 
     static void show(AppContext app, ConnectionProfile profile, ObjectForm form, Consumer<String> editor,
             Runnable done) {
+        show(app, profile, form, Map.of(), editor, done);
+    }
+
+    /** Come sopra, con i campi che partono dai valori dati; una password non si riempie mai. */
+    static void show(AppContext app, ConnectionProfile profile, ObjectForm form, Map<String, String> initial,
+            Consumer<String> editor, Runnable done) {
         GridPane grid = new GridPane();
         grid.setHgap(8);
         grid.setVgap(6);
@@ -38,6 +44,9 @@ final class ObjectFormDialog {
             Node input = switch (field.type()) {
                 case TEXT, PASSWORD -> {
                     TextField text = field.type() == ObjectForm.Type.PASSWORD ? new PasswordField() : new TextField();
+                    if (field.type() == ObjectForm.Type.TEXT) {
+                        text.setText(initial.getOrDefault(field.id(), ""));
+                    }
                     values.put(field.id(), text::getText);
                     dependencies.add(text.textProperty());
                     yield text;
@@ -46,6 +55,7 @@ final class ObjectFormDialog {
                     TextArea area = new TextArea();
                     area.getStyleClass().add("mono");
                     area.setPrefRowCount(4);
+                    area.setText(initial.getOrDefault(field.id(), ""));
                     values.put(field.id(), area::getText);
                     dependencies.add(area.textProperty());
                     yield area;
@@ -54,12 +64,17 @@ final class ObjectFormDialog {
                     ComboBox<String> box = new ComboBox<>();
                     box.getItems().addAll(field.choices());
                     box.getSelectionModel().select(0);
+                    if (field.choices().contains(initial.get(field.id()))) {
+                        box.setValue(initial.get(field.id()));
+                    }
                     values.put(field.id(), box::getValue);
                     dependencies.add(box.valueProperty());
                     yield box;
                 }
                 case CHECK -> {
                     CheckBox box = new CheckBox();
+                    String was = initial.getOrDefault(field.id(), "");
+                    box.setSelected(was.equalsIgnoreCase("true") || was.equals("1"));
                     values.put(field.id(), () -> String.valueOf(box.isSelected()));
                     dependencies.add(box.selectedProperty());
                     yield box;

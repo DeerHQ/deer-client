@@ -2375,6 +2375,8 @@ No Oracle e no SQL Server, **Administração → Trabalhos do servidor…** (tam
 - É possível habilitar, desabilitar, iniciar (no SQL Server também a partir de uma etapa), parar e excluir; cria-se e edita-se por um formulário, com etapas e agendamentos. Cada comando é mostrado antes e só roda se confirmado. No modo somente leitura só se consulta.
 - «Script completo» recria o trabalho; «Sobreposições» lista os trabalhos que coincidem nas próximas execuções. Operadores, alertas, registro de e-mail, cadeias e trabalhos do DBMS_JOB são consultados em **Listas do servidor…**.
 
+«Outros objetos…» cria e altera operadores, alertas (com o operador a notificar ou o job a iniciar), contas e perfis de e-mail e, no Oracle, programas, agendas, classes, janelas e cadeias com passos e regras; um job do DBMS_JOB pode ser migrado para o Scheduler. Cada comando é mostrado antes; a senha do e-mail fica oculta e a mensagem de teste só é enviada depois da confirmação que mostra o destinatário.
+
 <a id="utenti-ruoli-e-permessi"></a>
 
 ### Usuários, papéis e permissões

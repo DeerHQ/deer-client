@@ -2147,6 +2147,8 @@ Per Oracle e SQL Server, **Amministrazione → Job del server…** (anche dalla 
 - Si abilita, disabilita, avvia (in SQL Server anche da un passo), ferma ed elimina; si crea e si modifica con un modulo, con passi e pianificazioni. Ogni comando si vede prima e parte solo se confermato. In sola lettura si può solo consultare.
 - «Script completo» ricrea il job; «Sovrapposizioni» elenca i job che si accavallano nelle prossime partenze. Operatori, avvisi, registro della posta, catene e job di DBMS_JOB si consultano in **Elenchi del server…**.
 
+«Altri oggetti…» crea e modifica operatori, avvisi (con l'operatore da avvisare o il job da avviare), account e profili di posta e, su Oracle, programmi, orari, classi, finestre, catene con passi e regole; un job di DBMS_JOB si passa allo Scheduler. Ogni comando si mostra prima; la password della posta resta mascherata e il messaggio di prova parte solo dopo la conferma che mostra il destinatario.
+
 ### Utenti, ruoli e permessi
 
 In «Amministrazione», scheda **Utenti e ruoli**, crei, modifichi e togli utenti e ruoli. Nella modifica i ruoli del motore sono in un gruppo a parte; un ruolo che la finestra non mostra non viene toccato.

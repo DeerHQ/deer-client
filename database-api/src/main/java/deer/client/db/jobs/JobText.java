@@ -13,6 +13,8 @@ public enum JobText implements Explanation.Code {
     NO_STEPS("il job non ha passi"),
     WINDOW_CLOSED("la finestra {0} è chiusa"),
     TOO_MANY_FAILURES("fermato dopo troppi errori ({0})"),
+    CLASS_SERVICE_STOPPED("il servizio {0} della classe non è attivo"),
+    PROCESS_LIMIT("occupati tutti i {0} processi dei job"),
     NAME_REQUIRED("serve il nome del job"),
     STEP_REQUIRED("serve almeno un passo con nome e comando"),
     ONE_STEP("questo motore ha un passo solo per job"),

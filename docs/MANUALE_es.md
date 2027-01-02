@@ -2422,6 +2422,8 @@ En Oracle y SQL Server, **Administración → Trabajos del servidor…** (tambi�
 - Se habilita, deshabilita, inicia (en SQL Server también desde un paso), detiene y elimina; se crea y modifica con un formulario, con pasos y programaciones. Cada orden se ve antes y solo se ejecuta si se confirma. En solo lectura solo se puede consultar.
 - «Script completo» vuelve a crear el trabajo; «Solapamientos» lista los trabajos que coinciden en las próximas ejecuciones. Operadores, alertas, registro del correo, cadenas y trabajos de DBMS_JOB se consultan en **Listas del servidor…**.
 
+«Otros objetos…» crea y modifica operadores, alertas (con el operador que avisar o el job que iniciar), cuentas y perfiles de correo y, en Oracle, programas, horarios, clases, ventanas y cadenas con pasos y reglas; un job de DBMS_JOB se pasa al Scheduler. Cada comando se muestra antes; la contraseña del correo permanece oculta y el mensaje de prueba solo sale tras la confirmación que muestra el destinatario.
+
 <a id="utenti-ruoli-e-permessi"></a>
 
 ### Usuarios, roles y permisos
