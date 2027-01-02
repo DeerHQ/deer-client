@@ -1366,6 +1366,8 @@ A «Never used» index has no recorded reads, but if it is the last one
 supporting a foreign key the analysis does not propose it: it would be needed
 again right away.
 
+The advisor also proposes computing in advance, with a `LEFT JOIN`, an aggregate subquery repeated for every row. With SQL Server and Oracle, “Compare timings” adds the hinted variants, keeping only those with a different plan. When a very large table is read in full, a card may suggest evaluating a columnstore index, a materialized or indexed view or partitioning, with a script to complete: it never runs by itself, and where a paid option is needed the script appears only after you state that you have the licence.
+
 <a id="storia-delle-query"></a>
 
 ### Query history
@@ -3121,6 +3123,8 @@ included, the list shows the queries the index can help and those that write
 to its table, without a cost «after».
 In no case is the index created or are the queries run. The extra cost on writes
 is not included.
+
+**Administration → Analyze a group of queries…** collects queries from `.sql` files, views and routines, executed queries and cached plans, and passes them to the same analysis. “Estimated sizes” shows the space of each index and the indexes it would make redundant; with a limit in MB it also lists those left out. “Remember plans” and, after a change of statistics, parameters, version or database, “Compare with remembered plans” list the queries whose plan changed.
 
 <a id="ottimizza-con-lai"></a>
 

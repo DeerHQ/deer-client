@@ -1472,6 +1472,8 @@ Für einen Index „Nie verwendet“ sind keine Lesezugriffe verzeichnet. Ist er
 aber der letzte, der einen Fremdschlüssel stützt, schlägt die Analyse ihn
 nicht vor: Er würde gleich danach wieder gebraucht.
 
+Der Berater schlägt auch vor, eine für jede Zeile wiederholte Aggregat-Unterabfrage mit einem `LEFT JOIN` vorab zu berechnen. Bei SQL Server und Oracle ergänzt der Zeitvergleich Varianten mit Hints und behält nur die mit einem anderen Plan. Wird eine sehr große Tabelle vollständig gelesen, kann eine Karte vorschlagen, einen Columnstore-Index, eine materialisierte oder indizierte Sicht oder eine Partitionierung zu prüfen, mit einem zu ergänzenden Skript: Es läuft nie von selbst, und wo eine kostenpflichtige Option nötig ist, erscheint es erst, nachdem du die Lizenz bestätigt hast.
+
 <a id="storia-delle-query"></a>
 
 ### Abfrageverlauf
@@ -3356,6 +3358,8 @@ die Abfragen, denen der Index helfen kann, und die, die in seine Tabelle
 schreiben, ohne Kosten „nachher“. In keinem Fall
 wird der Index erstellt oder eine Abfrage ausgeführt. Der Mehraufwand beim
 Schreiben ist nicht enthalten.
+
+**Verwaltung → Gruppe von Abfragen analysieren…** sammelt Abfragen aus `.sql`-Dateien, Sichten und Routinen, ausgeführten Abfragen und zwischengespeicherten Plänen und gibt sie an dieselbe Analyse. „Geschätzte Größen“ zeigt den Speicher jedes Index und die Indizes, die er überflüssig machen würde; mit einer Grenze in MB werden auch die ausgelassenen genannt. „Pläne merken“ und nach einer Änderung von Statistiken, Parametern, Version oder Datenbank „Mit gemerkten Plänen vergleichen“ listen die Abfragen mit geändertem Plan.
 
 <a id="ottimizza-con-lai"></a>
 

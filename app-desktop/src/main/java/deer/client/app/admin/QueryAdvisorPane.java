@@ -14,6 +14,7 @@ import deer.client.db.advisor.AdvisorReport;
 import deer.client.db.advisor.HypotheticalPlan;
 import deer.client.db.advisor.QueryAdvice;
 import deer.client.db.advisor.QueryPlans;
+import deer.client.db.advisor.StructureAdvice;
 import deer.client.sql.SqlClassifier;
 import deer.client.sql.StatementKind;
 import deer.client.sqltools.rewrite.QueryRewrites;
@@ -32,6 +33,7 @@ import java.util.concurrent.CompletionException;
 import java.util.function.Consumer;
 import javafx.geometry.Insets;
 import javafx.scene.control.Button;
+import javafx.scene.control.CheckBox;
 import javafx.scene.control.Label;
 import javafx.scene.control.ScrollPane;
 import javafx.scene.control.TextArea;
@@ -67,6 +69,7 @@ public final class QueryAdvisorPane extends VBox {
     private final Button compare = new Button(I18n.t("advisor.variants.compare"));
     private final TextArea written = new TextArea();
     private final List<Rewrite> rewrites;
+    private List<StructureAdvice> structures = List.of();
     private final List<String> shown = new ArrayList<>();
     private Stage stage;
     private String schemaSql;
@@ -164,13 +167,19 @@ public final class QueryAdvisorPane extends VBox {
         if (!mine.isEmpty()) {
             versions.add(new QueryTrialWindow.Version(I18n.t("advisor.variants.mine"), mine, true));
         }
+        Set<String> hinted = new HashSet<>();
+        plugin.admin().queryPlans().ifPresent(plans -> plans.hintVariants(sql).forEach(h -> {
+            String name = I18n.t("advisor.variants.hint", h.name());
+            hinted.add(name);
+            versions.add(new QueryTrialWindow.Version(name, h.sql(), true));
+        }));
         if (versions.size() < 2) {
             status.setText(I18n.t("advisor.variants.none"));
             return;
         }
         status.setText(I18n.t("advisor.running"));
         Fx.on(app.sessions().connect(profile).thenCompose(s -> QueryCheck.aside(s, schemaSql,
-                conn -> distinctPlans(conn, versions))), kept -> {
+                conn -> distinctPlans(conn, versions, hinted))), kept -> {
                     int same = versions.size() - kept.size();
                     status.setText(same == 0 ? "" : I18n.t("advisor.variants.samePlan", same));
                     if (kept.size() > 1) {
@@ -179,8 +188,8 @@ public final class QueryAdvisorPane extends VBox {
                 }, e -> status.setText(I18n.t("advisor.failed", Fx.message(e))));
     }
 
-    private List<QueryTrialWindow.Version> distinctPlans(Connection conn, List<QueryTrialWindow.Version> versions)
-            throws SQLException {
+    private List<QueryTrialWindow.Version> distinctPlans(Connection conn, List<QueryTrialWindow.Version> versions,
+            Set<String> hinted) throws SQLException {
         QueryPlans plans = plugin.admin().queryPlans().orElse(null);
         if (plans == null) {
             return versions;
@@ -198,8 +207,10 @@ public final class QueryAdvisorPane extends VBox {
                     out.add(v);
                 }
             } catch (SQLException e) {
-                // La variante che il motore rifiuta resta: la prova ne mostrerà l'errore.
-                out.add(v);
+                // La variante che il motore rifiuta resta, la prova ne mostrerà l'errore; un hint rifiutato no.
+                if (!hinted.contains(v.name())) {
+                    out.add(v);
+                }
                 if (!conn.getAutoCommit()) {
                     conn.rollback();
                 }
@@ -282,9 +293,10 @@ public final class QueryAdvisorPane extends VBox {
             }
         });
         last = work;
-        Fx.on(work, this::show, e -> {
-            status.setText(I18n.t("advisor.failed", Fx.message(e)));
-        });
+        Fx.on(work, r -> {
+            show(r);
+            proposeStructures(r);
+        }, e -> status.setText(I18n.t("advisor.failed", Fx.message(e))));
         return work;
     }
 
@@ -297,6 +309,7 @@ public final class QueryAdvisorPane extends VBox {
     /** Mostra un'analisi già fatta. */
     public void show(AdvisorReport r) {
         this.report = r;
+        this.structures = List.of();
         List<AdvisorReport.Finding> found = r.findings();
         String cost = number(r.plan().cost());
         status.setText((found.isEmpty() ? I18n.t("advisor.none") : I18n.t("advisor.found", found.size(), cost))
@@ -321,6 +334,42 @@ public final class QueryAdvisorPane extends VBox {
         render();
     }
 
+    private void proposeStructures(AdvisorReport r) {
+        plugin.admin().queryPlans().ifPresent(plans -> Fx.on(app.sessions().connect(profile)
+                .thenCompose(s -> QueryCheck.aside(s, schemaSql,
+                        conn -> StructureAdvice.of(conn, plans, r.plan(), sql))), found -> {
+            // Nel frattempo può essere arrivata un'altra analisi.
+            if (report == r) {
+                structures = found;
+                render();
+            }
+        }, e -> help.setText((help.getText() + "\n" + I18n.t("advisor.failed", Fx.message(e))).strip())));
+    }
+
+    private VBox card(StructureAdvice a) {
+        String title = switch (a.kind()) {
+            case COLUMNSTORE -> I18n.t("advisor.structure.COLUMNSTORE");
+            case SUMMARY_VIEW -> I18n.t("advisor.structure.SUMMARY_VIEW");
+            case PARTITION -> I18n.t("advisor.structure.PARTITION");
+        };
+        VBox box = cardBox(title + " · " + a.table());
+        box.getChildren().add(text(I18n.t("advisor.structure.note", number(a.rows()))));
+        Label script = code(a.script());
+        Button open = new Button(I18n.t("advisor.openScript"));
+        open.setOnAction(e -> openInEditor.accept(a.script() + "\n"));
+        if (a.licensed()) {
+            box.getChildren().add(text(I18n.t("advisor.structure.licensed")));
+            CheckBox have = new CheckBox(I18n.t("advisor.structure.haveLicense"));
+            have.setWrapText(true);
+            script.visibleProperty().bind(have.selectedProperty());
+            script.managedProperty().bind(have.selectedProperty());
+            open.disableProperty().bind(have.selectedProperty().not());
+            box.getChildren().add(have);
+        }
+        box.getChildren().addAll(script, new HBox(8, open));
+        return box;
+    }
+
     private boolean canMeasure() {
         return plugin.admin().queryPlans().map(QueryPlans::canMeasure).orElse(false);
     }
@@ -332,6 +381,9 @@ public final class QueryAdvisorPane extends VBox {
             for (AdvisorReport.Finding f : report.findings()) {
                 cards.getChildren().add(card(f));
             }
+        }
+        for (StructureAdvice a : structures) {
+            cards.getChildren().add(card(a));
         }
         for (Rewrite w : rewrites) {
             cards.getChildren().add(card(w));
@@ -473,6 +525,7 @@ public final class QueryAdvisorPane extends VBox {
             case IN_TO_JOIN -> I18n.t("advisor.rewrite.IN_TO_JOIN");
             case EXISTS_TO_IN -> I18n.t("advisor.rewrite.EXISTS_TO_IN");
             case OR_TO_UNION_ALL -> I18n.t("advisor.rewrite.OR_TO_UNION_ALL");
+            case SCALAR_TO_JOIN -> I18n.t("advisor.rewrite.SCALAR_TO_JOIN");
         };
     }
 
@@ -484,6 +537,7 @@ public final class QueryAdvisorPane extends VBox {
             case IN_TO_JOIN -> "IN → JOIN";
             case EXISTS_TO_IN -> "EXISTS → IN";
             case OR_TO_UNION_ALL -> "OR → UNION ALL";
+            case SCALAR_TO_JOIN -> "(SELECT agg) → LEFT JOIN";
         };
     }
 

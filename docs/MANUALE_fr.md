@@ -1463,6 +1463,8 @@ Un index « Jamais utilisé » n'a aucune lecture enregistrée, mais s'il est le
 dernier à soutenir une clé étrangère, l'analyse ne le propose pas : il serait
 de nouveau nécessaire juste après.
 
+Le conseiller propose aussi de calculer à l'avance, avec un `LEFT JOIN`, une sous-requête agrégée répétée pour chaque ligne. Avec SQL Server et Oracle, la comparaison des temps ajoute les variantes avec hints et ne garde que celles dont le plan diffère. Quand une très grande table est lue en entier, une fiche peut proposer d'évaluer un index columnstore, une vue matérialisée ou indexée ou un partitionnement, avec un script à compléter : il ne s'exécute jamais seul, et là où une option payante est nécessaire il n'apparaît qu'après que vous avez déclaré avoir la licence.
+
 <a id="storia-delle-query"></a>
 
 ### Historique des requêtes
@@ -3343,6 +3345,8 @@ pas. Décochez « Compter » pour celles que vous ne voulez pas dans le compte. 
 les autres bases de données, Oracle compris, la liste montre les requêtes que
 l'index peut aider et celles qui écrivent dans sa table, sans coût « après ». En aucun cas l'index n'est créé ni les
 requêtes exécutées. Le coût supplémentaire des écritures n'est pas compris.
+
+**Administration → Analyser un groupe de requêtes…** réunit des requêtes issues de fichiers `.sql`, de vues et routines, des requêtes exécutées et des plans en mémoire, et les soumet à la même analyse. « Tailles estimées » montre l'espace de chaque index et ceux qu'il rendrait superflus ; avec une limite en Mo, les exclus sont aussi listés. « Mémoriser les plans » puis, après un changement de statistiques, de paramètres, de version ou de base, « Comparer aux plans mémorisés » listent les requêtes dont le plan a changé.
 
 <a id="ottimizza-con-lai"></a>
 

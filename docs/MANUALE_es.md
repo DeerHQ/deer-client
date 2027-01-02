@@ -1418,6 +1418,8 @@ Un índice «Nunca usado» no tiene lecturas registradas, pero si es el último 
 sostiene una clave foránea el análisis no lo propone: volvería a hacer falta
 enseguida.
 
+El consejero también propone calcular antes, con un `LEFT JOIN`, una subconsulta agregada que se repite en cada fila. Con SQL Server y Oracle, la comparación de tiempos añade las variantes con hints y conserva solo las de plan distinto. Cuando se lee entera una tabla muy grande, una ficha puede proponer valorar un índice de columnas, una vista materializada o indizada o una partición, con un script por completar: nunca se ejecuta solo, y donde hace falta una opción de pago aparece solo después de declarar que tienes la licencia.
+
 <a id="storia-delle-query"></a>
 
 ### Historial de consultas
@@ -3230,6 +3232,8 @@ consultas que el índice puede ayudar y las que escriben en su tabla, sin un
 coste «después». En ningún caso se
 crea el índice ni se ejecutan las consultas. El coste añadido en las escrituras
 no está incluido.
+
+**Administración → Analizar un grupo de consultas…** reúne consultas de archivos `.sql`, vistas y rutinas, consultas ejecutadas y planes en memoria, y las pasa al mismo análisis. «Tamaños estimados» muestra el espacio de cada índice y los índices que haría innecesarios; con un límite en MB enumera también los excluidos. «Recordar los planes» y, tras un cambio de estadísticas, parámetros, versión o base de datos, «Comparar con los planes recordados» enumeran las consultas cuyo plan cambió.
 
 <a id="ottimizza-con-lai"></a>
 

@@ -97,4 +97,26 @@ public interface QueryPlans {
             List<String> included, boolean replace) {
         return plugin.createIndexSql(table, new IndexDef(name, false, keys));
     }
+
+    /** Una variante della query con un hint del motore. */
+    record Hinted(String name, String sql) {}
+
+    /** Le varianti con hint da confrontare per piano; vuoto se il motore non ha hint nel testo. */
+    default List<Hinted> hintVariants(String sql) {
+        return List.of();
+    }
+
+    /**
+     * Lo script da valutare per una struttura proposta, o vuoto se il motore non l'ha. Non si esegue mai da solo.
+     *
+     * @param query la query che l'ha fatta proporre
+     */
+    default Optional<String> structureScript(StructureAdvice.Kind kind, String table, String query) {
+        return Optional.empty();
+    }
+
+    /** Vero se la struttura richiede, su questo motore, una licenza aggiuntiva. */
+    default boolean structureLicensed(StructureAdvice.Kind kind) {
+        return false;
+    }
 }

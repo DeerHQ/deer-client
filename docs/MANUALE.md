@@ -1251,6 +1251,8 @@ dice abbastanza di un indice, l'analisi non lo propone.
 Un indice «Mai usato» non ha letture registrate, ma se è l'ultimo che regge una
 chiave esterna l'analisi non lo propone: servirebbe di nuovo subito dopo.
 
+Il consigliere propone anche di calcolare prima, con un `LEFT JOIN`, una sottoquery aggregata ripetuta per ogni riga. Con SQL Server e Oracle «Confronta i tempi» aggiunge le varianti con hint, tenendo solo quelle con un piano diverso. Quando una tabella molto grande è letta per intero, una scheda può proporre di valutare un indice a colonne, una vista materializzata o indicizzata o una partizione, con lo script da completare: non si esegue mai da solo, e dove serve un'opzione a pagamento lo script compare solo dopo che hai dichiarato di avere la licenza.
+
 ### Storia delle query
 
 Con SQL Server 2016 e successivi e con Azure SQL, **Amministrazione → Storia delle query…** (anche da **Query lente**) legge la storia che il server conserva nel Query Store. In alto c'è lo stato: se la raccolta è accesa, spenta o in sola lettura e perché, lo spazio usato e il periodo coperto.
@@ -2841,6 +2843,8 @@ che non vuoi nel conto. Sugli altri database, Oracle compreso, l'elenco mostra
 le query che l'indice può aiutare e quelle che scrivono nella sua tabella, senza
 un costo «dopo». In nessun caso l'indice si crea o le query si eseguono. Il costo
 in più sulle scritture non è compreso.
+
+**Amministrazione → Analizza un gruppo di query…** raccoglie query da file `.sql`, da viste e routine, dalle query eseguite e dai piani in memoria, e le passa alla stessa analisi. «Dimensioni stimate» mostra lo spazio di ogni indice e gli indici che renderebbe superflui; con un limite in MB elenca anche gli esclusi. «Ricorda i piani» e, dopo un cambio di statistiche, parametri, versione o database, «Confronta con i piani ricordati» elencano le query il cui piano è cambiato.
 
 ### Ottimizza con l'AI
 

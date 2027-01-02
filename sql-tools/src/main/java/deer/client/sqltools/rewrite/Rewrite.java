@@ -26,7 +26,8 @@ public record Rewrite(Kind kind, int start, int end, String replacement) {
         /** {@code EXISTS} legato da un'uguaglianza diventa {@code IN}. */
         EXISTS_TO_IN,
         /** {@code a OR b} diventa due rami in {@code UNION ALL}, senza righe ripetute. */
-        OR_TO_UNION_ALL;
+        OR_TO_UNION_ALL,
+        SCALAR_TO_JOIN;
 
         /** Vero se il risultato è lo stesso con qualunque dato, {@code NULL} e doppioni compresi. */
         public boolean certain() {

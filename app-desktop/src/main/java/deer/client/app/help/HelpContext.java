@@ -79,6 +79,7 @@ public final class HelpContext {
             entry("advisor.missing.title", HelpTopic.ADVISOR),
             entry("admin.analysis.title", HelpTopic.ADVISOR),
             entry("admin.effect.title", HelpTopic.ADVISOR),
+            entry("admin.group.title", HelpTopic.ADVISOR),
             entry("qhist.title", HelpTopic.SERVER_QUERY_HISTORY),
             entry("qhist.set.title", HelpTopic.SERVER_QUERY_HISTORY),
             entry("qhist.clear", HelpTopic.SERVER_QUERY_HISTORY),

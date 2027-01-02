@@ -6,6 +6,7 @@ import deer.client.db.DatabasePlugin;
 import deer.client.db.MetaNode;
 import deer.client.db.advisor.PlanStep;
 import deer.client.db.advisor.QueryPlans;
+import deer.client.db.advisor.StructureAdvice;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
@@ -31,6 +32,35 @@ final class OraclePlans implements QueryPlans {
 
     OraclePlans(OraclePlugin plugin) {
         this.plugin = plugin;
+    }
+
+    @Override
+    public List<Hinted> hintVariants(String sql) {
+        var select = java.util.regex.Pattern.compile("(?i)^\\s*select\\b").matcher(sql);
+        if (!select.find() || sql.contains("/*+")) {
+            return List.of();
+        }
+        return java.util.stream.Stream.of("FIRST_ROWS(100)", "ALL_ROWS", "ORDERED", "NO_QUERY_TRANSFORMATION",
+                        "OPT_PARAM('optimizer_index_cost_adj' 10)")
+                .map(h -> new Hinted(h, sql.substring(0, select.end()) + " /*+ " + h + " */"
+                        + sql.substring(select.end())))
+                .toList();
+    }
+
+    @Override
+    public java.util.Optional<String> structureScript(StructureAdvice.Kind kind, String table, String query) {
+        return java.util.Optional.ofNullable(switch (kind) {
+            case SUMMARY_VIEW -> "CREATE MATERIALIZED VIEW mv_summary\nREFRESH COMPLETE ON DEMAND AS\n" + query + ";";
+            case PARTITION -> "ALTER TABLE " + table
+                    + " MODIFY\n  PARTITION BY RANGE (<column>) INTERVAL (NUMTOYMINTERVAL(1, 'MONTH'))\n"
+                    + "  (PARTITION p0 VALUES LESS THAN (<first value>)) ONLINE;";
+            case COLUMNSTORE -> null;
+        });
+    }
+
+    @Override
+    public boolean structureLicensed(StructureAdvice.Kind kind) {
+        return kind == StructureAdvice.Kind.PARTITION;
     }
 
     @Override
