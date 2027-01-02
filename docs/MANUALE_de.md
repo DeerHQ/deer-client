@@ -3164,7 +3164,7 @@ Im Verwaltungsmenü einer T-SQL-Datenbank verbindet sich „Berichtsserver“ pe
 
 ### T-SQL-Datenbank in der Cloud
 
-Im Verwaltungsmenü zeigt „Datenbank in der Cloud“ Netzwerkregeln von Server und Datenbank, Dienstebene, Verbrauch, Vorgänge und Georeplikate. Regeln, Ebene, Replikate und Umschalten werden nach Ansicht des Befehls geändert; für Kosten, zu weite Regeln und Umschalten gibt es eine zusätzliche Warnung. Lehnen die Netzwerkregeln eine Verbindung ab, nennt die Meldung Adresse und Regel, ohne sie anzulegen.
+Im Verwaltungsmenü zeigt „Datenbank in der Cloud“ Netzwerkregeln von Server und Datenbank, Dienstebene, Verbrauch, Vorgänge und Georeplikate. Regeln, Ebene, Replikate und Umschalten werden nach Ansicht des Befehls geändert; für Kosten, zu weite Regeln und Umschalten gibt es eine zusätzliche Warnung. Lehnen die Netzwerkregeln eine Verbindung ab, nennt die Meldung Adresse und Regel, ohne sie anzulegen. Mit Unternehmensanmeldung listet der „Cloud-Verwaltungsdienst“ elastische Pools, Failovergruppen und Netzwerkregeln des Servers auf, legt sie an, ändert und löscht sie (auch nützlich, wenn die Datenbank die Verbindung ablehnt) und zeigt verwaltete Instanzen und Verknüpfungen; jede Anfrage wird vorher mit Kostenhinweis angezeigt.
 
 <a id="prove-di-carico"></a>
 

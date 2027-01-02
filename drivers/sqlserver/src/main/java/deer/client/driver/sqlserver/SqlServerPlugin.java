@@ -636,6 +636,11 @@ public final class SqlServerPlugin implements DatabasePlugin {
     }
 
     @Override
+    public java.util.Optional<deer.client.db.cloud.ServiceApi> serviceApi() {
+        return java.util.Optional.of(SqlServerCloudApi.API);
+    }
+
+    @Override
     public java.util.Optional<String> reportHistorySql(String database, String path, boolean onlyFailed) {
         String where = (path.isEmpty() ? "" : " AND ItemPath = N" + deer.client.db.catalog.CatalogSql.literal(path))
                 + (onlyFailed ? " AND Status <> 'rsSuccess'" : "");

@@ -2991,7 +2991,7 @@ No menu de administração de um mecanismo T-SQL, “Servidor de relatórios” 
 
 ### Banco de dados T-SQL na nuvem
 
-No menu de administração, “Banco de dados na nuvem” mostra as regras de rede do servidor e do banco, o nível de serviço, o consumo, as operações e as réplicas geográficas. Regras, nível, réplicas e alternância são alterados vendo antes o comando; custos, regras amplas demais e alternância têm um aviso a mais. Se as regras de rede recusam a conexão, a mensagem indica o endereço e a regra, sem criá-la.
+No menu de administração, “Banco de dados na nuvem” mostra as regras de rede do servidor e do banco, o nível de serviço, o consumo, as operações e as réplicas geográficas. Regras, nível, réplicas e alternância são alterados vendo antes o comando; custos, regras amplas demais e alternância têm um aviso a mais. Se as regras de rede recusam a conexão, a mensagem indica o endereço e a regra, sem criá-la. Com o acesso corporativo, “Serviço de gerenciamento na nuvem” lista, cria, altera e exclui pools elásticos, grupos de failover e regras de rede do servidor (útil mesmo quando o banco recusa a conexão) e mostra instâncias gerenciadas e vínculos; cada solicitação é mostrada antes, com o aviso de custo.
 
 <a id="prove-di-carico"></a>
 

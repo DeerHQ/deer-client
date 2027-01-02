@@ -3049,7 +3049,7 @@ Desde el menú de administración de un motor con T-SQL, «Servidor de informes�
 
 ### Base de datos T-SQL en la nube
 
-Desde el menú de administración, «Base de datos en la nube» muestra las reglas de red del servidor y de la base, el nivel de servicio, el consumo, las operaciones y las réplicas geográficas. Reglas, nivel, réplicas y conmutación se cambian viendo antes la orden; costes, reglas demasiado amplias y conmutación tienen un aviso más. Si las reglas de red rechazan la conexión, el mensaje indica la dirección y la regla, sin crearla.
+Desde el menú de administración, «Base de datos en la nube» muestra las reglas de red del servidor y de la base, el nivel de servicio, el consumo, las operaciones y las réplicas geográficas. Reglas, nivel, réplicas y conmutación se cambian viendo antes la orden; costes, reglas demasiado amplias y conmutación tienen un aviso más. Si las reglas de red rechazan la conexión, el mensaje indica la dirección y la regla, sin crearla. Con el acceso corporativo, «Servicio de gestión en la nube» lista, crea, cambia y elimina grupos elásticos, grupos de conmutación y reglas de red del servidor (útil también cuando la base rechaza la conexión) y muestra instancias administradas y vínculos; cada solicitud se muestra antes, con el aviso de coste.
 
 <a id="prove-di-carico"></a>
 

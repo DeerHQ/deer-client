@@ -124,6 +124,8 @@ public final class AdminMenus {
         if (plugin.get().hasReportServer()) {
             menu.getItems().add(item(I18n.t("reports.menu"), () -> ReportsWindow.show(app, p)));
         }
+        plugin.get().serviceApi().ifPresent(api -> menu.getItems().add(item(I18n.t("cloud.menu"),
+                () -> CloudServiceWindow.show(app, p, api))));
         for (var catalog : plugin.get().catalogs()) {
             String key = "catalog.group." + catalog.id();
             menu.getItems().add(item(I18n.t(key), () -> CatalogWindow.show(app, p, catalog, editor, reveal)));

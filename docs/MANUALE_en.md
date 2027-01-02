@@ -2947,7 +2947,7 @@ From the administration menu of a T-SQL engine, “Report server” connects to 
 
 ### T-SQL database in the cloud
 
-From the administration menu, “Cloud database” shows server and database network rules, service level, usage against limits, operations and geo-replicas. Rules, level, replicas and failover are changed after seeing the command; costs, overly wide rules and failover have an extra warning. When the network rules refuse a connection, the message gives the address and the rule to run, without creating it.
+From the administration menu, “Cloud database” shows server and database network rules, service level, usage against limits, operations and geo-replicas. Rules, level, replicas and failover are changed after seeing the command; costs, overly wide rules and failover have an extra warning. When the network rules refuse a connection, the message gives the address and the rule to run, without creating it. With enterprise sign-in, “Cloud management service” lists, creates, changes and deletes elastic pools, failover groups and server network rules (useful even when the database refuses the connection) and shows managed instances and links; every request is shown first, with the cost warning.
 
 <a id="prove-di-carico"></a>
 

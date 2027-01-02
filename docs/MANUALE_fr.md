@@ -3152,7 +3152,7 @@ Dans le menu d'administration d'un moteur T-SQL, « Serveur de rapports » se co
 
 ### Base de données T-SQL dans le cloud
 
-Dans le menu d'administration, « Base de données dans le cloud » montre les règles réseau du serveur et de la base, le niveau de service, la consommation, les opérations et les réplicas géographiques. Règles, niveau, réplicas et bascule se modifient après affichage de la commande ; coûts, règles trop larges et bascule ont un avertissement en plus. Si les règles réseau refusent la connexion, le message donne l'adresse et la règle, sans la créer.
+Dans le menu d'administration, « Base de données dans le cloud » montre les règles réseau du serveur et de la base, le niveau de service, la consommation, les opérations et les réplicas géographiques. Règles, niveau, réplicas et bascule se modifient après affichage de la commande ; coûts, règles trop larges et bascule ont un avertissement en plus. Si les règles réseau refusent la connexion, le message donne l'adresse et la règle, sans la créer. Avec l'authentification d'entreprise, « Service de gestion cloud » liste, crée, modifie et supprime pools élastiques, groupes de basculement et règles réseau du serveur (utile même quand la base refuse la connexion) et montre les instances gérées et leurs liens ; chaque requête est affichée avant, avec l'avertissement de coût.
 
 <a id="prove-di-carico"></a>
 

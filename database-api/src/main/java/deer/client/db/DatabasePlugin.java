@@ -884,6 +884,11 @@ public interface DatabasePlugin extends ConnectionTraits {
         return AssignedColumns.NONE;
     }
 
+    /** Il servizio di gestione del cloud che ospita il database, se il motore ne ha uno. */
+    default java.util.Optional<deer.client.db.cloud.ServiceApi> serviceApi() {
+        return java.util.Optional.empty();
+    }
+
     /**
      * La query della storia delle esecuzioni nel database di un server dei rapporti, dalla più recente, con le
      * colonne dell'utente, della data, dell'esito; vuota se il motore non ne ospita.

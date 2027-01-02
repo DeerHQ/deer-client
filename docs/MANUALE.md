@@ -2687,7 +2687,7 @@ Dal menu di amministrazione di un motore con T-SQL, «Server dei rapporti» si c
 
 ### Database T-SQL nel cloud
 
-Dal menu di amministrazione, «Database nel cloud» mostra regole di rete del server e del database, livello di servizio, consumo rispetto ai limiti, operazioni e repliche geografiche. Regole, livello, repliche e passaggio si cambiano vedendo prima il comando; per costi, regole troppo ampie e passaggio c'è un avviso in più. Se il collegamento è rifiutato dalle regole di rete, il messaggio dice l'indirizzo e la regola da eseguire, senza crearla.
+Dal menu di amministrazione, «Database nel cloud» mostra regole di rete del server e del database, livello di servizio, consumo rispetto ai limiti, operazioni e repliche geografiche. Regole, livello, repliche e passaggio si cambiano vedendo prima il comando; per costi, regole troppo ampie e passaggio c'è un avviso in più. Se il collegamento è rifiutato dalle regole di rete, il messaggio dice l'indirizzo e la regola da eseguire, senza crearla. Con l'accesso aziendale, «Servizio di gestione cloud» elenca, crea, cambia ed elimina pool elastici, gruppi di failover e regole di rete del server (utili anche quando il database rifiuta la connessione) e mostra istanze gestite e collegamenti; ogni richiesta si vede prima, con l'avviso di costo.
 
 ### Prove di carico
 
