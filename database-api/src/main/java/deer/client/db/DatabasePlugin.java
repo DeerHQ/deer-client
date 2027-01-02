@@ -291,6 +291,11 @@ public interface DatabasePlugin extends ConnectionTraits {
         return deer.client.db.admin.AdminDialect.NONE;
     }
 
+    /** I cataloghi del server da sfogliare e modificare; vuoto se il motore non ne ha. */
+    default java.util.List<deer.client.db.catalog.ServerCatalogs> catalogs() {
+        return java.util.List.of();
+    }
+
     /** La lettura del passato e il recupero, se il motore li ha. */
     default Optional<Recovery> recovery() {
         return Optional.empty();

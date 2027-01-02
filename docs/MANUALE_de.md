@@ -2902,6 +2902,12 @@ Menü **Analyse**:
 
 Im Navigator berechnet **Platz schätzen…** im Menü einer Tabelle von Oracle, SQL Server oder PostgreSQL den Platz von Tabelle und Indizes, jetzt und nach den gewählten Monaten. Zeilen, Wachstum, Füllgrad, Komprimierung (komprimierte Größe in Prozent), LOB je Zeile und mittlere Längen sind änderbar; die Längen kommen aus den Statistiken oder, bei SQL Server, aus einer Stichprobe. Die Formel zählt Zeilen je Seite, mit 30 % Spielraum; Oracle ergänzt die Schätzung von `DBMS_SPACE`. Fehlende oder alte Statistiken und zu wenig freier Platz werden gemeldet. Erweiterte Komprimierung kann eine kostenpflichtige Option erfordern. Nichts wird angelegt oder geändert.
 
+<a id="dati-esterni"></a>
+
+### Externe Daten
+
+Im Verwaltungsmenü der Verbindung listet „Externe Daten“ je nach Datenbank externe Tabellen, Verzeichnisse, Datenquellen, Formate, Anmeldeinformationen und Fremdserver auf. Die gewählte Zeile zeigt erste Zeilen, Anzahl, DDL und bei Oracle Protokoll und verworfene Zeilen. Befehle werden vor der Ausführung gezeigt; Spalten lassen sich aus einer Beispieldatei erkennen und korrigieren. Dateipfade gelten aus Sicht des Servers.
+
 <a id="prove-di-carico"></a>
 
 ### Lasttests

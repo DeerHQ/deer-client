@@ -2889,6 +2889,12 @@ Dans le navigateur, clic droit sur une connexion, un schéma ou une table, menu
 
 Dans le navigateur, au menu d’une table Oracle, SQL Server ou PostgreSQL, **Estimer l’espace…** calcule la place de la table et de ses index, maintenant et après les mois choisis. On peut changer lignes, croissance, remplissage, compression (taille compressée en pourcentage), LOB par ligne et longueurs moyennes, proposées d’après les statistiques ou, sur SQL Server, d’après un échantillon. La formule compte les lignes par page, avec une marge de 30 % ; Oracle ajoute l’estimation de `DBMS_SPACE`. Les statistiques absentes ou anciennes et l’espace libre insuffisant sont signalés. La compression avancée peut exiger une option payante. Rien n’est créé ni modifié.
 
+<a id="dati-esterni"></a>
+
+### Données externes
+
+Dans le menu d'administration de la connexion, « Données externes » liste les tables externes, répertoires, sources, formats, identifiants et serveurs distants selon le moteur. La ligne choisie montre les premières lignes, le compte, le DDL et, sous Oracle, le journal et les lignes rejetées. Les commandes sont affichées avant exécution ; les colonnes se détectent depuis un fichier d'exemple et se corrigent. Les chemins sont ceux vus par le serveur.
+
 <a id="prove-di-carico"></a>
 
 ### Tests de charge

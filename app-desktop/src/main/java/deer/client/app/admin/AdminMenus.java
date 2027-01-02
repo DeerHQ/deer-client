@@ -92,6 +92,10 @@ public final class AdminMenus {
         }
         admin.performanceHistory().ifPresent(history -> menu.getItems().add(item(I18n.t("admin.menu.history"),
                 () -> PerformanceWindow.show(app, p, history, editor))));
+        for (var catalog : plugin.get().catalogs()) {
+            String key = "catalog.group." + catalog.id();
+            menu.getItems().add(item(I18n.t(key), () -> CatalogWindow.show(app, p, catalog, editor)));
+        }
         return Optional.of(menu);
     }
 

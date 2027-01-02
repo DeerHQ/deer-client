@@ -2684,6 +2684,12 @@ In the navigator, right-click a connection, a schema or a table,
 
 In the navigator, on a table of Oracle, SQL Server or PostgreSQL, **Estimate size…** computes the space of the table and its indexes, now and after the chosen months. You can change rows, growth, fill factor, compression (compressed size as a percentage), LOB bytes per row and average lengths, proposed from statistics or, on SQL Server, from a sample. The formula counts rows per page, with a 30% margin; Oracle adds the `DBMS_SPACE` estimate. Missing or old statistics and insufficient free space are reported. Advanced compression may require a paid option. Nothing is created or changed.
 
+<a id="dati-esterni"></a>
+
+### External data
+
+From the connection administration menu, “External data” lists external tables, directories, data sources, formats, credentials and foreign servers, depending on the engine. The selected row shows the first rows, the count, the DDL and, on Oracle, the log and bad files. Commands are shown before running; columns can be detected from a sample file and corrected. File paths are those seen by the server.
+
 <a id="prove-di-carico"></a>
 
 ### Load tests

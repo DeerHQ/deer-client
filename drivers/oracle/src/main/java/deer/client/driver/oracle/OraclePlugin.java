@@ -320,6 +320,11 @@ public final class OraclePlugin implements DatabasePlugin {
     }
 
     @Override
+    public java.util.List<deer.client.db.catalog.ServerCatalogs> catalogs() {
+        return java.util.List.of(new OracleExternalData());
+    }
+
+    @Override
     public deer.client.db.admin.AdminDialect admin() {
         return new OracleAdmin(this);
     }

@@ -351,6 +351,11 @@ public final class SqlServerPlugin implements DatabasePlugin {
     }
 
     @Override
+    public java.util.List<deer.client.db.catalog.ServerCatalogs> catalogs() {
+        return java.util.List.of(new SqlServerExternalData());
+    }
+
+    @Override
     public deer.client.db.admin.AdminDialect admin() {
         return new SqlServerAdmin(this);
     }

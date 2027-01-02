@@ -2728,6 +2728,12 @@ menu **Análise**:
 
 No navegador, no menu de uma tabela do Oracle, SQL Server ou PostgreSQL, **Estimar o espaço…** calcula quanto ocuparão a tabela e os índices, agora e após os meses escolhidos. É possível alterar linhas, crescimento, preenchimento, compressão (tamanho comprimido em porcentagem), LOB por linha e comprimentos médios, propostos pelas estatísticas ou, no SQL Server, por uma amostra. A fórmula conta linhas por página, com margem de 30%; o Oracle acrescenta a estimativa do `DBMS_SPACE`. Estatísticas ausentes ou antigas e espaço livre insuficiente são avisados. A compressão avançada pode exigir uma opção paga. Nada é criado nem alterado.
 
+<a id="dati-esterni"></a>
+
+### Dados externos
+
+No menu de administração da conexão, “Dados externos” lista tabelas externas, diretórios, fontes, formatos, credenciais e servidores externos conforme o motor. A linha escolhida mostra as primeiras linhas, a contagem, o DDL e, no Oracle, o log e as linhas rejeitadas. Os comandos são mostrados antes de executar; as colunas podem ser detectadas de um arquivo de exemplo e corrigidas. Os caminhos são os vistos pelo servidor.
+
 <a id="prove-di-carico"></a>
 
 ### Testes de carga
