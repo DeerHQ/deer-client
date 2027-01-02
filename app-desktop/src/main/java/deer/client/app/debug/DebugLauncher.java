@@ -43,12 +43,31 @@ public final class DebugLauncher {
     }
 
     /**
+     * La chiamata già composta dal modulo di esecuzione.
+     *
+     * @param shown il testo da mostrare, con i valori riservati nascosti
+     * @param name il nome della routine, per proporre la sua versione
+     */
+    public record Prepared(String call, String shown, String name) {}
+
+    /**
      * Avvia il debug di una routine.
      *
      * @param lines le righe del sorgente con un punto di interruzione, da 0
      */
     public static void launch(AppContext app, Window owner, ConnectionProfile profile, DatabasePlugin plugin,
             MetaNode node, String source, Set<Integer> lines) {
+        launch(app, owner, profile, plugin, node, source, lines, null);
+    }
+
+    /** Dal modulo di esecuzione: senza punti di interruzione si ferma all'ingresso. */
+    public static void launch(AppContext app, Window owner, ConnectionProfile profile, DatabasePlugin plugin,
+            MetaNode node, Prepared prepared) {
+        launch(app, owner, profile, plugin, node, "", Set.of(), prepared);
+    }
+
+    private static void launch(AppContext app, Window owner, ConnectionProfile profile, DatabasePlugin plugin,
+            MetaNode node, String source, Set<Integer> lines, Prepared prepared) {
         Optional<RoutineDebugger> debugger = plugin.debugger();
         if (debugger.isEmpty() || forbidden(profile) || deer.client.app.readonly.ReadOnlyNotice.blocked("ddl")) {
             return;
@@ -59,7 +78,7 @@ public final class DebugLauncher {
         }
         Fx.on(app.sessions().connect(profile), session -> {
             DebugRun run = session.debugRun(debugger.get());
-            Fx.on(run.targets(node), targets -> choose(app, owner, profile, run, node, source, lines, targets),
+            Fx.on(run.targets(node), targets -> choose(app, owner, profile, run, node, source, lines, prepared, targets),
                     e -> fail(run, e));
         }, e -> Fx.error(I18n.t("debug.title"), e));
     }
@@ -70,13 +89,19 @@ public final class DebugLauncher {
     }
 
     private static void choose(AppContext app, Window owner, ConnectionProfile profile, DebugRun run, MetaNode node,
-            String source, Set<Integer> lines, List<RoutineDebugger.Target> targets) {
+            String source, Set<Integer> lines, Prepared prepared, List<RoutineDebugger.Target> targets) {
         if (targets.isEmpty()) {
             run.close();
             Fx.info(I18n.t("debug.title"), I18n.t("debug.notFound"));
             return;
         }
         RoutineDebugger.Target chosen = targets.getFirst();
+        if (prepared != null) {
+            chosen = targets.stream()
+                    .filter(t -> t.signature().toLowerCase(java.util.Locale.ROOT)
+                            .contains(prepared.name().toLowerCase(java.util.Locale.ROOT) + "("))
+                    .findFirst().orElse(chosen);
+        }
         if (targets.size() > 1) {
             ChoiceDialog<String> choice = new ChoiceDialog<>(chosen.signature(),
                     targets.stream().map(RoutineDebugger.Target::signature).toList());
@@ -103,7 +128,7 @@ public final class DebugLauncher {
             }
             Fx.on(run.debugObjects(target.id()), objects -> {
                 if (objects.isEmpty() || objects.getFirst().debug()) {
-                    start(app, owner, profile, run, node, target, points);
+                    start(app, owner, profile, run, node, target, points, prepared);
                     return;
                 }
                 DebugCompileDialog.choose(owner, run.debugger(), "debug.needsCompile", "debug.compile", objects, true,
@@ -195,9 +220,13 @@ public final class DebugLauncher {
     }
 
     private static void start(AppContext app, Window owner, ConnectionProfile profile, DebugRun run, MetaNode node,
-            RoutineDebugger.Target target, Set<RoutineDebugger.Breakpoint> points) {
+            RoutineDebugger.Target target, Set<RoutineDebugger.Breakpoint> points, Prepared prepared) {
         String key = profile.id() + " " + target.signature();
-        TextArea call = A11y.name(new TextArea(CALLS.getOrDefault(key, target.callTemplate())), I18n.t("debug.call"));
+        boolean hidden = prepared != null && !prepared.shown().equals(prepared.call());
+        TextArea call = A11y.name(new TextArea(prepared != null ? prepared.shown()
+                : CALLS.getOrDefault(key, target.callTemplate())), I18n.t("debug.call"));
+        // Con valori riservati si mostra la chiamata mascherata e si esegue quella del modulo.
+        call.setEditable(!hidden);
         call.setPrefRowCount(4);
         Label label = new Label(I18n.t("debug.call"));
         label.setLabelFor(call);
@@ -222,8 +251,9 @@ public final class DebugLauncher {
             run.close();
             return;
         }
-        if (!attach) {
-            CALLS.put(key, call.getText());
+        String sql = hidden ? prepared.call() : call.getText();
+        if (!attach && !hidden) {
+            CALLS.put(key, sql);
         }
         var config = app.platform().directories().config();
         String object = profile.id() + " " + node.kind() + " " + node.distinctName()
@@ -245,7 +275,7 @@ public final class DebugLauncher {
             if (attach) {
                 window.attach(debugId, target.id());
             } else {
-                window.start(target.id(), call.getText(), commit.isSelected());
+                window.start(target.id(), sql, commit.isSelected());
             }
         }, e -> fail(run, e));
     }

@@ -3,6 +3,7 @@ package deer.client.app.objects;
 import deer.client.app.AppContext;
 import deer.client.app.Fx;
 import deer.client.app.I18n;
+import deer.client.app.debug.DebugLauncher;
 import deer.client.app.help.HelpContext;
 import deer.client.app.help.HelpTopic;
 import deer.client.app.transfer.ExportTask;
@@ -69,6 +70,7 @@ public final class RoutineWindow {
     private final Button trial = new Button(I18n.t("routine.trial"));
     private final Button editor = new Button(I18n.t("routine.openEditor"));
     private final Button cancel = new Button(I18n.t("routine.cancel"));
+    private final Button debug = new Button(I18n.t("debug.start"));
     private final List<Row> rows = new ArrayList<>();
     private Map<String, List<Routines.Argument>> savedCases = Map.of();
     private DatabaseSession session;
@@ -134,12 +136,24 @@ public final class RoutineWindow {
                 session.cancel();
             }
         });
+        var plugin = app.plugins().byId(profile.driverId()).filter(p -> p.debugger().isPresent());
+        debug.setVisible(plugin.isPresent() && !DebugLauncher.forbidden(profile));
+        debug.setManaged(debug.isVisible());
+        debug.setOnAction(e -> {
+            Routines.Routine r = versions.getValue();
+            if (r != null) {
+                // Il «/» finale serve agli script, non a JDBC.
+                DebugLauncher.launch(app, stage, profile, plugin.orElseThrow(), node, new DebugLauncher.Prepared(
+                        routines.call(r, arguments(false)).script().replaceFirst("\\n/\\s*$", ""),
+                        routines.call(r, arguments(true)).script().replaceFirst("\\n/\\s*$", ""), r.name()));
+            }
+        });
         busy(true);
         ScrollPane fields = new ScrollPane(form);
         fields.setFitToWidth(true);
         fields.setPrefHeight(200);
         VBox box = new VBox(8, versions, new HBox(8, saved, save, delete), fields,
-                new Label(I18n.t("routine.preview")), preview, new HBox(8, run, trial, editor, cancel), status,
+                new Label(I18n.t("routine.preview")), preview, new HBox(8, run, trial, debug, editor, cancel), status,
                 results);
         VBox.setVgrow(results, Priority.ALWAYS);
         box.setStyle("-fx-padding: 12;");
@@ -190,6 +204,7 @@ public final class RoutineWindow {
         run.setDisable(off || profile.readOnly());
         trial.setDisable(off || profile.readOnly());
         editor.setDisable(r == null);
+        debug.setDisable(off || profile.readOnly());
         cancel.setDisable(!busy);
         versions.setDisable(busy);
     }
