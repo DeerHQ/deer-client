@@ -22,10 +22,18 @@ final class SecondReading {
 
     private SecondReading() {}
 
-    /** Vero per un'istruzione che si può ripetere: una query, e non un numero preso da una sequenza. */
+    /** Testi, nomi tra virgolette e commenti: dentro, una parola non è un comando. */
+    private static final Pattern QUOTED = Pattern
+            .compile("(?s)'[^']*'|\"[^\"]*\"|`[^`]*`|\\[[^\\]]*\\]|--[^\\n]*|/\\*.*?\\*/");
+    private static final Pattern CHANGES = Pattern.compile("(?i)\\b(?:INSERT|UPDATE|DELETE|MERGE|UPSERT|EXEC|EXECUTE|CALL"
+            + "|CREATE|ALTER|DROP|TRUNCATE|INTO|DECLARE|SET|GRANT|REVOKE|NEXTVAL|SETVAL|NEXT\\s+VALUE)\\b|;\\s*\\S");
+
+    /**
+     * Vero per un'istruzione che si può ripetere: una query sola, senza niente che scriva. Nel dubbio no:
+     * un lotto può modificare senza dirlo nei risultati.
+     */
     static boolean repeatable(String sql) {
-        return READ.matcher(sql).matches() && !sql.toUpperCase(java.util.Locale.ROOT).contains("NEXT VALUE FOR")
-                && !sql.toUpperCase(java.util.Locale.ROOT).contains("NEXTVAL");
+        return READ.matcher(sql).matches() && !CHANGES.matcher(QUOTED.matcher(sql).replaceAll(" x ")).find();
     }
 
     /**
