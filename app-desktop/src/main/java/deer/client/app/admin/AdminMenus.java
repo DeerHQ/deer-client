@@ -63,7 +63,7 @@ public final class AdminMenus {
             menu.getItems().add(item(I18n.t("admin.menu.server"),
                     () -> AdminWindow.show(app, p, AdminWindow.Section.SERVER, editor, changed)));
         }
-        plugin.get().restore().ifPresent(restore -> menu.getItems().add(item(I18n.t("admin.menu.restore"),
+        plugin.get().restore().filter(r -> !RestoreWindow.unavailable(p.id())).ifPresent(restore -> menu.getItems().add(item(I18n.t("admin.menu.restore"),
                 () -> RestoreWindow.show(app, p, restore, editor))));
         if (admin.space().isPresent()) {
             menu.getItems().add(item(I18n.t("admin.menu.space"), () -> SpaceWindow.show(app, p)));
