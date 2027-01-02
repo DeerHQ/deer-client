@@ -9,7 +9,10 @@ import deer.client.app.ui.A11y;
 import deer.client.app.ui.OpenWindows;
 import deer.client.core.ConnectionProfile;
 import deer.client.core.Explanation;
+import deer.client.core.ExplainedArgumentException;
 import deer.client.db.admin.AdminDialect;
+import deer.client.db.admin.AdminStatement;
+import deer.client.db.admin.ServerPanel;
 import deer.client.db.admin.InstanceAction;
 import deer.client.db.admin.InstanceViews;
 import deer.client.db.admin.ServerView;
@@ -19,6 +22,11 @@ import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CompletableFuture;
 import java.util.function.Consumer;
+import java.util.function.Supplier;
+import javafx.scene.control.ButtonBar;
+import javafx.scene.control.ButtonType;
+import javafx.scene.control.Dialog;
+import javafx.scene.control.TextArea;
 import javafx.beans.property.ReadOnlyStringWrapper;
 import javafx.geometry.Insets;
 import javafx.scene.control.Button;
@@ -55,6 +63,7 @@ public final class InstanceWindow {
     private final TabPane tabs = new TabPane();
     private final List<ViewTab> views = new ArrayList<>();
     private Stage stage;
+    private ServerPanel panel;
 
     private InstanceWindow(AppContext app, ConnectionProfile profile, AdminDialect admin,
             Consumer<String> openInEditor) {
@@ -67,13 +76,21 @@ public final class InstanceWindow {
     /** Apre la finestra, o porta avanti quella già aperta per la connessione. */
     public static InstanceWindow show(AppContext app, ConnectionProfile profile, AdminDialect admin,
             Consumer<String> openInEditor) {
-        InstanceWindow already = OpenWindows.find(InstanceWindow.class, profile).orElse(null);
+        return show(app, profile, admin, openInEditor, null);
+    }
+
+    /** Come sopra, per un pannello del plugin; {@code null} è l'istanza. */
+    public static InstanceWindow show(AppContext app, ConnectionProfile profile, AdminDialect admin,
+            Consumer<String> openInEditor, ServerPanel panel) {
+        String key = panel == null ? "" : panel.id();
+        InstanceWindow already = OpenWindows.find(InstanceWindow.class, profile, key).orElse(null);
         if (already != null) {
             return already;
         }
         InstanceWindow w = new InstanceWindow(app, profile, admin, openInEditor);
+        w.panel = panel;
         w.build();
-        OpenWindows.opened(w.stage, w, profile);
+        OpenWindows.opened(w.stage, w, profile, key);
         last = w;
         return w;
     }
@@ -101,7 +118,7 @@ public final class InstanceWindow {
 
     private void build() {
         tabs.setTabClosingPolicy(TabPane.TabClosingPolicy.UNAVAILABLE);
-        for (ServerView v : admin.instanceViews()) {
+        for (ServerView v : panel == null ? admin.instanceViews() : panel.views()) {
             ViewTab vt = new ViewTab(v);
             views.add(vt);
             tabs.getTabs().add(new Tab(ExplanationTexts.text(v.title()), vt.root));
@@ -109,7 +126,9 @@ public final class InstanceWindow {
         tabs.getSelectionModel().selectedItemProperty().addListener((o, a, t) -> loadTab(t));
         VBox root = new VBox(tabs);
         VBox.setVgrow(tabs, Priority.ALWAYS);
-        stage = AdminWindows.open(I18n.t("instance.window.title", profile.name()), root, 1080, 640);
+        String title = panel == null ? I18n.t("instance.window.title", profile.name())
+                : I18n.t("panel.window.title", ExplanationTexts.text(panel.title()), profile.name());
+        stage = AdminWindows.open(title, root, 1080, 640);
         loadTab(tabs.getSelectionModel().getSelectedItem());
     }
 
@@ -134,6 +153,47 @@ public final class InstanceWindow {
     private static Map<String, String> row(TableView<List<String>> table, List<String> columns) {
         List<String> values = table.getSelectionModel().getSelectedItem();
         return values == null ? null : InstanceViews.row(columns, values);
+    }
+
+    /** Uno script da lanciare fuori: si compila, si legge con le sue conseguenze e solo dopo si apre. */
+    private void script(InstanceAction action, GridPane form, Supplier<List<AdminStatement>> statements) {
+        Label note = new Label(ExplanationTexts.text(action.note()));
+        note.setWrapText(true);
+        TextArea text = new TextArea();
+        text.setEditable(false);
+        text.setPrefRowCount(16);
+        A11y.name(text, ExplanationTexts.text(action.label()));
+        Label problem = new Label();
+        problem.setWrapText(true);
+        Dialog<ButtonType> dialog = new Dialog<>();
+        dialog.initOwner(stage);
+        dialog.setTitle(ExplanationTexts.text(action.label()));
+        dialog.setResizable(true);
+        ButtonType open = new ButtonType(I18n.t("object.openInEditor"), ButtonBar.ButtonData.OK_DONE);
+        dialog.getDialogPane().getButtonTypes().addAll(open, ButtonType.CANCEL);
+        dialog.getDialogPane().setContent(new VBox(8, note, form, text, problem));
+        dialog.getDialogPane().setPrefWidth(720);
+        Runnable compute = () -> {
+            String out = "";
+            String why = "";
+            try {
+                out = String.join("\n", statements.get().stream().map(AdminStatement::sql).toList());
+            } catch (ExplainedArgumentException e) {
+                why = ExplanationTexts.text(e.explanation());
+            }
+            text.setText(out);
+            problem.setText(why);
+            dialog.getDialogPane().lookupButton(open).setDisable(out.isEmpty());
+        };
+        form.getChildren().stream().filter(n -> n instanceof TextInputControl)
+                .forEach(n -> ((TextInputControl) n).textProperty().addListener((o, a, b) -> compute.run()));
+        compute.run();
+        dialog.setOnHidden(e -> {
+            if (dialog.getResult() == open && openInEditor != null) {
+                openInEditor.accept(text.getText() + "\n");
+            }
+        });
+        dialog.show();
     }
 
     private final class ViewTab {
@@ -261,6 +321,11 @@ public final class InstanceWindow {
             inputs.forEach(i -> dependencies.add(i.textProperty()));
             dependencies.add(typed.textProperty());
             String title = ExplanationTexts.text(action.label());
+            if (action.script()) {
+                script(action, form, () -> action.statements().apply(row,
+                        inputs.stream().map(TextInputControl::getText).toList()));
+                return;
+            }
             AdminRunDialog.show(app, profile, new AdminRunDialog.Request(title,
                     ExplanationTexts.text(action.note()), form, () -> {
                         if (expected != null && !expected.equals(typed.getText())) {

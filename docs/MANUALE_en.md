@@ -2437,6 +2437,97 @@ On Oracle and SQL Server the connection menu has «Administration → Instance (
 
 Actions are off until you tick «Enable administrative actions» in the connection; they stay off in read-only mode and when the policy forbids them. Each one shows the command and asks for confirmation. Oracle connections also have the «Administrative role» (SYSDBA or SYSOPER), always shown next to the environment. Instance startup and shutdown and switching the current pluggable database are not available. Standby and availability group views and actions have not been tried on replicated servers.
 
+<a id="offuscare-il-codice-di-oracle"></a>
+
+### Obfuscating Oracle code
+
+«Administration → Obfuscate code…» uses the package supplied by the server to make procedures, functions and type and package bodies unreadable; specifications only if you choose them. Obfuscating is not encrypting.
+
+First the source of each object is saved in a new folder and read back; only what matches goes on to preview and confirmation, and the output reports the result for each object.
+
+<a id="risorse-del-server-e-carichi"></a>
+
+### Server resources and workloads
+
+On Oracle and SQL Server «Administration → Resources and workloads…» shows plans or pools, groups, limits, assigned sessions, usage and, on Oracle, time windows and services.
+
+Every change goes through preview and confirmation; the reverse command opens in the editor before you change anything.
+
+<a id="gruppi-di-dischi-asm"></a>
+
+### ASM disk groups
+
+On Oracle «Administration → ASM disk groups…» shows groups, usable space including redundancy, disks with errors, files, aliases and rebalance. Support has not yet been tried on a real ASM.
+
+Adding and removing disks, changing the power and creating groups go through preview and confirmation; removal is blocked if there is not enough space.
+
+<a id="sistema-del-server-via-ssh"></a>
+
+### Server system over SSH
+
+«Administration → Server system…» uses the SSH tunnel of the connection to read CPU, memory, disks, network, processes, system logs and crontab on a Linux server. The commands are fixed, read-only and shown; the search filters the lines read.
+
+<a id="oracle-apex-e-ords"></a>
+
+### Oracle APEX and ORDS
+
+On Oracle «Administration → APEX and REST services…» shows workspaces, applications, pages, REST schemas, modules, handlers and roles of the connected schema.
+
+Code search and export open the query in the editor; changes to services go through preview and confirmation.
+
+<a id="aggiornamento-di-versione-di-oracle"></a>
+
+### Oracle version upgrade
+
+On Oracle «Administration → Version upgrade…» has a tab for each supported target (19, 21, 23): invalid objects, removed or deprecated features in the schema code, obsolete parameters and types, with replacement and source.
+
+BLOCK marks what breaks, CHANGE what changes behaviour, NOT_CHECKED what could not be checked, such as obfuscated code and dynamic SQL. The analysis only reads and does not upgrade the server.
+
+<a id="java-librerie-e-altri-oggetti-di-oracle"></a>
+
+### Oracle Java, libraries and other objects
+«Administration → Java, libraries and other objects…» lists libraries, operators, indextypes, clusters, dimensions, contexts and Java objects of the schema, with errors and dependencies.
+
+- DDL, grants and source open in the editor as queries; compile, resolve and drop go through preview and confirmation.
+
+<a id="file-di-rete-di-oracle"></a>
+
+### Oracle network files
+«Administration → Network files…» opens tnsnames.ora, sqlnet.ora or listener.ora, checks parentheses and saves after confirmation, keeping a .bak copy. «Listener and services…» shows the server's addresses and active services.
+
+- «Test» tells apart a missing alias, an unreachable network and a missing listener; the service is not verified.
+
+<a id="edizioni-di-oracle"></a>
+
+### Oracle editions
+«Administration → Editions…» shows the edition tree, the current one, own or inherited objects and the code lines that differ from the parent.
+
+- Create, drop, make default, grant use and enable a user go through preview and confirmation.
+- «Script to use it» opens in the editor the command that switches the tab's edition; there are also templates for editioning views and cross-edition triggers.
+
+<a id="riorganizzazione-in-linea-delle-tabelle-di-oracle"></a>
+
+### Online redefinition of Oracle tables
+«Administration → Online redefinition…» uses DBMS_REDEFINITION: for the chosen table it checks the requirements, creates the interim table (tablespace, columns, partitions, compression) and copies data and dependent objects.
+
+- Jobs in progress are recognised even after closing the app: you can synchronize, finish or abort them.
+- With errors on copied objects, finishing needs a separate confirmation.
+
+<a id="oggetti-collezioni-e-cursori-di-oracle-nei-risultati"></a>
+
+### Oracle objects, collections and cursors in results
+An object, a collection or a CURSOR(...) column appears in the cell as JSON; opening the value shows it as a tree and lets you copy it.
+
+- Up to 100 rows or elements and 8 levels are read; what is cut is marked with «@tagliato». Composite values cannot be edited.
+
+<a id="ripristino-di-oracle-a-un-istante"></a>
+
+### Restoring Oracle to a point in time
+On Oracle, «Administration → Point-in-time restore…» gathers restore points, the Flashback Database window, backup and redo coverage, tablespaces, pluggable databases and files.
+
+- Normal and guaranteed restore points are created and dropped after a preview.
+- RMAN scripts (time, SCN, point, duplicate, tablespace, pluggable database, file) open in the editor: the app does not run them.
+
 <a id="controlli-di-qualità-dei-dati"></a>
 
 ### Data quality checks

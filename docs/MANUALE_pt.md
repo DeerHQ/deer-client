@@ -2478,6 +2478,97 @@ No Oracle e no SQL Server o menu da conexão tem «Administração → Instânci
 
 As ações ficam desligadas até marcar «Ativar as ações administrativas» na conexão; continuam desligadas em somente leitura e se a política as proibir. Cada uma mostra o comando e pede confirmação. As conexões Oracle têm também o «Papel administrativo» (SYSDBA ou SYSOPER), sempre visível ao lado do ambiente. Não há partida e parada da instância nem troca do banco plugável em uso. As visões e ações de standby e grupos de disponibilidade não foram testadas em servidores replicados.
 
+<a id="offuscare-il-codice-di-oracle"></a>
+
+### Ofuscar o código do Oracle
+
+«Administração → Ofuscar o código…» usa o pacote fornecido pelo servidor para tornar ilegíveis procedimentos, funções e corpos de tipos e pacotes; especificações apenas se você escolher. Ofuscar não é criptografar.
+
+Primeiro o código de cada objeto é salvo em uma pasta nova e relido; só o que coincide segue para a pré-visualização e a confirmação, e a saída informa o resultado de cada objeto.
+
+<a id="risorse-del-server-e-carichi"></a>
+
+### Recursos do servidor e cargas
+
+No Oracle e no SQL Server «Administração → Recursos e cargas…» mostra planos ou pools, grupos, limites, sessões atribuídas, consumo e, no Oracle, janelas de horário e serviços.
+
+Toda alteração passa por pré-visualização e confirmação; o comando inverso pode ser aberto no editor antes de alterar.
+
+<a id="gruppi-di-dischi-asm"></a>
+
+### Grupos de discos ASM
+
+No Oracle «Administração → Grupos de discos ASM…» mostra grupos, espaço utilizável com a redundância, discos com erros, arquivos, aliases e rebalanceamento. O suporte ainda não foi testado em um ASM real.
+
+Adicionar e remover discos, mudar a potência e criar grupos passam por pré-visualização e confirmação; a remoção é bloqueada se não houver espaço.
+
+<a id="sistema-del-server-via-ssh"></a>
+
+### Sistema do servidor via SSH
+
+«Administração → Sistema do servidor…» usa o túnel SSH da conexão para ler, em um servidor Linux, CPU, memória, discos, rede, processos, registros do sistema e crontab. Os comandos são fixos, somente de leitura e exibidos; a busca filtra as linhas lidas.
+
+<a id="oracle-apex-e-ords"></a>
+
+### Oracle APEX e ORDS
+
+No Oracle «Administração → APEX e serviços REST…» mostra workspaces, aplicações, páginas, esquemas, módulos, manipuladores e funções REST do esquema conectado.
+
+A busca no código e a exportação abrem a consulta no editor; as alterações nos serviços passam por pré-visualização e confirmação.
+
+<a id="aggiornamento-di-versione-di-oracle"></a>
+
+### Atualização de versão do Oracle
+
+No Oracle «Administração → Atualização de versão…» há uma aba para cada destino previsto (19, 21, 23): objetos inválidos, funções removidas ou obsoletas no código do esquema, parâmetros e tipos superados, com a substituição e a fonte.
+
+BLOCK indica o que quebra, CHANGE o que muda, NOT_CHECKED o que não pôde ser verificado, como código ofuscado e SQL dinâmico. A análise apenas lê e não atualiza o servidor.
+
+<a id="java-librerie-e-altri-oggetti-di-oracle"></a>
+
+### Java, bibliotecas e outros objetos do Oracle
+«Administração → Java, bibliotecas e outros objetos…» lista bibliotecas, operadores, indextypes, clusters, dimensões, contextos e objetos Java do esquema, com erros e dependências.
+
+- DDL, permissões e fonte abrem no editor como consultas; compilar, resolver e excluir passam por prévia e confirmação.
+
+<a id="file-di-rete-di-oracle"></a>
+
+### Arquivos de rede do Oracle
+«Administração → Arquivos de rede…» abre tnsnames.ora, sqlnet.ora ou listener.ora, verifica os parênteses e salva após confirmação, mantendo uma cópia .bak. «Listener e serviços…» mostra os endereços e serviços ativos do servidor.
+
+- «Testar» distingue alias ausente, rede inacessível e listener ausente; o serviço não é verificado.
+
+<a id="edizioni-di-oracle"></a>
+
+### Edições do Oracle
+«Administração → Edições…» mostra a árvore de edições, a atual, os objetos próprios ou herdados e as linhas de código diferentes do pai.
+
+- Criar, excluir, tornar padrão, conceder uso e habilitar um usuário passam por prévia e confirmação.
+- «Script para usá-la» abre no editor o comando que muda a edição da aba; há também modelos de editioning view e de trigger entre edições.
+
+<a id="riorganizzazione-in-linea-delle-tabelle-di-oracle"></a>
+
+### Reorganização online de tabelas Oracle
+«Administração → Reorganização online…» usa DBMS_REDEFINITION: para a tabela escolhida verifica os requisitos, cria a provisória (tablespace, colunas, partições, compressão) e copia dados e objetos dependentes.
+
+- Trabalhos em andamento são reconhecidos mesmo após fechar o aplicativo: sincronizar, concluir ou cancelar.
+- Com erros em objetos copiados, concluir exige uma confirmação à parte.
+
+<a id="oggetti-collezioni-e-cursori-di-oracle-nei-risultati"></a>
+
+### Objetos, coleções e cursores do Oracle nos resultados
+Um objeto, uma coleção ou uma coluna CURSOR(...) aparece na célula como JSON; ao abrir o valor ele é explorado em árvore e pode ser copiado.
+
+- São lidas até 100 linhas ou elementos e 8 níveis; o que é cortado é marcado com «@tagliato». Valores compostos não são editados.
+
+<a id="ripristino-di-oracle-a-un-istante"></a>
+
+### Restaurar o Oracle para um instante
+No Oracle, «Administração → Restauração para um instante…» reúne pontos de restauração, a janela do Flashback Database, a cobertura de backups e redo, tablespaces, bancos plugáveis e arquivos.
+
+- Pontos normais e garantidos são criados e excluídos após uma prévia.
+- Os scripts RMAN (instante, SCN, ponto, duplicação, tablespace, banco plugável, arquivo) abrem no editor: o aplicativo não os executa.
+
 <a id="controlli-di-qualità-dei-dati"></a>
 
 ### Verificações de qualidade dos dados

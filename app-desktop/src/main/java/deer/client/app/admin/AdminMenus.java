@@ -72,6 +72,15 @@ public final class AdminMenus {
             menu.getItems().add(item(I18n.t("admin.menu.instance"),
                     () -> InstanceWindow.show(app, p, admin, editor)));
         }
+        admin.networkFiles().ifPresent(files -> menu.getItems().add(item(I18n.t("admin.menu.network"),
+                () -> NetworkFilesWindow.show(app, p, files))));
+        admin.obfuscation().ifPresent(o -> menu.getItems().add(item(I18n.t("admin.menu.obfuscate"),
+                () -> ObfuscationWindow.show(app, p, o, editor))));
+        menu.getItems().add(item(I18n.t("admin.menu.system"), () -> SystemWindow.show(app, p)));
+        for (var panel : admin.panels()) {
+            menu.getItems().add(item(ExplanationTexts.text(panel.title()) + "…",
+                    () -> InstanceWindow.show(app, p, admin, editor, panel)));
+        }
         menu.getItems().add(item(I18n.t("admin.menu.indexes"),
                 () -> AdminWindow.show(app, p, AdminWindow.Section.INDEXES, editor, changed)));
         if (plugin.get().keyVault().isPresent()) {

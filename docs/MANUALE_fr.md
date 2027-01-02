@@ -2622,6 +2622,97 @@ Sur Oracle et SQL Server, le menu de la connexion propose « Administration → 
 
 Les actions sont désactivées tant que « Activer les actions d'administration » n'est pas coché dans la connexion ; elles le restent en lecture seule et si la politique les interdit. Chacune montre la commande et demande confirmation. Les connexions Oracle ont aussi le « Rôle d'administration » (SYSDBA ou SYSOPER), toujours visible près de l'environnement. Le démarrage et l'arrêt de l'instance et le changement de base enfichable courante n'y sont pas. Les vues et actions de standby et de groupes de disponibilité n'ont pas été essayées sur des serveurs répliqués.
 
+<a id="offuscare-il-codice-di-oracle"></a>
+
+### Obscurcir le code Oracle
+
+«Administration → Obscurcir le code…» utilise le package fourni par le serveur pour rendre illisibles les procédures, fonctions et corps de types et de packages ; les spécifications seulement sur demande. Obscurcir n'est pas chiffrer.
+
+La source de chaque objet est d'abord enregistrée dans un nouveau dossier puis relue ; seul ce qui concorde passe à l'aperçu et à la confirmation, et la sortie indique le résultat de chaque objet.
+
+<a id="risorse-del-server-e-carichi"></a>
+
+### Ressources du serveur et charges
+
+Sur Oracle et SQL Server, «Administration → Ressources et charges…» montre les plans ou pools, groupes, limites, sessions affectées, consommation et, sur Oracle, fenêtres horaires et services.
+
+Chaque modification passe par un aperçu et une confirmation ; la commande inverse s'ouvre dans l'éditeur avant de modifier.
+
+<a id="gruppi-di-dischi-asm"></a>
+
+### Groupes de disques ASM
+
+Sur Oracle, «Administration → Groupes de disques ASM…» montre les groupes, l'espace utilisable avec la redondance, les disques et leurs erreurs, fichiers, alias et rééquilibrage. La prise en charge n'a pas encore été essayée sur un vrai ASM.
+
+Ajouter et retirer des disques, changer la puissance et créer des groupes passent par un aperçu et une confirmation ; le retrait est bloqué si l'espace ne suffit pas.
+
+<a id="sistema-del-server-via-ssh"></a>
+
+### Système du serveur via SSH
+
+«Administration → Système du serveur…» utilise le tunnel SSH de la connexion pour lire sur un serveur Linux CPU, mémoire, disques, réseau, processus, journaux système et crontab. Les commandes sont fixes, en lecture seule et affichées ; la recherche filtre les lignes lues.
+
+<a id="oracle-apex-e-ords"></a>
+
+### Oracle APEX et ORDS
+
+Sur Oracle, «Administration → APEX et services REST…» montre les espaces de travail, applications, pages, schémas, modules, gestionnaires et rôles REST du schéma connecté.
+
+La recherche dans le code et l'exportation ouvrent la requête dans l'éditeur ; les modifications des services passent par un aperçu et une confirmation.
+
+<a id="aggiornamento-di-versione-di-oracle"></a>
+
+### Mise à niveau de version Oracle
+
+Sur Oracle, «Administration → Mise à niveau de version…» a un onglet par destination prévue (19, 21, 23) : objets non valides, fonctions supprimées ou obsolètes dans le code du schéma, paramètres et types dépassés, avec le remplacement et la source.
+
+BLOCK signale ce qui casse, CHANGE ce qui change, NOT_CHECKED ce qui n'a pas pu être vérifié, comme le code obscurci et le SQL dynamique. L'analyse ne fait que lire et ne met pas le serveur à niveau.
+
+<a id="java-librerie-e-altri-oggetti-di-oracle"></a>
+
+### Java, bibliothèques et autres objets Oracle
+«Administration → Java, bibliothèques et autres objets…» liste bibliothèques, opérateurs, indextypes, clusters, dimensions, contextes et objets Java du schéma, avec erreurs et dépendances.
+
+- DDL, droits et source s'ouvrent dans l'éditeur sous forme de requêtes ; compiler, résoudre et supprimer passent par un aperçu et une confirmation.
+
+<a id="file-di-rete-di-oracle"></a>
+
+### Fichiers réseau d'Oracle
+«Administration → Fichiers réseau…» ouvre tnsnames.ora, sqlnet.ora ou listener.ora, vérifie les parenthèses et enregistre après confirmation en gardant une copie .bak. «Listener et services…» montre les adresses et services actifs du serveur.
+
+- «Tester» distingue alias absent, réseau injoignable et listener absent ; le service n'est pas vérifié.
+
+<a id="edizioni-di-oracle"></a>
+
+### Éditions Oracle
+«Administration → Éditions…» montre l'arbre des éditions, l'édition courante, les objets propres ou hérités et les lignes de code différentes du parent.
+
+- Créer, supprimer, rendre par défaut, accorder l'usage et activer un utilisateur passent par un aperçu et une confirmation.
+- «Script pour l'utiliser» ouvre dans l'éditeur la commande qui change l'édition de l'onglet ; il y a aussi des modèles de vue d'édition et de trigger inter-éditions.
+
+<a id="riorganizzazione-in-linea-delle-tabelle-di-oracle"></a>
+
+### Réorganisation en ligne des tables Oracle
+«Administration → Réorganisation en ligne…» utilise DBMS_REDEFINITION : pour la table choisie elle vérifie les prérequis, crée la table intermédiaire (tablespace, colonnes, partitions, compression) et copie données et objets dépendants.
+
+- Les travaux en cours sont reconnus même après fermeture de l'application : on les synchronise, termine ou annule.
+- En cas d'erreurs sur les objets copiés, terminer demande une confirmation à part.
+
+<a id="oggetti-collezioni-e-cursori-di-oracle-nei-risultati"></a>
+
+### Objets, collections et curseurs Oracle dans les résultats
+Un objet, une collection ou une colonne CURSOR(...) apparaît dans la cellule en JSON ; en ouvrant la valeur on l'explore en arbre et on la copie.
+
+- Jusqu'à 100 lignes ou éléments et 8 niveaux sont lus ; ce qui est coupé est marqué «@tagliato». Les valeurs composées ne se modifient pas.
+
+<a id="ripristino-di-oracle-a-un-istante"></a>
+
+### Restaurer Oracle à un instant
+Sous Oracle, «Administration → Restauration à un instant…» réunit les points de restauration, la fenêtre Flashback Database, la couverture des sauvegardes et du redo, les tablespaces, les bases enfichables et les fichiers.
+
+- Les points normaux et garantis sont créés et supprimés après un aperçu.
+- Les scripts RMAN (instant, SCN, point, duplication, tablespace, base enfichable, fichier) s'ouvrent dans l'éditeur : l'application ne les lance pas.
+
 <a id="controlli-di-qualità-dei-dati"></a>
 
 ### Contrôles de qualité des données

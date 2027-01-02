@@ -2632,6 +2632,97 @@ Bei Oracle und SQL Server hat das Menü der Verbindung «Verwaltung → Instanz 
 
 Aktionen sind aus, bis in der Verbindung «Administrative Aktionen aktivieren» angehakt ist; im Nur-Lese-Modus und bei Verbot durch die Richtlinie bleiben sie aus. Jede zeigt den Befehl und fragt nach Bestätigung. Oracle-Verbindungen haben zudem die «Administrative Rolle» (SYSDBA oder SYSOPER), immer neben der Umgebung sichtbar. Starten und Stoppen der Instanz und der Wechsel der aktuellen Pluggable Database fehlen. Ansichten und Aktionen für Standby und Verfügbarkeitsgruppen wurden nicht an replizierten Servern erprobt.
 
+<a id="offuscare-il-codice-di-oracle"></a>
+
+### Oracle-Code verschleiern
+
+«Verwaltung → Code verschleiern…» nutzt das vom Server gelieferte Package, um Prozeduren, Funktionen sowie Typ- und Package-Bodys unlesbar zu machen; Spezifikationen nur auf Wunsch. Verschleiern ist kein Verschlüsseln.
+
+Zuerst wird der Quelltext jedes Objekts in einem neuen Ordner gespeichert und erneut gelesen; nur Übereinstimmendes gelangt zu Vorschau und Bestätigung, und die Ausgabe nennt das Ergebnis je Objekt.
+
+<a id="risorse-del-server-e-carichi"></a>
+
+### Serverressourcen und Last
+
+Unter Oracle und SQL Server zeigt «Verwaltung → Ressourcen und Last…» Pläne oder Pools, Gruppen, Grenzen, zugeordnete Sitzungen, Verbrauch und bei Oracle Zeitfenster und Dienste.
+
+Jede Änderung läuft über Vorschau und Bestätigung; der Umkehrbefehl lässt sich vor der Änderung im Editor öffnen.
+
+<a id="gruppi-di-dischi-asm"></a>
+
+### ASM-Diskgruppen
+
+Unter Oracle zeigt «Verwaltung → ASM-Diskgruppen…» Gruppen, nutzbaren Platz unter Berücksichtigung der Redundanz, Datenträger mit Fehlern, Dateien, Aliasse und Rebalancing. Die Unterstützung wurde noch nicht an einem echten ASM erprobt.
+
+Datenträger hinzufügen und entfernen, Stärke ändern und Gruppen anlegen laufen über Vorschau und Bestätigung; das Entfernen ist gesperrt, wenn der Platz nicht reicht.
+
+<a id="sistema-del-server-via-ssh"></a>
+
+### System des Servers über SSH
+
+«Verwaltung → System des Servers…» nutzt den SSH-Tunnel der Verbindung, um auf einem Linux-Server CPU, Speicher, Datenträger, Netzwerk, Prozesse, Systemprotokolle und Crontab zu lesen. Die Befehle sind fest, nur lesend und sichtbar; die Suche filtert die gelesenen Zeilen.
+
+<a id="oracle-apex-e-ords"></a>
+
+### Oracle APEX und ORDS
+
+Unter Oracle zeigt «Verwaltung → APEX und REST-Dienste…» Workspaces, Anwendungen, Seiten, REST-Schemas, Module, Handler und Rollen des verbundenen Schemas.
+
+Codesuche und Export öffnen die Abfrage im Editor; Änderungen an Diensten laufen über Vorschau und Bestätigung.
+
+<a id="aggiornamento-di-versione-di-oracle"></a>
+
+### Versionsupgrade von Oracle
+
+Unter Oracle hat «Verwaltung → Versionsupgrade…» eine Registerkarte je vorgesehenem Ziel (19, 21, 23): ungültige Objekte, entfernte oder veraltete Funktionen im Code des Schemas, überholte Parameter und Typen, mit Ersatz und Quelle.
+
+BLOCK kennzeichnet, was nicht mehr funktioniert, CHANGE, was sich ändert, NOT_CHECKED, was nicht geprüft werden konnte, etwa verschleierter Code und dynamisches SQL. Die Analyse liest nur und aktualisiert den Server nicht.
+
+<a id="java-librerie-e-altri-oggetti-di-oracle"></a>
+
+### Java, Bibliotheken und weitere Oracle-Objekte
+«Verwaltung → Java, Bibliotheken und weitere Objekte…» listet Bibliotheken, Operatoren, Indextypes, Cluster, Dimensionen, Kontexte und Java-Objekte des Schemas mit Fehlern und Abhängigkeiten.
+
+- DDL, Rechte und Quelle werden als Abfragen im Editor geöffnet; Kompilieren, Auflösen und Löschen laufen über Vorschau und Bestätigung.
+
+<a id="file-di-rete-di-oracle"></a>
+
+### Netzwerkdateien von Oracle
+«Verwaltung → Netzwerkdateien…» öffnet tnsnames.ora, sqlnet.ora oder listener.ora, prüft die Klammern und speichert nach Bestätigung mit einer .bak-Kopie. «Listener und Dienste…» zeigt Adressen und aktive Dienste des Servers.
+
+- «Prüfen» unterscheidet fehlenden Alias, unerreichbares Netzwerk und fehlenden Listener; der Dienst wird nicht geprüft.
+
+<a id="edizioni-di-oracle"></a>
+
+### Oracle-Editionen
+«Verwaltung → Editionen…» zeigt den Editionsbaum, die aktuelle Edition, eigene oder geerbte Objekte und Codezeilen, die vom Elternteil abweichen.
+
+- Anlegen, Löschen, als Standard setzen, Nutzung erlauben und Benutzer aktivieren laufen über Vorschau und Bestätigung.
+- «Skript zur Nutzung» öffnet im Editor den Befehl zum Wechsel der Edition des Tabs; es gibt auch Vorlagen für Editioning Views und Cross-Edition-Trigger.
+
+<a id="riorganizzazione-in-linea-delle-tabelle-di-oracle"></a>
+
+### Online-Reorganisation von Oracle-Tabellen
+«Verwaltung → Online-Reorganisation…» nutzt DBMS_REDEFINITION: für die gewählte Tabelle werden die Voraussetzungen geprüft, die Zwischentabelle angelegt (Tablespace, Spalten, Partitionen, Komprimierung) und Daten und abhängige Objekte kopiert.
+
+- Laufende Arbeiten werden auch nach dem Schließen der App erkannt: synchronisieren, abschließen oder abbrechen.
+- Bei Fehlern an kopierten Objekten braucht der Abschluss eine eigene Bestätigung.
+
+<a id="oggetti-collezioni-e-cursori-di-oracle-nei-risultati"></a>
+
+### Oracle-Objekte, Collections und Cursor in Ergebnissen
+Ein Objekt, eine Collection oder eine CURSOR(...)-Spalte erscheint in der Zelle als JSON; beim Öffnen des Werts sieht man einen Baum und kann kopieren.
+
+- Gelesen werden bis zu 100 Zeilen oder Elemente und 8 Ebenen; Abgeschnittenes ist mit «@tagliato» markiert. Zusammengesetzte Werte lassen sich nicht ändern.
+
+<a id="ripristino-di-oracle-a-un-istante"></a>
+
+### Oracle auf einen Zeitpunkt wiederherstellen
+Bei Oracle bündelt «Verwaltung → Wiederherstellung auf einen Zeitpunkt…» Wiederherstellungspunkte, das Flashback-Fenster, die Abdeckung durch Sicherungen und Redo, Tablespaces, Pluggable Databases und Dateien.
+
+- Normale und garantierte Punkte werden nach einer Vorschau angelegt und gelöscht.
+- RMAN-Skripte (Zeitpunkt, SCN, Punkt, Duplikat, Tablespace, Pluggable Database, Datei) werden im Editor geöffnet: die App startet sie nicht.
+
 <a id="controlli-di-qualità-dei-dati"></a>
 
 ### Prüfungen der Datenqualität

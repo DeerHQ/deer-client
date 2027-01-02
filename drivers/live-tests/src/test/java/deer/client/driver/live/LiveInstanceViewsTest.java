@@ -17,6 +17,9 @@ class LiveInstanceViewsTest {
         assumeTrue(engine.id().equals("sqlserver") || engine.id().equals("oracle"), engine.id() + ": non le ha");
         try (DatabaseSession s = engine.open()) {
             var views = new java.util.ArrayList<ServerView>(s.plugin().admin().instanceViews());
+            s.plugin().admin().panels().forEach(p -> views.addAll(p.views()));
+            s.plugin().admin().obfuscation().ifPresent(o -> views.add(new ServerView("obfuscate",
+                    deer.client.db.admin.WorkText.PERMISSION.text(), o.listSql(), null)));
             for (ServerView view : views) {
                 try {
                     s.metadata().query(view.sql(), 100).get(60, TimeUnit.SECONDS);
