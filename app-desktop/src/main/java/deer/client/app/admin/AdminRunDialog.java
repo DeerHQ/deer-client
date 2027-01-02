@@ -100,6 +100,15 @@ public final class AdminRunDialog {
         return !INTERRUPTIBLE.isEmpty();
     }
 
+    /** Segna un programma avviato da questa finestra, che la chiusura dell'applicazione fermerebbe. */
+    public void holdInterruptible(boolean running) {
+        if (running) {
+            INTERRUPTIBLE.add(this);
+        } else {
+            INTERRUPTIBLE.remove(this);
+        }
+    }
+
     /** Le istruzioni calcolate dal modulo, o il perché non ci sono. */
     private record Computed(List<AdminStatement> statements, String problem) {}
 

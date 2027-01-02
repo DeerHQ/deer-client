@@ -17,6 +17,7 @@ import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Map;
 import java.util.concurrent.CompletableFuture;
 import java.util.function.Supplier;
 import javafx.beans.property.SimpleIntegerProperty;
@@ -67,6 +68,7 @@ public final class DataPumpDialog {
         Label information = new Label(I18n.t("backup.pump.onServer"));
         information.setWrapText(true);
         SimpleIntegerProperty loaded = new SimpleIntegerProperty();
+        Map<String, DataPump.Access> access = new java.util.HashMap<>();
         List<String> existingTables = new java.util.ArrayList<>();
         String[] jobName = {""};
 
@@ -115,6 +117,13 @@ public final class DataPumpDialog {
                 jobName[0]);
         Supplier<String> sqlFile = () -> file.getText().strip() + ".sql";
         Supplier<List<AdminStatement>> statements = () -> {
+            DataPump.Access granted = access.get(ServerBackupDialog.value(directory));
+            Operation op = operation.getValue();
+            if ((op == Operation.EXPORT || op == Operation.IMPORT || op == Operation.DDL) && granted != null
+                    && !(granted.read() && granted.write())) {
+                throw new IllegalArgumentException(I18n.t("backup.pump.noAccess",
+                        ServerBackupDialog.value(directory)));
+            }
             try {
                 return switch (operation.getValue()) {
                     case EXPORT -> List.of(pump.exporting(export.get()));
@@ -140,7 +149,9 @@ public final class DataPumpDialog {
 
         Button refresh = new Button(I18n.t("backup.pump.refresh"));
         Button save = new Button(I18n.t("backup.server.save"));
-        VBox root = new VBox(6, form, information, new HBox(8, refresh, save));
+        Button preview = new Button(I18n.t("backup.pump.preview"));
+        RmanRun rman = new RmanRun(app, profile, pump);
+        VBox root = new VBox(6, form, information, new HBox(8, refresh, save, preview), rman.bar());
         Supplier<String> warning = () -> operation.getValue() == Operation.IMPORT
                 && (existing.getValue() == DataPump.TableAction.REPLACE
                         || existing.getValue() == DataPump.TableAction.TRUNCATE)
@@ -178,6 +189,29 @@ public final class DataPumpDialog {
                         toSchema.textProperty(), fromSpace.textProperty(), toSpace.textProperty(),
                         tablespace.textProperty(), loaded), extras), null, done);
 
+        rman.attach(dialog[0], () -> pump.rmanScript(template.getValue(), tablespace.getText()));
+        preview.setOnAction(e -> {
+            String dir = ServerBackupDialog.value(directory);
+            String now = LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyyMMdd_HHmmss"));
+            String sql = "anteprima_" + now + ".sql";
+            DataPump.Import chosen;
+            List<AdminStatement> one;
+            try {
+                chosen = load.get();
+                one = List.of(pump.ddl(dir, file.getText().strip(), sql, "DC_P_" + now));
+            } catch (IllegalArgumentException x) {
+                dialog[0].append(I18n.t("backup.pump.fill"));
+                return;
+            }
+            AdminRunDialog.show(app, profile, new AdminRunDialog.Request(I18n.t("backup.pump.preview"),
+                    I18n.t("backup.pump.previewHint"), null, () -> one, List.of()), null,
+                    () -> Fx.on(app.sessions().connect(profile).thenCompose(s -> s.readAside(c -> ImportPreview.of(
+                            chosen, pump.tablesInDdl(pump.readFile(c, dir, sql)), owner -> pump.tables(c, owner)))),
+                            result -> {
+                                dialog[0].append(result.text());
+                                dialog[0].stage().toFront();
+                            }, x -> dialog[0].append(Fx.message(x))));
+        });
         save.setOnAction(e -> {
             Operation o = operation.getValue();
             if (o == Operation.EXPORT) {
@@ -194,9 +228,12 @@ public final class DataPumpDialog {
                     ? toSchema.getText()
                     : scope.getValue() == DataPump.Scope.TABLES ? schema.getText() : names.getText();
             List<String> estimated = scope.getValue() == DataPump.Scope.FULL ? List.of() : list(owners);
-            Fx.on(app.sessions().connect(profile).thenCompose(s -> s.readAside(c -> new Server(pump.directories(c),
+            Fx.on(app.sessions().connect(profile).thenCompose(s -> s.readAside(c -> new Server(
+                    pump.directoryAccess(c), pump.directories(c),
                     pump.jobs(c), pump.estimateMegabytes(c, estimated).map(String::valueOf).orElse("?"),
                     estimated.isEmpty() ? List.of() : pump.tables(c, estimated.getFirst())))), server -> {
+                        access.clear();
+                        access.putAll(server.access());
                         String chosen = directory.getValue();
                         directory.getItems().setAll(server.directories());
                         directory.setValue(chosen != null ? chosen
@@ -212,8 +249,14 @@ public final class DataPumpDialog {
         refresh.setOnAction(e -> read.run());
         operation.valueProperty().addListener((o, a, b) -> {
             visible.run();
+            preview.setVisible(b == Operation.IMPORT);
+            preview.setManaged(b == Operation.IMPORT);
+            rman.show(b == Operation.RMAN_SCRIPT);
             read.run();
         });
+        preview.setVisible(restore);
+        preview.setManaged(restore);
+        rman.show(false);
         for (TextField text : List.of(names, toSchema, schema)) {
             text.focusedProperty().addListener((o, a, focused) -> {
                 if (!focused) {
@@ -228,7 +271,7 @@ public final class DataPumpDialog {
     }
 
     /** Ciò che si legge dal server. */
-    private record Server(List<String> directories, List<DataPump.Job> jobs, String megabytes, List<String> tables) {}
+    private record Server(Map<String, DataPump.Access> access, List<String> directories, List<DataPump.Job> jobs, String megabytes, List<String> tables) {}
 
     private static <E extends Enum<E>> ComboBox<E> choice(String key, String prefix, E[] values) {
         ComboBox<E> box = new ComboBox<>();

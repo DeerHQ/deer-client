@@ -2112,6 +2112,8 @@ Sui motori con T-SQL c'è in più il ripristino a un momento preciso: dal menu d
 
 Ogni istruzione si vede prima e parte solo dopo la conferma; in sola lettura non si ripristina. Nei servizi gestiti che non permettono questi comandi la finestra lo dice e non li offre.
 
+Su Oracle lo script RMAN si può anche avviare con il programma `rman` installato sul computer (**Avvia con RMAN…**): prima si conferma, la password passa dallo standard input e non dagli argomenti, l'output arriva nella finestra. In importazione **Che cosa cambierà…** legge il DDL del file, senza importare, ed elenca le tabelle che saranno create, sovrascritte o saltate. Una cartella senza permessi, o che sul server non esiste, è segnalata prima di partire. Un backup del server si salva con **Salva come attività…** e si riapre dalle attività salvate, dove va confermato.
+
 ### Sessioni, lock e dashboard
 
 - **Sessioni**: scegli **Strumenti › Monitoraggio › Sessioni del server**. «Aggiorna»

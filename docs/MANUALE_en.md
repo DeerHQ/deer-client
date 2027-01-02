@@ -2296,6 +2296,8 @@ On T-SQL engines there is also point-in-time restore: in the navigator, from the
 
 Every statement is shown first and runs only after you confirm; nothing is restored in read-only mode. On managed services that do not allow these commands the window says so and does not offer them.
 
+On Oracle the RMAN script can also be run with the `rman` program installed on this computer (**Run with RMAN…**): you confirm first, the password goes through standard input and not through the arguments, and the output appears in the window. When importing, **What will change…** reads the DDL in the file, without importing, and lists the tables that will be created, overwritten or skipped. A folder without privileges, or missing on the server, is reported before starting. A server backup can be saved with **Save as task…** and reopened from the saved tasks, where it must be confirmed.
+
 <a id="sessioni-lock-e-dashboard"></a>
 
 ### Sessions, locks and dashboard

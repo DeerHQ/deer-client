@@ -4,6 +4,7 @@ import deer.client.db.admin.AdminStatement;
 import java.sql.Connection;
 import java.sql.SQLException;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 
 /**
@@ -43,6 +44,18 @@ public interface DataPump {
     record Import(Scope scope, String schema, List<String> names, Content content, String directory, String file,
             String fromSchema, String toSchema, String fromTablespace, String toTablespace, TableAction tableAction,
             String jobName) {}
+
+    /** I permessi su una cartella DIRECTORY visibile. */
+    record Access(boolean read, boolean write) {}
+
+    /** Le cartelle visibili con i permessi; vuota se il server non li dice. */
+    Map<String, Access> directoryAccess(Connection connection);
+
+    /** La riga che collega RMAN al database, da scrivere sul suo standard input: mai fra gli argomenti. */
+    String rmanConnect(String jdbcUrl, String user, char[] password, boolean sysdba);
+
+    /** Le tabelle («SCHEMA.NOME») che il DDL letto da un file di dump creerebbe. */
+    List<String> tablesInDdl(String ddl);
 
     AdminStatement exporting(Export export);
 

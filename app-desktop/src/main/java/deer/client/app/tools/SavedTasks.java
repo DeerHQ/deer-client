@@ -27,14 +27,16 @@ import java.util.function.Consumer;
  */
 public final class SavedTasks {
     /** Versione del formato del file. */
-    public static final int FORMAT = 1;
+    public static final int FORMAT = 2;
 
     /** Che cosa fa un'attività. */
     public enum Kind {
         /** Export di tabelle in una cartella, un file per tabella. */
         EXPORT,
         /** Copia di tabelle verso un'altra connessione. */
-        COPY
+        COPY,
+        /** Backup fatto dal server: si rivede e si conferma nella sua finestra. */
+        BACKUP
     }
 
     /**
@@ -61,6 +63,13 @@ public final class SavedTasks {
     }
 
     /**
+     * Le scelte di un backup del server, senza segreti: {@code credential} è il nome di una
+     * credenziale che sta nel server.
+     */
+    public record BackupChoices(String database, String type, String part, String folder, String credential,
+            boolean copyOnly, boolean compression, boolean checksum, String certificate, boolean verify) {}
+
+    /**
      * Un'attività.
      *
      * @param name nome scelto dall'utente, unico
@@ -77,7 +86,14 @@ public final class SavedTasks {
      */
     public record Task(String name, Kind kind, String sourceProfileId, List<TableRef> tables, String format,
             String folder, String targetProfileId, String targetCatalog, String targetSchema, boolean createMissing,
-            int batchSize) {
+            int batchSize, BackupChoices backup) {
+        public Task(String name, Kind kind, String sourceProfileId, List<TableRef> tables, String format,
+                String folder, String targetProfileId, String targetCatalog, String targetSchema,
+                boolean createMissing, int batchSize) {
+            this(name, kind, sourceProfileId, tables, format, folder, targetProfileId, targetCatalog, targetSchema,
+                    createMissing, batchSize, null);
+        }
+
         public Task {
             Objects.requireNonNull(name, "name");
             Objects.requireNonNull(kind, "kind");
@@ -164,7 +180,7 @@ public final class SavedTasks {
         List<Task> next = new ArrayList<>(all());
         next.removeIf(t -> t.name().equals(task.name()));
         next.add(task);
-        file.write(new Document(FORMAT, next));
+        file.write(new Document(format(next), next));
     }
 
     /**
@@ -178,8 +194,13 @@ public final class SavedTasks {
         if (!next.remove(task)) {
             return false;
         }
-        file.write(new Document(FORMAT, next));
+        file.write(new Document(format(next), next));
         return true;
+    }
+
+    /** Il formato più vecchio che sa leggere queste attività. */
+    private static int format(List<Task> tasks) {
+        return tasks.stream().anyMatch(t -> t.kind() == Kind.BACKUP) ? FORMAT : 1;
     }
 
     /**
@@ -203,6 +224,8 @@ public final class SavedTasks {
                     yield CompletableFuture.failedFuture(e);
                 }
             }
+            case BACKUP -> CompletableFuture.failedFuture(
+                    new IOException(I18n.t("tasks.backupInteractive", task.name())));
             case COPY -> jobs.copyTables(source, Objects.requireNonNull(target, "target"), tables,
                     task.targetCatalog(), task.targetSchema(), task.createMissing(), task.batchSize(), exec, progress)
                     .thenApply(done -> I18n.t("tasks.summary.copy", String.valueOf(done.size()),

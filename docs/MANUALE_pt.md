@@ -2336,6 +2336,8 @@ Nos motores com T-SQL há também a restauração para um momento exato: no nave
 
 Cada instrução é mostrada antes e só é executada após a confirmação; em somente leitura nada é restaurado. Nos serviços gerenciados que não permitem esses comandos a janela avisa e não os oferece.
 
+No Oracle, o script RMAN também pode ser executado com o programa `rman` instalado neste computador (**Executar com RMAN…**): primeiro confirma-se, a senha passa pela entrada padrão e não pelos argumentos, e a saída aparece na janela. Na importação, **O que vai mudar…** lê o DDL do arquivo, sem importar, e lista as tabelas que serão criadas, sobrescritas ou ignoradas. Uma pasta sem permissões, ou que não existe no servidor, é sinalizada antes de começar. Um backup do servidor é salvo com **Salvar como tarefa…** e reaberto nas tarefas salvas, onde precisa ser confirmado.
+
 <a id="sessioni-lock-e-dashboard"></a>
 
 ### Sessões, bloqueios e painel

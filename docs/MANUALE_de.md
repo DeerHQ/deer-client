@@ -2488,6 +2488,8 @@ Bei T-SQL-Datenbanken gibt es zusätzlich die Wiederherstellung zu einem Zeitpun
 
 Jede Anweisung wird zuerst gezeigt und läuft erst nach Bestätigung; im Nur-Lese-Modus wird nichts wiederhergestellt. Bei verwalteten Diensten, die diese Befehle nicht erlauben, sagt das Fenster es und bietet sie nicht an.
 
+Unter Oracle lässt sich das RMAN-Skript auch mit dem auf diesem Rechner installierten Programm `rman` ausführen (**Mit RMAN ausführen…**): Zuerst wird bestätigt, das Kennwort geht über die Standardeingabe und nicht über die Argumente, die Ausgabe erscheint im Fenster. Beim Import liest **Was sich ändert…** das DDL der Datei, ohne zu importieren, und listet die Tabellen auf, die angelegt, überschrieben oder übersprungen werden. Ein Ordner ohne Rechte oder einer, der auf dem Server fehlt, wird vor dem Start gemeldet. Eine Serversicherung lässt sich mit **Als Aufgabe speichern…** sichern und aus den gespeicherten Aufgaben wieder öffnen, wo sie zu bestätigen ist.
+
 <a id="sessioni-lock-e-dashboard"></a>
 
 ### Sitzungen, Sperren und Dashboard
