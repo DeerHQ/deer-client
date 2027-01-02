@@ -1462,4 +1462,25 @@ public final class OraclePlugin implements DatabasePlugin {
             }
         }
     }
+    @Override
+    public java.util.Optional<String> createIfMissing(MetaNode node, String ddl) {
+        String type = switch (node.kind()) {
+            case TABLE, VIEW, SEQUENCE, PROCEDURE, FUNCTION, PACKAGE, TRIGGER, SYNONYM, TYPE -> node.kind().name();
+            case MATERIALIZED_VIEW -> "MATERIALIZED VIEW";
+            default -> null;
+        };
+        if (type == null) {
+            return java.util.Optional.empty();
+        }
+        String owner = node.schema() == null || node.schema().isEmpty()
+                ? "SYS_CONTEXT('USERENV', 'CURRENT_SCHEMA')" : stringLiteral(node.schema());
+        StringBuilder out = new StringBuilder("DECLARE\n  n NUMBER;\nBEGIN\n  SELECT COUNT(*) INTO n FROM "
+                + "all_objects WHERE owner = " + owner + " AND object_name = " + stringLiteral(node.name())
+                + " AND object_type = '" + type + "';\n  IF n = 0 THEN\n");
+        for (String statement : deer.client.db.IfMissing.statements(flavor(), ddl)) {
+            out.append("    EXECUTE IMMEDIATE ").append(stringLiteral(statement)).append(";\n");
+        }
+        return java.util.Optional.of(out.append("  END IF;\nEND;\n/\n").toString());
+    }
+
 }

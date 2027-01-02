@@ -1137,6 +1137,9 @@ Definition neu geschrieben wird, und dort gibt es den Vorschlag nicht.
 - **Speichern…** schreibt eine einzige Datei oder, mit einer Datei pro Objekt, einen Ordner mit in Abhängigkeitsreihenfolge nummerierten Dateien und dem Hauptskript `00_main.sql`, das alle enthält. Die Daten werden beim Speichern gelesen.
 - Bei reiner Struktur lässt sich das Skript auch im Editor öffnen. Zweimaliges Erzeugen desselben Schemas ergibt identische Dateien.
 - Benutzer, Rollen, Jobs, Verbindungen zu anderen Datenbanken und Rechte auf Routinen sind nicht enthalten.
+- **Nur anlegen, wenn nicht vorhanden** ist die dritte Erstellungsart, auch im Menü eines Objekts; **Erstellen als…** öffnet den Quelltext mit neuem Namen im Editor.
+- Bei einem anderen, bereits vorhandenen Schemanamen werden dort gleichnamige Objekte übersprungen und in der Zusammenfassung genannt.
+- **Momentaufnahme speichern…** schreibt das DDL der Schemas ohne Daten in eine Datei; **Zwei Momentaufnahmen vergleichen…** zeigt die Änderungen, auch ohne Verbindung.
 
 Auf einem Objekt im Navigator schreibt **Erstellungsskript** **CREATE** oder **DROP und CREATE** in den Editor oder direkt in eine Datei. Die Datenbankdokumentation führt auch Packages, Trigger, Sequenzen und Synonyme auf.
 

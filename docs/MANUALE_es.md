@@ -1093,6 +1093,9 @@ hay propuesta.
 - **Guardar…** escribe un solo archivo o, con un archivo por objeto, una carpeta con los archivos numerados por orden de dependencia y el script principal `00_main.sql`, que los contiene todos. Los datos se leen al guardar.
 - Con solo estructura el script también se abre en el editor. Dos generaciones del mismo esquema dan archivos idénticos.
 - Usuarios, roles, trabajos, enlaces a otras bases de datos y permisos sobre rutinas no se incluyen.
+- **Crear solo si falta** es la tercera opción de creación, también desde el menú de un objeto; **Crear como…** abre en el editor el código con un nombre nuevo.
+- Con otro nombre de esquema que ya existe, los objetos del mismo nombre se omiten y aparecen en el resumen.
+- **Guardar instantánea…** escribe en un archivo el DDL de los esquemas, sin datos; **Comparar dos instantáneas…** muestra qué cambió, incluso sin conexión.
 
 Sobre un objeto del navegador, **Script de creación** escribe **CREATE** o **DROP y CREATE** en el editor o directamente en un archivo. La documentación de la base de datos incluye también paquetes, disparadores, secuencias y sinónimos.
 

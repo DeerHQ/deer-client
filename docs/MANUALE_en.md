@@ -1047,6 +1047,9 @@ offered.
 - **Save…** writes a single file or, with one file per object, a folder with files numbered in dependency order and the main script `00_main.sql`, which contains them all. Data is read when saving.
 - With structure only the script can also be opened in the editor. Generating the same schema twice gives identical files.
 - Users, roles, jobs, links to other databases and permissions on routines are not included.
+- **Create only if missing** is the third creation choice, also from an object's menu; **Create as…** opens the source with a new name in the editor.
+- With another schema name that already exists, objects with the same name there are skipped and listed in the summary.
+- **Save snapshot…** writes the schemas' DDL to a file, without data; **Compare two snapshots…** shows what changed, even without a connection.
 
 On a navigator object, **Creation script** writes **CREATE** or **DROP and CREATE** in the editor or straight to a file. The database documentation also lists packages, triggers, sequences and synonyms.
 

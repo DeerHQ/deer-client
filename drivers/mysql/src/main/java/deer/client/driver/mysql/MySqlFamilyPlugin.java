@@ -1106,4 +1106,9 @@ abstract sealed class MySqlFamilyPlugin implements DatabasePlugin permits MySqlP
     public String lockedQuery(String select) {
         return select + "\nFOR UPDATE";
     }
+    @Override
+    public java.util.Optional<String> createIfMissing(deer.client.db.MetaNode node, String ddl) {
+        return deer.client.db.IfMissing.clause(flavor(), ddl, java.util.Set.of("TABLE"));
+    }
+
 }

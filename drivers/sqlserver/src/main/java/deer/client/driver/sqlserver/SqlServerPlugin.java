@@ -1406,4 +1406,22 @@ public final class SqlServerPlugin implements DatabasePlugin {
     public List<SyntaxProblem> checkSyntax(Connection connection, String script) throws SQLException {
         return SqlServerSyntaxCheck.run(connection, script);
     }
+    @Override
+    public java.util.Optional<String> createIfMissing(MetaNode node, String ddl) {
+        String name = "N'" + qualified(node).replace("'", "''") + "'";
+        String missing = switch (node.kind()) {
+            case TABLE, VIEW, SEQUENCE, PROCEDURE, FUNCTION, TRIGGER, SYNONYM -> "OBJECT_ID(" + name + ") IS NULL";
+            case TYPE -> "TYPE_ID(" + name + ") IS NULL";
+            default -> null;
+        };
+        if (missing == null) {
+            return java.util.Optional.empty();
+        }
+        StringBuilder out = new StringBuilder("IF " + missing + "\nBEGIN\n");
+        for (String statement : deer.client.db.IfMissing.statements(flavor(), ddl)) {
+            out.append("  EXEC sys.sp_executesql N'").append(statement.replace("'", "''")).append("';\n");
+        }
+        return java.util.Optional.of(out.append("END;\n").toString());
+    }
+
 }

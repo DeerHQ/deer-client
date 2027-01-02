@@ -2075,4 +2075,28 @@ public class PostgresPlugin implements DatabasePlugin {
             default -> null;
         });
     }
+    @Override
+    public java.util.Optional<String> createIfMissing(MetaNode node, String ddl) {
+        String name = stringLiteral(qualified(node));
+        String by = "n.nspname = " + stringLiteral(node.schema()) + " AND ";
+        String missing = switch (node.kind()) {
+            case TABLE, VIEW, MATERIALIZED_VIEW, SEQUENCE -> "to_regclass(" + name + ") IS NULL";
+            case TYPE -> "to_regtype(" + name + ") IS NULL";
+            case FUNCTION, PROCEDURE -> "NOT EXISTS (SELECT 1 FROM pg_proc p JOIN pg_namespace n ON n.oid = "
+                    + "p.pronamespace WHERE " + by + "p.proname = " + stringLiteral(node.name()) + ")";
+            case TRIGGER -> "NOT EXISTS (SELECT 1 FROM pg_trigger t JOIN pg_class c ON c.oid = t.tgrelid JOIN "
+                    + "pg_namespace n ON n.oid = c.relnamespace WHERE " + by + "t.tgname = "
+                    + stringLiteral(node.name()) + ")";
+            default -> null;
+        };
+        if (missing == null) {
+            return java.util.Optional.empty();
+        }
+        StringBuilder out = new StringBuilder("DO $se_manca$\nBEGIN\n  IF " + missing + " THEN\n");
+        for (String statement : deer.client.db.IfMissing.statements(flavor(), ddl)) {
+            out.append("    EXECUTE $istruzione$").append(statement).append("$istruzione$;\n");
+        }
+        return java.util.Optional.of(out.append("  END IF;\nEND\n$se_manca$;\n").toString());
+    }
+
 }

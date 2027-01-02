@@ -1060,6 +1060,9 @@ colunas sem reescrever a definição delas, e ali a proposta não aparece.
 - **Salvar…** grava um único arquivo ou, com um arquivo por objeto, uma pasta com os arquivos numerados em ordem de dependência e o script principal `00_main.sql`, que contém todos. Os dados são lidos ao salvar.
 - Com somente a estrutura o script também abre no editor. Duas gerações do mesmo esquema dão arquivos idênticos.
 - Usuários, papéis, jobs, ligações a outros bancos e permissões em rotinas não são incluídos.
+- **Criar somente se não existir** é a terceira opção de criação, também no menu de um objeto; **Criar como…** abre no editor o código com um nome novo.
+- Com outro nome de esquema já existente, os objetos de mesmo nome são ignorados e listados no resumo.
+- **Salvar fotografia…** grava em arquivo o DDL dos esquemas, sem dados; **Comparar duas fotografias…** mostra o que mudou, mesmo sem conexão.
 
 Em um objeto do navegador, **Script de criação** grava **CREATE** ou **DROP e CREATE** no editor ou diretamente em um arquivo. A documentação do banco lista também pacotes, gatilhos, sequências e sinônimos.
 

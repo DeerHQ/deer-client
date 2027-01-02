@@ -1890,6 +1890,11 @@ public final class NavigatorPane extends BorderPane {
                     sql -> actions.openEditor(m.profile(), sql, false))));
             menu.getItems().add(item(I18n.t(toFile), () -> withScript(m, drop, sql -> saveScript(m, sql))));
         }
+        menu.getItems().add(item(I18n.t("script.object.ifMissing"), () -> withIfMissing(m,
+                sql -> actions.openEditor(m.profile(), sql, false))));
+        menu.getItems().add(item(I18n.t("script.object.ifMissingFile"), () -> withIfMissing(m,
+                sql -> saveScript(m, sql))));
+        menu.getItems().add(item(I18n.t("script.object.createAs"), () -> createAs(m)));
         return menu;
     }
 
@@ -1903,6 +1908,34 @@ public final class NavigatorPane extends BorderPane {
             then.accept(drop ? deer.client.engine.SchemaScript.closed(plugin, plugin.dropSql(m.node(), false))
                     + "\n" + create : create);
         });
+    }
+
+    private void withIfMissing(NavValue.Meta m, Consumer<String> then) {
+        DatabasePlugin plugin = plugin(m.profile());
+        if (plugin == null) {
+            return;
+        }
+        withDdl(List.of(m), ddl -> then.accept(plugin.createIfMissing(m.node(), ddl)
+                .map(sql -> deer.client.engine.SchemaScript.closed(plugin, sql))
+                .orElse(deer.client.db.SqlComment.text(I18n.t("script.noIfMissing", m.node().qualifiedName()))
+                        + "\n")));
+    }
+
+    /** Il sorgente con un nome nuovo, nell'editor: si rivede e si esegue da lì. */
+    private void createAs(NavValue.Meta m) {
+        DatabasePlugin plugin = plugin(m.profile());
+        if (plugin == null) {
+            return;
+        }
+        javafx.scene.control.TextInputDialog ask = new javafx.scene.control.TextInputDialog(m.node().name() + "_2");
+        ask.setTitle(I18n.t("script.object.createAs"));
+        ask.setHeaderText(m.node().qualifiedName());
+        ask.setContentText(I18n.t("script.object.newName"));
+        ask.initOwner(getScene().getWindow());
+        ask.showAndWait().map(String::strip).filter(name -> !name.isEmpty() && !name.equals(m.node().name()))
+                .ifPresent(name -> withDdl(List.of(m), ddl -> actions.openEditor(m.profile(),
+                        deer.client.engine.SchemaScript.closed(plugin,
+                                deer.client.engine.SchemaScript.copyAs(ddl, m.node().name(), name)), false)));
     }
 
     private void saveScript(NavValue.Meta m, String sql) {

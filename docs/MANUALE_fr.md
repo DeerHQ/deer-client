@@ -1129,6 +1129,9 @@ définition, et là, la proposition n'existe pas.
 - **Enregistrer…** écrit un seul fichier ou, avec un fichier par objet, un dossier de fichiers numérotés dans l'ordre des dépendances et le script principal `00_main.sql`, qui les contient tous. Les données sont lues à l'enregistrement.
 - Avec la structure seule, le script s'ouvre aussi dans l'éditeur. Deux générations du même schéma donnent des fichiers identiques.
 - Les utilisateurs, rôles, tâches, liens vers d'autres bases et droits sur les routines ne sont pas inclus.
+- **Créer seulement si absent** est le troisième choix de création, aussi depuis le menu d'un objet ; **Créer comme…** ouvre dans l'éditeur le source avec un nouveau nom.
+- Avec un autre nom de schéma déjà existant, les objets de même nom sont ignorés et listés dans le résumé.
+- **Enregistrer un instantané…** écrit dans un fichier le DDL des schémas, sans données ; **Comparer deux instantanés…** montre les changements, même sans connexion.
 
 Sur un objet du navigateur, **Script de création** écrit **CREATE** ou **DROP et CREATE** dans l'éditeur ou directement dans un fichier. La documentation de la base liste aussi les packages, déclencheurs, séquences et synonymes.
 

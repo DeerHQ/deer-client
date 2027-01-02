@@ -2347,6 +2347,15 @@ public interface DatabasePlugin extends ConnectionTraits {
     }
 
     /**
+     * Il DDL di un oggetto, con i suoi permessi, che lo crea solo se manca e non tocca quello presente.
+     *
+     * @return vuoto se il motore non lo sa scrivere per questo oggetto
+     */
+    default java.util.Optional<String> createIfMissing(MetaNode node, String ddl) {
+        return java.util.Optional.empty();
+    }
+
+    /**
      * Toglie un oggetto: {@code DROP <tipo> nome}, con {@code CASCADE} se
      * richiesto e {@link #supportsDropCascade()}, mai per un trigger. Un indice usa
      * {@link #dropIndexSql}; per i tipi che non si tolgono da soli
