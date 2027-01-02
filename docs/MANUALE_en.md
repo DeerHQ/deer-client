@@ -2713,6 +2713,8 @@ Until you type the value, a condition on a non-text column is left out of the SQ
 
 **Conditions and changes.** Each condition is linked to the previous one with `AND` or `OR`, parentheses open and close at its sides and with a function (`SUM`, `COUNT`…) it goes into `HAVING`. A subquery is written as an expression. «Create view…» brings into the editor a `CREATE VIEW` with the drawn query. «Prepare change…», with a single table, writes `INSERT`, `UPDATE` or `DELETE`, shows how many rows it affects now and opens it in the editor, where the usual confirmations apply.
 
+- The builder also draws `EXISTS`, `NOT EXISTS`, `NOT IN` and queries joined with `UNION` (you choose the part); right-click on a view in the list opens it in the diagram. On a table, «Linked grids» shows on several levels the rows linked to the selected one (read-only), with a savable layout and export to JSON or XML.
+
 <a id="confrontare-i-dati-di-due-tabelle"></a>
 
 ### Comparing the data of two tables

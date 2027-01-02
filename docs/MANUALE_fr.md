@@ -2906,6 +2906,8 @@ Tant que vous n'avez pas saisi la valeur, une condition sur une colonne non text
 
 **Conditions et modifications.** Chaque condition se lie à la précédente par `AND` ou `OR`, les parenthèses s'ouvrent et se ferment de part et d'autre et avec une fonction (`SUM`, `COUNT`…) elle va dans le `HAVING`. Une sous-requête s'écrit comme expression. « Créer une vue… » place dans l'éditeur un `CREATE VIEW` avec la requête dessinée. « Préparer une modification… », avec une seule table, écrit `INSERT`, `UPDATE` ou `DELETE`, montre combien de lignes elle touche maintenant et l'ouvre dans l'éditeur, où s'appliquent les confirmations habituelles.
 
+- Le constructeur dessine aussi `EXISTS`, `NOT EXISTS`, `NOT IN` et les requêtes unies par `UNION` (on choisit la partie) ; un clic droit sur une vue de la liste l'ouvre dans le schéma. Sur une table, « Grilles liées » montre sur plusieurs niveaux les lignes liées à la ligne choisie (lecture seule), avec disposition enregistrable et export en JSON ou XML.
+
 <a id="confrontare-i-dati-di-due-tabelle"></a>
 
 ### Comparer les données de deux tables

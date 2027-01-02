@@ -2538,6 +2538,11 @@ public interface DatabasePlugin extends ConnectionTraits {
         return false;
     }
 
+    /** L'inizio dell'istruzione che riscrive una vista che c'è già, prima del nome. */
+    default String replaceViewPrefix() {
+        return "CREATE OR REPLACE VIEW ";
+    }
+
     /**
      * La lettura dell'elenco dei server tenuto su un server centrale, se il motore ne ha uno: colonne
      * cartella (con {@code /}), nome e server.

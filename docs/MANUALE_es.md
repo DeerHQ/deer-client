@@ -2808,6 +2808,8 @@ Mientras no escribas el valor, una condición sobre una columna que no es de tex
 
 **Condiciones y cambios.** Cada condición se enlaza con la anterior con `AND` u `OR`, los paréntesis se abren y se cierran a sus lados y con una función (`SUM`, `COUNT`…) va al `HAVING`. Una subconsulta se escribe como expresión. «Crear vista…» lleva al editor un `CREATE VIEW` con la consulta dibujada. «Preparar cambio…», con una sola tabla, escribe `INSERT`, `UPDATE` o `DELETE`, muestra cuántas filas afecta ahora y lo abre en el editor, donde valen las confirmaciones habituales.
 
+- El constructor dibuja también `EXISTS`, `NOT EXISTS`, `NOT IN` y las consultas unidas con `UNION` (se elige la parte); el botón derecho sobre una vista de la lista la abre en el diseño. En una tabla, «Cuadrículas vinculadas» muestra en varios niveles las filas vinculadas a la elegida (solo lectura), con disposición guardable y exportación a JSON o XML.
+
 <a id="confrontare-i-dati-di-due-tabelle"></a>
 
 ### Comparar los datos de dos tablas

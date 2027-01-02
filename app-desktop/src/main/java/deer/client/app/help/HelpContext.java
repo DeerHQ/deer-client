@@ -330,6 +330,7 @@ public final class HelpContext {
             entry(deer.client.app.objects.ErDiagramTab.class, HelpTopic.ER_DIAGRAM),
             entry(deer.client.app.widgets.ErDiagramPane.class, HelpTopic.ER_DIAGRAM),
             entry(deer.client.app.features.QueryBuilderView.class, HelpTopic.QUERY_BUILDER),
+            entry(deer.client.app.features.LinkedGridsWindow.class, HelpTopic.QUERY_BUILDER),
             entry(deer.client.app.features.SchemaCompareView.class, HelpTopic.SCHEMA_COMPARE),
             entry(deer.client.app.features.SessionManagerView.class, HelpTopic.SESSIONS),
             entry(deer.client.app.admin.ServerPlansPane.class, HelpTopic.SERVER_PLANS),

@@ -1438,6 +1438,11 @@ public final class SqlServerPlugin implements DatabasePlugin {
     }
 
     @Override
+    public String replaceViewPrefix() {
+        return "CREATE OR ALTER VIEW ";
+    }
+
+    @Override
     public java.util.Optional<String> sharedServersSql() {
         return java.util.Optional.of("WITH g AS (SELECT server_group_id, CAST(N'' AS nvarchar(4000)) AS path "
                 + "FROM msdb.dbo.sysmanagement_shared_server_groups WHERE parent_id IS NULL UNION ALL "

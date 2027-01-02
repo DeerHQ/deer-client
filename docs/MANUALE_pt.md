@@ -2754,6 +2754,8 @@ Enquanto você não digitar o valor, uma condição em uma coluna que não é de
 
 **Condições e alterações.** Cada condição se liga à anterior com `AND` ou `OR`, os parênteses abrem e fecham nos lados e com uma função (`SUM`, `COUNT`…) ela vai para o `HAVING`. Uma subconsulta é escrita como expressão. «Criar visão…» leva para o editor um `CREATE VIEW` com a consulta desenhada. «Preparar alteração…», com uma única tabela, escreve `INSERT`, `UPDATE` ou `DELETE`, mostra quantas linhas afeta agora e o abre no editor, onde valem as confirmações habituais.
 
+- O construtor desenha também `EXISTS`, `NOT EXISTS`, `NOT IN` e consultas unidas com `UNION` (escolhe-se a parte); o botão direito numa visão da lista a abre no desenho. Numa tabela, «Grades vinculadas» mostra em vários níveis as linhas ligadas à linha escolhida (somente leitura), com disposição salvável e exportação para JSON ou XML.
+
 <a id="confrontare-i-dati-di-due-tabelle"></a>
 
 ### Comparar os dados de duas tabelas

@@ -2475,6 +2475,8 @@ Finché non scrivi il valore, una condizione su una colonna che non è di testo 
 
 **Condizioni e modifiche.** Ogni condizione si lega alla precedente con `AND` o `OR`, le parentesi si aprono e si chiudono ai suoi lati e con una funzione (`SUM`, `COUNT`…) finisce nell'`HAVING`. Una sottoquery si scrive come espressione. «Crea vista…» porta nell'editor un `CREATE VIEW` con la query disegnata. «Prepara modifica…», con una sola tabella, scrive `INSERT`, `UPDATE` o `DELETE`, mostra quante righe tocca adesso e lo apre nell'editor, dove valgono le conferme solite.
 
+- Il costruttore disegna anche `EXISTS`, `NOT EXISTS`, `NOT IN` e le query unite con `UNION` (si sceglie la parte); il tasto destro su una vista nell'elenco la apre nel disegno. Su una tabella, «Griglie collegate» mostra su più livelli le righe collegate alla riga scelta (sola lettura), con disposizione salvabile ed esportazione in JSON o XML.
+
 ### Confrontare i dati di due tabelle
 
 Scegli **Strumenti › Confronto dei dati…**.

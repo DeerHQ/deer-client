@@ -2918,6 +2918,8 @@ Solange kein Wert eingegeben ist, kommt eine Bedingung auf einer Nicht-Textspalt
 
 **Bedingungen und Änderungen.** Jede Bedingung wird mit `AND` oder `OR` an die vorherige gebunden, Klammern öffnen und schließen an ihren Seiten, und mit einer Funktion (`SUM`, `COUNT`…) kommt sie ins `HAVING`. Eine Unterabfrage wird als Ausdruck geschrieben. „Sicht erstellen…“ bringt ein `CREATE VIEW` mit der gezeichneten Abfrage in den Editor. „Änderung vorbereiten…“ schreibt bei nur einer Tabelle `INSERT`, `UPDATE` oder `DELETE`, zeigt, wie viele Zeilen es jetzt betrifft, und öffnet es im Editor, wo die üblichen Bestätigungen gelten.
 
+- Der Builder zeichnet auch `EXISTS`, `NOT EXISTS`, `NOT IN` und mit `UNION` verbundene Abfragen (man wählt den Teil); ein Rechtsklick auf eine Sicht in der Liste öffnet sie im Entwurf. Bei einer Tabelle zeigt «Verknüpfte Raster» über mehrere Ebenen die mit der gewählten Zeile verknüpften Zeilen (nur lesend), mit speicherbarer Anordnung und Export nach JSON oder XML.
+
 <a id="confrontare-i-dati-di-due-tabelle"></a>
 
 ### Die Daten zweier Tabellen vergleichen

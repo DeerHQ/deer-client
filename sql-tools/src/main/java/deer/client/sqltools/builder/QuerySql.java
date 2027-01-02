@@ -205,16 +205,19 @@ public final class QuerySql {
         if (op.unary()) {
             return left + " " + op.sql();
         }
-        if (op == Operator.IN) {
+        if (op == Operator.EXISTS || op == Operator.NOT_EXISTS) {
+            return op.sql() + " (" + value(c.value(), true, dialect) + ")";
+        }
+        if (op == Operator.IN || op == Operator.NOT_IN) {
             if (c.expression()) {
-                return left + " IN (" + value(c.value(), true, dialect) + ")";
+                return left + " " + op.sql() + " (" + value(c.value(), true, dialect) + ")";
             }
             List<String> values = new ArrayList<>();
             for (Item item : splitList(c.value())) {
                 values.add(text || item.quoted() ? dialect.stringLiteral(item.text())
                         : value(item.text(), false, dialect));
             }
-            return left + " IN (" + String.join(", ", values) + ")";
+            return left + " " + op.sql() + " (" + String.join(", ", values) + ")";
         }
         String right = text && !c.expression() ? dialect.stringLiteral(c.value())
                 : value(c.value(), c.expression(), dialect);
