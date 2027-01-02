@@ -20,8 +20,18 @@ alcuni nessuno.
 - In PROD il debug è spento salvo `allowProductionDebug` nella policy.
 - Le espressioni osservate sono solo nomi, campi ed elementi, letti dai valori della sosta: `pldbgapi` non valuta
   espressioni, e così osservare non cambia nulla.
-- Non c'è l'aggancio a una sessione esterna: un punto di interruzione globale senza processo fermerebbe qualunque
+- Su PostgreSQL non c'è l'aggancio a una sessione esterna: un punto di interruzione globale senza processo fermerebbe qualunque
   sessione, senza il suo consenso.
+
+## Oracle
+
+- Si usa `DBMS_DEBUG` via JDBC, non il debug via rete: non chiede porte aperte né liste di accesso di rete sul
+  server, e bastano `DEBUG CONNECT SESSION` e `DEBUG` sull'oggetto.
+- `DBMS_DEBUG` non elenca le variabili: si leggono i nomi dichiarati e usati nel sorgente e il server dice quali
+  sono visibili nella sosta. I record si leggono campo per campo, le collezioni solo con indici interi.
+- L'aggancio a una sessione esterna c'è solo qui, perché il consenso è parte del protocollo: è la sessione stessa a
+  eseguire `initialize` e `debug_on`. Il suo tempo massimo è di 20 secondi e l'app lo rinnova; chiudendo o
+  perdendo l'app, prosegue senza debug.
 
 ## Motori con T-SQL
 

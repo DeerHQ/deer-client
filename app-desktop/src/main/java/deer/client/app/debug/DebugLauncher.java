@@ -19,6 +19,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import javafx.scene.control.ButtonBar;
 import javafx.scene.control.ButtonType;
 import javafx.scene.control.CheckBox;
 import javafx.scene.control.ChoiceDialog;
@@ -27,6 +28,7 @@ import javafx.scene.control.Label;
 import javafx.scene.control.TextArea;
 import javafx.scene.layout.VBox;
 import javafx.stage.Window;
+import javafx.stage.WindowEvent;
 
 /** L'avvio del debug: controlli, scelta dell'overload, chiamata da eseguire e finestra. */
 public final class DebugLauncher {
@@ -89,14 +91,28 @@ public final class DebugLauncher {
             chosen = targets.stream().filter(t -> t.signature().equals(picked.get())).findFirst().orElseThrow();
         }
         RoutineDebugger.Target target = chosen;
-        Set<RoutineDebugger.Breakpoint> points = breakpoints(run.debugger().bodyStarts(source), targets, lines);
+        Set<RoutineDebugger.Breakpoint> points = breakpoints(run.debugger().bodyStarts(source), targets, lines)
+                .stream()
+                .map(p -> new RoutineDebugger.Breakpoint(run.debugger().breakpointId(p.routineId()), p.line()))
+                .collect(java.util.stream.Collectors.toSet());
         Fx.on(run.check(target.id()), check -> {
             if (!check.ready()) {
                 run.close();
                 explain(owner, check);
                 return;
             }
-            start(app, owner, profile, run, node, target, points);
+            Fx.on(run.debugObjects(target.id()), objects -> {
+                if (objects.isEmpty() || objects.getFirst().debug()) {
+                    start(app, owner, profile, run, node, target, points);
+                    return;
+                }
+                DebugCompileDialog.choose(owner, run.debugger(), "debug.needsCompile", "debug.compile", objects, true,
+                        List.of(objects.getFirst())).ifPresentOrElse(
+                                statements -> Fx.on(run.compile(statements),
+                                        done -> start(app, owner, profile, run, node, target, points),
+                                        e -> fail(run, e)),
+                                run::close);
+            }, e -> fail(run, e));
         }, e -> fail(run, e));
     }
 
@@ -113,6 +129,37 @@ public final class DebugLauncher {
             }
         }
         return out;
+    }
+
+    /** Il codice che l'altra applicazione deve eseguire, in chiaro; vero se si vuole aspettare. */
+    private static boolean consent(Window owner, String code) {
+        Label what = new Label(I18n.t("debug.externalCode"));
+        what.setWrapText(true);
+        what.setMaxWidth(520);
+        TextArea text = A11y.name(new TextArea(code), I18n.t("debug.externalCode"));
+        text.setEditable(false);
+        text.setPrefRowCount(9);
+        ButtonType now = new ButtonType(I18n.t("debug.attachNow"), ButtonBar.ButtonData.OK_DONE);
+        return dialog(owner, I18n.t("debug.attach"), new VBox(8, what, text), now, ButtonType.CANCEL)
+                .showAndWait().orElse(ButtonType.CANCEL) == now;
+    }
+
+    /** Alla fine del debug: gli oggetti rimasti compilati per il debug, da rimettere com'erano. */
+    private static void leftovers(AppContext app, Window owner, ConnectionProfile profile,
+            RoutineDebugger debugger, String routineId) {
+        Fx.on(app.sessions().connect(profile), session -> {
+            DebugRun run = session.debugRun(debugger);
+            Fx.on(run.compiledForDebug(routineId), objects -> {
+                if (objects.isEmpty()) {
+                    run.close();
+                    return;
+                }
+                DebugCompileDialog.choose(owner, debugger, "debug.stillCompiled", "debug.recompile", objects, false,
+                        List.of()).ifPresentOrElse(
+                                statements -> Fx.on(run.compile(statements), done -> run.close(), e -> fail(run, e)),
+                                run::close);
+            }, e -> fail(run, e));
+        }, e -> Fx.error(I18n.t("debug.title"), e));
     }
 
     private static void explain(Window owner, RoutineDebugger.Check check) {
@@ -162,13 +209,22 @@ public final class DebugLauncher {
         Label list = new Label(kept.toString());
         list.setWrapText(true);
         list.setMaxWidth(520);
-        var ok = dialog(owner, I18n.t("debug.startHeader", node.qualifiedName()),
-                chosenContent(target, label, call, commit, list), ButtonType.OK, ButtonType.CANCEL).showAndWait();
-        if (ok.orElse(ButtonType.CANCEL) != ButtonType.OK || call.getText().isBlank()) {
+        String debugId = "DEER_" + java.util.UUID.randomUUID().toString().replace("-", "").substring(0, 20);
+        Optional<String> code = run.debugger().externalCode(debugId);
+        ButtonType external = new ButtonType(I18n.t("debug.attach"), ButtonBar.ButtonData.LEFT);
+        List<ButtonType> buttons = new java.util.ArrayList<>(List.of(ButtonType.OK, ButtonType.CANCEL));
+        code.ifPresent(c -> buttons.add(external));
+        ButtonType picked = dialog(owner, I18n.t("debug.startHeader", node.qualifiedName()),
+                chosenContent(target, label, call, commit, list), buttons.toArray(ButtonType[]::new))
+                .showAndWait().orElse(ButtonType.CANCEL);
+        boolean attach = picked == external && consent(owner, code.orElseThrow());
+        if (!attach && (picked != ButtonType.OK || call.getText().isBlank())) {
             run.close();
             return;
         }
-        CALLS.put(key, call.getText());
+        if (!attach) {
+            CALLS.put(key, call.getText());
+        }
         var config = app.platform().directories().config();
         String object = profile.id() + " " + node.kind() + " " + node.distinctName()
                 + (node.triggerTable() == null ? "" : " " + node.triggerTable());
@@ -183,8 +239,14 @@ public final class DebugLauncher {
                             return true;
                         });
                     }, read.getValue(), expressions -> DebugWatches.save(app.writes(), config, object, expressions));
+            window.stage().addEventHandler(WindowEvent.WINDOW_HIDDEN,
+                    e -> leftovers(app, owner, profile, run.debugger(), target.id()));
             window.show();
-            window.start(target.id(), call.getText(), commit.isSelected());
+            if (attach) {
+                window.attach(debugId, target.id());
+            } else {
+                window.start(target.id(), call.getText(), commit.isSelected());
+            }
         }, e -> fail(run, e));
     }
 }

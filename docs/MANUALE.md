@@ -616,6 +616,8 @@ Su PostgreSQL con l'estensione pldebugger, «Debug» nella pagina «Sorgente» e
 
 Durante una sosta il puntatore su un nome, o F2 con il cursore, ne mostra il valore; i record e i vettori si aprono campo per campo e i valori cambiati dall'ultima sosta sono evidenziati e segnati con un punto. F8 aggiunge il nome sotto il cursore alle espressioni osservate, che si ritrovano riaprendo lo stesso oggetto: si osservano variabili, campi ed elementi, non espressioni SQL. Ctrl+F10 esegue fino alla riga del cursore. Di un trigger si fa il debug dalla sua pagina o da quella della funzione, con un INSERT, UPDATE o DELETE di prova che viene sempre annullato.
 
+Con Oracle il debug usa `DBMS_DEBUG` e vale anche per i sottoprogrammi di un package (F9 nella scheda del corpo) e per i trigger. Servono i privilegi `DEBUG CONNECT SESSION` e, sugli schemi altrui, `DEBUG` sull'oggetto. Se la routine non è compilata per il debug, l'app mostra le ricompilazioni ed esegue solo quelle scelte; alla chiusura elenca gli oggetti ancora compilati per il debug e propone di rimetterli a posto. Si vedono variabili, parametri, campi dei record ed elementi delle collezioni con indice intero. «Aggancia una sessione esterna…» mostra il codice che l'altra applicazione esegue per acconsentire: senza non ci si aggancia, e se chiudi l'app quella sessione prosegue entro 30 secondi.
+
 Limite: non tutti i database descrivono trigger, dipendenze o permessi. In
 quel caso la pagina lo dice.
 Con MariaDB le dipendenze si ricavano dal testo delle viste: senza il permesso

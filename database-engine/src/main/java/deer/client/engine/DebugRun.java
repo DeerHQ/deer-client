@@ -45,6 +45,7 @@ public final class DebugRun implements AutoCloseable {
     private volatile CompletableFuture<Void> running;
     private volatile boolean closed;
     private boolean commit;
+    private volatile boolean external;
 
     public DebugRun(RoutineDebugger debugger, ConnectionFactory.Opener control, ConnectionFactory.Opener target) {
         this.debugger = debugger;
@@ -135,6 +136,54 @@ public final class DebugRun implements AutoCloseable {
         });
     }
 
+    /**
+     * Aspetta la sessione di un'altra applicazione che ha acconsentito con {@code debugId}. La transazione
+     * resta la sua: qui non si conferma né si annulla nulla.
+     */
+    public CompletableFuture<State> attach(String debugId, String routineId, Set<RoutineDebugger.Breakpoint> points) {
+        return submit(() -> {
+            external = true;
+            running = new CompletableFuture<>();
+            session = debugger.attach(control(), debugId, routineId);
+            try {
+                session.awaitEntry();
+            } catch (SQLException e) {
+                release();
+                throw e;
+            }
+            for (RoutineDebugger.Breakpoint p : points) {
+                session.setBreakpoint(p);
+                breakpoints.add(p);
+            }
+            return stopped();
+        });
+    }
+
+    /** Vero se si osserva la sessione di un'altra applicazione. */
+    public boolean external() {
+        return external;
+    }
+
+    public CompletableFuture<List<RoutineDebugger.DebugObject>> debugObjects(String routineId) {
+        return submit(() -> debugger.debugObjects(control(), routineId));
+    }
+
+    public CompletableFuture<List<RoutineDebugger.DebugObject>> compiledForDebug(String routineId) {
+        return submit(() -> debugger.compiledForDebug(control(), routineId));
+    }
+
+    /** Esegue le ricompilazioni già mostrate e confermate, una alla volta. */
+    public CompletableFuture<Void> compile(List<String> statements) {
+        return submit(() -> {
+            try (Statement s = control().createStatement()) {
+                for (String sql : statements) {
+                    s.execute(sql);
+                }
+            }
+            return null;
+        });
+    }
+
     public CompletableFuture<State> step(Step step) {
         return submit(() -> advance(step));
     }
@@ -192,8 +241,17 @@ public final class DebugRun implements AutoCloseable {
         return breakpoints.contains(new RoutineDebugger.Breakpoint(top.routineId(), top.line()));
     }
 
+    private boolean ended() {
+        DebugSession s = session;
+        boolean over = s != null && s.finished();
+        if (over && external) {
+            running.complete(null);
+        }
+        return over || running.isDone();
+    }
+
     private State advance(Step step) throws Exception {
-        if (running.isDone()) {
+        if (ended()) {
             return finished(null);
         }
         try {
@@ -205,7 +263,7 @@ public final class DebugRun implements AutoCloseable {
     }
 
     private State stopped() throws Exception {
-        if (running.isDone()) {
+        if (ended()) {
             return finished(null);
         }
         List<Frame> stack = session.stack();
@@ -229,10 +287,10 @@ public final class DebugRun implements AutoCloseable {
         }
         try {
             done.get();
-            if (commit && !closed) {
+            if (commit && !closed && target != null) {
                 target.commit();
             }
-            return new State(true, List.of(), List.of(), "", commit && !closed);
+            return new State(true, List.of(), List.of(), "", commit && !closed && !external);
         } catch (java.util.concurrent.ExecutionException e) {
             throw (Exception) e.getCause();
         } finally {

@@ -665,6 +665,8 @@ On PostgreSQL with the pldebugger extension, «Debug» on the «Source» page ru
 
 While paused, the pointer on a name, or F2 at the cursor, shows its value; records and arrays open field by field, and values changed since the last pause are highlighted and marked with a dot. F8 adds the name at the cursor to the watch expressions, which are still there when you reopen the same object: you can watch variables, fields and elements, not SQL expressions. Ctrl+F10 runs to the cursor line. A trigger is debugged from its page or from its function page, with a test INSERT, UPDATE or DELETE that is always rolled back.
 
+With Oracle, debugging uses `DBMS_DEBUG` and also covers package subprograms (F9 in the body tab) and triggers. You need the `DEBUG CONNECT SESSION` privilege and, on other schemas, `DEBUG` on the object. If the routine is not compiled for debug, the app shows the recompilations and runs only the ones you select; on closing it lists the objects still compiled for debug and offers to restore them. You see variables, parameters, record fields and elements of integer-indexed collections. “Attach to an external session…” shows the code the other application runs to give consent: without it nothing is attached, and if you close the app that session resumes within 30 seconds.
+
 Limit: not every database describes triggers, dependencies or privileges.
 In that case the page says so.
 With MariaDB, dependencies are derived from the text of the views: without the
