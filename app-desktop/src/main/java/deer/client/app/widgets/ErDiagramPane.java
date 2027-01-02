@@ -71,6 +71,7 @@ public final class ErDiagramPane extends BorderPane {
                 this::exportSvg), Icon.EXPORT);
         Button pdf = Icons.with(button(I18n.t("widgets.er.exportPdf"), I18n.t("widgets.er.exportPdfTip"),
                 this::exportPdf), Icon.EXPORT);
+        Button print = button(I18n.t("menu.printPlanShort"), I18n.t("widgets.er.printTip"), this::print);
         Button graphml = Icons.with(button(I18n.t("widgets.er.exportGraphml"),
                 I18n.t("widgets.er.exportGraphmlTip"), this::exportGraphml), Icon.EXPORT);
         notation.getItems().setAll(ErNotation.values());
@@ -127,7 +128,7 @@ public final class ErDiagramPane extends BorderPane {
         Region spacer = new Region();
         HBox.setHgrow(spacer, Priority.ALWAYS);
         bar = new ToolBar(zoomOut, zoomLabel, zoomIn, fit, actual, new Separator(), relayout, note,
-                new Separator(), notation, png, svg, pdf, graphml, spacer, searchInfo, search);
+                new Separator(), notation, png, svg, pdf, print, graphml, spacer, searchInfo, search);
         WholeButtons.keep(bar.getItems());
         bar.getStyleClass().add("er-toolbar");
         setTop(bar);
@@ -230,6 +231,17 @@ public final class ErDiagramPane extends BorderPane {
         var sizes = view.getSizes();
         var notes = view.getNotes();
         export(f.toPath(), () -> ErExport.graphml(model, positions, sizes, notes).getBytes(StandardCharsets.UTF_8));
+    }
+
+    /** Anteprima e stampa del diagramma, su una o più pagine. */
+    private void print() {
+        Supplier<String> svg = view.svg();
+        String header = exportName + " · " + java.time.LocalDateTime.now().format(
+                java.time.format.DateTimeFormatter.ofLocalizedDateTime(java.time.format.FormatStyle.SHORT));
+        String pageWord = I18n.t("print.page");
+        deer.client.app.print.PrintDialog.show(java.util.concurrent.ForkJoinPool.commonPool(), java.util.List.of(),
+                true, options -> deer.client.app.print.DiagramPages.pages(ErPdf.fromSvg(svg.get()), header, pageWord,
+                        options));
     }
 
     private void exportPdf() {

@@ -130,7 +130,7 @@ public final class PdfPreview extends BorderPane {
         }
     }
 
-    PdfPreview() {
+    public PdfPreview() {
         getStyleClass().add("pdf-preview");
         previous.setOnAction(e -> goTo(page - 1));
         next.setOnAction(e -> goTo(page + 1));
@@ -186,7 +186,7 @@ public final class PdfPreview extends BorderPane {
     }
 
     /** Mostra un PDF dalla prima pagina; lo stesso già aperto resta dov'è. */
-    void show(byte[] bytes) {
+    public void show(byte[] bytes) {
         if (open != null && open.bytes == bytes) {
             return;
         }
@@ -197,7 +197,7 @@ public final class PdfPreview extends BorderPane {
     }
 
     /** Ferma il disegno e lascia andare il PDF. */
-    void close() {
+    public void close() {
         resized.stop();
         if (open != null) {
             open.close();

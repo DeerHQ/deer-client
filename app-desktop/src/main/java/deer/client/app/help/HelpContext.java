@@ -38,6 +38,9 @@ public final class HelpContext {
      */
     static final Map<String, HelpTopic> TITLES = Map.ofEntries(
             entry("palette.title", HelpTopic.WINDOW),
+            entry("habits.title", HelpTopic.WINDOW),
+            entry("form.design.window", HelpTopic.SAVED_TASKS),
+            entry("print.windowTitle", HelpTopic.WINDOW),
             entry("quickfix.preview.title", HelpTopic.EDITOR),
             entry("quickfix.rename.title", HelpTopic.EDITOR),
             entry("objects.realignSequence", HelpTopic.OBJECT_EDIT),
@@ -133,6 +136,7 @@ public final class HelpContext {
             entry("filediff.second", HelpTopic.HISTORY),
             entry("encoding.reopen", HelpTopic.HISTORY),
             entry("session.title", HelpTopic.HISTORY),
+            entry("tools.manage", HelpTopic.RUN),
             entry("tabs.rename", HelpTopic.HISTORY),
             entry("versions.title", HelpTopic.HISTORY),
             entry("searchFiles.title", HelpTopic.HISTORY),

@@ -301,8 +301,12 @@ Che cosa ne segue:
   sulla barra di stato con `F6`.
 - **Il selettore di file e le finestre di sistema** sono quelli del sistema
   operativo.
-- **Ingrandimento, alto contrasto del sistema e riduzione del movimento** non
-  sono stati provati.
+- **Scala dal 100 al 200%, alto contrasto e movimento ridotto** ci sono nelle
+  Preferenze (scalano caratteri, icone, larghezze fisse, colonne, finestre e
+  lo zoom dei diagrammi), ma le finestre non sono state guardate a 125-200% né
+  a 1366×768, e il riconoscimento in scala di grigi non è stato provato. Il
+  contrasto elevato del sistema si legge solo su Windows, finché non si sceglie
+  a mano, e non è stato provato.
 - I colori dell'ambiente sono fissati nel nucleo: l'interfaccia li adatta,
   non li cambia.
 

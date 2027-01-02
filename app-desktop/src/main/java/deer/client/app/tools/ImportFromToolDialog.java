@@ -115,6 +115,7 @@ public final class ImportFromToolDialog {
         doImport.setDisable(true);
 
         List<ImportedConnection> loaded = new ArrayList<>();
+        List<String> unknown = new java.util.concurrent.CopyOnWriteArrayList<>();
         // Cresce a ogni svuotamento: una lettura partita prima non deve più riempire l'elenco.
         int[] generation = {0};
         Runnable clear = () -> {
@@ -166,7 +167,12 @@ public final class ImportFromToolDialog {
             read.setDisable(true);
             CompletableFuture<List<ImportedConnection>> future = CompletableFuture.supplyAsync(() -> {
                 try {
-                    return read(f, p);
+                    List<ImportedConnection> found = read(f, p);
+                    unknown.clear();
+                    if (f.kind() != ConnectionFileFormat.Kind.PASSWORDS) {
+                        unknown.addAll(f.unrecognized(Files.readString(p, StandardCharsets.UTF_8)));
+                    }
+                    return found;
                 } catch (IOException ex) {
                     throw new CompletionException(ex);
                 }
@@ -181,7 +187,8 @@ public final class ImportFromToolDialog {
                 loaded.addAll(list);
                 table.getItems().setAll(list);
                 doImport.setDisable(list.isEmpty());
-                status.setText(I18n.t("importTool.found", list.size()));
+                status.setText(I18n.t("importTool.found", list.size()) + (unknown.isEmpty() ? ""
+                        : "\n" + I18n.t("importTool.notRecognized", String.join(", ", unknown))));
             }, err -> {
                 read.setDisable(false);
                 if (turn == generation[0]) {

@@ -486,9 +486,9 @@ Las razones están en el [ADR 0007](adr/0007-una-connessione-per-profilo.md).
 
 ### Carpetas, importación y exportación
 
-La **Tabla de conexiones** (junto a importar y exportar) las ordena y filtra, muestra duplicadas y nunca usadas, cambia entorno, carpeta y solo lectura a muchas a la vez con vista previa y deshacer, y las prueba de cuatro en cuatro sin pedir contraseñas ni reintentar.
+La **Tabla de conexiones** (junto a importar y exportar) las ordena y filtra, muestra duplicadas y nunca usadas, cambia entorno, carpeta y solo lectura a muchas a la vez con vista previa y deshacer, y las prueba de cuatro en cuatro sin pedir contraseñas ni reintentar. Desde la tabla se cambian en bloque también servidor, puerto, base de datos, usuario y auto-commit, se eliminan los perfiles elegidos (con confirmación), se ven la versión y el resultado de la última prueba y se eligen las conexiones que abrir al iniciar: las que pedirían contraseña o usan túneles y comandos esperan a que las abras.
 
-También puedes traer plantillas de archivos `.snippet` y conexiones de `connections.json` (Oracle) y `.regsrvr` (SQL Server), siempre sin contraseñas; la ventana de atajos tiene «Esquemas preparados», que muestra los conflictos antes de aplicar y permite volver atrás mientras la aplicación siga abierta.
+También puedes traer plantillas de archivos `.snippet` y conexiones de `connections.json` (Oracle) y `.regsrvr` (SQL Server), siempre sin contraseñas; la ventana de atajos tiene «Esquemas preparados», que muestra los conflictos antes de aplicar y permite volver atrás mientras la aplicación siga abierta. «Herramientas → Trae tus costumbres…», propuesto también en el primer arranque, reúne los pasos: conexiones, plantillas, consultas favoritas (un archivo `.sql` por favorita) y atajos; antes de importar se elige elemento por elemento, lo existente solo se sustituye si se marca y el informe enumera lo omitido.
 
 Escribe un nombre en el campo «Carpeta» de la conexión: el navegador agrupa
 las conexiones por carpeta. El botón derecho sobre una carpeta ofrece
@@ -1142,7 +1142,7 @@ Los scripts se abren en UTF-8 (con o sin BOM), UTF-16 y codificaciones de un byt
 
 ### Abrir archivos desde el sistema
 
-Los archivos arrastrados a la ventana se abren cada uno en una pestaña. Al arrancar se pueden indicar archivos, `--connection nombre` y `--database nombre`; con la aplicación abierta llegan a la misma ventana. En Linux el paquete declara `.sql` y `.deernb` sin cambiar el programa predeterminado. Abrir un archivo no ejecuta nada.
+Los archivos arrastrados a la ventana se abren cada uno en una pestaña. Al arrancar se pueden indicar archivos, `--connection nombre` y `--database nombre`; con la aplicación abierta llegan a la misma ventana. Los paquetes para Linux y macOS declaran `.sql`, `.deernb` y los archivos de plan (`.sqlplan`, `.dcplan`) sin cambiar el programa predeterminado; en macOS el doble clic abre el archivo también en la aplicación ya abierta. En Windows, «Asociar archivos…», en el menú Ventana de la aplicación instalada, añade Deer Client a «Abrir con» para el usuario actual y lo quita. Los archivos de más de 50 MB no se abren en el editor. Abrir un archivo no ejecuta nada.
 
 <a id="menu-delle-schede"></a>
 
@@ -1150,11 +1150,15 @@ Los archivos arrastrados a la ventana se abren cada uno en una pestaña. Al arra
 
 Con el botón derecho en la pestaña, o desde «Archivo ▸ Pestaña», se renombra (el archivo no cambia), se fija, se cierran las demás o las de la derecha, se copia la ruta o se muestra la carpeta. Las fijadas van delante, sobreviven a «Cerrar todas» y vuelven al reabrir.
 
+Desde el mismo menú se divide el script en dos vistas, arriba y abajo o lado a lado, cada una con su cursor y desplazamiento y un único «Deshacer»: las órdenes del editor usan el cursor de la vista en la que estás. También se puede dar un color a la conexión: aparece como un cuadradito en la pestaña y junto a la marca del entorno, sin sustituirla. La división y los colores se recuperan al reabrir.
+
 <a id="impostazioni-di-sessione"></a>
 
 ### Ajustes de sesión
 
 Desde «Archivo ▸ Pestaña» (o el menú de la pestaña) se eligen, para SQL Server y Oracle, las opciones de la sesión de esa pestaña. Las instrucciones se ven antes de aplicarlas, se reenvían al reconectar y la pestaña con valores no predeterminados lleva ⚙.
+
+Al marcar «Predeterminado para las pestañas de esta conexión», los valores se aplican también a las pestañas nuevas, tras una reconexión y al reabrir. «Descartar resultados», en la barra del editor, lee todas las filas sin conservarlas e indica el tiempo y el número de filas; las confirmaciones son las de una ejecución normal.
 
 <a id="preferiti-da-tastiera"></a>
 
@@ -1162,11 +1166,13 @@ Desde «Archivo ▸ Pestaña» (o el menú de la pestaña) se eligen, para SQL S
 
 En «Archivo ▸ Favoritas por tecla» están las órdenes de las nueve primeras consultas favoritas de la conexión; la tecla se asigna en la ventana de atajos, que avisa de conflictos. La selección, o el nombre bajo el cursor, se propone como valor del primer parámetro: se ve y se confirma antes de ejecutar.
 
+**Herramientas › Herramientas externas › Comandos propios…** añade programas y acciones sobre objetos. Un programa recibe los argumentos uno por línea, con los marcadores `{file}`, `{selection}`, `{object}`, `{server}` y `{database}` (ninguno para contraseñas), arranca sin shell, muestra la salida en una ventana y se puede detener; `forbidExternalTools` en la política lo prohíbe, junto con la orden que abre el terminal en la carpeta del proyecto. Una acción es una instrucción SQL para un tipo de objeto, en su menú del navegador: `{name}` se convierte en el nombre entrecomillado; una lectura se ejecuta enseguida, lo demás se muestra en el editor y lo ejecutas tú. Una consulta favorita también puede usar `{name}` para el nombre bajo el cursor; para los procedimientos se guarda la llamada como favorita y se le asigna una tecla.
+
 <a id="confrontare-file-e-cartelle"></a>
 
 ### Comparar archivos y carpetas
 
-«Archivo ▸ Comparar dos archivos» los muestra en paralelo y editables, con las palabras cambiadas subrayadas; se pueden ignorar espacios, mayúsculas y comentarios sin tocar las cadenas, copiar un bloque, deshacer y guardar, con confirmación si el archivo cambió fuera. «Comparar dos carpetas» lista archivos iguales, distintos o de un solo lado y guarda el informe. El límite es de 2 MB por archivo.
+«Archivo ▸ Comparar dos archivos» los muestra en paralelo y editables, con las palabras cambiadas subrayadas; se pueden ignorar espacios, mayúsculas y comentarios sin tocar las cadenas, copiar un bloque, deshacer y guardar, con confirmación si el archivo cambió fuera. «Comparar dos carpetas» lista archivos iguales, distintos o de un solo lado y guarda el informe. El límite es de 2 MB por archivo. «Comparar dos textos…» abre las dos vistas vacías para pegarlos; «Informe» guarda las líneas distintas también para dos archivos o dos textos.
 
 <a id="eseguire-unistruzione-o-uno-script"></a>
 
@@ -1366,7 +1372,7 @@ Desde el menú «Ejecución»: «Ejecutar con estadísticas…» avisa, ejecuta 
 
 En Oracle y SQL Server el plan medido muestra para cada operación filas reales, ejecuciones, tiempo y lecturas, cuando el servidor las da. «Desviación» marca las operaciones cuyas filas reales son al menos diez veces más o menos que las estimadas. En Oracle hace falta SELECT sobre V_$SESSION y V_$SQL_PLAN_STATISTICS_ALL.
 
-«Incluir el plan medido», en la barra del editor, recoge los planes durante la ejecución normal: la instrucción llega al servidor una sola vez, los cambios siguen la transacción de la pestaña y cada instrucción, también las internas de un procedimiento, tiene su plan con tiempo y filas. Por ahora solo en SQL Server, con el permiso SHOWPLAN; se conservan como máximo 100 planes y las filas más allá de las primeras 10.000 no se pueden pedir.
+«Incluir el plan medido», en la barra del editor, recoge los planes durante la ejecución normal: la instrucción llega al servidor una sola vez, los cambios siguen la transacción de la pestaña y cada instrucción, también las internas de un procedimiento, tiene su plan con tiempo y filas. En SQL Server, con el permiso SHOWPLAN, y en Oracle, con SELECT sobre las vistas V$SQL, V$SQL_PLAN_STATISTICS_ALL, V$OPEN_CURSOR y V$SESSION: allí la sesión pasa a statistics_level ALL para la instrucción y después vuelve a TYPICAL. El plan más pesado encabeza la lista; se conservan como máximo 100 planes y las filas más allá de las primeras 10.000 no se pueden pedir.
 
 En el menú de las funciones de ejecución, «Guardar el plan…» conserva el plan con la conexión y la versión del servidor, quitando si quieres los valores escritos en la consulta; con SQL Server también se puede guardar el archivo XML del motor. «Abrir un plan…» lo reabre sin conexión: con un plan fijado se abre la comparación, con las diferencias de filas, tiempos y propiedades.
 
@@ -2039,9 +2045,9 @@ Límites:
 
 ### Importar un archivo
 
-**Informes y formularios.** En el menú de herramientas, «Nuevo informe desde la consulta…» guarda en un archivo la consulta, las columnas de grupo y las que sumar, sin contraseña ni datos. «Ejecutar informe…» pide los parámetros `:nombre` y escribe PDF o HTML con subtotales y total; «Abrir formulario…» muestra un campo por parámetro, la cuadrícula y la exportación. Se usa la conexión de la pestaña, solo lectura, con enmascaramiento; como máximo 10.000 filas.
+**Informes y formularios.** «Nuevo informe desde la consulta…» y «Diseñar informe o formulario…» abren el diseño: consulta principal y otras, grupos, subtotales y totales, encabezado y pie, gráfico, formato condicional, saltos de página; la definición se guarda en un archivo sin contraseñas ni datos. «Ejecutar informe…» pide los parámetros `:nombre`, pasados como valores, se puede cancelar y abre la vista previa, desde la que se guarda en PDF, HTML o Excel o se imprime. El mismo informe se ejecuta como paso «Ejecutar informe» de una tarea compuesta o con `--cli run --connection nombre --report archivo.json --export resultado.pdf --define nombre=valor`. «Abrir formulario…» es el modo de solo uso: campos con controles y listas desde consultas, cuadrícula, gráfico, exportación y botones; los que escriben muestran comando, parámetros y conexión y piden confirmación. Al arrancar, `--form archivo.json --connection nombre` abre solo el formulario. Abrir no ejecuta nada; las consultas de lectura traen como máximo 10.000 filas, enmascaradas, y los límites reales siguen siendo los permisos de la base de datos.
 
-**Archivo › Script a PDF…** y **Resultados a PDF…** escriben una hoja para imprimir, con conexión, fecha, número de página y, en los scripts, números de línea. Del script se toma la selección si la hay; de la cuadrícula las filas ya leídas, y las columnas enmascaradas siguen enmascaradas. Los caracteres no latinos aún no se representan.
+**Archivo › Imprimir el script…**, **Imprimir los resultados…** e **Imprimir el diagrama del plan…** (y «Imprimir…» en el diagrama ER) abren la vista previa del PDF, que se guarda o se envía a la impresora, con orientación, márgenes, escala e intervalo de páginas. El script lleva colores de sintaxis y números de línea (la selección, si la hay); la cuadrícula repite los encabezados y deja elegir columnas y filas entre las ya leídas, enmascaradas como siempre; un diagrama se reduce a una página o se reparte en varias hojas cortando por el espacio vacío.
 
 1. Botón derecho sobre una tabla, «Importar CSV…». La opción está también en
    el menú «Más» de la página «Datos».
@@ -3430,7 +3436,7 @@ Cómo se escribe y se firma un complemento está en [PLUGINS.md](PLUGINS.md).
 
 ### Actualizaciones
 
-Una compilación configurada con una dirección y una clave pública lee las actualizaciones de un manifiesto firmado. Una compilación normal lee las versiones públicas en GitHub: verifica el SHA-256 del paquete, no una firma, y solo busca por sí sola si activas la comprobación automática.
+Una compilación configurada con una dirección y una clave pública lee las actualizaciones de un manifiesto firmado. Una compilación normal lee las versiones públicas en GitHub: verifica el SHA-256 del paquete, no una firma, y solo busca por sí sola si activas la comprobación automática. Si la aplicación se instaló con un gestor de paquetes reconocido (el repositorio apt o dnf, Homebrew, Scoop), la ventana solo indica el comando y no descarga nada; el administrador puede prohibir la búsqueda con `forbidUpdateCheck` en la política.
 
 Para actualizar («Omitir esta versión» hace que no se vuelva a proponer sola):
 

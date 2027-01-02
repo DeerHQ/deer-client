@@ -503,9 +503,9 @@ Les raisons sont dans l'[ADR 0007](adr/0007-una-connessione-per-profilo.md).
 
 ### Dossiers, importation et exportation
 
-Le **Tableau des connexions** (près de l’import et l’export) les trie et les filtre, montre doublons et jamais utilisées, change environnement, dossier et lecture seule pour plusieurs à la fois avec aperçu et annulation, et les teste par quatre sans demander de mot de passe ni réessayer.
+Le **Tableau des connexions** (près de l’import et l’export) les trie et les filtre, montre doublons et jamais utilisées, change environnement, dossier et lecture seule pour plusieurs à la fois avec aperçu et annulation, et les teste par quatre sans demander de mot de passe ni réessayer. Depuis le tableau on modifie aussi en bloc serveur, port, base, utilisateur et auto-commit, on supprime les profils choisis (avec confirmation), on voit la version et le résultat du dernier test et on choisit les connexions à ouvrir au démarrage : celles qui demanderaient un mot de passe ou utilisent tunnels et commandes attendent que vous les ouvriez.
 
-On peut aussi reprendre des modèles de fichiers `.snippet` et des connexions de `connections.json` (Oracle) et `.regsrvr` (SQL Server), toujours sans mot de passe ; la fenêtre des raccourcis propose « Schémas prêts », qui montre les conflits avant d’appliquer et permet de revenir en arrière tant que l’application reste ouverte.
+On peut aussi reprendre des modèles de fichiers `.snippet` et des connexions de `connections.json` (Oracle) et `.regsrvr` (SQL Server), toujours sans mot de passe ; la fenêtre des raccourcis propose « Schémas prêts », qui montre les conflits avant d’appliquer et permet de revenir en arrière tant que l’application reste ouverte. « Outils → Reprenez vos habitudes… », proposé aussi au premier démarrage, réunit les étapes : connexions, modèles, requêtes favorites (un fichier `.sql` par favorite) et raccourcis ; avant d'importer on choisit élément par élément, l'existant n'est remplacé que s'il est coché et le rapport liste ce qui est ignoré.
 
 Saisissez un nom dans le champ « Dossier » de la connexion : le navigateur
 regroupe les connexions par dossier. Un clic droit sur un dossier propose
@@ -1180,7 +1180,7 @@ Les scripts s'ouvrent en UTF-8 (avec ou sans BOM), UTF-16 et encodages sur un oc
 
 ### Ouvrir des fichiers depuis le système
 
-Les fichiers déposés sur la fenêtre s'ouvrent chacun dans un onglet. Au démarrage on peut indiquer des fichiers, `--connection nom` et `--database nom` ; si l'application est ouverte, ils arrivent dans la même fenêtre. Sous Linux, le paquet déclare `.sql` et `.deernb` sans changer le programme par défaut. Ouvrir un fichier n'exécute rien.
+Les fichiers déposés sur la fenêtre s'ouvrent chacun dans un onglet. Au démarrage on peut indiquer des fichiers, `--connection nom` et `--database nom` ; si l'application est ouverte, ils arrivent dans la même fenêtre. Les paquets Linux et macOS déclarent `.sql`, `.deernb` et les fichiers de plan (`.sqlplan`, `.dcplan`) sans changer le programme par défaut ; sur macOS le double-clic ouvre aussi le fichier dans l'application déjà ouverte. Sur Windows, « Associer les fichiers… », dans le menu Fenêtre de l'application installée, ajoute Deer Client à « Ouvrir avec » pour l'utilisateur courant et le retire. Les fichiers de plus de 50 Mo ne s'ouvrent pas dans l'éditeur. Ouvrir un fichier n'exécute rien.
 
 <a id="menu-delle-schede"></a>
 
@@ -1188,11 +1188,15 @@ Les fichiers déposés sur la fenêtre s'ouvrent chacun dans un onglet. Au déma
 
 Par clic droit sur l'onglet, ou « Fichier ▸ Onglet », on le renomme (le fichier ne change pas), on l'épingle, on ferme les autres ou ceux de droite, on copie le chemin ou on affiche le dossier. Les onglets épinglés restent devant, survivent à « Tout fermer » et reviennent à la réouverture.
 
+Le même menu divise le script en deux vues, en haut et en bas ou côte à côte, chacune avec son curseur et son défilement et une seule annulation : les commandes de l'éditeur utilisent le curseur de la vue où vous êtes. On peut aussi donner une couleur à la connexion : elle apparaît en petit carré sur l'onglet et à côté du signe de l'environnement, sans le remplacer. La division et les couleurs se retrouvent à la réouverture.
+
 <a id="impostazioni-di-sessione"></a>
 
 ### Réglages de session
 
 Par « Fichier ▸ Onglet » (ou le menu de l'onglet), on choisit pour SQL Server et Oracle les options de la session de cet onglet. Les instructions sont affichées avant application, renvoyées après reconnexion, et l'onglet aux valeurs modifiées porte ⚙.
+
+En cochant « Valeurs par défaut des onglets de cette connexion », les valeurs valent aussi pour les nouveaux onglets, après une reconnexion et à la réouverture. « Ignorer les résultats », dans la barre de l'éditeur, lit toutes les lignes sans les garder et indique la durée et le nombre de lignes ; les confirmations sont celles d'une exécution normale.
 
 <a id="preferiti-da-tastiera"></a>
 
@@ -1200,11 +1204,13 @@ Par « Fichier ▸ Onglet » (ou le menu de l'onglet), on choisit pour SQL Serve
 
 « Fichier ▸ Favoris au clavier » contient les commandes des neuf premières requêtes favorites de la connexion ; la touche s'attribue dans la fenêtre des raccourcis, qui signale les conflits. La sélection, ou le nom sous le curseur, est proposée comme valeur du premier paramètre : on la voit et on confirme avant l'exécution.
 
+**Outils › Outils externes › Commandes personnelles…** ajoute des programmes et des actions sur les objets. Un programme reçoit ses arguments un par ligne, avec les marqueurs `{file}`, `{selection}`, `{object}`, `{server}` et `{database}` (aucun pour les mots de passe), démarre sans shell, affiche sa sortie dans une fenêtre et peut être arrêté ; `forbidExternalTools` dans la politique l'interdit, ainsi que la commande qui ouvre le terminal dans le dossier du projet. Une action est une instruction SQL pour un type d'objet, dans son menu du navigateur : `{name}` devient le nom entre guillemets ; une lecture s'exécute aussitôt, le reste s'affiche dans l'éditeur et c'est vous qui l'exécutez. Une requête favorite peut aussi utiliser `{name}` pour le nom sous le curseur ; pour les procédures, enregistrez l'appel en favori et donnez-lui une touche.
+
 <a id="confrontare-file-e-cartelle"></a>
 
 ### Comparer des fichiers et des dossiers
 
-« Fichier ▸ Comparer deux fichiers » les affiche côte à côte et modifiables, les mots changés soulignés ; on peut ignorer espaces, casse et commentaires sans toucher aux chaînes, copier un bloc, annuler et enregistrer, avec confirmation si le fichier a changé à l'extérieur. « Comparer deux dossiers » liste les fichiers identiques, différents ou d'un seul côté et enregistre un rapport. Limite : 2 Mo par fichier.
+« Fichier ▸ Comparer deux fichiers » les affiche côte à côte et modifiables, les mots changés soulignés ; on peut ignorer espaces, casse et commentaires sans toucher aux chaînes, copier un bloc, annuler et enregistrer, avec confirmation si le fichier a changé à l'extérieur. « Comparer deux dossiers » liste les fichiers identiques, différents ou d'un seul côté et enregistre un rapport. Limite : 2 Mo par fichier. « Comparer deux textes… » ouvre les deux vues vides pour les coller ; « Rapport » enregistre aussi les lignes différentes de deux fichiers ou de deux textes.
 
 <a id="eseguire-unistruzione-o-uno-script"></a>
 
@@ -1409,7 +1415,7 @@ Depuis le menu « Exécution » : « Exécuter avec statistiques… » avertit, 
 
 Sur Oracle et SQL Server, le plan mesuré affiche pour chaque opération les lignes réelles, les exécutions, le temps et les lectures, quand le serveur les fournit. « Écart » signale les opérations dont les lignes réelles sont au moins dix fois plus ou moins nombreuses que prévu. Sur Oracle il faut SELECT sur V_$SESSION et V_$SQL_PLAN_STATISTICS_ALL.
 
-« Inclure le plan mesuré », dans la barre de l'éditeur, recueille les plans pendant l'exécution normale : l'instruction arrive une seule fois au serveur, les modifications suivent la transaction de l'onglet et chaque instruction, y compris celles d'une procédure, a son plan avec durée et lignes. Pour l'instant seulement sur SQL Server, avec l'autorisation SHOWPLAN ; au plus 100 plans sont conservés et les lignes au-delà des 10 000 premières ne peuvent pas être demandées.
+« Inclure le plan mesuré », dans la barre de l'éditeur, recueille les plans pendant l'exécution normale : l'instruction arrive une seule fois au serveur, les modifications suivent la transaction de l'onglet et chaque instruction, y compris celles d'une procédure, a son plan avec durée et lignes. Sur SQL Server, avec l'autorisation SHOWPLAN, et sur Oracle, avec SELECT sur les vues V$SQL, V$SQL_PLAN_STATISTICS_ALL, V$OPEN_CURSOR et V$SESSION : la session y passe à statistics_level ALL pour l'instruction puis revient à TYPICAL. Le plan le plus lourd est en tête de liste ; au plus 100 plans sont conservés et les lignes au-delà des 10 000 premières ne peuvent pas être demandées.
 
 Dans le menu des fonctions d'exécution, « Enregistrer le plan… » conserve le plan avec la connexion et la version du serveur, en retirant si vous le souhaitez les valeurs écrites dans la requête ; avec SQL Server on peut aussi enregistrer le fichier XML du moteur. « Ouvrir un plan… » le rouvre sans connexion : avec un plan épinglé la comparaison s'ouvre, avec les différences de lignes, de temps et de propriétés.
 
@@ -2114,9 +2120,9 @@ Limites :
 
 ### Importer un fichier
 
-**Rapports et formulaires.** Dans le menu des outils, « Nouveau rapport depuis la requête… » enregistre dans un fichier la requête, les colonnes de groupe et celles à additionner, sans mot de passe ni données. « Exécuter un rapport… » demande les paramètres `:nom` et écrit un PDF ou HTML avec sous-totaux et total ; « Ouvrir un formulaire… » montre un champ par paramètre, la grille et l’export. La connexion de l’onglet est utilisée, en lecture seule, avec masquage ; 10 000 lignes au plus.
+**Rapports et formulaires.** « Nouveau rapport depuis la requête… » et « Concevoir un rapport ou un formulaire… » ouvrent le concepteur : requête principale et autres, groupes, sous-totaux et totaux, en-tête et pied, graphique, mise en forme conditionnelle, sauts de page ; la définition est enregistrée dans un fichier sans mot de passe ni données. « Exécuter un rapport… » demande les paramètres `:nom`, transmis comme valeurs, peut être annulé et ouvre l'aperçu, d'où l'on enregistre en PDF, HTML ou Excel ou l'on imprime. Le même rapport s'exécute comme étape « Exécuter un rapport » d'une tâche composée ou avec `--cli run --connection nom --report fichier.json --export resultat.pdf --define nom=valeur`. « Ouvrir un formulaire… » est le mode d'utilisation seule : champs contrôlés et listes issues de requêtes, grille, graphique, export et boutons ; ceux qui écrivent affichent la commande, les paramètres et la connexion et demandent confirmation. Au démarrage, `--form fichier.json --connection nom` n'ouvre que le formulaire. Ouvrir n'exécute rien ; les requêtes de lecture lisent au plus 10 000 lignes, masquées, et les vraies limites restent les droits sur la base.
 
-**Fichier › Script en PDF…** et **Résultats en PDF…** écrivent une feuille à imprimer, avec connexion, date, numéro de page et, pour les scripts, numéros de ligne. Du script on prend la sélection s’il y en a une ; de la grille les lignes déjà lues, les colonnes masquées le restent. Les caractères non latins ne sont pas encore rendus.
+**Fichier › Imprimer le script…**, **Imprimer les résultats…** et **Imprimer le diagramme du plan…** (et « Imprimer… » dans le diagramme ER) ouvrent l'aperçu du PDF, qu'on enregistre ou envoie à l'imprimante, avec orientation, marges, échelle et intervalle de pages. Le script a les couleurs de syntaxe et les numéros de ligne (la sélection, s'il y en a une) ; la grille répète les en-têtes et laisse choisir colonnes et lignes parmi celles déjà lues, masquées comme d'habitude ; un diagramme est réduit à une page ou réparti sur plusieurs feuilles, coupé dans les espaces vides.
 
 1. Clic droit sur une table, « Importer un CSV… ». La commande est aussi
    dans le menu « Plus » de la page « Données ».
@@ -3550,7 +3556,7 @@ La façon d'écrire et de signer un plug-in est dans [PLUGINS.md](PLUGINS.md).
 
 ### Mises à jour
 
-Une version construite avec une adresse et une clé publique lit les mises à jour dans un manifeste signé. Une version normale lit les releases publiques sur GitHub : elle vérifie le SHA-256 du paquet, pas une signature, et ne cherche seule que si tu actives la vérification automatique.
+Une version construite avec une adresse et une clé publique lit les mises à jour dans un manifeste signé. Une version normale lit les releases publiques sur GitHub : elle vérifie le SHA-256 du paquet, pas une signature, et ne cherche seule que si tu actives la vérification automatique. Si l'application est installée par un gestionnaire de paquets reconnu (dépôt apt ou dnf, Homebrew, Scoop), la fenêtre indique seulement la commande et ne télécharge rien ; l'administrateur peut interdire la recherche avec `forbidUpdateCheck` dans la politique.
 
 Pour mettre à jour (« Ignorer cette version » ne la repropose plus d’elle-même) :
 

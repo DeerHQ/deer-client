@@ -33,7 +33,6 @@ import javafx.stage.FileChooser;
 import javafx.stage.Stage;
 import org.fxmisc.flowless.VirtualizedScrollPane;
 import org.fxmisc.richtext.CodeArea;
-import org.fxmisc.richtext.LineNumberFactory;
 
 /** Confrontare e unire due file di script, o due cartelle. */
 public final class CompareFilesWindow {
@@ -69,6 +68,11 @@ public final class CompareFilesWindow {
         if (b != null) {
             new CompareFilesWindow().open(a.toPath(), b.toPath());
         }
+    }
+
+    /** Due testi incollati, senza file: niente da salvare oltre al rapporto. */
+    public static void chooseTexts() {
+        new CompareFilesWindow().open(null, null);
     }
 
     public static void chooseFolders() {
@@ -167,9 +171,10 @@ public final class CompareFilesWindow {
         left.file = a;
         right.file = b;
         for (Side side : List.of(left, right)) {
-            A11y.name(side.area, side.file.toString());
+            A11y.name(side.area, side.file != null ? side.file.toString()
+                    : I18n.t(side == left ? "filediff.first" : "filediff.second"));
             side.area.getStyleClass().addAll("sql-editor", "sql-diff");
-            side.area.setParagraphGraphicFactory(LineNumberFactory.get(side.area));
+            deer.client.app.ui.DiffMarks.apply(side.area);
         }
         Button next = button("filediff.next", this::next);
         Button toRight = button("filediff.toRight", () -> copy(true));
@@ -182,19 +187,62 @@ public final class CompareFilesWindow {
         }
         BorderPane root = new BorderPane(new SplitPane(new VirtualizedScrollPane<>(left.area),
                 new VirtualizedScrollPane<>(right.area)));
-        root.setTop(new FlowPane(8, 4, spaces, letterCase, comments, next, toRight, toLeft, again, saveLeft,
-                saveRight));
+        FlowPane bar = new FlowPane(8, 4, spaces, letterCase, comments, next, toRight, toLeft, again);
+        if (a != null) {
+            bar.getChildren().addAll(saveLeft, saveRight);
+        }
+        bar.getChildren().add(button("filediff.report", this::report));
+        root.setTop(bar);
         root.setBottom(summary);
         stage = WritingWindows.open(I18n.t("filediff.title"), root, 1100, 700);
         stage.setOnCloseRequest(e -> {
-            boolean changed = List.of(left, right).stream().anyMatch(s -> !s.area.getText().equals(s.loaded));
+            boolean changed = a != null
+                    && List.of(left, right).stream().anyMatch(s -> !s.area.getText().equals(s.loaded));
             if (changed && new Alert(Alert.AlertType.CONFIRMATION, I18n.t("filediff.discard")).showAndWait()
                     .filter(ButtonType.OK::equals).isEmpty()) {
                 e.consume();
             }
         });
-        load(left);
-        load(right);
+        if (a != null) {
+            load(left);
+            load(right);
+        }
+    }
+
+    /** Il rapporto delle differenze di ciò che si vede adesso, con le stesse opzioni. */
+    private void report() {
+        FileChooser chooser = new FileChooser();
+        chooser.setInitialFileName("differenze.txt");
+        File target = FileDialogs.save(FileDialogs.Kind.SCRIPT, chooser, stage);
+        if (target == null) {
+            return;
+        }
+        String a = left.area.getText();
+        String b = right.area.getText();
+        String names = (left.file == null ? I18n.t("filediff.first") : left.file.toString()) + "\n"
+                + (right.file == null ? I18n.t("filediff.second") : right.file.toString()) + "\n\n";
+        var ignore = new SqlNormalizer.Ignore(spaces.isSelected(), letterCase.isSelected(), comments.isSelected());
+        Fx.on(ScriptFiles.submit(Thread::startVirtualThread, () -> Files.writeString(target.toPath(),
+                names + rows(SqlNormalizer.compare(a, b, SqlFlavor.STANDARD, ignore)))),
+                x -> summary.setText(I18n.t("filediff.saved", target.getName())),
+                e -> Fx.error(I18n.t("filediff.report"), e));
+    }
+
+    /** Le righe diverse, con il numero: «-» del primo testo, «+» del secondo. */
+    static String rows(LineDiff.Result found) {
+        StringBuilder out = new StringBuilder();
+        for (LineDiff.Row row : found.rows()) {
+            if (row.kind() == LineDiff.Kind.EQUAL) {
+                continue;
+            }
+            if (row.leftLine() >= 0) {
+                out.append("- ").append(row.leftLine() + 1).append(": ").append(row.left()).append('\n');
+            }
+            if (row.rightLine() >= 0) {
+                out.append("+ ").append(row.rightLine() + 1).append(": ").append(row.right()).append('\n');
+            }
+        }
+        return out.toString();
     }
 
     private static Button button(String key, Runnable action) {
@@ -256,6 +304,7 @@ public final class CompareFilesWindow {
                 words(side, line, row);
             }
         }
+        deer.client.app.ui.DiffMarks.apply(side.area);
     }
 
     /** Dentro una riga cambiata, sottolinea le parole che l'altra non ha. */

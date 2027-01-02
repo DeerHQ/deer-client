@@ -419,9 +419,9 @@ Le ragioni sono nell'[ADR 0007](adr/0007-una-connessione-per-profilo.md).
 
 ### Cartelle, importazione ed esportazione
 
-**Tabella delle connessioni** (menu di importazione ed esportazione) le ordina e filtra, mostra doppioni e mai usate, cambia ambiente, cartella e sola lettura a molte insieme con anteprima e annullamento, e le prova quattro alla volta senza chiedere password né ritentare.
+**Tabella delle connessioni** (menu di importazione ed esportazione) le ordina e filtra, mostra doppioni e mai usate, cambia ambiente, cartella e sola lettura a molte insieme con anteprima e annullamento, e le prova quattro alla volta senza chiedere password né ritentare. Dalla tabella si cambiano in blocco anche server, porta, database, utente e auto-commit, si eliminano i profili scelti (con conferma), si vedono versione ed esito dell'ultima prova e si scelgono le connessioni da aprire all'avvio: quelle che chiederebbero una password o usano tunnel e comandi aspettano che le apra tu. Dalla tabella si cambiano in blocco anche server, porta, database, utente e auto-commit, si eliminano i profili scelti (con conferma), si vedono versione ed esito dell'ultima prova e si scelgono le connessioni da aprire all'avvio: quelle che chiederebbero una password o usano tunnel e comandi aspettano che le apra tu.
 
-Si possono portare anche i modelli in file `.snippet`, le connessioni da `connections.json` (Oracle) e `.regsrvr` (SQL Server), sempre senza password, e nella finestra delle scorciatoie c'è «Schemi pronti», che mostra i conflitti prima di applicare e permette di tornare indietro finché l'app resta aperta.
+Si possono portare anche i modelli in file `.snippet`, le connessioni da `connections.json` (Oracle) e `.regsrvr` (SQL Server), sempre senza password, e nella finestra delle scorciatoie c'è «Schemi pronti», che mostra i conflitti prima di applicare e permette di tornare indietro finché l'app resta aperta. «Strumenti → Porta le tue abitudini…», proposto anche al primo avvio, raccoglie i passi: connessioni, modelli, query preferite (un file `.sql` per preferita) e tasti; prima di importare si sceglie voce per voce, ciò che esiste già non si sostituisce se non lo spunti, e il rapporto elenca le voci saltate.
 
 Scrivi un nome nel campo «Cartella» della connessione: il navigator
 raggruppa le connessioni per cartella. Il tasto destro su una cartella offre
@@ -1005,23 +1005,29 @@ Gli script si aprono in UTF-8 (con o senza BOM), UTF-16 e nelle codifiche a un b
 
 ### Aprire file dal sistema
 
-Uno o più file trascinati sulla finestra si aprono ognuno in una scheda. All'avvio si possono indicare i file, `--connection nome` e `--database nome`; con l'app già aperta arrivano nella stessa finestra. Su Linux il pacchetto dichiara `.sql` e `.deernb` senza cambiare il programma predefinito. Aprire un file non esegue nulla.
+Uno o più file trascinati sulla finestra si aprono ognuno in una scheda. All'avvio si possono indicare i file, `--connection nome` e `--database nome`; con l'app già aperta arrivano nella stessa finestra. I pacchetti per Linux e macOS dichiarano `.sql`, `.deernb` e i file di piano (`.sqlplan`, `.dcplan`) senza cambiare il programma predefinito; su macOS il doppio clic apre il file anche nell'app già aperta. Su Windows «Associa i file…», nel menu Finestra dell'app installata, aggiunge Deer Client a «Apri con» per l'utente corrente e lo toglie. I file oltre 50 MB non si aprono nell'editor. Aprire un file non esegue nulla.
 
 ### Menu delle schede
 
 Con il tasto destro sulla scheda, o da «File ▸ Scheda», si rinomina (il file resta com'è), si fissa, si chiudono le altre o quelle a destra, si copia il percorso o si mostra la cartella. Le schede fissate stanno davanti, restano con «Chiudi tutte» e si ritrovano alla riapertura.
 
+Dallo stesso menu si divide lo script in due viste, sopra e sotto o affiancate, con cursore e scorrimento propri e un solo «Annulla»: i comandi dell'editor usano il cursore della vista in cui sei. Si può anche dare un colore alla connessione: compare come quadratino sulla scheda e accanto al segno dell'ambiente, senza sostituirlo. Divisione e colori si ritrovano alla riapertura.
+
 ### Impostazioni di sessione
 
 Da «File ▸ Scheda» (o dal menu della scheda) si scelgono, per SQL Server e Oracle, le opzioni della sessione di quella scheda. Le istruzioni si vedono prima di applicarle, si rimandano dopo una riconnessione e la scheda con valori diversi dal predefinito porta il segno ⚙.
+
+Spuntando «Predefiniti per le schede di questa connessione» i valori valgono anche per le schede nuove, dopo una riconnessione e alla riapertura. «Scarta i risultati», nella barra dell'editor, legge tutte le righe senza tenerle e riporta tempo e numero di righe; le conferme restano quelle di un'esecuzione normale.
 
 ### Preferiti da tastiera
 
 In «File ▸ Preferiti da tastiera» ci sono i comandi per le prime nove query preferite della connessione; il tasto si assegna dalla finestra delle scorciatoie, che segnala i conflitti. La selezione, o il nome sotto il cursore, è proposta come valore del primo parametro: si vede e si conferma prima di eseguire.
 
+**Strumenti › Strumenti esterni › Comandi propri…** aggiunge programmi e azioni sugli oggetti. Un programma riceve gli argomenti uno per riga, con i segnaposto `{file}`, `{selection}`, `{object}`, `{server}` e `{database}` (nessuno per le password), parte senza shell, mostra l'uscita in una finestra e si può fermare; `forbidExternalTools` nella policy lo vieta, insieme al comando che apre il terminale nella cartella del progetto. Un'azione è un'istruzione SQL per un tipo di oggetto, nel suo menu del navigator: `{name}` diventa il nome citato; una lettura parte subito, il resto si vede nell'editor e lo esegui tu. Anche una query preferita può usare `{name}`, per il nome sotto il cursore; per le procedure si salva la chiamata come preferita e le si dà un tasto.
+
 ### Confrontare file e cartelle
 
-«File ▸ Confronta due file» li affianca, modificabili, con le parole cambiate sottolineate; si possono ignorare spazi, maiuscole e commenti senza toccare le stringhe, copiare un blocco da un lato all'altro, annullare e salvare, con conferma se il file è cambiato fuori. «Confronta due cartelle» elenca file uguali, diversi o presenti da un solo lato e salva il rapporto. Il limite per file è 2 MB.
+«File ▸ Confronta due file» li affianca, modificabili, con le parole cambiate sottolineate; si possono ignorare spazi, maiuscole e commenti senza toccare le stringhe, copiare un blocco da un lato all'altro, annullare e salvare, con conferma se il file è cambiato fuori. «Confronta due cartelle» elenca file uguali, diversi o presenti da un solo lato e salva il rapporto. Il limite per file è 2 MB. «Confronta due testi…» apre le due viste vuote per incollarli; «Rapporto» salva le righe diverse anche per due file o due testi.
 
 ### Eseguire un'istruzione o uno script
 
@@ -1202,7 +1208,7 @@ Dal menu «Esecuzione»: «Esegui con statistiche…» avvisa, esegue l'istruzio
 
 Su Oracle e SQL Server il piano misurato mostra per ogni operazione righe vere, esecuzioni, tempo e letture, dove il server le dà. «Scarto» segna le operazioni in cui le righe vere sono almeno dieci volte più o meno di quelle stimate. Su Oracle serve SELECT su V_$SESSION e V_$SQL_PLAN_STATISTICS_ALL.
 
-«Includi il piano misurato», nella barra dell'editor, raccoglie i piani durante l'esecuzione normale: l'istruzione arriva al server una volta sola, le modifiche seguono la transazione della scheda e ogni istruzione, anche interna a una procedura, ha il suo piano con tempo e righe. Per ora solo su SQL Server, con il permesso SHOWPLAN; si tengono al massimo 100 piani e le righe oltre le prime 10.000 non si possono richiedere.
+«Includi il piano misurato», nella barra dell'editor, raccoglie i piani durante l'esecuzione normale: l'istruzione arriva al server una volta sola, le modifiche seguono la transazione della scheda e ogni istruzione, anche interna a una procedura, ha il suo piano con tempo e righe. Su SQL Server, con il permesso SHOWPLAN, e su Oracle, con SELECT sulle viste V$SQL, V$SQL_PLAN_STATISTICS_ALL, V$OPEN_CURSOR e V$SESSION: qui la sessione passa a statistics_level ALL per l'istruzione e poi torna a TYPICAL. L'elenco mette in testa il piano più pesante; si tengono al massimo 100 piani e le righe oltre le prime 10.000 non si possono richiedere.
 
 Nel menu delle funzioni di esecuzione, «Salva il piano…» conserva il piano con connessione e versione del server, togliendo se vuoi i valori scritti nella query; con SQL Server si può salvare anche il file XML del motore. «Apri un piano…» lo riapre senza connessione: con un piano fissato si apre il confronto, con le differenze di righe, tempi e proprietà.
 
@@ -1805,9 +1811,9 @@ Limiti:
 
 ### Importare un file
 
-**Report e moduli.** Dal menu degli strumenti, «Nuovo report dalla query…» salva in un file la query, le colonne dei gruppi e quelle da sommare, senza password né dati. «Esegui report…» chiede i parametri `:nome` e scrive PDF o HTML con subtotali e totale; «Apri modulo…» mostra un campo per parametro, la griglia e l'esportazione. Si usa la connessione della scheda, solo in lettura, con il mascheramento; si leggono al massimo 10.000 righe.
+**Report e moduli.** «Nuovo report dalla query…» e «Disegna report o modulo…» aprono il disegno: query principale e altre query, gruppi, subtotali e totali, intestazione e piè di pagina, grafico, formattazione condizionale, salti di pagina; la definizione si salva in un file senza password né dati. «Esegui report…» chiede i parametri `:nome`, passati come valori, si può annullare e apre l'anteprima, da cui si salva in PDF, HTML o Excel o si stampa. Lo stesso report si esegue come passo «Esegui report» di un'attività composta o con `--cli run --connection nome --report file.json --export esito.pdf --define nome=valore`. «Apri modulo…» è il modo di solo uso: campi con controlli ed elenchi da query, griglia, grafico, esportazione e pulsanti; quelli che scrivono mostrano comando, parametri e connessione e chiedono conferma. All'avvio, `--form file.json --connection nome` apre solo il modulo. Aprire non esegue nulla; le query di lettura leggono al massimo 10.000 righe, con il mascheramento, e i limiti veri restano i permessi sul database.
 
-**File › Script in PDF…** e **Risultati in PDF…** scrivono un foglio da stampare, con connessione, data, numero di pagina e, per lo script, i numeri di riga. Dello script si prende la selezione, se c'è; della griglia le righe già lette, con le colonne mascherate che restano mascherate. I caratteri non latini non sono ancora resi.
+**File › Stampa lo script…**, **Stampa i risultati…** e **Stampa il diagramma del piano…** (e «Stampa…» nel diagramma ER) aprono l'anteprima del PDF, che si salva o si manda alla stampante, con orientamento, margini, scala e intervallo di pagine. Lo script ha i colori della sintassi e i numeri di riga (la selezione, se c'è); la griglia ripete le intestazioni e lascia scegliere colonne e righe fra quelle già lette, con il mascheramento di sempre; un diagramma si riduce a una pagina o si divide su più fogli tagliando dove è vuoto.
 
 1. Tasto destro su una tabella, «Importa CSV…». La voce è anche nel menu
    «Altro» della pagina «Dati».
@@ -3024,7 +3030,7 @@ Come si scrive e si firma un plugin è in [PLUGINS.md](PLUGINS.md).
 
 ### Aggiornamenti
 
-Con una build configurata con un indirizzo e una chiave pubblica gli aggiornamenti si leggono da un manifesto firmato. Una build normale legge le release pubbliche su GitHub: verifica lo SHA-256 del pacchetto, non una firma, e cerca da sola solo se accendi il controllo automatico.
+Con una build configurata con un indirizzo e una chiave pubblica gli aggiornamenti si leggono da un manifesto firmato. Una build normale legge le release pubbliche su GitHub: verifica lo SHA-256 del pacchetto, non una firma, e cerca da sola solo se accendi il controllo automatico. Se l'app è installata da un gestore di pacchetti riconosciuto (il deposito apt o dnf, Homebrew, Scoop) la finestra indica solo il comando da dare e non scarica niente; l'amministratore può vietare del tutto il controllo con `forbidUpdateCheck` nella policy.
 
 Per aggiornare («Salta questa versione» non la ripropone da sola):
 

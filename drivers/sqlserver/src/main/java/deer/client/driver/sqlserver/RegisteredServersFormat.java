@@ -73,6 +73,27 @@ final class RegisteredServersFormat implements ConnectionFileFormat {
         return out;
     }
 
+    @Override
+    public List<String> unrecognized(String content) {
+        List<String> out = new ArrayList<>();
+        try {
+            DocumentBuilderFactory f = DocumentBuilderFactory.newInstance();
+            f.setFeature("http://apache.org/xml/features/disallow-doctype-decl", true);
+            NodeList all = f.newDocumentBuilder()
+                    .parse(new InputSource(new StringReader(content.replace("\uFEFF", ""))))
+                    .getElementsByTagName("RegisteredServers:RegisteredServer");
+            for (int i = 0; i < all.getLength(); i++) {
+                Element s = (Element) all.item(i);
+                if (child(s, "ServerName").isEmpty()) {
+                    out.add(child(s, "Name").isEmpty() ? "?" : child(s, "Name"));
+                }
+            }
+        } catch (ParserConfigurationException | SAXException | IOException e) {
+            return List.of();
+        }
+        return out;
+    }
+
     /** I sottogruppi dall'indirizzo del padre: {@code …/DatabaseEngineServerGroup/ServerGroup/A/ServerGroup/B}. */
     static String folder(String parent) {
         int root = parent.indexOf("DatabaseEngineServerGroup");

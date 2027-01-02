@@ -25,6 +25,14 @@ import org.reactfx.util.Tuple2;
 public final class PlainCodeArea extends CodeArea {
     private Runnable beforeUndo = () -> {};
 
+    public PlainCodeArea() {}
+
+    /** Una seconda vista dello stesso testo. */
+    public PlainCodeArea(org.fxmisc.richtext.model.EditableStyledDocument<Collection<String>, String,
+            Collection<String>> document) {
+        super(document);
+    }
+
     /**
      * Che cosa fare prima di ogni Annulla e Ripeti, da qualunque parte arrivino: tastiera, menu o Vim.
      *

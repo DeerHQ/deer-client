@@ -102,6 +102,22 @@ public final class FavoritesUi {
         return done;
     }
 
+    /**
+     * Aggiunge o sostituisce più preferite, in coda alle altre modifiche.
+     *
+     * @param app il contesto
+     * @param favorites le preferite
+     * @return finito quando il file è scritto
+     */
+    public static CompletableFuture<Void> putAll(AppContext app,
+            java.util.List<deer.client.app.sqleditor.FavoriteQueries.Favorite> favorites) {
+        return change(app, store -> {
+            for (var f : favorites) {
+                store.put(f);
+            }
+        });
+    }
+
     /** Dimentica le preferite lette: la prossima richiesta rilegge il file, cambiato da fuori. */
     public static void reload(AppContext app) {
         STORES.remove(app.platform().directories().config());
@@ -181,6 +197,11 @@ public final class FavoritesUi {
         }
         SqlFlavor flavor = app.plugins().byId(profile.get().driverId()).map(DatabasePlugin::flavor)
                 .orElse(SqlFlavor.STANDARD);
+        if (favorite.sql().contains(deer.client.app.tools.CustomCommands.NAME)) {
+            // Il nome da citare c'è solo partendo dal tasto, con il cursore in un editor.
+            Fx.error(favorite.name(), I18n.t("favorites.needsName"));
+            return;
+        }
         Optional<String> sql = prepare(favorite, flavor);
         sql.ifPresent(s -> run.accept(profile.get(), s));
     }

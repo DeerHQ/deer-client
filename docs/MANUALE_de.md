@@ -506,9 +506,9 @@ Die Gründe stehen im [ADR 0007](adr/0007-una-connessione-per-profilo.md).
 
 ### Ordner, Import und Export
 
-Die **Verbindungstabelle** (bei Import und Export) sortiert und filtert, zeigt Dubletten und nie benutzte Verbindungen, ändert Umgebung, Ordner und Schreibschutz für viele zugleich mit Vorschau und Rückgängig und testet vier gleichzeitig, ohne Passwörter zu erfragen oder zu wiederholen.
+Die **Verbindungstabelle** (bei Import und Export) sortiert und filtert, zeigt Dubletten und nie benutzte Verbindungen, ändert Umgebung, Ordner und Schreibschutz für viele zugleich mit Vorschau und Rückgängig und testet vier gleichzeitig, ohne Passwörter zu erfragen oder zu wiederholen. In der Tabelle lassen sich auch Server, Port, Datenbank, Benutzer und Auto-Commit gemeinsam ändern, gewählte Profile (nach Bestätigung) löschen, Version und Ergebnis der letzten Prüfung sehen und Verbindungen zum Öffnen beim Start wählen: solche, die ein Kennwort verlangen würden oder Tunnel und Befehle nutzen, warten auf dich.
 
-Auch Vorlagen aus `.snippet`-Dateien und Verbindungen aus `connections.json` (Oracle) und `.regsrvr` (SQL Server) lassen sich übernehmen, immer ohne Passwörter; im Fenster der Tastenkürzel gibt es „Fertige Schemas“, das Konflikte vorher zeigt und die Rückkehr erlaubt, solange die App offen ist.
+Auch Vorlagen aus `.snippet`-Dateien und Verbindungen aus `connections.json` (Oracle) und `.regsrvr` (SQL Server) lassen sich übernehmen, immer ohne Passwörter; im Fenster der Tastenkürzel gibt es „Fertige Schemas“, das Konflikte vorher zeigt und die Rückkehr erlaubt, solange die App offen ist. „Werkzeuge → Gewohnheiten mitbringen…“, auch beim ersten Start angeboten, bündelt die Schritte: Verbindungen, Vorlagen, Lieblingsabfragen (eine `.sql`-Datei je Abfrage) und Tasten; vor dem Import wählt man Eintrag für Eintrag, Vorhandenes wird nur angehakt ersetzt, und der Bericht nennt Übersprungenes.
 
 Geben Sie im Feld „Ordner“ der Verbindung einen Namen ein: Der Navigator
 gruppiert die Verbindungen nach Ordner. Ein Rechtsklick auf einen Ordner
@@ -1187,7 +1187,7 @@ Skripte werden in UTF-8 (mit oder ohne BOM), UTF-16 und Einbyte-Kodierungen geö
 
 ### Dateien aus dem System öffnen
 
-Auf das Fenster gezogene Dateien öffnen sich jeweils in einem Tab. Beim Start lassen sich Dateien, `--connection Name` und `--database Name` angeben; läuft die App schon, kommen sie im selben Fenster an. Unter Linux meldet das Paket `.sql` und `.deernb` an, ohne das Standardprogramm zu ändern. Öffnen führt nichts aus.
+Auf das Fenster gezogene Dateien öffnen sich jeweils in einem Tab. Beim Start lassen sich Dateien, `--connection Name` und `--database Name` angeben; läuft die App schon, kommen sie im selben Fenster an. Die Pakete für Linux und macOS melden `.sql`, `.deernb` und Plandateien (`.sqlplan`, `.dcplan`) an, ohne das Standardprogramm zu ändern; unter macOS öffnet der Doppelklick die Datei auch in der laufenden Anwendung. Unter Windows nimmt „Dateien zuordnen…“ im Menü Fenster der installierten Anwendung Deer Client für den aktuellen Benutzer in „Öffnen mit“ auf und entfernt ihn wieder. Dateien über 50 MB werden nicht im Editor geöffnet. Öffnen führt nichts aus.
 
 <a id="menu-delle-schede"></a>
 
@@ -1195,11 +1195,15 @@ Auf das Fenster gezogene Dateien öffnen sich jeweils in einem Tab. Beim Start l
 
 Per Rechtsklick auf den Tab oder über «Datei ▸ Tab» lässt er sich umbenennen (die Datei bleibt), anheften, andere oder rechte Tabs schließen, der Pfad kopieren oder der Ordner zeigen. Angeheftete Tabs stehen vorn, bleiben bei «Alle schließen» und kehren beim Neustart zurück.
 
+Über dasselbe Menü wird das Skript in zwei Ansichten geteilt, übereinander oder nebeneinander, jede mit eigenem Cursor und Bildlauf und einem gemeinsamen Rückgängig: die Editorbefehle verwenden den Cursor der Ansicht, in der Sie sind. Einer Verbindung kann man auch eine Farbe geben: sie erscheint als kleines Quadrat auf dem Tab und neben dem Zeichen der Umgebung, ohne es zu ersetzen. Teilung und Farben sind beim nächsten Öffnen wieder da.
+
 <a id="impostazioni-di-sessione"></a>
 
 ### Sitzungseinstellungen
 
 Über «Datei ▸ Tab» (oder das Tab-Menü) wählt man für SQL Server und Oracle die Optionen der Sitzung dieses Tabs. Die Anweisungen werden vorher angezeigt, nach dem Neuverbinden erneut gesendet, und ein Tab mit abweichenden Werten trägt ⚙.
+
+Mit dem Häkchen „Vorgabe für Tabs dieser Verbindung“ gelten die Werte auch für neue Tabs, nach einer Neuverbindung und beim nächsten Öffnen. „Ergebnisse verwerfen“ in der Editorleiste liest alle Zeilen, ohne sie zu behalten, und meldet Zeit und Zeilenzahl; die Bestätigungen sind dieselben wie bei einer normalen Ausführung.
 
 <a id="preferiti-da-tastiera"></a>
 
@@ -1207,11 +1211,13 @@ Per Rechtsklick auf den Tab oder über «Datei ▸ Tab» lässt er sich umbenenn
 
 «Datei ▸ Favoriten per Taste» enthält die Befehle für die ersten neun Favoriten der Verbindung; Tasten vergibt man im Kürzelfenster, das Konflikte meldet. Die Auswahl oder der Name unter dem Cursor wird als Wert des ersten Parameters vorgeschlagen: sichtbar und vor dem Ausführen zu bestätigen.
 
+**Extras › Externe Werkzeuge › Eigene Befehle…** fügt Programme und Objektaktionen hinzu. Ein Programm erhält seine Argumente eines je Zeile, mit den Platzhaltern `{file}`, `{selection}`, `{object}`, `{server}` und `{database}` (keiner für Kennwörter), startet ohne Shell, zeigt die Ausgabe in einem Fenster und lässt sich anhalten; `forbidExternalTools` in der Richtlinie verbietet es, ebenso den Befehl, der ein Terminal im Projektordner öffnet. Eine Aktion ist eine SQL-Anweisung für einen Objekttyp in dessen Navigator-Menü: `{name}` wird zum zitierten Namen; ein Lesezugriff läuft sofort, alles andere wird im Editor gezeigt und von Ihnen ausgeführt. Auch eine Favoritenabfrage kann `{name}` für den Namen unter dem Cursor verwenden; für Prozeduren speichert man den Aufruf als Favorit und weist ihm eine Taste zu.
+
 <a id="confrontare-file-e-cartelle"></a>
 
 ### Dateien und Ordner vergleichen
 
-«Datei ▸ Zwei Dateien vergleichen» zeigt sie nebeneinander und bearbeitbar, geänderte Wörter unterstrichen; Leerzeichen, Schreibweise und Kommentare lassen sich ignorieren, ohne Zeichenketten zu ändern, Blöcke kopieren, rückgängig machen und speichern, mit Rückfrage bei externer Änderung. «Zwei Ordner vergleichen» listet gleiche, verschiedene und einseitige Dateien und speichert einen Bericht. Grenze: 2 MB je Datei.
+«Datei ▸ Zwei Dateien vergleichen» zeigt sie nebeneinander und bearbeitbar, geänderte Wörter unterstrichen; Leerzeichen, Schreibweise und Kommentare lassen sich ignorieren, ohne Zeichenketten zu ändern, Blöcke kopieren, rückgängig machen und speichern, mit Rückfrage bei externer Änderung. «Zwei Ordner vergleichen» listet gleiche, verschiedene und einseitige Dateien und speichert einen Bericht. Grenze: 2 MB je Datei. „Zwei Texte vergleichen…“ öffnet die beiden Ansichten leer zum Einfügen; „Bericht“ speichert die abweichenden Zeilen auch für zwei Dateien oder Texte.
 
 <a id="eseguire-unistruzione-o-uno-script"></a>
 
@@ -1417,7 +1423,7 @@ Aus dem Menü „Ausführung“: „Mit Statistiken ausführen…“ warnt, füh
 
 Bei Oracle und SQL Server zeigt der gemessene Plan für jede Operation echte Zeilen, Ausführungen, Zeit und Lesezugriffe, soweit der Server sie liefert. „Abweichung“ markiert die Operationen, deren echte Zeilen mindestens zehnmal mehr oder weniger als geschätzt sind. Bei Oracle braucht es SELECT auf V_$SESSION und V_$SQL_PLAN_STATISTICS_ALL.
 
-„Gemessenen Plan einbeziehen“ in der Editorleiste erfasst die Pläne während der normalen Ausführung: die Anweisung erreicht den Server nur einmal, Änderungen folgen der Transaktion des Tabs, und jede Anweisung, auch innerhalb einer Prozedur, erhält ihren Plan mit Zeit und Zeilen. Vorerst nur auf SQL Server, mit der Berechtigung SHOWPLAN; höchstens 100 Pläne werden behalten, Zeilen über die ersten 10.000 hinaus lassen sich nicht nachladen.
+„Gemessenen Plan einbeziehen“ in der Editorleiste erfasst die Pläne während der normalen Ausführung: die Anweisung erreicht den Server nur einmal, Änderungen folgen der Transaktion des Tabs, und jede Anweisung, auch innerhalb einer Prozedur, erhält ihren Plan mit Zeit und Zeilen. Auf SQL Server mit der Berechtigung SHOWPLAN und auf Oracle mit SELECT auf die Sichten V$SQL, V$SQL_PLAN_STATISTICS_ALL, V$OPEN_CURSOR und V$SESSION: dort wechselt die Sitzung für die Anweisung auf statistics_level ALL und danach zurück auf TYPICAL. Der schwerste Plan steht oben in der Liste; höchstens 100 Pläne werden behalten, Zeilen über die ersten 10.000 hinaus lassen sich nicht nachladen.
 
 Im Menü der Ausführungsfunktionen bewahrt „Plan speichern…“ den Plan mit Verbindung und Serverversion auf und entfernt auf Wunsch die in der Abfrage geschriebenen Werte; bei SQL Server lässt sich auch die XML-Datei der Engine speichern. „Plan öffnen…“ öffnet ihn ohne Verbindung: mit einem fixierten Plan öffnet sich der Vergleich mit den Unterschieden bei Zeilen, Zeiten und Eigenschaften.
 
@@ -2123,9 +2129,9 @@ Einschränkungen:
 
 ### Eine Datei importieren
 
-**Berichte und Formulare.** Im Werkzeugmenü speichert „Neuer Bericht aus Abfrage…“ die Abfrage, die Gruppenspalten und die zu summierenden Spalten in einer Datei, ohne Passwort und Daten. „Bericht ausführen…“ fragt die `:name`-Parameter ab und schreibt PDF oder HTML mit Zwischensummen und Summe; „Formular öffnen…“ zeigt ein Feld je Parameter, das Raster und den Export. Genutzt wird die Verbindung des Tabs, nur lesend, mit Maskierung; höchstens 10.000 Zeilen.
+**Berichte und Formulare.** „Neuer Bericht aus der Abfrage…“ und „Bericht oder Formular gestalten…“ öffnen die Gestaltung: Haupt- und weitere Abfragen, Gruppen, Zwischen- und Gesamtsummen, Kopf- und Fußzeile, Diagramm, bedingte Formatierung, Seitenumbrüche; die Definition wird ohne Kennwort und Daten in eine Datei gespeichert. „Bericht ausführen…“ fragt die Parameter `:name` ab, die als Werte übergeben werden, lässt sich abbrechen und öffnet die Vorschau, aus der man als PDF, HTML oder Excel speichert oder druckt. Derselbe Bericht läuft als Schritt „Bericht ausführen“ einer zusammengesetzten Aufgabe oder mit `--cli run --connection name --report datei.json --export ergebnis.pdf --define name=wert`. „Formular öffnen…“ ist der reine Nutzungsmodus: Felder mit Prüfungen und Wertelisten aus Abfragen, Tabelle, Diagramm, Export und Schaltflächen; schreibende zeigen Befehl, Parameter und Verbindung und verlangen Bestätigung. Beim Start öffnet `--form datei.json --connection name` nur das Formular. Das Öffnen führt nichts aus; Leseabfragen holen höchstens 10.000 Zeilen, maskiert, und die echten Grenzen bleiben die Datenbankrechte.
 
-**Datei › Skript als PDF…** und **Ergebnisse als PDF…** schreiben ein Blatt zum Drucken, mit Verbindung, Datum, Seitenzahl und beim Skript Zeilennummern. Vom Skript zählt die Auswahl, falls vorhanden; vom Raster die gelesenen Zeilen, maskierte Spalten bleiben maskiert. Nicht-lateinische Zeichen werden noch nicht dargestellt.
+**Datei › Skript drucken…**, **Ergebnisse drucken…** und **Plandiagramm drucken…** (und „Drucken…“ im ER-Diagramm) öffnen die Vorschau der PDF, die gespeichert oder gedruckt werden kann, mit Ausrichtung, Rändern, Skalierung und Seitenbereich. Das Skript hat Syntaxfarben und Zeilennummern (die Auswahl, falls vorhanden); die Tabelle wiederholt die Überschriften und lässt Spalten und Zeilen unter den gelesenen wählen, maskiert wie gewohnt; ein Diagramm wird auf eine Seite verkleinert oder auf mehrere Blätter verteilt, geschnitten in Leerräumen.
 
 1. Rechtsklick auf eine Tabelle, „CSV importieren…“. Der Eintrag steht auch
    im Menü „Mehr“ der Seite „Daten“.
@@ -3561,7 +3567,7 @@ Wie man ein Plugin schreibt und signiert, steht in [PLUGINS.md](PLUGINS.md).
 
 ### Updates
 
-Ein mit Adresse und öffentlichem Schlüssel gebautes Programm liest die Updates aus einem signierten Manifest. Ein normaler Build liest die öffentlichen Releases auf GitHub: Er prüft den SHA-256 des Pakets, keine Signatur, und sucht nur dann selbst, wenn du die automatische Suche einschaltest.
+Ein mit Adresse und öffentlichem Schlüssel gebautes Programm liest die Updates aus einem signierten Manifest. Ein normaler Build liest die öffentlichen Releases auf GitHub: Er prüft den SHA-256 des Pakets, keine Signatur, und sucht nur dann selbst, wenn du die automatische Suche einschaltest. Wurde die App über einen erkannten Paketmanager installiert (apt- oder dnf-Depot, Homebrew, Scoop), zeigt das Fenster nur den auszuführenden Befehl und lädt nichts herunter; der Administrator kann die Prüfung mit `forbidUpdateCheck` in der Richtlinie ganz verbieten.
 
 So aktualisierst du („Diese Version überspringen“ bietet sie nicht mehr von selbst an):
 

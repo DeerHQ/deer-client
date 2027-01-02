@@ -463,6 +463,12 @@ public final class MetadataService implements AutoCloseable {
 
     /** Come {@link #query}, con i valori passati come parametri e mai uniti al testo. */
     public CompletableFuture<Bound> queryBound(String sql, List<Object> values, int maxRows) {
+        return queryBound(sql, values, maxRows, stop -> { });
+    }
+
+    /** Come {@link #queryBound}, dando a chi chiama il modo di annullare l'istruzione in corso. */
+    public CompletableFuture<Bound> queryBound(String sql, List<Object> values, int maxRows,
+            java.util.function.Consumer<Runnable> cancel) {
         try {
             ReadOnlyModeException.check(sql, plugin.flavor());
         } catch (ReadOnlyModeException e) {
@@ -470,6 +476,14 @@ public final class MetadataService implements AutoCloseable {
         }
         return submit(() -> {
             try (var st = connection().prepareStatement(sql)) {
+                cancel.accept(() -> {
+                    try {
+                        st.cancel();
+                    } catch (java.sql.SQLException e) {
+                        org.slf4j.LoggerFactory.getLogger(MetadataService.class)
+                                .warn("Annullamento non riuscito: {}", e.getMessage());
+                    }
+                });
                 st.setMaxRows(Math.max(1, maxRows));
                 for (int i = 0; i < values.size(); i++) {
                     st.setObject(i + 1, values.get(i));

@@ -205,12 +205,12 @@ final class CompositeTaskDialog {
             boolean usesSaved = k == CompositeTask.Kind.EXPORT || k == CompositeTask.Kind.TRANSFER;
             saved.setDisable(!usesSaved);
             connection.setDisable(!Set.of(CompositeTask.Kind.SCRIPT, CompositeTask.Kind.QUERY_EXPORT,
-                    CompositeTask.Kind.IMPORT, CompositeTask.Kind.SET).contains(k));
+                    CompositeTask.Kind.IMPORT, CompositeTask.Kind.SET, CompositeTask.Kind.REPORT).contains(k));
             file.setDisable(usesSaved || k == CompositeTask.Kind.WAIT || k == CompositeTask.Kind.SET);
             sql.setDisable(!Set.of(CompositeTask.Kind.QUERY_EXPORT, CompositeTask.Kind.SET,
-                    CompositeTask.Kind.PROGRAM, CompositeTask.Kind.SEND).contains(k));
+                    CompositeTask.Kind.PROGRAM, CompositeTask.Kind.SEND, CompositeTask.Kind.REPORT).contains(k));
             target.setDisable(!Set.of(CompositeTask.Kind.SET, CompositeTask.Kind.IMPORT, CompositeTask.Kind.ZIP,
-                    CompositeTask.Kind.SEND).contains(k));
+                    CompositeTask.Kind.SEND, CompositeTask.Kind.REPORT).contains(k));
             condition.setDisable(k == CompositeTask.Kind.WAIT);
             forEach.setDisable(k == CompositeTask.Kind.WAIT);
             go.setDisable(k == CompositeTask.Kind.WAIT);
@@ -261,6 +261,8 @@ final class CompositeTaskDialog {
                 case PROGRAM -> file.getText().isBlank() ? I18n.t("comp.needFields") : null;
                 case ZIP, SEND -> file.getText().isBlank() || target.getText().isBlank()
                         ? I18n.t("comp.needFields") : null;
+                case REPORT -> noConnection || file.getText().isBlank() || target.getText().isBlank()
+                        ? I18n.t("comp.needFields") : null;
                 case WAIT -> null;
             };
             if (p != null) {
@@ -284,6 +286,8 @@ final class CompositeTaskDialog {
                 case SET, IMPORT -> new CompositeTask.Step(k, target.getText().strip(), conn,
                         k == CompositeTask.Kind.SET ? "" : file.getText().strip(),
                         k == CompositeTask.Kind.SET ? sql.getText().strip() : "", "", 0, go.isSelected());
+                case REPORT -> new CompositeTask.Step(k, target.getText().strip(), conn, file.getText().strip(),
+                        sql.getText().strip(), "", 0, go.isSelected());
                 case PROGRAM, ZIP, SEND -> new CompositeTask.Step(k,
                         k == CompositeTask.Kind.PROGRAM ? "" : target.getText().strip(), "", file.getText().strip(),
                         k == CompositeTask.Kind.ZIP ? "" : sql.getText().strip(), "", 0, go.isSelected());
@@ -315,6 +319,7 @@ final class CompositeTaskDialog {
             case PROGRAM -> I18n.t("comp.kind.program");
             case ZIP -> I18n.t("comp.kind.zip");
             case SEND -> I18n.t("comp.kind.send");
+            case REPORT -> I18n.t("comp.kind.report");
         };
     }
 

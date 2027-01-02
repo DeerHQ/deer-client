@@ -7,6 +7,7 @@ import deer.client.app.ui.OpenWindows;
 import deer.client.updater.CheckResult;
 import deer.client.updater.Installer;
 import deer.client.updater.PackageKind;
+import deer.client.updater.PackageManagers;
 import deer.client.updater.Update;
 import deer.client.updater.UpdateConfig;
 import deer.client.updater.UpdateService;
@@ -62,7 +63,7 @@ public final class UpdateDialog {
      */
     public static void checkAtStartup(AppContext app) {
         UpdateService service = service(app);
-        if (!service.configured()) {
+        if (app.policy().forbidUpdateCheck() || !service.configured()) {
             return;
         }
         // Se tocca lo decide checkAutomatically, che legge il file fuori dal thread JavaFX.
@@ -96,9 +97,18 @@ public final class UpdateDialog {
         private final AtomicReference<Update> update = new AtomicReference<>();
         private final AtomicReference<Path> verified = new AtomicReference<>();
 
+        /** Il comando del gestore di pacchetti che ha installato l'app, se c'è: allora non si scarica niente. */
+        private final CompletableFuture<java.util.Optional<String>> manager;
+        private final Button copy = new Button(I18n.t("updates.copyCommand"));
+
         View(AppContext app, UpdateService service) {
             this.app = app;
             this.service = service;
+            this.manager = CompletableFuture.supplyAsync(PackageManagers::command, app.background());
+        }
+
+        private boolean forbidden() {
+            return app.policy().forbidUpdateCheck();
         }
 
         void open(Update found) {
@@ -111,13 +121,14 @@ public final class UpdateDialog {
             notes.setPrefRowCount(8);
             notes.setPromptText(I18n.t("updates.notes"));
             bar.setMaxWidth(Double.MAX_VALUE);
-            for (javafx.scene.Node n : java.util.List.of(bar, details, notes, download, install, skip)) {
+            for (javafx.scene.Node n : java.util.List.of(bar, details, notes, download, install, skip, copy)) {
                 n.managedProperty().bind(n.visibleProperty());
             }
             Button close = new Button(I18n.t("updates.close"));
             Region spacer = new Region();
             HBox.setHgrow(spacer, Priority.ALWAYS);
-            HBox buttons = new HBox(8, check, spacer, skip, download, install, close);
+            copy.setVisible(false);
+            HBox buttons = new HBox(8, check, spacer, copy, skip, download, install, close);
             VBox root = new VBox(10, current, status, details, notes, bar, buttons);
             VBox.setVgrow(notes, Priority.ALWAYS);
             root.setPadding(new Insets(12));
@@ -140,7 +151,10 @@ public final class UpdateDialog {
                     Fx.on(saved, done -> stage.close(), x -> show(I18n.t("updates.failed") + ": " + Fx.message(x), false));
                 }
             });
-            if (!service.configured()) {
+            if (forbidden()) {
+                show(I18n.t("updates.forbidden"), false);
+                check.setDisable(true);
+            } else if (!service.configured()) {
                 show(I18n.t("updates.notConfigured"), false);
                 check.setDisable(true);
             } else if (found != null) {
@@ -162,7 +176,7 @@ public final class UpdateDialog {
             skip.setVisible(update.get() != null);
             skip.setDisable(busy);
             install.setDisable(busy || verified.get() == null);
-            check.setDisable(busy || !service.configured());
+            check.setDisable(busy || forbidden() || !service.configured());
         }
 
         private void check() {
@@ -194,6 +208,23 @@ public final class UpdateDialog {
                     + I18n.t("updates.size", size, kind) + "\n" + u.entry().fileName());
             notes.setText(u.notes());
             show(I18n.t("updates.available", u.version()), false);
+            // Finché non si sa come è installata l'app, niente download.
+            download.setDisable(true);
+            Fx.on(manager, command -> {
+                if (command.isEmpty()) {
+                    download.setDisable(verified.get() != null);
+                    return;
+                }
+                download.setVisible(false);
+                install.setVisible(false);
+                details.setText(I18n.t("updates.managed", command.get()));
+                copy.setVisible(true);
+                copy.setOnAction(e -> {
+                    var content = new javafx.scene.input.ClipboardContent();
+                    content.putString(command.get());
+                    javafx.scene.input.Clipboard.getSystemClipboard().setContent(content);
+                });
+            }, e -> download.setDisable(false));
         }
 
         private void download() {

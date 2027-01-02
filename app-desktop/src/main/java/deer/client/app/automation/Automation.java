@@ -326,6 +326,16 @@ public final class Automation {
         }
     }
 
+    /** Esegue un'attività salvata per nome: per i pulsanti dei moduli, già confermati. */
+    public String runSavedNamed(String name) throws Exception {
+        SavedTasks.Task t = new SavedTasks(app.platform().directories().config()).all().stream()
+                .filter(x -> x.name().equals(name)).findFirst()
+                .orElseThrow(() -> new IOException(I18n.t("task.savedNotFound", name)));
+        try (TaskSessions sessions = new TaskSessions(app.sessions())) {
+            return engine(true, sessions).runSaved(t, line -> { });
+        }
+    }
+
     /** L'attività da eseguire per un job: la composta, o quella salvata come passo unico. */
     public CompositeTask taskOf(ScheduledJob.Target target, String name) throws IOException {
         if (target == ScheduledJob.Target.COMPOSITE) {

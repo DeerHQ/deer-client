@@ -36,7 +36,8 @@ import java.util.function.Consumer;
  */
 public record ExecutionOptions(int fetchSize, int pageSize, boolean confirmed,
         Consumer<List<ServerMessage>> serverOutput, long trace, boolean lazyLobs, boolean deferOrigin,
-        boolean wholeValues, boolean locateTable, int timeLimitSeconds, String database, boolean measuredPlan) {
+        boolean wholeValues, boolean locateTable, int timeLimitSeconds, String database, boolean measuredPlan,
+        boolean discardRows) {
     /** {@link #timeLimitSeconds()} per usare la durata massima della connessione. */
     public static final int CONNECTION_LIMIT = -1;
 
@@ -47,6 +48,14 @@ public record ExecutionOptions(int fetchSize, int pageSize, boolean confirmed,
         pageSize = Math.max(1, pageSize);
     }
 
+    /** Le opzioni che tengono le righe. */
+    public ExecutionOptions(int fetchSize, int pageSize, boolean confirmed,
+            Consumer<List<ServerMessage>> serverOutput, long trace, boolean lazyLobs, boolean deferOrigin,
+            boolean wholeValues, boolean locateTable, int timeLimitSeconds, String database, boolean measuredPlan) {
+        this(fetchSize, pageSize, confirmed, serverOutput, trace, lazyLobs, deferOrigin, wholeValues, locateTable,
+                timeLimitSeconds, database, measuredPlan, false);
+    }
+
     /** Le opzioni senza output del server. */
     public ExecutionOptions(int fetchSize, int pageSize, boolean confirmed) {
         this(fetchSize, pageSize, confirmed, null);
@@ -55,7 +64,8 @@ public record ExecutionOptions(int fetchSize, int pageSize, boolean confirmed,
     /** Le opzioni che leggono testi e binari lunghi come anteprima. */
     public ExecutionOptions(int fetchSize, int pageSize, boolean confirmed,
             Consumer<List<ServerMessage>> serverOutput, long trace, boolean lazyLobs, boolean deferOrigin) {
-        this(fetchSize, pageSize, confirmed, serverOutput, trace, lazyLobs, deferOrigin, false, false, CONNECTION_LIMIT, null, false);
+        this(fetchSize, pageSize, confirmed, serverOutput, trace, lazyLobs, deferOrigin, false, false, CONNECTION_LIMIT, null, false,
+                false);
     }
 
     /** Le opzioni che aspettano tutti i metadati del risultato prima della prima pagina. */
@@ -78,7 +88,7 @@ public record ExecutionOptions(int fetchSize, int pageSize, boolean confirmed,
 
     public ExecutionOptions confirm() {
         return new ExecutionOptions(fetchSize, pageSize, true, serverOutput, trace, lazyLobs, deferOrigin,
-                wholeValues, locateTable, timeLimitSeconds, database, measuredPlan);
+                wholeValues, locateTable, timeLimitSeconds, database, measuredPlan, discardRows);
     }
 
     /**
@@ -92,7 +102,7 @@ public record ExecutionOptions(int fetchSize, int pageSize, boolean confirmed,
             return this;
         }
         return new ExecutionOptions(fetchSize, pageSize, confirmed, serverOutput, id, lazyLobs, deferOrigin,
-                wholeValues, locateTable, timeLimitSeconds, database, measuredPlan);
+                wholeValues, locateTable, timeLimitSeconds, database, measuredPlan, discardRows);
     }
 
     /**
@@ -103,7 +113,7 @@ public record ExecutionOptions(int fetchSize, int pageSize, boolean confirmed,
      */
     public ExecutionOptions withServerOutput(Consumer<List<ServerMessage>> sink) {
         return new ExecutionOptions(fetchSize, pageSize, confirmed, sink, trace, lazyLobs, deferOrigin,
-                wholeValues, locateTable, timeLimitSeconds, database, measuredPlan);
+                wholeValues, locateTable, timeLimitSeconds, database, measuredPlan, discardRows);
     }
 
     /**
@@ -114,7 +124,7 @@ public record ExecutionOptions(int fetchSize, int pageSize, boolean confirmed,
      */
     public ExecutionOptions withLazyLobs(boolean lazy) {
         return new ExecutionOptions(fetchSize, pageSize, confirmed, serverOutput, trace, lazy, deferOrigin,
-                wholeValues, locateTable, timeLimitSeconds, database, measuredPlan);
+                wholeValues, locateTable, timeLimitSeconds, database, measuredPlan, discardRows);
     }
 
     /**
@@ -125,7 +135,7 @@ public record ExecutionOptions(int fetchSize, int pageSize, boolean confirmed,
      */
     public ExecutionOptions withDeferredOrigin(boolean defer) {
         return new ExecutionOptions(fetchSize, pageSize, confirmed, serverOutput, trace, lazyLobs, defer,
-                wholeValues, locateTable, timeLimitSeconds, database, measuredPlan);
+                wholeValues, locateTable, timeLimitSeconds, database, measuredPlan, discardRows);
     }
 
     /**
@@ -136,7 +146,7 @@ public record ExecutionOptions(int fetchSize, int pageSize, boolean confirmed,
      */
     public ExecutionOptions withWholeValues(boolean whole) {
         return new ExecutionOptions(fetchSize, pageSize, confirmed, serverOutput, trace, lazyLobs, deferOrigin,
-                whole, locateTable, timeLimitSeconds, database, measuredPlan);
+                whole, locateTable, timeLimitSeconds, database, measuredPlan, discardRows);
     }
 
     /**
@@ -147,24 +157,30 @@ public record ExecutionOptions(int fetchSize, int pageSize, boolean confirmed,
      */
     public ExecutionOptions withLocateTable(boolean locate) {
         return new ExecutionOptions(fetchSize, pageSize, confirmed, serverOutput, trace, lazyLobs, deferOrigin,
-                wholeValues, locate, timeLimitSeconds, database, measuredPlan);
+                wholeValues, locate, timeLimitSeconds, database, measuredPlan, discardRows);
     }
 
     /** Le stesse opzioni senza la durata massima della connessione. */
     public ExecutionOptions withoutTimeLimit() {
         return new ExecutionOptions(fetchSize, pageSize, confirmed, serverOutput, trace, lazyLobs, deferOrigin,
-                wholeValues, locateTable, 0, database, measuredPlan);
+                wholeValues, locateTable, 0, database, measuredPlan, discardRows);
     }
 
     /** Le stesse opzioni, eseguendo sul database {@code name}; {@code null} per quello del profilo. */
     public ExecutionOptions withDatabase(String name) {
         return new ExecutionOptions(fetchSize, pageSize, confirmed, serverOutput, trace, lazyLobs, deferOrigin,
-                wholeValues, locateTable, timeLimitSeconds, name, measuredPlan);
+                wholeValues, locateTable, timeLimitSeconds, name, measuredPlan, discardRows);
     }
 
     /** Le stesse opzioni, raccogliendo il piano misurato dove il motore sa farlo. */
     public ExecutionOptions withMeasuredPlan(boolean measured) {
         return new ExecutionOptions(fetchSize, pageSize, confirmed, serverOutput, trace, lazyLobs, deferOrigin,
-                wholeValues, locateTable, timeLimitSeconds, database, measured);
+                wholeValues, locateTable, timeLimitSeconds, database, measured, discardRows);
+    }
+
+    /** Le stesse opzioni, leggendo tutte le righe senza tenerle: dei risultati resta solo il numero. */
+    public ExecutionOptions withDiscardRows(boolean discard) {
+        return new ExecutionOptions(fetchSize, pageSize, confirmed, serverOutput, trace, lazyLobs, deferOrigin,
+                wholeValues, locateTable, timeLimitSeconds, database, measuredPlan, discard);
     }
 }

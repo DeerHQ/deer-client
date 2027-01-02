@@ -1414,7 +1414,10 @@ public final class NavigatorPane extends BorderPane {
                     item(I18n.t("nav.edit"), () -> actions.editConnection(c.profile())),
                     item(I18n.t("nav.delete"), () -> actions.deleteConnection(c.profile())));
             case NavValue.Connection c -> connectionMenu(menu, item, c.profile());
-            case NavValue.Meta m -> metaMenu(menu, item, m);
+            case NavValue.Meta m -> {
+                metaMenu(menu, item, m);
+                customActions(menu, m);
+            }
             case NavValue.Folder f -> menu.getItems().add(item(I18n.t("nav.newConnectionHere"),
                     () -> actions.newConnection(f.label())));
             case NavValue.Bookmarks b -> menu.getItems().add(item(I18n.t("navigator.clearBookmarks"), () -> {
@@ -1433,6 +1436,43 @@ public final class NavigatorPane extends BorderPane {
         }
         Menus.tidySeparators(menu.getItems());
         return menu;
+    }
+
+    /** Le azioni dell'utente per questo tipo di oggetto. */
+    private void customActions(ContextMenu menu, NavValue.Meta m) {
+        DatabasePlugin own = plugin(m.profile());
+        if (own == null) {
+            return;
+        }
+        boolean first = true;
+        for (var action : deer.client.app.tools.CustomCommands.cached().actions()) {
+            if (action.kind() != m.node().kind()) {
+                continue;
+            }
+            if (first) {
+                menu.getItems().add(new SeparatorMenuItem());
+                first = false;
+            }
+            MenuItem entry = item(action.name(), () -> {
+                String schema = m.node().schema();
+                String name = (schema == null || schema.isEmpty() ? "" : own.quoteIdentifier(schema) + ".")
+                        + own.quoteIdentifier(m.node().name());
+                String sql = action.sql().replace(deer.client.app.tools.CustomCommands.NAME, name);
+                var statements = new deer.client.sql.SqlScriptSplitter(own.flavor()).split(sql);
+                // Parte da sola solo una lettura; il resto si vede nell'editor e lo esegue l'utente.
+                boolean reads = statements.size() == 1 && deer.client.sql.SqlClassifier
+                        .classify(statements.getFirst().text(), own.flavor()) == deer.client.sql.StatementKind.QUERY;
+                actions.openEditor(m.profile(), sql, reads);
+            });
+            entry.setMnemonicParsing(false);
+            menu.getItems().add(entry);
+        }
+    }
+
+    /** Il nome dell'oggetto scelto, se ce n'è uno solo. */
+    public Optional<String> selectedObjectName() {
+        List<NavValue.Meta> selected = selectedObjects();
+        return selected.size() == 1 ? Optional.of(selected.getFirst().node().name()) : Optional.empty();
     }
 
     /** Annulla le aperture in corso dei profili selezionati; vero se ce n'era almeno una. */

@@ -393,6 +393,7 @@ public final class ErDiagramView extends Pane {
 
     /** Mostra un nuovo modello, con layout automatico, adattato alla vista. */
     public void setModel(ErModel model) {
+        followUiScale();
         build(model);
         autoLayout();
         describe();
@@ -831,6 +832,24 @@ public final class ErDiagramView extends Pane {
     }
 
     /** Lo zoom corrente, 1 = 100%. */
+    private double uiScale = 1;
+    private javafx.beans.value.ChangeListener<Number> uiListener;
+
+    /** Lo zoom segue la scala dell'interfaccia, sommandosi a quello scelto. */
+    private void followUiScale() {
+        if (uiListener != null) {
+            return;
+        }
+        uiListener = (o, a, b) -> {
+            double ratio = b.doubleValue() / uiScale;
+            uiScale = b.doubleValue();
+            zoomAt(ratio, getWidth() / 2, getHeight() / 2);
+        };
+        var factor = deer.client.app.ui.Theme.scaleFactor();
+        factor.addListener(new javafx.beans.value.WeakChangeListener<>(uiListener));
+        uiListener.changed(factor, 1, factor.get());
+    }
+
     public double getZoom() {
         return scale.getX();
     }

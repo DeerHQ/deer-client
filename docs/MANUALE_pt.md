@@ -471,9 +471,9 @@ As razões estão no [ADR 0007](adr/0007-una-connessione-per-profilo.md).
 
 ### Pastas, importação e exportação
 
-A **Tabela de conexões** (junto de importar e exportar) ordena e filtra, mostra duplicadas e nunca usadas, muda ambiente, pasta e somente leitura de várias de uma vez com prévia e desfazer, e testa quatro por vez sem pedir senhas nem tentar de novo.
+A **Tabela de conexões** (junto de importar e exportar) ordena e filtra, mostra duplicadas e nunca usadas, muda ambiente, pasta e somente leitura de várias de uma vez com prévia e desfazer, e testa quatro por vez sem pedir senhas nem tentar de novo. Na tabela também se alteram em bloco servidor, porta, banco, usuário e auto-commit, excluem-se os perfis escolhidos (com confirmação), veem-se a versão e o resultado do último teste e escolhem-se as conexões a abrir no início: as que pediriam senha ou usam túneis e comandos esperam que você as abra.
 
-Também é possível trazer modelos de arquivos `.snippet` e conexões de `connections.json` (Oracle) e `.regsrvr` (SQL Server), sempre sem senhas; a janela de atalhos tem «Esquemas prontos», que mostra os conflitos antes de aplicar e permite voltar atrás enquanto o aplicativo estiver aberto.
+Também é possível trazer modelos de arquivos `.snippet` e conexões de `connections.json` (Oracle) e `.regsrvr` (SQL Server), sempre sem senhas; a janela de atalhos tem «Esquemas prontos», que mostra os conflitos antes de aplicar e permite voltar atrás enquanto o aplicativo estiver aberto. «Ferramentas → Traga os seus hábitos…», oferecido também no primeiro início, reúne os passos: conexões, modelos, consultas favoritas (um arquivo `.sql` por favorita) e atalhos; antes de importar escolhe-se item a item, o existente só é substituído se marcado e o relatório lista o que foi ignorado.
 
 Digite um nome no campo «Pasta» da conexão: o navegador agrupa as conexões
 por pasta. O botão direito sobre uma pasta oferece «Nova conexão nesta
@@ -1109,7 +1109,7 @@ Os scripts abrem em UTF-8 (com ou sem BOM), UTF-16 e codificações de um byte; 
 
 ### Abrir arquivos pelo sistema
 
-Arquivos arrastados para a janela abrem cada um em uma aba. Na inicialização é possível indicar arquivos, `--connection nome` e `--database nome`; com o aplicativo aberto, chegam à mesma janela. No Linux o pacote declara `.sql` e `.deernb` sem mudar o programa padrão. Abrir um arquivo não executa nada.
+Arquivos arrastados para a janela abrem cada um em uma aba. Na inicialização é possível indicar arquivos, `--connection nome` e `--database nome`; com o aplicativo aberto, chegam à mesma janela. Os pacotes para Linux e macOS declaram `.sql`, `.deernb` e os arquivos de plano (`.sqlplan`, `.dcplan`) sem mudar o programa padrão; no macOS o duplo clique abre o arquivo também no aplicativo já aberto. No Windows, «Associar arquivos…», no menu Janela do aplicativo instalado, adiciona o Deer Client a «Abrir com» para o usuário atual e o remove. Arquivos com mais de 50 MB não são abertos no editor. Abrir um arquivo não executa nada.
 
 <a id="menu-delle-schede"></a>
 
@@ -1117,11 +1117,15 @@ Arquivos arrastados para a janela abrem cada um em uma aba. Na inicialização �
 
 Com o botão direito na aba, ou em «Arquivo ▸ Aba», é possível renomear (o arquivo não muda), fixar, fechar as outras ou as da direita, copiar o caminho ou mostrar a pasta. As abas fixadas ficam à frente, permanecem em «Fechar todas» e voltam ao reabrir.
 
+Pelo mesmo menu divide-se o script em duas vistas, em cima e embaixo ou lado a lado, cada uma com o seu cursor e rolagem e um único «Desfazer»: os comandos do editor usam o cursor da vista em que você está. Também se pode dar uma cor à conexão: aparece como um quadradinho na aba e ao lado do sinal do ambiente, sem substituí-lo. A divisão e as cores voltam ao reabrir.
+
 <a id="impostazioni-di-sessione"></a>
 
 ### Configurações da sessão
 
 Em «Arquivo ▸ Aba» (ou no menu da aba) escolhem-se, para SQL Server e Oracle, as opções da sessão daquela aba. As instruções são mostradas antes de aplicar, reenviadas após reconectar, e a aba com valores fora do padrão leva ⚙.
+
+Marcando «Padrão para as abas desta conexão», os valores valem também para as abas novas, após uma reconexão e ao reabrir. «Descartar resultados», na barra do editor, lê todas as linhas sem guardá-las e informa o tempo e o número de linhas; as confirmações são as de uma execução normal.
 
 <a id="preferiti-da-tastiera"></a>
 
@@ -1129,11 +1133,13 @@ Em «Arquivo ▸ Aba» (ou no menu da aba) escolhem-se, para SQL Server e Oracle
 
 Em «Arquivo ▸ Favoritas por tecla» estão os comandos das nove primeiras consultas favoritas da conexão; a tecla é definida na janela de atalhos, que avisa sobre conflitos. A seleção, ou o nome sob o cursor, é proposta como valor do primeiro parâmetro: você vê e confirma antes de executar.
 
+**Ferramentas › Ferramentas externas › Comandos próprios…** adiciona programas e ações sobre objetos. Um programa recebe os argumentos um por linha, com os marcadores `{file}`, `{selection}`, `{object}`, `{server}` e `{database}` (nenhum para senhas), inicia sem shell, mostra a saída numa janela e pode ser parado; `forbidExternalTools` na política o proíbe, junto com o comando que abre o terminal na pasta do projeto. Uma ação é uma instrução SQL para um tipo de objeto, no menu dele no navegador: `{name}` vira o nome entre aspas; uma leitura roda na hora, o resto aparece no editor e é você quem executa. Uma consulta favorita também pode usar `{name}` para o nome sob o cursor; para procedimentos, salve a chamada como favorita e dê a ela uma tecla.
+
 <a id="confrontare-file-e-cartelle"></a>
 
 ### Comparar arquivos e pastas
 
-«Arquivo ▸ Comparar dois arquivos» mostra-os lado a lado e editáveis, com as palavras alteradas sublinhadas; é possível ignorar espaços, maiúsculas e comentários sem tocar nas strings, copiar um bloco, desfazer e salvar, com confirmação se o arquivo mudou por fora. «Comparar duas pastas» lista arquivos iguais, diferentes ou de um só lado e salva o relatório. O limite é de 2 MB por arquivo.
+«Arquivo ▸ Comparar dois arquivos» mostra-os lado a lado e editáveis, com as palavras alteradas sublinhadas; é possível ignorar espaços, maiúsculas e comentários sem tocar nas strings, copiar um bloco, desfazer e salvar, com confirmação se o arquivo mudou por fora. «Comparar duas pastas» lista arquivos iguais, diferentes ou de um só lado e salva o relatório. O limite é de 2 MB por arquivo. «Comparar dois textos…» abre as duas vistas vazias para colar; «Relatório» salva as linhas diferentes também de dois arquivos ou de dois textos.
 
 <a id="eseguire-unistruzione-o-uno-script"></a>
 
@@ -1333,7 +1339,7 @@ No menu «Execução»: «Executar com estatísticas…» avisa, executa a instr
 
 No Oracle e no SQL Server o plano medido mostra para cada operação linhas reais, execuções, tempo e leituras, quando o servidor as fornece. «Desvio» marca as operações cujas linhas reais são pelo menos dez vezes mais ou menos do que as estimadas. No Oracle é preciso SELECT em V_$SESSION e V_$SQL_PLAN_STATISTICS_ALL.
 
-«Incluir o plano medido», na barra do editor, coleta os planos durante a execução normal: a instrução chega ao servidor uma única vez, as alterações seguem a transação da aba e cada instrução, inclusive as internas de um procedimento, tem o seu plano com tempo e linhas. Por enquanto só no SQL Server, com a permissão SHOWPLAN; são mantidos no máximo 100 planos e as linhas além das primeiras 10.000 não podem ser pedidas.
+«Incluir o plano medido», na barra do editor, coleta os planos durante a execução normal: a instrução chega ao servidor uma única vez, as alterações seguem a transação da aba e cada instrução, inclusive as internas de um procedimento, tem o seu plano com tempo e linhas. No SQL Server, com a permissão SHOWPLAN, e no Oracle, com SELECT nas visões V$SQL, V$SQL_PLAN_STATISTICS_ALL, V$OPEN_CURSOR e V$SESSION: ali a sessão passa para statistics_level ALL na instrução e depois volta para TYPICAL. O plano mais pesado aparece primeiro; são mantidos no máximo 100 planos e as linhas além das primeiras 10.000 não podem ser pedidas.
 
 No menu das funções de execução, «Salvar o plano…» guarda o plano com a conexão e a versão do servidor, retirando se quiser os valores escritos na consulta; no SQL Server também se pode salvar o arquivo XML do motor. «Abrir um plano…» reabre-o sem conexão: com um plano fixado abre-se a comparação, com as diferenças de linhas, tempos e propriedades.
 
@@ -1998,9 +2004,9 @@ Limites:
 
 ### Importar um arquivo
 
-**Relatórios e formulários.** No menu de ferramentas, «Novo relatório da consulta…» salva num arquivo a consulta, as colunas de grupo e as a somar, sem senha nem dados. «Executar relatório…» pede os parâmetros `:nome` e grava PDF ou HTML com subtotais e total; «Abrir formulário…» mostra um campo por parâmetro, a grade e a exportação. Usa-se a conexão da aba, só leitura, com mascaramento; no máximo 10.000 linhas.
+**Relatórios e formulários.** «Novo relatório da consulta…» e «Desenhar relatório ou formulário…» abrem o desenho: consulta principal e outras, grupos, subtotais e totais, cabeçalho e rodapé, gráfico, formatação condicional, quebras de página; a definição é salva em um arquivo sem senhas nem dados. «Executar relatório…» pede os parâmetros `:nome`, passados como valores, pode ser cancelado e abre a visualização, de onde se salva em PDF, HTML ou Excel ou se imprime. O mesmo relatório roda como passo «Executar relatório» de uma tarefa composta ou com `--cli run --connection nome --report arquivo.json --export resultado.pdf --define nome=valor`. «Abrir formulário…» é o modo de somente uso: campos com validação e listas a partir de consultas, grade, gráfico, exportação e botões; os que gravam mostram comando, parâmetros e conexão e pedem confirmação. No início, `--form arquivo.json --connection nome` abre apenas o formulário. Abrir não executa nada; as consultas de leitura trazem no máximo 10.000 linhas, mascaradas, e os limites reais continuam sendo as permissões do banco.
 
-**Arquivo › Script em PDF…** e **Resultados em PDF…** escrevem uma folha para imprimir, com conexão, data, número de página e, nos scripts, números de linha. Do script usa-se a seleção, se houver; da grade as linhas já lidas, e colunas mascaradas continuam mascaradas. Caracteres não latinos ainda não são representados.
+**Arquivo › Imprimir o script…**, **Imprimir os resultados…** e **Imprimir o diagrama do plano…** (e «Imprimir…» no diagrama ER) abrem a visualização do PDF, que se salva ou se envia à impressora, com orientação, margens, escala e intervalo de páginas. O script tem cores de sintaxe e números de linha (a seleção, se houver); a grade repete os cabeçalhos e permite escolher colunas e linhas entre as já lidas, mascaradas como sempre; um diagrama é reduzido a uma página ou dividido em várias folhas, cortando nos espaços vazios.
 
 1. Botão direito sobre uma tabela, «Importar CSV…». O item também está no
    menu «Mais» da página «Dados».
@@ -3362,7 +3368,7 @@ Como se escreve e se assina um plugin está em [PLUGINS.md](PLUGINS.md).
 
 ### Atualizações
 
-Uma versão compilada com um endereço e uma chave pública lê as atualizações de um manifesto assinado. Uma versão normal lê as releases públicas no GitHub: verifica o SHA-256 do pacote, não uma assinatura, e só procura sozinha se você ligar a verificação automática.
+Uma versão compilada com um endereço e uma chave pública lê as atualizações de um manifesto assinado. Uma versão normal lê as releases públicas no GitHub: verifica o SHA-256 do pacote, não uma assinatura, e só procura sozinha se você ligar a verificação automática. Se o aplicativo foi instalado por um gerenciador de pacotes reconhecido (repositório apt ou dnf, Homebrew, Scoop), a janela apenas indica o comando e não baixa nada; o administrador pode proibir a busca com `forbidUpdateCheck` na política.
 
 Para atualizar («Pular esta versão» faz com que não seja mais proposta sozinha):
 

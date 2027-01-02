@@ -49,12 +49,12 @@ public record ShellPrefs(List<String> toolbar, Map<String, String> shortcuts, bo
         return uiScale == null ? 100 : Math.clamp(uiScale, 100, 200);
     }
 
-    public boolean contrast() {
-        return highContrast != null && highContrast;
+    public Boolean contrast() {
+        return highContrast;
     }
 
     /** {@code reducedMotion} null: si segue il sistema. */
-    public ShellPrefs withAppearance(int scale, boolean contrast, Boolean motion) {
+    public ShellPrefs withAppearance(int scale, Boolean contrast, Boolean motion) {
         return new ShellPrefs(toolbar, shortcuts, presentation, restoreResults, firstRunDone, workspace, showHome,
                 lastUsed, folders, scale, contrast, motion);
     }

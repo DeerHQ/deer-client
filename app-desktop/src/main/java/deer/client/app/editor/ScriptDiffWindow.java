@@ -233,6 +233,8 @@ final class ScriptDiffWindow {
         right.replaceText(b.toString());
         paint(left, leftStyles);
         paint(right, rightStyles);
+        deer.client.app.ui.DiffMarks.apply(left);
+        deer.client.app.ui.DiffMarks.apply(right);
         changes = List.copyOf(marks);
         summary.setText(result.same() ? I18n.t("writing.diff.same")
                 : I18n.t("writing.diff.summary", result.deleted(), result.inserted(), changes.size()));

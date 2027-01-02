@@ -41,6 +41,7 @@ import java.io.IOException;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import javafx.animation.Timeline;
 import javafx.application.Platform;
@@ -249,7 +250,8 @@ final class MainWindow implements NavigatorPane.Actions {
             saved = new WorkspaceState.Editor(titleOf(saved), saved.connectionId(), saved.text(), moved,
                     saved.result(), saved.unsaved() || to == null, to == null ? "" : saved.fileStamp(),
                     saved.editorZoom(), saved.resultsZoom(), saved.resultsDivider(), saved.id(), saved.schema(),
-                    saved.marks(), saved.pinned(), saved.tabName());
+                    saved.marks(), saved.pinned(), saved.tabName(),
+                    saved.split());
             setText(asks() ? shown(saved) + SqlEditorTab.UNSAVED_MARK : shown(saved));
         }
     }
@@ -719,12 +721,15 @@ final class MainWindow implements NavigatorPane.Actions {
                         () -> currentEditor().ifPresent(t -> deer.client.app.editor.PrintActions.script(app, t))),
                 action("menu.pdfResults", (String) null,
                         () -> currentEditor().ifPresent(t -> deer.client.app.editor.PrintActions.results(app, t))),
+                action("menu.printPlan", (String) null,
+                        () -> currentEditor().ifPresent(t -> deer.client.app.editor.PrintActions.plan(app, t))),
                 new SeparatorMenuItem(),
                 action("menu.closeTab", "Shortcut+W", this::closeCurrentTab),
                 action("menu.closeAll", "Shortcut+Shift+W", this::closeAllTabs),
                 tabSubmenu(),
                 action("filediff.files", (String) null, deer.client.app.editor.CompareFilesWindow::chooseFiles),
                 action("filediff.folders", (String) null, deer.client.app.editor.CompareFilesWindow::chooseFolders),
+                action("filediff.texts", (String) null, deer.client.app.editor.CompareFilesWindow::chooseTexts),
                 submenu("favorites.keys", this::favoriteSlots),
                 action("menu.reopenClosed", "Shortcut+Shift+T", this::reopenClosed),
                 action("menu.forgetClosed", (String) null, this::forgetClosed),
@@ -743,9 +748,12 @@ final class MainWindow implements NavigatorPane.Actions {
                         action("menu.importConnections", (String) null, this::importConnections),
                         action("menu.importFromTools", (String) null, () -> deer.client.app.tools.ImportFromToolDialog
                                 .open(app, this::connectionsChanged, null, null)),
+                        action("menu.habits", (String) null,
+                                () -> deer.client.app.shell.HabitsWizard.show(app, this::connectionsChanged)),
                         action("menu.exportConnections", (String) null, this::exportConnections),
                         action("menu.connectionTable", (String) null,
-                                () -> deer.client.app.tools.ConnectionTableWindow.show(app, this::connectionsChanged)),
+                                () -> deer.client.app.tools.ConnectionTableWindow.show(app, this::connectionsChanged,
+                                        this::forgetConnection)),
                         new SeparatorMenuItem(),
                         action("menu.networkProfiles", (String) null,
                                 () -> deer.client.app.network.NetworkProfilesDialog.show(app)))),
@@ -919,6 +927,9 @@ final class MainWindow implements NavigatorPane.Actions {
                 new SeparatorMenuItem(),
                 submenu("menu.theme", () -> List.of(systemTheme, light, dark)),
                 system);
+        if (WindowsAssociations.available()) {
+            window.getItems().add(action("menu.associate", (String) null, WindowsAssociations::ask));
+        }
 
         Menu help = new Menu(I18n.t("menu.help"));
         group = help.getText();
@@ -1733,12 +1744,23 @@ final class MainWindow implements NavigatorPane.Actions {
                 return;
             }
             var favorite = list.get(index);
-            SqlEditorTab tab = openEditor(profile, favorite.sql(), (Path) null);
+            String sql = favorite.sql();
+            if (sql.contains(deer.client.app.tools.CustomCommands.NAME)) {
+                // Il nome sotto il cursore entra citato nel dialetto, non come testo nudo.
+                var plugin = app.plugins().byId(profile.driverId()).orElse(null);
+                if (value.isEmpty() || plugin == null) {
+                    status.setText(I18n.t("favorites.needsName"));
+                    return;
+                }
+                sql = sql.replace(deer.client.app.tools.CustomCommands.NAME,
+                        deer.client.app.tools.CustomCommands.quoted(value, plugin::quoteIdentifier));
+            }
+            SqlEditorTab tab = openEditor(profile, sql, (Path) null);
             var names = favorite.parameters(tab.flavor());
             if (!value.isEmpty() && !names.isEmpty()) {
                 tab.proposeParameter(names.getFirst(), value);
             }
-            tab.runText(favorite.sql());
+            tab.runText(sql);
         }, e -> Fx.error(I18n.t("favorites.title"), e));
     }
 
@@ -1972,11 +1994,57 @@ final class MainWindow implements NavigatorPane.Actions {
         p.ifPresentOrElse(run, this::chooseConnectionFirst);
     }
 
+    /** Gli strumenti esterni dell'utente, quelli che la policy non vieta, e la finestra dei comandi propri. */
+    private Menu externalToolsMenu() {
+        Menu menu = new Menu(I18n.t("tools.external"));
+        MenuItem manage = action("tools.manage", (String) null,
+                () -> deer.client.app.tools.CustomCommandsWindow.show(app));
+        MenuItem terminal = action("tools.terminal", (String) null,
+                () -> deer.client.app.tools.ExternalTools.terminal(app, current().map(SqlEditorTab::file)
+                        .map(f -> f.toAbsolutePath().getParent()).orElseGet(app::scriptsFolder)));
+        menu.getItems().setAll(manage, terminal);
+        menu.setOnShowing(e -> {
+            boolean allowed = deer.client.app.tools.ExternalTools.allowed(app);
+            terminal.setDisable(!allowed);
+            List<MenuItem> items = new ArrayList<>();
+            for (var tool : deer.client.app.tools.CustomCommands.cached().tools()) {
+                MenuItem item = new MenuItem(tool.name());
+                item.setMnemonicParsing(false);
+                item.setDisable(!allowed);
+                item.setOnAction(x -> deer.client.app.tools.ExternalTools.run(app, tool, toolValues()));
+                items.add(item);
+            }
+            items.add(new SeparatorMenuItem());
+            items.add(manage);
+            items.add(terminal);
+            menu.getItems().setAll(items);
+        });
+        return menu;
+    }
+
+    /** I valori dei segnaposto; le password non ci sono. */
+    private Map<String, String> toolValues() {
+        Map<String, String> values = new java.util.HashMap<>();
+        current().ifPresent(tab -> {
+            if (tab.file() != null) {
+                values.put("file", tab.file().toAbsolutePath().toString());
+            }
+            values.put("selection", tab.selectionOrName());
+        });
+        values.put("object", navigator.selectedObjectName().orElse(values.getOrDefault("selection", "")));
+        favoriteProfile().ifPresent(p -> {
+            values.put("server", p.host());
+            values.put("database", p.database());
+        });
+        return values;
+    }
+
     /** Il menu Strumenti: progetto, confronti, trasferimenti, backup, monitoraggio, attività e driver. */
     private Menu toolsMenu() {
         Menu tools = new Menu(I18n.t("menu.tools"));
         group = tools.getText();
-        tools.getItems().addAll(
+        deer.client.app.tools.CustomCommands.load(app.platform().directories().config());
+        tools.getItems().addAll(externalToolsMenu(), new SeparatorMenuItem(),
                 action("menu.queryBuilder", (String) null, () -> withProfile(null, this::openQueryBuilder)),
                 action("menu.modelDesigner", (String) null,
                         () -> deer.client.app.model.ModelDesignerWindow.show(app)),
@@ -2060,6 +2128,7 @@ final class MainWindow implements NavigatorPane.Actions {
                 action("menu.reportNew", (String) null, () -> currentEditor().ifPresent(t -> deer.client.app.report
                         .ReportActions.create(t.code().getSelectedText().isEmpty() ? t.code().getText()
                                 : t.code().getSelectedText()))),
+                action("menu.reportEdit", (String) null, () -> deer.client.app.report.ReportActions.edit(app)),
                 action("menu.reportRun", (String) null, () -> currentEditor().flatMap(SqlEditorTab::profile)
                         .ifPresent(p -> deer.client.app.report.ReportActions.run(app, p))),
                 action("menu.formOpen", (String) null, () -> currentEditor().flatMap(SqlEditorTab::profile)
@@ -2408,6 +2477,9 @@ final class MainWindow implements NavigatorPane.Actions {
         openFile(file, false, t -> { });
     }
 
+    /** Oltre, l'editor non regge: lo script si esegue dal file senza aprirlo. */
+    private static final long MAX_SCRIPT_BYTES = 50L * 1024 * 1024;
+
     /**
      * @param recent vero se viene dai file recenti: se non c'è più si toglie da lì
      * @param then riceve l'editor; non si chiama per un notebook, né se il file non si apre
@@ -2418,6 +2490,12 @@ final class MainWindow implements NavigatorPane.Actions {
             return;
         }
         Path target = file.toAbsolutePath().normalize();
+        String name = String.valueOf(target.getFileName()).toLowerCase(java.util.Locale.ROOT);
+        if (name.endsWith(".sqlplan") || name.endsWith(".dcplan")) {
+            // Un piano salvato si mostra accanto a una scheda vuota: non serve una connessione.
+            openEditor(outsideProfile, "", null, null, true).execution().openPlan(target);
+            return;
+        }
         if (selectScript(target, then)) {
             return;
         }
@@ -2429,7 +2507,12 @@ final class MainWindow implements NavigatorPane.Actions {
             showScript(profile, target, writing.get(), true, true, then);
             return;
         }
-        read(target, recent, "menu.open", () -> ScriptFiles.read(target), (w, text, show) -> {
+        read(target, recent, "menu.open", () -> {
+            if (java.nio.file.Files.size(target) > MAX_SCRIPT_BYTES) {
+                throw new java.io.IOException(I18n.t("open.tooBig", MAX_SCRIPT_BYTES / 1024 / 1024));
+            }
+            return ScriptFiles.read(target);
+        }, (w, text, show) -> {
             // Chiesto due volte prima che arrivasse: la scheda c'è già.
             if (!w.selectScript(target, then)) {
                 w.showScript(profile, target, text, false, show,
@@ -2654,6 +2737,11 @@ final class MainWindow implements NavigatorPane.Actions {
         if (!Fx.confirm(I18n.t("conn.deleteTitle"), I18n.t("conn.deleteText", profile.name()))) {
             return;
         }
+        forgetConnection(profile);
+    }
+
+    /** Toglie un profilo già confermato, con password, accessi e catalogo locale. */
+    private void forgetConnection(ConnectionProfile profile) {
         if (!app.sessions().disconnect(profile.id())) {
             return;
         }
@@ -2926,12 +3014,16 @@ final class MainWindow implements NavigatorPane.Actions {
         workspaceAutosave = new FxPeriodic(java.time.Duration.ofSeconds(30), this::saveWorkspace);
         workspaceAutosave.play();
         restartScriptAutosave();
+        if (primary) {
+            deer.client.app.tools.ConnectionMemory.openChosen(app, p -> openEditorWith(p, ""));
+        }
         if (primary && app.connections().recoveryProblem().isEmpty() && deer.client.app.shell.FirstRun.due(app)) {
             // Prima l'introduzione, poi la proposta del database d'esempio e del giro guidato.
             Platform.runLater(() -> deer.client.app.intro.IntroWindow.show(() -> {
                 // Un giro scelto dall'aiuto durante l'introduzione è già partito: la proposta torna al prossimo avvio.
                 if (deer.client.app.shell.GuidedTour.running() == null) {
-                    deer.client.app.shell.FirstRun.offer(app, this::sampleCreated, this::startTour);
+                    deer.client.app.shell.FirstRun.offer(app, this::sampleCreated, this::startTour,
+                            () -> deer.client.app.shell.HabitsWizard.show(app, this::connectionsChanged));
                 }
             }));
         }
@@ -3004,6 +3096,7 @@ final class MainWindow implements NavigatorPane.Actions {
         tab.restoreResultsDivider(e.resultsDivider());
         tab.restoreMarks(e.marks());
         tab.restoreTab(e.pinned(), e.tabName());
+        tab.splitView(e.split());
         if (fileOf(e) != null) {
             // Il testo è della sessione, il file può non averlo: la scheda resta da salvare, e
             // il file si confronta con com'era allora.
@@ -3144,7 +3237,7 @@ final class MainWindow implements NavigatorPane.Actions {
                         e.text() == null ? "" : e.text(), e.file() == null ? "" : e.file(),
                         results && e.result() != null ? e.result() : "", e.unsaved(), e.fileStamp(),
                         e.editorZoom(), e.resultsZoom(), e.resultsDivider(), e.id(), e.schema(), e.marks(),
-                        e.pinned(), e.tabName()));
+                        e.pinned(), e.tabName(), e.split()));
             } else if (t instanceof SqlEditorTab e && inSession(t)) {
                 if (t == selectedTab) {
                     selected = list.size();
@@ -3156,7 +3249,8 @@ final class MainWindow implements NavigatorPane.Actions {
                         e.text(), file == null ? "" : file.toString(), result, e.unsaved(),
                         file == null ? "" : e.fileStamp(), e.editorZoom(), e.resultsZoom(), e.resultsDivider(),
                         e.versionId(), e.activeSchema().orElse(""), e.editorMarks(),
-                        deer.client.app.editor.TabMenu.pinned(e), e.tabName()));
+                        deer.client.app.editor.TabMenu.pinned(e), e.tabName(),
+                        e.splitView()));
             } else {
                 SessionTabs.saved(t, list.size() + others.size(), t == selectedTab).ifPresent(others::add);
             }
@@ -4030,6 +4124,18 @@ final class MainWindow implements NavigatorPane.Actions {
                 return;
             }
             profile = profile.withDatabase(start.database());
+        }
+        if (start.form() != null) {
+            if (profile == null) {
+                Fx.error("Deer Client", I18n.t("start.formAlone"));
+                return;
+            }
+            // Solo uso: la finestra principale, con editor e menu, si mette da parte.
+            if (Fx.mainWindow() instanceof javafx.stage.Stage main) {
+                main.setIconified(true);
+            }
+            deer.client.app.report.ReportActions.form(app, profile, start.form());
+            return;
         }
         if (profile != null && start.files().isEmpty()) {
             openEditorWith(profile, "");

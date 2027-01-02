@@ -85,6 +85,7 @@ Per un valore che inizia con `--`, puoi unirlo all'opzione con `=`. Per esempio,
   `--report` scrive un XML in formato JUnit. Esce con 1 se un test non passa,
   con 3 se tutti sono rifiutati dalle protezioni; in UAT e PROD vuole
   `--yes-i-know`.
+- `run --connection nome --report definizione.json --export esito.pdf` esegue un report (solo letture) e lo scrive in PDF, HTML o Excel; ogni parametro `:nome` vuole il suo `--define nome=valore`.
 - `format-check` segnala i file SQL da formattare, senza scriverli: su stdout
   va un file per riga (e le righe che il formattatore non può toccare), ed esce
   con 1 se ce ne sono. Le scelte vengono dal file `.deer-format.properties`

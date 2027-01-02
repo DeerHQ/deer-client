@@ -464,9 +464,9 @@ The reasons are in [ADR 0007](adr/0007-una-connessione-per-profilo.md).
 
 ### Folders, import and export
 
-**Connection table** (next to import and export) sorts and filters connections, shows duplicates and never used ones, changes environment, folder and read-only for many at once with preview and undo, and tests them four at a time without asking for passwords or retrying.
+**Connection table** (next to import and export) sorts and filters connections, shows duplicates and never used ones, changes environment, folder and read-only for many at once with preview and undo, and tests them four at a time without asking for passwords or retrying. From the table you can also change server, port, database, user and auto-commit in bulk, delete the chosen profiles (with confirmation), see the version and result of the last test and choose the connections to open at start: those that would ask for a password or use tunnels and commands wait for you. From the table you can also change server, port, database, user and auto-commit in bulk, delete the chosen profiles (with confirmation), see the version and result of the last test and choose the connections to open at start: those that would ask for a password or use tunnels and commands wait for you.
 
-You can also bring templates from `.snippet` files and connections from `connections.json` (Oracle) and `.regsrvr` (SQL Server), always without passwords; the shortcuts window has "Ready-made schemes", which shows conflicts before applying and lets you go back while the app stays open.
+You can also bring templates from `.snippet` files and connections from `connections.json` (Oracle) and `.regsrvr` (SQL Server), always without passwords; the shortcuts window has "Ready-made schemes", which shows conflicts before applying and lets you go back while the app stays open. "Tools → Bring your habits with you…", also offered at first start, gathers the steps: connections, templates, favorite queries (one `.sql` file per favorite) and shortcuts; before importing you choose item by item, existing ones are replaced only if you tick them, and the report lists the skipped items.
 
 Enter a name in the connection's «Folder» field: the navigator groups
 connections by folder. A right-click on a folder offers «New connection in
@@ -1096,7 +1096,7 @@ Scripts open in UTF-8 (with or without BOM), UTF-16 and single-byte encodings; b
 
 ### Opening files from the system
 
-One or more files dropped on the window open in one tab each. At start you can pass files, `--connection name` and `--database name`; if the app is already open they reach the same window. On Linux the package declares `.sql` and `.deernb` without changing the default program. Opening a file never runs it.
+One or more files dropped on the window open in one tab each. At start you can pass files, `--connection name` and `--database name`; if the app is already open they reach the same window. The Linux and macOS packages declare `.sql`, `.deernb` and plan files (`.sqlplan`, `.dcplan`) without changing the default program; on macOS double-click also opens the file in the running application. On Windows, "Associate files…", in the Window menu of the installed application, adds Deer Client to "Open with" for the current user and removes it. Files over 50 MB are not opened in the editor. Opening a file never runs it.
 
 <a id="menu-delle-schede"></a>
 
@@ -1104,11 +1104,15 @@ One or more files dropped on the window open in one tab each. At start you can p
 
 Right-click a tab, or use «File ▸ Tab», to rename it (the file is unchanged), pin it, close the others or those to the right, copy the path or show the folder. Pinned tabs stay in front, survive «Close all» and come back on restart.
 
+The same menu splits the script into two views, top and bottom or side by side, each with its own cursor and scrolling and a single Undo: editor commands use the cursor of the view you are in. You can also give a connection a color: it appears as a small square on the tab and next to the environment mark, without replacing it. Split and colors come back when you reopen.
+
 <a id="impostazioni-di-sessione"></a>
 
 ### Session settings
 
 From «File ▸ Tab» (or the tab menu) you choose, for SQL Server and Oracle, the options of that tab's session. The statements are shown before applying, are sent again after reconnecting, and a tab with non-default values is marked ⚙.
+
+Ticking "Default for tabs of this connection" makes the values apply to new tabs too, after a reconnection and when you reopen. "Discard results", on the editor toolbar, reads all rows without keeping them and reports time and row count; confirmations are the same as for a normal execution.
 
 <a id="preferiti-da-tastiera"></a>
 
@@ -1116,11 +1120,13 @@ From «File ▸ Tab» (or the tab menu) you choose, for SQL Server and Oracle, t
 
 «File ▸ Favorites by key» holds the commands for the first nine favorite queries of the connection; assign keys in the shortcuts window, which reports conflicts. The selection, or the name under the cursor, is proposed as the value of the first parameter: you see it and confirm before running.
 
+**Tools › External tools › Custom commands…** adds programs and object actions. A program receives its arguments one per line, with the placeholders `{file}`, `{selection}`, `{object}`, `{server}` and `{database}` (none for passwords), starts without a shell, shows its output in a window and can be stopped; `forbidExternalTools` in the policy forbids it, along with the command that opens a terminal in the project folder. An action is a SQL statement for an object type, in its navigator menu: `{name}` becomes the quoted name; a read runs at once, anything else is shown in the editor and you run it. A favorite query can use `{name}` too, for the name under the cursor; for procedures, save the call as a favorite and give it a key.
+
 <a id="confrontare-file-e-cartelle"></a>
 
 ### Comparing files and folders
 
-«File ▸ Compare two files» shows them side by side and editable, with changed words underlined; you can ignore spaces, case and comments without touching strings, copy a block across, undo and save, with confirmation if the file changed outside. «Compare two folders» lists same, different and one-sided files and saves a report. The limit is 2 MB per file.
+«File ▸ Compare two files» shows them side by side and editable, with changed words underlined; you can ignore spaces, case and comments without touching strings, copy a block across, undo and save, with confirmation if the file changed outside. «Compare two folders» lists same, different and one-sided files and saves a report. The limit is 2 MB per file. "Compare two texts…" opens the two views empty so you can paste into them; "Report" saves the differing lines for two files or two texts too.
 
 <a id="eseguire-unistruzione-o-uno-script"></a>
 
@@ -1316,7 +1322,7 @@ From the “Execution” menu: “Run with statistics…” warns, runs the stat
 
 On Oracle and SQL Server the measured plan shows for each operation actual rows, executions, time and reads, where the server provides them. “Estimate gap” marks the operations whose actual rows are at least ten times more or fewer than estimated. Oracle requires SELECT on V_$SESSION and V_$SQL_PLAN_STATISTICS_ALL.
 
-"Include measured plan", on the editor toolbar, collects plans during the normal execution: the statement reaches the server only once, changes follow the tab's transaction, and every statement, including those inside a procedure, gets its own plan with time and rows. SQL Server only for now, with the SHOWPLAN permission; at most 100 plans are kept and rows beyond the first 10,000 cannot be fetched.
+"Include measured plan", on the editor toolbar, collects plans during the normal execution: the statement reaches the server only once, changes follow the tab's transaction, and every statement, including those inside a procedure, gets its own plan with time and rows. On SQL Server, with the SHOWPLAN permission, and on Oracle, with SELECT on the views V$SQL, V$SQL_PLAN_STATISTICS_ALL, V$OPEN_CURSOR and V$SESSION: there the session switches to statistics_level ALL for the statement and then back to TYPICAL. The heaviest plan is listed first; at most 100 plans are kept and rows beyond the first 10,000 cannot be fetched.
 
 In the execution functions menu, “Save plan…” keeps the plan with connection and server version, removing if you wish the values written in the query; with SQL Server you can also save the engine XML file. “Open plan…” reopens it without a connection: with a pinned plan the comparison opens, with the differences in rows, times and properties.
 
@@ -1963,9 +1969,9 @@ Limits:
 
 ### Importing a file
 
-**Reports and forms.** From the tools menu, "New report from query…" saves the query, the group columns and the columns to add up to a file, with no password or data. "Run report…" asks for the `:name` parameters and writes PDF or HTML with subtotals and total; "Open form…" shows a field per parameter, the grid and export. The tab's connection is used, read only, with masking; at most 10,000 rows are read.
+**Reports and forms.** “New report from query…” and “Design report or form…” open the designer: main and further queries, groups, subtotals and totals, header and footer, chart, conditional formatting, page breaks; the definition is saved in a file with no password or data. “Run report…” asks for the `:name` parameters, passed as values, can be cancelled and opens the preview, from which you save as PDF, HTML or Excel or print. The same report runs as a “Run report” step of a composite task or with `--cli run --connection name --report file.json --export result.pdf --define name=value`. “Open form…” is the use-only mode: fields with checks and value lists from queries, grid, chart, export and buttons; those that write show command, parameters and connection and ask for confirmation. At start, `--form file.json --connection name` opens only the form. Opening runs nothing; read queries fetch at most 10,000 rows, masked, and the real limits remain the database permissions.
 
-**File › Script to PDF…** and **Results to PDF…** write a sheet to print, with connection, date, page number and, for scripts, line numbers. A script uses the selection if there is one; a grid uses the rows already read, and masked columns stay masked. Non-Latin characters are not rendered yet.
+**File › Print the script…**, **Print the results…** and **Print the plan diagram…** (and “Print…” in the ER diagram) open a preview of the PDF, which you can save or send to the printer, with orientation, margins, scale and page range. The script has syntax colours and line numbers (the selection, if any); the grid repeats its headers and lets you choose columns and rows among those already read, masked as usual; a diagram is shrunk to one page or split over several sheets, cutting through empty space.
 
 1. Right-click a table, «Import CSV…». The item is also in the «More» menu
    of the «Data» page.
@@ -3316,7 +3322,7 @@ How to write and sign a plugin is in [PLUGINS.md](PLUGINS.md).
 
 ### Updates
 
-A build configured with an address and a public key reads updates from a signed manifest. A normal build reads the public releases on GitHub: it verifies the SHA-256 of the package, not a signature, and checks on its own only if you turn on automatic checking.
+A build configured with an address and a public key reads updates from a signed manifest. A normal build reads the public releases on GitHub: it verifies the SHA-256 of the package, not a signature, and checks on its own only if you turn on automatic checking. If the app was installed by a recognised package manager (the apt or dnf repository, Homebrew, Scoop) the window only shows the command to run and downloads nothing; the administrator can forbid the check altogether with `forbidUpdateCheck` in the policy.
 
 To update ("Skip this version" stops it being offered automatically):
 
