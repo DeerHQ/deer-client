@@ -2780,6 +2780,8 @@ menú **Análisis**:
 
 **Herramientas › Prueba de carga…** ejecuta las consultas de un escenario con varios usuarios a la vez. El escenario es un texto: `utenti=1,10,50` (escalones), `durata`, `riscaldamento` (calentamiento, segundos), `pausa` (milisegundos), `massimo` (tope de sesiones), `modifiche=annulla` (deshacer) o `conferma` (confirmar), y una sección `--- nombre peso=80` por transacción. El informe da transacciones por segundo, percentiles y errores por tipo; se guarda y se compara con uno anterior. En PROD la prueba no arranca, ni con cambios en solo lectura. Línea de órdenes: `load --scenario archivo --connection nombre`.
 
+**Herramientas › Reproducir carga…** vuelve a ejecutar en la conexión elegida una carga registrada: la exportación CSV de los eventos del servidor o un CSV `session,time,sql`. Se indica la conexión de origen, que debe apuntar a otra base; en PROD no arranca. Cada sesión mantiene orden y pausas, también a otra velocidad. Las instrucciones sin valores o incompletas se cuentan y se listan. Las escrituras solo se envían marcando la casilla y confirmando; una lectura también puede llamar a funciones que escriben. El informe no contiene valores, se guarda y se compara.
+
 <a id="8-assistente-ai"></a>
 
 ## 8. Asistente de IA

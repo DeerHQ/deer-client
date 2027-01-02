@@ -86,4 +86,40 @@ public final class LoadSessions {
             }
         };
     }
+
+    /** Vero se le due connessioni puntano allo stesso database. */
+    public static boolean sameDatabase(ConnectionProfile a, ConnectionProfile b) {
+        return a.id().equals(b.id()) || a.driverId().equals(b.driverId()) && a.host().equalsIgnoreCase(b.host())
+                && a.port() == b.port() && a.database().equalsIgnoreCase(b.database())
+                && java.util.Objects.equals(a.customUrl(), b.customUrl());
+    }
+
+    /** Il cliente di una riesecuzione. Le conferme le ha già date chi la avvia. */
+    public static Replayer.Client replayClient(DatabaseSession session, Consumer<DatabaseSession> release) {
+        ExecutionOptions options = ExecutionOptions.DEFAULT.confirm();
+        return new Replayer.Client() {
+            @Override
+            public long run(String sql) throws Exception {
+                long rows = 0;
+                for (String statement : ScriptRunner.statements(sql, session.plugin().flavor())) {
+                    var result = session.execute(statement, options).get();
+                    rows += switch (result) {
+                        case deer.client.db.ExecutionResult.Rows r -> r.rows().size();
+                        case deer.client.db.ExecutionResult.Update u -> Math.max(0, u.count());
+                    };
+                }
+                return rows;
+            }
+
+            @Override
+            public void cancel() {
+                session.cancel();
+            }
+
+            @Override
+            public void close() {
+                release.accept(session);
+            }
+        };
+    }
 }

@@ -2472,6 +2472,8 @@ menu **Analisi**:
 
 **Strumenti › Prova di carico…** esegue le query di uno scenario con più utenti insieme. Lo scenario è un testo: `utenti=1,10,50` (gradini), `durata`, `riscaldamento` (secondi), `pausa` (millisecondi), `massimo` (tetto di sessioni), `modifiche=annulla` o `conferma`, poi una sezione `--- nome peso=80` per transazione. Il rapporto dà transazioni al secondo, percentili ed errori per tipo; si salva e si confronta con uno precedente. Su PROD la prova non parte, in sola lettura non parte con modifiche. Da riga di comando: `load --scenario file --connection nome`.
 
+**Strumenti › Riesegui carico…** riesegue sulla connessione scelta un carico registrato: l'esportazione CSV degli eventi del server o un CSV `session,time,sql`. Si indica la connessione d'origine, che deve puntare a un altro database; su PROD non parte. Ogni sessione mantiene ordine e pause, anche a velocità diversa. Le istruzioni senza valori o incomplete sono contate ed elencate. Le scritture partono solo spuntando la casella e confermando; anche una lettura può chiamare funzioni che scrivono. Il rapporto non contiene valori, si salva e si confronta con uno precedente.
+
 ## 8. Assistente AI
 
 L'assistente genera una query da una richiesta in linguaggio naturale, e

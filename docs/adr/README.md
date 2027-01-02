@@ -46,3 +46,4 @@ I numeri non sono consecutivi: quelli mancanti non sono in uso.
 | [0041](0041-accesso-con-identita-aziendale.md) | Accesso con l'identità aziendale: OAuth con le sole classi del JDK, gettoni nell'archivio credenziali | Accettata |
 | [0042](0042-chiavi-e-certificati.md) | Chiavi e certificati: le password non si salvano né si mostrano | Accettata |
 | [0043](0043-accesso-amministrativo.md) | Accesso amministrativo all'istanza: ruolo nel profilo, azioni spente finché non si abilitano | Accettata |
+| [0044](0044-riesecuzione-del-carico.md) | Riesecuzione di un carico registrato | Accettata |

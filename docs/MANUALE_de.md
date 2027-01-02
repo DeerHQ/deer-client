@@ -2896,6 +2896,8 @@ Menü **Analyse**:
 
 **Werkzeuge › Lasttest…** führt die Abfragen eines Szenarios mit mehreren Benutzern gleichzeitig aus. Das Szenario ist ein Text: `utenti=1,10,50` (Stufen), `durata`, `riscaldamento` (Aufwärmen, Sekunden), `pausa` (Millisekunden), `massimo` (Höchstzahl der Sitzungen), `modifiche=annulla` (zurückrollen) oder `conferma` (bestätigen), dann je Transaktion ein Abschnitt `--- name peso=80`. Der Bericht nennt Transaktionen pro Sekunde, Perzentile und Fehler nach Art; er lässt sich speichern und mit einem früheren vergleichen. Auf PROD startet der Test nie, bei nur lesender Verbindung nicht mit Änderungen. Kommandozeile: `load --scenario datei --connection name`.
 
+**Werkzeuge › Last wiedergeben…** führt eine aufgezeichnete Last auf der gewählten Verbindung erneut aus: den CSV-Export der Serverereignisse oder eine CSV `session,time,sql`. Die Ursprungsverbindung wird angegeben und muss auf eine andere Datenbank zeigen; auf PROD startet es nie. Jede Sitzung behält Reihenfolge und Pausen, auch mit anderer Geschwindigkeit. Anweisungen ohne Werte oder unvollständige werden gezählt und aufgelistet. Schreibzugriffe gehen nur nach Häkchen und Bestätigung hinaus; auch ein Lesezugriff kann schreibende Funktionen aufrufen. Der Bericht enthält keine Werte, lässt sich speichern und vergleichen.
+
 <a id="8-assistente-ai"></a>
 
 ## 8. KI-Assistent

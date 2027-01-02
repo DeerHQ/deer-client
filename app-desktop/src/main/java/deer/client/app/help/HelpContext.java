@@ -252,6 +252,7 @@ public final class HelpContext {
             entry("routinetest.secretValue", HelpTopic.ROUTINE_TESTS),
             entry("datasets.title", HelpTopic.DATA_COMPARE),
             entry("load.title", HelpTopic.LOAD_TEST),
+            entry("replay.title", HelpTopic.LOAD_TEST),
             entry("multi.title", HelpTopic.MULTI_RUN),
             entry("why.title", HelpTopic.PLAN),
             entry("group.title", HelpTopic.MULTI_RUN),

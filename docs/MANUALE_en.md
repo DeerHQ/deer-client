@@ -2678,6 +2678,8 @@ In the navigator, right-click a connection, a schema or a table,
 
 **Tools › Load test…** runs the queries of a scenario with several users at once. The scenario is a text: `utenti=1,10,50` (user steps), `durata`, `riscaldamento` (warm-up, seconds), `pausa` (milliseconds), `massimo` (session cap), `modifiche=annulla` (rollback) or `conferma` (commit), then one `--- name peso=80` section per transaction. The report gives transactions per second, percentiles and errors by type; it can be saved and compared with an earlier one. The test never starts on PROD, nor with changes on a read-only connection. Command line: `load --scenario file --connection name`.
 
+**Tools › Replay workload…** replays a recorded workload on the chosen connection: the CSV export of server events or a `session,time,sql` CSV. You pick the origin connection, which must point to a different database; it never starts on PROD. Each session keeps its order and pauses, also at a different speed. Statements without values or incomplete are counted and listed. Writes are sent only after ticking the box and confirming; a read can also call functions that write. The report holds no values, can be saved and compared with an earlier one.
+
 <a id="8-assistente-ai"></a>
 
 ## 8. AI assistant

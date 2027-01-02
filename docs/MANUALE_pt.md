@@ -2722,6 +2722,8 @@ menu **Análise**:
 
 **Ferramentas › Teste de carga…** executa as consultas de um cenário com vários usuários ao mesmo tempo. O cenário é um texto: `utenti=1,10,50` (degraus), `durata`, `riscaldamento` (aquecimento, segundos), `pausa` (milissegundos), `massimo` (limite de sessões), `modifiche=annulla` (desfazer) ou `conferma` (confirmar), depois uma seção `--- nome peso=80` por transação. O relatório traz transações por segundo, percentis e erros por tipo; pode ser salvo e comparado com um anterior. Em PROD o teste não começa, nem com alterações em somente leitura. Linha de comando: `load --scenario arquivo --connection nome`.
 
+**Ferramentas › Reexecutar carga…** reexecuta na conexão escolhida uma carga registrada: a exportação CSV dos eventos do servidor ou um CSV `session,time,sql`. Indica-se a conexão de origem, que deve apontar para outro banco; em PROD não começa. Cada sessão mantém ordem e pausas, também em outra velocidade. As instruções sem valores ou incompletas são contadas e listadas. As escritas só são enviadas marcando a caixa e confirmando; uma leitura também pode chamar funções que escrevem. O relatório não contém valores, pode ser salvo e comparado.
+
 <a id="8-assistente-ai"></a>
 
 ## 8. Assistente de IA

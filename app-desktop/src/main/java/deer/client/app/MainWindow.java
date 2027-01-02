@@ -1894,6 +1894,10 @@ final class MainWindow implements NavigatorPane.Actions {
                 action("menu.loadTest", (String) null, () -> withProfile(null,
                         p -> app.plugins().all().stream().filter(x -> x.id().equals(p.driverId())).findFirst()
                                 .ifPresent(x -> deer.client.app.load.LoadTestWindow.show(app, p, x.flavor())))),
+                action("menu.replay", (String) null, () -> withProfile(null,
+                        p -> app.plugins().all().stream().filter(x -> x.id().equals(p.driverId())).findFirst()
+                                .ifPresent(x -> deer.client.app.load.ReplayWindow.show(app, p, x.flavor(),
+                                        app.connections().all().stream().filter(o -> !nonSql(o)).toList())))),
                 action("menu.schemaDoc", (String) null, () -> withProfile(null,
                         p -> deer.client.app.tools.SchemaDocDialog.show(app, p, null))),
                 action("menu.schemaScript", (String) null, () -> withProfile(null,

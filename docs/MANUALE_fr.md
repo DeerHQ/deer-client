@@ -2883,6 +2883,8 @@ Dans le navigateur, clic droit sur une connexion, un schéma ou une table, menu
 
 **Outils › Test de charge…** exécute les requêtes d'un scénario avec plusieurs utilisateurs à la fois. Le scénario est un texte : `utenti=1,10,50` (paliers), `durata`, `riscaldamento` (mise en chauffe, secondes), `pausa` (millisecondes), `massimo` (plafond de sessions), `modifiche=annulla` (annuler) ou `conferma` (valider), puis une section `--- nom peso=80` par transaction. Le rapport donne les transactions par seconde, les centiles et les erreurs par type ; il s'enregistre et se compare à un précédent. Sur PROD le test ne démarre pas, ni avec des modifications en lecture seule. Ligne de commande : `load --scenario fichier --connection nom`.
 
+**Outils › Rejouer une charge…** rejoue sur la connexion choisie une charge enregistrée : l'export CSV des événements du serveur ou un CSV `session,time,sql`. On indique la connexion d'origine, qui doit viser une autre base ; sur PROD rien ne démarre. Chaque session garde son ordre et ses pauses, même à une autre vitesse. Les instructions sans valeurs ou incomplètes sont comptées et listées. Les écritures ne partent qu'après avoir coché la case et confirmé ; une lecture peut aussi appeler des fonctions qui écrivent. Le rapport ne contient aucune valeur, s'enregistre et se compare.
+
 <a id="8-assistente-ai"></a>
 
 ## 8. Assistant IA
