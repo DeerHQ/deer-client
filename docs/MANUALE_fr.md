@@ -56,6 +56,8 @@ lecteur d'écran actif, les scènes sont fixes et vous avancez à la main. Les
 données affichées sont fictives : aucune base de données n'est touchée. Pour
 la rouvrir : **Aide › Introduction animée**.
 
+Dans les **Préférences**, on choisit aussi l’échelle de l’interface (de 100 à 200 %, sans redémarrer), le contraste élevé par-dessus le thème clair ou sombre et la réduction des animations, qui suit le système par défaut. Le zoom de l’éditeur et de la grille reste à part.
+
 <a id="la-finestra"></a>
 
 ### La fenêtre

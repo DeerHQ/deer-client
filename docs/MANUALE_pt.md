@@ -54,6 +54,8 @@ pede menos animações, ou com um leitor de tela ligado, as cenas ficam paradas
 e você avança à mão. Os dados mostrados são fictícios: nenhum banco de dados
 é tocado. Para abri-la de novo: **Ajuda › Introdução animada**.
 
+Em **Preferências** você também escolhe a escala da interface (de 100 a 200%, sem reiniciar), o alto contraste sobre o tema claro ou escuro e a redução de movimento, que por padrão segue o sistema. O zoom do editor e da grade fica separado.
+
 <a id="la-finestra"></a>
 
 ### A janela

@@ -56,6 +56,8 @@ ein Bildschirmleser läuft, stehen die Szenen still und Sie gehen von Hand
 weiter. Die gezeigten Daten sind erfunden: Keine Datenbank wird berührt.
 Erneut öffnen: **Hilfe › Animierte Einführung**.
 
+In den **Einstellungen** wählst du auch die Skalierung der Oberfläche (100 bis 200 %, ohne Neustart), hohen Kontrast über dem hellen oder dunklen Design und reduzierte Bewegung, die standardmäßig dem System folgt. Der Zoom von Editor und Tabelle bleibt getrennt.
+
 <a id="la-finestra"></a>
 
 ### Das Fenster

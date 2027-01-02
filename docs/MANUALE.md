@@ -43,6 +43,8 @@ sistema chiede meno animazioni, o con un lettore di schermo acceso, le scene
 sono ferme e si va avanti a mano. I dati che si vedono sono finti: nessun
 database viene toccato. Si riapre da **Aiuto › Introduzione animata**.
 
+In **Preferenze** si scelgono anche la scala dell'interfaccia (dal 100 al 200%, senza riavviare), l'alto contrasto sopra il tema chiaro o scuro e la riduzione del movimento, che di norma segue il sistema. Lo zoom di editor e griglia resta separato.
+
 ### La finestra
 
 ![La finestra con navigator, editor e risultati](assets/editor-light.png)

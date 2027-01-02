@@ -53,6 +53,8 @@ with a screen reader on, the scenes are still and you move on by hand. The
 data shown is made up: no database is touched. To open it again, use
 **Help › Animated introduction**.
 
+In **Preferences** you can also choose the interface scale (100 to 200%, no restart), high contrast on top of the light or dark theme, and reduced motion, which follows the system by default. Editor and grid zoom stay separate.
+
 <a id="la-finestra"></a>
 
 ### The window

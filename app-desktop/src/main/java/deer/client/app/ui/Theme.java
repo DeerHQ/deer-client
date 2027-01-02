@@ -80,6 +80,28 @@ public final class Theme {
     }
 
     /** Vero se la modalità presentazione è accesa. */
+    private static volatile int scale = 100;
+    private static volatile boolean highContrast;
+    private static volatile Boolean reducedMotion;
+
+    /** Scala, alto contrasto e movimento: valgono subito in tutte le finestre. */
+    public static void setAppearance(int percent, boolean contrast, Boolean motion) {
+        scale = percent;
+        highContrast = contrast;
+        reducedMotion = motion;
+        for (Window w : List.copyOf(Window.getWindows())) {
+            if (!(w instanceof PopupWindow) && w.getScene() != null) {
+                w.getScene().getStylesheets().setAll(stylesheets(current()));
+            }
+        }
+    }
+
+    /** La scelta manuale, o la preferenza del sistema. */
+    public static boolean reducedMotion() {
+        Boolean choice = reducedMotion;
+        return choice != null ? choice : Platform.getPreferences().isReducedMotion();
+    }
+
     public static synchronized boolean presentation() {
         return presentation;
     }
@@ -94,10 +116,19 @@ public final class Theme {
         List<String> out = new ArrayList<>(List.of(url("app.css"), url("widgets.css"), url("features.css"),
                 url("shell.css"), url("grid.css"), url("sqleditor.css"), url("objects.css"), url("tools.css"),
                 url("ai.css"), url("analysis.css"), url("interfaccia.css"), url("home.css"),
-                url("help.css"), url("dark".equals(resolve(theme)) ? "dark.css" : "light.css"), Fonts.stylesheet()));
+                url("help.css"), url("dark".equals(resolve(theme)) ? "dark.css" : "light.css")));
+        if (highContrast) {
+            out.add(url("dark".equals(resolve(theme)) ? "contrast-dark.css" : "contrast-light.css"));
+        }
+        String fonts = Fonts.stylesheet();
         if (presentation()) {
             out.add(url("presentation.css"));
         }
+        if (scale != 100) {
+            // Prima dei caratteri scelti a mano per editor e griglia, che restano come sono.
+            out.add(ScaledStyles.stylesheet(out, scale));
+        }
+        out.add(fonts);
         return List.copyOf(out);
     }
 

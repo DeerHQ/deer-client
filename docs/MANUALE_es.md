@@ -55,6 +55,8 @@ quietas y se avanza a mano. Los datos que se ven son ficticios: no se toca
 ninguna base de datos. Se vuelve a abrir desde **Ayuda › Introducción
 animada**.
 
+En **Preferencias** también se eligen la escala de la interfaz (del 100 al 200 %, sin reiniciar), el alto contraste sobre el tema claro u oscuro y la reducción del movimiento, que por defecto sigue al sistema. El zoom del editor y la cuadrícula va aparte.
+
 <a id="la-finestra"></a>
 
 ### La ventana
