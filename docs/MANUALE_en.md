@@ -1443,7 +1443,7 @@ When a statement fails:
 
 ### T-SQL checking
 
-With a SQL Server connection the editor marks certain errors as you type and says what it expected. It recognises batches separated by `GO`, blocks, variables and the temporary tables of the script. It is not a complete grammar: the server may still reject something it does not mark.
+With a SQL Server connection the editor marks certain errors as you type and says what it expected. It recognises batches separated by `GO`, blocks, variables and the temporary tables of the script. It also reads the structure of queries, data changes, definition statements and procedural code; a form it does not know is not an error. The server may still reject something it does not mark.
 
 - A variable that is not declared, or is used after a `GO`, is underlined where it is.
 - A statement of an unknown form only gets the note "unrecognized form".

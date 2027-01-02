@@ -1,0 +1,841 @@
+SELECT 1
+====
+SELECT 1;
+====
+SELECT N'città' AS nome
+====
+SELECT 'l''apostrofo' testo
+====
+SELECT [ordine]]x], "b" FROM [t]
+====
+SELECT * FROM dbo.clienti
+====
+SELECT c.* FROM clienti AS c
+====
+SELECT * FROM server1.db1.dbo.t
+====
+SELECT * FROM db1..t
+====
+SELECT TOP 10 * FROM t
+====
+DECLARE @n int
+SELECT TOP (@n) PERCENT WITH TIES a FROM t ORDER BY a
+====
+SELECT DISTINCT a, b FROM t
+====
+SELECT ALL a FROM t
+====
+SELECT totale = SUM(importo) FROM ordini
+====
+SELECT 'nome' = a, [altro] = b FROM t
+====
+SELECT a AS 'uno', b 'due' FROM t
+====
+SELECT a + b * c - d / e % f FROM t
+====
+SELECT -a, +b, ~c FROM t
+====
+SELECT a & b | c ^ d FROM t
+====
+SELECT a FROM t WHERE a = 1 AND b <> 2 OR NOT c != 3
+====
+SELECT a FROM t WHERE a < = 3 AND b > = 4 AND c !< 5 AND d !> 6
+====
+SELECT a FROM t WHERE a IS NULL
+====
+SELECT a FROM t WHERE a IS NOT NULL
+====
+SELECT a FROM t WHERE a IS DISTINCT FROM b
+====
+SELECT a FROM t WHERE a IS NOT DISTINCT FROM b
+====
+SELECT a FROM t WHERE a IN (1, 2, 3)
+====
+SELECT a FROM t WHERE a NOT IN (SELECT b FROM u)
+====
+SELECT a FROM t WHERE a BETWEEN 1 AND 10
+====
+DECLARE @x int, @y int
+SELECT a FROM t WHERE a NOT BETWEEN @x AND @y AND b = 1
+====
+SELECT a FROM t WHERE nome LIKE 'a%'
+====
+SELECT a FROM t WHERE nome NOT LIKE '%!%%' ESCAPE '!'
+====
+SELECT a FROM t WHERE EXISTS (SELECT 1 FROM u WHERE u.id = t.id)
+====
+SELECT a FROM t WHERE NOT EXISTS (SELECT * FROM u)
+====
+SELECT a FROM t WHERE a > ALL (SELECT b FROM u)
+====
+SELECT a FROM t WHERE a = ANY (SELECT b FROM u)
+====
+SELECT a FROM t WHERE a = SOME (SELECT b FROM u)
+====
+SELECT (SELECT MAX(x) FROM u) AS m FROM t
+====
+SELECT ((1 + 2) * 3)
+====
+SELECT CASE a WHEN 1 THEN 'x' WHEN 2 THEN 'y' END FROM t
+====
+SELECT CASE WHEN a > 1 THEN CASE WHEN b = 1 THEN 2 ELSE 3 END ELSE NULL END k FROM t
+====
+SELECT IIF(a > 1, 'si', 'no'), COALESCE(b, c, 0), NULLIF(d, 0), CHOOSE(2, 'a', 'b') FROM t
+====
+SELECT CAST(a AS varchar(10)), TRY_CAST(b AS decimal(18, 2)) FROM t
+====
+SELECT CONVERT(varchar(10), GETDATE(), 103), TRY_CONVERT(int, '1')
+====
+SELECT PARSE('1' AS int USING 'it-IT'), TRY_PARSE('x' AS datetime2)
+====
+SELECT CAST(a AS nvarchar(max)), CAST(b AS double precision) FROM t
+====
+SELECT CURRENT_TIMESTAMP, CURRENT_USER, SYSTEM_USER, SESSION_USER, USER
+====
+SELECT @@VERSION, @@ROWCOUNT, @@IDENTITY, @@TRANCOUNT
+====
+SELECT 0x1F, 1.5e-3, .5, 10., $12.50
+====
+SELECT LEFT(a, 2), RIGHT(a, 2), LEN(a), SUBSTRING(a, 1, 2) FROM t
+====
+SELECT UPPER(LTRIM(RTRIM(a))) FROM t
+====
+SELECT TRIM(' .' FROM a), TRIM(a), TRIM(LEADING 'x' FROM b) FROM t
+====
+SELECT DATEADD(day, 1, GETDATE()), DATEDIFF(month, a, b), DATEPART(year, c) FROM t
+====
+SELECT a COLLATE Latin1_General_CI_AS FROM t ORDER BY b COLLATE database_default DESC
+====
+SELECT data AT TIME ZONE 'UTC' AT TIME ZONE 'Central European Standard Time' FROM t
+====
+SELECT COUNT(*), COUNT(DISTINCT a), COUNT_BIG(ALL b) FROM t
+====
+SELECT a, SUM(b) FROM t GROUP BY a HAVING SUM(b) > 10 ORDER BY SUM(b) DESC
+====
+SELECT a, b, COUNT(*) FROM t GROUP BY ROLLUP (a, b)
+====
+SELECT a, b, COUNT(*) FROM t GROUP BY CUBE (a, b)
+====
+SELECT a, b, COUNT(*) FROM t GROUP BY GROUPING SETS ((a, b), (a), ())
+====
+SELECT a, COUNT(*) FROM t GROUP BY a WITH ROLLUP
+====
+SELECT COUNT(*) FROM t GROUP BY ()
+====
+SELECT ROW_NUMBER() OVER (ORDER BY a) FROM t
+====
+SELECT RANK() OVER (PARTITION BY a, b ORDER BY c DESC) FROM t
+====
+SELECT SUM(v) OVER (PARTITION BY a ORDER BY d ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW) FROM t
+====
+SELECT SUM(v) OVER (ORDER BY d RANGE UNBOUNDED PRECEDING) FROM t
+====
+SELECT COUNT(*) OVER () FROM t
+====
+SELECT SUM(v) OVER w FROM t WINDOW w AS (PARTITION BY a)
+====
+SELECT LAG(v, 1, 0) IGNORE NULLS OVER (ORDER BY d) FROM t
+====
+SELECT FIRST_VALUE(v) RESPECT NULLS OVER (ORDER BY d) FROM t
+====
+SELECT PERCENTILE_CONT(0.5) WITHIN GROUP (ORDER BY a) OVER (PARTITION BY b) FROM t
+====
+SELECT STRING_AGG(nome, ', ') WITHIN GROUP (ORDER BY nome) FROM t
+====
+SELECT a FROM t ORDER BY 1, 2 ASC
+====
+DECLARE @d int
+SELECT a FROM t ORDER BY CASE WHEN @d = 1 THEN a END DESC
+====
+SELECT a FROM t ORDER BY a OFFSET 10 ROWS
+====
+DECLARE @s nvarchar(100), @n int
+SELECT a FROM t ORDER BY a OFFSET @s ROWS FETCH NEXT @n ROWS ONLY
+====
+SELECT a FROM t ORDER BY a OFFSET 0 ROW FETCH FIRST 1 ROW ONLY
+====
+SELECT a FROM t UNION SELECT a FROM u
+====
+SELECT a FROM t UNION ALL SELECT a FROM u ORDER BY a
+====
+SELECT a FROM t EXCEPT SELECT a FROM u INTERSECT SELECT a FROM v
+====
+(SELECT a FROM t) UNION (SELECT a FROM u)
+====
+SELECT * FROM (SELECT a FROM t) AS d
+====
+SELECT * FROM (SELECT a, b FROM t) d (x, y)
+====
+SELECT * FROM (VALUES (1, 'a'), (2, 'b')) AS v (id, nome)
+====
+SELECT * FROM ((SELECT a FROM t) UNION (SELECT a FROM u)) AS d
+====
+SELECT * FROM (t INNER JOIN u ON t.id = u.id)
+====
+SELECT * FROM t, u, v WHERE t.id = u.id
+====
+SELECT * FROM t JOIN u ON t.id = u.id
+====
+SELECT * FROM t INNER JOIN u ON t.id = u.id LEFT JOIN v ON v.id = u.id
+====
+SELECT * FROM t LEFT OUTER JOIN u ON t.id = u.id RIGHT OUTER JOIN v ON 1 = 1
+====
+SELECT * FROM t FULL JOIN u ON t.id = u.id
+====
+SELECT * FROM t FULL OUTER JOIN u ON t.id = u.id
+====
+SELECT * FROM t CROSS JOIN u
+====
+SELECT * FROM t INNER HASH JOIN u ON u.id = t.id
+====
+SELECT * FROM t LEFT LOOP JOIN u ON u.id = t.id
+====
+SELECT * FROM t LEFT OUTER MERGE JOIN u ON u.id = t.id OPTION (FORCE ORDER)
+====
+SELECT * FROM a JOIN b JOIN c ON b.id = c.id ON a.id = b.id
+====
+SELECT * FROM a LEFT JOIN (b INNER JOIN c ON b.id = c.id) ON a.id = b.id
+====
+SELECT * FROM t CROSS APPLY dbo.f(t.id) AS x
+====
+SELECT * FROM t OUTER APPLY (SELECT TOP 1 * FROM u WHERE u.id = t.id ORDER BY u.d DESC) u1
+====
+SELECT * FROM t CROSS APPLY (VALUES (t.a), (t.b)) v (valore)
+====
+SELECT * FROM t CROSS APPLY STRING_SPLIT(t.elenco, ',')
+====
+SELECT x.n.value('@id', 'int') FROM t CROSS APPLY t.dati.nodes('/r/x') AS x(n)
+====
+SELECT dati.value('(/r/x)[1]', 'nvarchar(50)') FROM t WHERE dati.exist('/r') = 1
+====
+SELECT * FROM (SELECT anno, mese, v FROM t) s PIVOT (SUM(v) FOR mese IN ([1], [2], [3])) AS p
+====
+SELECT id, attr, val FROM t UNPIVOT (val FOR attr IN (c1, c2)) u
+====
+SELECT * FROM t WITH (NOLOCK)
+====
+SELECT * FROM t (NOLOCK) WHERE a = 1
+====
+SELECT * FROM t AS a WITH (UPDLOCK, HOLDLOCK, ROWLOCK)
+====
+SELECT * FROM t WITH (INDEX (ix_a), FORCESEEK)
+====
+SELECT * FROM t AS a (NOLOCK) JOIN u b WITH (READPAST) ON a.id = b.id
+====
+SELECT a FROM t OPTION (RECOMPILE)
+====
+DECLARE @x int
+SELECT a FROM t OPTION (MAXDOP 1, OPTIMIZE FOR (@x = 1), USE HINT ('FORCE_LEGACY_CARDINALITY_ESTIMATION'))
+====
+SELECT a FROM t TABLESAMPLE (10 PERCENT) REPEATABLE (7)
+====
+SELECT a FROM t FOR SYSTEM_TIME AS OF '2020-01-01' AS s
+====
+SELECT a FROM t FOR SYSTEM_TIME BETWEEN '2020-01-01' AND '2021-01-01'
+====
+DECLARE @da nvarchar(100), @a nvarchar(100)
+SELECT a FROM t FOR SYSTEM_TIME FROM @da TO @a
+====
+DECLARE @da nvarchar(100), @a nvarchar(100)
+SELECT a FROM t FOR SYSTEM_TIME CONTAINED IN (@da, @a)
+====
+SELECT a FROM t FOR SYSTEM_TIME ALL WHERE a = 1
+====
+SELECT a FROM t FOR XML RAW
+====
+SELECT a FROM t FOR XML PATH('r'), ROOT('radice'), TYPE
+====
+SELECT a FROM t FOR XML AUTO, ELEMENTS XSINIL
+====
+SELECT STUFF((SELECT ',' + nome FROM u FOR XML PATH(''), TYPE).value('.', 'nvarchar(max)'), 1, 1, '') AS nomi
+====
+SELECT a FROM t FOR JSON AUTO
+====
+SELECT a FROM t FOR JSON PATH, ROOT('r'), INCLUDE_NULL_VALUES, WITHOUT_ARRAY_WRAPPER
+====
+SELECT a FROM t FOR BROWSE
+====
+SELECT * FROM OPENJSON(N'[]') WITH (a int '$.a', b nvarchar(max) AS JSON)
+====
+DECLARE @j nvarchar(100)
+SELECT * FROM OPENJSON(@j, '$.righe') AS r
+====
+SELECT JSON_VALUE(j, '$.a'), JSON_QUERY(j), ISJSON(j) FROM t
+====
+SELECT JSON_OBJECT('a': 1, 'b': NULL ABSENT ON NULL)
+====
+SELECT JSON_ARRAY(1, 2 NULL ON NULL)
+====
+SELECT * FROM OPENQUERY(srv, 'SELECT 1')
+====
+SELECT * FROM OPENROWSET(BULK 'c:\f.csv', SINGLE_CLOB) AS f
+====
+DECLARE @t TABLE (id int, a int)
+SELECT * FROM @t
+====
+SELECT * FROM #temp t
+====
+SELECT * FROM ##globale
+====
+SELECT a INTO #x FROM t
+====
+SELECT a INTO dbo.copia FROM t WHERE 1 = 0
+====
+SELECT geography::Point(1, 2, 4326)
+====
+SELECT g.STAsText(), geometry::STGeomFromText('POINT(1 1)', 0).STX FROM t g
+====
+SELECT NEXT VALUE FOR dbo.seq
+====
+SELECT NEXT VALUE FOR seq OVER (ORDER BY a) FROM t
+====
+DECLARE @a nvarchar(100), @b int, @c int
+SELECT @a = a, @b += b, @c = c + 1 FROM t
+====
+SELECT $PARTITION.pf(1)
+====
+SELECT {fn NOW()}
+====
+SELECT GREATEST(1, 2), LEAST(1, 2), GENERATE_SERIES.value FROM GENERATE_SERIES(1, 10)
+====
+SELECT 1 AS throw
+====
+SELECT a FROM t WHERE CONTAINS((b, c), 'x') OR FREETEXT(*, 'y')
+====
+;WITH c AS (SELECT 1 AS n UNION ALL SELECT n + 1 FROM c WHERE n < 5) SELECT * FROM c OPTION (MAXRECURSION 10)
+====
+WITH a (x) AS (SELECT 1), b AS (SELECT x FROM a) SELECT * FROM b
+====
+WITH c AS (SELECT * FROM t) DELETE FROM c WHERE a = 1
+====
+WITH c AS (SELECT * FROM t) UPDATE c SET a = 1
+====
+WITH c AS (SELECT 1 a) INSERT INTO t (a) SELECT a FROM c
+====
+WITH XMLNAMESPACES ('urn:x' AS n) SELECT a FROM t FOR XML PATH('n:r')
+====
+INSERT INTO t (a, b) VALUES (1, N'x'), (2, NULL)
+====
+INSERT t VALUES (DEFAULT, 1)
+====
+INSERT t DEFAULT VALUES
+====
+INSERT INTO t SELECT a FROM u
+====
+INSERT INTO t (a) (SELECT a FROM u)
+====
+DECLARE @x int
+INSERT INTO t (a) EXEC dbo.p @x = 1
+====
+INSERT INTO t EXEC ('SELECT 1')
+====
+INSERT TOP (5) INTO t SELECT a FROM u
+====
+INSERT INTO t WITH (TABLOCK) (a, b) SELECT a, b FROM u
+====
+DECLARE @log TABLE (id int, a int)
+INSERT INTO t (a) OUTPUT inserted.id, inserted.a INTO @log (id, a) VALUES (1)
+====
+INSERT INTO t (a) OUTPUT inserted.* VALUES (1)
+====
+DECLARE @t TABLE (id int, a int)
+INSERT INTO @t (a) VALUES (1)
+====
+INSERT INTO t (a) WITH c AS (SELECT 1 a) SELECT a FROM c
+====
+UPDATE t SET a = 1
+====
+UPDATE t SET a += 1, b -= 2, c *= 3, d /= 4, e %= 5, f &= 6, g |= 7, h ^= 8
+====
+UPDATE dbo.t SET t.a = u.a FROM dbo.t INNER JOIN u ON u.id = t.id WHERE u.a IS NOT NULL
+====
+DECLARE @id int
+UPDATE t WITH (ROWLOCK) SET a = DEFAULT, b = NULL WHERE id = @id
+====
+UPDATE TOP (10) t SET a = 1 OUTPUT deleted.a, inserted.a
+====
+UPDATE t SET a.WRITE(N'x', 0, 1) WHERE id = 1
+====
+UPDATE t SET dati.modify('delete /r/x')
+====
+DECLARE @v int
+UPDATE t SET @v = a = a + 1
+====
+UPDATE t SET a = 1 WHERE CURRENT OF c
+====
+DECLARE @t TABLE (id int, a int)
+UPDATE @t SET a = (SELECT MAX(a) FROM u)
+====
+UPDATE STATISTICS dbo.t WITH FULLSCAN
+====
+DELETE FROM t
+====
+DELETE t WHERE a = 1
+====
+DELETE TOP (5) FROM t WHERE EXISTS (SELECT 1 FROM u WHERE u.id = t.id)
+====
+DELETE t FROM t INNER JOIN u ON u.id = t.id
+====
+DELETE FROM t OUTPUT deleted.* INTO archivio WHERE d < '2000-01-01'
+====
+DELETE FROM t WHERE CURRENT OF GLOBAL c
+====
+MERGE t USING u ON t.id = u.id WHEN MATCHED THEN UPDATE SET t.a = u.a WHEN NOT MATCHED THEN INSERT (id, a) VALUES (u.id, u.a);
+====
+DECLARE @id int
+MERGE INTO dbo.t WITH (HOLDLOCK) AS d USING (SELECT @id AS id) AS s ON d.id = s.id WHEN MATCHED AND d.a <> 1 THEN DELETE WHEN NOT MATCHED BY TARGET THEN INSERT (id) VALUES (s.id) WHEN NOT MATCHED BY SOURCE THEN UPDATE SET a = 0 OUTPUT $action, inserted.id;
+====
+MERGE t d USING u s ON (d.id = s.id) WHEN NOT MATCHED THEN INSERT DEFAULT VALUES;
+====
+CREATE TABLE t (id int)
+====
+CREATE TABLE dbo.t (id int IDENTITY(1,1) NOT NULL PRIMARY KEY, nome nvarchar(100) NULL DEFAULT (N''), creato datetime2(3) CONSTRAINT df_c DEFAULT SYSUTCDATETIME(),)
+====
+CREATE TABLE t (a int, b int, CONSTRAINT pk PRIMARY KEY CLUSTERED (a ASC, b DESC) WITH (FILLFACTOR = 90) ON [PRIMARY])
+====
+CREATE TABLE t (a int REFERENCES u (id) ON DELETE CASCADE ON UPDATE SET NULL, CHECK (a > 0), UNIQUE (a))
+====
+CREATE TABLE t (a int, b AS a * 2 PERSISTED, c xml, d geography, e varbinary(max))
+====
+CREATE TABLE t (a int, INDEX ix_a NONCLUSTERED (a)) WITH (DATA_COMPRESSION = PAGE)
+====
+CREATE TABLE t (id int, da datetime2 GENERATED ALWAYS AS ROW START HIDDEN NOT NULL, a datetime2 GENERATED ALWAYS AS ROW END NOT NULL, PERIOD FOR SYSTEM_TIME (da, a), PRIMARY KEY (id)) WITH (SYSTEM_VERSIONING = ON (HISTORY_TABLE = dbo.t_storia))
+====
+CREATE TABLE #t (id int, nome varchar(10),)
+====
+ALTER TABLE t ADD c int NULL CONSTRAINT df DEFAULT (0)
+====
+ALTER TABLE t ADD c int, d nvarchar(10)
+====
+ALTER TABLE dbo.t DROP COLUMN c
+====
+ALTER TABLE t DROP CONSTRAINT IF EXISTS df
+====
+ALTER TABLE t ALTER COLUMN c bigint NOT NULL
+====
+ALTER TABLE t WITH CHECK ADD CONSTRAINT fk FOREIGN KEY (a) REFERENCES u (id)
+====
+ALTER TABLE t NOCHECK CONSTRAINT ALL
+====
+ALTER TABLE t WITH CHECK CHECK CONSTRAINT fk
+====
+ALTER TABLE t DISABLE TRIGGER ALL
+====
+ALTER TABLE t SET (SYSTEM_VERSIONING = OFF)
+====
+ALTER TABLE t REBUILD PARTITION = ALL
+====
+CREATE INDEX i ON t (a)
+====
+CREATE UNIQUE NONCLUSTERED INDEX i ON dbo.t (a DESC, b) INCLUDE (c, d) WHERE c IS NOT NULL WITH (ONLINE = ON) ON [PRIMARY]
+====
+CREATE CLUSTERED COLUMNSTORE INDEX cci ON t
+====
+CREATE NONCLUSTERED COLUMNSTORE INDEX i ON t (a, b)
+====
+ALTER INDEX ALL ON t REBUILD
+====
+ALTER INDEX i ON t DISABLE
+====
+DROP INDEX i ON t
+====
+DROP TABLE IF EXISTS dbo.t, dbo.u
+====
+DROP VIEW v
+====
+DROP PROCEDURE IF EXISTS dbo.p
+====
+TRUNCATE TABLE t
+====
+TRUNCATE TABLE t WITH (PARTITIONS (1 TO 3))
+====
+CREATE TYPE dbo.codice FROM varchar(10) NOT NULL
+====
+CREATE TYPE dbo.righe AS TABLE (id int PRIMARY KEY, n nvarchar(20))
+====
+CREATE SCHEMA vendite AUTHORIZATION dbo
+====
+CREATE SEQUENCE dbo.seq AS int START WITH 1 INCREMENT BY 1
+====
+CREATE SYNONYM s FOR dbo.t
+====
+CREATE STATISTICS st ON t (a) WITH SAMPLE 50 PERCENT
+====
+CREATE LOGIN ospite WITH PASSWORD = 'x', CHECK_POLICY = OFF
+====
+CREATE USER u FOR LOGIN ospite WITH DEFAULT_SCHEMA = dbo
+====
+CREATE ROLE lettori
+====
+ALTER ROLE lettori ADD MEMBER u
+====
+ALTER DATABASE d SET RECOVERY SIMPLE WITH ROLLBACK IMMEDIATE
+====
+ALTER DATABASE CURRENT SET COMPATIBILITY_LEVEL = 160
+====
+CREATE VIEW v AS SELECT a FROM t
+====
+CREATE OR ALTER VIEW dbo.v (x, y) WITH SCHEMABINDING AS SELECT a, b FROM dbo.t WITH CHECK OPTION
+====
+ALTER VIEW v AS WITH c AS (SELECT 1 a) SELECT a FROM c
+====
+CREATE PROCEDURE dbo.p @a int = 1, @b nvarchar(10) OUTPUT AS SET NOCOUNT ON; SELECT @a, @b
+====
+CREATE OR ALTER PROC p (@a int, @t dbo.righe READONLY) WITH EXECUTE AS CALLER, RECOMPILE AS BEGIN RETURN @a END
+====
+CREATE PROC p @a AS int = NULL, @c CURSOR VARYING OUTPUT AS SELECT @a
+====
+ALTER PROCEDURE p AS BEGIN SET XACT_ABORT ON; BEGIN TRY BEGIN TRAN; UPDATE t SET a = 1; COMMIT; END TRY BEGIN CATCH IF @@TRANCOUNT > 0 ROLLBACK; THROW; END CATCH END
+====
+CREATE PROCEDURE p AS EXTERNAL NAME a.b.c
+====
+CREATE FUNCTION dbo.f (@n AS int) RETURNS int AS BEGIN RETURN @n + 1 END
+====
+CREATE FUNCTION dbo.f (@n int) RETURNS decimal(10,2) WITH SCHEMABINDING BEGIN DECLARE @x int = @n RETURN @x END
+====
+CREATE FUNCTION dbo.f (@n int) RETURNS TABLE AS RETURN (SELECT a FROM dbo.t WHERE a = @n)
+====
+CREATE FUNCTION dbo.f () RETURNS TABLE RETURN SELECT 1 AS a
+====
+CREATE FUNCTION dbo.f () RETURNS TABLE AS RETURN (WITH c AS (SELECT 1 a) SELECT a FROM c)
+====
+CREATE FUNCTION dbo.f (@n int) RETURNS @t TABLE (n int) AS BEGIN INSERT @t VALUES (@n) RETURN END
+====
+CREATE TRIGGER tr ON dbo.t AFTER INSERT, UPDATE AS IF UPDATE(a) SELECT 1 FROM inserted
+====
+CREATE OR ALTER TRIGGER tr ON t INSTEAD OF DELETE AS BEGIN SET NOCOUNT ON; DELETE FROM u WHERE id IN (SELECT id FROM deleted) END
+====
+CREATE TRIGGER tr ON t FOR UPDATE NOT FOR REPLICATION AS RETURN
+====
+CREATE TRIGGER tr ON DATABASE FOR DROP_TABLE, ALTER_TABLE AS PRINT 'no' ROLLBACK
+====
+CREATE TRIGGER tr ON ALL SERVER WITH EXECUTE AS 'sa' FOR LOGON AS SELECT 1
+====
+BEGIN SELECT 1 END
+====
+BEGIN BEGIN SELECT 1; END; END;
+====
+IF 1 = 1 PRINT 'si' ELSE PRINT 'no'
+====
+IF @@ROWCOUNT = 0 RETURN; ELSE SELECT 1;
+====
+IF EXISTS (SELECT 1 FROM t) BEGIN DELETE FROM t END ELSE IF 2 > 1 BEGIN PRINT 'x' END
+====
+IF OBJECT_ID(N'dbo.t', N'U') IS NOT NULL DROP TABLE dbo.t
+====
+IF NOT EXISTS (SELECT 1) CREATE TABLE t (a int)
+====
+IF (SELECT COUNT(*) FROM t) > 0 SELECT 'pieno'
+====
+WHILE 1 = 0 BEGIN BREAK END
+====
+DECLARE @i int = 0 WHILE @i < 10 BEGIN SET @i += 1 IF @i = 5 CONTINUE END
+====
+BEGIN TRY SELECT 1/0 END TRY BEGIN CATCH THROW; END CATCH
+====
+BEGIN TRY SELECT 1 END TRY BEGIN CATCH END CATCH
+====
+BEGIN TRY SELECT 1 END TRY; BEGIN CATCH SELECT ERROR_NUMBER(), ERROR_MESSAGE() END CATCH
+====
+BEGIN TRANSACTION; COMMIT TRANSACTION
+====
+BEGIN TRAN t1 WITH MARK 'segno' COMMIT TRAN t1
+====
+BEGIN DISTRIBUTED TRANSACTION
+====
+SAVE TRANSACTION p1 ROLLBACK TRANSACTION p1
+====
+COMMIT WORK
+====
+DECLARE @nome nvarchar(100)
+ROLLBACK TRAN @nome
+====
+COMMIT TRAN WITH (DELAYED_DURABILITY = ON)
+====
+DECLARE c CURSOR FOR SELECT a FROM t; OPEN c; FETCH NEXT FROM c; CLOSE c; DEALLOCATE c
+====
+DECLARE c CURSOR LOCAL FAST_FORWARD FOR SELECT a FROM t ORDER BY a FOR READ ONLY
+====
+DECLARE c SCROLL CURSOR FOR SELECT a FROM t FOR UPDATE OF a
+====
+DECLARE @x int DECLARE c CURSOR FOR SELECT a FROM t OPEN c FETCH NEXT FROM c INTO @x WHILE @@FETCH_STATUS = 0 BEGIN FETCH NEXT FROM c INTO @x END CLOSE c DEALLOCATE c
+====
+DECLARE @c CURSOR SET @c = CURSOR LOCAL FOR SELECT 1 OPEN @c FETCH ABSOLUTE 1 FROM @c FETCH RELATIVE -1 FROM @c FETCH PRIOR FROM @c
+====
+DECLARE @a int = 1, @b nvarchar(20) = N'x' SELECT @a, @b
+====
+DECLARE @a AS int; SET @a = 2; SELECT @a
+====
+DECLARE @t TABLE (id int PRIMARY KEY, n nvarchar(20),) INSERT @t VALUES (1, 'a') SELECT x.n FROM @t x
+====
+DECLARE @a int = CASE WHEN 1 = 1 THEN 1 ELSE 2 END, @b varchar(max) SELECT @b
+====
+DECLARE @x xml DECLARE @n int SELECT @n = @x.value('count(/r)', 'int') SET @x.modify('delete /r')
+====
+SET NOCOUNT ON
+====
+SET TRANSACTION ISOLATION LEVEL READ COMMITTED
+====
+SET TRANSACTION ISOLATION LEVEL SNAPSHOT SELECT 1
+====
+SET IDENTITY_INSERT dbo.t ON
+====
+SET STATISTICS IO, TIME ON
+====
+SET LOCK_TIMEOUT 5000
+====
+SET ANSI_NULLS, QUOTED_IDENTIFIER ON
+====
+SET ROWCOUNT 0 SELECT 1
+====
+SET DATEFORMAT dmy
+====
+SET LANGUAGE Italiano
+====
+EXEC sp_who
+====
+EXECUTE dbo.p
+====
+EXEC dbo.p @param = 1, @altro = N'x'
+====
+DECLARE @r int EXEC @r = dbo.p 1, -2, DEFAULT, NULL
+====
+DECLARE @o int EXEC p @uscita = @o OUTPUT, @altro = @o OUT
+====
+EXEC sp_rename 't.a', b, 'COLUMN'
+====
+EXEC sys.sp_executesql N'SELECT @x', N'@x int', @x = 1
+====
+EXEC('SELECT 1')
+====
+DECLARE @colonne nvarchar(100)
+EXEC ('SELECT ' + @colonne + ' FROM t') AT [server_remoto]
+====
+EXEC ('SELECT ?', 1) AS USER = 'u'
+====
+EXEC p WITH RECOMPILE
+====
+EXEC p WITH RESULT SETS ((a int, b nvarchar(10)))
+====
+EXECUTE AS USER = 'u' REVERT
+====
+DECLARE @nomeproc nvarchar(100)
+EXEC @nomeproc @a = 1
+====
+GRANT SELECT ON t TO utente
+====
+GRANT SELECT, INSERT, UPDATE, DELETE ON OBJECT::dbo.t TO u, v WITH GRANT OPTION
+====
+GRANT CREATE VIEW, CREATE PROCEDURE TO utente
+====
+DENY EXECUTE ON SCHEMA::dbo TO u CASCADE
+====
+REVOKE GRANT OPTION FOR SELECT ON t FROM u CASCADE AS dbo
+====
+GRANT SELECT (a, b) ON t TO u
+====
+RAISERROR('x %d', 16, 1, 5)
+====
+DECLARE @msg nvarchar(100)
+RAISERROR (@msg, 10, 1) WITH NOWAIT, LOG
+====
+THROW 50000, 'x', 1;
+====
+DECLARE @n int, @m int, @s nvarchar(100)
+THROW @n, @m, @s
+====
+PRINT 'a' + CAST(1 AS varchar(1))
+====
+RETURN
+====
+USE master
+====
+WAITFOR DELAY '00:00:01'
+====
+WAITFOR TIME '23:00'
+====
+etichetta: SELECT 1 GOTO etichetta
+====
+DBCC CHECKDB WITH NO_INFOMSGS
+====
+BACKUP DATABASE d TO DISK = 'x.bak' WITH INIT, COMPRESSION
+====
+RESTORE DATABASE d FROM DISK = 'x.bak' WITH REPLACE
+====
+CHECKPOINT
+====
+KILL 55
+====
+BULK INSERT t FROM 'c:\f.csv' WITH (FIELDTERMINATOR = ';')
+====
+sp_who
+====
+sp_help 'dbo.t'
+====
+SELECT 1
+GO
+SELECT 2
+GO 3
+====
+DECLARE @a int
+CREATE TABLE #t (id int)
+GO
+SELECT t.id FROM #t t
+====
+/* commento /* annidato */ */ SELECT 1 -- fine
+====
+SELECT ${colonna} FROM t WHERE a = ${valore}
+====
+SELECT a
+FROM t
+WHERE a = 1
+  AND b = 2
+ORDER BY a
+====
+SELECT * FROM t WHERE a = 1 AND (b = 2 OR c IN (SELECT d FROM u WHERE e = t.e))
+====
+SELECT a FROM t WHERE (SELECT COUNT(*) FROM u) > 0 AND ((a = 1))
+====
+SELECT * FROM ((a INNER JOIN b ON a.id = b.id) LEFT JOIN c ON c.id = a.id)
+====
+SELECT * FROM (a CROSS JOIN b) INNER JOIN c ON 1 = 1
+====
+SELECT [select], [from] AS [where] FROM [order]
+====
+SELECT t.key, t.value, t.type, t.name, t.date, t.level FROM t
+====
+SELECT level, type, date, name, value, status, source, target, first, next FROM t
+====
+SELECT a offset, b next, c rows FROM t
+====
+SELECT COUNT(*) total FROM t GROUP BY YEAR(d), MONTH(d) ORDER BY total
+====
+SELECT a FROM t WHERE a = 1 OPTION (LOOP JOIN, HASH GROUP, FAST 10)
+====
+SELECT SUM(a) OVER (ORDER BY b ROWS 1 PRECEDING), AVG(a) OVER (ORDER BY b ROWS BETWEEN 1 PRECEDING AND 1 FOLLOWING) FROM t
+====
+SELECT (1), ((SELECT 2)), -(-3), +(4)
+====
+SELECT CASE (SELECT 1) WHEN 1 THEN (SELECT 'a') ELSE '' END + 'x'
+====
+SELECT a.b.c.value('.', 'int') FROM t
+====
+SELECT x FROM t WHERE x LIKE N'%' + REPLACE(y, '[', '[[]') + N'%'
+====
+SELECT DATEADD(DAY, -1, CAST(GETDATE() AS date)) AS ieri
+====
+SELECT HASHBYTES('SHA2_256', CONCAT_WS('|', a, b)) FROM t
+====
+SELECT [$action] FROM t
+====
+SELECT 1 WHERE 'a' COLLATE Latin1_General_BIN = 'A' AND 1 = 1
+====
+SELECT * FROM sys.dm_exec_requests r CROSS APPLY sys.dm_exec_sql_text(r.sql_handle) st WHERE r.session_id <> @@SPID
+====
+SELECT * FROM dbo.f(DEFAULT, 1) AS x
+====
+SELECT * FROM fn_listextendedproperty(NULL, NULL, NULL, NULL, NULL, NULL, NULL)
+====
+SELECT * FROM CHANGETABLE(CHANGES dbo.t, 0) AS ct
+====
+SELECT * FROM t WHERE $PARTITION.pf(a) = 2
+====
+SELECT a FROM t, LATERAL
+====
+SELECT TOP 100 PERCENT a FROM t ORDER BY a
+====
+IF 1 = 1 WITH c AS (SELECT 1 a) SELECT a FROM c
+====
+IF 1 = 1 SELECT 1; ELSE IF 2 = 2 SELECT 2; ELSE SELECT 3
+====
+IF (1 = 1) AND (2 = 2) BEGIN SELECT 1 END;
+====
+BEGIN SELECT CASE WHEN 1 = 1 THEN 2 END END
+====
+CREATE PROCEDURE p AS SELECT 1; SELECT 2
+====
+CREATE PROCEDURE dbo.p (@a varchar(10) = 'x' OUT) WITH ENCRYPTION FOR REPLICATION AS PRINT @a
+====
+CREATE VIEW v WITH VIEW_METADATA AS (SELECT a FROM t)
+====
+SET @@IDENTITY = 1
+====
+SET TEXTSIZE 2147483647 SET ARITHABORT ON
+====
+SET CONTEXT_INFO 0x01
+====
+SET FMTONLY OFF
+====
+SET QUERY_GOVERNOR_COST_LIMIT 0
+====
+INSERT INTO t VALUES (1), (NEXT VALUE FOR s), ((SELECT MAX(a) FROM u))
+====
+INSERT INTO OPENQUERY(srv, 'SELECT a FROM t') VALUES (1)
+====
+UPDATE t SET a = CASE WHEN b = 1 THEN 2 END, c = (SELECT TOP 1 d FROM u) FROM t AS x WHERE x.a = 1
+====
+DELETE x FROM (SELECT ROW_NUMBER() OVER (PARTITION BY a ORDER BY b) rn FROM t) x WHERE rn > 1
+====
+SELECT * FROM t INNER JOIN (SELECT a FROM u) AS s ON s.a = t.a AND s.a IS NOT NULL
+====
+SELECT * FROM graph1, e, graph2 WHERE MATCH(graph1-(e)->graph2)
+====
+SELECT * FROM t FOR XML EXPLICIT
+====
+ENABLE TRIGGER tr ON t
+====
+ADD SIGNATURE TO dbo.p BY CERTIFICATE c
+====
+OPEN SYMMETRIC KEY k DECRYPTION BY CERTIFICATE c
+====
+CLOSE ALL SYMMETRIC KEYS
+====
+DROP SYMMETRIC KEY k
+====
+CREATE EVENT SESSION s ON SERVER ADD EVENT sqlserver.sql_statement_completed
+====
+ALTER SERVER ROLE sysadmin ADD MEMBER [u]
+====
+CREATE PARTITION FUNCTION pf (int) AS RANGE LEFT FOR VALUES (1, 2)
+====
+SELECT a
+FROM t
+WITH (NOLOCK)
+====
+SELECT a FROM t WHERE a IN (1)
+UPDATE t SET a = 1
+DELETE FROM t
+SELECT 2
+====
+SELECT a FROM t WHERE a = 1 ORDER BY (SELECT NULL)
+====
+SELECT a FROM t WHERE a = 1 AND b = 2 ORDER BY a DESC, b ASC OPTION (RECOMPILE, MAXDOP 2)
+====
+IF @@TRANCOUNT = 0 BEGIN TRAN
+====
+WHILE EXISTS (SELECT 1 FROM t) DELETE TOP (1000) FROM t
+====
+IF 1 = 1 BEGIN SELECT 1 END ELSE BEGIN SELECT 2 END;
+====
+DECLARE @d date = DATEFROMPARTS(2020, 1, 1), @s nvarchar(max) = N'' SELECT @s = @s + N',' + QUOTENAME(name) FROM sys.columns ORDER BY column_id
+====
+SELECT STUFF(x.elenco, 1, 1, '') FROM t CROSS APPLY (SELECT ',' + nome FROM u WHERE u.id = t.id ORDER BY nome FOR XML PATH('')) AS x (elenco)
+====
+SELECT a, (SELECT b FROM u FOR JSON PATH) AS righe FROM t FOR JSON PATH, ROOT('x')
+====
+SELECT 1 AS a UNION SELECT 2 ORDER BY a OFFSET 0 ROWS FOR XML PATH
+====
+SELECT CONVERT(xml, N'<a/>').query('/a'), CAST('<a/>' AS XML).value('(/a)[1]', 'int')
+====
+SELECT * FROM t WHERE a NOT LIKE 'x' AND b NOT IN (1) AND NOT (c BETWEEN 1 AND 2)
+====
+GRANT CONTROL ON CERTIFICATE::c TO u
+====
+CREATE TABLE t (id int) ON ps (id)
+====
+CREATE TABLE t (id int NOT NULL, CONSTRAINT pk PRIMARY KEY (id)) TEXTIMAGE_ON [PRIMARY]
+====
+SET XACT_ABORT, NOCOUNT ON
+BEGIN TRANSACTION
+    INSERT INTO t (a) VALUES (SCOPE_IDENTITY())
+COMMIT

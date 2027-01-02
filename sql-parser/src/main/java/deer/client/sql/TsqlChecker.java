@@ -1,6 +1,8 @@
 package deer.client.sql;
 
 import deer.client.sql.TsqlProblem.Code;
+import deer.client.sql.tsql.TsqlParser;
+import deer.client.sql.tsql.TsqlSyntaxError;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -83,8 +85,23 @@ public final class TsqlChecker {
         for (List<Tok> batch : checker.tokens()) {
             checker.batch(batch);
         }
+        checker.grammar(script);
         checker.out.sort(Comparator.comparingInt(TsqlProblem::start));
         return checker.out;
+    }
+
+    /** Gli errori dell'albero, dove gli altri controlli non hanno già detto qualcosa. */
+    private void grammar(String original) {
+        List<TsqlProblem> found = List.copyOf(out);
+        for (TsqlSyntaxError e : TsqlParser.parse(original).errors()) {
+            int line = script.indexOf('\n', e.start());
+            int to = line < 0 ? script.length() : line;
+            // Nella stessa istruzione o sulla stessa riga è lo stesso errore visto da un altro controllo.
+            if (found.stream().noneMatch(p -> p.certain() && p.start() >= e.from() && p.start() <= to)) {
+                add(e.start(), e.end(), e.expected().isEmpty() ? Code.SYNTAX_VALUE : Code.SYNTAX_EXPECTED,
+                        e.expected().isEmpty() ? e.found().isEmpty() ? "GO" : e.found() : e.expected());
+            }
+        }
     }
 
     /**
@@ -299,7 +316,8 @@ public final class TsqlChecker {
                     }
                 }
             } else if (k.is("END")) {
-                if (next.equals("CONVERSATION")) {
+                // AS ROW END delle colonne di periodo non chiude nulla.
+                if (next.equals("CONVERSATION") || word(t, i - 1).equals("ROW") && word(t, i - 2).equals("AS")) {
                     continue;
                 }
                 String kind = next.equals("TRY") || next.equals("CATCH") ? next : "";
@@ -349,8 +367,11 @@ public final class TsqlChecker {
                 }
             }
             case "FROM", "JOIN" -> {
-                if (stop || next.equals(",") || next.equals("WHERE") || next.equals("GROUP") || next.equals("ORDER")
-                        || next.equals("ON")) {
+                // OPTION (LOOP JOIN, …) è un suggerimento, non un join.
+                boolean hint = (prev.equals("LOOP") || prev.equals("HASH") || prev.equals("MERGE"))
+                        && (next.equals(",") || next.equals(")"));
+                if (!hint && (stop || next.equals(",") || next.equals("WHERE") || next.equals("GROUP") || next.equals("ORDER")
+                        || next.equals("ON"))) {
                     add(after, Code.EXPECTED_AFTER, k.word());
                 }
             }
@@ -472,6 +493,10 @@ public final class TsqlChecker {
             Tok k = t.get(i);
             String prev = word(t, i - 1);
             depth += k.is("(") ? 1 : k.is(")") ? -1 : 0;
+            // Una funzione può aprire il corpo senza AS.
+            if (header && depth <= 0 && k.is("BEGIN")) {
+                header = false;
+            }
             if (header && depth <= 0 && k.is("AS") && !prev.equals("EXEC") && !prev.equals("EXECUTE")
                     && !(i > 0 && t.get(i - 1).variable())) {
                 header = false;
