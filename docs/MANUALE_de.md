@@ -802,6 +802,17 @@ Bei Oracle, SQL Server und PostgreSQL hat die Registerkarte einer Tabelle die Se
 
 Jede Anweisung wird zuerst angezeigt und läuft nur mit „Ausführen“; Nur-Lesen und geschützte Umgebungen gelten wie sonst.
 
+<a id="partizioni-spazio-e-indici"></a>
+
+### Partitionen, Speicher und Indizes
+
+Bei Oracle und SQL Server hat das Menü von Ordnern, Tabellen, Partitionen und Indizes Formulare, die die Anweisung vor dem Ausführen zeigen.
+
+- Neue Tabelle mit Tablespace oder Dateigruppen, Komprimierung, LOBs, temporär oder indexorganisiert, und partitionierte Tabelle; berechnete Spalten und Identitätsspalten.
+- Bitmap-, Ausdrucks-, umgekehrte, komprimierte, unsichtbare und lokale Indizes (Oracle); eingeschlossene Spalten, Filter und Dateigruppe (SQL Server).
+- Partitionen: aufteilen, zusammenführen, verschieben, leeren, umbenennen, austauschen und gleitendes Fenster, das bei zweimaliger Ausführung keine Zeilen verliert. Bei SQL Server auch Partitionsfunktionen und -schemas.
+- Kostenpflichtige Oracle-Optionen wie die Partitionierung werden erst nach Ankreuzen des Lizenzfelds verwendet.
+
 <a id="ricerca-nel-testo-e-indici-speciali"></a>
 
 ### Volltextsuche und Spezialindizes

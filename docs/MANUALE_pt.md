@@ -745,6 +745,17 @@ No Oracle, SQL Server e PostgreSQL a aba de uma tabela tem a página “Restriç
 
 Cada comando é mostrado antes e só é executado com “Executar”; somente leitura e ambientes protegidos valem como no resto.
 
+<a id="partizioni-spazio-e-indici"></a>
+
+### Partições, armazenamento e índices
+
+No Oracle e no SQL Server o menu de pastas, tabelas, partições e índices tem formulários que mostram o comando antes de executá-lo.
+
+- Tabela nova com tablespace ou grupos de arquivos, compressão, LOB, temporária ou organizada por índice, e tabela particionada; colunas calculadas e de identidade.
+- Índices bitmap, sobre expressão, reversos, comprimidos, invisíveis e locais (Oracle); colunas incluídas, filtro e grupo de arquivos (SQL Server).
+- Partições: dividir, unir, mover, esvaziar, renomear, trocar e janela deslizante, que executada duas vezes não perde linhas. No SQL Server também funções e esquemas de partição.
+- As opções pagas do Oracle, como o particionamento, só são usadas depois de marcar a caixa da licença.
+
 <a id="ricerca-nel-testo-e-indici-speciali"></a>
 
 ### Pesquisa de texto e índices especiais

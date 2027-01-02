@@ -738,12 +738,12 @@ final class SqlServerAdmin implements AdminDialect {
             return List.of(loginForm(node.name()));
         }
         return node.kind() == MetaKind.FOLDER && node.folderOf() == MetaKind.LINKED_SERVER
-                ? List.of(linkedServerForm()) : List.of();
+                ? List.of(linkedServerForm()) : new SqlServerStructureForms(plugin).forms(node);
     }
 
     @Override
     public List<ObjectCommand> commands(MetaNode node) {
-        return node.kind() != MetaKind.LINKED_SERVER ? List.of()
+        return node.kind() != MetaKind.LINKED_SERVER ? new SqlServerStructureForms(plugin).commands(node)
                 : List.of(new ObjectCommand(DbText.TEST_LINK.text(),
                         List.of(AdminStatement.of("EXEC sp_testlinkedserver " + unicode(node.name())))));
     }

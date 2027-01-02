@@ -636,8 +636,9 @@ final class OracleAdmin implements AdminDialect {
 
     @Override
     public List<ObjectForm> forms(MetaNode node) {
-        if (node.kind() != MetaKind.FOLDER) {
-            return List.of();
+        OracleStructureForms structure = new OracleStructureForms(plugin);
+        if (node.kind() != MetaKind.FOLDER || node.folderOf() == MetaKind.TABLE) {
+            return structure.forms(node);
         }
         return switch (node.folderOf()) {
             case DB_LINK -> List.of(databaseLinkForm());
@@ -705,7 +706,7 @@ final class OracleAdmin implements AdminDialect {
                     List.of(AdminStatement.of("SELECT 1 FROM DUAL@" + linkName(node.name())))));
         }
         if (node.kind() != MetaKind.MATERIALIZED_VIEW) {
-            return List.of();
+            return new OracleStructureForms(plugin).commands(node);
         }
         return List.of(refresh(DbText.REFRESH_COMPLETE, node, "C"), refresh(DbText.REFRESH_FAST, node, "F"));
     }

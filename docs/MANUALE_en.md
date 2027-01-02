@@ -734,6 +734,17 @@ On Oracle, SQL Server and PostgreSQL a table tab has the “Constraints” page:
 
 Every statement is shown first and runs only with “Run”; read-only mode and protected environments apply as elsewhere.
 
+<a id="partizioni-spazio-e-indici"></a>
+
+### Partitions, storage and indexes
+
+On Oracle and SQL Server the menu of folders, tables, partitions and indexes has forms that show the statement before running it.
+
+- New table with tablespace or filegroups, compression, LOBs, temporary or index organized, and partitioned table; computed and identity columns.
+- Bitmap, expression, reverse, compressed, invisible and local indexes (Oracle); included columns, filter and filegroup (SQL Server).
+- Partitions: split, merge, move, truncate, rename, exchange and sliding window, which loses no rows when run twice. On SQL Server also partition functions and schemes.
+- Paid Oracle options, such as partitioning, are used only after ticking the licence box.
+
 <a id="ricerca-nel-testo-e-indici-speciali"></a>
 
 ### Full-text search and special indexes

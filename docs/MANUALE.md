@@ -680,6 +680,15 @@ Su Oracle, SQL Server e PostgreSQL la scheda di una tabella ha la pagina «Vinco
 
 Ogni comando si vede prima e parte solo con «Esegui»; la sola lettura e gli ambienti protetti valgono come altrove.
 
+### Partizioni, spazio e indici
+
+Su Oracle e SQL Server il menu di cartelle, tabelle, partizioni e indici ha moduli che mostrano il comando prima di eseguirlo.
+
+- Tabella nuova con tablespace o gruppi di file, compressione, LOB, temporanea o a indice, e tabella partizionata; colonne calcolate e ad aumento automatico.
+- Indici bitmap, su espressione, inversi, compressi, invisibili e locali (Oracle); con colonne incluse, filtro e gruppo di file (SQL Server).
+- Partizioni: dividi, unisci, sposta, svuota, rinomina, scambia e finestra scorrevole, che eseguita due volte non perde righe. Su SQL Server anche funzioni e schemi di partizione.
+- Le opzioni Oracle a pagamento, come il partizionamento, si usano solo dopo aver spuntato la casella della licenza.
+
 ### Ricerca nel testo e indici speciali
 
 Con SQL Server, il menu di un database, di uno schema o di una tabella ha «Ricerca nel testo…»: indici con colonne, lingua, chiave e modo di aggiornamento, righe indicizzate, in attesa e in errore, e ultimo aggiornamento. Da qui si creano, modificano ed eliminano indici e cataloghi e si avvia il popolamento; ogni istruzione si vede prima, e quello completo può pesare sul server. Se il componente manca o la tabella non ha una chiave adatta, la finestra dice perché.

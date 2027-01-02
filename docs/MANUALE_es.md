@@ -770,6 +770,17 @@ En Oracle, SQL Server y PostgreSQL la pestaña de una tabla tiene la página «R
 
 Cada instrucción se muestra antes y solo se ejecuta con «Ejecutar»; la solo lectura y los entornos protegidos valen como en el resto.
 
+<a id="partizioni-spazio-e-indici"></a>
+
+### Particiones, almacenamiento e índices
+
+En Oracle y SQL Server el menú de carpetas, tablas, particiones e índices tiene formularios que muestran la instrucción antes de ejecutarla.
+
+- Tabla nueva con tablespace o grupos de archivos, compresión, LOB, temporal u organizada por índice, y tabla particionada; columnas calculadas y de identidad.
+- Índices bitmap, sobre expresión, inversos, comprimidos, invisibles y locales (Oracle); columnas incluidas, filtro y grupo de archivos (SQL Server).
+- Particiones: dividir, combinar, mover, vaciar, renombrar, intercambiar y ventana deslizante, que ejecutada dos veces no pierde filas. En SQL Server también funciones y esquemas de partición.
+- Las opciones de pago de Oracle, como el particionado, se usan solo tras marcar la casilla de la licencia.
+
 <a id="ricerca-nel-testo-e-indici-speciali"></a>
 
 ### Búsqueda de texto e índices especiales

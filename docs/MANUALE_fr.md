@@ -796,6 +796,17 @@ Avec Oracle, SQL Server et PostgreSQL, l'onglet d'une table a la page « Contrai
 
 Chaque instruction est d'abord affichée et ne part qu'avec « Exécuter » ; la lecture seule et les environnements protégés s'appliquent comme ailleurs.
 
+<a id="partizioni-spazio-e-indici"></a>
+
+### Partitions, stockage et index
+
+Avec Oracle et SQL Server, le menu des dossiers, tables, partitions et index propose des formulaires qui affichent l'instruction avant de l'exécuter.
+
+- Nouvelle table avec tablespace ou groupes de fichiers, compression, LOB, temporaire ou organisée en index, et table partitionnée ; colonnes calculées et d'identité.
+- Index bitmap, sur expression, inversés, compressés, invisibles et locaux (Oracle) ; colonnes incluses, filtre et groupe de fichiers (SQL Server).
+- Partitions : diviser, fusionner, déplacer, vider, renommer, échanger et fenêtre glissante, qui exécutée deux fois ne perd aucune ligne. Avec SQL Server aussi les fonctions et schémas de partition.
+- Les options payantes d'Oracle, comme le partitionnement, ne servent qu'après avoir coché la case de licence.
+
 <a id="ricerca-nel-testo-e-indici-speciali"></a>
 
 ### Recherche en texte intégral et index spéciaux
