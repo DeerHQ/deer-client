@@ -72,9 +72,16 @@ public final class SchemaDocumentation {
      * @param routines procedure e funzioni
      * @param erSvg il diagramma ER in SVG, vuoto per nessuno
      * @param notes le note sugli oggetti dello schema
+     * @param permissions le istruzioni {@code GRANT} degli oggetti, vuote se non chieste
      */
     public record Model(String title, String subtitle, List<TableInfo> tables, List<SourceObject> views,
-            List<SourceObject> routines, String erSvg, Notes notes) {
+            List<SourceObject> routines, String erSvg, Notes notes, List<String> permissions) {
+        /** Senza permessi. */
+        public Model(String title, String subtitle, List<TableInfo> tables, List<SourceObject> views,
+                List<SourceObject> routines, String erSvg, Notes notes) {
+            this(title, subtitle, tables, views, routines, erSvg, notes, List.of());
+        }
+
         /** Senza note. */
         public Model(String title, String subtitle, List<TableInfo> tables, List<SourceObject> views,
                 List<SourceObject> routines, String erSvg) {
@@ -88,6 +95,7 @@ public final class SchemaDocumentation {
                     .toLowerCase(Locale.ROOT)).thenComparing(t -> t.table().name())).toList();
             views = List.copyOf(views);
             routines = List.copyOf(routines);
+            permissions = List.copyOf(permissions);
             erSvg = erSvg == null ? "" : erSvg;
             subtitle = subtitle == null ? "" : subtitle;
         }
@@ -258,6 +266,7 @@ public final class SchemaDocumentation {
             table(sb, t, links, false, "h3", m.notes());
         }
         sources(sb, m);
+        permissionsHtml(sb, m);
         sb.append("</body>\n</html>\n");
         return sb.toString();
     }
@@ -288,6 +297,7 @@ public final class SchemaDocumentation {
                     .append("\"></div>\n");
         }
         sources(index, m);
+        permissionsHtml(index, m);
         index.append("</body>\n</html>\n");
         files.put("index.html", index.toString());
         for (TableInfo t : m.tables()) {
@@ -449,6 +459,13 @@ public final class SchemaDocumentation {
         }
     }
 
+    private static void permissionsHtml(StringBuilder sb, Model m) {
+        if (!m.permissions().isEmpty()) {
+            sb.append("<h2 id=\"permissions\">").append(esc(I18n.t("doc.permissions"))).append("</h2>\n<pre><code>")
+                    .append(esc(String.join("\n", m.permissions()))).append("</code></pre>\n");
+        }
+    }
+
     // ------------------------------------------------------------------ Markdown
 
     /**
@@ -527,6 +544,10 @@ public final class SchemaDocumentation {
                     sb.append(fence(r.source())).append('\n');
                 }
             }
+        }
+        if (!m.permissions().isEmpty()) {
+            sb.append("## ").append(I18n.t("doc.permissions")).append("\n\n")
+                    .append(fence(String.join("\n", m.permissions()))).append('\n');
         }
         return sb.toString();
     }

@@ -1140,10 +1140,11 @@ définition, et là, la proposition n'existe pas.
 - Le nom du schéma (avec un seul schéma) et le tablespace ou groupe de fichiers sont conservés, retirés ou remplacés.
 - **Enregistrer…** écrit un seul fichier ou, avec un fichier par objet, un dossier de fichiers numérotés dans l'ordre des dépendances et le script principal `00_main.sql`, qui les contient tous. Les données sont lues à l'enregistrement.
 - Avec la structure seule, le script s'ouvre aussi dans l'éditeur. Deux générations du même schéma donnent des fichiers identiques.
-- Les utilisateurs, rôles, tâches, liens vers d'autres bases et droits sur les routines ne sont pas inclus.
+- Les utilisateurs, rôles, jobs et liens vers d'autres bases ne sont pas inclus ; les autorisations sur les routines le sont (PostgreSQL, Oracle, SQL Server).
 - **Créer seulement si absent** est le troisième choix de création, aussi depuis le menu d'un objet ; **Créer comme…** ouvre dans l'éditeur le source avec un nouveau nom.
 - Avec un autre nom de schéma déjà existant, les objets de même nom sont ignorés et listés dans le résumé.
 - **Enregistrer un instantané…** écrit dans un fichier le DDL des schémas, sans données ; **Comparer deux instantanés…** montre les changements, même sans connexion.
+- **Essayer dans un schéma vide…** crée la structure dans un schéma sans objets, après confirmation, et la compare à l'original. Sous SQL Server le script reprend aussi les contraintes CHECK et l'historique des lignes. La documentation peut inclure les autorisations et tous les schémas à la fois.
 
 Sur un objet du navigateur, **Script de création** écrit **CREATE** ou **DROP et CREATE** dans l'éditeur ou directement dans un fichier. La documentation de la base liste aussi les packages, déclencheurs, séquences et synonymes.
 

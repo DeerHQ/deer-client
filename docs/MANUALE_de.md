@@ -1148,10 +1148,11 @@ Definition neu geschrieben wird, und dort gibt es den Vorschlag nicht.
 - Der Schemaname (bei einem einzigen Schema) und der Tablespace oder die Dateigruppe werden beibehalten, entfernt oder ersetzt.
 - **Speichern…** schreibt eine einzige Datei oder, mit einer Datei pro Objekt, einen Ordner mit in Abhängigkeitsreihenfolge nummerierten Dateien und dem Hauptskript `00_main.sql`, das alle enthält. Die Daten werden beim Speichern gelesen.
 - Bei reiner Struktur lässt sich das Skript auch im Editor öffnen. Zweimaliges Erzeugen desselben Schemas ergibt identische Dateien.
-- Benutzer, Rollen, Jobs, Verbindungen zu anderen Datenbanken und Rechte auf Routinen sind nicht enthalten.
+- Benutzer, Rollen, Jobs und Verknüpfungen zu anderen Datenbanken sind nicht enthalten; Berechtigungen auf Routinen schon (PostgreSQL, Oracle, SQL Server).
 - **Nur anlegen, wenn nicht vorhanden** ist die dritte Erstellungsart, auch im Menü eines Objekts; **Erstellen als…** öffnet den Quelltext mit neuem Namen im Editor.
 - Bei einem anderen, bereits vorhandenen Schemanamen werden dort gleichnamige Objekte übersprungen und in der Zusammenfassung genannt.
 - **Momentaufnahme speichern…** schreibt das DDL der Schemas ohne Daten in eine Datei; **Zwei Momentaufnahmen vergleichen…** zeigt die Änderungen, auch ohne Verbindung.
+- **In leerem Schema testen…** legt nach Bestätigung die Struktur in einem Schema ohne Objekte an und vergleicht sie mit dem Original. Unter SQL Server enthält das Skript auch CHECK-Einschränkungen und die Zeilenhistorie. Die Dokumentation kann Berechtigungen und alle Schemas zugleich enthalten.
 
 Auf einem Objekt im Navigator schreibt **Erstellungsskript** **CREATE** oder **DROP und CREATE** in den Editor oder direkt in eine Datei. Die Datenbankdokumentation führt auch Packages, Trigger, Sequenzen und Synonyme auf.
 

@@ -13,6 +13,7 @@ import deer.client.app.ui.OpenWindows;
 import deer.client.app.widgets.ErExport;
 import deer.client.app.widgets.ErNotation;
 import deer.client.core.ConnectionProfile;
+import deer.client.engine.SchemaScript;
 import deer.client.db.DatabaseException;
 import deer.client.db.JdbcMetadata;
 import deer.client.db.MetaKind;
@@ -53,6 +54,8 @@ public final class SchemaDocDialog {
     private final AppContext app;
     private final ConnectionProfile profile;
     private final ComboBox<SchemaRef> schema = new ComboBox<>();
+    private final CheckBox permissions = new CheckBox(I18n.t("doc.permissions"));
+    private final CheckBox allSchemas = new CheckBox(I18n.t("doc.allSchemas"));
     private final ComboBox<SchemaDocumentation.Format> format = new ComboBox<>(FXCollections.observableArrayList(
             SchemaDocumentation.Format.values()));
     private final CheckBox er = new CheckBox(I18n.t("doc.includeEr"));
@@ -129,7 +132,8 @@ public final class SchemaDocDialog {
         g.setVgap(8);
         g.addRow(0, new Label(I18n.t("doc.schema")), schema);
         g.addRow(1, new Label(I18n.t("compare.format")), format);
-        g.add(new HBox(16, er, sources), 1, 2);
+        g.add(new HBox(16, er, sources, permissions, allSchemas), 1, 2);
+        schema.disableProperty().bind(allSchemas.selectedProperty());
         status.getStyleClass().add("tool-status");
         status.setWrapText(true);
         VBox box = new VBox(12, g, write, status);
@@ -198,23 +202,37 @@ public final class SchemaDocDialog {
      * @return i file scritti
      */
     public CompletableFuture<List<Path>> write(Path target) {
-        SchemaRef ref = schema.getValue();
-        if (ref == null) {
+        List<SchemaRef> refs = allSchemas.isSelected() ? List.copyOf(schema.getItems())
+                : schema.getValue() == null ? List.of() : List.of(schema.getValue());
+        if (refs.isEmpty()) {
             return CompletableFuture.failedFuture(new IllegalStateException(I18n.t("doc.chooseSchema")));
         }
         SchemaDocumentation.Format f = format.getValue();
         boolean withEr = er.isSelected();
         boolean withSources = sources.isSelected();
+        boolean withGrants = permissions.isSelected();
+        boolean many = allSchemas.isSelected();
         status.setText(I18n.t("doc.reading"));
-        CompletableFuture<SchemaDocumentation.Model> model = metadata().thenCompose(md -> read(md, ref, withEr,
-                withSources));
-        CompletableFuture<List<Path>> out = model.thenApplyAsync(m -> {
-            try {
-                return SchemaDocumentation.write(m, f, target);
-            } catch (IOException e) {
-                throw new java.io.UncheckedIOException(e);
-            }
-        });
+        // Uno schema dopo l'altro, ognuno nel suo file o nella sua cartella.
+        CompletableFuture<List<Path>> out = CompletableFuture.completedFuture(new ArrayList<>());
+        for (SchemaRef ref : refs) {
+            Path to = many ? forSchema(target, f, ref) : target;
+            out = out.thenCompose(done -> metadata().thenCompose(md -> read(md, ref, withEr, withSources))
+                    .thenCompose(m -> withGrants ? grants(ref).thenApply(g -> new SchemaDocumentation.Model(m.title(),
+                            m.subtitle(), m.tables(), m.views(), m.routines(), m.erSvg(), m.notes(), g))
+                            : CompletableFuture.completedFuture(m))
+                    .thenApplyAsync(m -> {
+                        try {
+                            if (f == SchemaDocumentation.Format.HTML_FOLDER) {
+                                java.nio.file.Files.createDirectories(to);
+                            }
+                            done.addAll(SchemaDocumentation.write(m, f, to));
+                            return done;
+                        } catch (IOException e) {
+                            throw new java.io.UncheckedIOException(e);
+                        }
+                    }));
+        }
         CompletableFuture<List<Path>> shown = new CompletableFuture<>();
         Fx.on(out, files -> {
             status.setText(I18n.t("doc.written", files.size(), target.toString()));
@@ -224,6 +242,26 @@ public final class SchemaDocDialog {
             shown.completeExceptionally(e);
         });
         return shown;
+    }
+
+    /** {@code documentazione.html} diventa {@code documentazione-schema.html}; una cartella ne ha una per schema. */
+    private static Path forSchema(Path target, SchemaDocumentation.Format f, SchemaRef ref) {
+        String label = ref.label().replaceAll("[^A-Za-z0-9_-]+", "-");
+        if (f == SchemaDocumentation.Format.HTML_FOLDER) {
+            return target.resolve(label);
+        }
+        String file = String.valueOf(target.getFileName());
+        int dot = file.lastIndexOf('.');
+        return target.resolveSibling(dot < 0 ? file + "-" + label
+                : file.substring(0, dot) + "-" + label + file.substring(dot));
+    }
+
+    /** I permessi degli oggetti dello schema, come li scrive lo script. */
+    private CompletableFuture<List<String>> grants(SchemaRef ref) {
+        return app.sessions().connect(profile).thenCompose(s -> s.readAside(c -> SchemaScript
+                .read(s.plugin(), c, List.of(new SchemaScript.Place(ref.catalog(), ref.schema())),
+                        Set.copyOf(SchemaScript.KINDS), true)
+                .items().stream().flatMap(item -> item.grants().stream()).toList()));
     }
 
     /** Il modello della documentazione con tabelle, viste, routine e diagramma. */

@@ -1058,10 +1058,11 @@ offered.
 - The schema name (with a single schema) and the tablespace or filegroup can be kept, removed or replaced.
 - **Save…** writes a single file or, with one file per object, a folder with files numbered in dependency order and the main script `00_main.sql`, which contains them all. Data is read when saving.
 - With structure only the script can also be opened in the editor. Generating the same schema twice gives identical files.
-- Users, roles, jobs, links to other databases and permissions on routines are not included.
+- Users, roles, jobs and links to other databases are not included; permissions on routines are (PostgreSQL, Oracle, SQL Server).
 - **Create only if missing** is the third creation choice, also from an object's menu; **Create as…** opens the source with a new name in the editor.
 - With another schema name that already exists, objects with the same name there are skipped and listed in the summary.
 - **Save snapshot…** writes the schemas' DDL to a file, without data; **Compare two snapshots…** shows what changed, even without a connection.
+- **Try in an empty schema…** creates the structure in a schema with no objects, after confirmation, and compares it with the original. On SQL Server the script also includes CHECK constraints and row history. Documentation can include permissions and all schemas at once.
 
 On a navigator object, **Creation script** writes **CREATE** or **DROP and CREATE** in the editor or straight to a file. The database documentation also lists packages, triggers, sequences and synonyms.
 

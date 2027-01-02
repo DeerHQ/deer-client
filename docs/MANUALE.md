@@ -975,10 +975,11 @@ senza riscriverne la definizione, e lì la proposta non c'è.
 - Il nome dello schema (con uno schema solo) e il tablespace o gruppo di file si lasciano, si tolgono o si sostituiscono.
 - **Salva…** scrive un file solo o, con un file per oggetto, una cartella con i file numerati in ordine di dipendenza e lo script principale `00_main.sql`, che li contiene tutti. I dati si leggono al salvataggio.
 - Con la sola struttura lo script si apre anche nell'editor. Due generazioni dello stesso schema danno file identici.
-- Utenti, ruoli, job, collegamenti ad altri database e permessi sulle routine non sono inclusi.
+- Utenti, ruoli, job, collegamenti ad altri database non sono inclusi; i permessi sulle routine sì (PostgreSQL, Oracle, SQL Server).
 - **Crea solo se manca** è la terza scelta di creazione, anche dal menu di un oggetto; **Crea come…** apre nell'editor il sorgente con un nome nuovo.
 - Con un altro nome di schema che esiste già, gli oggetti omonimi di là si saltano e compaiono nel riepilogo.
 - **Salva fotografia…** scrive su file il DDL degli schemi, senza dati; **Confronta due fotografie…** mostra che cosa è cambiato, anche senza connessione.
+- **Prova in uno schema vuoto…** crea la struttura in uno schema senza oggetti, dopo conferma, e la confronta con l'originale. Su SQL Server lo script riporta anche i vincoli CHECK e la storia delle righe. La documentazione può includere i permessi e tutti gli schemi insieme.
 
 Su un oggetto del navigator, **Script di creazione** scrive **CREATE** o **DROP e CREATE** nell'editor o direttamente su file. La documentazione del database elenca anche package, trigger, sequenze e sinonimi.
 
