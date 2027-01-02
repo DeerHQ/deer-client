@@ -84,6 +84,7 @@ final class SqlServerAdmin implements AdminDialect {
             case "sb." -> SqlServerQueues.actions(viewId, plugin);
             case "imo." -> SqlServerInMemory.actions(viewId, plugin);
             case "ledger." -> SqlServerLedger.actions(plugin);
+            case "ft." -> SqlServerFileTables.actions(viewId, plugin);
             case "mem." -> SqlServerMemory.actions(viewId);
             case "srv." -> SqlServerObjects.actions(viewId, plugin);
             default -> SqlServerInstance.actions(viewId, plugin);
@@ -95,7 +96,8 @@ final class SqlServerAdmin implements AdminDialect {
         return List.of(SqlServerReplication.area(), SqlServerAvailability.area(),
                 SqlServerLogShipping.area(), SqlServerChanges.area(),
                 SqlServerQueues.area(), SqlServerObjects.area(), SqlServerMemory.area(),
-                SqlServerInMemory.area(), SqlServerLedger.area());
+                SqlServerInMemory.area(), SqlServerLedger.area(),
+                SqlServerFileTables.area());
     }
 
     @Override

@@ -2415,6 +2415,8 @@ On SQL Server and Oracle the "Administration" menu also has the server tool area
 
 **Tamper-evident tables**: ledger on SQL Server (creation, history with user, digest and verification) and immutable or blockchain tables on Oracle. Irreversible limits are listed before creation; a verification that did not run never appears successful.
 
+**FileTable**: on SQL Server missing requirements, database enabling, creation, folder and file listing with size and dates, rename, delete and files in use.
+
 <a id="controlli-di-qualità-dei-dati"></a>
 
 ### Data quality checks

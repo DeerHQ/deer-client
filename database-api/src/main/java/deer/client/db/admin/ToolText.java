@@ -269,6 +269,22 @@ public enum ToolText implements Explanation.Code {
     IMT_NEW_BLOCKCHAIN("Nuova tabella a catena di blocchi"),
     IMT_IDLE_DAYS("Giorni di inattività prima di poter eliminare la tabella"),
     IMT_ROW_DAYS("Giorni di conservazione delle righe (almeno 16)"),
+    FT("FileTable"),
+    FT_STATUS("Requisiti"),
+    FT_TABLES("Tabelle di file"),
+    FT_HANDLES("File in uso"),
+    FT_HELP("Serve FILESTREAM attivo sull'istanza (si abilita dal gestore di configurazione del server, l'app non può farlo), un filegroup FILESTREAM e un server su Windows. Livello 0 o filegroup vuoto indicano che cosa manca."),
+    FT_ENABLE("Attiva nel database"),
+    FT_ENABLE_NOTE("Permette l'accesso ai file fuori dalle transazioni per il database collegato; serve l'accesso esclusivo se ci sono file aperti."),
+    FT_DIRECTORY("Nome della cartella"),
+    FT_CREATE("Nuova FileTable"),
+    FT_CREATE_NOTE("Crea una tabella di file nel database collegato."),
+    FT_TREE("Cartelle e file"),
+    FT_RENAME("Rinomina file"),
+    FT_DELETE("Elimina file"),
+    FT_FILE("Nome del file o della cartella"),
+    FT_NEW_NAME("Nuovo nome"),
+    FT_FILE_NOTE("Vale per tutte le righe con quel nome, in qualsiasi cartella: controlla prima l'elenco. Un file in uso può far fallire il comando."),
     //+
     ;
 
