@@ -368,6 +368,7 @@ Dans l'onglet « Connexion au compte » de la connexion, choisissez comment entr
 
 - « Identité d'entreprise dans le navigateur » : le navigateur du système s'ouvre et gère aussi le second facteur. L'application ne voit jamais le mot de passe.
 - « Identité de la machine » : le jeton vient du service de métadonnées de la machine, sans secrets.
+- Sur une machine AWS, « Identité de la machine » avec l'adresse `http://169.254.169.254/latest/meta-data/iam/security-credentials/` et la région comme portée signe le jeton de la base gérée (PostgreSQL, MySQL). Non essayé sur un service réel.
 - « Service applicatif » : ID d'application et secret, conservé dans le coffre du système.
 - Un service applicatif peut utiliser un certificat à la place du secret (« Certificat… » : clé RSA non chiffrée et certificat en PEM, conservés dans le coffre d'identifiants). Le jeton est aussi accepté par MySQL, Oracle et ClickHouse, sur une connexion chiffrée, et transmis aux outils natifs de sauvegarde. Aucun type d'accès n'est encore déclaré pris en charge : il manque l'essai sur un serveur.
 

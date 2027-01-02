@@ -371,6 +371,7 @@ Wählen Sie im Reiter «Anmeldung» der Verbindung, wie Sie sich anmelden. Postg
 
 - «Firmenidentität im Browser»: Der Systembrowser öffnet sich und übernimmt auch den zweiten Faktor. Die Anwendung sieht das Passwort nie.
 - «Identität des Rechners»: Das Token kommt vom Metadatendienst des Rechners, ohne Geheimnisse.
+- Auf einer AWS-Maschine signiert „Maschinenidentität“ mit der Adresse `http://169.254.169.254/latest/meta-data/iam/security-credentials/` und der Region als Bereich das Token der verwalteten Datenbank (PostgreSQL, MySQL). Nicht an einem echten Dienst erprobt.
 - «Anwendungsdienst»: Anwendungs-ID und Geheimnis, aufbewahrt im Speicher des Systems.
 - Ein Anwendungsdienst kann statt des Geheimnisses ein Zertifikat verwenden («Zertifikat…»: unverschlüsselter RSA-Schlüssel und Zertifikat als PEM, im Anmeldedatenspeicher aufbewahrt). Token werden auch von MySQL, Oracle und ClickHouse über eine verschlüsselte Verbindung angenommen und an die nativen Sicherungswerkzeuge übergeben. Noch keine Anmeldeart gilt als unterstützt: Es fehlt der Test an einem Server.
 

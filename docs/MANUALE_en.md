@@ -341,6 +341,7 @@ In the “Sign-in” tab of the connection choose how to get in. PostgreSQL, SQL
 
 - “Company identity in the browser”: the system browser opens and handles the second factor too. The app never sees the password.
 - “Machine identity”: the token comes from the machine's metadata service, with no secrets.
+- On an AWS machine, “Machine identity” with address `http://169.254.169.254/latest/meta-data/iam/security-credentials/` and the region as scope signs the managed database token (PostgreSQL, MySQL). It has not been tried on a real service.
 - “Application service”: application ID and secret, kept in the system store.
 - An application service can use a certificate instead of the secret («Certificate…»: unencrypted RSA key and certificate in PEM, kept in the credential store). Tokens are also accepted by MySQL, Oracle and ClickHouse, over an encrypted connection, and are passed to the native backup tools. No sign-in type is declared supported yet: a server test is missing.
 

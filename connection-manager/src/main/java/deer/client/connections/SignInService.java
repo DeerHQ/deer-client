@@ -294,16 +294,81 @@ public final class SignInService {
         throw problem(SignInProblem.CANCELLED);
     }
 
+    private static final String AWS_ROLE = "/latest/meta-data/iam/security-credentials";
+
     private char[] machineToken(ConnectionProfile profile, SignIn s) throws DatabaseException {
         require(s.tokenUrl());
-        HttpRequest request = HttpRequest.newBuilder(checked(s.tokenUrl(), true)).timeout(Duration.ofSeconds(20))
+        if (s.tokenUrl().contains(AWS_ROLE)) {
+            return awsToken(profile, s);
+        }
+        HttpRequest.Builder request = HttpRequest.newBuilder(checked(s.tokenUrl(), true))
+                .timeout(Duration.ofSeconds(20))
                 // Le intestazioni che i servizi dei metadati pretendono contro le richieste rimbalzate.
-                .header("Metadata", "true").header("Metadata-Flavor", "Google").GET().build();
-        Reply reply = send(request);
+                .header("Metadata", "true").header("Metadata-Flavor", "Google");
+        // I servizi applicativi che pubblicano l'identità in due variabili: l'intestazione va solo a loro.
+        String endpoint = System.getenv("IDENTITY_ENDPOINT");
+        String header = System.getenv("IDENTITY_HEADER");
+        if (endpoint != null && header != null && s.tokenUrl().startsWith(endpoint)) {
+            request.header("X-IDENTITY-HEADER", header);
+        }
+        Reply reply = send(request.GET().build());
         if (!reply.ok()) {
             throw refused(reply.body());
         }
         return keep(profile, s, reply.body(), "", s.clientId());
+    }
+
+    /**
+     * L'identità di una macchina AWS: le credenziali temporanee del ruolo, con il servizio dei metadati
+     * a sessione, firmano il gettone del database. L'ambito è la regione.
+     */
+    private char[] awsToken(ConnectionProfile profile, SignIn s) throws DatabaseException {
+        require(s.scope(), profile.host(), profile.user());
+        URI url = checked(s.tokenUrl(), true);
+        String session = text(HttpRequest.newBuilder(url.resolve("/latest/api/token"))
+                .header("X-aws-ec2-metadata-token-ttl-seconds", "60")
+                .PUT(HttpRequest.BodyPublishers.noBody()));
+        String base = s.tokenUrl().endsWith("/") ? s.tokenUrl() : s.tokenUrl() + "/";
+        String role = text(HttpRequest.newBuilder(URI.create(base)).header("X-aws-ec2-metadata-token", session))
+                .lines().findFirst().orElse("");
+        require(role);
+        Reply reply = send(HttpRequest.newBuilder(checked(base + role.strip(), true))
+                .timeout(Duration.ofSeconds(20)).header("X-aws-ec2-metadata-token", session).GET().build());
+        JsonNode body = reply.body();
+        AwsDatabaseToken.Keys keys = new AwsDatabaseToken.Keys(body.path("AccessKeyId").asText(),
+                body.path("SecretAccessKey").asText(), body.path("Token").asText());
+        if (!reply.ok() || keys.accessKey().isEmpty() || keys.secretKey().isEmpty()) {
+            throw refused(body);
+        }
+        int port = profile.port() > 0 ? profile.port() : profile.driverId().startsWith("postgres") ? 5432 : 3306;
+        String token = AwsDatabaseToken.of(profile.host(), port, profile.user(), s.scope(), keys, Instant.now());
+        tokens.put(profile.id(), new Token(s, token.toCharArray(),
+                new Status(role.strip(), Instant.now().plusSeconds(900))));
+        return token.toCharArray();
+    }
+
+    /** Una risposta di testo del servizio dei metadati. */
+    private String text(HttpRequest.Builder request) throws DatabaseException {
+        HttpRequest built = request.timeout(Duration.ofSeconds(20)).build();
+        try {
+            HttpResponse<String> response = client().send(built, HttpResponse.BodyHandlers.ofString());
+            if (response.statusCode() / 100 != 2) {
+                throw problem(SignInProblem.UNREACHABLE, built.uri().getHost());
+            }
+            return response.body().strip();
+        } catch (IOException e) {
+            throw problem(SignInProblem.UNREACHABLE, built.uri().getHost());
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw problem(SignInProblem.CANCELLED);
+        }
+    }
+
+    private synchronized HttpClient client() {
+        if (http == null) {
+            http = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(10)).build();
+        }
+        return http;
     }
 
     private char[] applicationToken(ConnectionProfile profile, SignIn s) throws DatabaseException {
@@ -390,12 +455,7 @@ public final class SignInService {
 
     private Reply send(HttpRequest request) throws DatabaseException {
         try {
-            synchronized (this) {
-                if (http == null) {
-                    http = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(10)).build();
-                }
-            }
-            HttpResponse<String> response = http.send(request, HttpResponse.BodyHandlers.ofString());
+            HttpResponse<String> response = client().send(request, HttpResponse.BodyHandlers.ofString());
             return new Reply(response.statusCode() / 100 == 2, JSON.readTree(response.body()));
         } catch (IOException e) {
             // Il testo di un errore di lettura può ripetere la risposta: si dice solo l'host.

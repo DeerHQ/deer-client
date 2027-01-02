@@ -346,6 +346,7 @@ Na guia «Acesso» da conexão escolha como entrar. PostgreSQL, SQL Server, Snow
 
 - «Identidade da empresa no navegador»: abre o navegador do sistema, que cuida também do segundo fator. O aplicativo nunca vê a senha.
 - «Identidade da máquina»: o token vem do serviço de metadados da máquina, sem segredos.
+- Numa máquina AWS, “Identidade da máquina” com o endereço `http://169.254.169.254/latest/meta-data/iam/security-credentials/` e a região como escopo assina o token do banco gerenciado (PostgreSQL, MySQL). Não foi testado em um serviço real.
 - «Serviço de aplicação»: ID do aplicativo e segredo, guardado no cofre do sistema.
 - Um serviço de aplicação pode usar um certificado em vez do segredo («Certificado…»: chave RSA não cifrada e certificado em PEM, guardados no cofre de credenciais). O token também é aceito por MySQL, Oracle e ClickHouse, em conexão cifrada, e passa para as ferramentas nativas de cópia. Nenhum tipo de acesso é declarado suportado ainda: falta o teste num servidor.
 

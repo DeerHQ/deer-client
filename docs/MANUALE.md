@@ -304,6 +304,7 @@ Nella scheda «Accesso» della connessione scegli come entrare. PostgreSQL, SQL 
 
 - «Identità aziendale nel browser»: si apre il browser del sistema, che gestisce anche il secondo fattore. L'app non vede la password.
 - «Identità della macchina»: il gettone arriva dal servizio dei metadati della macchina, senza segreti.
+- Su una macchina AWS, «Identità della macchina» con indirizzo `http://169.254.169.254/latest/meta-data/iam/security-credentials/` e la regione come ambito firma il gettone del database gestito (PostgreSQL, MySQL). Non è provato su un servizio vero.
 - «Servizio applicativo»: ID dell'applicazione e segreto, conservato nell'archivio del sistema.
 - Un servizio applicativo può usare un certificato al posto del segreto («Certificato…»: chiave RSA non cifrata e certificato in PEM, conservati nell'archivio credenziali). Il gettone è accettato anche da MySQL, Oracle e ClickHouse, con connessione cifrata, e passa agli strumenti nativi di salvataggio. Nessun tipo di accesso è ancora dichiarato supportato: manca la prova su un server.
 
