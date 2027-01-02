@@ -1,12 +1,12 @@
 package deer.client.app.sqleditor;
 
 import deer.client.app.I18n;
+import deer.client.app.shell.ScriptEncoding;
 import deer.client.sql.SqlFlavor;
 import deer.client.sqltools.CodeFormatter;
 import deer.client.sqltools.FormatOptions;
 import deer.client.sqltools.FormatProfile;
 import java.io.IOException;
-import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.NoSuchFileException;
 import java.nio.file.Path;
@@ -27,7 +27,8 @@ public final class FormatFiles {
     private FormatFiles() {}
 
     /** Un file: com'è e come diventerebbe. */
-    public record Change(Path file, String before, String after, List<CodeFormatter.Problem> problems) {
+    public record Change(Path file, String before, String after, List<CodeFormatter.Problem> problems,
+            ScriptEncoding encoding) {
         public boolean changed() {
             return !before.equals(after);
         }
@@ -95,9 +96,9 @@ public final class FormatFiles {
      */
     public static Change check(Path file, SqlFlavor dialect, SqlFlavor otherwise, FormatOptions fallback)
             throws IOException {
-        String before = Files.readString(file, StandardCharsets.UTF_8);
-        String bom = before.startsWith("\uFEFF") ? "\uFEFF" : "";
-        String text = before.substring(bom.length());
+        ScriptEncoding.Decoded read = ScriptEncoding.read(file);
+        String before = read.text();
+        String text = before;
         boolean windows = text.contains("\r\n");
         if (windows) {
             text = text.replace("\r\n", "\n");
@@ -107,15 +108,16 @@ public final class FormatFiles {
         FormatOptions options = FormatProfile.find(file.toAbsolutePath().getParent()).orElse(fallback);
         CodeFormatter.Result r = formatPart(text, 0, text.length(), flavor, options);
         String after = windows ? r.text().replace("\n", "\r\n") : r.text();
-        return new Change(file, before, r.text().equals(text) ? before : bom + after, r.problems());
+        return new Change(file, before, r.text().equals(text) ? before : after, r.problems(), read.encoding());
     }
 
-    /** Scrive il file, solo se è ancora quello letto. */
+    /** Scrive il file nella sua codifica, solo se è ancora quello letto. */
     public static boolean write(Change change) throws IOException {
-        if (!Files.readString(change.file(), StandardCharsets.UTF_8).equals(change.before())) {
+        byte[] now = Files.readAllBytes(change.file());
+        if (!change.encoding().decode(now).equals(change.before())) {
             return false;
         }
-        Files.writeString(change.file(), change.after(), StandardCharsets.UTF_8);
+        Files.write(change.file(), change.encoding().encode(change.after()));
         return true;
     }
 }
