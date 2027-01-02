@@ -29,7 +29,8 @@ public final class AdminMenus {
 
     /** Il sottomenu della connessione, se il driver si conosce. */
     public static Optional<Menu> connectionMenu(AppContext app, ConnectionProfile p, Consumer<String> editor,
-            Runnable changed) {
+            Runnable changed,
+            Consumer<MetaNode> reveal) {
         Optional<DatabasePlugin> plugin = RoleEditor.plugin(app, p);
         if (plugin.isEmpty()) {
             return Optional.empty();
@@ -125,7 +126,7 @@ public final class AdminMenus {
         }
         for (var catalog : plugin.get().catalogs()) {
             String key = "catalog.group." + catalog.id();
-            menu.getItems().add(item(I18n.t(key), () -> CatalogWindow.show(app, p, catalog, editor)));
+            menu.getItems().add(item(I18n.t(key), () -> CatalogWindow.show(app, p, catalog, editor, reveal)));
         }
         return Optional.of(menu);
     }

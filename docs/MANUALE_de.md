@@ -3144,7 +3144,7 @@ Im Verwaltungsmenü einer T-SQL-Datenbank durchsucht „Integrationspakete“ de
 
 <a id="proprietà-estese"></a>
 
-### Erweiterte Eigenschaften
+### Erweiterte Eigenschaften Der Schemavergleich meldet abweichende Eigenschaften, und das Skript gleicht sie an; Dokumentation und Schemaskript enthalten sie, mit dem Kästchen „Erweiterte Eigenschaften“ zum Ausschließen; aus der Suche führt „Im Navigator zeigen“ zum Objekt.
 
 Im Verwaltungsmenü einer T-SQL-Datenbank listet „Erweiterte Eigenschaften“ die Eigenschaften mit Objekt, Wert und Typ auf. Man kann sie nach Text durchsuchen, hinzufügen, unter Beibehaltung des Typs ändern und löschen; der Befehl wird immer vorher gezeigt. Das DDL von Tabellen, Sichten und Routinen enthält sie.
 

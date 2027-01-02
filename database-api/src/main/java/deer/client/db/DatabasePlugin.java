@@ -884,6 +884,22 @@ public interface DatabasePlugin extends ConnectionTraits {
         return AssignedColumns.NONE;
     }
 
+    /** Se il motore ha proprietà descrittive sugli oggetti, oltre ai commenti. */
+    default boolean hasSchemaProperties() {
+        return false;
+    }
+
+    /** Le proprietà di uno schema, con le istruzioni scritte per lo schema {@code as}. */
+    default java.util.List<SchemaProperty> schemaProperties(Connection connection, String catalog, String schema,
+            String as) throws SQLException {
+        return java.util.List.of();
+    }
+
+    /** Il DDL senza le proprietà descrittive, per chi sceglie di escluderle. */
+    default String ddlWithoutProperties(Connection connection, MetaNode node) throws SQLException {
+        return ddl(connection, node);
+    }
+
     /**
      * Il DDL di un oggetto del navigator. L'implementazione predefinita
      * scrive il {@code CREATE TABLE} da {@link #tableInfo} e il

@@ -2971,7 +2971,7 @@ No menu de administração de um mecanismo T-SQL, “Pacotes de integração” 
 
 <a id="proprietà-estese"></a>
 
-### Propriedades estendidas
+### Propriedades estendidas A comparação de esquemas indica as propriedades diferentes e o script as alinha; a documentação e o script do esquema as incluem, com a caixa «Propriedades estendidas» para excluí-las; a partir da busca, «Mostrar no navegador» leva ao objeto.
 
 No menu de administração de um mecanismo T-SQL, “Propriedades estendidas” lista as propriedades com objeto, valor e tipo. É possível pesquisar por texto, adicionar, alterar mantendo o tipo e excluir, sempre vendo antes o comando. O DDL de tabelas, visões e rotinas as inclui.
 

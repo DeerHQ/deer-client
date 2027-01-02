@@ -6,6 +6,7 @@ import deer.client.app.I18n;
 import deer.client.app.shell.FileDialogs;
 import deer.client.app.ui.A11y;
 import deer.client.core.ConnectionProfile;
+import deer.client.db.MetaNode;
 import deer.client.db.admin.AdminStatement;
 import deer.client.db.catalog.ReadErrors;
 import deer.client.db.catalog.ServerCatalogs;
@@ -54,6 +55,7 @@ public final class CatalogWindow {
     private final ConnectionProfile profile;
     private final ServerCatalogs catalog;
     private final Consumer<String> editor;
+    private final Consumer<MetaNode> reveal;
     private final ListView<ServerCatalogs.Page> pages = new ListView<>();
     private final TableView<List<String>> table = new TableView<>();
     private final TableView<List<String>> detailTable = new TableView<>();
@@ -67,7 +69,9 @@ public final class CatalogWindow {
     private final CheckBox autoRefresh = new CheckBox();
     private final javafx.animation.Timeline ticker = new javafx.animation.Timeline();
 
-    private CatalogWindow(AppContext app, ConnectionProfile profile, ServerCatalogs catalog, Consumer<String> editor) {
+    private CatalogWindow(AppContext app, ConnectionProfile profile, ServerCatalogs catalog, Consumer<String> editor,
+            Consumer<MetaNode> reveal) {
+        this.reveal = reveal;
         this.app = app;
         this.profile = profile;
         this.catalog = catalog;
@@ -75,8 +79,8 @@ public final class CatalogWindow {
     }
 
     public static Stage show(AppContext app, ConnectionProfile profile, ServerCatalogs catalog,
-            Consumer<String> editor) {
-        return new CatalogWindow(app, profile, catalog, editor).open();
+            Consumer<String> editor, Consumer<MetaNode> reveal) {
+        return new CatalogWindow(app, profile, catalog, editor, reveal).open();
     }
 
     static String text(String kind, String id) {
@@ -224,6 +228,13 @@ public final class CatalogWindow {
             b.disableProperty().bind(table.getSelectionModel().selectedItemProperty().isNull());
             b.setOnAction(e -> detail(d));
             bar.getChildren().add(b);
+        }
+        if (catalog.locates() && reveal != null) {
+            Button show = new Button(I18n.t("catalog.reveal"));
+            show.disableProperty().bind(table.getSelectionModel().selectedItemProperty().isNull());
+            show.setOnAction(e -> catalog.locate(row()).ifPresentOrElse(reveal,
+                    () -> status.setText(I18n.t("catalog.reveal.none"))));
+            bar.getChildren().add(show);
         }
         for (ServerCatalogs.Action action : page.actions()) {
             Button b = new Button(text("action", action.id()) + "…");

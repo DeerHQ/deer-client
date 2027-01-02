@@ -3132,7 +3132,7 @@ Dans le menu d'administration d'un moteur T-SQL, « Packages d'intégration » p
 
 <a id="proprietà-estese"></a>
 
-### Propriétés étendues
+### Propriétés étendues La comparaison de schémas signale les propriétés différentes et le script les aligne ; la documentation et le script du schéma les incluent, avec la case « Propriétés étendues » pour les exclure ; depuis la recherche, « Afficher dans le navigateur » mène à l'objet.
 
 Dans le menu d'administration d'un moteur T-SQL, « Propriétés étendues » liste les propriétés avec leur objet, valeur et type. On les cherche par texte, on en ajoute, on les modifie en gardant le type et on les supprime, la commande étant toujours affichée avant. Le DDL des tables, vues et routines les inclut.
 

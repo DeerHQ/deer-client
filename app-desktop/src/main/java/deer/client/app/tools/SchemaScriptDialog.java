@@ -102,6 +102,7 @@ public final class SchemaScriptDialog {
     private final TextField newSpace = new TextField();
     private final Map<MetaKind, CheckBox> kinds = new EnumMap<>(MetaKind.class);
     private final CheckBox grants = new CheckBox(I18n.t("script.grants"));
+    private final CheckBox properties = new CheckBox(I18n.t("features.compare.properties"));
     private final CheckBox filePerObject = new CheckBox(I18n.t("script.filePerObject"));
     private final Button preview = new Button(I18n.t("script.preview"));
     private final Button save = new Button(I18n.t("script.save"));
@@ -194,6 +195,11 @@ public final class SchemaScriptDialog {
         }
         grants.setSelected(true);
         types.getChildren().add(grants);
+        if (app.plugins().byId(profile.driverId()).map(deer.client.db.DatabasePlugin::hasSchemaProperties)
+                .orElse(false)) {
+            properties.setSelected(true);
+            types.getChildren().add(properties);
+        }
         newSchema.disableProperty().bind(schemaNaming.valueProperty().isNotEqualTo(Naming.REPLACE));
         newSpace.disableProperty().bind(spaceNaming.valueProperty().isNotEqualTo(Naming.REPLACE));
         schemaNaming.disableProperty().bind(allSchemas.selectedProperty());
@@ -214,7 +220,7 @@ public final class SchemaScriptDialog {
 
         for (var property : List.of(schema.valueProperty(), content.valueProperty(), creation.valueProperty(),
                 schemaNaming.valueProperty(), spaceNaming.valueProperty(), newSchema.textProperty(),
-                newSpace.textProperty(), allSchemas.selectedProperty(), grants.selectedProperty())) {
+                newSpace.textProperty(), allSchemas.selectedProperty(), grants.selectedProperty(), properties.selectedProperty())) {
             property.addListener(o -> forget());
         }
         kinds.values().forEach(b -> b.selectedProperty().addListener(o -> forget()));
@@ -321,6 +327,7 @@ public final class SchemaScriptDialog {
             });
         }
         boolean withGrants = grants.isSelected() && what != Content.DATA;
+        boolean withProperties = properties.isSelected();
         boolean drop = creation.getValue() == Creation.DROP_CREATE && what != Content.DATA;
         String from = allSchemas.isSelected() ? null : refs.getFirst().schema();
         boolean ifMissing = creation.getValue() == Creation.IF_MISSING && what != Content.DATA;
@@ -341,7 +348,8 @@ public final class SchemaScriptDialog {
                                 .filter(r -> rewrite.newSchema().equals(r.schema()))
                                 .map(r -> new SchemaScript.Place(r.catalog(), r.schema())).toList();
                 return s.metadata().read(connection -> {
-                    SchemaScript.Read read = SchemaScript.read(s.plugin(), connection, places, wanted, withGrants);
+                    SchemaScript.Read read = SchemaScript.read(s.plugin(), connection, places, wanted, withGrants,
+                            withProperties);
                     Set<String> present = new java.util.HashSet<>();
                     if (!destination.isEmpty()) {
                         SchemaScript.read(s.plugin(), connection, destination, wanted, false).items()

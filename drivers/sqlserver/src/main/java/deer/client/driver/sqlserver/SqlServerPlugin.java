@@ -635,6 +635,22 @@ public final class SqlServerPlugin implements DatabasePlugin {
         };
     }
 
+    @Override
+    public boolean hasSchemaProperties() {
+        return true;
+    }
+
+    @Override
+    public java.util.List<deer.client.db.SchemaProperty> schemaProperties(Connection connection, String catalog,
+            String schema, String as) throws SQLException {
+        return SqlServerProperties.ofSchema(connection, sys(catalog), schema, as);
+    }
+
+    @Override
+    public String ddlWithoutProperties(Connection connection, MetaNode node) throws SQLException {
+        return definition(connection, node);
+    }
+
     private String definition(Connection connection, MetaNode node) throws SQLException {
         return switch (node.kind()) {
             case VIEW, PROCEDURE, FUNCTION, TRIGGER -> {

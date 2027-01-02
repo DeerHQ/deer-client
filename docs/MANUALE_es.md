@@ -3029,7 +3029,7 @@ Desde el menú de administración de un motor con T-SQL, «Paquetes de integraci
 
 <a id="proprietà-estese"></a>
 
-### Propiedades extendidas
+### Propiedades extendidas La comparación de esquemas señala las propiedades distintas y el script las iguala; la documentación y el script del esquema las incluyen, con la casilla «Propiedades extendidas» para excluirlas; desde la búsqueda, «Mostrar en el navegador» lleva al objeto.
 
 Desde el menú de administración de un motor con T-SQL, «Propiedades extendidas» muestra las propiedades con su objeto, valor y tipo. Se pueden buscar por texto, añadir, modificar conservando el tipo y eliminar, viendo siempre antes la orden. El DDL de tablas, vistas y rutinas las incluye.
 

@@ -2675,7 +2675,7 @@ Dal menu di amministrazione di un motore con T-SQL, «Pacchetti di integrazione�
 
 ### Proprietà estese
 
-Dal menu di amministrazione di un motore con T-SQL, «Proprietà estese» elenca le proprietà del database con il loro oggetto, valore e tipo. Si cercano per testo, si aggiungono, si modificano conservando il tipo e si eliminano, sempre mostrando prima il comando. Il DDL di tabelle, viste e routine le comprende.
+Dal menu di amministrazione di un motore con T-SQL, «Proprietà estese» elenca le proprietà del database con il loro oggetto, valore e tipo. Si cercano per testo, si aggiungono, si modificano conservando il tipo e si eliminano, sempre mostrando prima il comando. Il DDL di tabelle, viste e routine le comprende. Il confronto degli schemi segnala le proprietà diverse e lo script le allinea; documentazione e script dello schema le comprendono, con la casella «Proprietà estese» per escluderle; dalla ricerca «Mostra nel navigator» porta all'oggetto.
 
 ### Modelli analitici
 

@@ -57,6 +57,7 @@ public final class SchemaDocDialog {
             SchemaDocumentation.Format.values()));
     private final CheckBox er = new CheckBox(I18n.t("doc.includeEr"));
     private final CheckBox sources = new CheckBox(I18n.t("doc.includeSources"));
+    private final CheckBox properties = new CheckBox(I18n.t("features.compare.properties"));
     private final Label status = new Label();
     private Stage stage;
 
@@ -129,7 +130,11 @@ public final class SchemaDocDialog {
         g.setVgap(8);
         g.addRow(0, new Label(I18n.t("doc.schema")), schema);
         g.addRow(1, new Label(I18n.t("compare.format")), format);
-        g.add(new HBox(16, er, sources), 1, 2);
+        properties.setSelected(true);
+        properties.setVisible(app.plugins().byId(profile.driverId())
+                .map(deer.client.db.DatabasePlugin::hasSchemaProperties).orElse(false));
+        properties.managedProperty().bind(properties.visibleProperty());
+        g.add(new HBox(16, er, sources, properties), 1, 2);
         status.getStyleClass().add("tool-status");
         status.setWrapText(true);
         VBox box = new VBox(12, g, write, status);
@@ -206,8 +211,12 @@ public final class SchemaDocDialog {
         boolean withEr = er.isSelected();
         boolean withSources = sources.isSelected();
         status.setText(I18n.t("doc.reading"));
+        boolean withProperties = properties.isSelected() && properties.isVisible();
         CompletableFuture<SchemaDocumentation.Model> model = metadata().thenCompose(md -> read(md, ref, withEr,
-                withSources));
+                withSources)
+                .thenCompose(read -> !withProperties ? CompletableFuture.completedFuture(read)
+                        : md.read((conn, plugin) -> plugin.schemaProperties(conn, ref.catalog(), ref.schema(),
+                                ref.schema())).thenApply(found -> annotated(read, found))));
         CompletableFuture<List<Path>> out = model.thenApplyAsync(m -> {
             try {
                 return SchemaDocumentation.write(m, f, target);
@@ -259,6 +268,28 @@ public final class SchemaDocDialog {
                         all.stream().filter(o -> o.viewInfo() == null).toList(), svg, notes(ref));
             });
         });
+    }
+
+    /** Le proprietà descrittive compaiono fra le note degli oggetti e delle colonne. */
+    private static SchemaDocumentation.Model annotated(SchemaDocumentation.Model model,
+            List<deer.client.db.SchemaProperty> found) {
+        SchemaDocumentation.Notes notes = model.notes();
+        SchemaDocumentation.Notes both = (table, column) -> {
+            StringBuilder out = new StringBuilder(notes.of(table, column));
+            for (var p : found) {
+                boolean here = table == null ? p.object().isEmpty()
+                        : p.object().equals(table) && (column == null ? !p.member().startsWith("COLUMN ")
+                                : p.member().equals("COLUMN " + column));
+                if (here) {
+                    String member = column == null && !p.member().isEmpty() ? p.member() + " · " : "";
+                    out.append(out.isEmpty() ? "" : "\n\n").append(member).append(p.name()).append(": ")
+                            .append(p.value());
+                }
+            }
+            return out.toString();
+        };
+        return new SchemaDocumentation.Model(model.title(), model.subtitle(), model.tables(), model.views(),
+                model.routines(), model.erSvg(), both);
     }
 
     private static CompletableFuture<String> source(MetadataService md, MetaNode node, boolean withSources) {

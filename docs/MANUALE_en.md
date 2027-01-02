@@ -2927,7 +2927,7 @@ From the administration menu of a T-SQL engine, “Integration packages” brows
 
 <a id="proprietà-estese"></a>
 
-### Extended properties
+### Extended properties Schema comparison reports differing properties and the script aligns them; documentation and schema script include them, with the “Extended properties” box to leave them out; from the search, “Show in navigator” takes you to the object.
 
 From the administration menu of a T-SQL engine, “Extended properties” lists the database properties with their object, value and type. You can search them by text, add, edit while keeping the type and delete them, always seeing the command first. The DDL of tables, views and routines includes them.
 
