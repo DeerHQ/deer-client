@@ -843,6 +843,11 @@ final class OracleAdmin implements AdminDialect {
     }
 
     @Override
+    public Optional<deer.client.db.admin.ProgramUpload> programUpload() {
+        return Optional.of(new OracleJavaUpload());
+    }
+
+    @Override
     public Optional<String> interruptedWorkQuery() {
         return Optional.of(OracleRedefinition.INTERRUPTED_SQL);
     }

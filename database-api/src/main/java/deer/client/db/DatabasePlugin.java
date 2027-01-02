@@ -2369,6 +2369,15 @@ public interface DatabasePlugin extends ConnectionTraits {
             case PARTITION_FUNCTION -> "PARTITION FUNCTION";
             case PARTITION_SCHEME -> "PARTITION SCHEME";
             case LINKED_SERVER -> "SERVER";
+            case LIBRARY -> "LIBRARY";
+            case OPERATOR -> "OPERATOR";
+            case INDEXTYPE -> "INDEXTYPE";
+            case CLUSTER -> "CLUSTER";
+            case DIMENSION -> "DIMENSION";
+            case APP_CONTEXT -> "CONTEXT";
+            case JAVA_SOURCE -> "JAVA SOURCE";
+            case JAVA_CLASS -> "JAVA CLASS";
+            case JAVA_RESOURCE -> "JAVA RESOURCE";
             default -> "";
         };
     }

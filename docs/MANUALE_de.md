@@ -2736,9 +2736,10 @@ BLOCK kennzeichnet, was nicht mehr funktioniert, CHANGE, was sich ändert, NOT_C
 <a id="java-librerie-e-altri-oggetti-di-oracle"></a>
 
 ### Java, Bibliotheken und weitere Oracle-Objekte
-«Verwaltung → Java, Bibliotheken und weitere Objekte…» listet Bibliotheken, Operatoren, Indextypes, Cluster, Dimensionen, Kontexte und Java-Objekte des Schemas mit Fehlern und Abhängigkeiten.
+Der Baum hat Ordner für Bibliotheken, Operatoren, Indextypes, Cluster, Dimensionen, Anwendungskontexte und Java-Objekte, mit DDL, Abhängigkeiten, Rechten und Löschen nach Bestätigung; «Verwaltung → Java und andere Objekte…» listet sie gemeinsam, mit Kompilieren und Auflösen.
 
-- DDL, Rechte und Quelle werden als Abfragen im Editor geöffnet; Kompilieren, Auflösen und Löschen laufen über Vorschau und Bestätigung.
+- Eine Java-Quelle wird auf ihrer Seite geöffnet und geändert: Kompilierfehler führen zur Zeile.
+- «Java laden…» nimmt .java-, .class- und .jar-Dateien bis 4 MB: zuerst wird aufgelistet, was erstellt oder ersetzt wird. Für Binärdateien dient die Hilfstabelle CREATE$JAVA$LOB$TABLE.
 
 <a id="file-di-rete-di-oracle"></a>
 

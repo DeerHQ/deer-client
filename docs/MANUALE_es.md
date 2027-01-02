@@ -2631,9 +2631,10 @@ BLOCK indica lo que se rompe, CHANGE lo que cambia, NOT_CHECKED lo que no se pud
 <a id="java-librerie-e-altri-oggetti-di-oracle"></a>
 
 ### Java, bibliotecas y otros objetos de Oracle
-«Administración → Java, bibliotecas y otros objetos…» lista bibliotecas, operadores, indextypes, clústeres, dimensiones, contextos y objetos Java del esquema, con errores y dependencias.
+El árbol tiene carpetas de bibliotecas, operadores, indextypes, clústeres, dimensiones, contextos de aplicación y objetos Java, con DDL, dependencias, permisos y eliminación tras confirmar; «Administración → Java y otros objetos…» los lista juntos, con compilar y resolver.
 
-- DDL, permisos y fuente se abren en el editor como consultas; compilar, resolver y eliminar pasan por vista previa y confirmación.
+- Un fuente Java se abre y se modifica en su página: los errores de compilación llevan a la línea.
+- «Cargar Java…» admite archivos .java, .class y .jar de hasta 4 MB: antes lista lo que se creará o sustituirá. Para los binarios usa la tabla auxiliar CREATE$JAVA$LOB$TABLE.
 
 <a id="file-di-rete-di-oracle"></a>
 

@@ -278,6 +278,8 @@ public final class InstanceWindow {
                 b.setOnAction(e -> run(a));
                 bar.getChildren().add(b);
             }
+            admin.programUpload().filter(u -> u.viewId().equals(view.id()))
+                    .ifPresent(u -> bar.getChildren().add(ProgramUploadAction.button(app, profile, u, this::load)));
             table.getSelectionModel().selectedItemProperty().addListener((o, x, n) -> {
                 enablers.forEach(Runnable::run);
                 // Perché un'azione è spenta per la riga scelta, scritto e non solo in grigio.

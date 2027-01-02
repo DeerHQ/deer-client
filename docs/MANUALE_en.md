@@ -2542,9 +2542,10 @@ BLOCK marks what breaks, CHANGE what changes behaviour, NOT_CHECKED what could n
 <a id="java-librerie-e-altri-oggetti-di-oracle"></a>
 
 ### Oracle Java, libraries and other objects
-«Administration → Java, libraries and other objects…» lists libraries, operators, indextypes, clusters, dimensions, contexts and Java objects of the schema, with errors and dependencies.
+The tree has folders for libraries, operators, indextypes, clusters, dimensions, application contexts and Java objects, with DDL, dependencies, permissions and drop after confirmation; «Administration → Java and other objects…» lists them together, with compile and resolve.
 
-- DDL, grants and source open in the editor as queries; compile, resolve and drop go through preview and confirmation.
+- A Java source opens and is edited on its page: compilation errors lead to the line.
+- «Load Java…» accepts .java, .class and .jar files up to 4 MB: first it lists what will be created or replaced. For binaries it uses the helper table CREATE$JAVA$LOB$TABLE.
 
 <a id="file-di-rete-di-oracle"></a>
 

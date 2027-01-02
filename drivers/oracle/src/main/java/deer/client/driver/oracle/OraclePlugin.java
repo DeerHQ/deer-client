@@ -303,6 +303,24 @@ public final class OraclePlugin implements DatabasePlugin {
                         "SELECT job_name, LOWER(state) FROM all_scheduler_jobs WHERE owner = ? ORDER BY 1"),
                 new ObjectFolder(MetaKind.DB_LINK, DbText.DB_LINKS.text(),
                         "SELECT db_link, username FROM all_db_links WHERE owner = ? ORDER BY 1"),
+                new ObjectFolder(MetaKind.LIBRARY, DbText.LIBRARIES.text(),
+                        "SELECT library_name, NULL FROM all_libraries WHERE owner = ? ORDER BY 1"),
+                new ObjectFolder(MetaKind.OPERATOR, DbText.OPERATORS.text(),
+                        "SELECT operator_name, NULL FROM all_operators WHERE owner = ? ORDER BY 1"),
+                new ObjectFolder(MetaKind.INDEXTYPE, DbText.INDEXTYPES.text(),
+                        "SELECT indextype_name, NULL FROM all_indextypes WHERE owner = ? ORDER BY 1"),
+                new ObjectFolder(MetaKind.CLUSTER, DbText.CLUSTERS.text(),
+                        "SELECT cluster_name, NULL FROM all_clusters WHERE owner = ? ORDER BY 1"),
+                new ObjectFolder(MetaKind.DIMENSION, DbText.DIMENSIONS.text(),
+                        "SELECT dimension_name, NULL FROM all_dimensions WHERE owner = ? ORDER BY 1"),
+                new ObjectFolder(MetaKind.APP_CONTEXT, DbText.CONTEXTS.text(),
+                        "SELECT namespace, package FROM dba_context WHERE schema = ? ORDER BY 1"),
+                new ObjectFolder(MetaKind.JAVA_SOURCE, DbText.JAVA_SOURCES.text(),
+                        "SELECT object_name, LOWER(status) FROM all_objects WHERE owner = ? AND object_type = 'JAVA SOURCE' ORDER BY 1"),
+                new ObjectFolder(MetaKind.JAVA_CLASS, DbText.JAVA_CLASSES.text(),
+                        "SELECT object_name, LOWER(status) FROM all_objects WHERE owner = ? AND object_type = 'JAVA CLASS' ORDER BY 1"),
+                new ObjectFolder(MetaKind.JAVA_RESOURCE, DbText.JAVA_RESOURCES.text(),
+                        "SELECT object_name, LOWER(status) FROM all_objects WHERE owner = ? AND object_type = 'JAVA RESOURCE' ORDER BY 1"),
                 new ObjectFolder(MetaKind.QUEUE, DbText.QUEUES.text(),
                         "SELECT name, LOWER(queue_type) FROM all_queues WHERE owner = ? ORDER BY 1"),
                 new ObjectFolder(MetaKind.TYPE, DbText.TYPES.text(),
@@ -464,7 +482,8 @@ public final class OraclePlugin implements DatabasePlugin {
     @Override
     public List<deer.client.db.CompileError> compileErrors(Connection connection, MetaNode node, String source)
             throws SQLException {
-        return OracleCompilationDiagnostics.read(connection, node, source);
+        return node.kind() == MetaKind.JAVA_SOURCE ? OracleJavaSource.errors(connection, node)
+                : OracleCompilationDiagnostics.read(connection, node, source);
     }
 
     @Override
@@ -625,6 +644,8 @@ public final class OraclePlugin implements DatabasePlugin {
             case TYPE -> "TYPE";
             case SYNONYM -> "SYNONYM";
             case INDEX -> "INDEX";
+            case LIBRARY, OPERATOR, INDEXTYPE, CLUSTER, DIMENSION, JAVA_SOURCE -> node.kind().name();
+            case APP_CONTEXT -> "CONTEXT";
             default -> null;
         };
         if (type == null) {
@@ -634,7 +655,8 @@ public final class OraclePlugin implements DatabasePlugin {
                 + "DBMS_METADATA.SESSION_TRANSFORM, 'SQLTERMINATOR', TRUE); END;")) {
             cs.execute();
         }
-        StringBuilder sb = new StringBuilder(line(metadata(connection, type, node.name(), node.schema())));
+        StringBuilder sb = new StringBuilder(line(metadata(connection, type, node.name(),
+                type.equals("CONTEXT") ? null : node.schema())));
         if (type.equals("TABLE")) {
             for (String index : ownIndexes(connection, node)) {
                 append(sb, index);
@@ -1041,6 +1063,7 @@ public final class OraclePlugin implements DatabasePlugin {
             return "DROP USER " + quoteIdentifier(node.name()) + (cascade ? " CASCADE;" : ";");
         }
         return switch (node.kind()) {
+            case APP_CONTEXT -> "DROP CONTEXT " + quoteIdentifier(node.name()) + ";";
             case DB_LINK -> dropDatabaseLink(node);
             case QUEUE -> {
                 String queue = stringLiteral(qualified(node));
@@ -1150,6 +1173,13 @@ public final class OraclePlugin implements DatabasePlugin {
     public Optional<String> restoreSchemaSql(Connection connection) throws SQLException {
         Optional<String> schema = currentSchema(connection).flatMap(this::setSchemaSql);
         return OracleEditionSession.restore(connection, schema);
+    }
+
+    /** Un sorgente Java si modifica come il resto del codice: l'istruzione che lo ricrea. */
+    @Override
+    public SourceDefinition definitionOf(Connection connection, MetaNode node) throws SQLException {
+        return node.kind() == MetaKind.JAVA_SOURCE ? SourceDefinition.of(OracleJavaSource.read(connection, node,
+                qualified(node))) : DatabasePlugin.super.definitionOf(connection, node);
     }
 
     @Override

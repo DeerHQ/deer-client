@@ -2323,9 +2323,10 @@ Su Oracle «Amministrazione → Aggiornamento di versione…» ha una scheda per
 BLOCK indica ciò che si rompe, CHANGE ciò che cambia, NOT_CHECKED ciò che non si è potuto controllare, come il codice offuscato e l'SQL dinamico. L'analisi legge soltanto e non aggiorna il server.
 
 ### Java, librerie e altri oggetti di Oracle
-«Amministrazione → Java, librerie e altri oggetti…» elenca librerie, operatori, indextype, cluster, dimensioni, contesti e oggetti Java dello schema, con errori e dipendenze.
+L'albero ha le cartelle di librerie, operatori, indextype, cluster, dimensioni, contesti applicativi e oggetti Java, con DDL, dipendenze, permessi ed eliminazione dopo conferma; «Amministrazione → Java e altri oggetti…» li elenca insieme, con compila e risolvi.
 
-- DDL, permessi e sorgente si aprono nell'editor come query; compilare, risolvere ed eliminare passano da anteprima e conferma.
+- Un sorgente Java si apre e si modifica nella sua pagina: gli errori di compilazione portano alla riga.
+- «Carica Java…» accetta file .java, .class e .jar fino a 4 MB: prima elenca ciò che sarà creato o sostituito. Per i binari usa la tabella di appoggio CREATE$JAVA$LOB$TABLE.
 
 ### File di rete di Oracle
 «Amministrazione → File di rete…» apre e salva tnsnames.ora, sqlnet.ora e listener.ora: controlla le parentesi, conserva i commenti, mostra le righe cambiate e crea la copia .bak.

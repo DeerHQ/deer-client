@@ -368,7 +368,9 @@ public final class SqlScriptSplitter {
         }
         String joined = String.join(" ", head);
         return joined.contains(" FUNCTION") || joined.contains(" PROCEDURE") || joined.contains(" PACKAGE")
-                || joined.contains(" TRIGGER") || joined.contains(" TYPE BODY");
+                || joined.contains(" TRIGGER") || joined.contains(" TYPE BODY")
+                // Un sorgente Java di Oracle ha i suoi punti e virgola: finisce con la barra.
+                || (joined + " ").contains(" JAVA ");
     }
 
     private static int blankLines(String script, int from, int to) {

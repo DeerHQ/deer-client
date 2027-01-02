@@ -101,6 +101,9 @@ final class FeatureSupport {
             case XML_SCHEMA -> "χ";
             case TEXT_INDEX -> "≣";
             case TEXT_CATALOG -> "▥";
+            case LIBRARY, JAVA_CLASS, JAVA_RESOURCE, JAVA_SOURCE -> "ƒ";
+            case OPERATOR, INDEXTYPE, DIMENSION, APP_CONTEXT -> "•";
+            case CLUSTER -> "▤";
         };
     }
 }

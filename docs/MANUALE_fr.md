@@ -2727,9 +2727,10 @@ BLOCK signale ce qui casse, CHANGE ce qui change, NOT_CHECKED ce qui n'a pas pu 
 <a id="java-librerie-e-altri-oggetti-di-oracle"></a>
 
 ### Java, bibliothèques et autres objets Oracle
-«Administration → Java, bibliothèques et autres objets…» liste bibliothèques, opérateurs, indextypes, clusters, dimensions, contextes et objets Java du schéma, avec erreurs et dépendances.
+L'arbre a des dossiers pour bibliothèques, opérateurs, indextypes, clusters, dimensions, contextes applicatifs et objets Java, avec DDL, dépendances, droits et suppression après confirmation ; « Administration → Java et autres objets… » les liste ensemble, avec compiler et résoudre.
 
-- DDL, droits et source s'ouvrent dans l'éditeur sous forme de requêtes ; compiler, résoudre et supprimer passent par un aperçu et une confirmation.
+- Une source Java s'ouvre et se modifie sur sa page : les erreurs de compilation mènent à la ligne.
+- « Charger du Java… » accepte les fichiers .java, .class et .jar jusqu'à 4 Mo : il liste d'abord ce qui sera créé ou remplacé. Pour les binaires il utilise la table auxiliaire CREATE$JAVA$LOB$TABLE.
 
 <a id="file-di-rete-di-oracle"></a>
 

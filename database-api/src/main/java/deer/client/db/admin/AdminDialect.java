@@ -406,6 +406,11 @@ public interface AdminDialect {
         return Optional.empty();
     }
 
+    /** Il caricamento di programmi dell'utente nel database. */
+    default Optional<ProgramUpload> programUpload() {
+        return Optional.empty();
+    }
+
     /** I lavori lasciati a metà, uno per riga, da segnalare alla connessione. */
     default Optional<String> interruptedWorkQuery() {
         return Optional.empty();

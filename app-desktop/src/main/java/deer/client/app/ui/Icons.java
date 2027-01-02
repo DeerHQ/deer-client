@@ -123,6 +123,10 @@ public final class Icons {
             case CRYPTO_KEY, CERTIFICATE -> Icon.PRIMARY_KEY;
             case XML_SCHEMA -> Icon.CODE;
             case TEXT_INDEX, TEXT_CATALOG -> Icon.INDEX;
+            case LIBRARY, JAVA_CLASS, JAVA_RESOURCE -> Icon.PACKAGE;
+            case OPERATOR, INDEXTYPE, DIMENSION, APP_CONTEXT -> Icon.OTHER;
+            case CLUSTER -> Icon.TABLE;
+            case JAVA_SOURCE -> Icon.CODE;
         };
     }
 }
