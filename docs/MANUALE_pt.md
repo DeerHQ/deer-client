@@ -1084,8 +1084,6 @@ As instruções são separadas por ponto e vírgula. Uma linha em branco também
 serve, se depois começar outra instrução: uma linha em branco antes de `WHERE`
 não divide um `DELETE`.
 
-«Incluir o plano medido», na barra do editor, coleta os planos durante a execução normal: a instrução chega ao servidor uma única vez, as alterações seguem a transação da aba e cada instrução, inclusive as internas de um procedimento, tem o seu plano com tempo e linhas. Por enquanto só no SQL Server, com a permissão SHOWPLAN; são mantidos no máximo 100 planos e as linhas além das primeiras 10.000 não podem ser pedidas.
-
 Se cinco segundos depois do cancelamento a instrução ainda estiver em execução
 (o driver ou o servidor não o atendem), ao lado do botão de parar aparece
 "Fechar a conexão…". Depois de uma confirmação, a conexão do editor é fechada e
@@ -1264,6 +1262,8 @@ contrário fica o texto.
 «Executar → Por que estas linhas?» decompõe o SELECT atual em passos: tabela inicial, JOIN, condições do WHERE, agrupamento, DISTINCT e limite; as CTEs são escolhidas na lista suspensa. O SQL de cada contagem aparece antes de começar. «Contar» lê em uma segunda conexão dentro do limite de tempo e «Parar» mantém os passos já contados. O passo que elimina todas as linhas e os que as multiplicam ficam em negrito, com as possíveis causas e seu SQL; «Linhas de exemplo» mostra o que é descartado ou repetido. Não são decompostas consultas com UNION, CTEs recursivas, tabelas separadas por vírgulas ou funções que possam modificar dados.
 
 No Oracle e no SQL Server o plano medido mostra para cada operação linhas reais, execuções, tempo e leituras, quando o servidor as fornece. «Desvio» marca as operações cujas linhas reais são pelo menos dez vezes mais ou menos do que as estimadas. No Oracle é preciso SELECT em V_$SESSION e V_$SQL_PLAN_STATISTICS_ALL.
+
+«Incluir o plano medido», na barra do editor, coleta os planos durante a execução normal: a instrução chega ao servidor uma única vez, as alterações seguem a transação da aba e cada instrução, inclusive as internas de um procedimento, tem o seu plano com tempo e linhas. Por enquanto só no SQL Server, com a permissão SHOWPLAN; são mantidos no máximo 100 planos e as linhas além das primeiras 10.000 não podem ser pedidas.
 
 No menu das funções de execução, «Salvar o plano…» guarda o plano com a conexão e a versão do servidor, retirando se quiser os valores escritos na consulta; no SQL Server também se pode salvar o arquivo XML do motor. «Abrir um plano…» reabre-o sem conexão: com um plano fixado abre-se a comparação, com as diferenças de linhas, tempos e propriedades.
 

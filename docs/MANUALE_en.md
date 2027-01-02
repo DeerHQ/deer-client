@@ -1071,8 +1071,6 @@ Statements are separated by a semicolon. A blank line works too, if another
 statement starts after it: a blank line before `WHERE` does not split a
 `DELETE`.
 
-"Include measured plan", on the editor toolbar, collects plans during the normal execution: the statement reaches the server only once, changes follow the tab's transaction, and every statement, including those inside a procedure, gets its own plan with time and rows. SQL Server only for now, with the SHOWPLAN permission; at most 100 plans are kept and rows beyond the first 10,000 cannot be fetched.
-
 If the statement is still running five seconds after the cancel request (the
 driver or the server is not listening to it), "Close connection…" appears next
 to the stop button. After a confirmation it closes the editor's connection and
@@ -1247,6 +1245,8 @@ the text is shown.
 "Run → Why these rows?" breaks the current SELECT into steps: starting table, JOINs, WHERE conditions, grouping, DISTINCT and limit; CTEs are chosen from the drop-down list. The SQL of every count is shown before anything runs. "Count" reads on a second connection within the time limit and "Stop" keeps the steps already counted. The step that removes all rows and those that multiply them are in bold, with the possible causes and their SQL; "Sample rows" shows what is discarded or repeated. UNION, recursive CTEs, comma-separated tables and queries with functions that might change data are not broken down.
 
 On Oracle and SQL Server the measured plan shows for each operation actual rows, executions, time and reads, where the server provides them. “Estimate gap” marks the operations whose actual rows are at least ten times more or fewer than estimated. Oracle requires SELECT on V_$SESSION and V_$SQL_PLAN_STATISTICS_ALL.
+
+"Include measured plan", on the editor toolbar, collects plans during the normal execution: the statement reaches the server only once, changes follow the tab's transaction, and every statement, including those inside a procedure, gets its own plan with time and rows. SQL Server only for now, with the SHOWPLAN permission; at most 100 plans are kept and rows beyond the first 10,000 cannot be fetched.
 
 In the execution functions menu, “Save plan…” keeps the plan with connection and server version, removing if you wish the values written in the query; with SQL Server you can also save the engine XML file. “Open plan…” reopens it without a connection: with a pinned plan the comparison opens, with the differences in rows, times and properties.
 

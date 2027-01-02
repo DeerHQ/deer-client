@@ -1162,8 +1162,6 @@ Anweisungen werden durch ein Semikolon getrennt. Auch eine Leerzeile genügt,
 wenn danach eine andere Anweisung beginnt: Eine Leerzeile vor `WHERE` teilt
 ein `DELETE` nicht.
 
-„Gemessenen Plan einbeziehen“ in der Editorleiste erfasst die Pläne während der normalen Ausführung: die Anweisung erreicht den Server nur einmal, Änderungen folgen der Transaktion des Tabs, und jede Anweisung, auch innerhalb einer Prozedur, erhält ihren Plan mit Zeit und Zeilen. Vorerst nur auf SQL Server, mit der Berechtigung SHOWPLAN; höchstens 100 Pläne werden behalten, Zeilen über die ersten 10.000 hinaus lassen sich nicht nachladen.
-
 Läuft die Anweisung fünf Sekunden nach dem Abbruch immer noch (der Treiber
 oder der Server reagiert nicht darauf), erscheint neben der Stopp-Schaltfläche
 „Verbindung schließen…“. Nach einer Bestätigung wird die Verbindung des Editors
@@ -1348,6 +1346,8 @@ Andernfalls bleibt der Text.
 „Ausführen → Warum diese Zeilen?“ zerlegt das aktuelle SELECT in Schritte: Ausgangstabelle, JOINs, WHERE-Bedingungen, Gruppierung, DISTINCT und Begrenzung; CTEs werden in der Auswahlliste gewählt. Das SQL jeder Zählung ist vor dem Start sichtbar. „Zählen“ liest über eine zweite Verbindung innerhalb des Zeitlimits, und „Anhalten“ behält die bereits gezählten Schritte. Der Schritt, der alle Zeilen entfernt, und die vervielfachenden Schritte sind fett, mit den möglichen Ursachen und ihrem SQL; „Beispielzeilen“ zeigt, was verworfen oder wiederholt wird. UNION, rekursive CTEs, durch Kommas getrennte Tabellen und Abfragen mit Funktionen, die Daten ändern könnten, werden nicht zerlegt.
 
 Bei Oracle und SQL Server zeigt der gemessene Plan für jede Operation echte Zeilen, Ausführungen, Zeit und Lesezugriffe, soweit der Server sie liefert. „Abweichung“ markiert die Operationen, deren echte Zeilen mindestens zehnmal mehr oder weniger als geschätzt sind. Bei Oracle braucht es SELECT auf V_$SESSION und V_$SQL_PLAN_STATISTICS_ALL.
+
+„Gemessenen Plan einbeziehen“ in der Editorleiste erfasst die Pläne während der normalen Ausführung: die Anweisung erreicht den Server nur einmal, Änderungen folgen der Transaktion des Tabs, und jede Anweisung, auch innerhalb einer Prozedur, erhält ihren Plan mit Zeit und Zeilen. Vorerst nur auf SQL Server, mit der Berechtigung SHOWPLAN; höchstens 100 Pläne werden behalten, Zeilen über die ersten 10.000 hinaus lassen sich nicht nachladen.
 
 Im Menü der Ausführungsfunktionen bewahrt „Plan speichern…“ den Plan mit Verbindung und Serverversion auf und entfernt auf Wunsch die in der Abfrage geschriebenen Werte; bei SQL Server lässt sich auch die XML-Datei der Engine speichern. „Plan öffnen…“ öffnet ihn ohne Verbindung: mit einem fixierten Plan öffnet sich der Vergleich mit den Unterschieden bei Zeilen, Zeiten und Eigenschaften.
 
