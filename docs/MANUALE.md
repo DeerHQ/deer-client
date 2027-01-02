@@ -2506,6 +2506,8 @@ Le colonne calcolate dal database si confrontano, ma lo script non le scrive
 e le elenca in testa. Se una riga è diversa solo lì, nessuno script la può
 rendere uguale, e la finestra lo dice prima di mostrarlo.
 
+- Fra due connessioni dello stesso motore PostgreSQL o MySQL il confronto usa prima le impronte calcolate dal server. La ripresa vale anche dopo aver chiuso la finestra. Nei dati di prova collegati «Generatori…» sceglie i generatori colonna per colonna, salvati nel progetto.
+
 ### Dati di prima e cestino
 
 Dal menu di una tabella, **Recupero: com'era alle…** legge i dati a un

@@ -2942,6 +2942,8 @@ Les colonnes calculées par la base sont comparées, mais le script ne les
 script ne peut la rendre identique, et la fenêtre le dit avant de
 l'afficher.
 
+- Entre deux connexions du même moteur PostgreSQL ou MySQL, la comparaison utilise d'abord des empreintes calculées par le serveur. La reprise fonctionne aussi après la fermeture de la fenêtre. Dans les données de test liées, « Générateurs… » choisit les générateurs colonne par colonne, enregistrés dans le projet.
+
 <a id="dati-di-prima-e-cestino"></a>
 
 ### Données passées et corbeille

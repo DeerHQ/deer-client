@@ -249,6 +249,7 @@ public final class TableSetCompareWindow {
             }
             lines.getItems().forEach(l -> l.selected.addListener(o -> summarize(null)));
             run.setDisable(lines.getItems().isEmpty());
+            resume.setDisable(lines.getItems().isEmpty());
             status.setText(I18n.t("datasets.loaded", lines.getItems().size()));
         }, e -> status.setText("✗ " + Fx.message(e)));
     }
@@ -296,12 +297,28 @@ public final class TableSetCompareWindow {
                 (a, b) -> new DatabaseSession[] {a, b}).thenCompose(s -> {
                     rightSession = s[1];
                     rightProfile = rp;
-                    return compare.run(s[0], s[1], items, done, o -> javafx.application.Platform.runLater(() -> {
-                        all.get(count[0]).outcome = o;
-                        count[0]++;
-                        status.setText(I18n.t("datasets.progress", count[0], all.size()));
-                        lines.refresh();
-                    }));
+                    String pair = lp.id() + "|" + rp.id();
+                    var file = app.platform().directories().data().resolve("compare-resume.properties");
+                    return CompletableFuture.supplyAsync(() -> {
+                        try {
+                            return again && done.isEmpty() ? CompareResume.load(file, pair, items) : done;
+                        } catch (java.io.IOException e) {
+                            throw new java.io.UncheckedIOException(e);
+                        }
+                    }, app.background()).thenCompose(kept -> compare.run(s[0], s[1], items, kept,
+                            o -> javafx.application.Platform.runLater(() -> {
+                                all.get(count[0]).outcome = o;
+                                count[0]++;
+                                status.setText(I18n.t("datasets.progress", count[0], all.size()));
+                                lines.refresh();
+                            }))).thenApplyAsync(outcomes -> {
+                                try {
+                                    CompareResume.save(file, pair, outcomes);
+                                } catch (java.io.IOException e) {
+                                    throw new java.io.UncheckedIOException(e);
+                                }
+                                return outcomes;
+                            }, app.background());
                 });
         Fx.on(work, outcomes -> {
             for (int i = 0; i < outcomes.size(); i++) {
@@ -374,7 +391,7 @@ public final class TableSetCompareWindow {
     private void busy(boolean on) {
         run.setDisable(on);
         load.setDisable(on);
-        resume.setDisable(on || lines.getItems().stream().noneMatch(l -> l.outcome != null));
+        resume.setDisable(on || lines.getItems().isEmpty());
         cancel.setDisable(!on);
         lines.setEditable(!on);
         if (on) {

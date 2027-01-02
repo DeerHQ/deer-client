@@ -2538,6 +2538,17 @@ public interface DatabasePlugin extends ConnectionTraits {
         return false;
     }
 
+    /**
+     * Una query che dà in una riga il numero di righe e un'impronta del loro contenuto, indipendente
+     * dall'ordine, calcolata dal server. Due impronte si confrontano solo fra connessioni dello stesso motore.
+     *
+     * @param columns le colonne da leggere
+     * @param filter la condizione, vuota per tutte le righe
+     */
+    default java.util.Optional<String> fingerprintSql(MetaNode table, List<String> columns, String filter) {
+        return java.util.Optional.empty();
+    }
+
     /** L'inizio dell'istruzione che riscrive una vista che c'è già, prima del nome. */
     default String replaceViewPrefix() {
         return "CREATE OR REPLACE VIEW ";

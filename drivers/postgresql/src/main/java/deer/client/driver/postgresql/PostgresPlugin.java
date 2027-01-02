@@ -2110,4 +2110,12 @@ public class PostgresPlugin implements DatabasePlugin {
                         "SELECT datname, pg_size_pretty(pg_database_size(datname)) AS size FROM pg_database WHERE NOT datistemplate ORDER BY pg_database_size(datname) DESC"));
     }
 
+
+    @Override
+    public java.util.Optional<String> fingerprintSql(MetaNode table, java.util.List<String> columns, String filter) {
+        String cols = String.join(", ", columns.stream().map(this::quoteIdentifier).toList());
+        return java.util.Optional.of("SELECT COUNT(*), COALESCE(SUM(('x' || substr(md5(ROW(deer_rows.*)::text), 1, 15))::bit(60)"
+                + "::bigint), 0) FROM (SELECT " + cols + " FROM " + qualified(table)
+                + (filter.isEmpty() ? "" : " WHERE (" + filter + "\n)") + ") deer_rows");
+    }
 }

@@ -1120,4 +1120,13 @@ abstract sealed class MySqlFamilyPlugin implements DatabasePlugin permits MySqlP
                         "SELECT table_schema, ROUND(SUM(data_length + index_length) / 1048576) AS size_mb "
                                 + "FROM information_schema.tables GROUP BY table_schema ORDER BY size_mb DESC"));
     }
+
+    @Override
+    public java.util.Optional<String> fingerprintSql(MetaNode table, java.util.List<String> columns, String filter) {
+        String cols = String.join(", ", columns.stream().map(this::quoteIdentifier).toList());
+        return java.util.Optional.of("SELECT COUNT(*), COALESCE(SUM(CAST(CONV(LEFT(MD5("
+                + "JSON_ARRAY(" + cols + ")), 15), 16, 10) "
+                + "AS UNSIGNED)), 0) FROM (SELECT " + cols + " FROM " + qualified(table)
+                + (filter.isEmpty() ? "" : " WHERE (" + filter + "\n)") + ") deer_rows");
+    }
 }

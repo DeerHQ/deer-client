@@ -2842,6 +2842,8 @@ Las columnas calculadas por la base de datos se comparan, pero el script no
 las escribe y las enumera al principio. Si una fila solo difiere ahí, ningún
 script puede igualarla, y la ventana lo dice antes de mostrarlo.
 
+- Entre dos conexiones del mismo motor PostgreSQL o MySQL la comparación usa primero huellas calculadas por el servidor. La reanudación vale también tras cerrar la ventana. En los datos de prueba vinculados «Generadores…» elige los generadores columna a columna, guardados en el proyecto.
+
 <a id="dati-di-prima-e-cestino"></a>
 
 ### Datos anteriores y papelera

@@ -11,6 +11,10 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.LinkedHashMap;
 import java.util.List;
+import deer.client.db.ForeignKeyDef;
+import java.util.Locale;
+import java.util.Set;
+import java.util.HashSet;
 import java.util.Map;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionException;
@@ -139,6 +143,10 @@ public final class TableSetCompare {
             return Outcome.of(item, Status.UNPAIRED);
         }
         try {
+            Outcome quick = fingerprint(left, right, item);
+            if (quick != null) {
+                return quick;
+            }
             long l = count(left, item.left(), item.filter());
             long r = count(right, item.right(), item.filter());
             List<String> keys = item.keys().isEmpty()
@@ -173,6 +181,45 @@ public final class TableSetCompare {
             Throwable cause = e instanceof CompletionException && e.getCause() != null ? e.getCause() : e;
             return new Outcome(item, Status.FAILED, -1, -1, null, null, cause, Instant.now());
         }
+    }
+
+    /**
+     * Le impronte calcolate dai due server, quando sono dello stesso motore: «uguale» senza leggere le righe.
+     * {@code null} se non si può o se sono diverse, e allora si confrontano i valori.
+     */
+    private static Outcome fingerprint(DatabaseSession left, DatabaseSession right, Item item)
+            throws DatabaseException {
+        if (!left.plugin().id().equals(right.plugin().id()) || item.filter().contains(";")) {
+            return null;
+        }
+        try {
+            List<String> columns = columns(left, item.left(), item.excluded());
+            List<String> other = columns(right, item.right(), item.excluded());
+            if (!columns.equals(other)) {
+                return null;
+            }
+            var a = left.plugin().fingerprintSql(item.left(), columns, item.filter());
+            var b = right.plugin().fingerprintSql(item.right(), columns, item.filter());
+            if (a.isEmpty() || b.isEmpty()) {
+                return null;
+            }
+            var first = left.metadata().query(a.get(), 1).join().rows().getFirst();
+            var second = right.metadata().query(b.get(), 1).join().rows().getFirst();
+            if (!first.equals(second)) {
+                return null;
+            }
+            long rows = Long.parseLong(first.getFirst().strip());
+            return new Outcome(item, Status.EQUAL, rows, rows, null, null, null, Instant.now());
+        } catch (CompletionException e) {
+            // Per esempio un tipo che il server non trasforma in testo: si confronta leggendo.
+            return null;
+        }
+    }
+
+    private static List<String> columns(DatabaseSession s, MetaNode table, List<String> excluded)
+            throws DatabaseException {
+        return s.metadata().tableInfo(table).join().columns().stream().map(c -> c.name())
+                .filter(n -> excluded.stream().noneMatch(n::equalsIgnoreCase)).toList();
     }
 
     private static long count(DatabaseSession s, MetaNode table, String filter)
@@ -212,14 +259,28 @@ public final class TableSetCompare {
         }
         StringBuilder deletes = new StringBuilder();
         StringBuilder changes = new StringBuilder();
+        StringBuilder late = new StringBuilder();
+        // Un padre da cui una figlia si sposta si svuota solo dopo che la figlia punta al nuovo.
+        Set<String> left = new HashSet<>();
         for (TableInfo info : order.order()) {
-            DataCompare.Result result = byInfo.get(info).result();
+            DataCompare.Result r = byInfo.get(info).result();
+            for (ForeignKeyDef fk : info.foreignKeys()) {
+                if (r.differences().stream().anyMatch(d -> d.kind() == DataCompare.Kind.DIFFERENT && d.changed()
+                        .stream().anyMatch(i -> fk.columns().stream()
+                                .anyMatch(r.rightColumns().get(i)::equalsIgnoreCase)))) {
+                    left.add(fk.refTable().toLowerCase(Locale.ROOT));
+                }
+            }
+        }
+        for (TableInfo info : order.order()) {
+            DataCompare.Result result = SelfReferences.sorted(byInfo.get(info).result(), info);
             List<String> statements = DataCompareScript.scriptStatements(result, target, info);
             // Tutte le righe solo a destra sono nelle prime istruzioni.
             int cut = Math.min(statements.size(), (int) result.differences().stream()
                     .filter(d -> d.kind() == DataCompare.Kind.ONLY_RIGHT).count());
             if (cut > 0) {
-                deletes.insert(0, block(info, statements.subList(0, cut)));
+                StringBuilder into = left.contains(info.table().name().toLowerCase(Locale.ROOT)) ? late : deletes;
+                into.insert(0, block(info, statements.subList(0, cut)));
             }
             StringBuilder head = new StringBuilder();
             if (result.truncated()) {
@@ -243,6 +304,10 @@ public final class TableSetCompare {
         if (!changes.isEmpty()) {
             note(sb, ScriptNote.TABLE_CHANGES);
             sb.append(changes);
+        }
+        if (!late.isEmpty()) {
+            note(sb, ScriptNote.TABLE_DELETES);
+            sb.append(late);
         }
         return sb.toString();
     }

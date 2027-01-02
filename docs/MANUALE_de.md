@@ -2954,6 +2954,8 @@ Von der Datenbank berechnete Spalten werden verglichen, aber das Skript
 schreibt sie nicht und listet sie am Anfang auf. Weicht eine Zeile nur dort
 ab, kann kein Skript sie angleichen, und das Fenster sagt es vorher.
 
+- Zwischen zwei Verbindungen derselben PostgreSQL- oder MySQL-Engine nutzt der Vergleich zuerst vom Server berechnete Prüfsummen. Die Wiederaufnahme gilt auch nach dem Schließen des Fensters. Bei verknüpften Testdaten wählt «Generatoren…» die Generatoren Spalte für Spalte, sie werden im Projekt gespeichert.
+
 <a id="dati-di-prima-e-cestino"></a>
 
 ### Frühere Daten und Papierkorb

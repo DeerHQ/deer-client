@@ -2746,6 +2746,8 @@ Columns computed by the database are compared, but the script does not write
 them and lists them at the top. If a row differs only there, no script can
 make it equal, and the window says so before showing it.
 
+- Between two connections of the same PostgreSQL or MySQL engine the comparison first uses fingerprints computed by the server. Resume also works after closing the window. In linked test data «Generators…» chooses the generators column by column, saved in the project.
+
 <a id="dati-di-prima-e-cestino"></a>
 
 ### Past data and recycle bin

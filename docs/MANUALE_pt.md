@@ -2787,6 +2787,8 @@ As colunas calculadas pelo banco são comparadas, mas o script não as escreve
 e as lista no início. Se uma linha difere só nelas, nenhum script pode
 deixá-la igual, e a janela diz isso antes de mostrá-lo.
 
+- Entre duas conexões do mesmo motor PostgreSQL ou MySQL a comparação usa primeiro impressões calculadas pelo servidor. A retomada vale também depois de fechar a janela. Nos dados de teste ligados «Geradores…» escolhe os geradores coluna por coluna, salvos no projeto.
+
 <a id="dati-di-prima-e-cestino"></a>
 
 ### Dados anteriores e lixeira
