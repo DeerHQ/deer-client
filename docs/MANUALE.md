@@ -1259,7 +1259,7 @@ Le stime sbagliate e gli ordinamenti su disco si vedono solo misurando:
 «Misura eseguendo la query» la esegue davvero, dopo una conferma, e vale
 solo per le query che leggono.
 
-Su Oracle «Misura eseguendo la query» raccoglie le statistiche dell'ultima esecuzione (`V$SQL_PLAN_STATISTICS_ALL`) e segnala anche stime sbagliate e ordinamenti su disco; serve SELECT su `V_$SESSION` e `V_$SQL_PLAN_STATISTICS_ALL`. Gli indici non si provano prima di crearli. Il numero di righe viene dalle statistiche: se una tabella non le ha, raccoglile, altrimenti una lettura completa può non essere segnalata.
+Su Oracle «Misura eseguendo la query» raccoglie le statistiche dell'ultima esecuzione (`V$SQL_PLAN_STATISTICS_ALL`) e segnala anche stime sbagliate e ordinamenti su disco; serve SELECT su `V_$SESSION` e `V_$SQL_PLAN_STATISTICS_ALL`. Gli indici si provano solo con la prova dell'indice invisibile, descritta più avanti. Il numero di righe viene dalle statistiche: se una tabella non le ha, raccoglile, altrimenti una lettura completa può non essere segnalata.
 
 Con SQL Server il consigliere legge il piano in XML, anche da **Query lente** e per l'ottimizzazione con l'AI. Segnala anche operatori costosi, conversioni implicite, statistiche mancanti, confronti finiti su disco (solo misurando) e gli indici che il piano dice mancanti. «Indici mancanti del server» legge le viste del server: riunisce i suggerimenti simili, li confronta con gli indici che ci sono, dice quando basta estenderne uno e da quando contano i contatori, che si azzerano al riavvio. Serve il permesso `VIEW SERVER STATE`. I suggerimenti non scelgono l'ordine migliore delle colonne e non contano il costo sulle scritture.
 
@@ -2936,8 +2936,10 @@ piano di ogni query con e senza l'indice: vedi il costo prima e dopo e quante
 query migliorano, peggiorano o non cambiano. Togli la spunta «Conta» a quelle
 che non vuoi nel conto. Sugli altri database, Oracle compreso, l'elenco mostra
 le query che l'indice può aiutare e quelle che scrivono nella sua tabella, senza
-un costo «dopo». In nessun caso l'indice si crea o le query si eseguono. Il costo
+un costo «dopo». Questo confronto non crea l'indice e non esegue le query. Il costo
 in più sulle scritture non è compreso.
+
+**Prova un indice invisibile (Oracle).** Dalla scheda di un indice proposto, o da «Effetto sulle query…», «Prova un indice invisibile…» apre una finestra con lo script intero e lo spazio stimato. Dopo «Crea, prova e togli» e una conferma, Deer Client apre una connessione a parte, crea l'indice invisibile con un nome che comincia per `DC_PROVA_`, lo fa usare solo a quella connessione, legge il piano di ogni query prima e dopo senza eseguirla e toglie l'indice, anche dopo un errore o un annullamento. Finché l'indice esiste le scritture sulla tabella rallentano; crearlo può bloccarle, per tutta la durata dove il server non lo sa fare `ONLINE`; il DDL fa un commit implicito. La prova è rifiutata in produzione, in sola lettura e con una transazione aperta. Se la rimozione fallisce la finestra mostra l'istruzione da eseguire; a ogni apertura cerca i tuoi indici di prova rimasti e, dopo conferma, li toglie.
 
 **Amministrazione → Analizza un gruppo di query…** raccoglie query da file `.sql`, da viste e routine, dalle query eseguite e dai piani in memoria, e le passa alla stessa analisi. «Dimensioni stimate» mostra lo spazio di ogni indice e gli indici che renderebbe superflui; con un limite in MB elenca anche gli esclusi. «Ricorda i piani» e, dopo un cambio di statistiche, parametri, versione o database, «Confronta con i piani ricordati» elencano le query il cui piano è cambiato. Per ogni indice dice anche quante scritture del gruppo dovranno aggiornarlo. Per ogni riga scritta stima anche lo spazio aggiunto e le pagine lette e scritte, dalle larghezze delle colonne e dalla profondità dell'indice, e mostra la formula. Per ogni riga scritta stima anche lo spazio aggiunto e le pagine lette e scritte, dalle larghezze delle colonne e dalla profondità dell'indice, e mostra la formula.
 

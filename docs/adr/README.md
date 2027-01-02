@@ -49,3 +49,4 @@ I numeri non sono consecutivi: quelli mancanti non sono in uso.
 | [0044](0044-riesecuzione-del-carico.md) | Riesecuzione di un carico registrato | Accettata |
 | [0045](0045-modelli-analitici-xmla.md) | Modelli analitici con XMLA su HTTPS | Accettata |
 | [0046](0046-server-dei-rapporti-rest.md) | Server dei rapporti con l'interfaccia REST | Accettata |
+| [0047](0047-prova-di-un-indice-invisibile-su-oracle.md) | Su Oracle un indice si può provare come invisibile | Accettata |

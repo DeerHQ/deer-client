@@ -1,15 +1,19 @@
 package deer.client.driver.oracle;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import deer.client.core.ConnectionProfile;
+import deer.client.core.Environment;
 import deer.client.db.ExecutionResult;
 import deer.client.db.advisor.AdvisorReport;
 import deer.client.db.advisor.PlanStep;
 import deer.client.db.advisor.QueryAdvice;
 import deer.client.engine.DatabaseSession;
 import deer.client.engine.ExecutionOptions;
+import deer.client.engine.InvisibleIndexTrial;
 import deer.client.engine.QueryCheck;
 import java.net.URI;
 import java.sql.Connection;
@@ -253,6 +257,55 @@ class OracleConsigliereIntegrationTest {
             } finally {
                 OracleIntegrationTest.drop(s, TABLES);
             }
+        }
+    }
+
+    /** ADR 0047: l'indice di prova si usa solo nella prova, e alla fine non resta. */
+    @Test
+    void lIndiceInvisibileSiUsaSoloNellaProvaEAllaFineNonResta() throws Exception {
+        String left = "SELECT COUNT(*) FROM user_indexes WHERE index_name LIKE 'DC\\_PROVA\\_%' ESCAPE '\\'";
+        try (DatabaseSession s = prepared()) {
+            try {
+                String create = advise(s, SLOW).findings().getFirst().advice().script();
+                InvisibleIndexTrial trial = new InvisibleIndexTrial(s);
+                var t = trial.prepare(create).join();
+                assertTrue(t.index().startsWith("DC_PROVA_") && t.create().contains("INVISIBLE"), t.create());
+                assertEquals(0, count(s, left));
+
+                var result = trial.run(t, List.of(new InvisibleIndexTrial.Query(null, SLOW))).join();
+                assertNull(result.failure(), String.valueOf(result.failure()));
+                assertNull(result.dropFailure(), String.valueOf(result.dropFailure()));
+                var cost = result.costs().getFirst();
+                assertTrue(cost.used() && cost.after() < cost.before(), cost.toString());
+                assertEquals(0, count(s, left));
+                assertTrue(trial.leftovers().join().isEmpty());
+
+                // Un indice rimasto: le altre sessioni non lo usano, si trova e si toglie.
+                run(s, t.create());
+                assertTrue(!uses(advise(s, SLOW).plan(), t.index()), "una seconda sessione usa l'indice invisibile");
+                var found = trial.leftovers().join();
+                assertEquals(List.of(t.index()), found.stream().map(l -> l.index()).toList());
+                trial.drop(found).join();
+                assertEquals(0, count(s, left));
+            } finally {
+                for (var l : new InvisibleIndexTrial(s).leftovers().join()) {
+                    run(s, l.drop());
+                }
+                OracleIntegrationTest.drop(s, TABLES);
+            }
+        }
+    }
+
+    @Test
+    void inProduzioneLaProvaERifiutata() throws Exception {
+        var dev = OracleIntegrationTest.profile(URI.create(System.getenv("DEER_CLIENT_TEST_ORA")), false);
+        var prod = new ConnectionProfile(dev.id(), dev.name(), dev.driverId(), dev.host(), dev.port(), dev.database(),
+                dev.user(), "", dev.properties(), Environment.PROD, "", false, true, false);
+        assertEquals(InvisibleIndexTrial.Refusal.PRODUCTION, InvisibleIndexTrial.refusal(prod, false));
+        try (DatabaseSession s = OracleIntegrationTest.open(prod)) {
+            var trial = new InvisibleIndexTrial(s);
+            var t = trial.prepare("CREATE INDEX i ON dual (dummy)").join();
+            assertThrows(IllegalStateException.class, () -> trial.run(t, List.of()));
         }
     }
 }

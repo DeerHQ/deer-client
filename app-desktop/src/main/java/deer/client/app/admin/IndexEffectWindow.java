@@ -13,6 +13,7 @@ import deer.client.db.advisor.QueryPlans;
 import deer.client.engine.IndexEffect;
 import deer.client.engine.IndexEffect.Effect;
 import deer.client.engine.IndexEffect.Outcome;
+import deer.client.engine.InvisibleIndexTrial;
 import deer.client.engine.SlowQueryAnalysis.Analyzed;
 import java.util.ArrayList;
 import java.util.List;
@@ -39,8 +40,9 @@ import javafx.stage.Stage;
 /**
  * Che cosa farebbe un indice alle query lente, prima di crearlo. Dove il motore
  * ha una prova ipotetica si vedono i costi prima e dopo; altrove restano le
- * query che l'indice può aiutare, e la finestra dice che è una stima. L'indice
- * non si crea e le query non si eseguono.
+ * query che l'indice può aiutare, e la finestra dice che è una stima. Qui l'indice
+ * non si crea e le query non si eseguono; dove il motore l'ha, da qui si apre la
+ * prova di un indice invisibile ({@link InvisibleIndexWindow}).
  */
 public final class IndexEffectWindow {
     /** Una query della tabella; il conto riguarda solo quelle scelte. */
@@ -61,6 +63,7 @@ public final class IndexEffectWindow {
     private final Button cancel = new Button(I18n.t("ai.trial.cancel"));
     private final Label status = new Label();
     private final Label notes = new Label();
+    private final HBox buttons = new HBox(8);
     private final TableView<Row> table = A11y.name(JavaFxTexts.placeholder(new TableView<>()),
             I18n.t("admin.slow.title"));
     private final TextArea detail = A11y.name(new TextArea(), I18n.t("admin.analysis.detail"));
@@ -116,7 +119,8 @@ public final class IndexEffectWindow {
         HBox top = new HBox(8, progress, cancel, status);
         top.setAlignment(Pos.CENTER_LEFT);
         HBox.setHgrow(status, Priority.ALWAYS);
-        VBox root = new VBox(8, script, top, table, detail, notes, new HBox(8, open, close));
+        VBox root = new VBox(8, script, top, table, detail, notes, buttons);
+        buttons.getChildren().addAll(open, close);
         root.setPadding(new Insets(10));
         VBox.setVgrow(table, Priority.ALWAYS);
         stage = AdminWindows.open(I18n.t("admin.effect.title"), root, 1_040, 640);
@@ -128,6 +132,15 @@ public final class IndexEffectWindow {
     static IndexEffectWindow show(AppContext app, ConnectionProfile profile, DatabasePlugin plugin,
             IndexProposal index, List<Analyzed> queries, Consumer<String> openInEditor) {
         IndexEffectWindow w = open(plugin, index, queries, openInEditor);
+        if (InvisibleIndexWindow.supported(plugin)) {
+            Button invisible = new Button(I18n.t("admin.prova.open"));
+            invisible.setOnAction(e -> InvisibleIndexWindow.show(app, profile, plugin, index.script(),
+                    queries.stream().filter(q -> q.report().isPresent()).map(q -> new InvisibleIndexTrial.Query(
+                            q.query().schema().isEmpty() ? null
+                                    : plugin.setSchemaSql(q.query().schema()).orElse(null),
+                            q.query().sql())).toList()));
+            w.buttons.getChildren().add(1, invisible);
+        }
         IndexEffect t = new IndexEffect(plugin, index, queries, e -> Platform.runLater(() -> w.apply(e)));
         w.trial = t;
         w.apply(t.effects());

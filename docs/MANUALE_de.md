@@ -1479,7 +1479,7 @@ Falsche Schätzungen und Sortierungen auf der Festplatte sieht man nur durch
 Messen: „Messen durch Ausführen der Abfrage“ führt sie nach einer
 Bestätigung wirklich aus und gilt nur für lesende Abfragen.
 
-Bei Oracle sammelt das Messen durch Ausführen die Statistiken der letzten Ausführung (`V$SQL_PLAN_STATISTICS_ALL`) und meldet auch falsche Schätzungen und Sortierungen auf der Platte; nötig ist SELECT auf `V_$SESSION` und `V_$SQL_PLAN_STATISTICS_ALL`. Indizes werden nicht vor dem Anlegen erprobt. Die Zeilenzahl stammt aus den Statistiken: Fehlen sie, erfasse sie, sonst wird ein vollständiges Lesen eventuell nicht gemeldet.
+Bei Oracle sammelt das Messen durch Ausführen die Statistiken der letzten Ausführung (`V$SQL_PLAN_STATISTICS_ALL`) und meldet auch falsche Schätzungen und Sortierungen auf der Platte; nötig ist SELECT auf `V_$SESSION` und `V_$SQL_PLAN_STATISTICS_ALL`. Indizes werden nur mit dem Test eines unsichtbaren Index erprobt, der weiter unten beschrieben ist. Die Zeilenzahl stammt aus den Statistiken: Fehlen sie, erfasse sie, sonst wird ein vollständiges Lesen eventuell nicht gemeldet.
 
 Bei SQL Server liest der Ratgeber den Plan im XML-Format, auch aus **Langsame Abfragen** und für die Optimierung mit KI. Er meldet außerdem teure Operatoren, implizite Konvertierungen, fehlende Statistiken, auf die Festplatte ausgelagerte Vergleiche (nur beim Messen) und die Indizes, die laut Plan fehlen. «Fehlende Indizes des Servers» liest die Sichten des Servers: Ähnliche Vorschläge werden zusammengefasst, mit den vorhandenen Indizes verglichen, und es wird angezeigt, wann es genügt, einen zu erweitern, und seit wann die Zähler gelten; beim Neustart werden sie zurückgesetzt. Nötig ist die Berechtigung `VIEW SERVER STATE`. Die Vorschläge wählen nicht die beste Spaltenreihenfolge und berücksichtigen die Schreibkosten nicht.
 
@@ -3450,9 +3450,10 @@ sehen die Kosten vorher und nachher und wie viele Abfragen besser oder schlechte
 werden oder gleich bleiben. Entfernen Sie das Häkchen „Zählen“ bei denen, die
 nicht mitzählen sollen. Auf den anderen Datenbanken, auch Oracle, zeigt die Liste
 die Abfragen, denen der Index helfen kann, und die, die in seine Tabelle
-schreiben, ohne Kosten „nachher“. In keinem Fall
-wird der Index erstellt oder eine Abfrage ausgeführt. Der Mehraufwand beim
+schreiben, ohne Kosten „nachher“. Dieser Vergleich erstellt den Index nicht und führt keine Abfrage aus. Der Mehraufwand beim
 Schreiben ist nicht enthalten.
+
+*
 
 **Verwaltung → Gruppe von Abfragen analysieren…** sammelt Abfragen aus `.sql`-Dateien, Sichten und Routinen, ausgeführten Abfragen und zwischengespeicherten Plänen und gibt sie an dieselbe Analyse. „Geschätzte Größen“ zeigt den Speicher jedes Index und die Indizes, die er überflüssig machen würde; mit einer Grenze in MB werden auch die ausgelassenen genannt. „Pläne merken“ und nach einer Änderung von Statistiken, Parametern, Version oder Datenbank „Mit gemerkten Plänen vergleichen“ listen die Abfragen mit geändertem Plan. Zu jedem Index steht auch, wie viele Schreibanweisungen der Gruppe ihn aktualisieren müssen. Je geschriebener Zeile schätzt es auch den zusätzlichen Platz und die gelesenen und geschriebenen Seiten aus den Spaltenbreiten und der Indextiefe und zeigt die Formel. Je geschriebener Zeile schätzt es auch den zusätzlichen Platz und die gelesenen und geschriebenen Seiten aus den Spaltenbreiten und der Indextiefe und zeigt die Formel.
 

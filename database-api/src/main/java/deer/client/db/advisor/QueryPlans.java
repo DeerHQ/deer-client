@@ -58,6 +58,11 @@ public interface QueryPlans {
         return "";
     }
 
+    /** La prova di un indice vero ma invisibile agli altri; vuoto se il motore non l'ha. */
+    default Optional<InvisibleIndexes> invisibleIndexes() {
+        return Optional.empty();
+    }
+
     /** L'istruzione che aggiorna le statistiche di una tabella, vuota se il motore non ne ha una. */
     default String refreshStatisticsSql(MetaNode table) {
         return "";

@@ -1471,7 +1471,7 @@ Les estimations fausses et les tris sur disque ne se voient qu'en mesurant :
 « Mesurer en exécutant la requête » l'exécute réellement, après une
 confirmation, et ne vaut que pour les requêtes qui lisent.
 
-Sur Oracle, la mesure par exécution recueille les statistiques de la dernière exécution (`V$SQL_PLAN_STATISTICS_ALL`) et signale aussi les estimations erronées et les tris sur disque ; il faut SELECT sur `V_$SESSION` et `V_$SQL_PLAN_STATISTICS_ALL`. Les index ne sont pas essayés avant leur création. Le nombre de lignes vient des statistiques : si une table n'en a pas, collectez-les, sinon une lecture complète peut ne pas être signalée.
+Sur Oracle, la mesure par exécution recueille les statistiques de la dernière exécution (`V$SQL_PLAN_STATISTICS_ALL`) et signale aussi les estimations erronées et les tris sur disque ; il faut SELECT sur `V_$SESSION` et `V_$SQL_PLAN_STATISTICS_ALL`. Les index ne sont essayés qu'avec l'essai d'un index invisible, décrit plus loin. Le nombre de lignes vient des statistiques : si une table n'en a pas, collectez-les, sinon une lecture complète peut ne pas être signalée.
 
 Avec SQL Server, le conseiller lit le plan en XML, aussi depuis **Requêtes lentes** et pour l'optimisation par l'IA. Il signale aussi les opérateurs coûteux, les conversions implicites, les statistiques manquantes, les comparaisons écrites sur disque (seulement en mesurant) et les index que le plan déclare manquants. « Index manquants du serveur » lit les vues du serveur : il regroupe les suggestions proches, les compare aux index existants, dit quand il suffit d'en étendre un et depuis quand les compteurs sont valables ; ils repartent à zéro au redémarrage. La permission `VIEW SERVER STATE` est nécessaire. Les suggestions ne choisissent pas le meilleur ordre des colonnes et ignorent le coût des écritures.
 
@@ -3439,8 +3439,9 @@ Client demande le plan de chaque requête avec et sans l'index : vous voyez le c
 avant et après, et combien de requêtes s'améliorent, se dégradent ou ne changent
 pas. Décochez « Compter » pour celles que vous ne voulez pas dans le compte. Sur
 les autres bases de données, Oracle compris, la liste montre les requêtes que
-l'index peut aider et celles qui écrivent dans sa table, sans coût « après ». En aucun cas l'index n'est créé ni les
-requêtes exécutées. Le coût supplémentaire des écritures n'est pas compris.
+l'index peut aider et celles qui écrivent dans sa table, sans coût « après ». Cette comparaison ne crée pas l'index et n'exécute pas les requêtes. Le coût supplémentaire des écritures n'est pas compris.
+
+*
 
 **Administration → Analyser un groupe de requêtes…** réunit des requêtes issues de fichiers `.sql`, de vues et routines, des requêtes exécutées et des plans en mémoire, et les soumet à la même analyse. « Tailles estimées » montre l'espace de chaque index et ceux qu'il rendrait superflus ; avec une limite en Mo, les exclus sont aussi listés. « Mémoriser les plans » puis, après un changement de statistiques, de paramètres, de version ou de base, « Comparer aux plans mémorisés » listent les requêtes dont le plan a changé. Pour chaque index est aussi indiqué combien d'écritures du groupe devront le mettre à jour. Pour chaque ligne écrite, il estime aussi l'espace ajouté et les pages lues et écrites, d'après la largeur des colonnes et la profondeur de l'index, et montre la formule.
 
