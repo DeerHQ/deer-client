@@ -43,4 +43,9 @@ public interface KeyVault {
      * @param password la password che protegge la copia
      */
     List<AdminStatement> backup(SecurityKey key, String file, String keyFile, String password);
+
+    /** Le colonne protette e la cifratura del database, se il motore le ha. */
+    default java.util.Optional<ColumnProtection> columnProtection() {
+        return java.util.Optional.empty();
+    }
 }

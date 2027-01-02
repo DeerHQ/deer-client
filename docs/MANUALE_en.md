@@ -2485,8 +2485,10 @@ On SQL Server, **Administration › Encryption, keys and certificates…** shows
 
 - Every certificate that has expired or expires within 90 days has its warning, as does one with no copy on record. If the server does not say whether a copy exists, the window says “not known”.
 - **New key…** creates a master key, certificates, asymmetric and symmetric keys; **Back up…** copies the master key or a certificate to files on the server. The SQL is shown first, with passwords hidden, and runs only after you confirm.
+- **Read protected columns…** reopens the connection with a PKCS12 key store (Always Encrypted): off by default, tabs show “CLEAR COLUMNS”, copy and export ask for confirmation and variable values are sent as parameters. While it is on you can create column keys and encrypt existing columns, in one verified transaction.
+- **Encrypt a database…** enables TDE only after the certificate copy has been reopened on a test server.
 
-Limit: the window does not turn on database encryption and does not read protected columns in clear.
+Limit: secure enclaves are not available.
 
 <a id="istanza-repliche-redo-e-archivio"></a>
 

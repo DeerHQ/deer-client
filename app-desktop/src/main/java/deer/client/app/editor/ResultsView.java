@@ -4622,7 +4622,7 @@ public final class ResultsView extends BorderPane {
 
     private void copySelection(boolean header) {
         var cells = table.getSelectionModel().getSelectedCells();
-        if (cells.isEmpty() || columns.isEmpty()) {
+        if (cells.isEmpty() || columns.isEmpty() || !mayLeave()) {
             return;
         }
         CopyOptions options = new CopyOptions("\t", header, CopyOptions.Quoting.NEVER, '"', "",
@@ -4736,7 +4736,7 @@ public final class ResultsView extends BorderPane {
 
     private void copyAs(ExportFormat format) {
         LoadedRows selection = rowsForCopyAs();
-        if (selection == null) {
+        if (selection == null || !mayLeave()) {
             return;
         }
         var out = new java.io.ByteArrayOutputStream();
@@ -4808,8 +4808,21 @@ public final class ResultsView extends BorderPane {
         Clipboard.getSystemClipboard().setContent(content);
     }
 
+    /** Con le colonne protette in chiaro, copia ed export chiedono conferma. */
+    private boolean mayLeave() {
+        return deer.client.app.admin.ProtectedRead.confirmLeaving(maskingProfile.get());
+    }
+
+    private Consumer<ExportFormat> guarded(Consumer<ExportFormat> export) {
+        return export == null ? null : format -> {
+            if (mayLeave()) {
+                export.accept(format);
+            }
+        };
+    }
+
     private void rebuildExportMenu() {
-        export.getItems().setAll(exportMenu(exportLoaded, exportAll,
+        export.getItems().setAll(exportMenu(guarded(exportLoaded), guarded(exportAll),
                 extraExports == null ? new ExtraExports(List.of(), List.of()) : extraExports.get()));
     }
 

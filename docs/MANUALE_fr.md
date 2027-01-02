@@ -2670,8 +2670,10 @@ Sur SQL Server, **Administration › Chiffrement, clés et certificats…** indi
 
 - Chaque certificat expiré ou expirant dans les 90 jours a son avertissement, tout comme celui dont aucune copie n'est enregistrée. Si le serveur ne dit pas si une copie existe, la fenêtre indique « inconnu ».
 - **Nouvelle clé…** crée la clé principale, des certificats et des clés asymétriques et symétriques ; **Sauvegarder…** copie la clé principale ou un certificat dans des fichiers du serveur. Le SQL est montré avant, mots de passe masqués, et ne s'exécute qu'après confirmation.
+- **Lire les colonnes protégées…** rouvre la connexion avec un fichier de clés PKCS12 (Always Encrypted) : désactivé au départ, les onglets affichent « COLONNES EN CLAIR », la copie et l’export demandent confirmation et les valeurs des variables partent en paramètres. On peut alors créer les clés de colonne et chiffrer des colonnes existantes, dans une transaction vérifiée.
+- **Chiffrer une base…** n’active TDE qu’après réouverture de la copie du certificat sur un serveur de test.
 
-Limite : la fenêtre n'active pas le chiffrement des bases et ne lit pas en clair les colonnes protégées.
+Limite : les enclaves sécurisées ne sont pas disponibles.
 
 <a id="istanza-repliche-redo-e-archivio"></a>
 

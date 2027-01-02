@@ -394,6 +394,19 @@ public final class ConnectionFactory {
         }
     }
 
+    /** Proprietà che valgono solo finché l'applicazione è aperta, per connessione: possono avere segreti. */
+    private final Map<String, Map<String, String>> sessionProperties =
+            new java.util.concurrent.ConcurrentHashMap<>();
+
+    /** Aggiunge, o con {@code null} toglie, le proprietà delle prossime aperture di una connessione. */
+    public void sessionProperties(String profileId, Map<String, String> properties) {
+        if (properties == null) {
+            sessionProperties.remove(profileId);
+        } else {
+            sessionProperties.put(profileId, Map.copyOf(properties));
+        }
+    }
+
     /** Una connessione dopo la prima: con l'accesso aziendale il gettone si rinnova qui, senza chiedere nulla. */
     private Connection open(ConnectionProfile profile, Driver driver, DatabasePlugin plugin, NetworkRoute route,
             char[] pw, Map<String, String> extra) throws DatabaseException {
@@ -402,6 +415,12 @@ public final class ConnectionFactory {
 
     private Connection open(ConnectionProfile profile, Driver driver, DatabasePlugin plugin, NetworkRoute route,
             char[] pw, Map<String, String> extra, String database) throws DatabaseException {
+        Map<String, String> session = sessionProperties.get(profile.id());
+        if (session != null) {
+            Map<String, String> all = new java.util.HashMap<>(session);
+            all.putAll(extra);
+            extra = all;
+        }
         if (!profile.options().signIn().token()) {
             return connect(driver, plugin, route, pw, extra, database);
         }

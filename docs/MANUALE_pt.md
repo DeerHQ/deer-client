@@ -2526,8 +2526,10 @@ No SQL Server, **Administração › Criptografia, chaves e certificados…** mo
 
 - Cada certificado vencido ou que vence em até 90 dias tem seu aviso, assim como o que não tem cópia registrada. Se o servidor não diz se existe uma cópia, a janela escreve «não se sabe».
 - **Nova chave…** cria a chave mestra, certificados e chaves assimétricas e simétricas; **Fazer backup…** copia a chave mestra ou um certificado para arquivos do servidor. O SQL é mostrado antes, com as senhas ocultas, e só é executado após a confirmação.
+- **Ler as colunas protegidas…** reabre a conexão com um arquivo de chaves PKCS12 (Always Encrypted): desligado no início, as abas mostram “COLUNAS ABERTAS”, copiar e exportar pedem confirmação e os valores das variáveis vão como parâmetros. Assim se criam chaves de coluna e se criptografam colunas existentes numa transação verificada.
+- **Criptografar um banco…** só ativa o TDE depois de reabrir a cópia do certificado num servidor de teste.
 
-Limite: a janela não ativa a criptografia dos bancos nem lê em texto claro as colunas protegidas.
+Limite: enclaves seguros não estão disponíveis.
 
 <a id="istanza-repliche-redo-e-archivio"></a>
 

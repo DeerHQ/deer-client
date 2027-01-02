@@ -75,6 +75,7 @@ public final class CredentialKeys {
         out.add(signInSecret(p.id()));
         out.add(service("analytics", p.id()));
         out.add(service("reports", p.id()));
+        out.add(service("keystore", p.id()));
         out.addAll(forConnection(p).all(hops(p.options().ssh())));
         return out;
     }
