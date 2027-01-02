@@ -181,7 +181,7 @@ class CostruttoreQueryTest {
         assertEquals(QueryParser.Problem.SET_OPERATION,
                 QueryParser.parse("SELECT a FROM t UNION SELECT b FROM u", SqlFlavor.STANDARD).problem());
         assertEquals(QueryParser.Problem.COMPLEX_CONDITION,
-                QueryParser.parse("SELECT a FROM t WHERE NOT a = 1", SqlFlavor.STANDARD).problem());
+                QueryParser.parse("SELECT a FROM t WHERE EXISTS a", SqlFlavor.STANDARD).problem());
         assertEquals(QueryParser.Problem.SUBQUERY,
                 QueryParser.parse("SELECT x.a FROM (SELECT a FROM t) x", SqlFlavor.POSTGRESQL).problem());
         assertEquals(QueryParser.Problem.AMBIGUOUS_COLUMN,

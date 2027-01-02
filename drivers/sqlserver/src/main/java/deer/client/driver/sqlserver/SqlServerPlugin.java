@@ -410,11 +410,13 @@ public final class SqlServerPlugin implements DatabasePlugin {
     public java.util.Map<String, String> tableNotes(Connection connection, String catalog, String schema) {
         String sys = (catalog == null || catalog.isBlank() ? "" : quoteIdentifier(catalog) + ".") + "sys.";
         java.util.Map<String, String> out = new java.util.HashMap<>();
-        try (var ps = connection.prepareStatement("SELECT h.name, ts.name + '.' + t.name FROM " + sys
-                + "tables t JOIN " + sys + "tables h ON h.object_id = t.history_table_id JOIN " + sys
-                + "schemas ts ON ts.schema_id = t.schema_id JOIN " + sys + "schemas hs ON hs.schema_id = h.schema_id "
-                + "WHERE hs.name = ?")) {
-            ps.setString(1, schema);
+        // Una sola passata su sys.tables: un join con sé stessa, con migliaia di tabelle, dura minuti.
+        try (var ps = connection.prepareStatement("SELECT OBJECT_NAME(t.history_table_id, d.id), "
+                + "OBJECT_SCHEMA_NAME(t.object_id, d.id) + '.' + t.name FROM " + sys + "tables t "
+                + "CROSS JOIN (SELECT COALESCE(DB_ID(?), DB_ID()) AS id) d "
+                + "WHERE t.temporal_type = 2 AND OBJECT_SCHEMA_NAME(t.history_table_id, d.id) = ?")) {
+            ps.setString(1, catalog == null || catalog.isBlank() ? null : catalog);
+            ps.setString(2, schema);
             try (var rs = ps.executeQuery()) {
                 while (rs.next()) {
                     out.put(rs.getString(1), "SYSTEM_VERSIONING HISTORY · " + rs.getString(2));
