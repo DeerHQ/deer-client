@@ -2720,6 +2720,8 @@ Außerdem: ein Tab für Fehlergruppen, Ein- und Aushängen, Attribute, Löschen 
 
 «Verwaltung → System des Servers…» nutzt den SSH-Tunnel der Verbindung, um auf einem Linux-Server CPU, Speicher, Datenträger, Netzwerk, Prozesse, Systemprotokolle und Crontab zu lesen. Die Befehle sind fest, nur lesend und sichtbar; die Suche filtert die gelesenen Zeilen.
 
+Die Funktion wird in der Verbindung aktiviert («Serversystem über SSH lesen»); die Richtlinie `forbidSystemAccess` verbietet sie. Protokolle lassen sich live verfolgen und ganz durchsuchen, einige Konfigurationsdateien lesen, der Verlauf von CPU, Speicher, Datenträgern und Netz ansehen, von einem Prozess zu seiner Sitzung springen und die Crontab bearbeiten: Vor dem Speichern siehst du die Unterschiede, die vorherige Kopie bleibt auf diesem Rechner und eine von anderen geänderte Crontab wird nicht überschrieben.
+
 <a id="oracle-apex-e-ords"></a>
 
 ### Oracle APEX und ORDS

@@ -117,6 +117,7 @@ public interface DatabasePlugin extends ConnectionTraits {
         props.putAll(profile.properties());
         // Le scelte dell'applicazione salvate nel profilo non vanno al driver.
         props.remove("deer.adminActions");
+        props.remove("deer.systemAccess");
         if (!profile.user().isEmpty()) {
             props.setProperty("user", profile.user());
         }

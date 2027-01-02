@@ -2526,6 +2526,8 @@ There are also a failure group tab, mount, dismount, attributes, dropping an emp
 
 «Administration → Server system…» uses the SSH tunnel of the connection to read CPU, memory, disks, network, processes, system logs and crontab on a Linux server. The commands are fixed, read-only and shown; the search filters the lines read.
 
+Enable the feature in the connection («Read the server system over SSH»); the `forbidSystemAccess` policy forbids it. You can follow logs live, search a whole log, read some configuration files, watch the trend of CPU, memory, disks and network, jump from a process to its session and edit the crontab: you see the differences before saving, the previous copy stays on this computer and a crontab changed by others is not overwritten.
+
 <a id="oracle-apex-e-ords"></a>
 
 ### Oracle APEX and ORDS

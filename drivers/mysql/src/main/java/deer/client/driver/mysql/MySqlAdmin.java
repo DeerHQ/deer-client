@@ -572,4 +572,10 @@ final class MySqlAdmin implements AdminDialect {
                 MySqlText.SCHEMA_HOWTO.text(),
                 MySqlText.SCHEMA_PERMISSION.text()));
     }
+
+    @Override
+    public java.util.Optional<String> processSessionQuery(long pid) {
+        return java.util.Optional.of("SELECT processlist_id, processlist_user, processlist_db, processlist_state, "
+                + "processlist_info FROM performance_schema.threads WHERE thread_os_id = " + pid);
+    }
 }

@@ -78,6 +78,7 @@ final class ConnectionDialog {
     private final Button ldapButton = new Button(I18n.t("conn.fromLdap"));
     private final Button walletButton = new Button(I18n.t("conn.fromWallet"));
     private final CheckBox adminActions = new CheckBox(I18n.t("conn.adminActions"));
+    private final CheckBox systemAccess = new CheckBox(I18n.t("conn.systemAccess"));
     /** Il ruolo amministrativo di Oracle: vuoto, «sysdba» o «sysoper». */
     private final javafx.scene.control.ComboBox<String> oracleRole = new javafx.scene.control.ComboBox<>(
             javafx.collections.FXCollections.observableArrayList("", "sysdba", "sysoper", "sysasm"));
@@ -296,6 +297,7 @@ final class ConnectionDialog {
         oracleRoleLabel.setVisible(false);
         main.addRow(r++, oracleRoleLabel, oracleRole);
         main.add(adminActions, 1, r++);
+        main.add(systemAccess, 1, r++);
         main.addRow(r++, new Label(I18n.t("conn.user")), user);
         main.addRow(r++, new Label(I18n.t("password.label")), password);
         // Le tre caselle vanno a capo invece di tagliarsi, nelle lingue con le parole lunghe.
@@ -668,9 +670,11 @@ final class ConnectionDialog {
         oracleEdition.setText(p.properties().getOrDefault("oracle.jdbc.editionName", ""));
         adminActions.setSelected(Boolean.parseBoolean(p.properties().get("deer.adminActions")));
         oracleRole.setValue(p.properties().getOrDefault("internal_logon", ""));
+        systemAccess.setSelected(Boolean.parseBoolean(p.properties().get("deer.systemAccess")));
         StringBuilder props = new StringBuilder();
         p.properties().forEach((k, v) -> {
             if (!k.equals("deer.oracle.sid") && !k.equals("deer.adminActions") && !k.equals("internal_logon")
+                    && !k.equals("deer.systemAccess")
                     && !k.equals("oracle.jdbc.editionName")) {
                 props.append(k).append('=').append(v).append('\n');
             }
@@ -872,6 +876,9 @@ final class ConnectionDialog {
         }
         if (adminActions.isSelected()) {
             props.put("deer.adminActions", "true");
+        }
+        if (systemAccess.isSelected()) {
+            props.put("deer.systemAccess", "true");
         }
         Integer portValue = port.getValue();
         return new ConnectionProfile(original.id(), name.getText(), driverId(), host.getText(),

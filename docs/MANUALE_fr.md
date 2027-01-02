@@ -2711,6 +2711,8 @@ On trouve aussi un onglet des groupes de défaillance, le montage, le démontage
 
 «Administration → Système du serveur…» utilise le tunnel SSH de la connexion pour lire sur un serveur Linux CPU, mémoire, disques, réseau, processus, journaux système et crontab. Les commandes sont fixes, en lecture seule et affichées ; la recherche filtre les lignes lues.
 
+La fonction s'active dans la connexion («Lire le système du serveur par SSH») et la politique `forbidSystemAccess` l'interdit. On peut suivre les journaux en direct, chercher dans tout un journal, lire quelques fichiers de configuration, voir l'évolution du CPU, de la mémoire, des disques et du réseau, passer d'un processus à sa session et modifier le crontab : les différences s'affichent avant d'enregistrer, la copie précédente reste sur cet ordinateur et un crontab modifié par d'autres n'est pas écrasé.
+
 <a id="oracle-apex-e-ords"></a>
 
 ### Oracle APEX et ORDS

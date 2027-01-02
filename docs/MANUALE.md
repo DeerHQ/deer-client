@@ -2313,6 +2313,8 @@ Ci sono anche la scheda dei gruppi di guasto, il montaggio, lo smontaggio, gli a
 
 «Amministrazione → Sistema del server…» usa il tunnel SSH della connessione per leggere su un server Linux CPU, memoria, dischi, rete, processi, registri di sistema e crontab. I comandi sono fissi, di sola lettura e mostrati; la ricerca filtra le righe lette.
 
+La funzione si attiva nella connessione («Lettura del sistema del server via SSH») e la policy `forbidSystemAccess` la vieta. Si possono seguire i registri dal vivo, cercare in tutto un registro, leggere alcuni file di configurazione, vedere l'andamento di CPU, memoria, dischi e rete, passare da un processo alla sua sessione e modificare il crontab: prima di salvare vedi le differenze, la copia precedente resta su questo computer e un crontab cambiato da altri non viene sovrascritto.
+
 ### Oracle APEX e ORDS
 
 Su Oracle «Amministrazione → APEX e servizi REST…» mostra workspace, applicazioni, pagine, schemi, moduli, gestori e ruoli REST dello schema collegato.

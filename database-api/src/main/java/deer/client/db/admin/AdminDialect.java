@@ -564,4 +564,9 @@ public interface AdminDialect {
     default Optional<String> tableReadersSql(String schema, String table) {
         return Optional.empty();
     }
+
+    /** La query che dice quale sessione serve il processo del sistema operativo con quel numero. */
+    default Optional<String> processSessionQuery(long pid) {
+        return Optional.empty();
+    }
 }

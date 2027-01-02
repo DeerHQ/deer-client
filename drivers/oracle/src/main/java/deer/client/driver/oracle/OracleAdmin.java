@@ -1036,4 +1036,12 @@ final class OracleAdmin implements AdminDialect {
         return Optional.of("CREATE AUDIT POLICY " + plugin.quoteIdentifier(name) + " ACTIONS "
                 + String.join(", ", actions.stream().map(a -> a + " ON " + target).toList()));
     }
+
+    @Override
+    public java.util.Optional<String> processSessionQuery(long pid) {
+        return java.util.Optional.of("SELECT s.sid, s.serial#, s.username, s.status, s.program, s.sql_id, "
+                + "q.sql_text FROM v$process p JOIN v$session s ON s.paddr = p.addr "
+                + "LEFT JOIN v$sql q ON q.sql_id = s.sql_id AND q.child_number = s.sql_child_number "
+                + "WHERE p.spid = '" + pid + "'");
+    }
 }
