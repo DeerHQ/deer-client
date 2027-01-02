@@ -235,6 +235,10 @@ class LiveSqlServerDdlTest {
                 exec(s, "CREATE LOGIN " + login + " WITH PASSWORD = '" + java.util.UUID.randomUUID() + "Aa1'");
                 exec(s, "CREATE USER " + login + " FOR LOGIN " + login);
                 var copy = s.plugin().databaseCopy().orElseThrow();
+                exec(s, "GRANT SELECT ON SCHEMA::dbo TO " + login);
+                var users = s.readAside(c -> copy.users(c, database, List.of("dbo"))).join();
+                assertTrue(users.stream().anyMatch(u -> u.sql().contains("ON SCHEMA::[dbo] TO [" + login + "]")),
+                        users.toString());
                 var account = s.readAside(c -> copy.accounts(c, database, List.of("dbo"))).join().stream()
                         .filter(a -> a.shown().contains("[" + login + "]")).findFirst().orElseThrow();
                 assertTrue(account.hasSecret() && account.shown().contains("HASHED"), account.shown());

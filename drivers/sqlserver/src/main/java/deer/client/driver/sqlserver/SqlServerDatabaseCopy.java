@@ -98,6 +98,21 @@ final class SqlServerDatabaseCopy implements DatabaseCopy {
                 out.add("ALTER ROLE " + q(rs.getString(1)) + " ADD MEMBER " + q(rs.getString(2)) + ";");
             }
         }
+        // I permessi sugli oggetti li scrive lo script; qui quelli sul database e sugli schemi.
+        String grants = "SELECT p.state_desc, p.permission_name, s.name, d.name FROM " + db
+                + "database_permissions p JOIN " + db + "database_principals d "
+                + "ON d.principal_id = p.grantee_principal_id LEFT JOIN " + db + "schemas s "
+                + "ON p.class = 3 AND s.schema_id = p.major_id WHERE p.class IN (0, 3) AND d.principal_id > 4 "
+                + "AND p.permission_name <> 'CONNECT' ORDER BY d.name, p.class, p.permission_name";
+        try (PreparedStatement ps = connection.prepareStatement(grants); ResultSet rs = ps.executeQuery()) {
+            while (rs.next()) {
+                String state = rs.getString(1);
+                out.add((state.equals("DENY") ? "DENY " : "GRANT ") + rs.getString(2)
+                        + (rs.getString(3) == null ? "" : " ON SCHEMA::" + q(rs.getString(3))) + " TO "
+                        + q(rs.getString(4)) + (state.equals("GRANT_WITH_GRANT_OPTION") ? " WITH GRANT OPTION" : "")
+                        + ";");
+            }
+        }
         return AdminStatement.of(out);
     }
 

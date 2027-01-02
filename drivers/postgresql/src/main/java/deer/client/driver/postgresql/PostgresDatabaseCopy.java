@@ -104,6 +104,18 @@ final class PostgresDatabaseCopy implements DatabaseCopy {
                 }
             }
         }
+        // I permessi sugli oggetti li scrive lo script; qui quelli sugli schemi.
+        try (PreparedStatement ps = connection.prepareStatement("SELECT n.nspname, a.privilege_type, r.rolname "
+                + "FROM pg_catalog.pg_namespace n, aclexplode(n.nspacl) a LEFT JOIN pg_catalog.pg_roles r "
+                + "ON r.oid = a.grantee WHERE n.nspname = ANY (?) AND a.grantee <> n.nspowner ORDER BY 1, 3, 2")) {
+            ps.setArray(1, connection.createArrayOf("text", schemas.toArray()));
+            try (ResultSet rs = ps.executeQuery()) {
+                while (rs.next()) {
+                    out.add("GRANT " + rs.getString(2) + " ON SCHEMA " + q(rs.getString(1)) + " TO "
+                            + (rs.getString(3) == null ? "PUBLIC" : q(rs.getString(3))) + ";");
+                }
+            }
+        }
         return AdminStatement.of(out);
     }
 }
