@@ -674,6 +674,8 @@ No PostgreSQL com a extensão pldebugger, «Depurar» na página «Código-fonte
 
 Durante uma parada, o ponteiro sobre um nome, ou F2 no cursor, mostra o valor; registros e arrays se abrem campo a campo e os valores alterados desde a última parada ficam destacados e marcados com um ponto. F8 adiciona o nome sob o cursor às expressões observadas, que continuam lá ao reabrir o mesmo objeto: observam-se variáveis, campos e elementos, não expressões SQL. Ctrl+F10 executa até a linha do cursor. Um gatilho é depurado pela sua página ou pela página da função, com um INSERT, UPDATE ou DELETE de teste que é sempre desfeito.
 
+Com o Oracle a depuração usa `DBMS_DEBUG` e vale também para os subprogramas de um pacote (F9 na aba do corpo) e para os gatilhos. São necessários os privilégios `DEBUG CONNECT SESSION` e, em outros esquemas, `DEBUG` sobre o objeto. Se a rotina não estiver compilada para depuração, o aplicativo mostra as recompilações e executa apenas as escolhidas; ao fechar, lista os objetos ainda compilados para depuração e propõe restaurá-los. Veem-se variáveis, parâmetros, campos de registros e elementos de coleções com índice inteiro. “Conectar a uma sessão externa…” mostra o código com que a outra aplicação consente: sem ele nada é conectado, e se fechar o aplicativo essa sessão continua em 30 segundos.
+
 Limite: nem todos os bancos de dados descrevem triggers, dependências ou
 privilégios. Nesse caso a página informa isso.
 No MariaDB, as dependências são obtidas do texto das views: sem o privilégio

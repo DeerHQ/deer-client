@@ -728,6 +728,8 @@ Bei PostgreSQL mit der Erweiterung pldebugger führt «Debuggen» auf der Seite 
 
 Während eines Halts zeigt der Mauszeiger über einem Namen oder F2 am Cursor den Wert; Records und Arrays lassen sich Feld für Feld öffnen, und seit dem letzten Halt geänderte Werte sind hervorgehoben und mit einem Punkt markiert. F8 fügt den Namen am Cursor zu den überwachten Ausdrücken hinzu, die beim erneuten Öffnen desselben Objekts wieder da sind: Überwacht werden Variablen, Felder und Elemente, keine SQL-Ausdrücke. Strg+F10 führt bis zur Cursorzeile aus. Ein Trigger wird von seiner Seite oder der Seite seiner Funktion aus debuggt, mit einem Test-INSERT, -UPDATE oder -DELETE, das immer zurückgerollt wird.
 
+Mit Oracle nutzt das Debuggen `DBMS_DEBUG` und gilt auch für Unterprogramme eines Packages (F9 im Reiter des Rumpfs) und für Trigger. Nötig sind die Privilegien `DEBUG CONNECT SESSION` und in fremden Schemas `DEBUG` auf das Objekt. Ist die Routine nicht für das Debuggen kompiliert, zeigt die App die Neukompilierungen und führt nur die gewählten aus; beim Schließen listet sie die noch für Debug kompilierten Objekte auf und bietet an, sie zurückzusetzen. Sichtbar sind Variablen, Parameter, Record-Felder und Elemente ganzzahlig indizierter Collections. „An eine externe Sitzung anhängen…“ zeigt den Code, mit dem die andere Anwendung zustimmt: ohne ihn wird nicht angehängt, und beim Schließen der App läuft jene Sitzung innerhalb von 30 Sekunden weiter.
+
 Einschränkung: Nicht alle Datenbanken beschreiben Trigger, Abhängigkeiten
 oder Berechtigungen. In diesem Fall weist die Seite darauf hin.
 Bei MariaDB werden die Abhängigkeiten aus dem Text der Views ermittelt: Ohne die
