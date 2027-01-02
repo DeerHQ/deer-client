@@ -275,6 +275,8 @@ public final class SqlEditorTab extends Tab implements UnsavedTabs.Item, deer.cl
     private final CodeAssist assist = new CodeAssist();
     private String completerDialect;
     private CatalogCache catalog;
+    private String catalogDatabase;
+    private final java.util.Map<String, CatalogCache> otherCatalogs = new java.util.HashMap<>();
     /** Vero dopo un DDL in una transazione non ancora confermata o annullata. */
     private volatile boolean ddlInTransaction;
     private boolean schemaChoicesRequested;
@@ -868,6 +870,7 @@ public final class SqlEditorTab extends Tab implements UnsavedTabs.Item, deer.cl
             app.connections().byId(current.id()).ifPresent(p -> connection.getSelectionModel().select(p));
         }
         catalog = null;
+        otherCatalogs.clear();
         resetSchemaChoices();
     }
 
@@ -1884,6 +1887,9 @@ public final class SqlEditorTab extends Tab implements UnsavedTabs.Item, deer.cl
             catalog = null;
             resetSchemaChoices();
         }
+        if (session.isEmpty() || catalog == null) {
+            otherCatalogs.clear();
+        }
         syncDatabase(session);
         simulation.refresh();
         measured.engine(plugin());
@@ -1895,6 +1901,7 @@ public final class SqlEditorTab extends Tab implements UnsavedTabs.Item, deer.cl
                 c.prime();
             }
             requestSchemaChoices();
+            requestDatabaseChoices();
         }
         syncSchema();
         highlight();
@@ -1943,13 +1950,42 @@ public final class SqlEditorTab extends Tab implements UnsavedTabs.Item, deer.cl
         if (p.isEmpty()) {
             return null;
         }
-        if (catalog == null) {
-            catalog = new CatalogCache(app, p.get(), this::catalogLoaded, this::catalogFailed);
+        String database = otherDatabase();
+        if (catalog == null || !Objects.equals(database, catalogDatabase)) {
+            catalogDatabase = database;
+            catalog = new CatalogCache(app, p.get(), database, this::catalogLoaded, this::catalogFailed);
             if (activeSchema != null) {
                 catalog.setPreferredSchema(activeSchema);
             }
         }
         return catalog;
+    }
+
+    /** Il database scelto dalla scheda, se non è quello della connessione. */
+    private String otherDatabase() {
+        String chosen = database();
+        return chosen == null || chosen.equals(openSession().map(DatabaseSession::homeDatabase).orElse(null))
+                ? null : chosen;
+    }
+
+    /** Il catalogo di un database nominato in un nome a tre parti. */
+    private CatalogCache catalogOf(String database) {
+        CatalogCache current = catalog();
+        if (current == null || database == null || database.equalsIgnoreCase(database())) {
+            return current;
+        }
+        return otherCatalogs.computeIfAbsent(database, name -> {
+            CatalogCache c = new CatalogCache(app, profile().orElseThrow(), name, this::catalogLoaded,
+                    this::catalogFailed);
+            c.prime();
+            return c;
+        });
+    }
+
+    /** Il database di un nome, solo se è davvero uno di quelli del server. */
+    private String knownDatabase(String written) {
+        return written == null ? null : databaseBox.getItems().stream().filter(written::equalsIgnoreCase)
+                .findFirst().orElse(null);
     }
 
     /** Il catalogo ha caricato altro: analisi di nuovo, ed elenco delle proposte se era stato chiesto prima. */
@@ -1977,15 +2013,26 @@ public final class SqlEditorTab extends Tab implements UnsavedTabs.Item, deer.cl
                     plugin().map(DatabasePlugin::sqlFunctions).orElse(java.util.Map.of())));
             completerDialect = dialect;
         }
-        List<Completion> found = completer.complete(code.getText(), caret, flavor(),
-                c == null ? deer.client.sqltools.CatalogView.EMPTY : c);
+        var three = deer.client.app.sqleditor.ThreePartNames
+                .strip(code.getText(), caret, databaseBox.getItems()).orElse(null);
+        List<Completion> found;
+        if (three == null) {
+            found = completer.complete(code.getText(), caret, flavor(),
+                    c == null ? deer.client.sqltools.CatalogView.EMPTY : c);
+        } else {
+            CatalogCache there = catalogOf(three.database());
+            found = completer.complete(three.text(), three.caret(), flavor(),
+                    there == null ? deer.client.sqltools.CatalogView.EMPTY : there);
+        }
         List<CompletionItem> out = new ArrayList<>(assist.completions(code.getText(), flavor(), caret));
         for (Completion x : found) {
             if (out.size() >= 200) {
                 break;
             }
             out.add(new CompletionItem(x.label(), x.insertText(), x.kind().name().toLowerCase(Locale.ROOT),
-                    x.detail() == null ? "" : x.detail(), x.replaceStart(), x.replaceEnd(), x.note()));
+                    x.detail() == null ? "" : x.detail(),
+                    three == null ? x.replaceStart() : three.original(x.replaceStart()),
+                    three == null ? x.replaceEnd() : three.original(x.replaceEnd()), x.note()));
         }
         return out;
     }
@@ -2382,11 +2429,17 @@ public final class SqlEditorTab extends Tab implements UnsavedTabs.Item, deer.cl
 
     /** La tabella nominata alla posizione, se il catalogo la conosce. */
     private Optional<TableRef> tableAt(int index) {
-        CatalogCache c = catalog();
-        if (c == null) {
+        if (catalog() == null) {
             return Optional.empty();
         }
-        return IdentifierAt.at(code.getText(), index, flavor()).flatMap(n -> c.find(n.schema(), n.name()));
+        return IdentifierAt.at(code.getText(), index, flavor())
+                .flatMap(n -> catalogOf(knownDatabase(n.database())).find(n.schema(), n.name()));
+    }
+
+    /** Il catalogo in cui cercare il nome alla posizione. */
+    private CatalogCache catalogAt(int index) {
+        return catalogOf(knownDatabase(IdentifierAt.at(code.getText(), index, flavor())
+                .map(IdentifierAt.Name::database).orElse(null)));
     }
 
     private void showHover(int index, Point2D screen) {
@@ -2409,7 +2462,7 @@ public final class SqlEditorTab extends Tab implements UnsavedTabs.Item, deer.cl
                     + (t.kind() == TableRef.Kind.VIEW ? I18n.t("sqleditor.hover.view") : I18n.t("sqleditor.hover.table")));
             title.getStyleClass().add("sql-hover-title");
             box.getChildren().add(title);
-            List<ColumnRef> columns = catalog().columns(t);
+            List<ColumnRef> columns = catalogAt(index).columns(t);
             for (int i = 0; i < Math.min(columns.size(), HOVER_MAX_COLUMNS); i++) {
                 ColumnRef col = columns.get(i);
                 Label name = new Label(col.name());
@@ -2460,7 +2513,7 @@ public final class SqlEditorTab extends Tab implements UnsavedTabs.Item, deer.cl
         if (onOpenObject == null || profile().isEmpty()) {
             return false;
         }
-        Optional<MetaNode> node = tableAt(index).flatMap(t -> catalog().node(t));
+        Optional<MetaNode> node = tableAt(index).flatMap(t -> catalogAt(index).node(t));
         if (node.isEmpty()) {
             return false;
         }

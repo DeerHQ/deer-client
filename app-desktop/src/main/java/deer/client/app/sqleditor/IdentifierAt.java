@@ -24,8 +24,13 @@ public final class IdentifierAt {
      * @param name il nome
      * @param start inizio del nome (senza schema) nel testo
      * @param end fine del nome nel testo
+     * @param database il database di un nome a tre parti, o {@code null}
      */
-    public record Name(String schema, String name, int start, int end) {}
+    public record Name(String schema, String name, int start, int end, String database) {
+        public Name(String schema, String name, int start, int end) {
+            this(schema, name, start, end, null);
+        }
+    }
 
     private IdentifierAt() {}
 
@@ -60,7 +65,12 @@ public final class IdentifierAt {
         if (found >= 2 && tokens.get(found - 1).text().equals(".") && isName(tokens.get(found - 2))) {
             schema = unquote(tokens.get(found - 2).text());
         }
-        return Optional.of(new Name(schema, unquote(t.text()), t.start(), t.end()));
+        String database = null;
+        if (schema != null && found >= 4 && tokens.get(found - 3).text().equals(".")
+                && isName(tokens.get(found - 4))) {
+            database = unquote(tokens.get(found - 4).text());
+        }
+        return Optional.of(new Name(schema, unquote(t.text()), t.start(), t.end(), database));
     }
 
     private static boolean isName(Token t) {

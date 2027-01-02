@@ -648,7 +648,7 @@ alias. Las demás claves no usadas y los grupos de tablas sin relación entre s�
 
 Cuando el servidor tiene varias bases de datos con sus esquemas, bajo la conexión aparecen las bases de datos, y los objetos de cada una se leen solo al abrirla. Una base de datos que no se puede abrir sigue en la lista con el motivo: sin conexión, en restauración, no disponible, sin permiso de acceso. Las del sistema se ven con **Ventana › Mostrar objetos del sistema**. En «Filtrar esquemas y tablas…» eliges qué bases de datos mostrar, o solo la del perfil.
 
-Cada pestaña del editor muestra su base de datos en una lista: tu elección, o un `USE` correcto, vale solo para esa pestaña. Con una transacción abierta el cambio pide confirmación y no la cierra. El autocompletado propone los objetos de la base de datos del perfil. Para un objeto de otra base de datos el árbol no ofrece crear, cambiar la estructura, renombrar ni eliminar, y el código fuente no se puede modificar.
+Cada pestaña del editor muestra su base de datos en una lista: tu elección, o un `USE` correcto, vale solo para esa pestaña. Con una transacción abierta el cambio pide confirmación y no la cierra. El autocompletado, la descripción al pasar el ratón y la apertura siguen la base de datos de la pestaña y los nombres de tres partes. Para un objeto de otra base de datos el árbol no ofrece crear, cambiar la estructura, renombrar ni eliminar, y el código fuente no se puede modificar.
 
 <a id="le-pagine-di-un-oggetto"></a>
 

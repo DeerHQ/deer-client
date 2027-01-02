@@ -672,7 +672,7 @@ lien entre eux (`CROSS JOIN`) sont signalés par un commentaire.
 
 Quand le serveur a plusieurs bases avec leurs schémas, les bases sont listées sous la connexion, et les objets de chacune ne sont lus qu'à son ouverture. Une base impossible à ouvrir reste dans la liste avec la raison : hors ligne, en restauration, indisponible, pas d'autorisation d'accès. Les bases système s'affichent avec **Fenêtre › Afficher les objets système**. Dans « Filtrer schémas et tables… » vous choisissez les bases à afficher, ou seulement celle du profil.
 
-Chaque onglet de l'éditeur montre sa base dans une liste : votre choix, ou un `USE` réussi, ne vaut que pour cet onglet. Avec une transaction ouverte, le changement demande confirmation et ne la ferme pas. La complétion propose les objets de la base du profil. Pour un objet d'une autre base, l'arbre ne propose ni création, ni modification de structure, ni renommage, ni suppression, et le code source n'est pas modifiable.
+Chaque onglet de l'éditeur montre sa base dans une liste : votre choix, ou un `USE` réussi, ne vaut que pour cet onglet. Avec une transaction ouverte, le changement demande confirmation et ne la ferme pas. La complétion, la description au survol et l'ouverture suivent la base de l'onglet et les noms en trois parties. Pour un objet d'une autre base, l'arbre ne propose ni création, ni modification de structure, ni renommage, ni suppression, et le code source n'est pas modifiable.
 
 <a id="le-pagine-di-un-oggetto"></a>
 
