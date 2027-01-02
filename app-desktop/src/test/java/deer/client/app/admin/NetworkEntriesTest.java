@@ -13,8 +13,8 @@ class NetworkEntriesTest {
         assertEquals(List.of("A", "IFILE", "B"), entries.stream().map(NetworkEntries.Entry::name).toList());
         assertEquals(List.of("/x/altro.ora"), NetworkEntries.includes(text));
         var a = entries.getFirst();
-        assertEquals("(HOST=z)", NetworkEntries.with(text.substring(a.start(), a.end()), "HOST", "z")
-                .substring(27, 35));
+        assertEquals(java.util.Optional.of("z"), NetworkEntries.value(
+                NetworkEntries.with(text.substring(a.start(), a.end()), "HOST", "z"), "HOST"));
         assertEquals("@@ 2 @@\n- b\n+ c\n", LineDiff.of("a\nb\nd", "a\nc\nd"));
     }
 }
