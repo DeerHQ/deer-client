@@ -2093,6 +2093,8 @@ Einschränkungen:
 
 ### Eine Datei importieren
 
+**Datei › Skript als PDF…** und **Ergebnisse als PDF…** schreiben ein Blatt zum Drucken, mit Verbindung, Datum, Seitenzahl und beim Skript Zeilennummern. Vom Skript zählt die Auswahl, falls vorhanden; vom Raster die gelesenen Zeilen, maskierte Spalten bleiben maskiert. Nicht-lateinische Zeichen werden noch nicht dargestellt.
+
 1. Rechtsklick auf eine Tabelle, „CSV importieren…“. Der Eintrag steht auch
    im Menü „Mehr“ der Seite „Daten“.
 2. Wählen Sie die Datei: CSV, Excel oder JSON. Sehen Sie sich die Vorschau

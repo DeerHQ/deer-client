@@ -1967,6 +1967,8 @@ Limites:
 
 ### Importar um arquivo
 
+**Arquivo › Script em PDF…** e **Resultados em PDF…** escrevem uma folha para imprimir, com conexão, data, número de página e, nos scripts, números de linha. Do script usa-se a seleção, se houver; da grade as linhas já lidas, e colunas mascaradas continuam mascaradas. Caracteres não latinos ainda não são representados.
+
 1. Botão direito sobre uma tabela, «Importar CSV…». O item também está no
    menu «Mais» da página «Dados».
 2. Escolha o arquivo: CSV, Excel ou JSON. Veja a pré-visualização.

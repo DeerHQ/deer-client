@@ -1932,6 +1932,8 @@ Limits:
 
 ### Importing a file
 
+**File › Script to PDF…** and **Results to PDF…** write a sheet to print, with connection, date, page number and, for scripts, line numbers. A script uses the selection if there is one; a grid uses the rows already read, and masked columns stay masked. Non-Latin characters are not rendered yet.
+
 1. Right-click a table, «Import CSV…». The item is also in the «More» menu
    of the «Data» page.
 2. Choose the file: CSV, Excel or JSON. Look at the preview.
