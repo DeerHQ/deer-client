@@ -1505,7 +1505,7 @@ Avec une connexion SQL Server, l'éditeur signale pendant la saisie les erreurs 
 - Une instruction de forme inconnue reçoit seulement la note « forme non reconnue ».
 - **Exécution › Vérifier sur le serveur** envoie le script sur une connexion à part avec `SET PARSEONLY ON` : rien n'est exécuté, et les erreurs reviennent sur les lignes.
 - Le serveur ne vérifie que la syntaxe, pas les noms des objets.
-- Un script contenant `PARSEONLY`, `NOEXEC` ou `FMTONLY` n'est pas envoyé.
+- Un script contenant `PARSEONLY`, `NOEXEC` ou `FMTONLY` n'est pas envoyé. Si la réponse tarde, « Annuler » ferme cette connexion.
 
 <a id="simulazione"></a>
 

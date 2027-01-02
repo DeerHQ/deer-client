@@ -1460,7 +1460,7 @@ Con una conexión SQL Server el editor señala mientras escribes los errores seg
 - Una instrucción de forma desconocida solo tiene la nota «forma no reconocida».
 - **Ejecución › Comprobar en el servidor** envía el script por una conexión aparte con `SET PARSEONLY ON`: no ejecuta nada y los errores vuelven a las líneas.
 - El servidor comprueba solo la sintaxis, no los nombres de los objetos.
-- Un script que contiene `PARSEONLY`, `NOEXEC` o `FMTONLY` no se envía.
+- Un script que contiene `PARSEONLY`, `NOEXEC` o `FMTONLY` no se envía. Si la respuesta tarda, «Cancelar» cierra esa conexión.
 
 <a id="simulazione"></a>
 

@@ -1514,7 +1514,7 @@ Bei einer SQL-Server-Verbindung markiert der Editor beim Tippen sichere Fehler u
 - Eine Anweisung unbekannter Form erhält nur den Hinweis „nicht erkannte Form“.
 - **Ausführung › Auf dem Server prüfen** sendet das Skript über eine eigene Verbindung mit `SET PARSEONLY ON`: Nichts wird ausgeführt, die Fehler erscheinen auf den Zeilen.
 - Der Server prüft nur die Syntax, nicht die Objektnamen.
-- Ein Skript mit `PARSEONLY`, `NOEXEC` oder `FMTONLY` wird nicht gesendet.
+- Ein Skript mit `PARSEONLY`, `NOEXEC` oder `FMTONLY` wird nicht gesendet. Lässt die Antwort auf sich warten, schließt „Abbrechen“ diese Verbindung.
 
 <a id="simulazione"></a>
 

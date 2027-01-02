@@ -1285,7 +1285,7 @@ Con una connessione SQL Server l'editor segnala mentre scrivi gli errori certi e
 - Un'istruzione di forma sconosciuta ha solo la nota «forma non riconosciuta».
 - **Esecuzione › Controlla sul server** manda lo script su una connessione a parte con `SET PARSEONLY ON`: non esegue nulla, e gli errori tornano sulle righe.
 - Il server controlla la sola sintassi, non i nomi degli oggetti.
-- Uno script che contiene `PARSEONLY`, `NOEXEC` o `FMTONLY` non viene inviato.
+- Uno script che contiene `PARSEONLY`, `NOEXEC` o `FMTONLY` non viene inviato. Se la risposta tarda, «Annulla» chiude quella connessione.
 
 ### Simulazione
 

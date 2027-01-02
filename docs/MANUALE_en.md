@@ -1408,7 +1408,7 @@ With a SQL Server connection the editor marks certain errors as you type and say
 - A statement of an unknown form only gets the note "unrecognized form".
 - **Execution › Check on server** sends the script on a separate connection with `SET PARSEONLY ON`: nothing runs, and errors come back on the lines.
 - The server checks syntax only, not object names.
-- A script containing `PARSEONLY`, `NOEXEC` or `FMTONLY` is not sent.
+- A script containing `PARSEONLY`, `NOEXEC` or `FMTONLY` is not sent. If the answer is slow, “Cancel” closes that connection.
 
 <a id="simulazione"></a>
 
