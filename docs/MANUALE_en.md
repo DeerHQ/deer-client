@@ -2606,6 +2606,7 @@ On SQL Server and Oracle the "Administration" menu also has the server tool area
 Above the advice views a curve shows the server's estimate with the current point (if collection is off, the window says so). From objects in memory, plans and the shared pool you open the object or the query in the editor.
 
 **In-memory tables**: consumption, hash indexes with chain length, native modules, candidates from observed usage and conversion obstacles; on Oracle the column store, a paid option, with priority and population status.
+The script of a memory-optimized table includes hash indexes, bucket counts and durability; from the candidates you open a conversion script that copies into a new table, compares the rows and leaves the rename commented out. Table types can be scripted too; on Oracle you choose compression and single partitions.
 
 **Tamper-evident tables**: ledger on SQL Server (creation, history with user, digest and verification) and immutable or blockchain tables on Oracle. Irreversible limits are listed before creation; a verification that did not run never appears successful.
 

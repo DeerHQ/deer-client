@@ -82,6 +82,13 @@ final class SqlServerTables {
                     !w.formula().isEmpty(), w.formula());
         }).toList();
         tableProperties(connection, database + "sys", object, left);
+        SqlServerMemoryDdl.Parts memory = SqlServerMemoryDdl.read(plugin, connection, database + "sys", object);
+        if (memory != null) {
+            left.remove("MEMORY_OPTIMIZED");
+            String body = SqlServerMemoryDdl.close(plugin.createTableSql(new TableInfo(info.table(), columns,
+                    List.of(), info.foreignKeys(), List.of(), info.comment()), memory.lines()), memory.with());
+            return left.isEmpty() ? body : DdlWriter.notRebuilt(table, left) + body;
+        }
         Map<String, String> keys = keys(plugin, connection, database + "sys", object);
         String create = plugin.createTableSql(new TableInfo(info.table(), columns,
                 keys.isEmpty() ? info.primaryKey() : List.of(), info.foreignKeys(),
@@ -265,7 +272,7 @@ final class SqlServerTables {
     }
 
     /** Vero se la colonna della vista c'è, in questa versione di SQL Server, e non è zero né nulla. */
-    private static boolean flag(ResultSet rs, String column) throws SQLException {
+    static boolean flag(ResultSet rs, String column) throws SQLException {
         for (int i = 1; i <= rs.getMetaData().getColumnCount(); i++) {
             if (rs.getMetaData().getColumnLabel(i).equalsIgnoreCase(column)) {
                 return rs.getInt(i) != 0;

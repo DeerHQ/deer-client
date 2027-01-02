@@ -434,6 +434,11 @@ public enum ToolText implements Explanation.Code {
     MEM_POOL_OBJECTS("Oggetti nella shared pool"),
     MEM_ADVICE_OFF("La raccolta delle statistiche di consiglio è spenta o vuota: non ci sono stime da mostrare. Controllare STATISTICS_LEVEL (TYPICAL o ALL) e DB_CACHE_ADVICE."),
     MEM_OPEN_QUERY("Apri la query"),
+    IMO_TYPES("Tipi tabella in memoria"),
+    IMO_TYPE_SCRIPT("Script del tipo"),
+    IMO_CONVERT("Script di conversione"),
+    IMO_PARTITIONS("Partizioni"),
+    IMO_COMPRESSION_OPT("Compressione (DML, QUERY LOW, QUERY HIGH, CAPACITY LOW, CAPACITY HIGH, NONE; vuota: predefinita)"),
     //+
     ;
 

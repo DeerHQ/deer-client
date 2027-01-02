@@ -2800,6 +2800,7 @@ Bei SQL Server und Oracle enthält das Menü «Verwaltung» auch die Werkzeugber
 Über den Ratgeber-Sichten zeigt eine Kurve die Schätzung des Servers mit dem aktuellen Wert (ist die Erfassung aus, wird das gesagt). Aus Objekten im Speicher, Plänen und Shared Pool öffnet man Objekt oder Abfrage im Editor.
 
 **In-Memory-Tabellen**: Verbrauch, Hash-Indizes mit Kettenlänge, native Module, Kandidaten aus der beobachteten Nutzung und Konvertierungshindernisse; unter Oracle der kostenpflichtige Spaltenspeicher mit Priorität und Ladestatus.
+Das Skript einer speicheroptimierten Tabelle enthält Hash-Indizes, Bucket-Anzahl und Haltbarkeit; aus den Kandidaten öffnet man ein Konvertierungsskript, das in eine neue Tabelle kopiert, die Zeilen vergleicht und das Umbenennen auskommentiert lässt. Auch Tabellentypen lassen sich skripten; unter Oracle wählt man Komprimierung und einzelne Partitionen.
 
 **Manipulationssichere Tabellen**: Ledger unter SQL Server (Anlegen, Historie mit Benutzer, Digest und Prüfung) und unveränderliche oder Blockchain-Tabellen unter Oracle. Unumkehrbare Grenzen werden vorher genannt; eine nicht ausgeführte Prüfung gilt nie als erfolgreich.
 

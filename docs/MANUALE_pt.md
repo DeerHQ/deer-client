@@ -2647,6 +2647,7 @@ No SQL Server e no Oracle o menu «Administração» também tem as áreas de fe
 Acima das visões de orientação, uma curva mostra a estimativa do servidor com o ponto atual (se a coleta estiver desligada, isso é informado). Dos objetos na memória, planos e shared pool abre-se o objeto ou a consulta no editor.
 
 **Tabelas em memória**: consumo, índices hash com comprimento das cadeias, módulos nativos, candidatas pelo uso observado e obstáculos à conversão; no Oracle a área colunar, opção paga, com prioridade e estado de carga.
+O script de uma tabela na memória inclui índices hash, número de buckets e durabilidade; a partir dos candidatos abre-se um script de conversão que copia para uma tabela nova, compara as linhas e deixa a troca de nomes comentada. Os tipos de tabela também podem ser gerados; no Oracle escolhem-se compressão e partições específicas.
 
 **Tabelas à prova de adulteração**: ledger no SQL Server (criação, história com usuário, digest e verificação) e tabelas imutáveis ou blockchain no Oracle. Os limites irreversíveis são listados antes de criar; uma verificação não executada nunca aparece como bem-sucedida.
 

@@ -2695,6 +2695,7 @@ En SQL Server y Oracle el menú «Administración» tiene además las áreas de 
 Sobre las vistas de consejo una curva muestra la estimación del servidor con el punto actual (si la recogida está apagada, se indica). Desde los objetos en memoria, los planes y la shared pool se abre el objeto o la consulta en el editor.
 
 **Tablas en memoria**: consumo, índices hash con longitud de cadenas, módulos nativos, candidatas según el uso observado y obstáculos a la conversión; en Oracle el almacén columnar, opción de pago, con prioridad y estado de carga.
+El script de una tabla en memoria incluye índices hash, número de cubos y durabilidad; desde los candidatos se abre un script de conversión que copia en una tabla nueva, compara las filas y deja el cambio de nombres comentado. También se generan los tipos de tabla; en Oracle se eligen compresión y particiones concretas.
 
 **Tablas a prueba de manipulación**: ledger en SQL Server (creación, historia con usuario, digest y verificación) y tablas inmutables o blockchain en Oracle. Antes de crear se listan los límites irreversibles; una verificación no ejecutada nunca aparece como correcta.
 

@@ -2791,6 +2791,7 @@ Sur SQL Server et Oracle, le menu « Administration » contient aussi les domain
 Au-dessus des vues de conseil, une courbe montre l'estimation du serveur avec le point actuel (si la collecte est désactivée, c'est indiqué). Depuis les objets en mémoire, les plans et le shared pool, on ouvre l'objet ou la requête dans l'éditeur.
 
 **Tables en mémoire** : consommation, index hash avec longueur des chaînes, modules natifs, candidates d'après l'usage observé et obstacles à la conversion ; sur Oracle le magasin en colonnes, option payante, avec priorité et état de chargement.
+Le script d'une table en mémoire reprend les index de hachage, le nombre de compartiments et la durabilité ; depuis les candidats on ouvre un script de conversion qui copie dans une nouvelle table, compare les lignes et laisse le renommage en commentaire. Les types de table se scriptent aussi ; sous Oracle on choisit la compression et des partitions précises.
 
 **Tables inviolables** : ledger sur SQL Server (création, historique avec utilisateur, digest et vérification) et tables immuables ou blockchain sur Oracle. Les limites irréversibles sont listées avant la création ; une vérification non exécutée n'est jamais présentée comme réussie.
 

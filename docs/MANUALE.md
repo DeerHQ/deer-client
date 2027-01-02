@@ -2376,6 +2376,7 @@ Sopra le viste di consiglio una curva mostra la stima del server col punto attua
 Sopra le viste di consiglio una curva mostra la stima del server col punto attuale (se la raccolta è spenta lo si dice). Dagli oggetti in memoria, dai piani e dalla shared pool si apre l'oggetto o la query nell'editor.
 
 **Tabelle in memoria**: consumo, indici hash con lunghezza delle catene, moduli nativi, candidati dall'uso osservato e ostacoli alla conversione; su Oracle l'area a colonne, opzione a pagamento, con priorità e stato di caricamento.
+Lo script di una tabella in memoria riporta indici hash, bucket e durabilità; dai candidati si apre uno script di conversione che copia in una tabella nuova, confronta le righe e lascia lo scambio dei nomi commentato. Si scriptano anche i tipi tabella; su Oracle si scelgono compressione e singole partizioni.
 
 **Tabelle a prova di manomissione**: ledger su SQL Server (creazione, storia con utente, digest e verifica) e tabelle immutabili o a catena di blocchi su Oracle. Prima di creare sono elencati i limiti irreversibili; una verifica non eseguita non risulta mai riuscita.
 
