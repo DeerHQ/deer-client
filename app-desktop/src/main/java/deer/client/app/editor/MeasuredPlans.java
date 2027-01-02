@@ -150,6 +150,20 @@ final class MeasuredPlans {
                 + (text.isEmpty() ? "" : " · " + text);
     }
 
+    /** Il nome di un piano che il motore riassume da sé. */
+    static String label(int number, PlanCapture.Summary summary) {
+        String text = summary.statement().replaceAll("\\s+", " ").strip();
+        return "#" + number + (summary.millis() == null ? "" : " · " + Math.round(summary.millis()) + " ms")
+                + (summary.rows() == null ? "" : " · " + I18n.t("results.rows", summary.rows()))
+                + (text.isEmpty() ? "" : " · " + text);
+    }
+
+    /** Il tempo scritto in un piano XML, per mettere in testa il più pesante; -1 se non c'è. */
+    static double millis(String xml) {
+        String elapsed = found(ELAPSED, xml);
+        return elapsed.isEmpty() ? -1 : Double.parseDouble(elapsed);
+    }
+
     private static String found(Pattern pattern, String xml) {
         Matcher m = pattern.matcher(xml);
         return m.find() ? m.group(1) : "";

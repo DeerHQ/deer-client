@@ -3707,19 +3707,28 @@ public final class SqlEditorTab extends Tab implements UnsavedTabs.Item, deer.cl
         }
         Optional<deer.client.db.plan.PlanReader> reader = plugin().flatMap(DatabasePlugin::planReader);
         record Shown(List<List<PlanTree.Node>> plans, List<String> labels, String text) {}
+        record Read(List<PlanTree.Node> nodes, String label, String xml, double millis) {}
+        var capture = measured.capture();
         Fx.on(CompletableFuture.supplyAsync(() -> {
-            List<List<PlanTree.Node>> plans = new ArrayList<>();
-            List<String> labels = new ArrayList<>();
-            List<String> texts = new ArrayList<>();
+            List<Read> all = new ArrayList<>();
             for (ExecutionResult.Rows rows : found) {
                 ReadPlan read = ReadPlan.of(rows, reader);
                 if (read.nodes().isPresent()) {
-                    plans.add(read.nodes().get());
-                    labels.add(MeasuredPlans.label(plans.size(), read.engineXml()));
-                    texts.add(read.engineXml());
+                    var summary = capture.summary(rows.columns().stream().map(ColumnInfo::label).toList(),
+                            rows.rows());
+                    int number = all.size() + 1;
+                    all.add(new Read(read.nodes().get(),
+                            summary.map(s -> MeasuredPlans.label(number, s))
+                                    .orElseGet(() -> MeasuredPlans.label(number, read.engineXml())),
+                            read.engineXml(),
+                            summary.map(s -> s.millis() == null ? -1 : s.millis())
+                                    .orElseGet(() -> MeasuredPlans.millis(read.engineXml()))));
                 }
             }
-            return new Shown(plans, labels, String.join("\n", texts));
+            // In testa l'istruzione più pesante; il numero resta quello di esecuzione.
+            all.sort(java.util.Comparator.comparingDouble(Read::millis).reversed());
+            return new Shown(all.stream().map(Read::nodes).toList(), all.stream().map(Read::label).toList(),
+                    String.join("\n", all.stream().map(Read::xml).toList()));
         }, app.background()), shown -> {
             mountResults();
             showPlan(shown.plans(), shown.labels(), shown.text());

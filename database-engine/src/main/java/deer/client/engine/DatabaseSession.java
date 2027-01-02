@@ -3770,8 +3770,10 @@ public final class DatabaseSession implements AutoCloseable {
         long start = System.nanoTime();
         deer.client.db.plan.PlanCapture capture = options.measuredPlan() && kind != StatementKind.TRANSACTION
                 ? plugin.planCapture().orElse(null) : null;
+        deer.client.db.plan.PlanCapture.Reading plans = null;
         if (capture != null) {
             runSetting(capture.enable());
+            plans = capture.start(connection);
         }
         Statement statement = scriptBinds == null ? connection.createStatement()
                 : connection.prepareCall(plugin.serverText(scriptBinds.sql()));
@@ -3812,6 +3814,9 @@ public final class DatabaseSession implements AutoCloseable {
                 mayHaveRun = true;
                 if (call || capture != null || SqlScriptSplitter.severalResults(sql, plugin.flavor())) {
                     several = readAll(statement, hasRows, sql, kind, options, start, call);
+                }
+                if (plans != null) {
+                    several = withPlans(several, plans, sql, kind, start);
                 }
                 PerfTrace.mark(trace, Phase.EXECUTED);
             } catch (SQLException e) {
@@ -4162,6 +4167,23 @@ public final class DatabaseSession implements AutoCloseable {
             }
             throw e;
         }
+    }
+
+    /** Aggiunge ai risultati i piani letti a parte; se non si leggono, l'istruzione resta riuscita. */
+    private static ResultPages withPlans(ResultPages pages, deer.client.db.plan.PlanCapture.Reading plans,
+            String sql, StatementKind kind, long start) {
+        List<ExecutionResult> results = new ArrayList<>(pages.results());
+        try {
+            for (var plan : plans.read()) {
+                List<ColumnInfo> columns = plan.labels().stream()
+                        .map(l -> new ColumnInfo(l, "VARCHAR", java.sql.Types.VARCHAR, "", 0, 0)).toList();
+                results.add(new ExecutionResult.Rows(sql, kind, Duration.ofNanos(System.nanoTime() - start),
+                        List.of(), columns, plan.rows(), false));
+            }
+        } catch (SQLException e) {
+            LOG.warn("Piano misurato non letto: {}", e.getMessage());
+        }
+        return new ResultPages(results, pages.first());
     }
 
     /** Un risultato solo, il primo con righe se c'è, seguito dagli altri. */

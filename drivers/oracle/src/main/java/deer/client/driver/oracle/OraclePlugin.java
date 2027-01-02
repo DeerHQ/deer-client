@@ -434,6 +434,11 @@ public final class OraclePlugin implements DatabasePlugin {
     }
 
     @Override
+    public Optional<deer.client.db.plan.PlanCapture> planCapture() {
+        return Optional.of(new OraclePlanCapture());
+    }
+
+    @Override
     public Optional<deer.client.db.plan.PlanReader> planReader() {
         return Optional.of(new OracleMeasuredPlan());
     }
