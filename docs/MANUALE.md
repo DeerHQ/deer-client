@@ -2214,6 +2214,8 @@ Su SQL Server e Oracle il menu «Amministrazione» ha anche le aree di strumenti
 
 **Log shipping** (SQL Server): ultimo backup, copia e ripristino con il ritardo e avviso oltre la soglia, errori, controllo di una cartella, configurazione di primario e secondario, log ancora da applicare, copia della coda, passaggio al secondario e rimozione. Ogni comando vale per il server collegato; il monitor separato non si configura.
 
+**Modifiche ai dati** (SQL Server): stato di cattura (CDC) e tracciamento per database e tabella, attivazione e spegnimento, job con ritardo, errori e avvisi per le tabelle cambiate di struttura. Le modifiche di un intervallo si aprono come query nell'editor, da cui si esportano: la cattura dà i valori prima e dopo, il tracciamento solo chiavi e operazione. Un inizio già ripulito produce un errore e non un elenco parziale.
+
 ### Controlli di qualità dei dati
 
 Le regole dicono che cosa deve essere vero nei dati; il client le controlla

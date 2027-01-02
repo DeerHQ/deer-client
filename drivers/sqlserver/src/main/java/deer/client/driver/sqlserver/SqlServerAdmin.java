@@ -80,6 +80,7 @@ final class SqlServerAdmin implements AdminDialect {
             case "repl." -> SqlServerReplication.actions(viewId, plugin);
             case "ag." -> SqlServerAvailability.actions(viewId, plugin);
             case "ls." -> SqlServerLogShipping.actions(viewId, plugin);
+            case "cdc." -> SqlServerChanges.actions(viewId, plugin);
             default -> SqlServerInstance.actions(viewId, plugin);
         };
     }
@@ -87,13 +88,13 @@ final class SqlServerAdmin implements AdminDialect {
     @Override
     public List<deer.client.db.admin.ToolArea> toolAreas() {
         return List.of(SqlServerReplication.area(), SqlServerAvailability.area(),
-                SqlServerLogShipping.area());
+                SqlServerLogShipping.area(), SqlServerChanges.area());
     }
 
     @Override
     public List<Explanation> instanceWarnings(String viewId, List<java.util.Map<String, String>> rows) {
-        return viewId.startsWith("ls.") ? SqlServerLogShipping.warnings(viewId, rows)
-                : SqlServerInstance.warnings(viewId, rows);
+        return viewId.startsWith("cdc.") ? SqlServerChanges.warnings(viewId, rows)
+                : viewId.startsWith("ls.") ? SqlServerLogShipping.warnings(viewId, rows) : SqlServerInstance.warnings(viewId, rows);
     }
 
     private static String unicode(String text) {

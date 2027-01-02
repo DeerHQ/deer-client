@@ -2598,6 +2598,8 @@ Bei SQL Server und Oracle enthält das Menü «Verwaltung» auch die Werkzeugber
 
 **Protokollversand** (SQL Server): letzte Sicherung, Kopie und Wiederherstellung mit Rückstand und Warnung über der Schwelle, Fehler, Ordnerprüfung, Einrichtung von Primär- und Sekundärserver, noch anzuwendende Protokolle, Fragmentsicherung, Wechsel auf den Sekundärserver und Entfernen. Jeder Befehl gilt für den verbundenen Server; ein separater Monitor wird nicht eingerichtet.
 
+**Datenänderungen** (SQL Server): Status von Erfassung (CDC) und Nachverfolgung je Datenbank und Tabelle, Aktivieren und Deaktivieren, Aufträge mit Rückstand, Fehler und Warnungen für geänderte Tabellenstrukturen. Die Änderungen eines Bereichs öffnen sich als Abfrage im Editor und lassen sich dort exportieren: die Erfassung liefert Werte vorher und nachher, die Nachverfolgung nur Schlüssel und Operation. Ein bereits bereinigter Beginn erzeugt einen Fehler statt einer Teilliste.
+
 <a id="controlli-di-qualità-dei-dati"></a>
 
 ### Prüfungen der Datenqualität

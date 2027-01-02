@@ -2444,6 +2444,8 @@ No SQL Server e no Oracle o menu «Administração» também tem as áreas de fe
 
 **Envio de logs** (SQL Server): último backup, cópia e restauração com o atraso e aviso acima do limite, erros, verificação de pasta, configuração de primário e secundário, logs a aplicar, cópia da cauda, troca para o secundário e remoção. Cada comando vale para o servidor conectado; não se configura um monitor separado.
 
+**Alterações de dados** (SQL Server): estado da captura (CDC) e do rastreamento por banco e tabela, ativação e desativação, jobs com o atraso, erros e avisos de tabelas com estrutura alterada. As alterações de um intervalo abrem como consulta no editor, de onde são exportadas: a captura dá valores antes e depois, o rastreamento só chaves e operação. Um início já limpo gera erro em vez de lista parcial.
+
 <a id="controlli-di-qualità-dei-dati"></a>
 
 ### Verificações de qualidade dos dados

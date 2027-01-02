@@ -2588,6 +2588,8 @@ Sur SQL Server et Oracle, le menu « Administration » contient aussi les domain
 
 **Envoi de journaux** (SQL Server) : dernière sauvegarde, copie et restauration avec leur retard et un avertissement au-delà du seuil, erreurs, vérification d'un dossier, configuration du primaire et du secondaire, journaux restant à appliquer, sauvegarde de fin, bascule vers le secondaire et suppression. Chaque commande vaut pour le serveur connecté ; aucun moniteur séparé n'est configuré.
 
+**Modifications des données** (SQL Server) : état de la capture (CDC) et du suivi par base et table, activation et désactivation, travaux avec leur retard, erreurs et avertissements pour les tables dont la structure a changé. Les modifications d'un intervalle s'ouvrent comme requête dans l'éditeur, d'où on les exporte : la capture donne les valeurs avant et après, le suivi seulement les clés et l'opération. Un début déjà purgé produit une erreur et non une liste partielle.
+
 <a id="controlli-di-qualità-dei-dati"></a>
 
 ### Contrôles de qualité des données
