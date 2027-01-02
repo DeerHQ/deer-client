@@ -56,9 +56,14 @@ final class FinestreStrumentiSmoke {
         opens(I18n.t("sched.title"), () -> SchedulerWindow.show(app));
         opens(I18n.t("deadlock.title"), () -> deer.client.app.tools.DeadlockWindow.show(app, null));
         opens(I18n.t("doc.title", profile.name()), () -> SchemaDocDialog.show(app, profile, null));
+        opens(I18n.t("routinetest.title", profile.name()),
+                () -> deer.client.app.routinetest.RoutineTestWindow.show(app, profile, null));
         opens(I18n.t("mock.title", profile.name()), () -> MockDataDialog.show(app, profile));
         // Nell'angolo in basso a destra: centrata sull'app uscirebbe dallo schermo.
         place(new Rectangle2D(690, 370, 900, 620));
+        opens(I18n.t("datasets.title"),
+                () -> deer.client.app.tools.TableSetCompareWindow.show(app, profile, (p, sql) -> { }));
+        opens(I18n.t("linkedmock.title"), () -> deer.client.app.tools.LinkedMockWindow.show(app, profile));
         opens(I18n.t("datacompare.title"), () -> DataCompareDialog.show(app, profile, (p, sql) -> { }));
         opens(I18n.t("dash.title"), () -> DashboardWindow.show(app, profile));
         place(before);

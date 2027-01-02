@@ -24,14 +24,22 @@ import deer.client.app.I18n;
 import deer.client.app.automation.AutomationTexts;
 import deer.client.app.automation.ScriptChanges;
 import deer.client.app.automation.TaskEngine;
+import deer.client.app.automation.WriteGuard;
+import deer.client.app.routinetest.RoutineReports;
+import deer.client.app.routinetest.RoutineSuites;
+import deer.client.app.sqleditor.FormatFiles;
+import deer.client.sql.SqlFlavor;
+import deer.client.sqltools.FormatOptions;
 import deer.client.app.tools.SavedTasks;
 import deer.client.core.ConnectionProfile;
 import deer.client.db.DatabaseException;
+import deer.client.engine.RoutineTests;
 import java.io.IOException;
 import java.io.PrintStream;
 import java.nio.file.NoSuchFileException;
 import java.time.Clock;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
@@ -52,6 +60,11 @@ public final class Cli {
     public static final int REFUSED = 3;
     /** Connessione, attività, driver o credenziali non trovati. */
     public static final int MISSING = 4;
+
+    /** L'analisi del codice non è riuscita, anche solo per un oggetto. */
+    public static final int ANALYSIS_FAILED = 5;
+    /** L'analisi del codice ha trovato problemi. */
+    public static final int PROBLEMS = 1;
 
     /** Chi crea il contesto: quello del sistema nell'applicazione, uno di prova nei test. */
     @FunctionalInterface
@@ -86,12 +99,19 @@ public final class Cli {
             out.println(CliArgs.USAGE);
             return OK;
         }
+        // Non serve la configurazione: il risultato deve essere lo stesso su ogni computer.
+        if (command instanceof CliArgs.CheckFormat f) {
+            return checkFormat(f);
+        }
         try (CliContext ctx = contexts.create()) {
             return switch (command) {
                 case CliArgs.ListItems l -> list(ctx, l.what());
                 case CliArgs.RunScript r -> runScript(ctx, r);
                 case CliArgs.RunTask t -> runTask(ctx, t);
                 case CliArgs.RunQuality q -> runQuality(ctx, q);
+                case CliArgs.Analyze a -> analyze(ctx, a);
+                case CliArgs.RunTests t -> runTests(ctx, t);
+                case CliArgs.CheckFormat f -> checkFormat(f);
                 case CliArgs.Help h -> OK;
             };
         } catch (CliContext.MissingException e) {
@@ -101,6 +121,33 @@ public final class Cli {
             err.println("deer-client: configurazione illeggibile: " + e.getMessage());
             return FAILED;
         }
+    }
+
+    private int checkFormat(CliArgs.CheckFormat command) {
+        int toFix = 0;
+        int total = 0;
+        try {
+            for (var file : FormatFiles.expand(command.paths())) {
+                FormatFiles.Change c = FormatFiles.check(file, command.dialect().orElse(null),
+                        SqlFlavor.STANDARD, FormatOptions.DEFAULT);
+                total++;
+                c.problems().forEach(p -> out.println(file + ": " + FormatFiles.describe(p)));
+                if (c.changed()) {
+                    out.println(file.toString());
+                }
+                if (c.changed() || !c.problems().isEmpty()) {
+                    toFix++;
+                }
+            }
+        } catch (NoSuchFileException e) {
+            err.println("deer-client: file non trovato: " + e.getMessage());
+            return MISSING;
+        } catch (IOException e) {
+            err.println("deer-client: file illeggibile: " + e.getMessage());
+            return FAILED;
+        }
+        err.println("deer-client: " + toFix + " file da sistemare su " + total);
+        return toFix == 0 ? OK : FAILED;
     }
 
     private int list(CliContext ctx, CliArgs.What what) throws IOException {
@@ -130,6 +177,62 @@ public final class Cli {
         String database = p.database().contains("://") ? "" : p.database().replaceFirst("[;?].*", "");
         return Stream.of(p.folder().isEmpty() ? "" : "cartella " + p.folder(), p.host(), database)
                 .filter(s -> !s.isEmpty()).collect(Collectors.joining(", "));
+    }
+
+    private int analyze(CliContext ctx, CliArgs.Analyze a) {
+        try {
+            deer.client.db.DatabasePlugin plugin;
+            List<deer.client.sqltools.review.CodeAnalyzer.Source> sources;
+            if (a.folder() != null) {
+                plugin = deer.client.engine.PluginRegistry.load().byId(a.engine()).orElse(null);
+                if (plugin == null || plugin.codeLanguage().isEmpty()) {
+                    err.println("deer-client: non ci sono regole per il motore «" + a.engine() + "»");
+                    return USAGE;
+                }
+                sources = deer.client.app.review.ReviewSources.folder(a.folder());
+            } else {
+                List<ConnectionProfile> found = ctx.connections(a.connection());
+                if (found.size() != 1) {
+                    err.println("deer-client: connessione non trovata o ambigua: «" + a.connection() + "»");
+                    return found.isEmpty() ? MISSING : USAGE;
+                }
+                plugin = ctx.plugin(found.getFirst());
+                if (plugin.codeLanguage().isEmpty()) {
+                    err.println("deer-client: non ci sono regole per " + plugin.displayName());
+                    return USAGE;
+                }
+                var md = ctx.open(found.getFirst()).metadata();
+                sources = deer.client.app.review.ReviewSources.objects(md, a.schema())
+                        .thenCompose(nodes -> deer.client.app.review.ReviewSources.sources(md, nodes, () -> false))
+                        .join();
+            }
+            if (sources.isEmpty()) {
+                err.println("deer-client: niente da analizzare");
+                return ANALYSIS_FAILED;
+            }
+            var rules = a.rules() == null ? deer.client.sqltools.review.RuleSet.DEFAULT
+                    : deer.client.sqltools.review.RuleSet.load(a.rules());
+            var all = new deer.client.sqltools.review.CodeAnalyzer(plugin.codeLanguage().orElseThrow(),
+                    plugin.flavor(), rules).analyze(sources, () -> false, n -> { });
+            if (a.saveBaseline() != null) {
+                all.saveBaseline(a.saveBaseline());
+            }
+            var report = a.baseline() == null ? all : all.since(a.baseline());
+            report.findings().forEach(f -> out.println(deer.client.app.review.ReviewTexts.line(f)));
+            report.unread().forEach(u -> err.println(deer.client.app.review.ReviewTexts.line(u)));
+            if (a.report() != null) {
+                java.nio.file.Files.writeString(a.report(), deer.client.app.review.ReviewTexts.html(report));
+            }
+            err.println("deer-client: " + report.objects() + " oggetti, " + report.findings().size()
+                    + " problemi, " + report.unread().size() + " non analizzati");
+            return !report.unread().isEmpty() ? ANALYSIS_FAILED : report.findings().isEmpty() ? OK : PROBLEMS;
+        } catch (CliContext.MissingException e) {
+            err.println("deer-client: " + e.getMessage());
+            return MISSING;
+        } catch (IOException | DatabaseException | RuntimeException e) {
+            err.println("deer-client: analisi non riuscita: " + message(e));
+            return ANALYSIS_FAILED;
+        }
     }
 
     private TaskEngine engine(CliContext ctx, boolean yes) {
@@ -288,6 +391,78 @@ public final class Cli {
         }
         err.println("deer-client: fatto");
         return OK;
+    }
+
+    private int runTests(CliContext ctx, CliArgs.RunTests t) {
+        List<ConnectionProfile> found = ctx.connections(t.connection());
+        if (found.isEmpty()) {
+            err.println("deer-client: connessione non trovata: «" + t.connection() + "» (vedi list connections)");
+            return MISSING;
+        }
+        if (found.size() > 1) {
+            err.println("deer-client: più connessioni «" + t.connection() + "»: passa a --connection l'id:");
+            found.forEach(p -> err.println("  " + p.id() + "\t" + p.name() + "\t" + p.environment()));
+            return USAGE;
+        }
+        List<RoutineTests.Case> cases;
+        try {
+            cases = RoutineSuites.read(t.suite());
+        } catch (NoSuchFileException e) {
+            err.println("deer-client: suite non trovata: " + t.suite());
+            return MISSING;
+        } catch (IOException e) {
+            // Il messaggio di Jackson riporta pezzi del file: basta il nome.
+            err.println("deer-client: suite illeggibile: " + t.suite());
+            return FAILED;
+        }
+        try {
+            var session = ctx.open(found.getFirst());
+            ConnectionProfile profile = session.profile();
+            List<RoutineTests.Result> results = new java.util.ArrayList<>();
+            boolean guarded = false;
+            err.println("deer-client: " + I18n.t("routinetest.commitWarning"));
+            for (RoutineTests.Case c : cases) {
+                Map<String, String> secrets = new java.util.HashMap<>();
+                for (String name : c.secrets()) {
+                    String value = System.getenv("DEER_SECRET_" + name);
+                    if (value != null) {
+                        secrets.put(name, value);
+                    }
+                }
+                Optional<String> refusal = WriteGuard.refusal(profile,
+                        RoutineTests.statements(session.plugin(), c, secrets), session.plugin().flavor(),
+                        t.yesIKnow());
+                RoutineTests.Result r;
+                if (refusal.isPresent()) {
+                    guarded = true;
+                    err.println(c.name() + ": " + RoutineTests.mask(refusal.get(), c, secrets));
+                    r = new RoutineTests.Result(c.name(), RoutineTests.Status.REFUSED,
+                            profile.readOnly() ? RoutineTests.Refusal.READ_ONLY : RoutineTests.Refusal.PROTECTED,
+                            profile.name(), List.of(), List.of(), false);
+                } else {
+                    r = RoutineTests.run(session, c, secrets, t.yesIKnow()).join();
+                }
+                results.add(r);
+                out.println(r.name() + "\t" + String.join("\n  ", RoutineReports.lines(r)));
+            }
+            if (t.report().isPresent()) {
+                java.nio.file.Files.writeString(t.report().get(),
+                        RoutineReports.xml(t.suite().getFileName().toString(), results));
+            }
+            long passed = results.stream().filter(r -> r.status() == RoutineTests.Status.PASSED).count();
+            err.println("deer-client: " + I18n.t("routinetest.summary", passed, results.size()));
+            if (passed == results.size() && !results.isEmpty()) {
+                return OK;
+            }
+            return guarded && results.stream().allMatch(r -> r.status() == RoutineTests.Status.REFUSED)
+                    ? REFUSED : FAILED;
+        } catch (CliContext.MissingException e) {
+            err.println("deer-client: " + e.getMessage());
+            return MISSING;
+        } catch (Exception e) {
+            err.println("deer-client: errore: " + message(e));
+            return FAILED;
+        }
     }
 
     private static String fate(ScriptChanges.State changes) {

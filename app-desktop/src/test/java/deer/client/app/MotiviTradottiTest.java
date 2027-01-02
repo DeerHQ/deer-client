@@ -156,6 +156,7 @@ class MotiviTradottiTest {
                 ProcessProblem.class, PolicyProblem.class,
                 PlatformProblem.class, Class.forName("deer.client.history.HistoryFault"),
                 Class.forName("deer.client.connections.ConnectionProblem"),
+                Class.forName("deer.client.connections.SignInProblem"),
                 Class.forName("deer.client.drivers.DriverProblem"), Class.forName("deer.client.updater.UpdateProblem"),
                 Class.forName("deer.client.ai.AiProblem"),
                 SimulationProblem.class, Class.forName("deer.client.driver.mongodb.MongoProblem"),
@@ -164,7 +165,9 @@ class MotiviTradottiTest {
                 Class.forName("deer.client.driver.generic.GenericProblem"),
                 Class.forName("deer.client.driver.h2.H2Problem"),
                 Class.forName("deer.client.driver.oracle.OracleProblem"),
-                Class.forName("deer.client.driver.postgresql.PgProblem"))) {
+                Class.forName("deer.client.driver.postgresql.PgProblem"), deer.client.db.admin.InstanceText.class,
+                Class.forName("deer.client.driver.oracle.OracleInstanceText"),
+                Class.forName("deer.client.driver.sqlserver.SqlServerInstanceText"))) {
             for (Object constant : c.getEnumConstants()) {
                 out.add((Explanation.Code) constant);
             }
@@ -520,6 +523,7 @@ class MotiviTradottiTest {
         admin.slowQueries().ifPresent(q -> out.addAll(
                 List.of(q.missingReason(), q.missingHelp(), q.permissionHelp())));
         admin.unusedIndexes().ifPresent(u -> out.add(u.help()));
+        admin.indexUsage().ifPresent(u -> out.add(u.help()));
         for (List<ObjectFolder> folders : List.of(plugin.extraFolders(), admin.serverFolders())) {
             folders.forEach(folder -> out.add(folder.label()));
         }

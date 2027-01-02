@@ -41,3 +41,8 @@ I numeri non sono consecutivi: quelli mancanti non sono in uso.
 | [0036](0036-copie-di-ripristino.md) | Copie locali per rimettere com'era | Accettata |
 | [0037](0037-indice-locale-del-catalogo.md) | Copia locale del catalogo | Accettata |
 | [0038](0038-debug-delle-routine.md) | Debug delle routine | Accettata |
+| [0039](0039-segnalazione-nel-repository.md) | «Ci sto lavorando» come file nel repository | Accettata |
+| [0040](0040-progetti-di-database-e-pacchetti.md) | Progetti di database e pacchetti con strumenti installati | Accettata |
+| [0041](0041-accesso-con-identita-aziendale.md) | Accesso con l'identità aziendale: OAuth con le sole classi del JDK, gettoni nell'archivio credenziali | Accettata |
+| [0042](0042-chiavi-e-certificati.md) | Chiavi e certificati: le password non si salvano né si mostrano | Accettata |
+| [0043](0043-accesso-amministrativo.md) | Accesso amministrativo all'istanza: ruolo nel profilo, azioni spente finché non si abilitano | Accettata |

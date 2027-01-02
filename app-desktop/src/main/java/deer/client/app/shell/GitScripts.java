@@ -3,13 +3,17 @@ package deer.client.app.shell;
 import deer.client.app.AppContext;
 import deer.client.app.Fx;
 import deer.client.app.I18n;
+import deer.client.app.repo.RepoDialogs;
 import deer.client.app.ui.A11y;
 import java.io.IOException;
 import java.nio.file.Path;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionException;
+import java.util.function.Consumer;
+import java.util.function.Function;
 import java.util.function.Supplier;
 import javafx.scene.control.ButtonBar;
 import javafx.scene.control.ButtonType;
@@ -17,6 +21,7 @@ import javafx.scene.control.Dialog;
 import javafx.scene.control.Label;
 import javafx.scene.control.MenuButton;
 import javafx.scene.control.MenuItem;
+import javafx.scene.control.SeparatorMenuItem;
 import javafx.scene.control.TextArea;
 import javafx.scene.control.Tooltip;
 import javafx.scene.layout.VBox;
@@ -97,7 +102,8 @@ public final class GitScripts {
     }
 
     /** Il menu Git della barra del pannello: commit, pull, push. */
-    public MenuButton menu(Supplier<Path> scripts, Runnable afterChange) {
+    public MenuButton menu(Supplier<Path> scripts, Runnable afterChange, Supplier<Optional<Path>> selected,
+            Function<Path, List<String>> unsaved, Consumer<Path> useScripts) {
         MenuButton menu = new MenuButton("Git");
         A11y.name(menu, I18n.t("git.menu"));
         MenuItem commit = new MenuItem(I18n.t("git.commit"));
@@ -106,13 +112,31 @@ public final class GitScripts {
         commit.setOnAction(e -> commit(scripts.get(), afterChange));
         pull.setOnAction(e -> run(I18n.t("git.pull"), r -> r.pull(), afterChange));
         push.setOnAction(e -> run(I18n.t("git.push"), r -> r.push(), afterChange));
+        MenuItem clone = new MenuItem(I18n.t("repo.clone"));
+        MenuItem init = new MenuItem(I18n.t("repo.init"));
+        MenuItem switchBranch = new MenuItem(I18n.t("repo.switch"));
+        MenuItem newBranch = new MenuItem(I18n.t("repo.newBranch"));
+        MenuItem history = new MenuItem(I18n.t("repo.history"));
+        MenuItem merge = new MenuItem(I18n.t("repo.mergeFiles"));
+        clone.setOnAction(e -> RepoDialogs.cloneRepository(app, useScripts));
+        init.setOnAction(e -> RepoDialogs.init(app, useScripts));
+        switchBranch.setOnAction(e -> RepoDialogs.branch(app, repo, false, unsaved, afterChange));
+        newBranch.setOnAction(e -> RepoDialogs.branch(app, repo, true, unsaved, afterChange));
+        history.setOnAction(e -> selected.get().ifPresentOrElse(
+                f -> RepoDialogs.history(app, repo, f, afterChange),
+                () -> Fx.info(I18n.t("repo.history"), I18n.t("repo.chooseFile"))));
+        merge.setOnAction(e -> RepoDialogs.mergeFiles(app));
         menu.setOnShowing(e -> {
             boolean has = repo != null;
             commit.setDisable(!has);
             pull.setDisable(!has);
             push.setDisable(!has);
+            switchBranch.setDisable(!has);
+            newBranch.setDisable(!has);
+            history.setDisable(!has);
         });
-        menu.getItems().addAll(commit, pull, push);
+        menu.getItems().addAll(commit, pull, push, new SeparatorMenuItem(), switchBranch, newBranch, history,
+                new SeparatorMenuItem(), clone, init, merge);
         return menu;
     }
 

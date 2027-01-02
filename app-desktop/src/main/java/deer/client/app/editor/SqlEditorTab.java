@@ -19,7 +19,6 @@ import deer.client.app.sqleditor.IdentifierAt;
 import deer.client.app.sqleditor.MultiEdit;
 import deer.client.app.sqleditor.PlanTree;
 import deer.client.app.sqleditor.ScriptOutline;
-import deer.client.app.sqleditor.ScriptFormatter;
 import deer.client.app.sqleditor.ScriptVariables;
 import deer.client.app.transfer.ExportTask;
 import deer.client.app.ui.A11y;
@@ -57,7 +56,6 @@ import deer.client.sqltools.ColumnRef;
 import deer.client.sqltools.Completion;
 import deer.client.sqltools.ParamValue;
 import deer.client.sqltools.SqlCompleter;
-import deer.client.sqltools.SqlFormatter;
 import deer.client.sqltools.SqlParameters.Substitution;
 import deer.client.sqltools.TableRef;
 import deer.client.transfer.ExportFormat;
@@ -1669,7 +1667,7 @@ public final class SqlEditorTab extends Tab implements UnsavedTabs.Item, deer.cl
         return Optional.ofNullable(errorMessage);
     }
 
-    SqlFlavor flavor() {
+    public SqlFlavor flavor() {
         return plugin().map(DatabasePlugin::flavor).orElse(SqlFlavor.STANDARD);
     }
 
@@ -2233,15 +2231,27 @@ public final class SqlEditorTab extends Tab implements UnsavedTabs.Item, deer.cl
         finishLoading();
         boolean selection = !code.getSelectedText().isBlank();
         String source = selection ? code.getSelectedText() : code.getText();
+        String text = code.getText();
         int from = selection ? code.getSelection().getStart() : 0;
-        String formatted;
-        try {
-            formatted = ScriptFormatter.format(code.getText(), from, from + source.length(), flavor(),
-                    new SqlFormatter(app.settings().format().options()));
-        } catch (RuntimeException e) {
-            log("✗ " + I18n.t("editor.format") + ": " + Fx.message(e));
-            return;
-        }
+        Path own = file();
+        Path folder = own == null ? app.scriptsFolder() : own.toAbsolutePath().getParent();
+        var options = app.settings().format().options();
+        SqlFlavor flavor = flavor();
+        var work = deer.client.app.shell.ScriptFiles.submit(Thread::startVirtualThread,
+                () -> deer.client.app.sqleditor.FormatFiles.formatPart(text, from, from + source.length(), flavor,
+                        deer.client.sqltools.FormatProfile.find(folder).orElse(options)));
+        Fx.on(work, done -> {
+            // Nel frattempo si è scritto ancora: il risultato è di un testo che non c'è più.
+            if (!code.getText().equals(text)) {
+                return;
+            }
+            done.problems().forEach(p -> log("✗ " + I18n.t("editor.format") + ": "
+                    + deer.client.app.sqleditor.FormatFiles.describe(p)));
+            replaceFormatted(source, from, selection, done.text());
+        }, e -> log("✗ " + I18n.t("editor.format") + ": " + Fx.message(e)));
+    }
+
+    private void replaceFormatted(String source, int from, boolean selection, String formatted) {
         if (formatted.equals(source)) {
             return;
         }

@@ -7,11 +7,12 @@ import java.util.Locale;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
+import java.util.function.Predicate;
 
 /**
  * Una query come la disegna il costruttore visuale: tabelle con un alias,
  * join tra colonne, colonne scelte (anche con una funzione di aggregazione),
- * condizioni del {@code WHERE} unite con {@code AND}, ordinamento e limite.
+ * condizioni di {@code WHERE} e {@code HAVING} (con {@code AND}, {@code OR} e parentesi), ordinamento e limite.
  * Il {@code GROUP BY} non si scrive: quando una colonna ha un'aggregazione,
  * si raggruppa per tutte le altre colonne scelte. Il modello non cambia: ogni
  * modifica ne crea uno nuovo.
@@ -203,24 +204,78 @@ public record QueryModel(List<Table> tables, List<Join> joins, List<Column> colu
     }
 
     /**
-     * Una condizione: colonna, operatore e valore.
+     * Una condizione: colonna, operatore e valore. Le condizioni si leggono in
+     * fila, legate da {@code AND} o {@code OR}, con le parentesi aperte prima e
+     * chiuse dopo ciascuna: così si scrive qualunque annidamento.
      *
      * @param alias la tabella
-     * @param column la colonna
+     * @param column la colonna, o {@code *} per {@link Aggregate#COUNT_ROWS}
      * @param operator l'operatore
      * @param value il valore come l'ha scritto l'utente; per {@code IN} i valori separati da virgole
-     * @param expression vero se il valore è un'espressione SQL da scrivere così com'è; falso per un
-     *     valore, che per una colonna di testo si scrive sempre come stringa, altrimenti
+     * @param expression vero se il valore è un'espressione SQL (anche una sottoquery) da scrivere così com'è;
+     *     falso per un valore, che per una colonna di testo si scrive sempre come stringa, altrimenti
      *     come numero se lo è
+     * @param aggregate la funzione: diversa da {@link Aggregate#NONE} la condizione va nell'{@code HAVING}
+     * @param or vero se si lega alla precedente con {@code OR}
+     * @param open parentesi aperte prima
+     * @param close parentesi chiuse dopo
      */
-    public record Condition(String alias, String column, Operator operator, String value, boolean expression) {
+    public record Condition(String alias, String column, Operator operator, String value, boolean expression,
+            Aggregate aggregate, boolean or, int open, int close) {
         /** Normalizza i campi. */
         public Condition {
             Objects.requireNonNull(alias, "alias");
             Objects.requireNonNull(column, "column");
             Objects.requireNonNull(operator, "operator");
             value = value == null ? "" : value;
+            aggregate = aggregate == null ? Aggregate.NONE : aggregate;
         }
+
+        /** Una condizione semplice del {@code WHERE}, unita con {@code AND}. */
+        public Condition(String alias, String column, Operator operator, String value, boolean expression) {
+            this(alias, column, operator, value, expression, Aggregate.NONE, false, 0, 0);
+        }
+
+        /** La stessa condizione con un altro valore. */
+        public Condition withValue(String newValue, boolean isExpression) {
+            return new Condition(alias, column, operator, newValue, isExpression, aggregate, or, open, close);
+        }
+
+        /** La stessa condizione con altre parentesi. */
+        public Condition withParentheses(int opened, int closed) {
+            return new Condition(alias, column, operator, value, expression, aggregate, or, opened, closed);
+        }
+    }
+
+    /** Le condizioni senza quelle da togliere: le loro parentesi passano alle vicine, i gruppi restano. */
+    public static List<Condition> without(List<Condition> conditions, Predicate<Condition> drop) {
+        List<Condition> out = new ArrayList<>();
+        int carried = 0;
+        for (Condition c : conditions) {
+            boolean having = c.aggregate() != Aggregate.NONE;
+            if (!drop.test(c)) {
+                out.add(c.withParentheses(c.open() + carried, c.close()));
+                carried = 0;
+                continue;
+            }
+            int net = c.open() - c.close();
+            if (net > 0) {
+                carried += net;
+            } else if (net < 0) {
+                int closed = -net;
+                int unused = Math.min(closed, carried);
+                carried -= unused;
+                closed -= unused;
+                for (int i = out.size() - 1; i >= 0 && closed > 0; i--) {
+                    if ((out.get(i).aggregate() != Aggregate.NONE) == having) {
+                        Condition last = out.get(i);
+                        out.set(i, last.withParentheses(last.open(), last.close() + closed));
+                        closed = 0;
+                    }
+                }
+            }
+        }
+        return out;
     }
 
     /**
@@ -247,7 +302,8 @@ public record QueryModel(List<Table> tables, List<Join> joins, List<Column> colu
 
     /** Vero se almeno una colonna scelta ha una funzione di aggregazione. */
     public boolean aggregated() {
-        return columns.stream().anyMatch(c -> c.aggregate() != Aggregate.NONE);
+        return columns.stream().anyMatch(c -> c.aggregate() != Aggregate.NONE)
+                || conditions.stream().anyMatch(c -> c.aggregate() != Aggregate.NONE);
     }
 
     /**
@@ -289,7 +345,7 @@ public record QueryModel(List<Table> tables, List<Join> joins, List<Column> colu
         return new QueryModel(tables.stream().filter(t -> !t.alias().equals(alias)).toList(),
                 joins.stream().filter(j -> !j.touches(alias)).toList(),
                 columns.stream().filter(c -> !c.alias().equals(alias)).toList(),
-                conditions.stream().filter(c -> !c.alias().equals(alias)).toList(),
+                without(conditions, c -> c.alias().equals(alias)),
                 orderBy.stream().filter(o -> !o.alias().equals(alias)).toList(), distinct, limit);
     }
 

@@ -6,6 +6,7 @@ import deer.client.core.Explanation;
 import deer.client.db.DbProblem;
 import deer.client.db.MetaKind;
 import deer.client.db.MetaNode;
+import deer.client.db.admin.IndexUsage;
 import deer.client.db.admin.AdminDialect;
 import deer.client.db.admin.AdminStatement;
 import deer.client.db.admin.MaintenanceScope;
@@ -393,9 +394,25 @@ final class MySqlAdmin implements AdminDialect {
     @Override
     public Optional<UnusedIndexes> unusedIndexes() {
         return Optional.of(new UnusedIndexes(
-                "SELECT object_name, index_name, 0, '' FROM sys.schema_unused_indexes WHERE object_schema = ? "
-                        + "ORDER BY 1, 2",
+                "SELECT object_name, index_name, 0, '', " + since()
+                        + " FROM sys.schema_unused_indexes WHERE object_schema = ? ORDER BY 1, 2",
                 MySqlText.UNUSED_INDEXES_HELP.text()));
+    }
+
+    /** L'avvio del server, da cui contano le statistiche; le due famiglie tengono l'uptime in schemi diversi. */
+    private String since() {
+        return "DATE_FORMAT(NOW() - INTERVAL (SELECT CAST(VARIABLE_VALUE AS UNSIGNED) FROM "
+                + (mariadb ? "information_schema" : "performance_schema")
+                + ".global_status WHERE VARIABLE_NAME = 'Uptime') SECOND, '%Y-%m-%d %H:%i')";
+    }
+
+    @Override
+    public Optional<IndexUsage> indexUsage() {
+        return Optional.of(new IndexUsage(
+                "SELECT object_name, index_name, NULL, count_fetch, NULL, NULL, " + since()
+                        + " FROM performance_schema.table_io_waits_summary_by_index_usage "
+                        + "WHERE object_schema = ? AND index_name IS NOT NULL ORDER BY 1, 2",
+                MySqlText.INDEX_USAGE_HELP.text()));
     }
 
     @Override

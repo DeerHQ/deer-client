@@ -151,6 +151,11 @@ public final class OraclePlugin implements DatabasePlugin {
     }
 
     @Override
+    public java.util.Optional<deer.client.sql.review.CodeLanguage> codeLanguage() {
+        return java.util.Optional.of(new PlsqlLanguage());
+    }
+
+    @Override
     public SqlFlavor flavor() {
         return SqlFlavor.ORACLE;
     }
@@ -304,6 +309,11 @@ public final class OraclePlugin implements DatabasePlugin {
     }
 
     /** Utenti e ruoli, privilegi, statistiche, partizioni, job, database link, code e V$SQL. */
+    @Override
+    public java.util.Optional<deer.client.db.Recovery> recovery() {
+        return java.util.Optional.of(new OracleRecovery());
+    }
+
     @Override
     public deer.client.db.admin.AdminDialect admin() {
         return new OracleAdmin(this);
@@ -885,6 +895,11 @@ public final class OraclePlugin implements DatabasePlugin {
 
     /** Le dipendenze da {@code ALL_DEPENDENCIES}, nei due versi. */
     @Override
+    public boolean readsRoutineDependencies() {
+        return true;
+    }
+
+    @Override
     public Optional<String> dependenciesQuery() {
         return Optional.of("SELECT OWNER, NAME, TYPE, 'USED_BY' FROM ALL_DEPENDENCIES "
                 + "WHERE REFERENCED_OWNER = ? AND REFERENCED_NAME = ? "
@@ -1085,6 +1100,11 @@ public final class OraclePlugin implements DatabasePlugin {
                 + "LEFT JOIN all_objects o ON o.object_id = CASE WHEN l.type = 'TM' THEN l.id1 "
                 + "WHEN l.type = 'TX' AND l.request > 0 THEN s.row_wait_obj# END "
                 + "WHERE s.username IS NOT NULL ORDER BY l.block DESC, oggetto, l.sid");
+    }
+
+    @Override
+    public deer.client.db.monitor.ServerMonitor monitor() {
+        return new OracleMonitor();
     }
 
     /** Sessioni utente attive, commit e rollback, letture fisiche da {@code v$sysstat}. */

@@ -30,6 +30,8 @@ l'installazione che stai usando.
 run --task <nome> [--type saved|composite] [--yes-i-know]
 run --quality <insieme>
 run --connection <nome|id> --script <file.sql> [--export <file>] [--yes-i-know]
+test --suite <file.json> --connection <nome|id> [--report <file.xml>] [--yes-i-know]
+format-check [--dialect <nome>] <file o cartella>...
 list connections|tasks
 help
 ```
@@ -72,6 +74,19 @@ Per un valore che inizia con `--`, puoi unirlo all'opzione con `=`. Per esempio,
 - La durata massima delle istruzioni vale anche qui: quella della connessione, o
   quella del suo ambiente nelle preferenze, entro il limite della policy
   dell'amministratore. Un'istruzione fermata è un errore dello script.
+- `test --suite` esegue i test delle routine salvati dall'applicazione. Ogni
+  caso gira in una transazione annullata alla fine; un COMMIT dentro la routine
+  non si annulla. I valori riservati vengono da `DEER_SECRET_<nome>`. Con
+  `--report` scrive un XML in formato JUnit. Esce con 1 se un test non passa,
+  con 3 se tutti sono rifiutati dalle protezioni; in UAT e PROD vuole
+  `--yes-i-know`.
+- `format-check` segnala i file SQL da formattare, senza scriverli: su stdout
+  va un file per riga (e le righe che il formattatore non può toccare), ed esce
+  con 1 se ce ne sono. Le scelte vengono dal file `.deer-format.properties`
+  nella cartella del file o sopra; senza, valgono quelle predefinite, non le
+  preferenze di chi lancia il comando. Nelle cartelle si guardano i file
+  `.sql`, `.pks`, `.pkb`, `.pls`, `.plsql`, `.prc`, `.fnc` e `.trg`. Il
+  dialetto degli `.sql` è quello standard, se non si dà `--dialect`.
 - `list connections` elenca le connessioni (nome, motore, ambiente, sola
   lettura) e, se il nome è di più d'una, anche l'id, la cartella e il
   database; `list tasks` le attività salvate e composte e gli insiemi di
@@ -117,6 +132,16 @@ I messaggi e i log vanno su stderr; su stdout vanno solo gli elenchi di
 | 2 | argomenti sbagliati, o un nome ambiguo |
 | 3 | rifiutato dalle protezioni (sola lettura, UAT/PROD o istruzioni distruttive senza `--yes-i-know`) |
 | 4 | connessione, attività, insieme di regole, driver o credenziali non trovati |
+| 5 | `analyze`: analisi non riuscita, anche solo per un oggetto |
+
+## Controllo del codice
+
+`analyze --folder <cartella> --engine oracle` controlla i file di una cartella;
+`analyze --connection <nome|id> --schema <schema>` le routine di uno schema. Il
+codice si legge e non si esegue. Facoltativi: `--rules <file>` (insieme di
+regole), `--save-baseline <file>`, `--baseline <file>` (solo i problemi nuovi),
+`--report <file.html>`. Esce con 0 senza problemi, 1 con problemi, 5 se anche
+un solo oggetto non è stato analizzato.
 
 ## Lingua
 

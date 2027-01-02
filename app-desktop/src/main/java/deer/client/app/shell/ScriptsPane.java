@@ -58,6 +58,7 @@ public final class ScriptsPane extends BorderPane {
     private BiConsumer<Path, Path> relocated = (from, to) -> { };
     /** Si sta cercando il nome libero da proporre. */
     private boolean suggesting;
+    private java.util.function.Function<Path, List<String>> unsaved = root -> List.of();
 
     /**
      * @param app i servizi, per la cartella degli script
@@ -109,13 +110,23 @@ public final class ScriptsPane extends BorderPane {
         HBox.setHgrow(spacer, Priority.ALWAYS);
         folderLabel.getStyleClass().add("scripts-folder");
         folderLabel.setMinWidth(0);
-        javafx.scene.control.MenuButton gitMenu = git.menu(app::scriptsFolder, this::refresh);
+        javafx.scene.control.MenuButton gitMenu = git.menu(app::scriptsFolder, this::refresh,
+                () -> scripts.selected().filter(s -> !s.directory()).map(ScriptFolder.Entry::path),
+                root -> unsaved.apply(root), dir -> {
+                    app.updateSettings(app.settings().withScriptsFolder(dir.toString()));
+                    refresh();
+                });
         ToolBar bar = new ToolBar(folderLabel, spacer, newScript, newFolder, refresh, reveal, gitMenu,
                 deer.client.app.help.Help.button(deer.client.app.help.HelpTopic.HISTORY));
         bar.getStyleClass().add("scripts-toolbar");
         setTop(bar);
         setCenter(tree);
         refresh();
+    }
+
+    /** @param files i nomi degli editor con testo non salvato in file sotto la cartella data */
+    public void unsavedUnder(java.util.function.Function<Path, List<String>> files) {
+        unsaved = files;
     }
 
     /**

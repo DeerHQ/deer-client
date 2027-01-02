@@ -150,6 +150,7 @@ final class MainWindow implements NavigatorPane.Actions {
     // alla chiusura (forget): altrimenti una finestra chiusa resta in memoria.
     private final java.util.function.Consumer<deer.client.app.features.QueryLogEntry> queryLogListener = this::logQuery;
     private final java.util.function.Consumer<String> sessionsListener = id -> updateStatus();
+    private final java.util.function.Consumer<String> eventsWatcher;
     private final java.util.function.BiConsumer<DatabaseSession, DatabaseSession.TransactionChange>
             transactionListener = (session, change) -> updateStatus();
     private final javafx.beans.value.ChangeListener<Boolean> presentationListener = (o, a,
@@ -378,6 +379,8 @@ final class MainWindow implements NavigatorPane.Actions {
         setStatusBarVisible(layout.showStatusBar(), false);
         stage.fullScreenProperty().addListener((o, a, b) -> fullScreenItem.setSelected(b));
         app.sessions().addListener(sessionsListener);
+        eventsWatcher = deer.client.app.events.EventRecordings.watcher(app);
+        app.sessions().addListener(eventsWatcher);
         app.sessions().addTransactionListener(transactionListener);
         applyKeymap();
         deer.client.app.shell.Keymap.addListener(keymapListener);
@@ -730,6 +733,8 @@ final class MainWindow implements NavigatorPane.Actions {
                 action("editor.replace", "Shortcut+Alt+F", () -> current().ifPresent(SqlEditorTab::showReplace)),
                 new SeparatorMenuItem(),
                 action("editor.format", "Shortcut+Shift+F", () -> current().ifPresent(SqlEditorTab::formatSql)),
+                action("menu.formatFiles", (String) null, () -> deer.client.app.editor.FormatFilesWindow.show(app,
+                        current().map(SqlEditorTab::flavor).orElse(deer.client.sql.SqlFlavor.STANDARD))),
                 action("editor.toggleComment", "Shortcut+Slash",
                         () -> current().ifPresent(SqlEditorTab::toggleComment)),
                 action("sqleditor.toggleBlockComment", "Shortcut+Alt+Slash",
@@ -795,6 +800,9 @@ final class MainWindow implements NavigatorPane.Actions {
                 new SeparatorMenuItem(),
                 action("menu.masking", (String) null, () -> withProfile(null,
                         p -> deer.client.app.privacy.MaskingDialog.show(app, p))),
+                action("menu.sensitiveScan", (String) null, () -> withProfile(null,
+                        p -> deer.client.app.tools.SensitiveScanDialog.show(app, p,
+                                navigator.selectedNode(p).orElse(null)))),
                 deer.client.app.readonly.ReadOnlySwitch.menuItem(),
                 deer.client.app.readonly.ReadOnlySwitch.withPresentationItem(),
                 submenu("menu.simulationMenu", () -> List.of(
@@ -1250,8 +1258,12 @@ final class MainWindow implements NavigatorPane.Actions {
         boolean open = session.isPresent();
         String tx = session.filter(DatabaseSession::transactionPending)
                 .map(s -> " · " + I18n.t("tx.open")).orElse("");
-        statusConnection.setText(p.map(x -> deer.client.app.privacy.Presentation.scrub(x.name()) + tx).orElse(""));
-        String full = p.map(x -> deer.client.app.privacy.Presentation.scrub(x.name()) + " · " + x.environment()
+        String account = p.flatMap(x -> app.signIn().status(x.id()))
+                .map(s -> " · " + deer.client.app.privacy.Presentation.scrub(s.account())).orElse("");
+        statusConnection.setText(p.map(x -> deer.client.app.privacy.Presentation.scrub(x.name()) + account + tx)
+                .orElse(""));
+        String full = p.map(x -> deer.client.app.privacy.Presentation.scrub(x.name()) + account + " · " + x.environment()
+                + adminRole(x)
                 + " · " + (open ? I18n.t("status.connected") : I18n.t("status.disconnected")) + tx).orElse("");
         statusConnection.setAccessibleText(full.isEmpty() ? I18n.t("access.statusNoConnection")
                 : I18n.t("access.statusConnection", full));
@@ -1262,11 +1274,17 @@ final class MainWindow implements NavigatorPane.Actions {
         }
         statusEnv.getStyleClass().setAll("label", "env-chip");
         p.ifPresent(x -> {
-            statusEnv.setText(x.environment().name());
+            statusEnv.setText(x.environment().name() + adminRole(x));
             statusEnv.getStyleClass().add("env-chip-" + x.environment().name().toLowerCase(java.util.Locale.ROOT));
             statusEnv.setAccessibleText(I18n.t("access.environment", x.environment().name()));
         });
         statusEnv.setVisible(p.isPresent());
+    }
+
+    /** Il ruolo amministrativo della connessione, che resta sempre in vista. */
+    private static String adminRole(ConnectionProfile p) {
+        String role = p.properties().getOrDefault("internal_logon", "");
+        return role.isEmpty() ? "" : " · " + role.toUpperCase(java.util.Locale.ROOT);
     }
 
     // -------------------------------------------------------------- finestra
@@ -1336,6 +1354,16 @@ final class MainWindow implements NavigatorPane.Actions {
     private ScriptsPane scripts() {
         if (scriptsPane == null) {
             scriptsPane = new ScriptsPane(app, this::openFile);
+            scriptsPane.unsavedUnder(root -> windows().stream().flatMap(w -> w.editors.getTabs().stream())
+                    .flatMap(t -> {
+                        Path f = t instanceof SqlEditorTab e && e.unsaved() ? e.file()
+                                : t instanceof PendingEditor p && p.unsaved() ? p.file() : null;
+                        // La radice di git è un percorso reale: si confronta anche per nome di cartella.
+                        return f != null && (f.toAbsolutePath().startsWith(root)
+                                || f.toAbsolutePath().toString().contains(root.getFileName().toString()))
+                                ? java.util.stream.Stream.of(f.getFileName().toString())
+                                : java.util.stream.Stream.empty();
+                    }).distinct().toList());
             // Lo stesso file può essere aperto in un'altra finestra.
             scriptsPane.onRelocated((from, to) -> windows().forEach(w -> w.scriptRelocated(from, to)));
             scriptsTab.setContent(scriptsPane);
@@ -1736,7 +1764,9 @@ final class MainWindow implements NavigatorPane.Actions {
 
     /** La scheda di un oggetto, non ancora tra le schede. */
     ObjectEditorTab objectTab(ConnectionProfile profile, MetaNode node, ObjectEditorTab.Page page) {
-        return new ObjectEditorTab(app, profile, node, page, (p, sql) -> openEditor(p, sql, false));
+        ObjectEditorTab tab = new ObjectEditorTab(app, profile, node, page, (p, sql) -> openEditor(p, sql, false));
+        tab.setOnOpenObject(other -> openObject(profile, other, ObjectEditorTab.Page.PROPERTIES));
+        return tab;
     }
 
     @Override
@@ -1859,11 +1889,16 @@ final class MainWindow implements NavigatorPane.Actions {
                 action("menu.queryBuilder", (String) null, () -> withProfile(null, this::openQueryBuilder)),
                 action("menu.modelDesigner", (String) null,
                         () -> deer.client.app.model.ModelDesignerWindow.show(app)),
+                action("menu.routineTests", (String) null, () -> withProfile(null,
+                        p -> deer.client.app.routinetest.RoutineTestWindow.show(app, p, null))),
                 action("menu.schemaDoc", (String) null, () -> withProfile(null,
                         p -> deer.client.app.tools.SchemaDocDialog.show(app, p, null))),
                 action("menu.schemaScript", (String) null, () -> withProfile(null,
                         p -> deer.client.app.tools.SchemaScriptDialog.show(app, p, null, null,
                                 (target, sql) -> openEditor(target, sql, false)))),
+                action("menu.databaseProject", (String) null,
+                        () -> deer.client.app.project.DatabaseProjectWindow.show(app,
+                                targetProfile().filter(p -> !nonSql(p)).orElse(null), this::openFileAt)),
                 new SeparatorMenuItem(),
                 action("menu.compareSchemas", (String) null, () -> {
                     Optional<ConnectionProfile> p = targetProfile();
@@ -1872,6 +1907,11 @@ final class MainWindow implements NavigatorPane.Actions {
                 }),
                 action("menu.dataCompare", (String) null, () -> withProfile(null,
                         p -> deer.client.app.tools.DataCompareDialog.show(app, p,
+                                (target, sql) -> openEditor(target, sql, false)))),
+                action("menu.codeReview", (String) null, () -> deer.client.app.tools.CodeReviewWindow.show(app,
+                        targetProfile().orElse(null), null)),
+                action("menu.dataCompareMany", (String) null, () -> withProfile(null,
+                        p -> deer.client.app.tools.TableSetCompareWindow.show(app, p,
                                 (target, sql) -> openEditor(target, sql, false)))),
                 action("menu.quality", (String) null, () -> deer.client.app.automation.QualityWindow.show(app)),
                 new SeparatorMenuItem(),
@@ -1885,6 +1925,8 @@ final class MainWindow implements NavigatorPane.Actions {
                         p -> deer.client.app.tools.ScriptRunDialog.show(app, p))),
                 action("menu.mockData", (String) null, () -> withProfile(null,
                         p -> deer.client.app.tools.MockDataDialog.show(app, p))),
+                action("menu.mockDataMany", (String) null, () -> withProfile(null,
+                        p -> deer.client.app.tools.LinkedMockWindow.show(app, p))),
                 new SeparatorMenuItem(),
                 deer.client.app.tools.AdminGuard.block(action("menu.backup", (String) null, () -> withProfile(null,
                         p -> deer.client.app.tools.BackupDialog.show(app, p, false))), deer.client.app.tools.AdminGuard.exportForbidden()),
@@ -1894,18 +1936,25 @@ final class MainWindow implements NavigatorPane.Actions {
                 submenu("menu.monitoring", () -> List.of(
                         action("menu.sessions", (String) null, () -> targetProfile().ifPresentOrElse(this::openSessions,
                                 this::chooseConnectionFirst)),
+                        action("menu.events", (String) null, () -> withProfile(null,
+                                p -> deer.client.app.events.EventSessionsWindow.show(app, p))),
                         action("menu.locks", (String) null, () -> withProfile(null,
                                 p -> deer.client.app.tools.LockMonitorDialog.show(app, p))),
                         action("menu.deadlocks", (String) null,
                                 () -> deer.client.app.tools.DeadlockWindow.show(app, targetProfile().orElse(null))),
                         action("menu.dashboard", (String) null, () -> withProfile(null,
                                 p -> deer.client.app.tools.ServerDashboard.show(app, p))),
+                        action("menu.health", (String) null, () -> withProfile(null,
+                                p -> deer.client.app.tools.ServerHealthWindow.show(app, p))),
                         action("menu.customDashboards", (String) null, () -> withProfile(null,
                                 p -> deer.client.app.insight.DashboardWindow.show(app, p))),
                         action("menu.growth", (String) null, () -> withProfile(null,
                                 p -> deer.client.app.insight.GrowthWindow.show(app, p))),
                         action("menu.jdbcTrace", (String) null, () -> deer.client.app.automation.TraceWindow.show(app,
                                 null)))),
+                action("menu.connectionGroups", (String) null,
+                        () -> deer.client.app.tools.ConnectionGroupsDialog.show(app)),
+                action("menu.groupScript", (String) null, () -> deer.client.app.automation.GroupScriptWindow.show(app)),
                 action("menu.savedTasks", (String) null, () -> deer.client.app.tools.SavedTasksDialog.show(app)),
                 action("menu.scheduler", (String) null, () -> deer.client.app.automation.SchedulerWindow.show(app)),
                 new SeparatorMenuItem(),
@@ -2502,6 +2551,9 @@ final class MainWindow implements NavigatorPane.Actions {
         deer.client.app.shell.LocalCatalog.of(app).delete(profile.id());
         app.saveConnections();
         app.saveCredentials(app.credentials().forgetting(profile), "conn.saveFailed");
+        app.saveCredentials(app.signIn().signOut(profile.id()), "conn.saveFailed");
+        app.saveCredentials(app.credentials().forgettingSecret(
+                deer.client.connections.CredentialKeys.signInSecret(profile.id())), "conn.saveFailed");
         connectionsChanged();
     }
 
@@ -3279,6 +3331,7 @@ final class MainWindow implements NavigatorPane.Actions {
         // resta in un elenco, la finestra chiusa non si libera.
         app.removeQueryListener(queryLogListener);
         app.sessions().removeListener(sessionsListener);
+        app.sessions().removeListener(eventsWatcher);
         app.sessions().removeTransactionListener(transactionListener);
         deer.client.app.privacy.Presentation.property().removeListener(presentationListener);
         deer.client.app.readonly.ReadOnlySwitch.property().removeListener(readOnlyListener);

@@ -181,7 +181,7 @@ class CostruttoreQueryTest {
         assertEquals(QueryParser.Problem.SET_OPERATION,
                 QueryParser.parse("SELECT a FROM t UNION SELECT b FROM u", SqlFlavor.STANDARD).problem());
         assertEquals(QueryParser.Problem.COMPLEX_CONDITION,
-                QueryParser.parse("SELECT a FROM t WHERE a = 1 OR b = 2", SqlFlavor.STANDARD).problem());
+                QueryParser.parse("SELECT a FROM t WHERE NOT a = 1", SqlFlavor.STANDARD).problem());
         assertEquals(QueryParser.Problem.SUBQUERY,
                 QueryParser.parse("SELECT x.a FROM (SELECT a FROM t) x", SqlFlavor.POSTGRESQL).problem());
         assertEquals(QueryParser.Problem.AMBIGUOUS_COLUMN,
@@ -193,8 +193,21 @@ class CostruttoreQueryTest {
         assertEquals(QueryParser.Problem.NOT_SELECT,
                 QueryParser.parse("DELETE FROM t", SqlFlavor.STANDARD).problem());
         assertEquals(QueryParser.Problem.HAVING,
-                QueryParser.parse("SELECT a, COUNT(*) FROM t GROUP BY a HAVING COUNT(*) > 1",
+                QueryParser.parse("SELECT a, COUNT(*) FROM t GROUP BY a HAVING a > 1",
                         SqlFlavor.STANDARD).problem());
+    }
+
+    @Test
+    void orAnnidatiHavingESottoqueryTornanoUguali() {
+        String where = "t WHERE (t.\"a\" = 1 OR (t.\"b\" = 2 AND t.\"c\" IS NULL))"
+                + " AND t.\"d\" IN (SELECT d FROM u WHERE x IN (1, 2))";
+        // Come in ogni query del costruttore, il nome della tabella torna fra virgolette.
+        assertEquals("\"t\"" + where.substring(1),
+                again("SELECT a FROM " + where, SqlFlavor.SQLITE).replaceAll("\\s+", " "));
+        String sql = QuerySql.generate(QueryParser.parse("SELECT a, COUNT(*) FROM t GROUP BY a "
+                + "HAVING (COUNT(*) > 1 OR SUM(b) < 3)", SqlFlavor.SQLITE).model().orElseThrow(),
+                QueryDialect.standard());
+        assertTrue(sql.contains("HAVING (COUNT(*) > 1\n    OR SUM(t.\"b\") < 3)"), sql);
     }
 
     @Test

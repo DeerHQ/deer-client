@@ -334,15 +334,26 @@ public final class ObjectActions {
 
     // ---------------------------------------------- rinomina, elimina, svuota
 
-    /** Rinomina l'oggetto. */
+    /** Rinomina l'oggetto; per una routine la conferma dice prima chi la usa. */
     public static void rename(AppContext app, ConnectionProfile profile, MetaNode node, Consumer<String> openInEditor,
             Runnable done) {
+        if (Callers.routine(node)) {
+            Fx.on(Callers.describe(app, profile, plugin(app, profile), node),
+                    callers -> showRename(app, profile, node, "\n" + callers, openInEditor, done),
+                    e -> Fx.error(I18n.t("objects.rename"), e));
+        } else {
+            showRename(app, profile, node, "", openInEditor, done);
+        }
+    }
+
+    private static void showRename(AppContext app, ConnectionProfile profile, MetaNode node, String callers,
+            Consumer<String> openInEditor, Runnable done) {
         DatabasePlugin plugin = plugin(app, profile);
         TextField name = new TextField(node.name());
         GridPane form = form();
         row(form, 0, I18n.t("objects.newName"), name);
         SqlActionDialog.show(app, profile, new SqlActionDialog.Request(I18n.t("objects.rename"),
-                I18n.t("objects.renameHeader", node.qualifiedName()), form,
+                I18n.t("objects.renameHeader", node.qualifiedName()) + callers, form,
                 () -> name.getText().isBlank() || name.getText().strip().equals(node.name()) ? ""
                         : plugin.renameSql(node, name.getText().strip()), List.of(name.textProperty())),
                 openInEditor, () -> {

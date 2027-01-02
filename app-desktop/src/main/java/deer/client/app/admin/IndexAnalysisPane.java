@@ -29,6 +29,8 @@ import javafx.scene.control.Button;
 import javafx.scene.control.ComboBox;
 import javafx.scene.control.Label;
 import javafx.scene.control.SelectionMode;
+import javafx.scene.control.Tab;
+import javafx.scene.control.TabPane;
 import javafx.scene.control.TableColumn;
 import javafx.scene.control.TableView;
 import javafx.scene.layout.HBox;
@@ -50,6 +52,7 @@ public final class IndexAnalysisPane extends VBox {
     private final Consumer<String> openInEditor;
     private final ComboBox<MetaNode> container = new ComboBox<>();
     private final TableView<IndexFinding> table = A11y.name(new TableView<>(), I18n.t("admin.indexes.title"));
+    private final TableView<List<String>> usage = A11y.name(new TableView<>(), I18n.t("admin.indexes.usage"));
     private final Label status = new Label();
     private final Label help = new Label();
     private MetaNode onlyTable;
@@ -101,8 +104,24 @@ public final class IndexAnalysisPane extends VBox {
                 .ifPresentOrElse(help::setText,
                 () -> help.setText(I18n.t("admin.indexes.noUsageStats", PluginNames.of(plugin))));
         HBox top = new HBox(8, new Label(I18n.t("admin.grants.schema")), container, analyze, open, run);
-        getChildren().addAll(top, table, status, help);
-        VBox.setVgrow(table, Priority.ALWAYS);
+        column(usage, I18n.t("admin.indexes.table"), r -> r.get(0), 160);
+        column(usage, I18n.t("admin.indexes.index"), r -> r.get(1), 200);
+        column(usage, I18n.t("admin.indexes.usage.seeks"), r -> r.get(2), 100);
+        column(usage, I18n.t("admin.indexes.usage.scans"), r -> r.get(3), 100);
+        column(usage, I18n.t("admin.indexes.usage.lookups"), r -> r.get(4), 150);
+        column(usage, I18n.t("admin.indexes.usage.updates"), r -> r.get(5), 120);
+        column(usage, I18n.t("admin.indexes.usage.since"), r -> r.get(6), 200);
+        TabPane tabs = new TabPane(tab(I18n.t("admin.indexes.problems"), table));
+        plugin.admin().indexUsage().ifPresent(u -> {
+            Label what = new Label(ExplanationTexts.text(u.help()));
+            what.setWrapText(true);
+            what.getStyleClass().add("muted");
+            VBox box = new VBox(6, usage, what);
+            VBox.setVgrow(usage, Priority.ALWAYS);
+            tabs.getTabs().add(tab(I18n.t("admin.indexes.usage"), box));
+        });
+        getChildren().addAll(top, tabs, status, help);
+        VBox.setVgrow(tabs, Priority.ALWAYS);
         Fx.on(metadata().thenCompose(md -> app.sessions().metadataCache(profile.id()).roots(md)), list -> {
             List<MetaNode> out = list.stream().filter(n -> n.kind() == MetaKind.SCHEMA || n.kind() == MetaKind.CATALOG)
                     .toList();
@@ -174,12 +193,52 @@ public final class IndexAnalysisPane extends VBox {
             });
         });
         last = work;
+        readUsage(c.schema() != null ? c.schema() : catalog);
         Fx.on(work, found -> {
             table.getItems().setAll(found);
             status.setText(found.isEmpty() ? I18n.t("admin.indexes.none") : I18n.t("admin.indexes.found",
                     found.size()));
         }, e -> status.setText(Fx.message(e)));
         return work;
+    }
+
+    /** Riempie la scheda dell'uso, dove il motore lo conta. */
+    private void readUsage(String scope) {
+        usage.getItems().clear();
+        plugin.admin().indexUsage().ifPresent(q -> Fx.on(metadata().thenCompose(md -> md.read(conn -> {
+            List<List<String>> out = new ArrayList<>();
+            try (PreparedStatement ps = conn.prepareStatement(q.sql())) {
+                ps.setString(1, scope);
+                try (ResultSet rs = ps.executeQuery()) {
+                    while (rs.next()) {
+                        if (onlyTable != null && !onlyTable.name().equals(rs.getString(1))) {
+                            continue;
+                        }
+                        List<String> row = new ArrayList<>();
+                        for (int i = 1; i <= 7; i++) {
+                            String v = rs.getString(i);
+                            row.add(v != null ? v : i == 7 ? I18n.t("admin.indexes.usage.neverReset") : "—");
+                        }
+                        out.add(row);
+                    }
+                }
+            }
+            return out;
+        })), usage.getItems()::setAll, e -> help.setText(I18n.t("admin.indexes.usageFailed", Fx.message(e)))));
+    }
+
+    private static Tab tab(String title, javafx.scene.Node content) {
+        Tab t = new Tab(title, content);
+        t.setClosable(false);
+        return t;
+    }
+
+    private static void column(TableView<List<String>> view, String title,
+            java.util.function.Function<List<String>, String> value, double width) {
+        TableColumn<List<String>, String> c = new TableColumn<>(title);
+        c.setCellValueFactory(cd -> new ReadOnlyStringWrapper(value.apply(cd.getValue())));
+        c.setPrefWidth(width);
+        view.getColumns().add(c);
     }
 
     /** Gli indici mai usati dello schema, dalla query del dialetto; vuoto se il motore non la ha. */
@@ -201,7 +260,10 @@ public final class IndexAnalysisPane extends VBox {
                         }
                         MetaNode t = new MetaNode(MetaKind.TABLE, tableName, catalog, schema, null, null, "", false);
                         String size = rs.getString(4);
-                        String detail = rs.getString(3) + (size == null || size.isBlank() ? "" : " · " + size);
+                        String since = rs.getString(5);
+                        String detail = rs.getString(3) + (size == null || size.isBlank() ? "" : " · " + size)
+                                + " · " + (since == null ? I18n.t("admin.indexes.usage.neverReset")
+                                        : I18n.t("admin.indexes.since", since));
                         out.add(IndexAnalysis.unused(plugin, t, rs.getString(2), detail));
                     }
                 }

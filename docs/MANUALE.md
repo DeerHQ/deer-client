@@ -296,6 +296,16 @@ Limite: su Linux serve `secret-tool`. Senza, le password restano solo in
 memoria e il client le chiede a ogni avvio
 ([INSTALLATION.md](../INSTALLATION.md)).
 
+### Accesso con l'identità aziendale
+
+Nella scheda «Accesso» della connessione scegli come entrare. PostgreSQL, SQL Server, Snowflake e Trino accettano anche un gettone; gli altri motori solo utente e password. Per ora nessun tipo con gettone è provato contro un servizio di identità vero: non si considera supportato.
+
+- «Identità aziendale nel browser»: si apre il browser del sistema, che gestisce anche il secondo fattore. L'app non vede la password.
+- «Identità della macchina»: il gettone arriva dal servizio dei metadati della macchina, senza segreti.
+- «Servizio applicativo»: ID dell'applicazione e segreto, conservato nell'archivio del sistema.
+
+Il gettone si rinnova quando serve una nuova connessione; una query in corso non si interrompe. L'account in uso è nella barra di stato. «Cambia utente» ed «Esci» chiudono prima le connessioni aperte. Dalla riga di comando un accesso che richiede il browser termina subito con un errore.
+
 ### Tunnel SSH, proxy e SSL
 
 ![La scheda SSH della connessione](assets/connection-ssh-light.png)
@@ -598,6 +608,8 @@ Su Oracle lo spazio delle tabelle di un altro schema richiede la lettura di
 
 Su PostgreSQL con l'estensione pldebugger, «Debug» nella pagina «Sorgente» esegue una funzione o una procedura PL/pgSQL passo passo. F9 o un clic sul margine mette un punto di interruzione, F5 avvia e continua, F10 scavalca, F11 entra, Maiusc+F11 esce, Maiusc+F5 ferma. Alla fine la transazione si annulla, salvo scelta diversa. Se manca un componente o un permesso, compare il comando da passare a chi amministra il server. In PROD il debug è spento, salvo permesso nella policy. I punti condizionati non ci sono.
 
+Durante una sosta il puntatore su un nome, o F2 con il cursore, ne mostra il valore; i record e i vettori si aprono campo per campo e i valori cambiati dall'ultima sosta sono evidenziati e segnati con un punto. F8 aggiunge il nome sotto il cursore alle espressioni osservate, che si ritrovano riaprendo lo stesso oggetto: si osservano variabili, campi ed elementi, non espressioni SQL. Ctrl+F10 esegue fino alla riga del cursore. Di un trigger si fa il debug dalla sua pagina o da quella della funzione, con un INSERT, UPDATE o DELETE di prova che viene sempre annullato.
+
 Limite: non tutti i database descrivono trigger, dipendenze o permessi. In
 quel caso la pagina lo dice.
 Con MariaDB le dipendenze si ricavano dal testo delle viste: senza il permesso
@@ -661,6 +673,14 @@ Su Oracle, SQL Server e PostgreSQL la scheda di una tabella ha la pagina «Vinco
 - PostgreSQL non disabilita i vincoli; SQL Server disabilita solo CHECK e chiavi esterne.
 
 Ogni comando si vede prima e parte solo con «Esegui»; la sola lettura e gli ambienti protetti valgono come altrove.
+
+### Ricerca nel testo e indici speciali
+
+Con SQL Server, il menu di un database, di uno schema o di una tabella ha «Ricerca nel testo…»: indici con colonne, lingua, chiave e modo di aggiornamento, righe indicizzate, in attesa e in errore, e ultimo aggiornamento. Da qui si creano, modificano ed eliminano indici e cataloghi e si avvia il popolamento; ogni istruzione si vede prima, e quello completo può pesare sul server. Se il componente manca o la tabella non ha una chiave adatta, la finestra dice perché.
+
+«Prova una ricerca» cerca parole o una frase e dice se una parola è ignorata, se l'indice è in ritardo o se il testo manca davvero.
+
+Il menu di una tabella ha anche «Nuovo indice XML, JSON o vettoriale…». Il navigator elenca le raccolte di schemi XML, e il DDL di una tabella le comprende insieme agli indici XML. Gli indici JSON e vettoriali richiedono le versioni più recenti, non ancora provate.
 
 ### Il diagramma ER
 
@@ -751,6 +771,16 @@ incluse. Lo script lo riscrive com'è. Se la destinazione è un altro motore e
 non sa scriverlo, lo script lo dice in un commento e lascia l'indice che
 c'è.
 
+### Test delle routine
+
+«Test delle routine…» (menu Strumenti, o «Crea un test…» col clic destro su una procedura o funzione) salva delle prove da rieseguire. Ogni caso ha preparazione, chiamata, pulizia e verifiche su un valore, sulle righe di un risultato, sul contenuto letto da una query o su un errore atteso.
+
+«Registra da un'esecuzione…» esegue la chiamata e propone che cosa verificare. Nella chiamata `:out_nome` è un valore in uscita e `:cursor_nome` un cursore; `${nome}` è una variabile, e i nomi riservati non si salvano.
+
+Tutto gira in una transazione che alla fine si annulla. Un COMMIT dentro la routine non si annulla: l'app avvisa prima e, se lo rileva, anche nell'esito, poi conferma la pulizia. Se la firma della routine cambia, il caso risulta da aggiornare. In sola lettura non parte; in produzione chiede una scelta a parte.
+
+La suite si salva in un file ed esegue anche da riga di comando con `--cli test --suite file.json --connection nome --report esito.xml`; il rapporto è XML in formato JUnit e l'uscita è diversa da zero se un test non passa. I valori riservati vengono dalle variabili d'ambiente `DEER_SECRET_nome`.
+
 ### Progettare un modello prima del database
 
 Il progettista disegna entità e relazioni prima che il database esista, e
@@ -805,6 +835,14 @@ nel modello: l'avviso lo elenca, e «Confronta…» non lo tocca.
 La barra del diagramma esporta anche in «PDF…», vettoriale, oltre a PNG,
 SVG e GraphML.
 
+### Progetti di database e pacchetti
+
+**Strumenti › Progetto di database…** apre un progetto `.sqlproj` come albero di file e oggetti; Invio o doppio clic apre il file nell'editor. «Crea dal database…» scrive un progetto nuovo dalla connessione in uso, un file per oggetto.
+
+«Controlla riferimenti» segnala oggetti nominati ma assenti, doppioni e file mancanti, con il salto alla riga. «Costruisci» usa il `dotnet` installato, dopo aver mostrato il comando. «Confronta col database» elenca le differenze; «Porta nel progetto» scrive solo i file degli oggetti scelti.
+
+La scheda «Pacchetti» estrae, esporta, importa, confronta e pubblica pacchetti DACPAC e BACPAC con lo `sqlpackage` installato. Prima di pubblicare si leggono rischi, modifiche e script; per perdere dati serve una scelta esplicita. Funziona con l'autenticazione integrata di Windows o interattiva di Microsoft Entra: con una password l'operazione non parte, perché non c'è un modo sicuro di passarla.
+
 ### Cercare oggetti e dati
 
 Per un oggetto, per nome:
@@ -854,6 +892,16 @@ Per trovare un testo dentro viste, procedure, funzioni, package, trigger e tipi:
 4. Premi «Cerca». Ogni riga dice origine, oggetto, numero di riga e contesto; sotto compare il sorgente in quel punto. «Apri l’oggetto», o il doppio clic, apre l'oggetto.
 
 «Stato» e «Modificati dal» valgono su Oracle, SQL Server e, per le routine, MySQL e MariaDB. Gli oggetti cifrati, offuscati o senza permesso sono in «Non controllati». «Salva…» tiene la ricerca, non i sorgenti; «Esporta…» scrive i risultati in CSV. Gli oggetti di sistema si cercano solo se il navigator li mostra.
+
+### Trovare i dati personali, regole e audit
+
+**Database › Cerca dati personali…** legge, solo quando premi «Cerca», un campione di righe di ogni tabella dello schema (500 se non cambi il numero) e riconosce email, telefono, IBAN, carte di pagamento e codice fiscale. Puoi aggiungere regole tue, una per riga, nella forma `nome = espressione regolare`.
+
+Per ogni colonna vedi il tipo probabile, la percentuale e la sicurezza, mai i valori. Una colonna «non controllata» (permessi, tempo, tipo binario, annullamento) non è una colonna senza dati sensibili, e le righe fuori dal campione non sono state lette.
+
+«Maschera nell’app» aggiunge le colonne al mascheramento. «Salva il rapporto…» scrive un CSV con chi ha permessi diretti di lettura sulle tabelle. Su SQL Server «Salva le etichette sul server…» mostra le istruzioni e le esegue solo su conferma.
+
+In **Amministrazione**, SQL Server e Oracle elencano regole sulle righe, colonne oscurate, regole di audit e registro di audit. Il campo di filtro cerca fra le righe lette. Un registro vuoto non vuol dire che non ci siano stati accessi. Su SQL Server puoi anche oscurare o scoprire una colonna, concedere o revocare UNMASK e accendere o spegnere una regola sulle righe: il comando si vede prima. La scheda dati avvisa quando una tabella ha regole.
 
 ### Note sugli oggetti
 
@@ -1065,8 +1113,11 @@ scritte.
 Cmd+/ (Ctrl+/) commenta o scommenta le righe; Cmd+Alt+/ (Ctrl+Alt+/) lo fa
 a blocco. «Maiuscolo» e «Minuscolo» sono nel tasto destro.
 
-Limite: la scelta delle virgole «a inizio riga» si ricorda, ma il formatter
-non la usa ancora.
+Con la connessione Oracle si rientrano anche blocchi, procedure, funzioni, package, corpi di tipo e trigger; i blocchi degli altri motori restano come sono scritti. Se il risultato non si dimostra uguale, o il codice è incompleto, il testo resta com'era e il registro dice la riga. Fra `-- @formatter:off` e `-- @formatter:on` non si tocca niente.
+
+Nella stessa pagina si allineano parametri e assegnazioni, si cambiano solo maiuscole e minuscole, si provano le scelte sul proprio codice e si salvano profili con nome. «Salva nel progetto» scrive `.deer-format.properties` nella cartella degli script: vale per tutto il team e anche da riga di comando ([CLI.md](CLI.md)).
+
+**Modifica › Formatta più file…** prende file o una cartella, mostra ciascun file com'è e come diventa, e scrive solo con «Scrivi» e la conferma.
 
 ### Piano di esecuzione
 
@@ -1148,6 +1199,8 @@ Una riscrittura, per esempio `NOT IN` con una sottoquery che diventa
 sull'istruzione: entra nel testo solo se la accetti con Tab. Leggi
 l'avvertenza sui `NULL` prima di accettarla.
 
+Oltre a `NOT IN`, il consigliere propone `IN` in `EXISTS` o in `JOIN`, `EXISTS` in `IN` e `OR` in `UNION ALL`, e dice la regola di ogni variante; `NOT IN` è segnata come equivalenza non certa. «Confronta i tempi» mette accanto all'originale le varianti e quella che scrivi tu in «Variante scritta a mano», toglie quelle con lo stesso piano e apre la prova dei tempi, che esegue solo letture e solo dopo la conferma.
+
 Il consigliere non esegue mai una proposta. «Apri nell'editor» apre
 l'istruzione in un editor, e la esegui tu. Da ogni scheda si passa
 all'**Analisi degli indici** della tabella.
@@ -1169,6 +1222,18 @@ Con SQL Server 2016 e successivi e con Azure SQL, **Amministrazione → Storia d
 - **Consumo nel tempo**: dove non ci sono dati la linea si interrompe e il tratto è elencato sotto. Un clic su un punto sceglie quell'intervallo, con Maiusc lo allarga.
 - **Attese** (dal 2017): le categorie nel tempo e le query che le causano.
 - **Andamento e piani** di una query (doppio clic): i piani usati, quando è cambiato il più usato e due piani a confronto.
+
+La scheda **Uso degli indici** mostra per ogni indice ricerche, scansioni, letture alla tabella, aggiornamenti e da quando si osserva, per quanto il motore li conta (PostgreSQL, SQL Server, MySQL, MariaDB e Oracle). Anche su Oracle gli indici senza accessi sono proposti come «Mai usato».
+
+### Storia delle prestazioni
+
+Nel menu **Amministrazione** di una connessione Oracle, **Storia delle prestazioni…** mostra che cosa è successo prima. Al primo uso Deer Client chiede se il database ha la licenza Diagnostics Pack: senza un sì non legge nessuna vista che la richiede e usa solo Statspack, che deve essere già installato. La scelta si salva per la connessione, si cambia o si revoca con **Cambia fonte…**, e la policy dell'amministratore può vietarla.
+
+- Sulla linea del tempo trascina per scegliere l'intervallo, oppure usa i due elenchi. Un intervallo che attraversa un riavvio è rifiutato.
+- **Rapporto** mostra il rapporto AWR del server o, con Statspack, un riepilogo dei totali; **Salva…** lo scrive su file.
+- **Confronto** mette a fianco due intervalli, al secondo, con le differenze di tempo in testa.
+- Con la licenza, **Attività delle sessioni** raggruppa i campioni per attesa, query, utente, programma e oggetto, filtra a ogni passo e apre il piano di quel momento.
+- Con la licenza, **Diagnosi automatica** avvia ADDM e ne legge i risultati, e un intervallo si può proteggere come riferimento. Ogni comando si vede prima e chiede conferma; in sola lettura non c'è.
 
 ### Errori
 
@@ -1205,6 +1270,17 @@ Con la Simulazione accesa, ciò che esegui nell'editor non arriva al database: l
 I numeri di una tabella sono stimati: la simulazione legge dal catalogo le righe che la tabella ha davvero (per SQLite serve `ANALYZE` sul database, fuori dalla simulazione) e porta a quella scala `COUNT(*)` su una tabella, con o senza `WHERE`, e le righe toccate da `UPDATE` e `DELETE`. La griglia e l'Output mostrano «≈ stimate» accanto al numero del campione, e l'Output dice una volta per tabella da quale statistica viene la stima. Join, `GROUP BY`, somme e altre aggregazioni restano del campione, e il testo lo dice; senza statistiche (motore che non le dà, tabella mai analizzata) tutti i numeri sono del campione. Un `INSERT` conta una riga per volta, e «Azzera simulazione» riparte da capo.
 
 Una query che il mondo simulato non sa eseguire, perché usa una funzione del solo motore vero, la risolve il modello con le righe simulate: l'output lo dice, e i conti possono essere meno precisi. Una risposta del modello che non rispetta lo schema si riprova una volta, poi compare un errore: mai dati incoerenti.
+
+### Controllo del codice
+
+«Strumenti ▸ Controllo del codice…» cerca errori nascosti nel PL/SQL. Il codice si legge soltanto, non si esegue.
+
+- Scegli le sorgenti: «Leggi oggetti» per lo schema della connessione (si possono selezionare solo alcuni oggetti), o «Cartella…» per i file.
+- «Analizza» elenca le segnalazioni con il rischio, le metriche (righe, complessità, profondità) e ciò che non si è potuto analizzare, con la riga.
+- Per ignorare una segnalazione scrivi sulla riga, o su quella prima, `-- lint:ignore regola: motivo`. Senza motivo non vale.
+- Nella scheda «Regole» si spengono le regole, si leggono gli esempi, si scrivono regole proprie di testo o di struttura provandole subito, e si salva l’insieme in un file per il team.
+- «Salva base…» fissa le segnalazioni di oggi; «Solo i nuovi rispetto a…» mostra soltanto ciò che si è aggiunto, anche se le righe si sono spostate.
+- «Rapporto HTML…» salva sul computer segnalazioni e metriche. Da riga di comando c’è `analyze`.
 
 ### Trovare e sostituire
 
@@ -1295,6 +1371,31 @@ da sé. La scheda non rilegge il file da sola: per tenere tutti e
 due i testi usa «Salva con nome…» con un altro file.
 
 «Rimetti com'era» annulla un UPDATE o un DELETE già confermato. Si accende per connessione da «Copie per il ripristino…», scegliendo righe, spazio e durata massimi: prima di un UPDATE o DELETE su una sola tabella con chiave primaria, e prima di salvare la griglia, le righe toccate si copiano sul computer, cifrate. Se la copia non è possibile lo si dice prima di eseguire. Dalla cronologia o dalla finestra delle copie, «Rimetti com'era…» confronta le righe di adesso, segna quelle cambiate da altri e apre lo script nell'editor senza eseguirlo. Non si ripristinano effetti a cascata e dei trigger, colonne calcolate, righe oltre il limite e righe inserite; su SQL Server e SQLite le righe non vengono bloccate durante la copia.
+
+### Git, oggetti e file
+
+Il menu **Git** del pannello «Script» clona o crea un repository, crea e
+cambia ramo, mostra la storia del file scelto (differenze con l'ultimo commit
+o fra due revisioni, ritorno a una versione) e unisce due file, con o senza
+una versione di partenza. Le credenziali restano a git: un indirizzo con la
+password dentro è rifiutato. Prima di cambiare ramo avvisa se ci sono editor
+non salvati.
+
+Per legare uno schema a una cartella, tasto destro sullo schema, «Collega a
+una cartella del repository…». Ogni vista, procedura, funzione, trigger o
+package ha il suo file; la finestra dice se è uguale, cambiato nel database,
+nel file o in entrambi, e porta la modifica in una direzione o nell'altra dopo
+aver mostrato le differenze. Verso il database l'SQL parte solo con «Esegui».
+Dopo un salvataggio dalla pagina Sorgente propone di aggiornare il file e di
+preparare il commit.
+
+Nella pagina Sorgente di uno schema collegato, «Ci sto lavorando» scrive una
+segnalazione con scadenza, «Libera» la toglie. Avvisa e non blocca; i colleghi
+la vedono dopo commit e invio.
+
+Nel file di progetto `deer-client.project.json` le voci `disabledRules`,
+`format` e `snippets` portano regole, formattazione e frammenti: aprendo il
+progetto si chiede se adottarli.
 
 ### Notebook SQL
 
@@ -1558,6 +1659,8 @@ Limiti:
 - di un PDF protetto da password o rovinato si vede l'esadecimale. Un PDF senza
   i suoi caratteri si disegna con caratteri simili; le immagini JPEG 2000 e
   JBIG2 e le sfumature a maglia dentro un PDF non si vedono.
+
+**Pivot.** Dal menu di analisi della griglia scegli righe, colonne e uno o più valori. Si calcola sulle righe caricate oppure, con «Calcola sul database», su tutto il risultato, mostrando prima l'SQL; il testo sotto dice quale dei due. Doppio clic (o Invio) su una cella apre le righe che la compongono. «Salva pivot…» tiene la definizione, non i dati; si esporta in CSV ed Excel.
 
 ### Colori, colonne e aggiornamento
 
@@ -1985,6 +2088,17 @@ Ogni istruzione si vede prima e parte solo dopo la conferma; in sola lettura non
 - **Dashboard**: **Strumenti › Monitoraggio › Dashboard del server…** mostra
   nel tempo «Sessioni attive», «Transazioni al secondo» e «Letture al
   secondo».
+- **Salute del server**: **Strumenti › Monitoraggio › Salute del server…**
+  raccoglie panoramica delle connessioni, indicatori con soglie, attese,
+  controlli, parametri e rapporti, confronto fra due server e registro
+  degli errori. Le letture periodiche sono spente finché non le accendi;
+  gli avvisi arrivano solo con la finestra aperta. Un controllo che non si
+  può fare risulta «non eseguito», con il permesso che serve. Ogni
+  controllo segnala un problema per ogni riga trovata: spazio libero sotto
+  il 10 % (connessioni oltre l'80 % del massimo dove lo spazio non si
+  legge), protezioni spente, amministratori e password deboli, oggetti non
+  validi, backup mancante o più vecchio di 7 giorni, sessioni bloccate da
+  oltre un minuto.
 
 Limite: non tutti i database offrono sessioni, lock o statistiche. In quel
 caso il client lo dice.
@@ -2030,6 +2144,61 @@ Scegli **Strumenti › Monitoraggio › Deadlock…** per sapere chi si è blocc
 - **Salva file…** scrive il rapporto del caso scelto. Contiene le istruzioni delle sessioni: controllalo prima di condividerlo.
 
 Limite: il server conserva solo gli ultimi eventi, e per leggerli serve il permesso di vedere lo stato del server. La lettura non modifica nulla.
+
+### Piani del server
+
+Su SQL Server la scheda **Piani del server** (menu **Amministrazione** della connessione) mostra i piani conservati dal Query Store, che deve essere acceso, con stato, ultima esecuzione e misure.
+
+- **Fissa nel server** e **Togli il vincolo** mostrano l'istruzione e la eseguono solo dopo conferma. **Verifica** dice con quale piano la query è girata l'ultima volta.
+- Per ogni piano fissato puoi scrivere una **Nota** con motivo, misure e data del controllo: alla data scelta Deer Client te lo ricorda all'avvio. Le note restano su questo computer.
+- **Solo piani fissati** li elenca tutti; quelli che il server non riesce ad applicare sono in rosso con il motivo, che compare dopo che la query è girata di nuovo.
+- Le altre schede applicano suggerimenti a una query senza cambiarne il testo (SQL Server 2022 o Azure), gestiscono le guide di piano e mostrano le raccomandazioni con lo script proposto. La correzione automatica si accende solo dal suo pulsante.
+
+Aprire la scheda non modifica nulla; in sola lettura si può soltanto consultare. Gli altri motori non hanno ancora questa scheda. Il confronto dei piani nell'editor, «Tieni il piano per il confronto», non cambia nulla nel server.
+
+**Database e server.** Dal menu della connessione, **Amministrazione › Database e
+server…** (o **Parametri del server…**), dove il database lo permette, crei,
+rinomini, elimini, metti offline e online, passi a utente singolo, scolleghi e
+ricolleghi un database, ne cambi le proprietà e leggi e modifichi la
+configurazione del server. Prima di eseguire vedi il comando, il comando inverso,
+se serve un riavvio e le sessioni che saranno chiuse.
+
+Per eliminare devi scrivere il nome del database. Sugli ambienti PROD le azioni
+distruttive restano spente finché non le abiliti nella finestra. Un database
+rimasto a utente singolo viene segnalato, con il pulsante «Riapri a tutti».
+
+### Eventi del server
+
+**Strumenti → Monitoraggio → Eventi del server** (motori con T-SQL) registra sul server ciò che arriva da tutte le applicazioni. **Avvio rapido** risponde a una domanda: query oltre un secondo, errori, blocchi, istruzioni di una sola sessione. **Nuova** e **Modifica** scelgono eventi, campi, filtri, destinazione e limiti.
+
+- Ogni comando si vede prima e si conferma; in sola lettura non parte. Le sessioni di sistema non si modificano né si eliminano.
+- Una registrazione si ferma al limite di durata o di eventi, o chiudendo la finestra; se la connessione cade, alla successiva compare l'avviso con il comando per spegnerla.
+- I dati si rileggono ogni 2 secondi; si filtrano, si raggruppano e si esportano in CSV. Se il server ha scartato eventi, i totali sono segnati come incompleti.
+- I valori scritti nelle istruzioni restano nascosti finché non si sceglie **Mostra i valori**; restano però nella memoria e nei file del server.
+- **Apri un file del server** legge un file di eventi attraverso il server.
+
+Servono i permessi VIEW SERVER STATE e ALTER ANY EVENT SESSION. Azure SQL Database non è gestito.
+
+### Cifratura, chiavi e certificati
+
+Su SQL Server, **Amministrazione › Cifratura, chiavi e certificati…** dice quali database sono cifrati, con quale certificato, ed elenca chiavi e certificati del database della connessione e di `master`.
+
+- Ogni certificato che scade entro 90 giorni o è scaduto ha il suo avviso, come quello di cui non risulta una copia. Se il server non dice se la copia esiste, la finestra scrive «non noto».
+- **Nuova chiave…** crea chiave principale, certificati e chiavi asimmetriche e simmetriche; **Copia di sicurezza…** copia in file del server la chiave principale o un certificato. L'SQL si vede prima, con le password coperte, e parte solo con la conferma.
+
+Limite: la finestra non attiva la cifratura dei database e non legge in chiaro le colonne protette.
+
+### Istanza: repliche, redo e archivio
+
+Su Oracle e SQL Server il menu della connessione ha «Amministrazione → Istanza (repliche, redo, archivio)…». Le viste si rileggono con «Aggiorna».
+
+- Repliche: gruppi di disponibilità, database e listener di SQL Server; ruolo e ritardi dello standby di Oracle, con le destinazioni di archivio.
+- Redo di Oracle: gruppi, membri e griglia dei cambi di log degli ultimi 30 giorni per giorno e ora del server.
+- Archivio, file di controllo e area di recupero, con un avviso quando è quasi piena o si riempie entro 24 ore.
+- Database collegabili: apri, chiudi, crea, clona ed elimina; per eliminare si scrive il nome.
+- Passaggio a una replica di SQL Server: solo collegati a una secondaria sincronizzata. Quello forzato non c'è.
+
+Le azioni sono spente finché non si spunta «Abilita le azioni amministrative» nella connessione; restano spente in sola lettura e se la policy le vieta. Ognuna mostra il comando e chiede conferma. Per Oracle la connessione ha anche il «Ruolo amministrativo» (SYSDBA o SYSOPER), sempre visibile accanto all'ambiente. L'avvio e l'arresto dell'istanza e il cambio del database collegabile in uso non ci sono. Le viste e le azioni su standby e gruppi di disponibilità non sono state provate su server replicati.
 
 ### Controlli di qualità dei dati
 
@@ -2118,6 +2287,16 @@ la loro grammatica, gli altri database si leggono con la più vicina. Se
 un testo ha errori di sintassi la finestra lo dice: lì il lineage può
 essere incompleto.
 
+### Mappa delle chiamate
+
+Nel navigator, **Analisi › Mappa delle chiamate** su una procedura, funzione, trigger, package, tabella o vista apre un albero di ciò che l’oggetto usa o di chi lo usa; la stessa mappa si apre dalla scheda **Dipendenze**, dove un doppio clic (o Invio) apre l’oggetto scelto.
+
+- I rami si leggono un livello alla volta, quando si aprono; «Annulla lettura» abbandona quella in corso.
+- Un oggetto già presente sopra di sé è segnato come ciclo. Il doppio clic o Invio apre l’oggetto, Canc nasconde il ramo, «Esporta…» salva i rami aperti in un file di testo.
+- «SQL dinamico» avvisa che la routine esegue istruzioni costruite come testo: le sue dipendenze possono essere incomplete.
+- Fra routine le dipendenze ci sono in Oracle, SQL Server e PostgreSQL (solo corpi SQL standard, dalla 14); gli altri motori lo dicono.
+- Prima di salvare una firma cambiata o di rinominare una procedura o funzione, la conferma elenca chi la usa.
+
 ### Costruttore di query
 
 Scegli **Strumenti › Costruttore di query**: si apre una scheda
@@ -2139,10 +2318,12 @@ L'SQL si scrive mentre disegni, con le virgolette e il limite del
 database. «Apri nell'editor SQL» lo porta in un editor: il costruttore non
 esegue niente. «Da SQL…» fa il contrario: incolli una `SELECT` e, se il
 costruttore la sa disegnare, torna nel disegno; altrimenti resta in sola
-lettura e la finestra dice perché (per esempio `UNION`, sottoquery o
-`HAVING`).
+lettura e la finestra dice perché (per esempio `UNION`, `NOT`, `EXISTS`
+o una sottoquery nel `FROM`).
 
 Finché non scrivi il valore, una condizione su una colonna che non è di testo non entra nell'SQL.
+
+**Condizioni e modifiche.** Ogni condizione si lega alla precedente con `AND` o `OR`, le parentesi si aprono e si chiudono ai suoi lati e con una funzione (`SUM`, `COUNT`…) finisce nell'`HAVING`. Una sottoquery si scrive come espressione. «Crea vista…» porta nell'editor un `CREATE VIEW` con la query disegnata. «Prepara modifica…», con una sola tabella, scrive `INSERT`, `UPDATE` o `DELETE`, mostra quante righe tocca adesso e lo apre nell'editor, dove valgono le conferme solite.
 
 ### Confrontare i dati di due tabelle
 
@@ -2173,6 +2354,40 @@ Le colonne calcolate dal database si confrontano, ma lo script non le scrive
 e le elenca in testa. Se una riga è diversa solo lì, nessuno script la può
 rendere uguale, e la finestra lo dice prima di mostrarlo.
 
+### Dati di prima e cestino
+
+Dal menu di una tabella, **Recupero: com'era alle…** legge i dati a un
+momento passato. Vale per Oracle e per le tabelle di SQL Server con le
+versioni storiche. La lettura non modifica nulla e funziona anche in sola
+lettura.
+
+- Scegli data e ora e premi «Mostra com'era». La finestra dice il fuso
+  usato, l'ora corrispondente sul server e fin dove si può tornare. Su
+  Oracle si può scrivere anche uno SCN.
+- «Confronta con adesso» elenca le righe eliminate, aggiunte e cambiate.
+  «Script per le righe scelte» apre nell'editor l'SQL che le rimette
+  com'erano, senza eseguirlo.
+- «Storia della riga» mostra le versioni della riga selezionata, con il
+  momento e, su Oracle, l'operazione.
+- In SQL Server si attivano, si modificano e si spengono le versioni
+  storiche, con i mesi di conservazione. Spegnendole le letture per istante
+  smettono di funzionare e resta un periodo senza storia.
+- In Oracle «Riporta la tabella…» controlla edizione e movimento delle
+  righe ed elenca trigger e chiavi esterne coinvolti.
+
+In Oracle il menu di uno schema ha **Cestino…**: nome originale, data e
+spazio delle tabelle eliminate, ripristino anche con un nome nuovo,
+eliminazione definitiva di una o di tutte. Le chiavi esterne non si
+recuperano. Ogni comando si vede prima e chiede conferma.
+
+### Più insiemi di righe e prove collegate
+
+**Strumenti > Confronto di più tabelle** confronta un gruppo di tabelle di due connessioni. **Carica tabelle** le abbina per nome; l'abbinamento si corregge, e per ogni tabella si scelgono chiave, filtro, colonne escluse e tolleranze. Di ogni tabella si contano le righe e poi si leggono i valori ordinati per chiave. Il risultato complessivo è «uguale» solo se tutte le tabelle sono confrontate e uguali. **Riprendi** continua un confronto annullato senza rileggere le tabelle finite, finché la finestra resta aperta. Lo script riguarda le tabelle spuntate, è nell'ordine delle chiavi esterne e si esegue solo dopo conferma.
+
+Date e ore si confrontano in forma ISO, i numeri per valore, i testi esattamente: un testo vuoto e NULL sono diversi, tranne nei motori che li trattano come la stessa cosa.
+
+**Strumenti > Dati di prova per tabelle collegate** riempie più tabelle, prima i padri. Per ogni tabella si dice quante righe, o quante per ogni riga del padre (in totale: la distribuzione fra i padri è casuale). Si guarda lo script, poi si conferma l'inserimento. Il progetto si salva e si riapre: con lo stesso seme e le stesse tabelle di partenza escono le stesse righe. Su una connessione di produzione non si genera.
+
 ### Eseguire una query su più connessioni
 
 **Editor SQL › Esegui › Esegui su più connessioni…**, anche dal tasto destro
@@ -2180,7 +2395,7 @@ nell'editor, lancia la stessa query su più istanze, per esempio DEV, TEST e
 PROD, e confronta i risultati. Vale per la query sotto il cursore, o per quella
 selezionata.
 
-1. Spunta le connessioni, da due a dieci. L'elenco ha quelle dello stesso
+1. Spunta le connessioni, almeno due (al massimo cento). L'elenco ha quelle dello stesso
    motore dell'editor.
 2. Scegli il «Riferimento», con cui si confrontano le altre: all'inizio è la
    connessione dell'editor.
@@ -2207,6 +2422,10 @@ Da sapere:
   editor, e non ne vede le modifiche non confermate;
 - i parametri si chiedono una volta e valgono per tutte; lo schema scelto
   nell'editor si usa su tutte.
+
+**Gruppi e griglia unita.** In **Strumenti › Gruppi di connessioni…** dai a un gruppo nome, colore, connessioni e ordine. Nella finestra «Query su più connessioni» il menu «Gruppo» le spunta tutte, anche se di motori diversi. Finite tutte, la scheda «Griglia unita» ha le righe di tutti i server con la colonna «Server», da filtrare ed esportare; chi non ha risposto e le colonne mancanti sono scritti nella colonna «Anomalia», anche nell'export. Si tengono al massimo 500.000 righe in tutto. Una connessione PROD si conferma a parte.
+
+**Script su un gruppo.** **Strumenti › Script su un gruppo…** esegue uno script, anche con modifiche, su più connessioni o schemi, in serie o con un massimo in parallelo. In caso di errore si ferma, continua o chiede; con «Prima prova su una sola», se la prima fallisce le altre non partono, salvo che la regola sia «Chiedi». Prima di partire mostra il piano e chiede conferma, a parte per PROD; sola lettura e policy valgono per ogni connessione. Ogni database ha esito e registro suoi, e «Riprova quelli falliti» riparte solo da quelli falliti o non eseguiti.
 
 ### Dashboard personali
 

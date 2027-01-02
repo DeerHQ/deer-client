@@ -415,6 +415,11 @@ public final class CockroachPlugin extends PostgresPlugin {
                 + "ORDER BY granted, duration DESC");
     }
 
+    @Override
+    public deer.client.db.monitor.ServerMonitor monitor() {
+        return deer.client.db.monitor.ServerMonitor.NONE;
+    }
+
     /** {@code pg_stat_database} in CockroachDB è vuota: niente statistiche. */
     @Override
     public Optional<String> statsQuery() {

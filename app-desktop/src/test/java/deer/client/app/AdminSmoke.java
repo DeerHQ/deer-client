@@ -2,6 +2,7 @@ package deer.client.app;
 
 import deer.client.app.admin.AdminRunDialog;
 import deer.client.app.admin.AdminWindow;
+import deer.client.app.admin.EncryptionWindow;
 import deer.client.app.admin.ServerJobsWindow;
 import deer.client.app.admin.MaintenanceDialog;
 import deer.client.app.admin.MetadataRefreshNotice;
@@ -13,8 +14,13 @@ import deer.client.core.ConnectionProfile;
 import deer.client.core.Environment;
 import deer.client.db.MetaKind;
 import deer.client.db.MetaNode;
+import deer.client.db.admin.AdminStatement;
 import deer.client.db.admin.IndexFinding;
 import deer.client.db.admin.MaintenanceTask;
+import deer.client.db.security.KeyInventory;
+import deer.client.db.security.KeyKind;
+import deer.client.db.security.KeyVault;
+import deer.client.db.security.SecurityKey;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.sql.Connection;
@@ -22,6 +28,8 @@ import java.sql.DriverManager;
 import java.sql.Statement;
 import java.time.Duration;
 import java.time.Instant;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -74,7 +82,9 @@ final class AdminSmoke {
             return;
         }
         deer.client.app.admin.RuoliDelMotoreProbe.problems(app).forEach(this::fail);
-        indexes();
+        events();
+        keys();
+        databases();
     }
 
     /** La finestra del ripristino con backup finti: il piano si vede senza un server. */
@@ -91,6 +101,60 @@ final class AdminSmoke {
         check(w.planText().contains("/b/full.bak"), "piano di ripristino: " + w.planText());
         UiSmoke.snapshot(w.stage(), base + "-admin-ripristino.png");
         w.stage().close();
+    }
+
+    /** Gli eventi del server con dati finti: valori nascosti, filtro per sessione, totali e avviso di incompletezza. */
+    private void events() {
+        var pane = new deer.client.app.events.EventDataPane(deer.client.sql.SqlFlavor.STANDARD);
+        Stage shown = new Stage();
+        shown.setScene(new javafx.scene.Scene(pane, 900, 400));
+        shown.show();
+        pane.show(new deer.client.db.events.Capture(List.of(
+                new deer.client.db.events.CapturedEvent("sql_batch_completed", "2027-01-01T10:00:00Z",
+                        Map.of("session_id", "55", "duration", "1500000", "batch_text", "SELECT 'SEGRETO42'")),
+                new deer.client.db.events.CapturedEvent("sql_batch_completed", "2027-01-01T10:00:01Z",
+                        Map.of("session_id", "60", "duration", "2000000", "batch_text", "SELECT 1"))), 5, 3, false));
+        if (pane.rows().size() != 2 || pane.rows().toString().contains("SEGRETO42")) {
+            fail("eventi: righe o valori non nascosti " + pane.rows());
+        }
+        pane.filterSession("55");
+        if (pane.rows().size() != 1 || !pane.totalRows().getFirst().get(1).equals("1")
+                || !pane.summaryText().contains("3")) {
+            fail("eventi: filtro, totali o avviso " + pane.totalRows() + " " + pane.summaryText());
+        }
+        shown.hide();
+    }
+
+    /** La finestra delle chiavi, con un inventario finto: SQLite non ne ha. */
+    private void keys() {
+        KeyVault vault = new KeyVault() {
+            @Override
+            public KeyInventory read(Connection c) {
+                return new KeyInventory("", List.of(), List.of(), List.of());
+            }
+
+            @Override
+            public List<AdminStatement> create(NewKey key) {
+                return List.of();
+            }
+
+            @Override
+            public List<AdminStatement> backup(SecurityKey key, String file, String keyFile, String password) {
+                return List.of();
+            }
+        };
+        SecurityKey soon = new SecurityKey(KeyKind.CERTIFICATE, "master", "in_scadenza", "",
+                LocalDate.now().plusDays(5), List.of(), SecurityKey.Copy.RECORDED, LocalDateTime.now());
+        SecurityKey alone = new SecurityKey(KeyKind.CERTIFICATE, "master", "senza_copia", "", null, List.of(),
+                SecurityKey.Copy.MISSING, null);
+        EncryptionWindow shown = EncryptionWindow.preview(app, profile, vault,
+                new KeyInventory("master", List.of(), List.of(soon, alone), List.of()));
+        List<String> warnings = shown.warningTexts();
+        if (warnings.size() != 2 || warnings.stream().anyMatch(String::isEmpty)
+                || warnings.get(0).equals(warnings.get(1))) {
+            fail("avvisi di chiavi e certificati: " + warnings);
+        }
+        shown.stage().close();
     }
 
     /** Una base con un indice doppio e una chiave esterna senza indice. */
@@ -116,6 +180,36 @@ final class AdminSmoke {
         return sql -> window.openEditor(p, sql, false);
     }
 
+    // ------------------------------------------------------------------ database e server
+
+    /** La finestra con una gestione finta: nelle prove non c'è un server che la offre. */
+    private void databases() {
+        var fake = new deer.client.db.admin.DatabaseManagement() {
+            @Override
+            public boolean managesDatabases() {
+                return true;
+            }
+
+            @Override
+            public List<Database> databases(Connection c) {
+                return List.of(new Database("prova", "ONLINE", "SINGLE_USER", "FULL", "", "", false));
+            }
+
+            @Override
+            public List<Setting> serverSettings(Connection c) {
+                return List.of(Setting.info("version", "1"));
+            }
+        };
+        var w = deer.client.app.admin.DatabaseWindow.show(app, copy, fake, editor(copy), null);
+        waitFor(w::ready, 50, () -> {
+            check(w.databaseCount() == 1 && w.parameterCount() == 1,
+                    "database e server: " + w.databaseCount() + " e " + w.parameterCount());
+            UiSmoke.snapshot(w.stage(), base + "-admin-database.png");
+            w.stage().close();
+            indexes();
+        });
+    }
+
     // ------------------------------------------------------------------ indici
 
     private void indexes() {
@@ -139,9 +233,24 @@ final class AdminSmoke {
                     later(0.3, () -> {
                         UiSmoke.snapshot(w.stage(), base + "-admin-indici.png");
                         w.stage().close();
-                        maintenance();
+                        planNote();
+
                     });
                 })));
+    }
+
+    // ------------------------------------------------------------------ nota di un piano
+
+    private void planNote() {
+        var notes = new deer.client.app.admin.PlanNotes(app.platform().directories().data());
+        var dialog = deer.client.app.admin.PlanNoteDialog.show(notes,
+                deer.client.app.admin.PlanNoteDialog.blank(copy.id(), "1", "2", "", "SELECT 1"), () -> {});
+        later(0.3, () -> {
+            check(dialog.stage().isShowing(), "la nota di un piano non si apre");
+            UiSmoke.snapshot(dialog.stage(), base + "-admin-nota-piano.png");
+            dialog.stage().close();
+            maintenance();
+        });
     }
 
     // ------------------------------------------------------------------ manutenzione
@@ -190,7 +299,7 @@ final class AdminSmoke {
             check(w.shown().getFirst().name().equals("notturno"), "job del server: " + w.shown());
             UiSmoke.snapshot(w.stage(), base + "-admin-job.png");
             w.stage().close();
-            navigator();
+            history();
         }));
     }
 
@@ -224,6 +333,29 @@ final class AdminSmoke {
                 && plan.indexOf("N'statistics'") < plan.indexOf("DBCC CHECKDB"), "ordine dei passi: " + plan);
         UiSmoke.snapshot(w.stage(), base + "-admin-manutenzione-misura.png");
         w.stage().close();
+    }
+
+    // ------------------------------------------------------------------ storia delle prestazioni
+
+    private void history() {
+        var history = app.plugins().byId("oracle").flatMap(p -> p.admin().performanceHistory()).orElse(null);
+        if (history == null) {
+            fail("storia delle prestazioni non dichiarata");
+            navigator();
+            return;
+        }
+        var rows = new deer.client.engine.TextRows(List.of(), List.of(
+                List.of("1", "7", "1", "2026-01-01 10:00:00", "2026-01-01 08:00:00", "0"),
+                List.of("2", "7", "1", "2026-01-01 11:00:00", "2026-01-01 08:00:00", "7200000000")));
+        var w = deer.client.app.admin.PerformanceWindow.preview(app, copy, history,
+                (sql, max) -> java.util.concurrent.CompletableFuture.completedFuture(rows),
+                deer.client.db.history.PerformanceHistory.Source.FREE);
+        waitFor(() -> w.snapshotCount() == 2, 50, () -> {
+            check(w.snapshotCount() == 2, "fotografie finte non mostrate");
+            UiSmoke.snapshot(w.stage(), base + "-admin-prestazioni.png");
+            w.stage().close();
+            navigator();
+        });
     }
 
     // ------------------------------------------------------------------ navigator
@@ -437,7 +569,7 @@ final class AdminSmoke {
     private void realAdvisor() {
         String url = System.getenv("DEER_CLIENT_TEST_PG");
         if (url == null || url.isBlank()) {
-            end();
+            instance();
             return;
         }
         java.net.URI u = java.net.URI.create(url);
@@ -461,6 +593,44 @@ final class AdminSmoke {
                     + pane.shownTexts());
             UiSmoke.snapshot(pane.stage(), base + "-admin-consigliere-pg.png");
             pane.stage().close();
+            instance();
+        }));
+    }
+
+    /**
+     * La finestra «Istanza» con dati finti: SQLite non ha redo né repliche, quindi
+     * le viste sono query di costanti. Controlla griglia, avvisi e azioni spente.
+     */
+    private void instance() {
+        var none = deer.client.db.DbText.NONE.text();
+        var title = deer.client.db.DbText.JOBS.text();
+        deer.client.db.admin.AdminDialect fake = new deer.client.db.admin.AdminDialect() {
+            @Override
+            public List<deer.client.db.admin.ServerView> instanceViews() {
+                return List.of(new deer.client.db.admin.ServerView(deer.client.db.admin.InstanceViews.SWITCHES, title,
+                        "SELECT '2026-03-29' AS DAY, '01' AS HOUR, 2 AS SWITCHES UNION ALL "
+                                + "SELECT '2026-03-29', '03', 1", none),
+                        new deer.client.db.admin.ServerView(deer.client.db.admin.InstanceViews.RECOVERY, title,
+                                "SELECT 'area' AS NAME, 100 AS LIMIT_MB, 95 AS USED_MB, 0 AS RECLAIMABLE_MB, "
+                                        + "1 AS MB_PER_HOUR", none));
+            }
+
+            @Override
+            public List<deer.client.core.Explanation> instanceWarnings(String id,
+                    List<Map<String, String>> rows) {
+                return id.equals(deer.client.db.admin.InstanceViews.RECOVERY)
+                        ? deer.client.db.admin.InstanceViews.recoveryWarnings(rows) : List.of();
+            }
+        };
+        var w = deer.client.app.admin.InstanceWindow.show(app, copy, fake, editor(copy));
+        var grid = w.loadView(deer.client.db.admin.InstanceViews.SWITCHES);
+        var area = w.loadView(deer.client.db.admin.InstanceViews.RECOVERY);
+        waitFor(() -> grid.isDone() && area.isDone(), 100, () -> later(0.3, () -> {
+            check(!grid.isCompletedExceptionally() && !area.isCompletedExceptionally(), "istanza: lettura fallita");
+            check(!w.warningsText(deer.client.db.admin.InstanceViews.RECOVERY).isBlank(),
+                    "istanza: manca l'avviso dell'area quasi piena");
+            UiSmoke.snapshot(w.stage(), base + "-admin-istanza.png");
+            w.stage().close();
             end();
         }));
     }

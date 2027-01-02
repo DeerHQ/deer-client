@@ -39,7 +39,9 @@ può togliere una restrizione accesa dall'altro.
   "forbidCatalogIndex": true,
   "forceConfirmations": true,
   "maxStatementSeconds": 300,
-  "forbidRestoreCopies": true
+  "forbidRestoreCopies": true,
+  "forbidLicensedDiagnostics": true,
+  "forbidAdminActions": true
 }
 ```
 
@@ -58,6 +60,8 @@ Ogni campo è facoltativo; un campo assente vale `false`, e per
 | `maxStatementSeconds` | un intero da `1` a `86400` | La durata massima di un'istruzione, in secondi, su ogni connessione e anche da riga di comando. Una connessione può averne una più breve, mai una più lunga né nessuna. Con due file vale la più breve; con un file non valido è di 300 secondi. |
 | `forbidRestoreCopies` | `true` / `false` | Vieta le copie locali delle righe per «Rimetti com'era…». |
 | `allowProductionDebug` | `true` / `false` | Permette il debug delle routine nelle connessioni PROD. Senza il campo è spento; con due file di policy serve in entrambi. La sola lettura resta più forte. |
+| `forbidLicensedDiagnostics` | `true` / `false` | La storia delle prestazioni non usa le statistiche del server che chiedono una licenza aggiuntiva (AWR, ASH, ADDM): resta solo la fonte senza licenza. Le versioni di Deer Client precedenti non conoscono il campo e, trovandolo, accendono tutte le restrizioni. |
+| `forbidAdminActions` | `true` / `false` | Niente azioni amministrative sull'istanza (redo, database collegabili, passaggio a una replica), anche dove la connessione le abilita. |
 
 ## File non valido: tutto chiuso
 

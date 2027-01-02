@@ -76,6 +76,7 @@ class LiveAdminTest {
             }
             admin.unusedIndexes().ifPresent(u -> queries.put("indici inutilizzati", new Query(u.sql(),
                     List.of(scope))));
+            admin.indexUsage().ifPresent(u -> queries.put("uso degli indici", new Query(u.sql(), List.of(scope))));
             admin.partitions().ifPresent(p -> {
                 queries.put("tabella partizionata", new Query(p.partitionedSql(), List.of(scope, TABLE)));
                 queries.put("partizioni", new Query(p.partitionsSql(), List.of(scope, TABLE)));

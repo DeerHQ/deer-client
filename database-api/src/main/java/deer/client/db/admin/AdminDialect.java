@@ -29,6 +29,18 @@ public interface AdminDialect {
         return java.util.Optional.empty();
     }
 
+    // ------------------------------------------------------------------ database e server
+
+    /** La gestione dei database e dei parametri del server, se il motore la offre. */
+    default java.util.Optional<DatabaseManagement> management() {
+        return java.util.Optional.empty();
+    }
+
+    /** La storia delle prestazioni, se il server ne conserva una che si sappia leggere. */
+    default Optional<deer.client.db.history.PerformanceHistory> performanceHistory() {
+        return Optional.empty();
+    }
+
     // ------------------------------------------------------------------ utenti e ruoli
 
     /** Vero se il motore ha utenti e ruoli che si gestiscono da qui. */
@@ -354,10 +366,41 @@ public interface AdminDialect {
         return Optional.empty();
     }
 
+    // ------------------------------------------------------------------ istanza
+
+    /**
+     * Le viste dell'istanza: repliche, redo, archivio, file di controllo, area di
+     * recupero, database collegabili. Vuota se il motore non le ha.
+     */
+    default List<ServerView> instanceViews() {
+        return List.of();
+    }
+
+    /** Le azioni di una vista dell'istanza. */
+    default List<InstanceAction> instanceActions(String viewId) {
+        return List.of();
+    }
+
+    /** Gli avvisi di una vista, dalle righe lette; ogni riga ha per chiave la colonna in maiuscolo. */
+    default List<deer.client.core.Explanation> instanceWarnings(String viewId,
+            List<java.util.Map<String, String>> rows) {
+        return List.of();
+    }
+
     // ------------------------------------------------------------------ indici e query
 
     /** Gli indici mai usati secondo le statistiche, vuoto se il motore non le tiene. */
     default Optional<UnusedIndexes> unusedIndexes() {
+        return Optional.empty();
+    }
+
+    /** I piani conservati dal server, se il motore li sa fissare. */
+    default Optional<PlanStore> planStore() {
+        return Optional.empty();
+    }
+
+    /** L'uso di ogni indice, vuoto se il motore non lo conta. */
+    default Optional<IndexUsage> indexUsage() {
         return Optional.empty();
     }
 
@@ -377,5 +420,40 @@ public interface AdminDialect {
      */
     default Optional<deer.client.db.advisor.QueryPlans> queryPlans() {
         return Optional.empty();
+    }
+
+    /** Le query che danno righe se la tabella ha regole che filtrano, bloccano o oscurano i dati. */
+    default List<String> rowRuleQueries(MetaNode table) {
+        return List.of();
+    }
+
+    /** Le etichette di riservatezza salvate: schema, tabella, colonna, etichetta, tipo; vuoto se il motore non le ha. */
+    default Optional<String> labelsQuery() {
+        return Optional.empty();
+    }
+
+    /** L'istruzione che salva l'etichetta di una colonna. */
+    default Optional<String> labelSql(MetaNode table, String column, String label, String informationType) {
+        return Optional.empty();
+    }
+
+    /** Oscura una colonna con una delle funzioni del motore. */
+    default String maskSql(String schema, String table, String column, String function) {
+        throw new UnsupportedOperationException();
+    }
+
+    /** Toglie l'oscuramento di una colonna. */
+    default String dropMaskSql(String schema, String table, String column) {
+        throw new UnsupportedOperationException();
+    }
+
+    /** Concede o revoca il permesso di vedere in chiaro. */
+    default String unmaskSql(String user, boolean grant) {
+        throw new UnsupportedOperationException();
+    }
+
+    /** Accende o spegne una regola sulle righe che esiste già. */
+    default String rowPolicySql(String schema, String policy, boolean enabled) {
+        throw new UnsupportedOperationException();
     }
 }

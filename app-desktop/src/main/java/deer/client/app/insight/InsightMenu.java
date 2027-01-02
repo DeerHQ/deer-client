@@ -60,6 +60,12 @@ public final class InsightMenu {
                     item(I18n.t("insight.lineageColumn"), () -> LineageWindow.show(app, host, p, n.catalog(),
                             n.schema(), n.table(), n.name())));
         }
+        if (switch (n.kind()) {
+            case TABLE, VIEW, MATERIALIZED_VIEW, PROCEDURE, FUNCTION, TRIGGER, PACKAGE -> true;
+            default -> false;
+        }) {
+            m.getItems().add(item(I18n.t("insight.calls"), () -> CallMapWindow.show(app, host, p, n)));
+        }
         return m.getItems().isEmpty() ? null : m;
     }
 

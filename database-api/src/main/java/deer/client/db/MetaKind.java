@@ -32,7 +32,10 @@ public enum MetaKind {
     LINKED_SERVER,
     ASSEMBLY,
     CRYPTO_KEY,
-    CERTIFICATE;
+    CERTIFICATE,
+    XML_SCHEMA,
+    TEXT_INDEX,
+    TEXT_CATALOG;
 
     /** Vero per gli oggetti che contengono righe e si possono aprire nell'editor dati. */
     public boolean hasRows() {

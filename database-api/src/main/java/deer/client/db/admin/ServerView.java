@@ -25,6 +25,13 @@ public record ServerView(String id, Explanation title, String sql, Explanation h
     /** Gli accessi del server: la prima colonna è il nome. */
     public static final String LOGINS = "logins";
 
+    /** Colonne oscurate: le prime quattro colonne sono schema, tabella, colonna, funzione. */
+    public static final String MASKED_COLUMNS = "maskedColumns";
+    /** Chi vede in chiaro: la prima colonna è il nome. */
+    public static final String UNMASK = "unmask";
+    /** Regole sulle righe: le prime due colonne sono schema e nome della regola. */
+    public static final String ROW_POLICIES = "rowPolicies";
+
     /** Normalizza l'aiuto. */
     public ServerView {
         help = help == null ? DbText.NONE.text() : help;

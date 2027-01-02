@@ -120,7 +120,9 @@ public final class QueryHistoryWindow {
         FlowPane collect = new FlowPane(8, 6, enabled, new Label(I18n.t("queryhistory.minutes")), minutes,
                 new Label(I18n.t("queryhistory.days")), days, new Label(I18n.t("queryhistory.megabytes")), megabytes,
                 now, delete);
-        server.setVisible(!history.serverHistorySql().isEmpty());
+        // AWR chiede una licenza: dove la policy la vieta resta la storia locale.
+        server.setVisible(!history.serverHistorySql().isEmpty()
+                && !(history.serverHistoryLicensed() && app.policy().forbidLicensedDiagnostics()));
         server.setManaged(server.isVisible());
         Label notice = wrapped(ExplanationTexts.text(history.serverHistoryNotice()));
         notice.visibleProperty().bind(server.selectedProperty());

@@ -37,6 +37,8 @@ public enum EngineProblem implements Explanation.Code {
     HOOK_BEFORE("Comando prima della connessione"),
     HOOK_AFTER("Comando dopo la disconnessione"),
     HOOK_PASSWORD("Comando della password"),
+    SIGN_IN_UNSUPPORTED("{0} non accetta questo tipo di accesso."),
+    SIGN_IN_DENIED("L'accesso come «{0}» è riuscito, ma il database rifiuta questo utente: {1}"),
     STARTUP_FAILED("Impostazione d'avvio non riuscita ({0}): {1}"),
     STEP_AUTO_COMMIT("auto-commit"),
     STEP_ISOLATION("livello di isolamento {0}"),

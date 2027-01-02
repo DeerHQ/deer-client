@@ -128,6 +128,18 @@ public final class SnowflakePlugin implements DatabasePlugin {
 
     /** I risultati in JSON, se il profilo non dice altro. */
     @Override
+    public java.util.Set<deer.client.core.SignIn.Kind> signInKinds() {
+        return java.util.EnumSet.allOf(deer.client.core.SignIn.Kind.class);
+    }
+
+    @Override
+    public void applyToken(Properties props, String token) {
+        props.remove("password");
+        props.setProperty("authenticator", "oauth");
+        props.setProperty("token", token);
+    }
+
+    @Override
     public Properties connectionProperties(ConnectionProfile profile, char[] password) {
         Properties props = DatabasePlugin.super.connectionProperties(profile, password);
         props.putIfAbsent("JDBC_QUERY_RESULT_FORMAT", "JSON");

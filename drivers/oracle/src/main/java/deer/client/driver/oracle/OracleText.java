@@ -19,10 +19,35 @@ enum OracleText implements Explanation.Code {
     ACCOUNT_LOCKED_HELP("L'utente non può collegarsi"),
     GATHER("Raccoglie le statistiche dell'ottimizzatore. CASCADE le raccoglie anche per gli indici."),
     REBUILD("Ricostruisce l'indice. ONLINE (Enterprise Edition) non blocca le scritture."),
+    INDEX_USAGE_HELP("Da DBA_INDEX_USAGE, che di norma campiona: un uso raro può non comparire. Le scansioni sono "
+            + "gli accessi contati; la data è quella di creazione dell'indice. Serve SELECT_CATALOG_ROLE."),
+    UNUSED_INDEXES_HELP("Indici senza accessi in DBA_INDEX_USAGE, che di norma campiona: un uso raro può non "
+            + "comparire. Quelli unici o di un vincolo non si propongono. Serve SELECT_CATALOG_ROLE."),
     SLOW_HOWTO("Le statistiche vengono dalla shared pool (V$SQL): le istruzioni uscite dalla cache non ci "
             + "sono più."),
     HISTORY_NOTICE("La storia viene da AWR (DBA_HIST): richiede la licenza Oracle Diagnostics Pack e il permesso di leggere le viste."),
-    SLOW_PERMISSION("Serve il permesso di leggere V$SQL, per esempio con il ruolo SELECT_CATALOG_ROLE.");
+    SLOW_PERMISSION("Serve il permesso di leggere V$SQL, per esempio con il ruolo SELECT_CATALOG_ROLE."),
+    NO_ALTER_SYSTEM("Manca il privilegio ALTER SYSTEM: i parametri non si modificano."),
+    ROW_POLICIES("Regole sulle righe"),
+    RULES_HELP("Si vede solo ciò che i permessi dell'utente lasciano vedere: un elenco vuoto non prova che non ci siano regole."),
+    REDACTION("Colonne oscurate"),
+    REDACTION_HELP("Serve il permesso di leggere REDACTION_COLUMNS. L'oscuramento non è una barriera completa: chi può scrivere query può dedurre alcuni valori."),
+    EXEMPT("Esenti da regole e oscuramento"),
+    CONTEXTS("Contesti applicativi"),
+    AUDIT_POLICIES("Regole di audit attive"),
+    FINE_AUDIT("Audit di dettaglio"),
+    AUDIT_PERMISSION("Serve il ruolo AUDIT_VIEWER o SELECT_CATALOG_ROLE; l'audit di dettaglio dipende dall'edizione."),
+    AUDIT_LOG("Registro di audit"),
+    AUDIT_COVERAGE("Contiene solo ciò che le regole di audit attive registrano, per il periodo conservato: un elenco vuoto non vuol dire che non ci siano stati accessi. Serve il ruolo AUDIT_VIEWER."),
+    HISTORY_LICENSED("AWR e ASH (richiedono il Diagnostics Pack)"),
+    HISTORY_FREE("Statspack"),
+    HISTORY_QUESTION("Questo database ha la licenza Oracle Diagnostics Pack? Serve per AWR, ASH e ADDM. Poterne "
+            + "leggere le viste non vuol dire avere la licenza. Senza, si usa solo Statspack."),
+    HISTORY_LICENSED_MISSING("Nessuna fotografia AWR da leggere. Serve il permesso sulle viste DBA_HIST, per "
+            + "esempio con il ruolo SELECT_CATALOG_ROLE, e che il server raccolga le fotografie."),
+    HISTORY_FREE_MISSING("Nessuna fotografia Statspack da leggere. Statspack va installato da chi amministra "
+            + "(script spcreate.sql), serve il permesso di lettura sulle tabelle di PERFSTAT e almeno due "
+            + "fotografie.");
 
     private final String italian;
 

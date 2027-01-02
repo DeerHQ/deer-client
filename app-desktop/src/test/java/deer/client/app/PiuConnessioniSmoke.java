@@ -61,6 +61,7 @@ final class PiuConnessioniSmoke {
             compares(a, b, c, d);
             new SqlGeneratoSmoke(app, prova).steps(a);
             stopsOne(a);
+            groupWindows();
             stopsOnlyItsOwnConnecting();
             refusesWrites(a);
             dedicatedIsNotShared(a);
@@ -86,6 +87,7 @@ final class PiuConnessioniSmoke {
         awaitWindow(I18n.t("multi.title"));
         prova.check(fx(() -> button(w.stage(), "multi.run").isDisabled()), "con una sola connessione si può eseguire");
         fx(() -> {
+            w.confirmWith(production -> true);
             List.of(b, c, d).forEach(p -> w.choose(p.id(), true));
             button(w.stage(), "multi.run").fire();
             return null;
@@ -129,6 +131,18 @@ final class PiuConnessioniSmoke {
         });
     }
 
+    /** Le due finestre dei gruppi si aprono e si chiudono. */
+    private void groupWindows() throws Exception {
+        for (Stage s : fx(() -> List.of(deer.client.app.tools.ConnectionGroupsDialog.show(app),
+                deer.client.app.automation.GroupScriptWindow.show(app)))) {
+            fx(() -> {
+                snapshot.accept(s, "gruppi");
+                s.close();
+                return null;
+            });
+        }
+    }
+
     /** La connessione aperta apposta non è quella condivisa e non compare tra quelle dell'utente. */
     private void dedicatedIsNotShared(ConnectionProfile a) throws Exception {
         var shared = fx(() -> app.sessions().connect(a)).get(30, TimeUnit.SECONDS);
@@ -147,6 +161,7 @@ final class PiuConnessioniSmoke {
         Instance first = fx(() -> of(w, a));
         Instance other = fx(() -> w.instances().stream().filter(i -> i != first).findFirst().orElseThrow());
         fx(() -> {
+            w.confirmWith(production -> true);
             w.choose(other.profile().id(), true);
             w.run();
             return null;

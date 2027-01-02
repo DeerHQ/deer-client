@@ -19,6 +19,7 @@ import deer.client.transfer.mock.GeneratorKind;
 import deer.client.transfer.mock.GeneratorSpec;
 import deer.client.transfer.mock.MockColumn;
 import deer.client.transfer.mock.MockDataGenerator;
+import deer.client.transfer.mock.LinkedMock;
 import deer.client.transfer.mock.MockPlans;
 import deer.client.transfer.mock.ParentKeys;
 import java.time.LocalDate;
@@ -144,7 +145,7 @@ public final class MockDataDialog {
         Button scriptButton = new Button(I18n.t("mock.script"));
         scriptButton.setOnAction(e -> showScript());
         insert.setOnAction(e -> askAndInsert());
-        insert.setDisable(profile.readOnly());
+        insert.setDisable(profile.readOnly() || !LinkedMock.allowed(profile.environment()));
         stop.setDisable(true);
         stop.setOnAction(e -> {
             if (session != null) {
@@ -270,7 +271,7 @@ public final class MockDataDialog {
     private record Loaded(DatabaseSession session, TableInfo info, List<ParentKeys> parents, List<MockColumn> plan) {}
 
     /** Per ogni chiave esterna, le chiavi distinte della tabella padre (al massimo {@link #MAX_PARENT_KEYS}). */
-    private static CompletableFuture<List<ParentKeys>> parentKeys(DatabaseSession s, TableInfo t) {
+    static CompletableFuture<List<ParentKeys>> parentKeys(DatabaseSession s, TableInfo t) {
         DatabasePlugin plugin = s.plugin();
         List<CompletableFuture<ParentKeys>> reads = new ArrayList<>();
         for (ForeignKeyDef fk : t.foreignKeys()) {
@@ -279,7 +280,8 @@ public final class MockDataDialog {
             String where = String.join(" AND ", fk.refColumns().stream()
                     .map(c -> plugin.quoteIdentifier(c) + " IS NOT NULL").toList());
             String sql = plugin.limitRows("SELECT DISTINCT " + cols + " FROM " + plugin.qualified(parent)
-                    + " WHERE " + where, MAX_PARENT_KEYS);
+                    // Lo stesso ordine a ogni lettura: con lo stesso seme escono le stesse righe.
+                    + " WHERE " + where + " ORDER BY " + cols, MAX_PARENT_KEYS);
             try {
                 reads.add(s.metadata().query(sql, MAX_PARENT_KEYS).thenApply(r -> new ParentKeys(fk.columns(),
                         r.rows().stream().map(row -> List.<Object>copyOf(row)).toList())));
@@ -292,7 +294,7 @@ public final class MockDataDialog {
     }
 
     /** Le sequenze partono dopo il massimo che c'è già, così non urtano la chiave primaria. */
-    private static CompletableFuture<List<MockColumn>> sequenceStarts(DatabaseSession s, MetaNode node,
+    static CompletableFuture<List<MockColumn>> sequenceStarts(DatabaseSession s, MetaNode node,
             List<MockColumn> plan) {
         List<MockColumn> out = new ArrayList<>(plan);
         CompletableFuture<Void> chain = CompletableFuture.completedFuture(null);
@@ -479,6 +481,10 @@ public final class MockDataDialog {
             Fx.error(I18n.t("mock.insert"), I18n.t("mock.readOnly"));
             return;
         }
+        if (!LinkedMock.allowed(profile.environment())) {
+            Fx.error(I18n.t("mock.insert"), I18n.t("mock.production"));
+            return;
+        }
         String sql;
         try {
             sql = script(CONFIRM_EXAMPLE);
@@ -501,6 +507,9 @@ public final class MockDataDialog {
     public CompletableFuture<Long> insertConfirmed() {
         if (profile.readOnly()) {
             return CompletableFuture.failedFuture(new DatabaseException(I18n.t("mock.readOnly")));
+        }
+        if (!LinkedMock.allowed(profile.environment())) {
+            return CompletableFuture.failedFuture(new DatabaseException(I18n.t("mock.production")));
         }
         MockDataGenerator g;
         try {
@@ -554,13 +563,13 @@ public final class MockDataDialog {
     }
 
     private void finish() {
-        insert.setDisable(profile.readOnly());
+        insert.setDisable(profile.readOnly() || !LinkedMock.allowed(profile.environment()));
         stop.setDisable(true);
         progress.setVisible(false);
     }
 
     /** Date e ore diventano testo ISO, che l'inserimento converte nel tipo della colonna. */
-    private static List<Object> bindable(List<Object> row) {
+    static List<Object> bindable(List<Object> row) {
         List<Object> out = new ArrayList<>(row.size());
         for (Object v : row) {
             if (v instanceof LocalDate d) {

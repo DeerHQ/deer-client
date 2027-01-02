@@ -15,7 +15,11 @@ import java.util.List;
 public interface RoutineDebugger {
 
     /** Una routine di cui si può fare il debug: con più overload, una per firma. */
-    record Target(String id, String signature, String callTemplate) {}
+    record Target(String id, String signature, String callTemplate, boolean trigger) {
+        public Target(String id, String signature, String callTemplate) {
+            this(id, signature, callTemplate, false);
+        }
+    }
 
     /** Una riga del sorgente: la routine e il numero di riga nel suo corpo, da 1. */
     record Breakpoint(String routineId, int line) {}
@@ -29,7 +33,7 @@ public interface RoutineDebugger {
         }
     }
 
-    /** Le routine con il nome del nodo, nell'ordine in cui compaiono nel sorgente. */
+    /** Le routine con il nome del nodo, nell'ordine in cui compaiono nel sorgente; per un trigger, la sua. */
     List<Target> targets(Connection control, MetaNode routine) throws SQLException;
 
     /** Controlla componente e permessi leggendo soltanto: non modifica nulla sul server. */

@@ -8,6 +8,7 @@ import deer.client.db.DdlWriter;
 import deer.client.db.MetaKind;
 import deer.client.db.MetaNode;
 import deer.client.db.ObjectFolder;
+import deer.client.db.admin.IndexUsage;
 import deer.client.db.admin.AdminDialect;
 import deer.client.db.admin.AdminStatement;
 import deer.client.db.admin.MaintenanceScope;
@@ -693,9 +694,12 @@ final class PostgresAdmin implements AdminDialect {
     @Override
     public Optional<UnusedIndexes> unusedIndexes() {
         return Optional.of(new UnusedIndexes(
-                "SELECT s.relname, s.indexrelname, s.idx_scan, pg_size_pretty(pg_relation_size(s.indexrelid)) "
+                "SELECT s.relname, s.indexrelname, s.idx_scan, pg_size_pretty(pg_relation_size(s.indexrelid)), "
+                        + "to_char((SELECT stats_reset FROM pg_stat_database WHERE datname = current_database()), "
+                        + "'YYYY-MM-DD HH24:MI') "
                         + "FROM pg_stat_user_indexes s JOIN pg_index i ON i.indexrelid = s.indexrelid "
                         + "WHERE s.schemaname = ? AND s.idx_scan = 0 AND NOT i.indisunique AND NOT i.indisprimary "
+                        + "AND NOT EXISTS (SELECT 1 FROM pg_constraint c WHERE c.conindid = s.indexrelid) "
                         + "ORDER BY pg_relation_size(s.indexrelid) DESC, 1, 2",
                 PgText.UNUSED_INDEXES_HELP.text()));
     }
@@ -708,6 +712,16 @@ final class PostgresAdmin implements AdminDialect {
                         + "AND queryid IS NOT NULL ORDER BY total_exec_time DESC LIMIT " + QueryHistory.MAX_COUNTERS,
                 "SELECT extract(epoch FROM pg_postmaster_start_time())::bigint",
                 "", null));
+    }
+
+    @Override
+    public Optional<IndexUsage> indexUsage() {
+        return Optional.of(new IndexUsage(
+                "SELECT s.relname, s.indexrelname, NULL, s.idx_scan, s.idx_tup_fetch, NULL, "
+                        + "to_char((SELECT stats_reset FROM pg_stat_database WHERE datname = current_database()), "
+                        + "'YYYY-MM-DD HH24:MI') "
+                        + "FROM pg_stat_user_indexes s WHERE s.schemaname = ? ORDER BY 1, 2",
+                PgText.INDEX_USAGE_HELP.text()));
     }
 
     @Override
@@ -726,5 +740,12 @@ final class PostgresAdmin implements AdminDialect {
     @Override
     public Optional<deer.client.db.advisor.QueryPlans> queryPlans() {
         return Optional.of(new PostgresPlans(plugin));
+    }
+
+    @Override
+    public List<String> rowRuleQueries(MetaNode table) {
+        return List.of("SELECT 1 FROM pg_catalog.pg_class c JOIN pg_catalog.pg_namespace n ON n.oid = c.relnamespace "
+                + "WHERE c.relrowsecurity AND n.nspname = " + plugin.stringLiteral(table.schema())
+                + " AND c.relname = " + plugin.stringLiteral(table.name()));
     }
 }

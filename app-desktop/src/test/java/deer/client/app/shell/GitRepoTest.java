@@ -86,4 +86,44 @@ class GitRepoTest {
         assertTrue(r.ok(), r.stderr());
         return r.stdout();
     }
+
+    @Test
+    void unaPasswordNellIndirizzoNonArrivaMaiAGit(@TempDir Path folder) {
+        for (String url : new String[] {"https://u:segreto@example.invalid/r.git",
+                "https://token@example.invalid/r.git", "ssh://u:segreto@example.invalid/r.git"}) {
+            org.junit.jupiter.api.Assertions.assertThrows(java.io.IOException.class,
+                    () -> GitRepo.clone(url, folder, "r"));
+        }
+        org.junit.jupiter.api.Assertions.assertFalse(GitRepo.hasPassword("git@example.invalid:squadra/r.git"));
+        org.junit.jupiter.api.Assertions.assertFalse(Files.exists(folder.resolve("r")));
+    }
+
+    @Test
+    void cloneRamiStoriaEDifferenzeCorrispondonoAGit(@TempDir Path dir) throws Exception {
+        assumeTrue(Executables.find("git").isPresent(), "git non è installato");
+        Path origin = dir.resolve("origine");
+        assertTrue(GitRepo.init(Files.createDirectory(origin)).ok());
+        git(origin, "config", "user.name", "Prova");
+        git(origin, "config", "user.email", "prova@example.invalid");
+        git(origin, "switch", "-c", "main");
+        Files.writeString(origin.resolve("a.sql"), "select 1;\n");
+        git(origin, "add", "a.sql");
+        git(origin, "commit", "-q", "-m", "Primo");
+
+        assertTrue(GitRepo.clone(origin.toString(), dir, "copia").ok());
+        GitRepo repo = GitRepo.find(dir.resolve("copia")).orElseThrow();
+        git(repo.root(), "config", "user.name", "Prova");
+        git(repo.root(), "config", "user.email", "prova@example.invalid");
+        Path file = repo.root().resolve("a.sql");
+        assertTrue(repo.switchTo("lavoro", true).ok());
+        Files.writeString(file, "select 2;\n");
+        assertEquals(git(repo.root(), "diff", "--no-color", "HEAD", "--", "a.sql").strip(),
+                repo.diff("HEAD", null, file));
+        assertTrue(repo.commit(file, "Secondo").ok());
+        assertEquals(List.of("Secondo", "Primo"), repo.log(file).stream().map(GitRepo.Revision::subject).toList());
+        assertEquals("select 1;\n", repo.show(repo.log(file).getLast().hash(), file));
+        assertTrue(repo.switchTo("main", false).ok());
+        assertEquals("select 1;\n", Files.readString(file));
+        assertTrue(repo.branches().containsAll(List.of("main", "lavoro")));
+    }
 }

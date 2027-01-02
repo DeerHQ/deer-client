@@ -19,6 +19,7 @@ import deer.client.db.MetaNode;
 import deer.client.db.SqlComment;
 import deer.client.engine.MetadataService;
 import deer.client.sql.CodeStructure;
+import deer.client.sql.RoutineSignature;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.Collection;
@@ -103,6 +104,7 @@ final class SourcePage extends BorderPane {
     private final Tooltip hover = new Tooltip();
     private final Button swapPart = new Button(I18n.t("code.specBody"));
     private final Label state = new Label();
+    private final deer.client.app.repo.WorkingBanner banner;
     private final Button save = Icons.with(new Button(I18n.t("objects.saveSource")), Icon.SAVE);
     private final Button reload = Icons.with(new Button(I18n.t("nav.refresh")), Icon.REFRESH);
     private final ListView<Found> errors = new ListView<>();
@@ -172,7 +174,8 @@ final class SourcePage extends BorderPane {
             debug.setOnAction(e -> debug());
             bar.getItems().add(bar.getItems().indexOf(state) - 1, debug);
         }
-        setTop(bar);
+        banner = new deer.client.app.repo.WorkingBanner(app, profile, node);
+        setTop(new VBox(bar, banner));
         setUpErrors();
         setBottom(new VBox(errors, signature));
         addEventFilter(KeyEvent.KEY_PRESSED, e -> {
@@ -370,7 +373,8 @@ final class SourcePage extends BorderPane {
 
     private boolean debuggable() {
         return plugin.debugger().isPresent()
-                && (node.kind() == deer.client.db.MetaKind.FUNCTION || node.kind() == deer.client.db.MetaKind.PROCEDURE);
+                && (node.kind() == deer.client.db.MetaKind.FUNCTION || node.kind() == deer.client.db.MetaKind.PROCEDURE
+                        || node.triggerTable() != null);
     }
 
     private boolean debugForbidden() {
@@ -514,6 +518,7 @@ final class SourcePage extends BorderPane {
 
     private void load(boolean keepEdits) {
         loading = true;
+        banner.refresh();
         showErrors(List.of());
         if (!keepEdits) {
             parts.forEach(p -> p.breakpoints.clear());
@@ -567,6 +572,22 @@ final class SourcePage extends BorderPane {
             return;
         }
         Part part = current();
+        if (Callers.routine(node) && RoutineSignature.changed(part.loaded, part.code.getText(), plugin.flavor())) {
+            // La firma cambia: si dice prima chi chiama l'oggetto.
+            saving(true);
+            Fx.on(Callers.describe(app, profile, plugin, node), callers -> {
+                saving(false);
+                save(part, header() + "\n" + callers);
+            }, e -> {
+                saving(false);
+                Fx.error(I18n.t("objects.sourceTitle"), e);
+            });
+        } else {
+            save(part, header());
+        }
+    }
+
+    private void save(Part part, String header) {
         int index = parts.indexOf(part);
         String text = part.code.getText();
         boolean drop = plugin.replacesSourceByDrop(node.kind());
@@ -588,11 +609,11 @@ final class SourcePage extends BorderPane {
             }
             try {
                 if (drop) {
-                    show(SqlActionDialog.Request.swap(title(), header(),
+                    show(SqlActionDialog.Request.swap(title(), header,
                             plugin.sourceSwap(node, text, original).orElseThrow()), part);
                 } else {
                     // Più definizioni insieme: tutto o niente, dove il motore lo permette.
-                    show(SqlActionDialog.Request.of(title(), header(), plugin.replaceSourceSql(node, text))
+                    show(SqlActionDialog.Request.of(title(), header, plugin.replaceSourceSql(node, text))
                             .whole(plugin.transactionalDdl()), part);
                 }
             } catch (IllegalArgumentException e) {
@@ -685,6 +706,7 @@ final class SourcePage extends BorderPane {
             part.loaded = part.code.getText();
             load(true);
             saved.run();
+            banner.saved();
         });
     }
 }

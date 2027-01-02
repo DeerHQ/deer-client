@@ -12,4 +12,5 @@ dependencies {
     testImplementation(project(":database-engine"))
     testImplementation(project(":driver-manager"))
     testImplementation(project(":sql-parser"))
+    testImplementation(project(":sql-tools"))
 }

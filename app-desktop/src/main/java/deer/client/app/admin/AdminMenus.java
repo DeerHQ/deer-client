@@ -55,6 +55,10 @@ public final class AdminMenus {
         if (admin.upkeep().isPresent()) {
             menu.getItems().add(item(I18n.t("admin.menu.upkeep"), () -> UpkeepWindow.show(app, p, "", "", editor)));
         }
+        admin.management().ifPresent(m -> {
+            String key = m.managesDatabases() ? "admin.menu.databases" : "admin.menu.parameters";
+            menu.getItems().add(item(I18n.t(key), () -> DatabaseWindow.show(app, p, m, editor, null)));
+        });
         if (!admin.serverViews().isEmpty()) {
             menu.getItems().add(item(I18n.t("admin.menu.server"),
                     () -> AdminWindow.show(app, p, AdminWindow.Section.SERVER, editor, changed)));
@@ -64,8 +68,16 @@ public final class AdminMenus {
         if (admin.space().isPresent()) {
             menu.getItems().add(item(I18n.t("admin.menu.space"), () -> SpaceWindow.show(app, p)));
         }
+        if (!admin.instanceViews().isEmpty()) {
+            menu.getItems().add(item(I18n.t("admin.menu.instance"),
+                    () -> InstanceWindow.show(app, p, admin, editor)));
+        }
         menu.getItems().add(item(I18n.t("admin.menu.indexes"),
                 () -> AdminWindow.show(app, p, AdminWindow.Section.INDEXES, editor, changed)));
+        if (plugin.get().keyVault().isPresent()) {
+            menu.getItems().add(item(I18n.t("admin.menu.keys"),
+                    () -> EncryptionWindow.show(app, p, plugin.get(), editor)));
+        }
         if (admin.slowQueries().isPresent()) {
             menu.getItems().add(item(I18n.t("admin.menu.slowQueries"),
                     () -> AdminWindow.show(app, p, AdminWindow.Section.SLOW_QUERIES, editor, changed)));
@@ -74,6 +86,12 @@ public final class AdminMenus {
             menu.getItems().add(item(I18n.t("admin.menu.queryHistory"),
                     () -> ServerQueryHistoryWindow.show(app, p, editor)));
         }
+        if (admin.planStore().isPresent()) {
+            menu.getItems().add(item(I18n.t("plans.menu"),
+                    () -> AdminWindow.show(app, p, AdminWindow.Section.PLANS, editor, changed)));
+        }
+        admin.performanceHistory().ifPresent(history -> menu.getItems().add(item(I18n.t("admin.menu.history"),
+                () -> PerformanceWindow.show(app, p, history, editor))));
         return Optional.of(menu);
     }
 
@@ -151,6 +169,11 @@ public final class AdminMenus {
                 }
             }
             case SCHEMA, CATALOG, TABLE, INDEX -> {
+                if (n.kind() == MetaKind.CATALOG) {
+                    admin.management().filter(m -> m.managesDatabases()).ifPresent(m -> out.add(item(
+                            I18n.t("admin.menu.databases"),
+                            () -> DatabaseWindow.show(app, p, m, editor, n.name()))));
+                }
                 if (writable && MaintenanceDialog.available(plugin.get(), n)) {
                     out.add(item(I18n.t("admin.menu.maintenance"), () -> MaintenanceDialog.show(app, p, n, editor)));
                 }
@@ -167,6 +190,16 @@ public final class AdminMenus {
                     }
                 }
                 if (n.kind() != MetaKind.INDEX) {
+                    plugin.get().textSearch().ifPresent(search -> {
+                        String database = n.kind() == MetaKind.CATALOG ? n.name() : n.catalog();
+                        out.add(item(I18n.t("textsearch.menu"), () -> deer.client.app.objects.TextSearchWindow.show(
+                                app, p, search, database, n.kind() == MetaKind.TABLE ? n : null, editor)));
+                    });
+                    if (writable && n.kind() == MetaKind.TABLE) {
+                        plugin.get().specialIndexes().ifPresent(support -> out.add(item(
+                                I18n.t("specialindex.menu"), () -> deer.client.app.objects.SpecialIndexDialog.show(
+                                        app, p, support, n, editor, changed))));
+                    }
                     String container = switch (n.kind()) {
                         case SCHEMA -> n.schema();
                         case CATALOG -> n.name();

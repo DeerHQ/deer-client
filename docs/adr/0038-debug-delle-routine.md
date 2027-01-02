@@ -18,6 +18,10 @@ alcuni nessuno.
 - «Esci» non esiste in pldbgapi: si compone con «scavalca» fino al ritorno al chiamante.
 - pldbgapi non ha punti di interruzione condizionati: non si offrono.
 - In PROD il debug è spento salvo `allowProductionDebug` nella policy.
+- Le espressioni osservate sono solo nomi, campi ed elementi, letti dai valori della sosta: `pldbgapi` non valuta
+  espressioni, e così osservare non cambia nulla.
+- Non c'è l'aggancio a una sessione esterna: un punto di interruzione globale senza processo fermerebbe qualunque
+  sessione, senza il suo consenso.
 
 ## Motori con T-SQL
 

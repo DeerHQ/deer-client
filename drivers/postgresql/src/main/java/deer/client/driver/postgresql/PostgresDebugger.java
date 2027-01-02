@@ -1,6 +1,7 @@
 package deer.client.driver.postgresql;
 
 import deer.client.core.Explanation;
+import deer.client.db.MetaKind;
 import deer.client.db.MetaNode;
 import deer.client.db.debug.DebugSession;
 import deer.client.db.debug.RoutineDebugger;
@@ -20,8 +21,12 @@ final class PostgresDebugger implements RoutineDebugger {
 
     @Override
     public List<Target> targets(Connection control, MetaNode routine) throws SQLException {
+        if (routine.kind() == MetaKind.TRIGGER) {
+            return triggerTargets(control, routine.schema(), routine.triggerTable(), routine.name());
+        }
         String sql = "SELECT p.oid::text, p.oid::regprocedure::text, quote_ident(n.nspname) || '.' || quote_ident(p.proname), "
-                + "p.prokind, pg_get_function_identity_arguments(p.oid) FROM pg_proc p "
+                + "p.prokind, pg_get_function_identity_arguments(p.oid), "
+                + "p.prorettype = 'pg_catalog.trigger'::regtype FROM pg_proc p "
                 + "JOIN pg_namespace n ON n.oid = p.pronamespace "
                 + "WHERE n.nspname = ? AND p.proname = ? AND p.prokind <> 'a' ORDER BY p.oid";
         List<Target> out = new ArrayList<>();
@@ -30,12 +35,67 @@ final class PostgresDebugger implements RoutineDebugger {
             ps.setString(2, routine.name());
             try (ResultSet rs = ps.executeQuery()) {
                 while (rs.next()) {
-                    out.add(new Target(rs.getString(1), rs.getString(2),
-                            callTemplate(rs.getString(3), "p".equals(rs.getString(4)), rs.getString(5))));
+                    if (rs.getBoolean(6)) {
+                        out.add(new Target(rs.getString(1), rs.getString(2),
+                                triggerCall(control, rs.getString(1)), true));
+                    } else {
+                        out.add(new Target(rs.getString(1), rs.getString(2),
+                                callTemplate(rs.getString(3), "p".equals(rs.getString(4)), rs.getString(5))));
+                    }
                 }
             }
         }
         return out;
+    }
+
+    /** La tabella, il tipo e la prima colonna di un trigger: bastano a proporre l'istruzione di prova. */
+    private static final String TRIGGERS = "SELECT t.tgfoid::text, t.tgfoid::regprocedure::text, "
+            + "quote_ident(n.nspname) || '.' || quote_ident(c.relname), t.tgtype, "
+            + "(SELECT quote_ident(a.attname) FROM pg_attribute a WHERE a.attrelid = c.oid AND a.attnum > 0 "
+            + "AND NOT a.attisdropped ORDER BY a.attnum LIMIT 1) "
+            + "FROM pg_trigger t JOIN pg_class c ON c.oid = t.tgrelid JOIN pg_namespace n ON n.oid = c.relnamespace "
+            + "WHERE NOT t.tgisinternal AND ";
+
+    private static List<Target> triggerTargets(Connection control, String schema, String table, String name)
+            throws SQLException {
+        List<Target> out = new ArrayList<>();
+        try (PreparedStatement ps = control.prepareStatement(
+                TRIGGERS + "n.nspname = ? AND c.relname = ? AND t.tgname = ?")) {
+            ps.setString(1, schema);
+            ps.setString(2, table);
+            ps.setString(3, name);
+            try (ResultSet rs = ps.executeQuery()) {
+                if (rs.next()) {
+                    out.add(new Target(rs.getString(1), rs.getString(2),
+                            triggerTemplate(rs.getString(3), rs.getInt(4), rs.getString(5)), true));
+                }
+            }
+        }
+        return out;
+    }
+
+    private static String triggerCall(Connection control, String functionId) throws SQLException {
+        try (PreparedStatement ps = control.prepareStatement(TRIGGERS + "t.tgfoid = ?::oid ORDER BY t.oid LIMIT 1")) {
+            ps.setString(1, functionId);
+            try (ResultSet rs = ps.executeQuery()) {
+                return rs.next() ? triggerTemplate(rs.getString(3), rs.getInt(4), rs.getString(5))
+                        : "INSERT INTO /* table */ DEFAULT VALUES";
+            }
+        }
+    }
+
+    /** I bit di {@code tgtype}: 4 inserimento, 8 cancellazione, 16 modifica, 32 svuotamento. */
+    static String triggerTemplate(String table, int type, String column) {
+        if ((type & 4) != 0) {
+            return "INSERT INTO " + table + " DEFAULT VALUES";
+        }
+        if ((type & 16) != 0) {
+            return "UPDATE " + table + " SET " + column + " = " + column + " WHERE NULL /* id = 1 */";
+        }
+        if ((type & 8) != 0) {
+            return "DELETE FROM " + table + " WHERE NULL /* id = 1 */";
+        }
+        return "TRUNCATE " + table;
     }
 
     static String callTemplate(String name, boolean procedure, String arguments) {
@@ -222,6 +282,42 @@ final class PostgresDebugger implements RoutineDebugger {
             query("SELECT * FROM pldbg_select_frame(?, ?)", rs -> 0, level);
             return query("SELECT name, format_type(dtype, NULL), value, varclass = 'A' FROM pldbg_get_variables(?)",
                     rs -> new Variable(rs.getString(1), rs.getString(2), rs.getString(3), rs.getBoolean(4)));
+        }
+
+        @Override
+        public List<Variable> children(Variable v) throws SQLException {
+            String value = v.value();
+            if (v.type() == null || value == null) {
+                return List.of();
+            }
+            if (v.type().endsWith("[]") && (value.startsWith("{") || value.startsWith("["))) {
+                return PostgresValues.elements(v.type(), value, v.argument());
+            }
+            if (!value.startsWith("(")) {
+                return List.of();
+            }
+            List<String[]> fields = fields(v.type());
+            if (fields.isEmpty() && !"record".equals(v.type())) {
+                return List.of();
+            }
+            return PostgresValues.fields(fields, value, v.argument());
+        }
+
+        /** Nome e tipo dei campi di un tipo composto; vuoto se non lo è. */
+        private List<String[]> fields(String type) throws SQLException {
+            try (PreparedStatement ps = control.prepareStatement(
+                    "SELECT a.attname, format_type(a.atttypid, NULL) FROM pg_type t "
+                            + "JOIN pg_attribute a ON a.attrelid = t.typrelid WHERE t.oid = to_regtype(?) "
+                            + "AND a.attnum > 0 AND NOT a.attisdropped ORDER BY a.attnum")) {
+                ps.setString(1, type);
+                try (ResultSet rs = ps.executeQuery()) {
+                    List<String[]> out = new ArrayList<>();
+                    while (rs.next()) {
+                        out.add(new String[] {rs.getString(1), rs.getString(2)});
+                    }
+                    return out;
+                }
+            }
         }
 
         @Override

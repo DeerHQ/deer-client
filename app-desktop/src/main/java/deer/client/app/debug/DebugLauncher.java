@@ -141,6 +141,12 @@ public final class DebugLauncher {
         return d;
     }
 
+    /** La prova di un trigger si annulla sempre: la scelta di confermare non c'è. */
+    private static VBox chosenContent(RoutineDebugger.Target target, Label label, TextArea call, CheckBox commit,
+            Label list) {
+        return target.trigger() ? new VBox(8, label, call, list) : new VBox(8, label, call, commit, list);
+    }
+
     private static void start(AppContext app, Window owner, ConnectionProfile profile, DebugRun run, MetaNode node,
             RoutineDebugger.Target target, Set<RoutineDebugger.Breakpoint> points) {
         String key = profile.id() + " " + target.signature();
@@ -157,14 +163,18 @@ public final class DebugLauncher {
         list.setWrapText(true);
         list.setMaxWidth(520);
         var ok = dialog(owner, I18n.t("debug.startHeader", node.qualifiedName()),
-                new VBox(8, label, call, commit, list), ButtonType.OK, ButtonType.CANCEL).showAndWait();
+                chosenContent(target, label, call, commit, list), ButtonType.OK, ButtonType.CANCEL).showAndWait();
         if (ok.orElse(ButtonType.CANCEL) != ButtonType.OK || call.getText().isBlank()) {
             run.close();
             return;
         }
         CALLS.put(key, call.getText());
         var config = app.platform().directories().config();
-        Fx.on(java.util.concurrent.CompletableFuture.supplyAsync(() -> DebugPreferences.read(config)), prefs -> {
+        String object = profile.id() + " " + node.kind() + " " + node.distinctName()
+                + (node.triggerTable() == null ? "" : " " + node.triggerTable());
+        Fx.on(java.util.concurrent.CompletableFuture.supplyAsync(() -> Map.entry(DebugPreferences.read(config),
+                DebugWatches.read(config, object))), read -> {
+            DebugPreferences prefs = read.getKey();
             DebugWindow window = new DebugWindow(owner, run, node.qualifiedName(), points, prefs.warnSeconds(),
                     seconds -> {
                         var store = DebugPreferences.store(config);
@@ -172,7 +182,7 @@ public final class DebugLauncher {
                             store.write(value);
                             return true;
                         });
-                    });
+                    }, read.getValue(), expressions -> DebugWatches.save(app.writes(), config, object, expressions));
             window.show();
             window.start(target.id(), call.getText(), commit.isSelected());
         }, e -> fail(run, e));

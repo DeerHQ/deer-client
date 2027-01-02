@@ -131,6 +131,11 @@ public final class SqlServerPlugin implements DatabasePlugin {
     }
 
     @Override
+    public java.util.Optional<deer.client.db.ProjectPackages> projectPackages() {
+        return java.util.Optional.of(new SqlServerPackages());
+    }
+
+    @Override
     public DriverSource driverSource() {
         return new DriverSource.Download(MSSQL_JDBC, "com.microsoft.sqlserver.jdbc.SQLServerDriver");
     }
@@ -162,12 +167,29 @@ public final class SqlServerPlugin implements DatabasePlugin {
      * scrive nell'URL, decide per sé.
      */
     @Override
+    public java.util.Set<deer.client.core.SignIn.Kind> signInKinds() {
+        return java.util.EnumSet.allOf(deer.client.core.SignIn.Kind.class);
+    }
+
+    /** Con un gettone mssql-jdbc rifiuta utente e password. */
+    @Override
+    public void applyToken(java.util.Properties props, String token) {
+        props.remove("user");
+        props.remove("password");
+        props.setProperty("accessToken", token);
+    }
+
+    @Override
     public java.util.Properties connectionProperties(ConnectionProfile profile, char[] password) {
         java.util.Properties props = DatabasePlugin.super.connectionProperties(profile, password);
         boolean chosen = props.stringPropertyNames().stream().anyMatch(TIME_AS_DATETIME::equalsIgnoreCase)
                 || profile.customUrl().toLowerCase(Locale.ROOT).contains(TIME_AS_DATETIME.toLowerCase(Locale.ROOT));
         if (!chosen) {
             props.setProperty(TIME_AS_DATETIME, "false");
+        }
+        // Senza, un vettore arriva come oggetto del driver: come testo JSON si legge ed esporta intero.
+        if (props.getProperty("vectorTypeSupport") == null) {
+            props.setProperty("vectorTypeSupport", "off");
         }
         return props;
     }
@@ -319,6 +341,11 @@ public final class SqlServerPlugin implements DatabasePlugin {
 
     /** Utenti e ruoli del database, privilegi, manutenzione degli indici, job dell'Agent e statistiche. */
     @Override
+    public java.util.Optional<deer.client.db.Recovery> recovery() {
+        return java.util.Optional.of(new SqlServerRecovery());
+    }
+
+    @Override
     public deer.client.db.admin.AdminDialect admin() {
         return new SqlServerAdmin(this);
     }
@@ -337,8 +364,34 @@ public final class SqlServerPlugin implements DatabasePlugin {
     }
 
     @Override
+    public java.util.Optional<deer.client.db.events.EventSessions> eventSessions() {
+        return java.util.Optional.of(new SqlServerEventSessions(this));
+    }
+
+    @Override
+    public Optional<deer.client.db.search.TextSearch> textSearch() {
+        return Optional.of(new SqlServerTextSearch(this));
+    }
+
+    @Override
+    public Optional<deer.client.db.search.SpecialIndexes> specialIndexes() {
+        return Optional.of(new SqlServerSpecialIndexes(this));
+    }
+
+    @Override
     public List<ObjectFolder> extraFolders() {
         return List.of(
+                new ObjectFolder(MetaKind.XML_SCHEMA, DbText.XML_SCHEMAS.text(),
+                        "SELECT name, 'XML' FROM sys.xml_schema_collections WHERE SCHEMA_NAME(schema_id) = ? "
+                                + "AND xml_collection_id > 1 ORDER BY 1"),
+                new ObjectFolder(MetaKind.TEXT_INDEX, DbText.TEXT_INDEXES.text(),
+                        "SELECT o.name, c.name FROM sys.fulltext_indexes i "
+                                + "JOIN sys.objects o ON o.object_id = i.object_id "
+                                + "JOIN sys.fulltext_catalogs c ON c.fulltext_catalog_id = i.fulltext_catalog_id "
+                                + "WHERE SCHEMA_NAME(o.schema_id) = ? ORDER BY 1"),
+                // I cataloghi sono del database: il parametro dello schema non li filtra.
+                new ObjectFolder(MetaKind.TEXT_CATALOG, DbText.TEXT_CATALOGS.text(),
+                        "SELECT name, '' FROM sys.fulltext_catalogs WHERE SCHEMA_ID(?) IS NOT NULL ORDER BY 1"),
                 new ObjectFolder(MetaKind.SEQUENCE, DbText.SEQUENCES.text(),
                         "SELECT s.name, TYPE_NAME(s.user_type_id) FROM sys.sequences s "
                                 + "WHERE SCHEMA_NAME(s.schema_id) = ? ORDER BY 1"),
@@ -529,6 +582,9 @@ public final class SqlServerPlugin implements DatabasePlugin {
                 }
             }
             case TABLE, SYSTEM_TABLE -> SqlServerTables.ddl(this, connection, node);
+            case XML_SCHEMA -> SqlServerSpecialIndexes.collectionDdl(this, connection, node);
+            case TEXT_INDEX -> new SqlServerTextSearch(this).ddl(connection, node);
+            case TEXT_CATALOG -> new SqlServerTextSearch(this).createCatalogSql(node.name()) + "\n";
             default -> DatabasePlugin.super.ddl(connection, node);
         };
     }
@@ -543,6 +599,11 @@ public final class SqlServerPlugin implements DatabasePlugin {
      * corso da {@code sys.dm_exec_requests} e la sessione che le blocca. Serve
      * il permesso {@code VIEW SERVER STATE}.
      */
+    @Override
+    public Optional<deer.client.db.security.KeyVault> keyVault() {
+        return Optional.of(new SqlServerKeys(this));
+    }
+
     @Override
     public Optional<String> sessionsQuery() {
         return Optional.of("SELECT CAST(s.session_id AS varchar(10)) AS id, s.login_name AS user_name, "
@@ -748,7 +809,7 @@ public final class SqlServerPlugin implements DatabasePlugin {
 
     @Override
     public Optional<String> dependenciesQuery() {
-        return Optional.of(STANDARD_DEPENDENCIES_QUERY);
+        return Optional.of(DEPENDENCIES_QUERY);
     }
 
     @Override
@@ -770,6 +831,32 @@ public final class SqlServerPlugin implements DatabasePlugin {
             default -> DatabasePlugin.super.dropSql(node, cascade);
         };
     }
+
+    @Override
+    public boolean readsRoutineDependencies() {
+        return true;
+    }
+
+    /** L'oggetto nominato: un nome non ancora risolto dal server si cerca nello schema di chi lo scrive. */
+    private static final String REFERENCED_ID = "COALESCE(d.referenced_id, OBJECT_ID(QUOTENAME("
+            + "COALESCE(d.referenced_schema_name, OBJECT_SCHEMA_NAME(d.referencing_id))) + N'.' "
+            + "+ QUOTENAME(d.referenced_entity_name)))";
+
+    private static final String OBJECT_TYPE = "CASE WHEN o.type IN ('P', 'PC', 'X', 'RF') THEN 'PROCEDURE' "
+            + "WHEN o.type IN ('FN', 'IF', 'TF', 'FS', 'FT', 'AF') THEN 'FUNCTION' WHEN o.type = 'V' THEN 'VIEW' "
+            + "WHEN o.type IN ('TR', 'TA') THEN 'TRIGGER' WHEN o.type = 'SN' THEN 'SYNONYM' "
+            + "WHEN o.type = 'SO' THEN 'SEQUENCE' ELSE 'TABLE' END";
+
+    /** Da {@code sys.sql_expression_dependencies}: viste, procedure, funzioni e trigger, nei due versi. */
+    private static final String DEPENDENCIES_QUERY = "SELECT DISTINCT OBJECT_SCHEMA_NAME(o.object_id), o.name, "
+            + OBJECT_TYPE + ", 'USED_BY' FROM sys.sql_expression_dependencies d "
+            + "JOIN sys.objects o ON o.object_id = d.referencing_id "
+            + "WHERE d.referencing_class = 1 AND d.referenced_database_name IS NULL "
+            + "AND " + REFERENCED_ID + " = OBJECT_ID(QUOTENAME(?) + N'.' + QUOTENAME(?)) "
+            + "UNION SELECT OBJECT_SCHEMA_NAME(o.object_id), o.name, " + OBJECT_TYPE + ", 'USES' "
+            + "FROM sys.sql_expression_dependencies d JOIN sys.objects o ON o.object_id = " + REFERENCED_ID + " "
+            + "WHERE d.referencing_class = 1 AND d.referenced_database_name IS NULL "
+            + "AND d.referencing_id = OBJECT_ID(QUOTENAME(?) + N'.' + QUOTENAME(?)) ORDER BY 4, 1, 2";
 
     /** {@code DROP} di SQL Server non ha {@code CASCADE}. */
     @Override
@@ -895,6 +982,11 @@ public final class SqlServerPlugin implements DatabasePlugin {
     @Override
     public Optional<String> databaseSizeQuery() {
         return Optional.of("SELECT SUM(CAST(size AS BIGINT)) * 8192 FROM sys.database_files");
+    }
+
+    @Override
+    public deer.client.db.monitor.ServerMonitor monitor() {
+        return new SqlServerMonitor();
     }
 
     /**

@@ -1395,7 +1395,8 @@ public final class NavigatorPane extends BorderPane {
         return switch (kind) {
             case PROCEDURE, FUNCTION, SEQUENCE, TRIGGER, PACKAGE, SYNONYM, INDEX, TYPE, JOB, DB_LINK, QUEUE,
                     PARTITION, ROLE, DIRECTORY, PUBLIC_SYNONYM, MVIEW_LOG, REFRESH_GROUP, DATABASE_TRIGGER,
-                    PARTITION_FUNCTION, PARTITION_SCHEME, LINKED_SERVER, ASSEMBLY, CRYPTO_KEY, CERTIFICATE -> true;
+                    PARTITION_FUNCTION, PARTITION_SCHEME, LINKED_SERVER, ASSEMBLY, CRYPTO_KEY, CERTIFICATE,
+                    XML_SCHEMA, TEXT_INDEX, TEXT_CATALOG -> true;
             default -> false;
         };
     }
@@ -1530,7 +1531,13 @@ public final class NavigatorPane extends BorderPane {
             menu.getItems().add(item(I18n.t("nav.copyName"), () -> copy(n.name())));
             if (!n.leaf()) {
                 menu.getItems().add(refreshMenuItem(item));
+                own.textSearch().ifPresent(search -> menu.getItems().add(item(I18n.t("textsearch.menu"),
+                        () -> deer.client.app.objects.TextSearchWindow.show(app, p, search, n.name(), null,
+                                editor(p)))));
             }
+            own.admin().management().filter(d -> d.managesDatabases()).ifPresent(d -> menu.getItems().add(
+                    item(I18n.t("admin.menu.databases"),
+                            () -> deer.client.app.admin.DatabaseWindow.show(app, p, d, editor(p), n.name()))));
             return;
         }
         boolean foreign = own != null && own.inOtherDatabase(p, n);
@@ -1555,12 +1562,21 @@ public final class NavigatorPane extends BorderPane {
                         () -> deer.client.app.transfer.ImportCsvDialog.show(app, p, n)));
             }
             menu.getItems().addAll(deer.client.app.transfer.DataMenu.tableItems(app, p, n, this::refreshConnection));
+            DatabasePlugin engine = plugin(p);
+            if (n.kind() == MetaKind.TABLE && !foreign && engine != null && engine.recovery().isPresent()) {
+                menu.getItems().add(item(I18n.t("nav.recovery"),
+                        () -> deer.client.app.recovery.RecoveryWindow.show(app, p, n, editor(p))));
+            }
             menu.getItems().addAll(item(I18n.t("nav.countRows"), () -> countRows(m)),
                     item(I18n.t("nav.erDiagram"), () -> actions.openErDiagram(p, n.catalog(), n.schema())));
             menu.getItems().add(new SeparatorMenuItem());
         } else if (hasDdl(n.kind())) {
             menu.getItems().add(item(I18n.t("nav.showDdl"), () -> actions.openObject(p, n, ObjectEditorTab.Page.DDL)));
             menu.getItems().add(createMenu(m));
+        }
+        if ((n.kind() == MetaKind.PROCEDURE || n.kind() == MetaKind.FUNCTION) && plugin(p) != null) {
+            menu.getItems().add(item(I18n.t("routinetest.menuNew"),
+                    () -> deer.client.app.routinetest.RoutineTestWindow.show(app, p, n)));
         }
         if (deer.client.app.ai.AiDescribe.describable(n.kind())) {
             menu.getItems().add(item(I18n.t("ai.describe.menu"), () -> deer.client.app.ai.AiDescribe.show(app, p, n)));
@@ -1578,6 +1594,17 @@ public final class NavigatorPane extends BorderPane {
             }
             if (!foreign) {
                 menu.getItems().add(item(I18n.t("nav.compareSchemas"), () -> actions.compareSchemas(p, schema)));
+            }
+            // Il cestino e i dati passati passano dalla connessione del profilo.
+            if (!foreign && schema != null && plugin(p) != null
+                    && plugin(p).recovery().map(deer.client.db.Recovery::recycleBin).orElse(false)) {
+                menu.getItems().add(item(I18n.t("nav.recycleBin"),
+                        () -> deer.client.app.recovery.RecycleBinWindow.show(app, p, schema, editor(p),
+                                changed(p, item, List.of()))));
+            }
+            if (schemaLike && !foreign) {
+                menu.getItems().add(item(I18n.t("repo.link"), () -> deer.client.app.repo.SchemaRepoWindow.show(app, p,
+                        n.catalog(), schema, sql -> actions.openEditor(p, sql, false))));
             }
             menu.getItems().addAll(deer.client.app.transfer.DataMenu.schemaItems(app, p, n.catalog(), schema,
                     changed(p, item, List.of())));
@@ -2183,7 +2210,8 @@ public final class NavigatorPane extends BorderPane {
                         box.getChildren().add(new ShrinkingLabel(deer.client.app.privacy.Presentation.scrub(where),
                                 "nav-detail", ADDRESS_WIDTH));
                     }
-                    Label env = new Label(p.environment().name());
+                    Label env = new Label(p.environment().name() + (p.properties().containsKey("internal_logon")
+                            ? " · " + p.properties().get("internal_logon").toUpperCase(java.util.Locale.ROOT) : ""));
                     env.getStyleClass().add("nav-env-chip");
                     env.setStyle("-fx-text-fill: " + envText(p.environment().color()) + "; -fx-border-color: "
                             + envColor + ";");
@@ -2215,6 +2243,8 @@ public final class NavigatorPane extends BorderPane {
                             (connecting ? deer.client.app.privacy.Presentation.scrub(p.name()) + "\n" : "")
                             + driver + " · "
                             + p.environment()
+                            + (p.properties().containsKey("internal_logon") ? " · "
+                                    + p.properties().get("internal_logon").toUpperCase(java.util.Locale.ROOT) : "")
                             + (p.readOnly() ? " · " + I18n.t("conn.readOnly") : "")
                             + (open ? " · " + I18n.t("status.connected") : "")
                             + (connecting ? " · " + I18n.t("nav.connectingHint") : "")

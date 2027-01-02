@@ -98,10 +98,25 @@ public interface DatabasePlugin extends ConnectionTraits {
         return java.util.Map.of();
     }
 
+    /** I tipi di accesso che il motore accetta; di norma solo utente e password. */
+    default java.util.Set<deer.client.core.SignIn.Kind> signInKinds() {
+        return java.util.Set.of(deer.client.core.SignIn.Kind.STANDARD);
+    }
+
+    /**
+     * Mette il gettone di accesso al posto della password. Si chiama dopo
+     * {@link #connectionProperties}, solo per i tipi di {@link #signInKinds()} con un gettone.
+     */
+    default void applyToken(Properties props, String token) {
+        props.setProperty("password", token);
+    }
+
     /** Proprietà JDBC: utente, password e proprietà del profilo. */
     default Properties connectionProperties(ConnectionProfile profile, char[] password) {
         Properties props = new Properties();
         props.putAll(profile.properties());
+        // Le scelte dell'applicazione salvate nel profilo non vanno al driver.
+        props.remove("deer.adminActions");
         if (!profile.user().isEmpty()) {
             props.setProperty("user", profile.user());
         }
@@ -126,6 +141,11 @@ public interface DatabasePlugin extends ConnectionTraits {
      * dà resta con il testo di {@link #unavailableHere}.
      */
     default java.util.Optional<Explanation> unavailableReason() {
+        return java.util.Optional.empty();
+    }
+
+    /** Il linguaggio procedurale di questo motore, con le sue regole di controllo; vuoto se non si sa leggerlo. */
+    default java.util.Optional<deer.client.sql.review.CodeLanguage> codeLanguage() {
         return java.util.Optional.empty();
     }
 
@@ -207,6 +227,16 @@ public interface DatabasePlugin extends ConnectionTraits {
         return false;
     }
 
+    /** La ricerca nel testo, se il motore la amministra. */
+    default java.util.Optional<deer.client.db.search.TextSearch> textSearch() {
+        return java.util.Optional.empty();
+    }
+
+    /** Gli indici XML, JSON e vettoriali, se il motore li ha. */
+    default java.util.Optional<deer.client.db.search.SpecialIndexes> specialIndexes() {
+        return java.util.Optional.empty();
+    }
+
     /** Cartelle aggiuntive per schema: sequenze, trigger, sinonimi, package. */
     default List<ObjectFolder> extraFolders() {
         return List.of();
@@ -242,6 +272,16 @@ public interface DatabasePlugin extends ConnectionTraits {
         return java.util.Optional.empty();
     }
 
+    /** Le sessioni di eventi del server, per i motori che le offrono. */
+    default Optional<deer.client.db.events.EventSessions> eventSessions() {
+        return Optional.empty();
+    }
+
+    /** Gli strumenti per progetti di database e pacchetti; vuoto se il motore non ne ha. */
+    default Optional<ProjectPackages> projectPackages() {
+        return Optional.empty();
+    }
+
     /**
      * L'amministrazione del motore: utenti e ruoli, privilegi, manutenzione,
      * partizioni, oggetti del server, indici e query lente. Il predefinito
@@ -249,6 +289,16 @@ public interface DatabasePlugin extends ConnectionTraits {
      */
     default deer.client.db.admin.AdminDialect admin() {
         return deer.client.db.admin.AdminDialect.NONE;
+    }
+
+    /** La lettura del passato e il recupero, se il motore li ha. */
+    default Optional<Recovery> recovery() {
+        return Optional.empty();
+    }
+
+    /** Cifratura, chiavi e certificati; vuoto se il motore non li fa leggere. */
+    default Optional<deer.client.db.security.KeyVault> keyVault() {
+        return Optional.empty();
     }
 
     default String quoteIdentifier(String identifier) {
@@ -1939,6 +1989,14 @@ public interface DatabasePlugin extends ConnectionTraits {
             + "ON t.TABLE_SCHEMA = u.TABLE_SCHEMA AND t.TABLE_NAME = u.TABLE_NAME "
             + "WHERE u.VIEW_SCHEMA = ? AND u.VIEW_NAME = ? ORDER BY 4, 1, 2";
 
+    /**
+     * Vero se il catalogo conserva anche chi chiama chi fra le routine. Dove è falso la mappa delle chiamate lo
+     * dice, invece di mostrarsi vuota.
+     */
+    default boolean readsRoutineDependencies() {
+        return false;
+    }
+
     /** Le dipendenze di un oggetto, con {@link #dependenciesQuery()}; vuoto se il plugin non le descrive. */
     default List<DependencyDef> dependenciesOf(Connection connection, MetaNode node) throws SQLException {
         Optional<String> sql = dependenciesQuery();
@@ -2734,6 +2792,11 @@ public interface DatabasePlugin extends ConnectionTraits {
      */
     default Optional<String> locksQuery() {
         return Optional.empty();
+    }
+
+    /** Stato, attese, controlli, parametri e registro del server; vuoto dove non si leggono. */
+    default deer.client.db.monitor.ServerMonitor monitor() {
+        return deer.client.db.monitor.ServerMonitor.NONE;
     }
 
     /**

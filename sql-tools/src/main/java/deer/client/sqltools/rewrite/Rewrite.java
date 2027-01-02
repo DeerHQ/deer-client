@@ -18,7 +18,20 @@ public record Rewrite(Kind kind, int start, int end, String replacement) {
          * mai {@code NULL}: con un {@code NULL} tra le {@code y},
          * {@code NOT IN} non restituisce nessuna riga.
          */
-        NOT_IN_TO_NOT_EXISTS
+        NOT_IN_TO_NOT_EXISTS,
+        /** {@code IN (SELECT …)}, condizione intera del {@code WHERE}, diventa {@code EXISTS}. */
+        IN_TO_EXISTS,
+        /** {@code IN (SELECT …)} diventa un {@code JOIN} sui valori distinti della sottoquery. */
+        IN_TO_JOIN,
+        /** {@code EXISTS} legato da un'uguaglianza diventa {@code IN}. */
+        EXISTS_TO_IN,
+        /** {@code a OR b} diventa due rami in {@code UNION ALL}, senza righe ripetute. */
+        OR_TO_UNION_ALL;
+
+        /** Vero se il risultato è lo stesso con qualunque dato, {@code NULL} e doppioni compresi. */
+        public boolean certain() {
+            return this != NOT_IN_TO_NOT_EXISTS;
+        }
     }
 
     /** La query con questa riscrittura applicata. */

@@ -19,6 +19,8 @@ enum MySqlText implements Explanation.Code {
     MYSQL("mysql: esegue il file SQL nel database"),
     MARIADB_DUMP("mariadb-dump: copia SQL del database"),
     MARIADB("mariadb: esegue il file SQL nel database"),
+    INDEX_USAGE_HELP("Da performance_schema: le scansioni sono righe lette attraverso l'indice, dall'avvio del "
+            + "server. Ricerche e aggiornamenti per indice non si distinguono."),
     UNUSED_INDEXES_HELP("Dallo schema sys (sys.schema_unused_indexes), che legge performance_schema: le letture "
             + "contano dall'avvio del server. Servono performance_schema acceso e il permesso SELECT su "
             + "sys."),

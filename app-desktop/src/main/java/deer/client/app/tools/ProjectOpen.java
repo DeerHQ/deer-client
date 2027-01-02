@@ -105,9 +105,12 @@ public final class ProjectOpen {
         Questions ask = new Questions(ConnectionImportDialog::ask,
                 dir -> Fx.confirm(I18n.t("project.title"), I18n.t("project.useScripts", dir)),
                 dir -> Fx.confirm(I18n.t("project.title"), I18n.t("project.useQuality", dir)));
+        var style = Automation.of(app).files().submit(() -> ProjectFile.read(folder).style());
         return open(Automation.of(app).files(), Services.of(app), folder, ask, Fx::later)
                 .thenApplyAsync(done -> {
                     summary(done.name(), done.outcome());
+                    // Il file è già stato letto dalla stessa coda.
+                    style.thenAcceptAsync(s -> s.offer(app), Fx::later);
                     return done.outcome();
                 }, Fx::later);
     }

@@ -1,5 +1,8 @@
 package deer.client.app.objects;
 
+import deer.client.db.DependencyDef;
+import deer.client.app.insight.InsightHost;
+import deer.client.analysis.calls.CallMap;
 import deer.client.app.AppContext;
 import deer.client.app.Fx;
 import deer.client.app.I18n;
@@ -53,6 +56,7 @@ import java.util.function.Consumer;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
+import org.slf4j.LoggerFactory;
 import javafx.application.Platform;
 import javafx.beans.property.ReadOnlyStringWrapper;
 import javafx.collections.FXCollections;
@@ -121,6 +125,7 @@ public final class ObjectEditorTab extends Tab implements TabOfObject {
     /** Le pagine Proprietà, Chiavi e Indici già costruite con la struttura mostrata. */
     private final Set<Tab> structureShown = new HashSet<>();
     private SourcePage source;
+    private Consumer<MetaNode> openObject;
     /**
      * L'area del DDL e la griglia dei dati nascono la prima volta che la loro
      * pagina si apre ({@link #buildDdl()}, {@link #buildData()}): una scheda
@@ -570,8 +575,12 @@ public final class ObjectEditorTab extends Tab implements TabOfObject {
             ObjectPages.fill(tab, metadata().thenCompose(md -> md.triggers(node)),
                     t -> ObjectPages.triggers(t, plugin, plugin.triggersQuery().isPresent()));
         } else if (tab == dependenciesTab) {
+            boolean supported = plugin.dependenciesQuery().isPresent()
+                    && (node.kind() != MetaKind.PROCEDURE && node.kind() != MetaKind.FUNCTION
+                            || plugin.readsRoutineDependencies());
             ObjectPages.fill(tab, metadata().thenCompose(md -> md.dependencies(node)),
-                    d -> ObjectPages.dependencies(d, plugin.dependenciesQuery().isPresent(), null));
+                    d -> ObjectPages.dependencies(d, supported, this::openDependency,
+                            () -> deer.client.app.insight.CallMapWindow.show(app, host(), profile, node)));
         } else if (tab == grantsTab) {
             ObjectPages.fill(tab, metadata().thenCompose(md -> md.grants(node)), ObjectPages::grants);
         } else if (tab == statsTab) {
@@ -584,6 +593,32 @@ public final class ObjectEditorTab extends Tab implements TabOfObject {
                     .thenCompose(keys -> ObjectPages.neighbourhood(md, node, keys, plugin.namesDifferByCase()))),
                     infos -> ObjectPages.diagram(app.fileWork(), infos, "er-" + node.name(), null));
         }
+    }
+
+    /** Chi apre un altro oggetto, per la scheda Dipendenze e la mappa delle chiamate. */
+    public void setOnOpenObject(Consumer<MetaNode> open) {
+        openObject = open;
+    }
+
+    private void openDependency(DependencyDef d) {
+        MetaNode other = CallMap.node(d, node);
+        if (openObject != null && other.kind() != MetaKind.OTHER) {
+            openObject.accept(other);
+        }
+    }
+
+    private InsightHost host() {
+        return openObject == null ? null : new InsightHost() {
+            @Override
+            public void openEditor(ConnectionProfile p, String sql) {
+                openSql.accept(p, sql);
+            }
+
+            @Override
+            public void openObject(ConnectionProfile p, MetaNode other) {
+                openObject.accept(other);
+            }
+        };
     }
 
     private void buildSource() {
@@ -905,13 +940,45 @@ public final class ObjectEditorTab extends Tab implements TabOfObject {
         filterError.setWrapText(true);
         filterError.setPadding(new Insets(4, 8, 4, 8));
         showFilterError(null);
-        pane.setTop(new VBox(bar, filterError));
+        Label rulesWarning = new Label(I18n.t("grid.rowRules"));
+        rulesWarning.setWrapText(true);
+        rulesWarning.setPadding(new Insets(4, 8, 4, 8));
+        rulesWarning.setVisible(false);
+        rulesWarning.setManaged(false);
+        pane.setTop(new VBox(bar, rulesWarning, filterError));
         dataTab.setContent(pane);
+        warnRowRules(rulesWarning);
         data.setFileWork(app.fileWork());
         data.setExportLoaded(f -> ExportTask.exportLoaded(app, data, f));
         data.setExportAll(f -> ExportTask.exportQuery(app, profile, query(0), f, node.name(), node));
         linkGridFilter();
         awaitFilters();
+    }
+
+    /** Avvisa se il server filtra o oscura le righe di questa tabella. Senza permessi di catalogo non dice nulla. */
+    private void warnRowRules(Label warning) {
+        if (plugin.inOtherDatabase(profile, node)) {
+            // Le regole si leggono sul database del profilo.
+            return;
+        }
+        List<String> queries = plugin.admin().rowRuleQueries(node);
+        if (queries.isEmpty()) {
+            return;
+        }
+        app.sessions().connect(profile).thenAccept(s -> queries.forEach(sql -> {
+            try {
+                s.metadata().query(sql, 1).thenAccept(found -> {
+                    if (!found.rows().isEmpty()) {
+                        Fx.later(() -> {
+                            warning.setVisible(true);
+                            warning.setManaged(true);
+                        });
+                    }
+                });
+            } catch (deer.client.db.DatabaseException e) {
+                LoggerFactory.getLogger(ObjectEditorTab.class).debug("Regole sulle righe non lette", e);
+            }
+        }));
     }
 
     /**
@@ -1444,6 +1511,9 @@ public final class ObjectEditorTab extends Tab implements TabOfObject {
             case ASSEMBLY -> I18n.t("kind.assembly");
             case CRYPTO_KEY -> I18n.t("kind.cryptoKey");
             case CERTIFICATE -> I18n.t("kind.certificate");
+            case XML_SCHEMA -> I18n.t("kind.xmlSchema");
+            case TEXT_INDEX -> I18n.t("kind.textIndex");
+            case TEXT_CATALOG -> I18n.t("kind.textCatalog");
         };
     }
 }

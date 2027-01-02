@@ -50,6 +50,8 @@ public final class SqlFormatter {
     private static final String OPERATOR_CHARS = "+-*/%=<>!|&^~:@#";
 
     private final FormatOptions options;
+    /** Chi formatta i blocchi procedurali, o {@code null} per lasciarli come sono. */
+    private final java.util.function.BiFunction<String, Integer, String> blocks;
 
     /** Un formatter con le opzioni predefinite, {@link FormatOptions#DEFAULT}. */
     public SqlFormatter() {
@@ -62,7 +64,13 @@ public final class SqlFormatter {
      * @param options le opzioni
      */
     public SqlFormatter(FormatOptions options) {
+        this(options, null);
+    }
+
+    /** Con chi formatta un blocco: riceve il testo e la posizione in cui comincia. */
+    SqlFormatter(FormatOptions options, java.util.function.BiFunction<String, Integer, String> blocks) {
         this.options = Objects.requireNonNull(options, "options");
+        this.blocks = blocks;
     }
 
     /**
@@ -232,7 +240,8 @@ public final class SqlFormatter {
         boolean lineComment = false;
         if (!s.tokens.isEmpty()) {
             if (s.procedural) {
-                out.append(sql, s.tokens.getFirst().start(), s.tokens.getLast().end());
+                String raw = sql.substring(s.tokens.getFirst().start(), s.tokens.getLast().end());
+                out.append(blocks == null ? raw : blocks.apply(raw, s.tokens.getFirst().start()));
                 Token last = s.tokens.getLast();
                 lineComment = last.type() == TokenType.COMMENT && isLineComment(last.text());
             } else {
