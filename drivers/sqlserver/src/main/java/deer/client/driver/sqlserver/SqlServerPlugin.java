@@ -1406,4 +1406,9 @@ public final class SqlServerPlugin implements DatabasePlugin {
     public List<SyntaxProblem> checkSyntax(Connection connection, String script) throws SQLException {
         return SqlServerSyntaxCheck.run(connection, script);
     }
+
+    @Override
+    public java.util.Optional<deer.client.db.RunStatistics> runStatistics() {
+        return java.util.Optional.of(new SqlServerRunStatistics());
+    }
 }

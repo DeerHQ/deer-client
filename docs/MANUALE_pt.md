@@ -1301,6 +1301,8 @@ comando mostra um aviso em «Saída». Use «Plano» para ver o plano estimado.
 A árvore existe quando o banco de dados fornece um plano estruturado. Caso
 contrário fica o texto.
 
+No menu «Execução»: «Executar com estatísticas…» avisa, executa a instrução numa conexão à parte, desfaz e mostra lado a lado as últimas cinco medidas (CPU, tempos, leituras, redo, ordenações, idas e voltas e bytes; com SQL Server as leituras por tabela; «—» se o motor não fornece o dado). Com o Oracle, «Executar com rastreamento da sessão…» liga o rastreamento só para essa execução e informa o arquivo, e «Plano da memória do servidor…» lê o plano de uma instrução já executada sem repeti-la. «Plano de uma consulta do histórico…» pede o plano estimado de uma consulta passada: com um plano fixado os dois são comparados, emparelhando operações semelhantes mesmo que um passo tenha sido acrescentado.
+
 <a id="perché-queste-righe"></a>
 
 ### Por que estas linhas?

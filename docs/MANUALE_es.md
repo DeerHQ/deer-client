@@ -1334,6 +1334,8 @@ muestra un aviso en «Salida». Usa «Plan» para ver el plan estimado.
 El árbol aparece cuando la base de datos da un plan estructurado. Si no,
 queda el texto.
 
+Desde el menú «Ejecución»: «Ejecutar con estadísticas…» avisa, ejecuta la instrucción en una conexión aparte, la anula y muestra juntas las últimas cinco medidas (CPU, tiempos, lecturas, redo, ordenaciones, intercambios y bytes; con SQL Server las lecturas por tabla; «—» si el motor no da el dato). Con Oracle «Ejecutar con traza de la sesión…» activa la traza solo para esa ejecución e indica el archivo, y «Plan desde la memoria del servidor…» lee el plan de una instrucción ya ejecutada sin repetirla. «Plan de una consulta del historial…» pide el plan estimado de una consulta anterior: con un plan fijado se comparan los dos, emparejando las operaciones similares aunque se haya añadido un paso.
+
 <a id="perché-queste-righe"></a>
 
 ### ¿Por qué estas filas?

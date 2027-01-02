@@ -1377,6 +1377,8 @@ la commande affiche un avis dans « Sortie ». Utilisez « Plan » pour le consu
 L'arborescence existe lorsque la base de données fournit un plan structuré.
 Sinon, il reste le texte.
 
+Depuis le menu « Exécution » : « Exécuter avec statistiques… » avertit, exécute l'instruction sur une connexion à part, l'annule et affiche côte à côte les cinq dernières mesures (CPU, temps, lectures, redo, tris, allers-retours et octets ; avec SQL Server les lectures par table ; « — » si le moteur ne fournit pas la donnée). Avec Oracle, « Exécuter avec la trace de session… » active la trace pour cette seule exécution et indique le fichier, et « Plan depuis la mémoire du serveur… » lit le plan d'une instruction déjà exécutée sans la répéter. « Plan d'une requête de l'historique… » demande le plan estimé d'une requête passée : avec un plan épinglé, les deux sont comparés en appariant les opérations semblables même si une étape a été ajoutée.
+
 <a id="perché-queste-righe"></a>
 
 ### Pourquoi ces lignes ?

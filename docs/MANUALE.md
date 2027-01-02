@@ -1174,6 +1174,8 @@ il comando mostra un avviso in «Output». Per il piano stimato usa «Piano».
 L'albero c'è quando il database dà un piano strutturato. Altrimenti resta
 il testo.
 
+Dal menu «Esecuzione»: «Esegui con statistiche…» avvisa, esegue l'istruzione su una connessione a parte, la annulla e affianca le ultime cinque misure (CPU, tempi, letture, redo, ordinamenti, scambi e byte; con SQL Server le letture per tabella; «—» se il motore non dà il dato). Con Oracle «Esegui con la traccia della sessione…» accende la traccia per quella sola esecuzione e dice il file, e «Piano dalla memoria del server…» legge il piano di un'istruzione già eseguita senza ripeterla. «Piano di una query dalla storia…» chiede il piano stimato di una query passata: con un piano fissato i due si confrontano, appaiando le operazioni simili anche se un passo è stato aggiunto.
+
 ### Perché queste righe?
 
 «Esegui → Perché queste righe?» scompone la SELECT corrente in passi: tabella iniziale, JOIN, condizioni del WHERE, raggruppamento, DISTINCT e limite; le CTE si scelgono dal menu a tendina. Prima di partire si vede l'SQL di ogni conteggio. «Conta» legge su una seconda connessione entro il limite di tempo e «Ferma» lascia i passi già contati. Sono in grassetto il passo che azzera le righe e quelli che le moltiplicano, con le possibili cause e il loro SQL; «Righe di esempio» mostra ciò che si scarta o si ripete. Non si scompongono UNION, CTE ricorsive, tabelle separate da virgole e query con funzioni che potrebbero modificare dati.

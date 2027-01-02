@@ -1385,6 +1385,8 @@ zeigt der Befehl einen Hinweis in „Ausgabe“. Über „Plan“ sehen Sie die 
 Den Baum gibt es, wenn die Datenbank einen strukturierten Plan liefert.
 Andernfalls bleibt der Text.
 
+Aus dem Menü „Ausführung“: „Mit Statistiken ausführen…“ warnt, führt die Anweisung auf einer eigenen Verbindung aus, rollt sie zurück und stellt die letzten fünf Messungen nebeneinander (CPU, Zeiten, Lesevorgänge, Redo, Sortierungen, Roundtrips und Bytes; mit SQL Server die Lesevorgänge je Tabelle; „—“, wenn die Engine den Wert nicht liefert). Mit Oracle schaltet „Mit Sitzungs-Trace ausführen…“ den Trace nur für diesen Lauf ein und nennt die Datei, und „Plan aus dem Serverspeicher…“ liest den Plan einer bereits ausgeführten Anweisung, ohne sie zu wiederholen. „Plan einer Abfrage aus dem Verlauf…“ fragt den geschätzten Plan einer früheren Abfrage ab: mit einem fixierten Plan werden beide verglichen, wobei ähnliche Operationen auch dann gepaart werden, wenn ein Schritt hinzugekommen ist.
+
 <a id="perché-queste-righe"></a>
 
 ### Warum diese Zeilen?

@@ -10,8 +10,8 @@ import java.util.regex.Pattern;
 
 /**
  * Due piani di esecuzione affiancati, nodo per nodo: il piano fissato e
- * quello nuovo. I nodi si appaiano per posizione nell'albero (lo stesso
- * percorso di figli), e per ogni coppia si calcola la differenza di costo.
+ * quello nuovo. I figli di ogni nodo si appaiano per operazione e, ciò che
+ * resta, per posizione; per ogni coppia si calcola la differenza di costo.
  * Le righe sull'intero piano, come {@code Execution Time}, stanno in fondo e
  * si appaiano per nome: cambiano a ogni esecuzione e non sono operazioni.
  */
@@ -89,23 +89,8 @@ public final class PlanComparison {
      * @return le righe, in ordine d'albero: prima i percorsi del piano fissato, poi quelli nuovi
      */
     public static List<Row> compare(List<PlanTree.Node> pinned, List<PlanTree.Node> current) {
-        Map<String, Located> left = new LinkedHashMap<>();
-        Map<String, Located> right = new LinkedHashMap<>();
-        flatten(operations(pinned), "", 0, left);
-        flatten(operations(current), "", 0, right);
-        // L'ordine d'albero (pre-ordine) è l'ordine dei percorsi di indici, confrontati numero per numero.
-        java.util.TreeSet<String> paths = new java.util.TreeSet<>(PlanComparison::comparePaths);
-        paths.addAll(left.keySet());
-        paths.addAll(right.keySet());
         List<Row> rows = new ArrayList<>();
-        for (String p : paths) {
-            Located l = left.get(p);
-            Located r = right.get(p);
-            int depth = l != null ? l.depth : r.depth;
-            PlanTree.Node ln = l == null ? null : l.node;
-            PlanTree.Node rn = r == null ? null : r.node;
-            rows.add(row(depth, ln, rn));
-        }
+        align(operations(pinned), operations(current), 0, rows);
         Map<String, PlanTree.Node> after = notes(current);
         notes(pinned).forEach((label, n) -> rows.add(new Row(0, n, after.remove(label), Optional.empty(),
                 Change.SAME)));
@@ -161,25 +146,46 @@ public final class PlanComparison {
         return (paren > 0 ? op.substring(0, paren) : op).strip();
     }
 
-    private static int comparePaths(String a, String b) {
-        String[] x = a.isEmpty() ? new String[0] : a.split("\\.");
-        String[] y = b.isEmpty() ? new String[0] : b.split("\\.");
-        for (int i = 0; i < Math.min(x.length, y.length); i++) {
-            int c = Integer.compare(Integer.parseInt(x[i]), Integer.parseInt(y[i]));
-            if (c != 0) {
-                return c;
+    /**
+     * Appaia i figli di due nodi: prima le operazioni con lo stesso nome, nello stesso ordine (la più lunga
+     * sequenza comune), poi per posizione ciò che resta fra una coppia e l'altra. Così un passo aggiunto non
+     * fa risultare diversi tutti quelli che lo seguono.
+     */
+    private static void align(List<PlanTree.Node> a, List<PlanTree.Node> b, int depth, List<Row> out) {
+        int[][] common = new int[a.size() + 1][b.size() + 1];
+        for (int i = a.size() - 1; i >= 0; i--) {
+            for (int j = b.size() - 1; j >= 0; j--) {
+                common[i][j] = name(a.get(i)).equals(name(b.get(j))) ? common[i + 1][j + 1] + 1
+                        : Math.max(common[i + 1][j], common[i][j + 1]);
             }
         }
-        return Integer.compare(x.length, y.length);
+        int fromA = 0;
+        int fromB = 0;
+        int i = 0;
+        int j = 0;
+        while (i < a.size() && j < b.size()) {
+            if (name(a.get(i)).equals(name(b.get(j)))) {
+                gap(a.subList(fromA, i), b.subList(fromB, j), depth, out);
+                pair(a.get(i), b.get(j), depth, out);
+                fromA = ++i;
+                fromB = ++j;
+            } else if (common[i + 1][j] >= common[i][j + 1]) {
+                i++;
+            } else {
+                j++;
+            }
+        }
+        gap(a.subList(fromA, a.size()), b.subList(fromB, b.size()), depth, out);
     }
 
-    private record Located(PlanTree.Node node, int depth) {}
-
-    private static void flatten(List<PlanTree.Node> nodes, String prefix, int depth, Map<String, Located> out) {
-        for (int i = 0; i < nodes.size(); i++) {
-            String path = prefix.isEmpty() ? String.valueOf(i) : prefix + "." + i;
-            out.put(path, new Located(nodes.get(i), depth));
-            flatten(nodes.get(i).children(), path, depth + 1, out);
+    private static void gap(List<PlanTree.Node> a, List<PlanTree.Node> b, int depth, List<Row> out) {
+        for (int i = 0; i < Math.max(a.size(), b.size()); i++) {
+            pair(i < a.size() ? a.get(i) : null, i < b.size() ? b.get(i) : null, depth, out);
         }
+    }
+
+    private static void pair(PlanTree.Node l, PlanTree.Node r, int depth, List<Row> out) {
+        out.add(row(depth, l, r));
+        align(l == null ? List.of() : l.children(), r == null ? List.of() : r.children(), depth + 1, out);
     }
 }

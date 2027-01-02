@@ -1284,6 +1284,8 @@ shows a notice in «Output». Use «Plan» to view the estimated plan.
 You get the tree when the database gives a structured plan. Otherwise only
 the text is shown.
 
+From the “Execution” menu: “Run with statistics…” warns, runs the statement on a separate connection, rolls it back and shows the last five measures side by side (CPU, times, reads, redo, sorts, round trips and bytes; with SQL Server the reads per table; “—” when the engine does not provide a value). With Oracle “Run with session trace…” turns tracing on for that run only and names the file, and “Plan from server memory…” reads the plan of an already run statement without repeating it. “Plan of a query from history…” asks for the estimated plan of a past query: with a pinned plan the two are compared, pairing similar operations even if a step was added.
+
 <a id="perché-queste-righe"></a>
 
 ### Why these rows?

@@ -619,6 +619,13 @@ public final class SqlEditorTab extends Tab implements UnsavedTabs.Item, deer.cl
             }
 
             @Override
+            public void explain(String sql) {
+                if (!running.get()) {
+                    showExplained(List.of(sql), false);
+                }
+            }
+
+            @Override
             public void goTo(int position) {
                 SqlEditorTab.this.goTo(position);
             }
@@ -4119,6 +4126,10 @@ public final class SqlEditorTab extends Tab implements UnsavedTabs.Item, deer.cl
         if (prepared.isEmpty()) {
             return;
         }
+        showExplained(prepared, analyze);
+    }
+
+    private void showExplained(List<String> prepared, boolean analyze) {
         String sql = String.join(";\n", prepared);
         running.set(true);
         Optional<deer.client.db.plan.PlanReader> reader = plugin().flatMap(DatabasePlugin::planReader);
