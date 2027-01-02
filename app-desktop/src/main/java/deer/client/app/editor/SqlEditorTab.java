@@ -2928,6 +2928,24 @@ public final class SqlEditorTab extends Tab implements UnsavedTabs.Item, deer.cl
         return Optional.of(out);
     }
 
+    /** La selezione, o il nome sotto il cursore; vuoto se non c'è. */
+    public String selectionOrName() {
+        String selected = code.getSelectedText().strip();
+        if (!selected.isEmpty()) {
+            return selected;
+        }
+        int caret = code.getCaretPosition();
+        String text = code.getText();
+        return deer.client.app.sqleditor.IdentifierAt.at(text, caret, flavor())
+                .or(() -> deer.client.app.sqleditor.IdentifierAt.at(text, caret - 1, flavor()))
+                .map(n -> n.name()).orElse("");
+    }
+
+    /** Il valore proposto per un parametro: l'utente lo vede nella finestra, ed entra come valore. */
+    public void proposeParameter(String name, String value) {
+        parameterMemory.put(name, new ParametersDialog.Remembered(ParametersDialog.Kind.TEXT, value));
+    }
+
     /** I valori scelti dall'utente; nessuno se esegue senza sostituire, vuoto se annulla. */
     private Optional<Map<String, ParamValue>> askParameters(java.util.Collection<String> names) {
         if (names.isEmpty()) {

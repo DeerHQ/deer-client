@@ -985,6 +985,10 @@ Con il tasto destro sulla scheda, o da «File ▸ Scheda», si rinomina (il file
 
 Da «File ▸ Scheda» (o dal menu della scheda) si scelgono, per SQL Server e Oracle, le opzioni della sessione di quella scheda. Le istruzioni si vedono prima di applicarle, si rimandano dopo una riconnessione e la scheda con valori diversi dal predefinito porta il segno ⚙.
 
+### Preferiti da tastiera
+
+In «File ▸ Preferiti da tastiera» ci sono i comandi per le prime nove query preferite della connessione; il tasto si assegna dalla finestra delle scorciatoie, che segnala i conflitti. La selezione, o il nome sotto il cursore, è proposta come valore del primo parametro: si vede e si conferma prima di eseguire.
+
 ### Eseguire un'istruzione o uno script
 
 | Per | Fai |

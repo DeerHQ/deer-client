@@ -1162,6 +1162,12 @@ Par clic droit sur l'onglet, ou « Fichier ▸ Onglet », on le renomme (le fich
 
 Par « Fichier ▸ Onglet » (ou le menu de l'onglet), on choisit pour SQL Server et Oracle les options de la session de cet onglet. Les instructions sont affichées avant application, renvoyées après reconnexion, et l'onglet aux valeurs modifiées porte ⚙.
 
+<a id="preferiti-da-tastiera"></a>
+
+### Favoris au clavier
+
+« Fichier ▸ Favoris au clavier » contient les commandes des neuf premières requêtes favorites de la connexion ; la touche s'attribue dans la fenêtre des raccourcis, qui signale les conflits. La sélection, ou le nom sous le curseur, est proposée comme valeur du premier paramètre : on la voit et on confirme avant l'exécution.
+
 <a id="eseguire-unistruzione-o-uno-script"></a>
 
 ### Exécuter une instruction ou un script

@@ -1078,6 +1078,12 @@ Right-click a tab, or use «File ▸ Tab», to rename it (the file is unchanged)
 
 From «File ▸ Tab» (or the tab menu) you choose, for SQL Server and Oracle, the options of that tab's session. The statements are shown before applying, are sent again after reconnecting, and a tab with non-default values is marked ⚙.
 
+<a id="preferiti-da-tastiera"></a>
+
+### Favorites by key
+
+«File ▸ Favorites by key» holds the commands for the first nine favorite queries of the connection; assign keys in the shortcuts window, which reports conflicts. The selection, or the name under the cursor, is proposed as the value of the first parameter: you see it and confirm before running.
+
 <a id="eseguire-unistruzione-o-uno-script"></a>
 
 ### Running a statement or a script

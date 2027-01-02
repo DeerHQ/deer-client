@@ -1169,6 +1169,12 @@ Per Rechtsklick auf den Tab oder über «Datei ▸ Tab» lässt er sich umbenenn
 
 Über «Datei ▸ Tab» (oder das Tab-Menü) wählt man für SQL Server und Oracle die Optionen der Sitzung dieses Tabs. Die Anweisungen werden vorher angezeigt, nach dem Neuverbinden erneut gesendet, und ein Tab mit abweichenden Werten trägt ⚙.
 
+<a id="preferiti-da-tastiera"></a>
+
+### Favoriten per Taste
+
+«Datei ▸ Favoriten per Taste» enthält die Befehle für die ersten neun Favoriten der Verbindung; Tasten vergibt man im Kürzelfenster, das Konflikte meldet. Die Auswahl oder der Name unter dem Cursor wird als Wert des ersten Parameters vorgeschlagen: sichtbar und vor dem Ausführen zu bestätigen.
+
 <a id="eseguire-unistruzione-o-uno-script"></a>
 
 ### Eine Anweisung oder ein Skript ausführen

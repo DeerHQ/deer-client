@@ -717,6 +717,7 @@ final class MainWindow implements NavigatorPane.Actions {
                 action("menu.closeTab", "Shortcut+W", this::closeCurrentTab),
                 action("menu.closeAll", "Shortcut+Shift+W", this::closeAllTabs),
                 tabSubmenu(),
+                submenu("favorites.keys", this::favoriteSlots),
                 action("menu.reopenClosed", "Shortcut+Shift+T", this::reopenClosed),
                 action("menu.forgetClosed", (String) null, this::forgetClosed),
                 action("versions.menu", (String) null, () -> current().ifPresent(SqlEditorTab::showVersions)),
@@ -1706,6 +1707,39 @@ final class MainWindow implements NavigatorPane.Actions {
                 t.goToLine(last);
             }
         });
+    }
+
+    /** La query preferita di posto {@code index}, con la selezione o il nome sotto il cursore come valore. */
+    private void runFavorite(int index) {
+        ConnectionProfile profile = favoriteProfile().orElse(null);
+        if (profile == null) {
+            return;
+        }
+        String value = current().map(SqlEditorTab::selectionOrName).orElse("");
+        Fx.on(deer.client.app.editor.FavoritesUi.load(app), store -> {
+            var list = store.forConnection(profile.id());
+            if (index >= list.size()) {
+                status.setText(I18n.t("favorites.emptySlot", index + 1));
+                return;
+            }
+            var favorite = list.get(index);
+            SqlEditorTab tab = openEditor(profile, favorite.sql(), (Path) null);
+            var names = favorite.parameters(tab.flavor());
+            if (!value.isEmpty() && !names.isEmpty()) {
+                tab.proposeParameter(names.getFirst(), value);
+            }
+            tab.runText(favorite.sql());
+        }, e -> Fx.error(I18n.t("favorites.title"), e));
+    }
+
+    private List<MenuItem> favoriteSlots() {
+        List<MenuItem> out = new ArrayList<>();
+        for (int i = 0; i < 9; i++) {
+            int slot = i;
+            String key = "favorites.slot" + (i + 1);
+            out.add(action(key, (String) null, () -> runFavorite(slot)));
+        }
+        return out;
     }
 
     /** La connessione per le query preferite: quella dell'editor attivo o, se manca, quella del navigator. */

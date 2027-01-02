@@ -1091,6 +1091,12 @@ Com o botão direito na aba, ou em «Arquivo ▸ Aba», é possível renomear (o
 
 Em «Arquivo ▸ Aba» (ou no menu da aba) escolhem-se, para SQL Server e Oracle, as opções da sessão daquela aba. As instruções são mostradas antes de aplicar, reenviadas após reconectar, e a aba com valores fora do padrão leva ⚙.
 
+<a id="preferiti-da-tastiera"></a>
+
+### Favoritas por tecla
+
+Em «Arquivo ▸ Favoritas por tecla» estão os comandos das nove primeiras consultas favoritas da conexão; a tecla é definida na janela de atalhos, que avisa sobre conflitos. A seleção, ou o nome sob o cursor, é proposta como valor do primeiro parâmetro: você vê e confirma antes de executar.
+
 <a id="eseguire-unistruzione-o-uno-script"></a>
 
 ### Executar uma instrução ou um script

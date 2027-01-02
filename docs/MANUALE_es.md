@@ -1124,6 +1124,12 @@ Con el botón derecho en la pestaña, o desde «Archivo ▸ Pestaña», se renom
 
 Desde «Archivo ▸ Pestaña» (o el menú de la pestaña) se eligen, para SQL Server y Oracle, las opciones de la sesión de esa pestaña. Las instrucciones se ven antes de aplicarlas, se reenvían al reconectar y la pestaña con valores no predeterminados lleva ⚙.
 
+<a id="preferiti-da-tastiera"></a>
+
+### Favoritas por tecla
+
+En «Archivo ▸ Favoritas por tecla» están las órdenes de las nueve primeras consultas favoritas de la conexión; la tecla se asigna en la ventana de atajos, que avisa de conflictos. La selección, o el nombre bajo el cursor, se propone como valor del primer parámetro: se ve y se confirma antes de ejecutar.
+
 <a id="eseguire-unistruzione-o-uno-script"></a>
 
 ### Ejecutar una sentencia o un script
