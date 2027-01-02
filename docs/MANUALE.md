@@ -2496,6 +2496,10 @@ Dal menu di amministrazione di un motore con T-SQL, «Modelli analitici» si col
 
 Dal menu di amministrazione di un motore con T-SQL, «Server dei rapporti» si collega al portale via REST su HTTPS: cartelle, rapporti, origini dati, permessi, pianificazioni e sottoscrizioni con l'esito dell'ultima esecuzione. Un rapporto si scarica con i suoi parametri nel formato scelto. Le modifiche si fanno sul contenuto JSON, con conferma; in sola lettura non si può scrivere.
 
+### Database T-SQL nel cloud
+
+Dal menu di amministrazione, «Database nel cloud» mostra regole di rete del server e del database, livello di servizio, consumo rispetto ai limiti, operazioni e repliche geografiche. Regole, livello, repliche e passaggio si cambiano vedendo prima il comando; per costi, regole troppo ampie e passaggio c'è un avviso in più. Se il collegamento è rifiutato dalle regole di rete, il messaggio dice l'indirizzo e la regola da eseguire, senza crearla.
+
 ### Prove di carico
 
 **Strumenti › Prova di carico…** esegue le query di uno scenario con più utenti insieme. Lo scenario è un testo: `utenti=1,10,50` (gradini), `durata`, `riscaldamento` (secondi), `pausa` (millisecondi), `massimo` (tetto di sessioni), `modifiche=annulla` o `conferma`, poi una sezione `--- nome peso=80` per transazione. Il rapporto dà transazioni al secondo, percentili ed errori per tipo; si salva e si confronta con uno precedente. Su PROD la prova non parte, in sola lettura non parte con modifiche. Da riga di comando: `load --scenario file --connection nome`.

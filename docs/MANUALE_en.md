@@ -2714,6 +2714,12 @@ From the administration menu of a T-SQL engine, “Analytical models” connects
 
 From the administration menu of a T-SQL engine, “Report server” connects to the portal over REST on HTTPS: folders, reports, data sources, permissions, schedules and subscriptions with the outcome of the last run. A report is downloaded with its parameters in the chosen format. Changes are made on the JSON content, with confirmation; read-only connections cannot write.
 
+<a id="database-t-sql-nel-cloud"></a>
+
+### T-SQL database in the cloud
+
+From the administration menu, “Cloud database” shows server and database network rules, service level, usage against limits, operations and geo-replicas. Rules, level, replicas and failover are changed after seeing the command; costs, overly wide rules and failover have an extra warning. When the network rules refuse a connection, the message gives the address and the rule to run, without creating it.
+
 <a id="prove-di-carico"></a>
 
 ### Load tests

@@ -2932,6 +2932,12 @@ Im Verwaltungsmenü einer T-SQL-Datenbank verbindet sich „Analysemodelle“ ü
 
 Im Verwaltungsmenü einer T-SQL-Datenbank verbindet sich „Berichtsserver“ per REST über HTTPS mit dem Portal: Ordner, Berichte, Datenquellen, Berechtigungen, Zeitpläne und Abonnements mit dem Ergebnis des letzten Laufs. Ein Bericht wird mit Parametern im gewählten Format heruntergeladen. Änderungen erfolgen am JSON-Inhalt mit Bestätigung; schreibgeschützt ist nichts änderbar.
 
+<a id="database-t-sql-nel-cloud"></a>
+
+### T-SQL-Datenbank in der Cloud
+
+Im Verwaltungsmenü zeigt „Datenbank in der Cloud“ Netzwerkregeln von Server und Datenbank, Dienstebene, Verbrauch, Vorgänge und Georeplikate. Regeln, Ebene, Replikate und Umschalten werden nach Ansicht des Befehls geändert; für Kosten, zu weite Regeln und Umschalten gibt es eine zusätzliche Warnung. Lehnen die Netzwerkregeln eine Verbindung ab, nennt die Meldung Adresse und Regel, ohne sie anzulegen.
+
 <a id="prove-di-carico"></a>
 
 ### Lasttests

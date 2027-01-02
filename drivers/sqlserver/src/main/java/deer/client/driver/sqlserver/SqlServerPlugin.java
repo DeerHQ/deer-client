@@ -361,9 +361,15 @@ public final class SqlServerPlugin implements DatabasePlugin {
     }
 
     @Override
+    public java.util.Optional<deer.client.core.Explanation> connectionAdvice(SQLException refused) {
+        return SqlServerCloud.blockedAddress(refused.getErrorCode(), refused.getMessage()).map(ip ->
+                deer.client.core.Explanation.of(SqlServerText.FIREWALL_BLOCKED, ip, SqlServerCloud.rule(ip)));
+    }
+
+    @Override
     public java.util.List<deer.client.db.catalog.ServerCatalogs> catalogs() {
         return java.util.List.of(new SqlServerExternalData(), new SqlServerPackageCatalog(),
-                new SqlServerProperties());
+                new SqlServerProperties(), new SqlServerCloud());
     }
 
     @Override

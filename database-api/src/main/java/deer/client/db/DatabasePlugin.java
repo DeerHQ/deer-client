@@ -306,6 +306,11 @@ public interface DatabasePlugin extends ConnectionTraits {
         return false;
     }
 
+    /** Che cosa fare quando il server rifiuta il collegamento per un motivo noto. */
+    default Optional<deer.client.core.Explanation> connectionAdvice(SQLException refused) {
+        return Optional.empty();
+    }
+
     /** La lettura del passato e il recupero, se il motore li ha. */
     default Optional<Recovery> recovery() {
         return Optional.empty();

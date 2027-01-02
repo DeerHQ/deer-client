@@ -309,7 +309,12 @@ public final class CatalogWindow {
                     values.forEach((id, v) -> now.put(id, v.get() == null ? "" : v.get()));
                     List<AdminStatement> list = action.statements().apply(row, now);
                     return list;
-                }, dependencies), editor, () -> load(page));
+                }, dependencies, new AdminRunDialog.Extras(() -> {
+                    Map<String, String> now = new LinkedHashMap<>();
+                    values.forEach((id, v) -> now.put(id, v.get() == null ? "" : v.get()));
+                    String id = action.warning().apply(row, now);
+                    return id.isEmpty() ? "" : text("warn", id);
+                }, () -> true, null, false)), editor, () -> load(page));
     }
 
     private void readFile(Button button, javafx.beans.property.StringProperty hex) {

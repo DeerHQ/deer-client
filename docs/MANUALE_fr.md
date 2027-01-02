@@ -2919,6 +2919,12 @@ Dans le menu d'administration d'un moteur T-SQL, « Modèles analytiques » se c
 
 Dans le menu d'administration d'un moteur T-SQL, « Serveur de rapports » se connecte au portail en REST sur HTTPS : dossiers, rapports, sources de données, droits, planifications et abonnements avec le résultat de la dernière exécution. Un rapport se télécharge avec ses paramètres au format choisi. Les modifications portent sur le contenu JSON, avec confirmation ; en lecture seule rien n'est écrit.
 
+<a id="database-t-sql-nel-cloud"></a>
+
+### Base de données T-SQL dans le cloud
+
+Dans le menu d'administration, « Base de données dans le cloud » montre les règles réseau du serveur et de la base, le niveau de service, la consommation, les opérations et les réplicas géographiques. Règles, niveau, réplicas et bascule se modifient après affichage de la commande ; coûts, règles trop larges et bascule ont un avertissement en plus. Si les règles réseau refusent la connexion, le message donne l'adresse et la règle, sans la créer.
+
 <a id="prove-di-carico"></a>
 
 ### Tests de charge

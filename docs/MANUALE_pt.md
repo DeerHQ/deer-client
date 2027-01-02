@@ -2758,6 +2758,12 @@ No menu de administração de um mecanismo T-SQL, “Modelos analíticos” cone
 
 No menu de administração de um mecanismo T-SQL, “Servidor de relatórios” conecta-se ao portal por REST sobre HTTPS: pastas, relatórios, fontes de dados, permissões, agendamentos e assinaturas com o resultado da última execução. Um relatório é baixado com seus parâmetros no formato escolhido. As alterações são feitas no conteúdo JSON, com confirmação; em somente leitura não se grava.
 
+<a id="database-t-sql-nel-cloud"></a>
+
+### Banco de dados T-SQL na nuvem
+
+No menu de administração, “Banco de dados na nuvem” mostra as regras de rede do servidor e do banco, o nível de serviço, o consumo, as operações e as réplicas geográficas. Regras, nível, réplicas e alternância são alterados vendo antes o comando; custos, regras amplas demais e alternância têm um aviso a mais. Se as regras de rede recusam a conexão, a mensagem indica o endereço e a regra, sem criá-la.
+
 <a id="prove-di-carico"></a>
 
 ### Testes de carga

@@ -56,9 +56,16 @@ public interface ServerCatalogs {
      * dai valori del modulo.
      */
     record Action(String id, boolean onRow, List<Field> fields,
-            BiFunction<Map<String, String>, Map<String, String>, List<AdminStatement>> statements) {
+            BiFunction<Map<String, String>, Map<String, String>, List<AdminStatement>> statements,
+            BiFunction<Map<String, String>, Map<String, String>, String> warning) {
         public Action {
             fields = List.copyOf(fields);
+        }
+
+        /** Un comando senza avvisi propri. */
+        public Action(String id, boolean onRow, List<Field> fields,
+                BiFunction<Map<String, String>, Map<String, String>, List<AdminStatement>> statements) {
+            this(id, onRow, fields, statements, (row, form) -> "");
         }
     }
 
