@@ -1187,7 +1187,7 @@ Skripte werden in UTF-8 (mit oder ohne BOM), UTF-16 und Einbyte-Kodierungen geö
 
 ### Dateien aus dem System öffnen
 
-Auf das Fenster gezogene Dateien öffnen sich jeweils in einem Tab. Beim Start lassen sich Dateien, `--connection Name` und `--database Name` angeben; läuft die App schon, kommen sie im selben Fenster an. Unter Linux meldet das Paket `.sql` und `.deernb` an, ohne das Standardprogramm zu ändern. Öffnen führt nichts aus.
+Auf das Fenster gezogene Dateien öffnen sich jeweils in einem Tab. Beim Start lassen sich Dateien, `--connection Name` und `--database Name` angeben; läuft die App schon, kommen sie im selben Fenster an. Die Pakete für Linux und macOS melden `.sql`, `.deernb` und Plandateien (`.sqlplan`, `.dcplan`) an, ohne das Standardprogramm zu ändern; unter macOS öffnet der Doppelklick die Datei auch in der laufenden Anwendung. Unter Windows nimmt „Dateien zuordnen…“ im Menü Fenster der installierten Anwendung Deer Client für den aktuellen Benutzer in „Öffnen mit“ auf und entfernt ihn wieder. Dateien über 50 MB werden nicht im Editor geöffnet. Öffnen führt nichts aus.
 
 <a id="menu-delle-schede"></a>
 

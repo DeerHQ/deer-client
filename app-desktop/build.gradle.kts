@@ -391,9 +391,17 @@ fun jpackageArgs(type: String, destination: File): List<String> {
     }
     args += listOf("--icon", packaging.file(icon).asFile.absolutePath)
     when {
-        os.isMacOsX -> args += listOf("--mac-package-identifier", "deer.client", "--mac-package-name", "Deer Client",
-            // Info.plist con LSMinimumSystemVersion vero: vedi src/packaging/macos/Info.plist.
-            "--resource-dir", packaging.dir("macos").asFile.absolutePath)
+        os.isMacOsX -> {
+            args += listOf("--mac-package-identifier", "deer.client", "--mac-package-name", "Deer Client",
+                // Info.plist con LSMinimumSystemVersion vero: vedi src/packaging/macos/Info.plist.
+                "--resource-dir", packaging.dir("macos").asFile.absolutePath)
+            // Rango «Alternate»: compare in «Apri con» senza togliere il posto al programma predefinito.
+            if (type != "app-image") {
+                listOf("sql", "deernb", "sqlplan", "dcplan").forEach {
+                    args += listOf("--file-associations", packaging.file("file-mac-$it.properties").asFile.absolutePath)
+                }
+            }
+        }
         os.isWindows -> if (type != "app-image") {
             args += listOf("--win-menu", "--win-shortcut", "--win-dir-chooser", "--win-per-user-install",
                 "--win-upgrade-uuid", "0daf284d-e978-4630-8453-c37d2418832f")
@@ -403,9 +411,9 @@ fun jpackageArgs(type: String, destination: File): List<String> {
                 // postinst e prerm che non falliscono dove il menu non si può scrivere, e copyright, la
                 // licenza del .deb: vedi src/packaging/linux/.
                 "--resource-dir", packaging.dir("linux").asFile.absolutePath)
-            // I tipi di file si registrano solo su Linux: la voce del menu li dichiara senza diventare
-            // il programma predefinito, che resta una scelta dell'utente.
-            listOf("sql", "deernb").forEach {
+            // La voce del menu dichiara i tipi di file senza diventare il programma predefinito, che
+            // resta una scelta dell'utente. Su Windows l'installatore non li tocca: si chiede dall'app.
+            listOf("sql", "deernb", "sqlplan", "dcplan").forEach {
                 args += listOf("--file-associations", packaging.file("file-$it.properties").asFile.absolutePath)
             }
             if (type == "deb") {

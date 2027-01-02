@@ -1096,7 +1096,7 @@ Scripts open in UTF-8 (with or without BOM), UTF-16 and single-byte encodings; b
 
 ### Opening files from the system
 
-One or more files dropped on the window open in one tab each. At start you can pass files, `--connection name` and `--database name`; if the app is already open they reach the same window. On Linux the package declares `.sql` and `.deernb` without changing the default program. Opening a file never runs it.
+One or more files dropped on the window open in one tab each. At start you can pass files, `--connection name` and `--database name`; if the app is already open they reach the same window. The Linux and macOS packages declare `.sql`, `.deernb` and plan files (`.sqlplan`, `.dcplan`) without changing the default program; on macOS double-click also opens the file in the running application. On Windows, "Associate files…", in the Window menu of the installed application, adds Deer Client to "Open with" for the current user and removes it. Files over 50 MB are not opened in the editor. Opening a file never runs it.
 
 <a id="menu-delle-schede"></a>
 

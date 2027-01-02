@@ -1005,7 +1005,7 @@ Gli script si aprono in UTF-8 (con o senza BOM), UTF-16 e nelle codifiche a un b
 
 ### Aprire file dal sistema
 
-Uno o più file trascinati sulla finestra si aprono ognuno in una scheda. All'avvio si possono indicare i file, `--connection nome` e `--database nome`; con l'app già aperta arrivano nella stessa finestra. Su Linux il pacchetto dichiara `.sql` e `.deernb` senza cambiare il programma predefinito. Aprire un file non esegue nulla.
+Uno o più file trascinati sulla finestra si aprono ognuno in una scheda. All'avvio si possono indicare i file, `--connection nome` e `--database nome`; con l'app già aperta arrivano nella stessa finestra. I pacchetti per Linux e macOS dichiarano `.sql`, `.deernb` e i file di piano (`.sqlplan`, `.dcplan`) senza cambiare il programma predefinito; su macOS il doppio clic apre il file anche nell'app già aperta. Su Windows «Associa i file…», nel menu Finestra dell'app installata, aggiunge Deer Client a «Apri con» per l'utente corrente e lo toglie. I file oltre 50 MB non si aprono nell'editor. Aprire un file non esegue nulla.
 
 ### Menu delle schede
 

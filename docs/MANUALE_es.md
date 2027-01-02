@@ -1142,7 +1142,7 @@ Los scripts se abren en UTF-8 (con o sin BOM), UTF-16 y codificaciones de un byt
 
 ### Abrir archivos desde el sistema
 
-Los archivos arrastrados a la ventana se abren cada uno en una pestaña. Al arrancar se pueden indicar archivos, `--connection nombre` y `--database nombre`; con la aplicación abierta llegan a la misma ventana. En Linux el paquete declara `.sql` y `.deernb` sin cambiar el programa predeterminado. Abrir un archivo no ejecuta nada.
+Los archivos arrastrados a la ventana se abren cada uno en una pestaña. Al arrancar se pueden indicar archivos, `--connection nombre` y `--database nombre`; con la aplicación abierta llegan a la misma ventana. Los paquetes para Linux y macOS declaran `.sql`, `.deernb` y los archivos de plan (`.sqlplan`, `.dcplan`) sin cambiar el programa predeterminado; en macOS el doble clic abre el archivo también en la aplicación ya abierta. En Windows, «Asociar archivos…», en el menú Ventana de la aplicación instalada, añade Deer Client a «Abrir con» para el usuario actual y lo quita. Los archivos de más de 50 MB no se abren en el editor. Abrir un archivo no ejecuta nada.
 
 <a id="menu-delle-schede"></a>
 

@@ -919,6 +919,9 @@ final class MainWindow implements NavigatorPane.Actions {
                 new SeparatorMenuItem(),
                 submenu("menu.theme", () -> List.of(systemTheme, light, dark)),
                 system);
+        if (WindowsAssociations.available()) {
+            window.getItems().add(action("menu.associate", (String) null, WindowsAssociations::ask));
+        }
 
         Menu help = new Menu(I18n.t("menu.help"));
         group = help.getText();
@@ -2408,6 +2411,9 @@ final class MainWindow implements NavigatorPane.Actions {
         openFile(file, false, t -> { });
     }
 
+    /** Oltre, l'editor non regge: lo script si esegue dal file senza aprirlo. */
+    private static final long MAX_SCRIPT_BYTES = 50L * 1024 * 1024;
+
     /**
      * @param recent vero se viene dai file recenti: se non c'è più si toglie da lì
      * @param then riceve l'editor; non si chiama per un notebook, né se il file non si apre
@@ -2418,6 +2424,12 @@ final class MainWindow implements NavigatorPane.Actions {
             return;
         }
         Path target = file.toAbsolutePath().normalize();
+        String name = String.valueOf(target.getFileName()).toLowerCase(java.util.Locale.ROOT);
+        if (name.endsWith(".sqlplan") || name.endsWith(".dcplan")) {
+            // Un piano salvato si mostra accanto a una scheda vuota: non serve una connessione.
+            openEditor(outsideProfile, "", null, null, true).execution().openPlan(target);
+            return;
+        }
         if (selectScript(target, then)) {
             return;
         }
@@ -2429,7 +2441,12 @@ final class MainWindow implements NavigatorPane.Actions {
             showScript(profile, target, writing.get(), true, true, then);
             return;
         }
-        read(target, recent, "menu.open", () -> ScriptFiles.read(target), (w, text, show) -> {
+        read(target, recent, "menu.open", () -> {
+            if (java.nio.file.Files.size(target) > MAX_SCRIPT_BYTES) {
+                throw new java.io.IOException(I18n.t("open.tooBig", MAX_SCRIPT_BYTES / 1024 / 1024));
+            }
+            return ScriptFiles.read(target);
+        }, (w, text, show) -> {
             // Chiesto due volte prima che arrivasse: la scheda c'è già.
             if (!w.selectScript(target, then)) {
                 w.showScript(profile, target, text, false, show,

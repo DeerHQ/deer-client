@@ -1109,7 +1109,7 @@ Os scripts abrem em UTF-8 (com ou sem BOM), UTF-16 e codificações de um byte; 
 
 ### Abrir arquivos pelo sistema
 
-Arquivos arrastados para a janela abrem cada um em uma aba. Na inicialização é possível indicar arquivos, `--connection nome` e `--database nome`; com o aplicativo aberto, chegam à mesma janela. No Linux o pacote declara `.sql` e `.deernb` sem mudar o programa padrão. Abrir um arquivo não executa nada.
+Arquivos arrastados para a janela abrem cada um em uma aba. Na inicialização é possível indicar arquivos, `--connection nome` e `--database nome`; com o aplicativo aberto, chegam à mesma janela. Os pacotes para Linux e macOS declaram `.sql`, `.deernb` e os arquivos de plano (`.sqlplan`, `.dcplan`) sem mudar o programa padrão; no macOS o duplo clique abre o arquivo também no aplicativo já aberto. No Windows, «Associar arquivos…», no menu Janela do aplicativo instalado, adiciona o Deer Client a «Abrir com» para o usuário atual e o remove. Arquivos com mais de 50 MB não são abertos no editor. Abrir um arquivo não executa nada.
 
 <a id="menu-delle-schede"></a>
 

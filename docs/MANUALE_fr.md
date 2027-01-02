@@ -1180,7 +1180,7 @@ Les scripts s'ouvrent en UTF-8 (avec ou sans BOM), UTF-16 et encodages sur un oc
 
 ### Ouvrir des fichiers depuis le système
 
-Les fichiers déposés sur la fenêtre s'ouvrent chacun dans un onglet. Au démarrage on peut indiquer des fichiers, `--connection nom` et `--database nom` ; si l'application est ouverte, ils arrivent dans la même fenêtre. Sous Linux, le paquet déclare `.sql` et `.deernb` sans changer le programme par défaut. Ouvrir un fichier n'exécute rien.
+Les fichiers déposés sur la fenêtre s'ouvrent chacun dans un onglet. Au démarrage on peut indiquer des fichiers, `--connection nom` et `--database nom` ; si l'application est ouverte, ils arrivent dans la même fenêtre. Les paquets Linux et macOS déclarent `.sql`, `.deernb` et les fichiers de plan (`.sqlplan`, `.dcplan`) sans changer le programme par défaut ; sur macOS le double-clic ouvre aussi le fichier dans l'application déjà ouverte. Sur Windows, « Associer les fichiers… », dans le menu Fenêtre de l'application installée, ajoute Deer Client à « Ouvrir avec » pour l'utilisateur courant et le retire. Les fichiers de plus de 50 Mo ne s'ouvrent pas dans l'éditeur. Ouvrir un fichier n'exécute rien.
 
 <a id="menu-delle-schede"></a>
 

@@ -109,6 +109,14 @@ public final class DeerClientApp extends Application {
         window.restoreWorkspace();
         window.acceptFileDrops();
         window.openFromOutside(StartArguments.parse(getParameters().getRaw(), java.nio.file.Path.of("")));
+        if (app.platform().os() == deer.client.platform.OperatingSystem.MACOS) {
+            MacOpenFiles.install(paths -> Platform.runLater(() -> {
+                stage.setIconified(false);
+                stage.toFront();
+                window.openFromOutside(new StartArguments(
+                        paths.stream().map(java.nio.file.Path::of).toList(), null, null, java.util.List.of()));
+            }));
+        }
         SingleInstance.listen(app.platform().directories().data(), lines -> Platform.runLater(() -> {
             stage.setIconified(false);
             stage.toFront();
