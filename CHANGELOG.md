@@ -112,6 +112,114 @@ le versioni seguono il versionamento semantico.
   indici XML, JSON e vettoriali.
 - Finestra «Istanza» per Oracle e SQL Server: repliche e standby, redo, archivio, area di recupero e database
   collegabili; accesso Oracle con ruolo SYSDBA o SYSOPER.
+- **Codifiche degli script.** UTF-8 con e senza BOM, UTF-16 e codifiche a un byte si aprono e si salvano senza
+  cambiare il file; codifica e fine riga nella barra di stato, con «Riapri con codifica», «Salva con codifica» e
+  cambio del fine riga.
+- **Piano misurato insieme ai risultati.** Con «Includi il piano misurato» nella barra dell'editor, su SQL
+  Server ogni esecuzione raccoglie il piano di ogni istruzione, anche interna alle procedure, senza rieseguire
+  nulla.
+- **Aprire file dal sistema.** Trascinamento di più file sulla finestra, avvio con file, `--connection` e
+  `--database`, consegna alla finestra già aperta; il pacchetto Linux dichiara `.sql` e `.deernb`.
+- **Portare con sé le proprie abitudini.** Si importano file `.snippet` (con i segnaposto), connessioni da
+  `connections.json` (Oracle) e `.regsrvr` (SQL Server) senza password, e ci sono due schemi di tasti pronti con
+  conflitti in anteprima e ritorno ai tasti di prima.
+- **Avviso di versione nuova.** «Controlla aggiornamenti» legge le release pubbliche su GitHub, mostra le note,
+  permette di saltare una versione e scarica solo su richiesta, verificando lo SHA-256.
+- **Menu delle schede.** Rinomina (il file non cambia), fissa, chiudi le altre o a destra, copia percorso e
+  mostra nella cartella; le schede fissate restano con «Chiudi tutte» e si ritrovano alla riapertura.
+- **Impostazioni di sessione per scheda.** SQL Server (NOCOUNT, ARITHABORT, opzioni ANSI, XACT_ABORT,
+  DEADLOCK_PRIORITY, LOCK_TIMEOUT, ROWCOUNT) e Oracle (NLS, OPTIMIZER_MODE, DDL_LOCK_TIMEOUT): istruzioni
+  mostrate, rimandate dopo la riconnessione, scheda segnata con ⚙.
+- **Preferiti da tastiera.** Nove comandi per le query preferite, con il tasto assegnabile nella finestra delle
+  scorciatoie; la selezione o il nome sotto il cursore è proposta come valore del primo parametro.
+- **Ripristino Oracle a un istante.** Punti di ripristino, finestra di Flashback, copertura di backup e redo, e
+  script RMAN per database, SCN, punto, duplicato, tablespace, database collegabile e file.
+- **Oggetti, collezioni e cursori di Oracle nella griglia.** In cella compaiono come JSON, si aprono ad albero,
+  con limiti di 100 righe e 8 livelli; i cursori annidati si chiudono sempre.
+- **Stampa in PDF.** Script (o la selezione) con numeri di riga e risultati con intestazioni ripetute, con
+  connessione, data e numero di pagina.
+- **Replica su SQL Server.** Distributore, pubblicazioni, articoli, sottoscrizioni con comandi in attesa, errori
+  degli agenti e latenza dei token; si inviano token di prova e si creano, reinizializzano e rimuovono
+  pubblicazioni transazionali.
+- **Gruppi di disponibilità.** Requisiti per database, creazione, unione, aggiunta e rimozione di database,
+  repliche e listener, sincronizzazione, preferenza dei backup e instradamento delle letture.
+- **Memoria del server.** Su Oracle e SQL Server: chi usa la memoria, oggetti in cache, concessioni, viste di
+  consiglio Oracle e modifica dei parametri con il comando di ritorno.
+- **Risorse e carichi (Oracle e SQL Server).** Piani o pool, gruppi, limiti, sessioni, consumo, finestre e
+  servizi, con modifiche in anteprima e comando inverso.
+- **Riorganizzare tabelle Oracle in linea.** Controllo dei requisiti, tabella provvisoria, copia di dati e
+  dipendenze, sincronizzazione, completamento e annullamento, anche per lavori rimasti a metà.
+- **Prove di carico.** «Strumenti › Prova di carico» e il comando `load` eseguono uno scenario di transazioni
+  pesate con utenti a gradini, e danno TPS, percentili, errori per tipo e il confronto con una prova salvata.
+- **Rieseguire il lavoro vero.** «Strumenti › Riesegui carico» riesegue su un server di prova le istruzioni
+  esportate dagli eventi del server, con le stesse sessioni, ordine e pause, e confronta due riesecuzioni.
+- **Query dentro il codice.** «Strumenti › Query nel codice» e il comando `scan` trovano le istruzioni SQL nei
+  sorgenti di una cartella, le giudicano e confrontano due scansioni.
+- **Modifiche ai dati.** Cattura (CDC) e tracciamento: stato, attivazione, job, errori, avvisi e modifiche di un
+  intervallo come query da eseguire ed esportare.
+- **Regole sulle righe.** SQL Server e PostgreSQL: criteri, creazione, prova per un utente, abilitazione ed
+  eliminazione. Oracle: regole DBMS_RLS, oscuramento e audit di dettaglio.
+- **Oggetti del server.** Trigger del server e di accesso, endpoint, credenziali, proxy dei job, dispositivi di
+  backup e servizi su SQL Server; trigger di database e di accesso su Oracle.
+- **Code di messaggi.** Advanced Queuing su Oracle e Service Broker su SQL Server: elenchi, creazione, avvio e
+  arresto, lettura senza rimozione, messaggio di prova, messaggi bloccati con il motivo, ripristino e rimozione
+  dietro conferma.
+- **Database T-SQL nel cloud.** Regole di rete, livello di servizio con avviso di costo, consumo, operazioni e
+  repliche geografiche via SQL; un collegamento rifiutato dice l'indirizzo e la regola proposta.
+- **Edizioni di Oracle.** Albero, edizione corrente, oggetti propri o ereditati, differenze di codice dal
+  genitore e comandi per creare, eliminare, concedere e abilitare.
+- **File di rete di Oracle.** Apertura e salvataggio di tnsnames.ora, sqlnet.ora e listener.ora con controllo
+  delle parentesi e copia .bak, prova di un alias, indirizzi del listener e servizi attivi.
+- **Gruppi di dischi ASM.** Gruppi, spazio usabile, dischi ed errori, file, alias e ribilanciamento; aggiunta e
+  rimozione di dischi, potenza e nuovi gruppi con anteprima e conferma.
+- **Sistema del server via SSH.** Con il tunnel della connessione si leggono su Linux CPU, memoria, dischi,
+  rete, processi, registri e crontab con comandi fissi e mostrati.
+- **Oracle APEX e ORDS.** Workspace, applicazioni, pagine e servizi REST in una finestra; ricerca nell'SQL di
+  pagine, processi, gestori e codice; query di esportazione; pubblicazione, ritiro, eliminazione e modifica dei
+  servizi.
+- **Log shipping.** Ritardi di backup, copia e ripristino con avviso oltre la soglia, errori, configurazione di
+  primario e secondario, passaggio pianificato e rimozione.
+- **Java, librerie e altri oggetti di Oracle.** Elenchi di librerie, operatori, indextype, cluster, dimensioni,
+  contesti e oggetti Java con errori e dipendenze; compila, risolvi, elimina.
+- **Tabelle in memoria.** SQL Server: consumo, indici hash con catene, moduli nativi, candidati e ostacoli alla
+  conversione. Oracle: area a colonne con priorità, stato e candidati.
+- **Dati esterni.** Dal menu di amministrazione si elencano tabelle esterne, directory, origini, formati,
+  credenziali e server remoti di Oracle, PostgreSQL e dei motori con T-SQL, con prime righe, DDL e creazione
+  guidata.
+- **Report dalla query.** Definizione in un file, parametri passati come valori, gruppi con subtotali e totale,
+  uscita PDF o HTML con mascheramento.
+- **Interfaccia ingrandibile e alto contrasto.** Scala del testo dal 100 al 200%, alto contrasto chiaro e scuro
+  e movimento ridotto, dalle Preferenze e senza riavviare.
+- **Tabella delle connessioni.** Ordinamento e filtro, doppioni e mai usate, modifica in blocco di ambiente,
+  cartella e sola lettura con anteprima e annullamento, prova di più connessioni (quattro in parallelo).
+- **Confronto di file e cartelle.** Due file affiancati e modificabili con differenze fino alla parola, opzioni
+  per spazi, maiuscole e commenti, copia dei blocchi, annulla e salvataggio che conserva codifica e fine riga;
+  due cartelle con filtro e rapporto.
+- **Stima dello spazio di una tabella.** Dal menu di una tabella, «Stima lo spazio» calcola quanto occuperanno
+  tabella e indici oggi e nel tempo, con ipotesi modificabili, confronto con lo spazio libero ed esportazione.
+- **Aggiornamento di versione di Oracle.** Per le destinazioni 19, 21 e 23 elenca oggetti non validi, funzioni
+  tolte o deprecate con riga e sostituzione, parametri e parti non controllate.
+- **Pacchetti di integrazione.** Si sfoglia il catalogo SSISDB, si distribuisce un .ispac, si torna a una
+  versione, si esegue e si ferma un pacchetto, si leggono errori e durate e si crea il job.
+- **FileTable.** Su SQL Server: requisiti, attivazione nel database, creazione, albero dei file, rinomina,
+  eliminazione e file in uso.
+- **Codice esterno.** Su SQL Server: assembly con attendibilità, uso, eliminazione e funzioni collegate;
+  linguaggi esterni, librerie e prova minima.
+- **Criteri di gestione.** Su SQL Server: criteri, condizioni, destinazioni, storia delle valutazioni e oggetti
+  fuori regola; abilitazione, disabilitazione ed eliminazione.
+- **Tabelle a prova di manomissione.** Ledger su SQL Server (creazione, storia, digest, verifica) e tabelle
+  immutabili e blockchain su Oracle (conservazione, creazione, verifica delle righe).
+- **Offuscare il codice Oracle.** Procedure, funzioni, tipi e package si offuscano con DBMS_DDL; il sorgente è
+  prima salvato, riletto e confrontato, con anteprima, conferma ed esito per oggetto.
+- **Proprietà estese.** Si elencano, cercano, aggiungono, modificano ed eliminano tutte le proprietà estese; il
+  DDL di tabelle, viste e routine le comprende.
+- **Modelli analitici.** Collegamento XMLA su HTTPS: si sfogliano database, misure, dimensioni, tabelle,
+  partizioni, ruoli e sessioni, si eseguono query DAX e MDX, si elaborano tabelle e si fa backup e ripristino
+  (ADR 0045).
+- **Server dei rapporti.** Collegamento REST su HTTPS: cartelle, rapporti, origini dati, permessi,
+  pianificazioni e sottoscrizioni, scaricamento di un rapporto con parametri (ADR 0046).
+- **Moduli di sola lettura.** Si apre un file di definizione e si ottengono un campo per parametro, la griglia e
+  l'esportazione in HTML; aprirlo non esegue nulla.
 
 ### Corretto
 

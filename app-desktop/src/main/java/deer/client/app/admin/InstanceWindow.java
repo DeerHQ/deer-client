@@ -31,8 +31,6 @@ import java.util.concurrent.CompletableFuture;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
 import javafx.scene.control.ButtonBar;
-import javafx.scene.control.ButtonType;
-import javafx.scene.control.Dialog;
 import javafx.scene.control.TextArea;
 import javafx.beans.property.ReadOnlyStringWrapper;
 import javafx.geometry.Insets;
@@ -318,18 +316,9 @@ public final class InstanceWindow {
             table.getItems().setAll(InstanceViews.grid(rows));
         }
 
-        private void open(InstanceAction action, Map<String, String> row, List<String> values) {
-            openInEditor.accept(String.join("\n", action.statements().apply(row, values).stream()
-                    .map(AdminStatement::shown).toList()));
-        }
-
         private void run(InstanceAction action) {
             Map<String, String> row = action.needsRow() ? row(table, columns) : Map.of();
             if (row == null || offReason(profile) != null && !action.script()) {
-                return;
-            }
-            if (action.script() && action.fields().isEmpty()) {
-                open(action, row, List.of());
                 return;
             }
             GridPane form = new GridPane();
@@ -343,17 +332,6 @@ public final class InstanceWindow {
                 form.addRow(inputs.size(), new Label(label), input);
                 GridPane.setHgrow(input, Priority.ALWAYS);
                 inputs.add(input);
-            }
-            if (action.script()) {
-                Dialog<ButtonType> dialog = new Dialog<>();
-                dialog.initOwner(stage);
-                dialog.setTitle(ExplanationTexts.text(action.label()));
-                dialog.getDialogPane().setContent(form);
-                dialog.getDialogPane().getButtonTypes().addAll(ButtonType.OK, ButtonType.CANCEL);
-                if (dialog.showAndWait().orElse(ButtonType.CANCEL) == ButtonType.OK) {
-                    open(action, row, inputs.stream().map(TextInputControl::getText).toList());
-                }
-                return;
             }
             TextField typed = new TextField();
             String expected = action.typeToConfirm() == null ? null : row.get(action.typeToConfirm());
