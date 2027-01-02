@@ -819,6 +819,7 @@ comentários e o nome do esquema, nunca o conteúdo dos textos entre aspas. A
 caixa ao lado de um objeto (ou a barra de espaço) escolhe se ele vai para o
 destino. O script segue a ordem das dependências e avisa das circulares. O
 que não pôde ser lido é listado, e a comparação aparece como incompleta.
+Tipos definidos pelo usuário, jobs do Oracle e eventos do MySQL também são comparados.
 
 No PostgreSQL a herança (`INHERITS`), as partições e as tabelas `UNLOGGED`
 contam: tabelas que diferem nisso aparecem alteradas, em `STRUCTURE`. O script

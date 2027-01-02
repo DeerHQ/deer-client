@@ -745,6 +745,7 @@ testi fra apici. La casella accanto a un oggetto (o la barra spaziatrice)
 sceglie se portarlo nella destinazione. Lo script segue l'ordine delle
 dipendenze e segnala quelle circolari. Ciò che non si è potuto leggere è
 elencato, e il confronto risulta incompleto.
+Anche tipi definiti dall'utente, job di Oracle ed eventi di MySQL entrano nel confronto.
 
 In PostgreSQL ereditarietà (`INHERITS`), partizioni e tabelle `UNLOGGED` contano:
 due tabelle che le hanno diverse risultano cambiate, alla voce `STRUCTURE`. Lo

@@ -807,6 +807,7 @@ be ignored, never the content of quoted text. The checkbox next to an object
 (or the space bar) chooses whether to apply it to the target. The script
 follows dependency order and reports circular ones. Whatever could not be
 read is listed, and the comparison is shown as incomplete.
+User-defined types, Oracle jobs and MySQL events are compared as well.
 
 In PostgreSQL, inheritance (`INHERITS`), partitions and `UNLOGGED` tables count:
 tables that differ in them show as changed, under `STRUCTURE`. The script does

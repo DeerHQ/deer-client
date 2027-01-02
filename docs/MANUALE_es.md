@@ -845,6 +845,7 @@ entre comillas. La casilla junto a un objeto (o la barra espaciadora) elige
 si llevarlo al destino. El script sigue el orden de las dependencias y avisa
 de las circulares. Lo que no se ha podido leer aparece listado, y la
 comparación queda como incompleta.
+También se comparan los tipos definidos por el usuario, los jobs de Oracle y los eventos de MySQL.
 
 En PostgreSQL la herencia (`INHERITS`), las particiones y las tablas `UNLOGGED`
 cuentan: las tablas que difieren en ello aparecen cambiadas, en `STRUCTURE`. El

@@ -876,6 +876,7 @@ apostrophes. La case à côté d'un objet (ou la barre d'espace) choisit de
 l'appliquer ou non à la cible. Le script suit l'ordre des dépendances et
 signale les circulaires. Ce qui n'a pas pu être lu est listé, et la
 comparaison est signalée comme incomplète.
+Les types définis par l'utilisateur, les jobs Oracle et les événements MySQL sont aussi comparés.
 
 Dans PostgreSQL, l'héritage (`INHERITS`), les partitions et les tables `UNLOGGED`
 comptent : des tables qui diffèrent sur ces points apparaissent modifiées, sous

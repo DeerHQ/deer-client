@@ -881,6 +881,7 @@ Anführungszeichen nie. Das Kästchen neben einem Objekt (oder die Leertaste)
 wählt, ob es ins Ziel übernommen wird. Das Skript folgt der Reihenfolge der
 Abhängigkeiten und meldet zirkuläre. Was nicht gelesen werden konnte, wird
 aufgelistet, und der Vergleich gilt als unvollständig.
+Auch benutzerdefinierte Typen, Oracle-Jobs und MySQL-Events werden verglichen.
 
 In PostgreSQL zählen Vererbung (`INHERITS`), Partitionen und `UNLOGGED`-Tabellen:
 Tabellen, die sich darin unterscheiden, gelten unter `STRUCTURE` als geändert.
