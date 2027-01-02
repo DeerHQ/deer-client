@@ -2602,6 +2602,8 @@ Sur SQL Server et Oracle, le menu « Administration » contient aussi les domain
 
 **FileTable** : sur SQL Server prérequis manquants, activation dans la base, création, liste des dossiers et fichiers avec taille et dates, renommage, suppression et fichiers en cours d'usage.
 
+**Code externe** : sur SQL Server les assemblys avec droits, confiance et usage, les fonctions liées, les langages externes, les bibliothèques installées et un test minimal. L'application n'abaisse jamais la sécurité du serveur.
+
 <a id="controlli-di-qualità-dei-dati"></a>
 
 ### Contrôles de qualité des données

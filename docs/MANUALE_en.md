@@ -2417,6 +2417,8 @@ On SQL Server and Oracle the "Administration" menu also has the server tool area
 
 **FileTable**: on SQL Server missing requirements, database enabling, creation, folder and file listing with size and dates, rename, delete and files in use.
 
+**External code**: on SQL Server assemblies with permissions, trust and usage, linked functions, external languages, installed libraries and a smallest test. The app never lowers server security.
+
 <a id="controlli-di-qualità-dei-dati"></a>
 
 ### Data quality checks
