@@ -151,6 +151,16 @@ public final class InstanceWindow {
         tabs.getSelectionModel().selectedItemProperty().addListener((o, a, t) -> loadTab(t));
         VBox root = new VBox(tabs);
         VBox.setVgrow(tabs, Priority.ALWAYS);
+        if (area != null && !area.plans().isEmpty()) {
+            FlowPane plans = new FlowPane(8, 6);
+            plans.setPadding(new Insets(8, 10, 0, 10));
+            for (var plan : area.plans()) {
+                Button b = new Button(ExplanationTexts.text(plan.title()) + "…");
+                b.setOnAction(e -> ServerProcedureWindow.show(app, profile, plan, openInEditor));
+                plans.getChildren().add(b);
+            }
+            root.getChildren().add(0, plans);
+        }
         String title = panel != null ? I18n.t("panel.window.title", ExplanationTexts.text(panel.title()), profile.name())
                 : area != null ? ExplanationTexts.text(area.title()) + " · " + profile.name()
                 : I18n.t("instance.window.title", profile.name());
