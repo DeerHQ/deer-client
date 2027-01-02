@@ -72,6 +72,8 @@ public final class AdminMenus {
             menu.getItems().add(item(I18n.t("admin.menu.instance"),
                     () -> InstanceWindow.show(app, p, admin, editor)));
         }
+        admin.networkFiles().ifPresent(files -> menu.getItems().add(item(I18n.t("admin.menu.network"),
+                () -> NetworkFilesWindow.show(app, p, files))));
         for (var panel : admin.panels()) {
             menu.getItems().add(item(ExplanationTexts.text(panel.title()) + "…",
                     () -> InstanceWindow.show(app, p, admin, editor, panel)));

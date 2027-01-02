@@ -799,9 +799,14 @@ final class OracleAdmin implements AdminDialect {
     }
 
     @Override
+    public Optional<deer.client.db.admin.NetworkFiles> networkFiles() {
+        return Optional.of(new OracleNetwork());
+    }
+
+    @Override
     public List<deer.client.db.admin.ServerPanel> panels() {
         return List.of(OracleRestore.panel(), OracleRedefinition.panel(),
-                OracleEditions.panel());
+                OracleEditions.panel(), OracleNetwork.panel());
     }
 
     @Override

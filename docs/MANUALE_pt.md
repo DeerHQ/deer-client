@@ -2432,6 +2432,13 @@ No Oracle e no SQL Server o menu da conexão tem «Administração → Instânci
 
 As ações ficam desligadas até marcar «Ativar as ações administrativas» na conexão; continuam desligadas em somente leitura e se a política as proibir. Cada uma mostra o comando e pede confirmação. As conexões Oracle têm também o «Papel administrativo» (SYSDBA ou SYSOPER), sempre visível ao lado do ambiente. Não há partida e parada da instância nem troca do banco plugável em uso. As visões e ações de standby e grupos de disponibilidade não foram testadas em servidores replicados.
 
+<a id="file-di-rete-di-oracle"></a>
+
+### Arquivos de rede do Oracle
+«Administração → Arquivos de rede…» abre tnsnames.ora, sqlnet.ora ou listener.ora, verifica os parênteses e salva após confirmação, mantendo uma cópia .bak. «Listener e serviços…» mostra os endereços e serviços ativos do servidor.
+
+- «Testar» distingue alias ausente, rede inacessível e listener ausente; o serviço não é verificado.
+
 <a id="edizioni-di-oracle"></a>
 
 ### Edições do Oracle

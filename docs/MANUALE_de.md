@@ -2586,6 +2586,13 @@ Bei Oracle und SQL Server hat das Menü der Verbindung «Verwaltung → Instanz 
 
 Aktionen sind aus, bis in der Verbindung «Administrative Aktionen aktivieren» angehakt ist; im Nur-Lese-Modus und bei Verbot durch die Richtlinie bleiben sie aus. Jede zeigt den Befehl und fragt nach Bestätigung. Oracle-Verbindungen haben zudem die «Administrative Rolle» (SYSDBA oder SYSOPER), immer neben der Umgebung sichtbar. Starten und Stoppen der Instanz und der Wechsel der aktuellen Pluggable Database fehlen. Ansichten und Aktionen für Standby und Verfügbarkeitsgruppen wurden nicht an replizierten Servern erprobt.
 
+<a id="file-di-rete-di-oracle"></a>
+
+### Netzwerkdateien von Oracle
+«Verwaltung → Netzwerkdateien…» öffnet tnsnames.ora, sqlnet.ora oder listener.ora, prüft die Klammern und speichert nach Bestätigung mit einer .bak-Kopie. «Listener und Dienste…» zeigt Adressen und aktive Dienste des Servers.
+
+- «Prüfen» unterscheidet fehlenden Alias, unerreichbares Netzwerk und fehlenden Listener; der Dienst wird nicht geprüft.
+
 <a id="edizioni-di-oracle"></a>
 
 ### Oracle-Editionen

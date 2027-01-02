@@ -381,6 +381,11 @@ public interface AdminDialect {
         return List.of();
     }
 
+    /** I file di rete del motore, vuoto se non ne ha. */
+    default Optional<NetworkFiles> networkFiles() {
+        return Optional.empty();
+    }
+
     /** Le azioni di una vista dell'istanza. */
     default List<InstanceAction> instanceActions(String viewId) {
         return List.of();

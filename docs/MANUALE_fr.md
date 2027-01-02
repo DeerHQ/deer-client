@@ -2576,6 +2576,13 @@ Sur Oracle et SQL Server, le menu de la connexion propose « Administration → 
 
 Les actions sont désactivées tant que « Activer les actions d'administration » n'est pas coché dans la connexion ; elles le restent en lecture seule et si la politique les interdit. Chacune montre la commande et demande confirmation. Les connexions Oracle ont aussi le « Rôle d'administration » (SYSDBA ou SYSOPER), toujours visible près de l'environnement. Le démarrage et l'arrêt de l'instance et le changement de base enfichable courante n'y sont pas. Les vues et actions de standby et de groupes de disponibilité n'ont pas été essayées sur des serveurs répliqués.
 
+<a id="file-di-rete-di-oracle"></a>
+
+### Fichiers réseau d'Oracle
+«Administration → Fichiers réseau…» ouvre tnsnames.ora, sqlnet.ora ou listener.ora, vérifie les parenthèses et enregistre après confirmation en gardant une copie .bak. «Listener et services…» montre les adresses et services actifs du serveur.
+
+- «Tester» distingue alias absent, réseau injoignable et listener absent ; le service n'est pas vérifié.
+
 <a id="edizioni-di-oracle"></a>
 
 ### Éditions Oracle

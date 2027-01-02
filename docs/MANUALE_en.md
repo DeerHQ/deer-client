@@ -2391,6 +2391,13 @@ On Oracle and SQL Server the connection menu has «Administration → Instance (
 
 Actions are off until you tick «Enable administrative actions» in the connection; they stay off in read-only mode and when the policy forbids them. Each one shows the command and asks for confirmation. Oracle connections also have the «Administrative role» (SYSDBA or SYSOPER), always shown next to the environment. Instance startup and shutdown and switching the current pluggable database are not available. Standby and availability group views and actions have not been tried on replicated servers.
 
+<a id="file-di-rete-di-oracle"></a>
+
+### Oracle network files
+«Administration → Network files…» opens tnsnames.ora, sqlnet.ora or listener.ora, checks parentheses and saves after confirmation, keeping a .bak copy. «Listener and services…» shows the server's addresses and active services.
+
+- «Test» tells apart a missing alias, an unreachable network and a missing listener; the service is not verified.
+
 <a id="edizioni-di-oracle"></a>
 
 ### Oracle editions
