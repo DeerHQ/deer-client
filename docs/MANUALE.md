@@ -2468,6 +2468,10 @@ menu **Analisi**:
   registrazione è spenta finché non la accendi per la connessione, e i dati
   restano sul computer.
 
+### Prove di carico
+
+**Strumenti › Prova di carico…** esegue le query di uno scenario con più utenti insieme. Lo scenario è un testo: `utenti=1,10,50` (gradini), `durata`, `riscaldamento` (secondi), `pausa` (millisecondi), `massimo` (tetto di sessioni), `modifiche=annulla` o `conferma`, poi una sezione `--- nome peso=80` per transazione. Il rapporto dà transazioni al secondo, percentili ed errori per tipo; si salva e si confronta con uno precedente. Su PROD la prova non parte, in sola lettura non parte con modifiche. Da riga di comando: `load --scenario file --connection nome`.
+
 ## 8. Assistente AI
 
 L'assistente genera una query da una richiesta in linguaggio naturale, e

@@ -2877,6 +2877,12 @@ Dans le navigateur, clic droit sur une connexion, un schéma ou une table, menu
   est désactivé tant que vous ne l'activez pas pour la connexion, et les
   données restent sur l'ordinateur.
 
+<a id="prove-di-carico"></a>
+
+### Tests de charge
+
+**Outils › Test de charge…** exécute les requêtes d'un scénario avec plusieurs utilisateurs à la fois. Le scénario est un texte : `utenti=1,10,50` (paliers), `durata`, `riscaldamento` (mise en chauffe, secondes), `pausa` (millisecondes), `massimo` (plafond de sessions), `modifiche=annulla` (annuler) ou `conferma` (valider), puis une section `--- nom peso=80` par transaction. Le rapport donne les transactions par seconde, les centiles et les erreurs par type ; il s'enregistre et se compare à un précédent. Sur PROD le test ne démarre pas, ni avec des modifications en lecture seule. Ligne de commande : `load --scenario fichier --connection nom`.
+
 <a id="8-assistente-ai"></a>
 
 ## 8. Assistant IA

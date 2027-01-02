@@ -24,7 +24,7 @@ import java.util.stream.Collectors;
  */
 public final class CliArgs {
     /** Un comando letto. */
-    public sealed interface Command permits RunTask, RunQuality, RunScript, Analyze, RunTests, CheckFormat, ListItems, Help {}
+    public sealed interface Command permits RunTask, RunQuality, RunScript, Analyze, RunTests, RunLoad, CheckFormat, ListItems, Help {}
 
     /** Esegue un'attività salvata o composta; senza il tipo, quella con quel nome se è una sola. */
     public record RunTask(String task, Optional<TaskType> type, boolean yesIKnow) implements Command {}
@@ -76,6 +76,10 @@ public final class CliArgs {
     /** Esegue una suite di test delle routine, col rapporto facoltativo. */
     public record RunTests(Path suite, String connection, Optional<Path> report, boolean yesIKnow)
             implements Command {}
+
+    /** Una prova di carico; le soglie superate danno un codice d'uscita diverso. */
+    public record RunLoad(Path scenario, String connection, Optional<Path> report, Optional<Path> baseline,
+            Optional<Double> maxP95, Optional<Long> maxErrors, boolean yesIKnow) implements Command {}
 
     /** Segnala i file SQL da formattare, senza scriverli. */
     public record CheckFormat(List<Path> paths, Optional<SqlFlavor> dialect) implements Command {}
@@ -131,7 +135,10 @@ public final class CliArgs {
             In UAT e PROD, e con istruzioni distruttive, si scrive solo con --yes-i-know.
             Le connessioni in sola lettura non si modificano mai.
             Codici d'uscita: 0 riuscito, 1 fallito, 2 argomenti sbagliati, 3 rifiutato dalle protezioni,
-            4 connessione, attività, insieme di regole o credenziali non trovati.""";
+            4 connessione, attività, insieme di regole o credenziali non trovati.  load --scenario <file> --connection <nome|id> [--report <file>] [--baseline <file>]
+       [--max-p95 <ms>] [--max-errors <n>] [--yes-i-know]
+      prova di carico; esce con 1 se una soglia è superata
+""";
 
     private CliArgs() {}
 
@@ -160,6 +167,7 @@ public final class CliArgs {
             case "run" -> run(rest);
             case "analyze" -> analyze(rest);
             case "test" -> test(rest);
+            case "load" -> load(rest);
             case "format-check" -> formatCheck(rest);
             default -> throw new UsageException("Comando sconosciuto: «" + verb + "»");
         };
@@ -220,6 +228,34 @@ public final class CliArgs {
         }
         return new RunTests(Path.of(values.get("--suite")), values.get("--connection"),
                 Optional.ofNullable(values.get("--report")).map(Path::of), yes);
+    }
+
+    private static Command load(List<String> rest) throws UsageException {
+        Map<String, String> values = new java.util.HashMap<>();
+        boolean yes = false;
+        for (int i = 0; i < rest.size(); i++) {
+            String name = rest.get(i);
+            if (name.equals("--yes-i-know")) {
+                yes = true;
+            } else if (List.of("--scenario", "--connection", "--report", "--baseline", "--max-p95", "--max-errors")
+                    .contains(name) && i + 1 < rest.size()) {
+                values.put(name, rest.get(++i));
+            } else {
+                throw new UsageException("Opzione non valida: «" + name + "»");
+            }
+        }
+        if (!values.containsKey("--scenario") || !values.containsKey("--connection")) {
+            throw new UsageException("load vuole --scenario e --connection");
+        }
+        try {
+            return new RunLoad(Path.of(values.get("--scenario")), values.get("--connection"),
+                    Optional.ofNullable(values.get("--report")).map(Path::of),
+                    Optional.ofNullable(values.get("--baseline")).map(Path::of),
+                    Optional.ofNullable(values.get("--max-p95")).map(Double::valueOf),
+                    Optional.ofNullable(values.get("--max-errors")).map(Long::valueOf), yes);
+        } catch (NumberFormatException e) {
+            throw new UsageException("Soglia non valida: " + e.getMessage());
+        }
     }
 
     private static Command formatCheck(List<String> rest) throws UsageException {

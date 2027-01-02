@@ -25,6 +25,11 @@ import deer.client.app.automation.AutomationTexts;
 import deer.client.app.automation.ScriptChanges;
 import deer.client.app.automation.TaskEngine;
 import deer.client.app.automation.WriteGuard;
+import deer.client.app.load.LoadTestWindow;
+import deer.client.engine.load.LoadReport;
+import deer.client.engine.load.LoadRunner;
+import deer.client.engine.load.LoadScenario;
+import deer.client.engine.load.LoadSessions;
 import deer.client.app.routinetest.RoutineReports;
 import deer.client.app.routinetest.RoutineSuites;
 import deer.client.app.sqleditor.FormatFiles;
@@ -111,6 +116,7 @@ public final class Cli {
                 case CliArgs.RunQuality q -> runQuality(ctx, q);
                 case CliArgs.Analyze a -> analyze(ctx, a);
                 case CliArgs.RunTests t -> runTests(ctx, t);
+                case CliArgs.RunLoad l -> runLoad(ctx, l);
                 case CliArgs.CheckFormat f -> checkFormat(f);
                 case CliArgs.Help h -> OK;
             };
@@ -457,6 +463,51 @@ public final class Cli {
             return guarded && results.stream().allMatch(r -> r.status() == RoutineTests.Status.REFUSED)
                     ? REFUSED : FAILED;
         } catch (CliContext.MissingException e) {
+            err.println("deer-client: " + e.getMessage());
+            return MISSING;
+        } catch (Exception e) {
+            err.println("deer-client: errore: " + message(e));
+            return FAILED;
+        }
+    }
+
+    private int runLoad(CliContext ctx, CliArgs.RunLoad l) {
+        List<ConnectionProfile> found = ctx.connections(l.connection());
+        if (found.size() != 1) {
+            err.println("deer-client: connessione non trovata o ambigua: «" + l.connection() + "»");
+            return found.isEmpty() ? MISSING : USAGE;
+        }
+        ConnectionProfile profile = found.getFirst();
+        try {
+            var scenario = LoadScenario.parse(java.nio.file.Files.readString(l.scenario()));
+            var flavor = ctx.plugin(profile).flavor();
+            // Il profilo della sessione porta anche quello che impone la policy.
+            var refusal = LoadSessions.refusal(ctx.open(profile).profile(), scenario, flavor);
+            if (refusal != null) {
+                err.println("deer-client: " + I18n.t(refusal == LoadSessions.Refusal.PRODUCTION
+                        ? "load.refused.prod" : "load.refused.readOnly", profile.name()));
+                return REFUSED;
+            }
+            if (LoadSessions.modifies(scenario, flavor) && !l.yesIKnow()) {
+                err.println("deer-client: lo scenario modifica i dati: serve --yes-i-know");
+                return REFUSED;
+            }
+            LoadReport report = new LoadRunner(scenario,
+                    () -> LoadSessions.client(ctx.openNew(profile), scenario.commit(), s -> s.close()))
+                    .run(LoadTestWindow.config(profile, scenario));
+            report.lines().forEach(out::println);
+            if (l.baseline().isPresent()) {
+                report.compare(LoadReport.read(java.nio.file.Files.readString(l.baseline().get())))
+                        .forEach(out::println);
+            }
+            if (l.report().isPresent()) {
+                java.nio.file.Files.writeString(l.report().get(), report.save());
+            }
+            var all = report.transactions().get(LoadReport.ALL);
+            boolean slow = l.maxP95().isPresent() && (all == null || all.p95() > l.maxP95().get());
+            boolean broken = l.maxErrors().isPresent() && report.failures() > l.maxErrors().get();
+            return slow || broken ? FAILED : OK;
+        } catch (CliContext.MissingException | NoSuchFileException e) {
             err.println("deer-client: " + e.getMessage());
             return MISSING;
         } catch (Exception e) {

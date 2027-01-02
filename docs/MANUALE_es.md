@@ -2774,6 +2774,12 @@ menú **Análisis**:
   registro está desactivado hasta que lo activas para la conexión, y los
   datos se quedan en el equipo.
 
+<a id="prove-di-carico"></a>
+
+### Pruebas de carga
+
+**Herramientas › Prueba de carga…** ejecuta las consultas de un escenario con varios usuarios a la vez. El escenario es un texto: `utenti=1,10,50` (escalones), `durata`, `riscaldamento` (calentamiento, segundos), `pausa` (milisegundos), `massimo` (tope de sesiones), `modifiche=annulla` (deshacer) o `conferma` (confirmar), y una sección `--- nombre peso=80` por transacción. El informe da transacciones por segundo, percentiles y errores por tipo; se guarda y se compara con uno anterior. En PROD la prueba no arranca, ni con cambios en solo lectura. Línea de órdenes: `load --scenario archivo --connection nombre`.
+
 <a id="8-assistente-ai"></a>
 
 ## 8. Asistente de IA

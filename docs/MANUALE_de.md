@@ -2890,6 +2890,12 @@ Menü **Analyse**:
   Aufzeichnung ist ausgeschaltet, bis Sie sie für die Verbindung
   einschalten, und die Daten bleiben auf dem Computer.
 
+<a id="prove-di-carico"></a>
+
+### Lasttests
+
+**Werkzeuge › Lasttest…** führt die Abfragen eines Szenarios mit mehreren Benutzern gleichzeitig aus. Das Szenario ist ein Text: `utenti=1,10,50` (Stufen), `durata`, `riscaldamento` (Aufwärmen, Sekunden), `pausa` (Millisekunden), `massimo` (Höchstzahl der Sitzungen), `modifiche=annulla` (zurückrollen) oder `conferma` (bestätigen), dann je Transaktion ein Abschnitt `--- name peso=80`. Der Bericht nennt Transaktionen pro Sekunde, Perzentile und Fehler nach Art; er lässt sich speichern und mit einem früheren vergleichen. Auf PROD startet der Test nie, bei nur lesender Verbindung nicht mit Änderungen. Kommandozeile: `load --scenario datei --connection name`.
+
 <a id="8-assistente-ai"></a>
 
 ## 8. KI-Assistent

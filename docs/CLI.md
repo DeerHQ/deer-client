@@ -193,3 +193,10 @@ e va riscritto dal dialogo. Se l'applicazione usa una cartella
 dati scelta con `DEER_CLIENT_HOME`, avviata dai sorgenti la si passa al job
 come `-Ddeerclient.home`; con il lanciatore installato il job usa la cartella
 predefinita.
+
+## Prova di carico
+
+`load --scenario <file> --connection <nome|id> [--report <file>] [--baseline <file>] [--max-p95 <ms>] [--max-errors <n>] [--yes-i-know]`
+
+Lo scenario è quello della finestra «Prova di carico» (MANUALE). `--yes-i-know` serve se modifica i dati. Esce con
+1 se il p95 o gli errori superano la soglia, 3 se la prova è rifiutata (PROD, o sola lettura con modifiche).

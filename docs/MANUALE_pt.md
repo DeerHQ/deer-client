@@ -2716,6 +2716,12 @@ menu **Análise**:
   registro fica desligado até você ligá-lo para a conexão, e os dados
   ficam no computador.
 
+<a id="prove-di-carico"></a>
+
+### Testes de carga
+
+**Ferramentas › Teste de carga…** executa as consultas de um cenário com vários usuários ao mesmo tempo. O cenário é um texto: `utenti=1,10,50` (degraus), `durata`, `riscaldamento` (aquecimento, segundos), `pausa` (milissegundos), `massimo` (limite de sessões), `modifiche=annulla` (desfazer) ou `conferma` (confirmar), depois uma seção `--- nome peso=80` por transação. O relatório traz transações por segundo, percentis e erros por tipo; pode ser salvo e comparado com um anterior. Em PROD o teste não começa, nem com alterações em somente leitura. Linha de comando: `load --scenario arquivo --connection nome`.
+
 <a id="8-assistente-ai"></a>
 
 ## 8. Assistente de IA

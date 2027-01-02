@@ -2672,6 +2672,12 @@ In the navigator, right-click a connection, a schema or a table,
 - **Growth**: rows and size of the tables over time. Recording is off until
   you turn it on for the connection, and the data stays on the computer.
 
+<a id="prove-di-carico"></a>
+
+### Load tests
+
+**Tools › Load test…** runs the queries of a scenario with several users at once. The scenario is a text: `utenti=1,10,50` (user steps), `durata`, `riscaldamento` (warm-up, seconds), `pausa` (milliseconds), `massimo` (session cap), `modifiche=annulla` (rollback) or `conferma` (commit), then one `--- name peso=80` section per transaction. The report gives transactions per second, percentiles and errors by type; it can be saved and compared with an earlier one. The test never starts on PROD, nor with changes on a read-only connection. Command line: `load --scenario file --connection name`.
+
 <a id="8-assistente-ai"></a>
 
 ## 8. AI assistant

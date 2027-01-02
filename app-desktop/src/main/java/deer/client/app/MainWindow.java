@@ -1891,6 +1891,9 @@ final class MainWindow implements NavigatorPane.Actions {
                         () -> deer.client.app.model.ModelDesignerWindow.show(app)),
                 action("menu.routineTests", (String) null, () -> withProfile(null,
                         p -> deer.client.app.routinetest.RoutineTestWindow.show(app, p, null))),
+                action("menu.loadTest", (String) null, () -> withProfile(null,
+                        p -> app.plugins().all().stream().filter(x -> x.id().equals(p.driverId())).findFirst()
+                                .ifPresent(x -> deer.client.app.load.LoadTestWindow.show(app, p, x.flavor())))),
                 action("menu.schemaDoc", (String) null, () -> withProfile(null,
                         p -> deer.client.app.tools.SchemaDocDialog.show(app, p, null))),
                 action("menu.schemaScript", (String) null, () -> withProfile(null,
