@@ -2586,6 +2586,13 @@ Bei Oracle und SQL Server hat das Menü der Verbindung «Verwaltung → Instanz 
 
 Aktionen sind aus, bis in der Verbindung «Administrative Aktionen aktivieren» angehakt ist; im Nur-Lese-Modus und bei Verbot durch die Richtlinie bleiben sie aus. Jede zeigt den Befehl und fragt nach Bestätigung. Oracle-Verbindungen haben zudem die «Administrative Rolle» (SYSDBA oder SYSOPER), immer neben der Umgebung sichtbar. Starten und Stoppen der Instanz und der Wechsel der aktuellen Pluggable Database fehlen. Ansichten und Aktionen für Standby und Verfügbarkeitsgruppen wurden nicht an replizierten Servern erprobt.
 
+<a id="oggetti-collezioni-e-cursori-di-oracle-nei-risultati"></a>
+
+### Oracle-Objekte, Collections und Cursor in Ergebnissen
+Ein Objekt, eine Collection oder eine CURSOR(...)-Spalte erscheint in der Zelle als JSON; beim Öffnen des Werts sieht man einen Baum und kann kopieren.
+
+- Gelesen werden bis zu 100 Zeilen oder Elemente und 8 Ebenen; Abgeschnittenes ist mit «@tagliato» markiert. Zusammengesetzte Werte lassen sich nicht ändern.
+
 <a id="ripristino-di-oracle-a-un-istante"></a>
 
 ### Oracle auf einen Zeitpunkt wiederherstellen

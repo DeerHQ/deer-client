@@ -2432,6 +2432,13 @@ No Oracle e no SQL Server o menu da conexão tem «Administração → Instânci
 
 As ações ficam desligadas até marcar «Ativar as ações administrativas» na conexão; continuam desligadas em somente leitura e se a política as proibir. Cada uma mostra o comando e pede confirmação. As conexões Oracle têm também o «Papel administrativo» (SYSDBA ou SYSOPER), sempre visível ao lado do ambiente. Não há partida e parada da instância nem troca do banco plugável em uso. As visões e ações de standby e grupos de disponibilidade não foram testadas em servidores replicados.
 
+<a id="oggetti-collezioni-e-cursori-di-oracle-nei-risultati"></a>
+
+### Objetos, coleções e cursores do Oracle nos resultados
+Um objeto, uma coleção ou uma coluna CURSOR(...) aparece na célula como JSON; ao abrir o valor ele é explorado em árvore e pode ser copiado.
+
+- São lidas até 100 linhas ou elementos e 8 níveis; o que é cortado é marcado com «@tagliato». Valores compostos não são editados.
+
 <a id="ripristino-di-oracle-a-un-istante"></a>
 
 ### Restaurar o Oracle para um instante

@@ -315,6 +315,11 @@ public final class OraclePlugin implements DatabasePlugin {
     }
 
     @Override
+    public String composedText(Object value) {
+        return OracleComposite.text(value);
+    }
+
+    @Override
     public deer.client.db.admin.AdminDialect admin() {
         return new OracleAdmin(this);
     }

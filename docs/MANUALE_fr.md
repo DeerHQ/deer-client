@@ -2576,6 +2576,13 @@ Sur Oracle et SQL Server, le menu de la connexion propose « Administration → 
 
 Les actions sont désactivées tant que « Activer les actions d'administration » n'est pas coché dans la connexion ; elles le restent en lecture seule et si la politique les interdit. Chacune montre la commande et demande confirmation. Les connexions Oracle ont aussi le « Rôle d'administration » (SYSDBA ou SYSOPER), toujours visible près de l'environnement. Le démarrage et l'arrêt de l'instance et le changement de base enfichable courante n'y sont pas. Les vues et actions de standby et de groupes de disponibilité n'ont pas été essayées sur des serveurs répliqués.
 
+<a id="oggetti-collezioni-e-cursori-di-oracle-nei-risultati"></a>
+
+### Objets, collections et curseurs Oracle dans les résultats
+Un objet, une collection ou une colonne CURSOR(...) apparaît dans la cellule en JSON ; en ouvrant la valeur on l'explore en arbre et on la copie.
+
+- Jusqu'à 100 lignes ou éléments et 8 niveaux sont lus ; ce qui est coupé est marqué «@tagliato». Les valeurs composées ne se modifient pas.
+
 <a id="ripristino-di-oracle-a-un-istante"></a>
 
 ### Restaurer Oracle à un instant
