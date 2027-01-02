@@ -7,6 +7,7 @@ import deer.client.app.admin.AdminRunDialog;
 import deer.client.connections.NetworkProfileStore;
 import deer.client.app.ui.A11y;
 import deer.client.core.ConnectionProfile;
+import deer.client.db.DatabaseException;
 import deer.client.db.DatabasePlugin;
 import deer.client.db.backup.DataPump;
 import deer.client.engine.NativeCommand;
@@ -88,7 +89,7 @@ final class RmanRun {
         try {
             plugin = app.connectionFactory().plugin(profile);
             road = app.networkProfiles().resolve(profile);
-        } catch (IOException | deer.client.db.DatabaseException x) {
+        } catch (IOException | DatabaseException x) {
             Fx.error(title, x);
             return;
         }
@@ -119,9 +120,9 @@ final class RmanRun {
                         String safe = password.isEmpty() ? line : line.replace(password, "***");
                         Fx.later(() -> dialog.append(safe));
                     }).whenComplete((code, x) -> launch.route().close());
-                } catch (RuntimeException x) {
+                } catch (DatabaseException | RuntimeException x) {
                     launch.route().close();
-                    throw x;
+                    return java.util.concurrent.CompletableFuture.failedFuture(x);
                 }
             }).whenComplete((code, x) -> secret.close());
             Fx.on(done, code -> {
