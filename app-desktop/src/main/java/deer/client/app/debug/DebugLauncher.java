@@ -134,7 +134,7 @@ public final class DebugLauncher {
                 DebugCompileDialog.choose(owner, run.debugger(), "debug.needsCompile", "debug.compile", objects, true,
                         List.of(objects.getFirst())).ifPresentOrElse(
                                 statements -> Fx.on(run.compile(statements),
-                                        done -> start(app, owner, profile, run, node, target, points),
+                                        done -> start(app, owner, profile, run, node, target, points, prepared),
                                         e -> fail(run, e)),
                                 run::close);
             }, e -> fail(run, e));
