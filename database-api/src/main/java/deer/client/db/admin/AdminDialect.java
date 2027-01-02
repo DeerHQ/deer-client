@@ -298,6 +298,11 @@ public interface AdminDialect {
         return List.of();
     }
 
+    /** Stato, data di modifica e altre proprietà degli oggetti di una cartella, con una query sola. */
+    default java.util.Optional<FolderProperties> folderProperties(MetaNode folder) {
+        return java.util.Optional.empty();
+    }
+
     /** Le azioni senza modulo su un oggetto, per esempio la prova di un collegamento. */
     default List<ObjectCommand> commands(MetaNode node) {
         return List.of();

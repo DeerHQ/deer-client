@@ -757,6 +757,7 @@ Más acciones sobre los objetos, siempre con la orden mostrada antes:
 - **Oracle**: carpetas de tipos, registros y grupos de actualización, y bajo la conexión directorios y sinónimos públicos. Desde el menú se crean enlaces de base de datos, directorios y vistas materializadas, se prueba un enlace, se actualiza ya una vista materializada y se elimina una tabla con PURGE, sin pasar por la papelera.
 - **SQL Server**: tipos, disparadores de base de datos, funciones y esquemas de partición, servidores vinculados (crear, asociar un inicio de sesión, probar, eliminar); ensamblados, claves y certificados en solo lectura.
 - La contraseña de un enlace de base de datos o de un servidor vinculado se escribe en el formulario y no aparece en la vista previa.
+- **Lista en columnas…** sobre una carpeta: ordenación, selección múltiple, propiedades, columnas a elegir (estado, fecha de cambio, filas cuando la base de datos las da) y filtros por nombre, esquema y fecha, que se guardan con un nombre.
 
 <a id="vincoli-e-trigger"></a>
 

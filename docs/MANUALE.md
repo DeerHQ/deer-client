@@ -669,6 +669,7 @@ Altre azioni sugli oggetti, sempre con il comando mostrato prima:
 - **Oracle**: cartelle di tipi, log e gruppi di aggiornamento, e sotto la connessione directory e sinonimi pubblici. Dal menu si creano database link, directory e viste materializzate, si prova un database link, si aggiorna adesso una vista materializzata e si elimina una tabella con PURGE, che non passa dal cestino.
 - **SQL Server**: tipi, trigger di database, funzioni e schemi di partizione, server collegati (crea, associa un accesso, prova, elimina); assembly, chiavi e certificati in sola lettura.
 - La password di un database link o di un server collegato si scrive nel modulo e nell'anteprima non compare.
+- **Elenco a colonne…** su una cartella: ordinamento, selezione multipla, proprietà, colonne a scelta (stato, data di modifica, righe dove il database le dà) e filtri per nome, schema e data, salvabili con un nome.
 
 ### Vincoli e trigger
 

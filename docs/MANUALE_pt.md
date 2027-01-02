@@ -732,6 +732,7 @@ Outras ações sobre os objetos, sempre com o comando mostrado antes:
 - **Oracle**: pastas de tipos, logs e grupos de atualização, e sob a conexão diretórios e sinônimos públicos. Pelo menu criam-se database links, diretórios e visões materializadas, testa-se um database link, atualiza-se agora uma visão materializada e apaga-se uma tabela com PURGE, sem passar pela lixeira.
 - **SQL Server**: tipos, gatilhos de banco de dados, funções e esquemas de partição, servidores vinculados (criar, associar um logon, testar, apagar); assemblies, chaves e certificados só para leitura.
 - A senha de um database link ou de um servidor vinculado é digitada no formulário e não aparece na prévia.
+- **Lista em colunas…** numa pasta: ordenação, seleção múltipla, propriedades, colunas à escolha (estado, data de alteração, linhas quando o banco as fornece) e filtros por nome, esquema e data, que podem ser salvos com um nome.
 
 <a id="vincoli-e-trigger"></a>
 

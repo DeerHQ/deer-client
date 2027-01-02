@@ -789,6 +789,7 @@ Weitere Aktionen für Objekte, immer mit vorher angezeigtem Befehl:
 - **Oracle**: Ordner für Typen, Logs und Aktualisierungsgruppen, unter der Verbindung Verzeichnisse und öffentliche Synonyme. Über das Menü legt man Datenbank-Links, Verzeichnisse und materialisierte Sichten an, testet einen Datenbank-Link, aktualisiert eine materialisierte Sicht sofort und löscht eine Tabelle mit PURGE, ohne Papierkorb.
 - **SQL Server**: Typen, Datenbanktrigger, Partitionsfunktionen und -schemas, Verbindungsserver (anlegen, Anmeldung zuordnen, testen, löschen); Assemblys, Schlüssel und Zertifikate nur lesend.
 - Das Kennwort eines Datenbank-Links oder Verbindungsservers wird im Formular eingegeben und erscheint nicht in der Vorschau.
+- **Spaltenliste…** auf einem Ordner: Sortieren, Mehrfachauswahl, Eigenschaften, wählbare Spalten (Status, Änderungsdatum, Zeilen, soweit die Datenbank sie liefert) und Filter nach Name, Schema und Datum, unter einem Namen speicherbar.
 
 <a id="vincoli-e-trigger"></a>
 

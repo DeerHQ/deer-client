@@ -1657,6 +1657,10 @@ public final class NavigatorPane extends BorderPane {
                 menu.getItems().add(create);
             }
         }
+        if (!bookmark && !foreign && n.kind() == MetaKind.FOLDER) {
+            menu.getItems().add(item(I18n.t("folderlist.menu"), () -> FolderListWindow.show(app, p, n,
+                    object -> actions.openObject(p, object, ObjectEditorTab.Page.PROPERTIES))));
+        }
         if (!bookmark && !foreign) {
             menu.getItems().addAll(deer.client.app.admin.AdminMenus.nodeItems(app, p, n, editor(p),
                     changed(p, n.kind() == MetaKind.FOLDER || item.getParent() == null ? item : item.getParent(),

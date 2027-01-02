@@ -721,6 +721,7 @@ More actions on objects, always with the command shown first:
 - **Oracle**: folders for types, logs and refresh groups, and under the connection directories and public synonyms. From the menu you can create database links, directories and materialized views, test a database link, refresh a materialized view now and drop a table with PURGE, which skips the recycle bin.
 - **SQL Server**: types, database triggers, partition functions and schemes, linked servers (create, map a login, test, drop); assemblies, keys and certificates are read-only.
 - The password of a database link or linked server is typed in the form and does not appear in the preview.
+- **Column list…** on a folder: sorting, multiple selection, properties, choosable columns (status, change date, rows where the database provides them) and filters by name, schema and date, which can be saved under a name.
 
 <a id="vincoli-e-trigger"></a>
 

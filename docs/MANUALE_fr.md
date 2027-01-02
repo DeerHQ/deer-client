@@ -783,6 +783,7 @@ Autres actions sur les objets, toujours avec la commande affichée d'abord :
 - **Oracle** : dossiers des types, journaux et groupes d'actualisation, et sous la connexion les répertoires et synonymes publics. Le menu permet de créer des liens de base de données, des répertoires et des vues matérialisées, de tester un lien, d'actualiser tout de suite une vue matérialisée et de supprimer une table avec PURGE, sans passer par la corbeille.
 - **SQL Server** : types, déclencheurs de base de données, fonctions et schémas de partition, serveurs liés (créer, associer une connexion, tester, supprimer) ; assemblys, clés et certificats en lecture seule.
 - Le mot de passe d'un lien de base de données ou d'un serveur lié se saisit dans le formulaire et n'apparaît pas dans l'aperçu.
+- **Liste en colonnes…** sur un dossier : tri, sélection multiple, propriétés, colonnes au choix (état, date de modification, lignes quand la base les donne) et filtres par nom, schéma et date, enregistrables sous un nom.
 
 <a id="vincoli-e-trigger"></a>
 

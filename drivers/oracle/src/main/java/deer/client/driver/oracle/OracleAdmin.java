@@ -700,6 +700,24 @@ final class OracleAdmin implements AdminDialect {
     }
 
     @Override
+    public Optional<deer.client.db.admin.FolderProperties> folderProperties(MetaNode folder) {
+        String type = switch (folder.folderOf()) {
+            case TABLE, VIEW, PROCEDURE, FUNCTION, PACKAGE, TRIGGER, SEQUENCE, SYNONYM, TYPE ->
+                    folder.folderOf().name();
+            case MATERIALIZED_VIEW -> "MATERIALIZED VIEW";
+            default -> null;
+        };
+        if (type == null || folder.schema() == null) {
+            return Optional.empty();
+        }
+        return Optional.of(new deer.client.db.admin.FolderProperties("SELECT o.object_name, o.status, "
+                + "TO_CHAR(o.last_ddl_time, 'YYYY-MM-DD HH24:MI'), t.num_rows FROM all_objects o "
+                + "LEFT JOIN all_tables t ON t.owner = o.owner AND t.table_name = o.object_name "
+                + "WHERE o.owner = ? AND o.object_type = ?", List.of(folder.schema(), type),
+                List.of(DbText.COL_STATUS.text(), DbText.COL_MODIFIED.text(), DbText.COL_ROWS.text()), 1));
+    }
+
+    @Override
     public List<ObjectCommand> commands(MetaNode node) {
         if (node.kind() == MetaKind.DB_LINK) {
             return List.of(new ObjectCommand(DbText.TEST_LINK.text(),

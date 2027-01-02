@@ -742,6 +742,28 @@ final class SqlServerAdmin implements AdminDialect {
     }
 
     @Override
+    public Optional<deer.client.db.admin.FolderProperties> folderProperties(MetaNode folder) {
+        String types = switch (folder.folderOf()) {
+            case TABLE -> "'U'";
+            case VIEW -> "'V'";
+            case PROCEDURE -> "'P', 'PC'";
+            case FUNCTION -> "'FN', 'IF', 'TF', 'FS', 'FT'";
+            case SEQUENCE -> "'SO'";
+            case SYNONYM -> "'SN'";
+            case TRIGGER -> "'TR'";
+            default -> null;
+        };
+        if (types == null || folder.schema() == null) {
+            return Optional.empty();
+        }
+        return Optional.of(new deer.client.db.admin.FolderProperties("SELECT o.name, "
+                + "CONVERT(varchar(16), o.modify_date, 120), (SELECT SUM(p.rows) FROM sys.partitions p "
+                + "WHERE p.object_id = o.object_id AND p.index_id IN (0, 1)) FROM sys.objects o "
+                + "WHERE SCHEMA_NAME(o.schema_id) = ? AND o.type IN (" + types + ")", List.of(folder.schema()),
+                List.of(DbText.COL_MODIFIED.text(), DbText.COL_ROWS.text()), 0));
+    }
+
+    @Override
     public List<ObjectCommand> commands(MetaNode node) {
         return node.kind() != MetaKind.LINKED_SERVER ? new SqlServerStructureForms(plugin).commands(node)
                 : List.of(new ObjectCommand(DbText.TEST_LINK.text(),
@@ -808,8 +830,14 @@ final class SqlServerAdmin implements AdminDialect {
                     + "+ CAST(t.precision AS varchar(3)) + ', ' + CAST(t.scale AS varchar(3)) + ')' ELSE '' END "
                     + "+ CASE WHEN t.is_nullable = 1 THEN ' NULL;' ELSE ' NOT NULL;' END END FROM sys.types t "
                     + "WHERE t.is_user_defined = 1 AND t.name = ? AND SCHEMA_NAME(t.schema_id) = ?", node.name(),
-                    node.schema());
-            case PARTITION_FUNCTION, PARTITION_SCHEME, LINKED_SERVER, ASSEMBLY, CRYPTO_KEY, CERTIFICATE -> "";
+                    node.schema()) instanceof String scalar && !scalar.isBlank() ? scalar
+                    : single(connection, SqlServerDefinitions.TABLE_TYPE, node.name(), node.schema());
+            case PARTITION_FUNCTION -> single(connection, SqlServerDefinitions.PARTITION_FUNCTION, node.name());
+            case PARTITION_SCHEME -> single(connection, SqlServerDefinitions.PARTITION_SCHEME, node.name());
+            case LINKED_SERVER -> single(connection, SqlServerDefinitions.LINKED_SERVER, node.name());
+            case ASSEMBLY -> single(connection, SqlServerDefinitions.ASSEMBLY, node.name());
+            // Delle chiavi e dei certificati il server non dà un comando che li ricrei.
+            case CRYPTO_KEY, CERTIFICATE -> "";
             default -> null;
         };
         if (other != null) {
