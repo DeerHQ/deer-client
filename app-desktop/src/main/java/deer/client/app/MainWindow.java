@@ -41,6 +41,7 @@ import java.io.IOException;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import javafx.animation.Timeline;
 import javafx.application.Platform;
@@ -1737,12 +1738,23 @@ final class MainWindow implements NavigatorPane.Actions {
                 return;
             }
             var favorite = list.get(index);
-            SqlEditorTab tab = openEditor(profile, favorite.sql(), (Path) null);
+            String sql = favorite.sql();
+            if (sql.contains(deer.client.app.tools.CustomCommands.NAME)) {
+                // Il nome sotto il cursore entra citato nel dialetto, non come testo nudo.
+                var plugin = app.plugins().byId(profile.driverId()).orElse(null);
+                if (value.isEmpty() || plugin == null) {
+                    status.setText(I18n.t("favorites.needsName"));
+                    return;
+                }
+                sql = sql.replace(deer.client.app.tools.CustomCommands.NAME,
+                        deer.client.app.tools.CustomCommands.quoted(value, plugin::quoteIdentifier));
+            }
+            SqlEditorTab tab = openEditor(profile, sql, (Path) null);
             var names = favorite.parameters(tab.flavor());
             if (!value.isEmpty() && !names.isEmpty()) {
                 tab.proposeParameter(names.getFirst(), value);
             }
-            tab.runText(favorite.sql());
+            tab.runText(sql);
         }, e -> Fx.error(I18n.t("favorites.title"), e));
     }
 
@@ -1976,11 +1988,57 @@ final class MainWindow implements NavigatorPane.Actions {
         p.ifPresentOrElse(run, this::chooseConnectionFirst);
     }
 
+    /** Gli strumenti esterni dell'utente, quelli che la policy non vieta, e la finestra dei comandi propri. */
+    private Menu externalToolsMenu() {
+        Menu menu = new Menu(I18n.t("tools.external"));
+        MenuItem manage = action("tools.manage", (String) null,
+                () -> deer.client.app.tools.CustomCommandsWindow.show(app));
+        MenuItem terminal = action("tools.terminal", (String) null,
+                () -> deer.client.app.tools.ExternalTools.terminal(app, current().map(SqlEditorTab::file)
+                        .map(f -> f.toAbsolutePath().getParent()).orElseGet(app::scriptsFolder)));
+        menu.getItems().setAll(manage, terminal);
+        menu.setOnShowing(e -> {
+            boolean allowed = deer.client.app.tools.ExternalTools.allowed(app);
+            terminal.setDisable(!allowed);
+            List<MenuItem> items = new ArrayList<>();
+            for (var tool : deer.client.app.tools.CustomCommands.cached().tools()) {
+                MenuItem item = new MenuItem(tool.name());
+                item.setMnemonicParsing(false);
+                item.setDisable(!allowed);
+                item.setOnAction(x -> deer.client.app.tools.ExternalTools.run(app, tool, toolValues()));
+                items.add(item);
+            }
+            items.add(new SeparatorMenuItem());
+            items.add(manage);
+            items.add(terminal);
+            menu.getItems().setAll(items);
+        });
+        return menu;
+    }
+
+    /** I valori dei segnaposto; le password non ci sono. */
+    private Map<String, String> toolValues() {
+        Map<String, String> values = new java.util.HashMap<>();
+        current().ifPresent(tab -> {
+            if (tab.file() != null) {
+                values.put("file", tab.file().toAbsolutePath().toString());
+            }
+            values.put("selection", tab.selectionOrName());
+        });
+        values.put("object", navigator.selectedObjectName().orElse(values.getOrDefault("selection", "")));
+        favoriteProfile().ifPresent(p -> {
+            values.put("server", p.host());
+            values.put("database", p.database());
+        });
+        return values;
+    }
+
     /** Il menu Strumenti: progetto, confronti, trasferimenti, backup, monitoraggio, attività e driver. */
     private Menu toolsMenu() {
         Menu tools = new Menu(I18n.t("menu.tools"));
         group = tools.getText();
-        tools.getItems().addAll(
+        deer.client.app.tools.CustomCommands.load(app.platform().directories().config());
+        tools.getItems().addAll(externalToolsMenu(), new SeparatorMenuItem(),
                 action("menu.queryBuilder", (String) null, () -> withProfile(null, this::openQueryBuilder)),
                 action("menu.modelDesigner", (String) null,
                         () -> deer.client.app.model.ModelDesignerWindow.show(app)),

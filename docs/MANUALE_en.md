@@ -1120,6 +1120,8 @@ Ticking "Default for tabs of this connection" makes the values apply to new tabs
 
 «File ▸ Favorites by key» holds the commands for the first nine favorite queries of the connection; assign keys in the shortcuts window, which reports conflicts. The selection, or the name under the cursor, is proposed as the value of the first parameter: you see it and confirm before running.
 
+**Tools › External tools › Custom commands…** adds programs and object actions. A program receives its arguments one per line, with the placeholders `{file}`, `{selection}`, `{object}`, `{server}` and `{database}` (none for passwords), starts without a shell, shows its output in a window and can be stopped; `forbidExternalTools` in the policy forbids it, along with the command that opens a terminal in the project folder. An action is a SQL statement for an object type, in its navigator menu: `{name}` becomes the quoted name; a read runs at once, anything else is shown in the editor and you run it. A favorite query can use `{name}` too, for the name under the cursor; for procedures, save the call as a favorite and give it a key.
+
 <a id="confrontare-file-e-cartelle"></a>
 
 ### Comparing files and folders

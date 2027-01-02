@@ -1166,6 +1166,8 @@ Al marcar «Predeterminado para las pestañas de esta conexión», los valores s
 
 En «Archivo ▸ Favoritas por tecla» están las órdenes de las nueve primeras consultas favoritas de la conexión; la tecla se asigna en la ventana de atajos, que avisa de conflictos. La selección, o el nombre bajo el cursor, se propone como valor del primer parámetro: se ve y se confirma antes de ejecutar.
 
+**Herramientas › Herramientas externas › Comandos propios…** añade programas y acciones sobre objetos. Un programa recibe los argumentos uno por línea, con los marcadores `{file}`, `{selection}`, `{object}`, `{server}` y `{database}` (ninguno para contraseñas), arranca sin shell, muestra la salida en una ventana y se puede detener; `forbidExternalTools` en la política lo prohíbe, junto con la orden que abre el terminal en la carpeta del proyecto. Una acción es una instrucción SQL para un tipo de objeto, en su menú del navegador: `{name}` se convierte en el nombre entrecomillado; una lectura se ejecuta enseguida, lo demás se muestra en el editor y lo ejecutas tú. Una consulta favorita también puede usar `{name}` para el nombre bajo el cursor; para los procedimientos se guarda la llamada como favorita y se le asigna una tecla.
+
 <a id="confrontare-file-e-cartelle"></a>
 
 ### Comparar archivos y carpetas

@@ -1211,6 +1211,8 @@ Mit dem Häkchen „Vorgabe für Tabs dieser Verbindung“ gelten die Werte auch
 
 «Datei ▸ Favoriten per Taste» enthält die Befehle für die ersten neun Favoriten der Verbindung; Tasten vergibt man im Kürzelfenster, das Konflikte meldet. Die Auswahl oder der Name unter dem Cursor wird als Wert des ersten Parameters vorgeschlagen: sichtbar und vor dem Ausführen zu bestätigen.
 
+**Extras › Externe Werkzeuge › Eigene Befehle…** fügt Programme und Objektaktionen hinzu. Ein Programm erhält seine Argumente eines je Zeile, mit den Platzhaltern `{file}`, `{selection}`, `{object}`, `{server}` und `{database}` (keiner für Kennwörter), startet ohne Shell, zeigt die Ausgabe in einem Fenster und lässt sich anhalten; `forbidExternalTools` in der Richtlinie verbietet es, ebenso den Befehl, der ein Terminal im Projektordner öffnet. Eine Aktion ist eine SQL-Anweisung für einen Objekttyp in dessen Navigator-Menü: `{name}` wird zum zitierten Namen; ein Lesezugriff läuft sofort, alles andere wird im Editor gezeigt und von Ihnen ausgeführt. Auch eine Favoritenabfrage kann `{name}` für den Namen unter dem Cursor verwenden; für Prozeduren speichert man den Aufruf als Favorit und weist ihm eine Taste zu.
+
 <a id="confrontare-file-e-cartelle"></a>
 
 ### Dateien und Ordner vergleichen

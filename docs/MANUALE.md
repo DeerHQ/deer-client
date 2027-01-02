@@ -1023,6 +1023,8 @@ Spuntando «Predefiniti per le schede di questa connessione» i valori valgono a
 
 In «File ▸ Preferiti da tastiera» ci sono i comandi per le prime nove query preferite della connessione; il tasto si assegna dalla finestra delle scorciatoie, che segnala i conflitti. La selezione, o il nome sotto il cursore, è proposta come valore del primo parametro: si vede e si conferma prima di eseguire.
 
+**Strumenti › Strumenti esterni › Comandi propri…** aggiunge programmi e azioni sugli oggetti. Un programma riceve gli argomenti uno per riga, con i segnaposto `{file}`, `{selection}`, `{object}`, `{server}` e `{database}` (nessuno per le password), parte senza shell, mostra l'uscita in una finestra e si può fermare; `forbidExternalTools` nella policy lo vieta, insieme al comando che apre il terminale nella cartella del progetto. Un'azione è un'istruzione SQL per un tipo di oggetto, nel suo menu del navigator: `{name}` diventa il nome citato; una lettura parte subito, il resto si vede nell'editor e lo esegui tu. Anche una query preferita può usare `{name}`, per il nome sotto il cursore; per le procedure si salva la chiamata come preferita e le si dà un tasto.
+
 ### Confrontare file e cartelle
 
 «File ▸ Confronta due file» li affianca, modificabili, con le parole cambiate sottolineate; si possono ignorare spazi, maiuscole e commenti senza toccare le stringhe, copiare un blocco da un lato all'altro, annullare e salvare, con conferma se il file è cambiato fuori. «Confronta due cartelle» elenca file uguali, diversi o presenti da un solo lato e salva il rapporto. Il limite per file è 2 MB.

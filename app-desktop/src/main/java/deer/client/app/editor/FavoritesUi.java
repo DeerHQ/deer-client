@@ -181,6 +181,11 @@ public final class FavoritesUi {
         }
         SqlFlavor flavor = app.plugins().byId(profile.get().driverId()).map(DatabasePlugin::flavor)
                 .orElse(SqlFlavor.STANDARD);
+        if (favorite.sql().contains(deer.client.app.tools.CustomCommands.NAME)) {
+            // Il nome da citare c'è solo partendo dal tasto, con il cursore in un editor.
+            Fx.error(favorite.name(), I18n.t("favorites.needsName"));
+            return;
+        }
         Optional<String> sql = prepare(favorite, flavor);
         sql.ifPresent(s -> run.accept(profile.get(), s));
     }

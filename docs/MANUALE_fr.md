@@ -1204,6 +1204,8 @@ En cochant « Valeurs par défaut des onglets de cette connexion », les valeurs
 
 « Fichier ▸ Favoris au clavier » contient les commandes des neuf premières requêtes favorites de la connexion ; la touche s'attribue dans la fenêtre des raccourcis, qui signale les conflits. La sélection, ou le nom sous le curseur, est proposée comme valeur du premier paramètre : on la voit et on confirme avant l'exécution.
 
+**Outils › Outils externes › Commandes personnelles…** ajoute des programmes et des actions sur les objets. Un programme reçoit ses arguments un par ligne, avec les marqueurs `{file}`, `{selection}`, `{object}`, `{server}` et `{database}` (aucun pour les mots de passe), démarre sans shell, affiche sa sortie dans une fenêtre et peut être arrêté ; `forbidExternalTools` dans la politique l'interdit, ainsi que la commande qui ouvre le terminal dans le dossier du projet. Une action est une instruction SQL pour un type d'objet, dans son menu du navigateur : `{name}` devient le nom entre guillemets ; une lecture s'exécute aussitôt, le reste s'affiche dans l'éditeur et c'est vous qui l'exécutez. Une requête favorite peut aussi utiliser `{name}` pour le nom sous le curseur ; pour les procédures, enregistrez l'appel en favori et donnez-lui une touche.
+
 <a id="confrontare-file-e-cartelle"></a>
 
 ### Comparer des fichiers et des dossiers
