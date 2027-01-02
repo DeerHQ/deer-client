@@ -2621,6 +2621,7 @@ An assembly is registered, updated and exported from a file: first you see wheth
 Policies can be created (on a database property), renamed, edited and exported as a script to run on another server. On-demand evaluation runs on several servers, with separate results, expected and found value; it only reads, and database fixes are confirmed one at a time. Unsupported facets, targets or filters show as "not evaluated".
 
 **Row rules**: security policies on SQL Server and PostgreSQL, with a per-user preview inside a rolled back transaction; on Oracle rules, column redaction (paid) and fine-grained audit.
+Rules can be edited, read access granted or revoked, and "Inverse script" rewrites the starting situation. On Oracle there are policy groups, application contexts, enabling and disabling of redaction and audit, server edition and options; the per-user test is a script that uses a proxy connection, without the user's password.
 
 <a id="controlli-di-qualità-dei-dati"></a>
 

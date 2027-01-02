@@ -2815,6 +2815,7 @@ Eine Assembly wird aus einer Datei registriert, aktualisiert und exportiert: Zuv
 Richtlinien lassen sich (auf eine Datenbankeigenschaft) anlegen, umbenennen, ändern und als Skript für einen anderen Server exportieren. Die Prüfung bei Bedarf läuft auf mehreren Servern mit getrennten Ergebnissen, erwartetem und gefundenem Wert; sie liest nur, Korrekturen werden einzeln bestätigt. Nicht unterstützte Facets, Ziele oder Filter gelten als „nicht geprüft“.
 
 **Zeilenregeln**: Sicherheitsrichtlinien unter SQL Server und PostgreSQL mit Benutzervorschau in einer zurückgerollten Transaktion; unter Oracle Regeln, Spaltenschwärzung (kostenpflichtig) und detailliertes Auditing.
+Regeln lassen sich ändern, Leserechte gewähren oder entziehen, und das „Umkehrskript“ stellt den Ausgangszustand wieder her. Unter Oracle gibt es Richtliniengruppen, Anwendungskontexte, das Ein- und Ausschalten von Schwärzung und Audit sowie Edition und Optionen; der Test für einen Benutzer ist ein Skript mit Proxy-Verbindung, ohne dessen Passwort.
 
 <a id="controlli-di-qualità-dei-dati"></a>
 

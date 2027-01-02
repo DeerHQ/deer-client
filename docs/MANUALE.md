@@ -2391,6 +2391,7 @@ Un assembly si registra, si aggiorna e si esporta da file: prima si vede se è f
 I criteri si creano (su una proprietà dei database), si rinominano, si modificano ed esportano come script da eseguire su un altro server. La valutazione a richiesta gira su più server, con esiti separati, valore atteso e trovato; legge soltanto, e le correzioni dei database si confermano una alla volta. Facet, destinazioni o filtri non supportati risultano «non valutati».
 
 **Regole sulle righe**: criteri di sicurezza su SQL Server e PostgreSQL, con la prova per un utente dentro una transazione annullata; su Oracle regole, oscuramento delle colonne (a pagamento) e audit di dettaglio.
+Le regole si modificano, si concede o revoca la lettura e «Script inverso» riscrive la situazione di partenza. Su Oracle ci sono gruppi di regole, contesti applicativi, accensione e spegnimento di oscuramento e audit, edizione e opzioni del server; la prova per un utente è uno script che usa una delega di connessione, senza la sua password.
 
 ### Controlli di qualità dei dati
 

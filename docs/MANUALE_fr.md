@@ -2806,6 +2806,7 @@ Un assembly s'enregistre, se met à jour et s'exporte depuis un fichier : on voi
 Les stratégies se créent (sur une propriété de base), se renomment, se modifient et s'exportent en script pour un autre serveur. L'évaluation à la demande porte sur plusieurs serveurs, avec résultats séparés, valeur attendue et trouvée ; elle ne fait que lire, et les corrections se confirment une à une. Les facettes, cibles ou filtres non pris en charge apparaissent « non évalués ».
 
 **Règles sur les lignes** : stratégies de sécurité sur SQL Server et PostgreSQL, avec essai par utilisateur dans une transaction annulée ; sur Oracle règles, masquage de colonnes (payant) et audit détaillé.
+Les règles se modifient, la lecture s'accorde ou se révoque et « Script inverse » réécrit la situation de départ. Sous Oracle : groupes de règles, contextes applicatifs, activation et désactivation du masquage et de l'audit, édition et options du serveur ; l'essai pour un utilisateur est un script avec connexion déléguée, sans son mot de passe.
 
 <a id="controlli-di-qualità-dei-dati"></a>
 
