@@ -2281,6 +2281,8 @@ Uma janela «Tarefas» aberta é atualizada quando você salva uma tarefa. Se a
 selecionada mudou ou já não existe quando você pressiona «Executar» ou
 «Excluir», o client avisa e não executa nem exclui nada.
 
+- Nas tarefas compostas um passo pode usar um grupo de conexões, uma condição (`ok`, `failed`, `exists`, `${n} > 0`) e uma repetição (`values`, `files`, `rows`, `group`) com `${item}`; há passos para importar, compactar, executar um programa sem shell e enviar arquivos por e-mail ou SFTP para destinos configurados e ligados. «Simulação» lista o que faria. Se um script muda, o agendamento não pode mais escrever até ser salvo de novo. «Scripts de administração…» oferece consultas somente leitura; em «Grupos de conexões» lê-se a lista compartilhada de servidores do SQL Server.
+
 <a id="eseguire-uno-script-da-file"></a>
 
 ### Executar um script de arquivo

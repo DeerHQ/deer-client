@@ -1111,4 +1111,13 @@ abstract sealed class MySqlFamilyPlugin implements DatabasePlugin permits MySqlP
         return deer.client.db.IfMissing.clause(flavor(), ddl, java.util.Set.of("TABLE"));
     }
 
+
+    @Override
+    public java.util.List<deer.client.db.AdminScript> adminScripts() {
+        return java.util.List.of(
+                new deer.client.db.AdminScript("sessions", 1, "PROCESS", "SHOW FULL PROCESSLIST"),
+                new deer.client.db.AdminScript("sizes", 1, "SELECT",
+                        "SELECT table_schema, ROUND(SUM(data_length + index_length) / 1048576) AS size_mb "
+                                + "FROM information_schema.tables GROUP BY table_schema ORDER BY size_mb DESC"));
+    }
 }

@@ -2099,4 +2099,15 @@ public class PostgresPlugin implements DatabasePlugin {
         return java.util.Optional.of(out.append("  END IF;\nEND\n$se_manca$;\n").toString());
     }
 
+    @Override
+    public java.util.List<deer.client.db.AdminScript> adminScripts() {
+        return java.util.List.of(
+                new deer.client.db.AdminScript("sessions", 1, "pg_read_all_stats",
+                        "SELECT pid, usename, datname, state, client_addr, application_name, query_start FROM pg_stat_activity ORDER BY query_start"),
+                new deer.client.db.AdminScript("blocking", 1, "pg_read_all_stats",
+                        "SELECT pid, pg_blocking_pids(pid) AS blocked_by, wait_event, state FROM pg_stat_activity WHERE cardinality(pg_blocking_pids(pid)) > 0"),
+                new deer.client.db.AdminScript("sizes", 1, "CONNECT",
+                        "SELECT datname, pg_size_pretty(pg_database_size(datname)) AS size FROM pg_database WHERE NOT datistemplate ORDER BY pg_database_size(datname) DESC"));
+    }
+
 }

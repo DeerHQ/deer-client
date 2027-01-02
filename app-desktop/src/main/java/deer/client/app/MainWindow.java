@@ -2051,6 +2051,8 @@ final class MainWindow implements NavigatorPane.Actions {
                                 null)))),
                 action("menu.connectionGroups", (String) null,
                         () -> deer.client.app.tools.ConnectionGroupsDialog.show(app)),
+                action("menu.adminScripts", (String) null,
+                        () -> AdminScriptsDialog.show(app, this::openEditorWith)),
                 action("menu.groupScript", (String) null, () -> deer.client.app.automation.GroupScriptWindow.show(app)),
                 action("menu.reportNew", (String) null, () -> currentEditor().ifPresent(t -> deer.client.app.report
                         .ReportActions.create(t.code().getSelectedText().isEmpty() ? t.code().getText()

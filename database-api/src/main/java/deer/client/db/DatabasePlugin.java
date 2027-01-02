@@ -2538,6 +2538,19 @@ public interface DatabasePlugin extends ConnectionTraits {
         return false;
     }
 
+    /**
+     * La lettura dell'elenco dei server tenuto su un server centrale, se il motore ne ha uno: colonne
+     * cartella (con {@code /}), nome e server.
+     */
+    default java.util.Optional<String> sharedServersSql() {
+        return java.util.Optional.empty();
+    }
+
+    /** Script di amministrazione di sola lettura che il motore propone. */
+    default List<AdminScript> adminScripts() {
+        return List.of();
+    }
+
     /** Vero se il motore ha un caricatore e tabelle esterne di cui scrivere i file ({@link #bulkLoadFiles}). */
     default boolean offersBulkLoadFiles() {
         return false;

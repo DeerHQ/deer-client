@@ -2414,6 +2414,8 @@ Si la tâche sélectionnée a changé ou n'existe plus quand vous appuyez sur
 « Exécuter » ou « Supprimer », le client l'indique et n'exécute ni ne supprime
 rien.
 
+- Dans les tâches composées, une étape peut utiliser un groupe de connexions, une condition (`ok`, `failed`, `exists`, `${n} > 0`) et une répétition (`values`, `files`, `rows`, `group`) avec `${item}` ; des étapes permettent d'importer, compresser, lancer un programme sans shell et envoyer des fichiers par courriel ou SFTP vers des destinations configurées et allumées. «Essai à blanc» énumère ce qu'elle ferait. Si un script change, la planification ne peut plus écrire tant qu'elle n'est pas enregistrée à nouveau. «Scripts d'administration…» propose des requêtes en lecture seule ; «Groupes de connexions» lit la liste de serveurs partagée de SQL Server.
+
 <a id="eseguire-uno-script-da-file"></a>
 
 ### Exécuter un script depuis un fichier

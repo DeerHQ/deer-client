@@ -1497,4 +1497,17 @@ public final class OraclePlugin implements DatabasePlugin {
         return java.util.Optional.of(out.append("  END IF;\nEND;\n/\n").toString());
     }
 
+    @Override
+    public java.util.List<deer.client.db.AdminScript> adminScripts() {
+        return java.util.List.of(
+                new deer.client.db.AdminScript("sessions", 1, "SELECT_CATALOG_ROLE",
+                        "SELECT sid, serial#, username, status, machine, program FROM v$session WHERE type = 'USER'"),
+                new deer.client.db.AdminScript("blocking", 1, "SELECT_CATALOG_ROLE",
+                        "SELECT sid, blocking_session, event, seconds_in_wait FROM v$session WHERE blocking_session IS NOT NULL"),
+                new deer.client.db.AdminScript("sizes", 1, "SELECT_CATALOG_ROLE",
+                        "SELECT owner, ROUND(SUM(bytes) / 1048576) AS size_mb FROM dba_segments GROUP BY owner ORDER BY size_mb DESC"),
+                new deer.client.db.AdminScript("invalid", 1, "SELECT_CATALOG_ROLE",
+                        "SELECT owner, object_type, object_name FROM dba_objects WHERE status <> 'VALID' ORDER BY 1, 2, 3"));
+    }
+
 }

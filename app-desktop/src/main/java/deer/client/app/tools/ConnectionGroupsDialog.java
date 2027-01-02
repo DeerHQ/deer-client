@@ -110,6 +110,7 @@ public final class ConnectionGroupsDialog {
         }));
         Button groupUp = button("group.up", () -> moveGroup(-1));
         Button groupDown = button("group.down", () -> moveGroup(1));
+        Button shared = button("shared.title", () -> SharedServers.show(app));
         Button include = button("group.add", () -> edit(ids -> {
             ConnectionProfile p = others.getSelectionModel().getSelectedItem();
             if (p != null) {
@@ -126,7 +127,7 @@ public final class ConnectionGroupsDialog {
         Button down = button("group.down", () -> moveMember(1));
 
         VBox left = new VBox(6, new Label(I18n.t("group.list")), groups, new HBox(6, add, delete),
-                new HBox(6, groupUp, groupDown));
+                new HBox(6, groupUp, groupDown, shared));
         VBox middle = new VBox(6, new HBox(6, name, color), new Label(I18n.t("group.members")), members,
                 new HBox(6, exclude, up, down));
         VBox right = new VBox(6, new Label(I18n.t("group.others")), others, include);

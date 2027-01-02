@@ -2060,6 +2060,8 @@ La finestra «Attività» aperta si aggiorna quando salvi un'attività. Se quell
 scelta è cambiata o non c'è più quando premi «Esegui» o «Elimina», il client
 lo dice e non esegue né elimina nulla.
 
+- Nelle attività composte un passo può usare un gruppo di connessioni, una condizione (`ok`, `failed`, `exists`, `${n} > 0`) e una ripetizione (`values`, `files`, `rows`, `group`) con `${item}`; ci sono passi per importare, comprimere, avviare un programma senza shell e inviare file per posta o SFTP a destinazioni configurate e accese. «Prova a vuoto» elenca che cosa farebbe. Se uno script cambia, la pianificazione non può più scrivere finché non la salvi di nuovo. «Script di amministrazione…» propone query di sola lettura; in «Gruppi di connessioni» si legge l'elenco server condiviso di SQL Server.
+
 ### Eseguire uno script da file
 
 1. Scegli **Strumenti › Esegui script da file…** e il «File».
