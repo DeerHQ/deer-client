@@ -96,6 +96,12 @@ public final class LoadSessions {
                 && java.util.Objects.equals(a.customUrl(), b.customUrl());
     }
 
+    private static String shape(java.util.List<deer.client.db.plan.PlanNode> nodes) {
+        return nodes.stream().map(n -> n.operation() + (n.object() == null || n.object().isEmpty() ? "" : " " + n.object())
+                + (n.children().isEmpty() ? "" : " (" + shape(n.children()) + ")"))
+                .collect(java.util.stream.Collectors.joining(", "));
+    }
+
     /** Il cliente di una riesecuzione. Le conferme le ha già date chi la avvia. */
     public static Replayer.Client replayClient(DatabaseSession session, Consumer<DatabaseSession> release) {
         ExecutionOptions options = ExecutionOptions.DEFAULT.confirm();
@@ -111,6 +117,24 @@ public final class LoadSessions {
                     };
                 }
                 return rows;
+            }
+
+            @Override
+            public String plan(String sql) {
+                try {
+                    var statements = ScriptRunner.statements(sql, session.plugin().flavor());
+                    var rows = session.explain(statements.getLast(), false, options).get();
+                    var labels = rows.columns().stream().map(c -> c.label()).toList();
+                    var nodes = session.plugin().planReader().flatMap(r -> r.read(labels, rows.rows()));
+                    return nodes.map(LoadSessions::shape)
+                            .orElseGet(() -> rows.rows().toString().replaceAll("'(?:[^']|'')*'", "?")
+                                    .replaceAll("\\d+(\\.\\d+)?", "#").replaceAll("\\s+", " "));
+                } catch (InterruptedException e) {
+                    Thread.currentThread().interrupt();
+                    return "";
+                } catch (Exception e) {
+                    return "";
+                }
             }
 
             @Override

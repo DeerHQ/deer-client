@@ -47,6 +47,9 @@ public final class ReplayWindow {
     private final Spinner<Integer> seconds = new Spinner<>(1, 86_400, 600);
     private final CheckBox writes = new CheckBox(I18n.t("replay.writes"));
     private final TextArea output = new TextArea();
+    private final Button cache = new Button(I18n.t("replay.fromCache"));
+    private final Button export = new Button(I18n.t("replay.saveWorkload"));
+    private final CheckBox mask = new CheckBox(I18n.t("replay.mask"));
     private final Button choose = new Button(I18n.t("replay.open"));
     private final Button start = new Button(I18n.t("load.start"));
     private final Button stop = new Button(I18n.t("load.stop"));
@@ -93,6 +96,9 @@ public final class ReplayWindow {
         stop.setOnAction(e -> stop());
         save.setOnAction(e -> saveReport());
         compare.setOnAction(e -> compare());
+        cache.setOnAction(e -> fromCache());
+        export.setOnAction(e -> saveWorkload());
+        export.setDisable(true);
         start.setDisable(true);
         stop.setDisable(true);
         save.setDisable(true);
@@ -104,7 +110,8 @@ public final class ReplayWindow {
         A11y.name(seconds, I18n.t("replay.seconds"));
         A11y.name(output, I18n.t("load.report"));
         VBox root = new VBox(8, new Label(I18n.t("replay.help")),
-                new HBox(8, new Label(I18n.t("replay.origin")), origin, choose),
+                new HBox(8, new Label(I18n.t("replay.origin")), origin, choose, cache),
+                new HBox(8, export, mask),
                 new HBox(8, new Label(I18n.t("replay.speed")), speed, new Label(I18n.t("replay.sessions")),
                         sessions, new Label(I18n.t("replay.seconds")), seconds),
                 writes, new HBox(8, start, stop, save, compare), output);
@@ -128,14 +135,75 @@ public final class ReplayWindow {
         if (file == null) {
             return;
         }
-        read(file.toPath(), ReplayWorkload::parse, parsed -> {
-            workload = parsed;
-            start.setDisable(false);
-            StringBuilder text = new StringBuilder(I18n.t("replay.loaded", parsed.total(),
-                    parsed.sessions().size(), parsed.skipped().size()));
-            parsed.skipped().forEach(s -> text.append("\n- ").append(s.sql()));
-            output.setText(text.toString());
-        });
+        read(file.toPath(), text -> ReplayWorkload.isTrace(text)
+                        ? new Loaded(ReplayWorkload.parse(text), "replay.missing.trace")
+                        : new Loaded(ReplayWorkload.parse(text), null),
+                loaded -> loaded(loaded.workload(), loaded.missing()));
+    }
+
+    private record Loaded(ReplayWorkload workload, String missing) {}
+
+    /** Mostra il carico letto, e che cosa gli manca rispetto al lavoro vero. */
+    private void loaded(ReplayWorkload parsed, String missing) {
+        workload = parsed;
+        start.setDisable(false);
+        export.setDisable(false);
+        StringBuilder text = new StringBuilder(I18n.t("replay.loaded", parsed.total(),
+                parsed.sessions().size(), parsed.skipped().size()));
+        if (missing != null) {
+            text.append('\n').append(I18n.t(missing));
+        }
+        parsed.skipped().forEach(s -> text.append("\n- ").append(s.sql()));
+        output.setText(text.toString());
+    }
+
+    /** Le istruzioni più costose nella cache dei piani dell'origine: solo una lettura. */
+    private void fromCache() {
+        ConnectionProfile source = origin.getValue();
+        var activity = source == null ? java.util.Optional.<deer.client.db.ServerActivity>empty()
+                : app.plugins().all().stream().filter(x -> x.id().equals(source.driverId())).findFirst()
+                        .flatMap(x -> x.serverActivity());
+        if (activity.isEmpty()) {
+            output.setText(I18n.t("replay.noCache"));
+            return;
+        }
+        Fx.on(CompletableFuture.supplyAsync(() -> {
+            try {
+                var session = app.sessions().connectTask(source).get();
+                try {
+                    var rows = (deer.client.db.ExecutionResult.Rows) session.execute(activity.get().costlySql(),
+                            deer.client.engine.ExecutionOptions.DEFAULT).get();
+                    int at = 0;
+                    while (!rows.columns().get(at).label().equalsIgnoreCase("istruzione")) {
+                        at++;
+                    }
+                    int column = at;
+                    return ReplayWorkload.of("cache", rows.rows().stream()
+                            .map(r -> String.valueOf(r.get(column))).toList());
+                } finally {
+                    app.sessions().releaseTask(session);
+                }
+            } catch (Exception e) {
+                throw new java.util.concurrent.CompletionException(e);
+            }
+        }, app.background()), parsed -> loaded(parsed, "replay.missing.cache"), e -> output.setText(Fx.message(e)));
+    }
+
+    private void saveWorkload() {
+        File file = FileDialogs.save(FileDialogs.Kind.EXPORT, new FileChooser(), stage);
+        if (file != null) {
+            write(file.toPath(), workload.toCsv(mask.isSelected()));
+        }
+    }
+
+    private void write(Path file, String text) {
+        Fx.on(CompletableFuture.runAsync(() -> {
+            try {
+                Files.writeString(file, text);
+            } catch (IOException e) {
+                throw new UncheckedIOException(e);
+            }
+        }, app.background()), v -> { }, e -> output.setText(Fx.message(e)));
     }
 
     private <T> void read(Path file, java.util.function.Function<String, T> parse, Consumer<T> then) {
@@ -209,14 +277,7 @@ public final class ReplayWindow {
         if (file == null) {
             return;
         }
-        String text = report.save();
-        Fx.on(CompletableFuture.runAsync(() -> {
-            try {
-                Files.writeString(file.toPath(), text);
-            } catch (IOException e) {
-                throw new UncheckedIOException(e);
-            }
-        }, app.background()), v -> { }, e -> output.setText(Fx.message(e)));
+        write(file.toPath(), report.save());
     }
 
     private void compare() {

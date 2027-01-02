@@ -1,5 +1,6 @@
 package deer.client.engine.load;
 
+import deer.client.engine.trace.TraceMasking;
 import deer.client.sql.SqlClassifier;
 import deer.client.sql.SqlFlavor;
 import deer.client.sql.StatementKind;
@@ -25,6 +26,8 @@ public record ReplayWorkload(Map<String, List<Step>> sessions, List<Step> skippe
     /** Un'istruzione: l'istante in millisecondi dall'inizio del carico. */
     public record Step(long atMillis, String sql) {}
 
+    private static final Pattern STRING = Pattern.compile("'(?:[^']|'')*'");
+    private static final Pattern NUMBER = Pattern.compile("(?<![\\w.])\\d+(?:\\.\\d+)?(?![\\w.])");
     private static final DateTimeFormatter TIME = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss[.SSS]");
     /** Segnaposto di un parametro di cui la registrazione non ha il valore. */
     private static final Pattern PLACEHOLDER = Pattern.compile("\\?|(?<![:\\w]):\\w+|(?i:@P\\d+\\b)|\\$\\d+");
@@ -45,8 +48,59 @@ public record ReplayWorkload(Map<String, List<Step>> sessions, List<Step> skippe
                 || PLACEHOLDER.matcher(QUOTED.matcher(sql).replaceAll(" ")).find();
     }
 
+    /**
+     * Un carico senza sessioni, orari né pause, da una traccia o dalla cache dei piani: le istruzioni una volta
+     * sola, di seguito nell'ordine ricevuto.
+     */
+    public static ReplayWorkload of(String session, List<String> statements) {
+        List<Step> run = new ArrayList<>();
+        List<Step> skipped = new ArrayList<>();
+        for (String sql : statements) {
+            Step step = new Step(0, sql.strip());
+            (incomplete(step.sql()) ? skipped : run).add(step);
+        }
+        Map<String, List<Step>> sessions = new LinkedHashMap<>();
+        if (!run.isEmpty()) {
+            sessions.put(session, run);
+        }
+        return new ReplayWorkload(sessions, skipped);
+    }
+
+    /** Vero se il file è una traccia di sessione. */
+    public static boolean isTrace(String text) {
+        return text.contains("PARSING IN CURSOR");
+    }
+
+    /**
+     * Il carico da salvare, nel formato {@code session,time,sql}: senza password, e a richiesta con i testi
+     * sostituiti da {@code '***'} e i numeri da 0, così resta eseguibile ma non porta i valori.
+     */
+    public String toCsv(boolean mask) {
+        StringBuilder out = new StringBuilder("session,time,sql\n");
+        LocalDateTime start = LocalDateTime.of(2000, 1, 1, 0, 0);
+        sessions.forEach((session, steps) -> steps.forEach(step -> {
+            String sql = TraceMasking.sql(step.sql());
+            if (mask) {
+                sql = STRING.matcher(sql).replaceAll("'***'");
+                sql = NUMBER.matcher(sql).replaceAll("0");
+            }
+            out.append(cell(session)).append(',')
+                    .append(TIME.format(start.plusNanos(step.atMillis() * 1_000_000))).append(',')
+                    .append(cell(sql)).append('\n');
+        }));
+        return out.toString();
+    }
+
+    private static String cell(String value) {
+        return '"' + value.replace("\"", "\"\"") + '"';
+    }
+
     /** @throws IllegalArgumentException se il file non ha le colonne attese */
     public static ReplayWorkload parse(String csv) {
+        if (isTrace(csv)) {
+            return of("trace", deer.client.db.TraceReport.of(csv.lines()::iterator).statements().stream()
+                    .map(s -> s.text).toList());
+        }
         List<List<String>> lines = rows(csv);
         if (lines.isEmpty()) {
             throw new IllegalArgumentException("CSV");
