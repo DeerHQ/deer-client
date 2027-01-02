@@ -39,9 +39,10 @@ public final class LoadSessions {
      *
      * @param session la sessione
      * @param commit vero per confermare le modifiche
+     * @param parameters i valori dei segnaposto
      * @param release chi chiude la sessione
      */
-    public static LoadRunner.Client client(DatabaseSession session, boolean commit,
+    public static LoadRunner.Client client(DatabaseSession session, boolean commit, LoadParameters parameters,
             Consumer<DatabaseSession> release) {
         SqlFlavor flavor = session.plugin().flavor();
         ExecutionOptions options = ExecutionOptions.DEFAULT.confirm();
@@ -50,7 +51,8 @@ public final class LoadSessions {
 
             @Override
             public void run(LoadScenario.Transaction transaction) throws Exception {
-                var statements = ScriptRunner.statements(transaction.sql(), flavor);
+                int row = java.util.concurrent.ThreadLocalRandom.current().nextInt(Integer.MAX_VALUE);
+                var statements = ScriptRunner.statements(parameters.fill(transaction.sql(), row), flavor);
                 boolean writes = statements.stream()
                         .anyMatch(s -> SqlClassifier.classify(s, flavor) != StatementKind.QUERY);
                 if (writes && !manual) {

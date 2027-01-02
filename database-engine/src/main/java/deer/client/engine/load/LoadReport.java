@@ -28,6 +28,13 @@ public record LoadReport(Map<String, String> config, double seconds, Map<String,
     /** Transazioni riuscite e tempi in millisecondi. */
     public record Figures(long count, double p50, double p95, double p99) {}
 
+    /** Lo stesso rapporto con altre righe di configurazione o di risorse. */
+    public LoadReport with(Map<String, String> more) {
+        Map<String, String> all = new LinkedHashMap<>(config);
+        all.putAll(more);
+        return new LoadReport(all, seconds, transactions, errors, variation);
+    }
+
     public double throughput() {
         Figures all = transactions.get(ALL);
         return all == null || seconds <= 0 ? 0 : all.count() / seconds;

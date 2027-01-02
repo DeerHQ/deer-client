@@ -96,7 +96,7 @@ public record ReplayWorkload(Map<String, List<Step>> sessions, List<Step> skippe
         return new ReplayWorkload(sessions, skipped);
     }
 
-    private static List<List<String>> rows(String csv) {
+    static List<List<String>> rows(String csv) {
         List<List<String>> out = new ArrayList<>();
         List<String> line = new ArrayList<>();
         StringBuilder cell = new StringBuilder();

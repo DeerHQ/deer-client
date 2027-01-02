@@ -1984,7 +1984,8 @@ final class MainWindow implements NavigatorPane.Actions {
                         p -> deer.client.app.routinetest.RoutineTestWindow.show(app, p, null))),
                 action("menu.loadTest", (String) null, () -> withProfile(null,
                         p -> app.plugins().all().stream().filter(x -> x.id().equals(p.driverId())).findFirst()
-                                .ifPresent(x -> deer.client.app.load.LoadTestWindow.show(app, p, x.flavor())))),
+                                .ifPresent(x -> deer.client.app.load.LoadTestWindow.show(app, p, x.flavor(),
+                                        sql -> openEditor(p, sql, false))))),
                 action("menu.replay", (String) null, () -> withProfile(null,
                         p -> app.plugins().all().stream().filter(x -> x.id().equals(p.driverId())).findFirst()
                                 .ifPresent(x -> deer.client.app.load.ReplayWindow.show(app, p, x.flavor(),

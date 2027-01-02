@@ -510,9 +510,19 @@ public final class Cli {
                 err.println("deer-client: lo scenario modifica i dati: serve --yes-i-know");
                 return REFUSED;
             }
-            LoadReport report = new LoadRunner(scenario,
-                    () -> LoadSessions.client(ctx.openNew(profile), scenario.commit(), s -> s.close()))
-                    .run(LoadTestWindow.config(profile, scenario));
+            LoadReport report;
+            try (var own = ctx.openNew(profile)) {
+                var parameters = deer.client.engine.load.LoadParameters.load(scenario.parameters(),
+                        l.scenario().toAbsolutePath().getParent(), own);
+                parameters.check(scenario);
+                var probe = new deer.client.engine.load.ServerProbe(own);
+                var configuration = probe.configuration();
+                probe.start(scenario.warmupSeconds());
+                report = new LoadRunner(scenario, () -> LoadSessions.client(
+                        ctx.openNew(profile), scenario.commit(), parameters, s -> s.close()))
+                        .run(LoadTestWindow.config(profile, scenario)).with(configuration);
+                report = report.with(probe.stop());
+            }
             report.lines().forEach(out::println);
             if (l.baseline().isPresent()) {
                 report.compare(LoadReport.read(java.nio.file.Files.readString(l.baseline().get())))
