@@ -2702,6 +2702,8 @@ Unter Oracle und SQL Server zeigt «Verwaltung → Ressourcen und Last…» Plä
 
 Jede Änderung läuft über Vorschau und Bestätigung; der Umkehrbefehl lässt sich vor der Änderung im Editor öffnen.
 
+Auch mehrere Grenzen oder Benutzer lassen sich auf einmal ändern; man kann testen, wo ein Benutzer landen würde, ohne etwas zu aktivieren, und unter SQL Server die Klassifizierungsfunktion anlegen und aktivieren (nur wenn sie eine vorhandene Gruppe liefert).
+
 <a id="gruppi-di-dischi-asm"></a>
 
 ### ASM-Diskgruppen

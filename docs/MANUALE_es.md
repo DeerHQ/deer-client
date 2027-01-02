@@ -2597,6 +2597,8 @@ En Oracle y SQL Server «Administración → Recursos y cargas…» muestra plan
 
 Cada cambio pasa por vista previa y confirmación; el comando inverso se abre en el editor antes de cambiar.
 
+También se cambian varios límites o usuarios a la vez, se prueba dónde acabaría un usuario sin activar nada y, en SQL Server, se crea y activa la función de clasificación (solo si devuelve un grupo existente).
+
 <a id="gruppi-di-dischi-asm"></a>
 
 ### Grupos de discos ASM

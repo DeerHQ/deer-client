@@ -74,6 +74,20 @@ public enum WorkText implements Explanation.Code {
     UPGRADE_TARGET("Verso la {0}"),
     OPEN_LINE("Apri il codice alla riga"),
     NO_LINE("La segnalazione non riguarda una riga di codice."),
+    NEW_PLAN("Nuovo piano"),
+    DROP_PLAN("Inverso: elimina il piano"),
+    DROP_GROUP("Inverso: elimina il gruppo"),
+    NAMES("Nomi (separati da virgole)"),
+    BULK_LIMIT("Cambia il limite in blocco"),
+    BULK_ASSIGN("Assegna più utenti"),
+    DROP_MAPPING("Togli la regola"),
+    TRY_USER("Prova per un utente"),
+    TRY_NOTE("Apre nell'editor la prova in sola lettura: non attiva niente."),
+    RECREATE_SERVICE("Inverso: ricrea il servizio"),
+    RECREATE("Inverso: ricrea"),
+    CLASSIFIERS("Funzioni di classificazione"),
+    NEW_CLASSIFIER("Nuova funzione di classificazione"),
+    ACTIVATE_CLASSIFIER("Attiva la funzione"),
     //+
     ;
 

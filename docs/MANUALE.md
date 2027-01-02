@@ -2299,6 +2299,8 @@ Su Oracle e SQL Server «Amministrazione → Risorse e carichi…» mostra piani
 
 Ogni modifica passa da anteprima e conferma; il comando inverso si apre nell'editor prima di cambiare.
 
+Si modificano anche più limiti o utenti insieme, si prova dove finirebbe un utente senza attivare nulla e, su SQL Server, si crea e si attiva la funzione di classificazione (attivata solo se restituisce un gruppo esistente).
+
 ### Gruppi di dischi ASM
 
 Su Oracle «Amministrazione → Gruppi di dischi ASM…» mostra gruppi, spazio usabile con la ridondanza, dischi con errori, file, alias e ribilanciamento. Il supporto non è ancora stato provato su un ASM vero.

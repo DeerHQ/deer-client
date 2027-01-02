@@ -2508,6 +2508,8 @@ On Oracle and SQL Server «Administration → Resources and workloads…» shows
 
 Every change goes through preview and confirmation; the reverse command opens in the editor before you change anything.
 
+You can also change several limits or users at once, check where a user would end up without activating anything and, on SQL Server, create and activate the classifier function (activated only if it returns an existing group).
+
 <a id="gruppi-di-dischi-asm"></a>
 
 ### ASM disk groups

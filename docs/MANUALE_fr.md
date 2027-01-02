@@ -2693,6 +2693,8 @@ Sur Oracle et SQL Server, «Administration → Ressources et charges…» montre
 
 Chaque modification passe par un aperçu et une confirmation ; la commande inverse s'ouvre dans l'éditeur avant de modifier.
 
+On peut aussi modifier plusieurs limites ou utilisateurs à la fois, vérifier où irait un utilisateur sans rien activer et, sous SQL Server, créer et activer la fonction de classification (seulement si elle renvoie un groupe existant).
+
 <a id="gruppi-di-dischi-asm"></a>
 
 ### Groupes de disques ASM
