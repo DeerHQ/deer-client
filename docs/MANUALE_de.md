@@ -2624,6 +2624,14 @@ Unter Oracle zeigt «Verwaltung → APEX und REST-Dienste…» Workspaces, Anwen
 
 Codesuche und Export öffnen die Abfrage im Editor; Änderungen an Diensten laufen über Vorschau und Bestätigung.
 
+<a id="aggiornamento-di-versione-di-oracle"></a>
+
+### Versionsupgrade von Oracle
+
+Unter Oracle hat «Verwaltung → Versionsupgrade…» eine Registerkarte je vorgesehenem Ziel (19, 21, 23): ungültige Objekte, entfernte oder veraltete Funktionen im Code des Schemas, überholte Parameter und Typen, mit Ersatz und Quelle.
+
+BLOCK kennzeichnet, was nicht mehr funktioniert, CHANGE, was sich ändert, NOT_CHECKED, was nicht geprüft werden konnte, etwa verschleierter Code und dynamisches SQL. Die Analyse liest nur und aktualisiert den Server nicht.
+
 <a id="java-librerie-e-altri-oggetti-di-oracle"></a>
 
 ### Java, Bibliotheken und weitere Oracle-Objekte

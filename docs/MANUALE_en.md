@@ -2429,6 +2429,14 @@ On Oracle «Administration → APEX and REST services…» shows workspaces, app
 
 Code search and export open the query in the editor; changes to services go through preview and confirmation.
 
+<a id="aggiornamento-di-versione-di-oracle"></a>
+
+### Oracle version upgrade
+
+On Oracle «Administration → Version upgrade…» has a tab for each supported target (19, 21, 23): invalid objects, removed or deprecated features in the schema code, obsolete parameters and types, with replacement and source.
+
+BLOCK marks what breaks, CHANGE what changes behaviour, NOT_CHECKED what could not be checked, such as obfuscated code and dynamic SQL. The analysis only reads and does not upgrade the server.
+
 <a id="java-librerie-e-altri-oggetti-di-oracle"></a>
 
 ### Oracle Java, libraries and other objects

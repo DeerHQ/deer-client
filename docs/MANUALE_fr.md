@@ -2614,6 +2614,14 @@ Sur Oracle, «Administration → APEX et services REST…» montre les espaces d
 
 La recherche dans le code et l'exportation ouvrent la requête dans l'éditeur ; les modifications des services passent par un aperçu et une confirmation.
 
+<a id="aggiornamento-di-versione-di-oracle"></a>
+
+### Mise à niveau de version Oracle
+
+Sur Oracle, «Administration → Mise à niveau de version…» a un onglet par destination prévue (19, 21, 23) : objets non valides, fonctions supprimées ou obsolètes dans le code du schéma, paramètres et types dépassés, avec le remplacement et la source.
+
+BLOCK signale ce qui casse, CHANGE ce qui change, NOT_CHECKED ce qui n'a pas pu être vérifié, comme le code obscurci et le SQL dynamique. L'analyse ne fait que lire et ne met pas le serveur à niveau.
+
 <a id="java-librerie-e-altri-oggetti-di-oracle"></a>
 
 ### Java, bibliothèques et autres objets Oracle

@@ -2470,6 +2470,14 @@ No Oracle «Administração → APEX e serviços REST…» mostra workspaces, ap
 
 A busca no código e a exportação abrem a consulta no editor; as alterações nos serviços passam por pré-visualização e confirmação.
 
+<a id="aggiornamento-di-versione-di-oracle"></a>
+
+### Atualização de versão do Oracle
+
+No Oracle «Administração → Atualização de versão…» há uma aba para cada destino previsto (19, 21, 23): objetos inválidos, funções removidas ou obsoletas no código do esquema, parâmetros e tipos superados, com a substituição e a fonte.
+
+BLOCK indica o que quebra, CHANGE o que muda, NOT_CHECKED o que não pôde ser verificado, como código ofuscado e SQL dinâmico. A análise apenas lê e não atualiza o servidor.
+
 <a id="java-librerie-e-altri-oggetti-di-oracle"></a>
 
 ### Java, bibliotecas e outros objetos do Oracle

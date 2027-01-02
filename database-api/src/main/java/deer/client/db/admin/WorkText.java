@@ -70,6 +70,10 @@ public enum WorkText implements Explanation.Code {
     PUBLISH("Pubblica"),
     UNPUBLISH("Ritira"),
     CHANGE_HANDLER("Cambia il sorgente del gestore"),
+    UPGRADE("Aggiornamento di versione"),
+    UPGRADE_TARGET("Verso la {0}"),
+    OPEN_LINE("Apri il codice alla riga"),
+    NO_LINE("La segnalazione non riguarda una riga di codice."),
     //+
     ;
 
@@ -79,9 +83,9 @@ public enum WorkText implements Explanation.Code {
         this.italian = italian;
     }
 
-    /** Il testo da mostrare. */
-    public Explanation text() {
-        return Explanation.of(this);
+    /** Il testo da mostrare, con i suoi valori. */
+    public Explanation text(Object... values) {
+        return Explanation.of(this, values);
     }
 
     @Override

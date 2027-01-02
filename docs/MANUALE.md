@@ -2228,6 +2228,12 @@ Su Oracle «Amministrazione → APEX e servizi REST…» mostra workspace, appli
 
 La ricerca nel codice e l'esportazione aprono la query nell'editor; le modifiche ai servizi passano da anteprima e conferma.
 
+### Aggiornamento di versione di Oracle
+
+Su Oracle «Amministrazione → Aggiornamento di versione…» ha una scheda per ogni destinazione prevista (19, 21, 23): oggetti non validi, funzioni tolte o deprecate nel codice dello schema, parametri e tipi superati, con la sostituzione e la fonte.
+
+BLOCK indica ciò che si rompe, CHANGE ciò che cambia, NOT_CHECKED ciò che non si è potuto controllare, come il codice offuscato e l'SQL dinamico. L'analisi legge soltanto e non aggiorna il server.
+
 ### Java, librerie e altri oggetti di Oracle
 «Amministrazione → Java, librerie e altri oggetti…» elenca librerie, operatori, indextype, cluster, dimensioni, contesti e oggetti Java dello schema, con errori e dipendenze.
 
