@@ -226,6 +226,17 @@ public final class OraclePlugin implements DatabasePlugin {
     }
 
     @Override
+    public boolean usesWalletPassword(ConnectionProfile profile) {
+        return profile.properties().getOrDefault("javax.net.ssl.keyStore", "").endsWith("ewallet.p12");
+    }
+
+    @Override
+    public Map<String, String> walletProperties(char[] password) {
+        String secret = new String(password);
+        return Map.of("javax.net.ssl.keyStorePassword", secret, "javax.net.ssl.trustStorePassword", secret);
+    }
+
+    @Override
     public java.util.Properties connectionProperties(ConnectionProfile profile, char[] password) {
         java.util.Properties props = DatabasePlugin.super.connectionProperties(profile, password);
         props.remove(SID_PROPERTY);

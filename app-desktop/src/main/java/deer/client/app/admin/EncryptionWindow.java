@@ -113,8 +113,10 @@ public final class EncryptionWindow {
         note.getStyleClass().add("muted");
         VBox root = new VBox(8, title("admin.keys.databases"), databases, title("admin.keys.keys"), keys, problems,
                 note, status, buttons);
+        vault.columnProtection().ifPresent(protection -> root.getChildren().add(root.getChildren().size() - 1,
+                new ProtectionActions(app, profile, protection, openInEditor, this::load).node()));
         root.setPadding(new Insets(12));
-        this.stage = AdminWindows.open(I18n.t("admin.keys.title", profile.name()), root, 980, 640);
+        this.stage = AdminWindows.open(I18n.t("admin.keys.title", profile.name()), root, 980, 720);
         close.setOnAction(e -> stage.hide());
     }
 

@@ -116,6 +116,16 @@ public final class CredentialService {
         return profile.savePassword() ? readOrNothing(profile.credentialKey()) : Optional.empty();
     }
 
+    /** La password del wallet; vuota se non c'è o se l'archivio non la dà. */
+    public Optional<Secret> walletPassword(ConnectionProfile profile) {
+        try {
+            return secret(CredentialKeys.wallet(profile.id()));
+        } catch (CredentialException e) {
+            LOG.warn("Password del wallet non letta: {}", e.getMessage());
+            return Optional.empty();
+        }
+    }
+
     public void remember(ConnectionProfile profile, Secret password) throws CredentialException {
         remembering(profile, password).write();
     }

@@ -394,6 +394,45 @@ public final class ConnectionFactory {
         }
     }
 
+    private java.util.function.Function<ConnectionProfile, Optional<Secret>> walletPasswords = p -> Optional.empty();
+
+    /** Da dove prendere la password del wallet di un profilo; si chiede a ogni apertura, fuori dall'interfaccia. */
+    public void setWalletPasswords(java.util.function.Function<ConnectionProfile, Optional<Secret>> passwords) {
+        this.walletPasswords = passwords;
+    }
+
+    private Map<String, String> withWallet(ConnectionProfile profile, DatabasePlugin plugin,
+            Map<String, String> extra) {
+        if (!plugin.usesWalletPassword(profile)) {
+            return extra;
+        }
+        Secret secret = walletPasswords.apply(profile).orElse(null);
+        if (secret == null) {
+            return extra;
+        }
+        char[] chars = secret.chars();
+        try (secret) {
+            Map<String, String> all = new java.util.HashMap<>(plugin.walletProperties(chars));
+            all.putAll(extra);
+            return all;
+        } finally {
+            Arrays.fill(chars, '\0');
+        }
+    }
+
+    /** Proprietà che valgono solo finché l'applicazione è aperta, per connessione: possono avere segreti. */
+    private final Map<String, Map<String, String>> sessionProperties =
+            new java.util.concurrent.ConcurrentHashMap<>();
+
+    /** Aggiunge, o con {@code null} toglie, le proprietà delle prossime aperture di una connessione. */
+    public void sessionProperties(String profileId, Map<String, String> properties) {
+        if (properties == null) {
+            sessionProperties.remove(profileId);
+        } else {
+            sessionProperties.put(profileId, Map.copyOf(properties));
+        }
+    }
+
     /** Una connessione dopo la prima: con l'accesso aziendale il gettone si rinnova qui, senza chiedere nulla. */
     private Connection open(ConnectionProfile profile, Driver driver, DatabasePlugin plugin, NetworkRoute route,
             char[] pw, Map<String, String> extra) throws DatabaseException {
@@ -402,6 +441,13 @@ public final class ConnectionFactory {
 
     private Connection open(ConnectionProfile profile, Driver driver, DatabasePlugin plugin, NetworkRoute route,
             char[] pw, Map<String, String> extra, String database) throws DatabaseException {
+        Map<String, String> session = sessionProperties.get(profile.id());
+        if (session != null) {
+            Map<String, String> all = new java.util.HashMap<>(session);
+            all.putAll(extra);
+            extra = all;
+        }
+        extra = withWallet(profile, plugin, extra);
         if (!profile.options().signIn().token()) {
             return connect(driver, plugin, route, pw, extra, database);
         }

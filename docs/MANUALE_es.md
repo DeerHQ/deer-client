@@ -358,6 +358,7 @@ En la pestaña «Acceso» de la conexión elige cómo entrar. PostgreSQL, SQL Se
 
 - «Identidad de la empresa en el navegador»: se abre el navegador del sistema, que gestiona también el segundo factor. La aplicación no ve la contraseña.
 - «Identidad de la máquina»: el token llega del servicio de metadatos de la máquina, sin secretos.
+- En una máquina de AWS, «Identidad de la máquina» con la dirección `http://169.254.169.254/latest/meta-data/iam/security-credentials/` y la región como ámbito firma el token de la base gestionada (PostgreSQL, MySQL). No se ha probado en un servicio real.
 - «Servicio de aplicación»: ID de la aplicación y secreto, guardado en el almacén del sistema.
 - Un servicio de aplicación puede usar un certificado en lugar del secreto («Certificado…»: clave RSA sin cifrar y certificado en PEM, guardados en el almacén de credenciales). El token también lo aceptan MySQL, Oracle y ClickHouse, con conexión cifrada, y se pasa a las herramientas nativas de copia. Ningún tipo de acceso se declara aún compatible: falta la prueba en un servidor.
 
@@ -2574,8 +2575,10 @@ En SQL Server, **Administración › Cifrado, claves y certificados…** indica 
 
 - Cada certificado caducado o que caduca en menos de 90 días tiene su aviso, igual que el que no tiene ninguna copia registrada. Si el servidor no dice si existe una copia, la ventana escribe «no se sabe».
 - **Nueva clave…** crea la clave maestra, certificados y claves asimétricas y simétricas; **Copia de seguridad…** copia en archivos del servidor la clave maestra o un certificado. El SQL se muestra antes, con las contraseñas ocultas, y solo se ejecuta con la confirmación.
+- **Leer las columnas protegidas…** reabre la conexión con un almacén de claves PKCS12 (Always Encrypted): apagado al principio, las pestañas muestran «COLUMNAS EN CLARO», copiar y exportar piden confirmación y los valores de las variables se envían como parámetros. Así se crean claves de columna y se cifran columnas existentes en una transacción verificada.
+- **Cifrar una base de datos…** activa TDE solo después de reabrir la copia del certificado en un servidor de prueba.
 
-Límite: la ventana no activa el cifrado de las bases de datos ni lee en claro las columnas protegidas.
+Límite: los enclaves seguros no están disponibles.
 
 <a id="istanza-repliche-redo-e-archivio"></a>
 
@@ -2664,7 +2667,7 @@ El árbol tiene carpetas de bibliotecas, operadores, indextypes, clústeres, dim
 - Cada entrada se modifica por separado, también con los campos HOST, PORT y SERVICE_NAME; los archivos incluidos con IFILE se abren desde la lista.
 - La prueba de un alias, sin credenciales, distingue nombre no definido, red inalcanzable, listener ausente y servicio desconocido.
 - Estado, inicio y parada del listener usan el lsnrctl instalado, aquí o en otro equipo por ssh con clave, tras confirmar.
-- En la ventana de conexión «Desde LDAP…» y «Desde wallet…» rellenan la URL. La contraseña del wallet no se gestiona.
+- En la ventana de conexión «Desde LDAP…» y «Desde wallet…» rellenan la URL. Si el paquete tiene `ewallet.p12`, la contraseña se pide ahí y va al almacén de credenciales, aparte de la de la base de datos. El wallet SSO (`cwallet.sso`) no se abre: necesita la biblioteca oraclepki.
 
 <a id="edizioni-di-oracle"></a>
 

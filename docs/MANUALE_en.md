@@ -341,6 +341,7 @@ In the “Sign-in” tab of the connection choose how to get in. PostgreSQL, SQL
 
 - “Company identity in the browser”: the system browser opens and handles the second factor too. The app never sees the password.
 - “Machine identity”: the token comes from the machine's metadata service, with no secrets.
+- On an AWS machine, “Machine identity” with address `http://169.254.169.254/latest/meta-data/iam/security-credentials/` and the region as scope signs the managed database token (PostgreSQL, MySQL). It has not been tried on a real service.
 - “Application service”: application ID and secret, kept in the system store.
 - An application service can use a certificate instead of the secret («Certificate…»: unencrypted RSA key and certificate in PEM, kept in the credential store). Tokens are also accepted by MySQL, Oracle and ClickHouse, over an encrypted connection, and are passed to the native backup tools. No sign-in type is declared supported yet: a server test is missing.
 
@@ -2485,8 +2486,10 @@ On SQL Server, **Administration › Encryption, keys and certificates…** shows
 
 - Every certificate that has expired or expires within 90 days has its warning, as does one with no copy on record. If the server does not say whether a copy exists, the window says “not known”.
 - **New key…** creates a master key, certificates, asymmetric and symmetric keys; **Back up…** copies the master key or a certificate to files on the server. The SQL is shown first, with passwords hidden, and runs only after you confirm.
+- **Read protected columns…** reopens the connection with a PKCS12 key store (Always Encrypted): off by default, tabs show “CLEAR COLUMNS”, copy and export ask for confirmation and variable values are sent as parameters. While it is on you can create column keys and encrypt existing columns, in one verified transaction.
+- **Encrypt a database…** enables TDE only after the certificate copy has been reopened on a test server.
 
-Limit: the window does not turn on database encryption and does not read protected columns in clear.
+Limit: secure enclaves are not available.
 
 <a id="istanza-repliche-redo-e-archivio"></a>
 
@@ -2575,7 +2578,7 @@ The tree has folders for libraries, operators, indextypes, clusters, dimensions,
 - Each entry can be edited on its own, also with the HOST, PORT and SERVICE_NAME fields; files included with IFILE open from the list.
 - The alias test, without credentials, tells apart undefined name, unreachable network, missing listener and unknown service.
 - Listener status, start and stop use the installed lsnrctl, here or on another computer over key-based ssh, after confirmation.
-- In the connection window «From LDAP…» and «From wallet…» fill in the URL. The wallet password is not handled.
+- In the connection window «From LDAP…» and «From wallet…» fill in the URL. If the package has `ewallet.p12`, its password is asked there and goes to the credential store, apart from the database one. The SSO wallet (`cwallet.sso`) is not opened: it needs the oraclepki library.
 
 <a id="edizioni-di-oracle"></a>
 

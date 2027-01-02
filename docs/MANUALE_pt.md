@@ -346,6 +346,7 @@ Na guia «Acesso» da conexão escolha como entrar. PostgreSQL, SQL Server, Snow
 
 - «Identidade da empresa no navegador»: abre o navegador do sistema, que cuida também do segundo fator. O aplicativo nunca vê a senha.
 - «Identidade da máquina»: o token vem do serviço de metadados da máquina, sem segredos.
+- Numa máquina AWS, “Identidade da máquina” com o endereço `http://169.254.169.254/latest/meta-data/iam/security-credentials/` e a região como escopo assina o token do banco gerenciado (PostgreSQL, MySQL). Não foi testado em um serviço real.
 - «Serviço de aplicação»: ID do aplicativo e segredo, guardado no cofre do sistema.
 - Um serviço de aplicação pode usar um certificado em vez do segredo («Certificado…»: chave RSA não cifrada e certificado em PEM, guardados no cofre de credenciais). O token também é aceito por MySQL, Oracle e ClickHouse, em conexão cifrada, e passa para as ferramentas nativas de cópia. Nenhum tipo de acesso é declarado suportado ainda: falta o teste num servidor.
 
@@ -2526,8 +2527,10 @@ No SQL Server, **Administração › Criptografia, chaves e certificados…** mo
 
 - Cada certificado vencido ou que vence em até 90 dias tem seu aviso, assim como o que não tem cópia registrada. Se o servidor não diz se existe uma cópia, a janela escreve «não se sabe».
 - **Nova chave…** cria a chave mestra, certificados e chaves assimétricas e simétricas; **Fazer backup…** copia a chave mestra ou um certificado para arquivos do servidor. O SQL é mostrado antes, com as senhas ocultas, e só é executado após a confirmação.
+- **Ler as colunas protegidas…** reabre a conexão com um arquivo de chaves PKCS12 (Always Encrypted): desligado no início, as abas mostram “COLUNAS ABERTAS”, copiar e exportar pedem confirmação e os valores das variáveis vão como parâmetros. Assim se criam chaves de coluna e se criptografam colunas existentes numa transação verificada.
+- **Criptografar um banco…** só ativa o TDE depois de reabrir a cópia do certificado num servidor de teste.
 
-Limite: a janela não ativa a criptografia dos bancos nem lê em texto claro as colunas protegidas.
+Limite: enclaves seguros não estão disponíveis.
 
 <a id="istanza-repliche-redo-e-archivio"></a>
 
@@ -2616,7 +2619,7 @@ A árvore tem pastas de bibliotecas, operadores, indextypes, clusters, dimensõe
 - Cada entrada é alterada sozinha, também com os campos HOST, PORT e SERVICE_NAME; os arquivos incluídos com IFILE abrem pela lista.
 - O teste de um alias, sem credenciais, distingue nome não definido, rede inalcançável, listener ausente e serviço desconhecido.
 - Estado, início e parada do listener usam o lsnrctl instalado, aqui ou em outro computador por ssh com chave, após confirmação.
-- Na janela de conexão «Do LDAP…» e «Do wallet…» preenchem a URL. A senha do wallet não é tratada.
+- Na janela de conexão «Do LDAP…» e «Do wallet…» preenchem a URL. Se o pacote tem `ewallet.p12`, a senha é pedida ali e vai para o cofre de credenciais, separada da senha do banco. O wallet SSO (`cwallet.sso`) não é aberto: exige a biblioteca oraclepki.
 
 <a id="edizioni-di-oracle"></a>
 

@@ -371,6 +371,7 @@ Wählen Sie im Reiter «Anmeldung» der Verbindung, wie Sie sich anmelden. Postg
 
 - «Firmenidentität im Browser»: Der Systembrowser öffnet sich und übernimmt auch den zweiten Faktor. Die Anwendung sieht das Passwort nie.
 - «Identität des Rechners»: Das Token kommt vom Metadatendienst des Rechners, ohne Geheimnisse.
+- Auf einer AWS-Maschine signiert „Maschinenidentität“ mit der Adresse `http://169.254.169.254/latest/meta-data/iam/security-credentials/` und der Region als Bereich das Token der verwalteten Datenbank (PostgreSQL, MySQL). Nicht an einem echten Dienst erprobt.
 - «Anwendungsdienst»: Anwendungs-ID und Geheimnis, aufbewahrt im Speicher des Systems.
 - Ein Anwendungsdienst kann statt des Geheimnisses ein Zertifikat verwenden («Zertifikat…»: unverschlüsselter RSA-Schlüssel und Zertifikat als PEM, im Anmeldedatenspeicher aufbewahrt). Token werden auch von MySQL, Oracle und ClickHouse über eine verschlüsselte Verbindung angenommen und an die nativen Sicherungswerkzeuge übergeben. Noch keine Anmeldeart gilt als unterstützt: Es fehlt der Test an einem Server.
 
@@ -2679,8 +2680,10 @@ Bei SQL Server zeigt **Verwaltung › Verschlüsselung, Schlüssel und Zertifika
 
 - Jedes abgelaufene oder innerhalb von 90 Tagen ablaufende Zertifikat hat seine Warnung, ebenso eines ohne verzeichnete Sicherung. Sagt der Server nicht, ob eine Sicherung existiert, steht dort „unbekannt“.
 - **Neuer Schlüssel…** legt Hauptschlüssel, Zertifikate sowie asymmetrische und symmetrische Schlüssel an; **Sichern…** kopiert den Hauptschlüssel oder ein Zertifikat in Dateien auf dem Server. Das SQL wird vorher mit verdeckten Kennwörtern gezeigt und läuft erst nach Bestätigung.
+- **Geschützte Spalten lesen…** öffnet die Verbindung mit einer PKCS12-Schlüsseldatei neu (Always Encrypted): anfangs aus, die Reiter zeigen „SPALTEN IM KLARTEXT“, Kopie und Export fragen nach und Variablenwerte werden als Parameter gesendet. Dabei lassen sich Spaltenschlüssel erstellen und vorhandene Spalten in einer geprüften Transaktion verschlüsseln.
+- **Datenbank verschlüsseln…** aktiviert TDE erst, nachdem die Zertifikatskopie auf einem Testserver geöffnet wurde.
 
-Grenze: Das Fenster schaltet die Datenbankverschlüsselung nicht ein und liest geschützte Spalten nicht im Klartext.
+Grenze: Sichere Enklaven sind nicht verfügbar.
 
 <a id="istanza-repliche-redo-e-archivio"></a>
 
@@ -2769,7 +2772,7 @@ Der Baum hat Ordner für Bibliotheken, Operatoren, Indextypes, Cluster, Dimensio
 - Jeder Eintrag lässt sich einzeln ändern, auch über die Felder HOST, PORT und SERVICE_NAME; mit IFILE eingebundene Dateien öffnet man aus der Liste.
 - Der Aliastest ohne Anmeldedaten unterscheidet fehlenden Namen, unerreichbares Netz, fehlenden Listener und unbekannten Dienst.
 - Status, Start und Stopp des Listeners nutzen das installierte lsnrctl, lokal oder auf einem anderen Rechner per ssh mit Schlüssel, nach Bestätigung.
-- Im Verbindungsfenster füllen «Aus LDAP…» und «Aus Wallet…» die URL aus. Das Wallet-Passwort wird nicht verwaltet.
+- Im Verbindungsfenster füllen «Aus LDAP…» und «Aus Wallet…» die URL aus. Enthält das Paket `ewallet.p12`, wird dessen Passwort dort erfragt und getrennt vom Datenbankpasswort im Anmeldespeicher abgelegt. Das SSO-Wallet (`cwallet.sso`) wird nicht geöffnet: es braucht die Bibliothek oraclepki.
 
 <a id="edizioni-di-oracle"></a>
 

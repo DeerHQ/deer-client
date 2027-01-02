@@ -22,3 +22,18 @@ server. Chi li crea o li copia deve dare una password.
 
 Chi traccia le istruzioni sul server vede ciò che il motore decide di
 registrare; SQL Server oscura le istruzioni con password.
+
+## Colonne protette
+
+- Le chiavi master di colonna stanno in un file di chiavi PKCS12 scelto
+  dall'utente, aperto dal fornitore Java Key Store del driver: nessuna
+  dipendenza nuova. Se la coppia manca, si crea con le classi del JDK.
+- La password del file sta solo nell'archivio credenziali (in sessione se la
+  connessione non salva le password) e arriva al driver come proprietà della
+  connessione, mai nell'URL.
+- La lettura in chiaro si accende per connessione e vale fino alla chiusura.
+- Una colonna esistente si cifra in una sola transazione: colonna nuova, copia
+  dal client, verifica riga per riga, scambio.
+- La cifratura del database si attiva solo dopo che la copia del certificato è
+  stata riaperta su un server di prova.
+- Le enclave non sono dichiarate disponibili: non c'è dove provarle.

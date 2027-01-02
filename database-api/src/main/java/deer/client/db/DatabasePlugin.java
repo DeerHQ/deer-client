@@ -111,6 +111,16 @@ public interface DatabasePlugin extends ConnectionTraits {
         props.setProperty("password", token);
     }
 
+    /** Vero se il profilo apre un file di chiavi la cui password è un segreto a parte. */
+    default boolean usesWalletPassword(ConnectionProfile profile) {
+        return false;
+    }
+
+    /** Le proprietà del driver con la password del wallet; non si mostrano e non finiscono nell'URL. */
+    default Map<String, String> walletProperties(char[] password) {
+        return Map.of();
+    }
+
     /** Proprietà JDBC: utente, password e proprietà del profilo. */
     default Properties connectionProperties(ConnectionProfile profile, char[] password) {
         Properties props = new Properties();

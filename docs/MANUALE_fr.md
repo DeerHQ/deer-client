@@ -368,6 +368,7 @@ Dans l'onglet « Connexion au compte » de la connexion, choisissez comment entr
 
 - « Identité d'entreprise dans le navigateur » : le navigateur du système s'ouvre et gère aussi le second facteur. L'application ne voit jamais le mot de passe.
 - « Identité de la machine » : le jeton vient du service de métadonnées de la machine, sans secrets.
+- Sur une machine AWS, « Identité de la machine » avec l'adresse `http://169.254.169.254/latest/meta-data/iam/security-credentials/` et la région comme portée signe le jeton de la base gérée (PostgreSQL, MySQL). Non essayé sur un service réel.
 - « Service applicatif » : ID d'application et secret, conservé dans le coffre du système.
 - Un service applicatif peut utiliser un certificat à la place du secret (« Certificat… » : clé RSA non chiffrée et certificat en PEM, conservés dans le coffre d'identifiants). Le jeton est aussi accepté par MySQL, Oracle et ClickHouse, sur une connexion chiffrée, et transmis aux outils natifs de sauvegarde. Aucun type d'accès n'est encore déclaré pris en charge : il manque l'essai sur un serveur.
 
@@ -2670,8 +2671,10 @@ Sur SQL Server, **Administration › Chiffrement, clés et certificats…** indi
 
 - Chaque certificat expiré ou expirant dans les 90 jours a son avertissement, tout comme celui dont aucune copie n'est enregistrée. Si le serveur ne dit pas si une copie existe, la fenêtre indique « inconnu ».
 - **Nouvelle clé…** crée la clé principale, des certificats et des clés asymétriques et symétriques ; **Sauvegarder…** copie la clé principale ou un certificat dans des fichiers du serveur. Le SQL est montré avant, mots de passe masqués, et ne s'exécute qu'après confirmation.
+- **Lire les colonnes protégées…** rouvre la connexion avec un fichier de clés PKCS12 (Always Encrypted) : désactivé au départ, les onglets affichent « COLONNES EN CLAIR », la copie et l’export demandent confirmation et les valeurs des variables partent en paramètres. On peut alors créer les clés de colonne et chiffrer des colonnes existantes, dans une transaction vérifiée.
+- **Chiffrer une base…** n’active TDE qu’après réouverture de la copie du certificat sur un serveur de test.
 
-Limite : la fenêtre n'active pas le chiffrement des bases et ne lit pas en clair les colonnes protégées.
+Limite : les enclaves sécurisées ne sont pas disponibles.
 
 <a id="istanza-repliche-redo-e-archivio"></a>
 
@@ -2760,7 +2763,7 @@ L'arbre a des dossiers pour bibliothèques, opérateurs, indextypes, clusters, d
 - Chaque entrée se modifie seule, aussi avec les champs HOST, PORT et SERVICE_NAME ; les fichiers inclus par IFILE s'ouvrent depuis la liste.
 - Le test d'un alias, sans identifiants, distingue nom non défini, réseau injoignable, listener absent et service inconnu.
 - L'état, le démarrage et l'arrêt du listener utilisent le lsnrctl installé, ici ou sur un autre ordinateur par ssh à clé, après confirmation.
-- Dans la fenêtre de connexion, « Depuis LDAP… » et « Depuis un wallet… » remplissent l'URL. Le mot de passe du wallet n'est pas géré.
+- Dans la fenêtre de connexion, « Depuis LDAP… » et « Depuis un wallet… » remplissent l'URL. Si le paquet contient `ewallet.p12`, son mot de passe est demandé là et va dans le coffre d'identifiants, à part de celui de la base. Le wallet SSO (`cwallet.sso`) ne s'ouvre pas : il demande la bibliothèque oraclepki.
 
 <a id="edizioni-di-oracle"></a>
 

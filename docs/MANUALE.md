@@ -304,6 +304,7 @@ Nella scheda «Accesso» della connessione scegli come entrare. PostgreSQL, SQL 
 
 - «Identità aziendale nel browser»: si apre il browser del sistema, che gestisce anche il secondo fattore. L'app non vede la password.
 - «Identità della macchina»: il gettone arriva dal servizio dei metadati della macchina, senza segreti.
+- Su una macchina AWS, «Identità della macchina» con indirizzo `http://169.254.169.254/latest/meta-data/iam/security-credentials/` e la regione come ambito firma il gettone del database gestito (PostgreSQL, MySQL). Non è provato su un servizio vero.
 - «Servizio applicativo»: ID dell'applicazione e segreto, conservato nell'archivio del sistema.
 - Un servizio applicativo può usare un certificato al posto del segreto («Certificato…»: chiave RSA non cifrata e certificato in PEM, conservati nell'archivio credenziali). Il gettone è accettato anche da MySQL, Oracle e ClickHouse, con connessione cifrata, e passa agli strumenti nativi di salvataggio. Nessun tipo di accesso è ancora dichiarato supportato: manca la prova su un server.
 
@@ -2282,8 +2283,10 @@ Su SQL Server, **Amministrazione › Cifratura, chiavi e certificati…** dice q
 
 - Ogni certificato che scade entro 90 giorni o è scaduto ha il suo avviso, come quello di cui non risulta una copia. Se il server non dice se la copia esiste, la finestra scrive «non noto».
 - **Nuova chiave…** crea chiave principale, certificati e chiavi asimmetriche e simmetriche; **Copia di sicurezza…** copia in file del server la chiave principale o un certificato. L'SQL si vede prima, con le password coperte, e parte solo con la conferma.
+- **Leggi le colonne protette…** riapre la connessione con un file di chiavi PKCS12 (Always Encrypted): è spenta in partenza, le schede mostrano «COLONNE IN CHIARO», copia ed export chiedono conferma e i valori delle variabili partono come parametri. Con lettura attiva si creano le chiavi di colonna e si cifrano colonne esistenti, in una transazione con verifica.
+- **Cifra un database…** attiva TDE solo dopo che la copia del certificato è stata riaperta su un server di prova.
 
-Limite: la finestra non attiva la cifratura dei database e non legge in chiaro le colonne protette.
+Limite: le enclave sicure non sono disponibili.
 
 ### Istanza: repliche, redo e archivio
 
@@ -2354,7 +2357,7 @@ L'albero ha le cartelle di librerie, operatori, indextype, cluster, dimensioni, 
 - Ogni voce si modifica da sola, anche con i campi HOST, PORT e SERVICE_NAME; i file inclusi con IFILE si aprono dall'elenco.
 - La prova di un alias, senza credenziali, distingue nome non definito, rete irraggiungibile, listener assente e servizio sconosciuto.
 - Stato, avvio e arresto del listener usano lsnrctl installato, qui o su un altro computer con ssh a chiave, dopo conferma.
-- Nella finestra di connessione «Da LDAP…» e «Da wallet…» compilano l'URL. La password del wallet non è gestita.
+- Nella finestra di connessione «Da LDAP…» e «Da wallet…» compilano l'URL. Se il pacchetto ha `ewallet.p12`, la password si chiede lì e va nell’archivio credenziali, separata da quella del database. Il wallet SSO (`cwallet.sso`) non si apre: richiede la libreria oraclepki.
 
 ### Edizioni di Oracle
 «Amministrazione → Edizioni…» mostra l'albero delle edizioni, quella corrente, gli oggetti propri o ereditati e le differenze dal genitore. L'edizione della scheda è scritta nella barra dell'editor.

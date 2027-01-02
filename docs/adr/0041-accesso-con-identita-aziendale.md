@@ -27,3 +27,10 @@ secondo fattore, con l'identità della macchina o con quella di un servizio.
 Nessun tipo con gettone è dichiarato supportato finché non c'è una prova contro un servizio di
 identità e un server veri. Restano fuori il certificato del servizio applicativo, le identità
 che richiedono librerie del fornitore e l'uso del gettone negli strumenti nativi di copia.
+
+## Identità della macchina con firma
+
+Dove il servizio dei metadati non dà un gettone ma credenziali temporanee
+(AWS), il gettone del database si firma con Signature Version 4 usando le sole
+classi del JDK. Le credenziali restano in memoria. Nessun tipo di accesso è
+dichiarato supportato finché non è provato su un server vero.
