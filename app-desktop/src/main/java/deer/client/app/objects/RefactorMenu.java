@@ -37,7 +37,8 @@ final class RefactorMenu {
     static MenuButton button(Supplier<CodeArea> editor, SqlFlavor flavor) {
         RefactorMenu menu = new RefactorMenu(editor, flavor);
         return new MenuButton(I18n.t("refactor.menu"), null, item("refactor.rename", menu::rename),
-                item("refactor.extract", menu::extract), item("refactor.unused", menu::unused),
+                item("refactor.extract", () -> menu.extract(false)),
+                item("refactor.function", () -> menu.extract(true)), item("refactor.unused", menu::unused),
                 item("refactor.trace", menu::trace), item("refactor.untrace", menu::untrace));
     }
 
@@ -53,10 +54,10 @@ final class RefactorMenu {
         ask("refactor.rename").ifPresent(name -> apply(c -> c.rename(caret, name)));
     }
 
-    private void extract() {
+    private void extract(boolean function) {
         var selection = editor.get().getSelection();
-        ask("refactor.extract").ifPresent(name -> apply(c -> c.extract(selection.getStart(), selection.getEnd(),
-                name)));
+        String key = function ? "refactor.function" : "refactor.extract";
+        ask(key).ifPresent(name -> apply(c -> c.extract(selection.getStart(), selection.getEnd(), name, function)));
     }
 
     private void unused() {

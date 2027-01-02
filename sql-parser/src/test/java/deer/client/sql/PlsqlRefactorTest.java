@@ -45,5 +45,7 @@ class PlsqlRefactorTest {
         String out = of(CODE).extract(from, from + "v := v + 1;".length(), "step");
         assertTrue(out.contains("PROCEDURE step(v IN OUT NUMBER) IS"), out);
         assertTrue(out.contains("step(v);"), out);
+        String function = of(CODE).extract(from, from + "v := v + 1;".length(), "step", true);
+        assertTrue(function.contains("v := step(v);"), function);
     }
 }

@@ -18,7 +18,7 @@ public final class PlsqlRefactor {
     /** Perché una modifica non si può fare. */
     public enum Reason {
         NOT_A_NAME, NOT_LOCAL, INVALID_NAME, NAME_TAKEN, PARTIAL_SELECTION, EARLY_RETURN, JUMP, LOOP_EXIT, RERAISE,
-        LOOP_VARIABLE, INNER_DECLARATION, NO_ROUTINE
+        LOOP_VARIABLE, INNER_DECLARATION, NO_ROUTINE, NOT_ONE_RESULT
     }
 
     /** La modifica è rifiutata. */
@@ -366,6 +366,11 @@ public final class PlsqlRefactor {
 
     /** Il testo con la selezione spostata in una procedura locale chiamata al suo posto. */
     public String extract(int from, int to, String name) {
+        return extract(from, to, name, false);
+    }
+
+    /** Come {@link #extract(int, int, String)}; con {@code function} serve una sola variabile scritta. */
+    public String extract(int from, int to, String name, boolean function) {
         if (!NAME.matcher(name).matches()) {
             throw new Refused(Reason.INVALID_NAME);
         }
@@ -393,7 +398,8 @@ public final class PlsqlRefactor {
         if (begin < 0 || begin >= first) {
             throw new Refused(Reason.NO_ROUTINE);
         }
-        Map<String, String> parameters = parameters(first, last, routine);
+        Map<String, String> full = new LinkedHashMap<>();
+        Map<String, String> parameters = parameters(first, last, routine, full);
         String newline = text.contains("\r\n") ? "\r\n" : "\n";
         int beginLine = text.lastIndexOf('\n', tokens.get(begin).start()) + 1;
         int startLine = text.lastIndexOf('\n', start) + 1;
@@ -407,12 +413,31 @@ public final class PlsqlRefactor {
             String bare = line.startsWith(inner) ? line.substring(inner.length()) : line;
             body.append(outer).append(unit).append(unit).append(unit).append(bare).append(newline);
         }
+        String result = null;
+        if (function) {
+            List<String> written = parameters.entrySet().stream().filter(p -> p.getValue().startsWith("IN OUT "))
+                    .map(Map.Entry::getKey).toList();
+            if (written.size() != 1) {
+                throw new Refused(Reason.NOT_ONE_RESULT);
+            }
+            result = written.getFirst();
+        }
         List<String> declared = new ArrayList<>();
-        parameters.forEach((n, type) -> declared.add(n + " " + type));
-        String procedure = outer + unit + "PROCEDURE " + name
-                + (declared.isEmpty() ? "" : "(" + String.join(", ", declared) + ")") + " IS" + newline
-                + outer + unit + "BEGIN" + newline + body + outer + unit + "END " + name + ";" + newline;
-        String call = name + (parameters.isEmpty() ? "" : "(" + String.join(", ", parameters.keySet()) + ")") + ";";
+        for (var p : parameters.entrySet()) {
+            // Il risultato entra con un altro nome e torna con RETURN.
+            declared.add(p.getKey().equals(result) ? "p_" + p.getKey() + " IN " + p.getValue().substring(7)
+                    : p.getKey() + " " + p.getValue());
+        }
+        String header = (function ? "FUNCTION " : "PROCEDURE ") + name
+                + (declared.isEmpty() ? "" : "(" + String.join(", ", declared) + ")")
+                + (function ? " RETURN " + parameters.get(result).substring(7) : "") + " IS";
+        String local = function ? outer + unit + unit + result + " " + full.get(result) + " := p_" + result + ";"
+                + newline : "";
+        String back = function ? outer + unit + unit + "RETURN " + result + ";" + newline : "";
+        String procedure = outer + unit + header + newline + local + outer + unit + "BEGIN" + newline + body + back
+                + outer + unit + "END " + name + ";" + newline;
+        String call = (function ? result + " := " : "") + name
+                + (parameters.isEmpty() ? "" : "(" + String.join(", ", parameters.keySet()) + ")") + ";";
         StringBuilder out = new StringBuilder(text).replace(start, end, call);
         // Un blocco senza sezione DECLARE la riceve.
         boolean declare = !routine.routine() && routine.children().isEmpty()
@@ -507,7 +532,8 @@ public final class PlsqlRefactor {
     }
 
     /** I parametri della procedura estratta: le variabili locali usate nella selezione, con il loro verso. */
-    private Map<String, String> parameters(int first, int last, CodeStructure.Node routine) {
+    private Map<String, String> parameters(int first, int last, CodeStructure.Node routine,
+            Map<String, String> full) {
         int start = tokens.get(first).start();
         int end = tokens.get(last).end();
         Map<CodeStructure.Node, Boolean> used = new LinkedHashMap<>();
@@ -547,6 +573,9 @@ public final class PlsqlRefactor {
                     .replaceFirst("(?is)\\s*(NOT\\s+NULL|:=|\\bDEFAULT\\b).*$", "")
                     .replaceFirst("(?i)^CONSTANT\\s+", "").replaceAll("\\s*\\([^)]*\\)", "").strip();
             out.put(n.name(), (written ? "IN OUT " : "IN ") + type);
+            full.put(n.name(), n.type().replaceFirst("(?i)^\\s*(IN\\s+OUT|IN|OUT)\\s+", "")
+                    .replaceFirst("(?is)\\s*(NOT\\s+NULL|:=|\\bDEFAULT\\b).*$", "")
+                    .replaceFirst("(?i)^CONSTANT\\s+", "").strip());
         });
         return out;
     }
