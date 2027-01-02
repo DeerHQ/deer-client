@@ -213,6 +213,8 @@ public final class HelpContext {
             entry("health.title", HelpTopic.SESSIONS),
             entry("admin.keys.title", HelpTopic.ENCRYPTION),
             entry("catalog.title", HelpTopic.SESSIONS),
+            entry("reports.title", HelpTopic.SESSIONS),
+            entry("reports.editTitle", HelpTopic.SESSIONS),
             entry("analytics.title", HelpTopic.SESSIONS),
             entry("analytics.confirm.title", HelpTopic.SESSIONS),
             entry("admin.window.title", HelpTopic.SESSIONS),

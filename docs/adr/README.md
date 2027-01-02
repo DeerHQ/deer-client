@@ -48,3 +48,4 @@ I numeri non sono consecutivi: quelli mancanti non sono in uso.
 | [0043](0043-accesso-amministrativo.md) | Accesso amministrativo all'istanza: ruolo nel profilo, azioni spente finché non si abilitano | Accettata |
 | [0044](0044-riesecuzione-del-carico.md) | Riesecuzione di un carico registrato | Accettata |
 | [0045](0045-modelli-analitici-xmla.md) | Modelli analitici con XMLA su HTTPS | Accettata |
+| [0046](0046-server-dei-rapporti-rest.md) | Server dei rapporti con l'interfaccia REST | Accettata |

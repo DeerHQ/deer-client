@@ -356,6 +356,11 @@ public final class SqlServerPlugin implements DatabasePlugin {
     }
 
     @Override
+    public boolean hasReportServer() {
+        return true;
+    }
+
+    @Override
     public java.util.List<deer.client.db.catalog.ServerCatalogs> catalogs() {
         return java.util.List.of(new SqlServerExternalData(), new SqlServerPackageCatalog(),
                 new SqlServerProperties());

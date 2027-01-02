@@ -2492,6 +2492,10 @@ Dal menu di amministrazione di un motore con T-SQL, «Proprietà estese» elenca
 
 Dal menu di amministrazione di un motore con T-SQL, «Modelli analitici» si collega via HTTPS (XMLA) a un server analitico: sfoglia database, modelli, misure, dimensioni, tabelle, partizioni, ruoli e sessioni, ed esegue query DAX e MDX. Elaborazione, backup e ripristino chiedono conferma e mancano sulle connessioni in sola lettura. La password si chiede ogni volta e non si salva.
 
+### Server dei rapporti
+
+Dal menu di amministrazione di un motore con T-SQL, «Server dei rapporti» si collega al portale via REST su HTTPS: cartelle, rapporti, origini dati, permessi, pianificazioni e sottoscrizioni con l'esito dell'ultima esecuzione. Un rapporto si scarica con i suoi parametri nel formato scelto. Le modifiche si fanno sul contenuto JSON, con conferma; in sola lettura non si può scrivere.
+
 ### Prove di carico
 
 **Strumenti › Prova di carico…** esegue le query di uno scenario con più utenti insieme. Lo scenario è un testo: `utenti=1,10,50` (gradini), `durata`, `riscaldamento` (secondi), `pausa` (millisecondi), `massimo` (tetto di sessioni), `modifiche=annulla` o `conferma`, poi una sezione `--- nome peso=80` per transazione. Il rapporto dà transazioni al secondo, percentili ed errori per tipo; si salva e si confronta con uno precedente. Su PROD la prova non parte, in sola lettura non parte con modifiche. Da riga di comando: `load --scenario file --connection nome`.

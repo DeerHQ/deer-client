@@ -94,6 +94,9 @@ public final class AdminMenus {
                 () -> PerformanceWindow.show(app, p, history, editor))));
         plugin.get().analytics().ifPresent(server -> menu.getItems().add(item(I18n.t("analytics.menu"),
                 () -> AnalyticsWindow.show(app, p, server))));
+        if (plugin.get().hasReportServer()) {
+            menu.getItems().add(item(I18n.t("reports.menu"), () -> ReportsWindow.show(app, p)));
+        }
         for (var catalog : plugin.get().catalogs()) {
             String key = "catalog.group." + catalog.id();
             menu.getItems().add(item(I18n.t(key), () -> CatalogWindow.show(app, p, catalog, editor)));

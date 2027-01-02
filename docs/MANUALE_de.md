@@ -2926,6 +2926,12 @@ Im Verwaltungsmenü einer T-SQL-Datenbank listet „Erweiterte Eigenschaften“ 
 
 Im Verwaltungsmenü einer T-SQL-Datenbank verbindet sich „Analysemodelle“ über HTTPS (XMLA) mit einem Analyseserver: Datenbanken, Modelle, Measures, Dimensionen, Tabellen, Partitionen, Rollen und Sitzungen durchsuchen sowie DAX- und MDX-Abfragen ausführen. Verarbeiten, Sichern und Wiederherstellen fragen nach und fehlen bei schreibgeschützten Verbindungen. Das Passwort wird jedes Mal abgefragt und nie gespeichert.
 
+<a id="server-dei-rapporti"></a>
+
+### Berichtsserver
+
+Im Verwaltungsmenü einer T-SQL-Datenbank verbindet sich „Berichtsserver“ per REST über HTTPS mit dem Portal: Ordner, Berichte, Datenquellen, Berechtigungen, Zeitpläne und Abonnements mit dem Ergebnis des letzten Laufs. Ein Bericht wird mit Parametern im gewählten Format heruntergeladen. Änderungen erfolgen am JSON-Inhalt mit Bestätigung; schreibgeschützt ist nichts änderbar.
+
 <a id="prove-di-carico"></a>
 
 ### Lasttests

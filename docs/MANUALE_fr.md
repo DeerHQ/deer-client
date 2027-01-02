@@ -2913,6 +2913,12 @@ Dans le menu d'administration d'un moteur T-SQL, « Propriétés étendues » li
 
 Dans le menu d'administration d'un moteur T-SQL, « Modèles analytiques » se connecte en HTTPS (XMLA) à un serveur analytique : il parcourt bases, modèles, mesures, dimensions, tables, partitions, rôles et sessions, et exécute des requêtes DAX et MDX. Traitement, sauvegarde et restauration demandent confirmation et sont absents des connexions en lecture seule. Le mot de passe est demandé à chaque fois et jamais enregistré.
 
+<a id="server-dei-rapporti"></a>
+
+### Serveur de rapports
+
+Dans le menu d'administration d'un moteur T-SQL, « Serveur de rapports » se connecte au portail en REST sur HTTPS : dossiers, rapports, sources de données, droits, planifications et abonnements avec le résultat de la dernière exécution. Un rapport se télécharge avec ses paramètres au format choisi. Les modifications portent sur le contenu JSON, avec confirmation ; en lecture seule rien n'est écrit.
+
 <a id="prove-di-carico"></a>
 
 ### Tests de charge

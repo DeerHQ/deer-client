@@ -2752,6 +2752,12 @@ No menu de administração de um mecanismo T-SQL, “Propriedades estendidas” 
 
 No menu de administração de um mecanismo T-SQL, “Modelos analíticos” conecta-se por HTTPS (XMLA) a um servidor analítico: percorre bancos, modelos, medidas, dimensões, tabelas, partições, funções e sessões e executa consultas DAX e MDX. Processar, fazer backup e restaurar pedem confirmação e não aparecem em conexões somente leitura. A senha é pedida a cada vez e não é salva.
 
+<a id="server-dei-rapporti"></a>
+
+### Servidor de relatórios
+
+No menu de administração de um mecanismo T-SQL, “Servidor de relatórios” conecta-se ao portal por REST sobre HTTPS: pastas, relatórios, fontes de dados, permissões, agendamentos e assinaturas com o resultado da última execução. Um relatório é baixado com seus parâmetros no formato escolhido. As alterações são feitas no conteúdo JSON, com confirmação; em somente leitura não se grava.
+
 <a id="prove-di-carico"></a>
 
 ### Testes de carga

@@ -301,6 +301,11 @@ public interface DatabasePlugin extends ConnectionTraits {
         return Optional.empty();
     }
 
+    /** Vero se la famiglia del motore ha un server dei rapporti con interfaccia REST. */
+    default boolean hasReportServer() {
+        return false;
+    }
+
     /** La lettura del passato e il recupero, se il motore li ha. */
     default Optional<Recovery> recovery() {
         return Optional.empty();

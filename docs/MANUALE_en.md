@@ -2708,6 +2708,12 @@ From the administration menu of a T-SQL engine, “Extended properties” lists 
 
 From the administration menu of a T-SQL engine, “Analytical models” connects over HTTPS (XMLA) to an analytics server: it browses databases, models, measures, dimensions, tables, partitions, roles and sessions, and runs DAX and MDX queries. Processing, backup and restore ask for confirmation and are absent on read-only connections. The password is asked every time and never saved.
 
+<a id="server-dei-rapporti"></a>
+
+### Report server
+
+From the administration menu of a T-SQL engine, “Report server” connects to the portal over REST on HTTPS: folders, reports, data sources, permissions, schedules and subscriptions with the outcome of the last run. A report is downloaded with its parameters in the chosen format. Changes are made on the JSON content, with confirmation; read-only connections cannot write.
+
 <a id="prove-di-carico"></a>
 
 ### Load tests
