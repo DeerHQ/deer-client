@@ -4,6 +4,7 @@ import deer.client.core.ExplainedSQLException;
 import deer.client.core.Explanation;
 import deer.client.db.DatabasePlugin;
 import deer.client.db.MetaNode;
+import deer.client.db.advisor.InvisibleIndexes;
 import deer.client.db.advisor.PlanStep;
 import deer.client.db.advisor.QueryPlans;
 import deer.client.db.advisor.StructureAdvice;
@@ -165,6 +166,11 @@ final class OraclePlans implements QueryPlans {
             throw new ExplainedSQLException(Explanation.of(OracleProblem.NO_PLAN));
         }
         return plan;
+    }
+
+    @Override
+    public Optional<InvisibleIndexes> invisibleIndexes() {
+        return Optional.of(new OracleInvisibleIndexes());
     }
 
     @Override

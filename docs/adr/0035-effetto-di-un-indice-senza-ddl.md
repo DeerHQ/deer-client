@@ -9,7 +9,7 @@ spesso quello vero, con altri che ci lavorano.
 
 ## Decisione
 
-- **Il programma non crea nessun indice di prova**, nemmeno invisibile o senza
+- **Il programma non crea nessun indice di prova** (per Oracle vedi [0047](0047-prova-di-un-indice-invisibile-su-oracle.md)), nemmeno invisibile o senza
   segmento, e non cambia parametri nascosti.
 - **Dove il motore ha una prova ipotetica si usa quella.** Oggi è `hypopg` su
   PostgreSQL, attraverso `QueryPlans.planWithIndex`: l'indice esiste solo nella

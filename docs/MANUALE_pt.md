@@ -1393,7 +1393,7 @@ As estimativas erradas e as ordenações em disco só aparecem medindo:
 «Medir executando a consulta» a executa de verdade, depois de uma
 confirmação, e só vale para as consultas que leem.
 
-No Oracle, medir executando a consulta coleta as estatísticas da última execução (`V$SQL_PLAN_STATISTICS_ALL`) e aponta também estimativas erradas e ordenações em disco; é preciso SELECT em `V_$SESSION` e `V_$SQL_PLAN_STATISTICS_ALL`. Os índices não são testados antes de criados. O número de linhas vem das estatísticas: se uma tabela não as tem, colete-as, senão uma leitura completa pode não ser apontada.
+No Oracle, medir executando a consulta coleta as estatísticas da última execução (`V$SQL_PLAN_STATISTICS_ALL`) e aponta também estimativas erradas e ordenações em disco; é preciso SELECT em `V_$SESSION` e `V_$SQL_PLAN_STATISTICS_ALL`. Os índices só são testados com o teste de índice invisível, descrito mais adiante. O número de linhas vem das estatísticas: se uma tabela não as tem, colete-as, senão uma leitura completa pode não ser apontada.
 
 No SQL Server o conselheiro lê o plano em XML, também a partir de **Consultas lentas** e para a otimização com IA. Ele também aponta operadores caros, conversões implícitas, estatísticas ausentes, comparações gravadas em disco (só ao medir) e os índices que o plano diz estarem faltando. «Índices ausentes do servidor» lê as visões do servidor: reúne sugestões parecidas, compara com os índices existentes, diz quando basta estender um e desde quando os contadores valem; eles são zerados ao reiniciar. É preciso a permissão `VIEW SERVER STATE`. As sugestões não escolhem a melhor ordem das colunas nem consideram o custo nas gravações.
 
@@ -3263,9 +3263,10 @@ de cada consulta com e sem o índice: você vê o custo antes e depois e quantas
 consultas melhoram, pioram ou não mudam. Desmarque «Contar» nas que não quer na
 conta. Nos outros bancos de dados, inclusive no Oracle, a lista mostra as
 consultas que o índice pode ajudar e as que escrevem na tabela dele, sem um
-custo «depois». Em nenhum caso o índice
-é criado ou as consultas são executadas. O custo a mais nas escritas não está
+custo «depois». Esta comparação não cria o índice nem executa as consultas. O custo a mais nas escritas não está
 incluído.
+
+*
 
 **Administração → Analisar um grupo de consultas…** reúne consultas de arquivos `.sql`, de visões e rotinas, das consultas executadas e dos planos em memória e as passa à mesma análise. «Tamanhos estimados» mostra o espaço de cada índice e os índices que ele tornaria desnecessários; com um limite em MB, lista também os excluídos. «Lembrar os planos» e, depois de uma mudança de estatísticas, parâmetros, versão ou banco, «Comparar com os planos lembrados» listam as consultas cujo plano mudou. Para cada índice informa também quantas gravações do grupo precisarão atualizá-lo. Para cada linha gravada, também estima o espaço a mais e as páginas lidas e gravadas, pela largura das colunas e pela profundidade do índice, e mostra a fórmula.
 

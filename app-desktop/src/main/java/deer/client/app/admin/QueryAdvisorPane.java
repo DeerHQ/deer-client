@@ -19,6 +19,7 @@ import deer.client.sql.SqlClassifier;
 import deer.client.sql.StatementKind;
 import deer.client.sqltools.rewrite.QueryRewrites;
 import deer.client.sqltools.rewrite.Rewrite;
+import deer.client.engine.InvisibleIndexTrial;
 import deer.client.engine.QueryCheck;
 import deer.client.engine.QueryTrial;
 import java.sql.Connection;
@@ -411,6 +412,12 @@ public final class QueryAdvisorPane extends VBox {
             Button open = new Button(I18n.t("advisor.openScript"));
             open.setOnAction(e -> openInEditor.accept(a.script() + "\n"));
             buttons.getChildren().add(open);
+        }
+        if (a.createsIndex() && InvisibleIndexWindow.supported(plugin)) {
+            Button invisible = new Button(I18n.t("admin.prova.open"));
+            invisible.setOnAction(e -> InvisibleIndexWindow.show(app, profile, plugin, a.script(),
+                    List.of(new InvisibleIndexTrial.Query(schemaSql, sql))));
+            buttons.getChildren().add(invisible);
         }
         if (a.table() != null) {
             Button indexes = new Button(I18n.t("advisor.indexAnalysis", a.table().name()));
