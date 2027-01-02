@@ -60,6 +60,7 @@ public final class PlanDiagramView extends BorderPane {
     private final CheckBox withQuery = new CheckBox(I18n.t("plan.diagram.withQuery"));
     private final Label status = new Label();
     private final Scale zoom = new Scale(1, 1);
+    private final javafx.beans.value.ChangeListener<Number> uiListener;
     private final List<VBox> views = new ArrayList<>();
     private PlanGraph graph = PlanGraph.of(List.of());
     private List<String> sqls = List.of();
@@ -74,6 +75,10 @@ public final class PlanDiagramView extends BorderPane {
         query.setManaged(false);
         query.setVisible(false);
         zoomed.getTransforms().add(zoom);
+        var factor = deer.client.app.ui.Theme.scaleFactor();
+        zoom(factor.get());
+        uiListener = (o, a, b) -> zoom(zoom.getX() * b.doubleValue() / a.doubleValue());
+        factor.addListener(new javafx.beans.value.WeakChangeListener<>(uiListener));
         scroll.setPannable(true);
         details.setEditable(false);
         details.setWrapText(true);

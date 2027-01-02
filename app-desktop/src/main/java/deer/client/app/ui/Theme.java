@@ -87,13 +87,20 @@ public final class Theme {
     /** Scala, alto contrasto e movimento: valgono subito in tutte le finestre. */
     public static void setAppearance(int percent, boolean contrast, Boolean motion) {
         scale = percent;
+        Icons.FACTOR.set(percent / 100.0);
         highContrast = contrast;
         reducedMotion = motion;
         for (Window w : List.copyOf(Window.getWindows())) {
             if (!(w instanceof PopupWindow) && w.getScene() != null) {
                 w.getScene().getStylesheets().setAll(stylesheets(current()));
+                ScaledWindows.apply(w);
             }
         }
+    }
+
+    /** La scala dell'interfaccia: 1 al 100%. */
+    public static javafx.beans.property.ReadOnlyDoubleProperty scaleFactor() {
+        return Icons.FACTOR;
     }
 
     /** La scelta manuale, o la preferenza del sistema. */
@@ -209,6 +216,7 @@ public final class Theme {
         if (w.getProperties().putIfAbsent(Theme.class, Boolean.TRUE) != null) {
             return;
         }
+        w.addEventHandler(javafx.stage.WindowEvent.WINDOW_SHOWN, e -> ScaledWindows.apply(w));
         w.sceneProperty().addListener((o, a, scene) -> {
             if (scene != null) {
                 scene.getStylesheets().setAll(stylesheets(current()));

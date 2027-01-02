@@ -269,7 +269,7 @@ public final class GeoCanvas extends Region {
         g.setLineWidth(1);
         g.setStroke(GRID);
         g.setFill(LABEL);
-        g.setFont(Font.font(10));
+        g.setFont(Font.font(10 * deer.client.app.ui.Theme.scaleFactor().get()));
         for (double x = Math.ceil(a[0] / step) * step; x <= b[0] && step > 0; x += step) {
             double px = Math.round(toScreen(x, 0)[0]) + 0.5;
             g.strokeLine(px, 0, px, h);

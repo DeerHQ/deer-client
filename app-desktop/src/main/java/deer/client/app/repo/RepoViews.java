@@ -127,6 +127,7 @@ final class RepoViews {
             }
             area.moveTo(0);
             area.showParagraphAtTop(0);
+            deer.client.app.ui.DiffMarks.apply(area);
         }
     }
 }

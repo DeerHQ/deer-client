@@ -33,7 +33,6 @@ import javafx.stage.FileChooser;
 import javafx.stage.Stage;
 import org.fxmisc.flowless.VirtualizedScrollPane;
 import org.fxmisc.richtext.CodeArea;
-import org.fxmisc.richtext.LineNumberFactory;
 
 /** Confrontare e unire due file di script, o due cartelle. */
 public final class CompareFilesWindow {
@@ -175,7 +174,7 @@ public final class CompareFilesWindow {
             A11y.name(side.area, side.file != null ? side.file.toString()
                     : I18n.t(side == left ? "filediff.first" : "filediff.second"));
             side.area.getStyleClass().addAll("sql-editor", "sql-diff");
-            side.area.setParagraphGraphicFactory(LineNumberFactory.get(side.area));
+            deer.client.app.ui.DiffMarks.apply(side.area);
         }
         Button next = button("filediff.next", this::next);
         Button toRight = button("filediff.toRight", () -> copy(true));
@@ -305,6 +304,7 @@ public final class CompareFilesWindow {
                 words(side, line, row);
             }
         }
+        deer.client.app.ui.DiffMarks.apply(side.area);
     }
 
     /** Dentro una riga cambiata, sottolinea le parole che l'altra non ha. */
