@@ -1435,10 +1435,7 @@ Les estimations fausses et les tris sur disque ne se voient qu'en mesurant :
 « Mesurer en exécutant la requête » l'exécute réellement, après une
 confirmation, et ne vaut que pour les requêtes qui lisent.
 
-Avec Oracle, le conseiller lit seulement le plan estimé (`EXPLAIN PLAN`) :
-«Mesurer en exécutant la requête» est désactivé et les index ne sont pas essayés
-avant d'être créés. Le nombre de lignes vient des statistiques : si une table
-n'en a pas, collectez-les, sinon une lecture complète peut ne pas être signalée.
+Sur Oracle, la mesure par exécution recueille les statistiques de la dernière exécution (`V$SQL_PLAN_STATISTICS_ALL`) et signale aussi les estimations erronées et les tris sur disque ; il faut SELECT sur `V_$SESSION` et `V_$SQL_PLAN_STATISTICS_ALL`. Les index ne sont pas essayés avant leur création. Le nombre de lignes vient des statistiques : si une table n'en a pas, collectez-les, sinon une lecture complète peut ne pas être signalée.
 
 Avec SQL Server, le conseiller lit le plan en XML, aussi depuis **Requêtes lentes** et pour l'optimisation par l'IA. Il signale aussi les opérateurs coûteux, les conversions implicites, les statistiques manquantes, les comparaisons écrites sur disque (seulement en mesurant) et les index que le plan déclare manquants. « Index manquants du serveur » lit les vues du serveur : il regroupe les suggestions proches, les compare aux index existants, dit quand il suffit d'en étendre un et depuis quand les compteurs sont valables ; ils repartent à zéro au redémarrage. La permission `VIEW SERVER STATE` est nécessaire. Les suggestions ne choisissent pas le meilleur ordre des colonnes et ignorent le coût des écritures.
 

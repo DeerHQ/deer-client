@@ -1391,10 +1391,7 @@ Las estimaciones erróneas y las ordenaciones en disco solo se ven
 midiendo: «Medir ejecutando la consulta» la ejecuta de verdad, tras una
 confirmación, y solo vale para las consultas que leen.
 
-En Oracle el consejero solo lee el plan estimado (`EXPLAIN PLAN`): «Medir
-ejecutando la consulta» está desactivado y los índices no se prueban antes de
-crearlos. El número de filas viene de las estadísticas: si una tabla no las
-tiene, recógelas; si no, una lectura completa puede no señalarse.
+En Oracle, medir ejecutando la consulta recoge las estadísticas de la última ejecución (`V$SQL_PLAN_STATISTICS_ALL`) y señala también estimaciones erróneas y ordenaciones en disco; hace falta SELECT sobre `V_$SESSION` y `V_$SQL_PLAN_STATISTICS_ALL`. Los índices no se prueban antes de crearlos. El número de filas viene de las estadísticas: si una tabla no las tiene, recógelas; si no, una lectura completa puede no señalarse.
 
 Con SQL Server el consejero lee el plan en XML, también desde **Consultas lentas** y para la optimización con IA. Además señala operadores costosos, conversiones implícitas, estadísticas ausentes, comparaciones volcadas a disco (solo al medir) y los índices que el plan da por ausentes. «Índices ausentes del servidor» lee las vistas del servidor: une las sugerencias parecidas, las compara con los índices existentes, dice cuándo basta con ampliar uno y desde cuándo valen los contadores, que se reinician al reiniciar. Hace falta el permiso `VIEW SERVER STATE`. Las sugerencias no eligen el mejor orden de columnas ni cuentan el coste en las escrituras.
 

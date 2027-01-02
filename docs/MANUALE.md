@@ -1225,10 +1225,7 @@ Le stime sbagliate e gli ordinamenti su disco si vedono solo misurando:
 «Misura eseguendo la query» la esegue davvero, dopo una conferma, e vale
 solo per le query che leggono.
 
-Su Oracle il consigliere legge solo il piano stimato (`EXPLAIN PLAN`): «Misura
-eseguendo la query» è spento e gli indici non si provano prima di crearli. Il
-numero di righe viene dalle statistiche: se una tabella non le ha, raccoglile,
-altrimenti una lettura completa può non essere segnalata.
+Su Oracle «Misura eseguendo la query» raccoglie le statistiche dell'ultima esecuzione (`V$SQL_PLAN_STATISTICS_ALL`) e segnala anche stime sbagliate e ordinamenti su disco; serve SELECT su `V_$SESSION` e `V_$SQL_PLAN_STATISTICS_ALL`. Gli indici non si provano prima di crearli. Il numero di righe viene dalle statistiche: se una tabella non le ha, raccoglile, altrimenti una lettura completa può non essere segnalata.
 
 Con SQL Server il consigliere legge il piano in XML, anche da **Query lente** e per l'ottimizzazione con l'AI. Segnala anche operatori costosi, conversioni implicite, statistiche mancanti, confronti finiti su disco (solo misurando) e gli indici che il piano dice mancanti. «Indici mancanti del server» legge le viste del server: riunisce i suggerimenti simili, li confronta con gli indici che ci sono, dice quando basta estenderne uno e da quando contano i contatori, che si azzerano al riavvio. Serve il permesso `VIEW SERVER STATE`. I suggerimenti non scelgono l'ordine migliore delle colonne e non contano il costo sulle scritture.
 

@@ -54,7 +54,19 @@ final class OraclePlanReader {
      * @param otherXml le altre notizie del piano, su una riga sola
      */
     record Row(int id, int parent, String operation, String options, String owner, String object, String alias,
-            double cost, double rows, String access, String filter, String otherXml) {}
+            double cost, double rows, String access, String filter, String otherXml, Actual actual) {
+        /** Una riga del piano stimato, senza numeri veri. */
+        Row(int id, int parent, String operation, String options, String owner, String object, String alias,
+                double cost, double rows, String access, String filter, String otherXml) {
+            this(id, parent, operation, options, owner, object, alias, cost, rows, access, filter, otherXml, null);
+        }
+    }
+
+    /**
+     * I numeri dell'ultima esecuzione, da {@code V$SQL_PLAN_STATISTICS_ALL}: righe uscite in tutto, ripetizioni,
+     * microsecondi, e per chi usa un'area di lavoro se è stata {@code OPTIMAL} e quanta memoria.
+     */
+    record Actual(double outputRows, double starts, double micros, String execution, double memoryBytes) {}
 
     /**
      * Il piano dalle sue righe, in ordine di {@code ID}.
@@ -138,10 +150,15 @@ final class OraclePlanReader {
         boolean join = kind == PlanStep.Kind.NESTED_LOOP || kind == PlanStep.Kind.OTHER_JOIN;
         String filter = join ? "" : text(r.filter());
         String on = join ? both(r.access(), r.filter()) : "";
+        Actual a = r.actual();
+        double loops = a == null || a.starts() < 1 ? 1 : a.starts();
         return new PlanStep(kind, options.isEmpty() ? r.operation() : r.operation() + " " + options,
                 table ? r.owner() : "", table ? r.object() : "", table ? alias(r.alias()) : "",
                 r.operation().equals("INDEX") ? r.object() : "", filter, predicates(filter), on, predicates(on),
-                List.of(), r.cost(), r.rows(), -1, 1, -1, -1, false, -1, below);
+                List.of(), r.cost(), r.rows(), a == null || a.outputRows() < 0 ? -1 : a.outputRows() / loops, loops, -1,
+                a == null || a.micros() < 0 ? -1 : a.micros() / 1000,
+                a != null && a.execution() != null && !a.execution().equals("OPTIMAL"),
+                a == null || a.memoryBytes() < 0 ? -1 : (long) (a.memoryBytes() / 1024), below);
     }
 
     /** Le condizioni di un filtro o di un join: i confronti uniti da {@code AND}. */

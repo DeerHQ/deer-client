@@ -1339,10 +1339,7 @@ Wrong estimates and sorts on disk can only be seen by measuring: «Measure
 by running the query» really runs it, after a confirmation, and applies
 only to queries that read.
 
-On Oracle the advisor reads only the estimated plan (`EXPLAIN PLAN`): «Measure
-by running the query» is off and indexes are not tried before you create them.
-Row counts come from the statistics: if a table has none, gather them,
-otherwise a full read may not be reported.
+On Oracle, “Measure by running the query” collects the statistics of the last execution (`V$SQL_PLAN_STATISTICS_ALL`) and also reports wrong estimates and sorts on disk; it needs SELECT on `V_$SESSION` and `V_$SQL_PLAN_STATISTICS_ALL`. Indexes are not tried before creating them. Row counts come from statistics: gather them if a table has none, otherwise a full read may go unreported.
 
 With SQL Server the advisor reads the XML plan, also from **Slow queries** and for AI optimization. It also reports expensive operators, implicit conversions, missing statistics, comparisons spilled to disk (only when measuring) and the indexes the plan says are missing. “Server missing indexes” reads the server views: it merges similar suggestions, compares them with the existing indexes, says when extending one is enough and since when the counters are valid; they reset on restart. The `VIEW SERVER STATE` permission is required. Suggestions do not pick the best column order and ignore the cost on writes.
 
