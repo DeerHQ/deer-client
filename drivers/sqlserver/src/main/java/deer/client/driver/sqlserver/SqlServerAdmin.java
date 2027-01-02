@@ -304,14 +304,53 @@ final class SqlServerAdmin implements AdminDialect {
     // ------------------------------------------------------------------ permessi
 
     @Override
+    public List<deer.client.db.admin.PrincipalAction> principalActions() {
+        return List.of(deer.client.db.admin.PrincipalAction.values());
+    }
+
+    @Override
+    public AdminStatement principal(deer.client.db.admin.PrincipalAction action, String name, String member,
+            deer.client.core.Secret password) {
+        if (name.isBlank() || member.isBlank()
+                && (action == deer.client.db.admin.PrincipalAction.SERVER_ROLE_ADD
+                        || action == deer.client.db.admin.PrincipalAction.SERVER_ROLE_REMOVE)) {
+            throw new ExplainedArgumentException(Explanation.of(DbProblem.NAME_REQUIRED));
+        }
+        String who = q(name.strip());
+        return switch (action) {
+            case USER_WITHOUT_LOGIN -> AdminStatement.of("CREATE USER " + who + " WITHOUT LOGIN;");
+            case SERVER_ROLE_CREATE -> server("CREATE SERVER ROLE " + who + ";");
+            case SERVER_ROLE_ADD -> server("ALTER SERVER ROLE " + who + " ADD MEMBER " + q(member.strip()) + ";");
+            case SERVER_ROLE_REMOVE -> server("ALTER SERVER ROLE " + who + " DROP MEMBER " + q(member.strip()) + ";");
+            case SERVER_ROLE_DROP -> server("DROP SERVER ROLE " + who + ";");
+            case APP_ROLE_CREATE -> {
+                if (password == null || password.isEmpty()) {
+                    throw new ExplainedArgumentException(Explanation.of(DbProblem.NAME_REQUIRED));
+                }
+                yield withPassword("CREATE APPLICATION ROLE " + who + " WITH PASSWORD = ", ";",
+                        new RoleSpec(name, "", true, Set.of(), "", -1, List.of(), password));
+            }
+            case APP_ROLE_DROP -> AdminStatement.of("DROP APPLICATION ROLE " + who + ";");
+        };
+    }
+
+    /** Ruoli e permessi del server si cambiano stando in master. */
+    private static AdminStatement server(String sql) {
+        return AdminStatement.of("EXEC master.sys.sp_executesql N'" + sql.replace("'", "''") + "';");
+    }
+
+    @Override
     public List<PermissionLevel> permissionLevels() {
-        return List.of(PermissionLevel.DATABASE, PermissionLevel.SCHEMA, PermissionLevel.OBJECT,
+        return List.of(PermissionLevel.SYSTEM, PermissionLevel.DATABASE, PermissionLevel.SCHEMA, PermissionLevel.OBJECT,
                 PermissionLevel.COLUMN, PermissionLevel.ROUTINE, PermissionLevel.SEQUENCE, PermissionLevel.TYPE);
     }
 
     @Override
     public List<String> privileges(PermissionLevel level) {
         return switch (level) {
+            case SYSTEM -> List.of("CONNECT SQL", "VIEW SERVER STATE", "VIEW ANY DATABASE", "VIEW ANY DEFINITION",
+                    "ALTER ANY LOGIN", "ALTER ANY DATABASE", "CREATE ANY DATABASE", "ALTER TRACE", "SHUTDOWN",
+                    "CONTROL SERVER");
             case DATABASE -> List.of("CONNECT", "SELECT", "INSERT", "UPDATE", "DELETE", "EXECUTE", "CREATE TABLE",
                     "CREATE VIEW", "CREATE PROCEDURE", "ALTER", "VIEW DEFINITION", "CONTROL");
             case SCHEMA -> List.of("SELECT", "INSERT", "UPDATE", "DELETE", "EXECUTE", "REFERENCES", "ALTER",
@@ -337,7 +376,7 @@ final class SqlServerAdmin implements AdminDialect {
 
     @Override
     public boolean powerful(String privilege) {
-        return Set.of("CONTROL", "db_owner", "db_securityadmin", "db_accessadmin").contains(privilege);
+        return Set.of("CONTROL", "CONTROL SERVER", "sysadmin", "db_owner", "db_securityadmin", "db_accessadmin").contains(privilege);
     }
 
     @Override
@@ -397,7 +436,37 @@ final class SqlServerAdmin implements AdminDialect {
                 complete = rs.next() && rs.getInt(1) == 1;
             }
         }
+        serverPermissions(connection, out, memberships);
         return new PermissionList(out, memberships, complete);
+    }
+
+    /** Permessi e ruoli del server; dove le viste mancano (servizi gestiti) non si aggiungono. */
+    private static void serverPermissions(Connection connection, List<Permission> out,
+            Map<String, List<String>> memberships) {
+        Securable server = new Securable(PermissionLevel.SYSTEM, "", "", "");
+        try (var st = connection.createStatement()) {
+            try (ResultSet rs = st.executeQuery("SELECT u.name, p.permission_name, p.state, g.name "
+                    + "FROM sys.server_permissions p "
+                    + "JOIN sys.server_principals u ON u.principal_id = p.grantee_principal_id "
+                    + "LEFT JOIN sys.server_principals g ON g.principal_id = p.grantor_principal_id "
+                    + "WHERE p.class = 100 AND u.name NOT LIKE '##%'")) {
+                while (rs.next()) {
+                    String state = rs.getString(3).strip();
+                    out.add(new Permission(rs.getString(1), server, rs.getString(2), state.equals("D"),
+                            state.equals("W"), rs.getString(4)));
+                }
+            }
+            try (ResultSet rs = st.executeQuery("SELECT u.name, r.name FROM sys.server_role_members m "
+                    + "JOIN sys.server_principals r ON r.principal_id = m.role_principal_id "
+                    + "JOIN sys.server_principals u ON u.principal_id = m.member_principal_id")) {
+                while (rs.next()) {
+                    memberships.computeIfAbsent(rs.getString(1), k -> new ArrayList<>()).add(rs.getString(2));
+                }
+            }
+            out.add(new Permission("sysadmin", server, "CONTROL SERVER", false, false, ""));
+        } catch (SQLException e) {
+            // Senza le viste del server restano i permessi del database.
+        }
     }
 
     @Override
@@ -406,6 +475,13 @@ final class SqlServerAdmin implements AdminDialect {
         // Vale anche un privilegio letto dal server e non offerto in elenco: si copia e si revoca.
         if (!privilege.matches("[A-Z][A-Z_ ]*")) {
             throw new ExplainedArgumentException(Explanation.of(DbProblem.UNKNOWN_PRIVILEGE, privilege));
+        }
+        if (on.level() == PermissionLevel.SYSTEM) {
+            return server(switch (action) {
+                case GRANT -> "GRANT " + privilege + " TO " + q(grantee) + (grantable ? " WITH GRANT OPTION" : "") + ";";
+                case DENY -> "DENY " + privilege + " TO " + q(grantee) + " CASCADE;";
+                case REVOKE -> "REVOKE " + privilege + " FROM " + q(grantee) + " CASCADE;";
+            });
         }
         boolean needsSchema = on.level() != PermissionLevel.DATABASE;
         boolean needsName = needsSchema && on.level() != PermissionLevel.SCHEMA;

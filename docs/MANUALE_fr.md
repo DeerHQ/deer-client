@@ -2537,6 +2537,8 @@ Dans « Administration », onglet **Utilisateurs et rôles**, vous créez, modif
 
 Chaque commande est affichée avant d'être exécutée. Si le serveur ne montre qu'une partie des autorisations, la fenêtre le dit.
 
+Sur les moteurs T-SQL, les droits comprennent aussi ceux du serveur, et la liste des connexions propose **Autres utilisateurs et rôles…** : utilisateurs sans connexion, rôles serveur et rôles d’application. Sous MySQL et MariaDB, **Droits** montre les droits effectifs (globaux, base, table, colonne et routine) et permet de les accorder et de les révoquer. L’onglet des droits d’un objet montre aussi les refus et les droits sur les colonnes.
+
 <a id="spazio"></a>
 
 ### Espace

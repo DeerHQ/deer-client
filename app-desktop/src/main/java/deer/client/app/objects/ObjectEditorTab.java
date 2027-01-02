@@ -582,7 +582,9 @@ public final class ObjectEditorTab extends Tab implements TabOfObject {
                     d -> ObjectPages.dependencies(d, supported, this::openDependency,
                             () -> deer.client.app.insight.CallMapWindow.show(app, host(), profile, node)));
         } else if (tab == grantsTab) {
-            ObjectPages.fill(tab, metadata().thenCompose(md -> md.grants(node)), ObjectPages::grants);
+            ObjectPages.fill(tab, metadata().thenCompose(md -> md.grants(node))
+                    .thenCombine(ObjectDenials.read(app, profile, plugin, node), java.util.Map::entry),
+                    both -> ObjectDenials.below(ObjectPages.grants(both.getKey()), both.getValue()));
         } else if (tab == statsTab) {
             ObjectPages.fill(tab, metadata().thenCompose(md -> ObjectPages.stats(md, node, info)),
                     ObjectPages::stats);

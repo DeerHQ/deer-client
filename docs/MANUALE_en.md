@@ -2354,6 +2354,8 @@ In “Administration”, on the **Users and roles** tab, you create, edit and dr
 
 Every command is shown before it runs. If the server shows only some permissions, the window says so.
 
+In the T-SQL engines permissions also include server permissions, and the login list has **Other users and roles…**: users without login, server roles and application roles. On MySQL and MariaDB **Permissions** shows effective permissions (global, database, table, column and routine) and lets you grant and revoke them. The permissions tab of an object also shows denials and column permissions.
+
 <a id="spazio"></a>
 
 ### Space

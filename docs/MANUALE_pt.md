@@ -2395,6 +2395,8 @@ Em “Administração”, na guia **Usuários e papéis**, você cria, altera e 
 
 Cada comando é mostrado antes de ser executado. Se o servidor mostrar apenas parte das permissões, a janela informa.
 
+Nos motores com T-SQL as permissões incluem também as do servidor, e a lista de logons tem **Outros usuários e funções…**: usuários sem logon, funções de servidor e funções de aplicativo. No MySQL e MariaDB **Permissões** mostra as permissões efetivas (globais, de banco, tabela, coluna e rotina) e permite concedê-las e revogá-las. A aba de permissões de um objeto mostra também negações e permissões de coluna.
+
 <a id="spazio"></a>
 
 ### Espaço

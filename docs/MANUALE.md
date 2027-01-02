@@ -2165,6 +2165,8 @@ In «Amministrazione», scheda **Utenti e ruoli**, crei, modifichi e togli utent
 
 Ogni comando si vede prima di eseguirlo. Se il server mostra solo una parte dei permessi, la finestra lo dice.
 
+Nei motori con T-SQL i permessi comprendono anche quelli del server e l’elenco degli accessi ha **Altri utenti e ruoli…**: utenti senza accesso, ruoli del server e ruoli applicazione. Su MySQL e MariaDB **Permessi** mostra i permessi effettivi (globali, di database, tabella, colonna e routine) e permette di concederli e revocarli. La scheda dei permessi di un oggetto mostra anche divieti e permessi sulle colonne.
+
 ### Spazio
 
 Su Oracle e SQL Server, «Amministrazione → Spazio…» mostra file e contenitori (tablespace e gruppi di file) con dimensione, spazio usato e libero, crescita automatica e massimo. «Che cosa lo riempie» elenca gli oggetti più grandi del contenitore; per Oracle «Mappa del file» mostra gli ultimi extent, quelli che impediscono di ridurlo. Altre schede riportano log, database temporaneo, undo e spazio temporaneo.

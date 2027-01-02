@@ -2442,6 +2442,8 @@ En «Administración», pestaña **Usuarios y roles**, crea, modifica y elimina 
 
 Cada orden se muestra antes de ejecutarse. Si el servidor solo muestra parte de los permisos, la ventana lo indica.
 
+En los motores con T-SQL los permisos incluyen también los del servidor, y la lista de inicios de sesión tiene **Otros usuarios y roles…**: usuarios sin inicio de sesión, roles del servidor y roles de aplicación. En MySQL y MariaDB **Permisos** muestra los permisos efectivos (globales, de base, tabla, columna y rutina) y permite concederlos y revocarlos. La pestaña de permisos de un objeto muestra también denegaciones y permisos de columna.
+
 <a id="spazio"></a>
 
 ### Espacio

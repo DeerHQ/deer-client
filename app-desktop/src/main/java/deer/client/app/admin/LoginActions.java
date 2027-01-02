@@ -37,6 +37,11 @@ final class LoginActions {
                     .ifPresent(login -> act(app, profile, admin, action, login, openInEditor, done)));
             out.add(b);
         }
+        if (!admin.principalActions().isEmpty()) {
+            Button other = new Button(I18n.t("admin.principal.button"));
+            other.setOnAction(e -> PrincipalDialog.show(app, profile, admin, openInEditor, done));
+            out.add(other);
+        }
         return out;
     }
 

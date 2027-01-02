@@ -2547,6 +2547,8 @@ In „Verwaltung“ legen Sie auf der Registerkarte **Benutzer und Rollen** Benu
 
 Jeder Befehl wird vor der Ausführung angezeigt. Zeigt der Server nur einen Teil der Rechte, sagt das Fenster das.
 
+Bei den T-SQL-Engines gehören auch die Serverberechtigungen dazu, und die Liste der Anmeldungen hat **Weitere Benutzer und Rollen…**: Benutzer ohne Anmeldung, Serverrollen und Anwendungsrollen. Unter MySQL und MariaDB zeigt **Berechtigungen** die effektiven Rechte (global, Datenbank, Tabelle, Spalte und Routine) und erlaubt, sie zu erteilen und zu entziehen. Der Berechtigungsreiter eines Objekts zeigt auch Verweigerungen und Spaltenrechte.
+
 <a id="spazio"></a>
 
 ### Speicherplatz
