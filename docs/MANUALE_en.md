@@ -2905,7 +2905,7 @@ In the navigator, right-click a connection, a schema or a table,
 
 ### Queries in application code
 
-**Tools › Queries in code…** looks for SQL statements in the sources of a folder (Java, C#, Python, JavaScript, COBOL, XML, SQL and scripts) without running them or touching the files. Every query has file, line and verdict: simple, complex, problem, invalid or incomplete (built from pieces), with the reason. “Open in editor” brings it to the editor, where you can ask for its plan. The report can be saved and compared with the previous one: `+` new, `~` changed, `-` gone. It may contain confidential parts of the code. Command line: `scan --folder dir`.
+**Tools › Queries in code…** looks for SQL statements in the sources of a folder (Java, C#, Python, JavaScript, COBOL, XML, SQL and scripts) without running them or touching the files. Every query has file, line and verdict: simple, complex, problem, invalid or incomplete (built from pieces), with the reason. “Open in editor” brings it to the editor, where you can ask for its plan. The report can be saved and compared with the previous one: `+` new, `~` changed, `-` gone. It may contain confidential parts of the code. Command line: `scan --folder dir`. The scan can be limited with “Only files” (glob patterns) and can also search binaries: only strings stored whole are found (inside the classes for jars), not encrypted or composed ones, and without a line. “Plans and indexes as a group…” reads the estimated plans of the chosen queries on the connection and suggests indexes, without running them. From the command line also `--include` and `--binary`.
 
 <a id="stimare-lo-spazio-di-una-tabella"></a>
 

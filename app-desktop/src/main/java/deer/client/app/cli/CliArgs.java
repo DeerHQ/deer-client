@@ -90,7 +90,8 @@ public final class CliArgs {
             Optional<Double> maxP95, Optional<Long> maxErrors, boolean yesIKnow) implements Command {}
 
     /** Le query dentro il codice di una cartella. */
-    public record ScanCode(Path folder, List<String> excluded, Optional<Path> report, Optional<Path> baseline)
+    public record ScanCode(Path folder, List<String> included, List<String> excluded, boolean binaries,
+            Optional<Path> report, Optional<Path> baseline)
             implements Command {}
 
     /** Segnala i file SQL da formattare, senza scriverli. */
@@ -156,7 +157,7 @@ public final class CliArgs {
             4 connessione, attività, insieme di regole o credenziali non trovati.  load --scenario <file> --connection <nome|id> [--report <file>] [--baseline <file>]
        [--max-p95 <ms>] [--max-errors <n>] [--yes-i-know]
       prova di carico; esce con 1 se una soglia è superata
-  scan --folder <cartella> [--exclude <glob>]... [--report <file>] [--baseline <file>]
+  scan --folder <cartella> [--include <glob>]... [--exclude <glob>]... [--binary] [--report <file>] [--baseline <file>]
       elenca le query dentro il codice, senza eseguirle
   query-stats --connection <nome|id> [--count <n>] [--every <minuti>]
       fotografa i contatori delle query lente (solo letture) nel file locale
@@ -311,20 +312,25 @@ public final class CliArgs {
         Path report = null;
         Path baseline = null;
         List<String> excluded = new java.util.ArrayList<>();
-        for (int i = 0; i + 1 < rest.size(); i += 2) {
-            String value = rest.get(i + 1);
-            switch (rest.get(i)) {
+        List<String> included = new java.util.ArrayList<>();
+        boolean binaries = rest.contains("--binary");
+        List<String> options = rest.stream().filter(a -> !a.equals("--binary")).toList();
+        for (int i = 0; i + 1 < options.size(); i += 2) {
+            String value = options.get(i + 1);
+            switch (options.get(i)) {
+                case "--include" -> included.add(value);
                 case "--folder" -> folder = Path.of(value);
                 case "--exclude" -> excluded.add(value);
                 case "--report" -> report = Path.of(value);
                 case "--baseline" -> baseline = Path.of(value);
-                default -> throw new UsageException("Opzione non valida: «" + rest.get(i) + "»");
+                default -> throw new UsageException("Opzione non valida: «" + options.get(i) + "»");
             }
         }
-        if (folder == null || rest.size() % 2 != 0) {
+        if (folder == null || options.size() % 2 != 0) {
             throw new UsageException("scan vuole --folder <cartella>");
         }
-        return new ScanCode(folder, excluded, Optional.ofNullable(report), Optional.ofNullable(baseline));
+        return new ScanCode(folder, included, excluded, binaries, Optional.ofNullable(report),
+                Optional.ofNullable(baseline));
     }
 
     private static Command formatCheck(List<String> rest) throws UsageException {

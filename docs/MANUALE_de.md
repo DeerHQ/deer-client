@@ -3122,7 +3122,7 @@ Menü **Analyse**:
 
 ### Abfragen im Anwendungscode
 
-**Werkzeuge › Abfragen im Code…** sucht SQL-Anweisungen in den Quelltexten eines Ordners (Java, C#, Python, JavaScript, COBOL, XML, SQL und Skripte), ohne sie auszuführen oder die Dateien zu ändern. Jede Abfrage hat Datei, Zeile und Bewertung: einfach, komplex, problematisch, ungültig oder unvollständig (aus Stücken zusammengesetzt), mit Grund. „Im Editor öffnen“ bringt sie in den Editor, wo sich der Plan anfordern lässt. Der Bericht lässt sich speichern und vergleichen: `+` neu, `~` geändert, `-` verschwunden. Er kann vertrauliche Teile des Codes enthalten. Kommandozeile: `scan --folder ordner`.
+**Werkzeuge › Abfragen im Code…** sucht SQL-Anweisungen in den Quelltexten eines Ordners (Java, C#, Python, JavaScript, COBOL, XML, SQL und Skripte), ohne sie auszuführen oder die Dateien zu ändern. Jede Abfrage hat Datei, Zeile und Bewertung: einfach, komplex, problematisch, ungültig oder unvollständig (aus Stücken zusammengesetzt), mit Grund. „Im Editor öffnen“ bringt sie in den Editor, wo sich der Plan anfordern lässt. Der Bericht lässt sich speichern und vergleichen: `+` neu, `~` geändert, `-` verschwunden. Er kann vertrauliche Teile des Codes enthalten. Kommandozeile: `scan --folder ordner`. Die Suche lässt sich mit „Nur Dateien“ (Glob-Muster) einschränken und auch in Binärdateien durchführen: gefunden werden nur vollständig gespeicherte Texte (bei jar in den Klassen), keine verschlüsselten oder zusammengesetzten, und ohne Zeile. „Pläne und Indizes als Gruppe…“ liest die geschätzten Pläne der gewählten Abfragen auf der Verbindung und schlägt Indizes vor, ohne sie auszuführen. Auf der Befehlszeile auch `--include` und `--binary`.
 
 <a id="stimare-lo-spazio-di-una-tabella"></a>
 

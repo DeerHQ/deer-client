@@ -546,7 +546,8 @@ public final class Cli {
 
     private int scanCode(CliArgs.ScanCode command) {
         try {
-            var result = CodeScanner.scan(command.folder(), command.excluded());
+            var result = CodeScanner.scan(command.folder(), command.included(), command.excluded(),
+                    command.binaries());
             result.queries().forEach(q -> out.println(ScanReport.line(q)));
             result.skipped().forEach(s -> err.println("deer-client: saltato: " + s));
             if (command.baseline().isPresent()) {

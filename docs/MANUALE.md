@@ -2659,7 +2659,7 @@ menu **Analisi**:
 
 ### Query nel codice delle applicazioni
 
-**Strumenti › Query nel codice…** cerca le istruzioni SQL nei sorgenti di una cartella (Java, C#, Python, JavaScript, COBOL, XML, SQL e script) senza eseguirle e senza toccare i file. Ogni query ha file, riga e giudizio: semplice, complessa, problematica, non valida o incompleta (composta a pezzi), con il motivo. «Apri nell'editor» la porta nell'editor, da dove si chiede il piano. Il rapporto si salva e si confronta con il precedente: `+` nuova, `~` cambiata, `-` sparita. Può contenere parti riservate del codice. Da riga di comando: `scan --folder cartella`.
+**Strumenti › Query nel codice…** cerca le istruzioni SQL nei sorgenti di una cartella (Java, C#, Python, JavaScript, COBOL, XML, SQL e script) senza eseguirle e senza toccare i file. Ogni query ha file, riga e giudizio: semplice, complessa, problematica, non valida o incompleta (composta a pezzi), con il motivo. «Apri nell'editor» la porta nell'editor, da dove si chiede il piano. Il rapporto si salva e si confronta con il precedente: `+` nuova, `~` cambiata, `-` sparita. Può contenere parti riservate del codice. Da riga di comando: `scan --folder cartella`. Si può limitare la scansione con «Solo i file» (schemi glob) e cercare anche nei binari: si trovano solo i testi scritti per intero (per i jar, dentro le classi), non quelli cifrati o composti, e senza riga. «Piani e indici in gruppo…» legge i piani stimati delle query scelte sulla connessione e propone gli indici, senza eseguirle. Da riga di comando anche `--include` e `--binary`.
 
 ### Stimare lo spazio di una tabella
 

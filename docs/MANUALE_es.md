@@ -3007,7 +3007,7 @@ menú **Análisis**:
 
 ### Consultas en el código de las aplicaciones
 
-**Herramientas › Consultas en el código…** busca instrucciones SQL en los fuentes de una carpeta (Java, C#, Python, JavaScript, COBOL, XML, SQL y scripts) sin ejecutarlas ni tocar los archivos. Cada consulta tiene archivo, línea y valoración: simple, compleja, problemática, no válida o incompleta (compuesta a trozos), con el motivo. «Abrir en el editor» la lleva al editor, donde se puede pedir el plan. El informe se guarda y se compara con el anterior: `+` nueva, `~` cambiada, `-` desaparecida. Puede contener partes reservadas del código. Línea de órdenes: `scan --folder carpeta`.
+**Herramientas › Consultas en el código…** busca instrucciones SQL en los fuentes de una carpeta (Java, C#, Python, JavaScript, COBOL, XML, SQL y scripts) sin ejecutarlas ni tocar los archivos. Cada consulta tiene archivo, línea y valoración: simple, compleja, problemática, no válida o incompleta (compuesta a trozos), con el motivo. «Abrir en el editor» la lleva al editor, donde se puede pedir el plan. El informe se guarda y se compara con el anterior: `+` nueva, `~` cambiada, `-` desaparecida. Puede contener partes reservadas del código. Línea de órdenes: `scan --folder carpeta`. La búsqueda se puede limitar con «Solo los archivos» (patrones glob) y buscar también en binarios: solo se encuentran los textos guardados enteros (en los jar, dentro de las clases), no los cifrados o compuestos, y sin línea. «Planes e índices en grupo…» lee los planes estimados de las consultas elegidas en la conexión y propone índices, sin ejecutarlas. En la línea de órdenes también `--include` y `--binary`.
 
 <a id="stimare-lo-spazio-di-una-tabella"></a>
 
