@@ -170,7 +170,7 @@ public final class IndexEffect {
      * Vero se la query scrive nella tabella dell'indice. Si guarda il testo e non il piano: Oracle non dice la
      * tabella nei passi che scrivono, e in cima al piano di {@code INSERT … SELECT} può esserci quella che si legge.
      */
-    static boolean writes(Slow query, IndexProposal index, SqlFlavor flavor) {
+    public static boolean writes(Slow query, IndexProposal index, SqlFlavor flavor) {
         List<Token> tokens = new SqlLexer(flavor).tokenize(query.sql()).stream().filter(Token::significant).toList();
         boolean into = false;
         for (int i = 0; i < tokens.size(); i++) {

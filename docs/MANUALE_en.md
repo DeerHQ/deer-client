@@ -662,9 +662,11 @@ In the source of procedures, functions, triggers and packages, the code outline 
 On Oracle, the size of tables in another schema requires read access to
 `DBA_SEGMENTS`.
 
-On PostgreSQL with the pldebugger extension, «Debug» on the «Source» page runs a PL/pgSQL function or procedure step by step. F9 or a click in the margin sets a breakpoint, F5 starts and continues, F10 steps over, F11 steps into, Shift+F11 steps out, Shift+F5 stops. At the end the transaction is rolled back unless you choose otherwise. If a component or permission is missing, you get the command to hand to the server administrator. On PROD debugging is off unless the policy allows it. Conditional breakpoints are not available.
+On PostgreSQL with the pldebugger extension, «Debug» on the «Source» page runs a PL/pgSQL function or procedure step by step. F9 or a click in the margin sets a breakpoint, F5 starts and continues, F10 steps over, F11 steps into, Shift+F11 steps out, Shift+F5 stops. At the end the transaction is rolled back unless you choose otherwise. If a component or permission is missing, you get the command to hand to the server administrator. On PROD debugging is off unless the policy allows it. Conditional breakpoints are not available. The “Run…” form also has “Debug”, which starts from the values written in the form.
 
 While paused, the pointer on a name, or F2 at the cursor, shows its value; records and arrays open field by field, and values changed since the last pause are highlighted and marked with a dot. F8 adds the name at the cursor to the watch expressions, which are still there when you reopen the same object: you can watch variables, fields and elements, not SQL expressions. Ctrl+F10 runs to the cursor line. A trigger is debugged from its page or from its function page, with a test INSERT, UPDATE or DELETE that is always rolled back.
+
+With Oracle, debugging uses `DBMS_DEBUG` and also covers package subprograms (F9 in the body tab) and triggers. You need the `DEBUG CONNECT SESSION` privilege and, on other schemas, `DEBUG` on the object. If the routine is not compiled for debug, the app shows the recompilations and runs only the ones you select; on closing it lists the objects still compiled for debug and offers to restore them. You see variables, parameters, record fields and elements of integer-indexed collections. “Attach to an external session…” shows the code the other application runs to give consent: without it nothing is attached, and if you close the app that session resumes within 30 seconds.
 
 Limit: not every database describes triggers, dependencies or privileges.
 In that case the page says so.
@@ -842,6 +844,8 @@ script says so in a comment and keeps the index that is there.
 ### Routine tests
 
 “Routine tests…” (Tools menu, or “Create a test…” by right-clicking a procedure or function) saves checks you can run again. Each case has setup, call, cleanup and checks on a value, on the rows of a result, on the content read by a query or on an expected error.
+
+With Oracle the window also has “Line profile” (time and executions of each line, slowest first, with the difference from the previous profile), “Profile all cases” with the only-never-executed lines filter, “Call tree” with own and total time, and “utPLSQL suites…”, which runs the suites of the schema and reports their counts. The data changed by the call is rolled back; if components or permissions are missing you get the script for the administrator, and nothing is installed.
 
 “Record from a run…” runs the call and suggests what to check. In the call `:out_name` is an output value and `:cursor_name` a cursor; `${name}` is a variable, and secret names are not saved.
 
@@ -1281,6 +1285,8 @@ shows a notice in «Output». Use «Plan» to view the estimated plan.
 You get the tree when the database gives a structured plan. Otherwise only
 the text is shown.
 
+From the “Execution” menu: “Run with statistics…” warns, runs the statement on a separate connection, rolls it back and shows the last five measures side by side (CPU, times, reads, redo, sorts, round trips and bytes; with SQL Server the reads per table; “—” when the engine does not provide a value). With Oracle “Run with session trace…” turns tracing on for that run only and names the file, and “Plan from server memory…” reads the plan of an already run statement without repeating it. “Plan of a query from history…” asks for the estimated plan of a past query: with a pinned plan the two are compared, pairing similar operations even if a step was added.
+
 <a id="perché-queste-righe"></a>
 
 ### Why these rows?
@@ -1334,10 +1340,7 @@ Wrong estimates and sorts on disk can only be seen by measuring: «Measure
 by running the query» really runs it, after a confirmation, and applies
 only to queries that read.
 
-On Oracle the advisor reads only the estimated plan (`EXPLAIN PLAN`): «Measure
-by running the query» is off and indexes are not tried before you create them.
-Row counts come from the statistics: if a table has none, gather them,
-otherwise a full read may not be reported.
+On Oracle, “Measure by running the query” collects the statistics of the last execution (`V$SQL_PLAN_STATISTICS_ALL`) and also reports wrong estimates and sorts on disk; it needs SELECT on `V_$SESSION` and `V_$SQL_PLAN_STATISTICS_ALL`. Indexes are not tried before creating them. Row counts come from statistics: gather them if a table has none, otherwise a full read may go unreported.
 
 With SQL Server the advisor reads the XML plan, also from **Slow queries** and for AI optimization. It also reports expensive operators, implicit conversions, missing statistics, comparisons spilled to disk (only when measuring) and the indexes the plan says are missing. “Server missing indexes” reads the server views: it merges similar suggestions, compares them with the existing indexes, says when extending one is enough and since when the counters are valid; they reset on restart. The `VIEW SERVER STATE` permission is required. Suggestions do not pick the best column order and ignore the cost on writes.
 
@@ -1360,6 +1363,8 @@ say enough about an index, the analysis does not propose it.
 A «Never used» index has no recorded reads, but if it is the last one
 supporting a foreign key the analysis does not propose it: it would be needed
 again right away.
+
+The advisor also proposes computing in advance, with a `LEFT JOIN`, an aggregate subquery repeated for every row. With SQL Server and Oracle, “Compare timings” adds the hinted variants, keeping only those with a different plan. When a very large table is read in full, a card may suggest evaluating a columnstore index, a materialized or indexed view or partitioning, with a script to complete: it never runs by itself, and where a paid option is needed the script appears only after you state that you have the licence.
 
 <a id="storia-delle-query"></a>
 
@@ -2419,6 +2424,10 @@ user mode is reported, with the «Reopen to everyone» button.
 
 A database left in single user mode is also reported at connection time, with the command to reopen it. In an Oracle cluster you choose whether a parameter applies to all instances or to one. **Query history** lets you compare before and after a compatibility change.
 
+With Oracle the same tab uses SQL Plan Management (`DBMS_SPM`). A known plan can be fixed, enabled, disabled, dropped, verified and accepted only if it performs better, always after the statement has been shown. “Cached plans” loads a plan from the shared pool, or applies the plan of a variant to the original query without changing its text. “Export plans…” and “Import plans…” move them to another database through a staging table; existing outlines can be browsed.
+
+The “Advisors (licence)” tab offers the query advisor, SQL profiles and advice on indexes, materialized views and partitions. They require Oracle's paid packs: it is enabled only after you state, for that connection, that you have the licence; the choice can be revoked and the `forbidLicensedDiagnostics` policy forbids it. Scripts open in the editor and never run by themselves.
+
 <a id="eventi-del-server"></a>
 
 ### Server events
@@ -3138,6 +3147,10 @@ included, the list shows the queries the index can help and those that write
 to its table, without a cost «after».
 In no case is the index created or are the queries run. The extra cost on writes
 is not included.
+
+**Administration → Analyze a group of queries…** collects queries from `.sql` files, views and routines, executed queries and cached plans, and passes them to the same analysis. “Estimated sizes” shows the space of each index and the indexes it would make redundant; with a limit in MB it also lists those left out. “Remember plans” and, after a change of statistics, parameters, version or database, “Compare with remembered plans” list the queries whose plan changed. For each index it also says how many writes of the group will have to update it.
+
+In the window comparing two periods, where the server keeps query history, the “Worse by metric” tab compares the mean per execution of duration, CPU, reads, writes, memory or the chosen metric among the heaviest queries of the second period. A metric the version lacks is reported as unavailable.
 
 <a id="ottimizza-con-lai"></a>
 

@@ -7,6 +7,7 @@ import deer.client.db.MetaNode;
 import deer.client.db.advisor.HypotheticalPlan;
 import deer.client.db.advisor.PlanStep;
 import deer.client.db.advisor.QueryPlans;
+import deer.client.db.advisor.StructureAdvice;
 import deer.client.sql.SqlFlavor;
 import deer.client.sql.SqlLexer;
 import deer.client.sql.Token;
@@ -42,6 +43,16 @@ final class PostgresPlans implements QueryPlans {
 
     PostgresPlans(PostgresPlugin plugin) {
         this.plugin = plugin;
+    }
+
+    @Override
+    public java.util.Optional<String> structureScript(StructureAdvice.Kind kind, String table, String query) {
+        return java.util.Optional.ofNullable(switch (kind) {
+            case SUMMARY_VIEW -> "CREATE MATERIALIZED VIEW mv_summary AS\n" + query + ";";
+            case PARTITION -> "CREATE TABLE " + table + "_partitioned (LIKE " + table
+                    + " INCLUDING ALL) PARTITION BY RANGE (<column>);";
+            case COLUMNSTORE -> null;
+        });
     }
 
     @Override

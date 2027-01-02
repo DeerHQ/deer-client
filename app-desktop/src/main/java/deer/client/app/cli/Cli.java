@@ -129,6 +129,7 @@ public final class Cli {
                 case CliArgs.RunLoad l -> runLoad(ctx, l);
                 case CliArgs.CheckFormat f -> checkFormat(f);
                 case CliArgs.ScanCode s -> scanCode(s);
+                case CliArgs.QueryStatsTake q -> CliQueryStats.run(ctx, q, out, err);
                 case CliArgs.Help h -> OK;
             };
         } catch (CliContext.MissingException e) {

@@ -1,6 +1,12 @@
 package deer.client.app.admin;
 
+import javafx.scene.control.TextField;
+import java.util.concurrent.CompletableFuture;
+import java.util.ArrayList;
 import deer.client.app.AppContext;
+import deer.client.engine.IndexBudget;
+import deer.client.engine.IndexEffect;
+import deer.client.db.DatabaseException;
 import deer.client.app.Fx;
 import deer.client.app.I18n;
 import deer.client.app.shell.FileDialogs;
@@ -62,6 +68,10 @@ public final class SlowAnalysisWindow {
     private final Button advice = new Button(I18n.t("advisor.slow.advise"));
     private final Button effect = new Button(I18n.t("admin.effect.button"));
     private final Button export = new Button(I18n.t("admin.analysis.export"));
+    private final TextField limit = A11y.name(new TextField(), I18n.t("admin.group.limit"));
+    private final Button fit = new Button(I18n.t("admin.group.fit"));
+    private final Button remember = new Button(I18n.t("admin.group.remember"));
+    private final Button changes = new Button(I18n.t("admin.group.changes"));
     private SlowQueryAnalysis analysis;
     private List<Analyzed> results = List.of();
 
@@ -113,6 +123,11 @@ public final class SlowAnalysisWindow {
         effect.setOnAction(e -> IndexEffectWindow.show(app, profile, plugin,
                 indexes.getSelectionModel().getSelectedItem(), results, openInEditor));
         export.setOnAction(e -> export());
+        limit.setPrefColumnCount(6);
+        limit.setPromptText(I18n.t("admin.group.limit"));
+        fit.setOnAction(e -> fitBudget());
+        remember.setOnAction(e -> status.setText(I18n.t("admin.group.remembered", PlanBaseline.remember(results))));
+        changes.setOnAction(e -> showChanges());
         Button close = new Button(I18n.t("ai.close"));
         Label nothing = new Label(I18n.t("admin.analysis.nothingExecuted"));
         nothing.getStyleClass().add("muted");
@@ -121,6 +136,7 @@ public final class SlowAnalysisWindow {
         top.setAlignment(Pos.CENTER_LEFT);
         VBox root = new VBox(8, top, new Label(I18n.t("admin.analysis.indexes")), indexes,
                 new Label(I18n.t("admin.slow.title")), queries, detail, nothing,
+                new HBox(8, limit, fit, remember, changes),
                 new HBox(8, openScript, effect, advice, export, close));
         root.setPadding(new Insets(10));
         VBox.setVgrow(queries, Priority.ALWAYS);
@@ -201,6 +217,87 @@ public final class SlowAnalysisWindow {
         openScript.setDisable(indexes.getItems().isEmpty());
         export.setDisable(running || results.isEmpty());
         effect.setDisable(running || indexes.getSelectionModel().getSelectedItem() == null);
+        fit.setDisable(running || indexes.getItems().isEmpty());
+        remember.setDisable(running || results.isEmpty());
+        changes.setDisable(running || results.isEmpty() || PlanBaseline.empty());
+    }
+
+    private void showChanges() {
+        List<Integer> changed = PlanBaseline.changed(results);
+        indexes.getSelectionModel().clearSelection();
+        queries.getSelectionModel().clearSelection();
+        detail.setText(I18n.t("admin.group.changed", changed.size(), PlanBaseline.compared(results)) + "\n\n"
+                + changed.stream().map(i -> (i + 1) + ". " + SlowQueriesPane.preview(results.get(i).query().sql()))
+                        .collect(Collectors.joining("\n")));
+    }
+
+    /** La dimensione stimata di ogni indice e gli indici che renderebbe superflui; con un limite, chi ci sta. */
+    private void fitBudget() {
+        long max;
+        try {
+            String text = limit.getText().strip();
+            max = text.isEmpty() ? Long.MAX_VALUE : Math.multiplyExact(Long.parseLong(text), 1_048_576L);
+        } catch (NumberFormatException | ArithmeticException e) {
+            status.setText(I18n.t("admin.group.badLimit"));
+            return;
+        }
+        List<IndexProposal> ranked = List.copyOf(indexes.getItems());
+        status.setText(I18n.t("advisor.running"));
+        Fx.on(app.sessions().connect(profile).thenCompose(s -> {
+            try {
+                return s.metadata().read(connection -> {
+                    List<Sized> out = new ArrayList<>();
+                    for (IndexProposal p : ranked) {
+                        var rows = plugin.admin().queryPlans().orElseThrow().tableRows(connection, p.table());
+                        long bytes = rows.isPresent()
+                                ? IndexBudget.estimateBytes(rows.getAsLong(), p.columns().size()) : -1;
+                        // Il costo sulle scritture: quante istruzioni del gruppo aggiorneranno un indice in più.
+                        List<Analyzed> writing = results.stream()
+                                .filter(a -> IndexEffect.writes(a.query(), p, plugin.flavor())).toList();
+                        out.add(new Sized(p, bytes, IndexBudget.redundant(plugin.indexes(connection, p.table()),
+                                p.columns()), writing.size(),
+                                writing.stream().mapToLong(a -> Math.max(1, a.query().calls())).sum()));
+                    }
+                    return out;
+                });
+            } catch (DatabaseException e) {
+                return CompletableFuture.failedFuture(e);
+            }
+        }), sized -> {
+            status.setText("");
+            indexes.getSelectionModel().clearSelection();
+            queries.getSelectionModel().clearSelection();
+            detail.setText(describeBudget(sized, max));
+        }, e -> status.setText(I18n.t("advisor.failed", Fx.message(e))));
+    }
+
+    private record Sized(IndexProposal index, long bytes, List<String> redundant, int writers, long writes) {}
+
+    private static String describeBudget(List<Sized> sized, long max) {
+        // Senza un limite entrano tutti, anche quelli di cui non si conosce la dimensione.
+        var chosen = max == Long.MAX_VALUE ? new IndexBudget.Selection<>(sized, List.<Sized>of(),
+                sized.stream().mapToLong(x -> Math.max(0, x.bytes())).sum())
+                : IndexBudget.select(sized, Sized::bytes, max);
+        StringBuilder out = new StringBuilder(I18n.t("admin.group.total",
+                QueryAdvisorPane.bytes(chosen.bytes())));
+        for (Sized x : chosen.kept()) {
+            out.append("\n\n").append(x.index().script()).append('\n').append(size(x)).append('\n')
+                    .append(I18n.t("admin.group.writes", x.writers(), x.writes()));
+            if (!x.redundant().isEmpty()) {
+                out.append('\n').append(I18n.t("admin.group.redundant", String.join(", ", x.redundant())));
+            }
+        }
+        if (!chosen.excluded().isEmpty()) {
+            out.append("\n\n").append(I18n.t("admin.group.excluded"));
+            chosen.excluded().forEach(x -> out.append('\n').append(x.index().script()).append(" — ")
+                    .append(size(x)));
+        }
+        return out.toString();
+    }
+
+    private static String size(Sized x) {
+        return x.bytes() < 0 ? I18n.t("admin.group.unknownSize")
+                : I18n.t("admin.group.size", QueryAdvisorPane.bytes(x.bytes()));
     }
 
     private void openAdvice() {

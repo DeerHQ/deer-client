@@ -33,6 +33,7 @@ run --quality <insieme>
 run --connection <nome|id> --script <file.sql> [--export <file>] [--yes-i-know]
 test --suite <file.json> --connection <nome|id> [--report <file.xml>] [--yes-i-know]
 format-check [--dialect <nome>] <file o cartella>...
+query-stats --connection <nome|id> [--count <n>] [--every <minuti>]
 list connections|tasks
 help
 ```
@@ -210,3 +211,7 @@ Lo scenario è quello della finestra «Prova di carico» (MANUALE). `--yes-i-kno
 `scan --folder <cartella> [--exclude <glob>]... [--report <file>] [--baseline <file>]`
 
 Come «Query nel codice» (MANUALE): non serve una connessione e non si esegue niente.
+
+## Fotografie delle query
+
+`query-stats --connection <nome|id>` legge i contatori delle query lente e li salva nello stesso file locale della finestra di confronto, con i valori mascherati e i limiti di durata e spazio scelti lì. Con `--count` e `--every` ne fa più d'una a distanza di minuti; altrimenti si ripete con un job del sistema operativo. Legge soltanto.

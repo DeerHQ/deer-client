@@ -725,9 +725,11 @@ Im Quelltext von Prozeduren, Funktionen, Triggern und Packages steht links die C
 Unter Oracle erfordert die Größe von Tabellen eines anderen Schemas
 Lesezugriff auf `DBA_SEGMENTS`.
 
-Bei PostgreSQL mit der Erweiterung pldebugger führt «Debuggen» auf der Seite «Quelltext» eine PL/pgSQL-Funktion oder -Prozedur schrittweise aus. F9 oder ein Klick in den Rand setzt einen Haltepunkt, F5 startet und setzt fort, F10 überspringt, F11 springt hinein, Umschalt+F11 heraus, Umschalt+F5 hält an. Am Ende wird die Transaktion zurückgerollt, sofern du nichts anderes wählst. Fehlt eine Komponente oder Berechtigung, erscheint der Befehl für die Serveradministration. Auf PROD ist das Debuggen aus, sofern die Richtlinie es nicht erlaubt. Bedingte Haltepunkte gibt es nicht.
+Bei PostgreSQL mit der Erweiterung pldebugger führt «Debuggen» auf der Seite «Quelltext» eine PL/pgSQL-Funktion oder -Prozedur schrittweise aus. F9 oder ein Klick in den Rand setzt einen Haltepunkt, F5 startet und setzt fort, F10 überspringt, F11 springt hinein, Umschalt+F11 heraus, Umschalt+F5 hält an. Am Ende wird die Transaktion zurückgerollt, sofern du nichts anderes wählst. Fehlt eine Komponente oder Berechtigung, erscheint der Befehl für die Serveradministration. Auf PROD ist das Debuggen aus, sofern die Richtlinie es nicht erlaubt. Bedingte Haltepunkte gibt es nicht. Auch das Formular „Ausführen…“ hat „Debug“, das mit den dort eingetragenen Werten startet.
 
 Während eines Halts zeigt der Mauszeiger über einem Namen oder F2 am Cursor den Wert; Records und Arrays lassen sich Feld für Feld öffnen, und seit dem letzten Halt geänderte Werte sind hervorgehoben und mit einem Punkt markiert. F8 fügt den Namen am Cursor zu den überwachten Ausdrücken hinzu, die beim erneuten Öffnen desselben Objekts wieder da sind: Überwacht werden Variablen, Felder und Elemente, keine SQL-Ausdrücke. Strg+F10 führt bis zur Cursorzeile aus. Ein Trigger wird von seiner Seite oder der Seite seiner Funktion aus debuggt, mit einem Test-INSERT, -UPDATE oder -DELETE, das immer zurückgerollt wird.
+
+Mit Oracle nutzt das Debuggen `DBMS_DEBUG` und gilt auch für Unterprogramme eines Packages (F9 im Reiter des Rumpfs) und für Trigger. Nötig sind die Privilegien `DEBUG CONNECT SESSION` und in fremden Schemas `DEBUG` auf das Objekt. Ist die Routine nicht für das Debuggen kompiliert, zeigt die App die Neukompilierungen und führt nur die gewählten aus; beim Schließen listet sie die noch für Debug kompilierten Objekte auf und bietet an, sie zurückzusetzen. Sichtbar sind Variablen, Parameter, Record-Felder und Elemente ganzzahlig indizierter Collections. „An eine externe Sitzung anhängen…“ zeigt den Code, mit dem die andere Anwendung zustimmt: ohne ihn wird nicht angehängt, und beim Schließen der App läuft jene Sitzung innerhalb von 30 Sekunden weiter.
 
 Einschränkung: Nicht alle Datenbanken beschreiben Trigger, Abhängigkeiten
 oder Berechtigungen. In diesem Fall weist die Seite darauf hin.
@@ -922,6 +924,8 @@ in einem Kommentar und behält den vorhandenen Index.
 ### Routinetests
 
 „Routinetests…“ (Menü Werkzeuge, oder „Test erstellen…“ per Rechtsklick auf eine Prozedur oder Funktion) speichert Prüfungen zum erneuten Ausführen. Jeder Fall hat Vorbereitung, Aufruf, Aufräumen und Prüfungen eines Werts, der Zeilen eines Ergebnisses, des Inhalts einer Abfrage oder eines erwarteten Fehlers.
+
+Mit Oracle bietet das Fenster zusätzlich „Zeilenprofil“ (Zeit und Ausführungen jeder Zeile, die langsamste zuerst, mit dem Unterschied zum vorherigen Profil), „Profil aller Fälle“ mit dem Filter für nie ausgeführte Zeilen, „Aufrufbaum“ mit Eigen- und Gesamtzeit und „utPLSQL-Suiten…“, das die Suiten des Schemas ausführt und ihre Zahlen meldet. Die Daten des Aufrufs werden zurückgerollt; fehlen Komponenten oder Rechte, erscheint das Skript für die Administration, und nichts wird installiert.
 
 „Aus Ausführung aufzeichnen…“ führt den Aufruf aus und schlägt vor, was geprüft wird. Im Aufruf ist `:out_name` ein Ausgabewert und `:cursor_name` ein Cursor; `${name}` ist eine Variable, und geheime Namen werden nicht gespeichert.
 
@@ -1382,6 +1386,8 @@ zeigt der Befehl einen Hinweis in „Ausgabe“. Über „Plan“ sehen Sie die 
 Den Baum gibt es, wenn die Datenbank einen strukturierten Plan liefert.
 Andernfalls bleibt der Text.
 
+Aus dem Menü „Ausführung“: „Mit Statistiken ausführen…“ warnt, führt die Anweisung auf einer eigenen Verbindung aus, rollt sie zurück und stellt die letzten fünf Messungen nebeneinander (CPU, Zeiten, Lesevorgänge, Redo, Sortierungen, Roundtrips und Bytes; mit SQL Server die Lesevorgänge je Tabelle; „—“, wenn die Engine den Wert nicht liefert). Mit Oracle schaltet „Mit Sitzungs-Trace ausführen…“ den Trace nur für diesen Lauf ein und nennt die Datei, und „Plan aus dem Serverspeicher…“ liest den Plan einer bereits ausgeführten Anweisung, ohne sie zu wiederholen. „Plan einer Abfrage aus dem Verlauf…“ fragt den geschätzten Plan einer früheren Abfrage ab: mit einem fixierten Plan werden beide verglichen, wobei ähnliche Operationen auch dann gepaart werden, wenn ein Schritt hinzugekommen ist.
+
 <a id="perché-queste-righe"></a>
 
 ### Warum diese Zeilen?
@@ -1438,11 +1444,7 @@ Falsche Schätzungen und Sortierungen auf der Festplatte sieht man nur durch
 Messen: „Messen durch Ausführen der Abfrage“ führt sie nach einer
 Bestätigung wirklich aus und gilt nur für lesende Abfragen.
 
-Bei Oracle liest der Ratgeber nur den geschätzten Plan (`EXPLAIN PLAN`): «Messen
-durch Ausführen der Abfrage» ist deaktiviert, und Indizes werden vor dem Anlegen
-nicht ausprobiert. Die Zeilenzahlen kommen aus den Statistiken: Fehlen sie bei
-einer Tabelle, sammeln Sie sie, sonst wird ein vollständiges Lesen
-möglicherweise nicht gemeldet.
+Bei Oracle sammelt das Messen durch Ausführen die Statistiken der letzten Ausführung (`V$SQL_PLAN_STATISTICS_ALL`) und meldet auch falsche Schätzungen und Sortierungen auf der Platte; nötig ist SELECT auf `V_$SESSION` und `V_$SQL_PLAN_STATISTICS_ALL`. Indizes werden nicht vor dem Anlegen erprobt. Die Zeilenzahl stammt aus den Statistiken: Fehlen sie, erfasse sie, sonst wird ein vollständiges Lesen eventuell nicht gemeldet.
 
 Bei SQL Server liest der Ratgeber den Plan im XML-Format, auch aus **Langsame Abfragen** und für die Optimierung mit KI. Er meldet außerdem teure Operatoren, implizite Konvertierungen, fehlende Statistiken, auf die Festplatte ausgelagerte Vergleiche (nur beim Messen) und die Indizes, die laut Plan fehlen. «Fehlende Indizes des Servers» liest die Sichten des Servers: Ähnliche Vorschläge werden zusammengefasst, mit den vorhandenen Indizes verglichen, und es wird angezeigt, wann es genügt, einen zu erweitern, und seit wann die Zähler gelten; beim Neustart werden sie zurückgesetzt. Nötig ist die Berechtigung `VIEW SERVER STATE`. Die Vorschläge wählen nicht die beste Spaltenreihenfolge und berücksichtigen die Schreibkosten nicht.
 
@@ -1466,6 +1468,8 @@ einen Index, schlägt die Analyse ihn nicht vor.
 Für einen Index „Nie verwendet“ sind keine Lesezugriffe verzeichnet. Ist er
 aber der letzte, der einen Fremdschlüssel stützt, schlägt die Analyse ihn
 nicht vor: Er würde gleich danach wieder gebraucht.
+
+Der Berater schlägt auch vor, eine für jede Zeile wiederholte Aggregat-Unterabfrage mit einem `LEFT JOIN` vorab zu berechnen. Bei SQL Server und Oracle ergänzt der Zeitvergleich Varianten mit Hints und behält nur die mit einem anderen Plan. Wird eine sehr große Tabelle vollständig gelesen, kann eine Karte vorschlagen, einen Columnstore-Index, eine materialisierte oder indizierte Sicht oder eine Partitionierung zu prüfen, mit einem zu ergänzenden Skript: Es läuft nie von selbst, und wo eine kostenpflichtige Option nötig ist, erscheint es erst, nachdem du die Lizenz bestätigt hast.
 
 <a id="storia-delle-query"></a>
 
@@ -2614,6 +2618,10 @@ Einzelbenutzermodus verbliebene Datenbank wird gemeldet, mit der Schaltfläche
 
 Eine im Einzelbenutzermodus gebliebene Datenbank wird auch beim Verbinden gemeldet, mit dem Befehl zum Öffnen. In einem Oracle-Cluster wählt man, ob ein Parameter für alle Instanzen oder für eine gilt. Der **Abfrageverlauf** dient zum Vergleich vor und nach einem Wechsel der Kompatibilität.
 
+Bei Oracle nutzt derselbe Reiter SQL Plan Management (`DBMS_SPM`). Ein bekannter Plan lässt sich fixieren, aktivieren, deaktivieren, löschen, prüfen und nur dann annehmen, wenn er besser ist, immer nach Anzeige der Anweisung. „Pläne im Speicher“ lädt einen Plan aus dem Shared Pool oder wendet den Plan einer Variante auf die ursprüngliche Abfrage an, ohne ihren Text zu ändern. „Pläne exportieren…“ und „Pläne importieren…“ bringen sie über eine Zwischentabelle in eine andere Datenbank; vorhandene Outlines lassen sich ansehen.
+
+Der Reiter „Berater (Lizenz)“ bietet den Berater für eine Abfrage, SQL-Profile und Empfehlungen zu Indizes, materialisierten Sichten und Partitionen. Sie erfordern kostenpflichtige Oracle-Pakete: Er wird erst aktiv, nachdem du für diese Verbindung die Lizenz bestätigt hast; die Wahl lässt sich widerrufen, und die Richtlinie `forbidLicensedDiagnostics` verbietet ihn. Skripte öffnen sich im Editor und laufen nie von selbst.
+
 <a id="eventi-del-server"></a>
 
 ### Serverereignisse
@@ -3373,6 +3381,10 @@ die Abfragen, denen der Index helfen kann, und die, die in seine Tabelle
 schreiben, ohne Kosten „nachher“. In keinem Fall
 wird der Index erstellt oder eine Abfrage ausgeführt. Der Mehraufwand beim
 Schreiben ist nicht enthalten.
+
+**Verwaltung → Gruppe von Abfragen analysieren…** sammelt Abfragen aus `.sql`-Dateien, Sichten und Routinen, ausgeführten Abfragen und zwischengespeicherten Plänen und gibt sie an dieselbe Analyse. „Geschätzte Größen“ zeigt den Speicher jedes Index und die Indizes, die er überflüssig machen würde; mit einer Grenze in MB werden auch die ausgelassenen genannt. „Pläne merken“ und nach einer Änderung von Statistiken, Parametern, Version oder Datenbank „Mit gemerkten Plänen vergleichen“ listen die Abfragen mit geändertem Plan. Zu jedem Index steht auch, wie viele Schreibanweisungen der Gruppe ihn aktualisieren müssen.
+
+Im Fenster zum Vergleich zweier Zeiträume vergleicht der Reiter „Verschlechtert je Kennzahl“, wo der Server eine Abfragehistorie führt, den Mittelwert je Ausführung von Dauer, CPU, Lesen, Schreiben, Speicher oder der gewählten Kennzahl bei den aufwendigsten Abfragen des zweiten Zeitraums. Eine in dieser Version fehlende Kennzahl wird als nicht verfügbar gemeldet.
 
 <a id="ottimizza-con-lai"></a>
 

@@ -53,6 +53,11 @@ import java.util.Set;
  * il DDL di job, database link e code, query lente da {@code V$SQL}.
  */
 final class OracleAdmin implements AdminDialect {
+    @Override
+    public java.util.Optional<deer.client.db.admin.PlanStore> planStore() {
+        return java.util.Optional.of(new OraclePlanStore());
+    }
+
     private final OraclePlugin plugin;
 
     OracleAdmin(OraclePlugin plugin) {

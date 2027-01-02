@@ -396,6 +396,13 @@ public final class DebugWindow {
         Fx.on(run.start(routineId, sql, points, commit), this::show, this::failed);
     }
 
+    /** Aspetta la sessione esterna che ha acconsentito; chiudere la finestra smette di aspettare. */
+    public void attach(String debugId, String routineId) {
+        enable(false);
+        status.setText(I18n.t("debug.waitingExternal"));
+        Fx.on(run.attach(debugId, routineId, points), this::show, this::failed);
+    }
+
     private void step(DebugSession.Step step) {
         await(run.step(step));
     }
@@ -434,7 +441,9 @@ public final class DebugWindow {
             showVariables(List.of());
             hover.hide();
             mark(-1);
-            status.setText(I18n.t(next.committed() ? "debug.committed" : "debug.rolledBack"));
+            String outcome = run.external() ? "debug.externalDone"
+                    : next.committed() ? "debug.committed" : "debug.rolledBack";
+            status.setText(I18n.t(outcome));
             enable(false);
             idle.stop();
             warn(false);

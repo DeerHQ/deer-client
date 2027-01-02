@@ -100,6 +100,10 @@ public final class AdminMenus {
             menu.getItems().add(item(I18n.t("admin.menu.keys"),
                     () -> EncryptionWindow.show(app, p, plugin.get(), editor)));
         }
+        if (admin.queryPlans().isPresent()) {
+            menu.getItems().add(item(I18n.t("admin.menu.queryGroup"),
+                    () -> QueryGroupWindow.show(app, p, plugin.get(), editor)));
+        }
         if (admin.slowQueries().isPresent()) {
             menu.getItems().add(item(I18n.t("admin.menu.slowQueries"),
                     () -> AdminWindow.show(app, p, AdminWindow.Section.SLOW_QUERIES, editor, changed)));

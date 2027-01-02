@@ -1,6 +1,7 @@
 package deer.client.app.routinetest;
 
 import deer.client.app.AppContext;
+import deer.client.app.ExplanationTexts;
 import deer.client.app.Fx;
 import deer.client.app.I18n;
 import deer.client.app.shell.FileDialogs;
@@ -10,6 +11,9 @@ import deer.client.core.ConnectionProfile;
 import deer.client.core.Environment;
 import deer.client.db.DatabasePlugin;
 import deer.client.db.MetaNode;
+import deer.client.db.RoutineProfiler;
+import deer.client.db.RoutineProfiler.Line;
+import deer.client.db.debug.RoutineDebugger;
 import deer.client.engine.DatabaseSession;
 import deer.client.engine.RoutineTests;
 import deer.client.engine.RoutineTests.Case;
@@ -80,6 +84,8 @@ public final class RoutineTestWindow {
     /** Solo in memoria, finché la finestra è aperta. */
     private final Map<String, String> secrets = new LinkedHashMap<>();
     private String signature = "";
+    /** L'ultimo profilo per righe di ogni gruppo di casi, per il confronto. */
+    private final Map<String, Map<String, Line>> profiles = new LinkedHashMap<>();
     private int shown = -1;
     private Stage stage;
 
@@ -198,7 +204,16 @@ public final class RoutineTestWindow {
         left.setPrefWidth(220);
         ScrollPane scroll = new ScrollPane(form);
         scroll.setFitToWidth(true);
-        VBox right = new VBox(8, scroll, new HBox(8, record, run, all), output);
+        HBox actions = new HBox(8, record, run, all);
+        app.plugins().byId(profile.driverId()).flatMap(p -> p.profiler()).ifPresent(profiler -> {
+            Button lines = button("routineprofile.lines", () -> profileLines(profiler, false));
+            Button allLines = button("routineprofile.allLines", () -> profileLines(profiler, true));
+            Button calls = button("routineprofile.tree", () -> profileCalls(profiler));
+            Button suites = button("routineprofile.suites", () -> suites(profiler));
+            runButtons.addAll(List.of(lines, allLines, calls, suites));
+            actions.getChildren().addAll(lines, allLines, calls, suites);
+        });
+        VBox right = new VBox(8, scroll, actions, output);
         VBox.setVgrow(scroll, Priority.ALWAYS);
         HBox root = new HBox(10, left, right);
         HBox.setHgrow(right, Priority.ALWAYS);
@@ -431,6 +446,139 @@ public final class RoutineTestWindow {
             }
             output.setText(text.toString());
         });
+    }
+
+    /** I componenti che mancano si mostrano con lo script; altrimenti si va avanti. */
+    private boolean missing(Check0 check) {
+        if (check.value().ready()) {
+            return false;
+        }
+        StringBuilder text = new StringBuilder();
+        check.value().missing().forEach(e -> text.append(ExplanationTexts.text(e)).append('\n'));
+        output.setText(text.append('\n').append(check.value().adminCommand()).toString());
+        return true;
+    }
+
+    private record Check0(RoutineDebugger.Check value) {}
+
+    private record Measured<T>(Check0 check, T value) {}
+
+    private interface Checking {
+        RoutineDebugger.Check apply(java.sql.Connection c) throws java.sql.SQLException;
+    }
+
+    /** Controlla il componente, misura i casi uno dopo l'altro e mostra il risultato. */
+    private <T> void measure(List<Case> toRun, Checking checking, RoutineTests.Measure<T> work,
+            java.util.function.Consumer<List<T>> done) {
+        boolean production = profile.environment() == Environment.PROD;
+        Map<String, String> hidden = Map.copyOf(secrets);
+        withSession(session -> RoutineTests.on(session, c -> new Check0(checking.apply(c))).thenCompose(check -> {
+            CompletableFuture<List<T>> results = CompletableFuture.completedFuture(new ArrayList<>());
+            if (check.value().ready()) {
+                for (Case c : toRun) {
+                    results = results.thenCompose(list -> RoutineTests.measure(session, c, hidden, production, work)
+                            .thenApply(r -> {
+                                list.add(r);
+                                return list;
+                            }));
+                }
+            }
+            return results.thenApply(list -> new Measured<>(check, list));
+        }), measured -> {
+            if (!missing(measured.check())) {
+                output.clear();
+                done.accept(measured.value());
+            }
+        });
+    }
+
+    private void profileLines(RoutineProfiler profiler, boolean all) {
+        keep();
+        List<Case> toRun = all ? List.copyOf(cases) : shown < 0 ? List.of() : List.of(cases.get(shown));
+        if (toRun.isEmpty() || !askSecrets(toRun) || !confirm(toRun)) {
+            return;
+        }
+        String key = String.join("|", toRun.stream().map(Case::name).toList());
+        measure(toRun, profiler::checkLines, profiler::lines, runs -> {
+            // Con più casi le righe si sommano: ciò che resta a zero non l'ha eseguito nessuno.
+            Map<String, Line> merged = new LinkedHashMap<>();
+            runs.forEach(lines -> lines.forEach(l -> merged.merge(ProfileWindow.key(l), l, (a, b) -> new Line(
+                    a.unit(), a.line(), a.calls() + b.calls(), a.nanos() + b.nanos(), a.text()))));
+            List<Line> sorted = merged.values().stream()
+                    .sorted(java.util.Comparator.comparingLong(Line::nanos).reversed()).toList();
+            ProfileWindow.lines(stage, I18n.t("routineprofile.lines") + " · " + toRun.getFirst().name(), sorted,
+                    profiles.getOrDefault(key, Map.of()));
+            profiles.put(key, merged);
+        });
+    }
+
+    private void profileCalls(RoutineProfiler profiler) {
+        keep();
+        if (shown < 0) {
+            return;
+        }
+        List<Case> toRun = List.of(cases.get(shown));
+        if (!askSecrets(toRun) || !confirm(toRun)) {
+            return;
+        }
+        measure(toRun, profiler::checkCalls, profiler::calls, runs ->
+                ProfileWindow.calls(stage, I18n.t("routineprofile.tree") + " · " + toRun.getFirst().name(), runs.getFirst()));
+    }
+
+    /** Le suite che lo schema ha già: si scelgono, si confermano e si eseguono. */
+    private void suites(RoutineProfiler profiler) {
+        if (profile.readOnly() || deer.client.core.ReadOnlyMode.isOn()) {
+            output.setText(I18n.t("routinetest.refusal.READ_ONLY", profile.name()));
+            return;
+        }
+        record Found(Check0 check, List<String> names) {}
+        withSession(session -> RoutineTests.on(session, c -> {
+            Check0 check = new Check0(profiler.checkSuites(c));
+            return new Found(check, profiler.suites(c));
+        }), found -> {
+            output.clear();
+            if (missing(found.check())) {
+                output.appendText("\n\n" + String.join("\n", found.names()));
+                return;
+            }
+            if (found.names().isEmpty()) {
+                output.setText(I18n.t("routineprofile.noSuites"));
+                return;
+            }
+            String all = I18n.t("routineprofile.allSuites");
+            List<String> choices = new ArrayList<>(List.of(all));
+            choices.addAll(found.names());
+            javafx.scene.control.ChoiceDialog<String> choice =
+                    new javafx.scene.control.ChoiceDialog<>(all, choices);
+            choice.initOwner(stage);
+            choice.setTitle(I18n.t("routineprofile.suites"));
+            choice.setHeaderText(I18n.t("routinetest.commitWarning"));
+            String picked = choice.showAndWait().orElse(null);
+            if (picked == null || profile.environment() == Environment.PROD && !Fx.confirm(
+                    I18n.t("routinetest.production"), I18n.t("routinetest.productionText", profile.name()))) {
+                return;
+            }
+            runSuites(profiler, picked.equals(all) ? found.names() : List.of(picked));
+        });
+    }
+
+    private void runSuites(RoutineProfiler profiler, List<String> names) {
+        withSession(session -> RoutineTests.on(session, c -> {
+            StringBuilder text = new StringBuilder();
+            c.setAutoCommit(false);
+            try {
+                for (String suite : names) {
+                    RoutineProfiler.SuiteResult r = profiler.run(c, suite);
+                    text.append(suite).append(": ")
+                            .append(I18n.t("routineprofile.counts", r.tests(), r.failed(), r.errored(), r.disabled()))
+                            .append('\n').append(r.report()).append('\n');
+                }
+            } finally {
+                c.rollback();
+                c.setAutoCommit(true);
+            }
+            return text.toString();
+        }), output::setText);
     }
 
     /** Esegue il caso senza verifiche e propone come atteso ciò che è uscito. */

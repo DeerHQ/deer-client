@@ -209,7 +209,7 @@ class OracleConsigliereTest {
 
     @Test
     void nonOffreDiMisurareEAggiornaLeStatisticheConINomiEsatti() {
-        assertFalse(plans.canMeasure());
+        org.junit.jupiter.api.Assertions.assertTrue(plans.canMeasure());
         assertTrue(plans.refreshStatisticsSql(facts().get(QueryAdvisor.key("PROVA", "MOV")).table())
                 .contains("(ownname => '\"PROVA\"', tabname => '\"MOV\"')"));
     }

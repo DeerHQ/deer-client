@@ -28,6 +28,11 @@ public interface DebugSession {
         return List.of();
     }
 
+    /** Vero quando il motore sa da sé che il programma osservato è finito. */
+    default boolean finished() {
+        return false;
+    }
+
     /** Aspetta che la routine, appena lanciata sul bersaglio, si fermi all'ingresso. */
     void awaitEntry() throws SQLException;
 

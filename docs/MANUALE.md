@@ -613,9 +613,11 @@ Nel sorgente di procedure, funzioni, trigger e package, a sinistra c'è la strut
 Su Oracle lo spazio delle tabelle di un altro schema richiede la lettura di
 `DBA_SEGMENTS`.
 
-Su PostgreSQL con l'estensione pldebugger, «Debug» nella pagina «Sorgente» esegue una funzione o una procedura PL/pgSQL passo passo. F9 o un clic sul margine mette un punto di interruzione, F5 avvia e continua, F10 scavalca, F11 entra, Maiusc+F11 esce, Maiusc+F5 ferma. Alla fine la transazione si annulla, salvo scelta diversa. Se manca un componente o un permesso, compare il comando da passare a chi amministra il server. In PROD il debug è spento, salvo permesso nella policy. I punti condizionati non ci sono.
+Su PostgreSQL con l'estensione pldebugger, «Debug» nella pagina «Sorgente» esegue una funzione o una procedura PL/pgSQL passo passo. F9 o un clic sul margine mette un punto di interruzione, F5 avvia e continua, F10 scavalca, F11 entra, Maiusc+F11 esce, Maiusc+F5 ferma. Alla fine la transazione si annulla, salvo scelta diversa. Se manca un componente o un permesso, compare il comando da passare a chi amministra il server. In PROD il debug è spento, salvo permesso nella policy. I punti condizionati non ci sono. Anche il modulo «Esegui…» ha «Debug», che parte dai valori scritti nel modulo.
 
 Durante una sosta il puntatore su un nome, o F2 con il cursore, ne mostra il valore; i record e i vettori si aprono campo per campo e i valori cambiati dall'ultima sosta sono evidenziati e segnati con un punto. F8 aggiunge il nome sotto il cursore alle espressioni osservate, che si ritrovano riaprendo lo stesso oggetto: si osservano variabili, campi ed elementi, non espressioni SQL. Ctrl+F10 esegue fino alla riga del cursore. Di un trigger si fa il debug dalla sua pagina o da quella della funzione, con un INSERT, UPDATE o DELETE di prova che viene sempre annullato.
+
+Con Oracle il debug usa `DBMS_DEBUG` e vale anche per i sottoprogrammi di un package (F9 nella scheda del corpo) e per i trigger. Servono i privilegi `DEBUG CONNECT SESSION` e, sugli schemi altrui, `DEBUG` sull'oggetto. Se la routine non è compilata per il debug, l'app mostra le ricompilazioni ed esegue solo quelle scelte; alla chiusura elenca gli oggetti ancora compilati per il debug e propone di rimetterli a posto. Si vedono variabili, parametri, campi dei record ed elementi delle collezioni con indice intero. «Aggancia una sessione esterna…» mostra il codice che l'altra applicazione esegue per acconsentire: senza non ci si aggancia, e se chiudi l'app quella sessione prosegue entro 30 secondi.
 
 Limite: non tutti i database descrivono trigger, dipendenze o permessi. In
 quel caso la pagina lo dice.
@@ -781,6 +783,8 @@ c'è.
 ### Test delle routine
 
 «Test delle routine…» (menu Strumenti, o «Crea un test…» col clic destro su una procedura o funzione) salva delle prove da rieseguire. Ogni caso ha preparazione, chiamata, pulizia e verifiche su un valore, sulle righe di un risultato, sul contenuto letto da una query o su un errore atteso.
+
+Con Oracle la finestra ha anche «Profilo righe» (tempo ed esecuzioni di ogni riga, dalla più lenta, con la differenza dal profilo precedente), «Profilo di tutti i casi» con le sole righe mai eseguite, «Albero delle chiamate» con tempo proprio e totale e «Suite utPLSQL…», che esegue le suite dello schema e ne riporta i conteggi. I dati della chiamata vengono annullati; se mancano componenti o permessi compare lo script per chi amministra, senza installare nulla.
 
 «Registra da un'esecuzione…» esegue la chiamata e propone che cosa verificare. Nella chiamata `:out_nome` è un valore in uscita e `:cursor_nome` un cursore; `${nome}` è una variabile, e i nomi riservati non si salvano.
 
@@ -1171,6 +1175,8 @@ il comando mostra un avviso in «Output». Per il piano stimato usa «Piano».
 L'albero c'è quando il database dà un piano strutturato. Altrimenti resta
 il testo.
 
+Dal menu «Esecuzione»: «Esegui con statistiche…» avvisa, esegue l'istruzione su una connessione a parte, la annulla e affianca le ultime cinque misure (CPU, tempi, letture, redo, ordinamenti, scambi e byte; con SQL Server le letture per tabella; «—» se il motore non dà il dato). Con Oracle «Esegui con la traccia della sessione…» accende la traccia per quella sola esecuzione e dice il file, e «Piano dalla memoria del server…» legge il piano di un'istruzione già eseguita senza ripeterla. «Piano di una query dalla storia…» chiede il piano stimato di una query passata: con un piano fissato i due si confrontano, appaiando le operazioni simili anche se un passo è stato aggiunto.
+
 ### Perché queste righe?
 
 «Esegui → Perché queste righe?» scompone la SELECT corrente in passi: tabella iniziale, JOIN, condizioni del WHERE, raggruppamento, DISTINCT e limite; le CTE si scelgono dal menu a tendina. Prima di partire si vede l'SQL di ogni conteggio. «Conta» legge su una seconda connessione entro il limite di tempo e «Ferma» lascia i passi già contati. Sono in grassetto il passo che azzera le righe e quelli che le moltiplicano, con le possibili cause e il loro SQL; «Righe di esempio» mostra ciò che si scarta o si ripete. Non si scompongono UNION, CTE ricorsive, tabelle separate da virgole e query con funzioni che potrebbero modificare dati.
@@ -1220,10 +1226,7 @@ Le stime sbagliate e gli ordinamenti su disco si vedono solo misurando:
 «Misura eseguendo la query» la esegue davvero, dopo una conferma, e vale
 solo per le query che leggono.
 
-Su Oracle il consigliere legge solo il piano stimato (`EXPLAIN PLAN`): «Misura
-eseguendo la query» è spento e gli indici non si provano prima di crearli. Il
-numero di righe viene dalle statistiche: se una tabella non le ha, raccoglile,
-altrimenti una lettura completa può non essere segnalata.
+Su Oracle «Misura eseguendo la query» raccoglie le statistiche dell'ultima esecuzione (`V$SQL_PLAN_STATISTICS_ALL`) e segnala anche stime sbagliate e ordinamenti su disco; serve SELECT su `V_$SESSION` e `V_$SQL_PLAN_STATISTICS_ALL`. Gli indici non si provano prima di crearli. Il numero di righe viene dalle statistiche: se una tabella non le ha, raccoglile, altrimenti una lettura completa può non essere segnalata.
 
 Con SQL Server il consigliere legge il piano in XML, anche da **Query lente** e per l'ottimizzazione con l'AI. Segnala anche operatori costosi, conversioni implicite, statistiche mancanti, confronti finiti su disco (solo misurando) e gli indici che il piano dice mancanti. «Indici mancanti del server» legge le viste del server: riunisce i suggerimenti simili, li confronta con gli indici che ci sono, dice quando basta estenderne uno e da quando contano i contatori, che si azzerano al riavvio. Serve il permesso `VIEW SERVER STATE`. I suggerimenti non scelgono l'ordine migliore delle colonne e non contano il costo sulle scritture.
 
@@ -1245,6 +1248,8 @@ dice abbastanza di un indice, l'analisi non lo propone.
 
 Un indice «Mai usato» non ha letture registrate, ma se è l'ultimo che regge una
 chiave esterna l'analisi non lo propone: servirebbe di nuovo subito dopo.
+
+Il consigliere propone anche di calcolare prima, con un `LEFT JOIN`, una sottoquery aggregata ripetuta per ogni riga. Con SQL Server e Oracle «Confronta i tempi» aggiunge le varianti con hint, tenendo solo quelle con un piano diverso. Quando una tabella molto grande è letta per intero, una scheda può proporre di valutare un indice a colonne, una vista materializzata o indicizzata o una partizione, con lo script da completare: non si esegue mai da solo, e dove serve un'opzione a pagamento lo script compare solo dopo che hai dichiarato di avere la licenza.
 
 ### Storia delle query
 
@@ -2222,6 +2227,10 @@ rimasto a utente singolo viene segnalato, con il pulsante «Riapri a tutti».
 
 Un database rimasto a utente singolo è segnalato anche alla connessione, con il comando per riaprirlo. In un cluster Oracle si sceglie se un parametro vale per tutte le istanze o per una. **Storia delle query** serve a confrontare prima e dopo un cambio di compatibilità.
 
+Con Oracle la stessa scheda usa SQL Plan Management (`DBMS_SPM`). Un piano noto si fissa, si attiva, si disattiva, si elimina, si verifica e si accetta solo se rende di più, sempre dopo aver mostrato l'istruzione. «Piani in memoria» carica un piano dalla shared pool o lo applica alla query originale partendo da una variante, senza cambiarne il testo. «Esporta i piani…» e «Importa i piani…» li portano in un altro database con una tabella di passaggio; le outline esistenti si consultano.
+
+La scheda «Consulenti (licenza)» offre il consulente per una query, i profili SQL e i consigli su indici, viste materializzate e partizioni. Richiedono i pacchetti a pagamento di Oracle: si accende solo dopo che hai dichiarato, per quella connessione, di avere la licenza; la scelta si revoca e la policy `forbidLicensedDiagnostics` la vieta. Gli script si aprono nell'editor e non partono da soli.
+
 ### Eventi del server
 
 **Strumenti → Monitoraggio → Eventi del server** (motori con T-SQL) registra sul server ciò che arriva da tutte le applicazioni. **Avvio rapido** risponde a una domanda: query oltre un secondo, errori, blocchi, istruzioni di una sola sessione. **Nuova** e **Modifica** scelgono eventi, campi, filtri, destinazione e limiti.
@@ -2858,6 +2867,10 @@ che non vuoi nel conto. Sugli altri database, Oracle compreso, l'elenco mostra
 le query che l'indice può aiutare e quelle che scrivono nella sua tabella, senza
 un costo «dopo». In nessun caso l'indice si crea o le query si eseguono. Il costo
 in più sulle scritture non è compreso.
+
+**Amministrazione → Analizza un gruppo di query…** raccoglie query da file `.sql`, da viste e routine, dalle query eseguite e dai piani in memoria, e le passa alla stessa analisi. «Dimensioni stimate» mostra lo spazio di ogni indice e gli indici che renderebbe superflui; con un limite in MB elenca anche gli esclusi. «Ricorda i piani» e, dopo un cambio di statistiche, parametri, versione o database, «Confronta con i piani ricordati» elencano le query il cui piano è cambiato. Per ogni indice dice anche quante scritture del gruppo dovranno aggiornarlo.
+
+Nella finestra di confronto fra due periodi, dove il server ha la storia delle query, la scheda «Peggiorate per metrica» confronta la media per esecuzione di durata, CPU, letture, scritture, memoria o della metrica scelta, fra le query più pesanti del secondo periodo. Una metrica che la versione non ha è indicata come non disponibile.
 
 ### Ottimizza con l'AI
 

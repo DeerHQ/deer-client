@@ -147,6 +147,8 @@ public final class QueryHistoryWindow {
             tab.setClosable(false);
             lists.getTabs().add(tab);
         }
+        plugin.admin().serverQueryHistory().ifPresent(h -> lists.getTabs().add(new MetricRegressionTab(app, profile,
+                h, this::periodBounds).tab(openInEditor)));
         Button open = new Button(I18n.t("object.openInEditor"));
         open.setOnAction(e -> selectedText().ifPresent(q -> openInEditor.accept(q + "\n")));
         Button explain = new Button(I18n.t("admin.slow.explain"));
@@ -246,6 +248,16 @@ public final class QueryHistoryWindow {
     private Period period(DatePicker from, DatePicker to) {
         return new Period(from.getValue().atStartOfDay(ZONE).toInstant(),
                 to.getValue().plusDays(1).atStartOfDay(ZONE).toInstant());
+    }
+
+    private List<Instant> periodBounds() {
+        if (fromBefore.getValue() == null || toBefore.getValue() == null || fromAfter.getValue() == null
+                || toAfter.getValue() == null) {
+            return List.of();
+        }
+        Period before = period(fromBefore, toBefore);
+        Period after = period(fromAfter, toAfter);
+        return List.of(before.from(), before.to(), after.from(), after.to());
     }
 
     private void compare() {

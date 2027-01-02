@@ -671,9 +671,11 @@ No código de procedures, funções, triggers e packages, à esquerda fica a est
 No Oracle, o espaço das tabelas de outro esquema exige acesso de leitura a
 `DBA_SEGMENTS`.
 
-No PostgreSQL com a extensão pldebugger, «Depurar» na página «Código-fonte» executa passo a passo uma função ou um procedimento PL/pgSQL. F9 ou um clique na margem cria um ponto de interrupção, F5 inicia e continua, F10 passa por cima, F11 entra, Shift+F11 sai, Shift+F5 para. No final a transação é desfeita, salvo escolha diferente. Se faltar um componente ou permissão, aparece o comando para quem administra o servidor. No PROD a depuração fica desligada, salvo se a política permitir. Não há pontos condicionais.
+No PostgreSQL com a extensão pldebugger, «Depurar» na página «Código-fonte» executa passo a passo uma função ou um procedimento PL/pgSQL. F9 ou um clique na margem cria um ponto de interrupção, F5 inicia e continua, F10 passa por cima, F11 entra, Shift+F11 sai, Shift+F5 para. No final a transação é desfeita, salvo escolha diferente. Se faltar um componente ou permissão, aparece o comando para quem administra o servidor. No PROD a depuração fica desligada, salvo se a política permitir. Não há pontos condicionais. O formulário “Executar…” também tem “Depurar”, que parte dos valores escritos nele.
 
 Durante uma parada, o ponteiro sobre um nome, ou F2 no cursor, mostra o valor; registros e arrays se abrem campo a campo e os valores alterados desde a última parada ficam destacados e marcados com um ponto. F8 adiciona o nome sob o cursor às expressões observadas, que continuam lá ao reabrir o mesmo objeto: observam-se variáveis, campos e elementos, não expressões SQL. Ctrl+F10 executa até a linha do cursor. Um gatilho é depurado pela sua página ou pela página da função, com um INSERT, UPDATE ou DELETE de teste que é sempre desfeito.
+
+Com o Oracle a depuração usa `DBMS_DEBUG` e vale também para os subprogramas de um pacote (F9 na aba do corpo) e para os gatilhos. São necessários os privilégios `DEBUG CONNECT SESSION` e, em outros esquemas, `DEBUG` sobre o objeto. Se a rotina não estiver compilada para depuração, o aplicativo mostra as recompilações e executa apenas as escolhidas; ao fechar, lista os objetos ainda compilados para depuração e propõe restaurá-los. Veem-se variáveis, parâmetros, campos de registros e elementos de coleções com índice inteiro. “Conectar a uma sessão externa…” mostra o código com que a outra aplicação consente: sem ele nada é conectado, e se fechar o aplicativo essa sessão continua em 30 segundos.
 
 Limite: nem todos os bancos de dados descrevem triggers, dependências ou
 privilégios. Nesse caso a página informa isso.
@@ -856,6 +858,8 @@ diz isso em um comentário e mantém o índice que existe.
 ### Testes de rotinas
 
 “Testes de rotinas…” (menu Ferramentas, ou “Criar um teste…” com o botão direito em um procedimento ou função) salva verificações para executar de novo. Cada caso tem preparação, chamada, limpeza e verificações de um valor, das linhas de um resultado, do conteúdo lido por uma consulta ou de um erro esperado.
+
+Com o Oracle a janela tem ainda «Perfil por linhas» (tempo e execuções de cada linha, da mais lenta, com a diferença em relação ao perfil anterior), «Perfil de todos os casos» com o filtro de linhas nunca executadas, «Árvore de chamadas» com tempo próprio e total e «Suítes utPLSQL…», que executa as suítes do esquema e informa as contagens. Os dados da chamada são desfeitos; se faltarem componentes ou permissões aparece o script para o administrador, sem instalar nada.
 
 “Gravar a partir de uma execução…” executa a chamada e propõe o que verificar. Na chamada `:out_nome` é um valor de saída e `:cursor_nome` um cursor; `${nome}` é uma variável, e os nomes reservados não são salvos.
 
@@ -1298,6 +1302,8 @@ comando mostra um aviso em «Saída». Use «Plano» para ver o plano estimado.
 A árvore existe quando o banco de dados fornece um plano estruturado. Caso
 contrário fica o texto.
 
+No menu «Execução»: «Executar com estatísticas…» avisa, executa a instrução numa conexão à parte, desfaz e mostra lado a lado as últimas cinco medidas (CPU, tempos, leituras, redo, ordenações, idas e voltas e bytes; com SQL Server as leituras por tabela; «—» se o motor não fornece o dado). Com o Oracle, «Executar com rastreamento da sessão…» liga o rastreamento só para essa execução e informa o arquivo, e «Plano da memória do servidor…» lê o plano de uma instrução já executada sem repeti-la. «Plano de uma consulta do histórico…» pede o plano estimado de uma consulta passada: com um plano fixado os dois são comparados, emparelhando operações semelhantes mesmo que um passo tenha sido acrescentado.
+
 <a id="perché-queste-righe"></a>
 
 ### Por que estas linhas?
@@ -1352,10 +1358,7 @@ As estimativas erradas e as ordenações em disco só aparecem medindo:
 «Medir executando a consulta» a executa de verdade, depois de uma
 confirmação, e só vale para as consultas que leem.
 
-No Oracle o conselheiro lê apenas o plano estimado (`EXPLAIN PLAN`): «Medir
-executando a consulta» fica desativado e os índices não são testados antes de
-criados. O número de linhas vem das estatísticas: se uma tabela não as tiver,
-colete-as; caso contrário, uma leitura completa pode não ser sinalizada.
+No Oracle, medir executando a consulta coleta as estatísticas da última execução (`V$SQL_PLAN_STATISTICS_ALL`) e aponta também estimativas erradas e ordenações em disco; é preciso SELECT em `V_$SESSION` e `V_$SQL_PLAN_STATISTICS_ALL`. Os índices não são testados antes de criados. O número de linhas vem das estatísticas: se uma tabela não as tem, colete-as, senão uma leitura completa pode não ser apontada.
 
 No SQL Server o conselheiro lê o plano em XML, também a partir de **Consultas lentas** e para a otimização com IA. Ele também aponta operadores caros, conversões implícitas, estatísticas ausentes, comparações gravadas em disco (só ao medir) e os índices que o plano diz estarem faltando. «Índices ausentes do servidor» lê as visões do servidor: reúne sugestões parecidas, compara com os índices existentes, diz quando basta estender um e desde quando os contadores valem; eles são zerados ao reiniciar. É preciso a permissão `VIEW SERVER STATE`. As sugestões não escolhem a melhor ordem das colunas nem consideram o custo nas gravações.
 
@@ -1378,6 +1381,8 @@ suficiente sobre um índice, a análise não o propõe.
 Um índice «Nunca usado» não tem leituras registradas, mas se for o último que
 sustenta uma chave estrangeira a análise não o propõe: ele voltaria a ser
 necessário logo depois.
+
+O consultor também propõe calcular antes, com um `LEFT JOIN`, uma subconsulta agregada repetida em cada linha. No SQL Server e no Oracle, a comparação de tempos acrescenta as variantes com hints e mantém só as de plano diferente. Quando uma tabela muito grande é lida por inteiro, um cartão pode sugerir avaliar um índice columnstore, uma visão materializada ou indexada ou um particionamento, com um script a completar: ele nunca roda sozinho e, onde é preciso uma opção paga, só aparece depois que você declara ter a licença.
 
 <a id="storia-delle-query"></a>
 
@@ -2460,6 +2465,10 @@ em usuário único é avisado, com o botão «Reabrir a todos».
 
 Um banco deixado em usuário único também é avisado na conexão, com o comando para reabri-lo. Em um cluster Oracle escolhe-se se um parâmetro vale para todas as instâncias ou para uma. O **histórico de consultas** serve para comparar antes e depois de uma mudança de compatibilidade.
 
+No Oracle a mesma aba usa o SQL Plan Management (`DBMS_SPM`). Um plano conhecido pode ser fixado, ativado, desativado, excluído, verificado e aceito só se for melhor, sempre depois de mostrar a instrução. «Planos em memória» carrega um plano da shared pool ou aplica à consulta original o plano de uma variante, sem mudar o texto. «Exportar planos…» e «Importar planos…» levam-nos a outro banco por uma tabela intermediária; as outlines existentes podem ser consultadas.
+
+A aba «Consultores (licença)» oferece o consultor de uma consulta, os perfis SQL e conselhos sobre índices, visões materializadas e partições. Exigem os pacotes pagos da Oracle: ela só é ativada depois que você declara, para essa conexão, ter a licença; a escolha pode ser revogada e a política `forbidLicensedDiagnostics` a proíbe. Os scripts abrem no editor e nunca rodam sozinhos.
+
 <a id="eventi-del-server"></a>
 
 ### Eventos do servidor
@@ -3185,6 +3194,10 @@ consultas que o índice pode ajudar e as que escrevem na tabela dele, sem um
 custo «depois». Em nenhum caso o índice
 é criado ou as consultas são executadas. O custo a mais nas escritas não está
 incluído.
+
+**Administração → Analisar um grupo de consultas…** reúne consultas de arquivos `.sql`, de visões e rotinas, das consultas executadas e dos planos em memória e as passa à mesma análise. «Tamanhos estimados» mostra o espaço de cada índice e os índices que ele tornaria desnecessários; com um limite em MB, lista também os excluídos. «Lembrar os planos» e, depois de uma mudança de estatísticas, parâmetros, versão ou banco, «Comparar com os planos lembrados» listam as consultas cujo plano mudou. Para cada índice informa também quantas gravações do grupo precisarão atualizá-lo.
+
+Na janela que compara dois períodos, quando o servidor guarda o histórico das consultas, a aba «Pioradas por métrica» compara a média por execução de duração, CPU, leituras, gravações, memória ou a métrica escolhida entre as consultas mais pesadas do segundo período. Uma métrica que a versão não tem é indicada como indisponível.
 
 <a id="ottimizza-con-lai"></a>
 

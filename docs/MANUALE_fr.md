@@ -719,9 +719,11 @@ Dans le source des procédures, fonctions, déclencheurs et packages, la structu
 Sous Oracle, l'espace des tables d'un autre schéma demande de pouvoir lire
 `DBA_SEGMENTS`.
 
-Sur PostgreSQL avec l'extension pldebugger, « Déboguer » dans la page « Source » exécute pas à pas une fonction ou une procédure PL/pgSQL. F9 ou un clic dans la marge pose un point d'arrêt, F5 lance et continue, F10 passe par-dessus, F11 entre, Maj+F11 sort, Maj+F5 arrête. À la fin la transaction est annulée, sauf choix contraire. S'il manque un composant ou un droit, la commande à transmettre à l'administrateur du serveur s'affiche. En PROD le débogage est désactivé, sauf autorisation dans la stratégie. Les points conditionnels n'existent pas.
+Sur PostgreSQL avec l'extension pldebugger, « Déboguer » dans la page « Source » exécute pas à pas une fonction ou une procédure PL/pgSQL. F9 ou un clic dans la marge pose un point d'arrêt, F5 lance et continue, F10 passe par-dessus, F11 entre, Maj+F11 sort, Maj+F5 arrête. À la fin la transaction est annulée, sauf choix contraire. S'il manque un composant ou un droit, la commande à transmettre à l'administrateur du serveur s'affiche. En PROD le débogage est désactivé, sauf autorisation dans la stratégie. Les points conditionnels n'existent pas. Le formulaire « Exécuter… » a aussi « Déboguer », qui part des valeurs saisies.
 
 Pendant une pause, le pointeur sur un nom, ou F2 au curseur, montre sa valeur ; les enregistrements et les tableaux s'ouvrent champ par champ et les valeurs modifiées depuis la dernière pause sont mises en évidence et marquées d'un point. F8 ajoute le nom sous le curseur aux expressions observées, que l'on retrouve en rouvrant le même objet : on observe des variables, des champs et des éléments, pas des expressions SQL. Ctrl+F10 exécute jusqu'à la ligne du curseur. Un trigger se débogue depuis sa page ou celle de sa fonction, avec un INSERT, UPDATE ou DELETE d'essai toujours annulé.
+
+Avec Oracle, le débogage utilise `DBMS_DEBUG` et vaut aussi pour les sous-programmes d'un package (F9 dans l'onglet du corps) et pour les déclencheurs. Il faut les privilèges `DEBUG CONNECT SESSION` et, sur les autres schémas, `DEBUG` sur l'objet. Si la routine n'est pas compilée pour le débogage, l'application montre les recompilations et n'exécute que celles choisies ; à la fermeture, elle liste les objets encore compilés pour le débogage et propose de les remettre en état. On voit les variables, les paramètres, les champs des enregistrements et les éléments des collections à indice entier. « Se rattacher à une session externe… » montre le code par lequel l'autre application consent : sans lui rien n'est rattaché, et si vous fermez l'application cette session reprend en 30 secondes.
 
 Limite : toutes les bases de données ne décrivent pas les déclencheurs, les
 dépendances ou les privilèges. Dans ce cas, la page l'indique.
@@ -915,6 +917,8 @@ garde l'index existant.
 ### Tests de routines
 
 « Tests de routines… » (menu Outils, ou « Créer un test… » par clic droit sur une procédure ou une fonction) enregistre des vérifications à rejouer. Chaque cas a une préparation, un appel, un nettoyage et des vérifications sur une valeur, sur les lignes d'un résultat, sur le contenu lu par une requête ou sur une erreur attendue.
+
+Avec Oracle, la fenêtre offre aussi « Profil par lignes » (temps et exécutions de chaque ligne, la plus lente d'abord, avec la différence par rapport au profil précédent), « Profil de tous les cas » avec le filtre des lignes jamais exécutées, « Arbre des appels » avec temps propre et total et « Suites utPLSQL… », qui exécute les suites du schéma et rapporte leurs décomptes. Les données de l'appel sont annulées ; s'il manque des composants ou des droits, le script pour l'administrateur s'affiche et rien n'est installé.
 
 « Enregistrer depuis une exécution… » exécute l'appel et propose quoi vérifier. Dans l'appel, `:out_nom` est une valeur de sortie et `:cursor_nom` un curseur ; `${nom}` est une variable, et les noms réservés ne sont pas enregistrés.
 
@@ -1374,6 +1378,8 @@ la commande affiche un avis dans « Sortie ». Utilisez « Plan » pour le consu
 L'arborescence existe lorsque la base de données fournit un plan structuré.
 Sinon, il reste le texte.
 
+Depuis le menu « Exécution » : « Exécuter avec statistiques… » avertit, exécute l'instruction sur une connexion à part, l'annule et affiche côte à côte les cinq dernières mesures (CPU, temps, lectures, redo, tris, allers-retours et octets ; avec SQL Server les lectures par table ; « — » si le moteur ne fournit pas la donnée). Avec Oracle, « Exécuter avec la trace de session… » active la trace pour cette seule exécution et indique le fichier, et « Plan depuis la mémoire du serveur… » lit le plan d'une instruction déjà exécutée sans la répéter. « Plan d'une requête de l'historique… » demande le plan estimé d'une requête passée : avec un plan épinglé, les deux sont comparés en appariant les opérations semblables même si une étape a été ajoutée.
+
 <a id="perché-queste-righe"></a>
 
 ### Pourquoi ces lignes ?
@@ -1430,10 +1436,7 @@ Les estimations fausses et les tris sur disque ne se voient qu'en mesurant :
 « Mesurer en exécutant la requête » l'exécute réellement, après une
 confirmation, et ne vaut que pour les requêtes qui lisent.
 
-Avec Oracle, le conseiller lit seulement le plan estimé (`EXPLAIN PLAN`) :
-«Mesurer en exécutant la requête» est désactivé et les index ne sont pas essayés
-avant d'être créés. Le nombre de lignes vient des statistiques : si une table
-n'en a pas, collectez-les, sinon une lecture complète peut ne pas être signalée.
+Sur Oracle, la mesure par exécution recueille les statistiques de la dernière exécution (`V$SQL_PLAN_STATISTICS_ALL`) et signale aussi les estimations erronées et les tris sur disque ; il faut SELECT sur `V_$SESSION` et `V_$SQL_PLAN_STATISTICS_ALL`. Les index ne sont pas essayés avant leur création. Le nombre de lignes vient des statistiques : si une table n'en a pas, collectez-les, sinon une lecture complète peut ne pas être signalée.
 
 Avec SQL Server, le conseiller lit le plan en XML, aussi depuis **Requêtes lentes** et pour l'optimisation par l'IA. Il signale aussi les opérateurs coûteux, les conversions implicites, les statistiques manquantes, les comparaisons écrites sur disque (seulement en mesurant) et les index que le plan déclare manquants. « Index manquants du serveur » lit les vues du serveur : il regroupe les suggestions proches, les compare aux index existants, dit quand il suffit d'en étendre un et depuis quand les compteurs sont valables ; ils repartent à zéro au redémarrage. La permission `VIEW SERVER STATE` est nécessaire. Les suggestions ne choisissent pas le meilleur ordre des colonnes et ignorent le coût des écritures.
 
@@ -1457,6 +1460,8 @@ pas.
 Un index « Jamais utilisé » n'a aucune lecture enregistrée, mais s'il est le
 dernier à soutenir une clé étrangère, l'analyse ne le propose pas : il serait
 de nouveau nécessaire juste après.
+
+Le conseiller propose aussi de calculer à l'avance, avec un `LEFT JOIN`, une sous-requête agrégée répétée pour chaque ligne. Avec SQL Server et Oracle, la comparaison des temps ajoute les variantes avec hints et ne garde que celles dont le plan diffère. Quand une très grande table est lue en entier, une fiche peut proposer d'évaluer un index columnstore, une vue matérialisée ou indexée ou un partitionnement, avec un script à compléter : il ne s'exécute jamais seul, et là où une option payante est nécessaire il n'apparaît qu'après que vous avez déclaré avoir la licence.
 
 <a id="storia-delle-query"></a>
 
@@ -2604,6 +2609,10 @@ bouton « Rouvrir à tous ».
 
 Une base restée en mode mono-utilisateur est aussi signalée à la connexion, avec la commande pour la rouvrir. Dans un cluster Oracle, on choisit si un paramètre vaut pour toutes les instances ou une seule. L’**historique des requêtes** permet de comparer avant et après un changement de compatibilité.
 
+Avec Oracle, le même onglet utilise SQL Plan Management (`DBMS_SPM`). Un plan connu se fixe, s'active, se désactive, se supprime, se vérifie et n'est accepté que s'il est meilleur, toujours après affichage de l'instruction. « Plans en mémoire » charge un plan de la shared pool ou applique à la requête d'origine le plan d'une variante, sans changer son texte. « Exporter les plans… » et « Importer des plans… » les transfèrent vers une autre base par une table de transit ; les outlines existantes se consultent.
+
+L'onglet « Conseillers (licence) » propose le conseiller d'une requête, les profils SQL et des conseils sur les index, vues matérialisées et partitions. Ils nécessitent les packs payants d'Oracle : il ne s'active qu'après que vous avez déclaré, pour cette connexion, avoir la licence ; ce choix est révocable et la stratégie `forbidLicensedDiagnostics` l'interdit. Les scripts s'ouvrent dans l'éditeur et ne s'exécutent jamais seuls.
+
 <a id="eventi-del-server"></a>
 
 ### Événements du serveur
@@ -3360,6 +3369,10 @@ pas. Décochez « Compter » pour celles que vous ne voulez pas dans le compte. 
 les autres bases de données, Oracle compris, la liste montre les requêtes que
 l'index peut aider et celles qui écrivent dans sa table, sans coût « après ». En aucun cas l'index n'est créé ni les
 requêtes exécutées. Le coût supplémentaire des écritures n'est pas compris.
+
+**Administration → Analyser un groupe de requêtes…** réunit des requêtes issues de fichiers `.sql`, de vues et routines, des requêtes exécutées et des plans en mémoire, et les soumet à la même analyse. « Tailles estimées » montre l'espace de chaque index et ceux qu'il rendrait superflus ; avec une limite en Mo, les exclus sont aussi listés. « Mémoriser les plans » puis, après un changement de statistiques, de paramètres, de version ou de base, « Comparer aux plans mémorisés » listent les requêtes dont le plan a changé. Pour chaque index est aussi indiqué combien d'écritures du groupe devront le mettre à jour.
+
+Dans la fenêtre de comparaison de deux périodes, quand le serveur garde l'historique des requêtes, l'onglet « Dégradées par métrique » compare la moyenne par exécution de la durée, du CPU, des lectures, écritures, de la mémoire ou de la métrique choisie parmi les requêtes les plus lourdes de la seconde période. Une métrique absente de la version est indiquée comme indisponible.
 
 <a id="ottimizza-con-lai"></a>
 

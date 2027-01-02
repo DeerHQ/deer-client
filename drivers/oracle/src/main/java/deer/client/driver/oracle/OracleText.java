@@ -4,7 +4,19 @@ import deer.client.core.Explanation;
 
 /** I testi che il driver Oracle dà all'interfaccia. */
 enum OracleText implements Explanation.Code {
+    PLANS_HELP("Piani approvati (SQL Plan Management, DBMS_SPM): servono il privilegio ADMINISTER SQL MANAGEMENT OBJECT per modificarli, la lettura di DBA_SQL_PLAN_BASELINES e, per i piani in memoria, di V$SQL. Edizione e versione limitano alcune funzioni: controlla il manuale delle licenze."),
     SPACE_OBJECTS("Segmenti più grandi"),
+    PROFILE_PACKAGE("Manca il permesso di eseguire DBMS_PROFILER."),
+    PROFILE_TABLES("Mancano le tabelle del profilo (proftab.sql)."),
+    HPROF_PACKAGE("Manca il permesso di eseguire DBMS_HPROF."),
+    HPROF_TABLES("Mancano le tabelle del profilo delle chiamate."),
+    UTPLSQL_MISSING("utPLSQL non è installato o non è visibile a questo utente."),
+    DEBUG_CONNECT("Manca il privilegio DEBUG CONNECT SESSION."),
+    DEBUG_PRIVILEGE("La routine è di un altro schema: serve il privilegio DEBUG sull'oggetto."),
+    DEBUG_KEEP_SEQUENCES("I numeri presi dalle sequenze non tornano indietro."),
+    DEBUG_KEEP_AUTONOMOUS("Le transazioni autonome e i COMMIT scritti nel codice restano."),
+    DEBUG_KEEP_EXTERNAL("Posta, richieste di rete, code e pipe già partite restano."),
+    DEBUG_KEEP_FILES("I file scritti sul server con UTL_FILE restano."),
     SPACE_TEMP("Spazio temporaneo in uso"),
     SPACE_UNDO("Undo in uso"),
     SPACE_RETENTION("Durata utile dell'undo"),

@@ -257,6 +257,16 @@ public interface DatabasePlugin extends ConnectionTraits {
         return List.of();
     }
 
+    /** Misure della sessione, traccia e piani in memoria; vuoto dove non ci sono. */
+    default Optional<RunStatistics> runStatistics() {
+        return Optional.empty();
+    }
+
+    /** Profilo e suite di test delle routine; vuoto dove non ci sono. */
+    default Optional<RoutineProfiler> profiler() {
+        return Optional.empty();
+    }
+
     /** Il debugger delle routine; vuoto dove non c'è. */
     default Optional<deer.client.db.debug.RoutineDebugger> debugger() {
         return Optional.empty();

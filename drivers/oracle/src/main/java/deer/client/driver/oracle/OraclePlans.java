@@ -6,6 +6,7 @@ import deer.client.db.DatabasePlugin;
 import deer.client.db.MetaNode;
 import deer.client.db.advisor.PlanStep;
 import deer.client.db.advisor.QueryPlans;
+import deer.client.db.advisor.StructureAdvice;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
@@ -13,6 +14,7 @@ import java.sql.SQLException;
 import java.sql.Statement;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 import java.util.OptionalLong;
 import java.util.UUID;
 
@@ -26,6 +28,14 @@ import java.util.UUID;
  */
 final class OraclePlans implements QueryPlans {
     private static final int PLAN_SECONDS = 30;
+    private static final int MEASURE_SECONDS = 300;
+    /** Il piano dell'ultima istruzione di questa sessione, con i numeri veri. */
+    private static final String MEASURED = "SELECT p.id, p.parent_id, p.operation, p.options, p.object_owner, "
+            + "p.object_name, p.object_alias, p.cost, p.cardinality, p.access_predicates, p.filter_predicates, "
+            + "p.other_xml, p.last_output_rows, p.last_starts, p.last_elapsed_time, p.last_execution, "
+            + "p.last_memory_used FROM v$sql_plan_statistics_all p WHERE (p.sql_id, p.child_number) = "
+            + "(SELECT prev_sql_id, prev_child_number FROM v$session WHERE sid = SYS_CONTEXT('USERENV', 'SID')) "
+            + "ORDER BY p.id";
 
     private final OraclePlugin plugin;
 
@@ -34,9 +44,38 @@ final class OraclePlans implements QueryPlans {
     }
 
     @Override
+    public List<Hinted> hintVariants(String sql) {
+        var select = java.util.regex.Pattern.compile("(?i)^\\s*select\\b").matcher(sql);
+        if (!select.find() || sql.contains("/*+")) {
+            return List.of();
+        }
+        return java.util.stream.Stream.of("FIRST_ROWS(100)", "ALL_ROWS", "ORDERED", "NO_QUERY_TRANSFORMATION",
+                        "OPT_PARAM('optimizer_index_cost_adj' 10)")
+                .map(h -> new Hinted(h, sql.substring(0, select.end()) + " /*+ " + h + " */"
+                        + sql.substring(select.end())))
+                .toList();
+    }
+
+    @Override
+    public java.util.Optional<String> structureScript(StructureAdvice.Kind kind, String table, String query) {
+        return java.util.Optional.ofNullable(switch (kind) {
+            case SUMMARY_VIEW -> "CREATE MATERIALIZED VIEW mv_summary\nREFRESH COMPLETE ON DEMAND AS\n" + query + ";";
+            case PARTITION -> "ALTER TABLE " + table
+                    + " MODIFY\n  PARTITION BY RANGE (<column>) INTERVAL (NUMTOYMINTERVAL(1, 'MONTH'))\n"
+                    + "  (PARTITION p0 VALUES LESS THAN (<first value>)) ONLINE;";
+            case COLUMNSTORE -> null;
+        });
+    }
+
+    @Override
+    public boolean structureLicensed(StructureAdvice.Kind kind) {
+        return kind == StructureAdvice.Kind.PARTITION;
+    }
+
+    @Override
     public PlanStep plan(Connection connection, String sql, boolean measure) throws SQLException {
         if (measure) {
-            throw new ExplainedSQLException(Explanation.of(OracleProblem.NO_MEASURE));
+            return measured(connection, DatabasePlugin.stripTerminator(sql));
         }
         boolean auto = connection.getAutoCommit();
         if (auto) {
@@ -90,9 +129,42 @@ final class OraclePlans implements QueryPlans {
         return rs.wasNull() ? -1 : n;
     }
 
-    @Override
-    public boolean canMeasure() {
-        return false;
+    /** Esegue una query di sola lettura leggendone tutte le righe, poi legge i numeri veri del suo piano. */
+    private static PlanStep measured(Connection connection, String sql) throws SQLException {
+        Optional<String> hinted = OracleMeasuredPlan.hinted(sql);
+        if (hinted.isEmpty() || !sql.strip().matches("(?is)^(\\s|\\(|--[^\\n]*\\n|/\\*.*?\\*/)*(select|with)\\b.*")) {
+            throw new ExplainedSQLException(Explanation.of(OracleProblem.NO_MEASURE));
+        }
+        List<OraclePlanReader.Row> rows = new ArrayList<>();
+        try (Statement st = connection.createStatement()) {
+            st.setEscapeProcessing(false);
+            st.setQueryTimeout(MEASURE_SECONDS);
+            // Prima i permessi: senza, la query non si esegue per niente.
+            try {
+                st.execute(OracleMeasuredPlan.CHECK);
+            } catch (SQLException e) {
+                throw new ExplainedSQLException(Explanation.of(OracleProblem.NO_MEASURE_GRANT));
+            }
+            try (ResultSet rs = st.executeQuery(hinted.get())) {
+                while (rs.next()) {
+                    // Le righe si leggono tutte e si scartano: senza, i numeri restano a metà.
+                }
+            }
+            try (ResultSet rs = st.executeQuery(MEASURED)) {
+                while (rs.next()) {
+                    rows.add(new OraclePlanReader.Row(rs.getInt(1), (int) number(rs, 2), rs.getString(3),
+                            rs.getString(4), rs.getString(5), rs.getString(6), rs.getString(7), number(rs, 8),
+                            number(rs, 9), rs.getString(10), rs.getString(11), rs.getString(12),
+                            new OraclePlanReader.Actual(number(rs, 13), number(rs, 14), number(rs, 15),
+                                    rs.getString(16), number(rs, 17))));
+                }
+            }
+        }
+        PlanStep plan = OraclePlanReader.read(rows);
+        if (plan == null) {
+            throw new ExplainedSQLException(Explanation.of(OracleProblem.NO_PLAN));
+        }
+        return plan;
     }
 
     @Override

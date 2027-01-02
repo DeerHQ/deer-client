@@ -1455,4 +1455,9 @@ public final class SqlServerPlugin implements DatabasePlugin {
         }
         return out;
     }
+
+    @Override
+    public java.util.Optional<deer.client.db.RunStatistics> runStatistics() {
+        return java.util.Optional.of(new SqlServerRunStatistics());
+    }
 }
