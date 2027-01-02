@@ -19,9 +19,11 @@ import deer.client.db.DatabasePlugin;
 import deer.client.db.MetaKind;
 import deer.client.db.MetaNode;
 import deer.client.db.SqlComment;
+import deer.client.db.VersionTarget;
 import deer.client.engine.DatabaseSession;
 import deer.client.engine.ExecutionOptions;
 import deer.client.engine.SchemaScript;
+import deer.client.engine.ScriptClauses;
 import deer.client.engine.SchemaSnapshot;
 import deer.client.transfer.ExportFormat;
 import deer.client.transfer.ExportOptions;
@@ -104,6 +106,8 @@ public final class SchemaScriptDialog {
     private final CheckBox grants = new CheckBox(I18n.t("script.grants"));
     private final CheckBox properties = new CheckBox(I18n.t("features.compare.properties"));
     private final CheckBox filePerObject = new CheckBox(I18n.t("script.filePerObject"));
+    private final CheckBox spaceOptions = new CheckBox(I18n.t("script.spaceOptions"));
+    private final ComboBox<VersionTarget> version = new ComboBox<>();
     private final Button preview = new Button(I18n.t("script.preview"));
     private final Button save = new Button(I18n.t("script.save"));
     private final Button editor = new Button(I18n.t("script.openEditor"));
@@ -217,6 +221,30 @@ public final class SchemaScriptDialog {
         g.addRow(4, label("script.schemaName", schemaNaming), schemaNaming, newSchema);
         g.addRow(5, label("script.space", spaceNaming), spaceNaming, newSpace);
         g.add(filePerObject, 1, 6, 2, 1);
+        var plugin = app.plugins().byId(profile.driverId()).orElse(null);
+        spaceOptions.setSelected(true);
+        if (plugin != null && !plugin.spaceClauses().isEmpty()) {
+            g.add(spaceOptions, 1, 7, 2, 1);
+        }
+        if (plugin != null && !plugin.targetVersions().isEmpty()) {
+            version.getItems().add(null);
+            version.getItems().addAll(plugin.targetVersions());
+            version.setConverter(new StringConverter<>() {
+                @Override
+                public String toString(VersionTarget v) {
+                    return v == null ? I18n.t("script.version.any") : v.label();
+                }
+
+                @Override
+                public VersionTarget fromString(String s) {
+                    return null;
+                }
+            });
+            version.setValue(null);
+            g.addRow(8, label("script.version", version), version);
+        }
+        version.valueProperty().addListener(o -> forget());
+        spaceOptions.selectedProperty().addListener(o -> forget());
 
         for (var property : List.of(schema.valueProperty(), content.valueProperty(), creation.valueProperty(),
                 schemaNaming.valueProperty(), spaceNaming.valueProperty(), newSchema.textProperty(),
@@ -249,7 +277,13 @@ public final class SchemaScriptDialog {
                 kinds.entrySet().stream().filter(k -> k.getValue().isSelected()).map(Map.Entry::getKey)
                         .collect(java.util.stream.Collectors.toCollection(LinkedHashSet::new)),
                 stage, status::setText, this::showDifference));
-        VBox box = new VBox(10, g, new HBox(8, preview, save, editor, snapshot, compare, trial), status, label("script.summary", summary),
+        HBox actions = new HBox(8, preview, save, editor, snapshot, compare, trial);
+        if (plugin != null && plugin.databaseCopy().isPresent()) {
+            Button copy = new Button(I18n.t("dbcopy.open"));
+            copy.setOnAction(e -> openCopy());
+            actions.getChildren().add(copy);
+        }
+        VBox box = new VBox(10, g, actions, status, label("script.summary", summary),
                 summary, label("script.previewText", text), text);
         box.setPadding(new Insets(12));
         return box;
@@ -297,6 +331,18 @@ public final class SchemaScriptDialog {
         }, e -> status.setText(Fx.message(e)));
     }
 
+    /** La copia su un altro server degli schemi scelti, che devono stare in un solo database. */
+    private void openCopy() {
+        List<SchemaRef> refs = allSchemas.isSelected() ? List.copyOf(schema.getItems())
+                : schema.getValue() == null ? List.of() : List.of(schema.getValue());
+        if (refs.isEmpty() || refs.stream().map(SchemaRef::catalog).distinct().count() > 1) {
+            status.setText(I18n.t("doc.chooseSchema"));
+            return;
+        }
+        DatabaseCopyDialog.show(app, profile, refs.getFirst().catalog(),
+                refs.stream().map(r -> new SchemaScript.Place(r.catalog(), r.schema())).toList());
+    }
+
     /** Lo schema scelto, quando l'elenco è letto. */
     public SchemaRef schema() {
         return schema.getValue();
@@ -339,7 +385,9 @@ public final class SchemaScriptDialog {
         boolean ifMissing = creation.getValue() == Creation.IF_MISSING && what != Content.DATA;
         SchemaScript.Rewrite rewrite = new SchemaScript.Rewrite(from,
                 from == null ? null : target(schemaNaming.getValue(), newSchema.getText()),
-                target(spaceNaming.getValue(), newSpace.getText()));
+                spaceOptions.isSelected() ? target(spaceNaming.getValue(), newSpace.getText()) : "");
+        boolean withSpaces = spaceOptions.isSelected();
+        VersionTarget older = version.getValue();
         List<SchemaScript.Place> places = refs.stream().map(r -> new SchemaScript.Place(r.catalog(), r.schema()))
                 .toList();
         String title = String.join(", ", refs.stream().map(SchemaRef::label).toList());
@@ -363,7 +411,7 @@ public final class SchemaScriptDialog {
                     }
                     return Map.entry(read, present);
                 }).thenApply(found -> compose(s, title, found.getKey(), what, drop, ifMissing, rewrite,
-                        found.getValue()));
+                        found.getValue(), withSpaces, older));
             } catch (DatabaseException e) {
                 return CompletableFuture.failedFuture(e);
             }
@@ -392,7 +440,8 @@ public final class SchemaScriptDialog {
     }
 
     private static Built compose(DatabaseSession session, String title, SchemaScript.Read read, Content what,
-            boolean drop, boolean ifMissing, SchemaScript.Rewrite rewrite, Set<String> present) {
+            boolean drop, boolean ifMissing, SchemaScript.Rewrite rewrite, Set<String> present, boolean withSpaces,
+            VersionTarget older) {
         DatabasePlugin plugin = session.plugin();
         SchemaScript.Ordered ordered = SchemaScript.order(read.items());
         StringBuilder header = new StringBuilder(SqlComment.text(I18n.t("script.header", title))).append('\n');
@@ -416,8 +465,13 @@ public final class SchemaScriptDialog {
                 problems.add(I18n.t("script.conflict", name));
                 continue;
             }
-            StringBuilder b = new StringBuilder(SchemaScript.closed(plugin,
-                    SchemaScript.rewrite(item.ddl(), rewrite)));
+            if (older != null) {
+                for (var feature : ScriptClauses.unavailable(item.ddl(), plugin.versionFeatures(), older)) {
+                    problems.add(I18n.t("script.unavailable", name, feature.name(), feature.since().label()));
+                }
+            }
+            String ddl = withSpaces ? item.ddl() : ScriptClauses.without(item.ddl(), plugin.spaceClauses());
+            StringBuilder b = new StringBuilder(SchemaScript.closed(plugin, SchemaScript.rewrite(ddl, rewrite)));
             if (!item.grants().isEmpty()) {
                 b.append(SchemaScript.closed(plugin, SchemaScript.rewrite(String.join("\n", item.grants()),
                         rewrite)));

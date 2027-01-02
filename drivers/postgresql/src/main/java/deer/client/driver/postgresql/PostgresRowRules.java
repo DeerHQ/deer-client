@@ -90,4 +90,21 @@ final class PostgresRowRules {
     private static String table(PostgresPlugin plugin, Map<String, String> row) {
         return plugin.quoteIdentifier(row.get("SCHEMA_NAME")) + "." + plugin.quoteIdentifier(row.get("TABLE_NAME"));
     }
+
+    /** La condizione scritta si conta com'è; l'utente di sessione diventa il ruolo a cui la regola si applica. */
+    static java.util.Optional<deer.client.db.admin.RuleProbe> probe(PostgresPlugin plugin, String action,
+            Map<String, String> row, List<String> v) {
+        if (!action.equals("rls.create") && !action.equals("rls.alter")) {
+            return java.util.Optional.empty();
+        }
+        String role = action.equals("rls.create") ? v.get(1) : v.get(0);
+        String condition = action.equals("rls.create") ? v.get(2) : v.get(1);
+        if (!role.equalsIgnoreCase("public")) {
+            condition = condition.replaceAll("(?i)\\b(current_user|session_user)\\b(?=(?:[^']*'[^']*')*[^']*$)",
+                    java.util.regex.Matcher.quoteReplacement("'" + role.replace("'", "''") + "'"));
+        }
+        String total = "SELECT COUNT(*) FROM " + table(plugin, row);
+        String visible = total + " WHERE (" + condition + "\n)";
+        return java.util.Optional.of(new deer.client.db.admin.RuleProbe(null, total, unused -> visible));
+    }
 }

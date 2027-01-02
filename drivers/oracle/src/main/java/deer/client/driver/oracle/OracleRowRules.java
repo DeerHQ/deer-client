@@ -170,4 +170,41 @@ final class OracleRowRules {
         return "object_schema => " + literal(row.get("OWNER")) + ", object_name => " + literal(row.get("TABLE_NAME"))
                 + ", policy_name => " + literal(row.get("POLICY_NAME"));
     }
+
+    /** La regola nuova o cambiata: il predicato si chiede alla funzione, poi si conta con quello. */
+    static java.util.Optional<deer.client.db.admin.RuleProbe> probe(String action, Map<String, String> row,
+            List<String> v) {
+        String owner;
+        String table;
+        String function;
+        switch (action) {
+            case "rls.add" -> {
+                owner = v.get(0);
+                table = v.get(1);
+                function = v.get(3);
+            }
+            case "rls.alter" -> {
+                owner = row.get("OWNER");
+                table = row.get("TABLE_NAME");
+                function = v.get(0);
+            }
+            case "rls.gadd" -> {
+                owner = row.get("OWNER");
+                table = row.get("TABLE_NAME");
+                function = v.get(1) + "." + v.get(2);
+            }
+            default -> {
+                return java.util.Optional.empty();
+            }
+        }
+        if (!owner.matches("[\\w$#]+") || !table.matches("[\\w$#]+") || !function.matches("[\\w$#.]+")) {
+            return java.util.Optional.empty();
+        }
+        String total = "SELECT COUNT(*) FROM " + owner + "." + table;
+        return java.util.Optional.of(new deer.client.db.admin.RuleProbe("SELECT " + function + "(" + literal(owner
+                .toUpperCase(java.util.Locale.ROOT)) + ", " + literal(table.toUpperCase(java.util.Locale.ROOT))
+                + ") FROM DUAL", total,
+                predicate -> predicate == null || predicate.isBlank() ? total
+                        : total + " WHERE (" + predicate + "\n)"));
+    }
 }

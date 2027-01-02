@@ -38,6 +38,7 @@ final class PolicyWindow {
     private final Label status = new Label();
     private final Button run = new Button(I18n.t("policy.run"));
     private final Button fix = new Button(I18n.t("policy.fix"));
+    private final Button preview = new Button(I18n.t("policy.preview"));
     private int pending;
 
     private PolicyWindow(AppContext app, PolicyStore store) {
@@ -70,7 +71,8 @@ final class PolicyWindow {
         run.setOnAction(e -> evaluate());
         fix.setOnAction(e -> fix());
         status.setWrapText(true);
-        VBox root = new VBox(8, choices, new FlowPane(8, 6, run, fix), table, status);
+        preview.setOnAction(e -> preview());
+        VBox root = new VBox(8, choices, new FlowPane(8, 6, run, preview, fix), table, status);
         root.setPadding(new Insets(10));
         VBox.setVgrow(table, Priority.ALWAYS);
         Stage stage = AdminWindows.open(I18n.t("policy.evaluate"), root, 1100, 620);
@@ -93,6 +95,8 @@ final class PolicyWindow {
     private void enable() {
         Line line = table.getSelectionModel().getSelectedItem();
         run.setDisable(pending > 0);
+        preview.setDisable(pending > 0 || table.getItems().stream()
+                .noneMatch(l -> l.result() != null && !l.result().fix().isEmpty()));
         fix.setDisable(pending > 0 || line == null || line.result() == null || line.result().fix().isEmpty()
                 || InstanceWindow.offReason(line.server()) != null);
     }
@@ -124,6 +128,23 @@ final class PolicyWindow {
         pending--;
         status.setText(I18n.t("admin.view.count", table.getItems().size()));
         enable();
+    }
+
+    /** Tutte le correzioni proposte, da leggere: si applicano poi una alla volta, ognuna con la sua conferma. */
+    private void preview() {
+        StringBuilder script = new StringBuilder();
+        for (Line l : table.getItems()) {
+            if (l.result() != null && !l.result().fix().isEmpty()) {
+                script.append(deer.client.db.SqlComment.text(l.server().name() + " · " + l.result().policy() + " · "
+                        + l.result().target())).append('\n').append(l.result().fix()).append("\n\n");
+            }
+        }
+        javafx.scene.control.TextArea text = new javafx.scene.control.TextArea(script.toString());
+        text.setEditable(false);
+        A11y.name(text, I18n.t("policy.preview"));
+        Stage stage = AdminWindows.open(I18n.t("policy.preview"), new VBox(text), 700, 450);
+        VBox.setVgrow(text, Priority.ALWAYS);
+        HelpContext.tag(stage, HelpTopic.SERVER_TOOLS);
     }
 
     private void fix() {

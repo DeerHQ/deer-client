@@ -585,4 +585,10 @@ public final class CockroachPlugin extends PostgresPlugin {
     public java.util.Optional<deer.client.db.debug.RoutineDebugger> debugger() {
         return java.util.Optional.empty();
     }
+
+    @Override
+    public java.util.Optional<deer.client.db.DatabaseCopy> databaseCopy() {
+        // Ruoli e impronte non si leggono come in PostgreSQL.
+        return java.util.Optional.empty();
+    }
 }

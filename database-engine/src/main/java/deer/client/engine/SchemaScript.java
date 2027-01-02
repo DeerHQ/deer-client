@@ -248,7 +248,7 @@ public final class SchemaScript {
             + "|\\$(\\w*)\\$.*?(?:\\$\\1\\$|\\z)|\"(?:[^\"]|\"\")*\"?|`[^`]*`?|\\[[^\\]\\r\\n]*\\]?"
             + "|[\\p{L}\\p{N}_$#]+|\\s+|.", Pattern.DOTALL);
 
-    private static List<String> tokens(String sql) {
+    static List<String> tokens(String sql) {
         List<String> out = new ArrayList<>();
         Matcher m = TOKEN.matcher(sql);
         while (m.find()) {

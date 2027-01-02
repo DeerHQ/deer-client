@@ -1081,6 +1081,8 @@ colunas sem reescrever a definição delas, e ali a proposta não aparece.
 - Com outro nome de esquema já existente, os objetos de mesmo nome são ignorados e listados no resumo.
 - **Salvar fotografia…** grava em arquivo o DDL dos esquemas, sem dados; **Comparar duas fotografias…** mostra o que mudou, mesmo sem conexão.
 - **Testar em um esquema vazio…** cria a estrutura num esquema sem objetos, após confirmação, e a compara com o original. No SQL Server o script inclui também as restrições CHECK e o histórico de linhas. A documentação pode incluir permissões e todos os esquemas de uma vez.
+- Sem **Opções de espaço** ficam de fora tablespaces, armazenamento, compressão e fator de preenchimento. Com uma **Versão de destino** o resumo lista, antes de salvar, o que essa versão não tem.
+- **Copiar para outro servidor…** recria os esquemas escolhidos em uma conexão do mesmo mecanismo: primeiro mostra o script inteiro e, após confirmação, cria logins, usuários e objetos, copia os dados e por último triggers e jobs. Das senhas só o hash é copiado, onde o servidor o fornece; senão fica um comentário com `<password>`. Um objeto já presente não é alterado. A documentação de uma tarefa agendada inclui todos os tipos de objeto e as permissões, também de vários esquemas.
 
 Em um objeto do navegador, **Script de criação** grava **CREATE** ou **DROP e CREATE** no editor ou diretamente em um arquivo. A documentação do banco lista também pacotes, gatilhos, sequências e sinônimos.
 
@@ -2694,10 +2696,10 @@ No navegador essas tabelas são marcadas (ledger, immutable, blockchain) e o scr
 Um assembly é registrado, atualizado e exportado a partir de arquivo: antes se vê se está assinado e, se o servidor o recusaria, por quê e como corrigir (o script que o declara confiável abre no editor, sem executar). Criam-se funções e procedimentos vinculados e as bibliotecas são listadas com a versão.
 
 **Políticas de gerenciamento**: no SQL Server políticas, condições, destinos e histórico de avaliações com violações; ativar, desativar e excluir com confirmação.
-As políticas são criadas (sobre uma propriedade de banco), renomeadas, alteradas e exportadas como script para outro servidor. A avaliação sob demanda roda em vários servidores, com resultados separados, valor esperado e encontrado; só lê, e as correções são confirmadas uma a uma. Facetas, destinos ou filtros não suportados aparecem como «não avaliados».
+As políticas são criadas (sobre uma propriedade de banco), renomeadas, alteradas e exportadas como script para outro servidor. A avaliação sob demanda roda em vários servidores, com resultados separados, valor esperado e encontrado; só lê, e as correções são confirmadas uma a uma. Facetas, destinos ou filtros não suportados aparecem como «não avaliados». Também são criadas sobre tabelas, views, procedures, logins e a área de superfície do servidor, com um filtro pelo nome dos destinos; avaliação e exportação consideram filtros e categoria, e «Mostrar as correções…» lista todas antes de aplicá-las uma a uma.
 
 **Regras de linhas**: políticas de segurança no SQL Server e PostgreSQL, com teste por usuário em transação desfeita; no Oracle regras, ocultação de colunas (paga) e auditoria detalhada.
-As regras podem ser alteradas, a leitura concedida ou revogada, e «Script inverso» reescreve a situação inicial. No Oracle há grupos de regras, contextos de aplicação, ligar e desligar ocultação e auditoria, edição e opções do servidor; o teste por usuário é um script com conexão delegada, sem a senha dele.
+As regras podem ser alteradas, a leitura concedida ou revogada, e «Script inverso» reescreve a situação inicial. No Oracle há grupos de regras, contextos de aplicação, ligar e desligar ocultação e auditoria, edição e opções do servidor; o teste por usuário é um script com conexão delegada, sem a senha dele. Antes de criar ou alterar uma regra, o app conta somente em leitura, com limite de tempo, as linhas que o predicado deixa: se forem zero em uma tabela com linhas, a confirmação avisa que a regra pode bloquear todos.
 
 <a id="controlli-di-qualità-dei-dati"></a>
 

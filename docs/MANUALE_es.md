@@ -1114,6 +1114,8 @@ hay propuesta.
 - Con otro nombre de esquema que ya existe, los objetos del mismo nombre se omiten y aparecen en el resumen.
 - **Guardar instantánea…** escribe en un archivo el DDL de los esquemas, sin datos; **Comparar dos instantáneas…** muestra qué cambió, incluso sin conexión.
 - **Probar en un esquema vacío…** crea la estructura en un esquema sin objetos, tras confirmar, y la compara con el original. En SQL Server el script incluye también las restricciones CHECK y el historial de filas. La documentación puede incluir permisos y todos los esquemas a la vez.
+- Sin **Opciones de espacio** quedan fuera tablespaces, almacenamiento, compresión y factor de relleno. Con una **Versión de destino** el resumen indica, antes de guardar, lo que esa versión no tiene.
+- **Copiar a otro servidor…** rehace los esquemas elegidos en una conexión del mismo motor: primero muestra todo el script y, tras confirmar, crea accesos, usuarios y objetos, copia los datos y por último triggers y trabajos. De las contraseñas solo se copia el hash, donde el servidor lo da; si no, queda un comentario con `<password>`. Un objeto ya presente no se toca. La documentación de una tarea programada incluye todos los tipos de objeto y los permisos, también de varios esquemas.
 
 Sobre un objeto del navegador, **Script de creación** escribe **CREATE** o **DROP y CREATE** en el editor o directamente en un archivo. La documentación de la base de datos incluye también paquetes, disparadores, secuencias y sinónimos.
 
@@ -2742,10 +2744,10 @@ En el navegador estas tablas aparecen marcadas (ledger, immutable, blockchain) y
 Un ensamblado se registra, actualiza y exporta desde un archivo: antes se ve si está firmado y, si el servidor lo rechazaría, por qué y cómo corregirlo (el script que lo declara de confianza se abre en el editor y no se ejecuta). Se crean funciones y procedimientos vinculados y las bibliotecas se listan con su versión.
 
 **Directivas de administración**: en SQL Server directivas, condiciones, destinos e historia de evaluaciones con los incumplimientos; activar, desactivar y eliminar con confirmación.
-Las directivas se crean (sobre una propiedad de base de datos), se renombran, se modifican y se exportan como script para otro servidor. La evaluación a petición recorre varios servidores con resultados separados, valor esperado y encontrado; solo lee, y las correcciones se confirman una a una. Las facetas, destinos o filtros no admitidos figuran como «no evaluados».
+Las directivas se crean (sobre una propiedad de base de datos), se renombran, se modifican y se exportan como script para otro servidor. La evaluación a petición recorre varios servidores con resultados separados, valor esperado y encontrado; solo lee, y las correcciones se confirman una a una. Las facetas, destinos o filtros no admitidos figuran como «no evaluados». También se crean sobre tablas, vistas, procedimientos, accesos y el área expuesta del servidor, con un filtro por nombre de destino; la evaluación y la exportación tienen en cuenta filtros y categoría, y «Mostrar las correcciones…» las lista todas antes de aplicarlas una a una.
 
 **Reglas de filas**: directivas de seguridad en SQL Server y PostgreSQL, con prueba por usuario en una transacción anulada; en Oracle reglas, ocultación de columnas (de pago) y auditoría detallada.
-Las reglas se modifican, se concede o revoca la lectura y «Script inverso» reescribe la situación inicial. En Oracle hay grupos de reglas, contextos de aplicación, activación y desactivación de ocultación y auditoría, edición y opciones del servidor; la prueba por usuario es un script con conexión delegada, sin su contraseña.
+Las reglas se modifican, se concede o revoca la lectura y «Script inverso» reescribe la situación inicial. En Oracle hay grupos de reglas, contextos de aplicación, activación y desactivación de ocultación y auditoría, edición y opciones del servidor; la prueba por usuario es un script con conexión delegada, sin su contraseña. Antes de crear o cambiar una regla, la app cuenta en solo lectura, con un límite de tiempo, las filas que deja el predicado: si son cero en una tabla con filas, la confirmación avisa de que la regla podría bloquear a todos.
 
 <a id="controlli-di-qualità-dei-dati"></a>
 

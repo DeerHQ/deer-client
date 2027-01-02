@@ -1068,6 +1068,8 @@ offered.
 - With another schema name that already exists, objects with the same name there are skipped and listed in the summary.
 - **Save snapshot…** writes the schemas' DDL to a file, without data; **Compare two snapshots…** shows what changed, even without a connection.
 - **Try in an empty schema…** creates the structure in a schema with no objects, after confirmation, and compares it with the original. On SQL Server the script also includes CHECK constraints and row history. Documentation can include permissions and all schemas at once.
+- Clearing **Space options** leaves out tablespaces, storage, compression and fill factor. With a **Target version** the summary lists, before saving, what that version does not have.
+- **Copy to another server…** rebuilds the chosen schemas on a connection of the same engine: it first shows the whole script, then after confirmation creates logins, users and objects, copies the data and last of all triggers and jobs. Of passwords only the hash is copied, where the server gives it; otherwise a comment with `<password>` remains. An object already there is not touched. The documentation of a scheduled task includes every object type and the permissions, also for several schemas.
 
 On a navigator object, **Creation script** writes **CREATE** or **DROP and CREATE** in the editor or straight to a file. The database documentation also lists packages, triggers, sequences and synonyms.
 
@@ -2653,10 +2655,10 @@ In the navigator these tables are marked (ledger, immutable, blockchain) and the
 An assembly is registered, updated and exported from a file: first you see whether it is signed and, if the server would refuse it, why and how to fix it (the script that trusts it opens in the editor, it is not run). Linked functions and procedures can be created, and libraries are listed with their version.
 
 **Management policies**: on SQL Server policies, conditions, targets and evaluation history with non-compliant objects; enable, disable and delete with confirmation.
-Policies can be created (on a database property), renamed, edited and exported as a script to run on another server. On-demand evaluation runs on several servers, with separate results, expected and found value; it only reads, and database fixes are confirmed one at a time. Unsupported facets, targets or filters show as "not evaluated".
+Policies can be created (on a database property), renamed, edited and exported as a script to run on another server. On-demand evaluation runs on several servers, with separate results, expected and found value; it only reads, and database fixes are confirmed one at a time. Unsupported facets, targets or filters show as "not evaluated". They can also be created on tables, views, procedures, logins and the server surface area, with a filter on target names; evaluation and export take filters and category into account, and “Show the fixes…” lists them all before they are applied one at a time.
 
 **Row rules**: security policies on SQL Server and PostgreSQL, with a per-user preview inside a rolled back transaction; on Oracle rules, column redaction (paid) and fine-grained audit.
-Rules can be edited, read access granted or revoked, and "Inverse script" rewrites the starting situation. On Oracle there are policy groups, application contexts, enabling and disabling of redaction and audit, server edition and options; the per-user test is a script that uses a proxy connection, without the user's password.
+Rules can be edited, read access granted or revoked, and "Inverse script" rewrites the starting situation. On Oracle there are policy groups, application contexts, enabling and disabling of redaction and audit, server edition and options; the per-user test is a script that uses a proxy connection, without the user's password. Before creating or changing a rule, the app counts read-only, with a time limit, the rows the predicate leaves: if there are none in a table that has rows, the confirmation warns that the rule could block everyone.
 
 <a id="controlli-di-qualità-dei-dati"></a>
 

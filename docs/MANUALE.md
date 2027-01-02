@@ -985,6 +985,8 @@ senza riscriverne la definizione, e lì la proposta non c'è.
 - Con un altro nome di schema che esiste già, gli oggetti omonimi di là si saltano e compaiono nel riepilogo.
 - **Salva fotografia…** scrive su file il DDL degli schemi, senza dati; **Confronta due fotografie…** mostra che cosa è cambiato, anche senza connessione.
 - **Prova in uno schema vuoto…** crea la struttura in uno schema senza oggetti, dopo conferma, e la confronta con l'originale. Su SQL Server lo script riporta anche i vincoli CHECK e la storia delle righe. La documentazione può includere i permessi e tutti gli schemi insieme.
+- **Opzioni di spazio** tolta lascia fuori tablespace, memorizzazione, compressione e fattore di riempimento. Con una **Versione di destinazione** il riepilogo elenca, prima di salvare, ciò che quella versione non ha.
+- **Copia su un altro server…** rifà gli schemi scelti su una connessione dello stesso motore: prima mostra tutto lo script, poi su conferma crea accessi, utenti e oggetti, copia i dati e per ultimi trigger e job. Delle password si copia solo l’impronta, dove il server la dà; altrimenti resta un commento con `<password>`. Un oggetto già presente non si tocca. La documentazione di un’attività pianificata comprende tutti i tipi di oggetto e i permessi, anche di più schemi.
 
 Su un oggetto del navigator, **Script di creazione** scrive **CREATE** o **DROP e CREATE** nell'editor o direttamente su file. La documentazione del database elenca anche package, trigger, sequenze e sinonimi.
 
@@ -2423,10 +2425,10 @@ Da «Sfoglia file» si elencano cartelle e file con dimensione e date e si caric
 Un assembly si registra, si aggiorna e si esporta da file: prima si vede se è firmato e, se il server lo rifiuterebbe, perché e come rimediare (lo script per dichiararlo attendibile si apre nell'editor, non si esegue). Si creano funzioni e procedure collegate, e le librerie si elencano con la versione.
 
 **Criteri di gestione**: su SQL Server criteri, condizioni, destinazioni e storia delle valutazioni con gli oggetti fuori regola; abilitazione, disabilitazione ed eliminazione con conferma.
-I criteri si creano (su una proprietà dei database), si rinominano, si modificano ed esportano come script da eseguire su un altro server. La valutazione a richiesta gira su più server, con esiti separati, valore atteso e trovato; legge soltanto, e le correzioni dei database si confermano una alla volta. Facet, destinazioni o filtri non supportati risultano «non valutati».
+I criteri si creano (su una proprietà dei database), si rinominano, si modificano ed esportano come script da eseguire su un altro server. La valutazione a richiesta gira su più server, con esiti separati, valore atteso e trovato; legge soltanto, e le correzioni dei database si confermano una alla volta. Facet, destinazioni o filtri non supportati risultano «non valutati». Si creano anche su tabelle, viste, procedure, accessi e area di superficie del server, con un filtro sul nome delle destinazioni; valutazione ed esportazione tengono conto di filtri e categoria, e «Mostra le correzioni…» le elenca tutte prima di applicarle una alla volta.
 
 **Regole sulle righe**: criteri di sicurezza su SQL Server e PostgreSQL, con la prova per un utente dentro una transazione annullata; su Oracle regole, oscuramento delle colonne (a pagamento) e audit di dettaglio.
-Le regole si modificano, si concede o revoca la lettura e «Script inverso» riscrive la situazione di partenza. Su Oracle ci sono gruppi di regole, contesti applicativi, accensione e spegnimento di oscuramento e audit, edizione e opzioni del server; la prova per un utente è uno script che usa una delega di connessione, senza la sua password.
+Le regole si modificano, si concede o revoca la lettura e «Script inverso» riscrive la situazione di partenza. Su Oracle ci sono gruppi di regole, contesti applicativi, accensione e spegnimento di oscuramento e audit, edizione e opzioni del server; la prova per un utente è uno script che usa una delega di connessione, senza la sua password. Prima di creare o cambiare una regola, l’app conta in sola lettura le righe che il predicato lascia, con un limite di tempo: se sono zero in una tabella con righe, la conferma avvisa che la regola potrebbe bloccare tutti.
 
 ### Controlli di qualità dei dati
 
