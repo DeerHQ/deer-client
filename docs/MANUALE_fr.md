@@ -503,7 +503,7 @@ Les raisons sont dans l'[ADR 0007](adr/0007-una-connessione-per-profilo.md).
 
 ### Dossiers, importation et exportation
 
-Le **Tableau des connexions** (près de l’import et l’export) les trie et les filtre, montre doublons et jamais utilisées, change environnement, dossier et lecture seule pour plusieurs à la fois avec aperçu et annulation, et les teste par quatre sans demander de mot de passe ni réessayer.
+Le **Tableau des connexions** (près de l’import et l’export) les trie et les filtre, montre doublons et jamais utilisées, change environnement, dossier et lecture seule pour plusieurs à la fois avec aperçu et annulation, et les teste par quatre sans demander de mot de passe ni réessayer. Depuis le tableau on modifie aussi en bloc serveur, port, base, utilisateur et auto-commit, on supprime les profils choisis (avec confirmation), on voit la version et le résultat du dernier test et on choisit les connexions à ouvrir au démarrage : celles qui demanderaient un mot de passe ou utilisent tunnels et commandes attendent que vous les ouvriez.
 
 On peut aussi reprendre des modèles de fichiers `.snippet` et des connexions de `connections.json` (Oracle) et `.regsrvr` (SQL Server), toujours sans mot de passe ; la fenêtre des raccourcis propose « Schémas prêts », qui montre les conflits avant d’appliquer et permet de revenir en arrière tant que l’application reste ouverte. « Outils → Reprenez vos habitudes… », proposé aussi au premier démarrage, réunit les étapes : connexions, modèles, requêtes favorites (un fichier `.sql` par favorite) et raccourcis ; avant d'importer on choisit élément par élément, l'existant n'est remplacé que s'il est coché et le rapport liste ce qui est ignoré.
 

@@ -752,7 +752,8 @@ final class MainWindow implements NavigatorPane.Actions {
                                 () -> deer.client.app.shell.HabitsWizard.show(app, this::connectionsChanged)),
                         action("menu.exportConnections", (String) null, this::exportConnections),
                         action("menu.connectionTable", (String) null,
-                                () -> deer.client.app.tools.ConnectionTableWindow.show(app, this::connectionsChanged)),
+                                () -> deer.client.app.tools.ConnectionTableWindow.show(app, this::connectionsChanged,
+                                        this::forgetConnection)),
                         new SeparatorMenuItem(),
                         action("menu.networkProfiles", (String) null,
                                 () -> deer.client.app.network.NetworkProfilesDialog.show(app)))),
@@ -2736,6 +2737,11 @@ final class MainWindow implements NavigatorPane.Actions {
         if (!Fx.confirm(I18n.t("conn.deleteTitle"), I18n.t("conn.deleteText", profile.name()))) {
             return;
         }
+        forgetConnection(profile);
+    }
+
+    /** Toglie un profilo già confermato, con password, accessi e catalogo locale. */
+    private void forgetConnection(ConnectionProfile profile) {
         if (!app.sessions().disconnect(profile.id())) {
             return;
         }
@@ -3008,6 +3014,9 @@ final class MainWindow implements NavigatorPane.Actions {
         workspaceAutosave = new FxPeriodic(java.time.Duration.ofSeconds(30), this::saveWorkspace);
         workspaceAutosave.play();
         restartScriptAutosave();
+        if (primary) {
+            deer.client.app.tools.ConnectionMemory.openChosen(app, p -> openEditorWith(p, ""));
+        }
         if (primary && app.connections().recoveryProblem().isEmpty() && deer.client.app.shell.FirstRun.due(app)) {
             // Prima l'introduzione, poi la proposta del database d'esempio e del giro guidato.
             Platform.runLater(() -> deer.client.app.intro.IntroWindow.show(() -> {

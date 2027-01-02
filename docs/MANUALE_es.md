@@ -486,7 +486,7 @@ Las razones están en el [ADR 0007](adr/0007-una-connessione-per-profilo.md).
 
 ### Carpetas, importación y exportación
 
-La **Tabla de conexiones** (junto a importar y exportar) las ordena y filtra, muestra duplicadas y nunca usadas, cambia entorno, carpeta y solo lectura a muchas a la vez con vista previa y deshacer, y las prueba de cuatro en cuatro sin pedir contraseñas ni reintentar.
+La **Tabla de conexiones** (junto a importar y exportar) las ordena y filtra, muestra duplicadas y nunca usadas, cambia entorno, carpeta y solo lectura a muchas a la vez con vista previa y deshacer, y las prueba de cuatro en cuatro sin pedir contraseñas ni reintentar. Desde la tabla se cambian en bloque también servidor, puerto, base de datos, usuario y auto-commit, se eliminan los perfiles elegidos (con confirmación), se ven la versión y el resultado de la última prueba y se eligen las conexiones que abrir al iniciar: las que pedirían contraseña o usan túneles y comandos esperan a que las abras.
 
 También puedes traer plantillas de archivos `.snippet` y conexiones de `connections.json` (Oracle) y `.regsrvr` (SQL Server), siempre sin contraseñas; la ventana de atajos tiene «Esquemas preparados», que muestra los conflictos antes de aplicar y permite volver atrás mientras la aplicación siga abierta. «Herramientas → Trae tus costumbres…», propuesto también en el primer arranque, reúne los pasos: conexiones, plantillas, consultas favoritas (un archivo `.sql` por favorita) y atajos; antes de importar se elige elemento por elemento, lo existente solo se sustituye si se marca y el informe enumera lo omitido.
 

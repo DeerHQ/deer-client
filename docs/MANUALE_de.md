@@ -506,7 +506,7 @@ Die Gründe stehen im [ADR 0007](adr/0007-una-connessione-per-profilo.md).
 
 ### Ordner, Import und Export
 
-Die **Verbindungstabelle** (bei Import und Export) sortiert und filtert, zeigt Dubletten und nie benutzte Verbindungen, ändert Umgebung, Ordner und Schreibschutz für viele zugleich mit Vorschau und Rückgängig und testet vier gleichzeitig, ohne Passwörter zu erfragen oder zu wiederholen.
+Die **Verbindungstabelle** (bei Import und Export) sortiert und filtert, zeigt Dubletten und nie benutzte Verbindungen, ändert Umgebung, Ordner und Schreibschutz für viele zugleich mit Vorschau und Rückgängig und testet vier gleichzeitig, ohne Passwörter zu erfragen oder zu wiederholen. In der Tabelle lassen sich auch Server, Port, Datenbank, Benutzer und Auto-Commit gemeinsam ändern, gewählte Profile (nach Bestätigung) löschen, Version und Ergebnis der letzten Prüfung sehen und Verbindungen zum Öffnen beim Start wählen: solche, die ein Kennwort verlangen würden oder Tunnel und Befehle nutzen, warten auf dich.
 
 Auch Vorlagen aus `.snippet`-Dateien und Verbindungen aus `connections.json` (Oracle) und `.regsrvr` (SQL Server) lassen sich übernehmen, immer ohne Passwörter; im Fenster der Tastenkürzel gibt es „Fertige Schemas“, das Konflikte vorher zeigt und die Rückkehr erlaubt, solange die App offen ist. „Werkzeuge → Gewohnheiten mitbringen…“, auch beim ersten Start angeboten, bündelt die Schritte: Verbindungen, Vorlagen, Lieblingsabfragen (eine `.sql`-Datei je Abfrage) und Tasten; vor dem Import wählt man Eintrag für Eintrag, Vorhandenes wird nur angehakt ersetzt, und der Bericht nennt Übersprungenes.
 
