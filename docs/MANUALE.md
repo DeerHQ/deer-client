@@ -1315,7 +1315,7 @@ Quando un'istruzione fallisce:
 
 ### Controllo del T-SQL
 
-Con una connessione SQL Server l'editor segnala mentre scrivi gli errori certi e dice che cosa si aspettava. Riconosce i lotti separati da `GO`, i blocchi, le variabili e le tabelle temporanee dello script. Non è una grammatica completa: ciò che non segnala può comunque essere rifiutato dal server.
+Con una connessione SQL Server l'editor segnala mentre scrivi gli errori certi e dice che cosa si aspettava. Riconosce i lotti separati da `GO`, i blocchi, le variabili e le tabelle temporanee dello script. Legge anche la struttura di interrogazioni, modifiche, istruzioni di definizione e codice procedurale; una forma che non conosce non è un errore. Ciò che non segnala può comunque essere rifiutato dal server.
 
 - Una variabile non dichiarata, o usata dopo un `GO`, è sottolineata dov'è.
 - Un'istruzione di forma sconosciuta ha solo la nota «forma non riconosciuta».

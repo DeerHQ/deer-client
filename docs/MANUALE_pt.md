@@ -1458,7 +1458,7 @@ Quando uma instrução falha:
 
 ### Verificação do T-SQL
 
-Com uma conexão SQL Server o editor marca enquanto você digita os erros certos e diz o que esperava. Reconhece os lotes separados por `GO`, os blocos, as variáveis e as tabelas temporárias do script. Não é uma gramática completa: o servidor ainda pode recusar algo não marcado.
+Com uma conexão SQL Server o editor marca enquanto você digita os erros certos e diz o que esperava. Reconhece os lotes separados por `GO`, os blocos, as variáveis e as tabelas temporárias do script. Lê também a estrutura de consultas, alterações, instruções de definição e código procedural; uma forma que não conhece não é um erro. O servidor ainda pode recusar algo não marcado.
 
 - Uma variável não declarada, ou usada depois de um `GO`, é sublinhada onde está.
 - Uma instrução de forma desconhecida tem apenas a nota «forma não reconhecida».

@@ -1492,7 +1492,7 @@ Cuando una sentencia falla:
 
 ### Comprobación del T-SQL
 
-Con una conexión SQL Server el editor señala mientras escribes los errores seguros y dice qué esperaba. Reconoce los lotes separados por `GO`, los bloques, las variables y las tablas temporales del script. No es una gramática completa: el servidor puede rechazar algo que no se señala.
+Con una conexión SQL Server el editor señala mientras escribes los errores seguros y dice qué esperaba. Reconoce los lotes separados por `GO`, los bloques, las variables y las tablas temporales del script. También lee la estructura de consultas, modificaciones, instrucciones de definición y código procedimental; una forma que no conoce no es un error. El servidor puede rechazar algo que no se señala.
 
 - Una variable no declarada, o usada después de un `GO`, se subraya donde está.
 - Una instrucción de forma desconocida solo tiene la nota «forma no reconocida».

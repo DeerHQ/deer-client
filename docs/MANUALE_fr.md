@@ -1537,7 +1537,7 @@ Lorsqu'une instruction échoue :
 
 ### Vérification du T-SQL
 
-Avec une connexion SQL Server, l'éditeur signale pendant la saisie les erreurs certaines et dit ce qu'il attendait. Il reconnaît les lots séparés par `GO`, les blocs, les variables et les tables temporaires du script. Ce n'est pas une grammaire complète : le serveur peut refuser ce qui n'est pas signalé.
+Avec une connexion SQL Server, l'éditeur signale pendant la saisie les erreurs certaines et dit ce qu'il attendait. Il reconnaît les lots séparés par `GO`, les blocs, les variables et les tables temporaires du script. Il lit aussi la structure des requêtes, des modifications, des instructions de définition et du code procédural ; une forme qu'il ne connaît pas n'est pas une erreur. Le serveur peut refuser ce qui n'est pas signalé.
 
 - Une variable non déclarée, ou utilisée après un `GO`, est soulignée à sa place.
 - Une instruction de forme inconnue reçoit seulement la note « forme non reconnue ».
