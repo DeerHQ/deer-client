@@ -3107,11 +3107,9 @@ Como se escreve e se assina um plugin está em [PLUGINS.md](PLUGINS.md).
 
 ### Atualizações
 
-As atualizações ficam desativadas, a menos que a build tenha sido configurada
-com um endereço e uma chave pública. Uma build normal diz «As atualizações
-não estão configuradas nesta versão do aplicativo.» e não usa a rede.
+Uma versão compilada com um endereço e uma chave pública lê as atualizações de um manifesto assinado. Uma versão normal lê as releases públicas no GitHub: verifica o SHA-256 do pacote, não uma assinatura, e só procura sozinha se você ligar a verificação automática.
 
-Em uma build configurada:
+Para atualizar («Pular esta versão» faz com que não seja mais proposta sozinha):
 
 1. Escolha **Ajuda › Verificar atualizações…**.
 2. Se há uma versão nova, leia as notas de versão.

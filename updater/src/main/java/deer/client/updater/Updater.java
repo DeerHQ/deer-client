@@ -48,6 +48,8 @@ public final class Updater {
     private final Path downloads;
     private final Supplier<HttpClient> httpFactory;
     private HttpClient http;
+    /** Vero per le build senza manifesto firmato: si leggono le release su GitHub. */
+    private boolean releases;
 
     /**
      * @param config feed, chiave e versione della build
@@ -69,6 +71,26 @@ public final class Updater {
     /** Un updater per questa macchina, con il client HTTP predefinito. */
     public Updater(UpdateConfig config, PackageKind preferred, Path downloads) {
         this(config, PlatformId.current(), preferred, downloads, Updater::defaultClient);
+    }
+
+    /**
+     * L'updater di questa macchina: con il manifesto firmato se la build è
+     * configurata, altrimenti con le release pubbliche su GitHub.
+     */
+    public static Updater of(UpdateConfig config, PackageKind preferred, Path downloads) {
+        Updater updater = new Updater(config, preferred, downloads);
+        updater.releases = !config.configured();
+        return updater;
+    }
+
+    /** Vero se c'è da dove leggere le versioni nuove. */
+    public boolean configured() {
+        return releases || config.configured();
+    }
+
+    /** Vero se si leggono le release su GitHub: c'è l'impronta, non la firma. */
+    public boolean unsigned() {
+        return releases;
     }
 
     /** Il client HTTP predefinito: non segue redirezioni da https a http. */
@@ -97,6 +119,18 @@ public final class Updater {
      * @throws UpdateException se la firma non è valida o il manifesto non torna
      */
     public CheckResult check() throws IOException, InterruptedException {
+        if (releases) {
+            Version installed = currentVersion();
+            PlatformId mine = platform.orElseThrow(() -> new UpdateException(
+                    Explanation.of(UpdateProblem.NO_PACKAGE_FOR_PLATFORM)));
+            Optional<Update> found = GitHubFeed.newest(fetch(GitHubFeed.RELEASES, Manifest.MAX_BYTES), installed, mine,
+                    preferred, Files.exists(Path.of("/etc/debian_version")));
+            if (found.isEmpty()) {
+                return new CheckResult.UpToDate(installed);
+            }
+            checkPackage(found.get());
+            return new CheckResult.Available(found.get());
+        }
         if (!config.configured()) {
             return new CheckResult.NotConfigured();
         }
@@ -206,7 +240,7 @@ public final class Updater {
      * @throws UpdateException se il pacchetto non è quello del manifesto
      */
     public Path download(Update update, LongConsumer progress) throws IOException, InterruptedException {
-        if (!config.configured()) {
+        if (!configured()) {
             throw new UpdateException(Explanation.of(UpdateProblem.NOT_CONFIGURED));
         }
         checkPackage(update);

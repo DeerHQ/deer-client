@@ -11,20 +11,28 @@ import java.time.Instant;
  *     acceso solo se la build ha un feed
  * @param lastCheck l'ultimo controllo, automatico o a mano; {@code null} se mai
  */
-public record UpdatePreferences(Boolean autoCheck, Instant lastCheck) {
+public record UpdatePreferences(Boolean autoCheck, Instant lastCheck, String skippedVersion) {
 
     /** Nessuna scelta e nessun controllo. */
+    public UpdatePreferences(Boolean autoCheck, Instant lastCheck) {
+        this(autoCheck, lastCheck, null);
+    }
+
     public static UpdatePreferences defaults() {
-        return new UpdatePreferences(null, null);
+        return new UpdatePreferences(null, null, null);
     }
 
     /** Con il controllo automatico acceso o spento. */
     public UpdatePreferences withAutoCheck(boolean on) {
-        return new UpdatePreferences(on, lastCheck);
+        return new UpdatePreferences(on, lastCheck, skippedVersion);
     }
 
     /** Con l'ultimo controllo fatto adesso. */
     public UpdatePreferences withLastCheck(Instant when) {
-        return new UpdatePreferences(autoCheck, when);
+        return new UpdatePreferences(autoCheck, when, skippedVersion);
+    }
+
+    public UpdatePreferences withSkippedVersion(String version) {
+        return new UpdatePreferences(autoCheck, lastCheck, version);
     }
 }

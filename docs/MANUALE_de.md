@@ -3307,12 +3307,9 @@ Wie man ein Plugin schreibt und signiert, steht in [PLUGINS.md](PLUGINS.md).
 
 ### Updates
 
-Updates sind ausgeschaltet, es sei denn, der Build wurde mit einer Adresse
-und einem öffentlichen Schlüssel konfiguriert. Ein normaler Build meldet
-„Updates sind in diesem Build nicht konfiguriert.“ und verwendet das Netz
-nicht.
+Ein mit Adresse und öffentlichem Schlüssel gebautes Programm liest die Updates aus einem signierten Manifest. Ein normaler Build liest die öffentlichen Releases auf GitHub: Er prüft den SHA-256 des Pakets, keine Signatur, und sucht nur dann selbst, wenn du die automatische Suche einschaltest.
 
-In einem konfigurierten Build:
+So aktualisierst du („Diese Version überspringen“ bietet sie nicht mehr von selbst an):
 
 1. Wählen Sie **Hilfe › Nach Updates suchen…**.
 2. Gibt es eine neue Version, lesen Sie die Versionshinweise.

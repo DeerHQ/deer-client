@@ -2815,11 +2815,9 @@ Come si scrive e si firma un plugin è in [PLUGINS.md](PLUGINS.md).
 
 ### Aggiornamenti
 
-Gli aggiornamenti sono spenti, a meno che la build sia stata configurata con
-un indirizzo e una chiave pubblica. Una build normale dice «Aggiornamenti
-non configurati in questa build.» e non usa la rete.
+Con una build configurata con un indirizzo e una chiave pubblica gli aggiornamenti si leggono da un manifesto firmato. Una build normale legge le release pubbliche su GitHub: verifica lo SHA-256 del pacchetto, non una firma, e cerca da sola solo se accendi il controllo automatico.
 
-In una build configurata:
+Per aggiornare («Salta questa versione» non la ripropone da sola):
 
 1. Scegli **Aiuto › Cerca aggiornamenti…**.
 2. Se c'è una versione nuova, leggi le note di rilascio.

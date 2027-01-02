@@ -3061,11 +3061,9 @@ How to write and sign a plugin is in [PLUGINS.md](PLUGINS.md).
 
 ### Updates
 
-Updates are off, unless the build was configured with an address and a
-public key. A normal build says «Updates are not configured in this build.»
-and does not use the network.
+A build configured with an address and a public key reads updates from a signed manifest. A normal build reads the public releases on GitHub: it verifies the SHA-256 of the package, not a signature, and checks on its own only if you turn on automatic checking.
 
-In a configured build:
+To update ("Skip this version" stops it being offered automatically):
 
 1. Choose **Help › Check for updates…**.
 2. If there is a new version, read the release notes.

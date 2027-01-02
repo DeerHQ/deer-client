@@ -51,7 +51,7 @@ public final class UpdateService {
 
     /** Vero se la build ha feed e chiave. */
     public boolean configured() {
-        return updater.config().configured();
+        return updater.configured();
     }
 
     /** Le preferenze salvate, o quelle predefinite. */
@@ -70,12 +70,18 @@ public final class UpdateService {
             return false;
         }
         Boolean choice = preferences().autoCheck();
-        return choice == null || choice;
+        // Le release su GitHub non hanno il consenso della build: si cercano da sole solo se richiesto.
+        return updater.unsigned() ? Boolean.TRUE.equals(choice) : choice == null || choice;
     }
 
     /** Accende o spegne il controllo automatico. */
     public void setAutoCheck(boolean on) throws IOException {
         edit(p -> p.withAutoCheck(on));
+    }
+
+    /** Non ripropone da sola questa versione; le successive sì. */
+    public void skip(Version version) throws IOException {
+        edit(p -> p.withSkippedVersion(version.toString()));
     }
 
     private void edit(UnaryOperator<UpdatePreferences> change) throws IOException {
@@ -104,7 +110,12 @@ public final class UpdateService {
         if (!automaticCheckDue()) {
             return Optional.empty();
         }
-        return Optional.of(checkNow());
+        CheckResult result = checkNow();
+        if (result instanceof CheckResult.Available a
+                && a.update().version().toString().equals(preferences().skippedVersion())) {
+            return Optional.of(new CheckResult.UpToDate(a.update().current()));
+        }
+        return Optional.of(result);
     }
 
     /** Il controllo chiesto dall'utente: segna l'ora anche se fallisce. */

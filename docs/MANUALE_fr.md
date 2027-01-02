@@ -3295,12 +3295,9 @@ La façon d'écrire et de signer un plug-in est dans [PLUGINS.md](PLUGINS.md).
 
 ### Mises à jour
 
-Les mises à jour sont désactivées, sauf si la version a été configurée avec
-une adresse et une clé publique. Une version normale indique « Les mises à
-jour ne sont pas configurées dans cette version. » et n'utilise pas le
-réseau.
+Une version construite avec une adresse et une clé publique lit les mises à jour dans un manifeste signé. Une version normale lit les releases publiques sur GitHub : elle vérifie le SHA-256 du paquet, pas une signature, et ne cherche seule que si tu actives la vérification automatique.
 
-Dans une version configurée :
+Pour mettre à jour (« Ignorer cette version » ne la repropose plus d’elle-même) :
 
 1. Choisissez **Aide › Rechercher des mises à jour…**.
 2. S'il y a une nouvelle version, lisez les notes de version.

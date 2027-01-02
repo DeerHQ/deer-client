@@ -3175,12 +3175,9 @@ Cómo se escribe y se firma un complemento está en [PLUGINS.md](PLUGINS.md).
 
 ### Actualizaciones
 
-Las actualizaciones están desactivadas, a menos que la compilación se haya
-configurado con una dirección y una clave pública. Una compilación normal
-dice «Las actualizaciones no están configuradas en esta compilación.» y no
-usa la red.
+Una compilación configurada con una dirección y una clave pública lee las actualizaciones de un manifiesto firmado. Una compilación normal lee las versiones públicas en GitHub: verifica el SHA-256 del paquete, no una firma, y solo busca por sí sola si activas la comprobación automática.
 
-En una compilación configurada:
+Para actualizar («Omitir esta versión» hace que no se vuelva a proponer sola):
 
 1. Elige **Ayuda › Buscar actualizaciones…**.
 2. Si hay una versión nueva, lee las notas de la versión.
