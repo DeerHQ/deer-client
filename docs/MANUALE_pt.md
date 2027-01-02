@@ -1802,7 +1802,7 @@ ClickHouse, mostra «Sem chave: só é possível adicionar linhas».
 
 ### Efeito em cascata de um DELETE
 
-Antes de excluir você pode escolher «Mostrar o efeito em cascata»: no menu do editor ou da grade, em «Mostrar SQL» e nas janelas de confirmação. Uma árvore indica as linhas excluídas em cascata, as referências anuladas, as restrições que fariam a instrução falhar e os gatilhos que podem disparar, cujo efeito não é calculado. Só lê; se um limite parar a contagem, escreve «pelo menos N» ou «não contado». Vale para um DELETE em uma única tabela; as chaves virtuais não contam.
+Antes de excluir você pode escolher «Mostrar o efeito em cascata»: no menu do editor ou da grade, em «Mostrar SQL» e nas janelas de confirmação. Uma árvore indica as linhas excluídas em cascata, as referências anuladas, as restrições que fariam a instrução falhar e os gatilhos que podem disparar, cujo efeito não é calculado. Só lê; se um limite parar a contagem, escreve «pelo menos N» ou «não contado». Vale para um DELETE em uma única tabela; as chaves virtuais não contam. Também segue os efeitos de SET NULL e SET DEFAULT nas chaves que referenciam as colunas alteradas, pela regra de atualização, e marca como bloqueante um valor padrão literal sem linha referenciada.
 
 <a id="quando-un-risultato-sql-è-modificabile"></a>
 

@@ -1770,7 +1770,7 @@ in ClickHouse, shows «No key: rows can only be added».
 
 ### Cascade effect of a DELETE
 
-Before deleting you can choose «Show cascade effect»: in the editor or grid menu, in «Show SQL» and in the confirmation windows. A tree shows the rows deleted by cascade, the references set to null, the constraints that would make the statement fail and the triggers that may fire, whose effect is not computed. It only reads; if a limit stops the count it says «at least N» or «not counted». It works for a DELETE on a single table; virtual keys are not counted.
+Before deleting you can choose «Show cascade effect»: in the editor or grid menu, in «Show SQL» and in the confirmation windows. A tree shows the rows deleted by cascade, the references set to null, the constraints that would make the statement fail and the triggers that may fire, whose effect is not computed. It only reads; if a limit stops the count it says «at least N» or «not counted». It works for a DELETE on a single table; virtual keys are not counted. It also follows the effects of SET NULL and SET DEFAULT on keys that reference the changed columns, using their update rule, and marks as blocking a literal default with no referenced row.
 
 <a id="quando-un-risultato-sql-è-modificabile"></a>
 

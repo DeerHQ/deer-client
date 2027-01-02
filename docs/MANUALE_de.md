@@ -1917,7 +1917,7 @@ hinzugefügt werden“.
 
 ### Kaskadeneffekt eines DELETE
 
-Vor dem Löschen können Sie „Kaskadeneffekt anzeigen“ wählen: im Menü des Editors oder der Tabelle, in „SQL anzeigen“ und in den Bestätigungsfenstern. Ein Baum zeigt die kaskadiert gelöschten Zeilen, die auf NULL gesetzten Verweise, die Einschränkungen, an denen die Anweisung scheitern würde, und die Trigger, die ausgelöst werden können und deren Wirkung nicht berechnet wird. Es wird nur gelesen; hält eine Grenze die Zählung an, steht dort „mindestens N“ oder „nicht gezählt“. Gilt für ein DELETE auf einer einzigen Tabelle; virtuelle Schlüssel zählen nicht.
+Vor dem Löschen können Sie „Kaskadeneffekt anzeigen“ wählen: im Menü des Editors oder der Tabelle, in „SQL anzeigen“ und in den Bestätigungsfenstern. Ein Baum zeigt die kaskadiert gelöschten Zeilen, die auf NULL gesetzten Verweise, die Einschränkungen, an denen die Anweisung scheitern würde, und die Trigger, die ausgelöst werden können und deren Wirkung nicht berechnet wird. Es wird nur gelesen; hält eine Grenze die Zählung an, steht dort „mindestens N“ oder „nicht gezählt“. Gilt für ein DELETE auf einer einzigen Tabelle; virtuelle Schlüssel zählen nicht. Es verfolgt auch die Folgen von SET NULL und SET DEFAULT auf Schlüssel, die die geänderten Spalten referenzieren, nach deren Aktualisierungsregel, und markiert einen festen Standardwert ohne referenzierte Zeile als blockierend.
 
 <a id="quando-un-risultato-sql-è-modificabile"></a>
 

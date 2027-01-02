@@ -1625,7 +1625,7 @@ quella di ClickHouse, mostra «Nessuna chiave: si possono solo aggiungere righe�
 
 ### Effetto a catena di un DELETE
 
-Prima di cancellare puoi scegliere «Mostra l'effetto a catena»: nel menu dell'editor o della griglia, in «Mostra SQL» e nelle finestre di conferma. Un albero indica le righe cancellate a cascata, i riferimenti azzerati, i vincoli che farebbero fallire l'istruzione e i trigger che possono partire, il cui effetto non è calcolato. Usa sole letture; se un limite ferma il conteggio scrive «almeno N» o «non contato». Vale per un DELETE su una sola tabella; le chiavi virtuali non contano.
+Prima di cancellare puoi scegliere «Mostra l'effetto a catena»: nel menu dell'editor o della griglia, in «Mostra SQL» e nelle finestre di conferma. Un albero indica le righe cancellate a cascata, i riferimenti azzerati, i vincoli che farebbero fallire l'istruzione e i trigger che possono partire, il cui effetto non è calcolato. Usa sole letture; se un limite ferma il conteggio scrive «almeno N» o «non contato». Vale per un DELETE su una sola tabella; le chiavi virtuali non contano. Segue anche gli effetti di SET NULL e SET DEFAULT sulle chiavi che riferiscono le colonne cambiate, con la regola di aggiornamento, e segna come bloccante un predefinito scritto che non trova la riga riferita.
 
 ### Quando un risultato SQL è modificabile
 

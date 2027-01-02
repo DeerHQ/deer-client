@@ -1839,7 +1839,7 @@ ClickHouse, muestra «Sin clave: solo se pueden añadir filas».
 
 ### Efecto en cascada de un DELETE
 
-Antes de borrar puedes elegir «Mostrar el efecto en cascada»: en el menú del editor o de la cuadrícula, en «Mostrar SQL» y en las ventanas de confirmación. Un árbol indica las filas eliminadas en cascada, las referencias puestas a nulo, las restricciones que harían fallar la instrucción y los triggers que pueden dispararse, cuyo efecto no se calcula. Solo lee; si un límite detiene el recuento escribe «al menos N» o «no contado». Vale para un DELETE sobre una sola tabla; las claves virtuales no cuentan.
+Antes de borrar puedes elegir «Mostrar el efecto en cascada»: en el menú del editor o de la cuadrícula, en «Mostrar SQL» y en las ventanas de confirmación. Un árbol indica las filas eliminadas en cascada, las referencias puestas a nulo, las restricciones que harían fallar la instrucción y los triggers que pueden dispararse, cuyo efecto no se calcula. Solo lee; si un límite detiene el recuento escribe «al menos N» o «no contado». Vale para un DELETE sobre una sola tabla; las claves virtuales no cuentan. También sigue los efectos de SET NULL y SET DEFAULT sobre las claves que referencian las columnas cambiadas, según su regla de actualización, y marca como bloqueante un valor predeterminado literal sin fila referenciada.
 
 <a id="quando-un-risultato-sql-è-modificabile"></a>
 

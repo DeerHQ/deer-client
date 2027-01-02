@@ -115,12 +115,15 @@ public final class CascadeDialog {
         Deque<CascadeCount.Entry> waiting = new ArrayDeque<>(report.entries().stream()
                 .sorted(java.util.Comparator.comparingInt(CascadeCount.Entry::depth)).toList());
         java.util.Map<String, TreeItem<String>> byTable = new java.util.HashMap<>();
+        java.util.Map<String, TreeItem<String>> updated = new java.util.HashMap<>();
         for (CascadeCount.Entry e : waiting) {
             TreeItem<String> item = new TreeItem<>(text(e));
             item.setExpanded(true);
-            byTable.getOrDefault(e.parent(), top).getChildren().add(item);
+            byTable.getOrDefault(e.parent(), updated.getOrDefault(e.parent(), top)).getChildren().add(item);
             if (e.effect() == CascadeCount.Effect.DELETE) {
                 byTable.putIfAbsent(e.table(), item);
+            } else if (e.effect() != CascadeCount.Effect.BLOCK) {
+                updated.putIfAbsent(e.table(), item);
             }
         }
         if (!report.triggers().isEmpty()) {
