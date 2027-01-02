@@ -1,23 +1,35 @@
 Preview of **Deer Client**, a desktop client for the databases you work with. Java is included: there is nothing else to install.
 
-## What changed in 0.1.3
+## What changed in 0.1.4
 
-**Find out why a query is slow, and what would fix it**
+This is the largest update so far: more than 160 requests completed. The highlights:
 
-- **Query advice on Oracle.** *Advice for this query* now reads Oracle plans too: which large table is read in full, which join goes over the same rows again, and which index would help. The query is not run.
-- **Optimize with AI.** The assistant explains why a query is slow and proposes up to three changes, rewritten queries or indexes. It starts from the structure of your tables and, on PostgreSQL and Oracle, also from the plan, the indexes and the row counts. You see the exact text before it is sent, and *Verify and compare* has the database check each proposal without running it.
-- **Timings you can compare.** *Time them…* asks first, then runs the original query and the versions you choose in turn. You get the median time and the rows of each one, and a version that returns a different result is marked as not equivalent.
-- **All the slow queries at once.** On PostgreSQL and Oracle, *Analyse all* in Slow queries reads the plans of up to 100 of the most expensive queries and proposes each index once, with the queries it would help. You can export the result.
-- **The effect of an index, before you create it.** On PostgreSQL with the `hypopg` extension you see the estimated cost of your slow queries before and after. Without it, and on Oracle, you see which queries the index can help.
+**Tuning**
 
-None of this runs a query by itself: measuring and timing do, only after you confirm. Proposed indexes are never created for you.
+- **Measured plans next to the results.** On every engine that can measure a plan, switch it on and each query comes back with its real plan. On PostgreSQL and MySQL this runs the query twice, reads only, and the app says so.
+- **Tune a whole group of queries.** See which indexes help the group as a whole, and what each one costs on writes.
+- **Try an index on Oracle without other sessions using it.** The app creates an invisible index, compares the plans before and after, and removes it. It asks every time and refuses to run in production.
+- **Load tests and workload replay**, memory, resource groups and a health page with history.
 
-**Also new**
+**Writing SQL**
 
-- **SQL Server: a warning before large changes.** Before an `UPDATE`, `DELETE` or `MERGE`, the editor reads the estimated plan and tells you how many rows the statement will affect. Above the threshold in Preferences › Execution (10,000 by default) it asks before running, as it already did on PostgreSQL, MySQL and MariaDB.
-- **SQL in color.** Syntax colors were there but hidden by a style rule. They now show in the editor, notebooks, sources and DDL, in the light and dark themes.
-- **`MERGE` on SQL Server.** Run from the editor, a `MERGE` lost its final semicolon and the server refused it. It now runs.
-- **Apple silicon only on macOS.** There is no package for Intel Macs any more: 0.1.2 is the last version that has one.
+- **T-SQL errors marked before you run**, with the line they are on.
+- **Two groups of tabs side by side**, two views of one script, session settings for each tab, your own commands and macros.
+- **Debugger for Oracle PL/SQL**, guided refactoring and utPLSQL suites.
+
+**Administration**
+
+- **SQL Server:** replication, availability groups, log shipping, policies, service broker queues, ledger tables, encrypted columns and database encryption.
+- **Oracle:** instance start and stop, RMAN and point-in-time recovery, network files, ASM, editions, APEX and ORDS.
+- **Backup and restore** that finds the missing log, and maintenance plans with backups.
+
+**Data and schema**
+
+- **Full schema scripts:** create if missing, snapshots, a copy of a database to another server, documentation.
+- **Compare several tables at once**, editable linked grids, reports with preview and PDF, read-only forms.
+
+> [!WARNING]
+> **Most of the new administration windows have not been tried by hand yet**, and several have never run against a real server: Oracle start and stop, the PL/SQL debugger, replication, availability groups, ASM, APEX, cloud services and sign-in with a company identity. Try them on a test server first.
 
 The full list, in Italian, is in the [changelog](https://github.com/DeerHQ/deer-client/blob/main/CHANGELOG.md).
 
@@ -44,6 +56,7 @@ These packages are **not signed** with an Apple or Microsoft certificate, so the
 ## Good to know
 
 - This is a preview: keep a backup of the data you work on.
+- Updates are not signed. `SHA256SUMS` tells you that a file is not damaged, not who published it.
 - What has been tried on each system is in `PLATFORM-COMPATIBILITY.md`.
 
 ## Known issues
