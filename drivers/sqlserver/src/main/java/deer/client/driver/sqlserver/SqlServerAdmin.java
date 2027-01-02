@@ -102,8 +102,8 @@ final class SqlServerAdmin implements AdminDialect {
 
     @Override
     public List<deer.client.db.admin.ToolArea> toolAreas() {
-        return List.of(SqlServerReplication.area(), SqlServerAvailability.area(),
-                SqlServerLogShipping.area(), SqlServerChanges.area(),
+        return List.of(SqlServerReplication.area(), SqlServerAvailability.area(plugin),
+                SqlServerLogShipping.area(plugin), SqlServerChanges.area(),
                 SqlServerQueues.area(), SqlServerObjects.area(), SqlServerMemory.area(),
                 SqlServerInMemory.area(), SqlServerLedger.area(),
                 SqlServerFileTables.area(), SqlServerCode.area(),
@@ -1255,4 +1255,19 @@ final class SqlServerAdmin implements AdminDialect {
         return java.util.Optional.of("SELECT 'scheme', '', 'Partitioning' WHERE " + old
                 + " UNION ALL SELECT 'key', '', 'Partitioning' WHERE " + old);
     }
+    @Override
+    public java.util.Optional<deer.client.db.admin.FileStore> fileStore() {
+        return java.util.Optional.of(new SqlServerFileStore(plugin));
+    }
+
+    @Override
+    public java.util.Optional<deer.client.db.admin.AssemblyStore> assemblyStore() {
+        return java.util.Optional.of(new SqlServerAssemblies(plugin));
+    }
+
+    @Override
+    public java.util.Optional<deer.client.db.admin.PolicyStore> policyStore() {
+        return java.util.Optional.of(new SqlServerPolicyStore(plugin));
+    }
+
 }

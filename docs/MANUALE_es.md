@@ -1108,10 +1108,11 @@ hay propuesta.
 - El nombre del esquema (con un solo esquema) y el tablespace o grupo de archivos se mantienen, se quitan o se sustituyen.
 - **Guardar…** escribe un solo archivo o, con un archivo por objeto, una carpeta con los archivos numerados por orden de dependencia y el script principal `00_main.sql`, que los contiene todos. Los datos se leen al guardar.
 - Con solo estructura el script también se abre en el editor. Dos generaciones del mismo esquema dan archivos idénticos.
-- Usuarios, roles, trabajos, enlaces a otras bases de datos y permisos sobre rutinas no se incluyen.
+- No se incluyen usuarios, roles, trabajos ni enlaces a otras bases de datos; los permisos sobre rutinas sí (PostgreSQL, Oracle, SQL Server).
 - **Crear solo si falta** es la tercera opción de creación, también desde el menú de un objeto; **Crear como…** abre en el editor el código con un nombre nuevo.
 - Con otro nombre de esquema que ya existe, los objetos del mismo nombre se omiten y aparecen en el resumen.
 - **Guardar instantánea…** escribe en un archivo el DDL de los esquemas, sin datos; **Comparar dos instantáneas…** muestra qué cambió, incluso sin conexión.
+- **Probar en un esquema vacío…** crea la estructura en un esquema sin objetos, tras confirmar, y la compara con el original. En SQL Server el script incluye también las restricciones CHECK y el historial de filas. La documentación puede incluir permisos y todos los esquemas a la vez.
 
 Sobre un objeto del navegador, **Script de creación** escribe **CREATE** o **DROP y CREATE** en el editor o directamente en un archivo. La documentación de la base de datos incluye también paquetes, disparadores, secuencias y sinónimos.
 
@@ -2710,31 +2711,38 @@ En Oracle, «Administración → Restauración a un instante…» reúne puntos 
 
 En SQL Server y Oracle el menú «Administración» tiene además las áreas de herramientas del servidor: vistas en pestañas, releídas con «Actualizar», y acciones que muestran el comando y piden confirmación, con las mismas reglas que la instancia. Los botones que preparan una lectura o un script abren el texto en el editor SQL sin ejecutarlo.
 
-**Replicación** (SQL Server): distribuidor, publicaciones y artículos, suscripciones con los comandos pendientes, errores de los agentes y latencia de los tokens. Se puede enviar un token, crear una publicación transaccional de una tabla, añadir una suscripción push, reinicializarla y quitar la publicación. No hay merge, punto a punto, filtros ni script completo.
+**Replicación** (SQL Server): distribuidor (que se puede configurar y quitar), publicaciones y artículos, suscripciones con comandos pendientes, errores de los agentes y latencia de los testigos. Se crean publicaciones transaccionales, de mezcla y punto a punto, se filtran filas y columnas, se eligen otras cuentas de agente (la contraseña se oculta y no se guarda), se reinicializa y se quita. «Script completo» genera el script por servidor, sin contraseñas.
 
-**Grupos de disponibilidad** (SQL Server): requisitos por base (función activada, edición, recuperación FULL, copia completa, endpoint), creación con dos réplicas, unión de la secundaria, alta y baja de bases, réplicas y listeners, sincronización, preferencia de copias y enrutamiento de lecturas. Si falta un requisito los botones quedan desactivados y dicen cuál. Cada comando vale para el servidor conectado; la reanudación tras un fallo es manual.
+**Grupos de disponibilidad** (SQL Server): requisitos por base, añadir y quitar bases, réplicas y listeners, sincronización, preferencia de copias y enrutamiento de lecturas. «Crear el grupo en varios servidores» usa una conexión para el principal y otra para el secundario: comprueba los requisitos en ambos y ejecuta los pasos en orden. Tras un error se reanuda en el paso fallido; da el script por servidor y los comandos para volver atrás.
 
-**Trasvase de registros** (SQL Server): última copia, traslado y restauración con su retraso y aviso sobre el umbral, errores, comprobación de carpeta, configuración de primario y secundario, registros pendientes, copia de la cola, paso al secundario y eliminación. Cada comando vale para el servidor conectado; no se configura un monitor aparte.
+**Trasvase de registros** (SQL Server): última copia, traslado y restauración con su retraso y aviso pasado el umbral, errores, copia de la cola del registro, paso al secundario y eliminación. «Configuración guiada» prepara principal y secundario de una vez, con un servidor de supervisión opcional, tras comprobar carpetas, modelo de recuperación y servicio de trabajos. «Qué registros faltan» los lista por nombre.
 
-**Cambios en los datos** (SQL Server): estado de captura (CDC) y seguimiento por base y tabla, activación y desactivación, trabajos con su retraso, errores y avisos de tablas con estructura cambiada. Los cambios de un intervalo se abren como consulta en el editor, desde donde se exportan: la captura da valores antes y después, el seguimiento solo claves y operación. Un inicio ya depurado produce un error y no una lista parcial.
+**Cambios en los datos** (SQL Server): estado de captura (CDC) y seguimiento por base y tabla, activación y desactivación, trabajos con su retraso, errores y avisos de tablas cuya estructura cambió. Los cambios de un intervalo se abren como consulta en el editor, desde donde se exportan: la captura da los valores antes y después, el seguimiento solo claves y operación. Las columnas enmascaradas en el servidor siguen enmascaradas. Un inicio ya limpiado produce un error y no una lista parcial.
 
-**Colas de mensajes**: en Oracle colas, suscriptores y propagación, con creación (contenido RAW), inicio, parada, eliminación, recuento y lectura sin retirar, mensaje de prueba, restauración desde la cola de errores, vaciado y script; en SQL Server colas, servicios, tipos, contratos, rutas, prioridades y mensajes detenidos en transmisión con el motivo. Las lecturas se abren como consulta en el editor. No se modifican permisos ni activación.
+**Colas de mensajes**: en Oracle colas, suscriptores, propagación y privilegios; en SQL Server colas, servicios, tipos, contratos, rutas, prioridades, permisos y mensajes detenidos en la transmisión con el motivo. Se crean, inician, detienen y eliminan colas, se leen mensajes sin quitarlos, se cambian permisos, activación, prioridades y propagación, y se obtienen los scripts. Antes de vaciar o eliminar se muestra lo que se tocará.
 
-**Objetos del servidor**: en SQL Server triggers de servidor y de inicio de sesión, endpoints, credenciales, proxies de trabajos, dispositivos de copia y estado de los servicios; en Oracle triggers de base y de inicio de sesión. Se crean (salvo endpoints), habilitan, deshabilitan y eliminan con confirmación; los secretos se piden al momento y quedan enmascarados. «Cómo volver a entrar» prepara el comando de rescate. Los servicios solo se leen.
+**Objetos del servidor**: en SQL Server desencadenadores de servidor y de inicio de sesión, endpoints, credenciales, proxies de trabajos, dispositivos de copia y servicios; en Oracle desencadenadores de base y de inicio de sesión. También tienen carpetas en el navegador. Se crean, modifican, habilitan, deshabilitan y eliminan con confirmación, con scripts sin secretos. Tras crear o habilitar un desencadenador de inicio de sesión se prueba una conexión nueva: si falla se puede desactivar desde la conexión aún abierta. Detener y reiniciar servicios muestra antes las sesiones.
 
 **Memoria**: componentes que la consumen, objetos en memoria, concesiones activas y en espera y, en Oracle, las vistas de consejo de SGA, PGA, buffer cache y shared pool. Al cambiar un parámetro se muestra el comando para volver atrás y si hace falta reiniciar.
+Sobre las vistas de consejo una curva muestra la estimación del servidor con el punto actual (si la recogida está apagada, se indica). Desde los objetos en memoria, los planes y la shared pool se abre el objeto o la consulta en el editor.
 
 **Tablas en memoria**: consumo, índices hash con longitud de cadenas, módulos nativos, candidatas según el uso observado y obstáculos a la conversión; en Oracle el almacén columnar, opción de pago, con prioridad y estado de carga.
+El script de una tabla en memoria incluye índices hash, número de cubos y durabilidad; desde los candidatos se abre un script de conversión que copia en una tabla nueva, compara las filas y deja el cambio de nombres comentado. También se generan los tipos de tabla; en Oracle se eligen compresión y particiones concretas.
 
 **Tablas a prueba de manipulación**: ledger en SQL Server (creación, historia con usuario, digest y verificación) y tablas inmutables o blockchain en Oracle. Antes de crear se listan los límites irreversibles; una verificación no ejecutada nunca aparece como correcta.
+En el navegador estas tablas aparecen marcadas (ledger, immutable, blockchain) y el script de una tabla ledger incluye sus reglas. La generación del resumen y la verificación tienen una ventana por pasos, desde la que se guarda el resultado con fecha, servidor, resumen y desenlace.
 
 **FileTable**: en SQL Server requisitos que faltan, activación en la base, creación, lista de carpetas y archivos con tamaño y fechas, renombrado, eliminación y archivos en uso.
+«Examinar archivos» muestra carpetas y archivos con tamaño y fechas y los sube, descarga y elimina en flujo, con cancelación: el archivo descargado llega a la carpeta elegida solo si está completo, y las sobrescrituras y eliminaciones se confirman. En un servidor Linux o con FILESTREAM apagado la ventana explica el motivo.
 
 **Código externo**: en SQL Server ensamblados con permisos, confianza y uso, funciones vinculadas, lenguajes externos, bibliotecas instaladas y prueba mínima. La app no rebaja la seguridad del servidor.
+Un ensamblado se registra, actualiza y exporta desde un archivo: antes se ve si está firmado y, si el servidor lo rechazaría, por qué y cómo corregirlo (el script que lo declara de confianza se abre en el editor y no se ejecuta). Se crean funciones y procedimientos vinculados y las bibliotecas se listan con su versión.
 
 **Directivas de administración**: en SQL Server directivas, condiciones, destinos e historia de evaluaciones con los incumplimientos; activar, desactivar y eliminar con confirmación.
+Las directivas se crean (sobre una propiedad de base de datos), se renombran, se modifican y se exportan como script para otro servidor. La evaluación a petición recorre varios servidores con resultados separados, valor esperado y encontrado; solo lee, y las correcciones se confirman una a una. Las facetas, destinos o filtros no admitidos figuran como «no evaluados».
 
 **Reglas de filas**: directivas de seguridad en SQL Server y PostgreSQL, con prueba por usuario en una transacción anulada; en Oracle reglas, ocultación de columnas (de pago) y auditoría detallada.
+Las reglas se modifican, se concede o revoca la lectura y «Script inverso» reescribe la situación inicial. En Oracle hay grupos de reglas, contextos de aplicación, activación y desactivación de ocultación y auditoría, edición y opciones del servidor; la prueba por usuario es un script con conexión delegada, sin su contraseña.
 
 <a id="controlli-di-qualità-dei-dati"></a>
 

@@ -250,6 +250,8 @@ public final class HelpContext {
             entry("perf.license.title", HelpTopic.SESSIONS),
             entry("instance.window.title", HelpTopic.INSTANCE),
             entry("panel.window.title", HelpTopic.INSTANCE),
+            entry("filestore.title", HelpTopic.SERVER_TOOLS),
+            entry("policy.evaluate", HelpTopic.SERVER_TOOLS),
             entry("network.window.title", HelpTopic.INSTANCE),
             entry("obfuscate.window.title", HelpTopic.INSTANCE),
             entry("system.window.title", HelpTopic.INSTANCE),

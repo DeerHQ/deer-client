@@ -1062,10 +1062,11 @@ offered.
 - The schema name (with a single schema) and the tablespace or filegroup can be kept, removed or replaced.
 - **Save…** writes a single file or, with one file per object, a folder with files numbered in dependency order and the main script `00_main.sql`, which contains them all. Data is read when saving.
 - With structure only the script can also be opened in the editor. Generating the same schema twice gives identical files.
-- Users, roles, jobs, links to other databases and permissions on routines are not included.
+- Users, roles, jobs and links to other databases are not included; permissions on routines are (PostgreSQL, Oracle, SQL Server).
 - **Create only if missing** is the third creation choice, also from an object's menu; **Create as…** opens the source with a new name in the editor.
 - With another schema name that already exists, objects with the same name there are skipped and listed in the summary.
 - **Save snapshot…** writes the schemas' DDL to a file, without data; **Compare two snapshots…** shows what changed, even without a connection.
+- **Try in an empty schema…** creates the structure in a schema with no objects, after confirmation, and compares it with the original. On SQL Server the script also includes CHECK constraints and row history. Documentation can include permissions and all schemas at once.
 
 On a navigator object, **Creation script** writes **CREATE** or **DROP and CREATE** in the editor or straight to a file. The database documentation also lists packages, triggers, sequences and synonyms.
 
@@ -2621,31 +2622,38 @@ On Oracle, «Administration → Point-in-time restore…» gathers restore point
 
 On SQL Server and Oracle the "Administration" menu also has the server tool areas: views in tabs, reloaded with "Refresh", and actions that show the command and ask for confirmation, with the same rules as the instance window. Buttons that prepare a read or a script open the text in the SQL editor without running it.
 
-**Replication** (SQL Server): distributor, publications and articles, subscriptions with pending commands, agent errors and tracer token latency. You can post a token, create a transactional publication of a table, add a push subscription, reinitialize it and remove the publication. Merge, peer-to-peer, filters and the full script are not available.
+**Replication** (SQL Server): distributor (which can be configured and removed), publications and articles, subscriptions with pending commands, agent errors and tracer token latency. You can create transactional, merge and peer-to-peer publications, filter rows and columns, choose different agent accounts (the password is masked and not saved), reinitialize and remove. “Full script” builds the script per server, without passwords.
 
-**Availability groups** (SQL Server): prerequisites per database (feature enabled, edition, FULL recovery, full backup, endpoint), creation with two replicas, joining the secondary, adding and removing databases, replicas and listeners, synchronization, backup preference and read routing. With a missing prerequisite the buttons stay disabled and say which one. Each command applies to the connected server; resuming after a failure halfway is manual.
+**Availability groups** (SQL Server): prerequisites per database, adding and removing databases, replicas and listeners, synchronization, backup preference and read routing. “Create the group across servers” uses one connection for the primary and one for the secondary: it checks the requirements on both, then runs the steps in order. After an error it resumes from the failed step; it gives the script per server and the commands to go back.
 
-**Log shipping** (SQL Server): last backup, copy and restore with their delay and a warning beyond the threshold, errors, folder check, primary and secondary setup, logs still to apply, tail backup, switching to the secondary and removal. Each command applies to the connected server; a separate monitor is not configured.
+**Log shipping** (SQL Server): last backup, copy and restore with their delay and a warning past the threshold, errors, tail-log copy, switch to the secondary and removal. “Guided setup” prepares primary and secondary in one go, with an optional monitor server, after checking folders, recovery model and job service. “Which logs are missing” lists them by name.
 
-**Data changes** (SQL Server): capture (CDC) and change tracking status per database and table, enabling and disabling, jobs with their delay, errors and warnings for tables whose structure changed. The changes of a range open as a query in the editor, where they can be exported: capture gives values before and after, tracking only keys and operation. A start already cleaned up raises an error instead of a partial list.
+**Data changes** (SQL Server): capture (CDC) and change tracking status per database and table, enabling and disabling, jobs with their delay, errors and warnings for tables whose structure changed. The changes of a range open as a query in the editor, from which they are exported: capture gives the values before and after, tracking only keys and operation. Columns masked on the server stay masked. A start already cleaned up raises an error instead of a partial list.
 
-**Message queues**: on Oracle queues, subscribers and propagation, with creation (RAW payload), start, stop, drop, count and non-destructive read, test message, restore from the exception queue, purge and script; on SQL Server queues, services, types, contracts, routes, priorities and messages stuck in transmission with the reason. Reads open as queries in the editor. Queue permissions and activation cannot be edited.
+**Message queues**: on Oracle queues, subscribers, propagation and privileges; on SQL Server queues, services, types, contracts, routes, priorities, permissions and messages stuck in transmission with the reason. You can create, start, stop and drop queues, read messages without removing them, change permissions, activation, priorities and propagation, and get the scripts. Before purging or dropping, what will be touched is shown.
 
-**Server objects**: on SQL Server server and logon triggers, endpoints, credentials, job proxies, backup devices and service status; on Oracle database and logon triggers. They are created (except endpoints), enabled, disabled and dropped with confirmation; secrets are asked on the spot and stay masked. For a logon trigger "How to get back in" prepares the recovery command. Services are read-only.
+**Server objects**: on SQL Server server and logon triggers, endpoints, credentials, job proxies, backup devices and services; on Oracle database and logon triggers. They also have folders in the navigator. They are created, changed, enabled, disabled and dropped with confirmation, with scripts free of secrets. After creating or enabling a logon trigger a new connection is tried: if it fails you can disable the trigger from the connection still open. Stopping and restarting services show the sessions first.
 
 **Memory**: consuming components, cached objects, granted and waiting memory grants and, on Oracle, the advice views for SGA, PGA, buffer cache and shared pool. Changing a parameter also shows the command to go back and tells whether a restart is needed.
+Above the advice views a curve shows the server's estimate with the current point (if collection is off, the window says so). From objects in memory, plans and the shared pool you open the object or the query in the editor.
 
 **In-memory tables**: consumption, hash indexes with chain length, native modules, candidates from observed usage and conversion obstacles; on Oracle the column store, a paid option, with priority and population status.
+The script of a memory-optimized table includes hash indexes, bucket counts and durability; from the candidates you open a conversion script that copies into a new table, compares the rows and leaves the rename commented out. Table types can be scripted too; on Oracle you choose compression and single partitions.
 
 **Tamper-evident tables**: ledger on SQL Server (creation, history with user, digest and verification) and immutable or blockchain tables on Oracle. Irreversible limits are listed before creation; a verification that did not run never appears successful.
+In the navigator these tables are marked (ledger, immutable, blockchain) and the script of a ledger table includes its rules. Digest generation and verification have a step window, from which you save the outcome with date, server, digest and result.
 
 **FileTable**: on SQL Server missing requirements, database enabling, creation, folder and file listing with size and dates, rename, delete and files in use.
+"Browse files" lists folders and files with size and dates and uploads, downloads and deletes them as streams, with cancel: a downloaded file reaches the chosen folder only when complete, and overwrites and deletions are confirmed. On a Linux server or with FILESTREAM off the window says why.
 
 **External code**: on SQL Server assemblies with permissions, trust and usage, linked functions, external languages, installed libraries and a smallest test. The app never lowers server security.
+An assembly is registered, updated and exported from a file: first you see whether it is signed and, if the server would refuse it, why and how to fix it (the script that trusts it opens in the editor, it is not run). Linked functions and procedures can be created, and libraries are listed with their version.
 
 **Management policies**: on SQL Server policies, conditions, targets and evaluation history with non-compliant objects; enable, disable and delete with confirmation.
+Policies can be created (on a database property), renamed, edited and exported as a script to run on another server. On-demand evaluation runs on several servers, with separate results, expected and found value; it only reads, and database fixes are confirmed one at a time. Unsupported facets, targets or filters show as "not evaluated".
 
 **Row rules**: security policies on SQL Server and PostgreSQL, with a per-user preview inside a rolled back transaction; on Oracle rules, column redaction (paid) and fine-grained audit.
+Rules can be edited, read access granted or revoked, and "Inverse script" rewrites the starting situation. On Oracle there are policy groups, application contexts, enabling and disabling of redaction and audit, server edition and options; the per-user test is a script that uses a proxy connection, without the user's password.
 
 <a id="controlli-di-qualità-dei-dati"></a>
 

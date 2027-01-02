@@ -29,14 +29,53 @@ final class OracleQueues {
                 view("aq.propagation", QUEUE_PROPAGATION, AQ_HELP, "SELECT qname AS QUEUE_NAME, "
                         + "destination AS DESTINATION, schedule_disabled AS DISABLED, failures AS FAILURES, "
                         + "last_error_msg AS REASON, total_number AS MESSAGES FROM user_queue_schedules "
-                        + "ORDER BY 1, 2")));
+                        + "ORDER BY 1, 2"),
+                view("aq.privileges", QUEUE_PERMISSIONS, AQ_HELP, "SELECT table_schema AS OWNER, table_name AS "
+                        + "QUEUE_NAME, grantee AS GRANTEE, privilege AS PRIVILEGE, grantable AS GRANTABLE "
+                        + "FROM all_tab_privs WHERE privilege IN ('ENQUEUE', 'DEQUEUE') ORDER BY 1, 2, 3")));
     }
 
     static List<InstanceAction> actions(String viewId, OraclePlugin plugin) {
+        if (viewId.equals("aq.privileges")) {
+            return List.of(change("aq.revoke", QUEUE_REVOKE, QUEUE_GRANT_NOTE, true, null, (r, v) -> List.of(
+                    "BEGIN DBMS_AQADM.REVOKE_QUEUE_PRIVILEGE(privilege => " + literal(privilege(r.get("PRIVILEGE")))
+                            + ", queue_name => " + name(plugin, r) + ", grantee => " + literal(r.get("GRANTEE"))
+                            + "); END;")));
+        }
+        if (viewId.equals("aq.subscribers")) {
+            return List.of(query("aq.subscriberscript", QUEUE_SCRIPT, true, (r, v) ->
+                    "BEGIN DBMS_AQADM.ADD_SUBSCRIBER(queue_name => " + name(plugin, r)
+                            + ", subscriber => SYS.AQ$_AGENT(" + literal(r.get("CONSUMER")) + ", "
+                            + (r.getOrDefault("ADDRESS", "").isBlank() ? "NULL" : literal(r.get("ADDRESS")))
+                            + ", NULL)); END;"));
+        }
+        if (viewId.equals("aq.propagation")) {
+            return List.of(
+                    change("aq.unschedule", QUEUE_UNPROPAGATE, QUEUE_PROPAGATION_NOTE, true, "QUEUE_NAME",
+                            (r, v) -> List.of(propagation("UNSCHEDULE_PROPAGATION", r))),
+                    change("aq.penable", OBJECT_ENABLE, QUEUE_PROPAGATION_NOTE, true, null,
+                            (r, v) -> List.of(propagation("ENABLE_PROPAGATION_SCHEDULE", r))),
+                    change("aq.pdisable", OBJECT_DISABLE, QUEUE_PROPAGATION_NOTE, true, null,
+                            (r, v) -> List.of(propagation("DISABLE_PROPAGATION_SCHEDULE", r))),
+                    query("aq.pscript", QUEUE_SCRIPT, true,
+                            (r, v) -> propagation("SCHEDULE_PROPAGATION", r)));
+        }
         if (!viewId.equals("aq.queues")) {
             return List.of();
         }
         return List.of(
+                change("aq.grant", QUEUE_GRANT, QUEUE_GRANT_NOTE, true, null, (r, v) -> List.of(
+                        "BEGIN DBMS_AQADM.GRANT_QUEUE_PRIVILEGE(privilege => " + literal(privilege(v.get(0)))
+                                + ", queue_name => " + name(plugin, r) + ", grantee => "
+                                + literal(v.get(1).strip().toUpperCase(java.util.Locale.ROOT)) + "); END;"),
+                        AQ_PERMISSION, PRINCIPAL),
+                change("aq.schedule", QUEUE_PROPAGATE, QUEUE_PROPAGATION_NOTE, true, null, (r, v) -> List.of(
+                        "BEGIN DBMS_AQADM.SCHEDULE_PROPAGATION(queue_name => " + name(plugin, r)
+                                + (v.get(0).isBlank() ? "" : ", destination => " + literal(v.get(0).strip()))
+                                + "); END;"), DESTINATION_OPT),
+                query("aq.tablescript", QUEUE_TABLE_SCRIPT, true, (r, v) ->
+                        "SELECT DBMS_METADATA.GET_DDL('AQ_QUEUE_TABLE', " + literal(r.get("QUEUE_TABLE")) + ", "
+                                + literal(r.get("OWNER")) + ") AS ddl FROM dual"),
                 change("aq.create", QUEUE_CREATE, AQ_CREATE_NOTE, false, null, (r, v) -> {
                     String owner = plugin.quoteIdentifier(v.get(0)) + ".";
                     String table = literal(owner + plugin.quoteIdentifier(v.get(1)));
@@ -80,9 +119,25 @@ final class OracleQueues {
                         "DECLARE o DBMS_AQADM.AQ$_PURGE_OPTIONS_T;\nBEGIN DBMS_AQADM.PURGE_QUEUE_TABLE("
                                 + literal(plugin.quoteIdentifier(r.get("OWNER")) + "."
                                         + plugin.quoteIdentifier(r.get("QUEUE_TABLE")))
-                                + ", " + literal("qtview.queue = " + literal(r.get("QUEUE_NAME"))) + ", o); END;")),
+                                + ", " + literal("qtview.queue = " + literal(r.get("QUEUE_NAME"))) + ", o); END;")).showing(r -> "SELECT msg_state, COUNT(*) FROM " + messages(plugin, r) + " WHERE queue = "
+                        + literal(r.get("QUEUE_NAME")) + " GROUP BY msg_state"),
                 query("aq.script", QUEUE_SCRIPT, true, (r, v) -> "SELECT DBMS_METADATA.GET_DDL('AQ_QUEUE', "
                         + literal(r.get("QUEUE_NAME")) + ", " + literal(r.get("OWNER")) + ") AS ddl FROM dual"));
+    }
+
+    private static String privilege(String value) {
+        String word = value.strip().toUpperCase(java.util.Locale.ROOT);
+        if (!word.equals("ENQUEUE") && !word.equals("DEQUEUE")) {
+            throw new IllegalArgumentException("ENQUEUE | DEQUEUE");
+        }
+        return word;
+    }
+
+    /** La chiamata di propagazione sulla coda della riga; la vista elenca solo quelle dell'utente. */
+    private static String propagation(String procedure, Map<String, String> row) {
+        String destination = row.getOrDefault("DESTINATION", "");
+        return "BEGIN DBMS_AQADM." + procedure + "(queue_name => " + literal(row.get("QUEUE_NAME"))
+                + (destination.isBlank() ? "" : ", destination => " + literal(destination)) + "); END;";
     }
 
     static boolean exception(Map<String, String> row) {

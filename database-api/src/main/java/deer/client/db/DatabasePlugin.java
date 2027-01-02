@@ -332,6 +332,15 @@ public interface DatabasePlugin extends ConnectionTraits {
         return false;
     }
 
+    /**
+     * I nodi dell'albero appena letti, con le note che solo il motore sa aggiungere (per esempio quali
+     * tabelle sono a prova di manomissione).
+     */
+    default List<MetaNode> annotate(Connection connection, MetaNode parent, List<MetaNode> nodes)
+            throws SQLException {
+        return nodes;
+    }
+
     /** Che cosa fare quando il server rifiuta il collegamento per un motivo noto. */
     default Optional<deer.client.core.Explanation> connectionAdvice(SQLException refused) {
         return Optional.empty();
@@ -2012,6 +2021,14 @@ public interface DatabasePlugin extends ConnectionTraits {
      */
     default List<ReferenceDef> references(Connection connection, MetaNode table) throws SQLException {
         return readsReferences() ? JdbcObjects.references(connection.getMetaData(), table) : List.of();
+    }
+
+    /**
+     * Le istruzioni {@code GRANT} di una routine o di un package, per gli script di uno schema; vuoto se il
+     * motore non le dice.
+     */
+    default List<String> routineGrants(Connection connection, MetaNode routine) throws SQLException {
+        return List.of();
     }
 
     /**

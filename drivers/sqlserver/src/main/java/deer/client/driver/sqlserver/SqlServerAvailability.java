@@ -17,7 +17,7 @@ import java.util.Optional;
 final class SqlServerAvailability {
     private SqlServerAvailability() {}
 
-    static ToolArea area() {
+    static ToolArea area(SqlServerPlugin plugin) {
         List<deer.client.db.admin.ServerView> instance = SqlServerInstance.views();
         return new ToolArea("ag", AG.text(), List.of(
                 view("ag.prerequisites", AG_PREREQUISITES, AG_HELP, "SELECT d.name AS DATABASE_NAME, "
@@ -32,7 +32,8 @@ final class SqlServerAvailability {
                         + "FROM sys.databases d WHERE d.database_id > 4 ORDER BY 1"),
                 same("ag.replicas", SqlServerInstanceText.REPLICAS.text(), instance.get(0)),
                 same("ag.databases", SqlServerInstanceText.DATABASES.text(), instance.get(1)),
-                same("ag.listeners", SqlServerInstanceText.LISTENERS.text(), instance.get(2))));
+                same("ag.listeners", SqlServerInstanceText.LISTENERS.text(), instance.get(2))),
+                List.of(SqlServerAvailabilityPlan.plan(plugin)));
     }
 
     private static deer.client.db.admin.ServerView same(String id, Explanation title,

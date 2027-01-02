@@ -237,7 +237,13 @@ public final class SchemaScriptDialog {
         snapshot.setOnAction(e -> saveSnapshot());
         Button compare = new Button(I18n.t("script.snapshot.compare"));
         compare.setOnAction(e -> compareSnapshots());
-        VBox box = new VBox(10, g, new HBox(8, preview, save, editor, snapshot, compare), status, label("script.summary", summary),
+        Button trial = new Button(I18n.t("script.trial"));
+        trial.disableProperty().bind(allSchemas.selectedProperty());
+        trial.setOnAction(e -> SchemaTrial.run(app, profile, schema.getValue(), List.copyOf(schema.getItems()),
+                kinds.entrySet().stream().filter(k -> k.getValue().isSelected()).map(Map.Entry::getKey)
+                        .collect(java.util.stream.Collectors.toCollection(LinkedHashSet::new)),
+                stage, status::setText, this::showDifference));
+        VBox box = new VBox(10, g, new HBox(8, preview, save, editor, snapshot, compare, trial), status, label("script.summary", summary),
                 summary, label("script.previewText", text), text);
         box.setPadding(new Insets(12));
         return box;

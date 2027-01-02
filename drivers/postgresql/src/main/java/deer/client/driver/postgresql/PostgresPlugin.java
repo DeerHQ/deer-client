@@ -2140,4 +2140,27 @@ public class PostgresPlugin implements DatabasePlugin {
                 + "::bigint), 0) FROM (SELECT " + cols + " FROM " + qualified(table)
                 + (filter.isEmpty() ? "" : " WHERE (" + filter + "\n)") + ") deer_rows");
     }
+    @Override
+    public List<String> routineGrants(Connection connection, MetaNode routine) throws SQLException {
+        // Ogni sovraccarico ha i suoi permessi, con la sua firma.
+        try (PreparedStatement ps = connection.prepareStatement("SELECT CASE p.prokind WHEN 'p' THEN 'PROCEDURE' "
+                + "ELSE 'FUNCTION' END, pg_catalog.pg_get_function_identity_arguments(p.oid), "
+                + "CASE WHEN a.grantee = 0 THEN 'PUBLIC' ELSE pg_catalog.quote_ident("
+                + "pg_catalog.pg_get_userbyid(a.grantee)) END, a.is_grantable FROM pg_catalog.pg_proc p "
+                + "JOIN pg_catalog.pg_namespace n ON n.oid = p.pronamespace CROSS JOIN LATERAL "
+                + "pg_catalog.aclexplode(p.proacl) a WHERE n.nspname = ? AND p.proname = ? "
+                + "AND a.grantee <> p.proowner ORDER BY 2, 3")) {
+            ps.setString(1, routine.schema());
+            ps.setString(2, routine.name());
+            List<String> out = new java.util.ArrayList<>();
+            try (ResultSet rs = ps.executeQuery()) {
+                while (rs.next()) {
+                    out.add("GRANT EXECUTE ON " + rs.getString(1) + " " + qualified(routine) + "(" + rs.getString(2)
+                            + ") TO " + rs.getString(3) + (rs.getBoolean(4) ? " WITH GRANT OPTION" : "") + ";");
+                }
+            }
+            return out;
+        }
+    }
+
 }

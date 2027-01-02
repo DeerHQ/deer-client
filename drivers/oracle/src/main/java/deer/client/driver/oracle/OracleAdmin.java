@@ -915,6 +915,13 @@ final class OracleAdmin implements AdminDialect {
 
     @Override
     public List<Explanation> instanceWarnings(String viewId, List<java.util.Map<String, String>> rows) {
+        if (viewId.equals("rls.options")) {
+            return rows.stream().filter(r -> "FALSE".equalsIgnoreCase(r.get("AVAILABLE")))
+                    .map(r -> Explanation.of(deer.client.db.admin.ToolText.RLS_OPTION_OFF, r.get("FEATURE"))).toList();
+        }
+        if (viewId.startsWith("mem.")) {
+            return OracleMemory.warnings(viewId, rows);
+        }
         if (viewId.startsWith(OracleRestore.PREFIX)) {
             return OracleRestore.warnings(viewId, rows);
         }

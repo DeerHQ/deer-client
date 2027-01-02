@@ -603,4 +603,19 @@ public interface AdminDialect {
     default Optional<String> unavailableOptionsSql() {
         return Optional.empty();
     }
+    /** I file tenuti dal server come righe di tabella, se il motore li offre. */
+    default Optional<FileStore> fileStore() {
+        return Optional.empty();
+    }
+
+    /** Gli assembly da file, se il motore li ha. */
+    default Optional<AssemblyStore> assemblyStore() {
+        return Optional.empty();
+    }
+
+    /** La valutazione a richiesta dei criteri del server, se il motore li ha. */
+    default Optional<PolicyStore> policyStore() {
+        return Optional.empty();
+    }
+
 }

@@ -688,6 +688,9 @@ public final class NavigatorPane extends BorderPane {
 
     /** Tutte le voci del nodo sono nell'albero: il conteggio della cartella e chi aspettava. */
     private void loadedAll(TreeItem<NavValue> item, int count, long readAt) {
+        if (item.getValue() instanceof NavValue.Connection c) {
+            addServerObjects(item, c.profile());
+        }
         loaded.put(item, readAt);
         if (item.getValue() instanceof NavValue.Meta m && m.node().kind() == MetaKind.FOLDER) {
             counts.put(item, count);
@@ -1371,10 +1374,43 @@ public final class NavigatorPane extends BorderPane {
                 + (n.table() == null || n.table().isEmpty() ? "" : " · " + n.table());
     }
 
+    /** In fondo alla connessione, le cartelle degli oggetti del server che il plugin sa elencare. */
+    private void addServerObjects(TreeItem<NavValue> connection, ConnectionProfile p) {
+        DatabasePlugin plugin = plugin(p);
+        if (plugin == null || plugin.admin() == null || connection.getChildren().stream()
+                .anyMatch(c -> c.getValue() instanceof NavValue.ServerObjects)) {
+            return;
+        }
+        for (var area : plugin.admin().toolAreas()) {
+            if (area.id().equals("srv") || area.id().equals("trg")) {
+                TreeItem<NavValue> folder = new TreeItem<>(new NavValue.ServerObjects(p, area.id(), null,
+                        ExplanationTexts.text(area.title())));
+                for (var view : area.views()) {
+                    folder.getChildren().add(new TreeItem<>(new NavValue.ServerObjects(p, area.id(), view.id(),
+                            ExplanationTexts.text(view.title()))));
+                }
+                connection.getChildren().add(folder);
+            }
+        }
+    }
+
+    private void openServerObjects(NavValue.ServerObjects o) {
+        DatabasePlugin plugin = plugin(o.profile());
+        plugin.admin().toolAreas().stream().filter(a -> a.id().equals(o.areaId())).findFirst().ifPresent(area ->
+                deer.client.app.admin.InstanceWindow.show(app, o.profile(), plugin.admin(), editor(o.profile()), area)
+                        .select(o.viewId()));
+    }
+
     // ------------------------------------------------------------- azioni
 
     private void defaultAction(TreeItem<NavValue> item) {
         if (item == null) {
+            return;
+        }
+        if (item.getValue() instanceof NavValue.ServerObjects o) {
+            if (o.viewId() != null) {
+                openServerObjects(o);
+            }
             return;
         }
         if (item.getValue() instanceof NavValue.Connection c && actions.nonSql(c.profile())) {
@@ -1427,6 +1463,11 @@ public final class NavigatorPane extends BorderPane {
             case NavValue.Meta m -> {
                 metaMenu(menu, item, m);
                 customActions(menu, m);
+            }
+            case NavValue.ServerObjects o -> {
+                if (o.viewId() != null) {
+                    menu.getItems().add(item(I18n.t("nav.serverObjects.open"), () -> openServerObjects(o)));
+                }
             }
             case NavValue.Folder f -> menu.getItems().add(item(I18n.t("nav.newConnectionHere"),
                     () -> actions.newConnection(f.label())));
@@ -2365,6 +2406,11 @@ public final class NavigatorPane extends BorderPane {
                     if (getTooltip() != null) {
                         setAccessibleHelp(getTooltip().getText());
                     }
+                }
+                case NavValue.ServerObjects o -> {
+                    setText(null);
+                    setGraphic(node(Icons.get(o.viewId() == null ? Icon.FOLDER : Icon.CHECK), o.label(), null));
+                    setTooltip(null);
                 }
                 case NavValue.Folder f -> {
                     HBox box = node(Icons.get(Icon.FOLDER), f.label(), null);

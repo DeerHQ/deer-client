@@ -129,6 +129,16 @@ public final class InstanceWindow {
         return stage;
     }
 
+    /** Porta davanti la scheda della vista. */
+    public void select(String viewId) {
+        for (int i = 0; i < views.size(); i++) {
+            if (views.get(i).view.id().equals(viewId)) {
+                tabs.getSelectionModel().select(i);
+            }
+        }
+        stage.toFront();
+    }
+
     /** Perché le azioni sono spente, o {@code null} se sono attive. */
     static String offReason(ConnectionProfile profile) {
         if (AdminGuard.policy().forbidAdminActions()) {
@@ -151,6 +161,16 @@ public final class InstanceWindow {
         tabs.getSelectionModel().selectedItemProperty().addListener((o, a, t) -> loadTab(t));
         VBox root = new VBox(tabs);
         VBox.setVgrow(tabs, Priority.ALWAYS);
+        if (area != null && !area.plans().isEmpty()) {
+            FlowPane plans = new FlowPane(8, 6);
+            plans.setPadding(new Insets(8, 10, 0, 10));
+            for (var plan : area.plans()) {
+                Button b = new Button(ExplanationTexts.text(plan.title()) + "…");
+                b.setOnAction(e -> ServerProcedureWindow.show(app, profile, plan, openInEditor));
+                plans.getChildren().add(b);
+            }
+            root.getChildren().add(0, plans);
+        }
         String title = panel != null ? I18n.t("panel.window.title", ExplanationTexts.text(panel.title()), profile.name())
                 : area != null ? ExplanationTexts.text(area.title()) + " · " + profile.name()
                 : I18n.t("instance.window.title", profile.name());
@@ -233,6 +253,7 @@ public final class InstanceWindow {
         final VBox root = new VBox(8);
         final TableView<List<String>> table = new TableView<>();
         final Label warnings = new Label();
+        private final VBox chart = new VBox();
         final Label status = new Label();
         final Label why = new Label();
         private final TimelinePane timeline = new TimelinePane();
@@ -267,6 +288,39 @@ public final class InstanceWindow {
             closing.add(() -> auto.setSelected(false));
             FlowPane bar = new FlowPane(8, 6, refresh, auto);
             String off = offReason(profile);
+            if (view.id().equals("ft.tables") && admin.fileStore().isPresent()) {
+                Button browse = new Button(I18n.t("filestore.browse"));
+                enablers.add(() -> browse.setDisable(row(table, columns) == null));
+                browse.setOnAction(e -> {
+                    Map<String, String> row = row(table, columns);
+                    FileStoreWindow.show(app, profile, admin.fileStore().get(), row.get("SCHEMA_NAME"),
+                            row.get("TABLE_NAME"));
+                });
+                bar.getChildren().add(browse);
+            }
+            if (view.id().equals("code.assemblies") && admin.assemblyStore().isPresent()) {
+                var store = admin.assemblyStore().get();
+                Button register = new Button(I18n.t("assembly.register"));
+                Button update = new Button(I18n.t("assembly.update"));
+                Button export = new Button(I18n.t("assembly.export"));
+                register.setDisable(off != null);
+                enablers.add(() -> {
+                    update.setDisable(off != null || row(table, columns) == null);
+                    export.setDisable(row(table, columns) == null);
+                });
+                register.setOnAction(e -> AssemblyActions.register(app, profile, store, null, stage, openInEditor,
+                        this::load));
+                update.setOnAction(e -> AssemblyActions.register(app, profile, store,
+                        row(table, columns).get("ASSEMBLY_NAME"), stage, openInEditor, this::load));
+                export.setOnAction(e -> AssemblyActions.export(app, profile, store,
+                        row(table, columns).get("ASSEMBLY_NAME"), stage));
+                bar.getChildren().addAll(register, update, export);
+            }
+            if (view.id().equals("pbm.policies") && admin.policyStore().isPresent()) {
+                Button evaluate = new Button(I18n.t("policy.evaluate"));
+                evaluate.setOnAction(e -> PolicyWindow.show(app, profile, admin.policyStore().get()));
+                bar.getChildren().add(evaluate);
+            }
             List<InstanceAction> actions = admin.instanceActions(view.id());
             for (InstanceAction a : actions) {
                 Button b = new Button(ExplanationTexts.text(a.label()));
@@ -301,21 +355,42 @@ public final class InstanceWindow {
             status.setWrapText(true);
             status.getStyleClass().add("muted");
             enablers.forEach(Runnable::run);
-            root.getChildren().addAll(bar, warnings, timeline, table, why, status);
+            root.getChildren().addAll(bar, warnings, timeline, chart, table, why, status);
             VBox.setVgrow(table, Priority.ALWAYS);
             root.setPadding(new Insets(10));
+        }
+
+        private CompletableFuture<TextRows> query(String sql) {
+            return app.sessions().connect(profile).thenCompose(s -> {
+                try {
+                    return s.metadata().query(sql, 5000);
+                } catch (deer.client.db.DatabaseException e) {
+                    return CompletableFuture.failedFuture(e);
+                }
+            });
+        }
+
+        /** Una connessione nuova subito dopo: se non entra più, si propone il comando dalla connessione aperta. */
+        private void probe(String title, String undo) {
+            Fx.on(app.sessions().connectTask(profile), session -> {
+                app.sessions().releaseTask(session);
+                Fx.info(title, I18n.t("instance.probe.ok"));
+            }, e -> {
+                // Dalla connessione già aperta: una nuova, come quella delle azioni, non entrerebbe.
+                if (Fx.confirm(title, I18n.t("instance.probe.failed", Fx.message(e)) + "\n\n" + undo)) {
+                    Fx.on(app.sessions().connect(profile).thenCompose(session -> session.execute(undo,
+                            deer.client.engine.ExecutionOptions.DEFAULT.confirm())), done -> {
+                                Fx.info(title, I18n.t("instance.probe.rescued"));
+                                load();
+                            }, failure -> Fx.error(title, failure));
+                }
+            });
         }
 
         CompletableFuture<TextRows> load() {
             var checks = admin.upgradeChecks(view.id());
             CompletableFuture<TextRows> f = !checks.isEmpty() ? UpgradeTools.read(app, profile, checks)
-                    : app.sessions().connect(profile).thenCompose(s -> {
-                try {
-                    return s.metadata().query(view.sql(), 5000);
-                } catch (deer.client.db.DatabaseException e) {
-                    return CompletableFuture.failedFuture(e);
-                }
-            });
+                    : query(view.sql());
             String help = view.help().message().isEmpty() ? "" : "\n" + ExplanationTexts.text(view.help());
             Fx.on(f, rows -> {
                 columns = rows.columns();
@@ -324,6 +399,8 @@ public final class InstanceWindow {
                     fillGrid(maps);
                 } else {
                     AdminWindow.fill(table, rows);
+                    AdviceChart.of(columns, rows.rows()).ifPresentOrElse(node -> chart.getChildren().setAll(node),
+                            () -> chart.getChildren().clear());
                 }
                 timeline.show(maps);
                 warnings.setText(String.join("\n", admin.instanceWarnings(view.id(), maps).stream()
@@ -333,6 +410,7 @@ public final class InstanceWindow {
             }, e -> {
                 // Senza righe nuove le vecchie non valgono più: le azioni non devono poggiarci.
                 table.getItems().clear();
+                chart.getChildren().clear();
                 warnings.setText("");
                 status.setText(Fx.message(e) + help);
             });
@@ -399,8 +477,8 @@ public final class InstanceWindow {
                         inputs.stream().map(TextInputControl::getText).toList()));
                 return;
             }
-            withAffected(action, row, affected -> AdminRunDialog.show(app, profile, new AdminRunDialog.Request(title,
-                    ExplanationTexts.text(action.note()) + affected, form, () -> {
+            Consumer<String> confirm = header -> AdminRunDialog.show(app, profile,
+                    new AdminRunDialog.Request(title, header, form, () -> {
                         if (expected != null && !expected.equals(typed.getText())) {
                             throw new IllegalArgumentException(I18n.t("instance.typeName", expected));
                         }
@@ -419,7 +497,24 @@ public final class InstanceWindow {
                             }
                         });
                         load();
-                    }));
+                        if (action.probeUndo() != null) {
+                            probe(title, action.probeUndo().apply(row,
+                                    inputs.stream().map(TextInputControl::getText).toList()));
+                        }
+                    });
+            withAffected(action, row, affected -> {
+                String note = ExplanationTexts.text(action.note()) + affected;
+                if (action.impact() == null) {
+                    confirm.accept(note);
+                    return;
+                }
+                // Ciò che l'azione tocca si dice prima: quante righe e quali.
+                Fx.on(query(action.impact().apply(row)), rows -> confirm.accept(note + "\n"
+                        + I18n.t("instance.affected", rows.rows().size()) + rows.rows().stream().limit(20)
+                                .map(r -> "\n" + String.join(" · ", r.stream().map(String::valueOf).toList()))
+                                .reduce("", String::concat)),
+                        e -> confirm.accept(note + "\n" + Fx.message(e)));
+            });
         }
 
         /** Chiama {@code open} con l'elenco di ciò che si perde, letto prima; vuoto se l'azione non ne ha. */

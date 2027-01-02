@@ -124,9 +124,29 @@ final class SqlServerChanges {
                         + ");\n")
                 + (to.isBlank() ? "" : "SET @to = sys.fn_cdc_map_time_to_lsn(N'largest less than or equal', "
                         + n(to) + ");\n")
-                + "SELECT CASE __$operation WHEN 1 THEN 'delete' WHEN 2 THEN 'insert' WHEN 3 THEN 'before update' "
-                + "ELSE 'after update' END AS operation, sys.fn_cdc_map_lsn_to_time(__$start_lsn) AS changed_at, *\n"
-                + "FROM cdc." + function + "(@from, @to, N'all update old') ORDER BY __$start_lsn, __$seqval;";
+                + maskedColumns(instance)
+                + "DECLARE @sql nvarchar(max) = N'SELECT CASE __$operation WHEN 1 THEN ''delete'' "
+                + "WHEN 2 THEN ''insert'' WHEN 3 THEN ''before update'' ELSE ''after update'' END AS operation, "
+                + "sys.fn_cdc_map_lsn_to_time(__$start_lsn) AS changed_at, __$start_lsn, __$seqval, ' + @columns\n"
+                + "    + N' FROM cdc." + quoted(function) + "(@from, @to, N''all update old'') "
+                + "ORDER BY __$start_lsn, __$seqval;';\n"
+                + "EXEC sys.sp_executesql @sql, N'@from binary(10), @to binary(10)', @from, @to;";
+    }
+
+    /** Le colonne catturate: quelle mascherate nella tabella restano mascherate per chi non ha UNMASK. */
+    static String maskedColumns(String instance) {
+        return "DECLARE @columns nvarchar(max) = (SELECT STRING_AGG(CAST(CASE WHEN m.column_id IS NULL "
+                + "OR HAS_PERMS_BY_NAME(DB_NAME(), 'DATABASE', 'UNMASK') = 1 THEN QUOTENAME(c.column_name)\n"
+                + "        ELSE N'CASE WHEN ' + QUOTENAME(c.column_name) + N' IS NULL THEN NULL ELSE ''xxxx'' END "
+                + "AS ' + QUOTENAME(c.column_name) END AS nvarchar(max)), N', ') "
+                + "WITHIN GROUP (ORDER BY c.column_ordinal)\n"
+                + "    FROM cdc.captured_columns c JOIN cdc.change_tables t ON t.object_id = c.object_id\n"
+                + "    LEFT JOIN sys.masked_columns m ON m.object_id = t.source_object_id "
+                + "AND m.name = c.column_name WHERE t.capture_instance = " + n(instance) + ");\n";
+    }
+
+    private static String quoted(String function) {
+        return function.replace("'", "''");
     }
 
     private static String table(SqlServerPlugin plugin, Map<String, String> row) {

@@ -1637,4 +1637,30 @@ public final class OraclePlugin implements DatabasePlugin {
         }
         return types;
     }
+    @Override
+    public List<MetaNode> annotate(Connection connection, MetaNode parent, List<MetaNode> nodes) {
+        return parent.folderOf() == MetaKind.TABLE && parent.schema() != null
+                ? OracleImmutable.annotate(connection, parent.schema(), nodes) : nodes;
+    }
+
+    @Override
+    public List<String> routineGrants(Connection connection, MetaNode routine) throws SQLException {
+        try (PreparedStatement ps = connection.prepareStatement("SELECT grantee, grantable FROM all_tab_privs "
+                + "WHERE table_schema = ? AND table_name = ? AND privilege = 'EXECUTE' AND grantee <> table_schema "
+                + "ORDER BY 1")) {
+            ps.setString(1, routine.schema());
+            ps.setString(2, routine.name());
+            List<String> out = new java.util.ArrayList<>();
+            try (ResultSet rs = ps.executeQuery()) {
+                while (rs.next()) {
+                    String who = rs.getString(1);
+                    out.add("GRANT EXECUTE ON " + qualified(routine) + " TO "
+                            + (who.equals("PUBLIC") ? who : quoteIdentifier(who))
+                            + ("YES".equals(rs.getString(2)) ? " WITH GRANT OPTION" : "") + ";");
+                }
+            }
+            return out;
+        }
+    }
+
 }
