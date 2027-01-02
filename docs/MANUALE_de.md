@@ -1195,6 +1195,8 @@ Auf das Fenster gezogene Dateien öffnen sich jeweils in einem Tab. Beim Start l
 
 Per Rechtsklick auf den Tab oder über «Datei ▸ Tab» lässt er sich umbenennen (die Datei bleibt), anheften, andere oder rechte Tabs schließen, der Pfad kopieren oder der Ordner zeigen. Angeheftete Tabs stehen vorn, bleiben bei «Alle schließen» und kehren beim Neustart zurück.
 
+Über dasselbe Menü wird das Skript in zwei Ansichten geteilt, übereinander oder nebeneinander, jede mit eigenem Cursor und Bildlauf und einem gemeinsamen Rückgängig: die Editorbefehle verwenden den Cursor der Ansicht, in der Sie sind. Einer Verbindung kann man auch eine Farbe geben: sie erscheint als kleines Quadrat auf dem Tab und neben dem Zeichen der Umgebung, ohne es zu ersetzen. Teilung und Farben sind beim nächsten Öffnen wieder da.
+
 <a id="impostazioni-di-sessione"></a>
 
 ### Sitzungseinstellungen

@@ -249,7 +249,8 @@ final class MainWindow implements NavigatorPane.Actions {
             saved = new WorkspaceState.Editor(titleOf(saved), saved.connectionId(), saved.text(), moved,
                     saved.result(), saved.unsaved() || to == null, to == null ? "" : saved.fileStamp(),
                     saved.editorZoom(), saved.resultsZoom(), saved.resultsDivider(), saved.id(), saved.schema(),
-                    saved.marks(), saved.pinned(), saved.tabName());
+                    saved.marks(), saved.pinned(), saved.tabName(),
+                    saved.split());
             setText(asks() ? shown(saved) + SqlEditorTab.UNSAVED_MARK : shown(saved));
         }
     }
@@ -3021,6 +3022,7 @@ final class MainWindow implements NavigatorPane.Actions {
         tab.restoreResultsDivider(e.resultsDivider());
         tab.restoreMarks(e.marks());
         tab.restoreTab(e.pinned(), e.tabName());
+        tab.splitView(e.split());
         if (fileOf(e) != null) {
             // Il testo è della sessione, il file può non averlo: la scheda resta da salvare, e
             // il file si confronta con com'era allora.
@@ -3161,7 +3163,7 @@ final class MainWindow implements NavigatorPane.Actions {
                         e.text() == null ? "" : e.text(), e.file() == null ? "" : e.file(),
                         results && e.result() != null ? e.result() : "", e.unsaved(), e.fileStamp(),
                         e.editorZoom(), e.resultsZoom(), e.resultsDivider(), e.id(), e.schema(), e.marks(),
-                        e.pinned(), e.tabName()));
+                        e.pinned(), e.tabName(), e.split()));
             } else if (t instanceof SqlEditorTab e && inSession(t)) {
                 if (t == selectedTab) {
                     selected = list.size();
@@ -3173,7 +3175,8 @@ final class MainWindow implements NavigatorPane.Actions {
                         e.text(), file == null ? "" : file.toString(), result, e.unsaved(),
                         file == null ? "" : e.fileStamp(), e.editorZoom(), e.resultsZoom(), e.resultsDivider(),
                         e.versionId(), e.activeSchema().orElse(""), e.editorMarks(),
-                        deer.client.app.editor.TabMenu.pinned(e), e.tabName()));
+                        deer.client.app.editor.TabMenu.pinned(e), e.tabName(),
+                        e.splitView()));
             } else {
                 SessionTabs.saved(t, list.size() + others.size(), t == selectedTab).ifPresent(others::add);
             }

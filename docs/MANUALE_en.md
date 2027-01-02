@@ -1104,6 +1104,8 @@ One or more files dropped on the window open in one tab each. At start you can p
 
 Right-click a tab, or use «File ▸ Tab», to rename it (the file is unchanged), pin it, close the others or those to the right, copy the path or show the folder. Pinned tabs stay in front, survive «Close all» and come back on restart.
 
+The same menu splits the script into two views, top and bottom or side by side, each with its own cursor and scrolling and a single Undo: editor commands use the cursor of the view you are in. You can also give a connection a color: it appears as a small square on the tab and next to the environment mark, without replacing it. Split and colors come back when you reopen.
+
 <a id="impostazioni-di-sessione"></a>
 
 ### Session settings

@@ -57,13 +57,20 @@ public record WorkspaceState(List<Editor> editors, int selected, Layout layout, 
      */
     public record Editor(String title, String connectionId, String text, String file, String result,
             boolean unsaved, String fileStamp, int editorZoom, int resultsZoom, Double resultsDivider,
-            String id, String schema, String marks, boolean pinned, String tabName) {
+            String id, String schema, String marks, boolean pinned, String tabName, String split) {
+
+        public Editor(String title, String connectionId, String text, String file, String result,
+                boolean unsaved, String fileStamp, int editorZoom, int resultsZoom, Double resultsDivider,
+                String id, String schema, String marks, boolean pinned, String tabName) {
+            this(title, connectionId, text, file, result, unsaved, fileStamp, editorZoom, resultsZoom,
+                    resultsDivider, id, schema, marks, pinned, tabName, "");
+        }
 
         public Editor(String title, String connectionId, String text, String file, String result,
                 boolean unsaved, String fileStamp, int editorZoom, int resultsZoom, Double resultsDivider,
                 String id, String schema, String marks) {
             this(title, connectionId, text, file, result, unsaved, fileStamp, editorZoom, resultsZoom,
-                    resultsDivider, id, schema, marks, false, "");
+                    resultsDivider, id, schema, marks, false, "", "");
         }
 
         public Editor {
@@ -76,6 +83,7 @@ public record WorkspaceState(List<Editor> editors, int selected, Layout layout, 
             resultsZoom = resultsZoom > 0 ? resultsZoom : 100;
             marks = marks == null ? "" : marks;
             tabName = tabName == null ? "" : tabName;
+            split = split == null ? "" : split;
         }
 
         /** Un editor senza identificativo, schema né segnalibri, come nelle sessioni di prima. */

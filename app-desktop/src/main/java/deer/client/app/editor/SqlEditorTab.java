@@ -173,6 +173,7 @@ public final class SqlEditorTab extends Tab implements UnsavedTabs.Item, deer.cl
 
     private final AppContext app;
     private final PlainCodeArea area = new PlainCodeArea();
+    private EditorSplit editorViews;
     private final CodeArea code = A11y.name(deer.client.app.QuietCaret.install(area), I18n.t("access.sqlCode"));
     private final Map<MenuItem, String> menuShortcuts = new HashMap<>();
     private final FindReplaceBar findBar = new FindReplaceBar(code);
@@ -405,6 +406,7 @@ public final class SqlEditorTab extends Tab implements UnsavedTabs.Item, deer.cl
         editorPane.setBottom(signature);
         writing.install(editorPane, bottom);
         installTableDrop(editorPane.getCenter());
+        editorViews = new EditorSplit(editorPane, area);
         buildOutline();
         editorSplit.getItems().add(editorPane);
         editorSplit.getStyleClass().add("sql-editor-split");
@@ -1171,6 +1173,8 @@ public final class SqlEditorTab extends Tab implements UnsavedTabs.Item, deer.cl
         connection.setPromptText(I18n.t("editor.chooseConnection"));
         connection.setCellFactory(l -> profileCell());
         connection.setButtonCell(pickedCell());
+        connection.valueProperty().addListener((o, was, now) -> showConnectionColor());
+        showConnectionColor();
         connection.setPrefWidth(210);
         connection.getStyleClass().add("connection-picker");
         databaseBox.setTooltip(new Tooltip(I18n.t("sqleditor.database.tooltip")));
@@ -1283,6 +1287,11 @@ public final class SqlEditorTab extends Tab implements UnsavedTabs.Item, deer.cl
                 dot.getStyleClass().add("connection-env-dot");
                 dot.setStyle("-fx-fill: " + deer.client.app.ui.Contrast.onSurface(p.environment().color()) + ";");
                 setGraphic(dot);
+                colors().read(p.id(), color -> {
+                    if (!color.isEmpty() && getItem() == p) {
+                        setGraphic(new HBox(4, dot, ConnectionColors.swatch(color)));
+                    }
+                });
             }
         };
     }
@@ -4845,6 +4854,37 @@ public final class SqlEditorTab extends Tab implements UnsavedTabs.Item, deer.cl
 
     void showTitle() {
         setText(dirty ? shownTitle() + UNSAVED_MARK : shownTitle());
+    }
+
+    /** Il quadratino del colore scelto per la connessione, sulla scheda e nella scelta della connessione. */
+    private void showConnectionColor() {
+        Optional<ConnectionProfile> profile = profile();
+        if (profile.isEmpty()) {
+            setGraphic(null);
+            return;
+        }
+        colors().read(profile.get().id(), color -> setGraphic(color.isEmpty() ? null : ConnectionColors.swatch(color)));
+    }
+
+    private ConnectionColors colors() {
+        return ConnectionColors.of(app.platform().directories().config());
+    }
+
+    void setConnectionColor(String color) {
+        profile().ifPresent(p -> {
+            colors().set(p.id(), color);
+            setGraphic(color.isEmpty() ? null : ConnectionColors.swatch(color));
+            connection.setButtonCell(pickedCell());
+        });
+    }
+
+    /** Come è divisa la vista dello script: {@code ""}, {@code below} o {@code side}. */
+    public String splitView() {
+        return editorViews.mode();
+    }
+
+    public void splitView(String mode) {
+        editorViews.show(mode);
     }
 
     public String tabName() {

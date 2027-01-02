@@ -1011,6 +1011,8 @@ Uno o più file trascinati sulla finestra si aprono ognuno in una scheda. All'av
 
 Con il tasto destro sulla scheda, o da «File ▸ Scheda», si rinomina (il file resta com'è), si fissa, si chiudono le altre o quelle a destra, si copia il percorso o si mostra la cartella. Le schede fissate stanno davanti, restano con «Chiudi tutte» e si ritrovano alla riapertura.
 
+Dallo stesso menu si divide lo script in due viste, sopra e sotto o affiancate, con cursore e scorrimento propri e un solo «Annulla»: i comandi dell'editor usano il cursore della vista in cui sei. Si può anche dare un colore alla connessione: compare come quadratino sulla scheda e accanto al segno dell'ambiente, senza sostituirlo. Divisione e colori si ritrovano alla riapertura.
+
 ### Impostazioni di sessione
 
 Da «File ▸ Scheda» (o dal menu della scheda) si scelgono, per SQL Server e Oracle, le opzioni della sessione di quella scheda. Le istruzioni si vedono prima di applicarle, si rimandano dopo una riconnessione e la scheda con valori diversi dal predefinito porta il segno ⚙.
