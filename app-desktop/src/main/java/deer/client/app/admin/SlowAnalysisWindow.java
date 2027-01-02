@@ -5,6 +5,7 @@ import java.util.concurrent.CompletableFuture;
 import java.util.ArrayList;
 import deer.client.app.AppContext;
 import deer.client.engine.IndexBudget;
+import deer.client.engine.IndexEffect;
 import deer.client.db.DatabaseException;
 import deer.client.app.Fx;
 import deer.client.app.I18n;
@@ -250,8 +251,12 @@ public final class SlowAnalysisWindow {
                         var rows = plugin.admin().queryPlans().orElseThrow().tableRows(connection, p.table());
                         long bytes = rows.isPresent()
                                 ? IndexBudget.estimateBytes(rows.getAsLong(), p.columns().size()) : -1;
+                        // Il costo sulle scritture: quante istruzioni del gruppo aggiorneranno un indice in più.
+                        List<Analyzed> writing = results.stream()
+                                .filter(a -> IndexEffect.writes(a.query(), p, plugin.flavor())).toList();
                         out.add(new Sized(p, bytes, IndexBudget.redundant(plugin.indexes(connection, p.table()),
-                                p.columns())));
+                                p.columns()), writing.size(),
+                                writing.stream().mapToLong(a -> Math.max(1, a.query().calls())).sum()));
                     }
                     return out;
                 });
@@ -266,7 +271,7 @@ public final class SlowAnalysisWindow {
         }, e -> status.setText(I18n.t("advisor.failed", Fx.message(e))));
     }
 
-    private record Sized(IndexProposal index, long bytes, List<String> redundant) {}
+    private record Sized(IndexProposal index, long bytes, List<String> redundant, int writers, long writes) {}
 
     private static String describeBudget(List<Sized> sized, long max) {
         // Senza un limite entrano tutti, anche quelli di cui non si conosce la dimensione.
@@ -276,7 +281,8 @@ public final class SlowAnalysisWindow {
         StringBuilder out = new StringBuilder(I18n.t("admin.group.total",
                 QueryAdvisorPane.bytes(chosen.bytes())));
         for (Sized x : chosen.kept()) {
-            out.append("\n\n").append(x.index().script()).append('\n').append(size(x));
+            out.append("\n\n").append(x.index().script()).append('\n').append(size(x)).append('\n')
+                    .append(I18n.t("admin.group.writes", x.writers(), x.writes()));
             if (!x.redundant().isEmpty()) {
                 out.append('\n').append(I18n.t("admin.group.redundant", String.join(", ", x.redundant())));
             }
