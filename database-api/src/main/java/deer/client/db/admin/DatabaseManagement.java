@@ -170,6 +170,20 @@ public interface DatabaseManagement {
         return false;
     }
 
+    /** Le istanze di un cluster; vuota dove il motore non ne ha o ne ha una sola. */
+    default List<String> instances(Connection connection) throws SQLException {
+        return List.of();
+    }
+
+    /**
+     * Come {@link #set(Setting, String, Scope)}, per una sola istanza.
+     *
+     * @param instance una di {@link #instances}, o vuota per tutte
+     */
+    default Change set(Setting parameter, String newValue, Scope scope, String instance) {
+        return set(parameter, newValue, scope);
+    }
+
     /** Cambia un parametro del server; {@code scope} conta solo se {@link #hasScopes()}. */
     default Change set(Setting parameter, String newValue, Scope scope) {
         throw new UnsupportedOperationException();

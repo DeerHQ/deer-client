@@ -241,6 +241,46 @@ public final class RestoreWindow {
 
     // Letture
 
+    /** Le connessioni dove il server ha detto che il ripristino non c'è: la voce di menu non si ripropone. */
+    private static final java.util.Set<String> UNAVAILABLE = new java.util.HashSet<>();
+
+    static boolean unavailable(String profileId) {
+        return UNAVAILABLE.contains(profileId);
+    }
+
+    /** I log mancanti già cercati nella storia, con ciò che si è trovato. */
+    private final java.util.Map<String, String> found = new java.util.HashMap<>();
+
+    /** Dice in quale file la storia del server tiene il log che manca. */
+    private String missingFile(RestorePlan plan) {
+        String database = source.getValue();
+        String key = database + " " + plan.missingFrom();
+        String known = found.get(key);
+        if (known != null) {
+            return known;
+        }
+        found.put(key, "");
+        var from = plan.missingFrom();
+        CompletableFuture<List<BackupSet>> history = app.sessions().connect(profile).thenCompose(s -> {
+            try {
+                return s.metadata().read((Connection c) -> dialect.history(c, database));
+            } catch (deer.client.db.DatabaseException e) {
+                return CompletableFuture.failedFuture(e);
+            }
+        });
+        Fx.on(history, all -> {
+            String files = all.stream()
+                    .filter(b -> b.type() == BackupSet.Type.LOG && b.firstLsn().compareTo(from) <= 0
+                            && b.lastLsn().compareTo(from) > 0)
+                    .map(b -> String.join(", ", b.locations())).distinct()
+                    .collect(java.util.stream.Collectors.joining("; "));
+            found.put(key, "\n" + (files.isEmpty() ? I18n.t("dbrestore.missingNowhere")
+                    : I18n.t("dbrestore.missingIn", files)));
+            recompute();
+        }, e -> { });
+        return "";
+    }
+
     private <T> void read(Read<T> work, Consumer<T> done) {
         status.setText(I18n.t("dbrestore.reading"));
         CompletableFuture<T> result = app.sessions().connect(profile)
@@ -273,6 +313,7 @@ public final class RestoreWindow {
             return new Opened(null, s, s.snapshots() ? dialect.snapshots(c) : List.of());
         }, o -> {
             if (o.unavailable() != null) {
+                UNAVAILABLE.add(profile.id());
                 status.setText(o.unavailable());
                 stage.getScene().getRoot().lookupAll(".tab-pane").forEach(n -> n.setDisable(true));
                 return;
@@ -427,6 +468,9 @@ public final class RestoreWindow {
             case MISSING_LOG -> I18n.t("dbrestore.missingLog", plan.missingFrom().toPlainString(),
                     plan.missingTo().toPlainString(), time(plan.nextStart()), time(plan.reachable()));
         });
+        if (plan.problem() == RestorePlan.Problem.MISSING_LOG) {
+            out.append(missingFile(plan));
+        }
         for (BackupSet s : plan.steps()) {
             out.append('\n').append(typeName(s.type())).append(" · ").append(time(s.finish())).append(" · ")
                     .append(String.join(", ", s.locations()));

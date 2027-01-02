@@ -1,5 +1,7 @@
 package deer.client.app.admin;
 
+import javafx.scene.control.CheckBox;
+import deer.client.app.FxPeriodic;
 import deer.client.app.AppContext;
 import deer.client.app.ExplanationTexts;
 import deer.client.app.Fx;
@@ -67,6 +69,7 @@ public final class InstanceWindow {
     private final Consumer<String> openInEditor;
     private final TabPane tabs = new TabPane();
     private final List<ViewTab> views = new ArrayList<>();
+    private final List<Runnable> closing = new ArrayList<>();
     private Stage stage;
     private ServerPanel panel;
     private ToolArea area;
@@ -152,6 +155,7 @@ public final class InstanceWindow {
                 : area != null ? ExplanationTexts.text(area.title()) + " · " + profile.name()
                 : I18n.t("instance.window.title", profile.name());
         stage = AdminWindows.open(title, root, 1080, 640);
+        stage.addEventHandler(javafx.stage.WindowEvent.WINDOW_HIDDEN, e -> closing.forEach(Runnable::run));
         loadTab(tabs.getSelectionModel().getSelectedItem());
     }
 
@@ -235,7 +239,27 @@ public final class InstanceWindow {
             table.setPlaceholder(new Label(I18n.t("admin.view.empty")));
             Button refresh = new Button(I18n.t("tools.refresh"));
             refresh.setOnAction(e -> load());
-            FlowPane bar = new FlowPane(8, 6, refresh);
+            CheckBox auto = new CheckBox(I18n.t("instance.auto"));
+            FxPeriodic timer = new FxPeriodic(java.time.Duration.ofSeconds(10), () -> {
+                // Solo la scheda in vista, e solo a finestra aperta.
+                if (stage != null && stage.isShowing() && root.getScene() != null) {
+                    load();
+                }
+            });
+            auto.selectedProperty().addListener((o, was, on) -> {
+                if (on) {
+                    timer.play();
+                } else {
+                    timer.stop();
+                }
+            });
+            root.sceneProperty().addListener((o, was, scene) -> {
+                if (scene == null) {
+                    auto.setSelected(false);
+                }
+            });
+            closing.add(() -> auto.setSelected(false));
+            FlowPane bar = new FlowPane(8, 6, refresh, auto);
             String off = offReason(profile);
             List<InstanceAction> actions = admin.instanceActions(view.id());
             for (InstanceAction a : actions) {

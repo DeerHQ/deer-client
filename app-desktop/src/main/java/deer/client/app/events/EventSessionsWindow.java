@@ -65,22 +65,33 @@ public final class EventSessionsWindow {
         this.app = app;
         this.session = session;
         this.profile = session.profile();
-        this.api = session.plugin().eventSessions().orElseThrow();
+        this.api = EventRecordings.api(session);
         this.data = new EventDataPane(session.plugin().flavor());
     }
 
     /** Apre la finestra. */
     public static void show(AppContext app, ConnectionProfile profile) {
+        show(app, profile, 0);
+    }
+
+    /** Apre la finestra e, con una sessione data, propone subito la registrazione delle sue istruzioni. */
+    public static void show(AppContext app, ConnectionProfile profile, int recordSession) {
         String title = I18n.t("events.title", profile.name());
         Fx.on(app.sessions().connect(profile), s -> {
-            if (OpenWindows.front(EventSessionsWindow.class, s)) {
+            if (recordSession == 0 && OpenWindows.front(EventSessionsWindow.class, s)) {
                 return;
             }
             if (s.plugin().eventSessions().isEmpty()) {
                 Fx.info(title, I18n.t("events.unsupported", PluginNames.of(s.plugin())));
                 return;
             }
-            new EventSessionsWindow(app, s).open(title);
+            Fx.on(EventRecordings.resolve(s), form -> {
+                EventSessionsWindow window = new EventSessionsWindow(app, s);
+                window.open(title);
+                if (recordSession > 0 && !profile.readOnly()) {
+                    window.quickStart(EventSessions.Template.ONE_SESSION, recordSession);
+                }
+            }, e -> Fx.error(title, e));
         }, e -> Fx.error(title, e));
     }
 
@@ -217,8 +228,12 @@ public final class EventSessionsWindow {
     }
 
     private void quickStart(EventSessions.Template template) {
-        int id = 0;
-        if (template == EventSessions.Template.ONE_SESSION) {
+        quickStart(template, 0);
+    }
+
+    private void quickStart(EventSessions.Template template, int session) {
+        int id = session;
+        if (template == EventSessions.Template.ONE_SESSION && session == 0) {
             TextInputDialog ask = new TextInputDialog();
             ask.setTitle(I18n.t("events.title.short"));
             ask.setHeaderText(I18n.t("events.askSession"));

@@ -139,6 +139,26 @@ final class OracleRedefinition {
                 + names(plugin, row) + ", copy_indexes => DBMS_REDEFINITION.CONS_ORIG_PARAMS, copy_triggers => TRUE, "
                 + "copy_constraints => TRUE, copy_privileges => TRUE, ignore_errors => TRUE, num_errors => errors);"
                 + "\nEND;"));
+        out.add(comments(plugin, row));
         return out;
+    }
+
+    /** I commenti non passano con gli oggetti dipendenti: si copiano sulla tabella provvisoria. */
+    private static AdminStatement comments(OraclePlugin plugin, Map<String, String> row) {
+        String owner = plugin.stringLiteral(row.get("OWNER"));
+        String table = plugin.stringLiteral(row.get("TABLE_NAME"));
+        String target = plugin.stringLiteral(plugin.quoteIdentifier(row.get("OWNER")) + "."
+                + plugin.quoteIdentifier(row.get("TABLE_NAME") + SUFFIX));
+        return AdminStatement.of("BEGIN\n"
+                + "  FOR t IN (SELECT comments FROM all_tab_comments WHERE owner = " + owner + " AND table_name = "
+                + table + " AND comments IS NOT NULL) LOOP\n"
+                + "    EXECUTE IMMEDIATE 'COMMENT ON TABLE ' || " + target
+                + " || ' IS ''' || REPLACE(t.comments, '''', '''''') || '''';\n  END LOOP;\n"
+                + "  FOR c IN (SELECT column_name, comments FROM all_col_comments m WHERE owner = " + owner
+                + " AND table_name = " + table + " AND comments IS NOT NULL AND EXISTS (SELECT 1 "
+                + "FROM all_tab_columns x WHERE x.owner = m.owner AND x.table_name = " + table + " || '" + SUFFIX
+                + "' AND x.column_name = m.column_name)) LOOP\n"
+                + "    EXECUTE IMMEDIATE 'COMMENT ON COLUMN ' || " + target + " || '.\"' || c.column_name "
+                + "|| '\" IS ''' || REPLACE(c.comments, '''', '''''') || '''';\n  END LOOP;\nEND;");
     }
 }

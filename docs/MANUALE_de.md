@@ -2491,6 +2491,8 @@ Bei T-SQL-Datenbanken gibt es zusätzlich die Wiederherstellung zu einem Zeitpun
 
 Jede Anweisung wird zuerst gezeigt und läuft erst nach Bestätigung; im Nur-Lese-Modus wird nichts wiederhergestellt. Bei verwalteten Diensten, die diese Befehle nicht erlauben, sagt das Fenster es und bietet sie nicht an.
 
+Unter Oracle lässt sich das RMAN-Skript auch mit dem auf diesem Rechner installierten Programm `rman` ausführen (**Mit RMAN ausführen…**): Zuerst wird bestätigt, das Kennwort geht über die Standardeingabe und nicht über die Argumente, die Ausgabe erscheint im Fenster. Beim Import liest **Was sich ändert…** das DDL der Datei, ohne zu importieren, und listet die Tabellen auf, die angelegt, überschrieben oder übersprungen werden. Ein Ordner ohne Rechte oder einer, der auf dem Server fehlt, wird vor dem Start gemeldet. Eine Serversicherung lässt sich mit **Als Aufgabe speichern…** sichern und aus den gespeicherten Aufgaben wieder öffnen, wo sie zu bestätigen ist.
+
 <a id="sessioni-lock-e-dashboard"></a>
 
 ### Sitzungen, Sperren und Dashboard
@@ -2520,6 +2522,10 @@ Jede Anweisung wird zuerst gezeigt und läuft erst nach Bestätigung; im Nur-Les
 Einschränkung: Nicht alle Datenbanken bieten Sitzungen, Sperren oder
 Statistiken. In diesem Fall weist der Client darauf hin.
 
+Aus der gewählten Sitzung schaltet **Trace…** (Oracle) den Trace für eine Höchstdauer ein, verfolgt die eintreffenden Anweisungen (einige können fehlen) und öffnet die Trace-Datei vom Server oder vom Computer, mit Summen, Wartezeiten und Plan je Anweisung. Der Trace endet nach Ablauf der Zeit und beim Schließen der App; blieb er an, erscheint bei der nächsten Verbindung der Befehl zum Ausschalten. Bei T-SQL-Engines startet **Ereignisse aufzeichnen…** die Aufzeichnung dieser Sitzung.
+
+Der Reiter **Verlauf** zeigt die gespeicherten Messwerte eines Indikators in einem gewählten Zeitraum; **Gehe zu** (oder ein Klick auf das Diagramm) führt zu Sitzungen, Dateien, Ereignisaufzeichnungen und fehlenden Indizes; im Protokoll erscheint zu einem bekannten Fehler die Erklärung. Prüfungen werden im **Zeitplaner** („Zustandsprüfungen“) auch als Systemjob geplant oder per Befehlszeile mit `--cli run --health <Verbindung> [--report datei.html]` ausgeführt.
+
 <a id="job-del-server"></a>
 
 ### Serveraufträge
@@ -2529,6 +2535,8 @@ Für Oracle und SQL Server zeigt **Administration → Serveraufträge…** (auch
 - Die filterbare Liste nennt letztes Ergebnis, Dauer, nächsten Start, Besitzer, Kategorie, wiederholte Fehler und warum ein Auftrag nicht startet. «Verlauf» zeigt die Ausführungen Schritt für Schritt, mit der Servermeldung und den nicht gestarteten Schritten.
 - Aufträge lassen sich aktivieren, deaktivieren, starten (in SQL Server auch ab einem Schritt), anhalten und löschen; anlegen und ändern geht über ein Formular mit Schritten und Zeitplänen. Jeder Befehl wird vorher gezeigt und läuft erst nach Bestätigung. Im Nur-Lesen-Modus kann man nur ansehen.
 - «Vollständiges Skript» legt den Auftrag neu an; «Überschneidungen» nennt die Aufträge, die sich bei den nächsten Starts überlappen. Operatoren, Warnungen, Mailprotokoll, Ketten und DBMS_JOB-Aufträge stehen unter **Serverlisten…**.
+
+„Weitere Objekte…“ erstellt und ändert Operatoren, Warnungen (mit dem zu benachrichtigenden Operator oder dem zu startenden Job), Mailkonten und -profile und bei Oracle Programme, Zeitpläne, Jobklassen, Zeitfenster und Ketten mit Schritten und Regeln; ein DBMS_JOB-Job lässt sich in den Scheduler überführen. Jeder Befehl wird vorher gezeigt; das Mailpasswort bleibt maskiert und die Testnachricht wird erst nach der Bestätigung mit dem Empfänger gesendet.
 
 <a id="utenti-ruoli-e-permessi"></a>
 
@@ -2542,6 +2550,8 @@ In „Verwaltung“ legen Sie auf der Registerkarte **Benutzer und Rollen** Benu
 
 Jeder Befehl wird vor der Ausführung angezeigt. Zeigt der Server nur einen Teil der Rechte, sagt das Fenster das.
 
+Bei den T-SQL-Engines gehören auch die Serverberechtigungen dazu, und die Liste der Anmeldungen hat **Weitere Benutzer und Rollen…**: Benutzer ohne Anmeldung, Serverrollen und Anwendungsrollen. Unter MySQL und MariaDB zeigt **Berechtigungen** die effektiven Rechte (global, Datenbank, Tabelle, Spalte und Routine) und erlaubt, sie zu erteilen und zu entziehen. Der Berechtigungsreiter eines Objekts zeigt auch Verweigerungen und Spaltenrechte.
+
 <a id="spazio"></a>
 
 ### Speicherplatz
@@ -2552,6 +2562,8 @@ Bei der Wahl einer Datendatei erscheint die Prognose, wann der Container voll is
 
 Dateien lassen sich hinzufügen, vergrößern, verkleinern und entfernen, das Wachstum ändern, Tablespaces und Dateigruppen anlegen, als Standard wählen und schreibschützen. Bei Oracle erstellt der Reiter «Neuaufbau» ein Skript, das Tabellen, Indizes und LOBs verschiebt oder neu aufbaut. Jede Anweisung wird zuerst gezeigt und erst nach Bestätigung ausgeführt; bei schreibgeschützten Verbindungen fehlen die Aktionen.
 
+Unter Oracle erfasst der Reiter **Optimiererstatistiken** die Statistiken einer Tabelle (Stichprobe, Histogramme), sperrt sie, exportiert sie in die Tabelle `DC_STATS`, liest sie wieder ein oder stellt sie aus dem Verlauf her; jede Aktion wird angezeigt und bestätigt. Die Liste zum Neuaufbau enthält auch einzelne Partitionen von Tabellen, Indizes und LOBs.
+
 <a id="misura-e-piano-di-manutenzione"></a>
 
 ### Messung und Wartungsplan
@@ -2559,6 +2571,8 @@ Dateien lassen sich hinzufügen, vergrößern, verkleinern und entfernen, das Wa
 Bei einem Server mit T-SQL öffnet der Eintrag „Messung und Wartungsplan…“ einer Verbindung, eines Schemas oder einer Tabelle ein Fenster, das erst auf Anforderung liest. Im Reiter „Indizes“ liest „Messen“ die Fragmentierung und bei Stichprobe oder vollständigem Lesen (nach einer Kostenwarnung) die Seitendichte; „Abbrechen“ beendet die Messung. Jeder Index erhält einen Vorschlag mit Begründung nach den gewählten Schwellwerten. Sie können neu aufbauen (auch online, fortsetzbar, mit Füllfaktor), reorganisieren, deaktivieren, anhalten und fortsetzen.
 
 Die Reiter „Statistiken“, „Komprimierung“ und „Prüfungen“ listen Statistiken mit Alter, Stichprobe, Änderungen und Histogramm, schätzen die Komprimierung und prüfen die Integrität, ohne Reparaturen anzubieten. Der Reiter „Plan“ stellt die Schritte mit Reihenfolge, Zeitlimit und ausgeschlossenen Objekten zusammen und speichert sie als Skript, App-Aufgabe oder Serverjob. Jede Änderung zeigt das SQL und verlangt eine Bestätigung; bei Nur-Lese-Verbindungen bleibt nur das Lesen.
+
+Die Messung umfasst auch Heaps (Tabellen ohne gruppierten Index, die nur neu aufgebaut werden können) und Columnstore-Indizes, bei denen der Prozentsatz den gelöschten Zeilen entspricht. Der Plan kann mit einem Schritt **Vollständige Datenbanksicherung** beginnen, geschrieben in den Sicherungsordner des Servers.
 
 <a id="deadlock-già-avvenuti"></a>
 
@@ -2598,6 +2612,8 @@ zerstörende Aktionen aus, bis du sie im Fenster erlaubst. Eine im
 Einzelbenutzermodus verbliebene Datenbank wird gemeldet, mit der Schaltfläche
 «Für alle öffnen».
 
+Eine im Einzelbenutzermodus gebliebene Datenbank wird auch beim Verbinden gemeldet, mit dem Befehl zum Öffnen. In einem Oracle-Cluster wählt man, ob ein Parameter für alle Instanzen oder für eine gilt. Der **Abfrageverlauf** dient zum Vergleich vor und nach einem Wechsel der Kompatibilität.
+
 <a id="eventi-del-server"></a>
 
 ### Serverereignisse
@@ -2610,7 +2626,7 @@ Einzelbenutzermodus verbliebene Datenbank wird gemeldet, mit der Schaltfläche
 - In Anweisungen geschriebene Werte bleiben verborgen, bis **Werte anzeigen** gewählt wird; im Speicher und in den Dateien des Servers stehen sie trotzdem.
 - **Datei auf dem Server öffnen** liest eine Ereignisdatei über den Server.
 
-Die Berechtigungen VIEW SERVER STATE und ALTER ANY EVENT SESSION sind nötig. Azure SQL Database wird nicht unterstützt.
+Die Berechtigungen VIEW SERVER STATE und ALTER ANY EVENT SESSION sind nötig. Bei Azure SQL Database gelten die Sitzungen je Datenbank, mit den Berechtigungen VIEW DATABASE STATE und ALTER ANY DATABASE EVENT SESSION.
 
 <a id="cifratura-chiavi-e-certificati"></a>
 
@@ -2636,6 +2652,8 @@ Bei Oracle und SQL Server hat das Menü der Verbindung «Verwaltung → Instanz 
 - Failover bei SQL Server: nur verbunden mit einem synchronen sekundären Replikat. Ein erzwungenes gibt es nicht.
 
 Aktionen sind aus, bis in der Verbindung «Administrative Aktionen aktivieren» angehakt ist; im Nur-Lese-Modus und bei Verbot durch die Richtlinie bleiben sie aus. Jede zeigt den Befehl und fragt nach Bestätigung. Oracle-Verbindungen haben zudem die «Administrative Rolle» (SYSDBA oder SYSOPER), immer neben der Umgebung sichtbar. Starten und Stoppen der Instanz und der Wechsel der aktuellen Pluggable Database fehlen. Ansichten und Aktionen für Standby und Verfügbarkeitsgruppen wurden nicht an replizierten Servern erprobt.
+
+Bei aktivierten Aktionen zeigen **Instanz herunterfahren…** und **Instanz starten…** (Oracle, Rolle SYSDBA oder SYSOPER) die Schritte und fragen Passwort und Verbindungsnamen ab; das Herunterfahren listet die unterbrochenen Sitzungen und schließt die Verbindung ohne Neuverbindung. „In einem Editor verwenden“ bereitet den Wechsel der Pluggable Database vor, und die Ansichten können sich alle 10 Sekunden aktualisieren.
 
 <a id="offuscare-il-codice-di-oracle"></a>
 
@@ -2964,6 +2982,8 @@ Datum und Platz gelöschter Tabellen, Wiederherstellen auch unter neuem
 Namen, endgültiges Löschen einer oder aller. Fremdschlüssel werden nicht
 wiederhergestellt. Jeder Befehl wird zuerst gezeigt und verlangt eine
 Bestätigung.
+
+Unter Oracle findet **In den Redo-Logs suchen…** die Änderungen einer Tabelle in einem Zeitraum, auch nur eines Benutzers, und öffnet das Umkehr-SQL im Editor, ohne es auszuführen. Nötig sind das Privileg `LOGMINING` und die noch vorhandenen Logs des Zeitraums; ohne Zusatzdaten kann das SQL unvollständig sein, was die App meldet, ohne sie zu aktivieren. Bei den T-SQL-Engines sind Verlaufstabellen im Navigator gekennzeichnet.
 
 <a id="più-insiemi-di-righe-e-prove-collegate"></a>
 

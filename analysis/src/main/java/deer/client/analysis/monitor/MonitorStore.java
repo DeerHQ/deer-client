@@ -1,5 +1,8 @@
 package deer.client.analysis.monitor;
 
+import java.util.List;
+import java.util.ArrayList;
+import java.nio.file.StandardOpenOption;
 import java.io.IOException;
 import java.io.Reader;
 import java.io.Writer;
@@ -78,6 +81,46 @@ public final class MonitorStore {
         Path part = file(profile, ".health.part");
         Files.writeString(part, report.serialize(), StandardCharsets.UTF_8);
         Files.move(part, file(profile, ".health"), StandardCopyOption.REPLACE_EXISTING);
+    }
+
+    /** Una lettura salvata. */
+    public record Sample(long millis, double value) {}
+
+    /** Oltre questa misura la storia si dimezza: resta «breve». */
+    private static final long MAX_HISTORY_BYTES = 4_000_000;
+
+    /** Aggiunge le letture di un momento alla storia della connessione. */
+    public synchronized void append(String profile, long millis, Map<String, Double> values) throws IOException {
+        if (values.isEmpty()) {
+            return;
+        }
+        Files.createDirectories(folder);
+        Path file = file(profile, ".history");
+        StringBuilder out = new StringBuilder();
+        values.forEach((id, v) -> out.append(millis).append('\t').append(id).append('\t').append(v).append('\n'));
+        Files.writeString(file, out, StandardCharsets.UTF_8, StandardOpenOption.CREATE, StandardOpenOption.APPEND);
+        if (Files.size(file) > MAX_HISTORY_BYTES) {
+            List<String> lines = Files.readAllLines(file, StandardCharsets.UTF_8);
+            Files.write(file, lines.subList(lines.size() / 2, lines.size()), StandardCharsets.UTF_8);
+        }
+    }
+
+    public synchronized List<Sample> history(String profile, String indicator, long from, long to) throws IOException {
+        Path file = file(profile, ".history");
+        if (!Files.exists(file)) {
+            return List.of();
+        }
+        List<Sample> out = new ArrayList<>();
+        for (String line : Files.readAllLines(file, StandardCharsets.UTF_8)) {
+            String[] f = line.split("\t");
+            if (f.length == 3 && f[1].equals(indicator)) {
+                long at = Long.parseLong(f[0]);
+                if (at >= from && at <= to) {
+                    out.add(new Sample(at, Double.parseDouble(f[2])));
+                }
+            }
+        }
+        return out;
     }
 
     private Path file(String profile, String suffix) {

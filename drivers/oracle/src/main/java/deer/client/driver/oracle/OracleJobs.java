@@ -75,6 +75,8 @@ final class OracleJobs implements ServerJobs {
                 + "WHERE d.owner = j.owner AND d.job_name = j.job_name AND d.job_subname IS NULL), "
                 + "(SELECT COUNT(*) FROM all_scheduler_windows w WHERE w.window_name = j.schedule_name "
                 + "AND w.active = 'FALSE') FROM all_scheduler_jobs j ORDER BY 1, 2";
+        Map<String, String> stoppedClasses = classesWithoutService(c);
+        Explanation full = processLimit(c);
         List<ServerJob> out = new ArrayList<>();
         try (PreparedStatement ps = c.prepareStatement(sql); ResultSet rs = ps.executeQuery()) {
             while (rs.next()) {
@@ -99,6 +101,13 @@ final class OracleJobs implements ServerJobs {
                 if (rs.getInt(16) > 0) {
                     why.add(Explanation.of(JobText.WINDOW_CLOSED, rs.getString(11)));
                 }
+                String service = stoppedClasses.get(rs.getString(3));
+                if (service != null) {
+                    why.add(Explanation.of(JobText.CLASS_SERVICE_STOPPED, service));
+                }
+                if (full != null && enabled && !"RUNNING".equals(state)) {
+                    why.add(full);
+                }
                 double seconds = rs.getDouble(9);
                 Duration duration = rs.wasNull() ? null : Duration.ofSeconds(Math.round(seconds));
                 boolean running = "RUNNING".equals(state);
@@ -108,6 +117,38 @@ final class OracleJobs implements ServerJobs {
             }
         }
         return out;
+    }
+
+    /** Le classi legate a un servizio che non è attivo: i loro job non partono. */
+    private static Map<String, String> classesWithoutService(Connection c) {
+        Map<String, String> out = new LinkedHashMap<>();
+        try {
+            for (String[] row : rows(c, "SELECT job_class_name, service FROM all_scheduler_job_classes "
+                    + "WHERE service IS NOT NULL AND UPPER(service) NOT IN "
+                    + "(SELECT UPPER(name) FROM v$active_services)", 2)) {
+                out.put(row[0], row[1]);
+            }
+        } catch (SQLException e) {
+            // v$active_services chiede un privilegio: senza, del limite non si dice nulla.
+            out.clear();
+        }
+        return out;
+    }
+
+    /** Tutti i processi dei job occupati: chi deve partire aspetta. */
+    private static Explanation processLimit(Connection c) {
+        try {
+            List<String[]> rows = rows(c, "SELECT p.value, (SELECT COUNT(*) FROM all_scheduler_running_jobs) "
+                    + "FROM v$parameter p WHERE p.name = 'job_queue_processes'", 2);
+            if (rows.isEmpty()) {
+                return null;
+            }
+            int limit = Integer.parseInt(rows.getFirst()[0]);
+            return limit > 0 && Integer.parseInt(rows.getFirst()[1]) >= limit
+                    ? Explanation.of(JobText.PROCESS_LIMIT, String.valueOf(limit)) : null;
+        } catch (SQLException e) {
+            return null;
+        }
     }
 
     @Override
@@ -423,5 +464,10 @@ final class OracleJobs implements ServerJobs {
 
     private static List<String> column(Connection c, String sql) throws SQLException {
         return rows(c, sql, 1).stream().map(r -> r[0]).toList();
+    }
+
+    @Override
+    public List<deer.client.db.jobs.JobObjectKind> objectKinds() {
+        return new OracleJobObjects(plugin).kinds();
     }
 }

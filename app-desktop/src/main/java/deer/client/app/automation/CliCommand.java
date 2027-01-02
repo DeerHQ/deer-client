@@ -52,6 +52,11 @@ public final class CliCommand {
         return runTarget("--quality", ruleSet);
     }
 
+    /** Il comando che esegue i controlli di salute di una connessione. */
+    public static List<String> runHealth(String connection) {
+        return runTarget("--health", connection);
+    }
+
     private static List<String> runTarget(String option, String name) {
         List<String> out = new ArrayList<>(base());
         out.add("run");

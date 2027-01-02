@@ -87,6 +87,9 @@ public final class DeerClientApp extends Application {
             if (deer.client.app.events.EventRecordings.stopBeforeClosing(() -> stage.fireEvent(
                     new javafx.stage.WindowEvent(stage, javafx.stage.WindowEvent.WINDOW_CLOSE_REQUEST)))) {
                 e.consume();
+            } else if (deer.client.app.tools.TraceRecordings.stopBeforeClosing(app, () -> stage.fireEvent(
+                    new javafx.stage.WindowEvent(stage, javafx.stage.WindowEvent.WINDOW_CLOSE_REQUEST)))) {
+                e.consume();
             } else if (!window.close()) {
                 e.consume();
             }
@@ -151,7 +154,10 @@ public final class DeerClientApp extends Application {
     @Override
     public void stop() {
         deer.client.app.automation.Automation.stop();
+        // Anche uscendo senza passare dalla chiusura della finestra principale.
+        deer.client.app.events.EventRecordings.stopNow();
         if (app != null) {
+            deer.client.app.tools.TraceRecordings.stopNow(app);
             app.close();
         }
         if (Boolean.getBoolean(AOT_TRAINING)) {

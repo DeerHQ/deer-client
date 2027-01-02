@@ -1,5 +1,9 @@
 package deer.client.app.automation;
 
+import java.io.UncheckedIOException;
+import deer.client.db.DatabaseException;
+import deer.client.app.tools.HealthRun;
+import deer.client.analysis.monitor.MonitorStore;
 import deer.client.analysis.composite.CompositeRunner;
 import deer.client.analysis.composite.CompositeStore;
 import deer.client.analysis.composite.CompositeTask;
@@ -454,6 +458,54 @@ public final class Automation {
         return finished;
     }
 
+    /** Le connessioni di cui si sanno controllare le condizioni. */
+    List<String> healthTargets() {
+        return app.sqlConnections().stream().filter(p -> {
+            try {
+                return !app.connectionFactory().plugin(p).monitor().checks().isEmpty();
+            } catch (DatabaseException e) {
+                return false;
+            }
+        }).map(ConnectionProfile::name).toList();
+    }
+
+    /** I controlli di salute di una connessione: salva il rapporto e avvisa se qualcosa non va. */
+    public CompletableFuture<Void> runHealth(String connection, String trigger) {
+        var profile = app.sqlConnections().stream().filter(p -> p.name().equals(connection)).findFirst()
+                .orElse(null);
+        CompletableFuture<Void> result;
+        if (profile == null) {
+            result = CompletableFuture.failedFuture(new IOException(I18n.t("sched.healthMissing", connection)));
+        } else {
+            MonitorStore store = new MonitorStore(app.platform().directories().config());
+            result = app.sessions().connect(profile).thenCompose(session -> {
+                try {
+                    return session.metadata().read(c -> HealthRun.run(c, session.plugin().monitor()));
+                } catch (DatabaseException e) {
+                    return CompletableFuture.failedFuture(e);
+                }
+            }).thenAcceptAsync(report -> {
+                try {
+                    HealthRun.store(store, profile.id(), report);
+                } catch (IOException e) {
+                    throw new UncheckedIOException(e);
+                }
+                if (!HealthRun.passed(report)) {
+                    Notifications.notify(Notifications.Level.ERROR, I18n.t("sched.healthFailed", connection),
+                            HealthRun.lines(report).stream().filter(l -> !l.get(1).equals("PASSED")).limit(5)
+                                    .map(l -> l.get(0) + " " + l.get(2)).collect(java.util.stream.Collectors
+                                            .joining("\n")));
+                }
+            }, app.background());
+        }
+        return result.whenComplete((r, e) -> {
+            if (e != null) {
+                Notifications.notify(Notifications.Level.ERROR, I18n.t("sched.healthFailed", connection),
+                        Fx.message(e));
+            }
+        });
+    }
+
     private void runScheduled(ScheduledJob job, Runnable done) {
         if (job.target() == ScheduledJob.Target.QUALITY) {
             QualityRuleSet set;
@@ -467,6 +519,10 @@ public final class Automation {
                 return;
             }
             runQuality(set, "pianificata").whenComplete((r, e) -> done.run());
+            return;
+        }
+        if (job.target() == ScheduledJob.Target.HEALTH) {
+            runHealth(job.targetName(), "pianificata").whenComplete((r, e) -> done.run());
             return;
         }
         CompositeTask task;

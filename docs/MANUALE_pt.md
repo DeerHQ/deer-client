@@ -2339,6 +2339,8 @@ Nos motores com T-SQL há também a restauração para um momento exato: no nave
 
 Cada instrução é mostrada antes e só é executada após a confirmação; em somente leitura nada é restaurado. Nos serviços gerenciados que não permitem esses comandos a janela avisa e não os oferece.
 
+No Oracle, o script RMAN também pode ser executado com o programa `rman` instalado neste computador (**Executar com RMAN…**): primeiro confirma-se, a senha passa pela entrada padrão e não pelos argumentos, e a saída aparece na janela. Na importação, **O que vai mudar…** lê o DDL do arquivo, sem importar, e lista as tabelas que serão criadas, sobrescritas ou ignoradas. Uma pasta sem permissões, ou que não existe no servidor, é sinalizada antes de começar. Um backup do servidor é salvo com **Salvar como tarefa…** e reaberto nas tarefas salvas, onde precisa ser confirmado.
+
 <a id="sessioni-lock-e-dashboard"></a>
 
 ### Sessões, bloqueios e painel
@@ -2368,6 +2370,10 @@ Cada instrução é mostrada antes e só é executada após a confirmação; em 
 Limite: nem todos os bancos de dados oferecem sessões, bloqueios ou
 estatísticas. Nesse caso o client avisa.
 
+Na sessão escolhida, **Trace…** (Oracle) liga o trace por um tempo máximo, acompanha as instruções à medida que chegam (alguma pode escapar) e abre o arquivo de trace do servidor ou do computador, com totais, esperas e plano por instrução. O trace desliga no fim do prazo e ao fechar o app; se ficou ligado, na próxima conexão aparece o comando para desligá-lo. Nos motores com T-SQL, **Registrar eventos…** inicia o registro dessa sessão.
+
+A aba **Histórico** mostra as leituras salvas de um indicador no intervalo escolhido; **Ir para** (ou um clique no gráfico) leva a sessões, arquivos, registros de eventos e índices ausentes; no log, ao escolher um erro conhecido aparece a explicação. As verificações podem ser agendadas no **Agendador** («Verificações de saúde»), também como tarefa do sistema, ou executadas pela linha de comando com `--cli run --health <conexão> [--report arquivo.html]`.
+
 <a id="job-del-server"></a>
 
 ### Trabalhos do servidor
@@ -2377,6 +2383,8 @@ No Oracle e no SQL Server, **Administração → Trabalhos do servidor…** (tam
 - A lista, filtrável, mostra último resultado, duração, próxima execução, proprietário, categoria, falhas repetidas e por que um trabalho não vai rodar. «Histórico» mostra as execuções etapa por etapa, com a mensagem do servidor e as etapas não executadas.
 - É possível habilitar, desabilitar, iniciar (no SQL Server também a partir de uma etapa), parar e excluir; cria-se e edita-se por um formulário, com etapas e agendamentos. Cada comando é mostrado antes e só roda se confirmado. No modo somente leitura só se consulta.
 - «Script completo» recria o trabalho; «Sobreposições» lista os trabalhos que coincidem nas próximas execuções. Operadores, alertas, registro de e-mail, cadeias e trabalhos do DBMS_JOB são consultados em **Listas do servidor…**.
+
+«Outros objetos…» cria e altera operadores, alertas (com o operador a notificar ou o job a iniciar), contas e perfis de e-mail e, no Oracle, programas, agendas, classes, janelas e cadeias com passos e regras; um job do DBMS_JOB pode ser migrado para o Scheduler. Cada comando é mostrado antes; a senha do e-mail fica oculta e a mensagem de teste só é enviada depois da confirmação que mostra o destinatário.
 
 <a id="utenti-ruoli-e-permessi"></a>
 
@@ -2390,6 +2398,8 @@ Em “Administração”, na guia **Usuários e papéis**, você cria, altera e 
 
 Cada comando é mostrado antes de ser executado. Se o servidor mostrar apenas parte das permissões, a janela informa.
 
+Nos motores com T-SQL as permissões incluem também as do servidor, e a lista de logons tem **Outros usuários e funções…**: usuários sem logon, funções de servidor e funções de aplicativo. No MySQL e MariaDB **Permissões** mostra as permissões efetivas (globais, de banco, tabela, coluna e rotina) e permite concedê-las e revogá-las. A aba de permissões de um objeto mostra também negações e permissões de coluna.
+
 <a id="spazio"></a>
 
 ### Espaço
@@ -2400,6 +2410,8 @@ Ao escolher um arquivo de dados aparece a previsão de quando o contêiner ficar
 
 É possível adicionar, ampliar, reduzir e remover arquivos, mudar o crescimento automático, criar tablespaces e grupos de arquivos, escolher o padrão e deixá-los somente leitura. No Oracle a aba «Reconstrução» prepara um script que move ou reconstrói tabelas, índices e LOB. Cada instrução é mostrada antes e só é executada após confirmação; em somente leitura não há ações.
 
+No Oracle, a aba **Estatísticas do otimizador** coleta as estatísticas de uma tabela (amostra, histogramas), bloqueia-as, exporta-as para a tabela `DC_STATS`, reimporta-as ou restaura-as do histórico; cada ação é mostrada e confirmada. A lista para reconstrução inclui também partições de tabelas, índices e LOBs.
+
 <a id="misura-e-piano-di-manutenzione"></a>
 
 ### Medição e plano de manutenção
@@ -2407,6 +2419,8 @@ Ao escolher um arquivo de dados aparece a previsão de quando o contêiner ficar
 Com um servidor que usa T-SQL, a entrada «Medição e plano de manutenção…» de uma conexão, um esquema ou uma tabela abre uma janela que não lê nada até você pedir. Na aba «Índices», «Medir» lê a fragmentação e, com a leitura por amostra ou completa (após um aviso de custo), a densidade das páginas; «Interromper» cancela. Cada índice recebe uma proposta com o motivo, segundo os limites escolhidos. Você pode reconstruir (também online, retomável, com fator de preenchimento), reorganizar, desabilitar, pausar e retomar.
 
 As abas «Estatísticas», «Compressão» e «Verificações» listam as estatísticas com idade, amostra, modificações e histograma, estimam a compressão e verificam a integridade sem oferecer reparos. A aba «Plano» compõe os passos, com ordem, limite de tempo e objetos excluídos, e os salva como script, tarefa do aplicativo ou job do servidor. Cada alteração mostra o SQL e pede confirmação; em somente leitura restam apenas as leituras.
+
+A medição abrange também os heaps (tabelas sem índice clusterizado, que só podem ser reconstruídas) e os índices columnstore, nos quais o percentual é o das linhas excluídas. O plano pode começar com um passo de **Backup completo**, gravado na pasta de backups do servidor.
 
 <a id="deadlock-già-avvenuti"></a>
 
@@ -2444,6 +2458,8 @@ Para excluir é preciso digitar o nome do banco. Em ambientes PROD as ações
 destrutivas ficam desligadas até você habilitá-las na janela. Um banco que ficou
 em usuário único é avisado, com o botão «Reabrir a todos».
 
+Um banco deixado em usuário único também é avisado na conexão, com o comando para reabri-lo. Em um cluster Oracle escolhe-se se um parâmetro vale para todas as instâncias ou para uma. O **histórico de consultas** serve para comparar antes e depois de uma mudança de compatibilidade.
+
 <a id="eventi-del-server"></a>
 
 ### Eventos do servidor
@@ -2456,7 +2472,7 @@ em usuário único é avisado, com o botão «Reabrir a todos».
 - Os valores escritos nas instruções ficam ocultos até escolher **Mostrar os valores**; ainda assim ficam na memória e nos arquivos do servidor.
 - **Abrir um arquivo do servidor** lê um arquivo de eventos através do servidor.
 
-São necessárias as permissões VIEW SERVER STATE e ALTER ANY EVENT SESSION. O Azure SQL Database não é tratado.
+São necessárias as permissões VIEW SERVER STATE e ALTER ANY EVENT SESSION. No Azure SQL Database as sessões são por banco de dados, com as permissões VIEW DATABASE STATE e ALTER ANY DATABASE EVENT SESSION.
 
 <a id="cifratura-chiavi-e-certificati"></a>
 
@@ -2482,6 +2498,8 @@ No Oracle e no SQL Server o menu da conexão tem «Administração → Instânci
 - Passagem no SQL Server: só conectado a uma secundária sincronizada. Não existe a forçada.
 
 As ações ficam desligadas até marcar «Ativar as ações administrativas» na conexão; continuam desligadas em somente leitura e se a política as proibir. Cada uma mostra o comando e pede confirmação. As conexões Oracle têm também o «Papel administrativo» (SYSDBA ou SYSOPER), sempre visível ao lado do ambiente. Não há partida e parada da instância nem troca do banco plugável em uso. As visões e ações de standby e grupos de disponibilidade não foram testadas em servidores replicados.
+
+Com as ações ativas, **Parar instância…** e **Iniciar instância…** (Oracle, papel SYSDBA ou SYSOPER) mostram os passos e pedem a senha e o nome da conexão; a parada lista as sessões interrompidas e fecha a conexão sem reconectar. «Usar em um editor» prepara a troca de banco plugável, e as visões podem atualizar a cada 10 segundos.
 
 <a id="offuscare-il-codice-di-oracle"></a>
 
@@ -2796,6 +2814,8 @@ No Oracle o menu de um esquema tem **Lixeira…**: nome original, data e
 espaço das tabelas excluídas, restauração também com um nome novo, exclusão
 definitiva de uma ou de todas. As chaves estrangeiras não são recuperadas.
 Cada comando é mostrado antes e pede confirmação.
+
+No Oracle, **Pesquisar nos redo…** encontra as alterações de uma tabela num período, também de um só usuário, e abre no editor o SQL inverso sem executá-lo. São necessários o privilégio `LOGMINING` e os logs do período ainda presentes; sem dados suplementares o SQL pode ficar incompleto, e o app informa isso sem ativá-los. Nos motores com T-SQL as tabelas de histórico são indicadas no navegador.
 
 <a id="più-insiemi-di-righe-e-prove-collegate"></a>
 

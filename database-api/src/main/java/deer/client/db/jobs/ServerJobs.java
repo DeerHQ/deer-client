@@ -59,4 +59,9 @@ public interface ServerJobs {
      * @throws IllegalArgumentException se manca il nome, un passo o un valore
      */
     List<AdminStatement> save(JobSpec current, JobSpec wanted);
+
+    /** Gli oggetti intorno ai job che si creano e modificano da modulo. */
+    default List<JobObjectKind> objectKinds() {
+        return List.of();
+    }
 }

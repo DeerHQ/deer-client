@@ -344,7 +344,7 @@ public final class BackupDialog {
     }
 
     /** La password del database e i segreti della strada, da chiudere quando il comando è partito. */
-    private record Needed(Secret password, RouteSecrets route) implements AutoCloseable {
+    record Needed(Secret password, RouteSecrets route) implements AutoCloseable {
         @Override
         public void close() {
             password.close();
@@ -376,7 +376,7 @@ public final class BackupDialog {
      *
      * @return vuoto se l'utente annulla
      */
-    private static CompletableFuture<Optional<Needed>> secrets(AppContext app, ConnectionProfile profile,
+    static CompletableFuture<Optional<Needed>> secrets(AppContext app, ConnectionProfile profile,
             DatabasePlugin plugin, NetworkProfileStore.Resolved resolved, BooleanSupplier wanted) {
         return password(app, profile, plugin, wanted).thenCompose(password -> password.isEmpty()
                 ? CompletableFuture.completedFuture(Optional.empty())

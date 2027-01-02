@@ -92,6 +92,9 @@ public final class SpaceWindow {
         if (space.reclaimSql(0).isPresent()) {
             tabs.getTabs().add(new Tab(I18n.t("admin.space.rebuild"), rebuildPane()));
         }
+        if (space.statisticsSql("").isPresent()) {
+            tabs.getTabs().add(SpaceStatistics.tab(app, profile, space, this::rows));
+        }
         VBox.setVgrow(tabs, Priority.ALWAYS);
         stage = AdminWindows.open(I18n.t("admin.space.title", profile.name()), new VBox(tabs), 1100, 700);
         loadFiles();

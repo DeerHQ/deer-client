@@ -24,7 +24,9 @@ public record ScheduledJob(String id, Target target, String targetName, Schedule
         /** Un'attività composta da più passi. */
         COMPOSITE,
         /** Un insieme di regole di qualità dei dati: solo letture. */
-        QUALITY
+        QUALITY,
+        /** I controlli di salute di una connessione, di sole letture. */
+        HEALTH
     }
 
     /** Controlla i campi. */

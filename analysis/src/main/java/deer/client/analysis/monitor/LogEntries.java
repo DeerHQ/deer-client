@@ -43,6 +43,31 @@ public final class LogEntries {
         return out;
     }
 
+    private static final Pattern ORACLE = Pattern.compile("ORA-0*(600|7445|1555|4031|60|1652|19809)(?!\\d)");
+    private static final Pattern SQL_NUMBER = Pattern.compile("Error:? (823|824|825|9002|1105|18456|1205|17883|833)\\b");
+    private static final Map<String, Pattern> WORDS = Map.of(
+            "deadlock", Pattern.compile("(?i)deadlock"),
+            "memory", Pattern.compile("(?i)out of memory|insufficient memory"),
+            "disk", Pattern.compile("(?i)no space left|disk full|could not extend"),
+            "auth", Pattern.compile("(?i)authentication failed|access denied for user|login failed"),
+            "connections", Pattern.compile("(?i)too many (clients|connections)"),
+            "checkpoint", Pattern.compile("(?i)checkpoints are occurring too frequently"),
+            "aborted", Pattern.compile("(?i)aborted connection"));
+
+    /** Il codice di un errore di cui si sa dire che cosa vuol dire, o vuoto. */
+    public static String code(String message) {
+        Matcher m = ORACLE.matcher(message);
+        if (m.find()) {
+            return "ORA-" + m.group(1);
+        }
+        m = SQL_NUMBER.matcher(message);
+        if (m.find()) {
+            return "SQL-" + m.group(1);
+        }
+        return WORDS.entrySet().stream().filter(e -> e.getValue().matcher(message).find()).map(Map.Entry::getKey)
+                .sorted().findFirst().orElse("");
+    }
+
     static Severity severity(String source, String message) {
         String s = source.toUpperCase(Locale.ROOT);
         Matcher m = SQL_SEVERITY.matcher(message);

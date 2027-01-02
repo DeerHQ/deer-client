@@ -2299,6 +2299,8 @@ On T-SQL engines there is also point-in-time restore: in the navigator, from the
 
 Every statement is shown first and runs only after you confirm; nothing is restored in read-only mode. On managed services that do not allow these commands the window says so and does not offer them.
 
+On Oracle the RMAN script can also be run with the `rman` program installed on this computer (**Run with RMAN…**): you confirm first, the password goes through standard input and not through the arguments, and the output appears in the window. When importing, **What will change…** reads the DDL in the file, without importing, and lists the tables that will be created, overwritten or skipped. A folder without privileges, or missing on the server, is reported before starting. A server backup can be saved with **Save as task…** and reopened from the saved tasks, where it must be confirmed.
+
 <a id="sessioni-lock-e-dashboard"></a>
 
 ### Sessions, locks and dashboard
@@ -2327,6 +2329,10 @@ Every statement is shown first and runs only after you confirm; nothing is resto
 Limit: not every database offers sessions, locks or statistics. In that case
 the client says so.
 
+From the selected session, **Trace…** (Oracle) turns the trace on for a maximum time, follows statements as they arrive (some may be missed) and opens the trace file from the server or from your computer, with totals, waits and plan per statement. The trace stops when the time is up and when the app closes; if it stayed on, the command to stop it appears at the next connection. On T-SQL engines **Record events…** starts recording that session.
+
+The **History** tab shows the saved readings of an indicator over a chosen interval; **Go to** (or a click on the chart) opens sessions, files, event recordings and missing indexes; in the log, selecting a known error shows its explanation. Checks can be scheduled from the **Scheduler** (“Health checks”), also as a system job, or run from the command line with `--cli run --health <connection> [--report file.html]`.
+
 <a id="job-del-server"></a>
 
 ### Server jobs
@@ -2336,6 +2342,8 @@ For Oracle and SQL Server, **Administration → Server jobs…** (also from the 
 - The filterable list gives last outcome, duration, next run, owner, category, repeated failures and why a job will not run. “History” shows the runs step by step, with the server message and the steps that did not run.
 - You can enable, disable, start (in SQL Server also from a step), stop and delete; you create and edit with a form, including steps and schedules. Every command is shown first and runs only if confirmed. In read-only mode you can only look.
 - “Full script” recreates the job; “Overlaps” lists the jobs that collide in their next runs. Operators, alerts, mail log, chains and DBMS_JOB jobs can be viewed in **Server lists…**.
+
+"Other objects…" creates and edits operators, alerts (with the operator to notify or the job to start), mail accounts and profiles and, on Oracle, programs, schedules, job classes, windows, chains with steps and rules; a DBMS_JOB job can be moved to the Scheduler. Every command is shown first; the mail password stays masked and the test message is sent only after the confirmation that shows the recipient.
 
 <a id="utenti-ruoli-e-permessi"></a>
 
@@ -2349,6 +2357,8 @@ In “Administration”, on the **Users and roles** tab, you create, edit and dr
 
 Every command is shown before it runs. If the server shows only some permissions, the window says so.
 
+In the T-SQL engines permissions also include server permissions, and the login list has **Other users and roles…**: users without login, server roles and application roles. On MySQL and MariaDB **Permissions** shows effective permissions (global, database, table, column and routine) and lets you grant and revoke them. The permissions tab of an object also shows denials and column permissions.
+
 <a id="spazio"></a>
 
 ### Space
@@ -2359,6 +2369,8 @@ Picking a data file shows a forecast of when the container will be full, with it
 
 You can add, enlarge, shrink and remove files, change autogrowth, create tablespaces and filegroups, choose the default one and make them read-only. On Oracle the “Rebuild” tab prepares a script that moves or rebuilds tables, indexes and LOBs. Every statement is shown first and runs only after confirmation; on read-only connections the actions are absent.
 
+On Oracle the **Optimizer statistics** tab gathers the statistics of a table (sample, histograms), locks them, exports them to the `DC_STATS` table, imports them back or restores them from history; every action is shown and confirmed. The rebuild list also includes single partitions of tables, indexes and LOBs.
+
 <a id="misura-e-piano-di-manutenzione"></a>
 
 ### Measure and maintenance plan
@@ -2366,6 +2378,8 @@ You can add, enlarge, shrink and remove files, change autogrowth, create tablesp
 With a server that speaks T-SQL, the entry “Measure and maintenance plan…” of a connection, schema or table opens a window that reads nothing until you ask. In the “Indexes” tab, “Measure” reads fragmentation and, with the sampled or full scan (after a cost warning), page density; “Stop” cancels it. Every index gets a proposal with its reason, based on the thresholds you choose. You can rebuild (also online, resumable, with a fill factor), reorganize, disable, pause and resume.
 
 The “Statistics”, “Compression” and “Checks” tabs list statistics with age, sample, modifications and histogram, estimate compression and check integrity without offering repairs. The “Plan” tab composes the steps, with order, time limit and excluded objects, and saves them as a script, an app task or a server job. Every change shows the SQL and asks for confirmation; on read-only connections only the reads remain.
+
+The measurement also covers heaps (tables without a clustered index, which can only be rebuilt) and columnstore indexes, for which the percentage is that of deleted rows. The plan can start with a **Full database backup** step, written to the server backup folder.
 
 <a id="deadlock-già-avvenuti"></a>
 
@@ -2403,6 +2417,8 @@ To drop you have to type the database name. On PROD environments destructive
 actions stay off until you enable them in the window. A database left in single
 user mode is reported, with the «Reopen to everyone» button.
 
+A database left in single user mode is also reported at connection time, with the command to reopen it. In an Oracle cluster you choose whether a parameter applies to all instances or to one. **Query history** lets you compare before and after a compatibility change.
+
 <a id="eventi-del-server"></a>
 
 ### Server events
@@ -2415,7 +2431,7 @@ user mode is reported, with the «Reopen to everyone» button.
 - Values written in statements stay hidden until you choose **Show values**; they still remain in the server memory and files.
 - **Open a server file** reads an event file through the server.
 
-The VIEW SERVER STATE and ALTER ANY EVENT SESSION permissions are required. Azure SQL Database is not handled.
+The VIEW SERVER STATE and ALTER ANY EVENT SESSION permissions are required. On Azure SQL Database sessions are per database, with the VIEW DATABASE STATE and ALTER ANY DATABASE EVENT SESSION permissions.
 
 <a id="cifratura-chiavi-e-certificati"></a>
 
@@ -2441,6 +2457,8 @@ On Oracle and SQL Server the connection menu has «Administration → Instance (
 - SQL Server failover: only while connected to a synchronized secondary. There is no forced failover.
 
 Actions are off until you tick «Enable administrative actions» in the connection; they stay off in read-only mode and when the policy forbids them. Each one shows the command and asks for confirmation. Oracle connections also have the «Administrative role» (SYSDBA or SYSOPER), always shown next to the environment. Instance startup and shutdown and switching the current pluggable database are not available. Standby and availability group views and actions have not been tried on replicated servers.
+
+With actions enabled, **Shut down instance…** and **Start instance…** (Oracle, SYSDBA or SYSOPER role) show the steps and ask for the password and the connection name; shutdown lists the sessions it will interrupt and closes the connection without reconnecting. “Use in an editor” prepares the pluggable database switch, and the views can refresh every 10 seconds.
 
 <a id="offuscare-il-codice-di-oracle"></a>
 
@@ -2754,6 +2772,8 @@ On Oracle a schema's menu has **Recycle bin…**: original name, date and
 space of dropped tables, restore even under a new name, permanent deletion
 of one or all. Foreign keys are not recovered. Every command is shown first
 and asks for confirmation.
+
+On Oracle **Search the redo logs…** finds the changes to a table in a period, also for one user only, and opens the inverse SQL in the editor without running it. It needs the `LOGMINING` privilege and the logs of the period still available; without supplemental data the SQL may be incomplete, and the app says so without enabling it. In the T-SQL engines history tables are marked in the navigator.
 
 <a id="più-insiemi-di-righe-e-prove-collegate"></a>
 

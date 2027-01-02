@@ -90,6 +90,9 @@ public final class TaskEngine {
     public String runSaved(SavedTasks.Task task, Consumer<String> log) throws Exception {
         ConnectionProfile source = profile(task.sourceProfileId());
         DatabaseSession target = null;
+        if (task.kind() == SavedTasks.Kind.BACKUP) {
+            throw new RefusedException(I18n.t("tasks.backupInteractive", task.name()));
+        }
         if (task.kind() == SavedTasks.Kind.COPY) {
             ConnectionProfile dest = profile(task.targetProfileId());
             if (deer.client.core.ReadOnlyMode.isOn()) {

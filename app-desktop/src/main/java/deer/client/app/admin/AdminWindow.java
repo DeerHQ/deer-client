@@ -196,7 +196,7 @@ public final class AdminWindow {
                 .orElse(null), null, openInEditor));
         Button permissions = new Button(I18n.t("admin.roles.permissions"));
         permissions.setOnAction(e -> selectedRole()
-                .ifPresent(r -> PermissionsWindow.show(app, profile, r.name(), openInEditor)));
+                .ifPresent(r -> PermissionsWindow.show(app, profile, admin.grantee(r), openInEditor)));
         Button drop = new Button(I18n.t("admin.roles.drop"));
         drop.setOnAction(e -> selectedRole().ifPresent(r -> RoleEditor.drop(app, profile, r.displayName(),
                 openInEditor, this::rolesChanged)));

@@ -192,7 +192,8 @@ public final class OsJobDialog {
             id = id.substring(0, 64);
         }
         OsJobs.JobSpec spec = new OsJobs.JobSpec(id, job.targetName(),
-                job.target() == ScheduledJob.Target.QUALITY ? CliCommand.runQuality(job.targetName())
+                job.target() == ScheduledJob.Target.HEALTH ? CliCommand.runHealth(job.targetName())
+                        : job.target() == ScheduledJob.Target.QUALITY ? CliCommand.runQuality(job.targetName())
                         : CliCommand.runTask(job.target() == ScheduledJob.Target.COMPOSITE
                                 ? CliArgs.TaskType.COMPOSITE : CliArgs.TaskType.SAVED, job.targetName(),
                                 job.allowProtectedWrites()), job.schedule(),

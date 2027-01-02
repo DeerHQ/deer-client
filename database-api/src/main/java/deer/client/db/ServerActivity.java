@@ -56,6 +56,11 @@ public interface ServerActivity {
         return Optional.empty();
     }
 
+    /** La traccia di una sessione, dove il motore la offre. */
+    default Optional<SessionTrace> trace() {
+        return Optional.empty();
+    }
+
     /** I nomi dei permessi o delle viste che servono, da mostrare se una lettura fallisce. */
     String permissions();
 }

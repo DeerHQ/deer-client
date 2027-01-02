@@ -2386,6 +2386,8 @@ En los motores con T-SQL existe además la restauración a un momento concreto: 
 
 Cada instrucción se muestra antes y solo se ejecuta tras confirmar; en solo lectura no se restaura. En los servicios gestionados que no permiten estos comandos la ventana lo indica y no los ofrece.
 
+En Oracle el script RMAN también puede ejecutarse con el programa `rman` instalado en este equipo (**Ejecutar con RMAN…**): primero se confirma, la contraseña pasa por la entrada estándar y no por los argumentos, y la salida aparece en la ventana. Al importar, **Qué cambiará…** lee el DDL del archivo, sin importar, y enumera las tablas que se crearán, sobrescribirán u omitirán. Una carpeta sin permisos, o que no existe en el servidor, se avisa antes de empezar. Una copia del servidor se guarda con **Guardar como tarea…** y se reabre desde las tareas guardadas, donde hay que confirmarla.
+
 <a id="sessioni-lock-e-dashboard"></a>
 
 ### Sesiones, bloqueos y panel
@@ -2415,6 +2417,10 @@ Cada instrucción se muestra antes y solo se ejecuta tras confirmar; en solo lec
 Límite: no todas las bases de datos ofrecen sesiones, bloqueos o
 estadísticas. En ese caso el cliente lo indica.
 
+Desde la sesión elegida, **Traza…** (Oracle) activa la traza durante un tiempo máximo, sigue las sentencias según llegan (alguna puede escaparse) y abre el archivo de traza del servidor o del equipo, con totales, esperas y plan por sentencia. La traza se desactiva al vencer el plazo y al cerrar la app; si quedó activa, en la siguiente conexión aparece el comando para desactivarla. En los motores con T-SQL, **Registrar eventos…** inicia el registro de esa sesión.
+
+La pestaña **Historial** muestra las lecturas guardadas de un indicador en el intervalo elegido; **Ir a** (o un clic en el gráfico) lleva a sesiones, archivos, registros de eventos e índices que faltan; en el registro, al elegir un error conocido aparece su explicación. Los controles se programan desde el **Planificador** («Controles de estado»), también como tarea del sistema, o se ejecutan por línea de comandos con `--cli run --health <conexión> [--report archivo.html]`.
+
 <a id="job-del-server"></a>
 
 ### Trabajos del servidor
@@ -2424,6 +2430,8 @@ En Oracle y SQL Server, **Administración → Trabajos del servidor…** (tambi�
 - La lista, filtrable, da último resultado, duración, próxima ejecución, propietario, categoría, errores repetidos y por qué un trabajo no se ejecutará. «Historial» muestra las ejecuciones paso a paso, con el mensaje del servidor y los pasos no ejecutados.
 - Se habilita, deshabilita, inicia (en SQL Server también desde un paso), detiene y elimina; se crea y modifica con un formulario, con pasos y programaciones. Cada orden se ve antes y solo se ejecuta si se confirma. En solo lectura solo se puede consultar.
 - «Script completo» vuelve a crear el trabajo; «Solapamientos» lista los trabajos que coinciden en las próximas ejecuciones. Operadores, alertas, registro del correo, cadenas y trabajos de DBMS_JOB se consultan en **Listas del servidor…**.
+
+«Otros objetos…» crea y modifica operadores, alertas (con el operador que avisar o el job que iniciar), cuentas y perfiles de correo y, en Oracle, programas, horarios, clases, ventanas y cadenas con pasos y reglas; un job de DBMS_JOB se pasa al Scheduler. Cada comando se muestra antes; la contraseña del correo permanece oculta y el mensaje de prueba solo sale tras la confirmación que muestra el destinatario.
 
 <a id="utenti-ruoli-e-permessi"></a>
 
@@ -2437,6 +2445,8 @@ En «Administración», pestaña **Usuarios y roles**, crea, modifica y elimina 
 
 Cada orden se muestra antes de ejecutarse. Si el servidor solo muestra parte de los permisos, la ventana lo indica.
 
+En los motores con T-SQL los permisos incluyen también los del servidor, y la lista de inicios de sesión tiene **Otros usuarios y roles…**: usuarios sin inicio de sesión, roles del servidor y roles de aplicación. En MySQL y MariaDB **Permisos** muestra los permisos efectivos (globales, de base, tabla, columna y rutina) y permite concederlos y revocarlos. La pestaña de permisos de un objeto muestra también denegaciones y permisos de columna.
+
 <a id="spazio"></a>
 
 ### Espacio
@@ -2447,6 +2457,8 @@ Al elegir un archivo de datos aparece la previsión de cuándo se llenará el co
 
 Se pueden añadir, ampliar, reducir y quitar archivos, cambiar el crecimiento automático, crear tablespaces y grupos de archivos, elegir el predeterminado y ponerlos en solo lectura. En Oracle la pestaña «Reconstrucción» prepara un script que mueve o reconstruye tablas, índices y LOB. Cada instrucción se ve antes y solo se ejecuta tras confirmar; en solo lectura las acciones no aparecen.
 
+En Oracle la pestaña **Estadísticas del optimizador** recopila las estadísticas de una tabla (muestra, histogramas), las bloquea, las exporta a la tabla `DC_STATS`, las reimporta o las restaura del historial; cada acción se muestra y se confirma. La lista de reconstrucción incluye también particiones sueltas de tablas, índices y LOB.
+
 <a id="misura-e-piano-di-manutenzione"></a>
 
 ### Medición y plan de mantenimiento
@@ -2454,6 +2466,8 @@ Se pueden añadir, ampliar, reducir y quitar archivos, cambiar el crecimiento au
 Con un servidor que usa T-SQL, la entrada «Medición y plan de mantenimiento…» de una conexión, un esquema o una tabla abre una ventana que no lee nada hasta que se lo pides. En la pestaña «Índices», «Medir» lee la fragmentación y, con la lectura por muestreo o completa (tras un aviso de coste), la densidad de las páginas; «Interrumpir» la cancela. Cada índice recibe una propuesta con su motivo según los umbrales que elijas. Puedes reconstruir (también en línea, reanudable, con factor de relleno), reorganizar, deshabilitar, pausar y reanudar.
 
 Las pestañas «Estadísticas», «Compresión» y «Comprobaciones» listan las estadísticas con antigüedad, muestra, modificaciones e histograma, estiman la compresión y comprueban la integridad sin ofrecer reparaciones. La pestaña «Plan» compone los pasos, con orden, límite de tiempo y objetos excluidos, y los guarda como script, tarea de la aplicación o trabajo del servidor. Cada cambio muestra el SQL y pide confirmación; en solo lectura quedan solo las lecturas.
+
+La medición incluye también los heaps (tablas sin índice agrupado, que solo se pueden reconstruir) y los índices de almacén de columnas, cuyo porcentaje es el de las filas borradas. El plan puede empezar con un paso de **Copia completa**, escrita en la carpeta de copias del servidor.
 
 <a id="deadlock-già-avvenuti"></a>
 
@@ -2492,6 +2506,8 @@ PROD las acciones destructivas siguen desactivadas hasta que las habilitas en la
 ventana. Una base de datos que quedó en usuario único se señala, con el botón
 «Reabrir a todos».
 
+Una base que quedó en usuario único se avisa también al conectar, con el comando para reabrirla. En un clúster Oracle se elige si un parámetro vale para todas las instancias o para una. El **historial de consultas** sirve para comparar antes y después de un cambio de compatibilidad.
+
 <a id="eventi-del-server"></a>
 
 ### Eventos del servidor
@@ -2504,7 +2520,7 @@ ventana. Una base de datos que quedó en usuario único se señala, con el botó
 - Los valores escritos en las instrucciones siguen ocultos hasta elegir **Mostrar los valores**; aun así quedan en la memoria y en los archivos del servidor.
 - **Abrir un archivo del servidor** lee un archivo de eventos a través del servidor.
 
-Se necesitan los permisos VIEW SERVER STATE y ALTER ANY EVENT SESSION. Azure SQL Database no está gestionado.
+Se necesitan los permisos VIEW SERVER STATE y ALTER ANY EVENT SESSION. En Azure SQL Database las sesiones son por base de datos, con los permisos VIEW DATABASE STATE y ALTER ANY DATABASE EVENT SESSION.
 
 <a id="cifratura-chiavi-e-certificati"></a>
 
@@ -2530,6 +2546,8 @@ En Oracle y SQL Server el menú de la conexión tiene «Administración → Inst
 - Conmutación en SQL Server: solo conectado a una secundaria sincronizada. No existe la forzada.
 
 Las acciones están desactivadas hasta marcar «Activar las acciones administrativas» en la conexión; siguen desactivadas en solo lectura y si la política las prohíbe. Cada una muestra el comando y pide confirmación. Las conexiones de Oracle tienen además el «Rol administrativo» (SYSDBA o SYSOPER), siempre visible junto al entorno. No están el arranque y la parada de la instancia ni el cambio de la base conectable en uso. Las vistas y acciones de standby y grupos de disponibilidad no se han probado en servidores replicados.
+
+Con las acciones activas, **Detener instancia…** y **Arrancar instancia…** (Oracle, rol SYSDBA o SYSOPER) muestran los pasos y piden la contraseña y el nombre de la conexión; la parada lista las sesiones que se interrumpirán y cierra la conexión sin reconectar. «Usar en un editor» prepara el cambio de base conectable y las vistas pueden actualizarse cada 10 segundos.
 
 <a id="offuscare-il-codice-di-oracle"></a>
 
@@ -2851,6 +2869,8 @@ En Oracle el menú de un esquema tiene **Papelera…**: nombre original, fecha
 y espacio de las tablas eliminadas, restauración también con otro nombre,
 eliminación definitiva de una o de todas. Las claves externas no se
 recuperan. Cada comando se muestra antes y pide confirmación.
+
+En Oracle **Buscar en los redo…** encuentra los cambios de una tabla en un periodo, también de un solo usuario, y abre en el editor el SQL inverso sin ejecutarlo. Hacen falta el privilegio `LOGMINING` y los registros del periodo aún presentes; sin datos suplementarios el SQL puede estar incompleto, y la app lo avisa sin activarlos. En los motores con T-SQL las tablas de historial se señalan en el navegador.
 
 <a id="più-insiemi-di-righe-e-prove-collegate"></a>
 

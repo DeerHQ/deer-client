@@ -2407,6 +2407,12 @@ public interface DatabasePlugin extends ConnectionTraits {
         return "TRUNCATE TABLE " + qualified(table) + ";";
     }
 
+    /** Una nota per le tabelle di uno schema (nome → nota), mostrata nel navigator. */
+    default java.util.Map<String, String> tableNotes(Connection connection, String catalog, String schema)
+            throws SQLException {
+        return java.util.Map.of();
+    }
+
     /** Svuota le tabelle selezionate. Il predefinito usa un'istruzione per tabella. */
     default String truncateTablesSql(List<MetaNode> tables) {
         return String.join("\n", tables.stream().map(this::truncateSql).toList());

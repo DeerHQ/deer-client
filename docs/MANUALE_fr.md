@@ -2479,6 +2479,8 @@ Sur les moteurs T-SQL, il existe aussi la restauration à un instant précis : d
 
 Chaque instruction est montrée d'abord et ne s'exécute qu'après confirmation ; en lecture seule, rien n'est restauré. Sur les services gérés qui n'autorisent pas ces commandes, la fenêtre le dit et ne les propose pas.
 
+Sous Oracle, le script RMAN peut aussi être exécuté avec le programme `rman` installé sur cet ordinateur (**Exécuter avec RMAN…**) : on confirme d’abord, le mot de passe passe par l’entrée standard et non par les arguments, et la sortie s’affiche dans la fenêtre. À l’importation, **Ce qui va changer…** lit le DDL du fichier, sans importer, et liste les tables qui seront créées, écrasées ou ignorées. Un dossier sans droits, ou absent du serveur, est signalé avant de commencer. Une sauvegarde serveur s’enregistre avec **Enregistrer comme tâche…** et se rouvre depuis les tâches enregistrées, où il faut la confirmer.
+
 <a id="sessioni-lock-e-dashboard"></a>
 
 ### Sessions, verrous et tableau de bord
@@ -2510,6 +2512,10 @@ Chaque instruction est montrée d'abord et ne s'exécute qu'après confirmation 
 Limite : toutes les bases de données n'offrent pas de sessions, de verrous
 ou de statistiques. Dans ce cas, le client l'indique.
 
+Depuis la session choisie, **Trace…** (Oracle) active la trace pour une durée maximale, suit les instructions à mesure (certaines peuvent échapper) et ouvre le fichier de trace depuis le serveur ou l’ordinateur, avec totaux, attentes et plan par instruction. La trace s’arrête à l’échéance et à la fermeture de l’application ; si elle est restée active, la commande pour la désactiver apparaît à la connexion suivante. Sur les moteurs T-SQL, **Enregistrer les événements…** lance l’enregistrement de cette session.
+
+L’onglet **Historique** montre les mesures enregistrées d’un indicateur sur l’intervalle choisi ; **Aller à** (ou un clic sur le graphique) mène aux sessions, fichiers, enregistrements d’événements et index manquants ; dans le journal, choisir une erreur connue affiche son explication. Les contrôles se planifient depuis le **Planificateur** (« Contrôles de santé »), aussi comme tâche système, ou s’exécutent en ligne de commande avec `--cli run --health <connexion> [--report fichier.html]`.
+
 <a id="job-del-server"></a>
 
 ### Travaux du serveur
@@ -2519,6 +2525,8 @@ Pour Oracle et SQL Server, **Administration → Travaux du serveur…** (aussi d
 - La liste, filtrable, donne le dernier résultat, la durée, le prochain lancement, le propriétaire, la catégorie, les échecs répétés et pourquoi un travail ne partira pas. « Historique » montre les exécutions étape par étape, avec le message du serveur et les étapes non lancées.
 - On active, désactive, lance (dans SQL Server aussi depuis une étape), arrête et supprime ; on crée et modifie avec un formulaire, avec étapes et planifications. Chaque commande est montrée avant et ne part qu'après confirmation. En lecture seule, on ne peut que consulter.
 - « Script complet » recrée le travail ; « Chevauchements » liste les travaux qui se croisent dans les prochains lancements. Opérateurs, alertes, journal du courrier, chaînes et travaux DBMS_JOB se consultent dans **Listes du serveur…**.
+
+« Autres objets… » crée et modifie les opérateurs, les alertes (avec l’opérateur à prévenir ou le job à démarrer), les comptes et profils de messagerie et, sous Oracle, les programmes, calendriers, classes, fenêtres et chaînes avec leurs étapes et règles ; un job DBMS_JOB peut passer au Scheduler. Chaque commande est montrée avant ; le mot de passe de messagerie reste masqué et le message d’essai ne part qu’après la confirmation qui montre le destinataire.
 
 <a id="utenti-ruoli-e-permessi"></a>
 
@@ -2532,6 +2540,8 @@ Dans « Administration », onglet **Utilisateurs et rôles**, vous créez, modif
 
 Chaque commande est affichée avant d'être exécutée. Si le serveur ne montre qu'une partie des autorisations, la fenêtre le dit.
 
+Sur les moteurs T-SQL, les droits comprennent aussi ceux du serveur, et la liste des connexions propose **Autres utilisateurs et rôles…** : utilisateurs sans connexion, rôles serveur et rôles d’application. Sous MySQL et MariaDB, **Droits** montre les droits effectifs (globaux, base, table, colonne et routine) et permet de les accorder et de les révoquer. L’onglet des droits d’un objet montre aussi les refus et les droits sur les colonnes.
+
 <a id="spazio"></a>
 
 ### Espace
@@ -2542,6 +2552,8 @@ En choisissant un fichier de données, la prévision du remplissage du conteneur
 
 On peut ajouter, agrandir, réduire et retirer des fichiers, changer la croissance automatique, créer des tablespaces et des groupes de fichiers, choisir celui par défaut et les mettre en lecture seule. Sur Oracle l'onglet « Reconstruction » prépare un script qui déplace ou reconstruit tables, index et LOB. Chaque instruction est montrée d'abord et ne s'exécute qu'après confirmation ; en lecture seule les actions sont absentes.
 
+Sous Oracle, l’onglet **Statistiques de l’optimiseur** collecte les statistiques d’une table (échantillon, histogrammes), les verrouille, les exporte dans la table `DC_STATS`, les réimporte ou les restaure depuis l’historique ; chaque action est affichée et confirmée. La liste à reconstruire comprend aussi les partitions de tables, d’index et de LOB.
+
 <a id="misura-e-piano-di-manutenzione"></a>
 
 ### Mesure et plan de maintenance
@@ -2549,6 +2561,8 @@ On peut ajouter, agrandir, réduire et retirer des fichiers, changer la croissan
 Avec un serveur utilisant T-SQL, l'entrée « Mesure et plan de maintenance… » d'une connexion, d'un schéma ou d'une table ouvre une fenêtre qui ne lit rien tant que vous ne le demandez pas. Dans l'onglet « Index », « Mesurer » lit la fragmentation et, avec la lecture par échantillon ou complète (après un avertissement sur le coût), la densité des pages ; « Interrompre » l'annule. Chaque index reçoit une proposition motivée selon les seuils choisis. Vous pouvez reconstruire (aussi en ligne, avec reprise, avec un facteur de remplissage), réorganiser, désactiver, suspendre et reprendre.
 
 Les onglets « Statistiques », « Compression » et « Contrôles » listent les statistiques avec âge, échantillon, modifications et histogramme, estiment la compression et vérifient l'intégrité sans proposer de réparation. L'onglet « Plan » compose les étapes, avec ordre, limite de temps et objets exclus, et les enregistre en script, tâche de l'application ou travail du serveur. Chaque modification montre le SQL et demande confirmation ; en lecture seule il ne reste que les lectures.
+
+La mesure comprend aussi les tas (tables sans index cluster, que l’on peut seulement reconstruire) et les index columnstore, dont le pourcentage est celui des lignes supprimées. Le plan peut commencer par une étape de **Sauvegarde complète**, écrite dans le dossier des sauvegardes du serveur.
 
 <a id="deadlock-già-avvenuti"></a>
 
@@ -2588,6 +2602,8 @@ les actions destructrices restent désactivées tant que vous ne les activez pas
 dans la fenêtre. Une base restée en utilisateur unique est signalée, avec le
 bouton « Rouvrir à tous ».
 
+Une base restée en mode mono-utilisateur est aussi signalée à la connexion, avec la commande pour la rouvrir. Dans un cluster Oracle, on choisit si un paramètre vaut pour toutes les instances ou une seule. L’**historique des requêtes** permet de comparer avant et après un changement de compatibilité.
+
 <a id="eventi-del-server"></a>
 
 ### Événements du serveur
@@ -2600,7 +2616,7 @@ bouton « Rouvrir à tous ».
 - Les valeurs écrites dans les instructions restent masquées tant qu'on ne choisit pas **Afficher les valeurs** ; elles restent pourtant dans la mémoire et les fichiers du serveur.
 - **Ouvrir un fichier du serveur** lit un fichier d'événements à travers le serveur.
 
-Les autorisations VIEW SERVER STATE et ALTER ANY EVENT SESSION sont requises. Azure SQL Database n'est pas géré.
+Les autorisations VIEW SERVER STATE et ALTER ANY EVENT SESSION sont requises. Sur Azure SQL Database, les sessions sont propres à chaque base, avec les permissions VIEW DATABASE STATE et ALTER ANY DATABASE EVENT SESSION.
 
 <a id="cifratura-chiavi-e-certificati"></a>
 
@@ -2626,6 +2642,8 @@ Sur Oracle et SQL Server, le menu de la connexion propose « Administration → 
 - Bascule SQL Server : seulement connecté à un secondaire synchronisé. La bascule forcée n'existe pas.
 
 Les actions sont désactivées tant que « Activer les actions d'administration » n'est pas coché dans la connexion ; elles le restent en lecture seule et si la politique les interdit. Chacune montre la commande et demande confirmation. Les connexions Oracle ont aussi le « Rôle d'administration » (SYSDBA ou SYSOPER), toujours visible près de l'environnement. Le démarrage et l'arrêt de l'instance et le changement de base enfichable courante n'y sont pas. Les vues et actions de standby et de groupes de disponibilité n'ont pas été essayées sur des serveurs répliqués.
+
+Avec les actions activées, **Arrêter l’instance…** et **Démarrer l’instance…** (Oracle, rôle SYSDBA ou SYSOPER) montrent les étapes et demandent le mot de passe et le nom de la connexion ; l’arrêt liste les sessions interrompues et ferme la connexion sans se reconnecter. « Utiliser dans un éditeur » prépare le changement de base enfichable, et les vues peuvent s’actualiser toutes les 10 secondes.
 
 <a id="offuscare-il-codice-di-oracle"></a>
 
@@ -2951,6 +2969,8 @@ Sur Oracle le menu d'un schéma a **Corbeille…** : nom d'origine, date et
 espace des tables supprimées, restauration même sous un nouveau nom,
 suppression définitive d'une ou de toutes. Les clés étrangères ne se
 récupèrent pas. Chaque commande est montrée avant et demande confirmation.
+
+Sous Oracle, **Chercher dans les redo…** retrouve les modifications d’une table sur une période, même pour un seul utilisateur, et ouvre le SQL inverse dans l’éditeur sans l’exécuter. Il faut le privilège `LOGMINING` et les journaux de la période encore présents ; sans données supplémentaires le SQL peut être incomplet, et l’application le dit sans les activer. Sur les moteurs T-SQL, les tables d’historique sont signalées dans le navigateur.
 
 <a id="più-insiemi-di-righe-e-prove-collegate"></a>
 

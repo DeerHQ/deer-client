@@ -183,6 +183,19 @@ final class SqlServerBackup implements ServerBackup {
     }
 
     @Override
+    public Optional<Boolean> folderExists(Connection c, String folder) {
+        try (PreparedStatement st = c.prepareStatement("EXEC master.dbo.xp_fileexist ?")) {
+            st.setString(1, folder);
+            try (ResultSet rs = st.executeQuery()) {
+                // Seconda colonna: il percorso è una cartella.
+                return rs.next() ? Optional.of(rs.getInt(2) == 1) : Optional.empty();
+            }
+        } catch (SQLException e) {
+            return Optional.empty();
+        }
+    }
+
+    @Override
     public Optional<Integer> percent(Connection c, String database) throws SQLException {
         try (PreparedStatement st = c.prepareStatement("SELECT TOP (1) CAST(percent_complete AS int) "
                 + "FROM sys.dm_exec_requests WHERE (command LIKE 'BACKUP%' OR command LIKE 'RESTORE VERIFY%') "

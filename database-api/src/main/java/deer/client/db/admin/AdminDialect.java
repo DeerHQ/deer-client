@@ -2,6 +2,7 @@ package deer.client.db.admin;
 
 import deer.client.db.MetaNode;
 import deer.client.db.ObjectFolder;
+import deer.client.core.Secret;
 import java.sql.Connection;
 import java.sql.SQLException;
 import java.util.List;
@@ -102,6 +103,25 @@ public interface AdminDialect {
     }
 
     // ------------------------------------------------------------------ permessi
+
+    /** Come i permessi chiamano chi li riceve: di solito è il nome. */
+    default String grantee(RoleInfo role) {
+        return role.name();
+    }
+
+    /** Utenti senza accesso, ruoli del server e ruoli applicazione. */
+    default List<PrincipalAction> principalActions() {
+        return List.of();
+    }
+
+    /**
+     * @param member l'accesso da aggiungere o togliere da un ruolo del server
+     * @param password solo per un ruolo applicazione
+     */
+    default AdminStatement principal(PrincipalAction action, String name, String member,
+            Secret password) {
+        throw new UnsupportedOperationException();
+    }
 
     /** I livelli su cui si concede; vuota se i permessi non si gestiscono da qui. */
     default List<PermissionLevel> permissionLevels() {
@@ -475,5 +495,10 @@ public interface AdminDialect {
     /** Accende o spegne una regola sulle righe che esiste già. */
     default String rowPolicySql(String schema, String policy, boolean enabled) {
         throw new UnsupportedOperationException();
+    }
+
+    /** Avvio e arresto dell'istanza, dove il motore li permette da una connessione. */
+    default java.util.Optional<InstancePower> instancePower() {
+        return java.util.Optional.empty();
     }
 }

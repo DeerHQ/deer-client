@@ -2115,6 +2115,8 @@ Sui motori con T-SQL c'è in più il ripristino a un momento preciso: dal menu d
 
 Ogni istruzione si vede prima e parte solo dopo la conferma; in sola lettura non si ripristina. Nei servizi gestiti che non permettono questi comandi la finestra lo dice e non li offre.
 
+Su Oracle lo script RMAN si può anche avviare con il programma `rman` installato sul computer (**Avvia con RMAN…**): prima si conferma, la password passa dallo standard input e non dagli argomenti, l'output arriva nella finestra. In importazione **Che cosa cambierà…** legge il DDL del file, senza importare, ed elenca le tabelle che saranno create, sovrascritte o saltate. Una cartella senza permessi, o che sul server non esiste, è segnalata prima di partire. Un backup del server si salva con **Salva come attività…** e si riapre dalle attività salvate, dove va confermato.
+
 ### Sessioni, lock e dashboard
 
 - **Sessioni**: scegli **Strumenti › Monitoraggio › Sessioni del server**. «Aggiorna»
@@ -2142,6 +2144,10 @@ Ogni istruzione si vede prima e parte solo dopo la conferma; in sola lettura non
 Limite: non tutti i database offrono sessioni, lock o statistiche. In quel
 caso il client lo dice.
 
+Dalla sessione scelta, **Traccia…** (Oracle) accende la traccia per un tempo massimo, segue le istruzioni man mano (qualcuna può sfuggire) e apre il file di traccia dal server o dal computer, con totali, attese e piano per istruzione. La traccia si spegne alla scadenza e alla chiusura dell'app; se era rimasta accesa, alla connessione successiva compare il comando per spegnerla. Nei motori con T-SQL **Registra eventi…** avvia la registrazione di quella sessione.
+
+La scheda **Storia** rivede le letture salvate di un indicatore in un intervallo scelto; **Vai a** (o un clic sul grafico) porta a sessioni, file, registrazioni di eventi e indici mancanti; nel registro, scegliendo un errore noto compare la sua spiegazione. I controlli si pianificano da **Pianificatore** («Controlli di salute») anche come job del sistema, o si eseguono da riga di comando con `--cli run --health <connessione> [--report file.html]`.
+
 ### Job del server
 
 Per Oracle e SQL Server, **Amministrazione → Job del server…** (anche dalla cartella dei job del navigator) mostra i job che girano nel server. Non sono le attività pianificate di Deer Client, che girano sul tuo computer.
@@ -2149,6 +2155,8 @@ Per Oracle e SQL Server, **Amministrazione → Job del server…** (anche dalla 
 - L'elenco, filtrabile, dà ultimo esito, durata, prossima partenza, proprietario, categoria, errori ripetuti e perché un job non partirà. «Storia» mostra le esecuzioni passo per passo, con il messaggio del server e i passi non partiti.
 - Si abilita, disabilita, avvia (in SQL Server anche da un passo), ferma ed elimina; si crea e si modifica con un modulo, con passi e pianificazioni. Ogni comando si vede prima e parte solo se confermato. In sola lettura si può solo consultare.
 - «Script completo» ricrea il job; «Sovrapposizioni» elenca i job che si accavallano nelle prossime partenze. Operatori, avvisi, registro della posta, catene e job di DBMS_JOB si consultano in **Elenchi del server…**.
+
+«Altri oggetti…» crea e modifica operatori, avvisi (con l'operatore da avvisare o il job da avviare), account e profili di posta e, su Oracle, programmi, orari, classi, finestre, catene con passi e regole; un job di DBMS_JOB si passa allo Scheduler. Ogni comando si mostra prima; la password della posta resta mascherata e il messaggio di prova parte solo dopo la conferma che mostra il destinatario.
 
 ### Utenti, ruoli e permessi
 
@@ -2160,6 +2168,8 @@ In «Amministrazione», scheda **Utenti e ruoli**, crei, modifichi e togli utent
 
 Ogni comando si vede prima di eseguirlo. Se il server mostra solo una parte dei permessi, la finestra lo dice.
 
+Nei motori con T-SQL i permessi comprendono anche quelli del server e l’elenco degli accessi ha **Altri utenti e ruoli…**: utenti senza accesso, ruoli del server e ruoli applicazione. Su MySQL e MariaDB **Permessi** mostra i permessi effettivi (globali, di database, tabella, colonna e routine) e permette di concederli e revocarli. La scheda dei permessi di un oggetto mostra anche divieti e permessi sulle colonne.
+
 ### Spazio
 
 Su Oracle e SQL Server, «Amministrazione → Spazio…» mostra file e contenitori (tablespace e gruppi di file) con dimensione, spazio usato e libero, crescita automatica e massimo. «Che cosa lo riempie» elenca gli oggetti più grandi del contenitore; per Oracle «Mappa del file» mostra gli ultimi extent, quelli che impediscono di ridurlo. Altre schede riportano log, database temporaneo, undo e spazio temporaneo.
@@ -2168,11 +2178,15 @@ Scegliendo un file di dati compare la previsione di quando il contenitore sarà 
 
 Si possono aggiungere, ampliare, ridurre e togliere file, cambiare la crescita automatica, creare tablespace e gruppi di file, sceglierne il predefinito e metterli in sola lettura. Per Oracle la scheda «Ricostruzione» prepara uno script che sposta o ricostruisce tabelle, indici e LOB. Ogni istruzione si vede prima e si esegue solo dopo conferma; in sola lettura le azioni non ci sono.
 
+Su Oracle la scheda **Statistiche dell’ottimizzatore** raccoglie le statistiche di una tabella (campione, istogrammi), le blocca, le esporta nella tabella `DC_STATS`, le reimporta o le ripristina dalla storia; ogni azione si vede e si conferma. L’elenco da ricostruire comprende anche le singole partizioni di tabelle, indici e LOB.
+
 ### Misura e piano di manutenzione
 
 Con un server che usa T-SQL, la voce «Misura e piano di manutenzione…» della connessione, di uno schema o di una tabella apre una finestra che non legge niente finché non lo chiedi. Nella scheda «Indici» «Misura» legge frammentazione e, con le letture a campione o completa (dopo un avviso sul costo), la densità delle pagine; «Interrompi» la annulla. Ogni indice ha una proposta con il motivo, secondo le soglie che scegli. Puoi ricostruire (anche in linea, sospendibile, con un fattore di riempimento), riorganizzare, disabilitare, sospendere e riprendere.
 
 Le schede «Statistiche», «Compressione» e «Controlli» elencano le statistiche con età, campione, modifiche e istogramma, stimano la compressione e controllano l'integrità senza offrire riparazioni. La scheda «Piano» compone i passi, con ordine, limite di tempo e oggetti esclusi, e li salva come script, attività dell'app o job del server. Ogni modifica mostra l'SQL e chiede conferma; in sola lettura restano solo le letture.
+
+La misura comprende anche gli heap (le tabelle senza indice cluster, che si possono solo ricostruire) e gli indici a colonne, per i quali la percentuale è quella delle righe cancellate. Il piano può cominciare con un passo di **Backup completo**, scritto nella cartella dei backup del server.
 
 ### Deadlock già avvenuti
 
@@ -2206,6 +2220,8 @@ Per eliminare devi scrivere il nome del database. Sugli ambienti PROD le azioni
 distruttive restano spente finché non le abiliti nella finestra. Un database
 rimasto a utente singolo viene segnalato, con il pulsante «Riapri a tutti».
 
+Un database rimasto a utente singolo è segnalato anche alla connessione, con il comando per riaprirlo. In un cluster Oracle si sceglie se un parametro vale per tutte le istanze o per una. **Storia delle query** serve a confrontare prima e dopo un cambio di compatibilità.
+
 ### Eventi del server
 
 **Strumenti → Monitoraggio → Eventi del server** (motori con T-SQL) registra sul server ciò che arriva da tutte le applicazioni. **Avvio rapido** risponde a una domanda: query oltre un secondo, errori, blocchi, istruzioni di una sola sessione. **Nuova** e **Modifica** scelgono eventi, campi, filtri, destinazione e limiti.
@@ -2216,7 +2232,7 @@ rimasto a utente singolo viene segnalato, con il pulsante «Riapri a tutti».
 - I valori scritti nelle istruzioni restano nascosti finché non si sceglie **Mostra i valori**; restano però nella memoria e nei file del server.
 - **Apri un file del server** legge un file di eventi attraverso il server.
 
-Servono i permessi VIEW SERVER STATE e ALTER ANY EVENT SESSION. Azure SQL Database non è gestito.
+Servono i permessi VIEW SERVER STATE e ALTER ANY EVENT SESSION. Su Azure SQL Database le sessioni sono per database, con i permessi VIEW DATABASE STATE e ALTER ANY DATABASE EVENT SESSION.
 
 ### Cifratura, chiavi e certificati
 
@@ -2238,6 +2254,8 @@ Su Oracle e SQL Server il menu della connessione ha «Amministrazione → Istanz
 - Passaggio a una replica di SQL Server: solo collegati a una secondaria sincronizzata. Quello forzato non c'è.
 
 Le azioni sono spente finché non si spunta «Abilita le azioni amministrative» nella connessione; restano spente in sola lettura e se la policy le vieta. Ognuna mostra il comando e chiede conferma. Per Oracle la connessione ha anche il «Ruolo amministrativo» (SYSDBA o SYSOPER), sempre visibile accanto all'ambiente. L'avvio e l'arresto dell'istanza e il cambio del database collegabile in uso non ci sono. Le viste e le azioni su standby e gruppi di disponibilità non sono state provate su server replicati.
+
+Con le azioni attive, **Arresta istanza…** e **Avvia istanza…** (Oracle, ruolo SYSDBA o SYSOPER) mostrano i passi, chiedono la password e il nome della connessione; l'arresto elenca le sessioni interrotte e chiude la connessione senza ricollegarsi. «Usa in un editor» prepara il cambio di database collegabile e le viste possono aggiornarsi ogni 10 secondi.
 
 ### Offuscare il codice di Oracle
 
@@ -2515,6 +2533,8 @@ In Oracle il menu di uno schema ha **Cestino…**: nome originale, data e
 spazio delle tabelle eliminate, ripristino anche con un nome nuovo,
 eliminazione definitiva di una o di tutte. Le chiavi esterne non si
 recuperano. Ogni comando si vede prima e chiede conferma.
+
+Su Oracle **Cerca nei redo…** trova le modifiche di una tabella in un periodo, anche di un solo utente, e apre nell’editor l’SQL inverso senza eseguirlo. Servono il privilegio `LOGMINING` e i log del periodo ancora presenti; senza dati supplementari l’SQL può essere incompleto, e l’app lo dice senza attivarli. Nei motori con T-SQL le tabelle di storia sono indicate nel navigator.
 
 ### Più insiemi di righe e prove collegate
 

@@ -28,6 +28,7 @@ l'installazione che stai usando.
 
 ```text
 run --task <nome> [--type saved|composite] [--yes-i-know]
+run --health <nome|id> [--report <file.html>]
 run --quality <insieme>
 run --connection <nome|id> --script <file.sql> [--export <file>] [--yes-i-know]
 test --suite <file.json> --connection <nome|id> [--report <file.xml>] [--yes-i-know]
@@ -46,6 +47,9 @@ Per un valore che inizia con `--`, puoi unirlo all'opzione con `=`. Per esempio,
   ordine; un passo che fallisce ferma tutto, se non è segnato «continua se
   fallisce». L'esecuzione finisce nella storia del pianificatore, con avvio
   `cli`.
+- `run --health` esegue i controlli di salute di una connessione (solo
+  letture), salva il rapporto ed esce con 1 se un controllo fallisce o non si
+  può eseguire.
 - `run --quality` esegue un insieme di regole di qualità dei dati, cercato
   per nome nella cartella delle regole scelta nell'applicazione. Legge
   soltanto, quindi non vuole `--yes-i-know` in nessun ambiente. Su stdout va
