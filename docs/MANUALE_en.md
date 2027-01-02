@@ -2935,7 +2935,7 @@ From the administration menu of a T-SQL engine, “Extended properties” lists 
 
 ### Analytical models
 
-From the administration menu of a T-SQL engine, “Analytical models” connects over HTTPS (XMLA) to an analytics server: it browses databases, models, measures, dimensions, tables, partitions, roles and sessions, and runs DAX and MDX queries. Processing, backup and restore ask for confirmation and are absent on read-only connections. The password is asked every time and never saved.
+From the administration menu of a T-SQL engine, “Analytical models” connects over HTTPS (XMLA) to an analytics server: it browses databases, models, measures, dimensions, tables, partitions, roles and sessions, and runs DAX and MDX queries. Processing, backup and restore ask for confirmation and are absent on read-only connections. The password is asked every time and never saved. The editor highlights DAX and MDX, numeric columns are aligned and sorted as numbers, roles can be changed (members and permission, filters kept), deleted and obtained as a TMSL script, and the sign-in can be remembered in the keychain.
 
 <a id="server-dei-rapporti"></a>
 

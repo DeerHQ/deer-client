@@ -2979,7 +2979,7 @@ No menu de administração de um mecanismo T-SQL, “Propriedades estendidas” 
 
 ### Modelos analíticos
 
-No menu de administração de um mecanismo T-SQL, “Modelos analíticos” conecta-se por HTTPS (XMLA) a um servidor analítico: percorre bancos, modelos, medidas, dimensões, tabelas, partições, funções e sessões e executa consultas DAX e MDX. Processar, fazer backup e restaurar pedem confirmação e não aparecem em conexões somente leitura. A senha é pedida a cada vez e não é salva.
+No menu de administração de um mecanismo T-SQL, “Modelos analíticos” conecta-se por HTTPS (XMLA) a um servidor analítico: percorre bancos, modelos, medidas, dimensões, tabelas, partições, funções e sessões e executa consultas DAX e MDX. Processar, fazer backup e restaurar pedem confirmação e não aparecem em conexões somente leitura. A senha é pedida a cada vez e não é salva. O editor colore DAX e MDX, as colunas numéricas são alinhadas e ordenadas como números, as funções podem ser alteradas (membros e permissão, filtros mantidos), excluídas e obtidas como script TMSL, e o acesso pode ser lembrado no chaveiro.
 
 <a id="server-dei-rapporti"></a>
 

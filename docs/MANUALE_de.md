@@ -3152,7 +3152,7 @@ Im Verwaltungsmenü einer T-SQL-Datenbank listet „Erweiterte Eigenschaften“ 
 
 ### Analysemodelle
 
-Im Verwaltungsmenü einer T-SQL-Datenbank verbindet sich „Analysemodelle“ über HTTPS (XMLA) mit einem Analyseserver: Datenbanken, Modelle, Measures, Dimensionen, Tabellen, Partitionen, Rollen und Sitzungen durchsuchen sowie DAX- und MDX-Abfragen ausführen. Verarbeiten, Sichern und Wiederherstellen fragen nach und fehlen bei schreibgeschützten Verbindungen. Das Passwort wird jedes Mal abgefragt und nie gespeichert.
+Im Verwaltungsmenü einer T-SQL-Datenbank verbindet sich „Analysemodelle“ über HTTPS (XMLA) mit einem Analyseserver: Datenbanken, Modelle, Measures, Dimensionen, Tabellen, Partitionen, Rollen und Sitzungen durchsuchen sowie DAX- und MDX-Abfragen ausführen. Verarbeiten, Sichern und Wiederherstellen fragen nach und fehlen bei schreibgeschützten Verbindungen. Das Passwort wird jedes Mal abgefragt und nie gespeichert. Der Editor hebt DAX und MDX hervor, numerische Spalten werden ausgerichtet und als Zahlen sortiert, Rollen lassen sich ändern (Mitglieder und Berechtigung, Filter bleiben), löschen und als TMSL-Skript ausgeben, und die Anmeldung kann im Schlüsselbund gespeichert werden.
 
 <a id="server-dei-rapporti"></a>
 

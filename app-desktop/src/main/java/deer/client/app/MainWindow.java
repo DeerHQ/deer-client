@@ -2672,6 +2672,10 @@ final class MainWindow implements NavigatorPane.Actions {
         app.saveCredentials(app.signIn().signOut(profile.id()), "conn.saveFailed");
         app.saveCredentials(app.credentials().forgettingSecret(
                 deer.client.connections.CredentialKeys.signInSecret(profile.id())), "conn.saveFailed");
+        for (String service : java.util.List.of("analytics", "reports")) {
+            app.saveCredentials(app.credentials().forgettingSecret(
+                    deer.client.connections.CredentialKeys.service(service, profile.id())), "conn.saveFailed");
+        }
         connectionsChanged();
     }
 

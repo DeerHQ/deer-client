@@ -12,8 +12,21 @@ public interface AnalyticsServer {
 
     Session open(URI url, String user, char[] password) throws IOException;
 
-    /** Una tabella di testi; un valore assente è {@code null}. */
-    record Table(List<String> columns, List<List<String>> rows) {}
+    /**
+     * Una tabella di testi; un valore assente è {@code null}.
+     *
+     * @param types il tipo XSD di ogni colonna ({@code xsd:int}…), vuoto se il server non lo dice
+     */
+    record Table(List<String> columns, List<List<String>> rows, List<String> types) {
+        public Table(List<String> columns, List<List<String>> rows) {
+            this(columns, rows, List.of());
+        }
+
+        public boolean numeric(int column) {
+            return column < types.size()
+                    && types.get(column).matches("xsd:(?:byte|short|int|integer|long|float|double|decimal|unsigned.*)");
+        }
+    }
 
     interface Session extends AutoCloseable {
         /** Le righe di una richiesta di scoperta ({@code DBSCHEMA_CATALOGS}, {@code MDSCHEMA_CUBES}…). */

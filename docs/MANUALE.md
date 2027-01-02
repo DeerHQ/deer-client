@@ -2679,7 +2679,7 @@ Dal menu di amministrazione di un motore con T-SQL, «Proprietà estese» elenca
 
 ### Modelli analitici
 
-Dal menu di amministrazione di un motore con T-SQL, «Modelli analitici» si collega via HTTPS (XMLA) a un server analitico: sfoglia database, modelli, misure, dimensioni, tabelle, partizioni, ruoli e sessioni, ed esegue query DAX e MDX. Elaborazione, backup e ripristino chiedono conferma e mancano sulle connessioni in sola lettura. La password si chiede ogni volta e non si salva.
+Dal menu di amministrazione di un motore con T-SQL, «Modelli analitici» si collega via HTTPS (XMLA) a un server analitico: sfoglia database, modelli, misure, dimensioni, tabelle, partizioni, ruoli e sessioni, ed esegue query DAX e MDX. Elaborazione, backup e ripristino chiedono conferma e mancano sulle connessioni in sola lettura. La password si chiede ogni volta e non si salva. L'editor colora DAX e MDX, le colonne numeriche si allineano e si ordinano come numeri, i ruoli si modificano (membri e permesso, filtri conservati), si eliminano e si ottengono come script TMSL, e l'accesso si può ricordare nel portachiavi.
 
 ### Server dei rapporti
 

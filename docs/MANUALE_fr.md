@@ -3140,7 +3140,7 @@ Dans le menu d'administration d'un moteur T-SQL, « Propriétés étendues » li
 
 ### Modèles analytiques
 
-Dans le menu d'administration d'un moteur T-SQL, « Modèles analytiques » se connecte en HTTPS (XMLA) à un serveur analytique : il parcourt bases, modèles, mesures, dimensions, tables, partitions, rôles et sessions, et exécute des requêtes DAX et MDX. Traitement, sauvegarde et restauration demandent confirmation et sont absents des connexions en lecture seule. Le mot de passe est demandé à chaque fois et jamais enregistré.
+Dans le menu d'administration d'un moteur T-SQL, « Modèles analytiques » se connecte en HTTPS (XMLA) à un serveur analytique : il parcourt bases, modèles, mesures, dimensions, tables, partitions, rôles et sessions, et exécute des requêtes DAX et MDX. Traitement, sauvegarde et restauration demandent confirmation et sont absents des connexions en lecture seule. Le mot de passe est demandé à chaque fois et jamais enregistré. L'éditeur colore DAX et MDX, les colonnes numériques sont alignées et triées comme des nombres, les rôles se modifient (membres et autorisation, filtres conservés), se suppriment et s'obtiennent en script TMSL, et la connexion peut être mémorisée dans le trousseau.
 
 <a id="server-dei-rapporti"></a>
 
