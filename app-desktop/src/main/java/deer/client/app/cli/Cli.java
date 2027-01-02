@@ -255,7 +255,8 @@ public final class Cli {
                     } catch (DatabaseException e) {
                         return deer.client.sql.SqlFlavor.STANDARD;
                     }
-                });
+                }).withExtras(TaskEngine.groupsIn(ctx.configDir()),
+                        new deer.client.app.automation.TaskSender(ctx.configDir(), ctx.credentials()));
     }
 
     private int runScript(CliContext ctx, CliArgs.RunScript r) {
@@ -583,7 +584,7 @@ public final class Cli {
         err.println("deer-client: attività «" + task.name() + "», " + counted(task.steps().size(), "passo", "passi"));
         boolean[] refused = {false};
         boolean[] missing = {false};
-        CompositeRunner runner = new CompositeRunner((step, log) -> {
+        CompositeRunner runner = new CompositeRunner(deer.client.app.automation.TaskExecution.of(engine, (step, log) -> {
             try {
                 engine.execute(step, log);
             } catch (TaskEngine.RefusedException e) {
@@ -593,7 +594,7 @@ public final class Cli {
                 missing[0] = true;
                 throw e;
             }
-        }, Thread::sleep, Clock.systemDefaultZone(), AutomationTexts.run());
+        }), Thread::sleep, Clock.systemDefaultZone(), AutomationTexts.run());
         int[] printed = {0};
         RunRecord run = runner.run(task, "cli", () -> false, r -> {
             for (RunRecord.StepRun s : r.steps()) {

@@ -602,7 +602,7 @@ public final class ImportCsvDialog {
     }
 
     /** Il tipo in cui convertire il testo del file, secondo la colonna di destinazione. */
-    static ImportType typeOf(ColumnDef c, DatabasePlugin plugin) {
+    public static ImportType typeOf(ColumnDef c, DatabasePlugin plugin) {
         return switch (c.jdbcType()) {
             case Types.TINYINT, Types.SMALLINT, Types.INTEGER, Types.BIGINT -> ImportType.INTEGER;
             case Types.DECIMAL, Types.NUMERIC, Types.REAL, Types.FLOAT, Types.DOUBLE -> ImportType.DECIMAL;

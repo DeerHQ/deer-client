@@ -14,9 +14,10 @@ import java.util.Objects;
  * @param createdMillis da quando si contano le scadenze, in millisecondi dal 1970: la creazione, o l'ultima volta
  *     che è stata riattivata o ha cambiato orario
  * @param lastRunMillis l'ultima esecuzione partita, 0 se non è mai partita
+ * @param approved l'impronta di ciò che l'utente ha autorizzato a scrivere; se non combacia più, non vale
  */
 public record ScheduledJob(String id, Target target, String targetName, Schedule schedule, boolean enabled,
-        boolean allowProtectedWrites, long createdMillis, long lastRunMillis) {
+        boolean allowProtectedWrites, long createdMillis, long lastRunMillis, String approved) {
     /** Il tipo di attività. */
     public enum Target {
         /** Un'attività salvata: export o copia di tabelle. */
@@ -25,6 +26,17 @@ public record ScheduledJob(String id, Target target, String targetName, Schedule
         COMPOSITE,
         /** Un insieme di regole di qualità dei dati: solo letture. */
         QUALITY
+    }
+
+    /** Senza impronta. */
+    public ScheduledJob(String id, Target target, String targetName, Schedule schedule, boolean enabled,
+            boolean allowProtectedWrites, long createdMillis, long lastRunMillis) {
+        this(id, target, targetName, schedule, enabled, allowProtectedWrites, createdMillis, lastRunMillis, null);
+    }
+
+    public ScheduledJob withApproved(String fingerprint) {
+        return new ScheduledJob(id, target, targetName, schedule, enabled, allowProtectedWrites, createdMillis,
+                lastRunMillis, fingerprint);
     }
 
     /** Controlla i campi. */
@@ -37,7 +49,8 @@ public record ScheduledJob(String id, Target target, String targetName, Schedule
 
     /** Lo stesso job con l'ultima esecuzione data. */
     public ScheduledJob withLastRun(long millis) {
-        return new ScheduledJob(id, target, targetName, schedule, enabled, allowProtectedWrites, createdMillis, millis);
+        return new ScheduledJob(id, target, targetName, schedule, enabled, allowProtectedWrites, createdMillis, millis,
+                approved);
     }
 
     /** Se questa modifica fa ripartire il conteggio delle scadenze. */
@@ -48,12 +61,12 @@ public record ScheduledJob(String id, Target target, String targetName, Schedule
     /** Lo stesso job, con le scadenze contate da quell'istante. */
     public ScheduledJob withCreated(long millis) {
         return new ScheduledJob(id, target, targetName, schedule, enabled, allowProtectedWrites, millis,
-                lastRunMillis);
+                lastRunMillis, approved);
     }
 
     /** Lo stesso job acceso o spento. */
     public ScheduledJob withEnabled(boolean on) {
         return new ScheduledJob(id, target, targetName, schedule, on, allowProtectedWrites, createdMillis,
-                lastRunMillis);
+                lastRunMillis, approved);
     }
 }

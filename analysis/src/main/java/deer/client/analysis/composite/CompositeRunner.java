@@ -2,6 +2,8 @@ package deer.client.analysis.composite;
 
 import java.time.Clock;
 import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.Map;
 import java.util.List;
 import java.util.UUID;
 import java.util.function.BooleanSupplier;
@@ -24,6 +26,16 @@ public final class CompositeRunner {
          * @throws Exception se il passo fallisce
          */
         void execute(CompositeTask.Step step, Consumer<String> log) throws Exception;
+
+        /** Gli elementi su cui ripetere il passo ({@link CompositeTask.Step#forEach()}). */
+        default List<String> items(CompositeTask.Step step) throws Exception {
+            throw new IllegalStateException(step.forEach());
+        }
+
+        /** Il valore di un passo {@link CompositeTask.Kind#SET}. */
+        default String value(CompositeTask.Step step) throws Exception {
+            return step.sql();
+        }
     }
 
     /** Chi aspetta: {@link Thread#sleep} nell'applicazione, nulla nelle prove. */
@@ -86,6 +98,8 @@ public final class CompositeRunner {
         boolean failed = false;
         boolean stopped = false;
         boolean wasCancelled = false;
+        Map<String, String> variables = new HashMap<>();
+        boolean previousFailed = false;
         progress.accept(new RunRecord(id, task.name(), trigger, start, 0, RunRecord.Status.RUNNING, pending(steps, 0)));
         for (int i = 0; i < steps.size(); i++) {
             CompositeTask.Step step = steps.get(i);
@@ -95,6 +109,11 @@ public final class CompositeRunner {
                         : RunRecord.Status.SKIPPED, 0, 0, List.of()));
                 continue;
             }
+            if (!StepFlow.holds(step.condition(), previousFailed, variables)) {
+                done.add(new RunRecord.StepRun(i + 1, texts.step(step), RunRecord.Status.SKIPPED, 0, 0, List.of()));
+                continue;
+            }
+            previousFailed = false;
             List<String> log = new ArrayList<>();
             long stepStart = clock.millis();
             RunRecord.Status status;
@@ -103,11 +122,29 @@ public final class CompositeRunner {
                     log.add(texts.waiting(step.seconds()));
                     sleeper.sleep(step.seconds() * 1000L);
                 } else {
-                    executor.execute(step, line -> {
+                    Consumer<String> out = line -> {
                         synchronized (log) {
                             log.add(line);
                         }
-                    });
+                    };
+                    boolean loop = !step.forEach().isBlank();
+                    List<String> items = loop ? executor.items(StepFlow.substitute(step, variables))
+                            : java.util.Collections.singletonList(null);
+                    for (String item : items) {
+                        if (cancelled.getAsBoolean()) {
+                            break;
+                        }
+                        if (item != null) {
+                            variables.put("item", item);
+                            out.accept("${item} = " + item);
+                        }
+                        CompositeTask.Step now = StepFlow.substitute(step, variables);
+                        if (step.kind() == CompositeTask.Kind.SET) {
+                            variables.put(step.taskName(), executor.value(now));
+                        } else {
+                            executor.execute(now, out);
+                        }
+                    }
                 }
                 status = RunRecord.Status.OK;
             } catch (InterruptedException e) {
@@ -118,6 +155,7 @@ public final class CompositeRunner {
             } catch (Exception e) {
                 log.add(texts.failed(texts.error(e)));
                 failed = true;
+                previousFailed = true;
                 if (step.continueOnFailure()) {
                     status = RunRecord.Status.FAILED_CONTINUED;
                     log.add(texts.continuing());

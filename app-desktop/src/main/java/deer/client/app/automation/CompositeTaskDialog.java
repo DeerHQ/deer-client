@@ -12,6 +12,11 @@ import deer.client.core.Explanation;
 import java.io.IOException;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
+import java.util.concurrent.CompletableFuture;
+import deer.client.analysis.send.SendDestination;
+import deer.client.analysis.send.SendStore;
+import deer.client.connections.ConnectionGroups;
 import javafx.collections.FXCollections;
 import javafx.collections.ObservableList;
 import javafx.geometry.Insets;
@@ -87,6 +92,8 @@ final class CompositeTaskDialog {
                 steps.remove(i);
             }
         });
+        Button dry = new Button(I18n.t("comp.dryRun"));
+        dry.setOnAction(e -> DryRun.show(app, new CompositeTask(name.getText().strip(), List.copyOf(steps))));
         Button up = new Button(I18n.t("an.up"));
         up.setOnAction(e -> move(list, steps, -1));
         Button down = new Button(I18n.t("an.down"));
@@ -97,7 +104,7 @@ final class CompositeTaskDialog {
         Label problem = new Label();
         problem.getStyleClass().add("tile-error");
         VBox box = new VBox(8, deer.client.app.automation.AnalysisStyles.label(I18n.t("comp.name"), name), name,
-                new Label(I18n.t("comp.steps")), list, new HBox(6, add, edit, remove, up, down), problem);
+                new Label(I18n.t("comp.steps")), list, new HBox(6, add, edit, remove, up, down, dry), problem);
         box.setPadding(new Insets(10));
         dialog.getDialogPane().setContent(box);
         dialog.getDialogPane().setPrefWidth(640);
@@ -147,13 +154,44 @@ final class CompositeTaskDialog {
         kind.setConverter(converter(CompositeTaskDialog::kindName));
         ComboBox<String> saved = A11y.name(new ComboBox<>(), I18n.t("comp.savedTask"));
         saved.getItems().setAll(savedTasks);
-        saved.setValue(step == null || step.taskName().isEmpty() ? null : step.taskName());
-        ComboBox<ConnectionProfile> connection = A11y.name(new ComboBox<>(), I18n.t("dash.tile.connection"));
-        connection.getItems().setAll(app.sqlConnections());
-        connection.setConverter(converter(ConnectionProfile::name));
+        saved.setValue(step == null || !savedTasks.contains(step.taskName()) ? null : step.taskName());
+        ComboBox<Target> connection = A11y.name(new ComboBox<>(), I18n.t("dash.tile.connection"));
+        connection.getItems().add(new Target("", "—"));
+        app.sqlConnections().forEach(p -> connection.getItems().add(new Target(p.id(), p.name())));
         if (step != null) {
-            app.connections().byId(step.connectionId()).ifPresent(connection::setValue);
+            connection.getItems().stream().filter(c -> c.id().equals(step.connectionId())).findFirst()
+                    .ifPresentOrElse(connection::setValue, () -> {
+                        if (!step.connectionId().isEmpty()) {
+                            Target kept = new Target(step.connectionId(), step.connectionId());
+                            connection.getItems().add(kept);
+                            connection.setValue(kept);
+                        }
+                    });
         }
+        Fx.on(CompletableFuture.supplyAsync(() -> {
+            try {
+                var config = app.platform().directories().config();
+                return new Choices(new ConnectionGroups(config).all(), new SendStore(config).all());
+            } catch (IOException e) {
+                throw new java.io.UncheckedIOException(e);
+            }
+        }, app.background()), found -> found.groups().forEach(g -> {
+            Target group = new Target("group:" + g.name(), I18n.t("comp.group", g.name()));
+            if (connection.getItems().stream().noneMatch(c -> c.id().equals(group.id()))) {
+                connection.getItems().add(group);
+            } else if (connection.getValue() != null && connection.getValue().id().equals(group.id())) {
+                connection.getItems().replaceAll(c -> c.id().equals(group.id()) ? group : c);
+                connection.setValue(group);
+            }
+        }), e -> Fx.error(I18n.t("comp.step"), e));
+        TextField target = A11y.name(new TextField(step == null ? "" : step.taskName()), I18n.t("comp.target"));
+        target.setPromptText(I18n.t("comp.target.prompt"));
+        TextField condition = A11y.name(new TextField(step == null ? "" : step.condition()), I18n.t("comp.condition"));
+        condition.setPromptText("ok · failed · exists C:\\file · ${n} > 0");
+        TextField forEach = A11y.name(new TextField(step == null ? "" : step.forEach()), I18n.t("comp.forEach"));
+        forEach.setPromptText("values a,b · files C:\\dir\\*.csv · rows SELECT … · group X");
+        Button destinations = new Button(I18n.t("send.manage"));
+        destinations.setOnAction(e -> SendDestinationsDialog.show(app));
         TextField file = A11y.name(new TextField(step == null ? "" : step.file()), I18n.t("comp.file"));
         TextArea sql = A11y.name(new TextArea(step == null ? "" : step.sql()), I18n.t("comp.sql"));
         sql.setPrefRowCount(4);
@@ -166,10 +204,15 @@ final class CompositeTaskDialog {
             CompositeTask.Kind k = kind.getValue();
             boolean usesSaved = k == CompositeTask.Kind.EXPORT || k == CompositeTask.Kind.TRANSFER;
             saved.setDisable(!usesSaved);
-            connection.setDisable(k != CompositeTask.Kind.SCRIPT && k != CompositeTask.Kind.QUERY_EXPORT);
-            file.setDisable(k != CompositeTask.Kind.SCRIPT && k != CompositeTask.Kind.QUERY_EXPORT);
-            sql.setDisable(k != CompositeTask.Kind.QUERY_EXPORT);
-            seconds.setDisable(k != CompositeTask.Kind.WAIT);
+            connection.setDisable(!Set.of(CompositeTask.Kind.SCRIPT, CompositeTask.Kind.QUERY_EXPORT,
+                    CompositeTask.Kind.IMPORT, CompositeTask.Kind.SET).contains(k));
+            file.setDisable(usesSaved || k == CompositeTask.Kind.WAIT || k == CompositeTask.Kind.SET);
+            sql.setDisable(!Set.of(CompositeTask.Kind.QUERY_EXPORT, CompositeTask.Kind.SET,
+                    CompositeTask.Kind.PROGRAM, CompositeTask.Kind.SEND).contains(k));
+            target.setDisable(!Set.of(CompositeTask.Kind.SET, CompositeTask.Kind.IMPORT, CompositeTask.Kind.ZIP,
+                    CompositeTask.Kind.SEND).contains(k));
+            condition.setDisable(k == CompositeTask.Kind.WAIT);
+            forEach.setDisable(k == CompositeTask.Kind.WAIT);
             go.setDisable(k == CompositeTask.Kind.WAIT);
         };
         kind.valueProperty().addListener((o, a, b) -> update.run());
@@ -187,18 +230,22 @@ final class CompositeTaskDialog {
         g.addRow(r++, deer.client.app.automation.AnalysisStyles.label(I18n.t("comp.file"), file), file);
         g.addRow(r++, deer.client.app.automation.AnalysisStyles.label(I18n.t("comp.sql"), sql), sql);
         g.addRow(r++, deer.client.app.automation.AnalysisStyles.label(I18n.t("comp.seconds"), seconds), seconds);
+        g.addRow(r++, AnalysisStyles.label(I18n.t("comp.target"), target), target);
+        g.addRow(r++, AnalysisStyles.label(I18n.t("comp.condition"), condition), condition);
+        g.addRow(r++, AnalysisStyles.label(I18n.t("comp.forEach"), forEach), forEach);
         g.addRow(r++, new Label(), go);
+        g.addRow(r++, new Label(), destinations);
         g.add(problem, 0, r, 2, 1);
         GridPane.setHgrow(file, Priority.ALWAYS);
         dialog.getDialogPane().setContent(g);
         dialog.getDialogPane().setPrefWidth(600);
         dialog.getDialogPane().lookupButton(ok).addEventFilter(javafx.event.ActionEvent.ACTION, e -> {
+            boolean noConnection = connection.getValue() == null || connection.getValue().id().isEmpty();
             String p = switch (kind.getValue()) {
                 case EXPORT, TRANSFER -> saved.getValue() == null ? I18n.t("comp.needSaved") : null;
-                case SCRIPT -> connection.getValue() == null || file.getText().isBlank()
-                        ? I18n.t("comp.needConnectionFile") : null;
+                case SCRIPT -> noConnection || file.getText().isBlank() ? I18n.t("comp.needConnectionFile") : null;
                 case QUERY_EXPORT -> {
-                    if (connection.getValue() == null || file.getText().isBlank() || sql.getText().isBlank()) {
+                    if (noConnection || file.getText().isBlank() || sql.getText().isBlank()) {
                         yield I18n.t("comp.needQuery");
                     }
                     try {
@@ -208,6 +255,12 @@ final class CompositeTaskDialog {
                         yield Fx.message(ex);
                     }
                 }
+                case SET -> target.getText().isBlank() || sql.getText().isBlank() ? I18n.t("comp.needFields") : null;
+                case IMPORT -> noConnection || file.getText().isBlank() || target.getText().isBlank()
+                        ? I18n.t("comp.needFields") : null;
+                case PROGRAM -> file.getText().isBlank() ? I18n.t("comp.needFields") : null;
+                case ZIP, SEND -> file.getText().isBlank() || target.getText().isBlank()
+                        ? I18n.t("comp.needFields") : null;
                 case WAIT -> null;
             };
             if (p != null) {
@@ -220,17 +273,35 @@ final class CompositeTaskDialog {
                 return null;
             }
             String conn = connection.getValue() == null ? "" : connection.getValue().id();
-            return switch (kind.getValue()) {
+            CompositeTask.Kind k = kind.getValue();
+            CompositeTask.Step made = switch (k) {
                 case SCRIPT -> CompositeTask.Step.script(conn, file.getText().strip(), go.isSelected());
                 case EXPORT -> CompositeTask.Step.export(saved.getValue(), go.isSelected());
                 case QUERY_EXPORT -> CompositeTask.Step.queryExport(conn, sql.getText().strip(),
                         file.getText().strip(), go.isSelected());
                 case TRANSFER -> CompositeTask.Step.transfer(saved.getValue(), go.isSelected());
                 case WAIT -> CompositeTask.Step.waitFor(seconds.getValue());
+                case SET, IMPORT -> new CompositeTask.Step(k, target.getText().strip(), conn,
+                        k == CompositeTask.Kind.SET ? "" : file.getText().strip(),
+                        k == CompositeTask.Kind.SET ? sql.getText().strip() : "", "", 0, go.isSelected());
+                case PROGRAM, ZIP, SEND -> new CompositeTask.Step(k,
+                        k == CompositeTask.Kind.PROGRAM ? "" : target.getText().strip(), "", file.getText().strip(),
+                        k == CompositeTask.Kind.ZIP ? "" : sql.getText().strip(), "", 0, go.isSelected());
             };
+            return k == CompositeTask.Kind.WAIT ? made
+                    : made.withFlow(condition.getText().strip(), forEach.getText().strip());
         });
         return dialog.showAndWait();
     }
+
+    private record Target(String id, String name) {
+        @Override
+        public String toString() {
+            return name;
+        }
+    }
+
+    private record Choices(List<ConnectionGroups.Group> groups, List<SendDestination> destinations) {}
 
     static String kindName(CompositeTask.Kind k) {
         return switch (k) {
@@ -239,6 +310,11 @@ final class CompositeTaskDialog {
             case QUERY_EXPORT -> I18n.t("comp.kind.queryExport");
             case TRANSFER -> I18n.t("comp.kind.transfer");
             case WAIT -> I18n.t("comp.kind.wait");
+            case SET -> I18n.t("comp.kind.set");
+            case IMPORT -> I18n.t("comp.kind.import");
+            case PROGRAM -> I18n.t("comp.kind.program");
+            case ZIP -> I18n.t("comp.kind.zip");
+            case SEND -> I18n.t("comp.kind.send");
         };
     }
 
