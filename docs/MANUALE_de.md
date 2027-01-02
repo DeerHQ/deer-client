@@ -2614,6 +2614,10 @@ Bei SQL Server und Oracle enthält das Menü «Verwaltung» auch die Werkzeugber
 
 **Externer Code**: unter SQL Server Assemblys mit Rechten, Vertrauen und Verwendung, verknüpfte Funktionen, externe Sprachen, installierte Bibliotheken und Minimaltest. Die App senkt die Serversicherheit nie.
 
+**Verwaltungsrichtlinien**: unter SQL Server Richtlinien, Bedingungen, Ziele und Auswertungsverlauf mit Verstößen; Aktivieren, Deaktivieren und Löschen mit Bestätigung.
+
+**Zeilenregeln**: Sicherheitsrichtlinien unter SQL Server und PostgreSQL mit Benutzervorschau in einer zurückgerollten Transaktion; unter Oracle Regeln, Spaltenschwärzung (kostenpflichtig) und detailliertes Auditing.
+
 <a id="controlli-di-qualità-dei-dati"></a>
 
 ### Prüfungen der Datenqualität

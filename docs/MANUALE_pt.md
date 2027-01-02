@@ -2460,6 +2460,10 @@ No SQL Server e no Oracle o menu «Administração» também tem as áreas de fe
 
 **Código externo**: no SQL Server assemblies com permissões, confiança e uso, funções vinculadas, linguagens externas, bibliotecas instaladas e teste mínimo. O app não reduz a segurança do servidor.
 
+**Políticas de gerenciamento**: no SQL Server políticas, condições, destinos e histórico de avaliações com violações; ativar, desativar e excluir com confirmação.
+
+**Regras de linhas**: políticas de segurança no SQL Server e PostgreSQL, com teste por usuário em transação desfeita; no Oracle regras, ocultação de colunas (paga) e auditoria detalhada.
+
 <a id="controlli-di-qualità-dei-dati"></a>
 
 ### Verificações de qualidade dos dados

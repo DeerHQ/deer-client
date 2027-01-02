@@ -2226,6 +2226,10 @@ Su SQL Server e Oracle il menu «Amministrazione» ha anche le aree di strumenti
 
 **Codice esterno**: su SQL Server assembly con permessi, attendibilità e uso, funzioni collegate, linguaggi esterni, librerie installate e prova minima. L'app non abbassa la sicurezza del server.
 
+**Criteri di gestione**: su SQL Server criteri, condizioni, destinazioni e storia delle valutazioni con gli oggetti fuori regola; abilitazione, disabilitazione ed eliminazione con conferma.
+
+**Regole sulle righe**: criteri di sicurezza su SQL Server e PostgreSQL, con la prova per un utente dentro una transazione annullata; su Oracle regole, oscuramento delle colonne (a pagamento) e audit di dettaglio.
+
 ### Controlli di qualità dei dati
 
 Le regole dicono che cosa deve essere vero nei dati; il client le controlla

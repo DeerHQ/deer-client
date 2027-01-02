@@ -2508,6 +2508,10 @@ En SQL Server y Oracle el menú «Administración» tiene además las áreas de 
 
 **Código externo**: en SQL Server ensamblados con permisos, confianza y uso, funciones vinculadas, lenguajes externos, bibliotecas instaladas y prueba mínima. La app no rebaja la seguridad del servidor.
 
+**Directivas de administración**: en SQL Server directivas, condiciones, destinos e historia de evaluaciones con los incumplimientos; activar, desactivar y eliminar con confirmación.
+
+**Reglas de filas**: directivas de seguridad en SQL Server y PostgreSQL, con prueba por usuario en una transacción anulada; en Oracle reglas, ocultación de columnas (de pago) y auditoría detallada.
+
 <a id="controlli-di-qualità-dei-dati"></a>
 
 ### Controles de calidad de los datos

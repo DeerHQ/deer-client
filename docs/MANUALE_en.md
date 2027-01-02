@@ -2419,6 +2419,10 @@ On SQL Server and Oracle the "Administration" menu also has the server tool area
 
 **External code**: on SQL Server assemblies with permissions, trust and usage, linked functions, external languages, installed libraries and a smallest test. The app never lowers server security.
 
+**Management policies**: on SQL Server policies, conditions, targets and evaluation history with non-compliant objects; enable, disable and delete with confirmation.
+
+**Row rules**: security policies on SQL Server and PostgreSQL, with a per-user preview inside a rolled back transaction; on Oracle rules, column redaction (paid) and fine-grained audit.
+
 <a id="controlli-di-qualità-dei-dati"></a>
 
 ### Data quality checks
