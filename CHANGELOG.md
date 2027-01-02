@@ -220,6 +220,120 @@ le versioni seguono il versionamento semantico.
   pianificazioni e sottoscrizioni, scaricamento di un rapporto con parametri (ADR 0046).
 - **Moduli di sola lettura.** Si apre un file di definizione e si ottengono un campo per parametro, la griglia e
   l'esportazione in HTML; aprirlo non esegue nulla.
+- **Viste FORCE.** Gli errori di una vista Oracle creata con FORCE compaiono nell'editor come quelli di PL/SQL.
+- **Confronto di tipi, job ed eventi.** Il confronto schemi include i tipi definiti dall'utente, i job di Oracle
+  e gli eventi di MySQL.
+- **Effetto a catena più completo.** Dopo un SET NULL o SET DEFAULT si seguono le chiavi che riferiscono le
+  colonne cambiate, e un predefinito senza riga riferita risulta bloccante.
+- **Varianti che bloccano meno.** SET NOT NULL, chiavi primarie e uniche hanno una proposta a più passi
+  (PostgreSQL) o ONLINE = ON (SQL Server).
+- **Fotografie dalla riga di comando.** `query-stats --connection <nome>` raccoglie i contatori delle query
+  nello stesso file locale dell'app, anche più volte a distanza di minuti.
+- **Debug dal modulo di esecuzione.** «Debug» in «Esegui…» parte dalla chiamata composta con i valori del
+  modulo; quelli riservati restano mascherati.
+- **Routine del server nell'editor.** Completamento, firma e descrizione conoscono routine, membri di package,
+  sinonimi e tipi letti dal server (parametri dopo `EXEC`), il mouse su una colonna ne mostra tipo e tabella, e
+  un modello di «Nuovo…» si salva e si ripristina.
+- **Completamento per database.** Completamento, descrizione al passaggio del mouse e apertura degli oggetti
+  seguono il database scelto dalla scheda e i nomi a tre parti.
+- **Statistiche, traccia e piani in memoria.** «Esegui con statistiche» affianca le ultime esecuzioni; su Oracle
+  traccia di sessione e piano dalla memoria del server; piano di una query dalla storia; confronto che appaia le
+  operazioni simili.
+- **Script di SQL*Plus.** VARIABLE e PRINT, con cursori, e COLUMN, BREAK, TTITLE e BTITLE nell'uscita in testo.
+- **Traccia di una sessione.** Dalle sessioni di Oracle si accende la traccia per un tempo massimo, si seguono
+  le istruzioni mentre arrivano e si apre il file di traccia con totali, attese e piano; nei motori con T-SQL si
+  passa alla registrazione degli eventi della sessione.
+- **Oggetti dei job del server.** «Altri oggetti…» crea, modifica ed elimina operatori, avvisi con notifica o
+  avvio di un job, account e profili di posta (con messaggio di prova) e, su Oracle, programmi, orari, classi,
+  finestre, catene, passi e regole; i job di DBMS_JOB si passano allo Scheduler. Fra i motivi di mancata
+  partenza compaiono il servizio della classe fermo e i processi dei job tutti occupati.
+- **Modelli, macro e alias.** Raccolta dei modelli per tipo di oggetto con ricerca e trascinamento
+  (Cmd/Ctrl+Alt+M), macro salvate con nome e scorciatoia, alias preferiti per tabella usati dal completamento.
+- **Ricerca nel sorgente.** Su SQL Server si scelgono più database dello stesso server; per una parola sola
+  Oracle, SQL Server e PostgreSQL filtrano prima sul server.
+- **Elenco a colonne delle cartelle.** Ordinamento, selezione multipla, stato, data di modifica e righe, filtri
+  salvati per nome, schema e data; in SQL Server il DDL di funzioni e schemi di partizione, server collegati,
+  assembly e tipi tabella.
+- **Tabelle temporanee e controllo sul server.** Le colonne di `SELECT … INTO` e di `ALTER TABLE … ADD/DROP
+  COLUMN` sono conosciute, si segnalano anche quelle scritte senza nome davanti, e «Controlla sul server» si può
+  annullare.
+- **Piano misurato su Oracle.** Il consigliere può misurare le query di lettura e segnala stime sbagliate e
+  ordinamenti su disco; col piano stimato dice quali segnalazioni mancano.
+- **Backup: RMAN, anteprima dell'importazione e attività salvate.** Lo script RMAN si avvia con il programma
+  installato; prima di un'importazione si vede che cosa sarà creato, sovrascritto o saltato; cartelle senza
+  permessi o mancanti sono segnalate; un backup del server si salva fra le attività.
+- **Ripristino: il log mancante si ritrova.** Se manca un log, la storia del server dice in quale file sta; sui
+  servizi che non permettono il ripristino, dopo la prima apertura la voce di menu non compare.
+- **Peggioramenti per CPU e letture.** La finestra di confronto fra due periodi ha la scheda «Peggiorate per
+  metrica», che legge la storia del server per la metrica scelta.
+- **Partizioni, spazio e indici.** Per Oracle e SQL Server, moduli con anteprima per tabelle con tablespace o
+  gruppi di file e partizionate, colonne calcolate e identity, indici con opzioni, operazioni sulle partizioni e
+  finestra scorrevole.
+- **Utenti e permessi: server, MySQL e ruoli applicazione.** Permessi del server nei motori T-SQL; permessi
+  effettivi, concessione e revoca su MySQL e MariaDB; utenti senza accesso, ruoli del server e ruoli
+  applicazione; divieti e permessi sulle colonne nella scheda dell'oggetto.
+- **Spazio su Oracle: statistiche e partizioni.** Statistiche dell'ottimizzatore con campione, istogrammi,
+  blocco, esportazione e ripristino; lo script di ricostruzione copre le singole partizioni di tabelle, indici e
+  LOB; la ridefinizione in linea conserva anche i commenti.
+- **Manutenzione: heap, indici a colonne e backup nel piano.** La misura comprende gli heap e gli indici a
+  colonne; il piano può cominciare con un backup completo.
+- **Salute del server: storia, pianificazione e spiegazioni.** Le letture restano salvate e si rivedono per
+  intervallo, dal grafico si passa a sessioni, file, eventi e indici mancanti, gli errori noti del registro
+  hanno una spiegazione e i controlli si pianificano o si eseguono da riga di comando. PostgreSQL ha le
+  statistiche per istruzione.
+- **Import: più fogli, scarti del database e SQL*Loader.** Più fogli Excel verso più tabelle nell'ordine delle
+  chiavi esterne; le righe rifiutate dal database si possono saltare e salvare; per Oracle si esportano CSV,
+  file di controllo e DDL di tabella esterna.
+- **Crea se manca, Crea come, fotografie.** Script con «crea solo se manca» (anche dal navigator), «Crea come…»,
+  fotografie dello schema confrontabili senza connessione e oggetti omonimi saltati quando si cambia schema.
+- **Recupero: ricerca nei redo di Oracle e tabelle di storia.** Si cercano le modifiche di una tabella per
+  periodo e utente, con l'SQL inverso da aprire nell'editor; il navigator indica le tabelle di storia.
+- **Database e server.** Un database rimasto a utente singolo è segnalato alla connessione con il comando per
+  riaprirlo; nei cluster Oracle un parametro si cambia per tutte le istanze o per una; dalle proprietà si apre
+  la storia delle query per confrontare prima e dopo.
+- **Piani fissati su Oracle.** Piani approvati (DBMS_SPM) con nota e verifica, piani in memoria, applicazione
+  del piano di una variante, esportazione e importazione, outline; consulenti e profili solo con licenza
+  dichiarata e policy permettendo.
+- **Ottimizzare un gruppo di query.** Query da file, viste, routine, storia e piani in memoria analizzate
+  insieme, con dimensione stimata degli indici, limite di spazio, indici resi superflui e confronto dei piani
+  prima e dopo.
+- **Eventi su Azure SQL Database.** Le sessioni di eventi per database si elencano, creano, avviano e leggono;
+  uscendo dall'applicazione per qualsiasi via le registrazioni e le tracce aperte si spengono.
+- **Schema collegato.** Anche tabelle, sequenze, sinonimi e tipi hanno un file; le funzioni sovraccaricate
+  stanno in un file solo e un CREATE dall'editor propone di aggiornarlo.
+- **Progetti e pacchetti.** Il database si può usare come origine del confronto con un pacchetto, e nei progetti
+  con elenco esplicito i file aggiunti o tolti aggiornano il `.sqlproj`.
+- **Piani stimati nel controllo del codice.** La scheda «Piani» chiede il piano delle istruzioni SQL scritte nel
+  PL/SQL e segnala scansioni complete e prodotti cartesiani; l'analisi mostra l'avanzamento oggetto per oggetto.
+- **Formattazione T-SQL.** Con SQL Server si rientrano procedure, funzioni, trigger, BEGIN/END, TRY/CATCH, IF e
+  WHILE; con Oracle anche i trigger composti.
+- **Profilo Oracle e suite utPLSQL.** Dai test delle routine: tempi riga per riga con confronto e righe mai
+  eseguite, albero delle chiamate, suite utPLSQL con i conteggi, script per ciò che manca.
+- **Modifiche guidate al PL/SQL.** Sul sorgente Oracle «Modifica il codice» rinomina nel blocco giusto, estrae
+  la selezione in una procedura o funzione locale, toglie le variabili non usate e aggiunge o toglie stampe di
+  traccia, sempre con anteprima delle righe.
+- **Debugger Oracle.** Procedure, funzioni, package e trigger passo passo con DBMS_DEBUG: osservate, record e
+  collezioni, ricompilazione per il debug confermata, elenco di ciò che resta compilato, aggancio a una sessione
+  esterna col suo codice di consenso.
+- **Query visuale: UNION, EXISTS, viste e griglie collegate.** Il costruttore disegna UNION, EXISTS e NOT IN e
+  riapre le viste; le griglie collegate mostrano più livelli, con disposizione salvata ed export JSON/XML.
+- **Confronto e dati di prova: impronte, ripresa e generatori.** Impronte calcolate dal server (PostgreSQL,
+  MySQL), ripresa anche dopo la chiusura, script corretto con righe che cambiano padre o si riferiscono fra
+  loro, generatori per colonna salvati nel progetto.
+- **Attività: flusso, gruppi e invii.** Gruppi come destinazione, variabili, condizioni e ripetizioni, nuovi
+  passi (import, programma, ZIP, invio per posta o SFTP), prova a vuoto, autorizzazione legata allo script,
+  script di amministrazione ed elenco server condiviso.
+- **Accesso aziendale: certificato, altri motori e salvataggi.** Il servizio applicativo può usare un
+  certificato; il gettone vale anche per MySQL, Oracle e ClickHouse e passa agli strumenti nativi di
+  salvataggio.
+- **Audit e oscuramento: periodo, copertura e nuove regole.** Registro letto per periodo dal server, controllo
+  se la tabella è registrata, creazione guidata di regole di audit, anteprima dell'oscuramento ed elenco di chi
+  non vede o vedrà di più.
+- **Tipi json e vector.** Il progettista li propone secondo la versione del server e il visualizzatore mostra la
+  dimensione dei vettori.
+- **Avvio e arresto dell'istanza Oracle.** Dal menu di amministrazione, con l'elenco delle sessioni interrotte e
+  la conferma con il nome; dopo l'arresto un solo messaggio e nessuna riconnessione. Il database collegabile si
+  cambia da un editor e le viste dell'istanza si aggiornano da sole.
 
 ### Corretto
 

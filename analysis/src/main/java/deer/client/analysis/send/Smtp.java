@@ -53,7 +53,7 @@ public final class Smtp {
                 throw new IOException("SMTP: STARTTLS");
             }
             if (!to.user().isEmpty()) {
-                byte[] secret = (' ' + to.user() + ' ' + new String(password)).replace(' ', '\0')
+                byte[] secret = ("\0" + to.user() + "\0" + new String(password))
                         .getBytes(StandardCharsets.UTF_8);
                 // Il comando non entra in nessun messaggio d'errore.
                 s.command("AUTH PLAIN " + Base64.getEncoder().encodeToString(secret), 235);
