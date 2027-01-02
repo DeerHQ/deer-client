@@ -969,6 +969,10 @@ In cima all'editor scegli la connessione nel campo «Connessione…». Accanto
 vedi l'ambiente e il campo «Schema»: lo schema degli oggetti nominati senza
 schema.
 
+### Codifiche e fine riga
+
+Gli script si aprono in UTF-8 (con o senza BOM), UTF-16 e nelle codifiche a un byte; un file binario è rifiutato. Se la codifica non è certa, l'app chiede con un'anteprima. La barra di stato mostra codifica e fine riga, e da lì si riapre o si salva con un'altra codifica o si cambia il fine riga. Il salvataggio li conserva; un carattere che la codifica non ha ferma la scrittura con riga e colonna. Dalla riga di comando si usa `--encoding`.
+
 ### Eseguire un'istruzione o uno script
 
 | Per | Fai |

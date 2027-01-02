@@ -1145,6 +1145,12 @@ Oben im Editor wählen Sie die Verbindung im Feld „Verbindung…“. Daneben
 sehen Sie die Umgebung und das Feld „Schema“: das Schema für Objekte, die
 ohne Schema genannt werden.
 
+<a id="codifiche-e-fine-riga"></a>
+
+### Kodierungen und Zeilenenden
+
+Skripte werden in UTF-8 (mit oder ohne BOM), UTF-16 und Einbyte-Kodierungen geöffnet; Binärdateien werden abgelehnt. Bei unsicherer Kodierung fragt die App mit Vorschau. Die Statusleiste zeigt Kodierung und Zeilenende; dort lässt sich mit anderer Kodierung neu öffnen oder speichern und das Zeilenende ändern. Beim Speichern bleiben beide erhalten; ein nicht darstellbares Zeichen stoppt das Schreiben mit Zeile und Spalte. In der Kommandozeile hilft `--encoding`.
+
 <a id="eseguire-unistruzione-o-uno-script"></a>
 
 ### Eine Anweisung oder ein Skript ausführen

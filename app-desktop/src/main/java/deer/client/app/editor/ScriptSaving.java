@@ -1,10 +1,10 @@
 package deer.client.app.editor;
 
 import deer.client.app.I18n;
+import deer.client.app.shell.ScriptEncoding;
 import deer.client.app.save.WriteBehind;
 import deer.client.transfer.PartialFile;
 import java.io.IOException;
-import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Comparator;
@@ -272,6 +272,9 @@ final class ScriptSaving {
         if (explicit && file != null && !target.equals(file)) {
             writes.cancelAutomatic(file, this);
         }
+        if (file != null) {
+            ScriptEncoding.follow(file, target);
+        }
         CompletableFuture<WriteBehind.Written<Script>> written = writes.submit(target,
                 new Script(view.text(), onlyIfDifferent, chosen, approved), script -> write(target, script), this,
                 !explicit, (old, next) -> new Script(next.text(), old.onlyIfDifferent() && next.onlyIfDifferent(),
@@ -418,10 +421,11 @@ final class ScriptSaving {
                 throw new ChangedOutside(found.stamp());
             }
         }
+        ScriptEncoding encoding = ScriptEncoding.forWrite(target);
         // Accanto, e al suo posto solo intero: una scrittura fermata a metà lascia lo script di prima.
         PartialFile partial = PartialFile.of(target);
         try {
-            Files.writeString(partial.path(), script.text(), StandardCharsets.UTF_8);
+            Files.write(partial.path(), encoding.encode(script.text()));
             partial.keep();
         } catch (IOException | RuntimeException e) {
             partial.discard();

@@ -1803,6 +1803,44 @@ public final class SqlEditorTab extends Tab implements UnsavedTabs.Item, deer.cl
         }
     }
 
+    /** Gli a capo del testo com'è scritto: {@code "\n"}, {@code "\r\n"}, {@code "\r"}, o vuoto se misti. */
+    String lineEnding() {
+        if (endings == null) {
+            return "\n";
+        }
+        String written = text();
+        boolean crlf = written.contains("\r\n");
+        String rest = written.replace("\r\n", "");
+        boolean cr = rest.indexOf('\r') >= 0;
+        boolean lf = rest.indexOf('\n') >= 0;
+        return (crlf ? 1 : 0) + (cr ? 1 : 0) + (lf ? 1 : 0) > 1 ? "" : crlf ? "\r\n" : cr ? "\r" : "\n";
+    }
+
+    void setLineEnding(String end) {
+        finishLoading();
+        changeEndings(LineEndings.of(text().replaceAll("\r\n|\r|\n", java.util.regex.Matcher.quoteReplacement(end))));
+    }
+
+    /** Il contenuto riletto con un'altra codifica: la scheda torna come il file. */
+    void replaceFromFile(String written) {
+        finishLoading();
+        code.replaceText(written.replaceAll("\r\n|\r", "\n"));
+        endings = LineEndings.of(written);
+        code.getUndoManager().forgetHistory();
+        saving.restore("", false, written);
+        dirty = false;
+        setText(file().getFileName().toString());
+    }
+
+    boolean hasUnsavedText() {
+        return dirty;
+    }
+
+    /** Riscrive il file anche se il testo è lo stesso: cambia la codifica. */
+    void rewrite() {
+        saving.saveAs(file());
+    }
+
     /** La selezione con i suoi a capo; {@code null} se sono quelli che l'area conserva. */
     String selectionAsWritten() {
         IndexRange selection = code.getSelection();

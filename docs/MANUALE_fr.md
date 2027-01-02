@@ -1138,6 +1138,12 @@ En haut de l'éditeur, choisissez la connexion dans le champ « Connexion… ».
 À côté, vous voyez l'environnement et le champ « Schéma » : le schéma des
 objets nommés sans schéma.
 
+<a id="codifiche-e-fine-riga"></a>
+
+### Encodages et fins de ligne
+
+Les scripts s'ouvrent en UTF-8 (avec ou sans BOM), UTF-16 et encodages sur un octet ; un fichier binaire est refusé. En cas de doute, l'application demande, avec un aperçu. La barre d'état montre l'encodage et la fin de ligne ; on peut y rouvrir ou enregistrer avec un autre encodage, ou changer la fin de ligne. L'enregistrement les conserve ; un caractère absent de l'encodage arrête l'écriture en indiquant ligne et colonne. En ligne de commande : `--encoding`.
+
 <a id="eseguire-unistruzione-o-uno-script"></a>
 
 ### Exécuter une instruction ou un script

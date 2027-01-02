@@ -112,6 +112,7 @@ final class MainWindow implements NavigatorPane.Actions {
     /** Il pannello AI, a destra degli editor o in una finestra sua. */
     private final deer.client.app.ai.AiChatDock aiDock;
     private final Label status = new Label();
+    private final deer.client.app.editor.EncodingStatus encoding = new deer.client.app.editor.EncodingStatus();
     private final Label statusConnection = new Label();
     private final Label statusEnv = new Label();
     private final javafx.scene.shape.Circle statusDot = new javafx.scene.shape.Circle(3.5);
@@ -370,6 +371,7 @@ final class MainWindow implements NavigatorPane.Actions {
         toolbar.getStyleClass().add("main-toolbar");
         rebuildToolbar();
         statusBar = statusBar();
+        editors.getSelectionModel().selectedItemProperty().addListener((o, a, b) -> encoding.show(b));
         root.setTop(new VBox(menuBar, toolbar));
         root.setCenter(split);
         root.setBottom(statusBar);
@@ -1204,7 +1206,7 @@ final class MainWindow implements NavigatorPane.Actions {
         statusEnv.managedProperty().bind(statusEnv.visibleProperty());
         HBox connectionBox = new HBox(6, statusEnv, statusConnection);
         connectionBox.setAlignment(javafx.geometry.Pos.CENTER_LEFT);
-        HBox bar = new HBox(8, status, spacer, connecting, tasksWindow.statusIndicator(), workspaceLabel,
+        HBox bar = new HBox(8, status, spacer, encoding, connecting, tasksWindow.statusIndicator(), workspaceLabel,
                 afterWorkspace, notificationsButton, presentationButton,
                 deer.client.app.readonly.ReadOnlySwitch.statusButton(),
                 deer.client.app.help.Help.contextButton(stage), statusSeparator(), connectionBox);
@@ -2322,7 +2324,8 @@ final class MainWindow implements NavigatorPane.Actions {
         read(target, recent, "menu.open", () -> ScriptFiles.read(target), (w, text, show) -> {
             // Chiesto due volte prima che arrivasse: la scheda c'è già.
             if (!w.selectScript(target, then)) {
-                w.showScript(profile, target, text, false, show, then);
+                w.showScript(profile, target, text, false, show,
+                        then.andThen(deer.client.app.editor.EncodingStatus::askIfDoubtful));
             }
         });
     }

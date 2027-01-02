@@ -261,11 +261,16 @@ public final class Cli {
         ConnectionProfile profile = found.getFirst();
         String script;
         try {
-            script = ScriptFiles.read(r.script());
+            if (r.encoding().isPresent()) {
+                var forced = deer.client.app.shell.ScriptEncoding.named(r.encoding().get());
+                script = forced.decode(java.nio.file.Files.readAllBytes(r.script()));
+            } else {
+                script = ScriptFiles.read(r.script());
+            }
         } catch (NoSuchFileException e) {
             err.println("deer-client: script non trovato: " + r.script());
             return MISSING;
-        } catch (IOException e) {
+        } catch (IOException | IllegalArgumentException e) {
             err.println("deer-client: script illeggibile: " + e.getMessage());
             return FAILED;
         }

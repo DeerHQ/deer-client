@@ -1067,6 +1067,12 @@ No topo do editor escolha a conexão no campo «Conexão…». Ao lado você vê
 ambiente e o campo «Esquema»: o esquema dos objetos nomeados sem
 esquema.
 
+<a id="codifiche-e-fine-riga"></a>
+
+### Codificações e fins de linha
+
+Os scripts abrem em UTF-8 (com ou sem BOM), UTF-16 e codificações de um byte; um arquivo binário é recusado. Se a codificação for incerta, o aplicativo pergunta, com uma prévia. A barra de status mostra codificação e fim de linha, e por ali se reabre ou salva com outra codificação ou se muda o fim de linha. Salvar os mantém; um caractere ausente na codificação interrompe a gravação indicando linha e coluna. Na linha de comando use `--encoding`.
+
 <a id="eseguire-unistruzione-o-uno-script"></a>
 
 ### Executar uma instrução ou um script

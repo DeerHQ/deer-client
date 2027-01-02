@@ -1054,6 +1054,12 @@ At the top of the editor choose the connection in the «Connection…» field.
 Next to it you see the environment and the «Schema» field: the schema for
 objects named without a schema.
 
+<a id="codifiche-e-fine-riga"></a>
+
+### Encodings and line endings
+
+Scripts open in UTF-8 (with or without BOM), UTF-16 and single-byte encodings; binary files are refused. When the encoding is uncertain the app asks, with a preview. The status bar shows encoding and line ending, and from there you reopen or save with another encoding or change the line ending. Saving keeps them; a character missing from the encoding stops the write, giving line and column. On the command line use `--encoding`.
+
 <a id="eseguire-unistruzione-o-uno-script"></a>
 
 ### Running a statement or a script
