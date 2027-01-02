@@ -334,7 +334,7 @@ final class PackagePane {
             Fx.later(() -> tool(new Request(Action.REPORT, from, target, xml, publish, values, false), hidden)
                     .whenComplete((x, e) -> complete(ran, e)));
             return ran.thenCompose(x -> app.inBackground(() -> DeployReport.read(xml)))
-                    .whenComplete((r, e) -> delete(dir));
+                    .whenCompleteAsync((r, e) -> delete(dir));
         });
     }
 
@@ -354,7 +354,7 @@ final class PackagePane {
                     Fx.later(() -> tool(new Request(Action.SCRIPT, in.source(), target, sql, in.publishProfile(),
                             in.variables(), false), in.hidden()).whenComplete((x, e) -> complete(ran, e)));
                     return ran.thenCompose(x -> app.inBackground(() -> new Plan(Files.readString(sql), report)))
-                            .whenComplete((p, e) -> delete(dir));
+                            .whenCompleteAsync((p, e) -> delete(dir));
                 }));
     }
 

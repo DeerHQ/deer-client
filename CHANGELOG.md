@@ -69,6 +69,49 @@ le versioni seguono il versionamento semantico.
   navigator, e documentazione con package, trigger, sequenze e sinonimi.
 - Import con aggiornamento per chiave e prova completa prima di scrivere, tabella nuova da un file, file degli
   scarti, fogli Excel, larghezza fissa, impostazioni salvate ed export come MERGE.
+- Salute del server: panoramica, indicatori con soglie, attese, controlli, parametri, rapporti, confronto e
+  registro errori.
+- Dati di prima e cestino: lettura del passato, confronto e script delle righe scelte, storia di una riga,
+  versioni storiche in SQL Server, cestino e ritorno di una tabella in Oracle.
+- SQL Server: scheda «Piani del server» per fissare i piani di una query, annotarne il motivo e ricontrollarli,
+  applicare suggerimenti e gestire le guide di piano.
+- Database e server: creazione e gestione dei database, proprietà e parametri del server (anche Oracle) con
+  anteprima, comando inverso e sessioni interessate.
+- Eventi del server: registra query lente, errori e blocchi sul server, con limiti, totali ed esportazione.
+- Git e oggetti del database: repository, rami e storia dal pannello Script, un file per oggetto con lo stato
+  rispetto al database, segnalazione «Ci sto lavorando» e unione in tre parti.
+- Progetti di database e pacchetti: apertura e controllo dei `.sqlproj`, confronto con il database,
+  pubblicazione con script e rischi prima di toccare i dati.
+- Controllo del codice PL/SQL su schema o cartella, con regole, metriche, confronto con l'analisi precedente e
+  rapporto HTML, anche da riga di comando.
+- Test delle routine: casi con valori attesi, creati da un'esecuzione, eseguibili anche da riga di comando con
+  rapporto per l'integrazione continua.
+- Formattazione di blocchi e procedure PL/SQL, profili condivisi con il progetto, formattazione di più file e
+  controllo `format-check` da riga di comando.
+- Mappa delle chiamate e dei dati di un oggetto, apertura dalle dipendenze ed elenco di chi usa una routine
+  prima di cambiarla.
+- Debugger: espressioni da osservare, valore delle variabili al passaggio del mouse e da tastiera, record e
+  vettori apribili, esecuzione fino al cursore, debug dei trigger.
+- Gruppi di connessioni, griglia unita con la colonna del server ed esecuzione di uno script su un gruppo di
+  connessioni o schemi.
+- Pivot con più valori, calcolo sul database, righe di una cella, salvataggio ed esportazione in Excel. Nel
+  costruttore di query: OR e parentesi, HAVING, sottoquery nelle condizioni, creazione di viste e preparazione
+  di INSERT, UPDATE e DELETE.
+- Strumenti: confronto dei dati di più tabelle con riepilogo e script unico, e dati di prova per tabelle
+  collegate con progetti ripetibili.
+- Consigli per una query: nuove riscritture, confronto dei tempi fra varianti anche scritte a mano, uso di tutti
+  gli indici e indici mai usati su Oracle.
+- Accesso al database con l'identità aziendale (browser, macchina, servizio applicativo), non ancora provato con
+  un servizio di identità vero.
+- Cerca i dati personali nei valori delle tabelle, vedi regole e audit di SQL Server e Oracle, e gestisci
+  l'oscuramento delle colonne su SQL Server.
+- Storia delle prestazioni per Oracle con AWR, ASH e ADDM (con licenza) o Statspack.
+- Cifratura, chiavi e certificati di SQL Server: stato dei database, scadenze, copie mancanti, creazione e
+  copia.
+- SQL Server: ricerca nel testo (indici, cataloghi, popolamento, prova di una ricerca), raccolte di schemi XML e
+  indici XML, JSON e vettoriali.
+- Finestra «Istanza» per Oracle e SQL Server: repliche e standby, redo, archivio, area di recupero e database
+  collegabili; accesso Oracle con ruolo SYSDBA o SYSOPER.
 
 ### Corretto
 
