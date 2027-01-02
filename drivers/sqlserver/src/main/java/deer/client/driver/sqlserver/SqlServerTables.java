@@ -75,12 +75,13 @@ final class SqlServerTables {
         Map<String, Written> written = columns(plugin, connection, database + "sys", object, left);
         SqlServerSpecialIndexes.Extra extra = SqlServerSpecialIndexes.read(plugin, connection, table,
                 database + "sys", object);
-        List<ColumnDef> columns = info.columns().stream().map(c -> {
+        List<ColumnDef> all = info.columns().stream().map(c -> {
             Written w = written.get(c.name());
             return w == null ? c : new ColumnDef(c.name(), w.typeFor(c), c.jdbcType(), 0, 0, c.nullable(),
                     w.formula().isEmpty() ? c.defaultValue() : null, c.autoIncrement(), c.comment(), c.ordinal(),
                     !w.formula().isEmpty(), w.formula());
         }).toList();
+        List<ColumnDef> columns = all;
         tableProperties(connection, database + "sys", object, left);
         SqlServerMemoryDdl.Parts memory = SqlServerMemoryDdl.read(plugin, connection, database + "sys", object);
         if (memory != null) {
@@ -90,11 +91,19 @@ final class SqlServerTables {
             return left.isEmpty() ? body : DdlWriter.notRebuilt(table, left) + body;
         }
         Map<String, String> keys = keys(plugin, connection, database + "sys", object);
+        String ledger = SqlServerLedger.clause(connection, database + "sys", object);
+        if (ledger != null) {
+            columns = columns.stream().filter(c -> !SqlServerLedger.ledgerColumn(c.name())).toList();
+            left.removeIf(x -> x.equals("SYSTEM_VERSIONING") || x.contains("ledger_") && x.endsWith("GENERATED ALWAYS"));
+        }
         String create = plugin.createTableSql(new TableInfo(info.table(), columns,
                 keys.isEmpty() ? info.primaryKey() : List.of(), info.foreignKeys(),
                 info.indexes().stream().filter(i -> !keys.containsKey(i.name()) && !extra.names().contains(i.name()))
                         .toList(), info.comment()),
                 List.copyOf(keys.values()));
+        if (ledger != null) {
+            create = SqlServerMemoryDdl.close(create, "WITH (" + ledger + ")");
+        }
         String script = extra.before() + (left.isEmpty() ? create : DdlWriter.notRebuilt(table, left) + create);
         return extra.after().isEmpty() ? script : script.stripTrailing() + "\n" + extra.after();
     }

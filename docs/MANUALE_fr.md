@@ -2794,6 +2794,7 @@ Au-dessus des vues de conseil, une courbe montre l'estimation du serveur avec le
 Le script d'une table en mémoire reprend les index de hachage, le nombre de compartiments et la durabilité ; depuis les candidats on ouvre un script de conversion qui copie dans une nouvelle table, compare les lignes et laisse le renommage en commentaire. Les types de table se scriptent aussi ; sous Oracle on choisit la compression et des partitions précises.
 
 **Tables inviolables** : ledger sur SQL Server (création, historique avec utilisateur, digest et vérification) et tables immuables ou blockchain sur Oracle. Les limites irréversibles sont listées avant la création ; une vérification non exécutée n'est jamais présentée comme réussie.
+Dans le navigateur, ces tables sont signalées (ledger, immutable, blockchain) et le script d'une table ledger reprend ses règles. La génération du condensat et la vérification ont une fenêtre par étapes, d'où l'on enregistre le résultat avec date, serveur, condensat et issue.
 
 **FileTable** : sur SQL Server prérequis manquants, activation dans la base, création, liste des dossiers et fichiers avec taille et dates, renommage, suppression et fichiers en cours d'usage.
 

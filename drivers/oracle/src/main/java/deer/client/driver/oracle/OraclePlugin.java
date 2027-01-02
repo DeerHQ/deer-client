@@ -1581,4 +1581,10 @@ public final class OraclePlugin implements DatabasePlugin {
         }
         return types;
     }
+    @Override
+    public List<MetaNode> annotate(Connection connection, MetaNode parent, List<MetaNode> nodes) {
+        return parent.folderOf() == MetaKind.TABLE && parent.schema() != null
+                ? OracleImmutable.annotate(connection, parent.schema(), nodes) : nodes;
+    }
+
 }

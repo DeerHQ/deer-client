@@ -439,6 +439,10 @@ public enum ToolText implements Explanation.Code {
     IMO_CONVERT("Script di conversione"),
     IMO_PARTITIONS("Partizioni"),
     IMO_COMPRESSION_OPT("Compressione (DML, QUERY LOW, QUERY HIGH, CAPACITY LOW, CAPACITY HIGH, NONE; vuota: predefinita)"),
+    LEDGER_SERVER("Server"),
+    LEDGER_DIGEST_NOTE("Il digest compare qui sotto: salvalo con «Salva esito» in un posto che decidi tu. L'app non lo invia altrove."),
+    LEDGER_VERIFY_NOTE("Verifica il database contro il digest salvato. Finché non arriva in fondo senza errori l'esito è «non verificata»."),
+    LEDGER_SNAPSHOT("Isolamento snapshot abilitato"),
     //+
     ;
 

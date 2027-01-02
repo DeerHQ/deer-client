@@ -2803,6 +2803,7 @@ Bei SQL Server und Oracle enthält das Menü «Verwaltung» auch die Werkzeugber
 Das Skript einer speicheroptimierten Tabelle enthält Hash-Indizes, Bucket-Anzahl und Haltbarkeit; aus den Kandidaten öffnet man ein Konvertierungsskript, das in eine neue Tabelle kopiert, die Zeilen vergleicht und das Umbenennen auskommentiert lässt. Auch Tabellentypen lassen sich skripten; unter Oracle wählt man Komprimierung und einzelne Partitionen.
 
 **Manipulationssichere Tabellen**: Ledger unter SQL Server (Anlegen, Historie mit Benutzer, Digest und Prüfung) und unveränderliche oder Blockchain-Tabellen unter Oracle. Unumkehrbare Grenzen werden vorher genannt; eine nicht ausgeführte Prüfung gilt nie als erfolgreich.
+Im Navigator sind diese Tabellen markiert (ledger, immutable, blockchain), und das Skript einer Ledger-Tabelle enthält ihre Regeln. Digest-Erzeugung und Prüfung haben ein Schrittfenster, aus dem man das Ergebnis mit Datum, Server, Digest und Resultat speichert.
 
 **FileTable**: unter SQL Server fehlende Voraussetzungen, Aktivierung in der Datenbank, Anlegen, Ordner- und Dateiliste mit Größe und Daten, Umbenennen, Löschen und geöffnete Dateien.
 

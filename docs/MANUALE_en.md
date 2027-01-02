@@ -2609,6 +2609,7 @@ Above the advice views a curve shows the server's estimate with the current poin
 The script of a memory-optimized table includes hash indexes, bucket counts and durability; from the candidates you open a conversion script that copies into a new table, compares the rows and leaves the rename commented out. Table types can be scripted too; on Oracle you choose compression and single partitions.
 
 **Tamper-evident tables**: ledger on SQL Server (creation, history with user, digest and verification) and immutable or blockchain tables on Oracle. Irreversible limits are listed before creation; a verification that did not run never appears successful.
+In the navigator these tables are marked (ledger, immutable, blockchain) and the script of a ledger table includes its rules. Digest generation and verification have a step window, from which you save the outcome with date, server, digest and result.
 
 **FileTable**: on SQL Server missing requirements, database enabling, creation, folder and file listing with size and dates, rename, delete and files in use.
 

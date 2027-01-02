@@ -2650,6 +2650,7 @@ Acima das visões de orientação, uma curva mostra a estimativa do servidor com
 O script de uma tabela na memória inclui índices hash, número de buckets e durabilidade; a partir dos candidatos abre-se um script de conversão que copia para uma tabela nova, compara as linhas e deixa a troca de nomes comentada. Os tipos de tabela também podem ser gerados; no Oracle escolhem-se compressão e partições específicas.
 
 **Tabelas à prova de adulteração**: ledger no SQL Server (criação, história com usuário, digest e verificação) e tabelas imutáveis ou blockchain no Oracle. Os limites irreversíveis são listados antes de criar; uma verificação não executada nunca aparece como bem-sucedida.
+No navegador essas tabelas são marcadas (ledger, immutable, blockchain) e o script de uma tabela ledger inclui suas regras. A geração do digest e a verificação têm uma janela em etapas, na qual se salva o resultado com data, servidor, digest e desfecho.
 
 **FileTable**: no SQL Server requisitos ausentes, ativação no banco, criação, lista de pastas e arquivos com tamanho e datas, renomear, excluir e arquivos em uso.
 

@@ -2379,6 +2379,7 @@ Sopra le viste di consiglio una curva mostra la stima del server col punto attua
 Lo script di una tabella in memoria riporta indici hash, bucket e durabilità; dai candidati si apre uno script di conversione che copia in una tabella nuova, confronta le righe e lascia lo scambio dei nomi commentato. Si scriptano anche i tipi tabella; su Oracle si scelgono compressione e singole partizioni.
 
 **Tabelle a prova di manomissione**: ledger su SQL Server (creazione, storia con utente, digest e verifica) e tabelle immutabili o a catena di blocchi su Oracle. Prima di creare sono elencati i limiti irreversibili; una verifica non eseguita non risulta mai riuscita.
+Nel navigator queste tabelle sono segnate (ledger, immutable, blockchain) e lo script di una tabella ledger ne riporta le regole. La generazione del digest e la verifica hanno una finestra a passi, da cui si salva l'esito con data, server, digest e risultato.
 
 **FileTable**: su SQL Server requisiti mancanti, attivazione nel database, creazione, elenco di cartelle e file con dimensione e date, rinomina, eliminazione e file in uso.
 

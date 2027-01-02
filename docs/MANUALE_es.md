@@ -2698,6 +2698,7 @@ Sobre las vistas de consejo una curva muestra la estimación del servidor con el
 El script de una tabla en memoria incluye índices hash, número de cubos y durabilidad; desde los candidatos se abre un script de conversión que copia en una tabla nueva, compara las filas y deja el cambio de nombres comentado. También se generan los tipos de tabla; en Oracle se eligen compresión y particiones concretas.
 
 **Tablas a prueba de manipulación**: ledger en SQL Server (creación, historia con usuario, digest y verificación) y tablas inmutables o blockchain en Oracle. Antes de crear se listan los límites irreversibles; una verificación no ejecutada nunca aparece como correcta.
+En el navegador estas tablas aparecen marcadas (ledger, immutable, blockchain) y el script de una tabla ledger incluye sus reglas. La generación del resumen y la verificación tienen una ventana por pasos, desde la que se guarda el resultado con fecha, servidor, resumen y desenlace.
 
 **FileTable**: en SQL Server requisitos que faltan, activación en la base, creación, lista de carpetas y archivos con tamaño y fechas, renombrado, eliminación y archivos en uso.
 

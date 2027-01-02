@@ -331,6 +331,15 @@ public interface DatabasePlugin extends ConnectionTraits {
         return false;
     }
 
+    /**
+     * I nodi dell'albero appena letti, con le note che solo il motore sa aggiungere (per esempio quali
+     * tabelle sono a prova di manomissione).
+     */
+    default List<MetaNode> annotate(Connection connection, MetaNode parent, List<MetaNode> nodes)
+            throws SQLException {
+        return nodes;
+    }
+
     /** Che cosa fare quando il server rifiuta il collegamento per un motivo noto. */
     default Optional<deer.client.core.Explanation> connectionAdvice(SQLException refused) {
         return Optional.empty();

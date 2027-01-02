@@ -113,7 +113,7 @@ public final class MetadataService implements AutoCloseable {
     public static final MetaNode DATABASES = MetaNode.folder(MetaKind.CATALOG, "databases", null, null, null);
 
     public CompletableFuture<List<MetaNode>> children(MetaNode parent) {
-        return in(parent.catalog(), () -> readChildren(parent));
+        return in(parent.catalog(), () -> plugin.annotate(connection(), parent, readChildren(parent)));
     }
 
     /**

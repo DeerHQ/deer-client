@@ -56,6 +56,8 @@ final class ServerProcedureWindow {
     private List<Step> steps = List.of();
     private String last = "";
     private boolean missing;
+    /** Vero solo se l'ultima esecuzione è arrivata in fondo senza requisiti mancanti. */
+    private boolean completed;
     private Stage stage;
 
     private ServerProcedureWindow(AppContext app, ServerProcedure plan, Consumer<String> openInEditor) {
@@ -132,7 +134,9 @@ final class ServerProcedureWindow {
         });
         script.setDisable(openInEditor == null);
         undo.setDisable(openInEditor == null);
-        VBox root = new VBox(8, note, form, new FlowPane(8, 6, run, script, undo), output, status);
+        Button save = new Button(I18n.t("plan.saveOutcome"));
+        save.setOnAction(e -> saveOutcome());
+        VBox root = new VBox(8, note, form, new FlowPane(8, 6, run, script, undo, save), output, status);
         root.setPadding(new Insets(12));
         VBox.setVgrow(output, Priority.ALWAYS);
         stage = AdminWindows.open(ExplanationTexts.text(plan.title()), root, 780, 660);
@@ -140,6 +144,7 @@ final class ServerProcedureWindow {
     }
 
     private void reset() {
+        completed = false;
         done.clear();
         executed.clear();
         steps = List.of();
@@ -152,6 +157,35 @@ final class ServerProcedureWindow {
             names.add(ExplanationTexts.text(plan.roles().get(i)) + (p == null ? "" : " (" + p.name() + ")"));
         }
         return names;
+    }
+
+    /** Data, server, valori scritti ed esito in un file: una prova non completata resta «non riuscita». */
+    private void saveOutcome() {
+        java.io.File file = deer.client.app.shell.FileDialogs.save(deer.client.app.shell.FileDialogs.Kind.EXPORT,
+                new javafx.stage.FileChooser(), stage);
+        if (file == null) {
+            return;
+        }
+        StringBuilder text = new StringBuilder(ExplanationTexts.text(plan.title())).append('\n')
+                .append(java.time.OffsetDateTime.now()).append('\n').append(String.join(", ", names()))
+                .append('\n');
+        for (int i = 0; i < inputs.size(); i++) {
+            if (!plan.fields().get(i).secret()) {
+                text.append(ExplanationTexts.text(plan.fields().get(i).label())).append(": ")
+                        .append(inputs.get(i).getText()).append('\n');
+            }
+        }
+        text.append(I18n.t(completed ? "plan.outcome.ok" : "plan.outcome.no")).append("\n\n")
+                .append(output.getText()).append(status.getText()).append('\n');
+        String content = text.toString();
+        Fx.on(CompletableFuture.supplyAsync(() -> {
+            try {
+                return java.nio.file.Files.writeString(file.toPath(), content);
+            } catch (java.io.IOException e) {
+                throw new java.io.UncheckedIOException(e);
+            }
+        }), path -> status.setText(I18n.t("plan.saved", file.getName())),
+                e -> status.setText(Fx.message(e)));
     }
 
     /** I passi dai valori scritti; falso, con il motivo, se ne manca uno. */
@@ -198,6 +232,7 @@ final class ServerProcedureWindow {
         }
         run.setDisable(true);
         missing = false;
+        completed = false;
         last = "";
         status.setText("");
         next(0);
@@ -207,6 +242,7 @@ final class ServerProcedureWindow {
         // Tutti i requisiti si controllano; al primo passo che modifica, se ne manca uno ci si ferma.
         if (i == steps.size() || steps.get(i).kind() == Kind.RUN && missing) {
             run.setDisable(false);
+            completed = !missing;
             status.setText(I18n.t(missing ? "plan.checkFailed" : "plan.done"));
             return;
         }
