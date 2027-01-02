@@ -56,6 +56,8 @@ lecteur d'écran actif, les scènes sont fixes et vous avancez à la main. Les
 données affichées sont fictives : aucune base de données n'est touchée. Pour
 la rouvrir : **Aide › Introduction animée**.
 
+Dans les **Préférences**, on choisit aussi l’échelle de l’interface (de 100 à 200 %, sans redémarrer), le contraste élevé par-dessus le thème clair ou sombre et la réduction des animations, qui suit le système par défaut. Le zoom de l’éditeur et de la grille reste à part.
+
 <a id="la-finestra"></a>
 
 ### La fenêtre
@@ -499,6 +501,10 @@ Les raisons sont dans l'[ADR 0007](adr/0007-una-connessione-per-profilo.md).
 <a id="cartelle-importazione-ed-esportazione"></a>
 
 ### Dossiers, importation et exportation
+
+Le **Tableau des connexions** (près de l’import et l’export) les trie et les filtre, montre doublons et jamais utilisées, change environnement, dossier et lecture seule pour plusieurs à la fois avec aperçu et annulation, et les teste par quatre sans demander de mot de passe ni réessayer.
+
+On peut aussi reprendre des modèles de fichiers `.snippet` et des connexions de `connections.json` (Oracle) et `.regsrvr` (SQL Server), toujours sans mot de passe ; la fenêtre des raccourcis propose « Schémas prêts », qui montre les conflits avant d’appliquer et permet de revenir en arrière tant que l’application reste ouverte.
 
 Saisissez un nom dans le champ « Dossier » de la connexion : le navigateur
 regroupe les connexions par dossier. Un clic droit sur un dossier propose
@@ -1137,6 +1143,42 @@ Sur un objet du navigateur, **Script de création** écrit **CREATE** ou **DROP 
 En haut de l'éditeur, choisissez la connexion dans le champ « Connexion… ».
 À côté, vous voyez l'environnement et le champ « Schéma » : le schéma des
 objets nommés sans schéma.
+
+<a id="codifiche-e-fine-riga"></a>
+
+### Encodages et fins de ligne
+
+Les scripts s'ouvrent en UTF-8 (avec ou sans BOM), UTF-16 et encodages sur un octet ; un fichier binaire est refusé. En cas de doute, l'application demande, avec un aperçu. La barre d'état montre l'encodage et la fin de ligne ; on peut y rouvrir ou enregistrer avec un autre encodage, ou changer la fin de ligne. L'enregistrement les conserve ; un caractère absent de l'encodage arrête l'écriture en indiquant ligne et colonne. En ligne de commande : `--encoding`.
+
+<a id="aprire-file-dal-sistema"></a>
+
+### Ouvrir des fichiers depuis le système
+
+Les fichiers déposés sur la fenêtre s'ouvrent chacun dans un onglet. Au démarrage on peut indiquer des fichiers, `--connection nom` et `--database nom` ; si l'application est ouverte, ils arrivent dans la même fenêtre. Sous Linux, le paquet déclare `.sql` et `.deernb` sans changer le programme par défaut. Ouvrir un fichier n'exécute rien.
+
+<a id="menu-delle-schede"></a>
+
+### Menu des onglets
+
+Par clic droit sur l'onglet, ou « Fichier ▸ Onglet », on le renomme (le fichier ne change pas), on l'épingle, on ferme les autres ou ceux de droite, on copie le chemin ou on affiche le dossier. Les onglets épinglés restent devant, survivent à « Tout fermer » et reviennent à la réouverture.
+
+<a id="impostazioni-di-sessione"></a>
+
+### Réglages de session
+
+Par « Fichier ▸ Onglet » (ou le menu de l'onglet), on choisit pour SQL Server et Oracle les options de la session de cet onglet. Les instructions sont affichées avant application, renvoyées après reconnexion, et l'onglet aux valeurs modifiées porte ⚙.
+
+<a id="preferiti-da-tastiera"></a>
+
+### Favoris au clavier
+
+« Fichier ▸ Favoris au clavier » contient les commandes des neuf premières requêtes favorites de la connexion ; la touche s'attribue dans la fenêtre des raccourcis, qui signale les conflits. La sélection, ou le nom sous le curseur, est proposée comme valeur du premier paramètre : on la voit et on confirme avant l'exécution.
+
+<a id="confrontare-file-e-cartelle"></a>
+
+### Comparer des fichiers et des dossiers
+
+« Fichier ▸ Comparer deux fichiers » les affiche côte à côte et modifiables, les mots changés soulignés ; on peut ignorer espaces, casse et commentaires sans toucher aux chaînes, copier un bloc, annuler et enregistrer, avec confirmation si le fichier a changé à l'extérieur. « Comparer deux dossiers » liste les fichiers identiques, différents ou d'un seul côté et enregistre un rapport. Limite : 2 Mo par fichier.
 
 <a id="eseguire-unistruzione-o-uno-script"></a>
 
@@ -2040,6 +2082,10 @@ Limites :
 <a id="importare-un-file"></a>
 
 ### Importer un fichier
+
+**Rapports et formulaires.** Dans le menu des outils, « Nouveau rapport depuis la requête… » enregistre dans un fichier la requête, les colonnes de groupe et celles à additionner, sans mot de passe ni données. « Exécuter un rapport… » demande les paramètres `:nom` et écrit un PDF ou HTML avec sous-totaux et total ; « Ouvrir un formulaire… » montre un champ par paramètre, la grille et l’export. La connexion de l’onglet est utilisée, en lecture seule, avec masquage ; 10 000 lignes au plus.
+
+**Fichier › Script en PDF…** et **Résultats en PDF…** écrivent une feuille à imprimer, avec connexion, date, numéro de page et, pour les scripts, numéros de ligne. Du script on prend la sélection s’il y en a une ; de la grille les lignes déjà lues, les colonnes masquées le restent. Les caractères non latins ne sont pas encore rendus.
 
 1. Clic droit sur une table, « Importer un CSV… ». La commande est aussi
    dans le menu « Plus » de la page « Données ».
@@ -3259,12 +3305,9 @@ La façon d'écrire et de signer un plug-in est dans [PLUGINS.md](PLUGINS.md).
 
 ### Mises à jour
 
-Les mises à jour sont désactivées, sauf si la version a été configurée avec
-une adresse et une clé publique. Une version normale indique « Les mises à
-jour ne sont pas configurées dans cette version. » et n'utilise pas le
-réseau.
+Une version construite avec une adresse et une clé publique lit les mises à jour dans un manifeste signé. Une version normale lit les releases publiques sur GitHub : elle vérifie le SHA-256 du paquet, pas une signature, et ne cherche seule que si tu actives la vérification automatique.
 
-Dans une version configurée :
+Pour mettre à jour (« Ignorer cette version » ne la repropose plus d’elle-même) :
 
 1. Choisissez **Aide › Rechercher des mises à jour…**.
 2. S'il y a une nouvelle version, lisez les notes de version.

@@ -74,6 +74,9 @@ public final class Toast {
         FadeTransition out = new FadeTransition(Duration.millis(400), box);
         out.setFromValue(1);
         out.setToValue(0);
+        if (deer.client.app.ui.Theme.reducedMotion()) {
+            out.setDuration(Duration.millis(1));
+        }
         SequentialTransition life = new SequentialTransition(new PauseTransition(Duration.seconds(5)), out);
         life.setOnFinished(e -> {
             popup.hide();

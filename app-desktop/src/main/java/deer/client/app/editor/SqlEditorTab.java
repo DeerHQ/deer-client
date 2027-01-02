@@ -1803,6 +1803,44 @@ public final class SqlEditorTab extends Tab implements UnsavedTabs.Item, deer.cl
         }
     }
 
+    /** Gli a capo del testo com'è scritto: {@code "\n"}, {@code "\r\n"}, {@code "\r"}, o vuoto se misti. */
+    String lineEnding() {
+        if (endings == null) {
+            return "\n";
+        }
+        String written = text();
+        boolean crlf = written.contains("\r\n");
+        String rest = written.replace("\r\n", "");
+        boolean cr = rest.indexOf('\r') >= 0;
+        boolean lf = rest.indexOf('\n') >= 0;
+        return (crlf ? 1 : 0) + (cr ? 1 : 0) + (lf ? 1 : 0) > 1 ? "" : crlf ? "\r\n" : cr ? "\r" : "\n";
+    }
+
+    void setLineEnding(String end) {
+        finishLoading();
+        changeEndings(LineEndings.of(text().replaceAll("\r\n|\r|\n", java.util.regex.Matcher.quoteReplacement(end))));
+    }
+
+    /** Il contenuto riletto con un'altra codifica: la scheda torna come il file. */
+    void replaceFromFile(String written) {
+        finishLoading();
+        code.replaceText(written.replaceAll("\r\n|\r", "\n"));
+        endings = LineEndings.of(written);
+        code.getUndoManager().forgetHistory();
+        saving.restore("", false, written);
+        dirty = false;
+        showTitle();
+    }
+
+    boolean hasUnsavedText() {
+        return dirty;
+    }
+
+    /** Riscrive il file anche se il testo è lo stesso: cambia la codifica. */
+    void rewrite() {
+        saving.saveAs(file());
+    }
+
     /** La selezione con i suoi a capo; {@code null} se sono quelli che l'area conserva. */
     String selectionAsWritten() {
         IndexRange selection = code.getSelection();
@@ -1820,7 +1858,7 @@ public final class SqlEditorTab extends Tab implements UnsavedTabs.Item, deer.cl
     private void markDirty() {
         if (!dirty) {
             dirty = true;
-            setText(baseTitle + UNSAVED_MARK);
+            setText(shownTitle() + UNSAVED_MARK);
         }
     }
 
@@ -2577,7 +2615,30 @@ public final class SqlEditorTab extends Tab implements UnsavedTabs.Item, deer.cl
         if (p == null) {
             return CompletableFuture.failedFuture(new DatabaseException(I18n.t("editor.noConnection")));
         }
-        return app.sessions().connectEditor(this, p);
+        return app.sessions().connectEditor(this, p).thenCompose(sessionOptions::apply);
+    }
+
+    private final SessionOptions sessionOptions = new SessionOptions(() -> options(true), this::log);
+
+    /** La finestra delle impostazioni di sessione della scheda. */
+    void showSessionSettings() {
+        if (busy()) {
+            return;
+        }
+        List<deer.client.db.SessionSetting> declared = plugin().map(DatabasePlugin::sessionSettings).orElse(List.of());
+        if (declared.isEmpty()) {
+            Fx.error(I18n.t("session.title"), I18n.t("session.unsupported"));
+            return;
+        }
+        if (sessionOptions.edit(declared, code.getScene().getWindow())) {
+            TabMenu.setChanged(this, sessionOptions.changed());
+            showTitle();
+            session().whenComplete((s, e) -> {
+                if (e != null) {
+                    javafx.application.Platform.runLater(() -> log("✗ " + Fx.message(e)));
+                }
+            });
+        }
     }
 
     /** Esegue la selezione, o l'istruzione sotto il cursore. */
@@ -2865,6 +2926,24 @@ public final class SqlEditorTab extends Tab implements UnsavedTabs.Item, deer.cl
             return Optional.empty();
         }
         return Optional.of(out);
+    }
+
+    /** La selezione, o il nome sotto il cursore; vuoto se non c'è. */
+    public String selectionOrName() {
+        String selected = code.getSelectedText().strip();
+        if (!selected.isEmpty()) {
+            return selected;
+        }
+        int caret = code.getCaretPosition();
+        String text = code.getText();
+        return deer.client.app.sqleditor.IdentifierAt.at(text, caret, flavor())
+                .or(() -> deer.client.app.sqleditor.IdentifierAt.at(text, caret - 1, flavor()))
+                .map(n -> n.name()).orElse("");
+    }
+
+    /** Il valore proposto per un parametro: l'utente lo vede nella finestra, ed entra come valore. */
+    public void proposeParameter(String name, String value) {
+        parameterMemory.put(name, new ParametersDialog.Remembered(ParametersDialog.Kind.TEXT, value));
     }
 
     /** I valori scelti dall'utente; nessuno se esegue senza sostituire, vuoto se annulla. */
@@ -4392,7 +4471,7 @@ public final class SqlEditorTab extends Tab implements UnsavedTabs.Item, deer.cl
             return false;
         }
         baseTitle = created.getFileName().toString();
-        setText(dirty ? baseTitle + UNSAVED_MARK : baseTitle);
+        setText(dirty ? shownTitle() + UNSAVED_MARK : shownTitle());
         return true;
     }
 
@@ -4413,7 +4492,7 @@ public final class SqlEditorTab extends Tab implements UnsavedTabs.Item, deer.cl
             markDirty();
         } else {
             baseTitle = saving.file().getFileName().toString();
-            setText(dirty ? baseTitle + UNSAVED_MARK : baseTitle);
+            setText(dirty ? shownTitle() + UNSAVED_MARK : shownTitle());
         }
         if (changed) {
             showExternalChange(I18n.t("save.external.changed", baseTitle));
@@ -4511,7 +4590,7 @@ public final class SqlEditorTab extends Tab implements UnsavedTabs.Item, deer.cl
             public void saved(Path file, boolean upToDate) {
                 baseTitle = file.getFileName().toString();
                 dirty = !upToDate;
-                setText(upToDate ? baseTitle : baseTitle + UNSAVED_MARK);
+                setText(upToDate ? shownTitle() : shownTitle() + UNSAVED_MARK);
                 showExternalChange(null);
             }
 
@@ -4567,6 +4646,30 @@ public final class SqlEditorTab extends Tab implements UnsavedTabs.Item, deer.cl
                 Fx.error(I18n.t("editor.saveFailed"), error);
             }
         };
+    }
+
+    private String shownTitle() {
+        return TabMenu.title(baseTitle, TabMenu.name(this), saving.file() != null, TabMenu.pinned(this))
+                + TabMenu.changedMark(this);
+    }
+
+    void showTitle() {
+        setText(dirty ? shownTitle() + UNSAVED_MARK : shownTitle());
+    }
+
+    public String tabName() {
+        return TabMenu.name(this);
+    }
+
+    void setTabName(String name) {
+        TabMenu.setName(this, name);
+        showTitle();
+    }
+
+    /** La scheda viene da una sessione: torna fissata e con il suo nome. */
+    public void restoreTab(boolean pinned, String name) {
+        TabMenu.restore(this, pinned, name);
+        showTitle();
     }
 
     public String title() {

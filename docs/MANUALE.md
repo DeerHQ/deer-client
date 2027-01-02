@@ -43,6 +43,8 @@ sistema chiede meno animazioni, o con un lettore di schermo acceso, le scene
 sono ferme e si va avanti a mano. I dati che si vedono sono finti: nessun
 database viene toccato. Si riapre da **Aiuto › Introduzione animata**.
 
+In **Preferenze** si scelgono anche la scala dell'interfaccia (dal 100 al 200%, senza riavviare), l'alto contrasto sopra il tema chiaro o scuro e la riduzione del movimento, che di norma segue il sistema. Lo zoom di editor e griglia resta separato.
+
 ### La finestra
 
 ![La finestra con navigator, editor e risultati](assets/editor-light.png)
@@ -415,6 +417,10 @@ Da sapere:
 Le ragioni sono nell'[ADR 0007](adr/0007-una-connessione-per-profilo.md).
 
 ### Cartelle, importazione ed esportazione
+
+**Tabella delle connessioni** (menu di importazione ed esportazione) le ordina e filtra, mostra doppioni e mai usate, cambia ambiente, cartella e sola lettura a molte insieme con anteprima e annullamento, e le prova quattro alla volta senza chiedere password né ritentare.
+
+Si possono portare anche i modelli in file `.snippet`, le connessioni da `connections.json` (Oracle) e `.regsrvr` (SQL Server), sempre senza password, e nella finestra delle scorciatoie c'è «Schemi pronti», che mostra i conflitti prima di applicare e permette di tornare indietro finché l'app resta aperta.
 
 Scrivi un nome nel campo «Cartella» della connessione: il navigator
 raggruppa le connessioni per cartella. Il tasto destro su una cartella offre
@@ -968,6 +974,30 @@ Su un oggetto del navigator, **Script di creazione** scrive **CREATE** o **DROP 
 In cima all'editor scegli la connessione nel campo «Connessione…». Accanto
 vedi l'ambiente e il campo «Schema»: lo schema degli oggetti nominati senza
 schema.
+
+### Codifiche e fine riga
+
+Gli script si aprono in UTF-8 (con o senza BOM), UTF-16 e nelle codifiche a un byte; un file binario è rifiutato. Se la codifica non è certa, l'app chiede con un'anteprima. La barra di stato mostra codifica e fine riga, e da lì si riapre o si salva con un'altra codifica o si cambia il fine riga. Il salvataggio li conserva; un carattere che la codifica non ha ferma la scrittura con riga e colonna. Dalla riga di comando si usa `--encoding`.
+
+### Aprire file dal sistema
+
+Uno o più file trascinati sulla finestra si aprono ognuno in una scheda. All'avvio si possono indicare i file, `--connection nome` e `--database nome`; con l'app già aperta arrivano nella stessa finestra. Su Linux il pacchetto dichiara `.sql` e `.deernb` senza cambiare il programma predefinito. Aprire un file non esegue nulla.
+
+### Menu delle schede
+
+Con il tasto destro sulla scheda, o da «File ▸ Scheda», si rinomina (il file resta com'è), si fissa, si chiudono le altre o quelle a destra, si copia il percorso o si mostra la cartella. Le schede fissate stanno davanti, restano con «Chiudi tutte» e si ritrovano alla riapertura.
+
+### Impostazioni di sessione
+
+Da «File ▸ Scheda» (o dal menu della scheda) si scelgono, per SQL Server e Oracle, le opzioni della sessione di quella scheda. Le istruzioni si vedono prima di applicarle, si rimandano dopo una riconnessione e la scheda con valori diversi dal predefinito porta il segno ⚙.
+
+### Preferiti da tastiera
+
+In «File ▸ Preferiti da tastiera» ci sono i comandi per le prime nove query preferite della connessione; il tasto si assegna dalla finestra delle scorciatoie, che segnala i conflitti. La selezione, o il nome sotto il cursore, è proposta come valore del primo parametro: si vede e si conferma prima di eseguire.
+
+### Confrontare file e cartelle
+
+«File ▸ Confronta due file» li affianca, modificabili, con le parole cambiate sottolineate; si possono ignorare spazi, maiuscole e commenti senza toccare le stringhe, copiare un blocco da un lato all'altro, annullare e salvare, con conferma se il file è cambiato fuori. «Confronta due cartelle» elenca file uguali, diversi o presenti da un solo lato e salva il rapporto. Il limite per file è 2 MB.
 
 ### Eseguire un'istruzione o uno script
 
@@ -1745,6 +1775,10 @@ Limiti:
 - i file Excel sono XLSX standard, ma non sono ancora stati aperti in Excel.
 
 ### Importare un file
+
+**Report e moduli.** Dal menu degli strumenti, «Nuovo report dalla query…» salva in un file la query, le colonne dei gruppi e quelle da sommare, senza password né dati. «Esegui report…» chiede i parametri `:nome` e scrive PDF o HTML con subtotali e totale; «Apri modulo…» mostra un campo per parametro, la griglia e l'esportazione. Si usa la connessione della scheda, solo in lettura, con il mascheramento; si leggono al massimo 10.000 righe.
+
+**File › Script in PDF…** e **Risultati in PDF…** scrivono un foglio da stampare, con connessione, data, numero di pagina e, per lo script, i numeri di riga. Dello script si prende la selezione, se c'è; della griglia le righe già lette, con le colonne mascherate che restano mascherate. I caratteri non latini non sono ancora resi.
 
 1. Tasto destro su una tabella, «Importa CSV…». La voce è anche nel menu
    «Altro» della pagina «Dati».
@@ -2791,11 +2825,9 @@ Come si scrive e si firma un plugin è in [PLUGINS.md](PLUGINS.md).
 
 ### Aggiornamenti
 
-Gli aggiornamenti sono spenti, a meno che la build sia stata configurata con
-un indirizzo e una chiave pubblica. Una build normale dice «Aggiornamenti
-non configurati in questa build.» e non usa la rete.
+Con una build configurata con un indirizzo e una chiave pubblica gli aggiornamenti si leggono da un manifesto firmato. Una build normale legge le release pubbliche su GitHub: verifica lo SHA-256 del pacchetto, non una firma, e cerca da sola solo se accendi il controllo automatico.
 
-In una build configurata:
+Per aggiornare («Salta questa versione» non la ripropone da sola):
 
 1. Scegli **Aiuto › Cerca aggiornamenti…**.
 2. Se c'è una versione nuova, leggi le note di rilascio.

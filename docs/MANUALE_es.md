@@ -55,6 +55,8 @@ quietas y se avanza a mano. Los datos que se ven son ficticios: no se toca
 ninguna base de datos. Se vuelve a abrir desde **Ayuda › Introducción
 animada**.
 
+En **Preferencias** también se eligen la escala de la interfaz (del 100 al 200 %, sin reiniciar), el alto contraste sobre el tema claro u oscuro y la reducción del movimiento, que por defecto sigue al sistema. El zoom del editor y la cuadrícula va aparte.
+
 <a id="la-finestra"></a>
 
 ### La ventana
@@ -482,6 +484,10 @@ Las razones están en el [ADR 0007](adr/0007-una-connessione-per-profilo.md).
 <a id="cartelle-importazione-ed-esportazione"></a>
 
 ### Carpetas, importación y exportación
+
+La **Tabla de conexiones** (junto a importar y exportar) las ordena y filtra, muestra duplicadas y nunca usadas, cambia entorno, carpeta y solo lectura a muchas a la vez con vista previa y deshacer, y las prueba de cuatro en cuatro sin pedir contraseñas ni reintentar.
+
+También puedes traer plantillas de archivos `.snippet` y conexiones de `connections.json` (Oracle) y `.regsrvr` (SQL Server), siempre sin contraseñas; la ventana de atajos tiene «Esquemas preparados», que muestra los conflictos antes de aplicar y permite volver atrás mientras la aplicación siga abierta.
 
 Escribe un nombre en el campo «Carpeta» de la conexión: el navegador agrupa
 las conexiones por carpeta. El botón derecho sobre una carpeta ofrece
@@ -1099,6 +1105,42 @@ Sobre un objeto del navegador, **Script de creación** escribe **CREATE** o **DR
 En la parte superior del editor eliges la conexión en el campo «Conexión…».
 Al lado ves el entorno y el campo «Esquema»: el esquema de los objetos que
 se nombran sin esquema.
+
+<a id="codifiche-e-fine-riga"></a>
+
+### Codificaciones y fines de línea
+
+Los scripts se abren en UTF-8 (con o sin BOM), UTF-16 y codificaciones de un byte; un archivo binario se rechaza. Si la codificación es dudosa, la aplicación pregunta con una vista previa. La barra de estado muestra codificación y fin de línea, y desde ahí se reabre o guarda con otra codificación o se cambia el fin de línea. Al guardar se conservan; un carácter que falta en la codificación detiene la escritura e indica línea y columna. En la línea de órdenes se usa `--encoding`.
+
+<a id="aprire-file-dal-sistema"></a>
+
+### Abrir archivos desde el sistema
+
+Los archivos arrastrados a la ventana se abren cada uno en una pestaña. Al arrancar se pueden indicar archivos, `--connection nombre` y `--database nombre`; con la aplicación abierta llegan a la misma ventana. En Linux el paquete declara `.sql` y `.deernb` sin cambiar el programa predeterminado. Abrir un archivo no ejecuta nada.
+
+<a id="menu-delle-schede"></a>
+
+### Menú de pestañas
+
+Con el botón derecho en la pestaña, o desde «Archivo ▸ Pestaña», se renombra (el archivo no cambia), se fija, se cierran las demás o las de la derecha, se copia la ruta o se muestra la carpeta. Las fijadas van delante, sobreviven a «Cerrar todas» y vuelven al reabrir.
+
+<a id="impostazioni-di-sessione"></a>
+
+### Ajustes de sesión
+
+Desde «Archivo ▸ Pestaña» (o el menú de la pestaña) se eligen, para SQL Server y Oracle, las opciones de la sesión de esa pestaña. Las instrucciones se ven antes de aplicarlas, se reenvían al reconectar y la pestaña con valores no predeterminados lleva ⚙.
+
+<a id="preferiti-da-tastiera"></a>
+
+### Favoritas por tecla
+
+En «Archivo ▸ Favoritas por tecla» están las órdenes de las nueve primeras consultas favoritas de la conexión; la tecla se asigna en la ventana de atajos, que avisa de conflictos. La selección, o el nombre bajo el cursor, se propone como valor del primer parámetro: se ve y se confirma antes de ejecutar.
+
+<a id="confrontare-file-e-cartelle"></a>
+
+### Comparar archivos y carpetas
+
+«Archivo ▸ Comparar dos archivos» los muestra en paralelo y editables, con las palabras cambiadas subrayadas; se pueden ignorar espacios, mayúsculas y comentarios sin tocar las cadenas, copiar un bloque, deshacer y guardar, con confirmación si el archivo cambió fuera. «Comparar dos carpetas» lista archivos iguales, distintos o de un solo lado y guarda el informe. El límite es de 2 MB por archivo.
 
 <a id="eseguire-unistruzione-o-uno-script"></a>
 
@@ -1965,6 +2007,10 @@ Límites:
 <a id="importare-un-file"></a>
 
 ### Importar un archivo
+
+**Informes y formularios.** En el menú de herramientas, «Nuevo informe desde la consulta…» guarda en un archivo la consulta, las columnas de grupo y las que sumar, sin contraseña ni datos. «Ejecutar informe…» pide los parámetros `:nombre` y escribe PDF o HTML con subtotales y total; «Abrir formulario…» muestra un campo por parámetro, la cuadrícula y la exportación. Se usa la conexión de la pestaña, solo lectura, con enmascaramiento; como máximo 10.000 filas.
+
+**Archivo › Script a PDF…** y **Resultados a PDF…** escriben una hoja para imprimir, con conexión, fecha, número de página y, en los scripts, números de línea. Del script se toma la selección si la hay; de la cuadrícula las filas ya leídas, y las columnas enmascaradas siguen enmascaradas. Los caracteres no latinos aún no se representan.
 
 1. Botón derecho sobre una tabla, «Importar CSV…». La opción está también en
    el menú «Más» de la página «Datos».
@@ -3139,12 +3185,9 @@ Cómo se escribe y se firma un complemento está en [PLUGINS.md](PLUGINS.md).
 
 ### Actualizaciones
 
-Las actualizaciones están desactivadas, a menos que la compilación se haya
-configurado con una dirección y una clave pública. Una compilación normal
-dice «Las actualizaciones no están configuradas en esta compilación.» y no
-usa la red.
+Una compilación configurada con una dirección y una clave pública lee las actualizaciones de un manifiesto firmado. Una compilación normal lee las versiones públicas en GitHub: verifica el SHA-256 del paquete, no una firma, y solo busca por sí sola si activas la comprobación automática.
 
-En una compilación configurada:
+Para actualizar («Omitir esta versión» hace que no se vuelva a proponer sola):
 
 1. Elige **Ayuda › Buscar actualizaciones…**.
 2. Si hay una versión nueva, lee las notas de la versión.

@@ -4,8 +4,6 @@ import deer.client.app.widgets.TextSearch;
 import java.io.BufferedReader;
 import java.io.IOException;
 import java.nio.charset.Charset;
-import java.nio.charset.MalformedInputException;
-import java.nio.charset.StandardCharsets;
 import java.nio.file.FileVisitResult;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -129,11 +127,8 @@ public final class ScriptSearch {
             }
             int before = hits.size();
             try {
-                truncated = searchFile(file, StandardCharsets.UTF_8, pattern, hits, cancelled);
-            } catch (MalformedInputException e) {
-                // Non è UTF-8: il file si rilegge da capo, senza ciò che si era già trovato.
-                hits.subList(before, hits.size()).clear();
-                truncated = searchFile(file, StandardCharsets.ISO_8859_1, pattern, hits, cancelled);
+                truncated = searchFile(file, deer.client.app.shell.ScriptEncoding.forWrite(file).charset(), pattern,
+                        hits, cancelled);
             } catch (IOException e) {
                 hits.subList(before, hits.size()).clear();
                 continue;

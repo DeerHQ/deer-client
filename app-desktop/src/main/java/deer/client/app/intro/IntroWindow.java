@@ -181,7 +181,7 @@ public final class IntroWindow {
      * @param onEnd chiamata alla chiusura, anche se l'utente salta
      */
     public static IntroWindow show(Runnable onEnd) {
-        return show(onEnd, Platform.isAccessibilityActive() || Platform.getPreferences().isReducedMotion());
+        return show(onEnd, Platform.isAccessibilityActive() || deer.client.app.ui.Theme.reducedMotion());
     }
 
     /** Come {@link #show(Runnable)}; {@code still}: scene ferme, che non avanzano da sole. */

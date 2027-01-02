@@ -23,14 +23,15 @@ import java.util.Map;
  */
 public record ShellPrefs(List<String> toolbar, Map<String, String> shortcuts, boolean presentation,
         Boolean restoreResults, boolean firstRunDone, String workspace, Boolean showHome,
-        Map<String, Long> lastUsed, Map<String, String> folders) {
+        Map<String, Long> lastUsed, Map<String, String> folders, Integer uiScale, Boolean highContrast,
+        Boolean reducedMotion) {
 
     /** Quante connessioni usate di recente si ricordano. */
     public static final int MAX_LAST_USED = 50;
 
     /** Nessuna scelta: tutto come da predefinito. */
     public static ShellPrefs defaults() {
-        return new ShellPrefs(null, Map.of(), false, true, false, "", true, Map.of(), Map.of());
+        return new ShellPrefs(null, Map.of(), false, true, false, "", true, Map.of(), Map.of(), null, null, null);
     }
 
     /** Senza {@code null} dove serve un valore. */
@@ -39,7 +40,23 @@ public record ShellPrefs(List<String> toolbar, Map<String, String> shortcuts, bo
                 shortcuts == null ? Map.of() : Map.copyOf(shortcuts), presentation,
                 restoreResults == null || restoreResults, firstRunDone, workspace == null ? "" : workspace.strip(),
                 showHome == null || showHome, lastUsed == null ? Map.of() : Map.copyOf(lastUsed),
-                folders == null ? Map.of() : Map.copyOf(folders));
+                folders == null ? Map.of() : Map.copyOf(folders), uiScale, highContrast,
+                reducedMotion);
+    }
+
+    /** Scala dell'interfaccia in percento, da 100 a 200. */
+    public int scale() {
+        return uiScale == null ? 100 : Math.clamp(uiScale, 100, 200);
+    }
+
+    public boolean contrast() {
+        return highContrast != null && highContrast;
+    }
+
+    /** {@code reducedMotion} null: si segue il sistema. */
+    public ShellPrefs withAppearance(int scale, boolean contrast, Boolean motion) {
+        return new ShellPrefs(toolbar, shortcuts, presentation, restoreResults, firstRunDone, workspace, showHome,
+                lastUsed, folders, scale, contrast, motion);
     }
 
     /** Vero se gli editor ripristinano l'ultimo risultato. */
@@ -53,31 +70,38 @@ public record ShellPrefs(List<String> toolbar, Map<String, String> shortcuts, bo
     }
 
     public ShellPrefs withToolbar(List<String> t) {
-        return new ShellPrefs(t, shortcuts, presentation, restoreResults, firstRunDone, workspace, showHome, lastUsed, folders);
+        return new ShellPrefs(t, shortcuts, presentation, restoreResults, firstRunDone, workspace, showHome, lastUsed, folders, uiScale, highContrast,
+                reducedMotion);
     }
 
     public ShellPrefs withShortcuts(Map<String, String> s) {
-        return new ShellPrefs(toolbar, s, presentation, restoreResults, firstRunDone, workspace, showHome, lastUsed, folders);
+        return new ShellPrefs(toolbar, s, presentation, restoreResults, firstRunDone, workspace, showHome, lastUsed, folders, uiScale, highContrast,
+                reducedMotion);
     }
 
     public ShellPrefs withPresentation(boolean p) {
-        return new ShellPrefs(toolbar, shortcuts, p, restoreResults, firstRunDone, workspace, showHome, lastUsed, folders);
+        return new ShellPrefs(toolbar, shortcuts, p, restoreResults, firstRunDone, workspace, showHome, lastUsed, folders, uiScale, highContrast,
+                reducedMotion);
     }
 
     public ShellPrefs withRestoreResults(boolean r) {
-        return new ShellPrefs(toolbar, shortcuts, presentation, r, firstRunDone, workspace, showHome, lastUsed, folders);
+        return new ShellPrefs(toolbar, shortcuts, presentation, r, firstRunDone, workspace, showHome, lastUsed, folders, uiScale, highContrast,
+                reducedMotion);
     }
 
     public ShellPrefs withFirstRunDone(boolean d) {
-        return new ShellPrefs(toolbar, shortcuts, presentation, restoreResults, d, workspace, showHome, lastUsed, folders);
+        return new ShellPrefs(toolbar, shortcuts, presentation, restoreResults, d, workspace, showHome, lastUsed, folders, uiScale, highContrast,
+                reducedMotion);
     }
 
     public ShellPrefs withWorkspace(String w) {
-        return new ShellPrefs(toolbar, shortcuts, presentation, restoreResults, firstRunDone, w, showHome, lastUsed, folders);
+        return new ShellPrefs(toolbar, shortcuts, presentation, restoreResults, firstRunDone, w, showHome, lastUsed, folders, uiScale, highContrast,
+                reducedMotion);
     }
 
     public ShellPrefs withShowHome(boolean h) {
-        return new ShellPrefs(toolbar, shortcuts, presentation, restoreResults, firstRunDone, workspace, h, lastUsed, folders);
+        return new ShellPrefs(toolbar, shortcuts, presentation, restoreResults, firstRunDone, workspace, h, lastUsed, folders, uiScale, highContrast,
+                reducedMotion);
     }
 
     /**
@@ -92,7 +116,8 @@ public record ShellPrefs(List<String> toolbar, Map<String, String> shortcuts, bo
                     .map(Map.Entry::getKey).toList().forEach(next::remove);
         }
         return new ShellPrefs(toolbar, shortcuts, presentation, restoreResults, firstRunDone, workspace, showHome,
-                next, folders);
+                next, folders, uiScale, highContrast,
+                reducedMotion);
     }
 
     /** Con questa cartella per un tipo di operazione. */
@@ -100,6 +125,7 @@ public record ShellPrefs(List<String> toolbar, Map<String, String> shortcuts, bo
         java.util.Map<String, String> next = new java.util.HashMap<>(folders == null ? Map.of() : folders);
         next.put(kind, folder);
         return new ShellPrefs(toolbar, shortcuts, presentation, restoreResults, firstRunDone, workspace, showHome,
-                lastUsed, next);
+                lastUsed, next, uiScale, highContrast,
+                reducedMotion);
     }
 }

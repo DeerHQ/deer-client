@@ -1,0 +1,24 @@
+/* Deer Client: alto contrasto, sopra il tema scuro. Testi e bordi con contrasto di almeno 7:1 sullo sfondo. */
+.root {
+    -dc-bg: #000000;
+    -dc-surface: #000000;
+    -dc-surface-alt: #141414;
+    -dc-canvas: #000000;
+    -dc-chrome: #000000;
+    -dc-text: #ffffff;
+    -dc-muted: #e0e0e0;
+    -dc-null: #e0e0e0;
+    -dc-faint: #a6a6a6;
+    -dc-border: #bbbbbb;
+    -dc-border-strong: #ffffff;
+    -dc-accent: #ffd400;
+    -dc-accent-hover: #ffe04d;
+    -dc-accent-pressed: #e6bf00;
+    -dc-accent-text: #000000;
+    -dc-focus: #ffd400;
+    -dc-link: #9ecbff;
+    -dc-icon: #ffffff;
+    -dc-grid-line: #aaaaaa;
+    -dc-lineno: #e0e0e0;
+    -dc-comment: #cccccc;
+}

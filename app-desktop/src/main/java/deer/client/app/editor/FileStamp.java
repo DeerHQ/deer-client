@@ -8,7 +8,6 @@ import java.nio.file.Path;
 import java.nio.file.attribute.BasicFileAttributes;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
-import java.util.Arrays;
 import java.util.HexFormat;
 
 /**
@@ -111,18 +110,13 @@ public final class FileStamp {
                 return null;
             }
             // Il BOM non entra nell'editor: l'impronta è di ciò che la scheda ha letto.
-            byte[] content = withoutBom(Files.readAllBytes(file));
+            byte[] content = deer.client.app.shell.ScriptEncoding.normalized(file, Files.readAllBytes(file));
             return new Found(BYTES + sha256(content), content);
         } catch (NoSuchFileException e) {
             return new Found(MISSING, null);
         }
     }
 
-    private static byte[] withoutBom(byte[] content) {
-        boolean bom = content.length >= 3 && content[0] == (byte) 0xEF && content[1] == (byte) 0xBB
-                && content[2] == (byte) 0xBF;
-        return bom ? Arrays.copyOfRange(content, 3, content.length) : content;
-    }
 
     private static String lines(String text) {
         return text.replace("\r\n", "\n").replace('\r', '\n');

@@ -118,6 +118,7 @@ final class MainWindowExtras {
                 app.background());
         Presentation.setSecrets(() -> secrets(app));
         Presentation.install();
+        Theme.setAppearance(settings.get().scale(), settings.get().contrast(), settings.get().reducedMotion());
         if (settings.get().presentation()) {
             Presentation.set(true);
             Theme.setPresentation(true);

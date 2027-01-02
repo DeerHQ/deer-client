@@ -59,7 +59,12 @@ public final class CliArgs {
 
     /** Esegue uno script su una connessione, con l'export facoltativo dell'ultima query. */
     public record RunScript(String connection, Path script, Optional<Path> export, boolean yesIKnow,
-            boolean sqlcmd, Map<String, String> defines) implements Command {
+            boolean sqlcmd, Map<String, String> defines, Optional<String> encoding) implements Command {
+        public RunScript(String connection, Path script, Optional<Path> export, boolean yesIKnow,
+                boolean sqlcmd, Map<String, String> defines) {
+            this(connection, script, export, yesIKnow, sqlcmd, defines, Optional.empty());
+        }
+
         /** Senza modalità sqlcmd e senza variabili. */
         public RunScript(String connection, Path script, Optional<Path> export, boolean yesIKnow) {
             this(connection, script, export, yesIKnow, false, Map.of());
@@ -256,6 +261,7 @@ public final class CliArgs {
         String export = null;
         String quality = null;
         String type = null;
+        String encoding = null;
         boolean yes = false;
         boolean sqlcmd = false;
         Map<String, String> defines = new LinkedHashMap<>();
@@ -281,7 +287,7 @@ public final class CliArgs {
             int equalsAt = arg.indexOf('=');
             String option = optionName(arg, equalsAt);
             switch (option) {
-                case "--task", "--connection", "--script", "--export", "--quality", "--type" -> {
+                case "--task", "--connection", "--script", "--export", "--quality", "--type", "--encoding" -> {
                     String value;
                     if (equalsAt >= 0) {
                         value = arg.substring(equalsAt + 1);
@@ -297,6 +303,7 @@ public final class CliArgs {
                         case "--script" -> script;
                         case "--quality" -> quality;
                         case "--type" -> type;
+                        case "--encoding" -> encoding;
                         default -> export;
                     };
                     if (old != null) {
@@ -308,6 +315,7 @@ public final class CliArgs {
                         case "--script" -> script = value;
                         case "--quality" -> quality = value;
                         case "--type" -> type = value;
+                        case "--encoding" -> encoding = value;
                         default -> export = value;
                     }
                 }
@@ -342,7 +350,7 @@ public final class CliArgs {
                             .map(ExportFormat::extension).distinct().collect(Collectors.joining(", ")) + ")");
         }
         return new RunScript(connection, Path.of(script), Optional.ofNullable(export).map(Path::of), yes, sqlcmd,
-                defines);
+                defines, Optional.ofNullable(encoding));
     }
 
     private static String optionName(String arg, int equalsAt) {

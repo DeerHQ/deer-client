@@ -54,6 +54,8 @@ pede menos animações, ou com um leitor de tela ligado, as cenas ficam paradas
 e você avança à mão. Os dados mostrados são fictícios: nenhum banco de dados
 é tocado. Para abri-la de novo: **Ajuda › Introdução animada**.
 
+Em **Preferências** você também escolhe a escala da interface (de 100 a 200%, sem reiniciar), o alto contraste sobre o tema claro ou escuro e a redução de movimento, que por padrão segue o sistema. O zoom do editor e da grade fica separado.
+
 <a id="la-finestra"></a>
 
 ### A janela
@@ -467,6 +469,10 @@ As razões estão no [ADR 0007](adr/0007-una-connessione-per-profilo.md).
 <a id="cartelle-importazione-ed-esportazione"></a>
 
 ### Pastas, importação e exportação
+
+A **Tabela de conexões** (junto de importar e exportar) ordena e filtra, mostra duplicadas e nunca usadas, muda ambiente, pasta e somente leitura de várias de uma vez com prévia e desfazer, e testa quatro por vez sem pedir senhas nem tentar de novo.
+
+Também é possível trazer modelos de arquivos `.snippet` e conexões de `connections.json` (Oracle) e `.regsrvr` (SQL Server), sempre sem senhas; a janela de atalhos tem «Esquemas prontos», que mostra os conflitos antes de aplicar e permite voltar atrás enquanto o aplicativo estiver aberto.
 
 Digite um nome no campo «Pasta» da conexão: o navegador agrupa as conexões
 por pasta. O botão direito sobre uma pasta oferece «Nova conexão nesta
@@ -1066,6 +1072,42 @@ Em um objeto do navegador, **Script de criação** grava **CREATE** ou **DROP e 
 No topo do editor escolha a conexão no campo «Conexão…». Ao lado você vê o
 ambiente e o campo «Esquema»: o esquema dos objetos nomeados sem
 esquema.
+
+<a id="codifiche-e-fine-riga"></a>
+
+### Codificações e fins de linha
+
+Os scripts abrem em UTF-8 (com ou sem BOM), UTF-16 e codificações de um byte; um arquivo binário é recusado. Se a codificação for incerta, o aplicativo pergunta, com uma prévia. A barra de status mostra codificação e fim de linha, e por ali se reabre ou salva com outra codificação ou se muda o fim de linha. Salvar os mantém; um caractere ausente na codificação interrompe a gravação indicando linha e coluna. Na linha de comando use `--encoding`.
+
+<a id="aprire-file-dal-sistema"></a>
+
+### Abrir arquivos pelo sistema
+
+Arquivos arrastados para a janela abrem cada um em uma aba. Na inicialização é possível indicar arquivos, `--connection nome` e `--database nome`; com o aplicativo aberto, chegam à mesma janela. No Linux o pacote declara `.sql` e `.deernb` sem mudar o programa padrão. Abrir um arquivo não executa nada.
+
+<a id="menu-delle-schede"></a>
+
+### Menu das abas
+
+Com o botão direito na aba, ou em «Arquivo ▸ Aba», é possível renomear (o arquivo não muda), fixar, fechar as outras ou as da direita, copiar o caminho ou mostrar a pasta. As abas fixadas ficam à frente, permanecem em «Fechar todas» e voltam ao reabrir.
+
+<a id="impostazioni-di-sessione"></a>
+
+### Configurações da sessão
+
+Em «Arquivo ▸ Aba» (ou no menu da aba) escolhem-se, para SQL Server e Oracle, as opções da sessão daquela aba. As instruções são mostradas antes de aplicar, reenviadas após reconectar, e a aba com valores fora do padrão leva ⚙.
+
+<a id="preferiti-da-tastiera"></a>
+
+### Favoritas por tecla
+
+Em «Arquivo ▸ Favoritas por tecla» estão os comandos das nove primeiras consultas favoritas da conexão; a tecla é definida na janela de atalhos, que avisa sobre conflitos. A seleção, ou o nome sob o cursor, é proposta como valor do primeiro parâmetro: você vê e confirma antes de executar.
+
+<a id="confrontare-file-e-cartelle"></a>
+
+### Comparar arquivos e pastas
+
+«Arquivo ▸ Comparar dois arquivos» mostra-os lado a lado e editáveis, com as palavras alteradas sublinhadas; é possível ignorar espaços, maiúsculas e comentários sem tocar nas strings, copiar um bloco, desfazer e salvar, com confirmação se o arquivo mudou por fora. «Comparar duas pastas» lista arquivos iguais, diferentes ou de um só lado e salva o relatório. O limite é de 2 MB por arquivo.
 
 <a id="eseguire-unistruzione-o-uno-script"></a>
 
@@ -1924,6 +1966,10 @@ Limites:
 <a id="importare-un-file"></a>
 
 ### Importar um arquivo
+
+**Relatórios e formulários.** No menu de ferramentas, «Novo relatório da consulta…» salva num arquivo a consulta, as colunas de grupo e as a somar, sem senha nem dados. «Executar relatório…» pede os parâmetros `:nome` e grava PDF ou HTML com subtotais e total; «Abrir formulário…» mostra um campo por parâmetro, a grade e a exportação. Usa-se a conexão da aba, só leitura, com mascaramento; no máximo 10.000 linhas.
+
+**Arquivo › Script em PDF…** e **Resultados em PDF…** escrevem uma folha para imprimir, com conexão, data, número de página e, nos scripts, números de linha. Do script usa-se a seleção, se houver; da grade as linhas já lidas, e colunas mascaradas continuam mascaradas. Caracteres não latinos ainda não são representados.
 
 1. Botão direito sobre uma tabela, «Importar CSV…». O item também está no
    menu «Mais» da página «Dados».
@@ -3071,11 +3117,9 @@ Como se escreve e se assina um plugin está em [PLUGINS.md](PLUGINS.md).
 
 ### Atualizações
 
-As atualizações ficam desativadas, a menos que a build tenha sido configurada
-com um endereço e uma chave pública. Uma build normal diz «As atualizações
-não estão configuradas nesta versão do aplicativo.» e não usa a rede.
+Uma versão compilada com um endereço e uma chave pública lê as atualizações de um manifesto assinado. Uma versão normal lê as releases públicas no GitHub: verifica o SHA-256 do pacote, não uma assinatura, e só procura sozinha se você ligar a verificação automática.
 
-Em uma build configurada:
+Para atualizar («Pular esta versão» faz com que não seja mais proposta sozinha):
 
 1. Escolha **Ajuda › Verificar atualizações…**.
 2. Se há uma versão nova, leia as notas de versão.

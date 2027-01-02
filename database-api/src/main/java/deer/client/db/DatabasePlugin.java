@@ -1211,6 +1211,11 @@ public interface DatabasePlugin extends ConnectionTraits {
         return Optional.empty();
     }
 
+    /** Le impostazioni di sessione che si possono cambiare per scheda; vuoto se il motore non ne dichiara. */
+    default java.util.List<SessionSetting> sessionSettings() {
+        return java.util.List.of();
+    }
+
     /**
      * Dopo una {@code USE} riuscita, quella di {@link #setSchemaSql} o una scritta dall'utente: serve ai driver
      * che la tengono solo per l'istruzione che l'ha eseguita. Senza, le istruzioni dopo lavorerebbero sul

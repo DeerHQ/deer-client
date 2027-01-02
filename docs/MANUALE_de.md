@@ -56,6 +56,8 @@ ein Bildschirmleser läuft, stehen die Szenen still und Sie gehen von Hand
 weiter. Die gezeigten Daten sind erfunden: Keine Datenbank wird berührt.
 Erneut öffnen: **Hilfe › Animierte Einführung**.
 
+In den **Einstellungen** wählst du auch die Skalierung der Oberfläche (100 bis 200 %, ohne Neustart), hohen Kontrast über dem hellen oder dunklen Design und reduzierte Bewegung, die standardmäßig dem System folgt. Der Zoom von Editor und Tabelle bleibt getrennt.
+
 <a id="la-finestra"></a>
 
 ### Das Fenster
@@ -502,6 +504,10 @@ Die Gründe stehen im [ADR 0007](adr/0007-una-connessione-per-profilo.md).
 <a id="cartelle-importazione-ed-esportazione"></a>
 
 ### Ordner, Import und Export
+
+Die **Verbindungstabelle** (bei Import und Export) sortiert und filtert, zeigt Dubletten und nie benutzte Verbindungen, ändert Umgebung, Ordner und Schreibschutz für viele zugleich mit Vorschau und Rückgängig und testet vier gleichzeitig, ohne Passwörter zu erfragen oder zu wiederholen.
+
+Auch Vorlagen aus `.snippet`-Dateien und Verbindungen aus `connections.json` (Oracle) und `.regsrvr` (SQL Server) lassen sich übernehmen, immer ohne Passwörter; im Fenster der Tastenkürzel gibt es „Fertige Schemas“, das Konflikte vorher zeigt und die Rückkehr erlaubt, solange die App offen ist.
 
 Geben Sie im Feld „Ordner“ der Verbindung einen Namen ein: Der Navigator
 gruppiert die Verbindungen nach Ordner. Ein Rechtsklick auf einen Ordner
@@ -1144,6 +1150,42 @@ Auf einem Objekt im Navigator schreibt **Erstellungsskript** **CREATE** oder **D
 Oben im Editor wählen Sie die Verbindung im Feld „Verbindung…“. Daneben
 sehen Sie die Umgebung und das Feld „Schema“: das Schema für Objekte, die
 ohne Schema genannt werden.
+
+<a id="codifiche-e-fine-riga"></a>
+
+### Kodierungen und Zeilenenden
+
+Skripte werden in UTF-8 (mit oder ohne BOM), UTF-16 und Einbyte-Kodierungen geöffnet; Binärdateien werden abgelehnt. Bei unsicherer Kodierung fragt die App mit Vorschau. Die Statusleiste zeigt Kodierung und Zeilenende; dort lässt sich mit anderer Kodierung neu öffnen oder speichern und das Zeilenende ändern. Beim Speichern bleiben beide erhalten; ein nicht darstellbares Zeichen stoppt das Schreiben mit Zeile und Spalte. In der Kommandozeile hilft `--encoding`.
+
+<a id="aprire-file-dal-sistema"></a>
+
+### Dateien aus dem System öffnen
+
+Auf das Fenster gezogene Dateien öffnen sich jeweils in einem Tab. Beim Start lassen sich Dateien, `--connection Name` und `--database Name` angeben; läuft die App schon, kommen sie im selben Fenster an. Unter Linux meldet das Paket `.sql` und `.deernb` an, ohne das Standardprogramm zu ändern. Öffnen führt nichts aus.
+
+<a id="menu-delle-schede"></a>
+
+### Tab-Menü
+
+Per Rechtsklick auf den Tab oder über «Datei ▸ Tab» lässt er sich umbenennen (die Datei bleibt), anheften, andere oder rechte Tabs schließen, der Pfad kopieren oder der Ordner zeigen. Angeheftete Tabs stehen vorn, bleiben bei «Alle schließen» und kehren beim Neustart zurück.
+
+<a id="impostazioni-di-sessione"></a>
+
+### Sitzungseinstellungen
+
+Über «Datei ▸ Tab» (oder das Tab-Menü) wählt man für SQL Server und Oracle die Optionen der Sitzung dieses Tabs. Die Anweisungen werden vorher angezeigt, nach dem Neuverbinden erneut gesendet, und ein Tab mit abweichenden Werten trägt ⚙.
+
+<a id="preferiti-da-tastiera"></a>
+
+### Favoriten per Taste
+
+«Datei ▸ Favoriten per Taste» enthält die Befehle für die ersten neun Favoriten der Verbindung; Tasten vergibt man im Kürzelfenster, das Konflikte meldet. Die Auswahl oder der Name unter dem Cursor wird als Wert des ersten Parameters vorgeschlagen: sichtbar und vor dem Ausführen zu bestätigen.
+
+<a id="confrontare-file-e-cartelle"></a>
+
+### Dateien und Ordner vergleichen
+
+«Datei ▸ Zwei Dateien vergleichen» zeigt sie nebeneinander und bearbeitbar, geänderte Wörter unterstrichen; Leerzeichen, Schreibweise und Kommentare lassen sich ignorieren, ohne Zeichenketten zu ändern, Blöcke kopieren, rückgängig machen und speichern, mit Rückfrage bei externer Änderung. «Zwei Ordner vergleichen» listet gleiche, verschiedene und einseitige Dateien und speichert einen Bericht. Grenze: 2 MB je Datei.
 
 <a id="eseguire-unistruzione-o-uno-script"></a>
 
@@ -2050,6 +2092,10 @@ Einschränkungen:
 <a id="importare-un-file"></a>
 
 ### Eine Datei importieren
+
+**Berichte und Formulare.** Im Werkzeugmenü speichert „Neuer Bericht aus Abfrage…“ die Abfrage, die Gruppenspalten und die zu summierenden Spalten in einer Datei, ohne Passwort und Daten. „Bericht ausführen…“ fragt die `:name`-Parameter ab und schreibt PDF oder HTML mit Zwischensummen und Summe; „Formular öffnen…“ zeigt ein Feld je Parameter, das Raster und den Export. Genutzt wird die Verbindung des Tabs, nur lesend, mit Maskierung; höchstens 10.000 Zeilen.
+
+**Datei › Skript als PDF…** und **Ergebnisse als PDF…** schreiben ein Blatt zum Drucken, mit Verbindung, Datum, Seitenzahl und beim Skript Zeilennummern. Vom Skript zählt die Auswahl, falls vorhanden; vom Raster die gelesenen Zeilen, maskierte Spalten bleiben maskiert. Nicht-lateinische Zeichen werden noch nicht dargestellt.
 
 1. Rechtsklick auf eine Tabelle, „CSV importieren…“. Der Eintrag steht auch
    im Menü „Mehr“ der Seite „Daten“.
@@ -3271,12 +3317,9 @@ Wie man ein Plugin schreibt und signiert, steht in [PLUGINS.md](PLUGINS.md).
 
 ### Updates
 
-Updates sind ausgeschaltet, es sei denn, der Build wurde mit einer Adresse
-und einem öffentlichen Schlüssel konfiguriert. Ein normaler Build meldet
-„Updates sind in diesem Build nicht konfiguriert.“ und verwendet das Netz
-nicht.
+Ein mit Adresse und öffentlichem Schlüssel gebautes Programm liest die Updates aus einem signierten Manifest. Ein normaler Build liest die öffentlichen Releases auf GitHub: Er prüft den SHA-256 des Pakets, keine Signatur, und sucht nur dann selbst, wenn du die automatische Suche einschaltest.
 
-In einem konfigurierten Build:
+So aktualisierst du („Diese Version überspringen“ bietet sie nicht mehr von selbst an):
 
 1. Wählen Sie **Hilfe › Nach Updates suchen…**.
 2. Gibt es eine neue Version, lesen Sie die Versionshinweise.

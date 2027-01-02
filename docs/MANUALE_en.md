@@ -53,6 +53,8 @@ with a screen reader on, the scenes are still and you move on by hand. The
 data shown is made up: no database is touched. To open it again, use
 **Help › Animated introduction**.
 
+In **Preferences** you can also choose the interface scale (100 to 200%, no restart), high contrast on top of the light or dark theme, and reduced motion, which follows the system by default. Editor and grid zoom stay separate.
+
 <a id="la-finestra"></a>
 
 ### The window
@@ -460,6 +462,10 @@ The reasons are in [ADR 0007](adr/0007-una-connessione-per-profilo.md).
 <a id="cartelle-importazione-ed-esportazione"></a>
 
 ### Folders, import and export
+
+**Connection table** (next to import and export) sorts and filters connections, shows duplicates and never used ones, changes environment, folder and read-only for many at once with preview and undo, and tests them four at a time without asking for passwords or retrying.
+
+You can also bring templates from `.snippet` files and connections from `connections.json` (Oracle) and `.regsrvr` (SQL Server), always without passwords; the shortcuts window has "Ready-made schemes", which shows conflicts before applying and lets you go back while the app stays open.
 
 Enter a name in the connection's «Folder» field: the navigator groups
 connections by folder. A right-click on a folder offers «New connection in
@@ -1053,6 +1059,42 @@ On a navigator object, **Creation script** writes **CREATE** or **DROP and CREAT
 At the top of the editor choose the connection in the «Connection…» field.
 Next to it you see the environment and the «Schema» field: the schema for
 objects named without a schema.
+
+<a id="codifiche-e-fine-riga"></a>
+
+### Encodings and line endings
+
+Scripts open in UTF-8 (with or without BOM), UTF-16 and single-byte encodings; binary files are refused. When the encoding is uncertain the app asks, with a preview. The status bar shows encoding and line ending, and from there you reopen or save with another encoding or change the line ending. Saving keeps them; a character missing from the encoding stops the write, giving line and column. On the command line use `--encoding`.
+
+<a id="aprire-file-dal-sistema"></a>
+
+### Opening files from the system
+
+One or more files dropped on the window open in one tab each. At start you can pass files, `--connection name` and `--database name`; if the app is already open they reach the same window. On Linux the package declares `.sql` and `.deernb` without changing the default program. Opening a file never runs it.
+
+<a id="menu-delle-schede"></a>
+
+### Tab menu
+
+Right-click a tab, or use «File ▸ Tab», to rename it (the file is unchanged), pin it, close the others or those to the right, copy the path or show the folder. Pinned tabs stay in front, survive «Close all» and come back on restart.
+
+<a id="impostazioni-di-sessione"></a>
+
+### Session settings
+
+From «File ▸ Tab» (or the tab menu) you choose, for SQL Server and Oracle, the options of that tab's session. The statements are shown before applying, are sent again after reconnecting, and a tab with non-default values is marked ⚙.
+
+<a id="preferiti-da-tastiera"></a>
+
+### Favorites by key
+
+«File ▸ Favorites by key» holds the commands for the first nine favorite queries of the connection; assign keys in the shortcuts window, which reports conflicts. The selection, or the name under the cursor, is proposed as the value of the first parameter: you see it and confirm before running.
+
+<a id="confrontare-file-e-cartelle"></a>
+
+### Comparing files and folders
+
+«File ▸ Compare two files» shows them side by side and editable, with changed words underlined; you can ignore spaces, case and comments without touching strings, copy a block across, undo and save, with confirmation if the file changed outside. «Compare two folders» lists same, different and one-sided files and saves a report. The limit is 2 MB per file.
 
 <a id="eseguire-unistruzione-o-uno-script"></a>
 
@@ -1889,6 +1931,10 @@ Limits:
 <a id="importare-un-file"></a>
 
 ### Importing a file
+
+**Reports and forms.** From the tools menu, "New report from query…" saves the query, the group columns and the columns to add up to a file, with no password or data. "Run report…" asks for the `:name` parameters and writes PDF or HTML with subtotals and total; "Open form…" shows a field per parameter, the grid and export. The tab's connection is used, read only, with masking; at most 10,000 rows are read.
+
+**File › Script to PDF…** and **Results to PDF…** write a sheet to print, with connection, date, page number and, for scripts, line numbers. A script uses the selection if there is one; a grid uses the rows already read, and masked columns stay masked. Non-Latin characters are not rendered yet.
 
 1. Right-click a table, «Import CSV…». The item is also in the «More» menu
    of the «Data» page.
@@ -3025,11 +3071,9 @@ How to write and sign a plugin is in [PLUGINS.md](PLUGINS.md).
 
 ### Updates
 
-Updates are off, unless the build was configured with an address and a
-public key. A normal build says «Updates are not configured in this build.»
-and does not use the network.
+A build configured with an address and a public key reads updates from a signed manifest. A normal build reads the public releases on GitHub: it verifies the SHA-256 of the package, not a signature, and checks on its own only if you turn on automatic checking.
 
-In a configured build:
+To update ("Skip this version" stops it being offered automatically):
 
 1. Choose **Help › Check for updates…**.
 2. If there is a new version, read the release notes.
