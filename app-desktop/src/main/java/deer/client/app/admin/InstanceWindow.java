@@ -304,14 +304,27 @@ public final class InstanceWindow {
             root.setPadding(new Insets(10));
         }
 
-        CompletableFuture<TextRows> load() {
-            CompletableFuture<TextRows> f = app.sessions().connect(profile).thenCompose(s -> {
+        private CompletableFuture<TextRows> query(String sql) {
+            return app.sessions().connect(profile).thenCompose(s -> {
                 try {
-                    return s.metadata().query(view.sql(), 5000);
+                    return s.metadata().query(sql, 5000);
                 } catch (deer.client.db.DatabaseException e) {
                     return CompletableFuture.failedFuture(e);
                 }
             });
+        }
+
+        /** Una connessione nuova subito dopo: se non entra più, si propone il comando dalla connessione aperta. */
+        private void probe(String title, String undo) {
+            Fx.on(app.sessions().connectTask(profile), session -> {
+                app.sessions().releaseTask(session);
+                Fx.info(title, I18n.t("instance.probe.ok"));
+            }, e -> AdminRunDialog.show(app, profile, AdminRunDialog.Request.of(title,
+                    I18n.t("instance.probe.failed", Fx.message(e)), List.of(undo)), openInEditor, this::load));
+        }
+
+        CompletableFuture<TextRows> load() {
+            CompletableFuture<TextRows> f = query(view.sql());
             String help = view.help().message().isEmpty() ? "" : "\n" + ExplanationTexts.text(view.help());
             Fx.on(f, rows -> {
                 columns = rows.columns();
@@ -383,8 +396,8 @@ public final class InstanceWindow {
                         inputs.stream().map(TextInputControl::getText).toList()));
                 return;
             }
-            AdminRunDialog.show(app, profile, new AdminRunDialog.Request(title,
-                    ExplanationTexts.text(action.note()), form, () -> {
+            Consumer<String> confirm = header -> AdminRunDialog.show(app, profile,
+                    new AdminRunDialog.Request(title, header, form, () -> {
                         if (expected != null && !expected.equals(typed.getText())) {
                             throw new IllegalArgumentException(I18n.t("instance.typeName", expected));
                         }
@@ -403,7 +416,21 @@ public final class InstanceWindow {
                             }
                         });
                         load();
+                        if (action.probeUndo() != null) {
+                            probe(title, action.probeUndo().apply(row));
+                        }
                     });
+            String note = ExplanationTexts.text(action.note());
+            if (action.impact() == null) {
+                confirm.accept(note);
+                return;
+            }
+            // Ciò che l'azione tocca si dice prima: quante righe e quali.
+            Fx.on(query(action.impact().apply(row)), rows -> confirm.accept(note + "\n"
+                    + I18n.t("instance.affected", rows.rows().size()) + rows.rows().stream().limit(20)
+                            .map(r -> "\n" + String.join(" · ", r.stream().map(String::valueOf).toList()))
+                            .reduce("", String::concat)),
+                    e -> confirm.accept(note + "\n" + Fx.message(e)));
         }
     }
 }
