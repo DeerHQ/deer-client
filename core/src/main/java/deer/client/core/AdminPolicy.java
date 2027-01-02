@@ -149,14 +149,16 @@ public record AdminPolicy(
     public static AdminPolicy lockedDown(String source, Object error) {
         return new AdminPolicy(true, EnumSet.allOf(Environment.class), true, true, true, true,
                 LOCKED_STATEMENT_SECONDS, true, false, true, true, List.of(source),
-                List.of(Explanation.of(FileProblem.IN_FILE, source, error)), true, true, true, true);
+                List.of(Explanation.of(FileProblem.IN_FILE, source, error)), true, true, true, true, true,
+                true);
     }
 
     /** Vero se almeno una restrizione è accesa. */
     public boolean restricts() {
         return readOnlyAll || !readOnlyEnvironments.isEmpty() || forbidExport || forbidAiAssistant || forbidPlugins
                 || forceConfirmations || maxStatementSeconds > 0 || forbidRestoreCopies || forbidCatalogIndex
-                || forbidLicensedDiagnostics || forbidAdminActions || forbidSending || forbidExternalTools || forbidUpdateCheck || forbidSystemAccess || forbidRestCalls;
+                || forbidLicensedDiagnostics || forbidAdminActions || forbidSending || forbidExternalTools
+                || forbidUpdateCheck || forbidSystemAccess || forbidRestCalls;
     }
 
     /** Vero se le connessioni di questo ambiente si aprono in sola lettura. */

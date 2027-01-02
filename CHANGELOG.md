@@ -334,6 +334,157 @@ le versioni seguono il versionamento semantico.
 - **Avvio e arresto dell'istanza Oracle.** Dal menu di amministrazione, con l'elenco delle sessioni interrotte e
   la conferma con il nome; dopo l'arresto un solo messaggio e nessuna riconnessione. Il database collegabile si
   cambia da un editor e le viste dell'istanza si aggiornano da sole.
+- **Database anche nei servizi gestiti.** Dove il server non lascia cambiare database nella stessa connessione,
+  editor e navigator aprono una connessione per database.
+- **Server collegati navigabili, file delle directory e permessi mancanti.** Un server collegato si espande in
+  cataloghi e tabelle, il DDL di una directory Oracle ne elenca i file dove possibile, e una cartella
+  illeggibile dice il permesso di solito necessario.
+- **Pagine di partizioni e spazio, opzioni nella progettazione e verifiche.** Scheda «Spazio e partizioni» con i
+  valori di adesso, opzioni spente col motivo, indici toccati e differenze di scambio mostrati prima, indici
+  globali partizionati.
+- **Crea se manca, Crea come, fotografie, prova in uno schema vuoto.** Script con CHECK, storia delle righe (SQL
+  Server) e permessi sulle routine; prova dello script con confronto; documentazione con permessi e tutti gli
+  schemi insieme.
+- **Griglie collegate modificabili, sottoquery disegnate e NOT.** Dove c'è una chiave le righe si modificano,
+  aggiungono ed eliminano su più livelli e si salvano in una sola transazione; le sottoquery si disegnano in un
+  costruttore loro e un gruppo di condizioni si nega con NOT.
+- **Confronto di più tabelle: istante coerente e impronte.** Le tabelle di ogni parte si leggono allo stesso
+  istante (PostgreSQL, MySQL, Oracle, SQL Server) e il riepilogo lo dice; Oracle e SQL Server calcolano le
+  impronte dai byte dei valori.
+- **Attività: confronti, documentazione, salute e analisi.** Nuovi passi che confrontano schemi e dati di due
+  connessioni (scrivono lo script, non lo eseguono), scrivono la documentazione, il controllo di salute e
+  l'analisi del codice.
+- **Indici XML selettivi nel DDL.** Il DDL di una tabella ricrea anche gli indici XML selettivi, primari e
+  secondari, con percorsi e spazi dei nomi.
+- **Codifiche nella formattazione di più file.** «Formatta più file» apre gli script nella loro codifica e li
+  riscrive nella stessa, BOM compreso.
+- **Piano misurato anche su Oracle.** «Includi il piano misurato» raccoglie su Oracle il piano di ogni
+  istruzione eseguita, anche interna a una procedura; in testa all'elenco sta la più pesante, anche su SQL
+  Server.
+- **Doppio clic su macOS e «Apri con».** Su macOS i file aperti dal Finder arrivano all'app, anche a quella già
+  aperta; i pacchetti macOS e Linux dichiarano `.sql`, `.deernb` e i file di piano, su Windows li associa
+  «Associa i file…». Avviso per i file oltre 50 MB.
+- **Porta le tue abitudini.** Dal menu Strumenti o al primo avvio si portano connessioni, modelli di codice,
+  query preferite da file .sql e tasti, scegliendo voce per voce, con il rapporto di ciò che è stato saltato. Le
+  password non si importano.
+- **Aggiornamenti: policy e gestori di pacchetti.** L'amministratore può vietare il controllo
+  (forbidUpdateCheck); se l'app viene da apt, dnf, Homebrew o Scoop si mostra solo il comando.
+- **Due viste dello script e colore per connessione.** Dal menu della scheda lo stesso testo si vede in due
+  viste, sopra e sotto o affiancate, con un solo «Annulla»; ogni connessione può avere un colore, accanto al
+  segno dell'ambiente.
+- **Predefiniti di sessione e «Scarta i risultati».** Le impostazioni di sessione si salvano come predefinite
+  della connessione, per schede nuove, riconnessioni e riapertura; «Scarta i risultati» legge tutte le righe
+  senza tenerle e riporta tempo e numero.
+- **Comandi propri e strumenti esterni.** Programmi con argomenti separati e uscita in una finestra, azioni
+  sugli oggetti del navigator per tipo, terminale nella cartella del progetto, `{name}` citato nelle preferite;
+  la policy `forbidExternalTools` li vieta.
+- **Ripristino Oracle: linea del tempo, dati persi e avvio con RMAN.** Backup, redo, punti e Flashback su un
+  asse del tempo; gli SCN non coperti non producono lo script; prima di avviare si elencano gli oggetti cambiati
+  dopo il punto; gli script si avviano con l'RMAN installato, dopo conferma.
+- **Valori composti nella griglia.** Riassunto in cella, collezioni in sottogriglia, colonne appiattite da
+  copiare o salvare in CSV (anche per array e strutture di altri motori); nell'esportazione JSON restano
+  strutture; oggetti e cursori non si modificano.
+- **Stampa con anteprima.** Script (con colori e numeri di riga), risultati, diagramma del piano e diagramma ER:
+  anteprima, orientamento, margini, scala, intervallo di pagine, colonne e righe, PDF o stampante; anche i
+  caratteri non latini.
+- **Replica su SQL Server.** Distributore (anche da configurare o rimuovere), pubblicazioni transazionali,
+  snapshot, merge e peer-to-peer, filtri di righe e colonne, account degli agenti con password mascherata,
+  script per server, token di prova, comandi in attesa, errori e latenza.
+- **Gruppi di disponibilità.** Procedura su più server: requisiti di primario e secondario (percorsi e permessi
+  compresi), creazione e unione con inizializzazione automatica o da backup, ripresa dal passo fallito, script
+  per server e comandi per tornare indietro; restano i singoli comandi per database, repliche, listener e
+  instradamento.
+- **Memoria: curve e salti.** Curva di consiglio con il punto attuale, oggetti della shared pool, apertura
+  dell'oggetto o della query dalle viste di memoria, avviso quando la raccolta è spenta.
+- **Risorse e carichi: prove, inverso e blocco.** Funzione di classificazione creata, provata e attivata solo se
+  valida, nuovo piano Oracle, limiti e assegnazioni in blocco, comandi inversi per piani, gruppi, regole e
+  servizi, più avvisi.
+- **Riorganizzazione in linea: controlli e avvisi.** Permessi e spazio controllati prima di creare, tabelle di
+  altri schemi, avanzamento della copia con stima del blocco finale e avviso alla connessione dei lavori rimasti
+  a metà.
+- **Prove di carico: parametri, risorse e carichi pronti.** Gli scenari prendono i valori da un CSV o da una
+  query, il rapporto porta configurazione e indicatori del server, e «Carico pronto…» prepara tabelle, dati e
+  scenario transazionale o analitico.
+- **Riesecuzione del carico: traccia, cache dei piani e piani a confronto.** «Riesegui carico» legge anche le
+  tracce di sessione e la cache dei piani dell'origine, salva il carico con i valori mascherati e segnala i
+  piani cambiati.
+- **Query nel codice: binari, filtri e analisi in gruppo.** La scansione può limitarsi a certi file e leggere
+  anche i binari; «Piani e indici in gruppo» legge i piani stimati delle query trovate senza eseguirle.
+- **Modifiche ai dati.** Nelle modifiche catturate le colonne mascherate sul server restano mascherate.
+- **Regole sulle righe: modifica, permessi, inversa, gruppi e contesti.** Modifica delle regole, concessione
+  della lettura, script inverso, predicati di blocco; su Oracle gruppi, contesti, prova con delega, edizione e
+  opzioni, accensione di redazione e audit.
+- **Oggetti del server.** Cartelle nel navigatore; prova del trigger di accesso con una connessione nuova e
+  recupero; avvio, arresto e riavvio dei servizi con l'elenco delle sessioni; creazione e modifica di endpoint,
+  modifica di trigger, proxy e dispositivi; script di credenziali, proxy ed endpoint.
+- **Code di messaggi.** Permessi sulle code, attivazione e priorità (Service Broker), propagazione (Oracle),
+  script di tipi, contratti, servizi, route, priorità, sottoscrittori e tabelle di coda; prima di svuotare o
+  eliminare una coda si mostra che cosa verrà toccato.
+- **Database nel cloud: servizio di gestione.** Con l'accesso aziendale si gestiscono pool elastici, gruppi di
+  failover e regole di rete, anche a connessione rifiutata, e si vedono istanze gestite e collegamenti; le
+  operazioni si seguono con l'aggiornamento automatico.
+- **Edizioni di Oracle: sempre in vista.** Edizione nella barra dell'editor e scelta per connessione, mantenuta
+  alla riconnessione; avviso prima di compilare un oggetto ereditato; confronto fra due edizioni; elenco di ciò
+  che si perde eliminandone una.
+- **File di rete di Oracle completi.** Modifica voce per voce, inclusioni, differenze prima di salvare, diagnosi
+  del servizio sconosciuto, connessione da LDAP e da pacchetto wallet, stato, avvio e arresto del listener.
+- **Gruppi di dischi ASM: gestione completa.** Gruppi di guasto, monta e smonta, attributi, eliminazione di un
+  gruppo vuoto, ridondanza alla creazione, ruolo SYSASM nella connessione e voce spenta quando ASM non c'è.
+- **Sistema del server: crontab, coda dal vivo e andamento.** Editor del crontab con differenze e copia
+  precedente, registri seguiti e cercati per intero, file di configurazione, andamento di CPU, memoria, dischi e
+  rete, dal processo alla sessione, attivazione per connessione e policy forbidSystemAccess.
+- **APEX e ORDS nel navigator, prova REST ed esportazione su file.** Cartelle di workspace, applicazioni e
+  pagine APEX, scheda dei modelli, salvataggio su file, prova di un indirizzo REST con portachiavi e policy
+  forbidRestCalls, voci nascoste senza APEX/ORDS.
+- **Log shipping.** Configurazione guidata di primario e secondario in un passo (controlli su cartelle, recupero
+  e servizio dei job, backup iniziale, monitor separato facoltativo), log mancanti per nome, controllo della
+  cartella prima di creare il job.
+- **Java e altri oggetti di Oracle nell'albero.** Cartelle con DDL, dipendenze e permessi; sorgente Java
+  modificabile con errori sulla riga; caricamento di .java, .class e .jar con l'elenco di ciò che si
+  sostituisce.
+- **Tabelle in memoria: DDL, conversione, partizioni.** Script completo di tabelle e tipi in memoria, script di
+  conversione con copia e confronto, compressione e partizioni nell'area a colonne di Oracle.
+- **Dati esterni: errori di lettura, requisiti, formati e statistiche.** Riga e colonna che non si convertono in
+  evidenza, componenti e permessi mancanti detti prima del comando, formati Oracle, registro e scarto con i loro
+  nomi veri, statistiche.
+- **Report completi.** Disegno con più query, intestazioni, piè, gruppi, totali, grafici, colori condizionali e
+  salti di pagina; anteprima, PDF, HTML, Excel e stampa, annullamento, passo di attività e riga di comando.
+- **Scala anche per icone, larghezze e diagrammi.** Con la scala crescono icone, campi, colonne, finestre (entro
+  lo schermo) e diagrammi; ambiente e differenze si riconoscono senza colore.
+- **Tabella delle connessioni.** Modifica in blocco anche di server, porta, database, utente e auto-commit,
+  eliminazione con conferma, versione del server, apertura all'avvio delle connessioni scelte.
+- **Confronto di testi incollati e rapporto.** «Confronta due testi» apre due viste in cui incollare; il
+  rapporto delle differenze si salva anche per due file o due testi.
+- **Stima dello spazio dal progettista.** La stima si apre anche su una tabella ancora in progetto, con
+  lunghezze dai tipi, e per gli indici di una tabella esistente Oracle dà la propria.
+- **Aggiornamento di versione anche per SQL Server, con confronto e riga di comando.** Destinazioni
+  2019/2022/2025 e Azure SQL, regole sulle opzioni, permessi mancanti come non controllati, rapporto salvato e
+  confrontato, `upgrade-check`, oggetto aperto alla riga.
+- **Pacchetti di integrazione: differenze e aggiornamento.** Prima di distribuire si vedono i parametri
+  aggiunti, tolti e cambiati; si creano variabili di ambiente e riferimenti; le esecuzioni si aggiornano da sole
+  e le righe di errore sono in rosso.
+- **FileTable: sfogliare e trasferire i file.** Elenco con dimensioni e date, caricamento, sostituzione,
+  scaricamento ed eliminazione a flusso con annullamento; motivo sui server che non offrono la funzione.
+- **Assembly da file.** Registrazione, aggiornamento ed esportazione di un assembly, con firma e motivo del
+  rifiuto; procedure collegate; librerie con versione.
+- **Criteri di gestione: creazione, esportazione e valutazione.** Nuovi criteri sui database, rinomina e
+  modifica della condizione, esportazione in script, valutazione a richiesta su più server con correzione
+  confermata.
+- **Ledger e tabelle immutabili: navigator, script e verifiche salvate.** Segnate nell'albero, regole nello
+  script delle tabelle ledger, digest e verifica a passi con l'esito salvabile (data, server, digest,
+  risultato).
+- **Offuscare verso file.** «Offusca su file…» scrive i .plb senza toccare il database, per consegnarli a un
+  cliente.
+- **Proprietà estese ovunque.** Il confronto degli schemi le segnala e le allinea, documentazione e script dello
+  schema le comprendono (con la casella per escluderle) e dalla ricerca si salta all'oggetto.
+- **Modelli analitici: editor, ruoli e portachiavi.** DAX e MDX colorati, colonne numeriche allineate e ordinate
+  come numeri, ruoli modificabili ed eliminabili con lo script TMSL, data delle partizioni riletta dopo
+  l'elaborazione, accesso ricordato nel portachiavi.
+- **Server dei rapporti: esecuzioni e moduli guidati.** Storia con data, utente ed errore (dal database del
+  server dei rapporti), moduli per pianificazioni e sottoscrizioni, origini dati del rapporto, sezioni non
+  offerte spente, portachiavi e divieti della policy.
+- **Moduli.** Campi con controlli ed elenchi da query, griglia, grafico, esportazione e pulsanti per query,
+  script, attività e scritture con conferma; si disegnano, si salvano e si usano anche all'avvio con --form.
 
 ### Corretto
 

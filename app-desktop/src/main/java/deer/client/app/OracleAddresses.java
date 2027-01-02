@@ -41,7 +41,8 @@ final class OracleAddresses {
         List<TextField> fields = new java.util.ArrayList<>();
         for (String key : List.of("server", "port", "base", "name")) {
             TextField field = new TextField(key.equals("port") ? "389" : "");
-            Label label = new Label(I18n.t("conn.ldap." + key));
+            String text = "conn.ldap." + key;
+            Label label = new Label(I18n.t(text));
             label.setLabelFor(field);
             grid.addRow(fields.size(), label, field);
             fields.add(field);

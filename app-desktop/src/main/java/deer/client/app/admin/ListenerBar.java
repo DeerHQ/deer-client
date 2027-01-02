@@ -37,7 +37,8 @@ final class ListenerBar extends VBox {
         name.setPromptText(I18n.t("network.listener.name"));
         HBox bar = new HBox(8, name, host);
         for (String verb : List.of("status", "start", "stop")) {
-            Button b = new Button(I18n.t("network.listener." + verb));
+            String label = "network.listener." + verb;
+            Button b = new Button(I18n.t(label));
             b.setOnAction(e -> run(verb));
             buttons.add(b);
             bar.getChildren().add(b);
@@ -79,8 +80,9 @@ final class ListenerBar extends VBox {
         }
         String shown = String.join(" ", command);
         boolean changes = !verb.equals("status");
+        String question = "network.listener." + verb;
         if (changes && (deer.client.app.readonly.ReadOnlyNotice.blocked("admin")
-                || !Fx.confirm(I18n.t("network.listener." + verb),
+                || !Fx.confirm(I18n.t(question),
                         deer.client.app.objects.SqlActionDialog.confirmRun(app, profile) + "\n\n" + shown))) {
             return;
         }
