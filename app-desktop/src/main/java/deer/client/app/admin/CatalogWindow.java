@@ -59,6 +59,7 @@ public final class CatalogWindow {
     private final TextArea detailText = new TextArea();
     private final FlowPane bar = new FlowPane(8, 8);
     private final Label status = new Label();
+    private final TextField filter = new TextField();
     private TextRows loaded;
     private int generation;
 
@@ -97,6 +98,9 @@ public final class CatalogWindow {
         detailText.getStyleClass().add("mono");
         detailText.setVisible(false);
         status.setWrapText(true);
+        filter.setPromptText(I18n.t("catalog.search"));
+        A11y.name(filter, I18n.t("catalog.search"));
+        filter.textProperty().addListener((o, a, b) -> showRows());
         status.getStyleClass().add("muted");
         javafx.scene.layout.StackPane detail = new javafx.scene.layout.StackPane(detailTable, detailText);
         SplitPane split = new SplitPane(table, detail);
@@ -116,6 +120,17 @@ public final class CatalogWindow {
         Stage stage = AdminWindows.open(I18n.t("catalog.title", I18n.t(key), profile.name()), root, 980, 680);
         pages.getSelectionModel().selectFirst();
         return stage;
+    }
+
+    /** Le righe che contengono il testo cercato, in qualunque colonna. */
+    private void showRows() {
+        if (loaded == null) {
+            return;
+        }
+        fill(table, loaded);
+        String wanted = filter.getText().toLowerCase(java.util.Locale.ROOT);
+        table.getItems().removeIf(row -> row.stream().noneMatch(
+                v -> v != null && v.toLowerCase(java.util.Locale.ROOT).contains(wanted)));
     }
 
     private CompletableFuture<TextRows> query(String sql) {
@@ -142,7 +157,7 @@ public final class CatalogWindow {
         Fx.on(query(page.sql()), rows -> {
             if (mine == generation) {
                 loaded = rows;
-                fill(table, rows);
+                showRows();
                 status.setText(I18n.t("admin.view.count", rows.rows().size()));
             }
         }, e -> {
@@ -157,7 +172,7 @@ public final class CatalogWindow {
         bar.getChildren().clear();
         Button refresh = new Button(I18n.t("catalog.refresh"));
         refresh.setOnAction(e -> load(page));
-        bar.getChildren().add(refresh);
+        bar.getChildren().addAll(refresh, filter);
         for (ServerCatalogs.Detail d : page.details()) {
             Button b = new Button(text("detail", d.id()));
             b.disableProperty().bind(table.getSelectionModel().selectedItemProperty().isNull());

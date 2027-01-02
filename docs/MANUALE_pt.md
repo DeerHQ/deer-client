@@ -2740,6 +2740,12 @@ No menu de administração da conexão, “Dados externos” lista tabelas exter
 
 No menu de administração de um mecanismo T-SQL, “Pacotes de integração” percorre o catálogo SSISDB: pastas, projetos com versões e parâmetros, pacotes, ambientes e execuções. É possível implantar um arquivo .ispac, voltar a uma versão, executar e parar um pacote, ler as mensagens com os erros primeiro e criar o job. Cada comando é mostrado antes; os valores confidenciais não são lidos.
 
+<a id="proprietà-estese"></a>
+
+### Propriedades estendidas
+
+No menu de administração de um mecanismo T-SQL, “Propriedades estendidas” lista as propriedades com objeto, valor e tipo. É possível pesquisar por texto, adicionar, alterar mantendo o tipo e excluir, sempre vendo antes o comando. O DDL de tabelas, visões e rotinas as inclui.
+
 <a id="prove-di-carico"></a>
 
 ### Testes de carga

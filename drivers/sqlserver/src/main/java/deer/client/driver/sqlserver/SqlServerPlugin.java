@@ -352,7 +352,8 @@ public final class SqlServerPlugin implements DatabasePlugin {
 
     @Override
     public java.util.List<deer.client.db.catalog.ServerCatalogs> catalogs() {
-        return java.util.List.of(new SqlServerExternalData(), new SqlServerPackageCatalog());
+        return java.util.List.of(new SqlServerExternalData(), new SqlServerPackageCatalog(),
+                new SqlServerProperties());
     }
 
     @Override
@@ -569,6 +570,15 @@ public final class SqlServerPlugin implements DatabasePlugin {
      */
     @Override
     public String ddl(Connection connection, MetaNode node) throws SQLException {
+        String text = definition(connection, node);
+        return switch (node.kind()) {
+            case TABLE, VIEW, PROCEDURE, FUNCTION, TRIGGER -> text
+                    + SqlServerProperties.script(connection, sys(node.catalog()), objectName(node));
+            default -> text;
+        };
+    }
+
+    private String definition(Connection connection, MetaNode node) throws SQLException {
         return switch (node.kind()) {
             case VIEW, PROCEDURE, FUNCTION, TRIGGER -> {
                 try (PreparedStatement ps = connection.prepareStatement("SELECT OBJECT_DEFINITION(OBJECT_ID(?))")) {

@@ -2798,6 +2798,12 @@ Desde el menú de administración de la conexión, «Datos externos» muestra ta
 
 Desde el menú de administración de un motor con T-SQL, «Paquetes de integración» recorre el catálogo SSISDB: carpetas, proyectos con versiones y parámetros, paquetes, entornos y ejecuciones. Se puede desplegar un archivo .ispac, volver a una versión, ejecutar y detener un paquete, leer los mensajes con los errores primero y crear el job. Cada orden se muestra antes; los valores confidenciales no se leen.
 
+<a id="proprietà-estese"></a>
+
+### Propiedades extendidas
+
+Desde el menú de administración de un motor con T-SQL, «Propiedades extendidas» muestra las propiedades con su objeto, valor y tipo. Se pueden buscar por texto, añadir, modificar conservando el tipo y eliminar, viendo siempre antes la orden. El DDL de tablas, vistas y rutinas las incluye.
+
 <a id="prove-di-carico"></a>
 
 ### Pruebas de carga

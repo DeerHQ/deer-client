@@ -2901,6 +2901,12 @@ Dans le menu d'administration de la connexion, « Données externes » liste les
 
 Dans le menu d'administration d'un moteur T-SQL, « Packages d'intégration » parcourt le catalogue SSISDB : dossiers, projets avec versions et paramètres, packages, environnements et exécutions. On peut déployer un fichier .ispac, revenir à une version, exécuter et arrêter un package, lire les messages avec les erreurs d'abord et créer le job. Chaque commande est affichée avant ; les valeurs sensibles ne sont jamais lues.
 
+<a id="proprietà-estese"></a>
+
+### Propriétés étendues
+
+Dans le menu d'administration d'un moteur T-SQL, « Propriétés étendues » liste les propriétés avec leur objet, valeur et type. On les cherche par texte, on en ajoute, on les modifie en gardant le type et on les supprime, la commande étant toujours affichée avant. Le DDL des tables, vues et routines les inclut.
+
 <a id="prove-di-carico"></a>
 
 ### Tests de charge

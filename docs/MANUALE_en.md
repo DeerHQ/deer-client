@@ -2696,6 +2696,12 @@ From the connection administration menu, “External data” lists external tabl
 
 From the administration menu of a T-SQL engine, “Integration packages” browses the SSISDB catalog: folders, projects with versions and parameters, packages, environments and executions. You can deploy an .ispac file, restore a version, run and stop a package, read messages with errors first and create the job. Every command is shown first; sensitive values are never read.
 
+<a id="proprietà-estese"></a>
+
+### Extended properties
+
+From the administration menu of a T-SQL engine, “Extended properties” lists the database properties with their object, value and type. You can search them by text, add, edit while keeping the type and delete them, always seeing the command first. The DDL of tables, views and routines includes them.
+
 <a id="prove-di-carico"></a>
 
 ### Load tests
