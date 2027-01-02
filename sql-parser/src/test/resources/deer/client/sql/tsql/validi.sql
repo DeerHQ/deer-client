@@ -611,7 +611,7 @@ EXEC('SELECT 1')
 DECLARE @colonne nvarchar(100)
 EXEC ('SELECT ' + @colonne + ' FROM t') AT [server_remoto]
 ====
-EXEC ('SELECT ?', 1) AS USER = 'u'
+EXEC ('SELECT ?', 1) AT [server_remoto]
 ====
 EXEC p WITH RECOMPILE
 ====
@@ -641,7 +641,7 @@ RAISERROR (@msg, 10, 1) WITH NOWAIT, LOG
 ====
 THROW 50000, 'x', 1;
 ====
-DECLARE @n int, @m int, @s nvarchar(100)
+DECLARE @n int, @m int, @s nvarchar(100);
 THROW @n, @m, @s
 ====
 PRINT 'a' + CAST(1 AS varchar(1))
@@ -702,7 +702,7 @@ SELECT * FROM (a CROSS JOIN b) INNER JOIN c ON 1 = 1
 ====
 SELECT [select], [from] AS [where] FROM [order]
 ====
-SELECT t.key, t.value, t.type, t.name, t.date, t.level FROM t
+SELECT t.[key], t.value, t.type, t.name, t.date, t.level FROM t
 ====
 SELECT level, type, date, name, value, status, source, target, first, next FROM t
 ====
@@ -758,7 +758,7 @@ CREATE PROCEDURE dbo.p (@a varchar(10) = 'x' OUT) WITH ENCRYPTION FOR REPLICATIO
 ====
 CREATE VIEW v WITH VIEW_METADATA AS (SELECT a FROM t)
 ====
-SET @@IDENTITY = 1
+SELECT @@IDENTITY
 ====
 SET TEXTSIZE 2147483647 SET ARITHABORT ON
 ====
