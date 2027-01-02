@@ -2586,6 +2586,14 @@ Bei Oracle und SQL Server hat das Menü der Verbindung «Verwaltung → Instanz 
 
 Aktionen sind aus, bis in der Verbindung «Administrative Aktionen aktivieren» angehakt ist; im Nur-Lese-Modus und bei Verbot durch die Richtlinie bleiben sie aus. Jede zeigt den Befehl und fragt nach Bestätigung. Oracle-Verbindungen haben zudem die «Administrative Rolle» (SYSDBA oder SYSOPER), immer neben der Umgebung sichtbar. Starten und Stoppen der Instanz und der Wechsel der aktuellen Pluggable Database fehlen. Ansichten und Aktionen für Standby und Verfügbarkeitsgruppen wurden nicht an replizierten Servern erprobt.
 
+<a id="ripristino-di-oracle-a-un-istante"></a>
+
+### Oracle auf einen Zeitpunkt wiederherstellen
+Bei Oracle bündelt «Verwaltung → Wiederherstellung auf einen Zeitpunkt…» Wiederherstellungspunkte, das Flashback-Fenster, die Abdeckung durch Sicherungen und Redo, Tablespaces, Pluggable Databases und Dateien.
+
+- Normale und garantierte Punkte werden nach einer Vorschau angelegt und gelöscht.
+- RMAN-Skripte (Zeitpunkt, SCN, Punkt, Duplikat, Tablespace, Pluggable Database, Datei) werden im Editor geöffnet: die App startet sie nicht.
+
 <a id="controlli-di-qualità-dei-dati"></a>
 
 ### Prüfungen der Datenqualität

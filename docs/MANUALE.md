@@ -2200,6 +2200,12 @@ Su Oracle e SQL Server il menu della connessione ha «Amministrazione → Istanz
 
 Le azioni sono spente finché non si spunta «Abilita le azioni amministrative» nella connessione; restano spente in sola lettura e se la policy le vieta. Ognuna mostra il comando e chiede conferma. Per Oracle la connessione ha anche il «Ruolo amministrativo» (SYSDBA o SYSOPER), sempre visibile accanto all'ambiente. L'avvio e l'arresto dell'istanza e il cambio del database collegabile in uso non ci sono. Le viste e le azioni su standby e gruppi di disponibilità non sono state provate su server replicati.
 
+### Ripristino di Oracle a un istante
+Su Oracle «Amministrazione → Ripristino a un istante…» raccoglie punti di ripristino, finestra di Flashback Database, copertura di backup e redo, tablespace, database collegabili e file.
+
+- Punti di ripristino normali e garantiti si creano ed eliminano dopo l'anteprima.
+- Gli script RMAN (istante, SCN, punto, duplicato, tablespace, database collegabile, file) si aprono nell'editor: l'app non li avvia.
+
 ### Controlli di qualità dei dati
 
 Le regole dicono che cosa deve essere vero nei dati; il client le controlla

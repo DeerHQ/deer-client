@@ -2432,6 +2432,14 @@ No Oracle e no SQL Server o menu da conexão tem «Administração → Instânci
 
 As ações ficam desligadas até marcar «Ativar as ações administrativas» na conexão; continuam desligadas em somente leitura e se a política as proibir. Cada uma mostra o comando e pede confirmação. As conexões Oracle têm também o «Papel administrativo» (SYSDBA ou SYSOPER), sempre visível ao lado do ambiente. Não há partida e parada da instância nem troca do banco plugável em uso. As visões e ações de standby e grupos de disponibilidade não foram testadas em servidores replicados.
 
+<a id="ripristino-di-oracle-a-un-istante"></a>
+
+### Restaurar o Oracle para um instante
+No Oracle, «Administração → Restauração para um instante…» reúne pontos de restauração, a janela do Flashback Database, a cobertura de backups e redo, tablespaces, bancos plugáveis e arquivos.
+
+- Pontos normais e garantidos são criados e excluídos após uma prévia.
+- Os scripts RMAN (instante, SCN, ponto, duplicação, tablespace, banco plugável, arquivo) abrem no editor: o aplicativo não os executa.
+
 <a id="controlli-di-qualità-dei-dati"></a>
 
 ### Verificações de qualidade dos dados

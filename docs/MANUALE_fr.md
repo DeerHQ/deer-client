@@ -2576,6 +2576,14 @@ Sur Oracle et SQL Server, le menu de la connexion propose « Administration → 
 
 Les actions sont désactivées tant que « Activer les actions d'administration » n'est pas coché dans la connexion ; elles le restent en lecture seule et si la politique les interdit. Chacune montre la commande et demande confirmation. Les connexions Oracle ont aussi le « Rôle d'administration » (SYSDBA ou SYSOPER), toujours visible près de l'environnement. Le démarrage et l'arrêt de l'instance et le changement de base enfichable courante n'y sont pas. Les vues et actions de standby et de groupes de disponibilité n'ont pas été essayées sur des serveurs répliqués.
 
+<a id="ripristino-di-oracle-a-un-istante"></a>
+
+### Restaurer Oracle à un instant
+Sous Oracle, «Administration → Restauration à un instant…» réunit les points de restauration, la fenêtre Flashback Database, la couverture des sauvegardes et du redo, les tablespaces, les bases enfichables et les fichiers.
+
+- Les points normaux et garantis sont créés et supprimés après un aperçu.
+- Les scripts RMAN (instant, SCN, point, duplication, tablespace, base enfichable, fichier) s'ouvrent dans l'éditeur : l'application ne les lance pas.
+
 <a id="controlli-di-qualità-dei-dati"></a>
 
 ### Contrôles de qualité des données

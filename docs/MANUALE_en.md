@@ -2391,6 +2391,14 @@ On Oracle and SQL Server the connection menu has «Administration → Instance (
 
 Actions are off until you tick «Enable administrative actions» in the connection; they stay off in read-only mode and when the policy forbids them. Each one shows the command and asks for confirmation. Oracle connections also have the «Administrative role» (SYSDBA or SYSOPER), always shown next to the environment. Instance startup and shutdown and switching the current pluggable database are not available. Standby and availability group views and actions have not been tried on replicated servers.
 
+<a id="ripristino-di-oracle-a-un-istante"></a>
+
+### Restoring Oracle to a point in time
+On Oracle, «Administration → Point-in-time restore…» gathers restore points, the Flashback Database window, backup and redo coverage, tablespaces, pluggable databases and files.
+
+- Normal and guaranteed restore points are created and dropped after a preview.
+- RMAN scripts (time, SCN, point, duplicate, tablespace, pluggable database, file) open in the editor: the app does not run them.
+
 <a id="controlli-di-qualità-dei-dati"></a>
 
 ### Data quality checks

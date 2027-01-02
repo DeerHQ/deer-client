@@ -72,6 +72,10 @@ public final class AdminMenus {
             menu.getItems().add(item(I18n.t("admin.menu.instance"),
                     () -> InstanceWindow.show(app, p, admin, editor)));
         }
+        for (var panel : admin.panels()) {
+            menu.getItems().add(item(ExplanationTexts.text(panel.title()) + "…",
+                    () -> InstanceWindow.show(app, p, admin, editor, panel)));
+        }
         menu.getItems().add(item(I18n.t("admin.menu.indexes"),
                 () -> AdminWindow.show(app, p, AdminWindow.Section.INDEXES, editor, changed)));
         if (plugin.get().keyVault().isPresent()) {
