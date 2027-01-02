@@ -2446,6 +2446,8 @@ No SQL Server e no Oracle o menu «Administração» também tem as áreas de fe
 
 **Alterações de dados** (SQL Server): estado da captura (CDC) e do rastreamento por banco e tabela, ativação e desativação, jobs com o atraso, erros e avisos de tabelas com estrutura alterada. As alterações de um intervalo abrem como consulta no editor, de onde são exportadas: a captura dá valores antes e depois, o rastreamento só chaves e operação. Um início já limpo gera erro em vez de lista parcial.
 
+**Filas de mensagens**: no Oracle filas, assinantes e propagação, com criação (conteúdo RAW), início, parada, exclusão, contagem e leitura sem remover, mensagem de teste, restauração da fila de erros, limpeza e script; no SQL Server filas, serviços, tipos, contratos, rotas, prioridades e mensagens paradas em transmissão com o motivo. As leituras abrem como consulta no editor. Permissões e ativação não são editáveis.
+
 <a id="controlli-di-qualità-dei-dati"></a>
 
 ### Verificações de qualidade dos dados

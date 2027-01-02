@@ -2494,6 +2494,8 @@ En SQL Server y Oracle el menú «Administración» tiene además las áreas de 
 
 **Cambios en los datos** (SQL Server): estado de captura (CDC) y seguimiento por base y tabla, activación y desactivación, trabajos con su retraso, errores y avisos de tablas con estructura cambiada. Los cambios de un intervalo se abren como consulta en el editor, desde donde se exportan: la captura da valores antes y después, el seguimiento solo claves y operación. Un inicio ya depurado produce un error y no una lista parcial.
 
+**Colas de mensajes**: en Oracle colas, suscriptores y propagación, con creación (contenido RAW), inicio, parada, eliminación, recuento y lectura sin retirar, mensaje de prueba, restauración desde la cola de errores, vaciado y script; en SQL Server colas, servicios, tipos, contratos, rutas, prioridades y mensajes detenidos en transmisión con el motivo. Las lecturas se abren como consulta en el editor. No se modifican permisos ni activación.
+
 <a id="controlli-di-qualità-dei-dati"></a>
 
 ### Controles de calidad de los datos

@@ -2590,6 +2590,8 @@ Sur SQL Server et Oracle, le menu « Administration » contient aussi les domain
 
 **Modifications des données** (SQL Server) : état de la capture (CDC) et du suivi par base et table, activation et désactivation, travaux avec leur retard, erreurs et avertissements pour les tables dont la structure a changé. Les modifications d'un intervalle s'ouvrent comme requête dans l'éditeur, d'où on les exporte : la capture donne les valeurs avant et après, le suivi seulement les clés et l'opération. Un début déjà purgé produit une erreur et non une liste partielle.
 
+**Files de messages** : sur Oracle files, abonnés et propagation, avec création (contenu RAW), démarrage, arrêt, suppression, comptage et lecture sans retrait, message de test, restauration depuis la file d'erreurs, vidage et script ; sur SQL Server files, services, types, contrats, routes, priorités et messages bloqués en transmission avec la raison. Les lectures s'ouvrent comme requêtes dans l'éditeur. Les droits et l'activation ne se modifient pas.
+
 <a id="controlli-di-qualità-dei-dati"></a>
 
 ### Contrôles de qualité des données

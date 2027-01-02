@@ -2216,6 +2216,8 @@ Su SQL Server e Oracle il menu «Amministrazione» ha anche le aree di strumenti
 
 **Modifiche ai dati** (SQL Server): stato di cattura (CDC) e tracciamento per database e tabella, attivazione e spegnimento, job con ritardo, errori e avvisi per le tabelle cambiate di struttura. Le modifiche di un intervallo si aprono come query nell'editor, da cui si esportano: la cattura dà i valori prima e dopo, il tracciamento solo chiavi e operazione. Un inizio già ripulito produce un errore e non un elenco parziale.
 
+**Code di messaggi**: su Oracle code, sottoscrittori e propagazione, con creazione (contenuto RAW), avvio, arresto, eliminazione, conteggio e lettura senza rimozione, messaggio di prova, ripristino dalla coda di errore, svuotamento e script; su SQL Server code, servizi, tipi, contratti, route, priorità e messaggi fermi in trasmissione con il motivo. Le letture si aprono come query nell'editor. I permessi sulle code e l'attivazione non si modificano.
+
 ### Controlli di qualità dei dati
 
 Le regole dicono che cosa deve essere vero nei dati; il client le controlla

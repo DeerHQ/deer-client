@@ -2600,6 +2600,8 @@ Bei SQL Server und Oracle enthält das Menü «Verwaltung» auch die Werkzeugber
 
 **Datenänderungen** (SQL Server): Status von Erfassung (CDC) und Nachverfolgung je Datenbank und Tabelle, Aktivieren und Deaktivieren, Aufträge mit Rückstand, Fehler und Warnungen für geänderte Tabellenstrukturen. Die Änderungen eines Bereichs öffnen sich als Abfrage im Editor und lassen sich dort exportieren: die Erfassung liefert Werte vorher und nachher, die Nachverfolgung nur Schlüssel und Operation. Ein bereits bereinigter Beginn erzeugt einen Fehler statt einer Teilliste.
 
+**Nachrichtenwarteschlangen**: bei Oracle Warteschlangen, Abonnenten und Weiterleitung, mit Anlegen (RAW-Inhalt), Starten, Anhalten, Löschen, Zählen und Lesen ohne Entfernen, Testnachricht, Wiederherstellen aus der Fehlerwarteschlange, Leeren und Skript; bei SQL Server Warteschlangen, Dienste, Typen, Verträge, Routen, Prioritäten und in der Übertragung hängende Nachrichten mit Grund. Lesezugriffe öffnen sich als Abfrage im Editor. Rechte und Aktivierung sind nicht änderbar.
+
 <a id="controlli-di-qualità-dei-dati"></a>
 
 ### Prüfungen der Datenqualität

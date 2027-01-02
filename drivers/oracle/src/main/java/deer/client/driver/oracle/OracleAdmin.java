@@ -800,7 +800,13 @@ final class OracleAdmin implements AdminDialect {
 
     @Override
     public List<deer.client.db.admin.InstanceAction> instanceActions(String viewId) {
-        return OracleInstance.actions(viewId, plugin);
+        return viewId.startsWith("aq.") ? OracleQueues.actions(viewId, plugin)
+                : OracleInstance.actions(viewId, plugin);
+    }
+
+    @Override
+    public List<deer.client.db.admin.ToolArea> toolAreas() {
+        return List.of(OracleQueues.area());
     }
 
     @Override

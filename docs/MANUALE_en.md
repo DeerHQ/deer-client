@@ -2405,6 +2405,8 @@ On SQL Server and Oracle the "Administration" menu also has the server tool area
 
 **Data changes** (SQL Server): capture (CDC) and change tracking status per database and table, enabling and disabling, jobs with their delay, errors and warnings for tables whose structure changed. The changes of a range open as a query in the editor, where they can be exported: capture gives values before and after, tracking only keys and operation. A start already cleaned up raises an error instead of a partial list.
 
+**Message queues**: on Oracle queues, subscribers and propagation, with creation (RAW payload), start, stop, drop, count and non-destructive read, test message, restore from the exception queue, purge and script; on SQL Server queues, services, types, contracts, routes, priorities and messages stuck in transmission with the reason. Reads open as queries in the editor. Queue permissions and activation cannot be edited.
+
 <a id="controlli-di-qualità-dei-dati"></a>
 
 ### Data quality checks
