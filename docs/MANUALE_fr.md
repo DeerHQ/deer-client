@@ -2977,7 +2977,7 @@ Les colonnes calculées par la base sont comparées, mais le script ne les
 script ne peut la rendre identique, et la fenêtre le dit avant de
 l'afficher.
 
-- Entre deux connexions du même moteur PostgreSQL ou MySQL, la comparaison utilise d'abord des empreintes calculées par le serveur. La reprise fonctionne aussi après la fermeture de la fenêtre. Dans les données de test liées, « Générateurs… » choisit les générateurs colonne par colonne, enregistrés dans le projet.
+- Entre deux connexions du même moteur PostgreSQL, MySQL, Oracle ou SQL Server, la comparaison utilise d'abord des empreintes calculées par le serveur. La reprise fonctionne aussi après la fermeture de la fenêtre. Dans les données de test liées, « Générateurs… » choisit les générateurs colonne par colonne, enregistrés dans le projet. Sur PostgreSQL, MySQL, Oracle et SQL Server (avec l'isolation par instantané autorisée), les tables de chaque côté sont lues au même instant et le résumé le dit ; Oracle et SQL Server calculent aussi les empreintes sur le serveur, à partir des octets des valeurs.
 
 <a id="dati-di-prima-e-cestino"></a>
 

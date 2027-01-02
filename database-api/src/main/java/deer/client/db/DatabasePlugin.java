@@ -2606,6 +2606,15 @@ public interface DatabasePlugin extends ConnectionTraits {
     }
 
     /**
+     * Apre sulla connessione una transazione di sola lettura che vede tutte le tabelle allo stesso istante, per
+     * chi le confronta una dopo l'altra. La connessione poi si chiude. Falso, senza toccarla, se il motore o il
+     * database non lo permettono.
+     */
+    default boolean beginSnapshot(Connection connection) throws SQLException {
+        return false;
+    }
+
+    /**
      * Una query che dà in una riga il numero di righe e un'impronta del loro contenuto, indipendente
      * dall'ordine, calcolata dal server. Due impronte si confrontano solo fra connessioni dello stesso motore.
      *

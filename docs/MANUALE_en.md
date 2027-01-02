@@ -2781,7 +2781,7 @@ Columns computed by the database are compared, but the script does not write
 them and lists them at the top. If a row differs only there, no script can
 make it equal, and the window says so before showing it.
 
-- Between two connections of the same PostgreSQL or MySQL engine the comparison first uses fingerprints computed by the server. Resume also works after closing the window. In linked test data «Generators…» chooses the generators column by column, saved in the project.
+- Between two connections of the same PostgreSQL, MySQL, Oracle or SQL Server engine the comparison first uses fingerprints computed by the server. Resume also works after closing the window. In linked test data «Generators…» chooses the generators column by column, saved in the project. On PostgreSQL, MySQL, Oracle and SQL Server (with snapshot isolation allowed) the tables of each side are read as of the same instant and the summary says so; Oracle and SQL Server also compute fingerprints on the server, from the bytes of the values.
 
 <a id="dati-di-prima-e-cestino"></a>
 

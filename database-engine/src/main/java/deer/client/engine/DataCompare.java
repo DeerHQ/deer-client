@@ -156,6 +156,16 @@ public final class DataCompare {
         }
     }
 
+    private Connection heldLeft;
+    private Connection heldRight;
+
+    /** Le letture si fanno su queste connessioni, già aperte, invece che su due in prestito. */
+    DataCompare holding(Connection left, Connection right) {
+        heldLeft = left;
+        heldRight = right;
+        return this;
+    }
+
     private final int maxDifferences;
     private final AtomicLong read = new AtomicLong();
     private final List<Statement> running = new CopyOnWriteArrayList<>();
@@ -352,6 +362,19 @@ public final class DataCompare {
             }
         }
         CompletableFuture<Result> out = new CompletableFuture<>();
+        if (heldLeft != null) {
+            Thread.ofVirtual().name("confronto-dati").start(() -> {
+                try {
+                    out.complete(compare(new Side(heldLeft, left.query(), left.session().plugin()),
+                            new Side(heldRight, right.query(), right.session().plugin()), keys));
+                } catch (SQLException e) {
+                    out.completeExceptionally(new CompletionException(DatabaseException.of(e)));
+                } catch (DatabaseException | RuntimeException e) {
+                    out.completeExceptionally(new CompletionException(e));
+                }
+            });
+            return out;
+        }
         Thread.ofVirtual().name("confronto-dati").start(() -> {
             Result result;
             try (SideConnection.Lease l = left.session().leaseSideConnection();

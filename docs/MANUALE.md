@@ -2541,7 +2541,7 @@ Le colonne calcolate dal database si confrontano, ma lo script non le scrive
 e le elenca in testa. Se una riga è diversa solo lì, nessuno script la può
 rendere uguale, e la finestra lo dice prima di mostrarlo.
 
-- Fra due connessioni dello stesso motore PostgreSQL o MySQL il confronto usa prima le impronte calcolate dal server. La ripresa vale anche dopo aver chiuso la finestra. Nei dati di prova collegati «Generatori…» sceglie i generatori colonna per colonna, salvati nel progetto.
+- Fra due connessioni dello stesso motore PostgreSQL, MySQL, Oracle o SQL Server il confronto usa prima le impronte calcolate dal server. La ripresa vale anche dopo aver chiuso la finestra. Nei dati di prova collegati «Generatori…» sceglie i generatori colonna per colonna, salvati nel progetto. Su PostgreSQL, MySQL, Oracle e SQL Server (con l'isolamento a istantanea consentito) le tabelle di ogni parte si leggono allo stesso istante e il riepilogo lo dice; anche Oracle e SQL Server calcolano le impronte sul server, dai byte dei valori.
 
 ### Dati di prima e cestino
 

@@ -612,6 +612,33 @@ public final class OraclePlugin implements DatabasePlugin {
      * tabella e una vista materializzata seguono gli altri indici, commenti e trigger, se ci sono.
      */
     @Override
+    public boolean beginSnapshot(Connection connection) throws SQLException {
+        connection.setTransactionIsolation(Connection.TRANSACTION_SERIALIZABLE);
+        connection.setAutoCommit(false);
+        return true;
+    }
+
+    /**
+     * Impronta da {@code STANDARD_HASH} di ogni valore, senza passare dal testo. Con un LOB il server rifiuta la
+     * query e si leggono le righe.
+     */
+    @Override
+    public java.util.Optional<String> fingerprintSql(MetaNode table, java.util.List<String> columns,
+            String filter) {
+        java.util.List<String> chunks = new java.util.ArrayList<>();
+        // A blocchi, perché il testo concatenato resti entro il limite di una stringa.
+        for (int from = 0; from < columns.size(); from += 60) {
+            chunks.add("RAWTOHEX(STANDARD_HASH(" + String.join(" || ", columns
+                    .subList(from, Math.min(columns.size(), from + 60)).stream().map(c -> "CASE WHEN "
+                            + quoteIdentifier(c) + " IS NULL THEN 'N' ELSE RAWTOHEX(STANDARD_HASH("
+                            + quoteIdentifier(c) + ", 'SHA256')) END").toList()) + ", 'SHA256'))");
+        }
+        return java.util.Optional.of("SELECT COUNT(*), NVL(SUM(TO_NUMBER(SUBSTR(RAWTOHEX(STANDARD_HASH("
+                + String.join(" || ", chunks) + ", 'SHA256')), 1, 12), 'XXXXXXXXXXXX')), 0) FROM " + qualified(table)
+                + (filter.isEmpty() ? "" : " WHERE (" + filter + "\n)"));
+    }
+
+    @Override
     public String ddl(Connection connection, MetaNode node) throws SQLException {
         String type = switch (node.kind()) {
             case TABLE, SYSTEM_TABLE -> "TABLE";

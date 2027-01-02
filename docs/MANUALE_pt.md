@@ -2822,7 +2822,7 @@ As colunas calculadas pelo banco são comparadas, mas o script não as escreve
 e as lista no início. Se uma linha difere só nelas, nenhum script pode
 deixá-la igual, e a janela diz isso antes de mostrá-lo.
 
-- Entre duas conexões do mesmo motor PostgreSQL ou MySQL a comparação usa primeiro impressões calculadas pelo servidor. A retomada vale também depois de fechar a janela. Nos dados de teste ligados «Geradores…» escolhe os geradores coluna por coluna, salvos no projeto.
+- Entre duas conexões do mesmo motor PostgreSQL, MySQL, Oracle ou SQL Server a comparação usa primeiro impressões calculadas pelo servidor. A retomada vale também depois de fechar a janela. Nos dados de teste ligados «Geradores…» escolhe os geradores coluna por coluna, salvos no projeto. No PostgreSQL, MySQL, Oracle e SQL Server (com o isolamento por instantâneo permitido) as tabelas de cada lado são lidas no mesmo instante e o resumo informa; Oracle e SQL Server também calculam as impressões no servidor, a partir dos bytes dos valores.
 
 <a id="dati-di-prima-e-cestino"></a>
 

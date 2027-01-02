@@ -2877,7 +2877,7 @@ Las columnas calculadas por la base de datos se comparan, pero el script no
 las escribe y las enumera al principio. Si una fila solo difiere ahí, ningún
 script puede igualarla, y la ventana lo dice antes de mostrarlo.
 
-- Entre dos conexiones del mismo motor PostgreSQL o MySQL la comparación usa primero huellas calculadas por el servidor. La reanudación vale también tras cerrar la ventana. En los datos de prueba vinculados «Generadores…» elige los generadores columna a columna, guardados en el proyecto.
+- Entre dos conexiones del mismo motor PostgreSQL, MySQL, Oracle o SQL Server la comparación usa primero huellas calculadas por el servidor. La reanudación vale también tras cerrar la ventana. En los datos de prueba vinculados «Generadores…» elige los generadores columna a columna, guardados en el proyecto. En PostgreSQL, MySQL, Oracle y SQL Server (con el aislamiento de instantánea permitido) las tablas de cada lado se leen del mismo instante y el resumen lo indica; Oracle y SQL Server también calculan las huellas en el servidor, a partir de los bytes de los valores.
 
 <a id="dati-di-prima-e-cestino"></a>
 
