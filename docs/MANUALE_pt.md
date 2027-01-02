@@ -2432,6 +2432,14 @@ No Oracle e no SQL Server o menu da conexão tem «Administração → Instânci
 
 As ações ficam desligadas até marcar «Ativar as ações administrativas» na conexão; continuam desligadas em somente leitura e se a política as proibir. Cada uma mostra o comando e pede confirmação. As conexões Oracle têm também o «Papel administrativo» (SYSDBA ou SYSOPER), sempre visível ao lado do ambiente. Não há partida e parada da instância nem troca do banco plugável em uso. As visões e ações de standby e grupos de disponibilidade não foram testadas em servidores replicados.
 
+<a id="offuscare-il-codice-di-oracle"></a>
+
+### Ofuscar o código do Oracle
+
+«Administração → Ofuscar o código…» usa o pacote fornecido pelo servidor para tornar ilegíveis procedimentos, funções e corpos de tipos e pacotes; especificações apenas se você escolher. Ofuscar não é criptografar.
+
+Primeiro o código de cada objeto é salvo em uma pasta nova e relido; só o que coincide segue para a pré-visualização e a confirmação, e a saída informa o resultado de cada objeto.
+
 <a id="java-librerie-e-altri-oggetti-di-oracle"></a>
 
 ### Java, bibliotecas e outros objetos do Oracle

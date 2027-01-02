@@ -2576,6 +2576,14 @@ Sur Oracle et SQL Server, le menu de la connexion propose « Administration → 
 
 Les actions sont désactivées tant que « Activer les actions d'administration » n'est pas coché dans la connexion ; elles le restent en lecture seule et si la politique les interdit. Chacune montre la commande et demande confirmation. Les connexions Oracle ont aussi le « Rôle d'administration » (SYSDBA ou SYSOPER), toujours visible près de l'environnement. Le démarrage et l'arrêt de l'instance et le changement de base enfichable courante n'y sont pas. Les vues et actions de standby et de groupes de disponibilité n'ont pas été essayées sur des serveurs répliqués.
 
+<a id="offuscare-il-codice-di-oracle"></a>
+
+### Obscurcir le code Oracle
+
+«Administration → Obscurcir le code…» utilise le package fourni par le serveur pour rendre illisibles les procédures, fonctions et corps de types et de packages ; les spécifications seulement sur demande. Obscurcir n'est pas chiffrer.
+
+La source de chaque objet est d'abord enregistrée dans un nouveau dossier puis relue ; seul ce qui concorde passe à l'aperçu et à la confirmation, et la sortie indique le résultat de chaque objet.
+
 <a id="java-librerie-e-altri-oggetti-di-oracle"></a>
 
 ### Java, bibliothèques et autres objets Oracle

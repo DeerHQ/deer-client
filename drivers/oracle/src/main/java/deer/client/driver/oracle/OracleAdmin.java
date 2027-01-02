@@ -804,6 +804,11 @@ final class OracleAdmin implements AdminDialect {
     }
 
     @Override
+    public Optional<deer.client.db.admin.Obfuscation> obfuscation() {
+        return Optional.of(new OracleObfuscation(plugin));
+    }
+
+    @Override
     public List<deer.client.db.admin.ServerPanel> panels() {
         return List.of(OracleRestore.panel(), OracleRedefinition.panel(),
                 OracleEditions.panel(), OracleNetwork.panel(),

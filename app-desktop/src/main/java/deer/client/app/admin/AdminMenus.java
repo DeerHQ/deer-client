@@ -74,6 +74,8 @@ public final class AdminMenus {
         }
         admin.networkFiles().ifPresent(files -> menu.getItems().add(item(I18n.t("admin.menu.network"),
                 () -> NetworkFilesWindow.show(app, p, files))));
+        admin.obfuscation().ifPresent(o -> menu.getItems().add(item(I18n.t("admin.menu.obfuscate"),
+                () -> ObfuscationWindow.show(app, p, o, editor))));
         for (var panel : admin.panels()) {
             menu.getItems().add(item(ExplanationTexts.text(panel.title()) + "…",
                     () -> InstanceWindow.show(app, p, admin, editor, panel)));

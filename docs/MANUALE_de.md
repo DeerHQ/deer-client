@@ -2586,6 +2586,14 @@ Bei Oracle und SQL Server hat das Menü der Verbindung «Verwaltung → Instanz 
 
 Aktionen sind aus, bis in der Verbindung «Administrative Aktionen aktivieren» angehakt ist; im Nur-Lese-Modus und bei Verbot durch die Richtlinie bleiben sie aus. Jede zeigt den Befehl und fragt nach Bestätigung. Oracle-Verbindungen haben zudem die «Administrative Rolle» (SYSDBA oder SYSOPER), immer neben der Umgebung sichtbar. Starten und Stoppen der Instanz und der Wechsel der aktuellen Pluggable Database fehlen. Ansichten und Aktionen für Standby und Verfügbarkeitsgruppen wurden nicht an replizierten Servern erprobt.
 
+<a id="offuscare-il-codice-di-oracle"></a>
+
+### Oracle-Code verschleiern
+
+«Verwaltung → Code verschleiern…» nutzt das vom Server gelieferte Package, um Prozeduren, Funktionen sowie Typ- und Package-Bodys unlesbar zu machen; Spezifikationen nur auf Wunsch. Verschleiern ist kein Verschlüsseln.
+
+Zuerst wird der Quelltext jedes Objekts in einem neuen Ordner gespeichert und erneut gelesen; nur Übereinstimmendes gelangt zu Vorschau und Bestätigung, und die Ausgabe nennt das Ergebnis je Objekt.
+
 <a id="java-librerie-e-altri-oggetti-di-oracle"></a>
 
 ### Java, Bibliotheken und weitere Oracle-Objekte

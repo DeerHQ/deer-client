@@ -2480,6 +2480,14 @@ En Oracle y SQL Server el menú de la conexión tiene «Administración → Inst
 
 Las acciones están desactivadas hasta marcar «Activar las acciones administrativas» en la conexión; siguen desactivadas en solo lectura y si la política las prohíbe. Cada una muestra el comando y pide confirmación. Las conexiones de Oracle tienen además el «Rol administrativo» (SYSDBA o SYSOPER), siempre visible junto al entorno. No están el arranque y la parada de la instancia ni el cambio de la base conectable en uso. Las vistas y acciones de standby y grupos de disponibilidad no se han probado en servidores replicados.
 
+<a id="offuscare-il-codice-di-oracle"></a>
+
+### Ofuscar el código de Oracle
+
+«Administración → Ofuscar el código…» usa el paquete del servidor para hacer ilegibles procedimientos, funciones y cuerpos de tipos y paquetes; las especificaciones solo si las eliges. Ofuscar no es cifrar.
+
+Primero se guarda el código de cada objeto en una carpeta nueva y se vuelve a leer; solo lo que coincide pasa a la vista previa y la confirmación, y la salida indica el resultado de cada objeto.
+
 <a id="java-librerie-e-altri-oggetti-di-oracle"></a>
 
 ### Java, bibliotecas y otros objetos de Oracle

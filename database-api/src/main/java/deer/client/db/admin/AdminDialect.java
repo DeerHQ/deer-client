@@ -386,6 +386,11 @@ public interface AdminDialect {
         return Optional.empty();
     }
 
+    /** L'offuscamento del sorgente, vuoto se il motore non lo sa fare. */
+    default Optional<Obfuscation> obfuscation() {
+        return Optional.empty();
+    }
+
     /** Le azioni di una vista dell'istanza. */
     default List<InstanceAction> instanceActions(String viewId) {
         return List.of();

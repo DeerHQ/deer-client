@@ -223,6 +223,7 @@ public final class HelpContext {
             entry("instance.window.title", HelpTopic.INSTANCE),
             entry("panel.window.title", HelpTopic.INSTANCE),
             entry("network.window.title", HelpTopic.INSTANCE),
+            entry("obfuscate.window.title", HelpTopic.INSTANCE),
             entry("admin.maintenance.title", HelpTopic.SESSIONS),
             entry("jobs.title", HelpTopic.SESSIONS),
             entry("jobs.form.title", HelpTopic.SESSIONS),
