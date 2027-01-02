@@ -2618,6 +2618,7 @@ In the navigator these tables are marked (ledger, immutable, blockchain) and the
 An assembly is registered, updated and exported from a file: first you see whether it is signed and, if the server would refuse it, why and how to fix it (the script that trusts it opens in the editor, it is not run). Linked functions and procedures can be created, and libraries are listed with their version.
 
 **Management policies**: on SQL Server policies, conditions, targets and evaluation history with non-compliant objects; enable, disable and delete with confirmation.
+Policies can be created (on a database property), renamed, edited and exported as a script to run on another server. On-demand evaluation runs on several servers, with separate results, expected and found value; it only reads, and database fixes are confirmed one at a time. Unsupported facets, targets or filters show as "not evaluated".
 
 **Row rules**: security policies on SQL Server and PostgreSQL, with a per-user preview inside a rolled back transaction; on Oracle rules, column redaction (paid) and fine-grained audit.
 

@@ -310,6 +310,11 @@ public final class InstanceWindow {
                         row(table, columns).get("ASSEMBLY_NAME"), stage));
                 bar.getChildren().addAll(register, update, export);
             }
+            if (view.id().equals("pbm.policies") && admin.policyStore().isPresent()) {
+                Button evaluate = new Button(I18n.t("policy.evaluate"));
+                evaluate.setOnAction(e -> PolicyWindow.show(app, profile, admin.policyStore().get()));
+                bar.getChildren().add(evaluate);
+            }
             List<InstanceAction> actions = admin.instanceActions(view.id());
             for (InstanceAction a : actions) {
                 Button b = new Button(ExplanationTexts.text(a.label()));

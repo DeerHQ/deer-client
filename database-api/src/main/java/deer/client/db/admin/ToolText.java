@@ -452,6 +452,17 @@ public enum ToolText implements Explanation.Code {
     CODE_REFUSED_SIGNED("Non è attendibile (clr strict security). Correzione: creare dal file firmato una chiave asimmetrica o un certificato e un login con UNSAFE ASSEMBLY, oppure aggiungere l'hash agli assembly attendibili."),
     CODE_REFUSED_UNSIGNED("Non è attendibile (clr strict security) e non è firmato. Correzione: firmarlo e creare chiave o certificato con un login UNSAFE ASSEMBLY, oppure aggiungere l'hash agli assembly attendibili. Non serve allentare la sicurezza."),
     CODE_CLR_OFF("«clr enabled» è spento: l'assembly si registra, ma il suo codice non si esegue. L'app non lo attiva."),
+    PBM_NEW("Nuovo criterio sui database"),
+    PBM_NEW_NOTE("Crea condizione, destinazione (tutti i database) e criterio a richiesta, disabilitato. La proprietà è uguale al valore scritto (per esempio AutoShrink, False)."),
+    PBM_NAME("Nome del criterio"),
+    PBM_PROPERTY("Proprietà del database"),
+    PBM_VALUE("Valore atteso"),
+    PBM_EXPORT("Esporta come script"),
+    PBM_RENAME("Rinomina"),
+    PBM_EDIT("Modifica la condizione"),
+    PBM_EXPRESSION("Nuova espressione (XML di msdb)"),
+    PBM_UNSUPPORTED("facet, proprietà o destinazione non supportata dall'app."),
+    PBM_FILTERED("ha un filtro sulle destinazioni, che l'app non valuta."),
     //+
     ;
 

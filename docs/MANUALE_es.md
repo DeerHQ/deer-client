@@ -2707,6 +2707,7 @@ En el navegador estas tablas aparecen marcadas (ledger, immutable, blockchain) y
 Un ensamblado se registra, actualiza y exporta desde un archivo: antes se ve si está firmado y, si el servidor lo rechazaría, por qué y cómo corregirlo (el script que lo declara de confianza se abre en el editor y no se ejecuta). Se crean funciones y procedimientos vinculados y las bibliotecas se listan con su versión.
 
 **Directivas de administración**: en SQL Server directivas, condiciones, destinos e historia de evaluaciones con los incumplimientos; activar, desactivar y eliminar con confirmación.
+Las directivas se crean (sobre una propiedad de base de datos), se renombran, se modifican y se exportan como script para otro servidor. La evaluación a petición recorre varios servidores con resultados separados, valor esperado y encontrado; solo lee, y las correcciones se confirman una a una. Las facetas, destinos o filtros no admitidos figuran como «no evaluados».
 
 **Reglas de filas**: directivas de seguridad en SQL Server y PostgreSQL, con prueba por usuario en una transacción anulada; en Oracle reglas, ocultación de columnas (de pago) y auditoría detallada.
 

@@ -2812,6 +2812,7 @@ Im Navigator sind diese Tabellen markiert (ledger, immutable, blockchain), und d
 Eine Assembly wird aus einer Datei registriert, aktualisiert und exportiert: Zuvor sieht man, ob sie signiert ist und, falls der Server sie ablehnen würde, warum und wie man es behebt (das Vertrauens-Skript öffnet sich im Editor und wird nicht ausgeführt). Verknüpfte Funktionen und Prozeduren lassen sich anlegen, Bibliotheken werden mit Version aufgelistet.
 
 **Verwaltungsrichtlinien**: unter SQL Server Richtlinien, Bedingungen, Ziele und Auswertungsverlauf mit Verstößen; Aktivieren, Deaktivieren und Löschen mit Bestätigung.
+Richtlinien lassen sich (auf eine Datenbankeigenschaft) anlegen, umbenennen, ändern und als Skript für einen anderen Server exportieren. Die Prüfung bei Bedarf läuft auf mehreren Servern mit getrennten Ergebnissen, erwartetem und gefundenem Wert; sie liest nur, Korrekturen werden einzeln bestätigt. Nicht unterstützte Facets, Ziele oder Filter gelten als „nicht geprüft“.
 
 **Zeilenregeln**: Sicherheitsrichtlinien unter SQL Server und PostgreSQL mit Benutzervorschau in einer zurückgerollten Transaktion; unter Oracle Regeln, Spaltenschwärzung (kostenpflichtig) und detailliertes Auditing.
 

@@ -1183,4 +1183,9 @@ final class SqlServerAdmin implements AdminDialect {
         return java.util.Optional.of(new SqlServerAssemblies(plugin));
     }
 
+    @Override
+    public java.util.Optional<deer.client.db.admin.PolicyStore> policyStore() {
+        return java.util.Optional.of(new SqlServerPolicyStore(plugin));
+    }
+
 }

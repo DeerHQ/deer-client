@@ -2803,6 +2803,7 @@ Dans le navigateur, ces tables sont signalées (ledger, immutable, blockchain) e
 Un assembly s'enregistre, se met à jour et s'exporte depuis un fichier : on voit d'abord s'il est signé et, si le serveur le refuserait, pourquoi et comment y remédier (le script qui le déclare fiable s'ouvre dans l'éditeur, sans être exécuté). On crée des fonctions et procédures liées et les bibliothèques sont listées avec leur version.
 
 **Stratégies de gestion** : sur SQL Server stratégies, conditions, cibles et historique des évaluations avec les écarts ; activation, désactivation et suppression avec confirmation.
+Les stratégies se créent (sur une propriété de base), se renomment, se modifient et s'exportent en script pour un autre serveur. L'évaluation à la demande porte sur plusieurs serveurs, avec résultats séparés, valeur attendue et trouvée ; elle ne fait que lire, et les corrections se confirment une à une. Les facettes, cibles ou filtres non pris en charge apparaissent « non évalués ».
 
 **Règles sur les lignes** : stratégies de sécurité sur SQL Server et PostgreSQL, avec essai par utilisateur dans une transaction annulée ; sur Oracle règles, masquage de colonnes (payant) et audit détaillé.
 

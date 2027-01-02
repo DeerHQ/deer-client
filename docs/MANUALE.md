@@ -2388,6 +2388,7 @@ Da «Sfoglia file» si elencano cartelle e file con dimensione e date e si caric
 Un assembly si registra, si aggiorna e si esporta da file: prima si vede se è firmato e, se il server lo rifiuterebbe, perché e come rimediare (lo script per dichiararlo attendibile si apre nell'editor, non si esegue). Si creano funzioni e procedure collegate, e le librerie si elencano con la versione.
 
 **Criteri di gestione**: su SQL Server criteri, condizioni, destinazioni e storia delle valutazioni con gli oggetti fuori regola; abilitazione, disabilitazione ed eliminazione con conferma.
+I criteri si creano (su una proprietà dei database), si rinominano, si modificano ed esportano come script da eseguire su un altro server. La valutazione a richiesta gira su più server, con esiti separati, valore atteso e trovato; legge soltanto, e le correzioni dei database si confermano una alla volta. Facet, destinazioni o filtri non supportati risultano «non valutati».
 
 **Regole sulle righe**: criteri di sicurezza su SQL Server e PostgreSQL, con la prova per un utente dentro una transazione annullata; su Oracle regole, oscuramento delle colonne (a pagamento) e audit di dettaglio.
 

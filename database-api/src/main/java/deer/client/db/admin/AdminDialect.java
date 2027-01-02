@@ -559,4 +559,9 @@ public interface AdminDialect {
         return Optional.empty();
     }
 
+    /** La valutazione a richiesta dei criteri del server, se il motore li ha. */
+    default Optional<PolicyStore> policyStore() {
+        return Optional.empty();
+    }
+
 }

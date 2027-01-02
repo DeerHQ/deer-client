@@ -2659,6 +2659,7 @@ No navegador essas tabelas são marcadas (ledger, immutable, blockchain) e o scr
 Um assembly é registrado, atualizado e exportado a partir de arquivo: antes se vê se está assinado e, se o servidor o recusaria, por quê e como corrigir (o script que o declara confiável abre no editor, sem executar). Criam-se funções e procedimentos vinculados e as bibliotecas são listadas com a versão.
 
 **Políticas de gerenciamento**: no SQL Server políticas, condições, destinos e histórico de avaliações com violações; ativar, desativar e excluir com confirmação.
+As políticas são criadas (sobre uma propriedade de banco), renomeadas, alteradas e exportadas como script para outro servidor. A avaliação sob demanda roda em vários servidores, com resultados separados, valor esperado e encontrado; só lê, e as correções são confirmadas uma a uma. Facetas, destinos ou filtros não suportados aparecem como «não avaliados».
 
 **Regras de linhas**: políticas de segurança no SQL Server e PostgreSQL, com teste por usuário em transação desfeita; no Oracle regras, ocultação de colunas (paga) e auditoria detalhada.
 
