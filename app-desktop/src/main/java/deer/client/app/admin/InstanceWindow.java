@@ -129,6 +129,16 @@ public final class InstanceWindow {
         return stage;
     }
 
+    /** Porta davanti la scheda della vista. */
+    public void select(String viewId) {
+        for (int i = 0; i < views.size(); i++) {
+            if (views.get(i).view.id().equals(viewId)) {
+                tabs.getSelectionModel().select(i);
+            }
+        }
+        stage.toFront();
+    }
+
     /** Perché le azioni sono spente, o {@code null} se sono attive. */
     static String offReason(ConnectionProfile profile) {
         if (AdminGuard.policy().forbidAdminActions()) {
@@ -319,8 +329,16 @@ public final class InstanceWindow {
             Fx.on(app.sessions().connectTask(profile), session -> {
                 app.sessions().releaseTask(session);
                 Fx.info(title, I18n.t("instance.probe.ok"));
-            }, e -> AdminRunDialog.show(app, profile, AdminRunDialog.Request.of(title,
-                    I18n.t("instance.probe.failed", Fx.message(e)), List.of(undo)), openInEditor, this::load));
+            }, e -> {
+                // Dalla connessione già aperta: una nuova, come quella delle azioni, non entrerebbe.
+                if (Fx.confirm(title, I18n.t("instance.probe.failed", Fx.message(e)) + "\n\n" + undo)) {
+                    Fx.on(app.sessions().connect(profile).thenCompose(session -> session.execute(undo,
+                            deer.client.engine.ExecutionOptions.DEFAULT.confirm())), done -> {
+                                Fx.info(title, I18n.t("instance.probe.rescued"));
+                                load();
+                            }, failure -> Fx.error(title, failure));
+                }
+            });
         }
 
         CompletableFuture<TextRows> load() {
@@ -417,7 +435,8 @@ public final class InstanceWindow {
                         });
                         load();
                         if (action.probeUndo() != null) {
-                            probe(title, action.probeUndo().apply(row));
+                            probe(title, action.probeUndo().apply(row,
+                                    inputs.stream().map(TextInputControl::getText).toList()));
                         }
                     });
             String note = ExplanationTexts.text(action.note());

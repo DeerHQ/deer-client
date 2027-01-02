@@ -27,9 +27,11 @@ final class OracleTriggers {
         return List.of(
                 change("trg.create", OBJECT_CREATE, TRIGGER_NOTE, false, null, (r, v) -> List.of(
                         "CREATE TRIGGER " + plugin.quoteIdentifier(v.get(0)) + " AFTER LOGON ON DATABASE\nBEGIN\n    "
-                                + v.get(1) + "\nEND;"), NAME, TRIGGER_BODY),
+                                + v.get(1) + "\nEND;"), NAME, TRIGGER_BODY)
+                        .probed((r, v) -> "ALTER TRIGGER " + plugin.quoteIdentifier(v.get(0)) + " DISABLE"),
                 change("trg.on", OBJECT_ENABLE, TRIGGER_NOTE, true, null, (r, v) -> List.of(
-                        "ALTER TRIGGER " + name(plugin, r) + " ENABLE")),
+                        "ALTER TRIGGER " + name(plugin, r) + " ENABLE"))
+                        .probed((r, v) -> "ALTER TRIGGER " + name(plugin, r) + " DISABLE"),
                 change("trg.off", OBJECT_DISABLE, TRIGGER_NOTE, true, null, (r, v) -> List.of(
                         "ALTER TRIGGER " + name(plugin, r) + " DISABLE")),
                 change("trg.drop", OBJECT_DROP, OBJECT_NOTE, true, "TRIGGER_NAME", (r, v) -> List.of(

@@ -354,7 +354,7 @@ public enum ToolText implements Explanation.Code {
     REPL_AGENTS("Account degli agenti"),
     REPL_AGENTS_NOTE("Agente di lettura del log e di snapshot con un account Windows diverso. La password va al server e non si salva; nell'anteprima è mascherata."),
     REPL_SUBSCRIBE_AS("Sottoscrizione con un altro account"),
-    AGENT_ACCOUNT("Account (dominio\\\\utente)"),
+    AGENT_ACCOUNT("Account (dominio\\utente)"),
     SECRET_PASSWORD("Password dell'account"),
     REPL_SCRIPT("Script completo"),
     ARTICLE_OPT("Articolo (se la riga non lo mostra)"),
@@ -419,6 +419,16 @@ public enum ToolText implements Explanation.Code {
     QUEUE_PROPAGATION_NOTE("Riguarda il trasferimento dei messaggi verso un altro database; si usa un database link, senza password."),
     DESTINATION_OPT("Database link di destinazione (vuoto: locale)"),
     QUEUE_TABLE_SCRIPT("Script della tabella di coda"),
+    SERVICE_START("Avvia il servizio"),
+    SERVICE_STOP("Arresta il servizio"),
+    SERVICE_RESTART("Riavvia il servizio"),
+    SERVICE_NOTE("Le sessioni elencate si interrompono. Lo stato si rilegge subito dopo."),
+    SERVICE_LINUX("Su Linux il servizio si comanda dal sistema operativo, non da SQL."),
+    SERVICE_ENGINE("Il motore si può solo arrestare da qui: avvio e riavvio si fanno dal sistema operativo."),
+    SERVICE_UNSUPPORTED("Questo servizio non si comanda da SQL."),
+    ENDPOINT_KIND("Tipo (DATABASE_MIRRORING o SERVICE_BROKER)"),
+    NEW_NAME_OPT("Nuovo nome (facoltativo)"),
+    CREDENTIAL_OPT("Credenziale (facoltativa)"),
     //+
     ;
 

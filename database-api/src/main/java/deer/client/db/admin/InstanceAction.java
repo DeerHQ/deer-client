@@ -25,7 +25,8 @@ import java.util.function.Function;
 public record InstanceAction(String id, Explanation label, Explanation note, boolean needsRow, List<Field> fields,
         String typeToConfirm, Function<Map<String, String>, Optional<Explanation>> refusal,
         BiFunction<Map<String, String>, List<String>, List<AdminStatement>> statements, boolean script,
-        Function<Map<String, String>, String> impact, Function<Map<String, String>, String> probeUndo) {
+        Function<Map<String, String>, String> impact,
+        BiFunction<Map<String, String>, List<String>, String> probeUndo) {
 
     /** Un'azione senza conteggio né prova. */
     public InstanceAction(String id, Explanation label, Explanation note, boolean needsRow, List<Field> fields,
@@ -41,7 +42,7 @@ public record InstanceAction(String id, Explanation label, Explanation note, boo
     }
 
     /** La stessa azione, provata poi con una connessione nuova. */
-    public InstanceAction probed(Function<Map<String, String>, String> undo) {
+    public InstanceAction probed(BiFunction<Map<String, String>, List<String>, String> undo) {
         return new InstanceAction(id, label, note, needsRow, fields, typeToConfirm, refusal, statements, script,
                 impact, undo);
     }
