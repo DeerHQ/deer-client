@@ -342,6 +342,7 @@ In the “Sign-in” tab of the connection choose how to get in. PostgreSQL, SQL
 - “Company identity in the browser”: the system browser opens and handles the second factor too. The app never sees the password.
 - “Machine identity”: the token comes from the machine's metadata service, with no secrets.
 - “Application service”: application ID and secret, kept in the system store.
+- An application service can use a certificate instead of the secret («Certificate…»: unencrypted RSA key and certificate in PEM, kept in the credential store). Tokens are also accepted by MySQL, Oracle and ClickHouse, over an encrypted connection, and are passed to the native backup tools. No sign-in type is declared supported yet: a server test is missing.
 
 The token is renewed when a new connection is needed; a running query is not interrupted. The account in use is shown in the status bar. “Switch user” and “Sign out” close the open connections first. From the command line, a sign-in that needs the browser ends at once with an error.
 

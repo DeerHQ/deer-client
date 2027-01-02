@@ -305,6 +305,7 @@ Nella scheda «Accesso» della connessione scegli come entrare. PostgreSQL, SQL 
 - «Identità aziendale nel browser»: si apre il browser del sistema, che gestisce anche il secondo fattore. L'app non vede la password.
 - «Identità della macchina»: il gettone arriva dal servizio dei metadati della macchina, senza segreti.
 - «Servizio applicativo»: ID dell'applicazione e segreto, conservato nell'archivio del sistema.
+- Un servizio applicativo può usare un certificato al posto del segreto («Certificato…»: chiave RSA non cifrata e certificato in PEM, conservati nell'archivio credenziali). Il gettone è accettato anche da MySQL, Oracle e ClickHouse, con connessione cifrata, e passa agli strumenti nativi di salvataggio. Nessun tipo di accesso è ancora dichiarato supportato: manca la prova su un server.
 
 Il gettone si rinnova quando serve una nuova connessione; una query in corso non si interrompe. L'account in uso è nella barra di stato. «Cambia utente» ed «Esci» chiudono prima le connessioni aperte. Dalla riga di comando un accesso che richiede il browser termina subito con un errore.
 

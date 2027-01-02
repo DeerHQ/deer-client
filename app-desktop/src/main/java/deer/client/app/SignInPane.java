@@ -39,6 +39,8 @@ final class SignInPane {
     private final Button signOut = new Button(I18n.t("signIn.signOut"));
     private final GridPane grid = new GridPane();
     private boolean busy;
+    private final javafx.scene.control.Button certificate =
+            new javafx.scene.control.Button(I18n.t("signIn.certificate"));
 
     SignInPane(AppContext app, String profileId, Supplier<ConnectionProfile> profile) {
         this.app = app;
@@ -77,6 +79,10 @@ final class SignInPane {
         row(4, "signIn.scope", scope);
         row(5, "signIn.secret", secret);
         secret.setPromptText(I18n.t("signIn.secretKept"));
+        certificate.visibleProperty().bind(secret.visibleProperty());
+        certificate.managedProperty().bind(secret.visibleProperty());
+        certificate.setOnAction(e -> chooseCertificate());
+        grid.add(certificate, 2, 5);
         grid.add(account, 1, 6);
         grid.add(new HBox(8, changeUser, signOut), 1, 7);
         kind.valueProperty().addListener((o, a, b) -> adapt());
@@ -132,6 +138,26 @@ final class SignInPane {
     SignIn value() {
         return !token() ? SignIn.STANDARD : new SignIn(kind.getValue(), authorizationUrl.getText(),
                 tokenUrl.getText(), clientId.getText(), scope.getText());
+    }
+
+    /** Il certificato prende il posto del segreto, e come quello va solo nell'archivio credenziali. */
+    private void chooseCertificate() {
+        var file = deer.client.app.shell.FileDialogs.open(
+                deer.client.app.shell.FileDialogs.Kind.OTHER, new javafx.stage.FileChooser(),
+                grid.getScene().getWindow());
+        if (file == null) {
+            return;
+        }
+        Fx.on(app.<String>inBackground(() -> {
+            try {
+                return deer.client.connections.ClientCertificate.fromPem(java.nio.file.Files.readString(file.toPath()));
+            } catch (java.io.IOException e) {
+                throw new java.io.UncheckedIOException(e);
+            }
+        }), value -> {
+            secret.setText(value);
+            account.setText(I18n.t("signIn.certificateRead", file.getName()));
+        }, e -> account.setText(I18n.t("signIn.certificateBad")));
     }
 
     /** Il segreto scritto vale da subito per la prova; va nell'archivio solo con «OK». */

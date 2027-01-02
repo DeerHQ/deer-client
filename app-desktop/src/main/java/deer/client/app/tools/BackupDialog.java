@@ -391,6 +391,17 @@ public final class BackupDialog {
     /** La password del database: dalla memoria, dall'archivio o chiesta dicendo perché; vuoto se l'utente annulla. */
     private static CompletableFuture<Optional<Secret>> password(AppContext app, ConnectionProfile profile,
             DatabasePlugin plugin, BooleanSupplier wanted) {
+        // Con l'accesso aziendale lo strumento riceve il gettone, nella stessa variabile della password.
+        if (profile.options().signIn().token()) {
+            return app.inBackground(() -> {
+                char[] token = app.signIn().token(profile, true, () -> !wanted.getAsBoolean());
+                try (var secret = Secret.of(new String(token))) {
+                    return Optional.of(Secret.of(secret.reveal()));
+                } finally {
+                    java.util.Arrays.fill(token, '\0');
+                }
+            });
+        }
         if (plugin.fileBased() || profile.user().isEmpty()) {
             return CompletableFuture.completedFuture(Optional.of(Secret.of("")));
         }

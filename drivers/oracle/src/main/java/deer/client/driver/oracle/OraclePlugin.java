@@ -1510,4 +1510,17 @@ public final class OraclePlugin implements DatabasePlugin {
                         "SELECT owner, object_type, object_name FROM dba_objects WHERE status <> 'VALID' ORDER BY 1, 2, 3"));
     }
 
+
+    @Override
+    public java.util.Set<deer.client.core.SignIn.Kind> signInKinds() {
+        return java.util.EnumSet.allOf(deer.client.core.SignIn.Kind.class);
+    }
+
+    /** Con un gettone ojdbc non vuole utente e password; il server lo accetta solo su TCPS. */
+    @Override
+    public void applyToken(java.util.Properties props, String token) {
+        props.remove("user");
+        props.remove("password");
+        props.setProperty("oracle.jdbc.accessToken", token);
+    }
 }

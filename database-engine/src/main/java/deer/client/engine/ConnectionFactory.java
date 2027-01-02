@@ -722,6 +722,8 @@ public final class ConnectionFactory {
             props.remove("password");
             props.remove("accessToken");
             props.remove("token");
+            props.remove("access_token");
+            props.remove("oracle.jdbc.accessToken");
             extra.keySet().forEach(props::remove);
         }
     }

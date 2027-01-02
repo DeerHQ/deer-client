@@ -359,6 +359,7 @@ En la pestaña «Acceso» de la conexión elige cómo entrar. PostgreSQL, SQL Se
 - «Identidad de la empresa en el navegador»: se abre el navegador del sistema, que gestiona también el segundo factor. La aplicación no ve la contraseña.
 - «Identidad de la máquina»: el token llega del servicio de metadatos de la máquina, sin secretos.
 - «Servicio de aplicación»: ID de la aplicación y secreto, guardado en el almacén del sistema.
+- Un servicio de aplicación puede usar un certificado en lugar del secreto («Certificado…»: clave RSA sin cifrar y certificado en PEM, guardados en el almacén de credenciales). El token también lo aceptan MySQL, Oracle y ClickHouse, con conexión cifrada, y se pasa a las herramientas nativas de copia. Ningún tipo de acceso se declara aún compatible: falta la prueba en un servidor.
 
 El token se renueva cuando hace falta una conexión nueva; una consulta en curso no se interrumpe. La cuenta en uso aparece en la barra de estado. «Cambiar de usuario» y «Salir» cierran antes las conexiones abiertas. En la línea de órdenes, un acceso que requiere el navegador termina enseguida con un error.
 
