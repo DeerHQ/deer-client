@@ -2131,7 +2131,7 @@ Einschränkungen:
 
 **Berichte und Formulare.** Im Werkzeugmenü speichert „Neuer Bericht aus Abfrage…“ die Abfrage, die Gruppenspalten und die zu summierenden Spalten in einer Datei, ohne Passwort und Daten. „Bericht ausführen…“ fragt die `:name`-Parameter ab und schreibt PDF oder HTML mit Zwischensummen und Summe; „Formular öffnen…“ zeigt ein Feld je Parameter, das Raster und den Export. Genutzt wird die Verbindung des Tabs, nur lesend, mit Maskierung; höchstens 10.000 Zeilen.
 
-**Datei › Skript als PDF…** und **Ergebnisse als PDF…** schreiben ein Blatt zum Drucken, mit Verbindung, Datum, Seitenzahl und beim Skript Zeilennummern. Vom Skript zählt die Auswahl, falls vorhanden; vom Raster die gelesenen Zeilen, maskierte Spalten bleiben maskiert. Nicht-lateinische Zeichen werden noch nicht dargestellt.
+**Datei › Skript drucken…**, **Ergebnisse drucken…** und **Plandiagramm drucken…** (und „Drucken…“ im ER-Diagramm) öffnen die Vorschau der PDF, die gespeichert oder gedruckt werden kann, mit Ausrichtung, Rändern, Skalierung und Seitenbereich. Das Skript hat Syntaxfarben und Zeilennummern (die Auswahl, falls vorhanden); die Tabelle wiederholt die Überschriften und lässt Spalten und Zeilen unter den gelesenen wählen, maskiert wie gewohnt; ein Diagramm wird auf eine Seite verkleinert oder auf mehrere Blätter verteilt, geschnitten in Leerräumen.
 
 1. Rechtsklick auf eine Tabelle, „CSV importieren…“. Der Eintrag steht auch
    im Menü „Mehr“ der Seite „Daten“.

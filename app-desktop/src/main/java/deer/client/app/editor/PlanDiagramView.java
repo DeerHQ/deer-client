@@ -341,6 +341,30 @@ public final class PlanDiagramView extends BorderPane {
         }
     }
 
+    /** Il diagramma come si stampa: riquadri con il loro testo e titoli delle istruzioni. */
+    record Printed(List<deer.client.app.print.DiagramPages.Box> boxes, List<String> titles, List<Double> titleTops) {}
+
+    Printed printed() {
+        var made = new java.util.IdentityHashMap<PlanGraph.Box, deer.client.app.print.DiagramPages.Box>();
+        List<deer.client.app.print.DiagramPages.Box> boxes = new ArrayList<>();
+        for (PlanGraph.Box b : graph.boxes()) {
+            PlanTree.Node n = b.node();
+            var box = new deer.client.app.print.DiagramPages.Box(b.x(), b.y(), PlanGraph.WIDTH, PlanGraph.HEIGHT,
+                    List.of(n.operation(), rowsText(n),
+                            n.cost().isEmpty() ? "" : I18n.t("sqleditor.plan.cost") + " " + n.cost(), marks(b)),
+                    b.parent() == null ? null : made.get(b.parent()));
+            made.put(b, box);
+            boxes.add(box);
+        }
+        List<String> titles = new ArrayList<>();
+        List<Double> tops = new ArrayList<>();
+        for (int i = 0; i < graph.statements().size(); i++) {
+            titles.add(I18n.t("plan.diagram.statement", i + 1));
+            tops.add(graph.statements().get(i).top());
+        }
+        return new Printed(boxes, titles, tops);
+    }
+
     private void export() {
         if (graph.boxes().isEmpty()
                 || !Fx.confirm(I18n.t("plan.diagram.export"), I18n.t("plan.diagram.exportWarning"))) {

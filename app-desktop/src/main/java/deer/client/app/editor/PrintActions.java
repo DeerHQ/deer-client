@@ -3,23 +3,17 @@ package deer.client.app.editor;
 import deer.client.app.AppContext;
 import deer.client.app.Fx;
 import deer.client.app.I18n;
-import deer.client.app.notebook.PrintPdf;
-import deer.client.app.shell.FileDialogs;
-import deer.client.core.ConnectionProfile;
-import java.io.File;
-import java.io.IOException;
-import java.io.UncheckedIOException;
-import java.nio.file.Files;
+import deer.client.app.print.DiagramPages;
+import deer.client.app.print.PrintDialog;
+import deer.client.app.print.PrintPages;
+import deer.client.sql.SqlFlavor;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.time.format.FormatStyle;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.concurrent.CompletableFuture;
-import java.util.function.Supplier;
-import javafx.stage.FileChooser;
 
-/** «Salva in PDF per la stampa»: lo script (o la selezione) e le righe lette della griglia scelta. */
+/** «Stampa»: lo script (o la selezione), le righe lette della griglia scelta, il diagramma del piano. */
 public final class PrintActions {
     private static final int LARGE = 5000;
 
@@ -35,7 +29,9 @@ public final class PrintActions {
                 : 1;
         String header = header(tab);
         String pageWord = I18n.t("print.page");
-        save(app, tab, () -> PrintPdf.script(text, first, header, pageWord));
+        SqlFlavor flavor = tab.flavor();
+        PrintDialog.show(app.background(), List.of(), false, options -> PrintPages.script(text,
+                SqlHighlighter.highlight(text, flavor), first, header, pageWord, options));
     }
 
     public static void results(AppContext app, SqlEditorTab tab) {
@@ -51,35 +47,31 @@ public final class PrintActions {
         }
         String header = header(tab) + " · " + I18n.t("print.loadedRows", loaded.size());
         String pageWord = I18n.t("print.page");
-        save(app, tab, () -> {
-            List<String> names = loaded.columns().stream().map(c -> c.label()).toList();
+        List<String> names = loaded.columns().stream().map(c -> c.label()).toList();
+        PrintDialog.show(app.background(), names, false, options -> {
             List<List<String>> rows = new ArrayList<>();
             for (int i = 0; i < loaded.size(); i++) {
                 rows.add(loaded.row(i).stream().map(v -> v == null ? "NULL" : v.toString()).toList());
             }
-            return PrintPdf.table(names, rows, header, pageWord);
+            return PrintPages.table(names, rows, header, pageWord, options);
         });
+    }
+
+    public static void plan(AppContext app, SqlEditorTab tab) {
+        PlanDiagramView.Printed plan = tab.planDiagram().printed();
+        if (plan.boxes().isEmpty()) {
+            Fx.info(I18n.t("print.title"), I18n.t("print.noPlan"));
+            return;
+        }
+        String header = header(tab);
+        String pageWord = I18n.t("print.page");
+        PrintDialog.show(app.background(), List.of(), true, options -> DiagramPages.pages(
+                DiagramPages.plan(plan.boxes(), plan.titles(), plan.titleTops()), header, pageWord, options));
     }
 
     private static String header(SqlEditorTab tab) {
         String connection = tab.profile().map(p -> p.name() + (p.database().isEmpty() ? "" : " / " + p.database()))
                 .orElse("");
         return connection + " · " + LocalDateTime.now().format(DateTimeFormatter.ofLocalizedDateTime(FormatStyle.SHORT));
-    }
-
-    private static void save(AppContext app, SqlEditorTab tab, Supplier<byte[]> pdf) {
-        FileChooser chooser = new FileChooser();
-        chooser.getExtensionFilters().add(new FileChooser.ExtensionFilter("PDF", "*.pdf"));
-        File file = FileDialogs.save(FileDialogs.Kind.EXPORT, chooser, tab.code().getScene().getWindow());
-        if (file == null) {
-            return;
-        }
-        Fx.on(CompletableFuture.supplyAsync(() -> {
-            try {
-                return Files.write(file.toPath(), pdf.get());
-            } catch (IOException e) {
-                throw new UncheckedIOException(e);
-            }
-        }, app.background()), done -> { }, e -> Fx.error(I18n.t("print.title"), e));
     }
 }

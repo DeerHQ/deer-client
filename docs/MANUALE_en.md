@@ -1971,7 +1971,7 @@ Limits:
 
 **Reports and forms.** From the tools menu, "New report from query…" saves the query, the group columns and the columns to add up to a file, with no password or data. "Run report…" asks for the `:name` parameters and writes PDF or HTML with subtotals and total; "Open form…" shows a field per parameter, the grid and export. The tab's connection is used, read only, with masking; at most 10,000 rows are read.
 
-**File › Script to PDF…** and **Results to PDF…** write a sheet to print, with connection, date, page number and, for scripts, line numbers. A script uses the selection if there is one; a grid uses the rows already read, and masked columns stay masked. Non-Latin characters are not rendered yet.
+**File › Print the script…**, **Print the results…** and **Print the plan diagram…** (and “Print…” in the ER diagram) open a preview of the PDF, which you can save or send to the printer, with orientation, margins, scale and page range. The script has syntax colours and line numbers (the selection, if any); the grid repeats its headers and lets you choose columns and rows among those already read, masked as usual; a diagram is shrunk to one page or split over several sheets, cutting through empty space.
 
 1. Right-click a table, «Import CSV…». The item is also in the «More» menu
    of the «Data» page.

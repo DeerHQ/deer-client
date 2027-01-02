@@ -721,6 +721,8 @@ final class MainWindow implements NavigatorPane.Actions {
                         () -> currentEditor().ifPresent(t -> deer.client.app.editor.PrintActions.script(app, t))),
                 action("menu.pdfResults", (String) null,
                         () -> currentEditor().ifPresent(t -> deer.client.app.editor.PrintActions.results(app, t))),
+                action("menu.printPlan", (String) null,
+                        () -> currentEditor().ifPresent(t -> deer.client.app.editor.PrintActions.plan(app, t))),
                 new SeparatorMenuItem(),
                 action("menu.closeTab", "Shortcut+W", this::closeCurrentTab),
                 action("menu.closeAll", "Shortcut+Shift+W", this::closeAllTabs),

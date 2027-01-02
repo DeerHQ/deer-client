@@ -1813,7 +1813,7 @@ Limiti:
 
 **Report e moduli.** Dal menu degli strumenti, «Nuovo report dalla query…» salva in un file la query, le colonne dei gruppi e quelle da sommare, senza password né dati. «Esegui report…» chiede i parametri `:nome` e scrive PDF o HTML con subtotali e totale; «Apri modulo…» mostra un campo per parametro, la griglia e l'esportazione. Si usa la connessione della scheda, solo in lettura, con il mascheramento; si leggono al massimo 10.000 righe.
 
-**File › Script in PDF…** e **Risultati in PDF…** scrivono un foglio da stampare, con connessione, data, numero di pagina e, per lo script, i numeri di riga. Dello script si prende la selezione, se c'è; della griglia le righe già lette, con le colonne mascherate che restano mascherate. I caratteri non latini non sono ancora resi.
+**File › Stampa lo script…**, **Stampa i risultati…** e **Stampa il diagramma del piano…** (e «Stampa…» nel diagramma ER) aprono l'anteprima del PDF, che si salva o si manda alla stampante, con orientamento, margini, scala e intervallo di pagine. Lo script ha i colori della sintassi e i numeri di riga (la selezione, se c'è); la griglia ripete le intestazioni e lascia scegliere colonne e righe fra quelle già lette, con il mascheramento di sempre; un diagramma si riduce a una pagina o si divide su più fogli tagliando dove è vuoto.
 
 1. Tasto destro su una tabella, «Importa CSV…». La voce è anche nel menu
    «Altro» della pagina «Dati».

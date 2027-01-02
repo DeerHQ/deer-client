@@ -2122,7 +2122,7 @@ Limites :
 
 **Rapports et formulaires.** Dans le menu des outils, « Nouveau rapport depuis la requête… » enregistre dans un fichier la requête, les colonnes de groupe et celles à additionner, sans mot de passe ni données. « Exécuter un rapport… » demande les paramètres `:nom` et écrit un PDF ou HTML avec sous-totaux et total ; « Ouvrir un formulaire… » montre un champ par paramètre, la grille et l’export. La connexion de l’onglet est utilisée, en lecture seule, avec masquage ; 10 000 lignes au plus.
 
-**Fichier › Script en PDF…** et **Résultats en PDF…** écrivent une feuille à imprimer, avec connexion, date, numéro de page et, pour les scripts, numéros de ligne. Du script on prend la sélection s’il y en a une ; de la grille les lignes déjà lues, les colonnes masquées le restent. Les caractères non latins ne sont pas encore rendus.
+**Fichier › Imprimer le script…**, **Imprimer les résultats…** et **Imprimer le diagramme du plan…** (et « Imprimer… » dans le diagramme ER) ouvrent l'aperçu du PDF, qu'on enregistre ou envoie à l'imprimante, avec orientation, marges, échelle et intervalle de pages. Le script a les couleurs de syntaxe et les numéros de ligne (la sélection, s'il y en a une) ; la grille répète les en-têtes et laisse choisir colonnes et lignes parmi celles déjà lues, masquées comme d'habitude ; un diagramme est réduit à une page ou réparti sur plusieurs feuilles, coupé dans les espaces vides.
 
 1. Clic droit sur une table, « Importer un CSV… ». La commande est aussi
    dans le menu « Plus » de la page « Données ».

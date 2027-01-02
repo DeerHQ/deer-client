@@ -5,7 +5,8 @@ import deer.client.app.Fx;
 import deer.client.app.I18n;
 import deer.client.app.help.HelpContext;
 import deer.client.app.help.HelpTopic;
-import deer.client.app.notebook.PrintPdf;
+import deer.client.app.print.PrintOptions;
+import deer.client.app.print.PrintPages;
 import deer.client.app.privacy.Masking;
 import deer.client.app.shell.FileDialogs;
 import deer.client.analysis.dashboard.ReadOnlySql;
@@ -111,9 +112,9 @@ public final class ReportActions {
                     if (file.getName().endsWith(".html")) {
                         Files.writeString(target, ReportLayout.html(definition.title(), columns, rows));
                     } else {
-                        Files.write(target, PrintPdf.table(columns,
+                        Files.write(target, PrintPages.table(columns,
                                 rows.stream().map(r -> r.stream().map(String::valueOf).toList()).toList(),
-                                definition.title(), page));
+                                definition.title(), page, PrintOptions.DEFAULT));
                     }
                 } catch (IOException e) {
                     throw new UncheckedIOException(e);
