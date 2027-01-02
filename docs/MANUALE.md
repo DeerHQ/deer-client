@@ -2209,6 +2209,8 @@ Per eliminare devi scrivere il nome del database. Sugli ambienti PROD le azioni
 distruttive restano spente finché non le abiliti nella finestra. Un database
 rimasto a utente singolo viene segnalato, con il pulsante «Riapri a tutti».
 
+Un database rimasto a utente singolo è segnalato anche alla connessione, con il comando per riaprirlo. In un cluster Oracle si sceglie se un parametro vale per tutte le istanze o per una. **Storia delle query** serve a confrontare prima e dopo un cambio di compatibilità.
+
 ### Eventi del server
 
 **Strumenti → Monitoraggio → Eventi del server** (motori con T-SQL) registra sul server ciò che arriva da tutte le applicazioni. **Avvio rapido** risponde a una domanda: query oltre un secondo, errori, blocchi, istruzioni di una sola sessione. **Nuova** e **Modifica** scelgono eventi, campi, filtri, destinazione e limiti.

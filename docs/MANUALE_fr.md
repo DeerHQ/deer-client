@@ -2591,6 +2591,8 @@ les actions destructrices restent désactivées tant que vous ne les activez pas
 dans la fenêtre. Une base restée en utilisateur unique est signalée, avec le
 bouton « Rouvrir à tous ».
 
+Une base restée en mode mono-utilisateur est aussi signalée à la connexion, avec la commande pour la rouvrir. Dans un cluster Oracle, on choisit si un paramètre vaut pour toutes les instances ou une seule. L’**historique des requêtes** permet de comparer avant et après un changement de compatibilité.
+
 <a id="eventi-del-server"></a>
 
 ### Événements du serveur

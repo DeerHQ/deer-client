@@ -2447,6 +2447,8 @@ Para excluir é preciso digitar o nome do banco. Em ambientes PROD as ações
 destrutivas ficam desligadas até você habilitá-las na janela. Um banco que ficou
 em usuário único é avisado, com o botão «Reabrir a todos».
 
+Um banco deixado em usuário único também é avisado na conexão, com o comando para reabri-lo. Em um cluster Oracle escolhe-se se um parâmetro vale para todas as instâncias ou para uma. O **histórico de consultas** serve para comparar antes e depois de uma mudança de compatibilidade.
+
 <a id="eventi-del-server"></a>
 
 ### Eventos do servidor

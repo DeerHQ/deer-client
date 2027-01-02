@@ -2406,6 +2406,8 @@ To drop you have to type the database name. On PROD environments destructive
 actions stay off until you enable them in the window. A database left in single
 user mode is reported, with the «Reopen to everyone» button.
 
+A database left in single user mode is also reported at connection time, with the command to reopen it. In an Oracle cluster you choose whether a parameter applies to all instances or to one. **Query history** lets you compare before and after a compatibility change.
+
 <a id="eventi-del-server"></a>
 
 ### Server events

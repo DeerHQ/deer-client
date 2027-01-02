@@ -189,6 +189,14 @@ public final class DatabaseWindow {
         if (!profile.readOnly()) {
             bottom.getChildren().add(changeButton(properties, this::changeProperty));
         }
+        // Per confrontare le query prima e dopo un cambio di compatibilità.
+        boolean history = app.plugins().byId(profile.driverId())
+                .map(p -> p.admin().serverQueryHistory().isPresent()).orElse(false);
+        if (history) {
+            Button compare = new Button(I18n.t("dbadmin.queryHistory"));
+            compare.setOnAction(e -> ServerQueryHistoryWindow.show(app, profile, openInEditor));
+            bottom.getChildren().add(compare);
+        }
         SplitPane split = new SplitPane(top, bottom);
         split.setOrientation(javafx.geometry.Orientation.VERTICAL);
         return split;
@@ -388,8 +396,22 @@ public final class DatabaseWindow {
                 scope = List.of(Scope.BOTH, Scope.MEMORY, Scope.FILE).get(labels.indexOf(chosen.get()));
             }
             Scope where = scope;
-            guarded(title, () -> propose(title, I18n.t("dbadmin.oldNew", s.id(), s.value(), v),
-                    management.set(s, v, where), null, null));
+            Fx.on(read(management::instances), instances -> {
+                String instance = "";
+                if (!instances.isEmpty()) {
+                    String all = I18n.t("dbadmin.instance.all");
+                    List<String> choices = new java.util.ArrayList<>(List.of(all));
+                    choices.addAll(instances);
+                    Optional<String> chosen = ask(title, I18n.t("dbadmin.instance"), all, choices);
+                    if (chosen.isEmpty()) {
+                        return;
+                    }
+                    instance = chosen.get().equals(all) ? "" : chosen.get();
+                }
+                String one = instance;
+                guarded(title, () -> propose(title, I18n.t("dbadmin.oldNew", s.id(), s.value(), v),
+                        management.set(s, v, where, one), null, null));
+            }, e -> Fx.error(title, e));
         });
     }
 

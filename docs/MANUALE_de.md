@@ -2601,6 +2601,8 @@ zerstörende Aktionen aus, bis du sie im Fenster erlaubst. Eine im
 Einzelbenutzermodus verbliebene Datenbank wird gemeldet, mit der Schaltfläche
 «Für alle öffnen».
 
+Eine im Einzelbenutzermodus gebliebene Datenbank wird auch beim Verbinden gemeldet, mit dem Befehl zum Öffnen. In einem Oracle-Cluster wählt man, ob ein Parameter für alle Instanzen oder für eine gilt. Der **Abfrageverlauf** dient zum Vergleich vor und nach einem Wechsel der Kompatibilität.
+
 <a id="eventi-del-server"></a>
 
 ### Serverereignisse

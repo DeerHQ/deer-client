@@ -2495,6 +2495,8 @@ PROD las acciones destructivas siguen desactivadas hasta que las habilitas en la
 ventana. Una base de datos que quedó en usuario único se señala, con el botón
 «Reabrir a todos».
 
+Una base que quedó en usuario único se avisa también al conectar, con el comando para reabrirla. En un clúster Oracle se elige si un parámetro vale para todas las instancias o para una. El **historial de consultas** sirve para comparar antes y después de un cambio de compatibilidad.
+
 <a id="eventi-del-server"></a>
 
 ### Eventos del servidor
