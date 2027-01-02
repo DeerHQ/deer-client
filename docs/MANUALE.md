@@ -2211,6 +2211,10 @@ Per eliminare devi scrivere il nome del database. Sugli ambienti PROD le azioni
 distruttive restano spente finché non le abiliti nella finestra. Un database
 rimasto a utente singolo viene segnalato, con il pulsante «Riapri a tutti».
 
+Con Oracle la stessa scheda usa SQL Plan Management (`DBMS_SPM`). Un piano noto si fissa, si attiva, si disattiva, si elimina, si verifica e si accetta solo se rende di più, sempre dopo aver mostrato l'istruzione. «Piani in memoria» carica un piano dalla shared pool o lo applica alla query originale partendo da una variante, senza cambiarne il testo. «Esporta i piani…» e «Importa i piani…» li portano in un altro database con una tabella di passaggio; le outline esistenti si consultano.
+
+La scheda «Consulenti (licenza)» offre il consulente per una query, i profili SQL e i consigli su indici, viste materializzate e partizioni. Richiedono i pacchetti a pagamento di Oracle: si accende solo dopo che hai dichiarato, per quella connessione, di avere la licenza; la scelta si revoca e la policy `forbidLicensedDiagnostics` la vieta. Gli script si aprono nell'editor e non partono da soli.
+
 ### Eventi del server
 
 **Strumenti → Monitoraggio → Eventi del server** (motori con T-SQL) registra sul server ciò che arriva da tutte le applicazioni. **Avvio rapido** risponde a una domanda: query oltre un secondo, errori, blocchi, istruzioni di una sola sessione. **Nuova** e **Modifica** scelgono eventi, campi, filtri, destinazione e limiti.

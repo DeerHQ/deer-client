@@ -2603,6 +2603,10 @@ zerstörende Aktionen aus, bis du sie im Fenster erlaubst. Eine im
 Einzelbenutzermodus verbliebene Datenbank wird gemeldet, mit der Schaltfläche
 «Für alle öffnen».
 
+Bei Oracle nutzt derselbe Reiter SQL Plan Management (`DBMS_SPM`). Ein bekannter Plan lässt sich fixieren, aktivieren, deaktivieren, löschen, prüfen und nur dann annehmen, wenn er besser ist, immer nach Anzeige der Anweisung. „Pläne im Speicher“ lädt einen Plan aus dem Shared Pool oder wendet den Plan einer Variante auf die ursprüngliche Abfrage an, ohne ihren Text zu ändern. „Pläne exportieren…“ und „Pläne importieren…“ bringen sie über eine Zwischentabelle in eine andere Datenbank; vorhandene Outlines lassen sich ansehen.
+
+Der Reiter „Berater (Lizenz)“ bietet den Berater für eine Abfrage, SQL-Profile und Empfehlungen zu Indizes, materialisierten Sichten und Partitionen. Sie erfordern kostenpflichtige Oracle-Pakete: Er wird erst aktiv, nachdem du für diese Verbindung die Lizenz bestätigt hast; die Wahl lässt sich widerrufen, und die Richtlinie `forbidLicensedDiagnostics` verbietet ihn. Skripte öffnen sich im Editor und laufen nie von selbst.
+
 <a id="eventi-del-server"></a>
 
 ### Serverereignisse

@@ -2449,6 +2449,10 @@ Para excluir é preciso digitar o nome do banco. Em ambientes PROD as ações
 destrutivas ficam desligadas até você habilitá-las na janela. Um banco que ficou
 em usuário único é avisado, com o botão «Reabrir a todos».
 
+No Oracle a mesma aba usa o SQL Plan Management (`DBMS_SPM`). Um plano conhecido pode ser fixado, ativado, desativado, excluído, verificado e aceito só se for melhor, sempre depois de mostrar a instrução. «Planos em memória» carrega um plano da shared pool ou aplica à consulta original o plano de uma variante, sem mudar o texto. «Exportar planos…» e «Importar planos…» levam-nos a outro banco por uma tabela intermediária; as outlines existentes podem ser consultadas.
+
+A aba «Consultores (licença)» oferece o consultor de uma consulta, os perfis SQL e conselhos sobre índices, visões materializadas e partições. Exigem os pacotes pagos da Oracle: ela só é ativada depois que você declara, para essa conexão, ter a licença; a escolha pode ser revogada e a política `forbidLicensedDiagnostics` a proíbe. Os scripts abrem no editor e nunca rodam sozinhos.
+
 <a id="eventi-del-server"></a>
 
 ### Eventos do servidor

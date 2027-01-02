@@ -2593,6 +2593,10 @@ les actions destructrices restent désactivées tant que vous ne les activez pas
 dans la fenêtre. Une base restée en utilisateur unique est signalée, avec le
 bouton « Rouvrir à tous ».
 
+Avec Oracle, le même onglet utilise SQL Plan Management (`DBMS_SPM`). Un plan connu se fixe, s'active, se désactive, se supprime, se vérifie et n'est accepté que s'il est meilleur, toujours après affichage de l'instruction. « Plans en mémoire » charge un plan de la shared pool ou applique à la requête d'origine le plan d'une variante, sans changer son texte. « Exporter les plans… » et « Importer des plans… » les transfèrent vers une autre base par une table de transit ; les outlines existantes se consultent.
+
+L'onglet « Conseillers (licence) » propose le conseiller d'une requête, les profils SQL et des conseils sur les index, vues matérialisées et partitions. Ils nécessitent les packs payants d'Oracle : il ne s'active qu'après que vous avez déclaré, pour cette connexion, avoir la licence ; ce choix est révocable et la stratégie `forbidLicensedDiagnostics` l'interdit. Les scripts s'ouvrent dans l'éditeur et ne s'exécutent jamais seuls.
+
 <a id="eventi-del-server"></a>
 
 ### Événements du serveur

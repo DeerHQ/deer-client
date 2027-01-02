@@ -60,6 +60,7 @@ public final class ServerPlansPane extends VBox {
     private final TableView<List<String>> advice = table("plans.tab.advice");
     private final Label status = new Label();
     private final Label automatic = new Label();
+    private final BaselineTabs baselines;
 
     public ServerPlansPane(AppContext app, ConnectionProfile profile, PlanStore store, Consumer<String> openInEditor) {
         super(8);
@@ -68,9 +69,16 @@ public final class ServerPlansPane extends VBox {
         this.store = store;
         this.openInEditor = openInEditor;
         this.notes = new PlanNotes(app.platform().directories().data());
+        this.baselines = store.baselines()
+                .map(b -> new BaselineTabs(app, profile, b, openInEditor, status)).orElse(null);
         setPadding(new Insets(10));
         tabs.setTabClosingPolicy(TabPane.TabClosingPolicy.UNAVAILABLE);
-        tabs.getTabs().addAll(plansTab(), hintsTab(), guidesTab(), adviceTab());
+        if (baselines == null) {
+            tabs.getTabs().addAll(plansTab(), hintsTab(), guidesTab(), adviceTab());
+        } else {
+            tabs.getTabs().addAll(plansTab(), baselines.cursorsTab(), baselines.outlinesTab(),
+                    baselines.advisorsTab());
+        }
         tabs.getSelectionModel().selectedIndexProperty().addListener((o, a, b) -> load());
         status.setWrapText(true);
         status.getStyleClass().add("muted");
@@ -106,8 +114,15 @@ public final class ServerPlansPane extends VBox {
         Button hint = writing("plans.hint.set", () -> selected(plans, r -> setHint(r.plan().queryId())));
         Button open = button("object.openInEditor", () -> selected(plans, r -> openInEditor.accept(
                 r.plan().query() + "\n")));
-        return tab("plans.tab.plans", new FlowPane(8, 8, button("tools.refresh", this::load), search, forcedOnly, force,
-                unforce, verify, note, hint, open), plans);
+        FlowPane bar = new FlowPane(8, 8, button("tools.refresh", this::load), search, forcedOnly, force, unforce,
+                verify, note, open);
+        if (baselines == null) {
+            bar.getChildren().add(hint);
+        } else {
+            bar.getChildren().addAll(baselines.planButtons(action -> selected(plans,
+                    r -> action.accept(List.of(r.plan().queryId(), r.plan().planId()))), this::load));
+        }
+        return tab("plans.tab.plans", bar, plans);
     }
 
     private static String state(ServerPlan p) {
@@ -232,7 +247,18 @@ public final class ServerPlansPane extends VBox {
     /** Rilegge la scheda aperta. Non modifica nulla. */
     public void load() {
         status.setText(I18n.t("admin.grants.loading"));
-        switch (tabs.getSelectionModel().getSelectedIndex()) {
+        int tab = tabs.getSelectionModel().getSelectedIndex();
+        if (baselines != null && tab > 0) {
+            // I profili si leggono solo col loro pulsante, dopo la dichiarazione della licenza.
+            status.setText("");
+            if (tab == 1) {
+                baselines.loadCursors();
+            } else if (tab == 2) {
+                baselines.loadOutlines();
+            }
+            return;
+        }
+        switch (tab) {
             case 1 -> fill(store.hintsSql(), hints);
             case 2 -> fill(store.guidesSql(), guides);
             case 3 -> {

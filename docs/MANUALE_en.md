@@ -2408,6 +2408,10 @@ To drop you have to type the database name. On PROD environments destructive
 actions stay off until you enable them in the window. A database left in single
 user mode is reported, with the «Reopen to everyone» button.
 
+With Oracle the same tab uses SQL Plan Management (`DBMS_SPM`). A known plan can be fixed, enabled, disabled, dropped, verified and accepted only if it performs better, always after the statement has been shown. “Cached plans” loads a plan from the shared pool, or applies the plan of a variant to the original query without changing its text. “Export plans…” and “Import plans…” move them to another database through a staging table; existing outlines can be browsed.
+
+The “Advisors (licence)” tab offers the query advisor, SQL profiles and advice on indexes, materialized views and partitions. They require Oracle's paid packs: it is enabled only after you state, for that connection, that you have the licence; the choice can be revoked and the `forbidLicensedDiagnostics` policy forbids it. Scripts open in the editor and never run by themselves.
+
 <a id="eventi-del-server"></a>
 
 ### Server events

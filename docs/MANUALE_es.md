@@ -2497,6 +2497,10 @@ PROD las acciones destructivas siguen desactivadas hasta que las habilitas en la
 ventana. Una base de datos que quedó en usuario único se señala, con el botón
 «Reabrir a todos».
 
+Con Oracle la misma pestaña usa SQL Plan Management (`DBMS_SPM`). Un plan conocido se fija, activa, desactiva, elimina, verifica y se acepta solo si rinde más, siempre después de mostrar la instrucción. «Planes en memoria» carga un plan de la shared pool o aplica a la consulta original el plan de una variante, sin cambiar su texto. «Exportar planes…» e «Importar planes…» los llevan a otra base de datos con una tabla intermedia; las outlines existentes se pueden consultar.
+
+La pestaña «Consejeros (licencia)» ofrece el consejero de una consulta, los perfiles SQL y consejos sobre índices, vistas materializadas y particiones. Requieren los paquetes de pago de Oracle: se activa solo después de declarar, para esa conexión, que tienes la licencia; la elección se puede revocar y la política `forbidLicensedDiagnostics` lo prohíbe. Los scripts se abren en el editor y nunca se ejecutan solos.
+
 <a id="eventi-del-server"></a>
 
 ### Eventos del servidor
