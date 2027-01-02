@@ -2806,6 +2806,7 @@ Das Skript einer speicheroptimierten Tabelle enthält Hash-Indizes, Bucket-Anzah
 Im Navigator sind diese Tabellen markiert (ledger, immutable, blockchain), und das Skript einer Ledger-Tabelle enthält ihre Regeln. Digest-Erzeugung und Prüfung haben ein Schrittfenster, aus dem man das Ergebnis mit Datum, Server, Digest und Resultat speichert.
 
 **FileTable**: unter SQL Server fehlende Voraussetzungen, Aktivierung in der Datenbank, Anlegen, Ordner- und Dateiliste mit Größe und Daten, Umbenennen, Löschen und geöffnete Dateien.
+„Dateien durchsuchen“ listet Ordner und Dateien mit Größe und Datum und lädt, speichert und löscht sie als Datenstrom, mit Abbruch: Eine heruntergeladene Datei gelangt nur vollständig in den gewählten Ordner, Überschreiben und Löschen werden bestätigt. Unter Linux oder bei ausgeschaltetem FILESTREAM nennt das Fenster den Grund.
 
 **Externer Code**: unter SQL Server Assemblys mit Rechten, Vertrauen und Verwendung, verknüpfte Funktionen, externe Sprachen, installierte Bibliotheken und Minimaltest. Die App senkt die Serversicherheit nie.
 

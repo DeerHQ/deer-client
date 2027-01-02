@@ -2701,6 +2701,7 @@ El script de una tabla en memoria incluye índices hash, número de cubos y dura
 En el navegador estas tablas aparecen marcadas (ledger, immutable, blockchain) y el script de una tabla ledger incluye sus reglas. La generación del resumen y la verificación tienen una ventana por pasos, desde la que se guarda el resultado con fecha, servidor, resumen y desenlace.
 
 **FileTable**: en SQL Server requisitos que faltan, activación en la base, creación, lista de carpetas y archivos con tamaño y fechas, renombrado, eliminación y archivos en uso.
+«Examinar archivos» muestra carpetas y archivos con tamaño y fechas y los sube, descarga y elimina en flujo, con cancelación: el archivo descargado llega a la carpeta elegida solo si está completo, y las sobrescrituras y eliminaciones se confirman. En un servidor Linux o con FILESTREAM apagado la ventana explica el motivo.
 
 **Código externo**: en SQL Server ensamblados con permisos, confianza y uso, funciones vinculadas, lenguajes externos, bibliotecas instaladas y prueba mínima. La app no rebaja la seguridad del servidor.
 

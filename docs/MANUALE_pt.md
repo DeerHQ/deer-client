@@ -2653,6 +2653,7 @@ O script de uma tabela na memória inclui índices hash, número de buckets e du
 No navegador essas tabelas são marcadas (ledger, immutable, blockchain) e o script de uma tabela ledger inclui suas regras. A geração do digest e a verificação têm uma janela em etapas, na qual se salva o resultado com data, servidor, digest e desfecho.
 
 **FileTable**: no SQL Server requisitos ausentes, ativação no banco, criação, lista de pastas e arquivos com tamanho e datas, renomear, excluir e arquivos em uso.
+«Procurar arquivos» lista pastas e arquivos com tamanho e datas e os envia, baixa e exclui em fluxo, com cancelamento: o arquivo baixado chega à pasta escolhida só se completo, e substituições e exclusões são confirmadas. Num servidor Linux ou com FILESTREAM desligado a janela explica o motivo.
 
 **Código externo**: no SQL Server assemblies com permissões, confiança e uso, funções vinculadas, linguagens externas, bibliotecas instaladas e teste mínimo. O app não reduz a segurança do servidor.
 

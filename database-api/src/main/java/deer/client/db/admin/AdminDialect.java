@@ -549,4 +549,9 @@ public interface AdminDialect {
     default Optional<String> tableReadersSql(String schema, String table) {
         return Optional.empty();
     }
+    /** I file tenuti dal server come righe di tabella, se il motore li offre. */
+    default Optional<FileStore> fileStore() {
+        return Optional.empty();
+    }
+
 }

@@ -2382,6 +2382,7 @@ Lo script di una tabella in memoria riporta indici hash, bucket e durabilità; d
 Nel navigator queste tabelle sono segnate (ledger, immutable, blockchain) e lo script di una tabella ledger ne riporta le regole. La generazione del digest e la verifica hanno una finestra a passi, da cui si salva l'esito con data, server, digest e risultato.
 
 **FileTable**: su SQL Server requisiti mancanti, attivazione nel database, creazione, elenco di cartelle e file con dimensione e date, rinomina, eliminazione e file in uso.
+Da «Sfoglia file» si elencano cartelle e file con dimensione e date e si caricano, scaricano ed eliminano a flusso, con annullamento: il file scaricato arriva nella cartella scelta solo se completo, e sovrascritture ed eliminazioni si confermano. Su un server Linux o con FILESTREAM spento la finestra dice il motivo.
 
 **Codice esterno**: su SQL Server assembly con permessi, attendibilità e uso, funzioni collegate, linguaggi esterni, librerie installate e prova minima. L'app non abbassa la sicurezza del server.
 

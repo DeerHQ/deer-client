@@ -1173,4 +1173,9 @@ final class SqlServerAdmin implements AdminDialect {
                 + "'UNMASK' AND state IN ('G', 'W') UNION SELECT USER_NAME(member_principal_id) FROM "
                 + "sys.database_role_members WHERE USER_NAME(role_principal_id) = 'db_owner') ORDER BY 1"));
     }
+    @Override
+    public java.util.Optional<deer.client.db.admin.FileStore> fileStore() {
+        return java.util.Optional.of(new SqlServerFileStore(plugin));
+    }
+
 }

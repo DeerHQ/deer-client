@@ -282,6 +282,16 @@ public final class InstanceWindow {
             closing.add(() -> auto.setSelected(false));
             FlowPane bar = new FlowPane(8, 6, refresh, auto);
             String off = offReason(profile);
+            if (view.id().equals("ft.tables") && admin.fileStore().isPresent()) {
+                Button browse = new Button(I18n.t("filestore.browse"));
+                enablers.add(() -> browse.setDisable(row(table, columns) == null));
+                browse.setOnAction(e -> {
+                    Map<String, String> row = row(table, columns);
+                    FileStoreWindow.show(app, profile, admin.fileStore().get(), row.get("SCHEMA_NAME"),
+                            row.get("TABLE_NAME"));
+                });
+                bar.getChildren().add(browse);
+            }
             List<InstanceAction> actions = admin.instanceActions(view.id());
             for (InstanceAction a : actions) {
                 Button b = new Button(ExplanationTexts.text(a.label()));

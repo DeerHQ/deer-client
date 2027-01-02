@@ -2612,6 +2612,7 @@ The script of a memory-optimized table includes hash indexes, bucket counts and 
 In the navigator these tables are marked (ledger, immutable, blockchain) and the script of a ledger table includes its rules. Digest generation and verification have a step window, from which you save the outcome with date, server, digest and result.
 
 **FileTable**: on SQL Server missing requirements, database enabling, creation, folder and file listing with size and dates, rename, delete and files in use.
+"Browse files" lists folders and files with size and dates and uploads, downloads and deletes them as streams, with cancel: a downloaded file reaches the chosen folder only when complete, and overwrites and deletions are confirmed. On a Linux server or with FILESTREAM off the window says why.
 
 **External code**: on SQL Server assemblies with permissions, trust and usage, linked functions, external languages, installed libraries and a smallest test. The app never lowers server security.
 

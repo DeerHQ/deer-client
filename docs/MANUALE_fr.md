@@ -2797,6 +2797,7 @@ Le script d'une table en mémoire reprend les index de hachage, le nombre de com
 Dans le navigateur, ces tables sont signalées (ledger, immutable, blockchain) et le script d'une table ledger reprend ses règles. La génération du condensat et la vérification ont une fenêtre par étapes, d'où l'on enregistre le résultat avec date, serveur, condensat et issue.
 
 **FileTable** : sur SQL Server prérequis manquants, activation dans la base, création, liste des dossiers et fichiers avec taille et dates, renommage, suppression et fichiers en cours d'usage.
+« Parcourir les fichiers » liste dossiers et fichiers avec taille et dates et les téléverse, télécharge et supprime en flux, avec annulation : le fichier téléchargé n'arrive dans le dossier choisi que complet, et les écrasements et suppressions sont confirmés. Sur un serveur Linux ou avec FILESTREAM désactivé, la fenêtre en dit la raison.
 
 **Code externe** : sur SQL Server les assemblys avec droits, confiance et usage, les fonctions liées, les langages externes, les bibliothèques installées et un test minimal. L'application n'abaisse jamais la sécurité du serveur.
 

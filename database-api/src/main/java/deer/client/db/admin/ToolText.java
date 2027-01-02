@@ -443,6 +443,8 @@ public enum ToolText implements Explanation.Code {
     LEDGER_DIGEST_NOTE("Il digest compare qui sotto: salvalo con «Salva esito» in un posto che decidi tu. L'app non lo invia altrove."),
     LEDGER_VERIFY_NOTE("Verifica il database contro il digest salvato. Finché non arriva in fondo senza errori l'esito è «non verificata»."),
     LEDGER_SNAPSHOT("Isolamento snapshot abilitato"),
+    FT_OFF_LINUX("Questo server è su Linux: FILESTREAM e FileTable non ci sono."),
+    FT_OFF_LEVEL("FILESTREAM è spento sull'istanza: va attivato dal gestore di configurazione del server."),
     //+
     ;
 
