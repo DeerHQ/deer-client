@@ -1339,6 +1339,7 @@ I gesti stanno nel menu contestuale dell’editor, **Righe e blocchi**. Ognuno s
 - Cmd/Ctrl+Maiusc+B salta fra l’inizio e la fine di BEGIN, IF, LOOP e CASE; Cmd/Ctrl+Alt+W avvolge le righe in un blocco valido per il dialetto.
 - Cmd/Ctrl+F2 mette un segnalibro, F4 e Maiusc+F4 li scorrono; Cmd/Ctrl+Alt+1…9 mette quelli numerati e Cmd/Ctrl+1…9 ci torna. Segnalibri e pieghe restano con la scheda.
 - Cmd/Ctrl+Alt+R registra una macro e Cmd/Ctrl+Alt+P la ripete. Una macro scrive e muove il cursore, non esegue.
+- Una macro si salva con nome e scorciatoia («Salva la macro…», «Macro salvate…»). Cmd/Ctrl+Alt+M apre la raccolta dei modelli per tipo di oggetto, con ricerca: si inseriscono con Invio o trascinandoli. «Alias preferiti…» dice al completamento quale alias usare per ogni tabella.
 - **Copia come stringa** prepara la query per Java, C#, Python o JavaScript; **Incolla la query dal codice** fa il contrario.
 
 Un modello può chiedere valori scritti come `<nome, tipo, valore>`: compaiono quando lo espandi, o con **Compila i parametri del modello**. In **Preferenze › Scrittura** si spengono il rientro automatico e l’evidenziazione dei blocchi e si scrivono le sostituzioni automatiche. Nelle finestre delle preferite e della cronologia, **Esporta…** e **Importa…** lavorano sulle voci scelte.

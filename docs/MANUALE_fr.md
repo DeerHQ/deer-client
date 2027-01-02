@@ -1569,6 +1569,7 @@ Les gestes sont dans le menu contextuel de l’éditeur, **Lignes et blocs**. Ch
 - Cmd/Ctrl+Maj+B saute entre le début et la fin de BEGIN, IF, LOOP et CASE ; Cmd/Ctrl+Alt+W entoure les lignes d’un bloc valide pour le dialecte.
 - Cmd/Ctrl+F2 pose un signet, F4 et Maj+F4 les parcourent ; Cmd/Ctrl+Alt+1…9 pose les signets numérotés et Cmd/Ctrl+1…9 y revient. Signets et plis restent avec l’onglet.
 - Cmd/Ctrl+Alt+R enregistre une macro et Cmd/Ctrl+Alt+P la répète. Une macro écrit et déplace le curseur, elle n’exécute rien.
+- Une macro s'enregistre avec un nom et un raccourci (« Enregistrer la macro… », « Macros enregistrées… »). Cmd/Ctrl+Alt+M ouvre la bibliothèque de modèles par type d'objet, avec recherche : insertion avec Entrée ou par glisser-déposer. « Alias préférés… » indique à la complétion l'alias à utiliser pour chaque table.
 - **Copier comme chaîne** prépare la requête pour Java, C#, Python ou JavaScript ; **Coller la requête depuis du code** fait l’inverse.
 
 Un modèle peut demander des valeurs écrites `<nom, type, valeur>` : elles apparaissent à l’expansion ou avec **Remplir les paramètres du modèle**. Dans **Préférences › Écriture**, on désactive le retrait automatique et le surlignage des blocs et on saisit les remplacements automatiques. Dans les fenêtres des favorites et de l’historique, **Exporter…** et **Importer…** agissent sur les entrées choisies.

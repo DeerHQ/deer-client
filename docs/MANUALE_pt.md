@@ -1489,6 +1489,7 @@ Os gestos ficam no menu de contexto do editor, **Linhas e blocos**. Cada um se d
 - Cmd/Ctrl+Shift+B salta entre o início e o fim de BEGIN, IF, LOOP e CASE; Cmd/Ctrl+Alt+W envolve as linhas num bloco válido para o dialeto.
 - Cmd/Ctrl+F2 põe um marcador, F4 e Shift+F4 os percorrem; Cmd/Ctrl+Alt+1…9 põe os numerados e Cmd/Ctrl+1…9 volta a eles. Marcadores e recolhimentos ficam com a aba.
 - Cmd/Ctrl+Alt+R grava uma macro e Cmd/Ctrl+Alt+P a repete. Uma macro escreve e move o cursor, nunca executa.
+- Uma macro pode ser salva com nome e atalho («Salvar macro…», «Macros salvas…»). Cmd/Ctrl+Alt+M abre a biblioteca de modelos por tipo de objeto, com busca: insira com Enter ou arrastando. «Aliases preferidos…» diz ao autocompletar qual alias usar em cada tabela.
 - **Copiar como string** prepara a consulta para Java, C#, Python ou JavaScript; **Colar a consulta do código** faz o contrário.
 
 Um modelo pode pedir valores escritos como `<nome, tipo, valor>`: aparecem ao expandi-lo ou com **Preencher os parâmetros do modelo**. Em **Preferências › Escrita** desligam-se o recuo automático e o destaque dos blocos e escrevem-se as substituições automáticas. Nas janelas de favoritas e histórico, **Exportar…** e **Importar…** atuam nas entradas escolhidas.

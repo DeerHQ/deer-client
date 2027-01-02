@@ -1578,6 +1578,7 @@ Die Aktionen stehen im Kontextmenü des Editors unter **Zeilen und Blöcke**. Je
 - Cmd/Strg+Umschalt+B springt zwischen Anfang und Ende von BEGIN, IF, LOOP und CASE; Cmd/Strg+Alt+W umgibt die Zeilen mit einem für den Dialekt gültigen Block.
 - Cmd/Strg+F2 setzt ein Lesezeichen, F4 und Umschalt+F4 blättern; Cmd/Strg+Alt+1…9 setzt nummerierte und Cmd/Strg+1…9 kehrt dorthin zurück. Lesezeichen und Faltungen bleiben beim Tab.
 - Cmd/Strg+Alt+R zeichnet ein Makro auf, Cmd/Strg+Alt+P wiederholt es. Ein Makro schreibt und bewegt den Cursor, es führt nichts aus.
+- Ein Makro lässt sich mit Namen und Tastenkürzel speichern („Makro speichern…“, „Gespeicherte Makros…“). Cmd/Ctrl+Alt+M öffnet die Vorlagensammlung nach Objekttyp mit Suche: Einfügen mit Enter oder per Ziehen. „Bevorzugte Aliase…“ legt fest, welchen Alias die Vervollständigung je Tabelle nutzt.
 - **Als Zeichenkette kopieren** bereitet die Abfrage für Java, C#, Python oder JavaScript auf; **Abfrage aus Code einfügen** macht das Gegenteil.
 
 Eine Vorlage kann Werte in der Form `<Name, Typ, Wert>` abfragen: beim Erweitern oder mit **Vorlagenparameter ausfüllen**. Unter **Einstellungen › Schreiben** lassen sich automatisches Einrücken und Blockhervorhebung abschalten und automatische Ersetzungen eintragen. In den Fenstern für Favoriten und Verlauf arbeiten **Exportieren…** und **Importieren…** mit den gewählten Einträgen.

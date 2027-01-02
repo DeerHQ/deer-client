@@ -1470,6 +1470,7 @@ The gestures are in the editor context menu, **Lines and blocks**. Each one is u
 - Cmd/Ctrl+Shift+B jumps between the start and end of BEGIN, IF, LOOP and CASE; Cmd/Ctrl+Alt+W surrounds the lines with a block valid for the dialect.
 - Cmd/Ctrl+F2 sets a bookmark, F4 and Shift+F4 cycle through them; Cmd/Ctrl+Alt+1…9 sets numbered ones and Cmd/Ctrl+1…9 goes back to them. Bookmarks and folds stay with the tab.
 - Cmd/Ctrl+Alt+R records a macro and Cmd/Ctrl+Alt+P repeats it. A macro types and moves the cursor, it never runs anything.
+- A macro can be saved with a name and a shortcut (“Save macro…”, “Saved macros…”). Cmd/Ctrl+Alt+M opens the template library by object type, with search: insert with Enter or by dragging. “Preferred aliases…” tells completion which alias to use for each table.
 - **Copy as string** prepares the query for Java, C#, Python or JavaScript; **Paste query from code** does the opposite.
 
 A template can ask for values written as `<name, type, value>`: they appear when you expand it, or with **Fill in template parameters**. In **Preferences › Writing** you can turn off automatic indentation and block highlighting and write automatic replacements. In the favorites and history windows, **Export…** and **Import…** work on the chosen entries.

@@ -1522,6 +1522,7 @@ Los gestos están en el menú contextual del editor, **Líneas y bloques**. Cada
 - Cmd/Ctrl+Mayús+B salta entre el inicio y el final de BEGIN, IF, LOOP y CASE; Cmd/Ctrl+Alt+W envuelve las líneas en un bloque válido para el dialecto.
 - Cmd/Ctrl+F2 pone un marcador, F4 y Mayús+F4 los recorren; Cmd/Ctrl+Alt+1…9 pone los numerados y Cmd/Ctrl+1…9 vuelve a ellos. Marcadores y pliegues se conservan con la pestaña.
 - Cmd/Ctrl+Alt+R graba una macro y Cmd/Ctrl+Alt+P la repite. Una macro escribe y mueve el cursor, nunca ejecuta.
+- Una macro se guarda con nombre y atajo («Guardar macro…», «Macros guardadas…»). Cmd/Ctrl+Alt+M abre la biblioteca de plantillas por tipo de objeto, con búsqueda: se insertan con Intro o arrastrándolas. «Alias preferidos…» indica al autocompletado qué alias usar en cada tabla.
 - **Copiar como cadena** prepara la consulta para Java, C#, Python o JavaScript; **Pegar la consulta desde código** hace lo contrario.
 
 Una plantilla puede pedir valores escritos como `<nombre, tipo, valor>`: aparecen al expandirla o con **Rellenar los parámetros de la plantilla**. En **Preferencias › Escritura** se desactivan la sangría automática y el resaltado de bloques y se escriben las sustituciones automáticas. En las ventanas de favoritas e historial, **Exportar…** e **Importar…** trabajan sobre las entradas elegidas.

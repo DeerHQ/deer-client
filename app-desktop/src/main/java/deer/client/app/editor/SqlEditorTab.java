@@ -1991,7 +1991,7 @@ public final class SqlEditorTab extends Tab implements UnsavedTabs.Item, deer.cl
         List<CompletionItem> out = new ArrayList<>(assist.completions(code.getText(), flavor(), caret));
         routineCatalog().ifPresent(r -> out.addAll(r.completions(assist.structure(code.getText(), flavor()),
                 code.getText(), caret, c.place(database()), c.schemas())));
-        for (Completion x : found) {
+        for (Completion x : TableAliases.apply(app, code.getText(), found)) {
             if (out.size() >= 200) {
                 break;
             }

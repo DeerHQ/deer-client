@@ -1,5 +1,10 @@
 package deer.client.app.editor;
 
+import javafx.application.Platform;
+import java.util.concurrent.CompletableFuture;
+import javafx.scene.layout.VBox;
+import javafx.scene.control.TextArea;
+import javafx.scene.control.ButtonBar;
 import deer.client.app.AppContext;
 import deer.client.app.Fx;
 import deer.client.app.I18n;
@@ -68,6 +73,8 @@ final class EditorGestures {
     private final CompletionPopup completion;
     private final List<Bookmark> bookmarks = new ArrayList<>();
     private final List<KeyEvent> macro = new ArrayList<>();
+    private final Map<String, SavedMacros.Macro> saved = new LinkedHashMap<>();
+    private final SavedMacros savedStore;
     private boolean recording;
     private boolean replaying;
     /** I segni di un testo che sta ancora entrando nell'editor. */
@@ -83,6 +90,10 @@ final class EditorGestures {
         this.code = code;
         this.writing = writing;
         this.completion = completion;
+        TemplateLibrary.acceptDrops(code, writing);
+        TableAliases.load(app);
+        savedStore = new SavedMacros(app.platform().directories().config());
+        CompletableFuture.supplyAsync(savedStore::read).thenAccept(read -> Platform.runLater(() -> saved.putAll(read)));
         code.addEventFilter(KeyEvent.ANY, this::record);
         code.addEventFilter(KeyEvent.KEY_PRESSED, this::keys);
         code.addEventFilter(KeyEvent.KEY_TYPED, this::typed);
@@ -103,10 +114,19 @@ final class EditorGestures {
         if (e.isConsumed() || completion.isShowing()) {
             return;
         }
+        for (SavedMacros.Macro m : saved.values()) {
+            if (!recording && !replaying && !m.shortcut().isEmpty() && is(m.shortcut(), e)) {
+                e.consume();
+                run(m);
+                return;
+            }
+        }
         if (is("Shortcut+Alt+R", e)) {
             toggleRecording();
         } else if (is("Shortcut+Alt+P", e)) {
             replay();
+        } else if (is("Shortcut+Alt+M", e)) {
+            TemplateLibrary.show(app, code, writing, tab.plugin());
         } else if (is("Alt+Up", e)) {
             move(true);
         } else if (is("Alt+Down", e)) {
@@ -505,6 +525,96 @@ final class EditorGestures {
         code.requestFollowCaret();
     }
 
+    private void run(SavedMacros.Macro m) {
+        macro.clear();
+        macro.addAll(m.keys());
+        replay(1);
+    }
+
+    /** Salva l'ultima macro registrata con un nome e, se si vuole, una scorciatoia. */
+    private void saveMacro() {
+        if (recording || macro.isEmpty()) {
+            writing.message(I18n.t("gestures.macro.none"));
+            return;
+        }
+        TextField name = new TextField();
+        TextField shortcut = new TextField();
+        shortcut.setPromptText("Shortcut+Alt+1");
+        GridPane form = new GridPane(8, 8);
+        form.addRow(0, new Label(I18n.t("gestures.macro.name")), name);
+        form.addRow(1, new Label(I18n.t("gestures.macro.shortcut")), shortcut);
+        Dialog<ButtonType> dialog = new Dialog<>();
+        dialog.initOwner(Fx.owner());
+        dialog.setTitle(I18n.t("gestures.macro.save"));
+        dialog.getDialogPane().setContent(form);
+        dialog.getDialogPane().getButtonTypes().addAll(ButtonType.OK, ButtonType.CANCEL);
+        if (dialog.showAndWait().orElse(ButtonType.CANCEL) != ButtonType.OK || name.getText().isBlank()) {
+            return;
+        }
+        String keys = shortcut.getText().strip();
+        if (!keys.isEmpty() && !validShortcut(keys)) {
+            writing.message(I18n.t("gestures.macro.badShortcut"));
+            return;
+        }
+        saved.put(name.getText().strip(), new SavedMacros.Macro(name.getText().strip(), keys, List.copyOf(macro)));
+        store();
+    }
+
+    /** Senza Ctrl, Cmd o Alt la scorciatoia ruberebbe un tasto che scrive. */
+    private static boolean validShortcut(String keys) {
+        try {
+            KeyCombination.keyCombination(keys);
+        } catch (IllegalArgumentException e) {
+            return false;
+        }
+        return keys.matches("(?i).*(Shortcut|Ctrl|Alt|Meta)\\+.*");
+    }
+
+    private void store() {
+        List<SavedMacros.Macro> all = List.copyOf(saved.values());
+        Fx.on(CompletableFuture.runAsync(() -> savedStore.write(all)), v -> { },
+                e -> writing.message(Fx.message(e)));
+    }
+
+    private void savedMacros() {
+        if (saved.isEmpty()) {
+            writing.message(I18n.t("gestures.macro.noSaved"));
+            return;
+        }
+        List<SavedMacros.Macro> all = List.copyOf(saved.values());
+        ChoiceDialog<SavedMacros.Macro> dialog = new ChoiceDialog<>(all.getFirst(), all);
+        dialog.initOwner(Fx.owner());
+        dialog.setTitle(I18n.t("gestures.macro.saved"));
+        dialog.setHeaderText(null);
+        ButtonType delete = new ButtonType(I18n.t("gestures.macro.delete"), ButtonBar.ButtonData.LEFT);
+        dialog.getDialogPane().getButtonTypes().add(delete);
+        dialog.setResultConverter(button -> {
+            if (button == delete) {
+                saved.remove(dialog.getSelectedItem().name());
+                store();
+            }
+            return button == ButtonType.OK ? dialog.getSelectedItem() : null;
+        });
+        dialog.showAndWait().ifPresent(this::run);
+    }
+
+    private void aliases() {
+        Fx.on(TableAliases.load(app), lines -> {
+            TextArea text = new TextArea(String.join("\n", lines));
+            text.setPrefRowCount(8);
+            Dialog<ButtonType> dialog = new Dialog<>();
+            dialog.initOwner(Fx.owner());
+            dialog.setTitle(I18n.t("gestures.aliases"));
+            Label hint = new Label(I18n.t("gestures.aliases.hint"));
+            hint.setLabelFor(text);
+            dialog.getDialogPane().setContent(new VBox(6, hint, text));
+            dialog.getDialogPane().getButtonTypes().addAll(ButtonType.OK, ButtonType.CANCEL);
+            if (dialog.showAndWait().orElse(ButtonType.CANCEL) == ButtonType.OK) {
+                Fx.on(TableAliases.save(app, text.getText()), v -> { }, e -> writing.message(Fx.message(e)));
+            }
+        }, e -> writing.message(Fx.message(e)));
+    }
+
     // --- Stringhe e modelli ----------------------------------------------------------------------
 
     private void copyAs(CodeStrings.Language language) {
@@ -601,10 +711,15 @@ final class EditorGestures {
                 new SeparatorMenuItem(),
                 item("gestures.macro.record", "Shortcut+Alt+R", this::toggleRecording),
                 item("gestures.macro.replay", "Shortcut+Alt+P", this::replay),
+                item("gestures.macro.save", null, this::saveMacro),
+                item("gestures.macro.saved", null, this::savedMacros),
                 new SeparatorMenuItem(),
                 copy,
                 item("gestures.paste", null, this::pasteFromCode),
-                item("gestures.template.fill", null, this::fillParameters));
+                item("gestures.template.fill", null, this::fillParameters),
+                item("gestures.library", "Shortcut+Alt+M",
+                        () -> TemplateLibrary.show(app, code, writing, tab.plugin())),
+                item("gestures.aliases", null, this::aliases));
     }
 
     private static MenuItem item(String key, String accelerator, Runnable action) {
