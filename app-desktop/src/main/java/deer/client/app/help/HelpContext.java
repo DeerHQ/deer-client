@@ -265,6 +265,7 @@ public final class HelpContext {
             entry("datacompare.title", HelpTopic.DATA_COMPARE),
             entry("recovery.title", HelpTopic.RECOVERY),
             entry("recyclebin.title", HelpTopic.RECOVERY),
+            entry("recovery.redo", HelpTopic.RECOVERY),
             entry("routinetest.title", HelpTopic.ROUTINE_TESTS),
             entry("routinetest.choose", HelpTopic.ROUTINE_TESTS),
             entry("routinetest.secretValue", HelpTopic.ROUTINE_TESTS),
