@@ -39,6 +39,11 @@ public final class AutomationTexts {
             case PROGRAM -> I18n.t("run.step.program", step.file());
             case ZIP -> I18n.t("run.step.zip", step.file(), step.taskName());
             case SEND -> I18n.t("run.step.send", step.taskName(), step.file());
+            case SCHEMA_COMPARE -> I18n.t("run.step.schemaCompare", step.file());
+            case DATA_COMPARE -> I18n.t("run.step.dataCompare", step.file());
+            case DOCUMENT -> I18n.t("run.step.document", step.file());
+            case HEALTH -> I18n.t("run.step.health", step.file());
+            case ANALYZE -> I18n.t("run.step.analyze", step.file());
         };
     }
 

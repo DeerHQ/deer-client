@@ -2337,7 +2337,7 @@ Una ventana «Tareas» abierta se actualiza cuando guardas una tarea. Si la
 seleccionada ha cambiado o ya no existe cuando pulsas «Ejecutar» o «Eliminar»,
 el cliente lo indica y no ejecuta ni elimina nada.
 
-- En las tareas compuestas un paso puede usar un grupo de conexiones, una condición (`ok`, `failed`, `exists`, `${n} > 0`) y una repetición (`values`, `files`, `rows`, `group`) con `${item}`; hay pasos para importar, comprimir, ejecutar un programa sin shell y enviar archivos por correo o SFTP a destinos configurados y encendidos. «Simulacro» enumera lo que haría. Si un script cambia, la programación ya no puede escribir hasta guardarla de nuevo. «Scripts de administración…» ofrece consultas de solo lectura; en «Grupos de conexiones» se lee la lista compartida de servidores de SQL Server.
+- En las tareas compuestas un paso puede usar un grupo de conexiones, una condición (`ok`, `failed`, `exists`, `${n} > 0`) y una repetición (`values`, `files`, `rows`, `group`) con `${item}`; hay pasos para importar, comprimir, ejecutar un programa sin shell y enviar archivos por correo o SFTP a destinos configurados y encendidos. «Simulacro» enumera lo que haría. Si un script cambia, la programación ya no puede escribir hasta guardarla de nuevo. «Scripts de administración…» ofrece consultas de solo lectura; en «Grupos de conexiones» se lee la lista compartida de servidores de SQL Server. Las tareas tienen además los pasos «Comparar esquemas» y «Comparar datos» (escriben el script sin ejecutarlo), «Documentación», «Comprobación de estado» y «Análisis del código», que escriben el informe en el archivo elegido.
 
 <a id="eseguire-uno-script-da-file"></a>
 

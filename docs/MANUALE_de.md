@@ -2437,7 +2437,7 @@ Verbindungen nicht mehr existiert, weist der Client darauf hin.
 Ein geöffnetes Fenster „Aufgaben“ wird beim Speichern einer Aufgabe
 aktualisiert. Wurde die ausgewählte Aufgabe geändert oder existiert sie nicht
 mehr, wenn Sie auf „Ausführen“ oder „Löschen“ klicken, weist der Client darauf
-hin und führt weder etwas aus noch löscht er etwas.
+hin und führt weder etwas aus noch löscht er etwas. Aufgaben haben auch die Schritte „Schemas vergleichen“ und „Daten vergleichen“ (sie schreiben das Skript, ohne es auszuführen), „Dokumentation“, „Zustandsprüfung“ und „Codeanalyse“, die den Bericht in die gewählte Datei schreiben.
 
 - In zusammengesetzten Aufgaben kann ein Schritt eine Verbindungsgruppe, eine Bedingung (`ok`, `failed`, `exists`, `${n} > 0`) und eine Wiederholung (`values`, `files`, `rows`, `group`) mit `${item}` verwenden; es gibt Schritte zum Importieren, Komprimieren, Starten eines Programms ohne Shell und Senden von Dateien per E-Mail oder SFTP an eingerichtete, aktivierte Ziele. «Probelauf» zeigt, was geschehen würde. Ändert sich ein Skript, darf der Zeitplan nicht mehr schreiben, bis er erneut gespeichert wird. «Administrationsskripte…» bietet nur lesende Abfragen; unter «Verbindungsgruppen» lässt sich die gemeinsame Serverliste von SQL Server lesen.
 

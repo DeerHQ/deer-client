@@ -531,6 +531,15 @@ public final class TaskEngine {
                         .filter(f -> !f.isEmpty()).map(Path::of).toList(), log);
             }
             case WAIT -> Thread.sleep(step.seconds() * 1000L);
+            case SCHEMA_COMPARE -> TaskSteps.compareSchemas(step, opener.open(profile(step.connectionId())),
+                    opener.open(profile(step.taskName())), log);
+            case DATA_COMPARE -> TaskSteps.compareData(step, opener.open(profile(step.connectionId())),
+                    opener.open(profile(step.taskName())), log);
+            case DOCUMENT -> TaskSteps.document(step, profile(step.connectionId()).name(),
+                    opener.open(profile(step.connectionId())), log);
+            case HEALTH -> TaskSteps.health(step, profile(step.connectionId()).name(),
+                    opener.open(profile(step.connectionId())), log);
+            case ANALYZE -> TaskSteps.analyze(step, opener.open(profile(step.connectionId())), log);
         }
     }
 

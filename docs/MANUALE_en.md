@@ -2256,7 +2256,7 @@ An open «Tasks» window updates when you save a task. If the selected one has
 changed or no longer exists when you press «Run» or «Delete», the client says
 so and neither runs nor deletes anything.
 
-- In composite tasks a step can use a connection group, a condition (`ok`, `failed`, `exists`, `${n} > 0`) and a repetition (`values`, `files`, `rows`, `group`) with `${item}`; there are steps to import, zip, run a program without a shell and send files by mail or SFTP to configured and enabled destinations. «Dry run» lists what it would do. If a script changes, the schedule can no longer write until you save it again. «Administration scripts…» offers read-only queries; «Connection groups» can read the shared server list of SQL Server.
+- In composite tasks a step can use a connection group, a condition (`ok`, `failed`, `exists`, `${n} > 0`) and a repetition (`values`, `files`, `rows`, `group`) with `${item}`; there are steps to import, zip, run a program without a shell and send files by mail or SFTP to configured and enabled destinations. «Dry run» lists what it would do. If a script changes, the schedule can no longer write until you save it again. «Administration scripts…» offers read-only queries; «Connection groups» can read the shared server list of SQL Server. Tasks also have the “Compare schemas” and “Compare data” steps (they write the script without running it), “Documentation”, “Health check” and “Code analysis”, which write the report to the chosen file.
 
 <a id="eseguire-uno-script-da-file"></a>
 
