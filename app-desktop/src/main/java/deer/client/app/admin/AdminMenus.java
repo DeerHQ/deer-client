@@ -1,12 +1,15 @@
 package deer.client.app.admin;
 
 import deer.client.app.AppContext;
+import deer.client.app.ExplanationTexts;
 import deer.client.app.I18n;
 import deer.client.core.ConnectionProfile;
 import deer.client.db.DatabasePlugin;
 import deer.client.db.MetaKind;
 import deer.client.db.MetaNode;
 import deer.client.db.admin.AdminDialect;
+import deer.client.db.admin.ObjectCommand;
+import deer.client.db.admin.ObjectForm;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
@@ -47,15 +50,29 @@ public final class AdminMenus {
             menu.getItems().add(item(I18n.t("admin.menu.maintenance"),
                     () -> MaintenanceDialog.show(app, p, null, editor)));
         }
+        admin.jobs().ifPresent(jobs -> menu.getItems().add(item(I18n.t("jobs.menu"),
+                () -> ServerJobsWindow.show(app, p, jobs, editor))));
+        if (admin.upkeep().isPresent()) {
+            menu.getItems().add(item(I18n.t("admin.menu.upkeep"), () -> UpkeepWindow.show(app, p, "", "", editor)));
+        }
         if (!admin.serverViews().isEmpty()) {
             menu.getItems().add(item(I18n.t("admin.menu.server"),
                     () -> AdminWindow.show(app, p, AdminWindow.Section.SERVER, editor, changed)));
+        }
+        plugin.get().restore().ifPresent(restore -> menu.getItems().add(item(I18n.t("admin.menu.restore"),
+                () -> RestoreWindow.show(app, p, restore, editor))));
+        if (admin.space().isPresent()) {
+            menu.getItems().add(item(I18n.t("admin.menu.space"), () -> SpaceWindow.show(app, p)));
         }
         menu.getItems().add(item(I18n.t("admin.menu.indexes"),
                 () -> AdminWindow.show(app, p, AdminWindow.Section.INDEXES, editor, changed)));
         if (admin.slowQueries().isPresent()) {
             menu.getItems().add(item(I18n.t("admin.menu.slowQueries"),
                     () -> AdminWindow.show(app, p, AdminWindow.Section.SLOW_QUERIES, editor, changed)));
+        }
+        if (admin.serverQueryHistory().isPresent()) {
+            menu.getItems().add(item(I18n.t("admin.menu.queryHistory"),
+                    () -> ServerQueryHistoryWindow.show(app, p, editor)));
         }
         return Optional.of(menu);
     }
@@ -70,9 +87,23 @@ public final class AdminMenus {
         }
         AdminDialect admin = plugin.get().admin();
         boolean writable = !p.readOnly();
+        if (writable) {
+            for (ObjectForm form : admin.forms(n)) {
+                out.add(item(ExplanationTexts.text(form.title()) + "…",
+                        () -> ObjectFormDialog.show(app, p, form, editor, changed)));
+            }
+            for (ObjectCommand command : admin.commands(n)) {
+                String title = ExplanationTexts.text(command.label());
+                out.add(item(title + "…", () -> AdminRunDialog.show(app, p, new AdminRunDialog.Request(title,
+                        n.qualifiedName(), null, command::statements, List.of()), editor, changed)));
+            }
+        }
         switch (n.kind()) {
             case FOLDER -> {
-                if (n.folderOf() == MetaKind.ROLE) {
+                if (n.folderOf() == MetaKind.JOB) {
+                    admin.jobs().ifPresent(jobs -> out.add(item(I18n.t("jobs.menu"),
+                            () -> ServerJobsWindow.show(app, p, jobs, editor))));
+                } else if (n.folderOf() == MetaKind.ROLE) {
                     out.add(item(I18n.t("admin.menu.roles"),
                             () -> AdminWindow.show(app, p, AdminWindow.Section.ROLES, editor, changed)));
                     if (writable) {
@@ -93,6 +124,8 @@ public final class AdminMenus {
                     });
                 }
             }
+            case JOB -> admin.jobs().ifPresent(jobs -> out.add(item(I18n.t("jobs.menu"),
+                    () -> ServerJobsWindow.show(app, p, jobs, editor))));
             case ROLE -> {
                 if (writable) {
                     out.add(item(I18n.t("admin.roles.edit"), () -> RoleEditor.edit(app, p, n.name(), editor,
@@ -120,6 +153,11 @@ public final class AdminMenus {
             case SCHEMA, CATALOG, TABLE, INDEX -> {
                 if (writable && MaintenanceDialog.available(plugin.get(), n)) {
                     out.add(item(I18n.t("admin.menu.maintenance"), () -> MaintenanceDialog.show(app, p, n, editor)));
+                }
+                if (admin.upkeep().isPresent() && (n.kind() == MetaKind.SCHEMA || n.kind() == MetaKind.TABLE)) {
+                    String table = n.kind() == MetaKind.TABLE ? n.name() : "";
+                    out.add(item(I18n.t("admin.menu.upkeep"),
+                            () -> UpkeepWindow.show(app, p, n.schema(), table, editor)));
                 }
                 if (n.kind() != MetaKind.INDEX && n.kind() != MetaKind.TABLE) {
                     if (writable && admin.supportsRoles()) {

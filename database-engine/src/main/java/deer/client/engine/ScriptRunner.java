@@ -1,10 +1,8 @@
 package deer.client.engine;
 
-import deer.client.core.ExplainedArgumentException;
 import deer.client.core.Explanation;
 import deer.client.db.ExecutionResult;
 import deer.client.sql.SqlFlavor;
-import deer.client.sql.SqlLexer;
 import deer.client.sql.SqlScriptSplitter;
 import deer.client.sql.SqlStatement;
 import java.time.Duration;
@@ -62,18 +60,11 @@ public final class ScriptRunner {
         this.session = session;
     }
 
-    /** Le istruzioni di uno script, divise secondo il dialetto della connessione. */
+    /** Le istruzioni di uno script, divise secondo il dialetto della connessione, con le ripetizioni di GO. */
     public static List<String> statements(String script, SqlFlavor flavor) {
-        requireSupportedBatchSeparators(script, flavor, 0, script.length());
-        return new SqlScriptSplitter(flavor).split(script).stream().map(SqlStatement::text).map(String::strip)
+        var splitter = new SqlScriptSplitter(flavor);
+        return splitter.repeated(script, splitter.split(script)).stream().map(SqlStatement::text).map(String::strip)
                 .filter(s -> !s.isEmpty()).toList();
-    }
-
-    /** Prima di inviare qualsiasi istruzione, controlla i separatori nell'intervallo da eseguire. */
-    public static void requireSupportedBatchSeparators(String script, SqlFlavor flavor, int from, int to) {
-        if (new SqlLexer(flavor).hasCountedBatchSeparator(script, from, to)) {
-            throw new ExplainedArgumentException(Explanation.of(EngineProblem.BATCH_COUNT_UNSUPPORTED));
-        }
     }
 
     /** Ferma lo script: l'istruzione in corso si annulla e le altre non partono. */

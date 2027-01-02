@@ -1,5 +1,8 @@
 package deer.client.driver.oracle;
 
+import deer.client.db.admin.ObjectForm;
+import deer.client.db.admin.ObjectCommand;
+import deer.client.db.ObjectFolder;
 import deer.client.db.DbText;
 import deer.client.core.ExplainedArgumentException;
 import deer.client.core.Explanation;
@@ -12,7 +15,14 @@ import deer.client.db.admin.MaintenanceScope;
 import deer.client.db.admin.MaintenanceTask;
 import deer.client.db.admin.ObjectPrivilege;
 import deer.client.db.admin.PartitionSupport;
+import deer.client.db.admin.AccountSetting;
+import deer.client.db.admin.Permission;
+import deer.client.db.admin.PermissionAction;
+import deer.client.db.admin.PermissionLevel;
+import deer.client.db.admin.PermissionList;
+import deer.client.db.admin.Securable;
 import deer.client.db.admin.RoleFeatures;
+import deer.client.db.admin.ServerView;
 import deer.client.db.admin.RoleInfo;
 import deer.client.db.admin.RoleOption;
 import deer.client.db.admin.RoleSpec;
@@ -24,6 +34,10 @@ import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.util.ArrayList;
+import java.util.stream.Collectors;
+import java.util.Map;
+import java.util.HashMap;
+import java.util.Arrays;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Optional;
@@ -45,6 +59,11 @@ final class OracleAdmin implements AdminDialect {
 
     private String q(String identifier) {
         return plugin.quoteIdentifier(identifier);
+    }
+
+    @Override
+    public Optional<deer.client.db.admin.SpaceDialect> space() {
+        return Optional.of(new OracleSpace(plugin));
     }
 
     // ------------------------------------------------------------------ utenti e ruoli
@@ -224,6 +243,222 @@ final class OracleAdmin implements AdminDialect {
         }
     }
 
+    // ------------------------------------------------------------------ permessi
+
+    private static final List<String> SYSTEM_PRIVILEGES = List.of("CREATE SESSION", "CREATE TABLE",
+            "CREATE VIEW", "CREATE SEQUENCE", "CREATE PROCEDURE", "CREATE TRIGGER", "CREATE TYPE", "CREATE SYNONYM",
+            "CREATE MATERIALIZED VIEW", "CREATE USER", "ALTER USER", "DROP USER", "CREATE ROLE", "CREATE ANY TABLE",
+            "SELECT ANY TABLE", "INSERT ANY TABLE", "UPDATE ANY TABLE", "DELETE ANY TABLE", "DROP ANY TABLE",
+            "EXECUTE ANY PROCEDURE", "GRANT ANY PRIVILEGE", "GRANT ANY ROLE", "ALTER SYSTEM", "ALTER DATABASE",
+            "UNLIMITED TABLESPACE");
+
+    @Override
+    public List<PermissionLevel> permissionLevels() {
+        return List.of(PermissionLevel.SYSTEM, PermissionLevel.OBJECT, PermissionLevel.COLUMN,
+                PermissionLevel.ROUTINE, PermissionLevel.SEQUENCE, PermissionLevel.TYPE, PermissionLevel.DIRECTORY);
+    }
+
+    @Override
+    public List<String> privileges(PermissionLevel level) {
+        return switch (level) {
+            case SYSTEM -> SYSTEM_PRIVILEGES;
+            case OBJECT -> tablePrivileges();
+            case COLUMN -> List.of("INSERT", "UPDATE", "REFERENCES");
+            case ROUTINE, TYPE -> List.of("EXECUTE");
+            case SEQUENCE -> List.of("SELECT", "ALTER");
+            case DIRECTORY -> List.of("READ", "WRITE");
+            default -> List.of();
+        };
+    }
+
+    @Override
+    public List<String> implicitRoles() {
+        return List.of("PUBLIC");
+    }
+
+    @Override
+    public boolean powerful(String privilege) {
+        return privilege.contains(" ANY ") || Set.of("DBA", "SYSDBA", "ALTER SYSTEM", "ALTER DATABASE",
+                "CREATE USER", "ALTER USER", "DROP USER", "IMP_FULL_DATABASE", "EXP_FULL_DATABASE")
+                .contains(privilege);
+    }
+
+    @Override
+    public PermissionList permissions(Connection connection) throws SQLException {
+        List<Permission> out = new ArrayList<>();
+        Map<String, List<String>> memberships = new HashMap<>();
+        boolean complete = true;
+        try {
+            read(connection, "dba_sys_privs", "dba_tab_privs", "dba_col_privs", "dba_role_privs", "dba_objects",
+                    out, memberships);
+        } catch (SQLException e) {
+            // Senza le viste di DBA si vede solo ciò che riguarda chi è collegato.
+            out.clear();
+            memberships.clear();
+            complete = false;
+            read(connection, null, "all_tab_privs", "all_col_privs", null, "all_objects", out, memberships);
+        }
+        return new PermissionList(out, memberships, complete);
+    }
+
+    private static void read(Connection connection, String system, String tables, String columns, String roles,
+            String objects, List<Permission> out, Map<String, List<String>> memberships) throws SQLException {
+        String owner = tables.startsWith("all_") ? "table_schema" : "owner";
+        try (var st = connection.createStatement()) {
+            try (ResultSet rs = st.executeQuery(system != null ? "SELECT grantee, privilege, admin_option FROM "
+                    + system : "SELECT USER, privilege, admin_option FROM user_sys_privs")) {
+                while (rs.next()) {
+                    out.add(new Permission(rs.getString(1), new Securable(PermissionLevel.SYSTEM, "", "", ""),
+                            rs.getString(2), false, "YES".equals(rs.getString(3)), ""));
+                }
+            }
+            try (ResultSet rs = st.executeQuery("SELECT p.grantee, p." + owner + ", p.table_name, p.privilege, "
+                    + "p.grantable, p.grantor, o.object_type FROM " + tables + " p LEFT JOIN " + objects
+                    + " o ON o.owner = p." + owner + " AND o.object_name = p.table_name "
+                    + "AND o.subobject_name IS NULL AND o.object_type NOT LIKE '% BODY' "
+                    + "WHERE p." + owner + " NOT IN (SELECT username FROM all_users WHERE oracle_maintained = 'Y') "
+                    + "OR o.object_type = 'DIRECTORY'")) {
+                while (rs.next()) {
+                    PermissionLevel level = switch (String.valueOf(rs.getString(7))) {
+                        case "FUNCTION", "PROCEDURE", "PACKAGE" -> PermissionLevel.ROUTINE;
+                        case "SEQUENCE" -> PermissionLevel.SEQUENCE;
+                        case "TYPE" -> PermissionLevel.TYPE;
+                        case "DIRECTORY" -> PermissionLevel.DIRECTORY;
+                        default -> PermissionLevel.OBJECT;
+                    };
+                    out.add(new Permission(rs.getString(1), new Securable(level,
+                            level == PermissionLevel.DIRECTORY ? "" : rs.getString(2), rs.getString(3), ""),
+                            rs.getString(4), false, "YES".equals(rs.getString(5)), rs.getString(6)));
+                }
+            }
+            try (ResultSet rs = st.executeQuery("SELECT grantee, " + owner + ", table_name, column_name, privilege, "
+                    + "grantable, grantor FROM " + columns)) {
+                while (rs.next()) {
+                    out.add(new Permission(rs.getString(1), new Securable(PermissionLevel.COLUMN, rs.getString(2),
+                            rs.getString(3), rs.getString(4)), rs.getString(5), false, "YES".equals(rs.getString(6)),
+                            rs.getString(7)));
+                }
+            }
+            try (ResultSet rs = st.executeQuery(roles != null ? "SELECT grantee, granted_role FROM " + roles
+                    : "SELECT username, granted_role FROM user_role_privs")) {
+                while (rs.next()) {
+                    memberships.computeIfAbsent(rs.getString(1), k -> new ArrayList<>()).add(rs.getString(2));
+                }
+            }
+        }
+    }
+
+    @Override
+    public AdminStatement permission(PermissionAction action, Securable on, String privilege, String grantee,
+            boolean grantable) {
+        // Vale anche un privilegio letto dal server e non offerto in elenco: si copia e si revoca.
+        if (action == PermissionAction.DENY || !privilege.matches("[A-Z][A-Z0-9_ ]*")) {
+            throw new ExplainedArgumentException(Explanation.of(DbProblem.UNKNOWN_PRIVILEGE, privilege));
+        }
+        boolean grant = action == PermissionAction.GRANT;
+        String who = grantee.equals("PUBLIC") ? "PUBLIC" : q(grantee);
+        String preposition = grant ? " TO " : " FROM ";
+        if (on.level() == PermissionLevel.SYSTEM) {
+            return AdminStatement.of((grant ? "GRANT " : "REVOKE ") + privilege + preposition + who
+                    + (grant && grantable ? " WITH ADMIN OPTION" : "") + ";");
+        }
+        boolean directory = on.level() == PermissionLevel.DIRECTORY;
+        if (on.name().isEmpty() || !directory && on.schema().isEmpty()
+                || on.level() == PermissionLevel.COLUMN && on.column().isEmpty()) {
+            throw new ExplainedArgumentException(Explanation.of(DbProblem.NAME_REQUIRED));
+        }
+        // Oracle revoca solo l'intera tabella: la revoca di una colonna toglierebbe anche le altre.
+        if (on.level() == PermissionLevel.COLUMN && !grant) {
+            throw new ExplainedArgumentException(Explanation.of(OracleProblem.NO_COLUMN_REVOKE));
+        }
+        String target = directory ? "DIRECTORY " + q(on.name()) : q(on.schema()) + "." + q(on.name());
+        String what = privilege + (on.level() == PermissionLevel.COLUMN ? " (" + q(on.column()) + ")" : "");
+        return AdminStatement.of((grant ? "GRANT " : "REVOKE ") + what + " ON " + target + preposition + who
+                + (grant && grantable ? " WITH GRANT OPTION" : "") + ";");
+    }
+
+    @Override
+    public List<ServerView> serverViews() {
+        var help = deer.client.db.jobs.JobText.VIEW_PERMISSION.text();
+        return List.of(
+                view("profiles", OracleText.PROFILES, "SELECT profile, resource_name, resource_type, limit "
+                        + "FROM dba_profiles ORDER BY 1, 2"),
+                view("quotas", OracleText.QUOTAS, "SELECT username, tablespace_name, bytes, "
+                        + "CASE WHEN max_bytes = -1 THEN 'UNLIMITED' ELSE TO_CHAR(max_bytes) END "
+                        + "FROM dba_ts_quotas ORDER BY 1, 2"),
+                view("role-members", OracleText.ROLE_MEMBERS, "SELECT granted_role, grantee, admin_option, "
+                        + "default_role FROM dba_role_privs ORDER BY 1, 2"),
+                view("proxy-users", OracleText.PROXY_USERS, "SELECT proxy, client, authentication FROM dba_proxies "
+                        + "ORDER BY 1, 2"),
+                new ServerView("chain-steps", deer.client.db.jobs.JobText.CHAIN_STEPS.text(),
+                        "SELECT owner, job_name, chain_name, step_name, state, error_code, start_date, end_date "
+                        + "FROM all_scheduler_running_chains ORDER BY 1, 2, 4", help),
+                new ServerView("dbms-job", deer.client.db.jobs.JobText.OLD_JOBS.text(),
+                        "SELECT job, schema_user, what, interval, next_date, broken, failures FROM all_jobs "
+                        + "ORDER BY job", help));
+    }
+
+    private static ServerView view(String id, OracleText title, String sql) {
+        return new ServerView(id, title.text(), sql, OracleText.DBA_PERMISSION.text());
+    }
+
+    // ------------------------------------------------------------------ impostazioni e profili
+
+    @Override
+    public List<AccountSetting> accountSettings() {
+        return List.of(AccountSetting.PROFILE, AccountSetting.DEFAULT_TABLESPACE,
+                AccountSetting.TEMPORARY_TABLESPACE, AccountSetting.QUOTA, AccountSetting.DEFAULT_ROLE);
+    }
+
+    @Override
+    public AdminStatement accountSetting(AccountSetting setting, String user, String value, String quota) {
+        if (user.isBlank() || value.isBlank()) {
+            throw new ExplainedArgumentException(Explanation.of(DbProblem.NAME_REQUIRED));
+        }
+        String head = "ALTER USER " + q(user.strip()) + " ";
+        String v = value.strip();
+        return AdminStatement.of(head + switch (setting) {
+            case PROFILE -> "PROFILE " + q(v);
+            case DEFAULT_TABLESPACE -> "DEFAULT TABLESPACE " + q(v);
+            case TEMPORARY_TABLESPACE -> "TEMPORARY TABLESPACE " + q(v);
+            case QUOTA -> "QUOTA " + limit(quota, "UNLIMITED|[0-9]+[KMGT]?") + " ON " + q(v);
+            case DEFAULT_ROLE -> "DEFAULT ROLE " + (v.equalsIgnoreCase("ALL") || v.equalsIgnoreCase("NONE")
+                    ? v.toUpperCase(java.util.Locale.ROOT)
+                    : Arrays.stream(v.split(",")).map(r -> q(r.strip())).collect(Collectors.joining(", ")));
+            case DEFAULT_SCHEMA -> throw new ExplainedArgumentException(Explanation.of(DbProblem.NAME_REQUIRED));
+        } + ";");
+    }
+
+    private static String limit(String value, String pattern) {
+        String v = value == null ? "" : value.strip().toUpperCase(java.util.Locale.ROOT);
+        if (!v.matches(pattern)) {
+            throw new ExplainedArgumentException(Explanation.of(OracleProblem.BAD_LIMIT, v));
+        }
+        return v;
+    }
+
+    @Override
+    public List<String> profileLimits() {
+        return List.of("SESSIONS_PER_USER", "CPU_PER_SESSION", "CONNECT_TIME", "IDLE_TIME",
+                "FAILED_LOGIN_ATTEMPTS", "PASSWORD_LIFE_TIME", "PASSWORD_REUSE_TIME", "PASSWORD_REUSE_MAX",
+                "PASSWORD_LOCK_TIME", "PASSWORD_GRACE_TIME");
+    }
+
+    @Override
+    public AdminStatement createProfile(String name, Map<String, String> limits) {
+        if (name.isBlank() || limits.isEmpty()) {
+            throw new ExplainedArgumentException(Explanation.of(DbProblem.NAME_REQUIRED));
+        }
+        StringBuilder sql = new StringBuilder("CREATE PROFILE " + q(name.strip()) + " LIMIT");
+        for (String key : profileLimits()) {
+            if (limits.containsKey(key)) {
+                sql.append(' ').append(key).append(' ')
+                        .append(limit(limits.get(key), "UNLIMITED|DEFAULT|[0-9]+"));
+            }
+        }
+        return AdminStatement.of(sql.append(';').toString());
+    }
+
     // ------------------------------------------------------------------ privilegi
 
     @Override
@@ -314,6 +549,11 @@ final class OracleAdmin implements AdminDialect {
 
     /** {@code HIGH_VALUE} è un {@code LONG}, che non si concatena: si mostrano posizione e righe. */
     @Override
+    public Optional<deer.client.db.admin.ConstraintSupport> constraints() {
+        return Optional.of(new OracleConstraints(plugin));
+    }
+
+    @Override
     public Optional<PartitionSupport> partitions() {
         return Optional.of(new PartitionSupport(
                 "SELECT 1 FROM all_part_tables WHERE owner = ? AND table_name = ?",
@@ -337,17 +577,149 @@ final class OracleAdmin implements AdminDialect {
         return "ALTER TABLE " + plugin.qualified(table) + " DROP PARTITION " + q(partition.name()) + ";";
     }
 
-    /** Job e database link da {@code DBMS_METADATA}; una coda con i suoi dati principali. */
+    @Override
+    public Optional<deer.client.db.jobs.ServerJobs> jobs() {
+        return Optional.of(new OracleJobs(plugin));
+    }
+
+    // ------------------------------------------------------------------ azioni sugli oggetti
+
+    @Override
+    public List<ObjectFolder> serverFolders() {
+        return List.of(
+                new ObjectFolder(MetaKind.DIRECTORY, DbText.DIRECTORIES.text(),
+                        "SELECT directory_name, directory_path FROM all_directories ORDER BY 1"),
+                new ObjectFolder(MetaKind.PUBLIC_SYNONYM, DbText.PUBLIC_SYNONYMS.text(),
+                        "SELECT synonym_name, table_owner || '.' || table_name FROM all_synonyms "
+                                + "WHERE owner = 'PUBLIC' AND table_owner NOT IN "
+                                + "(SELECT username FROM all_users WHERE oracle_maintained = 'Y') ORDER BY 1"));
+    }
+
+    /** Il nome di un database link va nell'istruzione senza virgolette: solo i caratteri che può avere. */
+    static String linkName(String name) {
+        String s = name.strip();
+        if (!s.matches("[\\p{L}][\\p{L}0-9_$#.@]*")) {
+            throw new IllegalArgumentException(s);
+        }
+        return s;
+    }
+
+    @Override
+    public List<ObjectForm> forms(MetaNode node) {
+        if (node.kind() != MetaKind.FOLDER) {
+            return List.of();
+        }
+        return switch (node.folderOf()) {
+            case DB_LINK -> List.of(databaseLinkForm());
+            case DIRECTORY -> List.of(directoryForm());
+            case MATERIALIZED_VIEW -> List.of(materializedViewForm(node.schema()));
+            default -> List.of();
+        };
+    }
+
+    ObjectForm databaseLinkForm() {
+        return new ObjectForm(DbText.NEW_DB_LINK.text(), List.of(
+                ObjectForm.Field.of("name", DbText.FIELD_NAME.text(), ObjectForm.Type.TEXT),
+                ObjectForm.Field.of("user", DbText.FIELD_USER.text(), ObjectForm.Type.TEXT),
+                ObjectForm.Field.of("password", DbText.FIELD_PASSWORD.text(), ObjectForm.Type.PASSWORD),
+                ObjectForm.Field.of("address", DbText.FIELD_ADDRESS.text(), ObjectForm.Type.TEXT),
+                ObjectForm.Field.of("public", DbText.FIELD_PUBLIC.text(), ObjectForm.Type.CHECK)), v -> {
+                    String password = v.get("password");
+                    // Fra virgolette la password non può contenerne altre.
+                    if (v.get("name").isBlank() || v.get("user").isBlank() || password.isEmpty()
+                            || password.indexOf('"') >= 0 || v.get("address").isBlank()) {
+                        return List.of();
+                    }
+                    String head = "CREATE " + ("true".equals(v.get("public")) ? "PUBLIC " : "") + "DATABASE LINK "
+                            + linkName(v.get("name")) + "\nCONNECT TO " + q(v.get("user").strip())
+                            + " IDENTIFIED BY \"";
+                    String tail = "\"\nUSING " + plugin.stringLiteral(v.get("address").strip());
+                    return List.of(new AdminStatement(head + password + tail, head + AdminStatement.MASK + tail,
+                            List.of(password)));
+                });
+    }
+
+    private ObjectForm directoryForm() {
+        return new ObjectForm(DbText.NEW_DIRECTORY.text(), List.of(
+                ObjectForm.Field.of("name", DbText.FIELD_NAME.text(), ObjectForm.Type.TEXT),
+                ObjectForm.Field.of("path", DbText.FIELD_PATH.text(), ObjectForm.Type.TEXT)),
+                v -> v.get("name").isBlank() || v.get("path").isBlank() ? List.of()
+                        : List.of(AdminStatement.of("CREATE DIRECTORY " + q(v.get("name").strip()) + " AS "
+                                + plugin.stringLiteral(v.get("path").strip()))));
+    }
+
+    private ObjectForm materializedViewForm(String schema) {
+        return new ObjectForm(DbText.NEW_MVIEW.text(), List.of(
+                ObjectForm.Field.of("name", DbText.FIELD_NAME.text(), ObjectForm.Type.TEXT),
+                new ObjectForm.Field("method", DbText.FIELD_METHOD.text(), ObjectForm.Type.CHOICE,
+                        List.of("FORCE", "FAST", "COMPLETE")),
+                new ObjectForm.Field("build", DbText.FIELD_BUILD.text(), ObjectForm.Type.CHOICE,
+                        List.of("IMMEDIATE", "DEFERRED")),
+                ObjectForm.Field.of("query", DbText.FIELD_QUERY.text(), ObjectForm.Type.MULTILINE)), v -> {
+                    String query = deer.client.db.DatabasePlugin.stripTerminator(v.get("query"));
+                    if (v.get("name").isBlank() || query.isBlank()) {
+                        return List.of();
+                    }
+                    MetaNode view = new MetaNode(MetaKind.MATERIALIZED_VIEW, v.get("name").strip(), null, schema,
+                            null, null, "", true);
+                    return List.of(AdminStatement.of("CREATE MATERIALIZED VIEW " + plugin.qualified(view)
+                            + "\nBUILD " + v.get("build") + "\nREFRESH " + v.get("method") + " ON DEMAND AS\n"
+                            + query));
+                });
+    }
+
+    @Override
+    public List<ObjectCommand> commands(MetaNode node) {
+        if (node.kind() == MetaKind.DB_LINK) {
+            return List.of(new ObjectCommand(DbText.TEST_LINK.text(),
+                    List.of(AdminStatement.of("SELECT 1 FROM DUAL@" + linkName(node.name())))));
+        }
+        if (node.kind() != MetaKind.MATERIALIZED_VIEW) {
+            return List.of();
+        }
+        return List.of(refresh(DbText.REFRESH_COMPLETE, node, "C"), refresh(DbText.REFRESH_FAST, node, "F"));
+    }
+
+    private ObjectCommand refresh(DbText label, MetaNode view, String method) {
+        return new ObjectCommand(label.text(), List.of(AdminStatement.of("BEGIN DBMS_MVIEW.REFRESH("
+                + plugin.stringLiteral(plugin.qualified(view)) + ", method => '" + method + "'); END;")));
+    }
+
+    /** I permessi sulla directory, come {@code GRANT}. */
+    private String directoryGrants(Connection c, MetaNode node) throws SQLException {
+        StringBuilder sb = new StringBuilder();
+        try (PreparedStatement ps = c.prepareStatement("SELECT privilege, grantee FROM all_tab_privs "
+                + "WHERE table_name = ? AND type = 'DIRECTORY' ORDER BY grantee, privilege")) {
+            ps.setString(1, node.name());
+            try (ResultSet rs = ps.executeQuery()) {
+                while (rs.next()) {
+                    sb.append("GRANT ").append(rs.getString(1)).append(" ON DIRECTORY ").append(q(node.name()))
+                            .append(" TO ").append(q(rs.getString(2))).append(";\n");
+                }
+            }
+        }
+        return sb.toString();
+    }
+
+    /** Gli oggetti dell'amministrazione da {@code DBMS_METADATA}; una coda con i suoi dati principali. */
     @Override
     public Optional<String> ddl(Connection connection, MetaNode node) throws SQLException {
         String type = switch (node.kind()) {
             case JOB -> "PROCOBJ";
             case DB_LINK -> "DB_LINK";
             case PARTITION -> "TABLE";
+            case TYPE -> "TYPE";
+            case DIRECTORY -> "DIRECTORY";
+            case PUBLIC_SYNONYM -> "SYNONYM";
+            case REFRESH_GROUP -> "REFGROUP";
             default -> null;
         };
         if (node.kind() == MetaKind.QUEUE) {
             return Optional.of(queueDdl(connection, node));
+        }
+        if (node.kind() == MetaKind.MVIEW_LOG) {
+            String log = OraclePlugin.dependentMetadata(connection, "MATERIALIZED_VIEW_LOG", node);
+            return Optional.of(log.isEmpty() ? deer.client.db.DdlWriter.unavailable(node) : log + "\n");
         }
         if (type == null) {
             return Optional.empty();
@@ -359,10 +731,11 @@ final class OracleAdmin implements AdminDialect {
         try (PreparedStatement ps = connection.prepareStatement("SELECT DBMS_METADATA.GET_DDL(?, ?, ?) FROM DUAL")) {
             ps.setString(1, type);
             ps.setString(2, node.kind() == MetaKind.PARTITION ? node.table() : node.name());
-            ps.setString(3, node.schema());
+            ps.setString(3, node.kind() == MetaKind.PUBLIC_SYNONYM ? "PUBLIC" : node.schema());
             try (ResultSet rs = ps.executeQuery()) {
                 if (rs.next() && rs.getString(1) != null) {
-                    return Optional.of(rs.getString(1).strip() + "\n");
+                    return Optional.of(rs.getString(1).strip() + "\n"
+                            + (node.kind() == MetaKind.DIRECTORY ? directoryGrants(connection, node) : ""));
                 }
             }
         }

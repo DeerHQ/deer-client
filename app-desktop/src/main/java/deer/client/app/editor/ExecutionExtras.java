@@ -1,5 +1,6 @@
 package deer.client.app.editor;
 
+import deer.client.app.shell.FileDialogs;
 import deer.client.app.AppContext;
 import deer.client.app.ExplanationTexts;
 import deer.client.app.Fx;
@@ -22,11 +23,14 @@ import deer.client.db.ExecutionResult;
 import deer.client.db.MetaNode;
 import deer.client.db.RowSink;
 import deer.client.db.ServerMessage;
+import deer.client.db.plan.PlanFile;
 import deer.client.engine.BoundStatement;
 import deer.client.engine.CascadeCount;
 import deer.client.engine.DataChange;
 import deer.client.engine.DatabaseSession;
 import deer.client.engine.DryRun;
+import deer.client.engine.SyntaxCheck;
+import deer.client.db.SyntaxProblem;
 import deer.client.engine.ExecutionEstimates;
 import deer.client.engine.ExecutionOptions;
 import deer.client.sql.SqlClassifier;
@@ -36,6 +40,10 @@ import deer.client.transfer.ExportOptions;
 import deer.client.transfer.Exporters;
 import deer.client.transfer.ReplacingWriter;
 import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
@@ -45,6 +53,7 @@ import java.util.concurrent.CompletionException;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.ConcurrentLinkedQueue;
 import javafx.geometry.Orientation;
+import javafx.stage.FileChooser;
 import javafx.scene.control.CheckMenuItem;
 import javafx.scene.control.Menu;
 import javafx.scene.control.MenuButton;
@@ -88,6 +97,15 @@ public final class ExecutionExtras {
 
         /** Le schede dei risultati servono adesso, anche se la scheda SQL si sta ancora aprendo. */
         void needResults();
+
+        /** Mostra nella scheda «Piano» un piano riaperto da file. */
+        void showPlan(List<PlanTree.Node> nodes, String sql, String text);
+
+        /** Il testo intero dell'editor. */
+        String script();
+
+        /** Mostra gli errori del server sulle righe; restituisce la posizione del primo, o -1. */
+        int showServerProblems(String script, List<SyntaxProblem> problems);
     }
 
     private final AppContext app;
@@ -107,6 +125,7 @@ public final class ExecutionExtras {
     private final SplitPane split;
     private final ConcurrentLinkedQueue<ServerMessage> pendingOutput = new ConcurrentLinkedQueue<>();
     private PlanCompareWindow.PinnedPlan lastPlan;
+    private String lastXml = "";
     private PlanCompareWindow.PinnedPlan pinned;
     private PlanCompareWindow lastCompare;
     private RepeatDialog lastRepeat;
@@ -213,6 +232,7 @@ public final class ExecutionExtras {
 
     private List<MenuItem> menuItems() {
         List<MenuItem> items = new ArrayList<>();
+        items.add(action("exec.syntaxCheck.action", this::checkSyntax));
         items.add(action("exec.dryRun.action", this::dryRun));
         items.add(action("exec.repeat.action", this::repeat));
         items.add(new SeparatorMenuItem());
@@ -227,6 +247,8 @@ public final class ExecutionExtras {
         items.add(action("exec.plan.pin", this::pinPlan));
         items.add(action("exec.plan.compare", this::comparePlans));
         items.add(action("exec.plan.unpin", this::unpinPlan));
+        items.add(action("exec.plan.save", this::savePlan));
+        items.add(action("exec.plan.open", this::openPlan));
         items.add(new SeparatorMenuItem());
         items.add(action("exec.commands.action", ExecutionDialogs::showCommandsHelp));
         return items;
@@ -655,6 +677,47 @@ public final class ExecutionExtras {
         });
     }
 
+    /** «Controlla sul server»: la sintassi dello script, senza eseguire nulla. */
+    public void checkSyntax() {
+        Optional<DatabasePlugin> plugin = host.plugin();
+        if (host.profile().isEmpty() || plugin.isEmpty()) {
+            host.log("✗ " + I18n.t("editor.noConnection"));
+            return;
+        }
+        String title = I18n.t("exec.syntaxCheck.title");
+        String script = host.script();
+        String refused = null;
+        if (!plugin.get().checksSyntax()) {
+            refused = I18n.t("exec.syntaxCheck.unsupported");
+        } else {
+            Optional<String> blocker = plugin.get().syntaxCheckBlocker(script);
+            if (blocker.isPresent()) {
+                refused = I18n.t("exec.syntaxCheck.blocked", blocker.get());
+            }
+        }
+        if (refused != null) {
+            host.log("⊘ " + title + ": " + refused);
+            Fx.error(title, refused);
+            return;
+        }
+        Fx.on(host.session().thenCompose(s -> SyntaxCheck.run(s, script)), problems -> {
+            int first = host.showServerProblems(script, problems);
+            if (problems.isEmpty()) {
+                host.log("✓ " + title + ": " + I18n.t("exec.syntaxCheck.ok"));
+                return;
+            }
+            for (SyntaxProblem p : problems) {
+                host.log("✗ " + I18n.t("exec.syntaxCheck.line", p.line(), p.message()));
+            }
+            if (first >= 0) {
+                host.goTo(first);
+            }
+        }, e -> {
+            host.log("✗ " + title + ": " + Fx.message(e));
+            Fx.error(title, e);
+        });
+    }
+
     // ------------------------------------------------------------ esegui N volte
 
     /** «Esegui N volte» sull'istruzione corrente. */
@@ -693,11 +756,111 @@ public final class ExecutionExtras {
     // ------------------------------------------------------------ piani
 
     /** Un piano è stato mostrato: si ricorda, e se c'è un piano fissato si confrontano. */
-    void planShown(String sql, List<PlanTree.Node> nodes) {
+    void planShown(String sql, List<PlanTree.Node> nodes, String engineXml) {
+        lastXml = engineXml;
         lastPlan = new PlanCompareWindow.PinnedPlan(sql, nodes);
         if (pinned != null && pinned != lastPlan) {
             comparePlans();
         }
+    }
+
+    /** Chiede dove salvare l'ultimo piano: nel formato del client o, se c'è, nell'XML del motore. */
+    private void savePlan() {
+        if (lastPlan == null) {
+            Fx.info(I18n.t("exec.plan.save"), I18n.t("exec.plan.noPlan"));
+            return;
+        }
+        if (!Fx.confirm(I18n.t("exec.plan.save"), I18n.t("exec.plan.sensitive"))) {
+            return;
+        }
+        PlanCompareWindow.PinnedPlan shown = lastPlan;
+        String xml = lastXml;
+        FileChooser chooser = new FileChooser();
+        chooser.setTitle(I18n.t("exec.plan.save"));
+        chooser.getExtensionFilters().add(new FileChooser.ExtensionFilter(I18n.t("exec.plan.file"), "*.dcplan"));
+        if (!xml.isEmpty()) {
+            chooser.getExtensionFilters()
+                    .add(new FileChooser.ExtensionFilter(I18n.t("exec.plan.xmlFile"), "*.sqlplan"));
+        }
+        java.io.File chosen = FileDialogs.save(FileDialogs.Kind.EXPORT, chooser, window());
+        if (chosen == null) {
+            return;
+        }
+        Path file = chosen.toPath();
+        String fileName = file.getFileName().toString();
+        boolean engine = fileName.toLowerCase(java.util.Locale.ROOT).endsWith(".sqlplan") && !xml.isEmpty();
+        boolean strip = !engine && Fx.confirm(I18n.t("exec.plan.save"), I18n.t("exec.plan.stripValues"));
+        String connection = host.profile().map(ConnectionProfile::name).orElse("");
+        CompletableFuture<String> server = host.profile().isEmpty() ? CompletableFuture.completedFuture("")
+                : host.session().thenCompose(DatabaseSession::serverDescription).exceptionally(e -> "");
+        Fx.on(server.thenApplyAsync(version -> {
+            PlanFile saved = new PlanFile(fileName.replaceFirst("\\.[^.]*$", ""), Instant.now().toString(),
+                    connection, version, shown.sql(), shown.nodes().stream().map(PlanTree.Node::toPlan).toList(),
+                    xml);
+            try {
+                Files.writeString(file, engine ? xml : (strip ? saved.withoutValues() : saved).write());
+            } catch (IOException e) {
+                throw new CompletionException(e);
+            }
+            return file;
+        }), done -> host.log("✓ " + I18n.t("exec.plan.saved", done)), e -> Fx.error(I18n.t("exec.plan.save"), e));
+    }
+
+    /** Riapre un piano salvato, senza connessione; con un piano fissato lo confronta. */
+    private void openPlan() {
+        FileChooser chooser = new FileChooser();
+        chooser.setTitle(I18n.t("exec.plan.open"));
+        chooser.getExtensionFilters().add(new FileChooser.ExtensionFilter(I18n.t("exec.plan.file"), "*.dcplan",
+                "*.sqlplan", "*.xml"));
+        java.io.File chosen = FileDialogs.open(FileDialogs.Kind.OTHER, chooser, window());
+        if (chosen != null) {
+            openPlan(chosen.toPath());
+        }
+    }
+
+    /** Legge il file fuori dal thread JavaFX e mostra il piano. */
+    public void openPlan(Path file) {
+        var readers = app.plugins().all().stream().flatMap(p -> p.planReader().stream()).toList();
+        Fx.on(CompletableFuture.supplyAsync(() -> {
+            try {
+                if (Files.size(file) > PlanFile.MAX_BYTES) {
+                    throw new IllegalArgumentException(I18n.t("exec.plan.tooBig", PlanFile.MAX_BYTES / 1024 / 1024));
+                }
+                String text = decoded(Files.readAllBytes(file));
+                for (var reader : readers) {
+                    var roots = reader.readFile(text);
+                    if (roots.isPresent()) {
+                        return new PlanFile(file.getFileName().toString(), "", "", "", "", roots.get(), text);
+                    }
+                }
+                return PlanFile.read(text);
+            } catch (IOException e) {
+                throw new CompletionException(e);
+            } catch (IllegalArgumentException e) {
+                throw new CompletionException(new IllegalArgumentException(
+                        I18n.t("exec.plan.invalid", e.getMessage()), e));
+            }
+        }), saved -> {
+            List<PlanTree.Node> nodes = saved.roots().stream().map(PlanTree.Node::of).toList();
+            String about = String.join(" · ", java.util.stream.Stream
+                    .of(saved.name(), saved.date(), saved.connection(), saved.serverVersion())
+                    .filter(s -> !s.isEmpty()).toList());
+            host.showPlan(nodes, saved.sql(),
+                    saved.engineXml().isEmpty() ? about + "\n\n" + saved.sql() : saved.engineXml());
+            host.log("✓ " + I18n.t("exec.plan.open") + ": " + about);
+            planShown(saved.sql().isEmpty() ? saved.name() : saved.sql(), nodes, saved.engineXml());
+        }, e -> Fx.error(I18n.t("exec.plan.open"), e));
+    }
+
+    /** I file {@code .sqlplan} sono spesso in UTF-16. */
+    private static String decoded(byte[] bytes) {
+        boolean utf16 = bytes.length > 1 && ((bytes[0] & 0xff) == 0xff && (bytes[1] & 0xff) == 0xfe
+                || (bytes[0] & 0xff) == 0xfe && (bytes[1] & 0xff) == 0xff);
+        return new String(bytes, utf16 ? StandardCharsets.UTF_16 : StandardCharsets.UTF_8);
+    }
+
+    private Window window() {
+        return bottom.getScene() == null ? null : bottom.getScene().getWindow();
     }
 
     /** Fissa l'ultimo piano mostrato, per confrontarlo con i prossimi. */

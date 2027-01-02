@@ -96,7 +96,7 @@ public final class ObjectEditorTab extends Tab implements TabOfObject {
      * pagina che l'oggetto non ha lascia la prima.
      */
     public enum Page { PROPERTIES, DATA, DDL, REFERENCES, TRIGGERS, DEPENDENCIES, PERMISSIONS, STATISTICS, DIAGRAM,
-        SOURCE, KEYS, INDEXES }
+        SOURCE, KEYS, INDEXES, CONSTRAINTS }
 
     private final AppContext app;
     private final ConnectionProfile profile;
@@ -107,6 +107,7 @@ public final class ObjectEditorTab extends Tab implements TabOfObject {
     private final Tab properties = new Tab(I18n.t("object.properties"));
     private final Tab keys = new Tab(I18n.t("object.keys"));
     private final Tab indexes = new Tab(I18n.t("object.indexes"));
+    private final Tab constraintsTab = new Tab(I18n.t("constraints.title"));
     private final Tab ddlTab = new Tab("DDL");
     private final Tab dataTab = new Tab(I18n.t("object.data"));
     private final Tab referencesTab = new Tab(I18n.t("objects.references"));
@@ -235,6 +236,10 @@ public final class ObjectEditorTab extends Tab implements TabOfObject {
         if (table) {
             pages.getTabs().addAll(properties, keys, indexes, referencesTab, triggersTab, dependenciesTab, grantsTab,
                     statsTab, diagramTab, ddlTab, dataTab);
+            if (node.kind() == MetaKind.TABLE && plugin.admin().constraints().isPresent()) {
+                constraintsTab.setGraphic(Icons.get(Icon.CHECK));
+                pages.getTabs().add(pages.getTabs().indexOf(indexes) + 1, constraintsTab);
+            }
             loadInfo();
         } else if (node.kind().hasRows()) {
             pages.getTabs().addAll(properties, dependenciesTab, grantsTab, statsTab, sourceTab, dataTab);
@@ -310,7 +315,13 @@ public final class ObjectEditorTab extends Tab implements TabOfObject {
         }
         List<String> titles = titles(parts);
         for (int i = 0; i < objects.size(); i++) {
-            objects.get(i).setText(titles.get(i));
+            String title = titles.get(i);
+            // Dove il server ha più database, il titolo dice sempre da quale viene l'oggetto.
+            if (objects.get(i) instanceof ObjectEditorTab e && e.plugin.listsDatabases()
+                    && e.node.catalog() != null && !title.contains(e.node.catalog())) {
+                title += " · " + e.node.catalog();
+            }
+            objects.get(i).setText(title);
         }
     }
 
@@ -448,6 +459,7 @@ public final class ObjectEditorTab extends Tab implements TabOfObject {
             case PERMISSIONS -> grantsTab;
             case STATISTICS -> statsTab;
             case DIAGRAM -> diagramTab;
+            case CONSTRAINTS -> constraintsTab;
             case SOURCE -> sourceTab;
         };
         if (pages.getTabs().contains(tab)) {
@@ -462,7 +474,7 @@ public final class ObjectEditorTab extends Tab implements TabOfObject {
                 : tab == dataTab ? Page.DATA : tab == ddlTab ? Page.DDL : tab == referencesTab ? Page.REFERENCES
                 : tab == triggersTab ? Page.TRIGGERS : tab == dependenciesTab ? Page.DEPENDENCIES
                 : tab == grantsTab ? Page.PERMISSIONS : tab == statsTab ? Page.STATISTICS
-                : tab == diagramTab ? Page.DIAGRAM : tab == sourceTab ? Page.SOURCE : Page.PROPERTIES;
+                : tab == constraintsTab ? Page.CONSTRAINTS : tab == diagramTab ? Page.DIAGRAM : tab == sourceTab ? Page.SOURCE : Page.PROPERTIES;
     }
 
     /** Vero se ci sono modifiche ai dati o al sorgente non salvate. */
@@ -551,6 +563,9 @@ public final class ObjectEditorTab extends Tab implements TabOfObject {
                     refs -> ObjectPages.references(refs, plugin.readsReferences(),
                             r -> openSql.accept(profile, plugin.selectFrom(new MetaNode(MetaKind.TABLE, r.table(),
                                     node.catalog(), r.schema(), null, null, "", false), "", "") + ";\n")));
+        } else if (tab == constraintsTab) {
+            constraintsTab.setContent(new ConstraintPage(app, profile, node, plugin,
+                    plugin.admin().constraints().orElseThrow(), this::metadata, () -> refresh(true)));
         } else if (tab == triggersTab) {
             ObjectPages.fill(tab, metadata().thenCompose(md -> md.triggers(node)),
                     t -> ObjectPages.triggers(t, plugin, plugin.triggersQuery().isPresent()));
@@ -1418,6 +1433,17 @@ public final class ObjectEditorTab extends Tab implements TabOfObject {
             case JOB -> I18n.t("kind.job");
             case DB_LINK -> I18n.t("kind.dbLink");
             case QUEUE -> I18n.t("kind.queue");
+            case DIRECTORY -> I18n.t("kind.directory");
+            case PUBLIC_SYNONYM -> I18n.t("kind.publicSynonym");
+            case MVIEW_LOG -> I18n.t("kind.mviewLog");
+            case REFRESH_GROUP -> I18n.t("kind.refreshGroup");
+            case DATABASE_TRIGGER -> I18n.t("kind.databaseTrigger");
+            case PARTITION_FUNCTION -> I18n.t("kind.partitionFunction");
+            case PARTITION_SCHEME -> I18n.t("kind.partitionScheme");
+            case LINKED_SERVER -> I18n.t("kind.linkedServer");
+            case ASSEMBLY -> I18n.t("kind.assembly");
+            case CRYPTO_KEY -> I18n.t("kind.cryptoKey");
+            case CERTIFICATE -> I18n.t("kind.certificate");
         };
     }
 }

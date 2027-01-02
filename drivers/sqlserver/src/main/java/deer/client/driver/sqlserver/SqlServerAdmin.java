@@ -1,5 +1,7 @@
 package deer.client.driver.sqlserver;
 
+import deer.client.db.admin.ObjectForm;
+import deer.client.db.admin.ObjectCommand;
 import deer.client.db.DbText;
 import deer.client.core.ExplainedArgumentException;
 import deer.client.core.Explanation;
@@ -15,20 +17,34 @@ import deer.client.db.admin.MaintenanceScope;
 import deer.client.db.admin.MaintenanceTask;
 import deer.client.db.admin.ObjectPrivilege;
 import deer.client.db.admin.PartitionSupport;
+import deer.client.db.admin.AccountSetting;
+import deer.client.db.admin.LoginAction;
+import deer.client.db.admin.LoginSpec;
+import deer.client.db.admin.Permission;
+import deer.client.db.admin.PermissionAction;
+import deer.client.db.admin.PermissionLevel;
+import deer.client.db.admin.PermissionList;
+import deer.client.db.admin.Securable;
+import deer.client.db.admin.ServerView;
 import deer.client.db.admin.RoleFeatures;
 import deer.client.db.admin.RoleInfo;
 import deer.client.db.admin.RoleOption;
 import deer.client.db.admin.RoleSpec;
 import deer.client.db.admin.QueryHistory;
+import deer.client.db.admin.ServerView;
+import deer.client.db.jobs.JobText;
 import deer.client.db.admin.SlowQueries;
 import deer.client.db.admin.UnusedIndexes;
+import deer.client.db.admin.Upkeep;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 
@@ -37,7 +53,7 @@ import java.util.Set;
  * (un utente nuovo ha il suo login con password), privilegi da
  * {@code sys.database_permissions}, statistiche, ricostruzione e
  * riorganizzazione degli indici, {@code DBCC CHECKTABLE} e {@code CHECKDB},
- * partizioni in sola lettura, job di SQL Server Agent in sola lettura,
+ * partizioni in sola lettura, job di SQL Server Agent,
  * indici inutilizzati da {@code sys.dm_db_index_usage_stats} e query lente
  * da {@code sys.dm_exec_query_stats}.
  */
@@ -54,6 +70,11 @@ final class SqlServerAdmin implements AdminDialect {
 
     private static String unicode(String text) {
         return "N'" + text.replace("'", "''") + "'";
+    }
+
+    @Override
+    public Optional<deer.client.db.admin.SpaceDialect> space() {
+        return Optional.of(new SqlServerSpace(plugin));
     }
 
     // ------------------------------------------------------------------ utenti e ruoli
@@ -216,6 +237,235 @@ final class SqlServerAdmin implements AdminDialect {
         }
     }
 
+    // ------------------------------------------------------------------ permessi
+
+    @Override
+    public List<PermissionLevel> permissionLevels() {
+        return List.of(PermissionLevel.DATABASE, PermissionLevel.SCHEMA, PermissionLevel.OBJECT,
+                PermissionLevel.COLUMN, PermissionLevel.ROUTINE, PermissionLevel.SEQUENCE, PermissionLevel.TYPE);
+    }
+
+    @Override
+    public List<String> privileges(PermissionLevel level) {
+        return switch (level) {
+            case DATABASE -> List.of("CONNECT", "SELECT", "INSERT", "UPDATE", "DELETE", "EXECUTE", "CREATE TABLE",
+                    "CREATE VIEW", "CREATE PROCEDURE", "ALTER", "VIEW DEFINITION", "CONTROL");
+            case SCHEMA -> List.of("SELECT", "INSERT", "UPDATE", "DELETE", "EXECUTE", "REFERENCES", "ALTER",
+                    "VIEW DEFINITION", "CONTROL");
+            case OBJECT -> tablePrivileges();
+            case COLUMN -> List.of("SELECT", "UPDATE", "REFERENCES");
+            case ROUTINE -> List.of("EXECUTE", "ALTER", "VIEW DEFINITION", "CONTROL");
+            case SEQUENCE -> List.of("UPDATE", "ALTER", "VIEW DEFINITION", "CONTROL");
+            case TYPE -> List.of("EXECUTE", "REFERENCES", "VIEW DEFINITION", "CONTROL");
+            default -> List.of();
+        };
+    }
+
+    @Override
+    public boolean supportsDeny() {
+        return true;
+    }
+
+    @Override
+    public List<String> implicitRoles() {
+        return List.of("public");
+    }
+
+    @Override
+    public boolean powerful(String privilege) {
+        return Set.of("CONTROL", "db_owner", "db_securityadmin", "db_accessadmin").contains(privilege);
+    }
+
+    @Override
+    public PermissionList permissions(Connection connection) throws SQLException {
+        String sql = "SELECT p.class, p.major_id, p.minor_id, p.permission_name, p.state, u.name, g.name, "
+                + "SCHEMA_NAME(o.schema_id), o.name, o.type, c.name, SCHEMA_NAME(p.major_id), "
+                + "SCHEMA_NAME(t.schema_id), t.name "
+                + "FROM sys.database_permissions p "
+                + "JOIN sys.database_principals u ON u.principal_id = p.grantee_principal_id "
+                + "LEFT JOIN sys.database_principals g ON g.principal_id = p.grantor_principal_id "
+                + "LEFT JOIN sys.objects o ON p.class = 1 AND o.object_id = p.major_id "
+                + "LEFT JOIN sys.columns c ON p.class = 1 AND c.object_id = p.major_id AND c.column_id = p.minor_id "
+                + "LEFT JOIN sys.types t ON p.class = 6 AND t.user_type_id = p.major_id "
+                + "WHERE p.class IN (0, 1, 3, 6) AND (p.class <> 1 OR o.is_ms_shipped = 0)";
+        List<Permission> out = new ArrayList<>();
+        try (var st = connection.createStatement(); ResultSet rs = st.executeQuery(sql)) {
+            while (rs.next()) {
+                Securable on = switch (rs.getInt(1)) {
+                    case 0 -> new Securable(PermissionLevel.DATABASE, "", "", "");
+                    case 3 -> new Securable(PermissionLevel.SCHEMA, rs.getString(12), "", "");
+                    case 6 -> new Securable(PermissionLevel.TYPE, rs.getString(13), rs.getString(14), "");
+                    default -> {
+                        String type = rs.getString(10) == null ? "" : rs.getString(10).strip();
+                        PermissionLevel level = rs.getInt(3) > 0 ? PermissionLevel.COLUMN
+                                : type.equals("SO") ? PermissionLevel.SEQUENCE
+                                : type.equals("U") || type.equals("V") || type.equals("SN") ? PermissionLevel.OBJECT
+                                : PermissionLevel.ROUTINE;
+                        yield new Securable(level, rs.getString(8), rs.getString(9), rs.getString(11));
+                    }
+                };
+                String state = rs.getString(5).strip();
+                out.add(new Permission(rs.getString(6), on, rs.getString(4), state.equals("D"), state.equals("W"),
+                        rs.getString(7)));
+            }
+        }
+        // I ruoli fissi del database non hanno righe in sys.database_permissions.
+        Securable database = new Securable(PermissionLevel.DATABASE, "", "", "");
+        out.add(new Permission("db_owner", database, "CONTROL", false, false, ""));
+        out.add(new Permission("db_datareader", database, "SELECT", false, false, ""));
+        out.add(new Permission("db_denydatareader", database, "SELECT", true, false, ""));
+        for (String w : List.of("INSERT", "UPDATE", "DELETE")) {
+            out.add(new Permission("db_datawriter", database, w, false, false, ""));
+            out.add(new Permission("db_denydatawriter", database, w, true, false, ""));
+        }
+        Map<String, List<String>> memberships = new HashMap<>();
+        boolean complete = false;
+        try (var st = connection.createStatement()) {
+            try (ResultSet rs = st.executeQuery("SELECT u.name, r.name FROM sys.database_role_members m "
+                    + "JOIN sys.database_principals r ON r.principal_id = m.role_principal_id "
+                    + "JOIN sys.database_principals u ON u.principal_id = m.member_principal_id")) {
+                while (rs.next()) {
+                    memberships.computeIfAbsent(rs.getString(1), k -> new ArrayList<>()).add(rs.getString(2));
+                }
+            }
+            try (ResultSet rs = st.executeQuery("SELECT HAS_PERMS_BY_NAME(DB_NAME(), 'DATABASE', "
+                    + "'VIEW DEFINITION')")) {
+                complete = rs.next() && rs.getInt(1) == 1;
+            }
+        }
+        return new PermissionList(out, memberships, complete);
+    }
+
+    @Override
+    public AdminStatement permission(PermissionAction action, Securable on, String privilege, String grantee,
+            boolean grantable) {
+        // Vale anche un privilegio letto dal server e non offerto in elenco: si copia e si revoca.
+        if (!privilege.matches("[A-Z][A-Z_ ]*")) {
+            throw new ExplainedArgumentException(Explanation.of(DbProblem.UNKNOWN_PRIVILEGE, privilege));
+        }
+        boolean needsSchema = on.level() != PermissionLevel.DATABASE;
+        boolean needsName = needsSchema && on.level() != PermissionLevel.SCHEMA;
+        if (needsSchema && on.schema().isEmpty() || needsName && on.name().isEmpty()
+                || on.level() == PermissionLevel.COLUMN && on.column().isEmpty()) {
+            throw new ExplainedArgumentException(Explanation.of(DbProblem.NAME_REQUIRED));
+        }
+        String target = switch (on.level()) {
+            case DATABASE -> "";
+            case SCHEMA -> " ON SCHEMA::" + q(on.schema());
+            case TYPE -> " ON TYPE::" + q(on.schema()) + "." + q(on.name());
+            default -> " ON OBJECT::" + q(on.schema()) + "." + q(on.name())
+                    + (on.level() == PermissionLevel.COLUMN ? " (" + q(on.column()) + ")" : "");
+        };
+        String who = q(grantee);
+        return AdminStatement.of(switch (action) {
+            case GRANT -> "GRANT " + privilege + target + " TO " + who + (grantable ? " WITH GRANT OPTION" : "") + ";";
+            case DENY -> "DENY " + privilege + target + " TO " + who + " CASCADE;";
+            case REVOKE -> "REVOKE " + privilege + target + " FROM " + who + " CASCADE;";
+        });
+    }
+
+    // ------------------------------------------------------------------ accessi e impostazioni
+
+    @Override
+    public List<AccountSetting> accountSettings() {
+        return List.of(AccountSetting.DEFAULT_SCHEMA);
+    }
+
+    @Override
+    public AdminStatement accountSetting(AccountSetting setting, String user, String value, String quota) {
+        if (setting != AccountSetting.DEFAULT_SCHEMA || user.isBlank() || value.isBlank()) {
+            throw new ExplainedArgumentException(Explanation.of(DbProblem.NAME_REQUIRED));
+        }
+        return AdminStatement.of("ALTER USER " + q(user) + " WITH DEFAULT_SCHEMA = " + q(value.strip()) + ";");
+    }
+
+    @Override
+    public List<LoginSpec.Kind> loginKinds() {
+        return List.of(LoginSpec.Kind.values());
+    }
+
+    @Override
+    public AdminStatement createLogin(LoginSpec spec) {
+        if (spec.name().isEmpty() || spec.kind() == LoginSpec.Kind.CERTIFICATE && spec.certificate().isEmpty()) {
+            throw new ExplainedArgumentException(Explanation.of(DbProblem.NAME_REQUIRED));
+        }
+        List<String> defaults = new ArrayList<>();
+        if (!spec.database().isEmpty()) {
+            defaults.add("DEFAULT_DATABASE = " + q(spec.database()));
+        }
+        if (!spec.language().isEmpty()) {
+            defaults.add("DEFAULT_LANGUAGE = " + q(spec.language()));
+        }
+        String head = "CREATE LOGIN " + q(spec.name());
+        String list = String.join(", ", defaults);
+        return switch (spec.kind()) {
+            case PASSWORD -> {
+                if (spec.password() == null || spec.password().isEmpty()) {
+                    throw new ExplainedArgumentException(Explanation.of(DbProblem.NAME_REQUIRED));
+                }
+                yield withPassword(head + " WITH PASSWORD = ", (list.isEmpty() ? "" : ", " + list) + ";",
+                        new RoleSpec(spec.name(), "", true, Set.of(), "", -1, List.of(), spec.password()));
+            }
+            case DOMAIN -> AdminStatement.of(head + " FROM WINDOWS" + (list.isEmpty() ? "" : " WITH " + list) + ";");
+            case EXTERNAL -> AdminStatement.of(head + " FROM EXTERNAL PROVIDER"
+                    + (list.isEmpty() ? "" : " WITH " + list) + ";");
+            // Un accesso da certificato non ha database né lingua predefiniti.
+            case CERTIFICATE -> AdminStatement.of(head + " FROM CERTIFICATE " + q(spec.certificate()) + ";");
+        };
+    }
+
+    @Override
+    public List<AdminStatement> loginAction(LoginAction action, String login, String user) {
+        String who = q(login);
+        String name = user == null || user.isBlank() ? login : user.strip();
+        return AdminStatement.of(switch (action) {
+            case ENABLE -> List.of("ALTER LOGIN " + who + " ENABLE;");
+            case DISABLE -> List.of("ALTER LOGIN " + who + " DISABLE;");
+            // Spegnere e riaccendere i criteri sblocca senza cambiare la password.
+            case UNLOCK -> List.of("ALTER LOGIN " + who + " WITH CHECK_POLICY = OFF;",
+                    "ALTER LOGIN " + who + " WITH CHECK_POLICY = ON;");
+            case DROP -> List.of("DROP LOGIN " + who + ";");
+            case CREATE_USER -> List.of("CREATE USER " + q(name) + " FOR LOGIN " + who + ";");
+            case MAP_USER -> List.of("ALTER USER " + q(name) + " WITH LOGIN = " + who + ";");
+        });
+    }
+
+    @Override
+    public List<ServerView> serverViews() {
+        return List.of(
+                new ServerView(ServerView.LOGINS, SqlServerText.LOGINS.text(), "SELECT p.name, p.type_desc AS type, "
+                        + "CASE WHEN p.is_disabled = 1 THEN 'disabled' ELSE 'enabled' END AS state, p.default_database_name, "
+                        + "p.default_language_name FROM sys.server_principals p "
+                        + "WHERE p.type IN ('S', 'U', 'G', 'C', 'E', 'X') AND p.name NOT LIKE '##%' ORDER BY 1",
+                        SqlServerText.METADATA_PERMISSION.text()),
+                new ServerView("orphans", SqlServerText.ORPHANS.text(), "SELECT u.name, u.type_desc "
+                        + "FROM sys.database_principals u LEFT JOIN sys.server_principals p ON p.sid = u.sid "
+                        + "WHERE u.type IN ('S', 'U', 'G') AND u.authentication_type IN (1, 3) AND p.sid IS NULL "
+                        + "AND u.principal_id > 4 ORDER BY 1", SqlServerText.METADATA_PERMISSION.text()),
+                new ServerView("role-members", SqlServerText.ROLE_MEMBERS.text(), "SELECT 'database' AS scope, r.name AS role_name, "
+                        + "u.name AS member_name FROM sys.database_role_members m "
+                        + "JOIN sys.database_principals r ON r.principal_id = m.role_principal_id "
+                        + "JOIN sys.database_principals u ON u.principal_id = m.member_principal_id "
+                        + "UNION ALL SELECT 'server', r.name, u.name FROM sys.server_role_members m "
+                        + "JOIN sys.server_principals r ON r.principal_id = m.role_principal_id "
+                        + "JOIN sys.server_principals u ON u.principal_id = m.member_principal_id ORDER BY 1, 2, 3",
+                        SqlServerText.METADATA_PERMISSION.text()),
+                new ServerView("owned-schemas", SqlServerText.OWNED_SCHEMAS.text(), "SELECT u.name AS user_name, s.name AS schema_name, "
+                        + "u.default_schema_name FROM sys.database_principals u "
+                        + "LEFT JOIN sys.schemas s ON s.principal_id = u.principal_id "
+                        + "WHERE u.type IN ('S', 'U', 'G', 'E', 'X', 'A') AND u.principal_id > 4 ORDER BY 1, 2",
+                        SqlServerText.METADATA_PERMISSION.text()),
+                new ServerView("operators", JobText.OPERATORS.text(), "SELECT name, enabled, email_address "
+                        + "FROM msdb.dbo.sysoperators ORDER BY name", JobText.VIEW_PERMISSION.text()),
+                new ServerView("alerts", JobText.ALERTS.text(), "SELECT a.name, a.enabled, a.message_id, a.severity, "
+                        + "a.performance_condition, a.occurrence_count, a.last_occurrence_date, j.name AS job "
+                        + "FROM msdb.dbo.sysalerts a LEFT JOIN msdb.dbo.sysjobs j ON j.job_id = a.job_id "
+                        + "ORDER BY a.name", JobText.VIEW_PERMISSION.text()),
+                new ServerView("mail-log", JobText.MAIL_LOG.text(), "SELECT TOP (500) send_request_date, sent_status, "
+                        + "recipients, subject, sent_date FROM msdb.dbo.sysmail_allitems "
+                        + "ORDER BY send_request_date DESC", JobText.VIEW_PERMISSION.text()));
+    }
+
     // ------------------------------------------------------------------ privilegi
 
     @Override
@@ -324,6 +574,11 @@ final class SqlServerAdmin implements AdminDialect {
 
     /** Solo in lettura: le partizioni di SQL Server nascono da funzioni e schemi di partizione. */
     @Override
+    public Optional<deer.client.db.admin.ConstraintSupport> constraints() {
+        return Optional.of(new SqlServerConstraints(plugin));
+    }
+
+    @Override
     public Optional<PartitionSupport> partitions() {
         String from = "FROM sys.tables t JOIN sys.indexes i ON i.object_id = t.object_id AND i.index_id IN (0, 1) "
                 + "JOIN sys.partition_schemes ps ON ps.data_space_id = i.data_space_id ";
@@ -341,15 +596,118 @@ final class SqlServerAdmin implements AdminDialect {
     }
 
     @Override
+    public Optional<deer.client.db.jobs.ServerJobs> jobs() {
+        return Optional.of(new SqlServerJobs());
+    }
+
+    @Override
     public List<ObjectFolder> serverFolders() {
         return List.of(new ObjectFolder(MetaKind.JOB, DbText.SQL_AGENT_JOBS.text(),
                 "SELECT j.name, CASE WHEN j.enabled = 1 THEN 'attivo' ELSE 'spento' END FROM msdb.dbo.sysjobs j "
-                        + "ORDER BY 1"));
+                        + "ORDER BY 1"),
+                new ObjectFolder(MetaKind.DATABASE_TRIGGER, DbText.DATABASE_TRIGGERS.text(),
+                        "SELECT name, CASE WHEN is_disabled = 1 THEN 'disabled' ELSE 'enabled' END "
+                                + "FROM sys.triggers WHERE parent_class = 0 ORDER BY 1"),
+                new ObjectFolder(MetaKind.PARTITION_FUNCTION, DbText.PARTITION_FUNCTIONS.text(),
+                        "SELECT name, CAST(fanout AS varchar(10)) FROM sys.partition_functions ORDER BY 1"),
+                new ObjectFolder(MetaKind.PARTITION_SCHEME, DbText.PARTITION_SCHEMES.text(),
+                        "SELECT s.name, f.name FROM sys.partition_schemes s JOIN sys.partition_functions f "
+                                + "ON f.function_id = s.function_id ORDER BY 1"),
+                new ObjectFolder(MetaKind.LINKED_SERVER, DbText.LINKED_SERVERS.text(),
+                        "SELECT name, data_source FROM sys.servers WHERE is_linked = 1 ORDER BY 1"),
+                new ObjectFolder(MetaKind.ASSEMBLY, DbText.ASSEMBLIES.text(),
+                        "SELECT name, permission_set_desc FROM sys.assemblies WHERE is_user_defined = 1 ORDER BY 1"),
+                new ObjectFolder(MetaKind.CRYPTO_KEY, DbText.KEYS.text(),
+                        "SELECT name, algorithm_desc FROM sys.symmetric_keys UNION ALL "
+                                + "SELECT name, algorithm_desc FROM sys.asymmetric_keys ORDER BY 1"),
+                new ObjectFolder(MetaKind.CERTIFICATE, DbText.CERTIFICATES.text(),
+                        "SELECT name, CONVERT(varchar(19), expiry_date, 120) FROM sys.certificates "
+                                + "WHERE name NOT LIKE '##%' ORDER BY 1"));
+    }
+
+    @Override
+    public List<ObjectForm> forms(MetaNode node) {
+        if (node.kind() == MetaKind.LINKED_SERVER) {
+            return List.of(loginForm(node.name()));
+        }
+        return node.kind() == MetaKind.FOLDER && node.folderOf() == MetaKind.LINKED_SERVER
+                ? List.of(linkedServerForm()) : List.of();
+    }
+
+    @Override
+    public List<ObjectCommand> commands(MetaNode node) {
+        return node.kind() != MetaKind.LINKED_SERVER ? List.of()
+                : List.of(new ObjectCommand(DbText.TEST_LINK.text(),
+                        List.of(AdminStatement.of("EXEC sp_testlinkedserver " + unicode(node.name())))));
+    }
+
+    ObjectForm linkedServerForm() {
+        return new ObjectForm(DbText.NEW_LINKED_SERVER.text(), List.of(
+                ObjectForm.Field.of("name", DbText.FIELD_NAME.text(), ObjectForm.Type.TEXT),
+                ObjectForm.Field.of("address", DbText.FIELD_ADDRESS.text(), ObjectForm.Type.TEXT),
+                ObjectForm.Field.of("provider", DbText.FIELD_PROVIDER.text(), ObjectForm.Type.TEXT),
+                ObjectForm.Field.of("user", DbText.FIELD_USER.text(), ObjectForm.Type.TEXT),
+                ObjectForm.Field.of("password", DbText.FIELD_PASSWORD.text(), ObjectForm.Type.PASSWORD)), v -> {
+                    if (v.get("name").isBlank() || v.get("address").isBlank()) {
+                        return List.of();
+                    }
+                    List<AdminStatement> out = new ArrayList<>();
+                    String provider = v.get("provider").isBlank() ? "MSOLEDBSQL" : v.get("provider").strip();
+                    out.add(AdminStatement.of("EXEC sp_addlinkedserver @server = " + unicode(v.get("name").strip())
+                            + ", @srvproduct = N'', @provider = " + unicode(provider) + ", @datasrc = "
+                            + unicode(v.get("address").strip())));
+                    if (!v.get("user").isBlank()) {
+                        out.add(login(v.get("name").strip(), "", v.get("user").strip(), v.get("password")));
+                    }
+                    return out;
+                });
+    }
+
+    private ObjectForm loginForm(String server) {
+        return new ObjectForm(DbText.MAP_LOGIN.text(), List.of(
+                ObjectForm.Field.of("local", DbText.FIELD_LOCAL_LOGIN.text(), ObjectForm.Type.TEXT),
+                ObjectForm.Field.of("user", DbText.FIELD_USER.text(), ObjectForm.Type.TEXT),
+                ObjectForm.Field.of("password", DbText.FIELD_PASSWORD.text(), ObjectForm.Type.PASSWORD)),
+                v -> v.get("user").isBlank() ? List.of()
+                        : List.of(login(server, v.get("local").strip(), v.get("user").strip(), v.get("password"))));
+    }
+
+    /** L'associazione di un accesso; la password compare solo nel testo che si esegue. */
+    private static AdminStatement login(String server, String local, String user, String password) {
+        String head = "EXEC sp_addlinkedsrvlogin @rmtsrvname = " + unicode(server) + ", @useself = 'FALSE'"
+                + (local.isEmpty() ? "" : ", @locallogin = " + unicode(local)) + ", @rmtuser = " + unicode(user)
+                + ", @rmtpassword = ";
+        if (password.isEmpty()) {
+            return AdminStatement.of(head + "NULL");
+        }
+        String literal = unicode(password);
+        // Nei messaggi del server può tornare il testo o il letterale: si tolgono tutti e due.
+        return new AdminStatement(head + literal, head + AdminStatement.MASK, List.of(literal, password));
     }
 
     /** Il DDL di un job dell'Agent: le chiamate che lo ricreano, con i suoi passi. */
     @Override
     public Optional<String> ddl(Connection connection, MetaNode node) throws SQLException {
+        String other = switch (node.kind()) {
+            case DATABASE_TRIGGER -> single(connection, "SELECT OBJECT_DEFINITION(object_id) FROM sys.triggers "
+                    + "WHERE parent_class = 0 AND name = ?", node.name());
+            case TYPE -> single(connection, "SELECT CASE WHEN t.is_table_type = 1 THEN NULL ELSE 'CREATE TYPE ' "
+                    + "+ QUOTENAME(SCHEMA_NAME(t.schema_id)) + '.' + QUOTENAME(t.name) + ' FROM ' "
+                    + "+ TYPE_NAME(t.system_type_id) + CASE WHEN TYPE_NAME(t.system_type_id) IN "
+                    + "('varchar', 'char', 'varbinary', 'binary', 'nvarchar', 'nchar') THEN '(' + CASE "
+                    + "WHEN t.max_length = -1 THEN 'max' ELSE CAST(CASE WHEN TYPE_NAME(t.system_type_id) "
+                    + "IN ('nvarchar', 'nchar') THEN t.max_length / 2 ELSE t.max_length END AS varchar(10)) END "
+                    + "+ ')' WHEN TYPE_NAME(t.system_type_id) IN ('decimal', 'numeric') THEN '(' "
+                    + "+ CAST(t.precision AS varchar(3)) + ', ' + CAST(t.scale AS varchar(3)) + ')' ELSE '' END "
+                    + "+ CASE WHEN t.is_nullable = 1 THEN ' NULL;' ELSE ' NOT NULL;' END END FROM sys.types t "
+                    + "WHERE t.is_user_defined = 1 AND t.name = ? AND SCHEMA_NAME(t.schema_id) = ?", node.name(),
+                    node.schema());
+            case PARTITION_FUNCTION, PARTITION_SCHEME, LINKED_SERVER, ASSEMBLY, CRYPTO_KEY, CERTIFICATE -> "";
+            default -> null;
+        };
+        if (other != null) {
+            return Optional.of(other.isBlank() ? DdlWriter.unavailable(node) : other.strip() + "\n");
+        }
         if (node.kind() != MetaKind.JOB) {
             return Optional.empty();
         }
@@ -380,6 +738,23 @@ final class SqlServerAdmin implements AdminDialect {
             }
         }
         return Optional.of(sb.isEmpty() ? DdlWriter.unavailable(node) : sb.toString());
+    }
+
+    /** La prima colonna della prima riga, o vuoto. */
+    private static String single(Connection connection, String sql, String... parameters) throws SQLException {
+        try (PreparedStatement ps = connection.prepareStatement(sql)) {
+            for (int i = 0; i < parameters.length; i++) {
+                ps.setString(i + 1, parameters[i]);
+            }
+            try (ResultSet rs = ps.executeQuery()) {
+                return rs.next() && rs.getString(1) != null ? rs.getString(1) : "";
+            }
+        }
+    }
+
+    @Override
+    public Optional<Upkeep> upkeep() {
+        return Optional.of(new SqlServerUpkeep(plugin));
     }
 
     // ------------------------------------------------------------------ indici e query
@@ -425,6 +800,16 @@ final class SqlServerAdmin implements AdminDialect {
                         + "AND i.start_time < DATEADD(SECOND, {to}, CAST('19700101' AS datetimeoffset)) "
                         + "GROUP BY i.start_time, q.query_id, t.query_sql_text, p.query_plan_hash",
                 SqlServerText.HISTORY_NOTICE.text()));
+    }
+
+    @Override
+    public Optional<deer.client.db.advisor.QueryPlans> queryPlans() {
+        return Optional.of(new SqlServerPlans(plugin));
+    }
+
+    @Override
+    public Optional<deer.client.db.admin.ServerQueryHistory> serverQueryHistory() {
+        return Optional.of(new SqlServerQueryHistory());
     }
 
     @Override

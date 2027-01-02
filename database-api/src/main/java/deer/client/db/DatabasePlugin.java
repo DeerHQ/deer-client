@@ -56,6 +56,32 @@ public interface DatabasePlugin extends ConnectionTraits {
 
     SqlFlavor flavor();
 
+    /** I comandi di script del dialetto. */
+    default ScriptDialect scriptDialect() {
+        return ScriptDialect.NONE;
+    }
+
+    /**
+     * La query che descrive le colonne di un oggetto, per {@code DESC}.
+     *
+     * @param name il nome come scritto nello script, anche con lo schema
+     * @return la query; vuota se il dialetto non ha il comando
+     */
+    default java.util.Optional<String> describeQuery(String name) {
+        return java.util.Optional.empty();
+    }
+
+    /**
+     * La query degli errori di compilazione di un oggetto, per {@code SHOW ERRORS}.
+     *
+     * @param type il tipo, per esempio {@code PROCEDURE}
+     * @param name il nome come scritto nello script, anche con lo schema
+     * @return la query; vuota se il dialetto non ha il comando
+     */
+    default java.util.Optional<String> compileErrorsQuery(String type, String name) {
+        return java.util.Optional.empty();
+    }
+
     DriverSource driverSource();
 
     /** L'URL JDBC del profilo, senza credenziali. */
@@ -138,6 +164,28 @@ public interface DatabasePlugin extends ConnectionTraits {
     }
 
     /**
+     * Vero se il server ha più database, ognuno con i suoi schemi, che la stessa connessione raggiunge:
+     * il navigator li elenca sotto la connessione e ogni editor sceglie il suo.
+     */
+    default boolean listsDatabases() {
+        return false;
+    }
+
+    /**
+     * Vero se l'oggetto sta in un database diverso da quello del profilo: le azioni che nominano le cose senza
+     * database non si offrono, perché agirebbero su quello del profilo.
+     */
+    default boolean inOtherDatabase(ConnectionProfile profile, MetaNode node) {
+        return listsDatabases() && node.catalog() != null && !node.catalog().isEmpty()
+                && !node.catalog().equalsIgnoreCase(profile.database());
+    }
+
+    /** I database del server, per i plugin con {@link #listsDatabases()}. Una sola lettura. */
+    default List<ServerDatabase> databases(Connection connection) throws SQLException {
+        return List.of();
+    }
+
+    /**
      * Schemi di sistema, nascosti finché l'utente non chiede di vederli. Per i
      * motori che partono dai cataloghi ({@link #usesCatalogs()}) vale anche
      * per i cataloghi: i database di sistema si nascondono allo stesso modo.
@@ -167,6 +215,31 @@ public interface DatabasePlugin extends ConnectionTraits {
     /** Il debugger delle routine; vuoto dove non c'è. */
     default Optional<deer.client.db.debug.RoutineDebugger> debugger() {
         return Optional.empty();
+    }
+
+    /** I tipi di oggetto il cui sorgente si può cercare. */
+    default java.util.Set<MetaKind> sourceKinds() {
+        return java.util.Set.of(MetaKind.VIEW, MetaKind.MATERIALIZED_VIEW, MetaKind.PROCEDURE, MetaKind.FUNCTION,
+                MetaKind.TRIGGER, MetaKind.PACKAGE, MetaKind.TYPE);
+    }
+
+    /** Falso per un oggetto il cui sorgente sta in un altro, come una procedura di un package. */
+    default boolean hasOwnSource(MetaNode node) {
+        return true;
+    }
+
+    /**
+     * Stato e data di modifica degli oggetti di uno schema (o catalogo), per
+     * {@link ObjectState#key}. Vuota se il motore non li conosce.
+     */
+    default java.util.Map<String, ObjectState> objectStates(Connection connection, String container)
+            throws SQLException {
+        return java.util.Map.of();
+    }
+
+    /** Lettura dei backup, ripristino e fotografie, se il motore li offre. */
+    default java.util.Optional<deer.client.db.restore.RestoreDialect> restore() {
+        return java.util.Optional.empty();
     }
 
     /**
@@ -529,6 +602,16 @@ public interface DatabasePlugin extends ConnectionTraits {
      */
     default List<String> explain(String sql, boolean analyze) {
         return List.of("EXPLAIN " + stripTerminator(sql));
+    }
+
+    /** La lettura strutturata dei piani; vuota dove basta il risultato di {@link #explain}. */
+    default Optional<deer.client.db.plan.PlanReader> planReader() {
+        return Optional.empty();
+    }
+
+    /** @return come si legge il piano di una query in esecuzione; vuoto se il motore non lo pubblica */
+    default java.util.Optional<LivePlanSource> livePlan() {
+        return java.util.Optional.empty();
     }
 
     /**
@@ -1178,6 +1261,30 @@ public interface DatabasePlugin extends ConnectionTraits {
         return List.of();
     }
 
+    /** Vero se il server sa controllare la sintassi di uno script senza eseguirlo. */
+    default boolean checksSyntax() {
+        return false;
+    }
+
+    /**
+     * La parola dello script che spegnerebbe il controllo senza esecuzione: con
+     * una di queste lo script non si invia.
+     */
+    default Optional<String> syntaxCheckBlocker(String script) {
+        return Optional.empty();
+    }
+
+    /**
+     * Gli errori di sintassi dello script, senza eseguire nulla. La connessione
+     * resta con il controllo acceso: chi chiama la chiude, comunque vada.
+     *
+     * @param connection una connessione a parte, mai quella dell'editor
+     * @param script lo script intero
+     */
+    default List<SyntaxProblem> checkSyntax(Connection connection, String script) throws SQLException {
+        throw new java.sql.SQLFeatureNotSupportedException();
+    }
+
     /**
      * Vero se {@link java.sql.PreparedStatement#getMetaData()} dice le colonne
      * di una query senza eseguirla. Il predefinito è falso: ci sono driver che
@@ -1471,6 +1578,11 @@ public interface DatabasePlugin extends ConnectionTraits {
      * @return la query, vuota se il database non ha sessioni da mostrare
      */
     default Optional<String> sessionsQuery() {
+        return Optional.empty();
+    }
+
+    /** Consumi, piani, blocchi e query costose, dove il motore li rende noti. */
+    default Optional<ServerActivity> serverActivity() {
         return Optional.empty();
     }
 
@@ -2003,6 +2115,52 @@ public interface DatabasePlugin extends ConnectionTraits {
         return List.of();
     }
 
+    /**
+     * Il modello di una routine, un trigger, un package o un tipo nuovo: un {@code CREATE} che il server
+     * compila così com'è, salvo la tabella di un trigger quando non è data.
+     *
+     * @param kind il tipo di oggetto
+     * @param schema lo schema in cui crearlo, o {@code null}
+     * @param name il nome
+     * @param table la tabella di un trigger, o {@code null}
+     * @return il codice, vuoto se il motore non ha un modello per quel tipo
+     */
+    default Optional<String> sourceTemplate(MetaKind kind, String schema, String name, String table) {
+        return Optional.empty();
+    }
+
+    /** Il nome, con lo schema davanti se c'è. */
+    default String inSchema(String schema, String name) {
+        return schema == null || schema.isBlank() ? name : quoteIdentifier(schema) + "." + name;
+    }
+
+    /**
+     * Le opzioni con cui si compila un oggetto.
+     *
+     * @param optimizeLevel il livello di ottimizzazione, da 0 a 3
+     * @param nativeCode compilazione nativa
+     * @param debug informazioni di debug
+     * @param warnings avvisi del compilatore
+     * @param identifiers raccolta degli identificatori (PL/Scope)
+     */
+    record CompileOptions(int optimizeLevel, boolean nativeCode, boolean debug, boolean warnings,
+            boolean identifiers) {}
+
+    /** Vero se gli oggetti di questo tipo si ricompilano con {@link #compileSql}. */
+    default boolean supportsCompileOptions(MetaKind kind) {
+        return false;
+    }
+
+    /** L'istruzione che ricompila l'oggetto con le opzioni scelte. */
+    default String compileSql(MetaNode node, CompileOptions options) {
+        return "";
+    }
+
+    /** Le opzioni con cui l'oggetto è compilato sul server, se il motore le conserva. */
+    default Optional<CompileOptions> compileSettings(Connection connection, MetaNode node) throws SQLException {
+        return Optional.empty();
+    }
+
     /** Vero se per sostituire un oggetto di questo tipo lo si toglie: allora c'è {@link #sourceSwap}. */
     default boolean replacesSourceByDrop(MetaKind kind) {
         return false;
@@ -2062,6 +2220,17 @@ public interface DatabasePlugin extends ConnectionTraits {
             case CATALOG -> "DATABASE";
             case SYNONYM -> "SYNONYM";
             case PACKAGE -> "PACKAGE";
+            case TYPE -> "TYPE";
+            case DB_LINK -> "DATABASE LINK";
+            case QUEUE -> "QUEUE";
+            case DIRECTORY -> "DIRECTORY";
+            case PUBLIC_SYNONYM -> "PUBLIC SYNONYM";
+            case MVIEW_LOG -> "MATERIALIZED VIEW LOG";
+            case REFRESH_GROUP -> "REFRESH GROUP";
+            case DATABASE_TRIGGER -> "TRIGGER";
+            case PARTITION_FUNCTION -> "PARTITION FUNCTION";
+            case PARTITION_SCHEME -> "PARTITION SCHEME";
+            case LINKED_SERVER -> "SERVER";
             default -> "";
         };
     }
@@ -2161,6 +2330,100 @@ public interface DatabasePlugin extends ConnectionTraits {
     default String createSequenceSql(String schema, String name, long start, long increment) {
         MetaNode seq = new MetaNode(MetaKind.SEQUENCE, name, null, schema, null, null, "", true);
         return "CREATE SEQUENCE " + qualified(seq) + " START WITH " + start + " INCREMENT BY " + increment + ";";
+    }
+
+    /**
+     * Come {@link #createSequenceSql(String, String, long, long)}, con minimo, massimo, cache e ciclo; ciò che
+     * è vuoto resta come lo decide il motore.
+     */
+    default String createSequenceSql(String schema, String name, long start, long increment,
+            SequenceOptions options) {
+        String base = createSequenceSql(schema, name, start, increment);
+        String clauses = sequenceClauses(options);
+        return clauses.isEmpty() || !base.endsWith(";") ? base
+                : base.substring(0, base.length() - 1) + clauses + ";";
+    }
+
+    /** Cambia una sequenza; vuoto se non c'è niente da cambiare. */
+    default String alterSequenceSql(MetaNode sequence, Long increment, SequenceOptions options) {
+        String clauses = (increment == null ? "" : " INCREMENT BY " + increment) + sequenceClauses(options);
+        return clauses.isEmpty() ? "" : "ALTER SEQUENCE " + qualified(sequence) + clauses + ";";
+    }
+
+    /** Le clausole di {@code CREATE} e {@code ALTER SEQUENCE}; cache 0 vuol dire nessuna. */
+    default String sequenceClauses(SequenceOptions options) {
+        StringBuilder sb = new StringBuilder();
+        if (options.minimum() != null) {
+            sb.append(" MINVALUE ").append(options.minimum());
+        }
+        if (options.maximum() != null) {
+            sb.append(" MAXVALUE ").append(options.maximum());
+        }
+        if (options.cache() != null) {
+            sb.append(' ').append(options.cache().signum() > 0 ? "CACHE " + options.cache() : noCacheClause());
+        }
+        if (options.cycle() != null) {
+            sb.append(' ').append(options.cycle() ? "CYCLE" : noCycleClause());
+        }
+        return sb.toString();
+    }
+
+    /** Come si spegne la cache di una sequenza. */
+    default String noCacheClause() {
+        return "CACHE 1";
+    }
+
+    /** Come si spegne il ciclo di una sequenza. */
+    default String noCycleClause() {
+        return "NO CYCLE";
+    }
+
+    /** Vero se una sequenza si può far ripartire da un valore. */
+    default boolean supportsSequenceRestart() {
+        return true;
+    }
+
+    /** Fa dare alla sequenza {@code next} come prossimo valore. */
+    default String restartSequenceSql(MetaNode sequence, java.math.BigInteger next) {
+        return "ALTER SEQUENCE " + qualified(sequence) + " RESTART WITH " + next + ";";
+    }
+
+    /** Vero se il motore ha i sinonimi e li sa creare. */
+    default boolean supportsSynonyms() {
+        return false;
+    }
+
+    /** Vero se un sinonimo può essere visibile a tutti. */
+    default boolean supportsPublicSynonyms() {
+        return false;
+    }
+
+    /**
+     * Crea un sinonimo di un oggetto.
+     *
+     * @param schema lo schema del sinonimo; ignorato per uno pubblico
+     */
+    default String createSynonymSql(String schema, String name, MetaNode target, boolean everyone) {
+        MetaNode synonym = new MetaNode(MetaKind.SYNONYM, name, null, everyone ? null : schema, null, null, "", true);
+        return "CREATE " + (everyone ? "PUBLIC " : "") + "SYNONYM " + qualified(synonym) + " FOR "
+                + qualified(target) + ";";
+    }
+
+    /** Vero se il server accetta la rinomina di questo oggetto. */
+    default boolean supportsRename(MetaNode node) {
+        return true;
+    }
+
+    /** Vero se una tabella si può eliminare senza passare dal cestino del server. */
+    default boolean supportsPurge() {
+        return false;
+    }
+
+    /** L'eliminazione di {@link #dropSql} che, per una tabella, salta il cestino. */
+    default String purgeDropSql(MetaNode node, boolean cascade) {
+        String drop = dropSql(node, cascade);
+        return supportsPurge() && node.kind() == MetaKind.TABLE && drop.endsWith(";")
+                ? drop.substring(0, drop.length() - 1) + " PURGE;" : drop;
     }
 
     /** Vero se il dialetto ha le sequenze, per proporre di crearne una. */
@@ -2456,6 +2719,14 @@ public interface DatabasePlugin extends ConnectionTraits {
     // Strumenti: lock, statistiche, backup e ripristino
 
     /**
+     * I deadlock che il server ricorda e i file che li descrivono; vuoto se il
+     * motore non dà un rapporto leggibile.
+     */
+    default Optional<deer.client.db.deadlock.DeadlockDialect> deadlocks() {
+        return Optional.empty();
+    }
+
+    /**
      * La query che elenca i lock del server, con le colonne che il motore
      * ha (qualunque numero e nome): la finestra le mostra come sono.
      *
@@ -2484,6 +2755,16 @@ public interface DatabasePlugin extends ConnectionTraits {
      * @return il programma con gli argomenti, vuoto se il motore non ne ha uno
      */
     default Optional<NativeTool> backupTool() {
+        return Optional.empty();
+    }
+
+    /** Il backup fatto dal server con SQL, vuoto se il motore non lo ha. */
+    default Optional<deer.client.db.backup.ServerBackup> serverBackup() {
+        return Optional.empty();
+    }
+
+    /** Data Pump e RMAN, vuoto se il motore non li ha. */
+    default Optional<deer.client.db.backup.DataPump> dataPump() {
         return Optional.empty();
     }
 

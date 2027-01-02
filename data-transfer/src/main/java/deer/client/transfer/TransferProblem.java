@@ -42,7 +42,11 @@ public enum TransferProblem implements Explanation.Code {
             + "scegli CSV, JSON o Excel"),
     XML_INVALID("Il file non è XML valido: {0}"),
     XML_INVALID_AT("Alla riga {0} il file non è XML valido: {1}"),
-    XML_NO_ROWS("Il file XML non ha elementi da leggere come righe");
+    XML_NO_ROWS("Il file XML non ha elementi da leggere come righe"),
+    EMPTY_KEY("la colonna «{0}» della chiave è vuota"),
+    REPEATED_KEY("la chiave {0} è ripetuta nel file"),
+    AMBIGUOUS_KEY("la chiave {0} corrisponde a più righe della tabella"),
+    ALREADY_PRESENT("la chiave {0} è già nella tabella");
 
     private final String italian;
 

@@ -6,6 +6,10 @@ import deer.client.core.ConnectionProfile;
 import deer.client.db.ColumnInfo;
 import deer.client.db.DatabasePlugin;
 import deer.client.db.ExecutionResult;
+import deer.client.db.ServerActivity;
+import java.math.BigDecimal;
+import java.util.HashMap;
+import java.util.Map;
 import deer.client.sql.StatementKind;
 import deer.client.engine.MetadataService;
 import java.sql.Types;
@@ -25,6 +29,10 @@ public final class MetadataSessionSource implements SessionSource {
     private final AppContext app;
     private final ConnectionProfile profile;
     private final DatabasePlugin plugin;
+    /** I contatori della lettura precedente, per sessione. */
+    private Map<String, List<BigDecimal>> previous = Map.of();
+    /** Perché si mostrano solo le sessioni di base; vuoto se il dettaglio si legge. */
+    private volatile String limited = "";
 
     /** La sorgente per la connessione; il plugin dice se il monitor c'è. */
     public MetadataSessionSource(AppContext app, ConnectionProfile profile, DatabasePlugin plugin) {
@@ -51,22 +59,123 @@ public final class MetadataSessionSource implements SessionSource {
     @Override
     public CompletableFuture<ExecutionResult.Rows> list() {
         long start = System.nanoTime();
+        Optional<ServerActivity> activity = plugin.serverActivity();
+        if (activity.isEmpty()) {
+            return basic(start);
+        }
+        return metadata().thenCompose(m -> m.query(activity.get().sessionsSql(), 5000))
+                .handle((rows, error) -> {
+                    if (error == null) {
+                        limited = "";
+                        return CompletableFuture.completedFuture(detailed(start, activity.get(), rows.rows()));
+                    }
+                    // Senza permessi restano le sessioni di base, dicendo che cosa manca.
+                    limited = I18n.t("features.sessions.limited", activity.get().permissions(),
+                            deer.client.app.Fx.message(error));
+                    return basic(start);
+                }).thenCompose(f -> f);
+    }
+
+    private CompletableFuture<ExecutionResult.Rows> basic(long start) {
         return metadata().thenCompose(MetadataService::sessions).thenApply(rows -> {
-            List<ColumnInfo> columns = List.of(col("features.sessions.col.id"), col("features.sessions.col.user"),
-                    col("features.sessions.col.database"), col("features.sessions.col.state"),
-                    col("features.sessions.col.query"), col("features.sessions.col.started"),
-                    col("features.sessions.col.wait"));
             List<List<Object>> out = new ArrayList<>(rows.size());
             for (List<String> r : rows) {
                 out.add(new ArrayList<>(r));
             }
-            return new ExecutionResult.Rows(plugin.sessionsQuery().orElse(""), StatementKind.QUERY,
-                    Duration.ofNanos(System.nanoTime() - start), List.of(), columns, out, false);
+            return result(start, baseColumns(), out);
         });
+    }
+
+    private static List<ColumnInfo> baseColumns() {
+        return new ArrayList<>(List.of(col("features.sessions.col.id"), group("features.sessions.col.user"),
+                group("features.sessions.col.database"), group("features.sessions.col.state"),
+                col("features.sessions.col.query"), col("features.sessions.col.started"),
+                col("features.sessions.col.wait")));
+    }
+
+    /** Le colonne di base, poi le differenze dall'ultima lettura, poi i dati del server. */
+    private synchronized ExecutionResult.Rows detailed(long start, ServerActivity activity, List<List<String>> rows) {
+        List<ServerActivity.SessionColumn> extra = activity.sessionColumns();
+        List<ColumnInfo> columns = baseColumns();
+        for (var c : extra) {
+            if (c.cumulative()) {
+                String key = "features.sessions.col.delta." + c.name();
+                columns.add(new ColumnInfo(I18n.t(key), "rank", Types.NUMERIC));
+            }
+        }
+        for (var c : extra) {
+            if (c != ServerActivity.SessionColumn.SINCE) {
+                String key = "features.sessions.col." + c.name();
+                String text = I18n.t(key);
+                columns.add(new ColumnInfo(text, c.groupable() ? "group" : c.occupation() ? "rank" : "text",
+                        Types.VARCHAR));
+            }
+        }
+        int since = extra.indexOf(ServerActivity.SessionColumn.SINCE);
+        String missing = I18n.t("features.sessions.unavailable");
+        Map<String, List<BigDecimal>> now = new HashMap<>();
+        List<List<Object>> out = new ArrayList<>(rows.size());
+        for (List<String> r : rows) {
+            String session = r.get(0) + "/" + (since < 0 ? "" : r.get(7 + since));
+            List<Object> line = new ArrayList<>(r.subList(0, 7));
+            List<BigDecimal> counters = new ArrayList<>();
+            for (int i = 0; i < extra.size(); i++) {
+                if (extra.get(i).cumulative()) {
+                    BigDecimal value = SessionActivity.number(r.get(7 + i));
+                    List<BigDecimal> before = previous.get(session);
+                    BigDecimal delta = SessionActivity.delta(before == null ? null : before.get(counters.size()), value);
+                    line.add(delta == null ? missing : delta.toPlainString());
+                    counters.add(value);
+                }
+            }
+            for (int i = 0; i < extra.size(); i++) {
+                if (i != since) {
+                    line.add(r.get(7 + i) == null ? missing : r.get(7 + i));
+                }
+            }
+            now.put(session, counters);
+            out.add(line);
+        }
+        previous = now;
+        return result(start, columns, out);
+    }
+
+    private ExecutionResult.Rows result(long start, List<ColumnInfo> columns, List<List<Object>> rows) {
+        return new ExecutionResult.Rows(plugin.sessionsQuery().orElse(""), StatementKind.QUERY,
+                Duration.ofNanos(System.nanoTime() - start), List.of(), columns, rows, false);
+    }
+
+    @Override
+    public String notice() {
+        return limited;
+    }
+
+    @Override
+    public boolean hasPlan() {
+        return plugin.serverActivity().isPresent();
+    }
+
+    @Override
+    public CompletableFuture<String> plan(String id) {
+        return metadata().thenCompose(m -> m.query(plugin.serverActivity().orElseThrow().sessionPlanSql(id), 5000))
+                .thenApply(rows -> planText(rows.rows()));
+    }
+
+    /** Il piano come testo, una riga per passo. */
+    public static String planText(List<List<String>> rows) {
+        if (rows.isEmpty()) {
+            return I18n.t("features.sessions.noPlan");
+        }
+        return rows.stream().map(r -> r.stream().map(v -> v == null ? "" : v)
+                .collect(java.util.stream.Collectors.joining("  "))).collect(java.util.stream.Collectors.joining("\n"));
     }
 
     private static ColumnInfo col(String key) {
         return new ColumnInfo(I18n.t(key), "text", Types.VARCHAR);
+    }
+
+    private static ColumnInfo group(String key) {
+        return new ColumnInfo(I18n.t(key), "group", Types.VARCHAR);
     }
 
     @Override

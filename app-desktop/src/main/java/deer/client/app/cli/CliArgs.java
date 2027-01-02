@@ -5,7 +5,9 @@ import deer.client.transfer.ExportFormat;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.stream.Collectors;
 
@@ -55,8 +57,13 @@ public final class CliArgs {
     public record RunQuality(String ruleSet) implements Command {}
 
     /** Esegue uno script su una connessione, con l'export facoltativo dell'ultima query. */
-    public record RunScript(String connection, Path script, Optional<Path> export, boolean yesIKnow)
-            implements Command {}
+    public record RunScript(String connection, Path script, Optional<Path> export, boolean yesIKnow,
+            boolean sqlcmd, Map<String, String> defines) implements Command {
+        /** Senza modalità sqlcmd e senza variabili. */
+        public RunScript(String connection, Path script, Optional<Path> export, boolean yesIKnow) {
+            this(connection, script, export, yesIKnow, false, Map.of());
+        }
+    }
 
     /** Elenca connessioni o attività. */
     public record ListItems(What what) implements Command {}
@@ -90,6 +97,7 @@ public final class CliArgs {
               run --connection <nome|id> --script <file.sql> [--export <file>] [--yes-i-know]
                   esegue uno script (se il nome è di più connessioni serve l'id); con --export il risultato dell'ultima query va nel file
                   (il formato viene dall'estensione: csv, tsv, json, jsonl, xlsx, sql, md, html, xml, txt)
+                  con --sqlcmd accende la modalità sqlcmd; --define nome=valore (ripetibile) riempie le variabili
               list connections|tasks
                   elenca le connessioni, o le attività e gli insiemi di regole
               help
@@ -136,10 +144,25 @@ public final class CliArgs {
         String quality = null;
         String type = null;
         boolean yes = false;
+        boolean sqlcmd = false;
+        Map<String, String> defines = new LinkedHashMap<>();
         for (int i = 0; i < rest.size(); i++) {
             String arg = rest.get(i);
             if (arg.equals("--yes-i-know")) {
                 yes = true;
+                continue;
+            }
+            if (arg.equals("--sqlcmd")) {
+                sqlcmd = true;
+                continue;
+            }
+            if (arg.equals("--define")) {
+                String pair = i + 1 < rest.size() ? rest.get(++i) : "";
+                int at = pair.indexOf('=');
+                if (at <= 0) {
+                    throw new UsageException("--define vuole nome=valore");
+                }
+                defines.put(pair.substring(0, at), pair.substring(at + 1));
                 continue;
             }
             int equalsAt = arg.indexOf('=');
@@ -181,6 +204,9 @@ public final class CliArgs {
         if (type != null && task == null) {
             throw new UsageException("--type va con --task");
         }
+        if ((sqlcmd || !defines.isEmpty()) && (connection == null || script == null)) {
+            throw new UsageException("--sqlcmd e --define vanno con --connection e --script");
+        }
         if (quality != null) {
             if (task != null || connection != null || script != null || export != null || yes) {
                 throw new UsageException("--quality va da solo: le regole leggono soltanto");
@@ -202,7 +228,8 @@ public final class CliArgs {
                     + "formato che si può esportare (" + Arrays.stream(ExportFormat.values())
                             .map(ExportFormat::extension).distinct().collect(Collectors.joining(", ")) + ")");
         }
-        return new RunScript(connection, Path.of(script), Optional.ofNullable(export).map(Path::of), yes);
+        return new RunScript(connection, Path.of(script), Optional.ofNullable(export).map(Path::of), yes, sqlcmd,
+                defines);
     }
 
     private static String optionName(String arg, int equalsAt) {

@@ -24,6 +24,11 @@ public interface AdminDialect {
     /** Il dialetto di un motore senza amministrazione. */
     AdminDialect NONE = new AdminDialect() {};
 
+    /** La storia delle query che il server conserva; vuoto se il motore non ne ha. */
+    default java.util.Optional<ServerQueryHistory> serverQueryHistory() {
+        return java.util.Optional.empty();
+    }
+
     // ------------------------------------------------------------------ utenti e ruoli
 
     /** Vero se il motore ha utenti e ruoli che si gestiscono da qui. */
@@ -84,6 +89,95 @@ public interface AdminDialect {
         throw new UnsupportedOperationException("Utenti e ruoli non si tolgono da qui per questo database.");
     }
 
+    // ------------------------------------------------------------------ permessi
+
+    /** I livelli su cui si concede; vuota se i permessi non si gestiscono da qui. */
+    default List<PermissionLevel> permissionLevels() {
+        return List.of();
+    }
+
+    /** I privilegi di un livello. */
+    default List<String> privileges(PermissionLevel level) {
+        return List.of();
+    }
+
+    /** Vero se il motore ha i divieti. */
+    default boolean supportsDeny() {
+        return false;
+    }
+
+    /** I ruoli che ogni utente ha senza che gli siano assegnati. */
+    default List<String> implicitRoles() {
+        return List.of();
+    }
+
+    /** Vero per un privilegio o un ruolo che dà molto potere: l'interfaccia lo evidenzia. */
+    default boolean powerful(String privilege) {
+        return false;
+    }
+
+    /** I permessi, i divieti e le appartenenze che chi è collegato può leggere. */
+    default PermissionList permissions(Connection connection) throws SQLException {
+        return new PermissionList(List.of(), java.util.Map.of(), false);
+    }
+
+    /**
+     * Concede, vieta o revoca un privilegio.
+     *
+     * @param grantable con la possibilità di concederlo ad altri; non conta per revoca e divieto
+     * @throws IllegalArgumentException se il motore non lo prevede o mancano i nomi
+     */
+    default AdminStatement permission(PermissionAction action, Securable on, String privilege, String grantee,
+            boolean grantable) {
+        throw new UnsupportedOperationException("I permessi non si gestiscono da qui per questo database.");
+    }
+
+    // ------------------------------------------------------------------ impostazioni e accessi
+
+    /** Le impostazioni di un utente che il motore ha. */
+    default List<AccountSetting> accountSettings() {
+        return List.of();
+    }
+
+    /**
+     * Cambia un'impostazione di un utente.
+     *
+     * @param value lo schema, il profilo, il tablespace o i ruoli separati da virgole
+     * @param quota per {@link AccountSetting#QUOTA}: {@code 100M}, {@code 2G} o {@code UNLIMITED}
+     */
+    default AdminStatement accountSetting(AccountSetting setting, String user, String value, String quota) {
+        throw new UnsupportedOperationException("L'impostazione non si cambia da qui per questo database.");
+    }
+
+    /** I limiti che un profilo può avere; vuota se il motore non ha profili. */
+    default List<String> profileLimits() {
+        return List.of();
+    }
+
+    /** Crea un profilo con i limiti indicati. */
+    default AdminStatement createProfile(String name, java.util.Map<String, String> limits) {
+        throw new UnsupportedOperationException("I profili non si creano da qui per questo database.");
+    }
+
+    /** Come si identifica un accesso del server; vuota se il motore non ha accessi separati. */
+    default List<LoginSpec.Kind> loginKinds() {
+        return List.of();
+    }
+
+    /** Crea un accesso del server; la password compare solo in {@link AdminStatement#sql()}. */
+    default AdminStatement createLogin(LoginSpec spec) {
+        throw new UnsupportedOperationException("Gli accessi non si creano da qui per questo database.");
+    }
+
+    /**
+     * Le istruzioni di un'azione su un accesso.
+     *
+     * @param user il nome dell'utente del database, per {@code CREATE_USER} e {@code MAP_USER}
+     */
+    default List<AdminStatement> loginAction(LoginAction action, String login, String user) {
+        throw new UnsupportedOperationException("Gli accessi non si gestiscono da qui per questo database.");
+    }
+
     // ------------------------------------------------------------------ privilegi
 
     /** I privilegi su una tabella, colonne della matrice dei privilegi; vuota se non si concedono da qui. */
@@ -132,6 +226,18 @@ public interface AdminDialect {
         throw new IllegalArgumentException("Operazione di manutenzione sconosciuta: " + task.id());
     }
 
+    // ------------------------------------------------------------------ vincoli e trigger
+
+    /** Vincoli e trigger con il loro stato, vuoto se il motore non li gestisce da qui. */
+    default Optional<ConstraintSupport> constraints() {
+        return Optional.empty();
+    }
+
+    /** La manutenzione che parte da una misura, se il motore la descrive. */
+    default Optional<Upkeep> upkeep() {
+        return Optional.empty();
+    }
+
     // ------------------------------------------------------------------ partizioni
 
     /** Come si leggono le partizioni, vuoto se il motore non le mostra. */
@@ -161,6 +267,28 @@ public interface AdminDialect {
     /** Toglie una partizione con i suoi dati. */
     default String dropPartitionSql(MetaNode table, MetaNode partition) {
         throw new UnsupportedOperationException("Le partizioni non si tolgono da qui per questo database.");
+    }
+
+    // ------------------------------------------------------------------ job del server
+
+    /** I job che girano nel server, vuoto se il motore non li ha. */
+    default Optional<deer.client.db.jobs.ServerJobs> jobs() {
+        return Optional.empty();
+    }
+
+    // ------------------------------------------------------------------ azioni sugli oggetti
+
+    /**
+     * I moduli di creazione o modifica per un nodo: la cartella di un tipo o
+     * un oggetto. Le istruzioni si mostrano prima di eseguirle.
+     */
+    default List<ObjectForm> forms(MetaNode node) {
+        return List.of();
+    }
+
+    /** Le azioni senza modulo su un oggetto, per esempio la prova di un collegamento. */
+    default List<ObjectCommand> commands(MetaNode node) {
+        return List.of();
     }
 
     // ------------------------------------------------------------------ oggetti e viste del server
@@ -219,6 +347,11 @@ public interface AdminDialect {
     /** Toglie una pubblicazione o una sottoscrizione, secondo l'elenco da cui viene. */
     default String dropReplicationSql(String viewId, String name) {
         throw new UnsupportedOperationException("Non si toglie da qui per questo database.");
+    }
+
+    /** La gestione dello spazio, vuoto se il motore non la offre. */
+    default Optional<SpaceDialect> space() {
+        return Optional.empty();
     }
 
     // ------------------------------------------------------------------ indici e query

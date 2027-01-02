@@ -15,6 +15,7 @@ import deer.client.db.DatabasePlugin;
 import deer.client.sql.ScriptModel;
 import deer.client.sql.SqlFlavor;
 import deer.client.sqltools.CatalogView;
+import deer.client.db.SyntaxProblem;
 import deer.client.sqltools.check.Diagnostic;
 import deer.client.sqltools.check.SqlLinter;
 import deer.client.sqltools.snippet.SnippetSession;
@@ -89,6 +90,8 @@ final class EditorWriting {
     private EditorZoom resultsZoom;
     private WritingPreferences prefs;
     private List<Diagnostic> diagnostics = List.of();
+    private List<Diagnostic> serverProblems = List.of();
+    private long serverEdits;
     private VariableTracker variables;
     private SnippetSession snippet;
     private boolean mirroring;
@@ -217,6 +220,24 @@ final class EditorWriting {
                 mirror();
             });
         }
+    }
+
+    /** Fa più modifiche come un passo solo di Annulla. */
+    void oneStep(Runnable edits) {
+        mirror();
+        code.getUndoManager().preventMerge();
+        history.hold();
+        try {
+            edits.run();
+        } finally {
+            history.release();
+            code.getUndoManager().preventMerge();
+        }
+    }
+
+    /** Un messaggio nella barra sotto l'editor. */
+    void message(String text) {
+        problems.setText(text);
     }
 
     /** Un passo di Annulla che non cambia il testo: un incolla che cambia solo gli a capo. */
@@ -436,7 +457,10 @@ final class EditorWriting {
             return false;
         }
         shownEdits = seen;
-        diagnostics = List.copyOf(found);
+        if (seen != serverEdits) {
+            serverProblems = List.of();
+        }
+        diagnostics = withServer(found);
         if (vars != null) {
             variables = vars;
         }
@@ -446,6 +470,45 @@ final class EditorWriting {
         tab.rehighlight();
         tab.refreshOutlineNow();
         return true;
+    }
+
+    /** I problemi dell'analisi insieme a quelli che il server ha detto per lo stesso testo. */
+    private List<Diagnostic> withServer(List<Diagnostic> found) {
+        if (serverProblems.isEmpty()) {
+            return List.copyOf(found);
+        }
+        List<Diagnostic> all = new ArrayList<>(serverProblems);
+        all.addAll(found.stream().filter(d -> !d.rule().equals(Diagnostic.SERVER)).toList());
+        all.sort(java.util.Comparator.comparingInt(Diagnostic::start));
+        return List.copyOf(all);
+    }
+
+    /**
+     * Mostra sulle righe dell'editor gli errori detti dal server. Restano finché il testo non cambia.
+     *
+     * @param script il testo controllato
+     * @param problems gli errori
+     * @return la posizione del primo, o -1 se non ce ne sono o il testo intanto è cambiato
+     */
+    int showServerProblems(String script, List<SyntaxProblem> problems) {
+        if (!script.equals(tab.code().getText())) {
+            return -1;
+        }
+        List<Diagnostic> marks = new ArrayList<>();
+        for (SyntaxProblem p : problems) {
+            int start = 0;
+            for (int line = 1; line < p.line() && script.indexOf('\n', start) >= 0; line++) {
+                start = script.indexOf('\n', start) + 1;
+            }
+            int end = script.indexOf('\n', start);
+            marks.add(new Diagnostic(start, end < 0 ? script.length() : end, Diagnostic.Severity.ERROR,
+                    Diagnostic.SERVER, List.of(p.message())));
+        }
+        serverProblems = marks;
+        serverEdits = textEdits;
+        diagnostics = withServer(diagnostics);
+        tab.rehighlight();
+        return marks.isEmpty() ? -1 : marks.getFirst().start();
     }
 
     /** Il catalogo ha caricato altro: si analizza di nuovo. */
@@ -537,7 +600,12 @@ final class EditorWriting {
         List<String> a = d.args();
         String first = a.isEmpty() ? "" : a.getFirst();
         String second = a.size() > 1 ? a.get(1) : "";
+        if (d.rule().equals(Diagnostic.TSQL)) {
+            String key = "writing.diag.tsql." + first;
+            return I18n.t(key, second);
+        }
         return switch (d.rule()) {
+            case Diagnostic.SERVER -> I18n.t("writing.diag.server", first);
             case Diagnostic.SYNTAX -> I18n.t("writing.diag.syntax", first);
             case Diagnostic.UNKNOWN_TABLE -> I18n.t("writing.diag.unknownTable", first);
             case Diagnostic.UNKNOWN_COLUMN -> second.isEmpty() ? I18n.t("writing.diag.unknownColumn", first)
@@ -714,7 +782,15 @@ final class EditorWriting {
         if (template.isEmpty()) {
             return false;
         }
-        insertSnippet(start, caret, template.get().text());
+        String body = template.get().text();
+        if (!deer.client.sqltools.editing.TemplateParameters.find(body).isEmpty()) {
+            var values = EditorGestures.askParameters(body);
+            if (values.isPresent()) {
+                values.get().replaceAll((name, value) -> value.replace("$", "$$"));
+                body = deer.client.sqltools.editing.TemplateParameters.fill(body, values.get());
+            }
+        }
+        insertSnippet(start, caret, body);
         return true;
     }
 

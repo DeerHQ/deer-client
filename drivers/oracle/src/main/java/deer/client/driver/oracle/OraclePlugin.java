@@ -1,5 +1,6 @@
 package deer.client.driver.oracle;
 
+import deer.client.db.ScriptDialect;
 import deer.client.db.ControlCharacters;
 import deer.client.db.DbText;
 import deer.client.db.SqlFunctionText;
@@ -155,6 +156,47 @@ public final class OraclePlugin implements DatabasePlugin {
     }
 
     @Override
+    public ScriptDialect scriptDialect() {
+        return new ScriptDialect(ScriptDialect.Style.SQLPLUS, Set.of("@", "@@", "START", "DEFINE", "UNDEFINE",
+                "ACCEPT", "PROMPT", "SET", "SPOOL", "EXECUTE", "DESCRIBE", "SHOW", "WHENEVER", "REMARK", "CONNECT",
+                "EXIT", "QUIT"));
+    }
+
+    @Override
+    public Optional<String> describeQuery(String name) {
+        String[] parts = ownerAndName(name);
+        return Optional.of("SELECT column_name AS \"Name\", nullable AS \"Null\", data_type || CASE "
+                + "WHEN data_type LIKE '%CHAR%' THEN '(' || char_length || ')' "
+                + "WHEN data_type = 'NUMBER' AND data_precision IS NOT NULL THEN '(' || data_precision || ',' "
+                + "|| data_scale || ')' END AS \"Type\" FROM all_tab_columns WHERE owner = " + parts[0]
+                + " AND table_name = " + parts[1] + " ORDER BY column_id");
+    }
+
+    @Override
+    public Optional<String> compileErrorsQuery(String type, String name) {
+        String[] parts = ownerAndName(name);
+        return Optional.of("SELECT line AS \"Line\", position AS \"Col\", text AS \"Error\" FROM all_errors "
+                + "WHERE owner = " + parts[0] + " AND name = " + parts[1] + " AND type = " + stringLiteral(type)
+                + " ORDER BY sequence");
+    }
+
+    /** Proprietario e nome come espressioni SQL: senza virgolette il nome è maiuscolo. */
+    private String[] ownerAndName(String written) {
+        int dot = written.indexOf('.');
+        String owner = dot < 0 ? null : written.substring(0, dot);
+        String name = dot < 0 ? written : written.substring(dot + 1);
+        return new String[] {
+            owner == null ? "SYS_CONTEXT('USERENV', 'CURRENT_SCHEMA')" : stringLiteral(folded(owner)),
+            stringLiteral(folded(name))};
+    }
+
+    private static String folded(String identifier) {
+        return identifier.length() > 1 && identifier.startsWith("\"") && identifier.endsWith("\"")
+                ? identifier.substring(1, identifier.length() - 1)
+                : identifier.toUpperCase(Locale.ROOT);
+    }
+
+    @Override
     public DriverSource driverSource() {
         return new DriverSource.Download(OJDBC, "oracle.jdbc.OracleDriver");
     }
@@ -217,6 +259,20 @@ public final class OraclePlugin implements DatabasePlugin {
         return SYSTEM_SCHEMAS.contains(s) || s.startsWith("APEX_") || s.startsWith("FLOWS_");
     }
 
+    /** Le procedure di un package arrivano dal driver con il package come catalogo: stanno nel suo sorgente. */
+    @Override
+    public boolean hasOwnSource(MetaNode node) {
+        return node.kind() != MetaKind.PROCEDURE && node.kind() != MetaKind.FUNCTION
+                || node.catalog() == null || node.catalog().isEmpty();
+    }
+
+    @Override
+    public java.util.Map<String, deer.client.db.ObjectState> objectStates(Connection connection, String container)
+            throws SQLException {
+        return deer.client.db.ObjectState.read(connection, "SELECT object_name, CASE WHEN status = 'VALID' THEN 0 "
+                + "ELSE 1 END, last_ddl_time FROM all_objects WHERE owner = ?", container);
+    }
+
     @Override
     public List<ObjectFolder> extraFolders() {
         return List.of(
@@ -229,13 +285,22 @@ public final class OraclePlugin implements DatabasePlugin {
                 new ObjectFolder(MetaKind.SYNONYM, DbText.SYNONYMS.text(),
                         "SELECT synonym_name, table_owner || '.' || table_name FROM all_synonyms WHERE owner = ? ORDER BY 1"),
                 new ObjectFolder(MetaKind.MATERIALIZED_VIEW, DbText.MATERIALIZED_VIEWS.text(),
-                        "SELECT mview_name, refresh_mode FROM all_mviews WHERE owner = ? ORDER BY 1"),
+                        "SELECT mview_name, refresh_mode || ' · ' || NVL(TO_CHAR(last_refresh_date, "
+                                + "'YYYY-MM-DD HH24:MI:SS'), '—') || ' · ' || LOWER(staleness) FROM all_mviews "
+                                + "WHERE owner = ? ORDER BY 1"),
                 new ObjectFolder(MetaKind.JOB, DbText.JOBS.text(),
                         "SELECT job_name, LOWER(state) FROM all_scheduler_jobs WHERE owner = ? ORDER BY 1"),
                 new ObjectFolder(MetaKind.DB_LINK, DbText.DB_LINKS.text(),
                         "SELECT db_link, username FROM all_db_links WHERE owner = ? ORDER BY 1"),
                 new ObjectFolder(MetaKind.QUEUE, DbText.QUEUES.text(),
-                        "SELECT name, LOWER(queue_type) FROM all_queues WHERE owner = ? ORDER BY 1"));
+                        "SELECT name, LOWER(queue_type) FROM all_queues WHERE owner = ? ORDER BY 1"),
+                new ObjectFolder(MetaKind.TYPE, DbText.TYPES.text(),
+                        "SELECT object_name, LOWER(status) FROM all_objects WHERE owner = ? AND object_type = 'TYPE' "
+                                + "AND object_name NOT LIKE 'SYS\\_%' ESCAPE '\\' ORDER BY 1"),
+                new ObjectFolder(MetaKind.MVIEW_LOG, DbText.MVIEW_LOGS.text(),
+                        "SELECT master, log_table FROM all_mview_logs WHERE log_owner = ? ORDER BY 1"),
+                new ObjectFolder(MetaKind.REFRESH_GROUP, DbText.REFRESH_GROUPS.text(),
+                        "SELECT rname, interval FROM all_refresh WHERE rowner = ? ORDER BY 1"));
     }
 
     /** Utenti e ruoli, privilegi, statistiche, partizioni, job, database link, code e V$SQL. */
@@ -326,9 +391,9 @@ public final class OraclePlugin implements DatabasePlugin {
     }
 
     /**
-     * {@code EXPLAIN PLAN FOR <sql>} e poi {@code DBMS_XPLAN.DISPLAY}. Il piano
-     * misurato chiederebbe di eseguire la query e i privilegi sulle viste
-     * {@code V$}: {@code analyze} si ignora.
+     * {@code EXPLAIN PLAN FOR <sql>} e poi {@code DBMS_XPLAN.DISPLAY}. Con {@code analyze}
+     * l'istruzione viene eseguita e misurata ({@link OracleMeasuredPlan}); un blocco PL/SQL
+     * o un DDL non si misurano.
      */
     @Override
     public List<String> explain(String sql, boolean analyze) {
@@ -336,7 +401,15 @@ public final class OraclePlugin implements DatabasePlugin {
         while (s.endsWith(";")) {
             s = s.substring(0, s.length() - 1).strip();
         }
-        return List.of("EXPLAIN PLAN FOR " + s, "SELECT plan_table_output FROM TABLE(DBMS_XPLAN.DISPLAY())");
+        Optional<String> measured = analyze ? OracleMeasuredPlan.hinted(s) : Optional.empty();
+        return measured.map(m -> List.of(OracleMeasuredPlan.CHECK, m, OracleMeasuredPlan.QUERY))
+                .orElseGet(() -> List.of("EXPLAIN PLAN FOR " + sql.strip().replaceFirst("[;\\s]+$", ""),
+                        "SELECT plan_table_output FROM TABLE(DBMS_XPLAN.DISPLAY())"));
+    }
+
+    @Override
+    public Optional<deer.client.db.plan.PlanReader> planReader() {
+        return Optional.of(new OracleMeasuredPlan());
     }
 
     /** {@code DBMS_OUTPUT.ENABLE(NULL)}: il buffer è spento finché non lo si accende. */
@@ -523,6 +596,7 @@ public final class OraclePlugin implements DatabasePlugin {
             case PACKAGE -> "PACKAGE";
             case SEQUENCE -> "SEQUENCE";
             case TRIGGER -> "TRIGGER";
+            case TYPE -> "TYPE";
             case SYNONYM -> "SYNONYM";
             case INDEX -> "INDEX";
             default -> null;
@@ -625,6 +699,63 @@ public final class OraclePlugin implements DatabasePlugin {
     }
 
     @Override
+    public Optional<String> sourceTemplate(MetaKind kind, String schema, String name, String table) {
+        String n = inSchema(schema, name);
+        return Optional.ofNullable(switch (kind) {
+            case PROCEDURE -> "CREATE OR REPLACE PROCEDURE " + n + " (p_id IN NUMBER) AS\nBEGIN\n    NULL;\nEND "
+                    + name + ";\n/\n";
+            case FUNCTION -> "CREATE OR REPLACE FUNCTION " + n + " (p_id IN NUMBER) RETURN NUMBER AS\nBEGIN\n"
+                    + "    RETURN p_id;\nEND " + name + ";\n/\n";
+            case TRIGGER -> "CREATE OR REPLACE TRIGGER " + n + "\nBEFORE INSERT ON "
+                    + inSchema(schema, table == null ? "my_table" : quoteIdentifier(table))
+                    + "\nFOR EACH ROW\nBEGIN\n    NULL;\nEND " + name + ";\n/\n";
+            case PACKAGE -> "CREATE OR REPLACE PACKAGE " + n + " AS\n    PROCEDURE run (p_id IN NUMBER);\nEND "
+                    + name + ";\n/\nCREATE OR REPLACE PACKAGE BODY " + n + " AS\n"
+                    + "    PROCEDURE run (p_id IN NUMBER) IS\n    BEGIN\n        NULL;\n    END run;\nEND "
+                    + name + ";\n/\n";
+            case TYPE -> "CREATE OR REPLACE TYPE " + n + " AS OBJECT (\n    id NUMBER,\n    name VARCHAR2(100)\n);\n/\n";
+            default -> null;
+        });
+    }
+
+    @Override
+    public boolean supportsCompileOptions(MetaKind kind) {
+        return switch (kind) {
+            case PROCEDURE, FUNCTION, PACKAGE, TRIGGER, TYPE -> true;
+            default -> false;
+        };
+    }
+
+    @Override
+    public String compileSql(MetaNode node, CompileOptions options) {
+        String keyword = node.kind() == MetaKind.TYPE ? "TYPE" : DatabasePlugin.objectKeyword(node.kind());
+        return "ALTER " + keyword + " " + qualified(node) + " COMPILE"
+                + " PLSQL_OPTIMIZE_LEVEL = " + options.optimizeLevel()
+                + " PLSQL_CODE_TYPE = " + (options.nativeCode() ? "NATIVE" : "INTERPRETED")
+                + " PLSQL_DEBUG = " + (options.debug() ? "TRUE" : "FALSE")
+                + " PLSQL_WARNINGS = '" + (options.warnings() ? "ENABLE:ALL" : "DISABLE:ALL") + "'"
+                + " PLSCOPE_SETTINGS = '" + (options.identifiers() ? "IDENTIFIERS:ALL" : "IDENTIFIERS:NONE") + "'"
+                + " REUSE SETTINGS;";
+    }
+
+    @Override
+    public Optional<CompileOptions> compileSettings(Connection connection, MetaNode node) throws SQLException {
+        String type = node.kind() == MetaKind.TYPE ? "TYPE" : DatabasePlugin.objectKeyword(node.kind());
+        try (PreparedStatement ps = connection.prepareStatement("SELECT plsql_optimize_level, plsql_code_type, "
+                + "plsql_debug, plsql_warnings, plscope_settings FROM all_plsql_object_settings "
+                + "WHERE owner = ? AND name = ? AND type = ?")) {
+            ps.setString(1, node.schema());
+            ps.setString(2, node.name());
+            ps.setString(3, type);
+            try (ResultSet rs = ps.executeQuery()) {
+                return rs.next() ? Optional.of(new CompileOptions(rs.getInt(1), "NATIVE".equals(rs.getString(2)),
+                        "TRUE".equals(rs.getString(3)), String.valueOf(rs.getString(4)).contains("ENABLE"),
+                        String.valueOf(rs.getString(5)).contains("IDENTIFIERS:ALL"))) : Optional.empty();
+            }
+        }
+    }
+
+    @Override
     public boolean replacesSourceByDrop(MetaKind kind) {
         return kind == MetaKind.MATERIALIZED_VIEW;
     }
@@ -656,6 +787,11 @@ public final class OraclePlugin implements DatabasePlugin {
                 + "THEN ' (bloccata da ' || s.blocking_session || ')' END AS waiting "
                 + "FROM v$session s LEFT JOIN v$sqlarea q ON q.sql_id = s.sql_id "
                 + "WHERE s.type = 'USER' ORDER BY s.sid");
+    }
+
+    @Override
+    public Optional<deer.client.db.ServerActivity> serverActivity() {
+        return Optional.of(new OracleActivity());
     }
 
     /** {@code ALTER SYSTEM CANCEL SQL 'sid,serial#'} (Oracle 18c e successivi). */
@@ -692,10 +828,10 @@ public final class OraclePlugin implements DatabasePlugin {
         return Optional.of("ALTER SYSTEM KILL SESSION '" + sessionId(id) + "' IMMEDIATE");
     }
 
-    /** {@code sid,serial#}, due numeri: finisce dentro un letterale SQL. */
+    /** {@code sid,serial#} e, nei cluster, {@code ,@nodo}: finisce dentro un letterale SQL. */
     static String sessionId(String id) {
         String s = id == null ? "" : id.replace(" ", "");
-        if (!s.matches("[0-9]{1,10},[0-9]{1,10}")) {
+        if (!s.matches("[0-9]{1,10},[0-9]{1,10}(,@[0-9]{1,3})?")) {
             throw new ExplainedArgumentException(Explanation.of(OracleProblem.BAD_SESSION_ID, id));
         }
         return s;
@@ -812,6 +948,43 @@ public final class OraclePlugin implements DatabasePlugin {
         }
     }
 
+    @Override
+    public boolean supportsPurge() {
+        return true;
+    }
+
+    @Override
+    public boolean supportsSynonyms() {
+        return true;
+    }
+
+    @Override
+    public boolean supportsPublicSynonyms() {
+        return true;
+    }
+
+    /** Non c'è {@code ALTER MATERIALIZED VIEW ... RENAME}, e {@code RENAME} non vale per le viste materializzate. */
+    @Override
+    public boolean supportsRename(MetaNode node) {
+        return node.kind() != MetaKind.MATERIALIZED_VIEW;
+    }
+
+    @Override
+    public String noCacheClause() {
+        return "NOCACHE";
+    }
+
+    @Override
+    public String noCycleClause() {
+        return "NOCYCLE";
+    }
+
+    /** {@code RESTART START WITH}, da Oracle 18c. */
+    @Override
+    public String restartSequenceSql(MetaNode sequence, java.math.BigInteger next) {
+        return "ALTER SEQUENCE " + qualified(sequence) + " RESTART START WITH " + next + ";";
+    }
+
     /** {@code DROP TABLE ... CASCADE CONSTRAINTS}; gli altri oggetti non hanno {@code CASCADE}. */
     @Override
     public String dropSql(MetaNode node, boolean cascade) {
@@ -821,7 +994,32 @@ public final class OraclePlugin implements DatabasePlugin {
         if (node.kind() == MetaKind.SCHEMA) {
             return "DROP USER " + quoteIdentifier(node.name()) + (cascade ? " CASCADE;" : ";");
         }
-        return DatabasePlugin.super.dropSql(node, false);
+        return switch (node.kind()) {
+            case DB_LINK -> dropDatabaseLink(node);
+            case QUEUE -> {
+                String queue = stringLiteral(qualified(node));
+                yield "BEGIN\n  DBMS_AQADM.STOP_QUEUE(queue_name => " + queue + ");\n  DBMS_AQADM.DROP_QUEUE("
+                        + "queue_name => " + queue + ");\nEND;\n/";
+            }
+            case MVIEW_LOG -> "DROP MATERIALIZED VIEW LOG ON " + qualified(node) + ";";
+            case REFRESH_GROUP -> "BEGIN\n  DBMS_REFRESH.DESTROY(" + stringLiteral(qualified(node)) + ");\nEND;\n/";
+            default -> DatabasePlugin.super.dropSql(node, false);
+        };
+    }
+
+    /**
+     * {@code DROP DATABASE LINK} non accetta il proprietario: senza un controllo, dal link di un altro schema si
+     * toglierebbe il proprio con lo stesso nome. Un link {@code PUBLIC} si toglie con la sua parola.
+     */
+    private String dropDatabaseLink(MetaNode node) {
+        String name = OracleAdmin.linkName(node.name());
+        if (node.schema() == null || "PUBLIC".equals(node.schema())) {
+            return "DROP PUBLIC DATABASE LINK " + name + ";";
+        }
+        return "BEGIN\n  IF SYS_CONTEXT('USERENV', 'SESSION_USER') <> " + stringLiteral(node.schema()) + " THEN\n"
+                + "    RAISE_APPLICATION_ERROR(-20000, " + stringLiteral(node.schema() + "." + name)
+                + ");\n  END IF;\n  EXECUTE IMMEDIATE " + stringLiteral("DROP DATABASE LINK " + name)
+                + ";\nEND;\n/";
     }
 
     /** Viste e sequenze si rinominano con {@code RENAME}, solo nel proprio schema. */
@@ -870,14 +1068,23 @@ public final class OraclePlugin implements DatabasePlugin {
     // ---------------------------------------------------------------------
     // Strumenti e copia (blocco E)
 
+    @Override
+    public Optional<deer.client.db.backup.DataPump> dataPump() {
+        return Optional.of(new OracleDataPump());
+    }
+
     /** I lock di {@code v$lock} con la sessione e l'oggetto (serve il permesso di leggere le viste v$). */
     @Override
     public Optional<String> locksQuery() {
+        // Un lock TX non porta l'oggetto: per chi aspetta lo dice la riga attesa della sessione.
         return Optional.of("SELECT l.sid AS sessione, s.username AS utente, s.status AS stato, l.type AS tipo, "
-                + "l.lmode AS modalita, l.request AS richiesta, l.block AS blocca, o.owner || '.' || o.object_name "
-                + "AS oggetto, s.program AS programma FROM v$lock l JOIN v$session s ON s.sid = l.sid "
-                + "LEFT JOIN all_objects o ON o.object_id = l.id1 WHERE s.username IS NOT NULL "
-                + "ORDER BY l.block DESC, l.sid");
+                + "l.lmode AS modalita, l.request AS richiesta, l.block AS blocca, "
+                + "NVL2(o.object_name, o.owner || '.' || o.object_name, NULL) AS oggetto, s.program AS programma, "
+                + "CASE WHEN o.object_type LIKE 'INDEX%' THEN o.object_name END AS indice "
+                + "FROM v$lock l JOIN v$session s ON s.sid = l.sid "
+                + "LEFT JOIN all_objects o ON o.object_id = CASE WHEN l.type = 'TM' THEN l.id1 "
+                + "WHEN l.type = 'TX' AND l.request > 0 THEN s.row_wait_obj# END "
+                + "WHERE s.username IS NOT NULL ORDER BY l.block DESC, oggetto, l.sid");
     }
 
     /** Sessioni utente attive, commit e rollback, letture fisiche da {@code v$sysstat}. */

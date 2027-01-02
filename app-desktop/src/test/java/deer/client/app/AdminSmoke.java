@@ -2,8 +2,10 @@ package deer.client.app;
 
 import deer.client.app.admin.AdminRunDialog;
 import deer.client.app.admin.AdminWindow;
+import deer.client.app.admin.ServerJobsWindow;
 import deer.client.app.admin.MaintenanceDialog;
 import deer.client.app.admin.MetadataRefreshNotice;
+import deer.client.app.admin.UpkeepWindow;
 import deer.client.app.features.QueryLogEntry;
 import deer.client.app.navigator.NavValue;
 import deer.client.core.ConnectionOptions;
@@ -73,6 +75,22 @@ final class AdminSmoke {
         }
         deer.client.app.admin.RuoliDelMotoreProbe.problems(app).forEach(this::fail);
         indexes();
+    }
+
+    /** La finestra del ripristino con backup finti: il piano si vede senza un server. */
+    private void restore() {
+        var at = java.time.LocalDateTime.of(2026, 1, 1, 10, 0);
+        var full = new deer.client.db.restore.BackupSet("negozio", deer.client.db.restore.BackupSet.Type.FULL, at, at,
+                "16.0", null, java.math.BigDecimal.TEN, null, null, "A", "A", java.util.List.of("/b/full.bak"), 1,
+                1024, false);
+        var server = new deer.client.db.restore.RestoreServer("/d/", "/d/", "/b", at.plusHours(1),
+                java.util.List.of(), java.util.List.of(), java.util.OptionalLong.empty(), true);
+        var w = deer.client.app.admin.RestoreWindow.preview(app, copy,
+                app.plugins().byId("sqlserver").orElseThrow().restore().orElseThrow(), server,
+                java.util.List.of(full));
+        check(w.planText().contains("/b/full.bak"), "piano di ripristino: " + w.planText());
+        UiSmoke.snapshot(w.stage(), base + "-admin-ripristino.png");
+        w.stage().close();
     }
 
     /** Una base con un indice doppio e una chiave esterna senza indice. */
@@ -148,6 +166,7 @@ final class AdminSmoke {
             System.out.println("SMOKE admin manutenzione: " + d.outputText().lines().toList());
             UiSmoke.snapshot(d.stage(), base + "-admin-manutenzione.png");
             d.stage().close();
+            queryHistory();
             MetaNode table = new MetaNode(MetaKind.TABLE, "ordini", null, null, null, null, "", false);
             AdminRunDialog t = MaintenanceDialog.show(app, copy, table, editor(copy));
             check(t.previewText().contains("ordini"), "manutenzione della tabella: " + t.previewText());
@@ -155,9 +174,56 @@ final class AdminSmoke {
             waitFor(() -> t.finished().isDone(), 100, () -> {
                 check(!t.finished().isCompletedExceptionally(), "manutenzione della tabella: " + t.outputText());
                 t.stage().close();
-                navigator();
+                restore();
+                upkeep();
+                serverJobs();
             });
         }));
+    }
+
+    // ------------------------------------------------------------------ job del server
+
+    /** SQLite non ha job: la finestra si prova con dei job finti. */
+    private void serverJobs() {
+        ServerJobsWindow w = ServerJobsWindow.show(app, copy, new FakeJobs(), editor(copy));
+        waitFor(() -> !w.shown().isEmpty(), 50, () -> later(0.3, () -> {
+            check(w.shown().getFirst().name().equals("notturno"), "job del server: " + w.shown());
+            UiSmoke.snapshot(w.stage(), base + "-admin-job.png");
+            w.stage().close();
+            navigator();
+        }));
+    }
+
+    /** La storia delle query con uno stato e un consumo finti: nessun server. */
+    private void queryHistory() {
+        var plugin = app.plugins().byId("sqlserver").orElseThrow();
+        var w = deer.client.app.admin.ServerQueryHistoryWindow.open(app, copy, plugin, editor(copy));
+        var history = plugin.admin().serverQueryHistory().orElseThrow();
+        w.apply(history.status(List.of("READ_ONLY", "READ_WRITE", "65536", "100", "100", "AUTO", "900", "60", "30",
+                "0", "7200", "16")));
+        check(w.stateText().lines().count() >= 4, "storia, stato: " + w.stateText());
+        var period = new deer.client.db.admin.ServerQueryHistory.Period(java.time.Instant.ofEpochSecond(0),
+                java.time.Instant.ofEpochSecond(36000));
+        w.showConsumption(new deer.client.engine.TextRows(List.of(), List.of(List.of("0", "3600", "5"),
+                List.of("18000", "21600", "7"))), period);
+        check(w.gapsText().lines().count() == 2, "storia, periodi senza dati: " + w.gapsText());
+        UiSmoke.snapshot(w.stage(), base + "-admin-storia.png");
+        w.stage().close();
+    }
+
+    // ------------------------------------------------------------------ piano di manutenzione
+
+    /** La finestra non legge niente all'apertura: il piano si compone senza un server. */
+    private void upkeep() {
+        ConnectionProfile server = new ConnectionProfile("smoke-upkeep", "Manutenzione (T-SQL)", "sqlserver",
+                "localhost", 1433, "negozio", "sa", "", Map.of(), Environment.DEV, "Prove", false, true, false,
+                ConnectionOptions.DEFAULTS);
+        UpkeepWindow w = UpkeepWindow.show(app, server, "dbo", "ordini", editor(server));
+        String plan = w.planScript();
+        check(plan.indexOf("N'indexes'") > 0 && plan.indexOf("N'indexes'") < plan.indexOf("N'statistics'")
+                && plan.indexOf("N'statistics'") < plan.indexOf("DBCC CHECKDB"), "ordine dei passi: " + plan);
+        UiSmoke.snapshot(w.stage(), base + "-admin-manutenzione-misura.png");
+        w.stage().close();
     }
 
     // ------------------------------------------------------------------ navigator
@@ -263,6 +329,7 @@ final class AdminSmoke {
         var history = deer.client.app.admin.QueryHistoryWindow.show(app, copy, pg, opened::add);
         check(history.stage().isShowing(), "query nel tempo: la finestra non si apre");
         history.stage().close();
+        missingIndex();
         later(0.4, () -> {
             UiSmoke.snapshot(pane.stage(), base + "-admin-consigliere.png");
             if (!pane.rewrites().isEmpty()) {
@@ -283,6 +350,24 @@ final class AdminSmoke {
                 realAdvisor();
             });
         });
+    }
+
+    /** Un indice che il piano dice mancante: la scheda dice che basta estendere quello che c'è. */
+    private void missingIndex() {
+        deer.client.db.DatabasePlugin server = app.plugins().byId("sqlserver").orElseThrow();
+        MetaNode ordini = new MetaNode(MetaKind.TABLE, "ordini", null, "dbo", null, null, "", false);
+        var root = deer.client.db.advisor.PlanStep.of(deer.client.db.advisor.PlanStep.Kind.OTHER, "SELECT", 10, 1,
+                List.of());
+        var advice = new deer.client.db.advisor.QueryAdvice(deer.client.db.advisor.QueryAdvice.Kind.MISSING_INDEX,
+                root, ordini, 1000, 90, 1, List.of("cliente_id"), "", "ix_cliente",
+                "CREATE INDEX ix_cliente ON ordini (cliente_id);", true, "(cliente_id)");
+        var pane = deer.client.app.admin.QueryAdvisorPane.open(app, copy, server, "SELECT 1", "SELECT 1", s -> { },
+                null);
+        pane.show(new deer.client.db.advisor.AdvisorReport("SELECT 1", root,
+                List.of(new deer.client.db.advisor.AdvisorReport.Finding(advice, java.util.Optional.empty())), ""));
+        String texts = String.join("\n", pane.shownTexts());
+        check(texts.contains("ix_cliente"), "consigliere, indice da estendere: " + texts);
+        pane.stage().close();
     }
 
     /** «Analizza tutte»: un indice comune a due query appare una volta sola, e chi non ha un piano dice perché. */

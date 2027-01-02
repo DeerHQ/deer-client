@@ -15,6 +15,7 @@ enum PgText implements Explanation.Code {
     DEBUG_KEEP_LOG("I messaggi già scritti nel log del server restano."),
     ROLE_NOTE("La password diventa un verificatore SCRAM-SHA-256 calcolato sul client: il server non la "
             + "riceve in chiaro."),
+    ROLE_MEMBERS("Membri dei ruoli"),
     SUPERUSER("Superutente"),
     SUPERUSER_HELP("Supera ogni controllo dei permessi"),
     CREATEDB("Crea database"),

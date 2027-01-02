@@ -657,6 +657,10 @@ erscheint zweimal, mit zwei Aliasen. Auf die übrigen nicht verwendeten Schlüss
 und auf Gruppen von Tabellen ohne Verbindung untereinander (`CROSS JOIN`) weist
 ein Kommentar hin.
 
+Hat der Server mehrere Datenbanken mit eigenen Schemas, stehen unter der Verbindung die Datenbanken, und die Objekte jeder einzelnen werden erst beim Öffnen gelesen. Eine Datenbank, die sich nicht öffnen lässt, bleibt mit dem Grund in der Liste: offline, wird wiederhergestellt, nicht verfügbar, keine Zugriffsberechtigung. Systemdatenbanken erscheinen mit **Fenster › Systemobjekte anzeigen**. In „Schemas und Tabellen filtern…“ wählen Sie, welche Datenbanken angezeigt werden, oder nur die des Profils.
+
+Jeder Editor-Tab zeigt seine Datenbank in einer Liste: Ihre Wahl oder ein erfolgreiches `USE` gilt nur für diesen Tab. Bei offener Transaktion fragt der Wechsel nach und schließt sie nicht. Die Vervollständigung schlägt die Objekte der Profildatenbank vor. Für Objekte einer anderen Datenbank bietet der Baum weder Anlegen, Strukturänderung, Umbenennen noch Löschen an, und der Quelltext lässt sich nicht ändern.
+
 <a id="le-pagine-di-un-oggetto"></a>
 
 ### Die Seiten eines Objekts
@@ -691,6 +695,13 @@ oder eine View auch mit Fehlern. Dann meldet die Seite „Quelltext“, dass das
 ungültig ist, und listet die Fehler unter dem Text auf: Ein Klick führt zur Zeile.
 
 Bei Oracle markiert der Navigator ungültige Objekte. „Ungültige Objekte…“ am Schema listet sie mit Grund auf und kompiliert sie in Abhängigkeitsreihenfolge neu, nach Anzeige des SQL; nach einem DDL nennt ein Hinweis die beschädigten Objekte. Ein Klick auf einen Übersetzungsfehler in der Editor-Ausgabe springt zur Zeile.
+
+Im Quelltext von Prozeduren, Funktionen, Triggern und Packages steht links die Codegliederung.
+
+- Der Baum listet Routinen, Variablen, Cursor und Blöcke; gesucht wird nach Namen, ein Klick oder die Eingabetaste springt zur Zeile.
+- F12 oder Strg/Cmd+Klick geht zur Deklaration, der ruhende Mauszeiger beschreibt einen Namen, Strg+Leertaste vervollständigt die Namen des Codes, und unter dem Text erscheint die Signatur des Aufrufs.
+- Bei Oracle stehen Spezifikation und Rumpf eines Packages in zwei Registern: F4 wechselt zwischen ihnen, „Speichern“ gilt für das offene. „Kompilieren…“ wählt Optimierung, Debug, Warnungen, PL/Scope und native Kompilierung.
+- Wurde das Objekt auf dem Server geändert, werden vor dem Speichern beide Texte verglichen. Im Menü „Erstellen“ des Navigators beginnt man mit einer Vorlage oder einem vorhandenen Objekt, mit Vorschau des Codes.
 
 Unter Oracle erfordert die Größe von Tabellen eines anderen Schemas
 Lesezugriff auf `DBA_SEGMENTS`.
@@ -750,6 +761,26 @@ Einschränkungen:
 ### Prozeduren und Funktionen ausführen
 
 Im Navigator öffnet **Ausführen…** auf einer Prozedur, Funktion oder einem Package (PostgreSQL, Oracle, SQL Server, MySQL und MariaDB) ein Formular mit den Parametern. Für jeden wählt man einen Wert, NULL, leeren Text oder den Standardwert. Der Aufruf wird vor der Ausführung angezeigt und kann im Editor geöffnet werden. „Ohne Speichern testen“ setzt alles zurück, außer einem COMMIT innerhalb der Routine. Ausgaben, Cursor und Meldungen erscheinen gemeinsam. Letzte Werte und Testfälle werden gemerkt; als „Vertraulich“ markierte Werte werden nicht gespeichert.
+
+Weitere Aktionen für Objekte, immer mit vorher angezeigtem Befehl:
+
+- **Sequenzen**: Minimum, Maximum, Cache und Zyklus beim Anlegen; „Sequenz ändern…“ und „An eine Spalte angleichen…“, womit sie nach dem höchsten Wert der Spalte neu beginnt.
+- **Synonyme** (Oracle und SQL Server): „Synonym erstellen…“ für ein oder mehrere Objekte; bei Oracle auch öffentlich.
+- **Oracle**: Ordner für Typen, Logs und Aktualisierungsgruppen, unter der Verbindung Verzeichnisse und öffentliche Synonyme. Über das Menü legt man Datenbank-Links, Verzeichnisse und materialisierte Sichten an, testet einen Datenbank-Link, aktualisiert eine materialisierte Sicht sofort und löscht eine Tabelle mit PURGE, ohne Papierkorb.
+- **SQL Server**: Typen, Datenbanktrigger, Partitionsfunktionen und -schemas, Verbindungsserver (anlegen, Anmeldung zuordnen, testen, löschen); Assemblys, Schlüssel und Zertifikate nur lesend.
+- Das Kennwort eines Datenbank-Links oder Verbindungsservers wird im Formular eingegeben und erscheint nicht in der Vorschau.
+
+<a id="vincoli-e-trigger"></a>
+
+### Constraints und Trigger
+
+Bei Oracle, SQL Server und PostgreSQL hat die Registerkarte einer Tabelle die Seite „Constraints“: Sie listet Schlüssel, CHECKs, Fremdschlüssel und Trigger auf und zeigt, ob jeder aktiv und für vorhandene Zeilen geprüft ist.
+
+- Ein CHECK oder UNIQUE hinzufügen, einen Constraint löschen, Constraints und Trigger einzeln oder alle aktivieren und deaktivieren.
+- Vor dem Hinzufügen, Aktivieren oder Prüfen sucht das Programm die verletzenden Zeilen und listet sie über der Anweisung auf.
+- PostgreSQL deaktiviert keine Constraints; SQL Server deaktiviert nur CHECKs und Fremdschlüssel.
+
+Jede Anweisung wird zuerst angezeigt und läuft nur mit „Ausführen“; Nur-Lesen und geschützte Umgebungen gelten wie sonst.
 
 <a id="il-diagramma-er"></a>
 
@@ -966,6 +997,19 @@ Deer Client hält für jede Verbindung eine lokale Kopie der Namen von Schemas, 
 
 Den Platz je Verbindung legen Sie unter Einstellungen › Erweitert fest; bleibt etwas außen vor, sagt es die Suche. Im Menü der Verbindung lässt sich die Kopie abschalten oder löschen. Sie enthält weder Tabellendaten noch Kennwörter.
 
+<a id="cercare-nel-sorgente"></a>
+
+### Im Quellcode suchen
+
+So findest du einen Text in Sichten, Prozeduren, Funktionen, Packages, Triggern und Typen:
+
+1. Wähle **Navigieren › Im Quellcode suchen…**.
+2. Gib den Text ein. Möglich sind regulärer Ausdruck, ganzes Wort, Groß-/Kleinschreibung sowie das Auslassen von Kommentaren oder Text in Anführungszeichen.
+3. Hake „Datenbank“ an und wähle Verbindung, Schema und Typen; mit einem „Skriptordner“ wird derselbe Text auch in Dateien gesucht.
+4. Drücke „Suchen“. Jede Zeile nennt Herkunft, Objekt, Zeilennummer und Kontext; darunter erscheint der Quellcode an dieser Stelle. „Objekt öffnen“ oder ein Doppelklick öffnet das Objekt.
+
+„Status“ und „Geändert seit“ gelten für Oracle, SQL Server und, bei Routinen, MySQL und MariaDB. Verschlüsselte, verschleierte oder nicht erlaubte Objekte stehen unter „Nicht geprüft“. „Speichern…“ behält die Suche, nicht die Quelltexte; „Exportieren…“ schreibt die Treffer als CSV. Systemobjekte werden nur durchsucht, wenn der Navigator sie zeigt.
+
 <a id="note-sugli-oggetti"></a>
 
 ### Notizen zu Objekten
@@ -1006,6 +1050,20 @@ Markdown. Die Anweisung ist vorher zu sehen und wird nur mit „Ausführen“
 ausgeführt. SQLite und SQL Server haben keine Kommentare;
 MySQL und MariaDB haben sie auf Tabellen, aber auf Spalten nur, wenn deren
 Definition neu geschrieben wird, und dort gibt es den Vorschlag nicht.
+
+<a id="generare-lo-script-di-uno-schema"></a>
+
+### Das Skript eines Schemas erzeugen
+
+**Werkzeuge → Skript erzeugen…**, oder derselbe Eintrag auf einem Schema oder einer Datenbank im Navigator, schreibt das Skript eines Schemas oder aller Schemas: nur Struktur, nur Daten oder beides. Die Vorschau zeigt den Text und eine Zusammenfassung dessen, was nicht lesbar ist, nur teilweise nachgebildet wird oder zirkulär abhängt; dieselbe Liste steht in den Kommentaren am Anfang des Skripts. Nichts wird ausgeführt.
+
+- Man wählt die Objekttypen, die Rechte auf Tabellen und Sichten, **CREATE** oder **DROP und CREATE**.
+- Der Schemaname (bei einem einzigen Schema) und der Tablespace oder die Dateigruppe werden beibehalten, entfernt oder ersetzt.
+- **Speichern…** schreibt eine einzige Datei oder, mit einer Datei pro Objekt, einen Ordner mit in Abhängigkeitsreihenfolge nummerierten Dateien und dem Hauptskript `00_main.sql`, das alle enthält. Die Daten werden beim Speichern gelesen.
+- Bei reiner Struktur lässt sich das Skript auch im Editor öffnen. Zweimaliges Erzeugen desselben Schemas ergibt identische Dateien.
+- Benutzer, Rollen, Jobs, Verbindungen zu anderen Datenbanken und Rechte auf Routinen sind nicht enthalten.
+
+Auf einem Objekt im Navigator schreibt **Erstellungsskript** **CREATE** oder **DROP und CREATE** in den Editor oder direkt in eine Datei. Die Datenbankdokumentation führt auch Packages, Trigger, Sequenzen und Synonyme auf.
 
 <a id="4-editor-sql"></a>
 
@@ -1132,6 +1190,18 @@ aus, und `@export ordini.csv` schreibt das Ergebnis der nächsten Anweisung in
 die Datei. Ein relativer Pfad beginnt im Ordner der Datei, die den Befehl
 enthält, auch wenn diese Datei von einer anderen eingebunden wird.
 
+<a id="script-di-sqlplus-e-di-sqlcmd"></a>
+
+### Skripte von SQL*Plus und sqlcmd
+
+Für Oracle oder SQL Server geschriebene Skripte laufen ohne Nachbearbeitung, mit «Als Skript ausführen…» im Kontextmenü des Editors oder aus dem Fenster zum Ausführen eines Skripts. Unter Oracle öffnet auch «Skript ausführen» dieses Fenster, wenn der Text Befehle oder Variablen von SQL*Plus enthält.
+
+- Oracle: `@`, `@@`, `START`, `DEFINE`, `UNDEFINE`, `&name`, `&&name`, `ACCEPT`, `PROMPT`, `SET` (DEFINE, SERVEROUTPUT, ECHO, FEEDBACK), `SPOOL`, `EXEC`, `DESC`, `SHOW ERRORS`, `WHENEVER SQLERROR`, `REM`, `CONNECT`, `EXIT`.
+- SQL Server, mit eingeschaltetem «sqlcmd-Modus»: `:setvar`, `$(name)`, `:r`, `:connect`, `:on error`, `:out`, `:exit`. `GO 5` wiederholt den Stapel fünfmal, auch ohne den Modus.
+- Vor dem Start sieht man mit Zeilennummer fehlende Dateien, nicht unterstützte Befehle, Dateien, die überschrieben werden, und auszufüllende Variablen. `CONNECT` verwendet nur den Namen einer gespeicherten Verbindung: ein Kennwort im Text wird verworfen. `HOST` und `!!` werden nie ausgeführt.
+
+Auf der Kommandozeile laufen dieselben Skripte mit `--sqlcmd` und `--define name=wert`. Grenzen: `VARIABLE` und `PRINT` werden nicht unterstützt; `COLUMN`, `BREAK` und `TTITLE` werden gemeldet und haben keine Wirkung.
+
 <a id="completamento"></a>
 
 ### Vervollständigung
@@ -1214,6 +1284,21 @@ Andernfalls bleibt der Text.
 
 „Ausführen → Warum diese Zeilen?“ zerlegt das aktuelle SELECT in Schritte: Ausgangstabelle, JOINs, WHERE-Bedingungen, Gruppierung, DISTINCT und Begrenzung; CTEs werden in der Auswahlliste gewählt. Das SQL jeder Zählung ist vor dem Start sichtbar. „Zählen“ liest über eine zweite Verbindung innerhalb des Zeitlimits, und „Anhalten“ behält die bereits gezählten Schritte. Der Schritt, der alle Zeilen entfernt, und die vervielfachenden Schritte sind fett, mit den möglichen Ursachen und ihrem SQL; „Beispielzeilen“ zeigt, was verworfen oder wiederholt wird. UNION, rekursive CTEs, durch Kommas getrennte Tabellen und Abfragen mit Funktionen, die Daten ändern könnten, werden nicht zerlegt.
 
+Bei Oracle und SQL Server zeigt der gemessene Plan für jede Operation echte Zeilen, Ausführungen, Zeit und Lesezugriffe, soweit der Server sie liefert. „Abweichung“ markiert die Operationen, deren echte Zeilen mindestens zehnmal mehr oder weniger als geschätzt sind. Bei Oracle braucht es SELECT auf V_$SESSION und V_$SQL_PLAN_STATISTICS_ALL.
+
+Im Menü der Ausführungsfunktionen bewahrt „Plan speichern…“ den Plan mit Verbindung und Serverversion auf und entfernt auf Wunsch die in der Abfrage geschriebenen Werte; bei SQL Server lässt sich auch die XML-Datei der Engine speichern. „Plan öffnen…“ öffnet ihn ohne Verbindung: mit einem fixierten Plan öffnet sich der Vergleich mit den Unterschieden bei Zeilen, Zeiten und Eigenschaften.
+
+Der Reiter «Diagramm» zeigt dieselben Operationen als verbundene Kästen, mit
+dickeren Linien, wo mehr Zeilen fließen. Die Pfeiltasten führen zum Eltern-,
+Kind- und Geschwisterknoten; es gibt Zoom, Suche, «Teuerste» und PNG-Export.
+Warnungen und Kosten stehen als Text und Rahmen da. Sind mehrere Anweisungen
+markiert, hat der geschätzte Plan je ein Diagramm mit seinem Gewicht.
+
+Bei SQL Server liest «Live-Plan», im Menü des Editors und im Sitzungsmonitor,
+über eine eigene Verbindung die Zeilen jeder Operation, während die Abfrage
+läuft. Nötig ist die Berechtigung VIEW SERVER STATE. Das Schließen des Fensters
+beendet das Lesen, nicht die Abfrage.
+
 <a id="consigli-per-una-query"></a>
 
 ### Ratschläge für eine Abfrage
@@ -1253,6 +1338,8 @@ nicht ausprobiert. Die Zeilenzahlen kommen aus den Statistiken: Fehlen sie bei
 einer Tabelle, sammeln Sie sie, sonst wird ein vollständiges Lesen
 möglicherweise nicht gemeldet.
 
+Bei SQL Server liest der Ratgeber den Plan im XML-Format, auch aus **Langsame Abfragen** und für die Optimierung mit KI. Er meldet außerdem teure Operatoren, implizite Konvertierungen, fehlende Statistiken, auf die Festplatte ausgelagerte Vergleiche (nur beim Messen) und die Indizes, die laut Plan fehlen. «Fehlende Indizes des Servers» liest die Sichten des Servers: Ähnliche Vorschläge werden zusammengefasst, mit den vorhandenen Indizes verglichen, und es wird angezeigt, wann es genügt, einen zu erweitern, und seit wann die Zähler gelten; beim Neustart werden sie zurückgesetzt. Nötig ist die Berechtigung `VIEW SERVER STATE`. Die Vorschläge wählen nicht die beste Spaltenreihenfolge und berücksichtigen die Schreibkosten nicht.
+
 Eine Umformulierung, zum Beispiel `NOT IN` mit einer Unterabfrage, die zu
 `NOT EXISTS` wird, erscheint als Unterschied. „Im Editor vorschlagen“ bringt
 sie auf die Anweisung: Sie gelangt nur in den Text, wenn Sie sie mit Tab
@@ -1272,6 +1359,18 @@ Für einen Index „Nie verwendet“ sind keine Lesezugriffe verzeichnet. Ist er
 aber der letzte, der einen Fremdschlüssel stützt, schlägt die Analyse ihn
 nicht vor: Er würde gleich danach wieder gebraucht.
 
+<a id="storia-delle-query"></a>
+
+### Abfrageverlauf
+
+Mit SQL Server 2016 und neuer sowie mit Azure SQL liest **Verwaltung → Abfrageverlauf…** (auch aus **Langsame Abfragen**) den Verlauf, den der Server im Query Store aufbewahrt. Oben steht der Zustand: ob die Erfassung ein, aus oder schreibgeschützt ist und warum, der belegte Speicher und der abgedeckte Zeitraum.
+
+- **Einschalten und anpassen…** und **Verlauf leeren…** zeigen das SQL und führen es erst nach Bestätigung aus; bei schreibgeschützten Verbindungen kann man nur lesen. Ist der Speicher voll, verdoppelt **Skript vorschlagen…** ihn und schaltet die Erfassung wieder ein.
+- **Rangliste**: in einem gewählten Zeitraum nach Dauer, CPU, Lesevorgängen, Schreibvorgängen, Speicher oder Ausführungen, als Summe, Mittelwert oder Maximum. Man sucht nach Text oder Kennung und zeigt nur Abfragen mit stark schwankenden Zeiten oder nur verfolgte; die Liste der verfolgten bleibt auf dem Computer und enthält nur Kennungen.
+- **Verbrauch im Zeitverlauf**: Wo Daten fehlen, ist die Linie unterbrochen und der Abschnitt darunter aufgeführt. Ein Klick auf einen Punkt wählt das Intervall, mit Umschalt wird es erweitert.
+- **Wartezeiten** (ab 2017): die Kategorien im Zeitverlauf und die Abfragen, die sie verursachen.
+- **Verlauf und Pläne** einer Abfrage (Doppelklick): die verwendeten Pläne, wann der meistgenutzte gewechselt hat, und zwei Pläne nebeneinander.
+
 <a id="errori"></a>
 
 ### Fehler
@@ -1283,6 +1382,18 @@ Wenn eine Anweisung fehlschlägt:
   wenn die Datenbank sie nennt;
 - der Rand markiert die Zeile;
 - der Tab „Ausgabe“ zeigt die Meldung der Datenbank nach ✗.
+
+<a id="controllo-del-t-sql"></a>
+
+### T-SQL-Prüfung
+
+Bei einer SQL-Server-Verbindung markiert der Editor beim Tippen sichere Fehler und sagt, was er erwartet hat. Er erkennt durch `GO` getrennte Stapel, Blöcke, Variablen und die temporären Tabellen des Skripts. Es ist keine vollständige Grammatik: Der Server kann auch Unmarkiertes ablehnen.
+
+- Eine nicht deklarierte oder nach einem `GO` verwendete Variable wird an Ort und Stelle unterstrichen.
+- Eine Anweisung unbekannter Form erhält nur den Hinweis „nicht erkannte Form“.
+- **Ausführung › Auf dem Server prüfen** sendet das Skript über eine eigene Verbindung mit `SET PARSEONLY ON`: Nichts wird ausgeführt, die Fehler erscheinen auf den Zeilen.
+- Der Server prüft nur die Syntax, nicht die Objektnamen.
+- Ein Skript mit `PARSEONLY`, `NOEXEC` oder `FMTONLY` wird nicht gesendet.
 
 <a id="simulazione"></a>
 
@@ -1318,6 +1429,22 @@ Eine Abfrage, die die simulierte Welt nicht ausführen kann, weil sie eine Funkt
 Cmd+L (Strg+L) springt zu einer Zeile. Cmd+Alt+O (Strg+Alt+O) zeigt die
 „Skriptgliederung“: die Liste der Anweisungen. Ein Klick führt zur
 Anweisung.
+
+<a id="righe-blocchi-segnalibri-e-macro"></a>
+
+### Zeilen, Blöcke, Lesezeichen und Makros
+
+Die Aktionen stehen im Kontextmenü des Editors unter **Zeilen und Blöcke**. Jede lässt sich mit einem Rückgängig zurücknehmen.
+
+- Tab und Umschalt+Tab rücken die gewählten Zeilen ein und aus; neue Zeilen werden automatisch eingerückt.
+- Alt+Auf und Alt+Ab verschieben Zeilen, Alt+Umschalt+Ab dupliziert sie.
+- Cmd/Strg+Alt+J klappt einen Block, Kommentar, eine Anweisung oder einen Bereich zwischen `-- region` und `-- endregion` ein oder aus. Beim Ausführen läuft auch verborgener Text und wird sichtbar.
+- Cmd/Strg+Umschalt+B springt zwischen Anfang und Ende von BEGIN, IF, LOOP und CASE; Cmd/Strg+Alt+W umgibt die Zeilen mit einem für den Dialekt gültigen Block.
+- Cmd/Strg+F2 setzt ein Lesezeichen, F4 und Umschalt+F4 blättern; Cmd/Strg+Alt+1…9 setzt nummerierte und Cmd/Strg+1…9 kehrt dorthin zurück. Lesezeichen und Faltungen bleiben beim Tab.
+- Cmd/Strg+Alt+R zeichnet ein Makro auf, Cmd/Strg+Alt+P wiederholt es. Ein Makro schreibt und bewegt den Cursor, es führt nichts aus.
+- **Als Zeichenkette kopieren** bereitet die Abfrage für Java, C#, Python oder JavaScript auf; **Abfrage aus Code einfügen** macht das Gegenteil.
+
+Eine Vorlage kann Werte in der Form `<Name, Typ, Wert>` abfragen: beim Erweitern oder mit **Vorlagenparameter ausfüllen**. Unter **Einstellungen › Schreiben** lassen sich automatisches Einrücken und Blockhervorhebung abschalten und automatische Ersetzungen eintragen. In den Fenstern für Favoriten und Verlauf arbeiten **Exportieren…** und **Importieren…** mit den gewählten Einträgen.
 
 <a id="modelli"></a>
 
@@ -1826,6 +1953,18 @@ Eine CSV-Datei wird in UTF-8 gelesen oder in der Kodierung, die ihr BOM angibt.
 Ist die Datei nicht in UTF-8, fragt der Client vor der Vorschau, mit welcher
 Kodierung er sie lesen soll, und zeigt, wie ein Stück des Textes aussähe.
 
+<a id="aggiornare-righe-e-creare-tabelle-da-un-file"></a>
+
+### Zeilen aktualisieren und Tabellen aus einer Datei anlegen
+
+- «Modus» wählt zwischen Einfügen, Aktualisieren, Einfügen oder Aktualisieren und dem Überspringen vorhandener Zeilen, erkannt an den «Schlüssel»-Spalten.
+- «Probelauf» zählt neue, geänderte, gleiche und abgelehnte Zeilen und zeigt die geänderten Werte und die Anweisungen. Geschrieben wird erst mit «Importieren», in einer Transaktion. Im Nur-Lese-Modus ist nur der Probelauf möglich.
+- «Abgelehnte Zeilen speichern…» erzeugt eine CSV mit dem Grund, zum Korrigieren und erneuten Laden.
+- Bei einer Excel-Datei wählst du das Blatt; bei einem Text mit fester Breite lassen sich mit «Spalten mit fester Breite…» die Spalten in der Vorschau markieren.
+- «Einstellungen speichern…» und «Einstellungen laden…» verwenden Modus, Schlüssel und Zuordnung für eine andere Datei.
+
+Auf einem Schema schlägt «Neue Tabelle aus einer Datei…» Namen und Typen nach dem Lesen der ganzen Datei vor; Namen, Typen, Schlüssel und Pflichtspalten lassen sich mit sichtbarem `CREATE TABLE` ändern. Auf einer Tabelle mit Primärschlüssel schreibt «Als MERGE exportieren…» eine Datei mit Anweisungen, die zweimal ohne Dubletten ausgeführt werden kann.
+
 <a id="6-transazioni"></a>
 
 ## 6. Transaktionen
@@ -2154,8 +2293,32 @@ bereits vorhanden, fragt der Client, bevor er sie ersetzt.
 Ist die Verbindung offen und das Passwort noch im Speicher, wird es nicht erneut
 abgefragt. Andernfalls sagt das Fenster, das danach fragt, warum.
 
+Bei Engines mit T-SQL öffnet **Extras › Sicherung…** die vom Server
+ausgeführte Sicherung: vollständig, differenziell, Protokoll, Datei oder
+Dateigruppe, auch nur als Kopie, in eine Datei auf dem Server oder an eine URL
+mit bereits vorhandener Anmeldeinformation. Wählbar sind Komprimierung,
+Prüfsumme, Verschlüsselung mit einem vorhandenen Zertifikat und Prüfung am
+Ende. Die Anweisung wird vorher angezeigt und kann gespeichert werden. Ohne
+Prüfung ist die Sicherung nur geschrieben, nicht kontrolliert. Die Sicherung
+an eine URL wurde noch nicht mit einem echten Dienst erprobt.
+
+Bei Oracle öffnen „Sicherung…“ und „Wiederherstellung…“ das Fenster **Data
+Pump und RMAN**: Export und Import, die DDL einer Dump-Datei, Jobs anhalten,
+fortsetzen oder beenden, RMAN-Skripte zum Speichern (ausgeführt mit Ihrem
+eigenen Programm `rman`) und den Sicherungsverlauf. Dateien und Protokolle
+liegen auf dem Server. Ein Data-Pump-Job läuft weiter, auch wenn die Anwendung
+geschlossen wird.
+
 Einschränkung: Bei den anderen Datenbanken meldet der Client, dass es für
 diesen Vorgang kein natives Werkzeug gibt.
+
+Bei T-SQL-Datenbanken gibt es zusätzlich die Wiederherstellung zu einem Zeitpunkt: im Navigator im Menü der Verbindung **Verwaltung › Wiederherstellen…**. Die Pfade sind die des Servers.
+
+- **Sicherungen**: zeigt den Verlauf des Servers oder liest eine Datei oder URL; prüft die Lesbarkeit und listet die enthaltenen Dateien auf.
+- **Wiederherstellung**: Zeitpunkt oder markierte Transaktion wählen. Der Client schlägt Vollsicherung, differenzielle Sicherung und Protokolle vor und nennt, falls eines fehlt, die Lücke und den letzten erreichbaren Stand. Standardmäßig entsteht eine neue Datenbank mit Dateien in freien Pfaden. Beim Überschreiben wird zuerst das Protokollfragment gesichert, die Sitzungen werden aufgelistet, der Name muss eingegeben werden, und auf PROD ist es ausgeschaltet. Man kann die Datenbank auch auf weitere Protokolle warten lassen oder nur Dateigruppen oder Seiten wiederherstellen (Seiten wurden noch nicht auf einem echten Server erprobt).
+- **Momentaufnahmen**: erstellen, löschen und auf eine Momentaufnahme zurücksetzen. Das Zurücksetzen unterbricht die Kette der Protokollsicherungen: Danach ist eine vollständige Sicherung nötig.
+
+Jede Anweisung wird zuerst gezeigt und läuft erst nach Bestätigung; im Nur-Lese-Modus wird nichts wiederhergestellt. Bei verwalteten Diensten, die diese Befehle nicht erlauben, sagt das Fenster es und bietet sie nicht an.
 
 <a id="sessioni-lock-e-dashboard"></a>
 
@@ -2167,12 +2330,65 @@ diesen Vorgang kein natives Werkzeug gibt.
   Sitzung beendet, verliert sie ihre nicht festgeschriebenen Änderungen.
 - **Sperren**: Wählen Sie **Extras › Überwachung › Sperrenmonitor…**. Sie
   können „Alle 5 Sekunden aktualisieren“ anhaken.
+- **Verbrauch** (Oracle und SQL Server): Die Sitzungen zeigen auch Programm, Rechner, Speicher sowie CPU, Lese- und Schreibvorgänge zwischen zwei Aktualisierungen. Sie können nach Spalte filtern, gruppieren, die Rangfolge wählen und mit «Plan anzeigen» den verwendeten Plan sehen. Der Sperrenmonitor hat die Reiter «Blockierer», «Teure Abfragen» und bei Oracle «Lange Vorgänge». Die Ansicht über mehrere Knoten eines Oracle-Clusters ist nicht an einem echten Cluster erprobt.
 - **Dashboard**: **Extras › Überwachung › Server-Dashboard…** zeigt im
   Zeitverlauf „Aktive Sitzungen“, „Transaktionen pro Sekunde“ und
   „Lesevorgänge pro Sekunde“.
 
 Einschränkung: Nicht alle Datenbanken bieten Sitzungen, Sperren oder
 Statistiken. In diesem Fall weist der Client darauf hin.
+
+<a id="job-del-server"></a>
+
+### Serveraufträge
+
+Für Oracle und SQL Server zeigt **Administration → Serveraufträge…** (auch über den Auftragsordner im Navigator) die Aufträge, die im Server laufen. Das sind nicht die geplanten Aufgaben von Deer Client, die auf deinem Rechner laufen.
+
+- Die filterbare Liste nennt letztes Ergebnis, Dauer, nächsten Start, Besitzer, Kategorie, wiederholte Fehler und warum ein Auftrag nicht startet. «Verlauf» zeigt die Ausführungen Schritt für Schritt, mit der Servermeldung und den nicht gestarteten Schritten.
+- Aufträge lassen sich aktivieren, deaktivieren, starten (in SQL Server auch ab einem Schritt), anhalten und löschen; anlegen und ändern geht über ein Formular mit Schritten und Zeitplänen. Jeder Befehl wird vorher gezeigt und läuft erst nach Bestätigung. Im Nur-Lesen-Modus kann man nur ansehen.
+- «Vollständiges Skript» legt den Auftrag neu an; «Überschneidungen» nennt die Aufträge, die sich bei den nächsten Starts überlappen. Operatoren, Warnungen, Mailprotokoll, Ketten und DBMS_JOB-Aufträge stehen unter **Serverlisten…**.
+
+<a id="utenti-ruoli-e-permessi"></a>
+
+### Benutzer, Rollen und Berechtigungen
+
+In „Verwaltung“ legen Sie auf der Registerkarte **Benutzer und Rollen** Benutzer und Rollen an, ändern und löschen sie. Beim Bearbeiten stehen integrierte Rollen in einer eigenen Gruppe; eine nicht angezeigte Rolle bleibt unangetastet.
+
+- **Berechtigungen…** zeigt die effektiven Rechte mit den Rollen, von denen sie kommen, und der Verweigerung, die sie aufhebt. Eigentümer- und Superuser-Rechte werden nicht mitgezählt.
+- Dort erteilen, verweigern (wo die Engine das kennt) und entziehen Sie Rechte, vergleichen zwei Benutzer und legen einen wie einen anderen an. Das Passwort wird nie kopiert.
+- Wo die Engine sie kennt, gibt es Serveranmeldungen, Benutzer ohne Anmeldung, Profile, Kontingente und Rollenmitglieder.
+
+Jeder Befehl wird vor der Ausführung angezeigt. Zeigt der Server nur einen Teil der Rechte, sagt das Fenster das.
+
+<a id="spazio"></a>
+
+### Speicherplatz
+
+Bei Oracle und SQL Server zeigt «Verwaltung → Speicherplatz…» Dateien und Container (Tablespaces und Dateigruppen) mit Größe, belegtem und freiem Platz, automatischem Wachstum und Maximum. «Was belegt ihn» listet die größten Objekte des Containers; bei Oracle zeigt «Dateikarte» die letzten Extents, die das Verkleinern verhindern. Weitere Reiter zeigen Protokoll, temporäre Datenbank, Undo und temporären Speicher.
+
+Bei der Wahl einer Datendatei erscheint die Prognose, wann der Container voll ist, mit ihrer Unsicherheit. Sie nutzt den von der App erfassten Verlauf (Analyse → Wachstum): Bei weniger als 7 erfassten Tagen über mindestens eine Woche gibt es keine Prognose.
+
+Dateien lassen sich hinzufügen, vergrößern, verkleinern und entfernen, das Wachstum ändern, Tablespaces und Dateigruppen anlegen, als Standard wählen und schreibschützen. Bei Oracle erstellt der Reiter «Neuaufbau» ein Skript, das Tabellen, Indizes und LOBs verschiebt oder neu aufbaut. Jede Anweisung wird zuerst gezeigt und erst nach Bestätigung ausgeführt; bei schreibgeschützten Verbindungen fehlen die Aktionen.
+
+<a id="misura-e-piano-di-manutenzione"></a>
+
+### Messung und Wartungsplan
+
+Bei einem Server mit T-SQL öffnet der Eintrag „Messung und Wartungsplan…“ einer Verbindung, eines Schemas oder einer Tabelle ein Fenster, das erst auf Anforderung liest. Im Reiter „Indizes“ liest „Messen“ die Fragmentierung und bei Stichprobe oder vollständigem Lesen (nach einer Kostenwarnung) die Seitendichte; „Abbrechen“ beendet die Messung. Jeder Index erhält einen Vorschlag mit Begründung nach den gewählten Schwellwerten. Sie können neu aufbauen (auch online, fortsetzbar, mit Füllfaktor), reorganisieren, deaktivieren, anhalten und fortsetzen.
+
+Die Reiter „Statistiken“, „Komprimierung“ und „Prüfungen“ listen Statistiken mit Alter, Stichprobe, Änderungen und Histogramm, schätzen die Komprimierung und prüfen die Integrität, ohne Reparaturen anzubieten. Der Reiter „Plan“ stellt die Schritte mit Reihenfolge, Zeitlimit und ausgeschlossenen Objekten zusammen und speichert sie als Skript, App-Aufgabe oder Serverjob. Jede Änderung zeigt das SQL und verlangt eine Bestätigung; bei Nur-Lese-Verbindungen bleibt nur das Lesen.
+
+<a id="deadlock-già-avvenuti"></a>
+
+### Vergangene Deadlocks
+
+Wählen Sie **Werkzeuge › Überwachung › Deadlocks…**, um zu sehen, wer wen blockiert hat. Mit einer SQL-Server-Verbindung liest der Client die Deadlocks, die der Server noch speichert; mit **Datei öffnen…** liest er einen `.xdl`-Bericht, auch ohne Verbindung.
+
+- Gleiche Deadlocks bilden eine einzige Gruppe, mit Anzahl und Zeitraum der Wiederholungen.
+- **Diagramm** zeigt Prozesse, Ressourcen und Wartebeziehungen, die abgebrochene Sitzung ist hervorgehoben. **Text** erzählt dasselbe und nennt mögliche Abhilfen, die nie angewendet werden.
+- **Datei speichern…** schreibt den Bericht des gewählten Falls. Er enthält die Anweisungen der Sitzungen: vor dem Weitergeben prüfen.
+
+Grenze: Der Server behält nur die letzten Ereignisse, und zum Lesen ist die Berechtigung nötig, den Serverstatus zu sehen. Das Lesen ändert nichts.
 
 <a id="controlli-di-qualità-dei-dati"></a>
 

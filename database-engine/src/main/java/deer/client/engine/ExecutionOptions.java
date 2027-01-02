@@ -27,6 +27,8 @@ import java.util.function.Consumer;
  *     ({@link deer.client.db.DatabasePlugin#quickTypeNames})
  * @param wholeValues vero se {@link DatabaseSession#stream} dà i valori interi, i binari come {@code byte[]}, invece
  *     dell'anteprima della griglia. Lo chiede chi scrive ogni riga e la lascia
+ * @param database per i motori con più database per server, quello su cui eseguire; {@code null} per quello del
+ *     profilo
  * @param locateTable vero se di una lettura da una sola tabella serve sapere quale tabella ha letto
  *     ({@link deer.client.db.ExecutionResult.Rows#origin()}): lo chiede chi la rende modificabile
  * @param timeLimitSeconds la durata massima dell'istruzione in secondi; {@link #CONNECTION_LIMIT} per quella
@@ -34,7 +36,7 @@ import java.util.function.Consumer;
  */
 public record ExecutionOptions(int fetchSize, int pageSize, boolean confirmed,
         Consumer<List<ServerMessage>> serverOutput, long trace, boolean lazyLobs, boolean deferOrigin,
-        boolean wholeValues, boolean locateTable, int timeLimitSeconds) {
+        boolean wholeValues, boolean locateTable, int timeLimitSeconds, String database) {
     /** {@link #timeLimitSeconds()} per usare la durata massima della connessione. */
     public static final int CONNECTION_LIMIT = -1;
 
@@ -53,7 +55,7 @@ public record ExecutionOptions(int fetchSize, int pageSize, boolean confirmed,
     /** Le opzioni che leggono testi e binari lunghi come anteprima. */
     public ExecutionOptions(int fetchSize, int pageSize, boolean confirmed,
             Consumer<List<ServerMessage>> serverOutput, long trace, boolean lazyLobs, boolean deferOrigin) {
-        this(fetchSize, pageSize, confirmed, serverOutput, trace, lazyLobs, deferOrigin, false, false, CONNECTION_LIMIT);
+        this(fetchSize, pageSize, confirmed, serverOutput, trace, lazyLobs, deferOrigin, false, false, CONNECTION_LIMIT, null);
     }
 
     /** Le opzioni che aspettano tutti i metadati del risultato prima della prima pagina. */
@@ -76,7 +78,7 @@ public record ExecutionOptions(int fetchSize, int pageSize, boolean confirmed,
 
     public ExecutionOptions confirm() {
         return new ExecutionOptions(fetchSize, pageSize, true, serverOutput, trace, lazyLobs, deferOrigin,
-                wholeValues, locateTable, timeLimitSeconds);
+                wholeValues, locateTable, timeLimitSeconds, database);
     }
 
     /**
@@ -90,7 +92,7 @@ public record ExecutionOptions(int fetchSize, int pageSize, boolean confirmed,
             return this;
         }
         return new ExecutionOptions(fetchSize, pageSize, confirmed, serverOutput, id, lazyLobs, deferOrigin,
-                wholeValues, locateTable, timeLimitSeconds);
+                wholeValues, locateTable, timeLimitSeconds, database);
     }
 
     /**
@@ -101,7 +103,7 @@ public record ExecutionOptions(int fetchSize, int pageSize, boolean confirmed,
      */
     public ExecutionOptions withServerOutput(Consumer<List<ServerMessage>> sink) {
         return new ExecutionOptions(fetchSize, pageSize, confirmed, sink, trace, lazyLobs, deferOrigin,
-                wholeValues, locateTable, timeLimitSeconds);
+                wholeValues, locateTable, timeLimitSeconds, database);
     }
 
     /**
@@ -112,7 +114,7 @@ public record ExecutionOptions(int fetchSize, int pageSize, boolean confirmed,
      */
     public ExecutionOptions withLazyLobs(boolean lazy) {
         return new ExecutionOptions(fetchSize, pageSize, confirmed, serverOutput, trace, lazy, deferOrigin,
-                wholeValues, locateTable, timeLimitSeconds);
+                wholeValues, locateTable, timeLimitSeconds, database);
     }
 
     /**
@@ -123,7 +125,7 @@ public record ExecutionOptions(int fetchSize, int pageSize, boolean confirmed,
      */
     public ExecutionOptions withDeferredOrigin(boolean defer) {
         return new ExecutionOptions(fetchSize, pageSize, confirmed, serverOutput, trace, lazyLobs, defer,
-                wholeValues, locateTable, timeLimitSeconds);
+                wholeValues, locateTable, timeLimitSeconds, database);
     }
 
     /**
@@ -134,7 +136,7 @@ public record ExecutionOptions(int fetchSize, int pageSize, boolean confirmed,
      */
     public ExecutionOptions withWholeValues(boolean whole) {
         return new ExecutionOptions(fetchSize, pageSize, confirmed, serverOutput, trace, lazyLobs, deferOrigin,
-                whole, locateTable, timeLimitSeconds);
+                whole, locateTable, timeLimitSeconds, database);
     }
 
     /**
@@ -145,12 +147,18 @@ public record ExecutionOptions(int fetchSize, int pageSize, boolean confirmed,
      */
     public ExecutionOptions withLocateTable(boolean locate) {
         return new ExecutionOptions(fetchSize, pageSize, confirmed, serverOutput, trace, lazyLobs, deferOrigin,
-                wholeValues, locate, timeLimitSeconds);
+                wholeValues, locate, timeLimitSeconds, database);
     }
 
     /** Le stesse opzioni senza la durata massima della connessione. */
     public ExecutionOptions withoutTimeLimit() {
         return new ExecutionOptions(fetchSize, pageSize, confirmed, serverOutput, trace, lazyLobs, deferOrigin,
-                wholeValues, locateTable, 0);
+                wholeValues, locateTable, 0, database);
+    }
+
+    /** Le stesse opzioni, eseguendo sul database {@code name}; {@code null} per quello del profilo. */
+    public ExecutionOptions withDatabase(String name) {
+        return new ExecutionOptions(fetchSize, pageSize, confirmed, serverOutput, trace, lazyLobs, deferOrigin,
+                wholeValues, locateTable, timeLimitSeconds, name);
     }
 }

@@ -9,7 +9,6 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import deer.client.core.ConnectionOptions;
 import deer.client.core.ConnectionProfile;
 import deer.client.core.Environment;
-import deer.client.core.ExplainedArgumentException;
 import deer.client.db.DatabaseException;
 import deer.client.db.ExecutionResult;
 import deer.client.db.MetaKind;
@@ -400,11 +399,10 @@ class StrumentiDatiTest {
     }
 
     @Test
-    void goConConteggioFermaLoScriptPrimaDiQualsiasiScrittura() {
-        String script = "INSERT INTO t VALUES (1);\r\n  go\t2 -- ripeti\r\nSELECT * FROM t;";
-        var error = assertThrows(ExplainedArgumentException.class,
-                () -> ScriptRunner.statements(script, SqlFlavor.SQLSERVER));
-        assertEquals(EngineProblem.BATCH_COUNT_UNSUPPORTED, error.explanation().code());
+    void goConConteggioRipeteIlLotto() {
+        assertEquals(List.of("INSERT INTO t VALUES (1)", "INSERT INTO t VALUES (1)", "SELECT * FROM t"),
+                ScriptRunner.statements("INSERT INTO t VALUES (1);\r\n  go\t2 -- ripeti\r\nSELECT * FROM t;",
+                        SqlFlavor.SQLSERVER));
         assertEquals(List.of("SELECT '\nGO 2\n'", "SELECT 2"), ScriptRunner.statements(
                 "SELECT '\nGO 2\n';\nGO\n/*\nGO 3\n*/\nSELECT 2;", SqlFlavor.SQLSERVER));
     }

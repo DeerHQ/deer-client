@@ -57,3 +57,41 @@
     -fx-stroke: -dc-accent;
     -fx-stroke-width: 2px;
 }
+
+.deadlock-process,
+.deadlock-resource {
+    -fx-background-color: -dc-bg;
+    -fx-border-color: -dc-muted;
+    -fx-padding: 4;
+    -fx-text-alignment: center;
+}
+
+.deadlock-process {
+    -fx-background-radius: 24;
+    -fx-border-radius: 24;
+}
+
+.deadlock-victim {
+    -fx-border-color: -dc-red;
+    -fx-border-width: 3;
+}
+
+.deadlock-process:focused,
+.deadlock-resource:focused {
+    -fx-border-style: dashed;
+    -fx-border-width: 3;
+}
+
+.deadlock-edge {
+    -fx-stroke: -dc-muted;
+    -fx-stroke-width: 1.5;
+}
+
+.deadlock-arrow {
+    -fx-fill: -dc-muted;
+}
+
+.deadlock-edge-label {
+    -fx-background-color: -dc-bg;
+    -fx-text-fill: -dc-muted;
+}

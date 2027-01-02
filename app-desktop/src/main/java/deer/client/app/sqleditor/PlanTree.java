@@ -1,5 +1,6 @@
 package deer.client.app.sqleditor;
 
+import deer.client.db.plan.PlanNode;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Deque;
@@ -39,6 +40,8 @@ public final class PlanTree {
         private final String actualRows;
         private final List<String> details = new ArrayList<>();
         private final List<Node> children = new ArrayList<>();
+        /** La forma strutturata, se il piano è nato così. */
+        private PlanNode plan;
 
         /**
          * Crea un nodo.
@@ -53,6 +56,72 @@ public final class PlanTree {
             this.cost = cost == null ? "" : cost;
             this.rows = rows == null ? "" : rows;
             this.actualRows = actualRows == null ? "" : actualRows;
+        }
+
+        /** Il nodo di un piano strutturato, con le sue figlie. */
+        public static Node of(PlanNode plan) {
+            PlanNode.Metrics m = plan.metrics();
+            Node n = new Node(plan.object().isEmpty() ? plan.operation() : plan.operation() + " " + plan.object(),
+                    format(m.cost()), format(m.estimatedRows()), format(m.actualRows()));
+            n.plan = plan;
+            plan.warnings().forEach(w -> n.details.add("⚠ " + w));
+            // Gli attributi solo numerici del piano XML riempirebbero la riga: restano nel file e nel confronto.
+            plan.properties().forEach((k, v) -> {
+                if (!v.matches("[0-9.eE+-]+|true|false|0|1")) {
+                    n.details.add(k.equals("details") ? v : k + ": " + v);
+                }
+            });
+            plan.children().forEach(c -> n.children.add(of(c)));
+            return n;
+        }
+
+        /** @return il nodo in forma strutturata, con le figlie */
+        public PlanNode toPlan() {
+            if (plan != null) {
+                return plan;
+            }
+            return new PlanNode(operation, "",
+                    new PlanNode.Metrics(parsed(cost), parsed(rows), parsed(actualRows), null, null, null, null,
+                            null, null),
+                    details.isEmpty() ? Map.of() : Map.of("details", String.join("; ", details)), List.of(),
+                    children.stream().map(Node::toPlan).toList());
+        }
+
+        /** @return di quanto le righe vere si allontanano dalla stima, se da 10 volte in su */
+        public String deviation() {
+            var d = toPlan().metrics().deviation();
+            return d.isPresent() && d.getAsDouble() >= 10 ? "⚠ ×" + Math.round(d.getAsDouble()) : "";
+        }
+
+        /** @return le esecuzioni, vuote se non ci sono */
+        public String executions() {
+            return plan == null ? "" : format(plan.metrics().executions());
+        }
+
+        /** @return il tempo trascorso in ms, vuoto se non c'è */
+        public String elapsed() {
+            return plan == null ? "" : format(plan.metrics().elapsedMillis());
+        }
+
+        /** @return il tempo di CPU in ms, vuoto se non c'è */
+        public String cpu() {
+            return plan == null ? "" : format(plan.metrics().cpuMillis());
+        }
+
+        /** @return le letture logiche, vuote se non ci sono */
+        public String logicalReads() {
+            return plan == null ? "" : format(plan.metrics().logicalReads());
+        }
+
+        /** @return le letture fisiche, vuote se non ci sono */
+        public String physicalReads() {
+            return plan == null ? "" : format(plan.metrics().physicalReads());
+        }
+
+        /** @return la memoria in KB, vuota se non c'è */
+        public String memory() {
+            Double bytes = plan == null ? null : plan.metrics().memoryBytes();
+            return bytes == null ? "" : format(bytes / 1024);
         }
 
         /** @return l'operazione */
@@ -92,6 +161,22 @@ public final class PlanTree {
     }
 
     private PlanTree() {}
+
+    private static String format(Double n) {
+        if (n == null) {
+            return "";
+        }
+        return n == Math.rint(n) && Math.abs(n) < 1e15 ? String.valueOf(n.longValue())
+                : String.format(Locale.ROOT, "%.4f", n).replaceFirst("\\.?0+$", "");
+    }
+
+    private static Double parsed(String text) {
+        try {
+            return text.isEmpty() ? null : Double.valueOf(text);
+        } catch (NumberFormatException e) {
+            return null;
+        }
+    }
 
     /**
      * Costruisce l'albero dalle righe del piano.
@@ -159,12 +244,31 @@ public final class PlanTree {
     private static List<Node> byParent(List<String> labels, List<List<Object>> rows, int id, int parent,
             int detail) {
         int cost = index(labels, "cost", "totalsubtreecost", "total_cost");
-        int estimate = index(labels, "rows", "estimaterows", "estimate_rows");
+        // SQL Server con STATISTICS PROFILE dà sia «Rows» (le vere) sia «EstimateRows».
+        int estimate = index(labels, "estimaterows", "estimate_rows", "rows");
         int actual = index(labels, "actualrows", "actual_rows");
+        if (actual < 0 && estimate != index(labels, "rows")) {
+            actual = index(labels, "rows");
+        }
+        int executions = index(labels, "executes");
+        int warnings = index(labels, "warnings");
+        int argument = index(labels, "argument");
+        int defined = index(labels, "definedvalues");
         Map<String, Node> byId = new HashMap<>();
         List<Node> roots = new ArrayList<>();
         for (List<Object> r : rows) {
             Node n = new Node(text(r.get(detail)).strip(), cell(r, cost), cell(r, estimate), cell(r, actual));
+            if (!cell(r, warnings).isEmpty()) {
+                n.details.add("Warnings: " + cell(r, warnings));
+            }
+            for (int extra : new int[] {argument, defined}) {
+                if (!cell(r, extra).isEmpty()) {
+                    n.details.add(cell(r, extra));
+                }
+            }
+            if (!cell(r, executions).isEmpty() && !cell(r, executions).equals("1")) {
+                n.details.add("Executes: " + cell(r, executions));
+            }
             String self = text(r.get(id));
             Node up = byId.get(text(r.get(parent)));
             if (up == null) {

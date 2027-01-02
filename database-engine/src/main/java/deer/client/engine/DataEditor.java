@@ -95,6 +95,13 @@ public final class DataEditor {
         this.keyColumns = plugin.enforcesRowKeys() ? findKey(table) : List.of();
     }
 
+    /** Come sopra, con le righe riconosciute per una chiave scelta: ogni aggiornamento deve toccarne una sola. */
+    public DataEditor(DatabasePlugin plugin, TableInfo table, List<String> key) {
+        this.plugin = plugin;
+        this.table = table;
+        this.keyColumns = List.copyOf(key);
+    }
+
     /** La tabella modificata. */
     public TableInfo table() {
         return table;

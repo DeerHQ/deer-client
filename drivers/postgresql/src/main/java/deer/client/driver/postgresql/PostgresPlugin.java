@@ -2011,4 +2011,17 @@ public class PostgresPlugin implements DatabasePlugin {
             }
         }
     }
+
+    @Override
+    public java.util.Optional<String> sourceTemplate(deer.client.db.MetaKind kind, String schema, String name,
+            String table) {
+        String n = inSchema(schema, name);
+        return java.util.Optional.ofNullable(switch (kind) {
+            case PROCEDURE -> "CREATE PROCEDURE " + n + "(p_id integer)\nLANGUAGE plpgsql\nAS $$\nBEGIN\n"
+                    + "    NULL;\nEND\n$$;\n";
+            case FUNCTION -> "CREATE FUNCTION " + n + "(p_id integer)\nRETURNS integer\nLANGUAGE plpgsql\nAS $$\n"
+                    + "BEGIN\n    RETURN p_id;\nEND\n$$;\n";
+            default -> null;
+        });
+    }
 }

@@ -1,5 +1,7 @@
 package deer.client.driver.sqlserver;
 
+import deer.client.db.ScriptDialect;
+import deer.client.db.SyntaxProblem;
 import deer.client.db.ControlCharacters;
 import deer.client.db.DbText;
 import deer.client.db.SqlFunctionText;
@@ -14,6 +16,7 @@ import deer.client.db.MavenArtifact;
 import deer.client.db.MetaKind;
 import deer.client.db.MetaNode;
 import deer.client.db.ObjectFolder;
+import deer.client.db.ServerDatabase;
 import deer.client.db.TableInfo;
 import deer.client.sql.SqlFlavor;
 import java.sql.Connection;
@@ -122,6 +125,12 @@ public final class SqlServerPlugin implements DatabasePlugin {
     }
 
     @Override
+    public ScriptDialect scriptDialect() {
+        return new ScriptDialect(ScriptDialect.Style.SQLCMD,
+                Set.of(":SETVAR", ":R", ":CONNECT", ":ON", ":OUT", ":EXIT", ":QUIT"));
+    }
+
+    @Override
     public DriverSource driverSource() {
         return new DriverSource.Download(MSSQL_JDBC, "com.microsoft.sqlserver.jdbc.SQLServerDriver");
     }
@@ -166,6 +175,51 @@ public final class SqlServerPlugin implements DatabasePlugin {
     /** Un valore tra graffe per l'URL di mssql-jdbc, con le graffe chiuse raddoppiate. */
     static String braced(String value) {
         return "{" + value.replace("}", "}}") + "}";
+    }
+
+    /** Stato, sola lettura, accesso e database di sistema, con una sola lettura di {@code sys.databases}. */
+    static final String DATABASES = "SELECT d.name, d.state_desc, d.is_read_only, HAS_DBACCESS(d.name), "
+            + "CASE WHEN d.database_id <= 4 OR d.is_distributor = 1 THEN 1 ELSE 0 END "
+            + "FROM sys.databases d ORDER BY d.name";
+
+    @Override
+    public boolean listsDatabases() {
+        return true;
+    }
+
+    @Override
+    public List<ServerDatabase> databases(Connection connection) throws SQLException {
+        List<ServerDatabase> out = new java.util.ArrayList<>();
+        try (java.sql.Statement st = connection.createStatement(); ResultSet rs = st.executeQuery(DATABASES)) {
+            while (rs.next()) {
+                out.add(new ServerDatabase(rs.getString(1),
+                        state(rs.getString(2), rs.getBoolean(3), rs.getInt(4) == 1), rs.getInt(5) == 1));
+            }
+        }
+        return out;
+    }
+
+    /** Lo stato viene prima del permesso: di un database fuori linea il server nega anche l'accesso. */
+    static ServerDatabase.State state(String described, boolean readOnly, boolean access) {
+        return switch (described == null ? "" : described) {
+            case "ONLINE" -> !access ? ServerDatabase.State.NO_ACCESS
+                    : readOnly ? ServerDatabase.State.READ_ONLY : ServerDatabase.State.ONLINE;
+            case "OFFLINE", "OFFLINE_SECONDARY" -> ServerDatabase.State.OFFLINE;
+            case "RESTORING" -> ServerDatabase.State.RESTORING;
+            default -> ServerDatabase.State.UNAVAILABLE;
+        };
+    }
+
+    /** Con il database, se il nodo lo dice: il nome a tre parti vale da qualunque database della sessione. */
+    @Override
+    public String qualified(MetaNode node) {
+        String name = DatabasePlugin.super.qualified(node);
+        String catalog = node.catalog();
+        if (catalog == null || catalog.isEmpty()) {
+            return name;
+        }
+        boolean schema = node.schema() != null && !node.schema().isEmpty();
+        return quoteIdentifier(catalog) + (schema ? "." : "..") + name;
     }
 
     @Override
@@ -270,6 +324,19 @@ public final class SqlServerPlugin implements DatabasePlugin {
     }
 
     @Override
+    public java.util.Map<String, deer.client.db.ObjectState> objectStates(Connection connection, String container)
+            throws SQLException {
+        return deer.client.db.ObjectState.read(connection, "SELECT o.name, COALESCE(t.is_disabled, 0), o.modify_date "
+                + "FROM sys.objects o LEFT JOIN sys.triggers t ON t.object_id = o.object_id "
+                + "WHERE SCHEMA_NAME(o.schema_id) = ?", container);
+    }
+
+    @Override
+    public java.util.Optional<deer.client.db.restore.RestoreDialect> restore() {
+        return java.util.Optional.of(new SqlServerRestore());
+    }
+
+    @Override
     public List<ObjectFolder> extraFolders() {
         return List.of(
                 new ObjectFolder(MetaKind.SEQUENCE, DbText.SEQUENCES.text(),
@@ -280,7 +347,10 @@ public final class SqlServerPlugin implements DatabasePlugin {
                                 + "JOIN sys.objects o ON o.object_id = t.object_id "
                                 + "WHERE SCHEMA_NAME(o.schema_id) = ? ORDER BY 1"),
                 new ObjectFolder(MetaKind.SYNONYM, DbText.SYNONYMS.text(),
-                        "SELECT name, base_object_name FROM sys.synonyms WHERE SCHEMA_NAME(schema_id) = ? ORDER BY 1"));
+                        "SELECT name, base_object_name FROM sys.synonyms WHERE SCHEMA_NAME(schema_id) = ? ORDER BY 1"),
+                new ObjectFolder(MetaKind.TYPE, DbText.TYPES.text(),
+                        "SELECT name, CASE WHEN is_table_type = 1 THEN 'table' ELSE TYPE_NAME(system_type_id) END "
+                                + "FROM sys.types WHERE is_user_defined = 1 AND SCHEMA_NAME(schema_id) = ? ORDER BY 1"));
     }
 
     /**
@@ -343,14 +413,25 @@ public final class SqlServerPlugin implements DatabasePlugin {
     /**
      * Il piano stimato con {@code SET SHOWPLAN_ALL ON}, che restituisce il piano
      * senza eseguire l'istruzione; con {@code analyze}, {@code SET STATISTICS
-     * PROFILE ON}, che la esegue e restituisce dopo i suoi risultati le righe
-     * del piano con i conteggi veri. Sono impostazioni di sessione: le spegne
+     * XML ON}, che la esegue e restituisce dopo i suoi risultati il piano XML
+     * con i conteggi veri. Sono impostazioni di sessione: le spegne
      * {@link #explainCleanup(boolean)}.
      */
     @Override
     public List<String> explain(String sql, boolean analyze) {
-        return List.of(analyze ? "SET STATISTICS PROFILE ON" : "SET SHOWPLAN_ALL ON",
+        return List.of(analyze ? "SET STATISTICS XML ON" : "SET SHOWPLAN_ALL ON",
                 serverText(DatabasePlugin.stripTerminator(sql)));
+    }
+
+    @Override
+    public java.util.Optional<deer.client.db.plan.PlanReader> planReader() {
+        return java.util.Optional.of(new SqlServerPlanReader());
+    }
+
+    /** Conteggi per operazione delle DMV, dal 2019 accesi senza altre impostazioni. */
+    @Override
+    public java.util.Optional<deer.client.db.LivePlanSource> livePlan() {
+        return java.util.Optional.of(new SqlServerLivePlan());
     }
 
     /** Un {@code MERGE} senza il punto e virgola finale è un errore (10713). */
@@ -359,10 +440,10 @@ public final class SqlServerPlugin implements DatabasePlugin {
         return SqlServerExecution.terminated(sql);
     }
 
-    /** {@code SET SHOWPLAN_ALL OFF} o {@code SET STATISTICS PROFILE OFF}. */
+    /** {@code SET SHOWPLAN_ALL OFF} o {@code SET STATISTICS XML OFF}. */
     @Override
     public List<String> explainCleanup(boolean analyze) {
-        return List.of(analyze ? "SET STATISTICS PROFILE OFF" : "SET SHOWPLAN_ALL OFF");
+        return List.of(analyze ? "SET STATISTICS XML OFF" : "SET SHOWPLAN_ALL OFF");
     }
 
     /** I {@code PRINT} e gli avvisi arrivano come catena di avvisi dello statement. */
@@ -472,6 +553,11 @@ public final class SqlServerPlugin implements DatabasePlugin {
                 + "FROM sys.dm_exec_sessions s LEFT JOIN sys.dm_exec_requests r ON r.session_id = s.session_id "
                 + "OUTER APPLY sys.dm_exec_sql_text(r.sql_handle) t WHERE s.is_user_process = 1 "
                 + "ORDER BY s.session_id");
+    }
+
+    @Override
+    public Optional<deer.client.db.ServerActivity> serverActivity() {
+        return Optional.of(new SqlServerActivity());
     }
 
     /** SQL Server non interrompe l'istruzione di un'altra sessione senza chiuderla: nessuna istruzione. */
@@ -665,6 +751,26 @@ public final class SqlServerPlugin implements DatabasePlugin {
         return Optional.of(STANDARD_DEPENDENCIES_QUERY);
     }
 
+    @Override
+    public boolean supportsSynonyms() {
+        return true;
+    }
+
+    @Override
+    public String noCacheClause() {
+        return "NO CACHE";
+    }
+
+    @Override
+    public String dropSql(MetaNode node, boolean cascade) {
+        return switch (node.kind()) {
+            case DATABASE_TRIGGER -> "DROP TRIGGER " + quoteIdentifier(node.name()) + " ON DATABASE;";
+            case LINKED_SERVER -> "EXEC sp_dropserver @server = " + nLiteral(node.name())
+                    + ", @droplogins = 'droplogins';";
+            default -> DatabasePlugin.super.dropSql(node, cascade);
+        };
+    }
+
     /** {@code DROP} di SQL Server non ha {@code CASCADE}. */
     @Override
     public boolean supportsDropCascade() {
@@ -682,6 +788,20 @@ public final class SqlServerPlugin implements DatabasePlugin {
                             + node.table() + "." + node.name()) + ", " + nLiteral(newName) + ", 'INDEX';";
             default -> DatabasePlugin.super.renameSql(node, newName);
         };
+    }
+
+    @Override
+    public java.util.Optional<String> sourceTemplate(MetaKind kind, String schema, String name, String table) {
+        String n = inSchema(schema, name);
+        return java.util.Optional.ofNullable(switch (kind) {
+            case PROCEDURE -> "CREATE PROCEDURE " + n + "\n    @id int\nAS\nBEGIN\n    SET NOCOUNT ON;\n"
+                    + "    SELECT @id AS id;\nEND\n";
+            case FUNCTION -> "CREATE FUNCTION " + n + " (@id int)\nRETURNS int\nAS\nBEGIN\n    RETURN @id;\nEND\n";
+            case TRIGGER -> "CREATE TRIGGER " + n + "\nON "
+                    + inSchema(schema, table == null ? "my_table" : quoteIdentifier(table))
+                    + "\nAFTER INSERT\nAS\nBEGIN\n    SET NOCOUNT ON;\nEND\n";
+            default -> null;
+        });
     }
 
     /** {@code CREATE OR ALTER}, da SQL Server 2016 SP1. */
@@ -723,6 +843,11 @@ public final class SqlServerPlugin implements DatabasePlugin {
         return java.util.Map.copyOf(out);
     }
 
+    @Override
+    public Optional<deer.client.db.backup.ServerBackup> serverBackup() {
+        return Optional.of(new SqlServerBackup(this));
+    }
+
     /**
      * I lock di {@code sys.dm_tran_locks}, prima quelli in coda. Attesa e
      * sessione che blocca vengono dalla richiesta e valgono solo per il lock
@@ -730,16 +855,31 @@ public final class SqlServerPlugin implements DatabasePlugin {
      * {@code WAITFOR}, e non è contesa.
      */
     @Override
+    public Optional<deer.client.db.deadlock.DeadlockDialect> deadlocks() {
+        return Optional.of(new SqlServerDeadlocks());
+    }
+
+    @Override
     public Optional<String> locksQuery() {
+        // I nomi da hobt_id stanno solo nel database corrente; altrove resta il numero.
         return Optional.of("SELECT l.request_session_id AS sessione, s.login_name AS utente, "
                 + "DB_NAME(l.resource_database_id) AS database_name, l.resource_type AS tipo, "
-                + "l.resource_associated_entity_id AS oggetto, l.request_mode AS modalita, "
+                + "COALESCE(OBJECT_SCHEMA_NAME(o.id, l.resource_database_id) + '.' "
+                + "+ OBJECT_NAME(o.id, l.resource_database_id), "
+                + "CAST(l.resource_associated_entity_id AS varchar(20))) AS oggetto, l.request_mode AS modalita, "
                 + "l.request_status AS stato, CASE WHEN l.request_status <> 'GRANT' THEN r.wait_time END AS attesa_ms, "
-                + "CASE WHEN l.request_status <> 'GRANT' THEN NULLIF(r.blocking_session_id, 0) END AS bloccata_da "
+                + "CASE WHEN l.request_status <> 'GRANT' THEN NULLIF(r.blocking_session_id, 0) END AS bloccata_da, "
+                + "i.name AS indice "
                 + "FROM sys.dm_tran_locks l LEFT JOIN sys.dm_exec_sessions s ON s.session_id = l.request_session_id "
                 + "LEFT JOIN sys.dm_exec_requests r ON r.session_id = l.request_session_id "
-                + "AND r.request_id = l.request_request_id WHERE l.request_session_id <> @@SPID "
-                + "ORDER BY CASE WHEN l.request_status = 'GRANT' THEN 1 ELSE 0 END, l.request_session_id");
+                + "AND r.request_id = l.request_request_id "
+                + "LEFT JOIN sys.partitions p ON l.resource_database_id = DB_ID() "
+                + "AND l.resource_type IN ('PAGE', 'KEY', 'RID', 'HOBT') AND p.hobt_id = l.resource_associated_entity_id "
+                + "LEFT JOIN sys.indexes i ON i.object_id = p.object_id AND i.index_id = p.index_id "
+                + "CROSS APPLY (SELECT CASE WHEN l.resource_type = 'OBJECT' "
+                + "THEN CAST(l.resource_associated_entity_id AS int) ELSE p.object_id END AS id) o "
+                + "WHERE l.request_session_id <> @@SPID "
+                + "ORDER BY CASE WHEN l.request_status = 'GRANT' THEN 1 ELSE 0 END, oggetto, l.request_session_id");
     }
 
     /** Righe e pagine usate delle partizioni di ogni tabella, da {@code sys.dm_db_partition_stats}. */
@@ -1096,5 +1236,20 @@ public final class SqlServerPlugin implements DatabasePlugin {
                 return rows.next() ? String.valueOf(rows.getString(1)) : "";
             }
         }
+    }
+
+    @Override
+    public boolean checksSyntax() {
+        return true;
+    }
+
+    @Override
+    public Optional<String> syntaxCheckBlocker(String script) {
+        return SqlServerSyntaxCheck.blocker(script);
+    }
+
+    @Override
+    public List<SyntaxProblem> checkSyntax(Connection connection, String script) throws SQLException {
+        return SqlServerSyntaxCheck.run(connection, script);
     }
 }

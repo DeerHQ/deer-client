@@ -1,0 +1,80 @@
+package deer.client.app.admin;
+
+import deer.client.app.AppContext;
+import deer.client.app.ExplanationTexts;
+import deer.client.app.ui.A11y;
+import deer.client.core.ConnectionProfile;
+import deer.client.db.admin.ObjectForm;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.function.Consumer;
+import java.util.function.Supplier;
+import javafx.beans.Observable;
+import javafx.scene.Node;
+import javafx.scene.control.CheckBox;
+import javafx.scene.control.ComboBox;
+import javafx.scene.control.Label;
+import javafx.scene.control.PasswordField;
+import javafx.scene.control.TextArea;
+import javafx.scene.control.TextField;
+import javafx.scene.layout.GridPane;
+
+/** Disegna un {@link ObjectForm} sopra l'anteprima di {@link AdminRunDialog}. */
+final class ObjectFormDialog {
+    private ObjectFormDialog() {}
+
+    static void show(AppContext app, ConnectionProfile profile, ObjectForm form, Consumer<String> editor,
+            Runnable done) {
+        GridPane grid = new GridPane();
+        grid.setHgap(8);
+        grid.setVgap(6);
+        Map<String, Supplier<String>> values = new LinkedHashMap<>();
+        List<Observable> dependencies = new ArrayList<>();
+        int row = 0;
+        for (ObjectForm.Field field : form.fields()) {
+            String label = ExplanationTexts.text(field.label());
+            Node input = switch (field.type()) {
+                case TEXT, PASSWORD -> {
+                    TextField text = field.type() == ObjectForm.Type.PASSWORD ? new PasswordField() : new TextField();
+                    values.put(field.id(), text::getText);
+                    dependencies.add(text.textProperty());
+                    yield text;
+                }
+                case MULTILINE -> {
+                    TextArea area = new TextArea();
+                    area.getStyleClass().add("mono");
+                    area.setPrefRowCount(4);
+                    values.put(field.id(), area::getText);
+                    dependencies.add(area.textProperty());
+                    yield area;
+                }
+                case CHOICE -> {
+                    ComboBox<String> box = new ComboBox<>();
+                    box.getItems().addAll(field.choices());
+                    box.getSelectionModel().select(0);
+                    values.put(field.id(), box::getValue);
+                    dependencies.add(box.valueProperty());
+                    yield box;
+                }
+                case CHECK -> {
+                    CheckBox box = new CheckBox();
+                    values.put(field.id(), () -> String.valueOf(box.isSelected()));
+                    dependencies.add(box.selectedProperty());
+                    yield box;
+                }
+            };
+            A11y.name(input, label);
+            Label shown = new Label(label);
+            shown.setLabelFor(input);
+            grid.addRow(row++, shown, input);
+        }
+        String title = ExplanationTexts.text(form.title());
+        AdminRunDialog.show(app, profile, new AdminRunDialog.Request(title, null, grid, () -> {
+            Map<String, String> now = new LinkedHashMap<>();
+            values.forEach((id, value) -> now.put(id, value.get() == null ? "" : value.get()));
+            return form.statements().apply(now);
+        }, dependencies), editor, done);
+    }
+}

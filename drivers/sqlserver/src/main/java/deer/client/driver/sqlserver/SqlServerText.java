@@ -4,8 +4,20 @@ import deer.client.core.Explanation;
 
 /** I testi che il driver SQL Server dà all'interfaccia. */
 enum SqlServerText implements Explanation.Code {
+    RESTORE_MANAGED("In questo servizio gestito i comandi di ripristino non si possono usare."),
+    SPACE_OBJECTS("Oggetti più grandi"),
+    SPACE_LOG_WAIT("Log delle transazioni"),
+    SPACE_LOG_HELP("wait_reason è il motivo per cui il log non si libera; la riga mostra la transazione aperta più vecchia. Con ACTIVE_TRANSACTION è lei a impedirlo. Serve VIEW SERVER STATE."),
+    SPACE_VLF("Parti interne del log"),
+    SPACE_TEMP("Database temporaneo"),
+    SPACE_PERMISSION("Serve il permesso VIEW SERVER STATE."),
     ROLE_NOTE("Un utente nuovo ha un login del server con lo stesso nome. Togliere l'utente lascia il "
             + "login: si toglie a parte con DROP LOGIN."),
+    LOGINS("Accessi del server"),
+    ORPHANS("Utenti senza accesso"),
+    ROLE_MEMBERS("Membri dei ruoli"),
+    OWNED_SCHEMAS("Schemi posseduti"),
+    METADATA_PERMISSION("Senza il permesso di vedere i metadati il server mostra solo una parte: l'elenco può essere incompleto."),
     CHECK_POLICY("Criteri delle password"),
     CHECK_POLICY_HELP("Applica i criteri delle password di Windows"),
     CHECK_EXPIRATION("Scadenza della password"),
@@ -21,7 +33,19 @@ enum SqlServerText implements Explanation.Code {
             + "riavvio. Per una storia che resta, accendi il Query Store: ALTER DATABASE CURRENT SET "
             + "QUERY_STORE = ON."),
     HISTORY_NOTICE("La storia viene da Query Store: dev'essere acceso sul database e serve VIEW DATABASE STATE."),
-    SLOW_PERMISSION("Serve il permesso VIEW SERVER STATE.");
+    SLOW_PERMISSION("Serve il permesso VIEW SERVER STATE."),
+    BACKUP_UNAVAILABLE("Questo servizio non consente il backup con BACKUP: le copie le gestisce il fornitore."),
+    BACKUP_NO_FULL("Manca un backup completo da cui partire: fai prima un backup completo, non di sola copia."),
+    BACKUP_NO_LOG("Il database usa il modello di recupero SIMPLE: il backup del log non è possibile."),
+    BACKUP_NO_PART("Scegli il file o il gruppo di file."),
+    BACKUP_NO_DESTINATION("Indica il database e dove scrivere il backup."),
+    BACKUP_NO_COMPRESSION("Questa edizione del server non comprime i backup."),
+    BACKUP_COPY_ONLY("Un backup di sola copia non può essere differenziale."),
+    DEADLOCK_NOT_A_REPORT("Il testo non è un rapporto di deadlock, o è rovinato."),
+    DEADLOCK_OFFLINE("Senza connessione il nome non si può leggere."),
+    DEADLOCK_NOT_FOUND("L'oggetto non esiste più, o i permessi non lasciano vederne il nome."),
+    DEADLOCK_PERMISSION("Serve il permesso VIEW SERVER STATE (o VIEW SERVER PERFORMANCE STATE). Alcuni servizi "
+            + "gestiti non conservano la sessione di eventi da cui si legge.");
 
     private final String italian;
 

@@ -707,6 +707,11 @@ public final class UiSmoke extends Application {
             if (plan.isEmpty()) {
                 failures.add("piano di esecuzione vuoto");
             }
+            var diagram = tab.planDiagram().graph();
+            System.out.println("SMOKE diagramma: operazioni=" + diagram.boxes().size());
+            if (diagram.boxes().isEmpty()) {
+                failures.add("diagramma del piano vuoto");
+            }
             snapshot(stage, base + "-plan.png");
             tab.runCurrent();
         });
@@ -1221,9 +1226,15 @@ public final class UiSmoke extends Application {
                 () -> deer.client.app.tools.MultiExportDialog.show(app, profile),
                 () -> deer.client.app.tools.ScriptRunDialog.show(app, profile),
                 () -> deer.client.app.tools.BackupDialog.show(app, profile, false),
+                () -> app.plugins().byId("sqlserver").flatMap(p -> p.serverBackup())
+                        .ifPresent(b -> deer.client.app.tools.ServerBackupDialog.show(app, profile, b)),
+                () -> app.plugins().byId("oracle").flatMap(p -> p.dataPump())
+                        .ifPresent(b -> deer.client.app.tools.DataPumpDialog.show(app, profile, b, false)),
                 () -> deer.client.app.tools.LockMonitorDialog.show(app, profile),
+                () -> deer.client.app.tools.DeadlockWindow.show(app, profile),
                 () -> deer.client.app.tools.ServerDashboard.show(app, profile),
                 () -> deer.client.app.tools.DataSearchDialog.show(app, profile, null, null),
+                () -> new deer.client.app.features.SourceSearchDialog(app, profile, (p, n) -> { }).show(),
                 () -> deer.client.app.tools.SavedTasksDialog.show(app),
                 () -> deer.client.app.tools.UpdateDialog.show(app),
                 () -> deer.client.app.objects.InvalidObjectsDialog.show(app, profile,

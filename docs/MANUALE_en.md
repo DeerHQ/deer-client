@@ -596,6 +596,10 @@ same table are two roles: the referenced table appears twice, with two aliases.
 The other keys left unused and the groups of tables not linked to each other
 (`CROSS JOIN`) are pointed out by a comment.
 
+Where the server has several databases with their schemas, the databases are listed under the connection, and the objects of each one are read only when you open it. A database that cannot be opened stays in the list with the reason: offline, restoring, unavailable, no access permission. System databases are shown with **Window › Show system objects**. In «Filter schemas and tables…» you choose which databases to show, or only the profile one.
+
+Each editor tab shows its database in a list: your choice, or a successful `USE`, applies to that tab only. With an open transaction the change asks for confirmation and does not close it. Completion proposes the objects of the profile database. For an object of another database the tree does not offer to create, change the structure, rename or drop, and the source cannot be edited.
+
 <a id="le-pagine-di-un-oggetto"></a>
 
 ### The pages of an object
@@ -628,6 +632,13 @@ it has errors. In that case the «Source» page says the object is not valid and
 the errors below the text: a click takes you to the line.
 
 On Oracle the navigator marks invalid objects. “Invalid objects…” on the schema lists them with the reason and recompiles them in dependency order, showing the SQL first; after a DDL a notice names the objects that broke. In the editor output, clicking a compile error jumps to its line.
+
+In the source of procedures, functions, triggers and packages, the code outline is on the left.
+
+- The tree lists routines, variables, cursors and blocks; search by name, and a click or Enter goes to the line.
+- F12 or Ctrl/Cmd+click goes to the declaration, resting the mouse on a name describes it, Ctrl+Space completes the names in the code, and the signature of the call you are typing appears below the text.
+- With Oracle the specification and the body of a package are in two tabs: F4 switches between them and "Save" applies to the open one. "Compile…" chooses optimization, debug, warnings, PL/Scope and native compilation.
+- If the object has changed on the server, the two texts are compared before saving. From the "Create" menu of the navigator you start from a template or from an existing object, with a preview of the code.
 
 On Oracle, the size of tables in another schema requires read access to
 `DBA_SEGMENTS`.
@@ -682,6 +693,26 @@ Limits:
 ### Running procedures and functions
 
 In the navigator, **Run…** on a procedure, function or package (PostgreSQL, Oracle, SQL Server, MySQL and MariaDB) opens a form with the parameters. For each one you choose a value, NULL, empty text or the default. The call is shown before it runs and can be opened in the editor. “Try without saving” rolls everything back, except a COMMIT inside the routine. Output values, cursors and messages are shown together. Last values and test cases are remembered; values marked “Secret” are not saved.
+
+More actions on objects, always with the command shown first:
+
+- **Sequences**: minimum, maximum, cache and cycle on creation; “Alter sequence…” and “Realign to a column…”, which restarts it after the highest value of the column.
+- **Synonyms** (Oracle and SQL Server): “Create synonym…” on one or more objects; on Oracle also public.
+- **Oracle**: folders for types, logs and refresh groups, and under the connection directories and public synonyms. From the menu you can create database links, directories and materialized views, test a database link, refresh a materialized view now and drop a table with PURGE, which skips the recycle bin.
+- **SQL Server**: types, database triggers, partition functions and schemes, linked servers (create, map a login, test, drop); assemblies, keys and certificates are read-only.
+- The password of a database link or linked server is typed in the form and does not appear in the preview.
+
+<a id="vincoli-e-trigger"></a>
+
+### Constraints and triggers
+
+On Oracle, SQL Server and PostgreSQL a table tab has the “Constraints” page: it lists keys, CHECKs, foreign keys and triggers, and says whether each one is enabled and validated against existing rows.
+
+- Add a CHECK or a UNIQUE, drop a constraint, enable and disable constraints and triggers, one at a time or all of them.
+- Before adding, enabling or validating a constraint the program looks for the rows that violate it and lists them above the statement.
+- PostgreSQL does not disable constraints; SQL Server disables only CHECKs and foreign keys.
+
+Every statement is shown first and runs only with “Run”; read-only mode and protected environments apply as elsewhere.
 
 <a id="il-diagramma-er"></a>
 
@@ -877,6 +908,19 @@ Deer Client keeps a local copy of the names of schemas, tables, columns, keys an
 
 The space per connection is set in Preferences › Advanced; if something is left out, the search says so. From the connection menu you can turn the copy off or delete it. It holds no table data and no passwords.
 
+<a id="cercare-nel-sorgente"></a>
+
+### Searching the source code
+
+To find a text inside views, procedures, functions, packages, triggers and types:
+
+1. Choose **Navigate › Search in source code…**.
+2. Enter the text. You can ask for a regular expression, whole word, match case, and skip comments or quoted text.
+3. Tick "Database" and choose the connection, schema and types; you can also give a "Script folder" to search the same text in files.
+4. Press "Search". Each row shows origin, object, line number and context; the source at that point appears below. "Open object", or a double click, opens the object.
+
+"Status" and "Modified since" work on Oracle, SQL Server and, for routines, MySQL and MariaDB. Encrypted, obfuscated or unauthorized objects are listed under "Not checked". "Save…" keeps the search, not the sources; "Export…" writes the results as CSV. System objects are searched only if the navigator shows them.
+
 <a id="note-sugli-oggetti"></a>
 
 ### Notes on objects
@@ -916,6 +960,20 @@ first and it runs only with «Run». SQLite and SQL
 Server have no comments; MySQL and MariaDB have them on tables but not on
 columns without rewriting their definition, and there the proposal is not
 offered.
+
+<a id="generare-lo-script-di-uno-schema"></a>
+
+### Generating the script of a schema
+
+**Tools → Generate script…**, or the same entry on a schema or database in the navigator, writes the script of one schema or of all schemas: structure only, data only or both. The preview shows the text and a summary of what cannot be read, is only partly rebuilt or depends in a circle; the same list is in the comments at the top of the script. Nothing is executed.
+
+- You choose the object types, the permissions on tables and views, **CREATE** or **DROP and CREATE**.
+- The schema name (with a single schema) and the tablespace or filegroup can be kept, removed or replaced.
+- **Save…** writes a single file or, with one file per object, a folder with files numbered in dependency order and the main script `00_main.sql`, which contains them all. Data is read when saving.
+- With structure only the script can also be opened in the editor. Generating the same schema twice gives identical files.
+- Users, roles, jobs, links to other databases and permissions on routines are not included.
+
+On a navigator object, **Creation script** writes **CREATE** or **DROP and CREATE** in the editor or straight to a file. The database documentation also lists packages, triggers, sequences and synonyms.
 
 <a id="4-editor-sql"></a>
 
@@ -1037,6 +1095,18 @@ In a script, `@include other.sql` runs another file in its place and
 A relative path starts from the folder of the file that contains the command,
 even when that file is included by another one.
 
+<a id="script-di-sqlplus-e-di-sqlcmd"></a>
+
+### SQL*Plus and sqlcmd scripts
+
+Scripts written for Oracle or SQL Server run without cleaning them up, with “Run as script…” in the editor's context menu or from the “Run a script” window. On Oracle, “Run script” also opens that window when the text contains SQL*Plus commands or variables.
+
+- Oracle: `@`, `@@`, `START`, `DEFINE`, `UNDEFINE`, `&name`, `&&name`, `ACCEPT`, `PROMPT`, `SET` (DEFINE, SERVEROUTPUT, ECHO, FEEDBACK), `SPOOL`, `EXEC`, `DESC`, `SHOW ERRORS`, `WHENEVER SQLERROR`, `REM`, `CONNECT`, `EXIT`.
+- SQL Server, with “sqlcmd mode” on: `:setvar`, `$(name)`, `:r`, `:connect`, `:on error`, `:out`, `:exit`. `GO 5` repeats the batch five times even with the mode off.
+- Before starting you see, with the line, missing files, unsupported commands, files that will be overwritten and variables to fill in. `CONNECT` only uses the name of a saved connection: a password written in the text is discarded. `HOST` and `!!` are never run.
+
+From the command line the same scripts run with `--sqlcmd` and `--define name=value`. Limits: `VARIABLE` and `PRINT` are not supported; `COLUMN`, `BREAK` and `TTITLE` are reported and have no effect.
+
 <a id="completamento"></a>
 
 ### Completion
@@ -1113,6 +1183,21 @@ the text is shown.
 
 "Run → Why these rows?" breaks the current SELECT into steps: starting table, JOINs, WHERE conditions, grouping, DISTINCT and limit; CTEs are chosen from the drop-down list. The SQL of every count is shown before anything runs. "Count" reads on a second connection within the time limit and "Stop" keeps the steps already counted. The step that removes all rows and those that multiply them are in bold, with the possible causes and their SQL; "Sample rows" shows what is discarded or repeated. UNION, recursive CTEs, comma-separated tables and queries with functions that might change data are not broken down.
 
+On Oracle and SQL Server the measured plan shows for each operation actual rows, executions, time and reads, where the server provides them. “Estimate gap” marks the operations whose actual rows are at least ten times more or fewer than estimated. Oracle requires SELECT on V_$SESSION and V_$SQL_PLAN_STATISTICS_ALL.
+
+In the execution functions menu, “Save plan…” keeps the plan with connection and server version, removing if you wish the values written in the query; with SQL Server you can also save the engine XML file. “Open plan…” reopens it without a connection: with a pinned plan the comparison opens, with the differences in rows, times and properties.
+
+The "Diagram" tab shows the same operations as connected boxes, with thicker
+lines where more rows flow. The arrow keys move to the parent, the child and the
+siblings; there are zoom, search, "Most expensive" and PNG export. Warnings and
+cost are shown as text and border. If you select several statements, the
+estimated plan has one diagram for each, with its weight.
+
+On SQL Server "Live plan", in the editor menu and in the session monitor, reads
+the rows of every operation from a separate connection while the query runs. It
+needs the VIEW SERVER STATE permission. Closing the window stops the reads, not
+the query.
+
 <a id="consigli-per-una-query"></a>
 
 ### Advice for a query
@@ -1148,6 +1233,8 @@ by running the query» is off and indexes are not tried before you create them.
 Row counts come from the statistics: if a table has none, gather them,
 otherwise a full read may not be reported.
 
+With SQL Server the advisor reads the XML plan, also from **Slow queries** and for AI optimization. It also reports expensive operators, implicit conversions, missing statistics, comparisons spilled to disk (only when measuring) and the indexes the plan says are missing. “Server missing indexes” reads the server views: it merges similar suggestions, compares them with the existing indexes, says when extending one is enough and since when the counters are valid; they reset on restart. The `VIEW SERVER STATE` permission is required. Suggestions do not pick the best column order and ignore the cost on writes.
+
 A rewrite, for example `NOT IN` with a subquery that becomes `NOT EXISTS`,
 appears as a diff. «Propose in the editor» brings it onto the statement: it
 enters the text only if you accept it with Tab. Read the warning about
@@ -1166,6 +1253,18 @@ A «Never used» index has no recorded reads, but if it is the last one
 supporting a foreign key the analysis does not propose it: it would be needed
 again right away.
 
+<a id="storia-delle-query"></a>
+
+### Query history
+
+With SQL Server 2016 and later and with Azure SQL, **Administration → Query history…** (also from **Slow queries**) reads the history the server keeps in the Query Store. The state is at the top: whether collection is on, off or read-only and why, the space used and the period covered.
+
+- **Turn on and adjust…** and **Clear the history…** show the SQL and run it only after you confirm; on read-only connections you can only look. If the space is full, **Suggest the script…** doubles it and turns collection back on.
+- **Ranking**: over a chosen period, by duration, CPU, reads, writes, memory or executions, as total, average or maximum. Search by text or identifier, show only queries with highly variable times or only those you follow; the followed list stays on your computer and holds identifiers only.
+- **Usage over time**: where there is no data the line breaks and the stretch is listed below. Click a point to choose that interval, Shift-click to widen it.
+- **Waits** (from 2017): the categories over time and the queries causing them.
+- **Trend and plans** of a query (double-click): the plans used, when the most used one changed, and two plans side by side.
+
 <a id="errori"></a>
 
 ### Errors
@@ -1177,6 +1276,18 @@ When a statement fails:
   the database reports it;
 - the margin marks the line;
 - the «Output» tab shows the database's message, after ✗.
+
+<a id="controllo-del-t-sql"></a>
+
+### T-SQL checking
+
+With a SQL Server connection the editor marks certain errors as you type and says what it expected. It recognises batches separated by `GO`, blocks, variables and the temporary tables of the script. It is not a complete grammar: the server may still reject something it does not mark.
+
+- A variable that is not declared, or is used after a `GO`, is underlined where it is.
+- A statement of an unknown form only gets the note "unrecognized form".
+- **Execution › Check on server** sends the script on a separate connection with `SET PARSEONLY ON`: nothing runs, and errors come back on the lines.
+- The server checks syntax only, not object names.
+- A script containing `PARSEONLY`, `NOEXEC` or `FMTONLY` is not sent.
 
 <a id="simulazione"></a>
 
@@ -1210,6 +1321,22 @@ A query the simulated world cannot run, because it uses a function of the real e
 
 Cmd+L (Ctrl+L) goes to a line. Cmd+Alt+O (Ctrl+Alt+O) shows the «Script
 outline»: the list of statements. A click takes you to the statement.
+
+<a id="righe-blocchi-segnalibri-e-macro"></a>
+
+### Lines, blocks, bookmarks and macros
+
+The gestures are in the editor context menu, **Lines and blocks**. Each one is undone with a single Undo.
+
+- Tab and Shift+Tab indent and outdent the selected lines; new lines are indented automatically.
+- Alt+Up and Alt+Down move lines, Alt+Shift+Down duplicates them.
+- Cmd/Ctrl+Alt+J folds or unfolds a block, a comment, a statement or an area between `-- region` and `-- endregion`. When you run it, hidden text runs too and becomes visible.
+- Cmd/Ctrl+Shift+B jumps between the start and end of BEGIN, IF, LOOP and CASE; Cmd/Ctrl+Alt+W surrounds the lines with a block valid for the dialect.
+- Cmd/Ctrl+F2 sets a bookmark, F4 and Shift+F4 cycle through them; Cmd/Ctrl+Alt+1…9 sets numbered ones and Cmd/Ctrl+1…9 goes back to them. Bookmarks and folds stay with the tab.
+- Cmd/Ctrl+Alt+R records a macro and Cmd/Ctrl+Alt+P repeats it. A macro types and moves the cursor, it never runs anything.
+- **Copy as string** prepares the query for Java, C#, Python or JavaScript; **Paste query from code** does the opposite.
+
+A template can ask for values written as `<name, type, value>`: they appear when you expand it, or with **Fill in template parameters**. In **Preferences › Writing** you can turn off automatic indentation and block highlighting and write automatic replacements. In the favorites and history windows, **Export…** and **Import…** work on the chosen entries.
 
 <a id="modelli"></a>
 
@@ -1664,6 +1791,18 @@ A CSV is read as UTF-8, or in the encoding declared by its BOM. If the file is
 not UTF-8, before the preview the client asks which encoding to use and shows
 how a piece of the text would look.
 
+<a id="aggiornare-righe-e-creare-tabelle-da-un-file"></a>
+
+### Updating rows and creating tables from a file
+
+- «Mode» chooses between inserting, updating, inserting or updating, and skipping existing rows, recognised by the «Key» columns.
+- «Dry run» counts new, changed, unchanged and rejected rows and shows the values that change and the statements. Nothing is written until you press «Import», in one transaction. In read-only mode only the dry run is possible.
+- «Save rejected rows…» creates a CSV with the reason, to fix and load again.
+- For an Excel file you choose the sheet; for a fixed-width text «Fixed-width columns…» lets you mark the columns in the preview.
+- «Save settings…» and «Load settings…» reuse mode, key and mapping on another file.
+
+On a schema, «New table from a file…» suggests names and types after reading the whole file; you can change names, types, key and required columns while seeing the `CREATE TABLE`. On a table with a primary key, «Export as MERGE…» writes a file of statements that can run twice without duplicates.
+
 <a id="6-transazioni"></a>
 
 ## 6. Transactions
@@ -1966,8 +2105,30 @@ data. If the backup file already exists, the client asks before replacing it.
 If the connection is open and the password is still in memory, you are not asked
 for it again. Otherwise the window that asks for it says why.
 
+On T-SQL engines **Tools › Backup…** opens the backup made by the server:
+full, differential, log, file or filegroup, also copy only, to a file on the
+server or to a URL with a credential already there. You can choose
+compression, checksum, encryption with an existing certificate and
+verification at the end. The statement is shown first and can be saved.
+Without verification the backup is only written, not checked. Backup to URL
+has not yet been tried on a real service.
+
+On Oracle «Backup…» and «Restore…» open **Data Pump and RMAN**: export and
+import, the DDL held in a dump file, jobs to suspend, resume or terminate,
+RMAN scripts to save (you run them with your own `rman` program) and the
+backup history. Files and logs are on the server. A Data Pump job goes on even
+if you close the application.
+
 Limit: for the other databases the client says there is no native tool for
 this operation.
+
+On T-SQL engines there is also point-in-time restore: in the navigator, from the connection menu, **Administration › Restore…**. Paths are the ones the server sees.
+
+- **Backups**: shows the history kept by the server, or reads a file or URL; checks that it is readable and lists the files it contains.
+- **Restore**: choose the point in time or the marked transaction. The client proposes full, differential and logs and, if one is missing, says which range is missing and how far you can get. By default it creates a new database with files in free paths. Overwriting saves the tail of the log first, lists the sessions, asks you to type the name and is off on PROD. You can also leave the database waiting for more logs, or restore only filegroups or pages (pages have not been tried on a real server yet).
+- **Snapshots**: create, drop and revert to a database snapshot. Reverting breaks the log backup chain: a full backup is needed afterwards.
+
+Every statement is shown first and runs only after you confirm; nothing is restored in read-only mode. On managed services that do not allow these commands the window says so and does not offer them.
 
 <a id="sessioni-lock-e-dashboard"></a>
 
@@ -1979,12 +2140,65 @@ this operation.
   uncommitted changes.
 - **Locks**: choose **Tools › Monitoring › Lock monitor…**. You can tick
   «Refresh every 5 seconds».
+- **Consumption** (Oracle and SQL Server): sessions also show program, host, memory, and the CPU, reads and writes between two refreshes. You can filter by column, group, choose the ranking and see the plan in use with «Show plan». The lock monitor has the «Blockers», «Costly queries» and, on Oracle, «Long operations» tabs. The view over several nodes of an Oracle cluster has not been tried on a real cluster.
 - **Dashboard**: **Tools › Monitoring › Server dashboard…** shows «Active
   sessions», «Transactions per second» and «Reads per second» over
   time.
 
 Limit: not every database offers sessions, locks or statistics. In that case
 the client says so.
+
+<a id="job-del-server"></a>
+
+### Server jobs
+
+For Oracle and SQL Server, **Administration → Server jobs…** (also from the jobs folder in the navigator) shows the jobs that run inside the server. They are not Deer Client's scheduled tasks, which run on your computer.
+
+- The filterable list gives last outcome, duration, next run, owner, category, repeated failures and why a job will not run. “History” shows the runs step by step, with the server message and the steps that did not run.
+- You can enable, disable, start (in SQL Server also from a step), stop and delete; you create and edit with a form, including steps and schedules. Every command is shown first and runs only if confirmed. In read-only mode you can only look.
+- “Full script” recreates the job; “Overlaps” lists the jobs that collide in their next runs. Operators, alerts, mail log, chains and DBMS_JOB jobs can be viewed in **Server lists…**.
+
+<a id="utenti-ruoli-e-permessi"></a>
+
+### Users, roles and permissions
+
+In “Administration”, on the **Users and roles** tab, you create, edit and drop users and roles. When editing, built-in roles are in a separate group; a role the window does not show is never touched.
+
+- **Permissions…** lists effective permissions, with the roles they come from and the deny that cancels them. Owner and superuser rights are not counted.
+- From there you grant, deny (where the engine has denies) and revoke, compare two users and create one like another. The password is never copied.
+- Where the engine has them, there are server logins, users without a login, profiles, quotas and role members.
+
+Every command is shown before it runs. If the server shows only some permissions, the window says so.
+
+<a id="spazio"></a>
+
+### Space
+
+On Oracle and SQL Server, “Administration → Space…” shows files and containers (tablespaces and filegroups) with size, used and free space, autogrowth and maximum. “What fills it” lists the largest objects in the container; on Oracle “File map” shows the last extents, the ones that stop the file from shrinking. Other tabs report the log, temporary database, undo and temporary space.
+
+Picking a data file shows a forecast of when the container will be full, with its margin of uncertainty. It uses the history recorded by the app (Analysis → Growth): with fewer than 7 days recorded over at least one week there is no forecast.
+
+You can add, enlarge, shrink and remove files, change autogrowth, create tablespaces and filegroups, choose the default one and make them read-only. On Oracle the “Rebuild” tab prepares a script that moves or rebuilds tables, indexes and LOBs. Every statement is shown first and runs only after confirmation; on read-only connections the actions are absent.
+
+<a id="misura-e-piano-di-manutenzione"></a>
+
+### Measure and maintenance plan
+
+With a server that speaks T-SQL, the entry “Measure and maintenance plan…” of a connection, schema or table opens a window that reads nothing until you ask. In the “Indexes” tab, “Measure” reads fragmentation and, with the sampled or full scan (after a cost warning), page density; “Stop” cancels it. Every index gets a proposal with its reason, based on the thresholds you choose. You can rebuild (also online, resumable, with a fill factor), reorganize, disable, pause and resume.
+
+The “Statistics”, “Compression” and “Checks” tabs list statistics with age, sample, modifications and histogram, estimate compression and check integrity without offering repairs. The “Plan” tab composes the steps, with order, time limit and excluded objects, and saves them as a script, an app task or a server job. Every change shows the SQL and asks for confirmation; on read-only connections only the reads remain.
+
+<a id="deadlock-già-avvenuti"></a>
+
+### Past deadlocks
+
+Choose **Tools › Monitoring › Deadlocks…** to find out who blocked whom. With a SQL Server connection the client reads the deadlocks the server still keeps; with **Open file…** it reads an `.xdl` report, even without a connection.
+
+- Identical deadlocks form a single group, with how many times and over which period they recurred.
+- **Diagram** shows processes, resources and waits, with the cancelled session highlighted. **Text** tells the same story and suggests remedies to consider, never applied.
+- **Save file…** writes the report of the chosen occurrence. It contains the statements of the sessions: check it before sharing.
+
+Limit: the server keeps only the latest events, and reading them requires the permission to view the server state. Reading changes nothing.
 
 <a id="controlli-di-qualità-dei-dati"></a>
 

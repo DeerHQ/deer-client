@@ -29,15 +29,25 @@ import org.slf4j.LoggerFactory;
  * @param codeLens la riga «Esegui · Spiega · ultimo» sopra ogni istruzione
  * @param tabLayout le schede degli editor: {@code single} (una riga), {@code wrap} (più righe)
  *     o {@code vertical} (elenco a lato)
+ * @param autoIndent andando a capo mette il rientro
+ * @param blockMatch evidenzia l'inizio e la fine dei blocchi
+ * @param replacements le sostituzioni automatiche, come {@code sigla=testo}
  */
 public record WritingPreferences(Boolean analysis, Boolean lint, List<String> disabledRules, String acceptKeys,
-        Boolean vim, Boolean codeLens, String tabLayout) {
+        Boolean vim, Boolean codeLens, String tabLayout, Boolean autoIndent, Boolean blockMatch,
+        List<String> replacements) {
     private static final Logger LOG = LoggerFactory.getLogger(WritingPreferences.class);
     private static final String FILE = "scrittura.json";
     private static final Set<String> ACCEPT = Set.of("both", "tab", "enter");
     private static final Set<String> LAYOUTS = Set.of("single", "wrap", "vertical");
     private static volatile WritingPreferences current;
     private static final List<WeakReference<Runnable>> LISTENERS = new CopyOnWriteArrayList<>();
+
+    /** Le preferenze senza quelle dei gesti, che restano ai predefiniti. */
+    public WritingPreferences(Boolean analysis, Boolean lint, List<String> disabledRules, String acceptKeys,
+            Boolean vim, Boolean codeLens, String tabLayout) {
+        this(analysis, lint, disabledRules, acceptKeys, vim, codeLens, tabLayout, true, true, List.of());
+    }
 
     /** I valori predefiniti: analisi, linter e code lens accesi, Tab e Invio accettano, Vim spento, una riga di schede. */
     public static WritingPreferences defaults() {
@@ -56,7 +66,9 @@ public record WritingPreferences(Boolean analysis, Boolean lint, List<String> di
                 disabledRules == null ? List.of() : disabledRules.stream().filter(r -> r != null && !r.isBlank())
                         .map(String::strip).distinct().toList(),
                 ACCEPT.contains(keys) ? keys : "both", vim != null && vim, codeLens == null || codeLens,
-                LAYOUTS.contains(layout) ? layout : "single");
+                LAYOUTS.contains(layout) ? layout : "single", autoIndent == null || autoIndent,
+                blockMatch == null || blockMatch, replacements == null ? List.of()
+                        : replacements.stream().filter(r -> r != null && r.indexOf('=') > 0).toList());
     }
 
     /** @return vero se Tab accetta un completamento */

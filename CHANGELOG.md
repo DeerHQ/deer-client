@@ -29,6 +29,46 @@ le versioni seguono il versionamento semantico.
 - Query nel tempo: confronto fra due periodi per trovare le query peggiorate, nuove o con un piano cambiato.
 - Copia locale del catalogo: completamento e ricerca pronti all'avvio, anche a connessione chiusa.
 - Debug delle funzioni e procedure PL/pgSQL, con punti di interruzione, variabili e pila delle chiamate.
+- Piano misurato anche per Oracle, piano XML per SQL Server, piani da salvare, riaprire senza connessione e
+  confrontare.
+- Con SQL Server il navigator mostra tutti i database del server, e ogni scheda dell'editor sceglie su quale
+  lavorare.
+- Editor di procedure e package: struttura del codice, specifica e corpo separati, vai alla dichiarazione, firme
+  e completamento dei nomi del codice, avviso se l'oggetto è cambiato sul server, modelli per oggetti nuovi e
+  opzioni di compilazione Oracle.
+- Script di SQL*Plus e sqlcmd: variabili, file chiamati, file di uscita e gestione degli errori, con un
+  controllo prima di partire. `GO N` ripete il lotto.
+- Sessioni del server: consumi per intervallo, classifica, filtri per colonna, raggruppamento e piano; nel
+  monitor dei lock chi blocca, query costose e operazioni lunghe (Oracle e SQL Server).
+- Ricerca di un testo nel sorgente di viste, procedure, funzioni, package, trigger e tipi, anche insieme a una
+  cartella di script.
+- Job del server per Oracle e SQL Server: elenco con motivi, storia, comandi, modulo con pianificazioni, script
+  completo e sovrapposizioni.
+- Editor SQL: rientro di blocco, righe spostabili, blocchi da piegare, segnalibri, macro, sostituzioni
+  automatiche, copia come stringa ed esportazione di preferite e cronologia.
+- Nuove cartelle di oggetti per Oracle e SQL Server, gestione di sequenze, sinonimi, database link, server
+  collegati, directory e viste materializzate, ed eliminazione con PURGE.
+- Editor T-SQL: errori sottolineati prima di eseguire e comando «Controlla sul server».
+- Consigli dal piano per SQL Server e proposta unica degli indici mancanti, confrontata con quelli esistenti.
+- Backup dal server per i motori con T-SQL; Data Pump, script e storia RMAN per Oracle.
+- Ripristino a un momento preciso per SQL Server, con piano controllato, database nuovo per impostazione e
+  fotografie di database.
+- La scheda di una tabella ha la pagina «Vincoli» per Oracle, SQL Server e PostgreSQL: CHECK e UNIQUE su tabelle
+  esistenti, stato e abilitazione di vincoli e trigger, ricerca delle righe che violano un vincolo.
+- Storia delle query di SQL Server: stato e impostazioni del Query Store, classifiche, consumo nel tempo, attese
+  e piani.
+- Utenti e permessi: permessi effettivi con la loro provenienza, concessioni fino alla colonna, confronto e
+  copia di utenti, accessi del server e profili. Corretto il difetto che al salvataggio di un utente poteva
+  togliergli i ruoli del motore.
+- Finestra «Spazio»: file, previsione, log, undo, gestione dei file e ricostruzione per Oracle e SQL Server.
+- Misura e piano di manutenzione per i server con T-SQL: frammentazione, statistiche, compressione, controlli di
+  integrità e piano salvabile come script, attività o job.
+- Piano di esecuzione come diagramma, esportabile come immagine; piano dal vivo su SQL Server.
+- Deadlock già avvenuti: letti dal server o da un file, raggruppati, disegnati e spiegati.
+- Script completo di uno schema o di tutto il database (struttura e dati), «CREATE» e «DROP e CREATE» dal
+  navigator, e documentazione con package, trigger, sequenze e sinonimi.
+- Import con aggiornamento per chiave e prova completa prima di scrivere, tabella nuova da un file, file degli
+  scarti, fogli Excel, larghezza fissa, impostazioni salvate ed export come MERGE.
 
 ### Corretto
 

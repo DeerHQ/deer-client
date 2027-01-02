@@ -62,6 +62,7 @@ public final class DatabaseSearchDialog {
     private final CheckBox views = new CheckBox(I18n.t("features.search.views"));
     private final CheckBox columns = new CheckBox(I18n.t("features.search.columns"));
     private final CheckBox routines = new CheckBox(I18n.t("features.search.routines"));
+    private final CheckBox others = new CheckBox(I18n.t("features.search.others"));
     private final CheckBox caseSensitive = new CheckBox(I18n.t("features.search.caseSensitive"));
     private final Spinner<Integer> limit = new Spinner<>(10, 100_000, DEFAULT_LIMIT, 100);
     private final ComboBox<Scope> scope = new ComboBox<>();
@@ -196,6 +197,10 @@ public final class DatabaseSearchDialog {
         if (routines.isSelected()) {
             kinds.add(MetaKind.PROCEDURE);
         }
+        if (others.isSelected()) {
+            kinds.addAll(EnumSet.of(MetaKind.SEQUENCE, MetaKind.SYNONYM, MetaKind.TRIGGER, MetaKind.PACKAGE,
+                    MetaKind.TYPE));
+        }
         return new SearchQuery(text.getText(), kinds, caseSensitive.isSelected(), limit.getValue());
     }
 
@@ -249,7 +254,7 @@ public final class DatabaseSearchDialog {
         views.setSelected(true);
         limit.setEditable(true);
         limit.setPrefWidth(100);
-        HBox row2 = new HBox(12, tables, views, columns, routines, caseSensitive);
+        HBox row2 = new HBox(12, tables, views, columns, routines, others, caseSensitive);
         row2.setAlignment(Pos.CENTER_LEFT);
 
         scope.setConverter(new StringConverter<>() {
@@ -274,7 +279,7 @@ public final class DatabaseSearchDialog {
         scope.setPrefWidth(260);
         for (javafx.beans.Observable o : List.of(text.textProperty(), tables.selectedProperty(),
                 views.selectedProperty(), columns.selectedProperty(), routines.selectedProperty(),
-                caseSensitive.selectedProperty(), limit.valueProperty(), scope.valueProperty())) {
+                others.selectedProperty(), caseSensitive.selectedProperty(), limit.valueProperty(), scope.valueProperty())) {
             o.addListener(x -> updateButton());
         }
         HBox row3 = new HBox(8, new Label(I18n.t("features.search.scope")), scope,
@@ -353,7 +358,10 @@ public final class DatabaseSearchDialog {
             case COLUMN -> I18n.t("kind.column");
             case PROCEDURE -> I18n.t("kind.procedure");
             case FUNCTION -> I18n.t("kind.function");
-            default -> hit.kind().name().toLowerCase(Locale.ROOT);
+            default -> {
+                String key = "kind." + hit.kind().name().toLowerCase(Locale.ROOT);
+                yield I18n.t(key);
+            }
         };
     }
 

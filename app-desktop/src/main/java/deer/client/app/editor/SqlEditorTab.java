@@ -33,9 +33,9 @@ import deer.client.app.widgets.CompletionItem;
 import deer.client.app.widgets.CompletionPopup;
 import deer.client.app.widgets.FindReplaceBar;
 import deer.client.core.ConnectionProfile;
-import deer.client.core.ExplainedArgumentException;
 import deer.client.core.perf.PerfTrace;
 import deer.client.core.perf.Phase;
+import deer.client.db.SyntaxProblem;
 import deer.client.db.ColumnInfo;
 import deer.client.db.DatabaseException;
 import deer.client.db.DatabasePlugin;
@@ -48,7 +48,6 @@ import deer.client.engine.ConfirmationRequiredException;
 import deer.client.engine.DataChange;
 import deer.client.engine.DatabaseSession;
 import deer.client.engine.ExecutionOptions;
-import deer.client.engine.ScriptRunner;
 import deer.client.sql.ScriptModel;
 import deer.client.sql.SqlFlavor;
 import deer.client.sql.SqlScriptSplitter;
@@ -184,6 +183,10 @@ public final class SqlEditorTab extends Tab implements UnsavedTabs.Item, deer.cl
     private final CompletionPopup completion = new CompletionPopup(code);
     private final ComboBox<ConnectionProfile> connection = new ComboBox<>();
     private final ComboBox<String> schemaBox = new ComboBox<>();
+    private final ComboBox<String> databaseBox = new ComboBox<>();
+    /** Il database scelto in questa scheda, {@code null} per quello del profilo. */
+    private String tabDatabase;
+    private String tabDatabaseProfile;
     /** La griglia principale, costruita dopo che la scheda è a schermo o al primo che la chiede. */
     private final deer.client.app.ui.Lazy<ResultsView> results = new deer.client.app.ui.Lazy<>(this::buildResults);
     private final java.util.function.Consumer<String> sessionsListener = id -> refreshState();
@@ -213,6 +216,7 @@ public final class SqlEditorTab extends Tab implements UnsavedTabs.Item, deer.cl
     private Runnable progressError;
     private boolean progressState;
     private final PlanTextView plan = new PlanTextView();
+    private final PlanDiagramView planDiagram = new PlanDiagramView();
     private final TreeTableView<PlanTree.Node> planTree = A11y.name(
             JavaFxTexts.placeholder(new TreeTableView<>()), I18n.t("access.planTree"));
     private final TabPane bottom = new TabPane();
@@ -269,6 +273,7 @@ public final class SqlEditorTab extends Tab implements UnsavedTabs.Item, deer.cl
     private final ScriptVariables variables = new ScriptVariables();
     private final Popup hover = new Popup();
     private SqlCompleter completer = new SqlCompleter();
+    private final CodeAssist assist = new CodeAssist();
     private String completerDialect;
     private CatalogCache catalog;
     /** Vero dopo un DDL in una transazione non ancora confermata o annullata. */
@@ -331,6 +336,7 @@ public final class SqlEditorTab extends Tab implements UnsavedTabs.Item, deer.cl
     /** La scrittura: analisi, linter, variabili, snippet, più cursori, Vim, zoom, riga sopra le istruzioni. */
     private final EditorWriting writing;
     private QuickFixUi quickFixes;
+    private final EditorGestures gestures;
     /** Le istruzioni del testo, divise una volta per versione e condivise. */
     private final EditorScript script;
 
@@ -353,6 +359,7 @@ public final class SqlEditorTab extends Tab implements UnsavedTabs.Item, deer.cl
         writing = new EditorWriting(this, app, code);
         quickFixes = new QuickFixUi(this, code);
         writing.configure(completion);
+        gestures = new EditorGestures(this, app, code, writing, completion);
         buildEditor(text == null ? "" : text);
         simulation = new deer.client.app.simulation.EditorSimulation(app, this::profile, this::simulationChanged);
         buildToolbar();
@@ -366,7 +373,11 @@ public final class SqlEditorTab extends Tab implements UnsavedTabs.Item, deer.cl
         planSplit.setDividerPositions(0.62);
         resultsTab = new Tab(I18n.t("editor.results"));
         outputTab = new Tab(I18n.t("editor.output"), output);
-        planTab = new Tab(I18n.t("editor.plan"), planSplit);
+        Tab treeView = new Tab(I18n.t("plan.diagram.treeTab"), planSplit);
+        Tab diagramView = new Tab(I18n.t("plan.diagram.tab"), planDiagram);
+        TabPane planViews = new TabPane(treeView, diagramView);
+        planViews.setTabClosingPolicy(TabPane.TabClosingPolicy.UNAVAILABLE);
+        planTab = new Tab(I18n.t("editor.plan"), planViews);
         resultsTab.setClosable(false);
         outputTab.setClosable(false);
         planTab.setClosable(true);
@@ -407,6 +418,7 @@ public final class SqlEditorTab extends Tab implements UnsavedTabs.Item, deer.cl
             code.getContextMenu().getItems().add(3, extras.contextMenu());
             code.getContextMenu().getItems().addAll(new SeparatorMenuItem());
             code.getContextMenu().getItems().addAll(writing.menuItems());
+            code.getContextMenu().getItems().add(gestures.menu());
         }
         connection.setItems(FXCollections.observableArrayList(app.sqlConnections()));
         if (profile != null) {
@@ -623,8 +635,24 @@ public final class SqlEditorTab extends Tab implements UnsavedTabs.Item, deer.cl
             }
 
             @Override
+            public String script() {
+                return code.getText();
+            }
+
+            @Override
+            public int showServerProblems(String script, List<SyntaxProblem> problems) {
+                return writing.showServerProblems(script, problems);
+            }
+
+            @Override
             public void needResults() {
                 mountResults();
+            }
+
+            @Override
+            public void showPlan(List<PlanTree.Node> nodes, String sql, String text) {
+                mountResults();
+                SqlEditorTab.this.showPlan(List.of(nodes), List.of(sql), text);
             }
         };
     }
@@ -1021,7 +1049,7 @@ public final class SqlEditorTab extends Tab implements UnsavedTabs.Item, deer.cl
             if (e.getButton() == MouseButton.PRIMARY && e.isShortcutDown()) {
                 CharacterHit hit = code.hit(e.getX(), e.getY());
                 int index = hit.getCharacterIndex().orElse(hit.getInsertionIndex());
-                if (openObjectAt(index)) {
+                if (goToCode(index) || openObjectAt(index)) {
                     e.consume();
                 }
             }
@@ -1067,10 +1095,12 @@ public final class SqlEditorTab extends Tab implements UnsavedTabs.Item, deer.cl
         ContextMenu menu = new ContextMenu(
                 item("editor.run", "Shortcut+Enter", this::runCurrent),
                 item("editor.runScript", "Shortcut+Shift+Enter", this::runScript),
+                item("editor.runAsScript", null, this::runAsScript),
                 runMenu,
                 item("editor.explain", "Shortcut+E", () -> explain(false)),
                 item("editor.explainAnalyze", "Shortcut+Shift+E", () -> explain(true)),
                 item("cascade.menu", null, this::showCascade),
+                item("plan.live.menu", null, this::livePlan),
                 item("editor.advise", null, this::advise),
                 deer.client.app.tools.AdminGuard.block(item("editor.optimizeAi", null, this::optimizeWithAi),
                         deer.client.app.tools.AdminGuard.aiForbidden()),
@@ -1125,6 +1155,13 @@ public final class SqlEditorTab extends Tab implements UnsavedTabs.Item, deer.cl
         connection.setButtonCell(pickedCell());
         connection.setPrefWidth(210);
         connection.getStyleClass().add("connection-picker");
+        databaseBox.setTooltip(new Tooltip(I18n.t("sqleditor.database.tooltip")));
+        databaseBox.setAccessibleText(I18n.t("sqleditor.database.tooltip"));
+        databaseBox.setPrefWidth(150);
+        databaseBox.setVisible(false);
+        databaseBox.setManaged(false);
+        databaseBox.setOnShowing(e -> requestDatabaseChoices());
+        databaseBox.setOnAction(e -> pickDatabase(databaseBox.getValue()));
         schemaBox.setPromptText(I18n.t("sqleditor.schema.prompt"));
         schemaBox.setTooltip(new Tooltip(I18n.t("sqleditor.schema.tooltip")));
         schemaBox.getStyleClass().add("sql-schema-box");
@@ -1198,7 +1235,7 @@ public final class SqlEditorTab extends Tab implements UnsavedTabs.Item, deer.cl
         Region spacer = new Region();
         HBox.setHgrow(spacer, Priority.ALWAYS);
         ToolBar bar = new ToolBar();
-        LateNodes.add(bar.getItems(), connection, environment, schemaBox, new javafx.scene.control.Separator(), run,
+        LateNodes.add(bar.getItems(), connection, environment, databaseBox, schemaBox, new javafx.scene.control.Separator(), run,
                 runScript, cancel, forceClose, aiButton, new javafx.scene.control.Separator(), explain, format,
                 outlineToggle, simulation.toggle(), spacer,
                 largeNote, status, txState, autoCommit, commit, rollback);
@@ -1252,6 +1289,13 @@ public final class SqlEditorTab extends Tab implements UnsavedTabs.Item, deer.cl
         planTree.getColumns().add(planColumn("sqleditor.plan.rows", PlanTree.Node::rows, 90));
         planTree.getColumns().add(planColumn("sqleditor.plan.actualRows", PlanTree.Node::actualRows, 90));
         planTree.getColumns().add(planColumn("sqleditor.plan.details", n -> String.join("; ", n.details()), 260));
+        planTree.getColumns().add(2, planColumn("sqleditor.plan.deviation", PlanTree.Node::deviation, 90));
+        planTree.getColumns().add(planColumn("sqleditor.plan.executions", PlanTree.Node::executions, 90));
+        planTree.getColumns().add(planColumn("sqleditor.plan.elapsed", PlanTree.Node::elapsed, 90));
+        planTree.getColumns().add(planColumn("sqleditor.plan.cpu", PlanTree.Node::cpu, 90));
+        planTree.getColumns().add(planColumn("sqleditor.plan.logicalReads", PlanTree.Node::logicalReads, 100));
+        planTree.getColumns().add(planColumn("sqleditor.plan.physicalReads", PlanTree.Node::physicalReads, 100));
+        planTree.getColumns().add(planColumn("sqleditor.plan.memory", PlanTree.Node::memory, 90));
     }
 
     private static TreeTableColumn<PlanTree.Node, String> planColumn(String key,
@@ -1260,6 +1304,9 @@ public final class SqlEditorTab extends Tab implements UnsavedTabs.Item, deer.cl
         c.setPrefWidth(width);
         c.setCellValueFactory(f -> new ReadOnlyStringWrapper(
                 f.getValue() == null || f.getValue().getValue() == null ? "" : value.apply(f.getValue().getValue())));
+        if (key.matches(".*\\.(deviation|executions|elapsed|cpu|logicalReads|physicalReads|memory)")) {
+            c.setUserData(value);
+        }
         return c;
     }
 
@@ -1403,6 +1450,7 @@ public final class SqlEditorTab extends Tab implements UnsavedTabs.Item, deer.cl
             }
         }
         bracketMarks = List.of();
+        gestures.paintBlock();
         if (length > LARGE_TEXT) {
             return;
         }
@@ -1480,7 +1528,9 @@ public final class SqlEditorTab extends Tab implements UnsavedTabs.Item, deer.cl
                 mark.setAccessibleText(I18n.t("quickfix.hint"));
                 mark.setOnMouseClicked(e -> quickFixes.show());
             }
-            HBox box = new HBox(number, mark);
+            Label place = new Label(gestures.gutterMark(line));
+            place.getStyleClass().add("sql-gutter-mark");
+            HBox box = new HBox(number, place, mark);
             box.setAlignment(Pos.CENTER_LEFT);
             box.getStyleClass().add("sql-gutter");
             return box;
@@ -1576,6 +1626,25 @@ public final class SqlEditorTab extends Tab implements UnsavedTabs.Item, deer.cl
         }
     }
 
+    /** Ridisegna il margine: segnalibri e pieghe sono cambiati. */
+    void refreshGutter() {
+        code.setParagraphGraphicFactory(gutter());
+    }
+
+    /** Un segnalibro messo o tolto: la sessione è da salvare. */
+    void markedChanged() {
+        onEdited.run();
+    }
+
+    /** I segnalibri e le pieghe, da conservare con la scheda. */
+    public String editorMarks() {
+        return gestures.marks();
+    }
+
+    public void restoreMarks(String marks) {
+        gestures.restore(marks);
+    }
+
     private void clearError() {
         if (ai != null) {
             ai.clear();
@@ -1618,6 +1687,7 @@ public final class SqlEditorTab extends Tab implements UnsavedTabs.Item, deer.cl
         load = null;
         code.setEditable(true);
         writing.restartUndo();
+        gestures.loaded();
     }
 
     /**
@@ -1777,6 +1847,7 @@ public final class SqlEditorTab extends Tab implements UnsavedTabs.Item, deer.cl
             catalog = null;
             resetSchemaChoices();
         }
+        syncDatabase(session);
         simulation.refresh();
         if (session.isPresent()) {
             // Con la connessione aperta il catalogo comincia a caricare: completamento,
@@ -1870,7 +1941,7 @@ public final class SqlEditorTab extends Tab implements UnsavedTabs.Item, deer.cl
         }
         List<Completion> found = completer.complete(code.getText(), caret, flavor(),
                 c == null ? deer.client.sqltools.CatalogView.EMPTY : c);
-        List<CompletionItem> out = new ArrayList<>(Math.min(found.size(), 200));
+        List<CompletionItem> out = new ArrayList<>(assist.completions(code.getText(), flavor(), caret));
         for (Completion x : found) {
             if (out.size() >= 200) {
                 break;
@@ -1909,6 +1980,89 @@ public final class SqlEditorTab extends Tab implements UnsavedTabs.Item, deer.cl
         }
         schemaBox.setVisible(false);
         schemaBox.setManaged(false);
+    }
+
+    /** Il database su cui parte la prossima istruzione di questa scheda; {@code null} se il server ne ha uno. */
+    private String database() {
+        if (!plugin().map(DatabasePlugin::listsDatabases).orElse(false)) {
+            return null;
+        }
+        return tabDatabase != null ? tabDatabase
+                : openSession().map(DatabaseSession::homeDatabase).orElse(null);
+    }
+
+    /** Il selettore del database, dove il server ne ha più d'uno: mostra dove partirà la prossima istruzione. */
+    private void syncDatabase(Optional<DatabaseSession> session) {
+        String id = profile().map(ConnectionProfile::id).orElse(null);
+        if (!Objects.equals(id, tabDatabaseProfile)) {
+            tabDatabaseProfile = id;
+            tabDatabase = null;
+            databaseBox.getItems().clear();
+        }
+        boolean shown = plugin().map(DatabasePlugin::listsDatabases).orElse(false);
+        databaseBox.setVisible(shown);
+        databaseBox.setManaged(shown);
+        if (!shown) {
+            return;
+        }
+        String name = tabDatabase != null ? tabDatabase : session.map(DatabaseSession::homeDatabase)
+                .orElse(profile().map(ConnectionProfile::database).orElse(""));
+        if (name != null && !name.equals(databaseBox.getValue())) {
+            if (!databaseBox.getItems().contains(name)) {
+                databaseBox.getItems().add(name);
+            }
+            databaseBox.setValue(name);
+        }
+    }
+
+    private void requestDatabaseChoices() {
+        Optional<DatabasePlugin> plugin = plugin();
+        if (plugin.isEmpty() || openSession().isEmpty()) {
+            return;
+        }
+        CompletableFuture<List<deer.client.db.ServerDatabase>> read = session().thenCompose(s -> {
+            try {
+                return s.metadata().read(plugin.get()::databases);
+            } catch (deer.client.db.DatabaseException e) {
+                return CompletableFuture.failedFuture(e);
+            }
+        });
+        Fx.on(read, found -> {
+            List<String> names = found.stream().filter(d -> d.state().openable())
+                    .map(deer.client.db.ServerDatabase::name).toList();
+            if (!names.equals(databaseBox.getItems())) {
+                String value = databaseBox.getValue();
+                databaseBox.getItems().setAll(names);
+                databaseBox.setValue(value);
+                if (databaseBox.isShowing()) {
+                    // L'elenco già aperto non si ridimensiona da sé.
+                    databaseBox.hide();
+                    databaseBox.show();
+                }
+            }
+        }, e -> log("✗ " + Fx.message(e)));
+    }
+
+    /** La scelta dal selettore. Con una transazione aperta si spiega che resta aperta, e si può rinunciare. */
+    private void pickDatabase(String name) {
+        Optional<DatabaseSession> session = openSession();
+        String now = tabDatabase != null ? tabDatabase : session.map(DatabaseSession::homeDatabase)
+                .orElse(profile().map(ConnectionProfile::database).orElse(""));
+        if (name == null || name.equals(now)) {
+            return;
+        }
+        if (session.map(DatabaseSession::transactionPending).orElse(false)) {
+            var alert = new javafx.scene.control.Alert(javafx.scene.control.Alert.AlertType.CONFIRMATION,
+                    I18n.t("sqleditor.database.transaction", name));
+            alert.initOwner(Fx.owner());
+            alert.setHeaderText(null);
+            if (alert.showAndWait().filter(javafx.scene.control.ButtonType.OK::equals).isEmpty()) {
+                databaseBox.setValue(now);
+                return;
+            }
+        }
+        tabDatabase = name;
+        log("✓ " + I18n.t("sqleditor.database.changed", name));
     }
 
     /** Carica gli schemi della connessione per il selettore, se la connessione è aperta. */
@@ -2197,6 +2351,7 @@ public final class SqlEditorTab extends Tab implements UnsavedTabs.Item, deer.cl
             box.getChildren().add(error);
         }
         box.getChildren().addAll(writing.hover(index));
+        assist.hover(code.getText(), flavor(), index).ifPresent(text -> box.getChildren().add(new Label(text)));
         Optional<TableRef> table = tableAt(index);
         if (table.isPresent()) {
             TableRef t = table.get();
@@ -2232,9 +2387,23 @@ public final class SqlEditorTab extends Tab implements UnsavedTabs.Item, deer.cl
     /** Apre l'oggetto nominato alla posizione del cursore, come Shortcut+clic. */
     public void openDeclaration() {
         int caret = code.getCaretPosition();
+        if (goToCode(caret)) {
+            return;
+        }
         if (!openObjectAt(caret) && caret > 0) {
             openObjectAt(caret - 1);
         }
+    }
+
+    /** Porta alla dichiarazione scritta nello script: variabile, parametro o routine. */
+    private boolean goToCode(int index) {
+        var found = assist.structure(code.getText(), flavor()).declarationAt(index).filter(n -> n.start() > index
+                || index >= n.start() + n.name().length());
+        found.ifPresent(n -> {
+            code.moveTo(n.start());
+            code.requestFollowCaret();
+        });
+        return found.isPresent();
     }
 
     private boolean openObjectAt(int index) {
@@ -2432,7 +2601,7 @@ public final class SqlEditorTab extends Tab implements UnsavedTabs.Item, deer.cl
         if (!mayRun()) {
             return;
         }
-        List<SqlStatement> statements = script.model().statements();
+        List<SqlStatement> statements = repeated(script.model().statements());
         if (!statements.isEmpty()) {
             execute(statements, Target.NEW_TAB);
         }
@@ -2443,7 +2612,7 @@ public final class SqlEditorTab extends Tab implements UnsavedTabs.Item, deer.cl
         if (!mayRun()) {
             return;
         }
-        List<SqlStatement> statements = script.model().from(code.getCaretPosition());
+        List<SqlStatement> statements = repeated(script.model().from(code.getCaretPosition()));
         if (statements.isEmpty()) {
             log("⊘ " + I18n.t("sqleditor.nothingFromCursor"));
             bottom.getSelectionModel().select(outputTab);
@@ -2457,20 +2626,42 @@ public final class SqlEditorTab extends Tab implements UnsavedTabs.Item, deer.cl
         String selected = code.getSelectedText();
         if (!selected.isBlank()) {
             int offset = code.getSelection().getStart();
-            return Optional.of(new SqlScriptSplitter(flavor()).splitSelection(selected).stream()
+            var splitter = new SqlScriptSplitter(flavor());
+            return Optional.of(splitter.repeated(selected, splitter.splitSelection(selected)).stream()
                     .map(s -> new SqlStatement(s.text(), s.start() + offset, s.end() + offset)).toList());
         }
         return script.model().statementAt(code.getCaretPosition()).map(List::of);
     }
 
     public void runScript() {
+        // I comandi di SQL*Plus li interpreta la finestra degli script, la stessa per i file.
+        if (flavor().equals(deer.client.sql.SqlFlavor.ORACLE)
+                && deer.client.engine.script.ScriptProgram.hasClientCommands(code.getText())) {
+            runAsScript();
+            return;
+        }
         if (!mayRun()) {
             return;
         }
-        List<SqlStatement> statements = script.model().statements();
+        List<SqlStatement> statements = repeated(script.model().statements());
         if (!statements.isEmpty()) {
             execute(statements, Target.REPLACE);
         }
+    }
+
+    private List<SqlStatement> repeated(List<SqlStatement> statements) {
+        return new SqlScriptSplitter(flavor()).repeated(code.getText(), statements);
+    }
+
+    /** Apre la finestra degli script con il testo dell'editor, per variabili, file chiamati e file di uscita. */
+    public void runAsScript() {
+        var chosen = profile();
+        if (chosen.isEmpty()) {
+            log("⊘ " + I18n.t("editor.script.noConnection"));
+            bottom.getSelectionModel().select(outputTab);
+            return;
+        }
+        deer.client.app.tools.ScriptRunDialog.show(app, chosen.get(), code.getText(), saving.file());
     }
 
     public void cancel() {
@@ -2731,15 +2922,8 @@ public final class SqlEditorTab extends Tab implements UnsavedTabs.Item, deer.cl
     }
 
     private void execute(List<SqlStatement> chosen, Target target) {
+        gestures.reveal(chosen);
         String text = code.getText();
-        try {
-            ScriptRunner.requireSupportedBatchSeparators(text, flavor(), chosen.getFirst().start(),
-                    chosen.getLast().end());
-        } catch (ExplainedArgumentException e) {
-            log("✗ " + Fx.message(e));
-            bottom.getSelectionModel().select(outputTab);
-            return;
-        }
         // I nomi dei risultati (-- @name) si leggono adesso, con il testo da cui vengono le istruzioni.
         List<SqlStatement> requested = asWritten(
                 deer.client.app.sqleditor.ResultNames.attach(chosen, text));
@@ -2997,6 +3181,13 @@ public final class SqlEditorTab extends Tab implements UnsavedTabs.Item, deer.cl
                 case ExecutionResult.Update u -> u.count();
             });
             extras.statementDone(statement, sql, result, ms);
+            if (result.kind() == StatementKind.OTHER && plugin().map(DatabasePlugin::listsDatabases).orElse(false)) {
+                // Una USE riuscita vale per questa scheda, dalle istruzioni dopo.
+                deer.client.engine.UsedDatabase.of(sql).ifPresent(name -> {
+                    tabDatabase = name;
+                    syncDatabase(Optional.of(session));
+                });
+            }
             boolean rows = result instanceof ExecutionResult.Rows;
             // Un lotto di SQL Server può dare più risultati: prima i conteggi, così resta in vista la griglia.
             List<ExecutionResult> others = result.following();
@@ -3279,7 +3470,8 @@ public final class SqlEditorTab extends Tab implements UnsavedTabs.Item, deer.cl
     }
 
     private ExecutionOptions options(boolean confirmed) {
-        return new ExecutionOptions(app.settings().fetchSize(), app.settings().pageSize(), confirmed);
+        return new ExecutionOptions(app.settings().fetchSize(), app.settings().pageSize(), confirmed)
+                .withDatabase(database());
     }
 
     /**
@@ -3766,25 +3958,32 @@ public final class SqlEditorTab extends Tab implements UnsavedTabs.Item, deer.cl
                 return;
             }
         }
-        Optional<String> prepared = currentPrepared();
+        // Del solo piano stimato si può avere un diagramma per ogni istruzione del lotto.
+        List<String> prepared = analyze ? currentPrepared().stream().toList() : preparedBatch(statements.get());
         if (prepared.isEmpty()) {
             return;
         }
-        String sql = prepared.get();
+        String sql = String.join(";\n", prepared);
         running.set(true);
-        Fx.on(session().thenCompose(s -> s.explain(sql, analyze, options(analyze))), rows -> {
+        Optional<deer.client.db.plan.PlanReader> reader = plugin().flatMap(DatabasePlugin::planReader);
+        Fx.on(session().thenCompose(s -> explainEach(s, prepared, analyze))
+                .thenApplyAsync(all -> all.stream().map(rows -> ReadPlan.of(rows, reader)).toList()), reads -> {
             running.set(false);
-            plan.setText(PlanText.render(rows));
-            extras.planShown(sql, showPlanTree(rows));
-            if (!bottom.getTabs().contains(planTab)) {
-                bottom.getTabs().add(planTab);
-            }
-            bottom.getSelectionModel().select(planTab);
+            List<List<PlanTree.Node>> plans = reads.stream()
+                    .map(r -> r.nodes().orElseGet(() -> parsePlan(r.rows()))).toList();
+            showPlan(plans, prepared, reads.stream()
+                    .map(r -> r.engineXml().isEmpty() ? PlanText.render(r.rows()) : r.engineXml())
+                    .collect(java.util.stream.Collectors.joining("\n")));
+            // Più documenti XML in un file non sarebbero un piano valido: l'XML si tiene solo di un'istruzione.
+            extras.planShown(sql, plans.stream().flatMap(List::stream).toList(),
+                    reads.size() == 1 ? reads.getFirst().engineXml() : "");
             log("✓ " + I18n.t(analyze ? "editor.explainAnalyze" : "editor.explain") + ": " + firstLine(sql));
             refreshState();
         }, e -> {
             running.set(false);
-            log("✗ " + I18n.t("editor.explain") + ": " + Fx.message(e));
+            String message = Fx.message(e);
+            reader.flatMap(r -> r.failure(message)).ifPresent(why -> log("⊘ " + ExplanationTexts.text(why)));
+            log("✗ " + I18n.t("editor.explain") + ": " + message);
             bottom.getSelectionModel().select(outputTab);
             refreshState();
         });
@@ -3890,9 +4089,82 @@ public final class SqlEditorTab extends Tab implements UnsavedTabs.Item, deer.cl
         return s;
     }
 
-    private List<PlanTree.Node> showPlanTree(ExecutionResult.Rows rows) {
-        List<PlanTree.Node> nodes = PlanTree.parse(rows.columns().stream().map(ColumnInfo::label).toList(),
-                rows.rows());
+    /** Il risultato di explain letto fuori dal thread JavaFX. */
+    private record ReadPlan(ExecutionResult.Rows rows, Optional<List<PlanTree.Node>> nodes, String engineXml) {
+        static ReadPlan of(ExecutionResult.Rows rows, Optional<deer.client.db.plan.PlanReader> reader) {
+            Optional<List<PlanTree.Node>> nodes = reader
+                    .flatMap(r -> r.read(rows.columns().stream().map(ColumnInfo::label).toList(), rows.rows()))
+                    .map(roots -> roots.stream().map(PlanTree.Node::of).toList());
+            boolean xml = nodes.isPresent() && rows.columns().size() == 1;
+            return new ReadPlan(rows, nodes, xml ? rows.rows().getFirst().getFirst().toString() : "");
+        }
+    }
+
+    private static List<PlanTree.Node> parsePlan(ExecutionResult.Rows rows) {
+        return PlanTree.parse(rows.columns().stream().map(ColumnInfo::label).toList(), rows.rows());
+    }
+
+    private List<String> preparedBatch(List<SqlStatement> statements) {
+        if (statements.size() < 2) {
+            return currentPrepared().stream().toList();
+        }
+        Preparation prepared = prepare(asWritten(statements));
+        if (prepared.statements().isEmpty()) {
+            assign(prepared, 0);
+            return List.of();
+        }
+        Optional<List<Substitution>> texts = withParameters(prepared.statements());
+        texts.ifPresent(all -> {
+            for (int i = 0; i < all.size(); i++) {
+                assign(prepared, i);
+            }
+        });
+        return texts.map(all -> all.stream().map(Substitution::sql).toList()).orElse(List.of());
+    }
+
+    private CompletableFuture<List<ExecutionResult.Rows>> explainEach(DatabaseSession session, List<String> sqls,
+            boolean analyze) {
+        CompletableFuture<List<ExecutionResult.Rows>> all =
+                CompletableFuture.completedFuture(new ArrayList<>());
+        for (String sql : sqls) {
+            ExecutionOptions options = options(analyze);
+            all = all.thenCompose(list -> session.explain(sql, analyze, options).thenApply(rows -> {
+                list.add(rows);
+                return list;
+            }));
+        }
+        return all;
+    }
+
+    /** Apre il piano dal vivo di ciò che questo editor esegue. */
+    private void livePlan() {
+        Optional<ConnectionProfile> profile = profile();
+        Optional<DatabasePlugin> plugin = plugin();
+        if (profile.isEmpty() || plugin.isEmpty() || plugin.get().livePlan().isEmpty()) {
+            log("⊘ " + I18n.t("plan.live.unsupported"));
+            bottom.getSelectionModel().select(outputTab);
+            return;
+        }
+        Fx.on(session(), s -> s.serverSessionId().ifPresentOrElse(
+                id -> LivePlanWindow.show(app, profile.get(), plugin.get(), id),
+                () -> log("⊘ " + I18n.t("plan.live.notReady"))), e -> log("✗ " + Fx.message(e)));
+    }
+
+    /** @return il diagramma del piano, per le prove */
+    public PlanDiagramView planDiagram() {
+        return planDiagram;
+    }
+
+    /**
+     * Mostra albero, diagramma e testo di un piano.
+     *
+     * @param plans le radici di ogni istruzione
+     * @param statements il testo di ogni istruzione
+     */
+    private void showPlan(List<List<PlanTree.Node>> plans, List<String> statements, String text) {
+        plan.setText(text);
+        planDiagram.show(plans, statements);
+        List<PlanTree.Node> nodes = plans.stream().flatMap(List::stream).toList();
         TreeItem<PlanTree.Node> rootItem = new TreeItem<>();
         for (PlanTree.Node n : nodes) {
             rootItem.getChildren().add(treeItem(n));
@@ -3901,10 +4173,23 @@ public final class SqlEditorTab extends Tab implements UnsavedTabs.Item, deer.cl
         // Le colonne che nessuna operazione riempie (SQLite non dà costi) si nascondono.
         List<java.util.function.Predicate<PlanTree.Node>> filled = List.of(n -> true, n -> !n.cost().isEmpty(),
                 n -> !n.rows().isEmpty(), n -> !n.actualRows().isEmpty(), n -> !n.details().isEmpty());
-        for (int i = 0; i < planTree.getColumns().size(); i++) {
-            planTree.getColumns().get(i).setVisible(anyNode(nodes, filled.get(i)));
+        for (int i = 0, j = 0; i < planTree.getColumns().size(); i++) {
+            var column = planTree.getColumns().get(i);
+            if (column.getUserData() instanceof java.util.function.Function<?, ?> value) {
+                column.setVisible(anyNode(nodes, n -> !planValue(value, n).isEmpty()));
+            } else {
+                column.setVisible(anyNode(nodes, filled.get(j++)));
+            }
         }
-        return nodes;
+        if (!bottom.getTabs().contains(planTab)) {
+            bottom.getTabs().add(planTab);
+        }
+        bottom.getSelectionModel().select(planTab);
+    }
+
+    @SuppressWarnings("unchecked")
+    private static String planValue(java.util.function.Function<?, ?> value, PlanTree.Node node) {
+        return ((java.util.function.Function<PlanTree.Node, String>) value).apply(node);
     }
 
     private static boolean anyNode(List<PlanTree.Node> nodes, java.util.function.Predicate<PlanTree.Node> test) {

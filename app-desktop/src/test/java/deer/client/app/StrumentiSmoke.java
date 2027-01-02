@@ -439,7 +439,19 @@ final class StrumentiSmoke {
 
     // ------------------------------------------------------------------ documentazione
 
+    private void schemaScript() {
+        var d = deer.client.app.tools.SchemaScriptDialog.show(app, profile, null, null, (p, sql) -> { });
+        waitFor(() -> d.schema() != null, 50, () -> {
+            d.preview();
+            waitFor(() -> !d.script().isEmpty(), 100, () -> {
+                check(d.script().contains("clienti") && d.script().contains("ordini"), "script: " + d.status());
+                d.stage().close();
+            });
+        });
+    }
+
     private void documentation() {
+        schemaScript();
         SchemaDocDialog d = SchemaDocDialog.show(app, profile, null);
         waitFor(() -> d.schema() != null, 50, () -> {
             d.setFormat(SchemaDocumentation.Format.HTML_FILE);

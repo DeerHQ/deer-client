@@ -254,6 +254,7 @@ public final class Automation {
             return CompletableFuture.completedFuture(false);
         }
         String id = session.profile().id();
+        recordSpace(session);
         return TableStats.collect(session).thenApplyAsync(stats -> {
             try {
                 boolean done = growth().record(id, Instant.now(), stats);
@@ -268,6 +269,30 @@ public final class Automation {
             growthBusy.set(false);
             if (e != null) {
                 LOG.warn("Crescita di {} non registrata: {}", session.profile().name(), Fx.message(e));
+            }
+        });
+    }
+
+    /** La fotografia dello spazio, per le previsioni: se non si legge, le tabelle si registrano lo stesso. */
+    private void recordSpace(DatabaseSession session) {
+        session.plugin().admin().space().ifPresent(space -> {
+            try {
+                session.metadata()
+                        .read((deer.client.engine.MetadataService.ConnectionRead<
+                                List<deer.client.db.admin.SpaceFile>>) space::files)
+                        .thenAcceptAsync(files -> {
+                            try {
+                                growth().recordSpace(session.profile().id(), Instant.now(),
+                                        deer.client.db.admin.SpaceFile.usedByContainer(files));
+                            } catch (SQLException e) {
+                                throw new java.util.concurrent.CompletionException(e);
+                            }
+                        }, workers).exceptionally(e -> {
+                            LOG.warn("Spazio di {} non registrato: {}", session.profile().name(), Fx.message(e));
+                            return null;
+                        });
+            } catch (deer.client.db.DatabaseException e) {
+                LOG.warn("Spazio di {} non registrato: {}", session.profile().name(), Fx.message(e));
             }
         });
     }

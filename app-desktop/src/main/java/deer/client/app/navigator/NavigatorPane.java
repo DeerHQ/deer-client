@@ -574,7 +574,8 @@ public final class NavigatorPane extends BorderPane {
         CompletableFuture<NodeRead> children = app.sessions().connect(profile).thenCompose(session -> {
             MetadataCache cache = cache(profile);
             MetadataService service = metadata(session);
-            var read = parent == null ? cache.roots(service) : cache.children(service, parent);
+            var read = parent != null ? cache.children(service, parent)
+                    : allDatabases(profile) ? cache.children(service, MetadataService.DATABASES) : cache.roots(service);
             var result = read.thenApply(nodes -> new NodeRead(nodes, cache.readAt(read)));
             if (parent == null || parent.kind() != MetaKind.FOLDER || !session.plugin().tracksValidity()
                     || !deer.client.db.InvalidObject.KINDS.contains(parent.folderOf())) {
@@ -663,6 +664,12 @@ public final class NavigatorPane extends BorderPane {
                 loadedAll(item, nodes.size(), done.readAt());
             }, error -> failed(item, token, profile, error));
         }, error -> failed(item, token, profile, error));
+    }
+
+    /** Vero se sotto la connessione ci sono i database del server e non gli schemi di quello del profilo. */
+    private boolean allDatabases(ConnectionProfile p) {
+        DatabasePlugin plugin = plugin(p);
+        return plugin != null && plugin.listsDatabases() && !store.filter(p.id()).profileDatabaseOnly();
     }
 
     /** Le voci dell'albero per i nodi, fuori dal thread JavaFX. */
@@ -1104,7 +1111,16 @@ public final class NavigatorPane extends BorderPane {
         if (plugin == null) {
             return;
         }
-        walk(connection, revealPath(plugin, node));
+        MetaNode wanted = node;
+        if (plugin.listsDatabases()) {
+            // Con l'elenco dei database il percorso passa dal database; senza, il nodo non ne ha bisogno.
+            String database = !allDatabases(profile) ? null
+                    : node.catalog() != null ? node.catalog() : profile.database();
+            wanted = node.kind() == MetaKind.CATALOG ? node : new MetaNode(node.kind(), node.name(),
+                    database == null || database.isEmpty() ? null : database, node.schema(), node.table(),
+                    node.folderOf(), node.detail(), node.leaf(), node.parentSchema());
+        }
+        walk(connection, revealPath(plugin, wanted));
     }
 
     /** Ricarica una connessione già aperta nell'albero, per esempio dopo che vi è stata copiata una tabella. */
@@ -1160,7 +1176,7 @@ public final class NavigatorPane extends BorderPane {
     /** I passi da un nodo connessione all'oggetto: ognuno riconosce i figli da aprire. */
     static List<Step> revealPath(DatabasePlugin plugin, MetaNode node) {
         List<Step> steps = new ArrayList<>();
-        if (plugin.usesCatalogs() && node.catalog() != null && node.kind() != MetaKind.CATALOG) {
+        if ((plugin.usesCatalogs() || plugin.listsDatabases()) && node.catalog() != null && node.kind() != MetaKind.CATALOG) {
             steps.add(named(n -> n.kind() == MetaKind.CATALOG, MetaNode::name, node.catalog()));
         }
         if (plugin.usesSchemas() && node.tableSchema() != null && node.kind() != MetaKind.SCHEMA) {
@@ -1378,7 +1394,8 @@ public final class NavigatorPane extends BorderPane {
     private static boolean hasDdl(MetaKind kind) {
         return switch (kind) {
             case PROCEDURE, FUNCTION, SEQUENCE, TRIGGER, PACKAGE, SYNONYM, INDEX, TYPE, JOB, DB_LINK, QUEUE,
-                    PARTITION, ROLE -> true;
+                    PARTITION, ROLE, DIRECTORY, PUBLIC_SYNONYM, MVIEW_LOG, REFRESH_GROUP, DATABASE_TRIGGER,
+                    PARTITION_FUNCTION, PARTITION_SCHEME, LINKED_SERVER, ASSEMBLY, CRYPTO_KEY, CERTIFICATE -> true;
             default -> false;
         };
     }
@@ -1480,7 +1497,7 @@ public final class NavigatorPane extends BorderPane {
                 .ifPresent(tools::add);
         boolean filtered = !store.filter(p.id()).isEmpty();
         tools.add(item(filtered ? I18n.t("navigator.filterEditActive") : I18n.t("navigator.filterEdit"),
-                () -> ObjectActions.editFilter(store, app.writes(), p, () -> {
+                () -> ObjectActions.editFilter(store, app.writes(), p, plugin != null && plugin.listsDatabases(), () -> {
                     tree.refresh();
                     if (loaded.containsKey(item)) {
                         // Il filtro si applica dopo la lettura: i nodi letti valgono ancora.
@@ -1506,8 +1523,18 @@ public final class NavigatorPane extends BorderPane {
     private void metaMenu(ContextMenu menu, TreeItem<NavValue> item, NavValue.Meta m) {
         MetaNode n = m.node();
         ConnectionProfile p = m.profile();
-        boolean writable = !p.readOnly() && plugin(p) != null;
         boolean bookmark = isBookmark(item);
+        DatabasePlugin own = plugin(p);
+        if (own != null && own.listsDatabases() && n.kind() == MetaKind.CATALOG) {
+            // Un database: si copia il nome e, se si apre, si rilegge.
+            menu.getItems().add(item(I18n.t("nav.copyName"), () -> copy(n.name())));
+            if (!n.leaf()) {
+                menu.getItems().add(refreshMenuItem(item));
+            }
+            return;
+        }
+        boolean foreign = own != null && own.inOtherDatabase(p, n);
+        boolean writable = !p.readOnly() && own != null && !foreign;
         if (bookmark) {
             menu.getItems().addAll(item(I18n.t("navigator.revealBookmark"), () -> reveal(p, n)),
                     new SeparatorMenuItem());
@@ -1517,10 +1544,13 @@ public final class NavigatorPane extends BorderPane {
                     item(I18n.t("nav.open"), () -> actions.openObject(p, n, ObjectEditorTab.Page.PROPERTIES)),
                     item(I18n.t("nav.openData"), () -> actions.openObject(p, n, ObjectEditorTab.Page.DATA)),
                     item(I18n.t("nav.showDdl"), () -> actions.openObject(p, n, ObjectEditorTab.Page.DDL)),
+                    createMenu(m),
                     generateMenu(List.of(m)),
                     exportMenu(List.of(m)));
-            if (n.kind() == MetaKind.TABLE && !p.readOnly()) {
+            if (n.kind() == MetaKind.TABLE && !p.readOnly() && !foreign) {
                 menu.getItems().add(bookmark ? 3 : 1, item(I18n.t("nav.editTable"), () -> actions.editTable(p, n)));
+            }
+            if (n.kind() == MetaKind.TABLE && !foreign) {
                 menu.getItems().add(item(I18n.t("nav.importCsv"),
                         () -> deer.client.app.transfer.ImportCsvDialog.show(app, p, n)));
             }
@@ -1530,6 +1560,7 @@ public final class NavigatorPane extends BorderPane {
             menu.getItems().add(new SeparatorMenuItem());
         } else if (hasDdl(n.kind())) {
             menu.getItems().add(item(I18n.t("nav.showDdl"), () -> actions.openObject(p, n, ObjectEditorTab.Page.DDL)));
+            menu.getItems().add(createMenu(m));
         }
         if (deer.client.app.ai.AiDescribe.describable(n.kind())) {
             menu.getItems().add(item(I18n.t("ai.describe.menu"), () -> deer.client.app.ai.AiDescribe.show(app, p, n)));
@@ -1542,10 +1573,12 @@ public final class NavigatorPane extends BorderPane {
         if (schemaLike || n.kind() == MetaKind.FOLDER && n.folderOf() == MetaKind.TABLE) {
             String schema = n.kind() == MetaKind.CATALOG ? null : n.schema();
             menu.getItems().add(item(I18n.t("nav.erDiagram"), () -> actions.openErDiagram(p, n.catalog(), schema)));
-            if (!p.readOnly()) {
+            if (!p.readOnly() && !foreign) {
                 menu.getItems().add(item(I18n.t("nav.newTable"), () -> actions.newTable(p, n.catalog(), schema)));
             }
-            menu.getItems().add(item(I18n.t("nav.compareSchemas"), () -> actions.compareSchemas(p, schema)));
+            if (!foreign) {
+                menu.getItems().add(item(I18n.t("nav.compareSchemas"), () -> actions.compareSchemas(p, schema)));
+            }
             menu.getItems().addAll(deer.client.app.transfer.DataMenu.schemaItems(app, p, n.catalog(), schema,
                     changed(p, item, List.of())));
         }
@@ -1566,6 +1599,12 @@ public final class NavigatorPane extends BorderPane {
                                 })));
             }
         }
+        // Come il confronto: gli schemi da scegliere sono quelli del database del profilo.
+        if (!foreign && (schemaLike || n.kind() == MetaKind.CATALOG)) {
+            String schema = n.kind() == MetaKind.CATALOG ? null : n.schema();
+            menu.getItems().add(item(I18n.t("script.menu"), () -> deer.client.app.tools.SchemaScriptDialog.show(app,
+                    p, n.catalog(), schema, (target, sql) -> actions.openEditor(target, sql, false))));
+        }
         if (writable && !bookmark) {
             Menu create = new Menu(I18n.t("navigator.create"));
             if (n.kind() == MetaKind.CATALOG && usesSchemas(p)) {
@@ -1582,11 +1621,12 @@ public final class NavigatorPane extends BorderPane {
                 create.getItems().add(item(I18n.t("objects.createIndex") + "…", () -> ObjectActions.createIndex(app, p,
                         table, editor(p), changed(p, item, List.of()))));
             }
+            addSourceCreates(create, p, n, schemaLike, item);
             if (!create.getItems().isEmpty()) {
                 menu.getItems().add(create);
             }
         }
-        if (!bookmark) {
+        if (!bookmark && !foreign) {
             menu.getItems().addAll(deer.client.app.admin.AdminMenus.nodeItems(app, p, n, editor(p),
                     changed(p, n.kind() == MetaKind.FOLDER || item.getParent() == null ? item : item.getParent(),
                             List.of())));
@@ -1613,9 +1653,22 @@ public final class NavigatorPane extends BorderPane {
             menu.getItems().add(item(I18n.t("nav.copyName"), () -> copy(n.qualifiedName())));
         }
         if (writable && !bookmark && n.kind() != MetaKind.FOLDER) {
+            if (ObjectActions.synonymTarget(plugin(p), n)) {
+                menu.getItems().add(item(I18n.t("objects.createSynonym") + "…", () -> ObjectActions.createSynonyms(app,
+                        p, List.of(n), editor(p), changed(p, schemaOf(item), List.of()))));
+            }
+            if (n.kind() == MetaKind.SEQUENCE && plugin(p).supportsSequences()) {
+                Runnable reload = changed(p, item.getParent() == null ? item : item.getParent(), List.of(n));
+                menu.getItems().add(item(I18n.t("objects.alterSequence") + "…",
+                        () -> ObjectActions.alterSequence(app, p, n, editor(p), reload)));
+                if (plugin(p).supportsSequenceRestart()) {
+                    menu.getItems().add(item(I18n.t("objects.realignSequence") + "…",
+                            () -> ObjectActions.realignSequence(app, p, n, editor(p), reload)));
+                }
+            }
             TreeItem<NavValue> parent = item.getParent() == null ? item : item.getParent();
             List<MenuItem> danger = new ArrayList<>();
-            if (ObjectActions.renamable(n.kind())) {
+            if (ObjectActions.renamable(n.kind()) && plugin(p).supportsRename(n)) {
                 danger.add(item(I18n.t("objects.rename") + "…", () -> ObjectActions.rename(app, p, n, editor(p),
                         changed(p, parent, List.of(n)))));
             }
@@ -1636,9 +1689,23 @@ public final class NavigatorPane extends BorderPane {
         }
     }
 
+    /** Il nodo dello schema che contiene l'oggetto, o il suo genitore: si rilegge anche la cartella dei sinonimi. */
+    private static TreeItem<NavValue> schemaOf(TreeItem<NavValue> item) {
+        TreeItem<NavValue> folder = item.getParent();
+        if (folder == null) {
+            return item;
+        }
+        return folder.getParent() == null ? folder : folder.getParent();
+    }
+
     /** Vero se l'oggetto si può eliminare: una colonna solo se sta in una tabella, non in una vista. */
-    private static boolean droppable(TreeItem<NavValue> item) {
+    private boolean droppable(TreeItem<NavValue> item) {
         if (!(item.getValue() instanceof NavValue.Meta m)) {
+            return false;
+        }
+        DatabasePlugin own = plugin(m.profile());
+        if (own != null && (own.inOtherDatabase(m.profile(), m.node())
+                || own.listsDatabases() && m.node().kind() == MetaKind.CATALOG)) {
             return false;
         }
         TreeItem<NavValue> folder = item.getParent();
@@ -1656,6 +1723,29 @@ public final class NavigatorPane extends BorderPane {
         if (plugin != null && plugin.supportsSequences()) {
             create.getItems().add(item(I18n.t("objects.createSequence") + "…", () -> ObjectActions.createSequence(app,
                     p, catalog, schema, editor(p), changed(p, item, List.of()))));
+        }
+    }
+
+    /** Routine, trigger, package e tipi: da un modello del motore, o a partire da quello selezionato. */
+    private void addSourceCreates(Menu create, ConnectionProfile p, MetaNode n, boolean schemaLike,
+            TreeItem<NavValue> item) {
+        DatabasePlugin plugin = plugin(p);
+        String schema = n.kind() == MetaKind.CATALOG ? null : n.schema();
+        for (MetaKind kind : List.of(MetaKind.PROCEDURE, MetaKind.FUNCTION, MetaKind.TRIGGER, MetaKind.PACKAGE,
+                MetaKind.TYPE)) {
+            boolean here = schemaLike || n.kind() == MetaKind.FOLDER && n.table() == null && n.folderOf() == kind
+                    || kind == MetaKind.TRIGGER && n.kind() == MetaKind.TABLE;
+            if (here && plugin.sourceTemplate(kind, schema, "x", null).isPresent()) {
+                String table = n.kind() == MetaKind.TABLE ? n.name() : null;
+                String key = "code.new." + kind.name().toLowerCase(java.util.Locale.ROOT);
+                create.getItems().add(item(I18n.t(key) + "…", () -> ObjectActions.createSource(app, p, kind, schema,
+                        table, editor(p), changed(p, item, List.of()))));
+            }
+        }
+        if (n.kind() == MetaKind.PROCEDURE || n.kind() == MetaKind.FUNCTION || n.kind() == MetaKind.TRIGGER
+                || n.kind() == MetaKind.PACKAGE) {
+            create.getItems().add(item(I18n.t("code.new.from") + "…", () -> ObjectActions.copySource(app, p, n,
+                    editor(p), changed(p, item, List.of()))));
         }
     }
 
@@ -1679,10 +1769,17 @@ public final class NavigatorPane extends BorderPane {
             updateBookmarks();
         }));
         if (oneConnection && !p.readOnly() && plugin(p) != null) {
-            List<MetaNode> tables = selected.stream().map(NavValue.Meta::node).filter(n -> n.kind() == MetaKind.TABLE)
-                    .toList();
-            List<MetaNode> droppable = selectedItems().stream().filter(NavigatorPane::droppable)
+            List<MetaNode> tables = selected.stream().map(NavValue.Meta::node)
+                    .filter(n -> n.kind() == MetaKind.TABLE && !plugin(p).inOtherDatabase(p, n)).toList();
+            List<MetaNode> droppable = selectedItems().stream().filter(this::droppable)
                     .map(i -> ((NavValue.Meta) i.getValue()).node()).toList();
+            List<MetaNode> targets = selected.stream().map(NavValue.Meta::node)
+                    .filter(n -> ObjectActions.synonymTarget(plugin(p), n)
+                            && !plugin(p).inOtherDatabase(p, n)).toList();
+            if (!targets.isEmpty()) {
+                menu.getItems().add(item(I18n.t("objects.createSynonym") + "…", () -> ObjectActions.createSynonyms(app,
+                        p, targets, editor(p), changedMany(p, targets))));
+            }
             List<MenuItem> danger = new ArrayList<>();
             if (!tables.isEmpty()) {
                 danger.add(item(I18n.t("objects.truncate") + "…", () -> ObjectActions.truncate(app, p, tables,
@@ -1751,6 +1848,50 @@ public final class NavigatorPane extends BorderPane {
     }
 
     // ------------------------------------------------------- genera e copia
+
+    /** «CREATE» e «DROP e CREATE» di un oggetto, in un editor o direttamente su file; niente si esegue. */
+    private Menu createMenu(NavValue.Meta m) {
+        Menu menu = new Menu(I18n.t("script.object.menu"));
+        for (boolean drop : List.of(false, true)) {
+            String create = drop ? "script.object.dropCreate" : "script.object.create";
+            String toFile = drop ? "script.object.dropCreateFile" : "script.object.createFile";
+            menu.getItems().add(item(I18n.t(create), () -> withScript(m, drop,
+                    sql -> actions.openEditor(m.profile(), sql, false))));
+            menu.getItems().add(item(I18n.t(toFile), () -> withScript(m, drop, sql -> saveScript(m, sql))));
+        }
+        return menu;
+    }
+
+    private void withScript(NavValue.Meta m, boolean drop, Consumer<String> then) {
+        DatabasePlugin plugin = plugin(m.profile());
+        if (plugin == null) {
+            return;
+        }
+        withDdl(List.of(m), ddl -> {
+            String create = deer.client.engine.SchemaScript.closed(plugin, ddl);
+            then.accept(drop ? deer.client.engine.SchemaScript.closed(plugin, plugin.dropSql(m.node(), false))
+                    + "\n" + create : create);
+        });
+    }
+
+    private void saveScript(NavValue.Meta m, String sql) {
+        javafx.stage.FileChooser chooser = new javafx.stage.FileChooser();
+        chooser.setInitialFileName(m.node().name().replaceAll("[^\\p{L}\\p{N}._-]+", "-") + ".sql");
+        chooser.getExtensionFilters().add(new javafx.stage.FileChooser.ExtensionFilter("SQL", "*.sql"));
+        java.io.File file = deer.client.app.shell.FileDialogs.save(deer.client.app.shell.FileDialogs.Kind.EXPORT,
+                chooser, getScene().getWindow());
+        if (file == null) {
+            return;
+        }
+        CompletableFuture<Void> written = CompletableFuture.runAsync(() -> {
+            try {
+                java.nio.file.Files.writeString(file.toPath(), sql);
+            } catch (java.io.IOException e) {
+                throw new java.io.UncheckedIOException(e);
+            }
+        });
+        Fx.on(written, done -> { }, e -> Fx.error(I18n.t("script.object.menu"), e));
+    }
 
     private Menu generateMenu(List<NavValue.Meta> objects) {
         Menu menu = new Menu(I18n.t("nav.generateSql"));

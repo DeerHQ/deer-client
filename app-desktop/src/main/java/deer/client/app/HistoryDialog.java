@@ -97,7 +97,8 @@ final class HistoryDialog {
             }
         });
         Button undo = new Button(I18n.t("restore.action"));
-        undo.disableProperty().bind(table.getSelectionModel().selectedItemProperty().isNull());
+        undo.disableProperty().bind(javafx.beans.binding.Bindings.size(
+                table.getSelectionModel().getSelectedItems()).isNotEqualTo(1));
         undo.setOnAction(e -> {
             QueryHistory.Entry chosen = table.getSelectionModel().getSelectedItem();
             wholeSql(app, chosen, stage, (window, sql) -> deer.client.app.restore.RestoreDialog.fromHistory(app,
@@ -106,7 +107,15 @@ final class HistoryDialog {
                         restore.accept(profile, script);
                     }), () -> {});
         });
-        HBox top = new HBox(8, filter, undo, clear);
+        table.getSelectionModel().setSelectionMode(javafx.scene.control.SelectionMode.MULTIPLE);
+        Button export = new Button(I18n.t("exports.export"));
+        export.disableProperty().bind(javafx.beans.binding.Bindings.isEmpty(
+                table.getSelectionModel().getSelectedItems()));
+        export.setOnAction(e -> deer.client.app.editor.QueryExports.saveHistory(app, stage, history,
+                table.getSelectionModel().getSelectedItems()));
+        Button load = new Button(I18n.t("exports.import"));
+        load.setOnAction(e -> deer.client.app.editor.QueryExports.openHistory(app, stage, history, loader::load));
+        HBox top = new HBox(8, filter, undo, export, load, clear);
         top.setPadding(new javafx.geometry.Insets(10));
         top.getStyleClass().add("pane-header");
         HBox.setHgrow(filter, Priority.ALWAYS);

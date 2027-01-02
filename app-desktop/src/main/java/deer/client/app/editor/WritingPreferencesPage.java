@@ -35,6 +35,9 @@ public final class WritingPreferencesPage {
     private final CheckBox vim = new CheckBox(I18n.t("writing.prefs.vim"));
     private final CheckBox lens = new CheckBox(I18n.t("writing.prefs.codeLens"));
     private final ComboBox<String> tabs = new ComboBox<>();
+    private final CheckBox autoIndent = new CheckBox(I18n.t("writing.prefs.autoIndent"));
+    private final CheckBox blockMatch = new CheckBox(I18n.t("writing.prefs.blockMatch"));
+    private final javafx.scene.control.TextArea replacements = new javafx.scene.control.TextArea();
     private final ScrollPane root;
 
     public WritingPreferencesPage(AppContext app) {
@@ -45,6 +48,10 @@ public final class WritingPreferencesPage {
         lint.setSelected(Boolean.TRUE.equals(p.lint()));
         vim.setSelected(Boolean.TRUE.equals(p.vim()));
         lens.setSelected(Boolean.TRUE.equals(p.codeLens()));
+        autoIndent.setSelected(p.autoIndent());
+        blockMatch.setSelected(p.blockMatch());
+        replacements.setText(String.join("\n", p.replacements()));
+        replacements.setPrefRowCount(4);
         accept.getItems().setAll("both", "tab", "enter");
         accept.setValue(p.acceptKeys());
         accept.setConverter(converter(v -> switch (v) {
@@ -87,7 +94,14 @@ public final class WritingPreferencesPage {
         Label tabsLabel = new Label(I18n.t("writing.prefs.tabs"));
         tabsLabel.setLabelFor(tabs);
         grid.addRow(row++, tabsLabel, tabs);
-        grid.add(hint(I18n.t("writing.prefs.zoomHint")), 0, row, 2, 1);
+        grid.add(hint(I18n.t("writing.prefs.zoomHint")), 0, row++, 2, 1);
+        grid.add(autoIndent, 0, row++, 2, 1);
+        grid.add(blockMatch, 0, row++, 2, 1);
+        Label replacementsLabel = new Label(I18n.t("writing.prefs.replacements"));
+        replacementsLabel.setLabelFor(replacements);
+        replacementsLabel.setWrapText(true);
+        grid.add(replacementsLabel, 0, row++, 2, 1);
+        grid.add(replacements, 0, row, 2, 1);
         root = new ScrollPane(grid);
         root.setFitToWidth(true);
     }
@@ -128,7 +142,8 @@ public final class WritingPreferencesPage {
             }
         });
         return new WritingPreferences(analysis.isSelected(), lint.isSelected(), disabled, accept.getValue(),
-                vim.isSelected(), lens.isSelected(), tabs.getValue());
+                vim.isSelected(), lens.isSelected(), tabs.getValue(), autoIndent.isSelected(), blockMatch.isSelected(),
+                replacements.getText().lines().map(String::strip).filter(l -> !l.isEmpty()).toList());
     }
 
     /** Salva le scelte in sottofondo; un errore di scrittura si mostra e non ferma le altre preferenze. */

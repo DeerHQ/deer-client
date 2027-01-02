@@ -12,12 +12,15 @@ import deer.client.db.MetaKind;
 import deer.client.db.MetaNode;
 import deer.client.db.TableInfo;
 import java.util.ArrayList;
+import deer.client.db.SequenceOptions;
+import java.math.BigInteger;
 import java.util.List;
 import java.util.concurrent.CompletableFuture;
 import java.util.function.Consumer;
 import javafx.beans.Observable;
 import javafx.scene.control.ButtonType;
 import javafx.scene.control.CheckBox;
+import javafx.scene.control.ComboBox;
 import javafx.scene.control.Dialog;
 import javafx.scene.control.Label;
 import javafx.scene.control.ScrollPane;
@@ -48,6 +51,51 @@ public final class ObjectActions {
     }
 
     // ------------------------------------------------------------- crea
+
+    /** Un nome che si può scrivere senza virgolette. */
+    private static final java.util.regex.Pattern PLAIN_NAME =
+            java.util.regex.Pattern.compile("[A-Za-z_][A-Za-z0-9_$#]*");
+
+    /** Crea una routine, un trigger, un package o un tipo dal modello del motore. */
+    public static void createSource(AppContext app, ConnectionProfile profile, MetaKind kind, String schema,
+            String table, Consumer<String> openInEditor, Runnable done) {
+        String template = plugin(app, profile).sourceTemplate(kind, schema, "new_object", table).orElseThrow();
+        String key = "code.new." + kind.name().toLowerCase(java.util.Locale.ROOT);
+        sourceDialog(app, profile, I18n.t(key), template, "new_object", null, openInEditor, done);
+    }
+
+    /** Crea un oggetto nuovo a partire dal codice di uno che c'è, che resta com'è. */
+    public static void copySource(AppContext app, ConnectionProfile profile, MetaNode node,
+            Consumer<String> openInEditor, Runnable done) {
+        Fx.on(app.sessions().connect(profile).thenCompose(s -> s.sourceDefinition(node)),
+                read -> sourceDialog(app, profile, I18n.t("code.new.from"), read.text(), node.name() + "_copy",
+                        node.name(), openInEditor, done),
+                e -> Fx.error(I18n.t("code.new.from"), e));
+    }
+
+    private static void sourceDialog(AppContext app, ConnectionProfile profile, String title, String source,
+            String initial, String original, Consumer<String> openInEditor, Runnable done) {
+        var flavor = plugin(app, profile).flavor();
+        TextField name = new TextField(initial);
+        TextArea code = new TextArea(deer.client.sql.CodeStructure.renamed(source, initial, flavor));
+        code.getStyleClass().add("mono");
+        code.setPrefRowCount(14);
+        code.setPrefColumnCount(70);
+        name.textProperty().addListener((o, a, b) -> {
+            if (PLAIN_NAME.matcher(b).matches()) {
+                code.setText(deer.client.sql.CodeStructure.renamed(code.getText(), b, flavor));
+            }
+        });
+        GridPane form = form();
+        row(form, 0, I18n.t("objects.name"), name);
+        row(form, 1, I18n.t("objects.source"), code);
+        // Con il nome dell'originale, o senza un nome valido, non si esegue nulla.
+        SqlActionDialog.show(app, profile, new SqlActionDialog.Request(title,
+                I18n.t("code.new.header", profile.name()), form,
+                () -> !PLAIN_NAME.matcher(name.getText()).matches() || name.getText().equalsIgnoreCase(original)
+                        ? "" : code.getText(),
+                List.of(name.textProperty(), code.textProperty())), openInEditor, done);
+    }
 
     /** Crea uno schema (un database, per i motori in cui il database fa da schema). */
     public static void createSchema(AppContext app, ConnectionProfile profile, Consumer<String> openInEditor,
@@ -92,6 +140,7 @@ public final class ObjectActions {
         row(form, 0, I18n.t("objects.name"), name);
         row(form, 1, I18n.t("objects.sequenceStart"), start);
         row(form, 2, I18n.t("objects.sequenceStep"), step);
+        SequenceFields more = new SequenceFields(form, 3);
         String in = container(catalog, schema);
         SqlActionDialog.show(app, profile, new SqlActionDialog.Request(I18n.t("objects.createSequence"),
                 I18n.t("objects.createIn", in == null ? profile.name() : in), form, () -> {
@@ -99,8 +148,135 @@ public final class ObjectActions {
                         return "";
                     }
                     return plugin.createSequenceSql(in, name.getText().strip(), number(start.getText(), 1),
-                            number(step.getText(), 1));
-                }, List.of(name.textProperty(), start.textProperty(), step.textProperty())), openInEditor, done);
+                            number(step.getText(), 1), more.options());
+                }, more.and(name.textProperty(), start.textProperty(), step.textProperty())), openInEditor, done);
+    }
+
+    /** I campi di una sequenza che si possono lasciare vuoti. */
+    private static final class SequenceFields {
+        private final TextField minimum = new TextField();
+        private final TextField maximum = new TextField();
+        private final TextField cache = new TextField();
+        private final ComboBox<String> cycle = new ComboBox<>();
+
+        SequenceFields(GridPane form, int first) {
+            cycle.getItems().addAll(I18n.t("objects.sequenceUnchanged"), I18n.t("objects.sequenceCycleYes"),
+                    I18n.t("objects.sequenceCycleNo"));
+            cycle.getSelectionModel().select(0);
+            row(form, first, I18n.t("objects.sequenceMin"), minimum);
+            row(form, first + 1, I18n.t("objects.sequenceMax"), maximum);
+            row(form, first + 2, I18n.t("objects.sequenceCache"), cache);
+            row(form, first + 3, I18n.t("objects.sequenceCycle"), cycle);
+        }
+
+        SequenceOptions options() {
+            int chosen = cycle.getSelectionModel().getSelectedIndex();
+            return new SequenceOptions(integer(minimum.getText()), integer(maximum.getText()),
+                    integer(cache.getText()), chosen <= 0 ? null : chosen == 1);
+        }
+
+        List<Observable> and(Observable... others) {
+            List<Observable> all = new ArrayList<>(List.of(others));
+            all.addAll(List.of(minimum.textProperty(), maximum.textProperty(), cache.textProperty(),
+                    cycle.valueProperty()));
+            return all;
+        }
+    }
+
+    /** Il numero intero scritto, o {@code null} se il campo è vuoto o non è un numero. */
+    private static BigInteger integer(String text) {
+        String s = text.strip();
+        return s.matches("-?[0-9]{1,38}") ? new BigInteger(s) : null;
+    }
+
+    /** Cambia incremento, minimo, massimo, cache e ciclo di una sequenza. */
+    public static void alterSequence(AppContext app, ConnectionProfile profile, MetaNode sequence,
+            Consumer<String> openInEditor, Runnable done) {
+        DatabasePlugin plugin = plugin(app, profile);
+        TextField step = new TextField();
+        GridPane form = form();
+        row(form, 0, I18n.t("objects.sequenceStep"), step);
+        SequenceFields more = new SequenceFields(form, 1);
+        SqlActionDialog.show(app, profile, new SqlActionDialog.Request(I18n.t("objects.alterSequence"),
+                sequence.qualifiedName(), form, () -> {
+                    BigInteger by = integer(step.getText());
+                    return plugin.alterSequenceSql(sequence, by == null ? null : by.longValue(), more.options());
+                }, more.and(step.textProperty())), openInEditor, done);
+    }
+
+    /** Porta la sequenza oltre il valore più alto di una colonna, scelta dall'utente. */
+    public static void realignSequence(AppContext app, ConnectionProfile profile, MetaNode sequence,
+            Consumer<String> openInEditor, Runnable done) {
+        DatabasePlugin plugin = plugin(app, profile);
+        TextField table = new TextField();
+        TextField column = new TextField();
+        GridPane form = form();
+        row(form, 0, I18n.t("objects.sequenceTable"), table);
+        row(form, 1, I18n.t("objects.sequenceColumn"), column);
+        Dialog<ButtonType> dialog = new Dialog<>();
+        dialog.initOwner(Fx.owner());
+        dialog.setTitle(I18n.t("objects.realignSequence"));
+        dialog.setHeaderText(I18n.t("objects.realignHeader", sequence.qualifiedName()));
+        dialog.getDialogPane().setContent(form);
+        dialog.getDialogPane().getButtonTypes().addAll(ButtonType.OK, ButtonType.CANCEL);
+        Fx.focusOnShow(dialog, table);
+        if (dialog.showAndWait().filter(b -> b == ButtonType.OK).isEmpty() || table.getText().isBlank()
+                || column.getText().isBlank()) {
+            return;
+        }
+        MetaNode from = new MetaNode(MetaKind.TABLE, table.getText().strip(), sequence.catalog(), sequence.schema(),
+                null, null, "", false);
+        String max = "SELECT MAX(" + plugin.quoteIdentifier(column.getText().strip()) + ") FROM "
+                + plugin.qualified(from);
+        Fx.on(app.sessions().connect(profile).thenCompose(s -> {
+            try {
+                return s.metadata().read(c -> {
+                    try (var st = c.createStatement(); var rs = st.executeQuery(max)) {
+                        java.math.BigDecimal value = rs.next() ? rs.getBigDecimal(1) : null;
+                        return value == null ? BigInteger.ONE : value.toBigInteger().add(BigInteger.ONE);
+                    }
+                });
+            } catch (DatabaseException e) {
+                return CompletableFuture.failedFuture(e);
+            }
+        }), next -> SqlActionDialog.show(app, profile, SqlActionDialog.Request.of(
+                I18n.t("objects.realignSequence"), sequence.qualifiedName(),
+                plugin.restartSequenceSql(sequence, next)), openInEditor, done),
+                e -> Fx.error(I18n.t("objects.realignSequence"), e));
+    }
+
+    /** Vero se dell'oggetto si può creare un sinonimo. */
+    public static boolean synonymTarget(DatabasePlugin plugin, MetaNode node) {
+        return plugin != null && plugin.supportsSynonyms() && switch (node.kind()) {
+            case TABLE, VIEW, MATERIALIZED_VIEW, SEQUENCE, PROCEDURE, FUNCTION, PACKAGE -> true;
+            default -> false;
+        };
+    }
+
+    /** Un sinonimo per ogni oggetto scelto: con uno solo si scrive il nome, con più di uno un prefisso. */
+    public static void createSynonyms(AppContext app, ConnectionProfile profile, List<MetaNode> targets,
+            Consumer<String> openInEditor, Runnable done) {
+        DatabasePlugin plugin = plugin(app, profile);
+        boolean one = targets.size() == 1;
+        TextField schema = new TextField(targets.getFirst().schema() == null ? "" : targets.getFirst().schema());
+        TextField name = new TextField(one ? targets.getFirst().name() : "");
+        CheckBox everyone = new CheckBox(I18n.t("objects.synonymPublic"));
+        GridPane form = form();
+        row(form, 0, I18n.t("objects.synonymSchema"), schema);
+        row(form, 1, I18n.t(one ? "objects.name" : "objects.synonymPrefix"), name);
+        if (plugin.supportsPublicSynonyms()) {
+            row(form, 2, "", everyone);
+        }
+        SqlActionDialog.show(app, profile, new SqlActionDialog.Request(I18n.t("objects.createSynonym"),
+                one ? targets.getFirst().qualifiedName() : I18n.t("objects.count", targets.size()), form, () -> {
+                    if (one && name.getText().isBlank()) {
+                        return "";
+                    }
+                    return String.join("\n", targets.stream().map(t -> plugin.createSynonymSql(
+                            schema.getText().strip(), one ? name.getText().strip() : name.getText().strip() + t.name(),
+                            t, everyone.isSelected())).toList());
+                }, List.of(schema.textProperty(), name.textProperty(), everyone.selectedProperty())), openInEditor,
+                done);
     }
 
     /** Crea un indice sulla tabella: legge le colonne e le propone da scegliere. */
@@ -189,11 +365,22 @@ public final class ObjectActions {
         if (plugin.supportsDropCascade() && nodes.stream().anyMatch(n -> n.kind() != MetaKind.COLUMN)) {
             form.getChildren().add(cascade);
         }
+        CheckBox purge = new CheckBox(I18n.t("objects.purge"));
+        if (plugin.supportsPurge() && nodes.stream().anyMatch(n -> n.kind() == MetaKind.TABLE)) {
+            Label bin = new Label(I18n.t("objects.purgeWarning"));
+            bin.getStyleClass().add("object-warning");
+            bin.setWrapText(true);
+            bin.visibleProperty().bind(purge.selectedProperty());
+            bin.managedProperty().bind(purge.selectedProperty());
+            form.getChildren().addAll(purge, bin);
+        }
         SqlActionDialog.show(app, profile, new SqlActionDialog.Request(I18n.t("objects.drop"),
                 I18n.t("objects.dropHeader", nodes.size() == 1 ? shownName(nodes.getFirst())
                         : I18n.t("objects.count", nodes.size())), form,
-                () -> String.join("\n", nodes.stream().map(n -> dropSql(plugin, n, cascade.isSelected())).toList()),
-                List.of(cascade.selectedProperty())), openInEditor, done);
+                () -> String.join("\n", nodes.stream().map(n -> purge.isSelected() && n.kind() == MetaKind.TABLE
+                        ? plugin.purgeDropSql(n, cascade.isSelected())
+                        : dropSql(plugin, n, cascade.isSelected())).toList()),
+                List.of(cascade.selectedProperty(), purge.selectedProperty())), openInEditor, done);
     }
 
     /** Il nome da mostrare: una colonna ha davanti la sua tabella. */
@@ -235,6 +422,14 @@ public final class ObjectActions {
      */
     public static void editFilter(NavigatorStore store, WriteBehind writes, ConnectionProfile profile,
             Runnable done) {
+        editFilter(store, writes, profile, false, done);
+    }
+
+    /**
+     * Come sopra; con {@code listsDatabases} anche quali database mostrare, o solo quello del profilo.
+     */
+    public static void editFilter(NavigatorStore store, WriteBehind writes, ConnectionProfile profile,
+            boolean listsDatabases, Runnable done) {
         ConnectionFilter current = store.filter(profile.id());
         TextField inSchemas = new TextField(current.includeSchemas());
         TextField outSchemas = new TextField(current.excludeSchemas());
@@ -249,6 +444,15 @@ public final class ObjectActions {
         row(form, 1, I18n.t("objects.filterExcludeSchemas"), outSchemas);
         row(form, 2, I18n.t("objects.filterIncludeTables"), inTables);
         row(form, 3, I18n.t("objects.filterExcludeTables"), outTables);
+        TextField databases = new TextField(current.databases());
+        databases.setPromptText(I18n.t("objects.filterPrompt"));
+        CheckBox profileOnly = new CheckBox(I18n.t("objects.filterProfileDatabaseOnly"));
+        profileOnly.setSelected(current.profileDatabaseOnly());
+        databases.disableProperty().bind(profileOnly.selectedProperty());
+        if (listsDatabases) {
+            row(form, 4, I18n.t("objects.filterDatabases"), databases);
+            form.add(profileOnly, 1, 5);
+        }
         Label help = new Label(I18n.t("objects.filterHelp"));
         help.getStyleClass().add("muted");
         help.setWrapText(true);
@@ -267,7 +471,7 @@ public final class ObjectActions {
                 filter = ConnectionFilter.NONE;
             } else if (b == ButtonType.OK) {
                 filter = new ConnectionFilter(inSchemas.getText(), outSchemas.getText(), inTables.getText(),
-                        outTables.getText());
+                        outTables.getText(), databases.getText(), profileOnly.isSelected());
             } else {
                 return;
             }

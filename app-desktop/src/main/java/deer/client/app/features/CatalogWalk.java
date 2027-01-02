@@ -125,6 +125,7 @@ final class CatalogWalk {
             // Dove hanno una cartella loro, le viste materializzate si cercano con le viste.
             case VIEW, MATERIALIZED_VIEW -> query.wants(MetaKind.VIEW);
             case PROCEDURE -> query.wants(MetaKind.PROCEDURE);
+            case SEQUENCE, SYNONYM, TRIGGER, PACKAGE, TYPE -> query.wants(of);
             default -> false;
         };
         if (objects) {

@@ -177,6 +177,8 @@ public final class DatabaseSession implements AutoCloseable {
     private volatile String movedSchema;
     /** L'istruzione che rimette quello schema su una connessione riaperta. Solo sul thread della sessione. */
     private String restoreSchema;
+    /** Il database a cui tornare dopo il lavoro di una scheda, {@code null} se non si è spostata. */
+    private String borrowedFrom;
     /** Vero se lo schema è stato cambiato e non si sa rimetterlo. Solo sul thread della sessione. */
     private boolean schemaUnrestorable;
     /** Il catalogo all'apertura, per i motori che non salvano con il catalogo nel nome; anche {@code null}. */
@@ -957,6 +959,7 @@ public final class DatabaseSession implements AutoCloseable {
         return submitDiscarding(trace, () -> {
             failIfSessionStateLost();
             ensureConnected(retryableRead);
+            align(options.database());
             failIfSchemaLost();
             PerfTrace.mark(trace, Phase.CONNECTED);
             if (confirmImplicitCommit != null && commitsPending(sql) && !confirmImplicitCommit.getAsBoolean()) {
@@ -1025,6 +1028,7 @@ public final class DatabaseSession implements AutoCloseable {
         return submitDiscarding(options.trace(), () -> {
             failIfSessionStateLost();
             ensureConnected();
+            align(options.database());
             failIfSchemaLost();
             if (held != null) {
                 throw new ExplainedDatabaseException(Explanation.of(EngineProblem.CHANGE_PENDING));
@@ -1566,6 +1570,35 @@ public final class DatabaseSession implements AutoCloseable {
      * transazione aperta o un errore di connessione recente la provano sempre.
      */
     private void ensureConnected(boolean query) throws SQLException, DatabaseException {
+        ensureOpen(query);
+        // Ogni lavoro parte dal database del profilo: la scheda che ne vuole un altro lo dice ({@link #align}).
+        align(null);
+    }
+
+    /**
+     * Porta la connessione sul database chiesto per un solo lavoro; con {@code null} torna a quello di prima.
+     * La connessione è condivisa: la {@code USE} di una scheda non deve valere per le altre né per la griglia,
+     * quella di uno script senza scheda invece resta.
+     */
+    private void align(String wanted) throws SQLException {
+        if (!plugin.listsDatabases() || wanted == null && borrowedFrom == null) {
+            return;
+        }
+        String now = database != null ? database : connection.getCatalog();
+        String target = wanted != null ? wanted : borrowedFrom;
+        if (!target.equals(now)) {
+            connection.setCatalog(target);
+        }
+        database = target;
+        borrowedFrom = wanted == null ? null : borrowedFrom != null ? borrowedFrom : now;
+    }
+
+    /** Il database di apertura della connessione, o {@code null} se il driver non lo dice. */
+    public String homeDatabase() {
+        return homeCatalog;
+    }
+
+    private void ensureOpen(boolean query) throws SQLException, DatabaseException {
         java.time.Instant now = java.time.Instant.now();
         boolean idle = Duration.between(lastUse, now).compareTo(validateAfterIdle) >= 0;
         lastUse = now;
@@ -1789,6 +1822,7 @@ public final class DatabaseSession implements AutoCloseable {
         }
         connection = fresh;
         serverSessionId = readSessionId(plugin, fresh);
+        borrowedFrom = null;
         explicitTransaction = false;
         autoCommitState = auto;
         changesUndone |= transactionPending;
@@ -1827,6 +1861,31 @@ public final class DatabaseSession implements AutoCloseable {
             LOG.debug("Il driver non dice il database di {}: {}", profile.name(), e.getMessage());
         }
         database = now == null || now.isBlank() ? null : now;
+    }
+
+    /** @return l'identificatore sul server di questa sessione, se si conosce */
+    public java.util.Optional<String> serverSessionId() {
+        return java.util.Optional.of(serverSessionId).filter(id -> !id.isEmpty());
+    }
+
+    /**
+     * Legge il piano della query in esecuzione in una sessione, sulla connessione
+     * laterale: la query osservata non si ferma, nemmeno se è quella di questa sessione.
+     *
+     * @param sessionId la sessione del server da osservare
+     * @return le operazioni, vuote se non esegue nulla che si misuri
+     */
+    public CompletableFuture<List<deer.client.db.LivePlanSource.Step>> liveSteps(String sessionId) {
+        CompletableFuture<List<deer.client.db.LivePlanSource.Step>> result = new CompletableFuture<>();
+        Thread.ofVirtual().start(() -> {
+            try {
+                deer.client.db.LivePlanSource source = plugin.livePlan().orElseThrow();
+                result.complete(withSideConnection(c -> source.read(c, sessionId)));
+            } catch (SQLException | DatabaseException | RuntimeException e) {
+                result.completeExceptionally(e);
+            }
+        });
+        return result;
     }
 
     /** Vero se il database su cui si lavora dopo l'apertura può non essere quello del profilo. */
@@ -2552,6 +2611,12 @@ public final class DatabaseSession implements AutoCloseable {
         return metadata;
     }
 
+    /** @return nome e versione del server, per chi salva un piano */
+    public CompletableFuture<String> serverDescription() {
+        return submit(() -> connection.getMetaData().getDatabaseProductName() + " "
+                + connection.getMetaData().getDatabaseProductVersion());
+    }
+
     /**
      * Il piano di esecuzione di un'istruzione, con le istruzioni che il plugin
      * indica in {@link DatabasePlugin#explain(String, boolean)}: tutte le righe
@@ -2624,7 +2689,14 @@ public final class DatabaseSession implements AutoCloseable {
         for (int i = 0; i < statements.size() - 1; i++) {
             try (Statement st = connection.createStatement()) {
                 running.set(st);
-                st.execute(statements.get(i));
+                // Una query da misurare va letta tutta, o i conteggi restano parziali.
+                if (st.execute(statements.get(i))) {
+                    try (ResultSet rs = st.getResultSet()) {
+                        while (rs.next()) {
+                            // Le righe non servono.
+                        }
+                    }
+                }
                 warnings.addAll(warnings(st.getWarnings()));
             } finally {
                 running.set(null);
@@ -2711,6 +2783,17 @@ public final class DatabaseSession implements AutoCloseable {
      */
     public CompletableFuture<Integer> apply(List<BoundStatement> statements, RowChecks checks,
             ExecutionOptions options) {
+        return apply(statements, checks, options, () -> false);
+    }
+
+    /** Come sopra, per un'importazione: annullata tra un'istruzione e l'altra, non resta niente di quelle fatte. */
+    public CompletableFuture<Integer> apply(List<BoundStatement> statements, ExecutionOptions options,
+            BooleanSupplier cancelled) {
+        return apply(statements, null, options, cancelled);
+    }
+
+    private CompletableFuture<Integer> apply(List<BoundStatement> statements, RowChecks checks,
+            ExecutionOptions options, BooleanSupplier cancelled) {
         List<BoundStatement> list = List.copyOf(statements);
         try {
             ReadOnlyModeException.check("data", "la modifica dei dati");
@@ -2730,7 +2813,7 @@ public final class DatabaseSession implements AutoCloseable {
             boolean pendingBefore = transactionPending;
             boolean switched = smartBegin(StatementKind.DML);
             try {
-                return applyNow(list, checks);
+                return applyNow(list, checks, cancelled);
             } catch (SQLException e) {
                 smartUndo(switched);
                 return afterFailure(e, pendingBefore, null);
@@ -2741,7 +2824,7 @@ public final class DatabaseSession implements AutoCloseable {
         });
     }
 
-    private int applyNow(List<BoundStatement> list, RowChecks checks) throws SQLException, DatabaseException {
+    private int applyNow(List<BoundStatement> list, RowChecks checks, BooleanSupplier cancelled) throws SQLException, DatabaseException {
         forgetEstimates();
         // Prima di inTransaction: in auto-commit la transazione è sua, e a conferma fatta non resta da annotare.
         boolean manual = !connection.getAutoCommit();
@@ -2753,6 +2836,9 @@ public final class DatabaseSession implements AutoCloseable {
             int total = 0;
             for (int i = 0; i < list.size(); i++) {
                 BoundStatement st = list.get(i);
+                if (cancelled.getAsBoolean()) {
+                    throw new ExplainedDatabaseException(Explanation.of(EngineProblem.IMPORT_CANCELLED));
+                }
                 try (PreparedStatement ps = connection.prepareStatement(st.sql())) {
                     running.set(ps);
                     for (int p = 0; p < st.params().size(); p++) {
@@ -2815,6 +2901,7 @@ public final class DatabaseSession implements AutoCloseable {
         return submit(() -> {
             failIfSessionStateLost();
             ensureConnected();
+            align(options.database());
             failIfSchemaLost();
             cancelRequested = false;
             if (kind.modifies()) {
@@ -3473,7 +3560,7 @@ public final class DatabaseSession implements AutoCloseable {
         }
         if (kind == StatementKind.DESTRUCTIVE) {
             // Il testo dell'istruzione non dice dove finisce: la conferma sì.
-            String where = databaseName();
+            String where = options.database() != null ? options.database() : databaseName();
             throw new ConfirmationRequiredException(where.isBlank()
                     ? Explanation.of(EngineProblem.CONFIRM_DESTRUCTIVE, profile.name(), profile.environment())
                     : Explanation.of(EngineProblem.CONFIRM_DESTRUCTIVE_IN, profile.name(), profile.environment(),
@@ -5043,6 +5130,28 @@ public final class DatabaseSession implements AutoCloseable {
      */
     SideConnection.Lease leaseSideConnection() throws DatabaseException {
         return side.lease();
+    }
+
+    /**
+     * Una lettura che può durare, come una misura degli indici, un controllo
+     * di integrità o l'avanzamento di un backup: su una connessione laterale e in un thread suo, senza
+     * fermare il navigator né l'editor.
+     */
+    public <T> CompletableFuture<T> readAside(MetadataService.ConnectionRead<T> read) {
+        CompletableFuture<T> result = new CompletableFuture<>();
+        Thread.ofVirtual().name("lettura-" + profile.name()).start(() -> {
+            try (SideConnection.Lease lease = leaseSideConnection()) {
+                try {
+                    result.complete(read.read(lease.connection()));
+                } catch (SQLException e) {
+                    lease.failed(e);
+                    result.completeExceptionally(DatabaseException.of(e));
+                }
+            } catch (DatabaseException | RuntimeException e) {
+                result.completeExceptionally(e);
+            }
+        });
+        return result;
     }
 
     /**

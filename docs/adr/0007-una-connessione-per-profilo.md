@@ -26,6 +26,11 @@
   aperta; la finestra delle transazioni in sospeso elenca anche le
   connessioni degli editor, col titolo della scheda.
 
+- Dove il server ha più database (`DatabasePlugin.listsDatabases`) ogni scheda ha il suo:
+  `ExecutionOptions.database` porta la connessione su quel database prima dell'istruzione, e il lavoro
+  successivo che non ne chiede uno torna a quello di apertura. La `USE` di una scheda non vale così per le
+  altre né per la griglia, anche con la connessione condivisa.
+
 ## Conseguenze
 
 Con la connessione condivisa, due editor sullo stesso profilo vedono la

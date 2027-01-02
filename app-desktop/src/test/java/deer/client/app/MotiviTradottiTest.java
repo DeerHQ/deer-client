@@ -51,6 +51,7 @@ import deer.client.db.DatabaseException;
 import deer.client.db.DatabasePlugin;
 import deer.client.db.DbProblem;
 import deer.client.db.DbText;
+import deer.client.db.jobs.JobText;
 import deer.client.db.ExplainedDatabaseException;
 import deer.client.db.ObjectFolder;
 import deer.client.db.SqlFunctionText;
@@ -131,6 +132,7 @@ class MotiviTradottiTest {
                 SqlProblem.class,
                 Class.forName("deer.client.driver.postgresql.PgImportProblem"),
                 Class.forName("deer.client.driver.oracle.TnsProblem"),
+                Class.forName("deer.client.driver.sqlserver.SqlServerPlanProblem"),
                 Class.forName("deer.client.db.DdlNote"),
                 Class.forName("deer.client.driver.sqlite.SqliteNote"),
                 Class.forName("deer.client.driver.duckdb.DuckDbNote"),
@@ -143,7 +145,7 @@ class MotiviTradottiTest {
                 Class.forName("deer.client.analysis.graph.JoinNote"),
                 Class.forName("deer.client.analysis.model.ModelNote"),
                 Class.forName("deer.client.analysis.impact.ImpactNote"),
-                DbText.class, TableLimit.class, SqlFunctionText.class,
+                DbText.class, JobText.class, TableLimit.class, SqlFunctionText.class,
                 Class.forName("deer.client.driver.postgresql.PgText"),
                 Class.forName("deer.client.driver.mysql.MySqlText"),
                 Class.forName("deer.client.driver.oracle.OracleText"),

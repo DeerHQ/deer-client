@@ -244,7 +244,8 @@ final class MainWindow implements NavigatorPane.Actions {
             // Eliminato, il titolo resta e il testo sta solo nella sessione.
             saved = new WorkspaceState.Editor(titleOf(saved), saved.connectionId(), saved.text(), moved,
                     saved.result(), saved.unsaved() || to == null, to == null ? "" : saved.fileStamp(),
-                    saved.editorZoom(), saved.resultsZoom(), saved.resultsDivider(), saved.id(), saved.schema());
+                    saved.editorZoom(), saved.resultsZoom(), saved.resultsDivider(), saved.id(), saved.schema(),
+                    saved.marks());
             setText(asks() ? titleOf(saved) + SqlEditorTab.UNSAVED_MARK : titleOf(saved));
         }
     }
@@ -743,6 +744,7 @@ final class MainWindow implements NavigatorPane.Actions {
         navigate.getItems().addAll(
                 action("menu.searchEverywhere", (String) null, this::searchEverywhere),
                 action("menu.search", "Shortcut+Shift+D", () -> searchDatabase(targetProfile().orElse(null))),
+                action("menu.searchSource", (String) null, () -> searchSource(targetProfile().orElse(null))),
                 action("menu.searchData", (String) null, () -> searchData(targetProfile().orElse(null))),
                 action("menu.searchInFiles", (String) null, this::searchInFiles),
                 new SeparatorMenuItem(),
@@ -1592,8 +1594,8 @@ final class MainWindow implements NavigatorPane.Actions {
         Path file = e.destination();
         app.closedTabs().add(new WorkspaceState.Editor(e.title(), e.profile().map(ConnectionProfile::id).orElse(""),
                 e.text(), file == null ? "" : file.toString(), "", e.unsaved(), file == null ? "" : e.fileStamp(),
-                e.editorZoom(), e.resultsZoom(), e.resultsDivider(), e.versionId(), e.activeSchema().orElse("")),
-                e.code().getCaretPosition());
+                e.editorZoom(), e.resultsZoom(), e.resultsDivider(), e.versionId(), e.activeSchema().orElse(""),
+                e.editorMarks()), e.code().getCaretPosition());
     }
 
     /** Toglie una scheda che ha già accettato di chiudersi. */
@@ -1804,6 +1806,9 @@ final class MainWindow implements NavigatorPane.Actions {
             return;
         }
         SessionManagerView view = new SessionManagerView(new MetadataSessionSource(app, profile, plugin.get()));
+        if (plugin.get().livePlan().isPresent()) {
+            view.onLivePlan(id -> deer.client.app.editor.LivePlanWindow.show(app, profile, plugin.get(), id));
+        }
         Tab tab = new Tab(I18n.t("nav.sessions") + " · " + profile.name(), view);
         tab.setOnClosed(e -> view.dispose());
         addTab(withConnection(tab, profile), Icon.DATABASE);
@@ -1821,6 +1826,12 @@ final class MainWindow implements NavigatorPane.Actions {
             dialog.setConnection(profile);
         }
         dialog.show();
+    }
+
+    /** Cerca un testo nel sorgente di viste, procedure e trigger, e negli script di una cartella. */
+    void searchSource(ConnectionProfile profile) {
+        new deer.client.app.features.SourceSearchDialog(app, profile,
+                (target, node) -> openObject(target, node, ObjectEditorTab.Page.DDL)).show();
     }
 
     /**
@@ -1850,6 +1861,9 @@ final class MainWindow implements NavigatorPane.Actions {
                         () -> deer.client.app.model.ModelDesignerWindow.show(app)),
                 action("menu.schemaDoc", (String) null, () -> withProfile(null,
                         p -> deer.client.app.tools.SchemaDocDialog.show(app, p, null))),
+                action("menu.schemaScript", (String) null, () -> withProfile(null,
+                        p -> deer.client.app.tools.SchemaScriptDialog.show(app, p, null, null,
+                                (target, sql) -> openEditor(target, sql, false)))),
                 new SeparatorMenuItem(),
                 action("menu.compareSchemas", (String) null, () -> {
                     Optional<ConnectionProfile> p = targetProfile();
@@ -1882,6 +1896,8 @@ final class MainWindow implements NavigatorPane.Actions {
                                 this::chooseConnectionFirst)),
                         action("menu.locks", (String) null, () -> withProfile(null,
                                 p -> deer.client.app.tools.LockMonitorDialog.show(app, p))),
+                        action("menu.deadlocks", (String) null,
+                                () -> deer.client.app.tools.DeadlockWindow.show(app, targetProfile().orElse(null))),
                         action("menu.dashboard", (String) null, () -> withProfile(null,
                                 p -> deer.client.app.tools.ServerDashboard.show(app, p))),
                         action("menu.customDashboards", (String) null, () -> withProfile(null,
@@ -2823,6 +2839,7 @@ final class MainWindow implements NavigatorPane.Actions {
         tab.restoreVersionId(e.id());
         tab.restoreZoom(e.editorZoom(), e.resultsZoom());
         tab.restoreResultsDivider(e.resultsDivider());
+        tab.restoreMarks(e.marks());
         if (fileOf(e) != null) {
             // Il testo è della sessione, il file può non averlo: la scheda resta da salvare, e
             // il file si confronta con com'era allora.
@@ -2962,7 +2979,7 @@ final class MainWindow implements NavigatorPane.Actions {
                 list.add(new WorkspaceState.Editor(titleOf(e), profile == null || nonSql(profile) ? "" : profile.id(),
                         e.text() == null ? "" : e.text(), e.file() == null ? "" : e.file(),
                         results && e.result() != null ? e.result() : "", e.unsaved(), e.fileStamp(),
-                        e.editorZoom(), e.resultsZoom(), e.resultsDivider(), e.id(), e.schema()));
+                        e.editorZoom(), e.resultsZoom(), e.resultsDivider(), e.id(), e.schema(), e.marks()));
             } else if (t instanceof SqlEditorTab e && inSession(t)) {
                 if (t == selectedTab) {
                     selected = list.size();
@@ -2973,7 +2990,7 @@ final class MainWindow implements NavigatorPane.Actions {
                 list.add(new WorkspaceState.Editor(e.title(), e.profile().map(ConnectionProfile::id).orElse(""),
                         e.text(), file == null ? "" : file.toString(), result, e.unsaved(),
                         file == null ? "" : e.fileStamp(), e.editorZoom(), e.resultsZoom(), e.resultsDivider(),
-                        e.versionId(), e.activeSchema().orElse("")));
+                        e.versionId(), e.activeSchema().orElse(""), e.editorMarks()));
             } else {
                 SessionTabs.saved(t, list.size() + others.size(), t == selectedTab).ifPresent(others::add);
             }
@@ -3130,6 +3147,10 @@ final class MainWindow implements NavigatorPane.Actions {
         closing = true;
         try {
             List<MainWindow> closingWindows = primary ? windows : List.of(this);
+            if (primary && deer.client.app.admin.AdminRunDialog.interruptibleRunning()
+                    && !Fx.confirm(I18n.t("backup.server.closeTitle"), I18n.t("backup.server.closeRunning"))) {
+                return false;
+            }
             return UnsavedTabs.confirmGrids(closingWindows.stream().flatMap(MainWindow::gridEdits))
                     && closingWindows.stream().allMatch(MainWindow::mayCloseSources)
                     && close(java.util.Set.of(), new java.util.HashSet<>());

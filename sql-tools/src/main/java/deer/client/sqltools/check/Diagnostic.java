@@ -23,6 +23,11 @@ public record Diagnostic(int start, int end, Severity severity, String rule, Lis
     /** Colonna senza qualificatore che più sorgenti hanno. */
     public static final String AMBIGUOUS_COLUMN = "ambiguous-column";
 
+    /** Problema del controllo T-SQL: gli argomenti sono il codice e il nome o simbolo. */
+    public static final String TSQL = "tsql";
+    /** Errore di sintassi detto dal server, a richiesta. */
+    public static final String SERVER = "server";
+
     public Diagnostic {
         args = List.copyOf(args);
         if (end <= start) {
