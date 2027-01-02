@@ -794,7 +794,7 @@ Con SQL Server, el menú de una base de datos, un esquema o una tabla tiene «B�
 
 «Probar una búsqueda» busca palabras o una frase y dice si una palabra se ignora, si el índice va con retraso o si el texto realmente no está.
 
-El menú de una tabla tiene también «Nuevo índice XML, JSON o vectorial…». El navegador lista las colecciones de esquemas XML, y el DDL de una tabla las incluye junto con los índices XML. Los índices JSON y vectoriales requieren las versiones más recientes y aún no se han probado.
+El menú de una tabla tiene también «Nuevo índice XML, JSON o vectorial…». El navegador lista las colecciones de esquemas XML, y el DDL de una tabla las incluye junto con los índices XML. Los índices JSON y vectoriales requieren las versiones más recientes y aún no se han probado. En los motores T-SQL el DDL de la tabla recrea también los índices XML selectivos, con rutas y espacios de nombres.
 
 - El diseñador de tablas propone los tipos json y vector donde la versión del servidor los tiene, y el visor de valores muestra la dimensión de un vector.
 

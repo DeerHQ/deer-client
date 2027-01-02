@@ -826,7 +826,7 @@ Bei SQL Server bietet das Menü einer Datenbank, eines Schemas oder einer Tabell
 
 „Suche testen“ sucht Wörter oder eine Wortfolge und sagt, ob ein Wort ignoriert wird, der Index nachhinkt oder der Text wirklich fehlt.
 
-Das Tabellenmenü hat außerdem „Neuer XML-, JSON- oder Vektorindex…“. Der Navigator listet XML-Schemasammlungen auf, und das DDL einer Tabelle enthält sie samt XML-Indizes. JSON- und Vektorindizes brauchen die neuesten Versionen und sind noch nicht getestet.
+Das Tabellenmenü hat außerdem „Neuer XML-, JSON- oder Vektorindex…“. Der Navigator listet XML-Schemasammlungen auf, und das DDL einer Tabelle enthält sie samt XML-Indizes. JSON- und Vektorindizes brauchen die neuesten Versionen und sind noch nicht getestet. Bei T-SQL-Engines stellt die Tabellen-DDL auch selektive XML-Indizes wieder her, mit Pfaden und Namespaces.
 
 - Der Tabellendesigner bietet die Typen json und vector an, wo die Serverversion sie kennt, und die Wertanzeige nennt die Dimension eines Vektors.
 

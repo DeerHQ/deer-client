@@ -820,7 +820,7 @@ Avec SQL Server, le menu d'une base, d'un schéma ou d'une table propose « Rech
 
 « Essayer une recherche » cherche des mots ou une phrase et indique si un mot est ignoré, si l'index est en retard ou si le texte manque vraiment.
 
-Le menu d'une table propose aussi « Nouvel index XML, JSON ou vectoriel… ». Le navigateur liste les collections de schémas XML, et le DDL d'une table les inclut avec ses index XML. Les index JSON et vectoriels demandent les versions les plus récentes et n'ont pas encore été testés.
+Le menu d'une table propose aussi « Nouvel index XML, JSON ou vectoriel… ». Le navigateur liste les collections de schémas XML, et le DDL d'une table les inclut avec ses index XML. Les index JSON et vectoriels demandent les versions les plus récentes et n'ont pas encore été testés. Sur les moteurs T-SQL, le DDL de la table recrée aussi les index XML sélectifs, avec chemins et espaces de noms.
 
 - Le concepteur de tables propose les types json et vector quand la version du serveur les possède, et la visionneuse de valeur affiche la dimension d'un vecteur.
 
