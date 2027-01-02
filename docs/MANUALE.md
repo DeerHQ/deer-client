@@ -416,6 +416,8 @@ Le ragioni sono nell'[ADR 0007](adr/0007-una-connessione-per-profilo.md).
 
 ### Cartelle, importazione ed esportazione
 
+Si possono portare anche i modelli in file `.snippet`, le connessioni da `connections.json` (Oracle) e `.regsrvr` (SQL Server), sempre senza password, e nella finestra delle scorciatoie c'è «Schemi pronti», che mostra i conflitti prima di applicare e permette di tornare indietro finché l'app resta aperta.
+
 Scrivi un nome nel campo «Cartella» della connessione: il navigator
 raggruppa le connessioni per cartella. Il tasto destro su una cartella offre
 «Nuova connessione in questa cartella…».

@@ -89,6 +89,11 @@ public final class SqlServerPlugin implements DatabasePlugin {
     }
 
     @Override
+    public List<deer.client.db.ConnectionFileFormat> connectionFileFormats() {
+        return List.of(new RegisteredServersFormat());
+    }
+
+    @Override
     public String displayName() {
         return "Microsoft SQL Server";
     }

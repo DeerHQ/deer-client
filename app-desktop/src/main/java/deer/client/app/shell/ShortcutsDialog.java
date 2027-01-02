@@ -187,10 +187,37 @@ public final class ShortcutsDialog {
                 Fx.info(title, I18n.t("shortcuts.imported", read.size()));
             }, ex -> Fx.error(title, I18n.t("shortcuts.importBad", Fx.message(ex))));
         });
+        javafx.scene.control.MenuButton schemes = new javafx.scene.control.MenuButton(I18n.t("shortcuts.schemes"));
+        javafx.scene.control.MenuItem restore = new javafx.scene.control.MenuItem(I18n.t("shortcuts.schemeRestore"));
+        for (KeySchemes.Scheme s : KeySchemes.Scheme.values()) {
+            String name = s == KeySchemes.Scheme.ORACLE ? "shortcuts.schemeOracle" : "shortcuts.schemeTsql";
+            javafx.scene.control.MenuItem item = new javafx.scene.control.MenuItem(I18n.t(name));
+            item.setOnAction(e -> {
+                KeySchemes.Plan plan = KeySchemes.plan(s);
+                StringBuilder changes = new StringBuilder();
+                plan.changes().forEach((id, k) -> changes.append('\n')
+                        .append(A11y.plain(Keymap.command(id).label())).append(": ").append(KeyText.of(k)));
+                String conflicts = plan.conflicts().isEmpty() ? I18n.t("shortcuts.schemeNoConflicts")
+                        : String.join(", ", plan.conflicts().stream().map(c -> A11y.plain(c.label())).toList());
+                if (Fx.confirm(I18n.t(name), I18n.t("shortcuts.schemeConfirm", changes, conflicts))) {
+                    KeySchemes.apply(plan);
+                    changed.run();
+                }
+                updateButtons.run();
+            });
+            schemes.getItems().add(item);
+        }
+        restore.setOnAction(e -> {
+            KeySchemes.restore();
+            changed.run();
+            updateButtons.run();
+        });
+        schemes.getItems().add(restore);
+        schemes.setOnShowing(e -> restore.setDisable(!KeySchemes.canRestore()));
         updateButtons.run();
         Region spacer = new Region();
         HBox.setHgrow(spacer, Priority.ALWAYS);
-        HBox actions = new HBox(6, change, clear, reset, spacer, resetAll, export, importButton);
+        HBox actions = new HBox(6, change, clear, reset, spacer, schemes, resetAll, export, importButton);
         actions.getStyleClass().add("shortcuts-actions");
         VBox top = new VBox(6, search);
         top.getStyleClass().add("shortcuts-top");

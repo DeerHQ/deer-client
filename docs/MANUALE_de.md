@@ -503,6 +503,8 @@ Die Gründe stehen im [ADR 0007](adr/0007-una-connessione-per-profilo.md).
 
 ### Ordner, Import und Export
 
+Auch Vorlagen aus `.snippet`-Dateien und Verbindungen aus `connections.json` (Oracle) und `.regsrvr` (SQL Server) lassen sich übernehmen, immer ohne Passwörter; im Fenster der Tastenkürzel gibt es „Fertige Schemas“, das Konflikte vorher zeigt und die Rückkehr erlaubt, solange die App offen ist.
+
 Geben Sie im Feld „Ordner“ der Verbindung einen Namen ein: Der Navigator
 gruppiert die Verbindungen nach Ordner. Ein Rechtsklick auf einen Ordner
 bietet „Neue Verbindung in diesem Ordner…“.

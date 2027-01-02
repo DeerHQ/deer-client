@@ -468,6 +468,8 @@ As razões estão no [ADR 0007](adr/0007-una-connessione-per-profilo.md).
 
 ### Pastas, importação e exportação
 
+Também é possível trazer modelos de arquivos `.snippet` e conexões de `connections.json` (Oracle) e `.regsrvr` (SQL Server), sempre sem senhas; a janela de atalhos tem «Esquemas prontos», que mostra os conflitos antes de aplicar e permite voltar atrás enquanto o aplicativo estiver aberto.
+
 Digite um nome no campo «Pasta» da conexão: o navegador agrupa as conexões
 por pasta. O botão direito sobre uma pasta oferece «Nova conexão nesta
 pasta…».

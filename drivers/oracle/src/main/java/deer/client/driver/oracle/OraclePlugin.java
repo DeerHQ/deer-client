@@ -1338,7 +1338,7 @@ public final class OraclePlugin implements DatabasePlugin {
     /** {@code tnsnames.ora}, il file dei nomi di servizio di Oracle Net. */
     @Override
     public List<deer.client.db.ConnectionFileFormat> connectionFileFormats() {
-        return List.of(new TnsNamesFormat());
+        return List.of(new TnsNamesFormat(), new OracleConnectionsJsonFormat());
     }
 
     // ---------------------------------------------------------------------

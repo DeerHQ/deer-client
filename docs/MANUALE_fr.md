@@ -500,6 +500,8 @@ Les raisons sont dans l'[ADR 0007](adr/0007-una-connessione-per-profilo.md).
 
 ### Dossiers, importation et exportation
 
+On peut aussi reprendre des modèles de fichiers `.snippet` et des connexions de `connections.json` (Oracle) et `.regsrvr` (SQL Server), toujours sans mot de passe ; la fenêtre des raccourcis propose « Schémas prêts », qui montre les conflits avant d’appliquer et permet de revenir en arrière tant que l’application reste ouverte.
+
 Saisissez un nom dans le champ « Dossier » de la connexion : le navigateur
 regroupe les connexions par dossier. Un clic droit sur un dossier propose
 « Nouvelle connexion dans ce dossier… ».

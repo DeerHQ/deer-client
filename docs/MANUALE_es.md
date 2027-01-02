@@ -483,6 +483,8 @@ Las razones están en el [ADR 0007](adr/0007-una-connessione-per-profilo.md).
 
 ### Carpetas, importación y exportación
 
+También puedes traer plantillas de archivos `.snippet` y conexiones de `connections.json` (Oracle) y `.regsrvr` (SQL Server), siempre sin contraseñas; la ventana de atajos tiene «Esquemas preparados», que muestra los conflictos antes de aplicar y permite volver atrás mientras la aplicación siga abierta.
+
 Escribe un nombre en el campo «Carpeta» de la conexión: el navegador agrupa
 las conexiones por carpeta. El botón derecho sobre una carpeta ofrece
 «Nueva conexión en esta carpeta…».

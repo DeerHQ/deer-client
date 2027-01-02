@@ -461,6 +461,8 @@ The reasons are in [ADR 0007](adr/0007-una-connessione-per-profilo.md).
 
 ### Folders, import and export
 
+You can also bring templates from `.snippet` files and connections from `connections.json` (Oracle) and `.regsrvr` (SQL Server), always without passwords; the shortcuts window has "Ready-made schemes", which shows conflicts before applying and lets you go back while the app stays open.
+
 Enter a name in the connection's «Folder» field: the navigator groups
 connections by folder. A right-click on a folder offers «New connection in
 this folder…».
