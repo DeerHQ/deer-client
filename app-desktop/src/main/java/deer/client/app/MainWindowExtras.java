@@ -179,7 +179,7 @@ final class MainWindowExtras {
             tab.getProperties().put(SNAPSHOT_ID, id);
         }
         // Valori letti in chiaro: non si lasciano su disco.
-        if (tab.profile().filter(deer.client.app.admin.ProtectedRead::active).isPresent()) {
+        if (tab.profile().filter(deer.client.app.admin.ProtectedRead::hasRead).isPresent()) {
             return "";
         }
         ResultSnapshots snapshots = snapshots(app);

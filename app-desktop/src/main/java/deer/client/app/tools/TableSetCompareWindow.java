@@ -193,7 +193,10 @@ public final class TableSetCompareWindow {
         summary.getStyleClass().add("feature-subtitle");
         status.setWrapText(true);
         status.getStyleClass().add("tool-status");
-        VBox root = new VBox(8, sources, lines, detail, buttons, summary, status);
+        var plain = deer.client.app.admin.ProtectedRead.badge(() -> new ConnectionProfile[] {left.profile.getValue(), right.profile.getValue()});
+        left.profile.valueProperty().addListener((o, a, b) -> deer.client.app.admin.ProtectedRead.refresh(plain));
+        right.profile.valueProperty().addListener((o, a, b) -> deer.client.app.admin.ProtectedRead.refresh(plain));
+        VBox root = new VBox(8, plain, sources, lines, detail, buttons, summary, status);
         root.setPadding(new Insets(8));
         return root;
     }

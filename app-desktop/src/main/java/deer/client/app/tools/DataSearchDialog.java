@@ -104,7 +104,8 @@ public final class DataSearchDialog {
         A11y.onEnter(results, openSelected);
         HBox top = new HBox(8, new Label(I18n.t("tools.container")), container, text,
                 new Label(I18n.t("tools.search.limit")), limit, search, cancel);
-        VBox root = new VBox(10, top, results, new HBox(8, openQuery), status);
+        VBox root = new VBox(10, deer.client.app.admin.ProtectedRead.badge(() -> new deer.client.core.ConnectionProfile[] {session.profile()}),
+                top, results, new HBox(8, openQuery), status);
         VBox.setVgrow(results, Priority.ALWAYS);
         root.setPadding(new Insets(12));
         Stage stage = ToolWindow.open(title, root, 860, 520);

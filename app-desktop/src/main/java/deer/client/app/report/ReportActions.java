@@ -138,7 +138,8 @@ public final class ReportActions {
             return;
         }
         PrintDialog.show(app.background(), List.of(), false,
-                options -> ReportOutput.pdf(texts, parts, page, options), List.of(other));
+                options -> ReportOutput.pdf(texts, parts, page, options), List.of(other,
+                        deer.client.app.admin.ProtectedRead.badge(() -> new ConnectionProfile[] {profile})));
     }
 
     /** La finestra di solo uso. */

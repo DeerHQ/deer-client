@@ -788,7 +788,7 @@ public final class NotebookTab extends Tab implements UnsavedTabs.Item, CellView
         var tab = new java.lang.ref.WeakReference<>(this);
         lastSaveVersion = version;
         var changed = new java.util.concurrent.atomic.AtomicReference<NotebookSaving.ChangedOutside>();
-        var snapshot = new NotebookSaving.Snapshot(notebook(), version, chosen, approved);
+        var snapshot = new NotebookSaving.Snapshot(keptNotebook(), version, chosen, approved);
         lastSave = saving.save(target, snapshot, (written, done) -> {
             NotebookTab open = tab.get();
             if (open != null) {
@@ -806,6 +806,14 @@ public final class NotebookTab extends Tab implements UnsavedTabs.Item, CellView
                     : open.overwrite(target, changed.get());
         });
         return lastSave;
+    }
+
+    /** Il notebook da salvare: i risultati letti in chiaro solo con un sì. */
+    private Notebook keptNotebook() {
+        Notebook all = notebook();
+        var read = sqlViews().stream().filter(s -> s.result() != null).map(s -> s.connection.getValue())
+                .filter(java.util.Objects::nonNull).toArray(ConnectionProfile[]::new);
+        return deer.client.app.admin.ProtectedRead.confirmKeeping(read) ? all : all.withoutResults();
     }
 
     /** Il file è cambiato da fuori: si sovrascrive, com'è adesso, solo con un sì. */

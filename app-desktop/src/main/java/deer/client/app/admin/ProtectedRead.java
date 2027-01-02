@@ -16,6 +16,7 @@ import java.sql.CallableStatement;
 import java.util.Arrays;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.BooleanSupplier;
 import java.util.function.Supplier;
@@ -35,6 +36,8 @@ public final class ProtectedRead {
     private static final Map<String, ColumnProtection> READING = new ConcurrentHashMap<>();
     private static final ObservableSet<String> SHOWN = FXCollections.observableSet();
 
+    /** Chi ha letto in chiaro in questa esecuzione: le sue righe possono essere ancora a schermo. */
+    private static final Set<String> READ = ConcurrentHashMap.newKeySet();
     private static final Object BADGE = new Object();
     private static final Object SOURCE = new Object();
 
@@ -46,6 +49,18 @@ public final class ProtectedRead {
 
     public static boolean active(ConnectionProfile profile) {
         return profile != null && active(profile.id());
+    }
+
+    /** Vero anche a lettura spenta: ciò che si è letto non va lasciato su disco. */
+    public static boolean hasRead(ConnectionProfile profile) {
+        return profile != null && READ.contains(profile.id());
+    }
+
+    /** Per scrivere su disco risultati già letti: vero se si possono tenere. */
+    public static boolean confirmKeeping(ConnectionProfile... profiles) {
+        Optional<ConnectionProfile> read = Arrays.stream(profiles).filter(ProtectedRead::hasRead).findFirst();
+        return read.isEmpty() || Fx.confirm(I18n.t("admin.protect.leaveTitle"),
+                I18n.t("admin.protect.keep", read.get().name()));
     }
 
     /** Tiene visibile il segno di una scheda finché la sua connessione legge in chiaro. */
@@ -162,6 +177,7 @@ public final class ProtectedRead {
         }
         app.connectionFactory().sessionProperties(profile.id(), protection.connectionProperties(keyStore, password));
         READING.put(profile.id(), protection);
+        READ.add(profile.id());
         SHOWN.add(profile.id());
         try (Secret secret = Secret.of(password)) {
             app.saveCredentials(app.credentials().rememberingSecret(secretKey(profile), secret,
@@ -186,6 +202,7 @@ public final class ProtectedRead {
             READING.remove(profileId);
         } else {
             READING.put(profileId, protection);
+            READ.add(profileId);
         }
     }
 

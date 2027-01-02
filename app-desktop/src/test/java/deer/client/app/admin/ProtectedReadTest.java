@@ -2,6 +2,7 @@ package deer.client.app.admin;
 
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -40,6 +41,16 @@ class ProtectedReadTest {
         assertTrue(ProtectedRead.refusal(hidden, null, clear).orElseThrow().contains("In chiaro"));
         assertThrows(IllegalStateException.class, () -> ProtectedRead.requireHidden(hidden, clear));
         assertTrue(ProtectedRead.refusal(hidden).isEmpty());
+    }
+
+    @Test
+    void spentaLaLetturaLeRigheGiaLetteRestanoDaNonSalvare() {
+        assertFalse(ProtectedRead.hasRead(clear));
+        readInClear();
+        ProtectedRead.forTest(clear.id(), null);
+        assertTrue(ProtectedRead.hasRead(clear));
+        assertFalse(ProtectedRead.hasRead(hidden));
+        assertTrue(ProtectedRead.confirmKeeping(hidden, null));
     }
 
     @Test

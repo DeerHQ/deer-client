@@ -106,7 +106,7 @@ final class FormWindow {
         Label connection = new Label(I18n.t("report.connection", profile.name()));
         Label limits = new Label(I18n.t("form.limits"));
         limits.setWrapText(true);
-        VBox root = new VBox(10, connection, inputs.pane, buttons, chart, table, status, limits);
+        VBox root = new VBox(10, deer.client.app.admin.ProtectedRead.badge(() -> new ConnectionProfile[] {profile}), connection, inputs.pane, buttons, chart, table, status, limits);
         VBox.setVgrow(table, Priority.ALWAYS);
         root.setPadding(new Insets(12));
         Stage stage = new Stage();
