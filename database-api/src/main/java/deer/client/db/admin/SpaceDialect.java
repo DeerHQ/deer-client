@@ -37,6 +37,28 @@ public interface SpaceDialect {
         READ_WRITE
     }
 
+    /** Che cosa si può fare alle statistiche dell'ottimizzatore di una tabella. */
+    enum StatisticsAction { GATHER, LOCK, UNLOCK, EXPORT, IMPORT, RESTORE }
+
+    /**
+     * Le scelte di un'azione sulle statistiche.
+     *
+     * @param percent campione in percentuale, 0 per lasciarlo scegliere al server
+     * @param tag nome dell'esportazione
+     * @param asOf istante del ripristino, {@code AAAA-MM-GG HH:MM}
+     */
+    record StatisticsChoice(int percent, boolean histograms, String tag, String asOf) {}
+
+    /** Le tabelle con le loro statistiche, prima schema e nome; vuoto se il motore non le gestisce qui. */
+    default Optional<String> statisticsSql(String nameFilter) {
+        return Optional.empty();
+    }
+
+    default List<String> statisticsActionSql(StatisticsAction action, String owner, String table,
+            StatisticsChoice choice) {
+        return List.of();
+    }
+
     /** I file del database, con lo spazio libero. */
     List<SpaceFile> files(Connection connection) throws SQLException;
 

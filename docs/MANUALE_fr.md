@@ -2547,6 +2547,8 @@ En choisissant un fichier de données, la prévision du remplissage du conteneur
 
 On peut ajouter, agrandir, réduire et retirer des fichiers, changer la croissance automatique, créer des tablespaces et des groupes de fichiers, choisir celui par défaut et les mettre en lecture seule. Sur Oracle l'onglet « Reconstruction » prépare un script qui déplace ou reconstruit tables, index et LOB. Chaque instruction est montrée d'abord et ne s'exécute qu'après confirmation ; en lecture seule les actions sont absentes.
 
+Sous Oracle, l’onglet **Statistiques de l’optimiseur** collecte les statistiques d’une table (échantillon, histogrammes), les verrouille, les exporte dans la table `DC_STATS`, les réimporte ou les restaure depuis l’historique ; chaque action est affichée et confirmée. La liste à reconstruire comprend aussi les partitions de tables, d’index et de LOB.
+
 <a id="misura-e-piano-di-manutenzione"></a>
 
 ### Mesure et plan de maintenance

@@ -2173,6 +2173,8 @@ Scegliendo un file di dati compare la previsione di quando il contenitore sarà 
 
 Si possono aggiungere, ampliare, ridurre e togliere file, cambiare la crescita automatica, creare tablespace e gruppi di file, sceglierne il predefinito e metterli in sola lettura. Per Oracle la scheda «Ricostruzione» prepara uno script che sposta o ricostruisce tabelle, indici e LOB. Ogni istruzione si vede prima e si esegue solo dopo conferma; in sola lettura le azioni non ci sono.
 
+Su Oracle la scheda **Statistiche dell’ottimizzatore** raccoglie le statistiche di una tabella (campione, istogrammi), le blocca, le esporta nella tabella `DC_STATS`, le reimporta o le ripristina dalla storia; ogni azione si vede e si conferma. L’elenco da ricostruire comprende anche le singole partizioni di tabelle, indici e LOB.
+
 ### Misura e piano di manutenzione
 
 Con un server che usa T-SQL, la voce «Misura e piano di manutenzione…» della connessione, di uno schema o di una tabella apre una finestra che non legge niente finché non lo chiedi. Nella scheda «Indici» «Misura» legge frammentazione e, con le letture a campione o completa (dopo un avviso sul costo), la densità delle pagine; «Interrompi» la annulla. Ogni indice ha una proposta con il motivo, secondo le soglie che scegli. Puoi ricostruire (anche in linea, sospendibile, con un fattore di riempimento), riorganizzare, disabilitare, sospendere e riprendere.

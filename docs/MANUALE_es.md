@@ -2452,6 +2452,8 @@ Al elegir un archivo de datos aparece la previsión de cuándo se llenará el co
 
 Se pueden añadir, ampliar, reducir y quitar archivos, cambiar el crecimiento automático, crear tablespaces y grupos de archivos, elegir el predeterminado y ponerlos en solo lectura. En Oracle la pestaña «Reconstrucción» prepara un script que mueve o reconstruye tablas, índices y LOB. Cada instrucción se ve antes y solo se ejecuta tras confirmar; en solo lectura las acciones no aparecen.
 
+En Oracle la pestaña **Estadísticas del optimizador** recopila las estadísticas de una tabla (muestra, histogramas), las bloquea, las exporta a la tabla `DC_STATS`, las reimporta o las restaura del historial; cada acción se muestra y se confirma. La lista de reconstrucción incluye también particiones sueltas de tablas, índices y LOB.
+
 <a id="misura-e-piano-di-manutenzione"></a>
 
 ### Medición y plan de mantenimiento

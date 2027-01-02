@@ -2557,6 +2557,8 @@ Bei der Wahl einer Datendatei erscheint die Prognose, wann der Container voll is
 
 Dateien lassen sich hinzufügen, vergrößern, verkleinern und entfernen, das Wachstum ändern, Tablespaces und Dateigruppen anlegen, als Standard wählen und schreibschützen. Bei Oracle erstellt der Reiter «Neuaufbau» ein Skript, das Tabellen, Indizes und LOBs verschiebt oder neu aufbaut. Jede Anweisung wird zuerst gezeigt und erst nach Bestätigung ausgeführt; bei schreibgeschützten Verbindungen fehlen die Aktionen.
 
+Unter Oracle erfasst der Reiter **Optimiererstatistiken** die Statistiken einer Tabelle (Stichprobe, Histogramme), sperrt sie, exportiert sie in die Tabelle `DC_STATS`, liest sie wieder ein oder stellt sie aus dem Verlauf her; jede Aktion wird angezeigt und bestätigt. Die Liste zum Neuaufbau enthält auch einzelne Partitionen von Tabellen, Indizes und LOBs.
+
 <a id="misura-e-piano-di-manutenzione"></a>
 
 ### Messung und Wartungsplan

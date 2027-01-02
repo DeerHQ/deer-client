@@ -2364,6 +2364,8 @@ Picking a data file shows a forecast of when the container will be full, with it
 
 You can add, enlarge, shrink and remove files, change autogrowth, create tablespaces and filegroups, choose the default one and make them read-only. On Oracle the “Rebuild” tab prepares a script that moves or rebuilds tables, indexes and LOBs. Every statement is shown first and runs only after confirmation; on read-only connections the actions are absent.
 
+On Oracle the **Optimizer statistics** tab gathers the statistics of a table (sample, histograms), locks them, exports them to the `DC_STATS` table, imports them back or restores them from history; every action is shown and confirmed. The rebuild list also includes single partitions of tables, indexes and LOBs.
+
 <a id="misura-e-piano-di-manutenzione"></a>
 
 ### Measure and maintenance plan

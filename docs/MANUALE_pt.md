@@ -2405,6 +2405,8 @@ Ao escolher um arquivo de dados aparece a previsão de quando o contêiner ficar
 
 É possível adicionar, ampliar, reduzir e remover arquivos, mudar o crescimento automático, criar tablespaces e grupos de arquivos, escolher o padrão e deixá-los somente leitura. No Oracle a aba «Reconstrução» prepara um script que move ou reconstrói tabelas, índices e LOB. Cada instrução é mostrada antes e só é executada após confirmação; em somente leitura não há ações.
 
+No Oracle, a aba **Estatísticas do otimizador** coleta as estatísticas de uma tabela (amostra, histogramas), bloqueia-as, exporta-as para a tabela `DC_STATS`, reimporta-as ou restaura-as do histórico; cada ação é mostrada e confirmada. A lista para reconstrução inclui também partições de tabelas, índices e LOBs.
+
 <a id="misura-e-piano-di-manutenzione"></a>
 
 ### Medição e plano de manutenção
