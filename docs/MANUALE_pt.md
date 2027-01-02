@@ -2618,7 +2618,7 @@ A árvore tem pastas de bibliotecas, operadores, indextypes, clusters, dimensõe
 - Cada entrada é alterada sozinha, também com os campos HOST, PORT e SERVICE_NAME; os arquivos incluídos com IFILE abrem pela lista.
 - O teste de um alias, sem credenciais, distingue nome não definido, rede inalcançável, listener ausente e serviço desconhecido.
 - Estado, início e parada do listener usam o lsnrctl instalado, aqui ou em outro computador por ssh com chave, após confirmação.
-- Na janela de conexão «Do LDAP…» e «Do wallet…» preenchem a URL. A senha do wallet não é tratada.
+- Na janela de conexão «Do LDAP…» e «Do wallet…» preenchem a URL. Se o pacote tem `ewallet.p12`, a senha é pedida ali e vai para o cofre de credenciais, separada da senha do banco. O wallet SSO (`cwallet.sso`) não é aberto: exige a biblioteca oraclepki.
 
 <a id="edizioni-di-oracle"></a>
 

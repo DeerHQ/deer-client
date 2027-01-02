@@ -2356,7 +2356,7 @@ L'albero ha le cartelle di librerie, operatori, indextype, cluster, dimensioni, 
 - Ogni voce si modifica da sola, anche con i campi HOST, PORT e SERVICE_NAME; i file inclusi con IFILE si aprono dall'elenco.
 - La prova di un alias, senza credenziali, distingue nome non definito, rete irraggiungibile, listener assente e servizio sconosciuto.
 - Stato, avvio e arresto del listener usano lsnrctl installato, qui o su un altro computer con ssh a chiave, dopo conferma.
-- Nella finestra di connessione «Da LDAP…» e «Da wallet…» compilano l'URL. La password del wallet non è gestita.
+- Nella finestra di connessione «Da LDAP…» e «Da wallet…» compilano l'URL. Se il pacchetto ha `ewallet.p12`, la password si chiede lì e va nell’archivio credenziali, separata da quella del database. Il wallet SSO (`cwallet.sso`) non si apre: richiede la libreria oraclepki.
 
 ### Edizioni di Oracle
 «Amministrazione → Edizioni…» mostra l'albero delle edizioni, quella corrente, gli oggetti propri o ereditati e le differenze dal genitore. L'edizione della scheda è scritta nella barra dell'editor.

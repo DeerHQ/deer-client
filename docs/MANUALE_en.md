@@ -2577,7 +2577,7 @@ The tree has folders for libraries, operators, indextypes, clusters, dimensions,
 - Each entry can be edited on its own, also with the HOST, PORT and SERVICE_NAME fields; files included with IFILE open from the list.
 - The alias test, without credentials, tells apart undefined name, unreachable network, missing listener and unknown service.
 - Listener status, start and stop use the installed lsnrctl, here or on another computer over key-based ssh, after confirmation.
-- In the connection window «From LDAP…» and «From wallet…» fill in the URL. The wallet password is not handled.
+- In the connection window «From LDAP…» and «From wallet…» fill in the URL. If the package has `ewallet.p12`, its password is asked there and goes to the credential store, apart from the database one. The SSO wallet (`cwallet.sso`) is not opened: it needs the oraclepki library.
 
 <a id="edizioni-di-oracle"></a>
 

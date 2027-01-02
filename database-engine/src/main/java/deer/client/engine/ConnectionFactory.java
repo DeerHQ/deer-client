@@ -394,6 +394,32 @@ public final class ConnectionFactory {
         }
     }
 
+    private java.util.function.Function<ConnectionProfile, Optional<Secret>> walletPasswords = p -> Optional.empty();
+
+    /** Da dove prendere la password del wallet di un profilo; si chiede a ogni apertura, fuori dall'interfaccia. */
+    public void setWalletPasswords(java.util.function.Function<ConnectionProfile, Optional<Secret>> passwords) {
+        this.walletPasswords = passwords;
+    }
+
+    private Map<String, String> withWallet(ConnectionProfile profile, DatabasePlugin plugin,
+            Map<String, String> extra) {
+        if (!plugin.usesWalletPassword(profile)) {
+            return extra;
+        }
+        Secret secret = walletPasswords.apply(profile).orElse(null);
+        if (secret == null) {
+            return extra;
+        }
+        char[] chars = secret.chars();
+        try (secret) {
+            Map<String, String> all = new java.util.HashMap<>(plugin.walletProperties(chars));
+            all.putAll(extra);
+            return all;
+        } finally {
+            Arrays.fill(chars, '\0');
+        }
+    }
+
     /** Proprietà che valgono solo finché l'applicazione è aperta, per connessione: possono avere segreti. */
     private final Map<String, Map<String, String>> sessionProperties =
             new java.util.concurrent.ConcurrentHashMap<>();
@@ -421,6 +447,7 @@ public final class ConnectionFactory {
             all.putAll(extra);
             extra = all;
         }
+        extra = withWallet(profile, plugin, extra);
         if (!profile.options().signIn().token()) {
             return connect(driver, plugin, route, pw, extra, database);
         }

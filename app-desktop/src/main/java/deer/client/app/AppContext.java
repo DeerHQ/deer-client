@@ -165,6 +165,7 @@ public final class AppContext implements AutoCloseable {
         // Il modello di Deer Client sul computer: si scarica dalle preferenze e si accende alla prima richiesta.
         deer.client.ai.local.LocalAi.configure(platform.directories().data().resolve("ai"));
         this.connectionFactory = new ConnectionFactory(plugins, drivers);
+        this.connectionFactory.setWalletPasswords(credentials::walletPassword);
         this.signIn = new deer.client.connections.SignInService(credentials,
                 uri -> platform.desktop().browse(uri), I18n.t("signIn.done"));
         this.connectionFactory.setTokenProvider(new ConnectionFactory.TokenProvider() {

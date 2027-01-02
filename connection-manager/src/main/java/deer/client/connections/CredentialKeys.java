@@ -46,6 +46,11 @@ public final class CredentialKeys {
         return "signin-token:" + profileId;
     }
 
+    /** La chiave della password del wallet, un segreto a parte dalla password del database. */
+    public static String wallet(String profileId) {
+        return "wallet:" + profileId;
+    }
+
     /** La chiave del segreto dell'applicazione. */
     public static String signInSecret(String profileId) {
         return "signin-secret:" + profileId;
@@ -76,6 +81,7 @@ public final class CredentialKeys {
         out.add(service("analytics", p.id()));
         out.add(service("reports", p.id()));
         out.add(service("keystore", p.id()));
+        out.add(wallet(p.id()));
         out.addAll(forConnection(p).all(hops(p.options().ssh())));
         return out;
     }

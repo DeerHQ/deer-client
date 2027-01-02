@@ -80,6 +80,7 @@ public final class CliContext implements AutoCloseable {
         this.plugins = plugins != null ? plugins : PluginRegistry.load();
         this.drivers = new DriverLibrary(directories.drivers());
         this.factory = new ConnectionFactory(this.plugins, drivers);
+        factory.setWalletPasswords(credentials::walletPassword);
         this.noSql = deer.client.engine.NoSqlRegistry.load(this.plugins);
         deer.client.connections.SignInService signIn =
                 new deer.client.connections.SignInService(credentials, null, "");

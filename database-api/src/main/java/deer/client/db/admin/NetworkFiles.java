@@ -25,6 +25,14 @@ public interface NetworkFiles {
     /** L'URL di un alias con i file di rete e il wallet nella cartella. */
     String walletUrl(String folder, String alias);
 
+    /**
+     * Le proprietà del driver per un file di chiavi del pacchetto che si apre
+     * con la password; vuote se nella cartella non c'è. La password non c'è.
+     */
+    default java.util.Map<String, String> walletStore(String folder) {
+        return java.util.Map.of();
+    }
+
     /** Gli alias definiti nel testo di un file di rete. */
     java.util.List<String> aliases(String text);
 }
