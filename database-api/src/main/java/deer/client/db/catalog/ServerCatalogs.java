@@ -26,6 +26,16 @@ public interface ServerCatalogs {
         return "";
     }
 
+    /** Se di un comando si possono vedere le differenze prima di eseguirlo. */
+    default boolean previews(String action) {
+        return false;
+    }
+
+    /** La query delle differenze fra ciò che c'è e ciò che il comando porterebbe; si calcola fuori da FX. */
+    default String previewSql(String action, Map<String, String> row, Map<String, String> form) {
+        return "";
+    }
+
     /** Il tipo di colonna del motore per un tipo riconosciuto in un file ({@code INTEGER}, {@code DATE}…). */
     default String columnType(String kind) {
         return "VARCHAR(4000)";

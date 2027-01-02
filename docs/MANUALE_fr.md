@@ -3128,7 +3128,7 @@ Dans le menu d'administration de la connexion, « Données externes » liste les
 
 ### Packages d'intégration
 
-Dans le menu d'administration d'un moteur T-SQL, « Packages d'intégration » parcourt le catalogue SSISDB : dossiers, projets avec versions et paramètres, packages, environnements et exécutions. On peut déployer un fichier .ispac, revenir à une version, exécuter et arrêter un package, lire les messages avec les erreurs d'abord et créer le job. Chaque commande est affichée avant ; les valeurs sensibles ne sont jamais lues.
+Dans le menu d'administration d'un moteur T-SQL, « Packages d'intégration » parcourt le catalogue SSISDB : dossiers, projets avec versions et paramètres, packages, environnements et exécutions. On peut déployer un fichier .ispac, revenir à une version, exécuter et arrêter un package, lire les messages avec les erreurs d'abord et créer le job. Chaque commande est affichée avant ; les valeurs sensibles ne sont jamais lues. Avant de déployer, « Voir les différences » liste les paramètres ajoutés, retirés et modifiés par rapport au projet du serveur ; on peut créer des variables d'environnement et des références ; « Actualiser toutes les 5 s » suit les exécutions et les lignes d'erreur sont en rouge.
 
 <a id="proprietà-estese"></a>
 

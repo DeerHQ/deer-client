@@ -2967,7 +2967,7 @@ No menu de administração da conexão, “Dados externos” lista tabelas exter
 
 ### Pacotes de integração
 
-No menu de administração de um mecanismo T-SQL, “Pacotes de integração” percorre o catálogo SSISDB: pastas, projetos com versões e parâmetros, pacotes, ambientes e execuções. É possível implantar um arquivo .ispac, voltar a uma versão, executar e parar um pacote, ler as mensagens com os erros primeiro e criar o job. Cada comando é mostrado antes; os valores confidenciais não são lidos.
+No menu de administração de um mecanismo T-SQL, “Pacotes de integração” percorre o catálogo SSISDB: pastas, projetos com versões e parâmetros, pacotes, ambientes e execuções. É possível implantar um arquivo .ispac, voltar a uma versão, executar e parar um pacote, ler as mensagens com os erros primeiro e criar o job. Cada comando é mostrado antes; os valores confidenciais não são lidos. Antes de implantar, «Ver diferenças» lista os parâmetros adicionados, removidos e alterados em relação ao projeto no servidor; é possível criar variáveis de ambiente e referências; «Atualizar a cada 5 s» acompanha as execuções e as linhas de erro aparecem em vermelho.
 
 <a id="proprietà-estese"></a>
 

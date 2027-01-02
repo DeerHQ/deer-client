@@ -2923,7 +2923,7 @@ From the connection administration menu, “External data” lists external tabl
 
 ### Integration packages
 
-From the administration menu of a T-SQL engine, “Integration packages” browses the SSISDB catalog: folders, projects with versions and parameters, packages, environments and executions. You can deploy an .ispac file, restore a version, run and stop a package, read messages with errors first and create the job. Every command is shown first; sensitive values are never read.
+From the administration menu of a T-SQL engine, “Integration packages” browses the SSISDB catalog: folders, projects with versions and parameters, packages, environments and executions. You can deploy an .ispac file, restore a version, run and stop a package, read messages with errors first and create the job. Every command is shown first; sensitive values are never read. Before deploying, “Show differences” lists the parameters added, removed and changed compared with the project on the server; environment variables and references can be created; “Refresh every 5 s” follows executions, and error rows are shown in red.
 
 <a id="proprietà-estese"></a>
 

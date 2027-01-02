@@ -1047,3 +1047,6 @@
 .tree-table-row-cell.debug-changed .tree-table-cell,
 .table-row-cell.debug-changed .table-cell { -fx-background-color: -dc-changed; -fx-text-fill: -dc-text; }
 .debug-warning { -fx-text-fill: -dc-red; -fx-font-weight: bold; -fx-padding: 4 8 4 8; }
+
+/* Righe di errore nei messaggi dei cataloghi del server. */
+.table-view .table-row-cell.row-error .table-cell { -fx-text-fill: -dc-red; -fx-font-weight: bold; }

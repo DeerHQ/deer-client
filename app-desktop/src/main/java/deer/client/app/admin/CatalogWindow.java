@@ -63,6 +63,9 @@ public final class CatalogWindow {
     private final TextField filter = new TextField();
     private TextRows loaded;
     private int generation;
+    private ServerCatalogs.Detail shownDetail;
+    private final CheckBox autoRefresh = new CheckBox();
+    private final javafx.animation.Timeline ticker = new javafx.animation.Timeline();
 
     private CatalogWindow(AppContext app, ConnectionProfile profile, ServerCatalogs catalog, Consumer<String> editor) {
         this.app = app;
@@ -120,6 +123,18 @@ public final class CatalogWindow {
         String key = "catalog.group." + catalog.id();
         Stage stage = AdminWindows.open(I18n.t("catalog.title", I18n.t(key), profile.name()), root, 980, 680);
         pages.getSelectionModel().selectFirst();
+        autoRefresh.setText(I18n.t("catalog.autoRefresh"));
+        ticker.getKeyFrames().add(new javafx.animation.KeyFrame(javafx.util.Duration.seconds(5),
+                e -> refreshQuietly()));
+        ticker.setCycleCount(javafx.animation.Animation.INDEFINITE);
+        autoRefresh.selectedProperty().addListener((o, a, on) -> {
+            if (on) {
+                ticker.play();
+            } else {
+                ticker.stop();
+            }
+        });
+        stage.setOnHidden(e -> ticker.stop());
         return stage;
     }
 
@@ -169,11 +184,41 @@ public final class CatalogWindow {
         });
     }
 
+    /** Rilegge la pagina senza svuotarla, tenendo la riga scelta e il dettaglio aperto. */
+    private void refreshQuietly() {
+        ServerCatalogs.Page page = pages.getSelectionModel().getSelectedItem();
+        if (page == null || loaded == null) {
+            return;
+        }
+        int mine = generation;
+        Fx.on(query(page.sql()), rows -> {
+            if (mine != generation) {
+                return;
+            }
+            List<String> selected = table.getSelectionModel().getSelectedItem();
+            ServerCatalogs.Detail open = shownDetail;
+            loaded = rows;
+            showRows();
+            if (selected == null) {
+                return;
+            }
+            table.getItems().stream().filter(r -> r.getFirst() != null && r.getFirst().equals(selected.getFirst()))
+                    .findFirst().ifPresent(r -> {
+                        table.getSelectionModel().select(r);
+                        if (open != null) {
+                            detail(open);
+                        }
+                    });
+            status.setText(I18n.t("admin.view.count", rows.rows().size()));
+        }, e -> status.setText(Fx.message(e)));
+    }
+
     private void buttons(ServerCatalogs.Page page) {
         bar.getChildren().clear();
         Button refresh = new Button(I18n.t("catalog.refresh"));
         refresh.setOnAction(e -> load(page));
-        bar.getChildren().addAll(refresh, filter);
+        bar.getChildren().addAll(refresh, autoRefresh, filter);
+        shownDetail = null;
         for (ServerCatalogs.Detail d : page.details()) {
             Button b = new Button(text("detail", d.id()));
             b.disableProperty().bind(table.getSelectionModel().selectedItemProperty().isNull());
@@ -203,6 +248,7 @@ public final class CatalogWindow {
 
     private void detail(ServerCatalogs.Detail d) {
         int mine = generation;
+        shownDetail = d;
         String content = d.content().apply(row());
         detailText.setVisible(d.asText());
         detailTable.getColumns().clear();
@@ -240,6 +286,16 @@ public final class CatalogWindow {
 
     private static void fill(TableView<List<String>> view, TextRows rows) {
         view.getColumns().clear();
+        view.setRowFactory(v -> new javafx.scene.control.TableRow<>() {
+            @Override
+            protected void updateItem(List<String> row, boolean empty) {
+                super.updateItem(row, empty);
+                getStyleClass().remove("row-error");
+                if (!empty && row != null && row.contains("OnError")) {
+                    getStyleClass().add("row-error");
+                }
+            }
+        });
         for (int i = 0; i < rows.columns().size(); i++) {
             int index = i;
             TableColumn<List<String>, String> column = new TableColumn<>(rows.columns().get(i));
@@ -328,6 +384,11 @@ public final class CatalogWindow {
             caption.setLabelFor(input);
             grid.addRow(line++, caption, shown);
         }
+        if (catalog.previews(action.id())) {
+            Button preview = new Button(I18n.t("catalog.preview"));
+            preview.setOnAction(e -> preview(action, row, values));
+            grid.addRow(line, new Label(), preview);
+        }
         String title = text("action", action.id());
         AdminRunDialog.show(app, profile, new AdminRunDialog.Request(title, null,
                 action.fields().isEmpty() ? null : grid, () -> {
@@ -341,6 +402,23 @@ public final class CatalogWindow {
                     String id = action.warning().apply(row, now);
                     return id.isEmpty() ? "" : text("warn", id);
                 }, () -> true, null, false)), editor, () -> load(page));
+    }
+
+    /** Le differenze rispetto a ciò che c'è, prima di confermare il comando. */
+    private void preview(ServerCatalogs.Action action, Map<String, String> row,
+            Map<String, Supplier<String>> values) {
+        Map<String, String> now = new LinkedHashMap<>();
+        values.forEach((id, v) -> now.put(id, v.get() == null ? "" : v.get()));
+        var sql = CompletableFuture.supplyAsync(() -> catalog.previewSql(action.id(), row, now));
+        Fx.on(sql.thenCompose(this::query), rows -> {
+            TableView<List<String>> view = new TableView<>();
+            fill(view, rows);
+            A11y.name(view, I18n.t("catalog.preview.title"));
+            VBox box = new VBox(8, new Label(I18n.t("admin.view.count", rows.rows().size())), view);
+            box.setPadding(new Insets(10));
+            VBox.setVgrow(view, Priority.ALWAYS);
+            AdminWindows.open(I18n.t("catalog.preview.title"), box, 760, 420);
+        }, e -> Fx.confirm(I18n.t("catalog.preview.title"), Fx.message(e)));
     }
 
     private void readFile(Button button, javafx.beans.property.StringProperty hex) {

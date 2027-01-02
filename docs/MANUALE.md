@@ -2671,7 +2671,7 @@ Dal menu di amministrazione della connessione, «Dati esterni» elenca tabelle e
 
 ### Pacchetti di integrazione
 
-Dal menu di amministrazione di un motore con T-SQL, «Pacchetti di integrazione» sfoglia il catalogo SSISDB: cartelle, progetti con versioni e parametri, pacchetti, ambienti ed esecuzioni. Si può distribuire un file .ispac, tornare a una versione, eseguire e fermare un pacchetto, leggere i messaggi con gli errori per primi e creare il job. Ogni comando si mostra prima; i valori sensibili non si leggono.
+Dal menu di amministrazione di un motore con T-SQL, «Pacchetti di integrazione» sfoglia il catalogo SSISDB: cartelle, progetti con versioni e parametri, pacchetti, ambienti ed esecuzioni. Si può distribuire un file .ispac, tornare a una versione, eseguire e fermare un pacchetto, leggere i messaggi con gli errori per primi e creare il job. Ogni comando si mostra prima; i valori sensibili non si leggono. Prima di distribuire, «Vedi differenze» elenca i parametri aggiunti, tolti e cambiati rispetto al progetto sul server; si creano variabili di ambiente e riferimenti; «Aggiorna ogni 5 s» segue le esecuzioni e le righe di errore sono in rosso.
 
 ### Proprietà estese
 

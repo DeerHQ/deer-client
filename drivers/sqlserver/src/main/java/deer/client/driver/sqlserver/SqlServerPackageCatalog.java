@@ -19,6 +19,16 @@ final class SqlServerPackageCatalog implements ServerCatalogs {
     }
 
     @Override
+    public boolean previews(String action) {
+        return action.equals("deploy");
+    }
+
+    @Override
+    public String previewSql(String action, Map<String, String> row, Map<String, String> form) {
+        return SqlServerIspac.differences(need(form, "ispac"), row.get("name"), need(form, "project"));
+    }
+
+    @Override
     public List<Page> pages() {
         String projects = " FROM SSISDB.catalog.projects p JOIN SSISDB.catalog.folders f ON f.folder_id = p.folder_id";
         return List.of(
@@ -48,7 +58,9 @@ final class SqlServerPackageCatalog implements ServerCatalogs {
                                 Detail.rows("references", r -> "SELECT reference_id, environment_folder_name,"
                                         + " environment_name FROM SSISDB.catalog.environment_references"
                                         + " WHERE project_id = " + number(r.get("project_id")))),
-                        List.of(new Action("restoreVersion", true, List.of(Field.text("version")),
+                        List.of(new Action("newReference", true, List.of(Field.text("environment"),
+                                Field.text("environmentFolder")), SqlServerPackageCatalog::reference),
+                                new Action("restoreVersion", true, List.of(Field.text("version")),
                                 (r, f) -> one("EXEC SSISDB.catalog.restore_project @folder_name = "
                                         + n(r.get("folder")) + ", @project_name = " + n(r.get("project"))
                                         + ", @object_version_lsn = " + number(need(f, "version")))),
@@ -70,7 +82,11 @@ final class SqlServerPackageCatalog implements ServerCatalogs {
                                 + " THEN N'********' ELSE CAST(value AS nvarchar(4000)) END AS value"
                                 + " FROM SSISDB.catalog.environment_variables WHERE environment_id = "
                                 + number(r.get("environment_id")) + " ORDER BY name")),
-                        List.of(new Action("drop", true, List.of(), (r, f) -> one(
+                        List.of(new Action("newVariable", true, List.of(Field.text("name"),
+                                Field.choice("type", "String", "Int32", "Int64", "Boolean", "DateTime", "Decimal",
+                                        "Double"), Field.text("value"),
+                                Field.of("sensitiveValue", FieldType.PASSWORD)), SqlServerPackageCatalog::variable),
+                                new Action("drop", true, List.of(), (r, f) -> one(
                                 "EXEC SSISDB.catalog.delete_environment @folder_name = " + n(r.get("folder"))
                                         + ", @environment_name = " + n(r.get("environment")))))),
                 new Page("executions", "SELECT TOP 500 execution_id, folder_name, project_name, package_name,"
@@ -138,6 +154,37 @@ final class SqlServerPackageCatalog implements ServerCatalogs {
     private static String parameter(String name, String value) {
         return "\nEXEC SSISDB.catalog.set_execution_parameter_value @id, @object_type = 30, @parameter_name = "
                 + n(name) + ", @parameter_value = " + value + ";";
+    }
+
+    /** Una variabile di ambiente; con il valore sensibile il testo mostrato lo tace. */
+    static List<AdminStatement> variable(Map<String, String> r, Map<String, String> f) {
+        String type = f.get("type");
+        String cast = switch (type) {
+            case "Int32" -> "int";
+            case "Int64" -> "bigint";
+            case "Boolean" -> "bit";
+            case "DateTime" -> "datetime";
+            case "Decimal" -> "decimal(38, 18)";
+            case "Double" -> "float";
+            default -> "";
+        };
+        boolean sensitive = !f.get("sensitiveValue").isEmpty();
+        String head = "EXEC SSISDB.catalog.create_environment_variable @folder_name = " + n(r.get("folder"))
+                + ", @environment_name = " + n(r.get("environment")) + ", @variable_name = " + n(need(f, "name"))
+                + ", @data_type = " + n(type) + ", @sensitive = " + (sensitive ? 1 : 0) + ", @value = @value";
+        java.util.function.UnaryOperator<String> sql = literal -> "DECLARE @value "
+                + (cast.isEmpty() ? "nvarchar(4000)" : cast) + " = " + literal + ";\n" + head;
+        return sensitive ? CatalogSql.secret(v -> sql.apply("N" + v), f.get("sensitiveValue"))
+                : one(sql.apply(n(f.get("value"))));
+    }
+
+    static List<AdminStatement> reference(Map<String, String> r, Map<String, String> f) {
+        String folder = f.get("environmentFolder").strip();
+        String other = folder.isEmpty() || folder.equals(r.get("folder")) ? ", @reference_type = 'R'"
+                : ", @reference_type = 'A', @environment_folder_name = " + n(folder);
+        return one("DECLARE @id bigint;\nEXEC SSISDB.catalog.create_environment_reference @folder_name = "
+                + n(r.get("folder")) + ", @project_name = " + n(r.get("project")) + ", @environment_name = "
+                + n(need(f, "environment")) + other + ", @reference_id = @id OUTPUT");
     }
 
     static List<AdminStatement> job(Map<String, String> r, Map<String, String> f) {

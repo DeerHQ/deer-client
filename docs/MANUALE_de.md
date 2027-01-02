@@ -3140,7 +3140,7 @@ Im Verwaltungsmenü der Verbindung listet „Externe Daten“ je nach Datenbank 
 
 ### Integrationspakete
 
-Im Verwaltungsmenü einer T-SQL-Datenbank durchsucht „Integrationspakete“ den Katalog SSISDB: Ordner, Projekte mit Versionen und Parametern, Pakete, Umgebungen und Ausführungen. Man kann eine .ispac-Datei bereitstellen, zu einer Version zurückkehren, ein Paket ausführen und anhalten, Meldungen mit Fehlern zuerst lesen und den Job erstellen. Jeder Befehl wird vorher gezeigt; vertrauliche Werte werden nie gelesen.
+Im Verwaltungsmenü einer T-SQL-Datenbank durchsucht „Integrationspakete“ den Katalog SSISDB: Ordner, Projekte mit Versionen und Parametern, Pakete, Umgebungen und Ausführungen. Man kann eine .ispac-Datei bereitstellen, zu einer Version zurückkehren, ein Paket ausführen und anhalten, Meldungen mit Fehlern zuerst lesen und den Job erstellen. Jeder Befehl wird vorher gezeigt; vertrauliche Werte werden nie gelesen. Vor der Bereitstellung listet „Unterschiede zeigen“ die gegenüber dem Projekt auf dem Server hinzugefügten, entfernten und geänderten Parameter auf; Umgebungsvariablen und Verweise lassen sich anlegen; „Alle 5 s aktualisieren“ verfolgt die Ausführungen, Fehlerzeilen erscheinen rot.
 
 <a id="proprietà-estese"></a>
 
