@@ -1758,7 +1758,7 @@ werden Zeichen, die nicht zum lateinischen Alphabet gehören, zu `?`.
 
 Vor `ALTER TABLE`, `CREATE INDEX`, `DROP INDEX`, `DROP TABLE` oder `TRUNCATE` sagt deer client, was gesperrt wird, ob die Tabelle neu geschrieben wird, wie groß sie ist und wie viele Sitzungen sie benutzen, soweit der Server es meldet. In geschützten Umgebungen öffnet sich ein Fenster; sonst steht der Hinweis in der Ausgabe. Regeln gibt es für PostgreSQL und SQL Server; sonst ist die Wirkung unbekannt.
 
-Die Variante mit weniger Sperren und die maximale Wartezeit sind vorgeschlagenes SQL: Es öffnet sich in einem neuen Editor und läuft nur, wenn du es ausführst. Derselbe Hinweis erscheint im Tabellendesigner und im Schemavergleich.
+Die Variante mit weniger Sperren und die maximale Wartezeit sind vorgeschlagenes SQL: Es öffnet sich in einem neuen Editor und läuft nur, wenn du es ausführst. Derselbe Hinweis erscheint im Tabellendesigner und im Schemavergleich. Für SET NOT NULL (ab PostgreSQL 12) sowie für Primär- und Eindeutigkeitsschlüssel ist es eine Folge einzeln zu bestätigender Schritte; bei SQL Server wird für Schlüssel ONLINE = ON vorgeschlagen.
 
 <a id="5-risultati-e-dati"></a>
 

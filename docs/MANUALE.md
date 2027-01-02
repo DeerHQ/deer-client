@@ -1494,7 +1494,7 @@ dell'alfabeto latino diventano `?`.
 
 Prima di un `ALTER TABLE`, `CREATE INDEX`, `DROP INDEX`, `DROP TABLE` o `TRUNCATE` deer client dice che cosa sarà bloccato, se la tabella sarà riscritta, quanto è grande e quante sessioni la usano, quando il server lo rende noto. Negli ambienti protetti si apre una finestra; altrove l’avviso va nella scheda di output. Le regole sono per PostgreSQL e SQL Server; negli altri casi compare «effetto non noto».
 
-La variante che blocca meno e il tempo massimo di attesa sono SQL proposto: si apre in un editor nuovo e parte solo se lo esegui tu. Lo stesso avviso è nel progettista di tabelle e nel confronto schemi.
+La variante che blocca meno e il tempo massimo di attesa sono SQL proposto: si apre in un editor nuovo e parte solo se lo esegui tu. Lo stesso avviso è nel progettista di tabelle e nel confronto schemi. Per SET NOT NULL (PostgreSQL 12 e successivi) e per chiavi primarie e uniche è una sequenza di passi da confermare uno per volta; su SQL Server le chiavi propongono ONLINE = ON.
 
 ## 5. Risultati e dati
 

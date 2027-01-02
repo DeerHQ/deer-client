@@ -1657,7 +1657,7 @@ do alfabeto latino viram `?`.
 
 Antes de um `ALTER TABLE`, `CREATE INDEX`, `DROP INDEX`, `DROP TABLE` ou `TRUNCATE`, o deer client diz o que será bloqueado, se a tabela será reescrita, o tamanho e quantas sessões a usam, quando o servidor informa. Em ambientes protegidos abre uma janela; nos outros o aviso vai para a saída. Há regras para PostgreSQL e SQL Server; nos outros casos o efeito é desconhecido.
 
-A variante que bloqueia menos e a espera máxima são SQL proposto: abre num editor novo e só é executado se você o executar. O mesmo aviso aparece no designer de tabelas e na comparação de esquemas.
+A variante que bloqueia menos e a espera máxima são SQL proposto: abre num editor novo e só é executado se você o executar. O mesmo aviso aparece no designer de tabelas e na comparação de esquemas. Para SET NOT NULL (PostgreSQL 12 ou posterior) e para chaves primárias e únicas é uma sequência de etapas confirmadas uma a uma; no SQL Server as chaves propõem ONLINE = ON.
 
 <a id="5-risultati-e-dati"></a>
 

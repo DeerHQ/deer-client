@@ -21,6 +21,7 @@ class PostgresLocksTest {
             new Case("ALTER TABLE t DROP COLUMN a", 17, LockBlock.BOTH, false),
             new Case("ALTER TABLE t ALTER COLUMN a TYPE bigint", 17, LockBlock.BOTH, null),
             new Case("ALTER TABLE t ALTER COLUMN a SET NOT NULL", 17, LockBlock.BOTH, false),
+            new Case("ALTER TABLE t ALTER COLUMN a SET NOT NULL", 11, LockBlock.BOTH, false),
             new Case("ALTER TABLE t ADD FOREIGN KEY (a) REFERENCES u", 17, LockBlock.WRITES, false),
             new Case("ALTER TABLE t ADD FOREIGN KEY (a) REFERENCES u NOT VALID", 17, LockBlock.WRITES, false),
             new Case("ALTER TABLE t ADD CHECK (a > 0)", 17, LockBlock.BOTH, false),
@@ -35,6 +36,15 @@ class PostgresLocksTest {
             new Case("DROP TABLE t", 17, LockBlock.BOTH, false),
             new Case("TRUNCATE t", 17, LockBlock.BOTH, null),
             new Case("ALTER TABLE t RENAME TO u", 17, LockBlock.BOTH, false));
+
+    @Test
+    void ilVincoloSiFaInPiuPassi() {
+        assertEquals("CREATE UNIQUE INDEX CONCURRENTLY t_a_b_key ON s.t (a, b);\n"
+                + "ALTER TABLE s.t ADD CONSTRAINT t_a_b_key UNIQUE USING INDEX t_a_b_key",
+                PostgresLocks.indexThenConstraint("ALTER TABLE s.t ADD UNIQUE (a, b)"));
+        assertTrue(PostgresLocks.notNullSteps("ALTER TABLE \"T\" ALTER COLUMN a SET NOT NULL")
+                .contains("ADD CONSTRAINT \"T_a_nn\" CHECK (a IS NOT NULL) NOT VALID"));
+    }
 
     @Test
     void ogniRegolaHaIlSuoCasoEIlRiferimentoAllaDocumentazione() {

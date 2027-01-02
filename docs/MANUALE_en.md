@@ -1628,7 +1628,7 @@ not in the Latin alphabet become `?`.
 
 Before an `ALTER TABLE`, `CREATE INDEX`, `DROP INDEX`, `DROP TABLE` or `TRUNCATE`, deer client says what will be locked, whether the table will be rewritten, how big it is and how many sessions use it, when the server reports it. In protected environments a window opens; elsewhere the notice goes to the output tab. Rules exist for PostgreSQL and SQL Server; otherwise it says the effect is unknown.
 
-The variant that locks less and the maximum lock wait are proposed SQL: it opens in a new editor and runs only if you run it. The same notice appears in the table designer and in schema compare.
+The variant that locks less and the maximum lock wait are proposed SQL: it opens in a new editor and runs only if you run it. The same notice appears in the table designer and in schema compare. For SET NOT NULL (PostgreSQL 12 and later) and for primary and unique keys it is a sequence of steps to commit one at a time; on SQL Server keys propose ONLINE = ON.
 
 <a id="5-risultati-e-dati"></a>
 
